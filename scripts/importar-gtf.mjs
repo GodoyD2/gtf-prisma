@@ -1,0 +1,387 @@
+// Transforma as carteiras recomendadas da GTF em transações do Sextante.
+//
+// As carteiras da GTF são definidas por PESO, com rebalanceamento mensal, e não
+// por compra e venda. Este script faz a ponte: em cada rebalanceamento, calcula
+// a quantidade alvo de cada papel (peso × patrimônio ÷ fechamento do dia) e
+// lança a diferença contra a posição anterior como compra ou venda.
+//
+// Com isso o Sextante calcula rentabilidade, preço médio e comparação com
+// benchmark a partir do razão, sem importar nenhum número pronto.
+//
+//   python3 scripts/gtf_composicoes.py ~/Downloads   # extrai as composições
+//   node scripts/cotahist.mjs 2025 2026 --tickers=...  # garante os preços
+//   node scripts/importar-gtf.mjs                    # gera as transações
+//   node scripts/importar-gtf.mjs --limpar           # desfaz
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ARQUIVO_DB = path.join(RAIZ, 'data', 'db.json');
+const ARQUIVO_COMP = path.join(RAIZ, 'dados', 'gtf-composicoes.json');
+const ARQUIVO_HIST = path.join(RAIZ, 'cache', 'cotahist.json');
+
+// Configuração de cada carteira. Nome, data de criação e benchmark saem das
+// planilhas GTF_Dashboard_*.xlsx (aba Configurações).
+const CARTEIRAS = {
+  dividendos: {
+    id: 'gtf-dividendos',
+    nome: 'Dividendos',
+    descricao: 'Carteira recomendada GTF · rebalanceamento mensal',
+    cor: '#35d6a4',
+    criacao: '2025-06-02',
+    benchmarks: ['idiv', 'ibov', 'cdi', 'ipca'],
+    patrimonio: 100000,
+  },
+  agressiva: {
+    id: 'gtf-agressiva',
+    nome: 'Agressiva',
+    descricao: 'Carteira recomendada GTF · rebalanceamento variável',
+    cor: '#f2724b',
+    criacao: '2025-07-21',
+    benchmarks: ['ibov', 'smll', 'cdi', 'ipca'],
+    patrimonio: 100000,
+  },
+  bdrs: {
+    id: 'gtf-bdrs',
+    nome: "BDR's",
+    descricao: 'Carteira recomendada GTF · rebalanceamento mensal',
+    cor: '#4ea8f5',
+    criacao: '2025-04-01',
+    benchmarks: ['sp500', 'nasdaq', 'dolar', 'cdi'],
+    patrimonio: 100000,
+  },
+};
+
+const CENTAVO = 0.01;
+
+// ETF de renda fixa não entra na série de ações da B3 e a brapi quase não tem
+// histórico deles. Como esses papéis são só acúmulo de taxa, a série é
+// reconstruída a partir do indicador do Banco Central. O erro contra o ETF real
+// é de alguns pontos-base, e sem isso o peso deles sumiria da carteira.
+const SINTETICOS = {
+  LFTS11: { serie: 'selic', nome: 'Selic', ancora: 100 },
+  IRFM11: { serie: 'selic', nome: 'IRF-M (aprox. Selic)', ancora: 100 },
+};
+
+async function seriesSinteticas(tickers, de, avisos) {
+  const saida = {};
+  const pedidos = tickers.filter((t) => SINTETICOS[t]);
+  if (!pedidos.length) return saida;
+
+  for (const ticker of pedidos) {
+    const meta = SINTETICOS[ticker];
+    try {
+      const url = `http://localhost:5173/api/bcb?serie=${meta.serie}&inicio=${de}&fim=${new Date().toISOString().slice(0, 10)}`;
+      const resposta = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+      const corpo = await resposta.json();
+      const pontos = corpo?.pontos || [];
+      if (!pontos.length) throw new Error('sem pontos');
+
+      const d = [];
+      const c = [];
+      let nivel = meta.ancora;
+      for (const ponto of pontos) {
+        nivel *= 1 + ponto.valor / 100; // taxa diária em %
+        d.push(ponto.data);
+        c.push(Number(nivel.toFixed(6)));
+      }
+      saida[ticker] = { d, c };
+      avisos.push(`${ticker}: série reconstruída a partir da ${meta.nome} do Banco Central (${d.length} pregões). `
+        + 'ETF de renda fixa não existe na série de ações da B3.');
+    } catch (erro) {
+      avisos.push(`${ticker}: não deu para reconstruir a série (${erro.message}). `
+        + 'O servidor precisa estar rodando: npm run dev.');
+    }
+  }
+  return saida;
+}
+
+function carregar(caminho, nome) {
+  try {
+    return JSON.parse(fs.readFileSync(caminho, 'utf8'));
+  } catch {
+    console.error(`\n  Falta ${nome} (${path.relative(RAIZ, caminho)}).\n`);
+    process.exit(1);
+  }
+}
+
+/** Fechamento do papel na data, ou no pregão anterior mais próximo. */
+function precoEm(serie, data) {
+  if (!serie?.d?.length) return null;
+  let inicio = 0;
+  let fim = serie.d.length - 1;
+  let achado = -1;
+  while (inicio <= fim) {
+    const meio = (inicio + fim) >> 1;
+    if (serie.d[meio] <= data) { achado = meio; inicio = meio + 1; } else { fim = meio - 1; }
+  }
+  return achado >= 0 ? serie.c[achado] : null;
+}
+
+/** Primeiro pregão em que TODOS os papéis do alvo já negociavam. */
+function pregaoDoRebalanceamento(series, tickers, data) {
+  const candidatas = new Set();
+  for (const ticker of tickers) {
+    const serie = series[ticker];
+    if (!serie?.d?.length) continue;
+    for (const d of serie.d) {
+      if (d >= data && d <= somaDias(data, 12)) { candidatas.add(d); break; }
+    }
+  }
+  return [...candidatas].sort()[0] || data;
+}
+
+function somaDias(iso, dias) {
+  const base = new Date(`${iso}T00:00:00Z`);
+  base.setUTCDate(base.getUTCDate() + dias);
+  return base.toISOString().slice(0, 10);
+}
+
+function moeda(v) {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+// Desdobramento e grupamento no COTAHIST: a série traz preço bruto, sem ajuste.
+// Um salto grande cuja razão é redonda (2:1, 4:1, 1:10) é evento societário, e
+// precisa virar transação, senão a carteira "perde" dinheiro que não perdeu.
+// Razão que não é redonda é movimento de mercado e fica quieta.
+const RAZOES_LIMPAS = [1 / 10, 1 / 5, 1 / 4, 1 / 3, 1 / 2, 2, 3, 4, 5, 10];
+const SALTO_MINIMO = 0.25;
+const TOLERANCIA = 0.05;
+
+function eventosSocietarios(serie, de, ate, ticker, avisos) {
+  const eventos = [];
+  if (!serie?.d?.length) return eventos;
+
+  for (let i = 1; i < serie.d.length; i++) {
+    const dia = serie.d[i];
+    if (dia <= de || dia > ate) continue;
+    const razao = serie.c[i] / serie.c[i - 1];
+    if (!Number.isFinite(razao) || Math.abs(razao - 1) < SALTO_MINIMO) continue;
+
+    const fator = 1 / razao;
+    const limpa = RAZOES_LIMPAS.find((x) => Math.abs(fator / x - 1) < TOLERANCIA);
+    if (limpa) {
+      eventos.push({ dt: dia, fator: limpa, observado: fator });
+    } else {
+      avisos.push(`${ticker}: salto de ${((razao - 1) * 100).toFixed(1)}% em ${dia} sem razão redonda. `
+        + 'Tratado como movimento de mercado; confira se não foi evento societário.');
+    }
+  }
+  return eventos;
+}
+
+// ---------------------------------------------------------------------------
+
+function gerarTransacoes(config, competencias, series, avisos) {
+  const posicao = new Map(); // ticker -> quantidade
+  const transacoes = [];
+  let contador = 0;
+
+  const datas = Object.keys(competencias).sort();
+  const hoje = new Date().toISOString().slice(0, 10);
+  let diaAnterior = null;
+
+  const aplicarEventos = (ate) => {
+    if (!diaAnterior) return;
+    for (const ticker of [...posicao.keys()]) {
+      for (const evento of eventosSocietarios(series[ticker], diaAnterior, ate, ticker, avisos)) {
+        transacoes.push({
+          id: `${config.id}-${String(++contador).padStart(4, '0')}`,
+          carteiraId: config.id,
+          dt: evento.dt,
+          tipo: evento.fator >= 1 ? 'desdobramento' : 'grupamento',
+          ticker,
+          qtd: 0,
+          preco: 0,
+          taxas: 0,
+          valor: null,
+          provTipo: null,
+          fator: evento.fator,
+          obs: `evento societário detectado pelo salto de preço (razão ${evento.observado.toFixed(3)})`,
+        });
+        posicao.set(ticker, posicao.get(ticker) * evento.fator);
+        console.log(`    ${evento.dt}  evento societário: ${ticker} ${evento.fator >= 1 ? `${evento.fator}:1` : `1:${Math.round(1 / evento.fator)}`}`);
+      }
+    }
+  };
+
+  for (const [indice, competencia] of datas.entries()) {
+    const pesos = competencias[competencia].pesos || {};
+    const tickers = Object.keys(pesos);
+    const dia = pregaoDoRebalanceamento(series, tickers, competencia);
+
+    // Eventos entre o rebalanceamento anterior e este precisam entrar antes de
+    // medir o patrimônio, senão a quantidade não bate com o preço do dia.
+    aplicarEventos(dia);
+
+    // Patrimônio a rebalancear: o valor de mercado da posição atual. No
+    // primeiro rebalanceamento é o capital inicial simulado.
+    let valor = config.patrimonio;
+    if (indice > 0) {
+      valor = 0;
+      for (const [ticker, qtd] of posicao) {
+        const preco = precoEm(series[ticker], dia);
+        if (preco) valor += qtd * preco;
+        else avisos.push(`${config.nome}: sem preço de ${ticker} em ${dia}, posição ignorada no cálculo do patrimônio`);
+      }
+    }
+
+    const universo = new Set([...posicao.keys(), ...tickers]);
+    const movimentos = [];
+
+    for (const ticker of universo) {
+      const preco = precoEm(series[ticker], dia);
+      if (!preco) {
+        if (pesos[ticker]) avisos.push(`${config.nome}: ${ticker} sem cotação em ${dia}, ficou de fora de ${competencia}`);
+        continue;
+      }
+      const atual = posicao.get(ticker) || 0;
+      const alvo = pesos[ticker] ? (valor * pesos[ticker]) / preco : 0;
+      const delta = alvo - atual;
+      if (Math.abs(delta * preco) < CENTAVO) continue;
+      movimentos.push({ ticker, preco, delta, alvo });
+    }
+
+    // Vender antes de comprar: é a ordem real do rebalanceamento e mantém o
+    // razão coerente se o preço de algum papel faltar.
+    movimentos.sort((a, b) => a.delta - b.delta);
+
+    for (const m of movimentos) {
+      transacoes.push({
+        id: `${config.id}-${String(++contador).padStart(4, '0')}`,
+        carteiraId: config.id,
+        dt: dia,
+        tipo: m.delta > 0 ? 'compra' : 'venda',
+        ticker: m.ticker,
+        qtd: Math.abs(Number(m.delta.toFixed(6))),
+        preco: Number(m.preco.toFixed(2)),
+        taxas: 0,
+        valor: null,
+        provTipo: null,
+        fator: null,
+        obs: indice === 0 ? `montagem ${competencia}` : `rebalanceamento ${competencia}`,
+      });
+      if (m.alvo > 0) posicao.set(m.ticker, m.alvo); else posicao.delete(m.ticker);
+    }
+
+    const investido = [...posicao.entries()].reduce((s, [t, q]) => s + q * (precoEm(series[t], dia) || 0), 0);
+    console.log(`    ${dia}  ${String(movimentos.length).padStart(2)} ordens  ${String(posicao.size).padStart(2)} papéis  patrimônio ${moeda(investido)}`);
+    diaAnterior = dia;
+  }
+
+  // Eventos depois do último rebalanceamento também contam.
+  aplicarEventos(hoje);
+
+  return transacoes;
+}
+
+// ---------------------------------------------------------------------------
+
+async function principal() {
+  const limpar = process.argv.includes('--limpar');
+  const base = fs.existsSync(ARQUIVO_DB)
+    ? JSON.parse(fs.readFileSync(ARQUIVO_DB, 'utf8'))
+    : { versao: 1, carteiras: [], transacoes: [], preferencias: {} };
+
+  const ids = Object.values(CARTEIRAS).map((c) => c.id);
+  base.carteiras = base.carteiras.filter((c) => !ids.includes(c.id));
+  base.transacoes = base.transacoes.filter((t) => !ids.includes(t.carteiraId));
+
+  if (limpar) {
+    fs.writeFileSync(ARQUIVO_DB, JSON.stringify(base, null, 2));
+    console.log('\n  Carteiras da GTF removidas do Sextante.\n');
+    return;
+  }
+
+  const comp = carregar(ARQUIVO_COMP, 'o arquivo de composições').carteiras || {};
+  const series = carregar(ARQUIVO_HIST, 'o histórico da B3').series || {};
+
+  const avisosIniciais = [];
+  const usados = new Set();
+  let maisAntiga = '2030-01-01';
+  for (const meses of Object.values(comp)) {
+    for (const [competencia, registro] of Object.entries(meses)) {
+      if (competencia < maisAntiga) maisAntiga = competencia;
+      for (const ticker of Object.keys(registro.pesos || {})) usados.add(ticker);
+    }
+  }
+  Object.assign(series, await seriesSinteticas([...usados], somaDias(maisAntiga, -40), avisosIniciais));
+
+  console.log('');
+  console.log('  Carteiras recomendadas GTF · composição por peso -> transações');
+  console.log('');
+
+  const avisos = [...avisosIniciais];
+  let totalTx = 0;
+
+  for (const [slug, config] of Object.entries(CARTEIRAS)) {
+    const competencias = comp[slug];
+    if (!competencias || !Object.keys(competencias).length) {
+      console.log(`  ${config.nome}: sem composição registrada, pulando`);
+      continue;
+    }
+
+    // Composição anterior à criação oficial não entra: a série de referência da
+    // GTF começa na data de criação, e incluir antes daria um número que não
+    // corresponde a nada publicado.
+    const descartadas = Object.keys(competencias).filter((d) => d < config.criacao).sort();
+    for (const data of descartadas) {
+      delete competencias[data];
+      avisos.push(`${config.nome}: composição de ${data} é anterior à criação (${config.criacao}) e ficou de fora.`);
+    }
+
+    // Peso negativo é posição vendida. O razão do Sextante não modela short,
+    // então é melhor recusar do que gerar número errado em silêncio.
+    for (const [data, registro] of Object.entries(competencias)) {
+      const vendidos = Object.entries(registro.pesos || {}).filter(([, p]) => p < 0);
+      if (vendidos.length) {
+        delete competencias[data];
+        avisos.push(`${config.nome}: composição de ${data} tem posição vendida (${vendidos.map(([t]) => t).join(', ')}). `
+          + 'Long/short não é suportado e essa competência ficou de fora.');
+      }
+    }
+
+    const datas = Object.keys(competencias).sort();
+    if (!datas.length) { console.log(`  ${config.nome}: nenhuma composição utilizável, pulando`); console.log(''); continue; }
+    const atraso = datas[0] > config.criacao;
+    console.log(`  ${config.nome}  (criada em ${config.criacao})`);
+    if (atraso) {
+      avisos.push(`${config.nome}: a composição mais antiga é de ${datas[0]}, mas a carteira nasceu em ${config.criacao}. `
+        + 'O histórico anterior fica de fora até chegarem os PDFs desses meses.');
+    }
+
+    const transacoes = gerarTransacoes(config, competencias, series, avisos);
+    totalTx += transacoes.length;
+
+    base.carteiras.push({
+      id: config.id,
+      nome: config.nome,
+      descricao: `${config.descricao} · início da série ${datas[0]}`,
+      cor: config.cor,
+      benchmarks: config.benchmarks,
+      criadaEm: config.criacao,
+      ordem: base.carteiras.length,
+    });
+    base.transacoes.push(...transacoes);
+    console.log(`    ${transacoes.length} transações geradas`);
+    console.log('');
+  }
+
+  fs.mkdirSync(path.dirname(ARQUIVO_DB), { recursive: true });
+  fs.writeFileSync(ARQUIVO_DB, JSON.stringify(base, null, 2));
+
+  if (avisos.length) {
+    console.log('  Avisos:');
+    for (const aviso of [...new Set(avisos)]) console.log(`    · ${aviso}`);
+    console.log('');
+  }
+
+  console.log(`  ${totalTx} transações gravadas. Recarregue o Sextante.`);
+  console.log('');
+}
+
+await principal();

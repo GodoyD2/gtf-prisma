@@ -1,0 +1,15 @@
+{
+  "name": "gtf-sextante",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sextante · GTF Capital — carteiras, rentabilidade e proventos",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "cotahist": "node scripts/cotahist.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

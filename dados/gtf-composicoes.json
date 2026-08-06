@@ -1,0 +1,930 @@
+{
+ "carteiras": {
+  "agressiva": {
+   "2025-04-10": {
+    "entra": [],
+    "origem": "Agressiva GTF  - 10.04.2025.pdf",
+    "pesos": {
+     "ABEV3": -0.1,
+     "BBAS3": 0.1,
+     "BOVA11": -0.15,
+     "BRFS3": 0.2,
+     "CYRE3": 0.1,
+     "ENJU3": 0.01,
+     "INBR32": 0.2,
+     "LJQQ3": 0.03,
+     "MGLU3": 0.15,
+     "PCAR3": 0.2,
+     "PETZ3": 0.2,
+     "QUAL3": 0.01,
+     "VIVA3": 0.05
+    },
+    "sai": []
+   },
+   "2025-05-13": {
+    "entra": [],
+    "origem": "Agressiva GTF - 13.05.2025.pdf",
+    "pesos": {
+     "ABEV3": -0.1,
+     "BBAS3": 0.1,
+     "BOVA11": -0.15,
+     "BRFS3": 0.2,
+     "CYRE3": 0.1,
+     "ENJU3": 0.01,
+     "INBR32": 0.2,
+     "IVVB11": -0.1,
+     "LJQQ3": 0.03,
+     "MGLU3": 0.15,
+     "PCAR3": 0.25,
+     "QUAL3": 0.01,
+     "VIVA3": 0.05
+    },
+    "sai": []
+   },
+   "2025-06-16": {
+    "entra": [],
+    "origem": "Agressiva GTF - 16.06.2025.pdf",
+    "pesos": {
+     "ABEV3": -0.1,
+     "BBAS3": 0.1,
+     "BOVA11": -0.15,
+     "CYRE3": 0.1,
+     "ENJU3": 0.01,
+     "INBR32": 0.2,
+     "IVVB11": -0.1,
+     "LJQQ3": 0.03,
+     "MGLU3": 0.15,
+     "PCAR3": 0.25,
+     "PETR4": 0.2,
+     "PETZ3": 0.25,
+     "QUAL3": 0.01,
+     "VIVA3": 0.05
+    },
+    "sai": []
+   },
+   "2025-06-17": {
+    "entra": [],
+    "origem": "Agressiva GTF - 17.06.2025.pdf",
+    "pesos": {
+     "ABEV3": -0.1,
+     "BBAS3": 0.1,
+     "BOVA11": -0.15,
+     "CYRE3": 0.1,
+     "ENJU3": 0.01,
+     "INBR32": 0.2,
+     "IVVB11": -0.1,
+     "LJQQ3": 0.03,
+     "MGLU3": 0.15,
+     "PCAR3": 0.25,
+     "PETR4": 0.2,
+     "PETZ3": 0.25,
+     "QUAL3": 0.01,
+     "VIVA3": 0.05
+    },
+    "sai": []
+   },
+   "2025-07-21": {
+    "entra": [],
+    "origem": "Agressiva GTF - 21.07.2025.pdf",
+    "pesos": {
+     "BBAS3": 0.05,
+     "CYRE3": 0.1,
+     "ECOR3": 0.05,
+     "GUAR3": 0.075,
+     "HAPV3": 0.075,
+     "INBR32": 0.15,
+     "KLBN11": 0.05,
+     "MDNE3": 0.05,
+     "PCAR3": 0.2,
+     "PETZ3": 0.075,
+     "PRIO3": 0.05,
+     "VIVA3": 0.075
+    },
+    "sai": []
+   },
+   "2025-08-04": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - Agosto.pdf",
+    "pesos": {
+     "BBAS3": 0.05,
+     "CYRE3": 0.1,
+     "ECOR3": 0.05,
+     "GUAR3": 0.075,
+     "HAPV3": 0.075,
+     "INBR32": 0.15,
+     "KLBN11": 0.05,
+     "MDNE3": 0.05,
+     "PCAR3": 0.2,
+     "PETZ3": 0.075,
+     "PRIO3": 0.05,
+     "VIVA3": 0.075
+    },
+    "sai": []
+   },
+   "2025-09-02": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 02.09.2025.pdf",
+    "pesos": {
+     "BPAC11": 0.1,
+     "CSAN3": 0.05,
+     "ECOR3": 0.05,
+     "INBR32": 0.15,
+     "KLBN11": 0.05,
+     "MDNE3": 0.05,
+     "PCAR3": 0.2,
+     "PETZ3": 0.075,
+     "PLPL3": 0.075,
+     "PRIO3": 0.05,
+     "TEND3": 0.075,
+     "VIVA3": 0.075
+    },
+    "sai": []
+   },
+   "2025-09-22": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 22.09.2025.pdf",
+    "pesos": {
+     "BRAV3": 0.05,
+     "ECOR3": 0.05,
+     "EGIE3": 0.1,
+     "INBR32": 0.15,
+     "MDNE3": 0.05,
+     "NATU3": 0.05,
+     "PCAR3": 0.2,
+     "PETZ3": 0.075,
+     "PLPL3": 0.075,
+     "PRIO3": 0.05,
+     "TEND3": 0.075,
+     "VIVA3": 0.075
+    },
+    "sai": []
+   },
+   "2025-10-07": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 07.10.2025.pdf",
+    "pesos": {
+     "ANIM3": 0.075,
+     "BRAV3": 0.075,
+     "DESK3": 0.05,
+     "EGIE3": 0.1,
+     "INBR32": 0.15,
+     "PCAR3": 0.2,
+     "PLPL3": 0.05,
+     "PRIO3": 0.075,
+     "PSSA3": 0.1,
+     "SMFT3": 0.075,
+     "TEND3": 0.05
+    },
+    "sai": []
+   },
+   "2025-11-03": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 03.11.2025.pdf",
+    "pesos": {
+     "ANIM3": 0.075,
+     "BRAV3": 0.1,
+     "DESK3": 0.1,
+     "INBR32": 0.15,
+     "PCAR3": 0.2,
+     "PRIO3": 0.075,
+     "PSSA3": 0.1,
+     "SMFT3": 0.075,
+     "TEND3": 0.125
+    },
+    "sai": []
+   },
+   "2025-12-01": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 01.12.2025.pdf",
+    "pesos": {
+     "ABCB4": 0.1,
+     "ANIM3": 0.075,
+     "GUAR3": 0.075,
+     "MELI34": 0.075,
+     "MRVE3": 0.05,
+     "PCAR3": 0.2,
+     "PETZ3": 0.075,
+     "PRIO3": 0.125,
+     "SEER3": 0.075,
+     "TEND3": 0.15
+    },
+    "sai": []
+   },
+   "2026-01-05": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 05.01.26.pdf",
+    "pesos": {
+     "ABCB4": 0.1,
+     "ANIM3": 0.075,
+     "GUAR3": 0.075,
+     "MELI34": 0.075,
+     "MRVE3": 0.05,
+     "PCAR3": 0.2,
+     "PETZ3": 0.075,
+     "PRIO3": 0.125,
+     "SEER3": 0.075,
+     "TEND3": 0.15
+    },
+    "sai": []
+   },
+   "2026-02-02": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 02.02.2026.pdf",
+    "pesos": {
+     "ABCB4": 0.1,
+     "ANIM3": 0.05,
+     "CEAB3": 0.075,
+     "LFTS11": 0.15,
+     "MDNE3": 0.1,
+     "MELI34": 0.05,
+     "MRVE3": 0.05,
+     "PCAR3": 0.1,
+     "PRIO3": 0.125,
+     "SEER3": 0.125,
+     "TEND3": 0.075
+    },
+    "sai": []
+   },
+   "2026-03-02": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 02.03.2026 (1).pdf",
+    "pesos": {
+     "ANIM3": 0.05,
+     "CEAB3": 0.05,
+     "LFTS11": 0.15,
+     "MDNE3": 0.1,
+     "MRVE3": 0.075,
+     "PCAR3": 0.075,
+     "PRIO3": 0.125,
+     "SEER3": 0.125,
+     "TEND3": 0.1,
+     "TFCO4": 0.05,
+     "WIZC3": 0.1
+    },
+    "sai": []
+   },
+   "2026-04-01": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 01.04.2026.pdf",
+    "pesos": {
+     "ANIM3": 0.075,
+     "CEAB3": 0.075,
+     "LFTS11": 0.1,
+     "MDNE3": 0.1,
+     "MRVE3": 0.075,
+     "PCAR3": 0.05,
+     "SEER3": 0.125,
+     "SUZB3": 0.1,
+     "TEND3": 0.125,
+     "TFCO4": 0.075,
+     "WIZC3": 0.1
+    },
+    "sai": []
+   },
+   "2026-05-04": {
+    "entra": [],
+    "origem": "Agressiva The Link Investimentos - 04.05.2026.pdf",
+    "pesos": {
+     "ANIM3": 0.075,
+     "CEAB3": 0.075,
+     "EQTL3": 0.1,
+     "LFTS11": 0.1,
+     "MDNE3": 0.1,
+     "MRVE3": 0.075,
+     "PCAR3": 0.05,
+     "SEER3": 0.125,
+     "TEND3": 0.125,
+     "TFCO4": 0.075,
+     "WIZC3": 0.1
+    },
+    "sai": []
+   },
+   "2026-06-01": {
+    "entra": [],
+    "origem": "Agressiva GTF Capital - 01.06.2026.pdf",
+    "pesos": {
+     "ANIM3": 0.05,
+     "BPAC11": 0.075,
+     "CEAB3": 0.05,
+     "CURY3": 0.1,
+     "EQTL3": 0.1,
+     "ITUB4": 0.075,
+     "LFTS11": 0.15,
+     "MDNE3": 0.1,
+     "PCAR3": 0.05,
+     "SAUD3": 0.1,
+     "SEER3": 0.1,
+     "TFCO4": 0.05
+    },
+    "sai": []
+   },
+   "2026-07-01": {
+    "entra": [],
+    "origem": "Agressiva GTF Capital - 01.07.2026.pdf",
+    "pesos": {
+     "ANIM3": 0.05,
+     "BPAC11": 0.075,
+     "CEAB3": 0.05,
+     "CURY3": 0.1,
+     "EQTL3": 0.1,
+     "ITUB4": 0.075,
+     "MDNE3": 0.15,
+     "MUTC34": 0.05,
+     "PCAR3": 0.05,
+     "SAUD3": 0.1,
+     "SEER3": 0.1,
+     "TFCO4": 0.05,
+     "TSMC34": 0.05
+    },
+    "sai": []
+   },
+   "2026-08-03": {
+    "entra": [],
+    "origem": "Agressiva GTF Capital - 03.08.2026.pdf",
+    "pesos": {
+     "AXIA3": 0.1,
+     "BPAC11": 0.075,
+     "CURY3": 0.05,
+     "EQTL3": 0.1,
+     "ITUB4": 0.075,
+     "MDNE3": 0.125,
+     "MUTC34": 0.05,
+     "PCAR3": 0.05,
+     "PRIO3": 0.075,
+     "SAUD3": 0.1,
+     "SEER3": 0.1,
+     "SMFT3": 0.05,
+     "TSMC34": 0.05
+    },
+    "sai": []
+   }
+  },
+  "bdrs": {
+   "2025-04-01": {
+    "entra": [],
+    "origem": "Carteira de BDR_s GTF - 01.04.2025.pdf",
+    "pesos": {
+     "ABBV34": 0.1,
+     "BABA34": 0.15,
+     "EXXO34": 0.15,
+     "INBR32": 0.15,
+     "JNJB34": 0.15,
+     "ULEV34": 0.1,
+     "VERZ34": 0.1,
+     "Z1OM34": 0.1
+    },
+    "sai": []
+   },
+   "2025-04-30": {
+    "entra": [],
+    "origem": "Carteira de BDR_s GTF - 30.04.2025.pdf",
+    "pesos": {
+     "C2OI34": 0.15,
+     "COCA34": 0.1,
+     "M2ST34": 0.15,
+     "MELI34": 0.1,
+     "NFLX34": 0.1,
+     "ROXO34": 0.15,
+     "TSLA34": 0.15,
+     "WALM34": 0.1
+    },
+    "sai": []
+   },
+   "2025-05-30": {
+    "entra": [],
+    "origem": "Carteira de BDR_s GTF - 30.05.2025.pdf",
+    "pesos": {
+     "AAPL34": 0.1,
+     "AMZO34": 0.1,
+     "DISB34": 0.1,
+     "GOGL35": 0.1,
+     "INBR32": 0.1,
+     "MELI34": 0.1,
+     "MSFT34": 0.1,
+     "NVDC34": 0.1,
+     "ORCL34": 0.1,
+     "TSLA34": 0.1
+    },
+    "sai": []
+   },
+   "2025-06-30": {
+    "entra": [],
+    "origem": "Carteira de BDR_s GTF - 30.06.2025.pdf",
+    "pesos": {
+     "AMZO34": 0.15,
+     "C2OI34": 0.1,
+     "NFLX34": 0.15,
+     "NIKE34": 0.1,
+     "NVDC34": 0.15,
+     "S1PO34": 0.1,
+     "TSLA34": 0.15,
+     "TSMC34": 0.1
+    },
+    "sai": []
+   },
+   "2025-08-01": {
+    "entra": [],
+    "origem": "Carteira de BDR_s  The Link Investimentos - 01.08.2025.pdf",
+    "pesos": {
+     "AAPL34": 0.1,
+     "AMZO34": 0.1,
+     "BABA34": 0.1,
+     "C2OI34": 0.1,
+     "GOGL34": 0.1,
+     "NIKE34": 0.1,
+     "NVDC34": 0.1,
+     "P2LT34": 0.1,
+     "TSLA34": 0.1,
+     "TSMC34": 0.1
+    },
+    "sai": []
+   },
+   "2025-09-01": {
+    "entra": [],
+    "origem": "Carteira de BDR_s  The Link Investimentos - 01.09.2025.pdf",
+    "pesos": {
+     "AAPL34": 0.1,
+     "AMZO34": 0.1,
+     "BABA34": 0.1,
+     "EXXO34": 0.1,
+     "INBR32": 0.1,
+     "JBSS32": 0.1,
+     "MSFT34": 0.1,
+     "NIKE34": 0.1,
+     "P2LT34": 0.1,
+     "ROXO34": 0.1
+    },
+    "sai": []
+   },
+   "2025-10-01": {
+    "entra": [],
+    "origem": "BDR_s The Link Investimentos - 01.10.2025.pdf",
+    "pesos": {
+     "AAPL34": 0.1,
+     "BABA34": 0.1,
+     "C2OI34": 0.1,
+     "INBR32": 0.1,
+     "MSFT34": 0.1,
+     "NVDC34": 0.1,
+     "P2LT34": 0.1,
+     "PFIZ34": 0.1,
+     "ROXO34": 0.1,
+     "TSLA34": 0.1
+    },
+    "sai": []
+   },
+   "2025-10-31": {
+    "entra": [],
+    "origem": "BDRs The Link Investimentos - 31.10.2025.pdf",
+    "pesos": {
+     "AAPL34": 0.1,
+     "AMZO34": 0.1,
+     "GMCO34": 0.1,
+     "INBR32": 0.1,
+     "MELI34": 0.1,
+     "MSFT34": 0.1,
+     "NVDC34": 0.1,
+     "P2LT34": 0.1,
+     "ROXO34": 0.1,
+     "TSLA34": 0.1
+    },
+    "sai": []
+   },
+   "2025-12-01": {
+    "entra": [],
+    "origem": "BDR´s The Link Investimentos - 01.12.2025.pdf",
+    "pesos": {
+     "AMZO34": 0.1,
+     "GMCO34": 0.1,
+     "INBR32": 0.1,
+     "JBSS32": 0.1,
+     "LILY34": 0.1,
+     "MSFT34": 0.1,
+     "ROXO34": 0.1,
+     "TSLA34": 0.1,
+     "WALM34": 0.1,
+     "XPBR31": 0.1
+    },
+    "sai": []
+   },
+   "2026-01-05": {
+    "entra": [],
+    "origem": "BDR´s The Link Investimento - 05.01.26.pdf",
+    "pesos": {
+     "BABA34": 0.1,
+     "CHVX34": 0.1,
+     "GMCO34": 0.1,
+     "GOGL34": 0.1,
+     "INBR32": 0.1,
+     "JPMC34": 0.1,
+     "LILY34": 0.1,
+     "ROXO34": 0.1,
+     "TSMC34": 0.1,
+     "WALM34": 0.1
+    },
+    "sai": []
+   },
+   "2026-02-02": {
+    "entra": [],
+    "origem": "BDR´s The Link Investimentos - 02.02.2026.pdf",
+    "pesos": {
+     "ASML34": 0.1,
+     "BABA34": 0.1,
+     "EXXO34": 0.1,
+     "GMCO34": 0.1,
+     "GOGL34": 0.1,
+     "GSGI34": 0.1,
+     "MUTC34": 0.1,
+     "ROXO34": 0.1,
+     "TSMC34": 0.1,
+     "WALM34": 0.1
+    },
+    "sai": []
+   },
+   "2026-03-02": {
+    "entra": [],
+    "origem": "BDR´s The Link Investimentos - 02.03.2026.pdf",
+    "pesos": {
+     "ASML34": 0.1,
+     "COCA34": 0.1,
+     "CTGP34": 0.1,
+     "EXXO34": 0.1,
+     "GEOO34": 0.1,
+     "GMCO34": 0.1,
+     "MUTC34": 0.1,
+     "RIOT34": 0.1,
+     "TSMC34": 0.1,
+     "WALM34": 0.1
+    },
+    "sai": []
+   },
+   "2026-04-01": {
+    "entra": [],
+    "origem": "BDR´s The Link Investimentos - 01.04.2026.pdf",
+    "pesos": {
+     "ASML34": 0.1,
+     "CHVX34": 0.05,
+     "COCA34": 0.1,
+     "COWC34": 0.15,
+     "CTGP34": 0.1,
+     "EXXO34": 0.05,
+     "ITLC34": 0.1,
+     "RIOT34": 0.125,
+     "TSMC34": 0.1,
+     "WALM34": 0.125
+    },
+    "sai": []
+   },
+   "2026-05-04": {
+    "entra": [],
+    "origem": "BDR´s The Link Investimentos - 04.05.2026.pdf",
+    "pesos": {
+     "A1MD34": 0.1,
+     "ASML34": 0.05,
+     "CHVX34": 0.1,
+     "CTGP34": 0.1,
+     "GOGL34": 0.1,
+     "ITLC34": 0.15,
+     "MUTC34": 0.1,
+     "RIOT34": 0.05,
+     "TSMC34": 0.1,
+     "UNHH34": 0.05,
+     "WALM34": 0.1
+    },
+    "sai": []
+   },
+   "2026-06-01": {
+    "entra": [],
+    "origem": "BDR´s GTF Capital - 01.06.2026.pdf",
+    "pesos": {
+     "A1MD34": 0.05,
+     "AAPL34": 0.1,
+     "ASML34": 0.075,
+     "C2RW34": 0.05,
+     "CHVX34": 0.1,
+     "CTGP34": 0.1,
+     "GOGL34": 0.05,
+     "GSGI34": 0.1,
+     "ITLC34": 0.05,
+     "MUTC34": 0.05,
+     "QCOM34": 0.075,
+     "RIOT34": 0.1,
+     "TSMC34": 0.1
+    },
+    "sai": []
+   },
+   "2026-07-01": {
+    "entra": [],
+    "origem": "BDR´s GTF Capital - 01.07.2026.pdf",
+    "pesos": {
+     "A1MD34": 0.075,
+     "A1MT34": 0.05,
+     "A1NE34": 0.05,
+     "ASML34": 0.075,
+     "C2RW34": 0.05,
+     "CHVX34": 0.075,
+     "CTGP34": 0.075,
+     "D1EL34": 0.05,
+     "GSGI34": 0.05,
+     "ITLC34": 0.075,
+     "LILY34": 0.075,
+     "MUTC34": 0.075,
+     "RIOT34": 0.05,
+     "TSMC34": 0.1,
+     "UNHH34": 0.075
+    },
+    "sai": []
+   },
+   "2026-08-03": {
+    "entra": [],
+    "origem": "BDR´s GTF Capital - 03.08.2026.pdf",
+    "pesos": {
+     "A1MD34": 0.05,
+     "A1NE34": 0.05,
+     "AAPL34": 0.05,
+     "AMZO34": 0.05,
+     "ASML34": 0.05,
+     "BOAC34": 0.05,
+     "C2RW34": 0.05,
+     "CHVX34": 0.075,
+     "COCA34": 0.075,
+     "D1EL34": 0.05,
+     "ITLC34": 0.05,
+     "JPMC34": 0.075,
+     "LILY34": 0.075,
+     "MUTC34": 0.05,
+     "RIOT34": 0.075,
+     "TSMC34": 0.05,
+     "UNHH34": 0.075
+    },
+    "sai": []
+   }
+  },
+  "dividendos": {
+   "2025-06-02": {
+    "entra": [],
+    "origem": "Dividendos GTF - 02.06.2025.pdf",
+    "pesos": {
+     "BRBI11": 0.1,
+     "EVEN3": 0.1,
+     "GGBR4": 0.1,
+     "GRND3": 0.1,
+     "JHSF3": 0.1,
+     "JSLG3": 0.1,
+     "LEVE3": 0.1,
+     "PLPL3": 0.1,
+     "POMO4": 0.1,
+     "VIVT3": 0.1
+    },
+    "sai": []
+   },
+   "2025-06-30": {
+    "entra": [],
+    "origem": "Dividendos GTF - 30.06.2025.pdf",
+    "pesos": {
+     "ABCB4": 0.1,
+     "BBAS3": 0.1,
+     "CSNA3": 0.1,
+     "DIRR3": 0.1,
+     "EGIE3": 0.1,
+     "KEPL3": 0.1,
+     "KLBN11": 0.1,
+     "POMO4": 0.1,
+     "VALE3": 0.1,
+     "VULC3": 0.1
+    },
+    "sai": []
+   },
+   "2025-08-01": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 01.08.2025.pdf",
+    "pesos": {
+     "CMIG4": 0.1,
+     "CSMG3": 0.1,
+     "CURY3": 0.1,
+     "FLRY3": 0.1,
+     "GGBR4": 0.1,
+     "LEVE3": 0.1,
+     "ODPV3": 0.1,
+     "PETR4": 0.1,
+     "TGMA3": 0.1,
+     "TIMS3": 0.1
+    },
+    "sai": []
+   },
+   "2025-09-01": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 01.09.2025.pdf",
+    "pesos": {
+     "BRBI11": 0.1,
+     "CMIG4": 0.1,
+     "CSMG3": 0.1,
+     "CURY3": 0.1,
+     "DIRR3": 0.1,
+     "ITUB4": 0.1,
+     "ODPV3": 0.1,
+     "TIMS3": 0.1,
+     "UNIP6": 0.1,
+     "VULC3": 0.1
+    },
+    "sai": []
+   },
+   "2025-10-01": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 01.10.2025.pdf",
+    "pesos": {
+     "ABCB4": 0.1,
+     "BBAS3": 0.1,
+     "BRBI11": 0.1,
+     "CSMG3": 0.1,
+     "CXSE3": 0.1,
+     "DIRR3": 0.1,
+     "FLRY3": 0.1,
+     "SYNE3": 0.1,
+     "TIMS3": 0.1,
+     "UNIP6": 0.1
+    },
+    "sai": []
+   },
+   "2025-11-03": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 03.11.2025.pdf",
+    "pesos": {
+     "BRBI11": 0.1,
+     "CSMG3": 0.1,
+     "CURY3": 0.1,
+     "DIRR3": 0.1,
+     "LEVE3": 0.1,
+     "SYNE3": 0.1,
+     "TGMA3": 0.1,
+     "TIMS3": 0.1,
+     "VALE3": 0.1,
+     "VULC3": 0.1
+    },
+    "sai": []
+   },
+   "2025-12-01": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 01.12.2025.pdf",
+    "pesos": {
+     "BRBI11": 0.1,
+     "CPFE3": 0.1,
+     "CSMG3": 0.1,
+     "CURY3": 0.1,
+     "CXSE3": 0.1,
+     "EVEN3": 0.1,
+     "LAVV3": 0.1,
+     "TGMA3": 0.1,
+     "VALE3": 0.1,
+     "VULC3": 0.1
+    },
+    "sai": []
+   },
+   "2026-01-05": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 05.01.26.pdf",
+    "pesos": {
+     "BRBI11": 0.1,
+     "CPFE3": 0.1,
+     "CSMG3": 0.1,
+     "CXSE3": 0.1,
+     "GGBR4": 0.1,
+     "GRND3": 0.1,
+     "ITUB4": 0.1,
+     "LAVV3": 0.1,
+     "VALE3": 0.1,
+     "VULC3": 0.1
+    },
+    "sai": []
+   },
+   "2026-02-02": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 02.02.2026.pdf",
+    "pesos": {
+     "BRBI11": 0.1,
+     "CSMG3": 0.15,
+     "EVEN3": 0.05,
+     "FLRY3": 0.1,
+     "ITUB4": 0.15,
+     "LAVV3": 0.15,
+     "PETR4": 0.15,
+     "VALE3": 0.15
+    },
+    "sai": []
+   },
+   "2026-03-02": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 02.03.2026 (1).pdf",
+    "pesos": {
+     "CSMG3": 0.1,
+     "CURY3": 0.1,
+     "GRND3": 0.1,
+     "ITUB4": 0.1,
+     "LAVV3": 0.1,
+     "ODPV3": 0.05,
+     "PETR4": 0.15,
+     "TIMS3": 0.1,
+     "UNIP6": 0.1,
+     "VALE3": 0.1
+    },
+    "sai": []
+   },
+   "2026-04-01": {
+    "entra": [],
+    "origem": "Dividendos The Link Investimentos - 01.04.2026.pdf",
+    "pesos": {
+     "BRBI11": 0.1,
+     "CMIG4": 0.1,
+     "CSMG3": 0.15,
+     "CURY3": 0.1,
+     "CXSE3": 0.05,
+     "FESA4": 0.05,
+     "ITUB4": 0.1,
+     "LOGG3": 0.05,
+     "PETR4": 0.05,
+     "SLCE3": 0.05,
+     "TIMS3": 0.1,
+     "VALE3": 0.1
+    },
+    "sai": []
+   },
+   "2026-05-04": {
+    "entra": [],
+    "origem": "Dividendos GTF Capital  - 04.05.2026.pdf",
+    "pesos": {
+     "ALOS3": 0.05,
+     "CMIG4": 0.1,
+     "CSMG3": 0.1,
+     "CXSE3": 0.05,
+     "FESA4": 0.05,
+     "ITUB4": 0.15,
+     "LOGG3": 0.05,
+     "ODPV3": 0.1,
+     "PETR4": 0.05,
+     "TIMS3": 0.1,
+     "VALE3": 0.1,
+     "VBBR3": 0.1
+    },
+    "sai": []
+   },
+   "2026-06-01": {
+    "entra": [],
+    "origem": "Dividendos GTF Capital - 01.06.2026.pdf",
+    "pesos": {
+     "ALOS3": 0.05,
+     "BBSE3": 0.075,
+     "CMIG4": 0.1,
+     "CSMG3": 0.1,
+     "CXSE3": 0.075,
+     "ITUB4": 0.15,
+     "LOGG3": 0.1,
+     "PETR4": 0.1,
+     "SAUD3": 0.05,
+     "VALE3": 0.15,
+     "VBBR3": 0.05
+    },
+    "sai": []
+   },
+   "2026-07-01": {
+    "entra": [],
+    "origem": "Dividendos GTF Capital - 01.07.2026.pdf",
+    "pesos": {
+     "BBSE3": 0.1,
+     "CSMG3": 0.125,
+     "CURY3": 0.05,
+     "CXSE3": 0.1,
+     "EGIE3": 0.1,
+     "ITUB4": 0.15,
+     "LOGG3": 0.075,
+     "PETR4": 0.075,
+     "SAUD3": 0.05,
+     "VALE3": 0.125,
+     "VBBR3": 0.05
+    },
+    "sai": []
+   },
+   "2026-08-03": {
+    "entra": [],
+    "origem": "Dividendos GTF Capital - 03.08.2026.pdf",
+    "pesos": {
+     "AXIA3": 0.1,
+     "BBSE3": 0.075,
+     "CSMG3": 0.1,
+     "CXSE3": 0.05,
+     "FLRY3": 0.025,
+     "ITUB4": 0.125,
+     "JHSF3": 0.05,
+     "KLBN11": 0.05,
+     "MBRF3": 0.025,
+     "PETR4": 0.1,
+     "SAUD3": 0.075,
+     "UNIP6": 0.025,
+     "VALE3": 0.1,
+     "VBBR3": 0.075,
+     "VIVT3": 0.025
+    },
+    "sai": []
+   }
+  }
+ }
+}

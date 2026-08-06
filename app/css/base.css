@@ -1,0 +1,211 @@
+/* ==========================================================================
+   SEXTANTE · GTF Capital
+   Fundamento: tokens, reset e tipografia.
+   ========================================================================== */
+
+:root {
+  /* Navy institucional da GTF (#202456) esticado numa escala utilizável. */
+  --navy-1000: #05070f;
+  --navy-900: #080b18;
+  --navy-850: #0b0f1f;
+  --navy-800: #0e1327;
+  --navy-750: #121830;
+  --navy-700: #171e3c;
+  --navy-600: #202456;
+  --navy-500: #2e3684;
+  --navy-400: #4450bd;
+  --navy-300: #5c6bf5;
+
+  --brand: #202456;
+  --brand-vivo: #5c6bf5;
+  --acento: #4ea8f5;
+  --ouro: #e3b341;
+  --alta: #35d6a4;
+  --baixa: #ff6b7a;
+  --neutro: #7b86ad;
+
+  /* Superfícies e texto (tema escuro é o padrão). */
+  --fundo: var(--navy-1000);
+  --fundo-2: var(--navy-900);
+  --superficie: #0d1224;
+  --superficie-2: #121834;
+  --superficie-3: #17203f;
+  --linha: rgba(140, 162, 226, 0.12);
+  --linha-forte: rgba(140, 162, 226, 0.22);
+  --linha-suave: rgba(140, 162, 226, 0.07);
+
+  --txt: #e9edfa;
+  --txt-2: #97a2c4;
+  --txt-3: #5e6889;
+  --txt-inv: #070a15;
+
+  --alta-fraca: rgba(53, 214, 164, 0.14);
+  --baixa-fraca: rgba(255, 107, 122, 0.14);
+  --ouro-fraco: rgba(227, 179, 65, 0.14);
+  --brand-fraco: rgba(92, 107, 245, 0.14);
+
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 28px -12px rgba(0, 0, 0, 0.7);
+  --sombra-alta: 0 24px 70px -24px rgba(0, 0, 0, 0.85);
+
+  --r-p: 6px;
+  --r: 10px;
+  --r-g: 14px;
+
+  --fonte: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --lateral: 228px;
+  --topo: 60px;
+
+  --transicao: 160ms cubic-bezier(0.4, 0, 0.2, 1);
+  color-scheme: dark;
+}
+
+/* Tema claro: mesma estrutura, superfícies invertidas. */
+:root[data-tema='claro'] {
+  --fundo: #f4f6fc;
+  --fundo-2: #eef1f9;
+  --superficie: #ffffff;
+  --superficie-2: #f6f8fd;
+  --superficie-3: #eceffa;
+  --linha: rgba(32, 36, 86, 0.12);
+  --linha-forte: rgba(32, 36, 86, 0.22);
+  --linha-suave: rgba(32, 36, 86, 0.07);
+  --txt: #131736;
+  --txt-2: #545c82;
+  --txt-3: #8a92b3;
+  --txt-inv: #ffffff;
+  --brand-vivo: #3a44b8;
+  --acento: #1c7ed6;
+  --alta: #0f9d6b;
+  --baixa: #d64550;
+  --ouro: #b8860b;
+  --sombra: 0 1px 2px rgba(32, 36, 86, 0.06), 0 8px 24px -14px rgba(32, 36, 86, 0.28);
+  --sombra-alta: 0 24px 60px -22px rgba(32, 36, 86, 0.35);
+  color-scheme: light;
+}
+
+/* -------------------------------------------------------------------- reset */
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+* { margin: 0; padding: 0; }
+
+html,
+body { height: 100%; }
+
+body {
+  background: var(--fundo);
+  color: var(--txt);
+  font-family: var(--fonte);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+/* Textura de fundo: grade fina e um brilho navy no alto. Sutil, não decorativo. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(900px 420px at 22% -10%, rgba(92, 107, 245, 0.13), transparent 70%),
+    radial-gradient(700px 380px at 92% 4%, rgba(78, 168, 245, 0.07), transparent 70%),
+    linear-gradient(180deg, rgba(32, 36, 86, 0.24), transparent 40%);
+}
+
+:root[data-tema='claro'] body::before {
+  background:
+    radial-gradient(900px 420px at 22% -10%, rgba(92, 107, 245, 0.1), transparent 70%),
+    radial-gradient(700px 380px at 92% 4%, rgba(28, 126, 214, 0.06), transparent 70%);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  outline: none;
+}
+
+button { cursor: pointer; }
+
+a { color: inherit; text-decoration: none; }
+
+table { border-collapse: collapse; width: 100%; }
+
+svg { display: block; }
+
+::selection { background: rgba(92, 107, 245, 0.35); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--linha-forte);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--txt-3); background-clip: padding-box; }
+
+/* --------------------------------------------------------------- tipografia */
+
+h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+
+.titulo-secao {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+}
+
+.rotulo {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+}
+
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.alta { color: var(--alta); }
+.baixa { color: var(--baixa); }
+.ouro { color: var(--ouro); }
+.mudo { color: var(--txt-2); }
+.mudo-2 { color: var(--txt-3); }
+
+/* ---------------------------------------------------------------- utilidades */
+
+.linha-flex { display: flex; align-items: center; gap: 10px; }
+.entre { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.empilha { display: flex; flex-direction: column; }
+.cresce { flex: 1; min-width: 0; }
+.esconde { display: none !important; }
+.centro { display: flex; align-items: center; justify-content: center; }
+.corta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

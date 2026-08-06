@@ -1,0 +1,17 @@
+# O que NÃO sobe pro deploy.
+#
+# Arquivo estático no Vercel é público: qualquer um com a URL baixa. Por isso a
+# composição das carteiras e a base de dados ficam de fora. Em produção esses
+# dados vêm do Supabase, atrás da service role key.
+
+dados/
+data/
+scripts/
+cache/*.ZIP
+cache/*.zip
+cache/bcb_*.json
+cache/brapi_*.json
+
+.env.local
+.claude/
+/private
