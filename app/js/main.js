@@ -403,8 +403,17 @@ async function iniciar() {
   estado.periodo = store.pref('periodo') || 'completo';
 
   const ambiente = await api.ambiente();
-  marcarEstado('estado-base', ambiente.persistencia === 'arquivo' ? 'ok' : ambiente.persistencia === 'supabase' ? 'ok' : 'alerta',
-    ambiente.persistencia === 'arquivo' ? 'base em arquivo' : ambiente.persistencia === 'supabase' ? 'base no supabase' : 'base no navegador');
+  const rotuloBase = {
+    arquivo: ['ok', 'base em arquivo'],
+    supabase: ['ok', 'base no supabase'],
+    leitura: ['alerta', 'somente leitura'],
+    navegador: ['alerta', 'base no navegador'],
+  }[ambiente.persistencia] || ['alerta', ambiente.persistencia];
+  marcarEstado('estado-base', rotuloBase[0], rotuloBase[1]);
+
+  if (store.somenteLeitura()) {
+    toast('Painel em modo leitura: as carteiras são publicadas por push no repositório.', 'info', 7000);
+  }
 
   if (!ambiente.brapiToken) marcarEstado('estado-cotacao', 'erro', 'sem token brapi');
 

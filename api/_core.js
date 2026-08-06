@@ -258,8 +258,14 @@ export async function lerBase() {
   }
 
   if (NA_VERCEL) {
-    // Sem Supabase na Vercel não há onde persistir de verdade: o cliente cai no navegador.
-    return { status: 501, body: { erro: 'Persistência no servidor não configurada.', modo: 'navegador' } };
+    // Sem Supabase não dá pra gravar na Vercel, mas dá pra LER: a base vai
+    // versionada no repositório. Vira painel de leitura, atualizado por push.
+    try {
+      const doRepo = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'db.json'), 'utf8'));
+      return { status: 200, body: { ...doRepo, somenteLeitura: true } };
+    } catch {
+      return { status: 501, body: { erro: 'Persistência no servidor não configurada.', modo: 'navegador' } };
+    }
   }
 
   try {
@@ -301,7 +307,7 @@ export function estadoDoAmbiente() {
   return {
     brapiToken: !!process.env.BRAPI_TOKEN,
     supabase: supabaseConfigurado(),
-    persistencia: supabaseConfigurado() ? 'supabase' : NA_VERCEL ? 'navegador' : 'arquivo',
+    persistencia: supabaseConfigurado() ? 'supabase' : NA_VERCEL ? 'leitura' : 'arquivo',
     vercel: NA_VERCEL,
     cotahist: fs.existsSync(path.join(CACHE_DIR, 'cotahist.json')),
   };

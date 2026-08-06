@@ -108,9 +108,14 @@ export default {
             <div><span>Onde está gravada</span><span>${esc({
               arquivo: 'arquivo local (data/db.json)',
               supabase: 'Supabase',
+              leitura: 'repositório, somente leitura',
               navegador: 'navegador (localStorage)',
             }[ambiente.persistencia] || ambiente.persistencia)}</span></div>
           </div>
+          ${ambiente.persistencia === 'leitura' ? `
+            <div class="filete info">${icone('info')}<span>
+              Este é o painel publicado: a base vem do repositório e não aceita edição aqui.
+              Para publicar carteira nova, rode o importador na máquina e dê push na branch main.</span></div>` : ''}
           ${ambiente.persistencia === 'navegador' ? `
             <div class="filete">${icone('alerta')}<span>
               A base está no navegador. Limpar dados do site apaga tudo. Exporte um backup de vez em quando,

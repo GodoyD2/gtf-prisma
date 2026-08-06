@@ -1,11 +1,10 @@
 # O que NÃO sobe pro deploy.
 #
-# Arquivo estático no Vercel é público: qualquer um com a URL baixa. Por isso a
-# composição das carteiras e a base de dados ficam de fora. Em produção esses
-# dados vêm do Supabase, atrás da service role key.
+# O deploy está atrás do SSO do time na Vercel, então a base das carteiras pode
+# subir: só quem é do time enxerga. O que fica de fora é o material cru de
+# pesquisa (composições dos PDFs) e o que só serve na máquina.
 
 dados/
-data/
 scripts/
 cache/*.ZIP
 cache/*.zip

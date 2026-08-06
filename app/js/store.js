@@ -73,8 +73,12 @@ export async function carregar() {
   try {
     const resposta = await fetch('/api/data');
     if (resposta.ok) {
-      base = normalizar(await resposta.json());
-      destino = 'servidor';
+      const corpo = await resposta.json();
+      base = normalizar(corpo);
+      // Em produção a base vem do repositório e não tem onde gravar. O servidor
+      // manda a verdade; guardar edição local aqui só criaria divergência
+      // silenciosa entre o que cada um vê.
+      destino = corpo.somenteLeitura ? 'leitura' : 'servidor';
       return base;
     }
     if (resposta.status !== 501) throw new Error(`HTTP ${resposta.status}`);
@@ -99,6 +103,7 @@ export function salvar({ imediato = false } = {}) {
 }
 
 async function gravar() {
+  if (destino === 'leitura') return;
   if (gravando) { agendado = setTimeout(gravar, 300); return; }
   gravando = true;
   try {
@@ -122,6 +127,7 @@ async function gravar() {
 }
 
 export function ondeGrava() { return destino; }
+export function somenteLeitura() { return destino === 'leitura'; }
 export function tudo() { return base; }
 
 // ---------------------------------------------------------------- carteiras

@@ -4,8 +4,8 @@
 node_modules/
 .vercel/
 
-# Base de dados local (carteiras e transações). Faça backup pelo Ajustes > Exportar.
-data/db.json
+# A base vai versionada de propósito: em produção ela é servida em modo
+# somente leitura, e o jeito de publicar carteira nova é comitar e dar push.
 
 # Cache de séries históricas. Os ZIPs da B3 têm ~80 MB cada e são
 # reconstrutíveis; o cotahist.json filtrado é pequeno e o app precisa dele em
