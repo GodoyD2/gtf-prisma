@@ -1,10 +1,12 @@
 # O que NÃO sobe pro deploy.
 #
-# O deploy está atrás do SSO do time na Vercel, então a base das carteiras pode
-# subir: só quem é do time enxerga. O que fica de fora é o material cru de
-# pesquisa (composições dos PDFs) e o que só serve na máquina.
+# ATENÇÃO: a Deployment Protection da Vercel cobre a URL do deployment, mas o
+# domínio de produção (projeto.vercel.app) continua PÚBLICO. Enquanto a proteção
+# de produção não estiver ligada no painel, nada de dado de carteira sobe.
+# Verificado em 06/08/2026: gtf-prisma.vercel.app respondia 200 sem login.
 
 dados/
+data/
 scripts/
 cache/*.ZIP
 cache/*.zip

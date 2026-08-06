@@ -35,8 +35,7 @@
       "cor": "#4ea8f5",
       "descricao": "Carteira recomendada GTF · rebalanceamento mensal · início da série 2025-04-01",
       "benchmarks": [
-        "sp500",
-        "cdi"
+        "sp500"
       ],
       "criadaEm": "2025-04-01",
       "ordem": 2
