@@ -43,7 +43,7 @@ export default {
     if (!ctx.transacoes.length) {
       raiz.innerHTML = `<div class="cartao">${estadoVazio({
         titulo: 'Carteira sem lançamentos',
-        texto: 'Lance as compras, vendas e proventos. Com histórico de transação o Sextante monta a evolução do patrimônio, a rentabilidade e a comparação com os benchmarks.',
+        texto: 'Lance as compras, vendas e proventos. Com histórico de transação o Prisma monta a evolução do patrimônio, a rentabilidade e a comparação com os benchmarks.',
         acao: '<button class="btn btn-primario" data-primeira>Lançar primeira transação</button>',
       })}</div>`;
       raiz.querySelector('[data-primeira]').addEventListener('click', () => abrirFormularioTransacao(ctx.carteira.id));

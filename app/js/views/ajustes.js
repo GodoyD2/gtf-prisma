@@ -23,7 +23,7 @@ function estado(situacao, texto) {
 export default {
   precisaCarteira: false,
 
-  titulo: () => `<h1>Ajustes</h1><span class="rotulo">Sextante · GTF Capital</span>`,
+  titulo: () => `<h1>Ajustes</h1><span class="rotulo">Prisma · GTF Capital</span>`,
 
   acoes: () => `<button class="btn btn-fantasma btn-icone" data-acao="tema" title="Alternar tema">${icone('tema')}</button>`,
 
@@ -128,20 +128,21 @@ export default {
 
       ${bloco('Zona de perigo', 'não tem desfazer', `
         <div class="entre" style="gap:16px;flex-wrap:wrap">
-          <span class="mudo" style="font-size:13px">Apagar todas as carteiras e transações deste Sextante.</span>
+          <span class="mudo" style="font-size:13px">Apagar todas as carteiras e transações deste Prisma.</span>
           <button class="btn btn-perigo btn-p" data-apagar-tudo>Apagar tudo</button>
         </div>`)}
 
       <div class="cartao">
         <div class="cartao-corpo" style="display:flex;gap:16px;align-items:flex-start">
-          <svg style="width:34px;height:34px;color:var(--brand-vivo);flex-shrink:0"><use href="#i-sextante"/></svg>
+          <svg style="width:34px;height:34px;color:var(--brand-vivo);flex-shrink:0"><use href="#i-prisma"/></svg>
           <div class="empilha" style="gap:6px">
-            <b style="font-size:13.5px;letter-spacing:0.1em">SEXTANTE</b>
+            <b style="font-size:13.5px;letter-spacing:0.1em">PRISMA</b>
             <span class="mudo" style="font-size:12.5px;line-height:1.65;max-width:640px">
-              O sextante mede a posição exata a partir de uma referência fixa. É o que este painel faz com as
-              carteiras da GTF: onde elas estão, em relação a quê. Cotação e proventos pela brapi.dev, histórico
-              pela série oficial da B3, indicadores macro pelo Banco Central. Rentabilidade calculada
-              time-weighted, que é o que permite comparar com benchmark sem que aporte e resgate distorçam.
+              Um prisma separa o que chega inteiro. É o que este painel faz com o retorno das carteiras da GTF:
+              quanto veio de preço, quanto veio de provento, quanto veio de câmbio, e quanto sobra depois de
+              descontar o benchmark. Cotação pela brapi.dev, histórico pela série oficial da B3, proventos pelo
+              Fundamentus, indicadores macro pelo Banco Central. Rentabilidade time-weighted, que é o que permite
+              comparar com benchmark sem que aporte e resgate distorçam.
             </span>
           </div>
         </div>
@@ -177,7 +178,7 @@ export default {
     });
 
     raiz.querySelector('[data-exportar]').addEventListener('click', () => {
-      baixarArquivo(`sextante-backup-${hoje()}.json`, store.exportar());
+      baixarArquivo(`prisma-backup-${hoje()}.json`, store.exportar());
       toast('Backup exportado.', 'ok', 2200);
     });
 

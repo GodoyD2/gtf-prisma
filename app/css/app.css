@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SEXTANTE · componentes e layout
+   PRISMA · componentes e layout
    ========================================================================== */
 
 /* ------------------------------------------------------------------ estrutura */
@@ -37,11 +37,10 @@
 }
 
 .marca-simbolo {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
-  color: var(--brand-vivo);
-  filter: drop-shadow(0 0 12px rgba(92, 107, 245, 0.45));
+  filter: drop-shadow(0 2px 10px rgba(92, 107, 245, 0.4));
 }
 
 .marca-texto { display: flex; flex-direction: column; gap: 1px; line-height: 1; }

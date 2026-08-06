@@ -1,10 +1,11 @@
-# SEXTANTE · GTF Capital
+# PRISMA · GTF Capital
 
 Painel de carteiras da GTF. Cadastra carteiras, guarda todo o histórico de
 transações, calcula rentabilidade, proventos e compara com benchmark.
 
-O sextante mede a posição exata a partir de uma referência fixa. É o que o painel
-faz com as carteiras: onde elas estão, em relação a quê.
+Um prisma separa o que chega inteiro. É o que o painel faz com o retorno de uma
+carteira: quanto veio de preço, quanto veio de provento, quanto veio de câmbio,
+e quanto sobra depois de descontar o benchmark.
 
 ## Rodar
 
@@ -177,7 +178,7 @@ quando filtrado pelos tickers das carteiras.
 
 As carteiras Dividendos, Agressiva e BDR's não são um extrato: são definidas por
 **peso**, com rebalanceamento periódico e patrimônio simulado de R$ 100.000. Não
-existe compra e venda registrada em lugar nenhum. Para o Sextante calcular a
+existe compra e venda registrada em lugar nenhum. Para o Prisma calcular a
 rentabilidade a partir do razão, as transações são reconstruídas:
 
 ```bash
@@ -196,14 +197,14 @@ data no nome, ele lê a data do rebalanceamento de dentro do PDF.
 
 Em cada rebalanceamento o importador calcula a quantidade alvo de cada papel
 (`peso × patrimônio ÷ fechamento do dia`) e lança a diferença contra a posição
-anterior como compra ou venda. Nada de número pronto: o Sextante calcula tudo.
+anterior como compra ou venda. Nada de número pronto: o Prisma calcula tudo.
 
 **Conferido contra o histórico oficial das planilhas** (`conferir-gtf.mjs`). Nos
 BDR's o acumulado fecha em +26,12% contra +25,85% publicado, com 14 dos 16
 períodos dentro de 0,2pp.
 
 Uma diferença é de método, não de erro: **a planilha da GTF mede só variação de
-preço; o Sextante mede retorno total, com dividendo e JCP**. Isso está provado:
+preço; o Prisma mede retorno total, com dividendo e JCP**. Isso está provado:
 rodando `importar-gtf.mjs --sem-proventos`, cinco períodos da Dividendos batem
 casa a casa com o publicado (Jun/26 +2,90% contra +2,90%, Jul/26 +2,12% contra
 +2,12%), inclusive períodos em que houve provento. Com provento a carteira de

@@ -1,4 +1,4 @@
--- Sextante · persistência opcional no Supabase.
+-- Prisma · persistência opcional no Supabase.
 -- Só é necessário para a base ficar no servidor quando o app roda na Vercel.
 -- Localmente o padrão é o arquivo data/db.json e nada disso precisa existir.
 --

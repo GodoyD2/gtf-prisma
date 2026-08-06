@@ -33,6 +33,9 @@ TICKER = re.compile(r'^[A-Z0-9]{4}\d{1,2}$')
 CORRECOES = {
     'CSGM3': 'CSMG3',   # Copasa
     'MNDE3': 'MDNE3',   # Moura Dubeux
+    # Troca de ticker, não é papel novo: a posição continua. Sem isso o
+    # importador venderia o antigo por preço parado e compraria o novo.
+    'ODPV3': 'SAUD3',   # Odontoprev virou BradSaúde em 05/05/2026
 }
 
 

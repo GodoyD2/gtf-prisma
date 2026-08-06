@@ -171,14 +171,16 @@ async function montarContexto(carteiraId, { forcarCotacoes }) {
   const proventos = proventosDetalhados(transacoes);
   const taxaInterna = xirr(fluxosParaXirr(transacoes, consolidado.patrimonio, datas[datas.length - 1] || new Date().toISOString().slice(0, 10)));
 
-  // Só interessa avisar sobre papel que está em carteira hoje.
+  // Só interessa avisar sobre papel que está em carteira hoje. Papel encerrado
+  // não precisa de cotação, e avisar sobre ele é ruído.
   const abertos = new Set(consolidado.abertas.map((p) => p.ticker));
   const semPrecoNenhum = tickers.filter((t) => !cotacoes[t] && abertos.has(t));
   const falhas = precos.falhas.filter((f) => semPrecoNenhum.includes(f.ticker));
+  const fechamentoEmAberto = porFechamento.filter((f) => abertos.has(f.ticker));
 
   if (!tickers.length) marcarEstado('estado-cotacao', '', 'sem ativos');
   else if (semPrecoNenhum.length) marcarEstado('estado-cotacao', 'erro', `${semPrecoNenhum.length} sem preço`);
-  else if (porFechamento.length) marcarEstado('estado-cotacao', 'alerta', `${porFechamento.length} pelo fechamento`);
+  else if (fechamentoEmAberto.length) marcarEstado('estado-cotacao', 'alerta', `${fechamentoEmAberto.length} pelo fechamento`);
   else marcarEstado('estado-cotacao', 'ok', `cotações ${horaAgora()}`);
 
   return {
@@ -187,7 +189,7 @@ async function montarContexto(carteiraId, { forcarCotacoes }) {
     tickers,
     cotacoes,
     falhasCotacao: falhas,
-    porFechamento,
+    porFechamento: fechamentoEmAberto,
     series: precos.series,
     fonteHistorico: precos.fonte,
     semHistorico: precos.semHistorico,
@@ -436,7 +438,7 @@ iniciar().catch((erro) => {
   console.error(erro);
   document.getElementById('tela').innerHTML =
     `<div class="tela-conteudo"><div class="cartao"><div class="cartao-corpo">
-      <h3 style="margin-bottom:8px">O Sextante não subiu</h3>
+      <h3 style="margin-bottom:8px">O Prisma não subiu</h3>
       <p class="mudo">${erro.message}</p></div></div></div>`;
 });
 

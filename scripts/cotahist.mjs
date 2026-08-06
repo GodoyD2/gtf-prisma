@@ -22,6 +22,10 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
 const SAIDA = path.join(CACHE, 'cotahist.json');
 
+// Troca de ticker. A série do papel antigo é emendada na do novo, senão o
+// histórico do novo começa do zero no dia da mudança.
+const RENOMEACOES = { ODPV3: 'SAUD3' };
+
 // ETFs que servem de proxy pros índices. Ficam sempre no import.
 const BENCHMARKS = [
   'BOVA11', 'BOVV11', 'PIBB11', 'SMAL11', 'DIVO11', 'IVVB11',
@@ -55,6 +59,7 @@ const alvo = querTodos
       ...(tickersArg ? tickersArg.replace('--tickers=', '').split(',') : []).map((t) => t.trim().toUpperCase()).filter(Boolean),
       ...tickersDasCarteiras(),
       ...BENCHMARKS,
+      ...Object.keys(RENOMEACOES),
     ]);
 
 // ---------------------------------------------------------------------------
@@ -74,7 +79,7 @@ async function baixarAno(ano) {
   process.stdout.write(`  baixando ${ano}... `);
 
   const resposta = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) sextante-gtf/0.1', Accept: '*/*' },
+    headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) prisma-gtf/0.1', Accept: '*/*' },
     signal: AbortSignal.timeout(15 * 60 * 1000),
   });
 
@@ -175,6 +180,18 @@ async function principal() {
     if (total > 0) anosLidos.push(ano);
   }
 
+  // Emenda o histórico antes de compactar: o preço do papel antigo só entra
+  // nas datas em que o novo ainda não existia.
+  for (const [antigo, novo] of Object.entries(RENOMEACOES)) {
+    if (!series[antigo]) continue;
+    const destino = (series[novo] ||= {});
+    let emendados = 0;
+    for (const [data, preco] of Object.entries(series[antigo])) {
+      if (destino[data] === undefined) { destino[data] = preco; emendados++; }
+    }
+    if (emendados) console.log(`  ${antigo} -> ${novo}: ${emendados} pregões emendados`);
+  }
+
   // Vira lista ordenada por data, que é o formato que o app consome.
   const compactada = {};
   const EH_DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -194,7 +211,7 @@ async function principal() {
   const tamanho = (fs.statSync(SAIDA).size / 1024 / 1024).toFixed(1);
   console.log('');
   console.log(`  ${Object.keys(compactada).length} tickers gravados em cache/cotahist.json (${tamanho} MB)`);
-  console.log('  Pode recarregar o Sextante: o histórico completo já está disponível.');
+  console.log('  Pode recarregar o Prisma: o histórico completo já está disponível.');
   console.log('');
 }
 

@@ -6,7 +6,7 @@
 
 import { hoje } from './fmt.js';
 
-const CACHE_COTACOES = 'sextante.cotacoes.v1';
+const CACHE_COTACOES = 'prisma.cotacoes.v1';
 const VALIDADE_COTACAO = 10 * 60 * 1000;
 
 let estadoAmbiente = null;

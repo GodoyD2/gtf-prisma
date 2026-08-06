@@ -1,4 +1,4 @@
-// Servidor de desenvolvimento do Sextante.
+// Servidor de desenvolvimento do Prisma.
 // Serve os arquivos estáticos e expõe as mesmas rotas /api/* que existem na Vercel,
 // pra que o app rode igual local e em produção. Zero dependências.
 //
@@ -123,7 +123,7 @@ const servidor = http.createServer(async (req, res) => {
     });
     fs.createReadStream(arquivo).pipe(res);
   } catch (erro) {
-    console.error('[sextante]', erro);
+    console.error('[prisma]', erro);
     responderJson(res, 500, { erro: erro.message });
   }
 });
@@ -131,7 +131,7 @@ const servidor = http.createServer(async (req, res) => {
 servidor.listen(PORTA, () => {
   const estado = estadoDoAmbiente();
   console.log('');
-  console.log('  SEXTANTE · GTF Capital');
+  console.log('  PRISMA · GTF Capital');
   console.log(`  http://localhost:${PORTA}`);
   console.log('');
   console.log(`  brapi token .... ${estado.brapiToken ? 'configurado' : 'FALTANDO (preencha .env.local)'}`);

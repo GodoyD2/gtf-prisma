@@ -1,9 +1,9 @@
 {
-  "name": "gtf-sextante",
+  "name": "gtf-prisma",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Sextante · GTF Capital — carteiras, rentabilidade e proventos",
+  "description": "Prisma · GTF Capital — carteiras, rentabilidade e proventos",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",

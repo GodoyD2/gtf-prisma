@@ -1,6 +1,6 @@
 // Confere a reconstrução contra o histórico oficial das planilhas da GTF.
 //
-// Roda o motor do Sextante sobre as transações geradas e compara o retorno de
+// Roda o motor do Prisma sobre as transações geradas e compara o retorno de
 // cada período de rebalanceamento com o que a planilha publica. É a prova de
 // que a reconstrução é fiel, e o alarme quando algum papel tem evento
 // societário ou preço estranho.
@@ -66,7 +66,7 @@ for (const [id, oficial] of Object.entries(OFICIAL)) {
   const datas = [...new Set(transacoes.filter((t) => t.tipo === 'compra' || t.tipo === 'venda').map((t) => t.dt))].sort();
 
   console.log(`  ${oficial.nome}`);
-  console.log('  período                      oficial    sextante        dif');
+  console.log('  período                      oficial    prisma        dif');
   console.log('  ' + '-'.repeat(60));
 
   let acumuladoMeu = 1;

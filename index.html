@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sextante · GTF Capital</title>
+<title>Prisma · GTF Capital</title>
 <meta name="description" content="Carteiras, rentabilidade e proventos da GTF Capital.">
 <meta name="theme-color" content="#05070f">
 
@@ -13,22 +13,51 @@
 
 <link rel="stylesheet" href="/app/css/base.css">
 <link rel="stylesheet" href="/app/css/app.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c6bf5' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='5' r='12.5' stroke-dasharray='21.8 60' transform='rotate(40 12 5)'/%3E%3Cpath d='M12 5 2.4 13M12 5l9.6 8M12 5l3.2 12.1'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3.5 3.8 26.5H16Z' fill='%235c6bf5'/%3E%3Cpath d='M16 3.5 28.2 26.5H16Z' fill='%23272c73'/%3E%3Cg stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M22.9 16.5 32 12.6' stroke='%234ea8f5'/%3E%3Cpath d='M22.9 16.5 32 16.4' stroke='%2335d6a4'/%3E%3Cpath d='M22.9 16.5 32 20.2' stroke='%23ff6b7a'/%3E%3C/g%3E%3Cpath d='M0 13.5H10.7' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
 
 <!-- Símbolos reaproveitados na interface --------------------------------- -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <!-- O arco graduado do sextante, o braço de leitura e a estrela visada. -->
-    <symbol id="i-sextante" viewBox="0 0 24 24">
-      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="4.2" r="13" stroke-width="2" stroke-dasharray="21.8 60" transform="rotate(42 12 4.2)"/>
-        <path d="M12 4.2 2.34 12.9" stroke-width="1.25" opacity=".8"/>
-        <path d="M12 4.2l9.66 8.7" stroke-width="1.25" opacity=".8"/>
-        <path d="M12 4.2l4.87 12.05" stroke-width="1.5"/>
-        <circle cx="12" cy="4.2" r="1.45" fill="currentColor" stroke="none"/>
-        <circle cx="20.4" cy="3.4" r="1.05" fill="currentColor" stroke="none" opacity=".55"/>
+    <!-- O prisma: feixe branco entra pela face esquerda e sai decomposto.
+         As cores do espectro são as mesmas que a interface usa nos gráficos. -->
+    <symbol id="i-prisma" viewBox="0 0 32 32">
+      <defs>
+        <linearGradient id="pr-face-esq" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#7d8bff"/>
+          <stop offset="100%" stop-color="#3d47b8"/>
+        </linearGradient>
+        <linearGradient id="pr-face-dir" x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2b3080"/>
+          <stop offset="100%" stop-color="#171b4d"/>
+        </linearGradient>
+        <linearGradient id="pr-feixe" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="1"/>
+        </linearGradient>
+      </defs>
+
+      <!-- feixe de entrada -->
+      <path d="M0 13.5H10.7" stroke="url(#pr-feixe)" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+
+      <!-- corpo do prisma, duas faces para dar volume -->
+      <path d="M16 3.5 3.8 26.5H16Z" fill="url(#pr-face-esq)"/>
+      <path d="M16 3.5 28.2 26.5H16Z" fill="url(#pr-face-dir)"/>
+      <path d="M16 3.5 28.2 26.5H3.8Z" fill="none" stroke="#8f9bff" stroke-width="1.5"
+            stroke-linejoin="round" stroke-opacity=".55"/>
+      <path d="M16 3.5V26.5" stroke="#a7b1ff" stroke-width="0.9" stroke-opacity=".35"/>
+
+      <!-- refração interna -->
+      <path d="M10.7 13.5 22.9 16.5" stroke="#ffffff" stroke-width="1" stroke-opacity=".5" stroke-linecap="round"/>
+
+      <!-- espectro -->
+      <g stroke-width="1.5" stroke-linecap="round" fill="none">
+        <path d="M22.9 16.5 32 11.6" stroke="#5c6bf5"/>
+        <path d="M22.9 16.5 32 13.8" stroke="#4ea8f5"/>
+        <path d="M22.9 16.5 32 16.1" stroke="#35d6a4"/>
+        <path d="M22.9 16.5 32 18.4" stroke="#e3b341"/>
+        <path d="M22.9 16.5 32 20.7" stroke="#ff6b7a"/>
       </g>
     </symbol>
 
@@ -59,9 +88,9 @@
   <!-- ------------------------------------------------------------ lateral -->
   <aside class="lateral">
     <div class="marca">
-      <svg class="marca-simbolo"><use href="#i-sextante"/></svg>
+      <svg class="marca-simbolo"><use href="#i-prisma"/></svg>
       <div class="marca-texto">
-        <div class="marca-nome">SEXTANTE</div>
+        <div class="marca-nome">PRISMA</div>
         <div class="marca-sub">GTF Capital</div>
       </div>
     </div>

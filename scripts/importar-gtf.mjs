@@ -1,11 +1,11 @@
-// Transforma as carteiras recomendadas da GTF em transações do Sextante.
+// Transforma as carteiras recomendadas da GTF em transações do Prisma.
 //
 // As carteiras da GTF são definidas por PESO, com rebalanceamento mensal, e não
 // por compra e venda. Este script faz a ponte: em cada rebalanceamento, calcula
 // a quantidade alvo de cada papel (peso × patrimônio ÷ fechamento do dia) e
 // lança a diferença contra a posição anterior como compra ou venda.
 //
-// Com isso o Sextante calcula rentabilidade, preço médio e comparação com
+// Com isso o Prisma calcula rentabilidade, preço médio e comparação com
 // benchmark a partir do razão, sem importar nenhum número pronto.
 //
 //   python3 scripts/gtf_composicoes.py ~/Downloads   # extrai as composições
@@ -340,7 +340,7 @@ async function principal() {
 
   if (limpar) {
     fs.writeFileSync(ARQUIVO_DB, JSON.stringify(base, null, 2));
-    console.log('\n  Carteiras da GTF removidas do Sextante.\n');
+    console.log('\n  Carteiras da GTF removidas do Prisma.\n');
     return;
   }
 
@@ -348,7 +348,7 @@ async function principal() {
   const series = carregar(ARQUIVO_HIST, 'o histórico da B3').series || {};
 
   // Provento é opcional: sem ele a reconstrução roda, só fica abaixo da real.
-  // A planilha da GTF mede só preço. O Sextante mede retorno total, que inclui
+  // A planilha da GTF mede só preço. O Prisma mede retorno total, que inclui
   // o provento e é o número certo. --sem-proventos reproduz o método da
   // planilha, para conferir período a período.
   let proventos = {};
@@ -398,7 +398,7 @@ async function principal() {
       avisos.push(`${config.nome}: composição de ${data} é anterior à criação (${config.criacao}) e ficou de fora.`);
     }
 
-    // Peso negativo é posição vendida. O razão do Sextante não modela short,
+    // Peso negativo é posição vendida. O razão do Prisma não modela short,
     // então é melhor recusar do que gerar número errado em silêncio.
     for (const [data, registro] of Object.entries(competencias)) {
       const vendidos = Object.entries(registro.pesos || {}).filter(([, p]) => p < 0);
@@ -444,7 +444,7 @@ async function principal() {
     console.log('');
   }
 
-  console.log(`  ${totalTx} transações gravadas. Recarregue o Sextante.`);
+  console.log(`  ${totalTx} transações gravadas. Recarregue o Prisma.`);
   console.log('');
 }
 

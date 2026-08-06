@@ -31,7 +31,7 @@ export default {
     if (!proventos.lista.length) {
       raiz.innerHTML = `<div class="cartao">${estadoVazio({
         titulo: 'Nenhum provento lançado',
-        texto: 'Lance na mão ou use "Buscar anunciados": o Sextante consulta a brapi, cruza com a quantidade que você tinha na data com e propõe os lançamentos.',
+        texto: 'Lance na mão ou use "Buscar anunciados": o Prisma consulta a brapi, cruza com a quantidade que você tinha na data com e propõe os lançamentos.',
         acao: '<button class="btn btn-primario" data-buscar-vazio>Buscar anunciados</button>',
       })}</div>`;
       raiz.querySelector('[data-buscar-vazio]').addEventListener('click', () => buscarAnunciados(ctx));

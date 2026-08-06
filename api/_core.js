@@ -11,8 +11,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NA_VERCEL = !!process.env.VERCEL;
 
 // Na Vercel o disco é somente leitura fora do /tmp.
-const CACHE_DIR = NA_VERCEL ? path.join(os.tmpdir(), 'sextante-cache') : path.join(ROOT, 'cache');
-const DATA_DIR = NA_VERCEL ? path.join(os.tmpdir(), 'sextante-data') : path.join(ROOT, 'data');
+const CACHE_DIR = NA_VERCEL ? path.join(os.tmpdir(), 'prisma-cache') : path.join(ROOT, 'cache');
+const DATA_DIR = NA_VERCEL ? path.join(os.tmpdir(), 'prisma-data') : path.join(ROOT, 'data');
 
 for (const dir of [CACHE_DIR, DATA_DIR]) {
   try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ok */ }
@@ -117,7 +117,7 @@ export async function chamarBrapi(caminho, params, opcoes = {}) {
     if (guardado) return { status: 200, body: guardado, cache: true };
   }
 
-  const cabecalhos = { Accept: 'application/json', 'User-Agent': 'sextante-gtf/0.1' };
+  const cabecalhos = { Accept: 'application/json', 'User-Agent': 'prisma-gtf/0.1' };
   if (token) cabecalhos.Authorization = `Bearer ${token}`;
 
   let resposta;
@@ -180,7 +180,7 @@ export async function chamarBcb(serie, inicio, fim) {
   let resposta;
   try {
     resposta = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'sextante-gtf/0.1' },
+      headers: { Accept: 'application/json', 'User-Agent': 'prisma-gtf/0.1' },
       signal: AbortSignal.timeout(25000),
     });
   } catch (erro) {

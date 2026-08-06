@@ -1,4 +1,4 @@
-# SEXTANTE · GTF Capital
+# PRISMA · GTF Capital
 
 Painel de carteiras da GTF Capital: cadastro de carteiras, razão de transações,
 rentabilidade time-weighted, proventos e comparação com benchmark.

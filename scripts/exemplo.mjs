@@ -1,4 +1,4 @@
-// Cria uma carteira de exemplo pra testar o Sextante sem digitar nada.
+// Cria uma carteira de exemplo pra testar o Prisma sem digitar nada.
 //   node scripts/exemplo.mjs
 // Apaga só se você mandar:
 //   node scripts/exemplo.mjs --limpar

@@ -5,7 +5,7 @@
 
 import { hoje } from './fmt.js';
 
-const CHAVE_LOCAL = 'sextante.base.v1';
+const CHAVE_LOCAL = 'prisma.base.v1';
 
 const BASE_VAZIA = {
   versao: 1,
@@ -120,7 +120,7 @@ async function gravar() {
   } catch (erro) {
     // Nunca perder dado: se o servidor falhar, guarda no navegador do mesmo jeito.
     try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(base)); } catch { /* cheio */ }
-    console.error('[sextante] falha ao gravar:', erro);
+    console.error('[prisma] falha ao gravar:', erro);
   } finally {
     gravando = false;
   }
@@ -231,7 +231,7 @@ export function pref(chave, valor) {
 // ------------------------------------------------------------ import/export
 
 export function exportar() {
-  return JSON.stringify({ ...base, exportadoEm: new Date().toISOString(), app: 'sextante' }, null, 2);
+  return JSON.stringify({ ...base, exportadoEm: new Date().toISOString(), app: 'prisma' }, null, 2);
 }
 
 export async function importar(texto, { substituir = false } = {}) {
