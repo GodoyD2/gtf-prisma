@@ -16,3 +16,5 @@ cache/bcb_*.json
 cache/brapi_*.json
 !cache/cotahist.json
 !cache/.gitkeep
+.vercel
+.env*

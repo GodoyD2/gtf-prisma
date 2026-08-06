@@ -2,8 +2,9 @@
 
 import { graficoTempo, rosca, treemap } from '../charts.js';
 import { moeda, moedaCurta, pct, numero, quantidade, dataCurta, data as fmtData } from '../fmt.js';
+import { indicadores } from '../metrics.js';
 import { esc, icone, estadoVazio, $ } from '../ui.js';
-import { recortar, PERIODOS, periodoAtual, ir } from '../main.js';
+import { recortar, faixaPeriodo, periodoAtual, ir } from '../main.js';
 import { abrirFormularioTransacao } from './transacoes.js';
 
 const PALETA = [
@@ -12,12 +13,6 @@ const PALETA = [
 ];
 
 export function corDoAtivo(indice) { return PALETA[indice % PALETA.length]; }
-
-function faixaPeriodo(atual) {
-  return `<div class="segmento">
-    ${PERIODOS.map((p) => `<button data-acao="periodo" data-periodo="${p.id}" class="${p.id === atual ? 'ativo' : ''}">${p.rotulo}</button>`).join('')}
-  </div>`;
-}
 
 function linhaDecomposicao(rotulo, valor, cor, nota = '') {
   return `<div class="decomposicao-linha" data-cor="${cor}">
@@ -55,8 +50,13 @@ export default {
       return [];
     }
 
-    const { consolidado, indicadores: ind, proventos, taxaInterna } = ctx;
+    const { consolidado, proventos, taxaInterna } = ctx;
     const pontos = recortar(ctx.pontos, periodoAtual());
+
+    // Volatilidade, Sharpe e drawdown falam do período escolhido, igual ao gráfico.
+    const ind = pontos.length > 2
+      ? indicadores(pontos, ctx.benchmarks[ctx.benchmarkPrincipal]?.serie || { d: [], c: [] }, ctx.benchmarks.cdi?.serie || { d: [], c: [] })
+      : ctx.indicadores;
     const retornoPeriodo = pontos.length ? pontos[pontos.length - 1].acumulado : 0;
     const limpezas = [];
 

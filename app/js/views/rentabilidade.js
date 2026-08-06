@@ -1,20 +1,14 @@
 // Rentabilidade: a carteira contra os benchmarks.
 
 import { graficoTempo, dispersao, tabelaMensal } from '../charts.js';
-import { desvio, retornosMensais, retornosDaSerie } from '../metrics.js';
+import { desvio, retornosMensais, retornosDaSerie, indicadores } from '../metrics.js';
 import { pct, numero, dataCurta, data as fmtData, fracaoParaCampo } from '../fmt.js';
 import { esc, icone, estadoVazio, $, toast, delegar, abrirModal, fecharModal } from '../ui.js';
 import { listarBenchmarks, GRUPOS, rotuloBenchmark } from '../benchmarks.js';
 import * as store from '../store.js';
-import { recortar, recortarSerie, PERIODOS, invalidarContexto, recarregar } from '../main.js';
+import { recortar, recortarSerie, faixaPeriodo, invalidarContexto, recarregar } from '../main.js';
 
 const PALETA_ATIVOS = ['#5c6bf5', '#4ea8f5', '#35d6a4', '#e3b341', '#f2724b', '#c86bf5', '#e35d8f', '#48c5c5'];
-
-function faixaPeriodo(atual) {
-  return `<div class="segmento">
-    ${PERIODOS.map((p) => `<button data-acao="periodo" data-periodo="${p.id}" class="${p.id === atual ? 'ativo' : ''}">${p.rotulo}</button>`).join('')}
-  </div>`;
-}
 
 // Retorno mensal de uma série de níveis, pra coluna do benchmark no heatmap.
 function mensalDaSerie(serie) {
@@ -64,7 +58,13 @@ export default {
     const escolhidos = (ctx.carteira.benchmarks || []).filter((id) => ctx.benchmarks[id]);
 
     const retornoCarteira = pontos[pontos.length - 1].acumulado;
-    const ind = ctx.indicadores;
+
+    // Indicador tem que falar do período escolhido. Reaproveitar o cálculo da
+    // série inteira faria o painel contradizer o gráfico logo acima.
+    const principalId = escolhidos[0] || 'cdi';
+    const ind = pontos.length > 2
+      ? indicadores(pontos, ctx.benchmarks[principalId]?.serie || { d: [], c: [] }, ctx.benchmarks.cdi?.serie || { d: [], c: [] })
+      : ctx.indicadores;
 
     // A carteira tem cor própria. Se um benchmark cair na mesma cor, as duas
     // linhas ficam indistinguíveis, então o benchmark cede e pega outra.

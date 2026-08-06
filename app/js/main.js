@@ -5,8 +5,8 @@ import * as api from './api.js';
 import { consolidar, serieDiaria, proventosDetalhados } from './engine.js';
 import { indicadores, xirr, fluxosParaXirr, retornosMensais } from './metrics.js';
 import { carregarBenchmarks, limparCacheBenchmarks } from './benchmarks.js';
-import { $, marcarEstado, toast, delegar } from './ui.js';
-import { horaAgora } from './fmt.js';
+import { $, marcarEstado, toast, delegar, abrirModal, fecharModal } from './ui.js';
+import { horaAgora, dataCurta } from './fmt.js';
 
 import telaCarteiras from './views/carteiras.js';
 import telaResumo from './views/resumo.js';
@@ -26,12 +26,90 @@ const TELAS = {
 
 export const PERIODOS = [
   { id: 'completo', rotulo: 'Completo' },
+  { id: '3m', rotulo: '3M', meses: 3 },
   { id: '6m', rotulo: '6M', meses: 6 },
   { id: '1a', rotulo: '1A', meses: 12 },
   { id: '2a', rotulo: '2A', meses: 24 },
   { id: '3a', rotulo: '3A', meses: 36 },
   { id: 'ano', rotulo: 'No ano' },
+  { id: 'personalizado', rotulo: 'Escolher' },
 ];
+
+/** Faixa de botões de período. Uma só, usada por todas as telas. */
+export function faixaPeriodo(atual) {
+  const escolhido = store.pref('periodoCustom') || {};
+  return `<div class="segmento">
+    ${PERIODOS.map((p) => {
+      const ativo = p.id === atual;
+      const rotulo = p.id === 'personalizado' && ativo && escolhido.de
+        ? `${dataCurta(escolhido.de)} – ${dataCurta(escolhido.ate)}`
+        : p.rotulo;
+      return `<button data-acao="periodo" data-periodo="${p.id}" class="${ativo ? 'ativo' : ''}"
+        ${p.id === 'personalizado' ? 'title="Escolher as datas"' : ''}>${rotulo}</button>`;
+    }).join('')}
+  </div>`;
+}
+
+/** Modal de intervalo livre. Limita ao que a carteira realmente tem. */
+function abrirEscolhaDePeriodo() {
+  const ctx = cacheContexto.get(estado.carteiraId);
+  Promise.resolve(ctx).then((pronto) => {
+    const datas = pronto?.datas || [];
+    const primeira = datas[0] || '2015-01-01';
+    const ultima = datas[datas.length - 1] || new Date().toISOString().slice(0, 10);
+    const atual = store.pref('periodoCustom') || {};
+
+    const fundo = abrirModal({
+      titulo: 'Escolher período',
+      corpo: `
+        <div class="grade g-2" style="gap:12px">
+          <div class="campo"><label for="p-de">De</label>
+            <input class="entrada num" type="date" id="p-de" value="${atual.de || primeira}" min="${primeira}" max="${ultima}"></div>
+          <div class="campo"><label for="p-ate">Até</label>
+            <input class="entrada num" type="date" id="p-ate" value="${atual.ate || ultima}" min="${primeira}" max="${ultima}"></div>
+        </div>
+        <div class="ajuda mudo-2">A carteira tem histórico de ${dataCurta(primeira)} a ${dataCurta(ultima)}.</div>
+        <div class="pilulas" id="p-atalhos">
+          <span class="pilula" data-meses="1">último mês</span>
+          <span class="pilula" data-meses="3">3 meses</span>
+          <span class="pilula" data-ano="${ultima.slice(0, 4)}">${ultima.slice(0, 4)}</span>
+          <span class="pilula" data-ano="${Number(ultima.slice(0, 4)) - 1}">${Number(ultima.slice(0, 4)) - 1}</span>
+          <span class="pilula" data-tudo>tudo</span>
+        </div>`,
+      pe: `<button class="btn" data-cancelar>Cancelar</button>
+           <button class="btn btn-primario" data-aplicar>Aplicar</button>`,
+    });
+
+    const campoDe = fundo.querySelector('#p-de');
+    const campoAte = fundo.querySelector('#p-ate');
+
+    fundo.querySelector('#p-atalhos').addEventListener('click', (ev) => {
+      const alvo = ev.target.closest('[data-meses], [data-ano], [data-tudo]');
+      if (!alvo) return;
+      if (alvo.dataset.tudo !== undefined) { campoDe.value = primeira; campoAte.value = ultima; return; }
+      if (alvo.dataset.ano) {
+        const ano = alvo.dataset.ano;
+        campoDe.value = `${ano}-01-01` < primeira ? primeira : `${ano}-01-01`;
+        campoAte.value = `${ano}-12-31` > ultima ? ultima : `${ano}-12-31`;
+        return;
+      }
+      const base = new Date(`${ultima}T00:00:00Z`);
+      base.setUTCMonth(base.getUTCMonth() - Number(alvo.dataset.meses));
+      campoDe.value = base.toISOString().slice(0, 10);
+      campoAte.value = ultima;
+    });
+
+    fundo.querySelector('[data-cancelar]').addEventListener('click', fecharModal);
+    fundo.querySelector('[data-aplicar]').addEventListener('click', () => {
+      const de = campoDe.value;
+      const ate = campoAte.value;
+      if (!de || !ate || de >= ate) { toast('O início precisa ser antes do fim.', 'alerta'); return; }
+      store.pref('periodoCustom', { de, ate });
+      fecharModal();
+      definirPeriodo('personalizado');
+    });
+  });
+}
 
 const estado = {
   rota: 'carteiras',
@@ -128,6 +206,19 @@ async function montarContexto(carteiraId, { forcarCotacoes }) {
 /** Recorta a série num período e recalcula o acumulado a partir do novo início. */
 export function recortar(pontos, periodo) {
   if (!pontos.length || periodo === 'completo') return pontos;
+
+  // Intervalo livre: recorta dos dois lados.
+  if (periodo === 'personalizado') {
+    const { de, ate } = store.pref('periodoCustom') || {};
+    if (!de || !ate) return pontos;
+    const dentro = pontos.filter((p) => p.dt >= de && p.dt <= ate);
+    if (dentro.length < 2) return pontos;
+    let composto = 1;
+    return dentro.map((p, i) => {
+      if (i > 0) composto *= 1 + p.retorno;
+      return { ...p, retorno: i === 0 ? 0 : p.retorno, acumulado: composto - 1 };
+    });
+  }
 
   const ultima = pontos[pontos.length - 1].dt;
   let corte;
@@ -273,7 +364,11 @@ async function desenhar({ forcarCotacoes = false } = {}) {
 delegar(document.body, 'click', '[data-acao]', async (ev, alvo) => {
   const acao = alvo.dataset.acao;
 
-  if (acao === 'periodo') { definirPeriodo(alvo.dataset.periodo); return; }
+  if (acao === 'periodo') {
+    if (alvo.dataset.periodo === 'personalizado') { abrirEscolhaDePeriodo(); return; }
+    definirPeriodo(alvo.dataset.periodo);
+    return;
+  }
 
   if (acao === 'atualizar') {
     alvo.disabled = true;

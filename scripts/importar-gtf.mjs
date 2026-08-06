@@ -21,6 +21,7 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARQUIVO_DB = path.join(RAIZ, 'data', 'db.json');
 const ARQUIVO_COMP = path.join(RAIZ, 'dados', 'gtf-composicoes.json');
 const ARQUIVO_HIST = path.join(RAIZ, 'cache', 'cotahist.json');
+const ARQUIVO_PROV = path.join(RAIZ, 'dados', 'proventos.json');
 
 // Configuração de cada carteira. Nome, data de criação e benchmark saem das
 // planilhas GTF_Dashboard_*.xlsx (aba Configurações).
@@ -176,36 +177,77 @@ function eventosSocietarios(serie, de, ate, ticker, avisos) {
 
 // ---------------------------------------------------------------------------
 
-function gerarTransacoes(config, competencias, series, avisos) {
+function gerarTransacoes(config, competencias, series, proventos, avisos) {
   const posicao = new Map(); // ticker -> quantidade
   const transacoes = [];
   let contador = 0;
+  let caixaProventos = 0; // dividendo recebido, reinvestido no próximo rebalanceamento
 
   const datas = Object.keys(competencias).sort();
   const hoje = new Date().toISOString().slice(0, 10);
   let diaAnterior = null;
 
+  // Tudo que aconteceu com os papéis entre um rebalanceamento e o próximo,
+  // em ordem de data: evento societário muda a quantidade, provento gera caixa.
   const aplicarEventos = (ate) => {
     if (!diaAnterior) return;
+
+    const ocorrencias = [];
     for (const ticker of [...posicao.keys()]) {
       for (const evento of eventosSocietarios(series[ticker], diaAnterior, ate, ticker, avisos)) {
+        ocorrencias.push({ classe: 'evento', dt: evento.dt, ticker, ...evento });
+      }
+      for (const p of proventos[ticker] || []) {
+        // Data com é o último dia com direito: o preço cai no pregão seguinte,
+        // e é aí que o provento tem que entrar para o retorno fechar.
+        if (p.dataCom <= diaAnterior || p.dataCom > ate) continue;
+        ocorrencias.push({ classe: 'provento', dt: p.dataCom, ticker, ...p });
+      }
+    }
+    // Evento societário antes de provento no mesmo dia: o provento é por ação.
+    ocorrencias.sort((a, b) => (a.dt < b.dt ? -1 : a.dt > b.dt ? 1 : a.classe === 'evento' ? -1 : 1));
+
+    for (const o of ocorrencias) {
+      const qtd = posicao.get(o.ticker) || 0;
+      if (qtd <= 0) continue;
+
+      if (o.classe === 'evento') {
         transacoes.push({
           id: `${config.id}-${String(++contador).padStart(4, '0')}`,
           carteiraId: config.id,
-          dt: evento.dt,
-          tipo: evento.fator >= 1 ? 'desdobramento' : 'grupamento',
-          ticker,
+          dt: o.dt,
+          tipo: o.fator >= 1 ? 'desdobramento' : 'grupamento',
+          ticker: o.ticker,
           qtd: 0,
           preco: 0,
           taxas: 0,
           valor: null,
           provTipo: null,
-          fator: evento.fator,
-          obs: `evento societário detectado pelo salto de preço (razão ${evento.observado.toFixed(3)})`,
+          fator: o.fator,
+          obs: `evento societário detectado pelo salto de preço (razão ${o.observado.toFixed(3)})`,
         });
-        posicao.set(ticker, posicao.get(ticker) * evento.fator);
-        console.log(`    ${evento.dt}  evento societário: ${ticker} ${evento.fator >= 1 ? `${evento.fator}:1` : `1:${Math.round(1 / evento.fator)}`}`);
+        posicao.set(o.ticker, qtd * o.fator);
+        console.log(`    ${o.dt}  evento societário: ${o.ticker} ${o.fator >= 1 ? `${o.fator}:1` : `1:${Math.round(1 / o.fator)}`}`);
+        continue;
       }
+
+      const total = qtd * o.valor;
+      if (total < 0.01) continue;
+      caixaProventos += total;
+      transacoes.push({
+        id: `${config.id}-${String(++contador).padStart(4, '0')}`,
+        carteiraId: config.id,
+        dt: o.dt,
+        tipo: 'provento',
+        ticker: o.ticker,
+        qtd: Number(qtd.toFixed(6)),
+        preco: o.valor,
+        taxas: 0,
+        valor: null,
+        provTipo: o.tipo || 'dividendo',
+        fator: null,
+        obs: `${o.rotulo || 'provento'} · data com ${o.dataCom}${o.pagamento ? ` · pgto ${o.pagamento}` : ''}`,
+      });
     }
   };
 
@@ -218,8 +260,9 @@ function gerarTransacoes(config, competencias, series, avisos) {
     // medir o patrimônio, senão a quantidade não bate com o preço do dia.
     aplicarEventos(dia);
 
-    // Patrimônio a rebalancear: o valor de mercado da posição atual. No
-    // primeiro rebalanceamento é o capital inicial simulado.
+    // Patrimônio a rebalancear: valor de mercado da posição mais o provento
+    // recebido no período, que volta pra carteira aqui. No primeiro
+    // rebalanceamento é o capital inicial simulado.
     let valor = config.patrimonio;
     if (indice > 0) {
       valor = 0;
@@ -228,7 +271,10 @@ function gerarTransacoes(config, competencias, series, avisos) {
         if (preco) valor += qtd * preco;
         else avisos.push(`${config.nome}: sem preço de ${ticker} em ${dia}, posição ignorada no cálculo do patrimônio`);
       }
+      valor += caixaProventos;
     }
+    const proventoReinvestido = indice > 0 ? caixaProventos : 0;
+    caixaProventos = 0;
 
     const universo = new Set([...posicao.keys(), ...tickers]);
     const movimentos = [];
@@ -269,7 +315,8 @@ function gerarTransacoes(config, competencias, series, avisos) {
     }
 
     const investido = [...posicao.entries()].reduce((s, [t, q]) => s + q * (precoEm(series[t], dia) || 0), 0);
-    console.log(`    ${dia}  ${String(movimentos.length).padStart(2)} ordens  ${String(posicao.size).padStart(2)} papéis  patrimônio ${moeda(investido)}`);
+    console.log(`    ${dia}  ${String(movimentos.length).padStart(2)} ordens  ${String(posicao.size).padStart(2)} papéis  patrimônio ${moeda(investido)}`
+      + (proventoReinvestido > 0.005 ? `  (+${moeda(proventoReinvestido)} de provento)` : ''));
     diaAnterior = dia;
   }
 
@@ -299,6 +346,23 @@ async function principal() {
 
   const comp = carregar(ARQUIVO_COMP, 'o arquivo de composições').carteiras || {};
   const series = carregar(ARQUIVO_HIST, 'o histórico da B3').series || {};
+
+  // Provento é opcional: sem ele a reconstrução roda, só fica abaixo da real.
+  // A planilha da GTF mede só preço. O Sextante mede retorno total, que inclui
+  // o provento e é o número certo. --sem-proventos reproduz o método da
+  // planilha, para conferir período a período.
+  let proventos = {};
+  const semProventos = process.argv.includes('--sem-proventos');
+  try {
+    if (semProventos) throw new Error('desligado por --sem-proventos');
+    proventos = JSON.parse(fs.readFileSync(ARQUIVO_PROV, 'utf8')).papeis || {};
+  } catch {
+    if (semProventos) { console.log('  Modo --sem-proventos: só variação de preço, como a planilha.'); console.log(''); } else {
+    console.log('  Sem dados/proventos.json: a rentabilidade vai sair sem dividendo.');
+    console.log('  Rode python3 scripts/proventos.py antes.');
+    console.log('');
+    }
+  }
 
   const avisosIniciais = [];
   const usados = new Set();
@@ -354,7 +418,7 @@ async function principal() {
         + 'O histórico anterior fica de fora até chegarem os PDFs desses meses.');
     }
 
-    const transacoes = gerarTransacoes(config, competencias, series, avisos);
+    const transacoes = gerarTransacoes(config, competencias, series, proventos, avisos);
     totalTx += transacoes.length;
 
     base.carteiras.push({

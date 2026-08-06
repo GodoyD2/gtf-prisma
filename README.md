@@ -181,20 +181,37 @@ existe compra e venda registrada em lugar nenhum. Para o Sextante calcular a
 rentabilidade a partir do razão, as transações são reconstruídas:
 
 ```bash
-python3 scripts/gtf_composicoes.py ~/Downloads   # lê os PDFs mensais e os xlsx
-node scripts/cotahist.mjs 2025 2026              # garante os preços da B3
-node scripts/importar-gtf.mjs                    # composição -> transações
-node scripts/importar-gtf.mjs --limpar           # desfaz
+python3 scripts/gtf_composicoes.py ~/Downloads/BDRs ~/Downloads/Dividendos ~/Downloads/Agressiva
+node scripts/cotahist.mjs 2025 2026 --tickers=...   # preços da B3
+python3 scripts/proventos.py                        # dividendos e JCP
+node scripts/importar-gtf.mjs                       # composição -> transações
+node scripts/conferir-gtf.mjs                       # confere com o publicado
+node scripts/importar-gtf.mjs --limpar              # desfaz
 ```
+
+Os PDFs mensais podem chegar aos poucos: cada rodada soma ao que já está em
+`dados/gtf-composicoes.json`. Nome de arquivo varia bastante ("GTF Capital",
+"The Link Investimentos", data `05.01.26`) e o parser aguenta; quando não há
+data no nome, ele lê a data do rebalanceamento de dentro do PDF.
 
 Em cada rebalanceamento o importador calcula a quantidade alvo de cada papel
 (`peso × patrimônio ÷ fechamento do dia`) e lança a diferença contra a posição
 anterior como compra ou venda. Nada de número pronto: o Sextante calcula tudo.
 
-**Conferido contra o histórico oficial das planilhas**, o método bate na segunda
-casa: Dividendos Jun/26 +2,90% (oficial +2,90%), Jul/26 +2,12% (+2,12%);
-Agressiva +4,87% e -3,06% (+4,86% e -3,05%); BDR's +2,16% e -8,12% (+2,17% e
--8,12%).
+**Conferido contra o histórico oficial das planilhas** (`conferir-gtf.mjs`). Nos
+BDR's o acumulado fecha em +26,12% contra +25,85% publicado, com 14 dos 16
+períodos dentro de 0,2pp.
+
+Uma diferença é de método, não de erro: **a planilha da GTF mede só variação de
+preço; o Sextante mede retorno total, com dividendo e JCP**. Isso está provado:
+rodando `importar-gtf.mjs --sem-proventos`, cinco períodos da Dividendos batem
+casa a casa com o publicado (Jun/26 +2,90% contra +2,90%, Jul/26 +2,12% contra
++2,12%), inclusive períodos em que houve provento. Com provento a carteira de
+Dividendos acumula 23,54% no lugar dos 20,62% publicados, e o número certo é o
+maior: o dinheiro entrou de verdade.
+
+O que sobra de divergência em alguns períodos isolados vem de alteração de
+composição feita fora do rebalanceamento mensal, que o PDF do mês não mostra.
 
 Três coisas que o importador resolve sozinho e que quebrariam a conta:
 
