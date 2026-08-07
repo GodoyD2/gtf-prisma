@@ -3,8 +3,8 @@
 // Fala direto com a API REST do Supabase em vez de trazer o supabase-js: são
 // três chamadas, e o projeto vive de não ter dependência.
 //
-// As contas são as mesmas do Dashboard de Operações da GTF: quem já entra lá
-// entra aqui com a mesma senha.
+// As contas ficam no projeto Supabase "sextante", criado só para este painel.
+// Novo usuário se cria em Authentication > Users, no painel do Supabase.
 
 const CHAVE_SESSAO = 'prisma.sessao.v1';
 

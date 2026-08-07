@@ -413,7 +413,7 @@ function telaDeLogin() {
           <div class="marca-sub">GTF Capital</div>
         </div>
       </div>
-      <p class="porta-texto">Entre com a mesma conta do Dashboard de Operações.</p>
+      <p class="porta-texto">Acesso restrito à equipe da GTF Capital.</p>
       <div class="campo">
         <label for="l-email">Email</label>
         <input class="entrada" id="l-email" type="email" autocomplete="username" required>
