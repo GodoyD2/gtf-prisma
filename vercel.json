@@ -1,5 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+
+  "//": "framework null é obrigatório: a Vercel detectou este projeto como 'node' e passou a empacotar tudo numa função única, sem servir os arquivos de app/. Sem build, o site é estático na raiz e api/ vira Functions.",
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": null,
+
   "functions": {
     "api/*.js": { "memory": 1024, "maxDuration": 30 }
   }
