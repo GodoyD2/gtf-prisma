@@ -62,6 +62,8 @@ const CENTAVO = 0.01;
 // histórico deles. Como esses papéis são só acúmulo de taxa, a série é
 // reconstruída a partir do indicador do Banco Central. O erro contra o ETF real
 // é de alguns pontos-base, e sem isso o peso deles sumiria da carteira.
+const CODIGO_BCB = { selic: 11, cdi: 12 };
+
 const SINTETICOS = {
   LFTS11: { serie: 'selic', nome: 'Selic', ancora: 100 },
   IRFM11: { serie: 'selic', nome: 'IRF-M (aprox. Selic)', ancora: 100 },
@@ -75,27 +77,47 @@ async function seriesSinteticas(tickers, de, avisos) {
   for (const ticker of pedidos) {
     const meta = SINTETICOS[ticker];
     try {
-      const url = `http://localhost:5173/api/bcb?serie=${meta.serie}&inicio=${de}&fim=${new Date().toISOString().slice(0, 10)}`;
-      const resposta = await fetch(url, { signal: AbortSignal.timeout(20000) });
-      if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
-      const corpo = await resposta.json();
-      const pontos = corpo?.pontos || [];
-      if (!pontos.length) throw new Error('sem pontos');
+      // Direto no Banco Central. Passar pelo servidor local faria o importador
+      // depender de `npm run dev` estar rodando, e a falha era silenciosa: o
+      // papel sumia da carteira com o peso dele e a série inteira ficava errada.
+      const ate = new Date().toISOString().slice(0, 10);
+      const brDe = `${de.slice(8)}/${de.slice(5, 7)}/${de.slice(0, 4)}`;
+      const brAte = `${ate.slice(8)}/${ate.slice(5, 7)}/${ate.slice(0, 4)}`;
+      const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${CODIGO_BCB[meta.serie]}/dados`
+        + `?formato=json&dataInicial=${brDe}&dataFinal=${brAte}`;
+
+      const resposta = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'prisma-gtf/0.1' },
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!resposta.ok) throw new Error(`Banco Central HTTP ${resposta.status}`);
+      const pontos = await resposta.json();
+      if (!Array.isArray(pontos) || !pontos.length) throw new Error('Banco Central não devolveu pontos');
 
       const d = [];
       const c = [];
       let nivel = meta.ancora;
       for (const ponto of pontos) {
-        nivel *= 1 + ponto.valor / 100; // taxa diária em %
-        d.push(ponto.data);
+        const casa = String(ponto.data).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        const taxa = Number(String(ponto.valor).replace(',', '.'));
+        if (!casa || !Number.isFinite(taxa)) continue;
+        nivel *= 1 + taxa / 100; // taxa diária em %
+        d.push(`${casa[3]}-${casa[2]}-${casa[1]}`);
         c.push(Number(nivel.toFixed(6)));
       }
+      if (d.length < 30) throw new Error(`só ${d.length} pontos, série curta demais`);
       saida[ticker] = { d, c };
       avisos.push(`${ticker}: série reconstruída a partir da ${meta.nome} do Banco Central (${d.length} pregões). `
         + 'ETF de renda fixa não existe na série de ações da B3.');
     } catch (erro) {
-      avisos.push(`${ticker}: não deu para reconstruir a série (${erro.message}). `
-        + 'O servidor precisa estar rodando: npm run dev.');
+      // Sem série sintética o papel sumiria da carteira levando o peso dele
+      // junto. Isso já produziu uma carteira 60 pontos abaixo do real, em
+      // silêncio. Melhor parar aqui do que gravar número errado.
+      console.error('');
+      console.error(`  PAROU: não deu para reconstruir a série de ${ticker} (${erro.message}).`);
+      console.error('  Esse papel tem peso nas carteiras e sem ele a rentabilidade sai errada.');
+      console.error('');
+      process.exit(1);
     }
   }
   return saida;
@@ -283,7 +305,16 @@ function gerarTransacoes(config, competencias, series, proventos, avisos) {
     for (const ticker of universo) {
       const preco = precoEm(series[ticker], dia);
       if (!preco) {
-        if (pesos[ticker]) avisos.push(`${config.nome}: ${ticker} sem cotação em ${dia}, ficou de fora de ${competencia}`);
+        // Papel do alvo sem preço significa peso evaporando: a carteira passa a
+        // render menos do que rendeu, e nada denuncia. Só passa batido se for
+        // resíduo de posição já zerada.
+        if (pesos[ticker]) {
+          console.error('');
+          console.error(`  PAROU: ${config.nome} tem ${ticker} com ${(pesos[ticker] * 100).toFixed(1)}% em ${competencia},`);
+          console.error(`  mas não há preço em ${dia}. Rode o cotahist incluindo esse ticker.`);
+          console.error('');
+          process.exit(1);
+        }
         continue;
       }
       const atual = posicao.get(ticker) || 0;
