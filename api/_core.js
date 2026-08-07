@@ -218,10 +218,17 @@ function paraIso(valor) {
 // Histórico local vindo do COTAHIST (scripts/cotahist.mjs)
 // ---------------------------------------------------------------------------
 
+// O cotahist.json vai versionado e é servido do bundle. O CACHE_DIR (/tmp na
+// Vercel) só serve para o que o servidor escreve em runtime.
+function caminhoCotahist() {
+  const noRepo = path.join(ROOT, 'cache', 'cotahist.json');
+  if (fs.existsSync(noRepo)) return noRepo;
+  return path.join(CACHE_DIR, 'cotahist.json');
+}
+
 export function lerHistoricoLocal(tickers) {
-  const arquivo = path.join(CACHE_DIR, 'cotahist.json');
   let base = {};
-  try { base = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { return { series: {}, disponivel: false }; }
+  try { base = JSON.parse(fs.readFileSync(caminhoCotahist(), 'utf8')); } catch { return { series: {}, disponivel: false }; }
 
   const pedidos = (tickers || '').split(',').map((t) => t.trim().toUpperCase()).filter(Boolean);
   const series = {};
@@ -304,12 +311,15 @@ export async function gravarBase(payload) {
 }
 
 export function estadoDoAmbiente() {
+  // Na Vercel só é "leitura" se a base realmente veio no bundle. Sem ela o app
+  // cai no navegador, e dizer outra coisa na tela seria mentira.
+  const baseNoBundle = NA_VERCEL && fs.existsSync(path.join(ROOT, 'data', 'db.json'));
   return {
     brapiToken: !!process.env.BRAPI_TOKEN,
     supabase: supabaseConfigurado(),
-    persistencia: supabaseConfigurado() ? 'supabase' : NA_VERCEL ? 'leitura' : 'arquivo',
+    persistencia: supabaseConfigurado() ? 'supabase' : NA_VERCEL ? (baseNoBundle ? 'leitura' : 'navegador') : 'arquivo',
     vercel: NA_VERCEL,
-    cotahist: fs.existsSync(path.join(CACHE_DIR, 'cotahist.json')),
+    cotahist: fs.existsSync(caminhoCotahist()),
   };
 }
 
