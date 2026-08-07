@@ -4,8 +4,8 @@
     {
       "id": "gtf-dividendos",
       "nome": "Dividendos",
+      "descricao": "Carteira recomendada GTF · retorno total, com proventos · desde 02/06/2025",
       "cor": "#35d6a4",
-      "descricao": "Carteira recomendada GTF · rebalanceamento mensal · início da série 2025-06-02",
       "benchmarks": [
         "idiv",
         "ibov",
@@ -18,8 +18,8 @@
     {
       "id": "gtf-agressiva",
       "nome": "Agressiva",
+      "descricao": "Carteira recomendada GTF · retorno total, com proventos · desde 21/07/2025",
       "cor": "#f2724b",
-      "descricao": "Carteira recomendada GTF · rebalanceamento variável · início da série 2025-07-21",
       "benchmarks": [
         "ibov",
         "smll",
@@ -32,10 +32,13 @@
     {
       "id": "gtf-bdrs",
       "nome": "BDR's",
+      "descricao": "Carteira recomendada GTF · retorno total, com proventos · desde 01/04/2025",
       "cor": "#4ea8f5",
-      "descricao": "Carteira recomendada GTF · rebalanceamento mensal · início da série 2025-04-01",
       "benchmarks": [
-        "sp500"
+        "sp500",
+        "nasdaq",
+        "dolar",
+        "cdi"
       ],
       "criadaEm": "2025-04-01",
       "ordem": 2

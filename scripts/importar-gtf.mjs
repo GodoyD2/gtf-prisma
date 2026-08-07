@@ -29,7 +29,7 @@ const CARTEIRAS = {
   dividendos: {
     id: 'gtf-dividendos',
     nome: 'Dividendos',
-    descricao: 'Carteira recomendada GTF · rebalanceamento mensal',
+    descricao: 'Carteira recomendada GTF · retorno total, com proventos',
     cor: '#35d6a4',
     criacao: '2025-06-02',
     benchmarks: ['idiv', 'ibov', 'cdi', 'ipca'],
@@ -38,7 +38,7 @@ const CARTEIRAS = {
   agressiva: {
     id: 'gtf-agressiva',
     nome: 'Agressiva',
-    descricao: 'Carteira recomendada GTF · rebalanceamento variável',
+    descricao: 'Carteira recomendada GTF · retorno total, com proventos',
     cor: '#f2724b',
     criacao: '2025-07-21',
     benchmarks: ['ibov', 'smll', 'cdi', 'ipca'],
@@ -47,7 +47,7 @@ const CARTEIRAS = {
   bdrs: {
     id: 'gtf-bdrs',
     nome: "BDR's",
-    descricao: 'Carteira recomendada GTF · rebalanceamento mensal',
+    descricao: 'Carteira recomendada GTF · retorno total, com proventos',
     cor: '#4ea8f5',
     criacao: '2025-04-01',
     benchmarks: ['sp500', 'nasdaq', 'dolar', 'cdi'],
@@ -424,7 +424,7 @@ async function principal() {
     base.carteiras.push({
       id: config.id,
       nome: config.nome,
-      descricao: `${config.descricao} · início da série ${datas[0]}`,
+      descricao: `${config.descricao} · desde ${datas[0].slice(8)}/${datas[0].slice(5,7)}/${datas[0].slice(0,4)}`,
       cor: config.cor,
       benchmarks: config.benchmarks,
       criadaEm: config.criacao,

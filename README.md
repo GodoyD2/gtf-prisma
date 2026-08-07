@@ -199,38 +199,39 @@ Em cada rebalanceamento o importador calcula a quantidade alvo de cada papel
 (`peso × patrimônio ÷ fechamento do dia`) e lança a diferença contra a posição
 anterior como compra ou venda. Nada de número pronto: o Prisma calcula tudo.
 
-**Conferido contra o histórico oficial das planilhas** (`conferir-gtf.mjs`). Nos
-BDR's o acumulado fecha em +26,12% contra +25,85% publicado, com 14 dos 16
-períodos dentro de 0,2pp.
+**Conferido contra o histórico oficial das planilhas** (`node scripts/conferir-gtf.mjs`).
+A conferência foi feita em três camadas, em 07/08/2026:
 
-Uma diferença é de método, não de erro: **a planilha da GTF mede só variação de
-preço; o Prisma mede retorno total, com dividendo e JCP**. Isso está provado:
-rodando `importar-gtf.mjs --sem-proventos`, cinco períodos da Dividendos batem
-casa a casa com o publicado (Jun/26 +2,90% contra +2,90%, Jul/26 +2,12% contra
-+2,12%), inclusive períodos em que houve provento. Com provento a carteira de
-Dividendos acumula 23,54% no lugar dos 20,62% publicados, e o número certo é o
-maior: o dinheiro entrou de verdade.
+1. **Preço.** A aba Composição das planilhas traz o preço base de cada papel no
+   rebalanceamento. Os **45 preços batem ao centavo** com o fechamento da B3 que
+   o Prisma usa. A fonte de preço está descartada como causa de divergência.
+2. **Composição.** A extração dos PDFs foi conferida linha a linha contra o
+   documento de origem. Confere.
+3. **Método.** A planilha mede **só variação de preço**. Está provado: em
+   nov/2025 a Dividendos recebeu R$ 2.533 de provento (2,3% da carteira) e ainda
+   assim o cálculo sem provento reproduz o número publicado com **0,00pp** de
+   diferença. Rodando `importar-gtf.mjs --sem-proventos`, 6 dos 14 períodos da
+   Dividendos e 7 dos 14 da Agressiva batem em 0,00pp.
 
-O que sobra de divergência em alguns períodos isolados vem de alteração de
-composição feita fora do rebalanceamento mensal, que o PDF do mês não mostra.
+O Prisma mede **retorno total**, que inclui dividendo e JCP, e por isso lê acima
+do publicado. É o número certo: o dinheiro entrou.
 
-Três coisas que o importador resolve sozinho e que quebrariam a conta:
+### O que ainda não fecha, e por quê
 
-- **Evento societário.** O COTAHIST dá preço bruto, sem ajuste. O C2RW34 fez 4:1
-  em 02/07/2026 e sem tratar isso os BDR's "perdiam" 4 pontos que não perderam.
-  Salto acima de 25% num pregão com razão redonda (2:1, 4:1, 1:10) vira
-  transação de desdobramento. Razão que não é redonda fica como movimento de
-  mercado e sai avisada no log, para conferência.
-- **ETF de renda fixa.** LFTS11 e afins não existem na série de ações da B3 e a
-  brapi quase não tem histórico deles. Como são só acúmulo de taxa, a série é
-  reconstruída a partir da Selic do Banco Central. Sem isso o peso deles sumiria
-  e a carteira começaria descapitalizada.
-- **Ticker quebrado no PDF.** A fonte do PDF injeta espaço de kerning no meio do
-  código (`LIL Y34`) e do percentual (`7 ,5%`). O parser remonta.
+As planilhas têm **5 períodos em que discordam de si mesmas**: a coluna de
+retorno do período não fecha com a variação da coluna de acumulado. A
+conferência aponta cada um. Um exemplo: na Dividendos, abr/2026 aparece como
+-5,41% na coluna mensal, mas o acumulado salta de 31,10% para 23,54%, o que
+implica -5,77%. O Prisma calcula -5,72%, ou seja, concorda com o acumulado.
 
-Para cobrir desde a criação de cada carteira é preciso um PDF por
-rebalanceamento. Cada rodada do `gtf_composicoes.py` soma ao que já existe em
-`dados/gtf-composicoes.json`, então dá para ir completando aos poucos.
+A planilha dos **BDR's é a única internamente coerente**, e é justamente a que o
+Prisma reproduz melhor: +26,12% contra +25,85%, com 13 dos 16 períodos dentro de
+0,1pp.
+
+Nos demais períodos divergentes a causa mais provável é alteração de composição
+feita fora do rebalanceamento, que o PDF do mês não registra. Foi descartado que
+seja fronteira de data: nenhuma data final alternativa reproduz os números de
+forma consistente.
 
 ## Importar transações
 

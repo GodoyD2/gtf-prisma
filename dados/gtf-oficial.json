@@ -1,0 +1,281 @@
+{
+ "fonte": "GTF_Dashboard_*.xlsx",
+ "carteiras": {
+  "gtf-bdrs": [
+   {
+    "rotulo": "Abr/25",
+    "mensal": 0.36,
+    "acum": 0.36,
+    "implicito": 0.36
+   },
+   {
+    "rotulo": "Mai/25",
+    "mensal": 8.59,
+    "acum": 8.99,
+    "implicito": 8.599
+   },
+   {
+    "rotulo": "Jun/25",
+    "mensal": 0.86,
+    "acum": 9.93,
+    "implicito": 0.8625
+   },
+   {
+    "rotulo": "Jul/25",
+    "mensal": -1.85,
+    "acum": 7.9,
+    "implicito": -1.8466
+   },
+   {
+    "rotulo": "Ago/25",
+    "mensal": 4.19,
+    "acum": 12.42,
+    "implicito": 4.1891
+   },
+   {
+    "rotulo": "Set/25",
+    "mensal": 3.35,
+    "acum": 16.19,
+    "implicito": 3.3535
+   },
+   {
+    "rotulo": "Out/25",
+    "mensal": 2.39,
+    "acum": 18.96,
+    "implicito": 2.384
+   },
+   {
+    "rotulo": "Nov/25",
+    "mensal": -4.55,
+    "acum": 13.56,
+    "implicito": -4.5393
+   },
+   {
+    "rotulo": "Dez/25",
+    "mensal": 1.03,
+    "acum": 14.72,
+    "implicito": 1.0215
+   },
+   {
+    "rotulo": "Jan/26",
+    "mensal": 1.03,
+    "acum": 15.91,
+    "implicito": 1.0373
+   },
+   {
+    "rotulo": "Fev/26",
+    "mensal": -5.94,
+    "acum": 9.03,
+    "implicito": -5.9356
+   },
+   {
+    "rotulo": "Mar/26",
+    "mensal": -4.58,
+    "acum": 4.04,
+    "implicito": -4.5767
+   },
+   {
+    "rotulo": "Abr/26",
+    "mensal": 10.04,
+    "acum": 14.48,
+    "implicito": 10.0346
+   },
+   {
+    "rotulo": "Mai/26",
+    "mensal": 17.13,
+    "acum": 34.09,
+    "implicito": 17.1296
+   },
+   {
+    "rotulo": "Jun/26",
+    "mensal": 2.17,
+    "acum": 37.01,
+    "implicito": 2.1776
+   },
+   {
+    "rotulo": "Jul/26",
+    "mensal": -8.12,
+    "acum": 25.88,
+    "implicito": -8.1235
+   },
+   {
+    "rotulo": "EM CURSO → 06/08/yy",
+    "mensal": 2.6041,
+    "acum": 29.1581,
+    "implicito": 2.6041
+   }
+  ],
+  "gtf-dividendos": [
+   {
+    "rotulo": "Jun/25",
+    "mensal": 2.87,
+    "acum": 2.87,
+    "implicito": 2.87
+   },
+   {
+    "rotulo": "Jul/25",
+    "mensal": -2.63,
+    "acum": 0.16,
+    "implicito": -2.6344
+   },
+   {
+    "rotulo": "Ago/25",
+    "mensal": 6.87,
+    "acum": 7.04,
+    "implicito": 6.869
+   },
+   {
+    "rotulo": "Set/25",
+    "mensal": 4.22,
+    "acum": 11.56,
+    "implicito": 4.2227
+   },
+   {
+    "rotulo": "Out/25",
+    "mensal": 0.55,
+    "acum": 12.18,
+    "implicito": 0.5558
+   },
+   {
+    "rotulo": "Nov/25",
+    "mensal": 5.13,
+    "acum": 17.94,
+    "implicito": 5.1346
+   },
+   {
+    "rotulo": "Dez/25",
+    "mensal": 1.47,
+    "acum": 19.67,
+    "implicito": 1.4668
+   },
+   {
+    "rotulo": "Jan/26",
+    "mensal": 8.33,
+    "acum": 29.64,
+    "implicito": 8.3312
+   },
+   {
+    "rotulo": "Fev/26",
+    "mensal": 3.89,
+    "acum": 34.69,
+    "implicito": 3.8954
+   },
+   {
+    "rotulo": "Mar/26",
+    "mensal": -2.67,
+    "acum": 31.1,
+    "implicito": -2.6654
+   },
+   {
+    "rotulo": "Abr/26",
+    "mensal": -5.41,
+    "acum": 23.54,
+    "implicito": -5.7666
+   },
+   {
+    "rotulo": "Mai/26",
+    "mensal": -7.42,
+    "acum": 14.37,
+    "implicito": -7.4227
+   },
+   {
+    "rotulo": "Jun/26",
+    "mensal": 2.9,
+    "acum": 17.69,
+    "implicito": 2.9029
+   },
+   {
+    "rotulo": "Jul/26",
+    "mensal": 2.12,
+    "acum": 20.19,
+    "implicito": 2.1242
+   }
+  ],
+  "gtf-agressiva": [
+   {
+    "rotulo": "21/07 - 04/08",
+    "mensal": -0.04,
+    "acum": -0.04,
+    "implicito": -0.04
+   },
+   {
+    "rotulo": "04/08 - 02/09",
+    "mensal": 12.86,
+    "acum": 12.46,
+    "implicito": 12.505
+   },
+   {
+    "rotulo": "02/09 - 22/09",
+    "mensal": 5.8,
+    "acum": 19.17,
+    "implicito": 5.9666
+   },
+   {
+    "rotulo": "22/09 - 07/10",
+    "mensal": -5.82,
+    "acum": 12.54,
+    "implicito": -5.5635
+   },
+   {
+    "rotulo": "07/10 - 03/11",
+    "mensal": 1.51,
+    "acum": 14.25,
+    "implicito": 1.5195
+   },
+   {
+    "rotulo": "03/11 - 01/12",
+    "mensal": 6.46,
+    "acum": 21.62,
+    "implicito": 6.4508
+   },
+   {
+    "rotulo": "01/12 - 05/01",
+    "mensal": -0.17,
+    "acum": 21.41,
+    "implicito": -0.1727
+   },
+   {
+    "rotulo": "05/01 - 02/02",
+    "mensal": 12.25,
+    "acum": 36.28,
+    "implicito": 12.2478
+   },
+   {
+    "rotulo": "02/02 - 02/03",
+    "mensal": 1.06,
+    "acum": 37.72,
+    "implicito": 1.0566
+   },
+   {
+    "rotulo": "02/03 - 01/04",
+    "mensal": -1.09,
+    "acum": 36.22,
+    "implicito": -1.0892
+   },
+   {
+    "rotulo": "01/04 - 04/05",
+    "mensal": -6.75,
+    "acum": 27.02,
+    "implicito": -6.7538
+   },
+   {
+    "rotulo": "04/05 - 01/06",
+    "mensal": -6.18,
+    "acum": 18.69,
+    "implicito": -6.558
+   },
+   {
+    "rotulo": "01/06 - 01/07",
+    "mensal": 4.86,
+    "acum": 24.46,
+    "implicito": 4.8614
+   },
+   {
+    "rotulo": "01/07 - 03/08",
+    "mensal": -3.05,
+    "acum": 20.66,
+    "implicito": -3.0532
+   }
+  ]
+ }
+}
