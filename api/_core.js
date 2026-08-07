@@ -384,7 +384,9 @@ export function estadoDoAmbiente() {
   return {
     brapiToken: !!process.env.BRAPI_TOKEN,
     supabase: supabaseConfigurado(),
-    persistencia: supabaseConfigurado() ? 'supabase' : NA_VERCEL ? (baseNoBundle ? 'leitura' : 'navegador') : 'arquivo',
+    persistencia: supabaseConfigurado() ? 'supabase'
+      : NA_VERCEL ? (baseNoBundle && autenticacaoConfigurada() ? 'leitura' : 'navegador')
+      : 'arquivo',
     vercel: NA_VERCEL,
     cotahist: fs.existsSync(caminhoCotahist()),
     login: autenticacaoConfigurada(),
