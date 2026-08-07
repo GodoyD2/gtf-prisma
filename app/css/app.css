@@ -844,3 +844,69 @@ select.entrada {
 .sugestao:hover, .sugestao.marcada { background: var(--superficie-3); }
 .sugestao b { font-family: var(--mono); font-weight: 500; }
 .sugestao small { color: var(--txt-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ------------------------------------------------------------------- login */
+
+.porta {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(92, 107, 245, 0.16), transparent 70%),
+    var(--fundo);
+}
+
+.porta-cartao {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--r-g);
+  box-shadow: var(--sombra-alta);
+}
+
+.porta-marca { display: flex; align-items: center; gap: 12px; }
+.porta-marca > svg {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 12px rgba(92, 107, 245, 0.45));
+}
+.porta-marca .marca-nome { font-size: 17px; font-weight: 600; letter-spacing: 0.24em; text-indent: 0.24em; }
+.porta-marca .marca-sub {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  color: var(--txt-3);
+  text-transform: uppercase;
+}
+
+.porta-texto { font-size: 12.5px; color: var(--txt-2); line-height: 1.6; margin-top: -4px; }
+
+.porta-erro {
+  padding: 9px 12px;
+  border-radius: var(--r-p);
+  border: 1px solid rgba(255, 107, 122, 0.32);
+  background: var(--baixa-fraca);
+  color: var(--baixa);
+  font-size: 12.5px;
+}
+
+.porta-cartao .btn { height: 38px; margin-top: 2px; }
+
+.lateral-rodape .sair {
+  text-align: left;
+  width: 100%;
+  padding: 0;
+  transition: color var(--transicao);
+}
+.lateral-rodape .sair:hover { color: var(--txt); }

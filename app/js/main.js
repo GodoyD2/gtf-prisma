@@ -7,6 +7,7 @@ import { indicadores, xirr, fluxosParaXirr, retornosMensais } from './metrics.js
 import { carregarBenchmarks, limparCacheBenchmarks } from './benchmarks.js';
 import { $, marcarEstado, toast, delegar, abrirModal, fecharModal } from './ui.js';
 import { horaAgora, dataCurta } from './fmt.js';
+import * as auth from './auth.js';
 
 import telaCarteiras from './views/carteiras.js';
 import telaResumo from './views/resumo.js';
@@ -395,16 +396,77 @@ delegar(document.body, 'click', '[data-acao]', async (ev, alvo) => {
 });
 
 // ---------------------------------------------------------------------------
+// Login
+// ---------------------------------------------------------------------------
+
+function telaDeLogin() {
+  document.querySelector('.app').classList.add('esconde');
+
+  const porta = document.createElement('div');
+  porta.className = 'porta';
+  porta.innerHTML = `
+    <form class="porta-cartao" id="form-login">
+      <div class="porta-marca">
+        <svg><use href="#i-prisma"/></svg>
+        <div>
+          <div class="marca-nome">PRISMA</div>
+          <div class="marca-sub">GTF Capital</div>
+        </div>
+      </div>
+      <p class="porta-texto">Entre com a mesma conta do Dashboard de Operações.</p>
+      <div class="campo">
+        <label for="l-email">Email</label>
+        <input class="entrada" id="l-email" type="email" autocomplete="username" required>
+      </div>
+      <div class="campo">
+        <label for="l-senha">Senha</label>
+        <input class="entrada" id="l-senha" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="porta-erro esconde" id="l-erro"></div>
+      <button class="btn btn-primario" type="submit" id="l-enviar">Entrar</button>
+    </form>`;
+  document.body.appendChild(porta);
+
+  const form = porta.querySelector('#form-login');
+  const erro = porta.querySelector('#l-erro');
+  const botao = porta.querySelector('#l-enviar');
+  porta.querySelector('#l-email').focus();
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    erro.classList.add('esconde');
+    botao.disabled = true;
+    botao.textContent = 'Entrando...';
+    try {
+      await auth.entrar(form.querySelector('#l-email').value, form.querySelector('#l-senha').value);
+      location.reload();
+    } catch (falha) {
+      erro.textContent = /invalid|credential/i.test(falha.message)
+        ? 'Email ou senha não conferem.'
+        : falha.message;
+      erro.classList.remove('esconde');
+      botao.disabled = false;
+      botao.textContent = 'Entrar';
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Início
 // ---------------------------------------------------------------------------
 
 async function iniciar() {
+  const ambiente = await api.ambiente();
+
+  if (auth.configurar(ambiente) && !(await auth.temSessaoValida())) {
+    telaDeLogin();
+    return;
+  }
+
   await store.carregar();
 
   document.documentElement.dataset.tema = store.pref('tema') || 'escuro';
   estado.periodo = store.pref('periodo') || 'completo';
-
-  const ambiente = await api.ambiente();
   const rotuloBase = {
     arquivo: ['ok', 'base em arquivo'],
     supabase: ['ok', 'base no supabase'],
@@ -418,6 +480,17 @@ async function iniciar() {
   }
 
   if (!ambiente.brapiToken) marcarEstado('estado-cotacao', 'erro', 'sem token brapi');
+
+  const quem = auth.usuario();
+  if (quem?.email) {
+    const rodape = document.querySelector('.lateral-rodape');
+    const linha = document.createElement('button');
+    linha.className = 'estado-fonte sair';
+    linha.title = 'Sair';
+    linha.innerHTML = `<span class="ponto ok"></span><span class="corta">${quem.email}</span>`;
+    linha.addEventListener('click', async () => { await auth.sair(); location.reload(); });
+    rodape.appendChild(linha);
+  }
 
   if (!location.hash) {
     const guardada = store.pref('carteiraAtual');

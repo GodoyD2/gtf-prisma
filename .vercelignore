@@ -1,12 +1,10 @@
 # O que NÃO sobe pro deploy.
 #
-# ATENÇÃO: a Deployment Protection da Vercel cobre a URL do deployment, mas o
-# domínio de produção (projeto.vercel.app) continua PÚBLICO. Enquanto a proteção
-# de produção não estiver ligada no painel, nada de dado de carteira sobe.
-# Verificado em 06/08/2026: gtf-prisma.vercel.app respondia 200 sem login.
+# O domínio de produção da Vercel é público, mas /api/data exige login do
+# Supabase e o servidor confere o token. A base pode subir: ninguém lê sem
+# conta. O material cru de pesquisa continua fora, que não tem por que subir.
 
 dados/
-data/
 scripts/
 cache/*.ZIP
 cache/*.zip

@@ -240,6 +240,52 @@ export function lerHistoricoLocal(tickers) {
 }
 
 // ---------------------------------------------------------------------------
+// Autenticação (Supabase Auth)
+//
+// O domínio de produção da Vercel é público. Em vez de esconder os dados, o
+// endpoint que serve a base exige um token válido e o servidor confere com o
+// Supabase. As contas são as mesmas do Dashboard de Operações da GTF.
+// ---------------------------------------------------------------------------
+
+export function autenticacaoConfigurada() {
+  return !!(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY);
+}
+
+const usuariosEmCache = new Map();
+const TTL_USUARIO = 60 * 1000;
+
+export async function usuarioDoToken(token) {
+  if (!autenticacaoConfigurada()) return null;
+  if (!token) return null;
+
+  const guardado = usuariosEmCache.get(token);
+  if (guardado && Date.now() - guardado.ts < TTL_USUARIO) return guardado.usuario;
+
+  try {
+    const resposta = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!resposta.ok) return null;
+    const corpo = await resposta.json();
+    if (!corpo?.id) return null;
+    const usuario = { id: corpo.id, email: corpo.email };
+    usuariosEmCache.set(token, { ts: Date.now(), usuario });
+    return usuario;
+  } catch {
+    return null;
+  }
+}
+
+/** Lê o Bearer do cabeçalho, seja objeto de headers ou Headers do fetch. */
+export function tokenDoCabecalho(cabecalhos) {
+  const bruto = cabecalhos?.authorization || cabecalhos?.Authorization
+    || (typeof cabecalhos?.get === 'function' ? cabecalhos.get('authorization') : null);
+  const casa = String(bruto || '').match(/^Bearer\s+(.+)$/i);
+  return casa ? casa[1].trim() : null;
+}
+
+// ---------------------------------------------------------------------------
 // Persistência: arquivo local, ou Supabase se estiver configurado.
 // ---------------------------------------------------------------------------
 
@@ -250,7 +296,12 @@ function supabaseConfigurado() {
   return !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-export async function lerBase() {
+export async function lerBase({ token = null } = {}) {
+  // Com login ligado, a base só sai para quem está autenticado.
+  if (autenticacaoConfigurada() && !(await usuarioDoToken(token))) {
+    return { status: 401, body: { erro: 'Faça login para ver as carteiras.', precisaLogin: true } };
+  }
+
   if (supabaseConfigurado()) {
     const url = `${process.env.SUPABASE_URL}/rest/v1/sx_base?id=eq.default&select=payload`;
     const resposta = await fetch(url, {
@@ -267,6 +318,19 @@ export async function lerBase() {
   if (NA_VERCEL) {
     // Sem Supabase não dá pra gravar na Vercel, mas dá pra LER: a base vai
     // versionada no repositório. Vira painel de leitura, atualizado por push.
+    //
+    // Falha fechada de propósito: o domínio de produção é público, então a base
+    // só sai se o login estiver configurado. Esquecer de definir SUPABASE_URL
+    // não pode virar exposição silenciosa.
+    if (!autenticacaoConfigurada()) {
+      return {
+        status: 503,
+        body: {
+          erro: 'Login não configurado neste ambiente, e sem ele a base não é servida.',
+          dica: 'Defina SUPABASE_URL e SUPABASE_ANON_KEY nas variáveis do projeto.',
+        },
+      };
+    }
     try {
       const doRepo = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'db.json'), 'utf8'));
       return { status: 200, body: { ...doRepo, somenteLeitura: true } };
@@ -311,6 +375,8 @@ export async function gravarBase(payload) {
 }
 
 export function estadoDoAmbiente() {
+  // A URL e a chave publicável do Supabase são feitas para ficar no navegador.
+  // A service role key nunca aparece aqui.
   // Na Vercel só é "leitura" se a base realmente veio no bundle. Sem ela o app
   // cai no navegador, e dizer outra coisa na tela seria mentira.
   const baseNoBundle = NA_VERCEL && fs.existsSync(path.join(ROOT, 'data', 'db.json'));
@@ -320,6 +386,9 @@ export function estadoDoAmbiente() {
     persistencia: supabaseConfigurado() ? 'supabase' : NA_VERCEL ? (baseNoBundle ? 'leitura' : 'navegador') : 'arquivo',
     vercel: NA_VERCEL,
     cotahist: fs.existsSync(caminhoCotahist()),
+    login: autenticacaoConfigurada(),
+    supabaseUrl: process.env.SUPABASE_URL || null,
+    supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null,
   };
 }
 

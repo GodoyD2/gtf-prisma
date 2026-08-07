@@ -4,6 +4,7 @@
 // Se o servidor não tiver onde gravar, cai pro navegador sem quebrar nada.
 
 import { hoje } from './fmt.js';
+import { cabecalho } from './auth.js';
 
 const CHAVE_LOCAL = 'prisma.base.v1';
 
@@ -71,7 +72,7 @@ export function aoMudar(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn)
 
 export async function carregar() {
   try {
-    const resposta = await fetch('/api/data');
+    const resposta = await fetch('/api/data', { headers: await cabecalho() });
     if (resposta.ok) {
       const corpo = await resposta.json();
       base = normalizar(corpo);
@@ -81,6 +82,7 @@ export async function carregar() {
       destino = corpo.somenteLeitura ? 'leitura' : 'servidor';
       return base;
     }
+    if (resposta.status === 401) { destino = 'sem-acesso'; base = structuredClone(BASE_VAZIA); return base; }
     if (resposta.status !== 501) throw new Error(`HTTP ${resposta.status}`);
   } catch { /* cai pro navegador */ }
 
@@ -110,7 +112,7 @@ async function gravar() {
     if (destino === 'servidor') {
       const resposta = await fetch('/api/data', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await cabecalho()) },
         body: JSON.stringify(base),
       });
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);

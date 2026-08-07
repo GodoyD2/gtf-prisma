@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   carregarEnv, chamarBrapi, chamarBcb, lerBase, gravarBase,
-  lerHistoricoLocal, estadoDoAmbiente,
+  lerHistoricoLocal, estadoDoAmbiente, tokenDoCabecalho,
 } from './api/_core.js';
 
 carregarEnv();
@@ -89,7 +89,7 @@ const servidor = http.createServer(async (req, res) => {
 
     if (rota === '/api/data') {
       if (req.method === 'GET') {
-        const r = await lerBase();
+        const r = await lerBase({ token: tokenDoCabecalho(req.headers) });
         return responderJson(res, r.status, r.body);
       }
       if (req.method === 'PUT' || req.method === 'POST') {

@@ -1,16 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true,
   "functions": {
-    "api/*.js": {
-      "memory": 1024,
-      "maxDuration": 30
-    }
-  },
-  "headers": [
-    {
-      "source": "/app/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
-    }
-  ]
+    "api/*.js": { "memory": 1024, "maxDuration": 30 }
+  }
 }
