@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { publicarBase } from './publicar-base.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARQUIVO_DB = path.join(RAIZ, 'data', 'db.json');
@@ -444,6 +445,7 @@ async function principal() {
     console.log('');
   }
 
+  publicarBase();
   console.log(`  ${totalTx} transações gravadas. Recarregue o Prisma.`);
   console.log('');
 }

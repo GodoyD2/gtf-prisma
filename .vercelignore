@@ -6,6 +6,11 @@
 
 dados/
 scripts/
+data/
+server.js
+supabase.sql
+README.md
+CLAUDE.md
 cache/*.ZIP
 cache/*.zip
 cache/bcb_*.json

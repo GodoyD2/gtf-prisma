@@ -332,8 +332,9 @@ export async function lerBase({ token = null } = {}) {
       };
     }
     try {
-      const doRepo = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'db.json'), 'utf8'));
-      return { status: 200, body: { ...doRepo, somenteLeitura: true } };
+      // Import dinâmico: o módulo só existe depois de scripts/publicar-base.mjs.
+      const { default: doBundle } = await import('./_base.js');
+      return { status: 200, body: { ...doBundle, somenteLeitura: true } };
     } catch {
       return { status: 501, body: { erro: 'Persistência no servidor não configurada.', modo: 'navegador' } };
     }
@@ -379,7 +380,7 @@ export function estadoDoAmbiente() {
   // A service role key nunca aparece aqui.
   // Na Vercel só é "leitura" se a base realmente veio no bundle. Sem ela o app
   // cai no navegador, e dizer outra coisa na tela seria mentira.
-  const baseNoBundle = NA_VERCEL && fs.existsSync(path.join(ROOT, 'data', 'db.json'));
+  const baseNoBundle = NA_VERCEL && fs.existsSync(path.join(ROOT, 'api', '_base.js'));
   return {
     brapiToken: !!process.env.BRAPI_TOKEN,
     supabase: supabaseConfigurado(),
