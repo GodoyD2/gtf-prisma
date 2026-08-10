@@ -129,6 +129,9 @@ export default async function handler(req, res) {
     return res.status(200).json({
       datas,
       series,
+      // Sempre presente: é a taxa livre de risco do Sharpe, mesmo quando o CDI
+      // não foi escolhido para aparecer no gráfico.
+      cdi: reindexar(curvaCdi(principal.de, principal.ate), datas),
       contribuicoes: principal.contribuicoes,
       proventos: principal.proventos,
       avisos: principal.avisos,

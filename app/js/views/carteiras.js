@@ -3,10 +3,11 @@
 import * as store from '../store.js';
 import * as api from '../api.js';
 import { consolidar, serieDiaria } from '../engine.js';
+import { indicadores } from '../metrics.js';
 import { faisca } from '../charts.js';
 import { abrirModal, fecharModal, confirmar, toast, esc, icone, delegar, estadoVazio, $ } from '../ui.js';
-import { moeda, pct, dataCurta } from '../fmt.js';
-import { listarBenchmarks, GRUPOS } from '../benchmarks.js';
+import { moeda, pct, dataCurta, numero } from '../fmt.js';
+import { listarBenchmarks, GRUPOS, serieLivreRisco } from '../benchmarks.js';
 import { ir, invalidarContexto } from '../main.js';
 
 async function resumoRapido(carteira) {
@@ -20,6 +21,16 @@ async function resumoRapido(carteira) {
   const consolidado = consolidar(transacoes, precos.cotacoes);
   const { pontos } = serieDiaria(transacoes, precos.series, { precosAtuais: precos.precosAtuais });
 
+  // Comparar carteiras pelo retorno esconde quanto risco cada uma correu para
+  // chegar lá. O CDI vem do cache compartilhado dos benchmarks.
+  let ind = null;
+  if (pontos.length >= 3) {
+    try {
+      const cdi = await serieLivreRisco(pontos.map((p) => p.dt));
+      ind = indicadores(pontos, null, cdi);
+    } catch { /* sem CDI, o cartão mostra só o retorno */ }
+  }
+
   return {
     vazia: false,
     consolidado,
@@ -28,6 +39,8 @@ async function resumoRapido(carteira) {
     transacoes: transacoes.length,
     ultimaMov: transacoes.length ? transacoes[transacoes.length - 1].dt : null,
     retorno: pontos.length ? pontos[pontos.length - 1].acumulado : 0,
+    sharpe: ind?.sharpe ?? null,
+    volatilidade: ind?.volatilidade ?? null,
   };
 }
 
@@ -204,7 +217,7 @@ export default {
           return;
         }
 
-        const { consolidado, pontos, retorno } = resumo;
+        const { consolidado, pontos, retorno, sharpe, volatilidade } = resumo;
         cartao.querySelector('.carteira-meta').textContent =
           `${resumo.ativos} ativos · ${resumo.transacoes} lançamentos · ${dataCurta(resumo.ultimaMov)}`;
 
@@ -220,6 +233,10 @@ export default {
             </div>
           </div>
           ${faisca(pontos.map((p) => 1 + p.acumulado), { cor: carteira.cor })}
+          <div class="entre" style="font-size:11.5px;padding-top:2px">
+            <span class="mudo-2" title="Retorno acima do CDI dividido pela volatilidade. Quanto de prêmio por unidade de risco.">Sharpe</span>
+            <span class="num">${sharpe === null ? '–' : numero(sharpe, 2)}${volatilidade === null ? '' : ` <span class="mudo-2">· vol ${pct(volatilidade, 0, false)}</span>`}</span>
+          </div>
           <div class="entre" style="font-size:11.5px;padding-top:2px">
             <span class="mudo-2">Rendimento</span>
             <span class="num ${consolidado.rendimento >= 0 ? 'alta' : 'baixa'}">${moeda(consolidado.rendimento, true)}</span>

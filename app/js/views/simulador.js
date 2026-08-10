@@ -196,6 +196,24 @@ function paraPontos(datas, indice) {
   });
 }
 
+/** Métricas de uma série em base 100, na convenção de fração do Prisma. */
+function metricasDaSerie(datas, indice, cdiAoAno) {
+  const pontos = paraPontos(datas, indice);
+  const retorno = pontos[pontos.length - 1].acumulado;
+  const diasCorridos = (Date.parse(datas[datas.length - 1]) - Date.parse(datas[0])) / 86400000;
+  const aoAno = anualizar(retorno, diasCorridos);
+  const volatilidade = desvio(pontos.slice(1).map((p) => p.retorno)) * Math.sqrt(252);
+
+  return {
+    retorno,
+    aoAno,
+    volatilidade,
+    // Prêmio sobre o CDI por unidade de risco. Sem volatilidade não existe.
+    sharpe: volatilidade > 0 && cdiAoAno !== null ? (aoAno - cdiAoAno) / volatilidade : null,
+    drawdown: drawdown(pontos).maximo,
+  };
+}
+
 function painelMontagem() {
   const pesos = pesosValidos();
   const soma = pesos.reduce((t, p) => t + p.peso, 0);
@@ -298,8 +316,10 @@ function painelResultado() {
   // 252 pregões por ano é a convenção do metrics.js.
   const volatilidade = desvio(pontos.slice(1).map((p) => p.retorno)) * Math.sqrt(252);
 
-  const cdi = series.find((s) => s.chave === 'CDI');
-  const retornoCdi = cdi ? cdi.indice[cdi.indice.length - 1] / 100 - 1 : null;
+  const curvaCdi = rascunho.resultado.cdi;
+  const retornoCdi = curvaCdi ? curvaCdi[curvaCdi.length - 1] / 100 - 1 : null;
+  const cdiAoAno = retornoCdi !== null ? anualizar(retornoCdi, diasCorridos) : null;
+  const sharpe = volatilidade > 0 && cdiAoAno !== null ? (aoAno - cdiAoAno) / volatilidade : null;
 
   const indicador = (rotulo, valor, classe = '', nota = '') => `
     <div class="kpi">
@@ -315,6 +335,7 @@ function painelResultado() {
     ${retornoCdi !== null ? indicador('vs CDI', pct(retorno - retornoCdi), classeSinal(retorno - retornoCdi), `CDI: ${pct(retornoCdi)}`) : ''}
     ${indicador('Volatilidade', pct(volatilidade, 1, false), '', 'anualizada')}
     ${indicador('Maior queda', pct(dd.maximo ?? 0), 'baixa', dd.fundo || '')}
+    ${indicador('Sharpe', sharpe === null ? '–' : numero(sharpe, 2), classeSinal(sharpe ?? 0), 'prêmio sobre o CDI por risco')}
   </div>
 
   <div class="cartao">
@@ -325,6 +346,31 @@ function painelResultado() {
     <div class="cartao-corpo">
       <div id="g-simulador"></div>
       <div class="legenda" id="sim-legenda"></div>
+    </div>
+  </div>
+
+  <div class="cartao">
+    <div class="cartao-cabeca">
+      <h3>Lado a lado</h3>
+      <span class="rotulo">Sharpe usa o CDI como taxa livre de risco</span>
+    </div>
+    <div class="cartao-corpo">
+      <table class="tabela">
+        <thead><tr><th>Série</th><th class="num">Retorno</th><th class="num">Ao ano</th><th class="num">Volatilidade</th><th class="num">Maior queda</th><th class="num">Sharpe</th></tr></thead>
+        <tbody>
+          ${series.map((s, i) => {
+            const m = metricasDaSerie(rascunho.resultado.datas, s.indice, cdiAoAno);
+            return `<tr>
+              <td><span class="legenda-marca" style="background:${CORES[i % CORES.length]};display:inline-block;margin-right:7px"></span>${esc(s.nome)}</td>
+              <td class="num ${classeSinal(m.retorno)}">${pct(m.retorno)}</td>
+              <td class="num">${pct(m.aoAno)}</td>
+              <td class="num rotulo">${pct(m.volatilidade, 1, false)}</td>
+              <td class="num baixa">${pct(m.drawdown)}</td>
+              <td class="num ${classeSinal(m.sharpe ?? 0)}">${m.sharpe === null ? '–' : numero(m.sharpe, 2)}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
     </div>
   </div>
 
