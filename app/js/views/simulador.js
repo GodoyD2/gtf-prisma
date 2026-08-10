@@ -9,7 +9,7 @@
 import * as store from '../store.js';
 import * as auth from '../auth.js';
 import { graficoTempo, barras } from '../charts.js';
-import { indicadores, retornosMensais, drawdown } from '../metrics.js';
+import { anualizar, desvio, retornosMensais, drawdown } from '../metrics.js';
 import { esc, icone, toast, $, estadoVazio } from '../ui.js';
 import { pct, moeda, numero, classeSinal } from '../fmt.js';
 
@@ -123,8 +123,21 @@ async function rodar(raiz, redesenhar) {
   }
 }
 
-/** Converte a curva base 100 em pontos de retorno acumulado, que é o que o gráfico do Prisma espera. */
-const paraAcumulado = (indice) => indice.map((v) => v - 100);
+/**
+ * A API devolve a curva em base 100 (126,85 = +26,85%). O Prisma trabalha em
+ * fração: `pct()` multiplica por 100 e `drawdown()` calcula `1 + acumulado`.
+ * Entregar ponto percentual aqui multiplica tudo por cem na tela.
+ */
+const paraFracao = (indice) => indice.map((v) => v / 100 - 1);
+
+/** Pontos no formato de `engine.serieDiaria`: retorno diário e acumulado, em fração. */
+function paraPontos(datas, indice) {
+  return datas.map((dt, i) => {
+    const nivel = indice[i] / 100;
+    const anterior = i ? indice[i - 1] / 100 : 1;
+    return { dt, retorno: anterior > 0 ? nivel / anterior - 1 : 0, acumulado: nivel - 1 };
+  });
+}
 
 function painelMontagem() {
   const pesos = pesosValidos();
@@ -219,13 +232,17 @@ function painelResultado() {
 
   const { series, periodo, contribuicoes, avisos } = rascunho.resultado;
   const principal = series[0];
-  const pontos = principal.indice.map((v, i) => ({ dt: rascunho.resultado.datas[i], acumulado: v - 100 }));
-  const ind = indicadores(pontos, null, null);
-  const mensais = retornosMensais(pontos);
+  const pontos = paraPontos(rascunho.resultado.datas, principal.indice);
   const dd = drawdown(pontos);
+
+  const retorno = pontos[pontos.length - 1].acumulado;
+  const diasCorridos = (Date.parse(periodo.ate) - Date.parse(periodo.de)) / 86400000;
+  const aoAno = anualizar(retorno, diasCorridos);
+  // 252 pregões por ano é a convenção do metrics.js.
+  const volatilidade = desvio(pontos.slice(1).map((p) => p.retorno)) * Math.sqrt(252);
+
   const cdi = series.find((s) => s.chave === 'CDI');
-  const retornoCdi = cdi ? cdi.indice[cdi.indice.length - 1] - 100 : null;
-  const retorno = principal.indice[principal.indice.length - 1] - 100;
+  const retornoCdi = cdi ? cdi.indice[cdi.indice.length - 1] / 100 - 1 : null;
 
   const indicador = (rotulo, valor, classe = '', nota = '') => `
     <div class="kpi">
@@ -237,9 +254,9 @@ function painelResultado() {
   return `
   <div class="faixa-kpi">
     ${indicador('Retorno no período', pct(retorno), classeSinal(retorno), `${periodo.de} a ${periodo.ate}`)}
-    ${indicador('Ao ano', pct(ind.cagr ?? 0), classeSinal(ind.cagr ?? 0), 'composto')}
+    ${indicador('Ao ano', pct(aoAno), classeSinal(aoAno), 'composto')}
     ${retornoCdi !== null ? indicador('vs CDI', pct(retorno - retornoCdi), classeSinal(retorno - retornoCdi), `CDI: ${pct(retornoCdi)}`) : ''}
-    ${indicador('Volatilidade', pct(ind.volatilidade ?? 0, 1, false), '', 'anualizada')}
+    ${indicador('Volatilidade', pct(volatilidade, 1, false), '', 'anualizada')}
     ${indicador('Maior queda', pct(dd.maximo ?? 0), 'baixa', dd.fundo || '')}
   </div>
 
@@ -264,8 +281,8 @@ function painelResultado() {
             ${contribuicoes.map((c) => `<tr>
               <td class="mono">${esc(c.ticker)}</td>
               <td class="num rotulo">${numero(c.pesoAlvo, 0)}%</td>
-              <td class="num ${classeSinal(c.contribuicao)}">${pct(c.contribuicao)}</td>
-              <td class="num ${classeSinal(c.retornoProprio)}">${pct(c.retornoProprio)}</td>
+              <td class="num ${classeSinal(c.contribuicao)}">${pct(c.contribuicao / 100)}</td>
+              <td class="num ${classeSinal(c.retornoProprio)}">${pct(c.retornoProprio / 100)}</td>
               <td class="num rotulo">${c.proventos > 0 ? moeda(c.proventos, true) : '–'}</td>
             </tr>`).join('')}
           </tbody>
@@ -345,7 +362,7 @@ export default {
           id: s.chave,
           nome: s.nome,
           cor: CORES[i % CORES.length],
-          valores: paraAcumulado(s.indice),
+          valores: paraFracao(s.indice),
           largura: i === 0 ? 2.2 : 1.4,
           tracejada: s.tipo !== 'carteira',
         })),
@@ -356,7 +373,7 @@ export default {
       }));
 
       $('#sim-legenda', raiz).innerHTML = series.map((s, i) => {
-        const total = s.indice[s.indice.length - 1] - 100;
+        const total = s.indice[s.indice.length - 1] / 100 - 1;
         return `<span class="legenda-item">
           <span class="legenda-marca" style="background:${CORES[i % CORES.length]}"></span>
           ${esc(s.nome)}
@@ -366,9 +383,9 @@ export default {
 
       const mensal = $('#g-sim-mensal', raiz);
       if (mensal) {
-        const pontos = rascunho.resultado.series[0].indice.map((v, i) => ({ dt: datas[i], acumulado: v - 100 }));
         limpezas.push(barras(mensal, {
-          itens: retornosMensais(pontos).map((m) => ({ rotulo: m.mes.slice(5), valor: m.retorno })),
+          itens: retornosMensais(paraPontos(datas, rascunho.resultado.series[0].indice))
+            .map((m) => ({ rotulo: m.mes.slice(5), valor: m.retorno })),
           altura: 300,
           formatar: (v) => pct(v, 1),
         }));
