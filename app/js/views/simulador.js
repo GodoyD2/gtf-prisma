@@ -223,7 +223,7 @@ function painelMontagem() {
   <div class="cartao">
     <div class="cartao-cabeca"><h3>Carteira</h3><span class="rotulo">${catalogo.length} papéis</span></div>
     <div class="cartao-corpo">
-      <input class="campo" id="sim-nome" value="${esc(rascunho.nome)}" placeholder="Nome da carteira" style="margin-bottom:10px">
+      <input class="entrada" id="sim-nome" value="${esc(rascunho.nome)}" placeholder="Nome da carteira" style="margin-bottom:10px">
 
       <datalist id="sim-catalogo">${catalogo.map((a) => `<option value="${a.ticker}"></option>`).join('')}</datalist>
 
@@ -231,9 +231,9 @@ function painelMontagem() {
         ${rascunho.linhas.map((l, i) => {
           const invalido = l.ticker.trim() && !catalogo.some((a) => a.ticker === l.ticker.trim().toUpperCase());
           return `<div class="sim-linha" data-i="${i}">
-            <input class="campo${invalido ? ' campo-erro' : ''}" list="sim-catalogo" data-campo="ticker"
+            <input class="entrada${invalido ? ' campo-erro' : ''}" list="sim-catalogo" data-campo="ticker"
                    value="${esc(l.ticker)}" placeholder="Ativo" style="text-transform:uppercase">
-            <input class="campo" data-campo="peso" value="${esc(l.peso)}" placeholder="0" inputmode="decimal" style="text-align:right">
+            <input class="entrada num" data-campo="peso" value="${esc(l.peso)}" placeholder="0" inputmode="decimal" style="text-align:right">
             <button class="btn btn-fantasma btn-icone" data-remover title="Remover">${icone('lixo')}</button>
           </div>`;
         }).join('')}
@@ -257,7 +257,7 @@ function painelMontagem() {
       </div>
 
       <div class="rotulo" style="margin-bottom:6px">Rebalanceamento</div>
-      <select class="campo" id="sim-reb" style="margin-bottom:12px">
+      <select class="entrada" id="sim-reb" style="margin-bottom:12px">
         ${REBALANCEAMENTOS.map(([v, r]) => `<option value="${v}"${rascunho.rebalanceamento === v ? ' selected' : ''}>${r}</option>`).join('')}
       </select>
 
