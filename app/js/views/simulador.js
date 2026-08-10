@@ -38,13 +38,45 @@ const PERIODOS = [
   ['0', 'Tudo'],
 ];
 
+const CHAVE_LOCAL = 'prisma.simulador.carteiras';
+
+/**
+ * Carteira simulada é estudo, não dado de time: cabe no navegador.
+ *
+ * Guardar só em `store.pref` deixaria o botão salvar sem efeito sempre que a
+ * base estiver em modo leitura, que é como o Prisma roda em produção enquanto
+ * não houver SUPABASE_SERVICE_ROLE_KEY. Grava nos dois: o navegador funciona
+ * hoje, e a preferência sincroniza quando a base voltar a aceitar escrita.
+ */
+function carteirasSalvas() {
+  const doStore = store.pref('simulador')?.carteiras;
+  if (doStore?.length) return doStore;
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_LOCAL) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function gravarCarteiras(carteiras) {
+  try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(carteiras)); } catch { /* cheio */ }
+  store.pref('simulador', { carteiras });
+  store.salvar({ imediato: true });
+
+  // Diz onde foi parar, em vez de prometer o que não aconteceu.
+  const onde = store.ondeGrava();
+  if (onde === 'servidor') return 'Carteira salva.';
+  if (onde === 'sem-acesso') return 'Salva neste navegador. Faça login para guardar no servidor.';
+  return 'Salva neste navegador. A base do Prisma está em modo leitura.';
+}
+
 /** Estado da tela. Vive aqui e não no store: é rascunho, não carteira. */
 let rascunho = null;
 let catalogo = [];
 let limites = { primeiro: '', ultimo: '' };
 
 function estadoInicial() {
-  const salvas = store.pref('simulador')?.carteiras || [];
+  const salvas = carteirasSalvas();
   const primeira = salvas[0];
   return {
     nome: primeira?.nome || 'Nova carteira',
@@ -90,7 +122,7 @@ async function rodar(raiz, redesenhar) {
   rascunho.carregando = true;
   redesenhar();
 
-  const salvas = store.pref('simulador')?.carteiras || [];
+  const salvas = carteirasSalvas();
   try {
     const resposta = await fetch('/api/simular', {
       method: 'POST',
@@ -142,7 +174,7 @@ function paraPontos(datas, indice) {
 function painelMontagem() {
   const pesos = pesosValidos();
   const soma = pesos.reduce((t, p) => t + p.peso, 0);
-  const salvas = store.pref('simulador')?.carteiras || [];
+  const salvas = carteirasSalvas();
 
   return `
   <div class="cartao">
@@ -504,7 +536,7 @@ export default {
       raiz.querySelectorAll('[data-carregar]').forEach((b) =>
         b.addEventListener('click', (ev) => {
           ev.preventDefault();
-          const c = (store.pref('simulador')?.carteiras || []).find((x) => x.id === b.dataset.carregar);
+          const c = carteirasSalvas().find((x) => x.id === b.dataset.carregar);
           if (!c) return;
           rascunho.nome = c.nome;
           rascunho.linhas = c.ativos.map((a) => ({ ticker: a.ticker, peso: String(a.peso) }));
@@ -517,10 +549,8 @@ export default {
       raiz.querySelectorAll('[data-excluir]').forEach((b) =>
         b.addEventListener('click', (ev) => {
           ev.preventDefault();
-          const atual = store.pref('simulador') || { carteiras: [] };
-          store.pref('simulador', { carteiras: atual.carteiras.filter((c) => c.id !== b.dataset.excluir) });
+          gravarCarteiras(carteirasSalvas().filter((c) => c.id !== b.dataset.excluir));
           if (rascunho.editandoId === b.dataset.excluir) rascunho.editandoId = null;
-          store.salvar();
           redesenhar();
         }));
 
@@ -530,8 +560,7 @@ export default {
           toast('Dê um nome e monte pelo menos um ativo.', 'erro');
           return;
         }
-        const atual = store.pref('simulador') || { carteiras: [] };
-        const carteiras = [...atual.carteiras];
+        const carteiras = [...carteirasSalvas()];
         const registro = {
           id: rascunho.editandoId || `sim-${Date.now()}`,
           nome: rascunho.nome.trim(),
@@ -542,10 +571,9 @@ export default {
         if (existente >= 0) carteiras[existente] = registro;
         else carteiras.push(registro);
 
-        store.pref('simulador', { carteiras });
-        store.salvar({ imediato: true });
+        const recado = gravarCarteiras(carteiras);
         rascunho.editandoId = registro.id;
-        toast('Carteira salva.', 'ok');
+        toast(recado, 'ok');
         redesenhar();
       });
     }
