@@ -470,14 +470,41 @@ export default {
     }
 
     let agendado = null;
-    const redesenhar = () => {
-      raiz.innerHTML = `<div class="grade g-principal alinha-topo">
-        <div class="grade">${painelMontagem()}</div>
-        <div class="grade">${painelResultado()}</div>
-      </div>`;
+    /*
+     * Montagem e resultado são desenhados separados de propósito.
+     *
+     * Redesenhar tudo a cada simulação destruía o campo em que a pessoa estava
+     * digitando: digitava o ticker, 350ms depois a simulação rodava, o DOM ia
+     * embora e o foco junto. Na prática era impossível preencher o formulário.
+     */
+    raiz.innerHTML = `<div class="grade g-principal alinha-topo">
+      <div class="grade" id="sim-lateral"></div>
+      <div class="grade" id="sim-resultado"></div>
+    </div>`;
+
+    const desenharMontagem = () => {
+      $('#sim-lateral', raiz).innerHTML = painelMontagem();
       ligarEventos();
-      desenharGraficos();
     };
+
+    const desenharResultado = () => {
+      $('#sim-resultado', raiz).innerHTML = painelResultado();
+      desenharGraficos();
+      // A soma e o aviso de ticker inválido vivem na lateral e mudam com o
+      // resultado; atualizados no lugar, sem recriar os campos.
+      atualizarSoma();
+    };
+
+    // Chamado pela simulação: só o lado direito muda.
+    const redesenhar = () => desenharResultado();
+
+    function atualizarSoma() {
+      const soma = pesosValidos().reduce((t, p) => t + p.peso, 0);
+      const alvo = $('.sim-soma', raiz);
+      if (!alvo) return;
+      alvo.textContent = `${numero(soma, 1)}%`;
+      alvo.className = `sim-soma ${Math.abs(soma - 100) < 0.05 ? 'alta' : 'aviso'}`;
+    }
 
     const simularEmBreve = () => {
       clearTimeout(agendado);
@@ -538,6 +565,13 @@ export default {
       }
     }
 
+    function marcarInvalido(campo) {
+      if (campo.dataset.campo !== 'ticker') return;
+      const valor = campo.value.trim().toUpperCase();
+      const invalido = valor && !catalogo.some((a) => a.ticker === valor);
+      campo.classList.toggle('campo-erro', Boolean(invalido));
+    }
+
     function ligarEventos() {
       $('#sim-nome', raiz)?.addEventListener('input', (e) => { rascunho.nome = e.target.value; });
 
@@ -547,20 +581,25 @@ export default {
           campo.addEventListener('input', (e) => {
             rascunho.linhas[i][campo.dataset.campo] =
               campo.dataset.campo === 'ticker' ? e.target.value.toUpperCase() : e.target.value;
+            // Sem redesenhar a lateral: o campo em foco tem que sobreviver.
+            atualizarSoma();
+            marcarInvalido(campo);
             simularEmBreve();
           });
         });
         linha.querySelector('[data-remover]')?.addEventListener('click', () => {
           rascunho.linhas.splice(i, 1);
           if (!rascunho.linhas.length) rascunho.linhas.push({ ticker: '', peso: '' });
-          redesenhar();
+          desenharMontagem();
           simularEmBreve();
         });
       });
 
       raiz.querySelector('[data-add]')?.addEventListener('click', () => {
         rascunho.linhas.push({ ticker: '', peso: '' });
-        redesenhar();
+        desenharMontagem();
+        // Foco na linha nova: quem clicou em "Ativo" quer digitar um.
+        raiz.querySelectorAll('input[list="sim-catalogo"]')[rascunho.linhas.length - 1]?.focus();
       });
 
       raiz.querySelector('[data-igual]')?.addEventListener('click', () => {
@@ -568,7 +607,7 @@ export default {
         if (!validas.length) return;
         const cada = (100 / validas.length).toFixed(1);
         rascunho.linhas = rascunho.linhas.map((l) => (l.ticker.trim() ? { ...l, peso: cada } : l));
-        redesenhar();
+        desenharMontagem();
         simularEmBreve();
       });
 
@@ -579,14 +618,14 @@ export default {
           const p = Number(String(l.peso).replace(',', '.'));
           return Number.isFinite(p) && p > 0 ? { ...l, peso: ((p / soma) * 100).toFixed(1) } : l;
         });
-        redesenhar();
+        desenharMontagem();
         simularEmBreve();
       });
 
       raiz.querySelectorAll('[data-periodo]').forEach((b) =>
         b.addEventListener('click', () => {
           rascunho.anos = Number(b.dataset.periodo);
-          redesenhar();
+          desenharMontagem();
           simularEmBreve();
         }));
 
@@ -618,7 +657,7 @@ export default {
           rascunho.linhas = c.ativos.map((a) => ({ ticker: a.ticker, peso: String(a.peso) }));
           rascunho.rebalanceamento = c.rebalanceamento || 'mensal';
           rascunho.editandoId = c.id;
-          redesenhar();
+          desenharMontagem();
           simularEmBreve();
         }));
 
@@ -627,7 +666,7 @@ export default {
           ev.preventDefault();
           gravarCarteiras(carteirasSalvas().filter((c) => c.id !== b.dataset.excluir));
           if (rascunho.editandoId === b.dataset.excluir) rascunho.editandoId = null;
-          redesenhar();
+          desenharMontagem();
         }));
 
       raiz.querySelector('[data-salvar]')?.addEventListener('click', () => {
@@ -650,13 +689,14 @@ export default {
         const recado = gravarCarteiras(carteiras);
         rascunho.editandoId = registro.id;
         toast(recado, 'ok');
-        redesenhar();
+        desenharMontagem();
       });
     }
 
     document.querySelector('[data-acao="atualizar"]')?.addEventListener('click', () => rodar(raiz, redesenhar));
 
-    redesenhar();
+    desenharMontagem();
+    desenharResultado();
     simularEmBreve();
 
     limpezas.push(() => clearTimeout(agendado));
