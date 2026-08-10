@@ -910,3 +910,21 @@ select.entrada {
   transition: color var(--transicao);
 }
 .lateral-rodape .sair:hover { color: var(--txt); }
+
+/* ------------------------------------------------------------- simulador */
+
+.sim-linhas { display: grid; gap: 8px; }
+
+/* Ativo ocupa o que sobra, peso tem largura fixa: a coluna de números fica
+   alinhada mesmo com ticker de tamanhos diferentes. */
+.sim-linha { display: grid; grid-template-columns: minmax(0, 1fr) 78px 34px; gap: 8px; align-items: center; }
+.sim-linha .campo { margin: 0; }
+.campo-erro { border-color: var(--baixa) !important; }
+
+.sim-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.sim-soma { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+.sim-soma.aviso { color: var(--alerta); }
+
+.sim-check { display: flex; align-items: flex-start; gap: 9px; padding: 9px 0; cursor: pointer; }
+.sim-check input { margin-top: 3px; flex-shrink: 0; }
+.sim-check > span { flex: 1; min-width: 0; font-size: 13px; }

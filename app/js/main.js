@@ -14,6 +14,7 @@ import telaResumo from './views/resumo.js';
 import telaRentabilidade from './views/rentabilidade.js';
 import telaProventos from './views/proventos.js';
 import telaTransacoes from './views/transacoes.js';
+import telaSimulador from './views/simulador.js';
 import telaAjustes from './views/ajustes.js';
 
 const TELAS = {
@@ -22,6 +23,7 @@ const TELAS = {
   rentabilidade: telaRentabilidade,
   proventos: telaProventos,
   transacoes: telaTransacoes,
+  simulador: telaSimulador,
   ajustes: telaAjustes,
 };
 
@@ -265,7 +267,9 @@ export function recortarSerie(serie, datas) {
 // ---------------------------------------------------------------------------
 
 export function ir(rota, carteiraId = estado.carteiraId) {
-  location.hash = rota === 'carteiras' || rota === 'ajustes' ? `#/${rota}` : `#/${carteiraId}/${rota}`;
+  location.hash = rota === 'carteiras' || rota === 'ajustes' || rota === 'simulador'
+    ? `#/${rota}`
+    : `#/${carteiraId}/${rota}`;
 }
 
 export function periodoAtual() { return estado.periodo; }
@@ -291,6 +295,7 @@ function lerRota() {
     return { rota: partes[0], carteiraId: partes[1] || estado.carteiraId };
   }
   if (partes[0] === 'carteiras') return { rota: 'carteiras', carteiraId: null };
+  if (partes[0] === 'simulador') return { rota: 'simulador', carteiraId: null };
   return { rota: TELAS[partes[1]] ? partes[1] : 'resumo', carteiraId: partes[0] };
 }
 

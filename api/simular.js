@@ -1,0 +1,139 @@
+// Simulação de carteira por peso.
+//
+// GET  -> catálogo de papéis e limites da base, para a tela montar os campos.
+// POST -> roda o backtest e devolve as curvas já em base 100.
+//
+// Exige login pelo mesmo caminho de /api/data: o domínio de produção da Vercel
+// é público, e a simulação revela quais papéis a casa está estudando.
+
+import { carregarEnv, tokenDoCabecalho, usuarioDoToken, autenticacaoConfigurada } from './_core.js';
+import { baseDisponivel, calendario, catalogo, curvaCdi, simular } from './_simulador.js';
+
+carregarEnv();
+
+const BENCHMARKS = new Set(['BOVA11', 'DIVO11', 'SMAL11', 'IVVB11', 'PIBB11', 'XFIX11']);
+
+/** Recorta a curva no eixo comum e devolve base 100 para tudo partir junto. */
+function reindexar(curva, datas) {
+  const porData = new Map(curva.map((p) => [p.dt, p.valor]));
+  const base = porData.get(datas[0]) ?? curva[0]?.valor ?? 1;
+
+  let ultimo = 100;
+  return datas.map((dt) => {
+    const valor = porData.get(dt);
+    if (valor != null && base > 0) ultimo = (valor / base) * 100;
+    return Number(ultimo.toFixed(3));
+  });
+}
+
+async function autorizado(req) {
+  if (!autenticacaoConfigurada()) return true;
+  return Boolean(await usuarioDoToken(tokenDoCabecalho(req.headers)));
+}
+
+export default async function handler(req, res) {
+  if (!(await autorizado(req))) {
+    return res.status(401).json({ erro: 'Faça login para usar o simulador.', precisaLogin: true });
+  }
+
+  if (!baseDisponivel()) {
+    return res.status(503).json({
+      erro: 'Base histórica do simulador não encontrada. Rode npm run cotahist:simulador.',
+    });
+  }
+
+  const datasDaBase = calendario();
+
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      ativos: catalogo(),
+      primeiro: datasDaBase[0],
+      ultimo: datasDaBase[datasDaBase.length - 1],
+    });
+  }
+
+  if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido' });
+
+  const corpo = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+
+  try {
+    const principal = simular({
+      pesos: corpo.pesos,
+      de: corpo.de,
+      ate: corpo.ate,
+      rebalanceamento: corpo.rebalanceamento || 'mensal',
+      comProventos: corpo.comProventos !== false,
+    });
+
+    // Tudo é recortado no eixo da carteira principal: série que começasse em
+    // outra data faria a comparação visual mentir.
+    const datas = principal.curva.map((p) => p.dt);
+    const series = [
+      {
+        chave: 'principal',
+        nome: corpo.nome || 'Carteira',
+        tipo: 'carteira',
+        indice: reindexar(principal.curva, datas),
+      },
+    ];
+
+    for (const outra of corpo.outrasCarteiras || []) {
+      try {
+        const r = simular({
+          pesos: outra.pesos,
+          de: principal.de,
+          ate: principal.ate,
+          rebalanceamento: corpo.rebalanceamento || 'mensal',
+          comProventos: corpo.comProventos !== false,
+        });
+        series.push({
+          chave: `carteira:${outra.nome}`,
+          nome: outra.nome,
+          tipo: 'carteira',
+          indice: reindexar(r.curva, datas),
+        });
+      } catch {
+        // Carteira com papel fora do período não derruba a simulação inteira.
+      }
+    }
+
+    for (const alvo of corpo.comparar || []) {
+      if (alvo === 'CDI') {
+        series.push({
+          chave: 'CDI',
+          nome: 'CDI',
+          tipo: 'cdi',
+          indice: reindexar(curvaCdi(principal.de, principal.ate), datas),
+        });
+        continue;
+      }
+      try {
+        const r = simular({
+          pesos: [{ ticker: alvo, peso: 100 }],
+          de: principal.de,
+          ate: principal.ate,
+          rebalanceamento: 'nunca',
+          comProventos: corpo.comProventos !== false,
+        });
+        series.push({
+          chave: alvo,
+          nome: alvo,
+          tipo: BENCHMARKS.has(alvo) ? 'benchmark' : 'ativo',
+          indice: reindexar(r.curva, datas),
+        });
+      } catch {
+        // Papel sem histórico no período sai da comparação em silêncio.
+      }
+    }
+
+    return res.status(200).json({
+      datas,
+      series,
+      contribuicoes: principal.contribuicoes,
+      avisos: principal.avisos,
+      periodo: { de: principal.de, ate: principal.ate },
+    });
+  } catch (erro) {
+    return res.status(400).json({ erro: erro.message });
+  }
+}

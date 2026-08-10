@@ -1,0 +1,506 @@
+// Simulador de carteiras.
+//
+// O resto do Prisma parte das transações que aconteceram. Aqui a carteira é uma
+// intenção: pesos alvo. Serve para responder "e se eu mudar esse percentual, ou
+// trocar um ativo" antes de mexer na carteira de verdade.
+//
+// O backtest roda no servidor (/api/simular) porque a base de preços tem 7,6 MB.
+
+import * as store from '../store.js';
+import * as auth from '../auth.js';
+import { graficoTempo, barras } from '../charts.js';
+import { indicadores, retornosMensais, drawdown } from '../metrics.js';
+import { esc, icone, toast, $, estadoVazio } from '../ui.js';
+import { pct, moeda, numero, classeSinal } from '../fmt.js';
+
+const CORES = ['#5c6bf5', '#35d6a4', '#e3b341', '#c86bf5', '#ff6b7a', '#4ea8f5', '#a3e635', '#f2724b'];
+
+const COMPARAVEIS = [
+  { id: 'BOVA11', nome: 'Ibovespa', nota: 'via BOVA11' },
+  { id: 'DIVO11', nome: 'IDIV · dividendos', nota: 'via DIVO11' },
+  { id: 'SMAL11', nome: 'Small caps', nota: 'via SMAL11' },
+  { id: 'IVVB11', nome: 'S&P 500 em reais', nota: 'via IVVB11' },
+  { id: 'CDI', nome: 'CDI', nota: 'Banco Central' },
+];
+
+const REBALANCEAMENTOS = [
+  ['nunca', 'Nunca'],
+  ['mensal', 'Mensal'],
+  ['trimestral', 'Trimestral'],
+  ['semestral', 'Semestral'],
+  ['anual', 'Anual'],
+];
+
+const PERIODOS = [
+  ['1', '1 ano'],
+  ['3', '3 anos'],
+  ['5', '5 anos'],
+  ['0', 'Tudo'],
+];
+
+/** Estado da tela. Vive aqui e não no store: é rascunho, não carteira. */
+let rascunho = null;
+let catalogo = [];
+let limites = { primeiro: '', ultimo: '' };
+
+function estadoInicial() {
+  const salvas = store.pref('simulador')?.carteiras || [];
+  const primeira = salvas[0];
+  return {
+    nome: primeira?.nome || 'Nova carteira',
+    linhas: primeira?.ativos?.length
+      ? primeira.ativos.map((a) => ({ ticker: a.ticker, peso: String(a.peso) }))
+      : [{ ticker: '', peso: '' }],
+    anos: 5,
+    rebalanceamento: primeira?.rebalanceamento || 'mensal',
+    comProventos: true,
+    comparar: ['BOVA11', 'DIVO11', 'CDI'],
+    editandoId: primeira?.id || null,
+    resultado: null,
+    carregando: false,
+    erro: null,
+  };
+}
+
+const pesosValidos = () =>
+  rascunho.linhas
+    .map((l) => ({ ticker: l.ticker.trim().toUpperCase(), peso: Number(String(l.peso).replace(',', '.')) }))
+    .filter((p) => p.ticker && Number.isFinite(p.peso) && p.peso > 0);
+
+function dataDeInicio() {
+  if (!rascunho.anos) return limites.primeiro;
+  const fim = new Date(`${limites.ultimo}T12:00:00Z`);
+  fim.setUTCFullYear(fim.getUTCFullYear() - rascunho.anos);
+  return fim.toISOString().slice(0, 10);
+}
+
+async function rodar(raiz, redesenhar) {
+  const pesos = pesosValidos();
+  const desconhecidos = pesos.filter((p) => !catalogo.some((a) => a.ticker === p.ticker));
+
+  if (!pesos.length || desconhecidos.length) {
+    rascunho.resultado = null;
+    rascunho.erro = desconhecidos.length
+      ? `Sem histórico na base: ${desconhecidos.map((d) => d.ticker).join(', ')}`
+      : null;
+    redesenhar();
+    return;
+  }
+
+  rascunho.carregando = true;
+  redesenhar();
+
+  const salvas = store.pref('simulador')?.carteiras || [];
+  try {
+    const resposta = await fetch('/api/simular', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await auth.cabecalho()) },
+      body: JSON.stringify({
+        nome: rascunho.nome,
+        pesos,
+        de: dataDeInicio(),
+        ate: limites.ultimo,
+        rebalanceamento: rascunho.rebalanceamento,
+        comProventos: rascunho.comProventos,
+        comparar: rascunho.comparar,
+        outrasCarteiras: salvas
+          .filter((c) => c.id !== rascunho.editandoId && rascunho.comparar.includes(`carteira:${c.id}`))
+          .map((c) => ({ nome: c.nome, pesos: c.ativos })),
+      }),
+    });
+
+    const corpo = await resposta.json();
+    if (!resposta.ok) throw new Error(corpo.erro || `HTTP ${resposta.status}`);
+
+    rascunho.resultado = corpo;
+    rascunho.erro = null;
+  } catch (erro) {
+    rascunho.resultado = null;
+    rascunho.erro = erro.message;
+  } finally {
+    rascunho.carregando = false;
+    redesenhar();
+  }
+}
+
+/** Converte a curva base 100 em pontos de retorno acumulado, que é o que o gráfico do Prisma espera. */
+const paraAcumulado = (indice) => indice.map((v) => v - 100);
+
+function painelMontagem() {
+  const pesos = pesosValidos();
+  const soma = pesos.reduce((t, p) => t + p.peso, 0);
+  const salvas = store.pref('simulador')?.carteiras || [];
+
+  return `
+  <div class="cartao">
+    <div class="cartao-cabeca"><h3>Carteira</h3><span class="rotulo">${catalogo.length} papéis</span></div>
+    <div class="cartao-corpo">
+      <input class="campo" id="sim-nome" value="${esc(rascunho.nome)}" placeholder="Nome da carteira" style="margin-bottom:10px">
+
+      <datalist id="sim-catalogo">${catalogo.map((a) => `<option value="${a.ticker}"></option>`).join('')}</datalist>
+
+      <div id="sim-linhas" class="sim-linhas">
+        ${rascunho.linhas.map((l, i) => {
+          const invalido = l.ticker.trim() && !catalogo.some((a) => a.ticker === l.ticker.trim().toUpperCase());
+          return `<div class="sim-linha" data-i="${i}">
+            <input class="campo${invalido ? ' campo-erro' : ''}" list="sim-catalogo" data-campo="ticker"
+                   value="${esc(l.ticker)}" placeholder="Ativo" style="text-transform:uppercase">
+            <input class="campo" data-campo="peso" value="${esc(l.peso)}" placeholder="0" inputmode="decimal" style="text-align:right">
+            <button class="btn btn-fantasma btn-icone" data-remover title="Remover">${icone('lixo')}</button>
+          </div>`;
+        }).join('')}
+      </div>
+
+      <div class="sim-acoes">
+        <button class="btn btn-fantasma" data-add>${icone('mais')} Ativo</button>
+        <button class="btn btn-fantasma" data-igual>Peso igual</button>
+        <button class="btn btn-fantasma" data-normalizar>Normalizar</button>
+        <span class="sim-soma ${Math.abs(soma - 100) < 0.05 ? 'alta' : 'aviso'}">${numero(soma, 1)}%</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cartao">
+    <div class="cartao-cabeca"><h3>Simulação</h3></div>
+    <div class="cartao-corpo">
+      <div class="rotulo" style="margin-bottom:6px">Período</div>
+      <div class="segmento" style="margin-bottom:12px">
+        ${PERIODOS.map(([v, r]) => `<button class="${String(rascunho.anos) === v ? 'ativo' : ''}" data-periodo="${v}">${r}</button>`).join('')}
+      </div>
+
+      <div class="rotulo" style="margin-bottom:6px">Rebalanceamento</div>
+      <select class="campo" id="sim-reb" style="margin-bottom:12px">
+        ${REBALANCEAMENTOS.map(([v, r]) => `<option value="${v}"${rascunho.rebalanceamento === v ? ' selected' : ''}>${r}</option>`).join('')}
+      </select>
+
+      <label class="sim-check">
+        <input type="checkbox" id="sim-prov"${rascunho.comProventos ? ' checked' : ''}>
+        <span><strong>Reinvestir proventos</strong><br>
+        <span class="rotulo">Dividendo e JCP voltam ao próprio papel na data com. Desligado, mede só o preço.</span></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="cartao">
+    <div class="cartao-cabeca"><h3>Comparar com</h3></div>
+    <div class="cartao-corpo">
+      ${COMPARAVEIS.map((c) => `
+        <label class="sim-check">
+          <input type="checkbox" data-comparar="${c.id}"${rascunho.comparar.includes(c.id) ? ' checked' : ''}>
+          <span>${esc(c.nome)} <span class="rotulo">${esc(c.nota)}</span></span>
+        </label>`).join('')}
+
+      ${salvas.length ? `<div class="rotulo" style="margin:12px 0 6px">Carteiras salvas</div>
+      ${salvas.map((c) => `
+        <label class="sim-check">
+          <input type="checkbox" data-comparar="carteira:${c.id}"${rascunho.comparar.includes(`carteira:${c.id}`) ? ' checked' : ''}>
+          <span>${esc(c.nome)} <span class="rotulo">${c.ativos.length} ativos</span></span>
+          <button class="btn btn-fantasma btn-icone" data-carregar="${c.id}" title="Carregar">${icone('editar')}</button>
+          <button class="btn btn-fantasma btn-icone" data-excluir="${c.id}" title="Excluir">${icone('lixo')}</button>
+        </label>`).join('')}` : ''}
+
+      <button class="btn btn-primario" data-salvar style="width:100%;margin-top:12px">
+        ${rascunho.editandoId ? 'Salvar alterações' : 'Salvar carteira'}
+      </button>
+    </div>
+  </div>`;
+}
+
+function painelResultado() {
+  if (rascunho.erro) {
+    return `<div class="cartao"><div class="cartao-corpo"><p class="alerta">${esc(rascunho.erro)}</p></div></div>`;
+  }
+  if (!rascunho.resultado) {
+    return `<div class="cartao"><div class="cartao-corpo">${estadoVazio({
+      titulo: rascunho.carregando ? 'Simulando…' : 'Monte uma carteira',
+      texto: 'Escreva um ativo e um peso. O resultado recalcula sozinho a cada mudança.',
+    })}</div></div>`;
+  }
+
+  const { series, periodo, contribuicoes, avisos } = rascunho.resultado;
+  const principal = series[0];
+  const pontos = principal.indice.map((v, i) => ({ dt: rascunho.resultado.datas[i], acumulado: v - 100 }));
+  const ind = indicadores(pontos, null, null);
+  const mensais = retornosMensais(pontos);
+  const dd = drawdown(pontos);
+  const cdi = series.find((s) => s.chave === 'CDI');
+  const retornoCdi = cdi ? cdi.indice[cdi.indice.length - 1] - 100 : null;
+  const retorno = principal.indice[principal.indice.length - 1] - 100;
+
+  const indicador = (rotulo, valor, classe = '', nota = '') => `
+    <div class="kpi">
+      <span class="kpi-rotulo">${rotulo}</span>
+      <span class="kpi-valor ${classe}">${valor}</span>
+      ${nota ? `<span class="kpi-nota">${esc(nota)}</span>` : ''}
+    </div>`;
+
+  return `
+  <div class="faixa-kpi">
+    ${indicador('Retorno no período', pct(retorno), classeSinal(retorno), `${periodo.de} a ${periodo.ate}`)}
+    ${indicador('Ao ano', pct(ind.cagr ?? 0), classeSinal(ind.cagr ?? 0), 'composto')}
+    ${retornoCdi !== null ? indicador('vs CDI', pct(retorno - retornoCdi), classeSinal(retorno - retornoCdi), `CDI: ${pct(retornoCdi)}`) : ''}
+    ${indicador('Volatilidade', pct(ind.volatilidade ?? 0, 1, false), '', 'anualizada')}
+    ${indicador('Maior queda', pct(dd.maximo ?? 0), 'baixa', dd.fundo || '')}
+  </div>
+
+  <div class="cartao">
+    <div class="cartao-cabeca">
+      <h3>Evolução comparada</h3>
+      <span class="rotulo">todos partem do mesmo ponto${rascunho.carregando ? ' · recalculando…' : ''}</span>
+    </div>
+    <div class="cartao-corpo">
+      <div id="g-simulador"></div>
+      <div class="legenda" id="sim-legenda"></div>
+    </div>
+  </div>
+
+  <div class="grade g-2">
+    <div class="cartao">
+      <div class="cartao-cabeca"><h3>Contribuição por ativo</h3><span class="rotulo">quanto cada papel somou</span></div>
+      <div class="cartao-corpo">
+        <table class="tabela">
+          <thead><tr><th>Ativo</th><th class="num">Peso</th><th class="num">Contribuiu</th><th class="num">Papel</th><th class="num">Proventos</th></tr></thead>
+          <tbody>
+            ${contribuicoes.map((c) => `<tr>
+              <td class="mono">${esc(c.ticker)}</td>
+              <td class="num rotulo">${numero(c.pesoAlvo, 0)}%</td>
+              <td class="num ${classeSinal(c.contribuicao)}">${pct(c.contribuicao)}</td>
+              <td class="num ${classeSinal(c.retornoProprio)}">${pct(c.retornoProprio)}</td>
+              <td class="num rotulo">${c.proventos > 0 ? moeda(c.proventos, true) : '–'}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <div class="cartao-cabeca"><h3>Retorno mês a mês</h3></div>
+      <div class="cartao-corpo"><div id="g-sim-mensal"></div></div>
+    </div>
+  </div>
+
+  ${avisos?.length ? `<div class="cartao">
+    <div class="cartao-cabeca"><h3>O que a simulação ajustou</h3><span class="rotulo">ajuste em silêncio é como um backtest mente</span></div>
+    <div class="cartao-corpo"><ul class="rotulo" style="line-height:1.9;padding-left:18px">${avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>
+  </div>` : ''}
+
+  <p class="rotulo" style="line-height:1.7;display:block">
+    Preços do COTAHIST oficial da B3 e proventos do Fundamentus. Desdobramento e grupamento são
+    detectados e ajustados, e o que foi ajustado aparece acima. Benchmark de índice entra pelo ETF
+    que o replica. Não considera imposto, corretagem nem liquidez.
+  </p>`;
+}
+
+export default {
+  precisaCarteira: false,
+
+  titulo: () => `<h1>Simulador</h1><span class="rotulo">carteira por peso</span>`,
+
+  acoes: () => `<button class="btn btn-fantasma btn-icone" data-acao="atualizar" title="Recalcular">${icone('atualizar')}</button>`,
+
+  async montar(raiz, ctx) {
+    const limpezas = [];
+    if (!rascunho) rascunho = estadoInicial();
+
+    // Catálogo e limites vêm uma vez por sessão.
+    if (!catalogo.length) {
+      try {
+        const resposta = await fetch('/api/simular', { headers: await auth.cabecalho() });
+        const corpo = await resposta.json();
+        if (!resposta.ok) throw new Error(corpo.erro || `HTTP ${resposta.status}`);
+        catalogo = corpo.ativos || [];
+        limites = { primeiro: corpo.primeiro, ultimo: corpo.ultimo };
+      } catch (erro) {
+        raiz.innerHTML = `<div class="cartao"><div class="cartao-corpo">${estadoVazio({
+          titulo: 'Base do simulador indisponível',
+          texto: esc(erro.message),
+        })}</div></div>`;
+        return [];
+      }
+    }
+
+    let agendado = null;
+    const redesenhar = () => {
+      raiz.innerHTML = `<div class="grade g-principal alinha-topo">
+        <div class="grade">${painelMontagem()}</div>
+        <div class="grade">${painelResultado()}</div>
+      </div>`;
+      ligarEventos();
+      desenharGraficos();
+    };
+
+    const simularEmBreve = () => {
+      clearTimeout(agendado);
+      agendado = setTimeout(() => rodar(raiz, redesenhar), 350);
+    };
+
+    function desenharGraficos() {
+      const alvo = $('#g-simulador', raiz);
+      if (!alvo || !rascunho.resultado) return;
+
+      const { datas, series } = rascunho.resultado;
+      limpezas.push(graficoTempo(alvo, {
+        datas,
+        series: series.map((s, i) => ({
+          id: s.chave,
+          nome: s.nome,
+          cor: CORES[i % CORES.length],
+          valores: paraAcumulado(s.indice),
+          largura: i === 0 ? 2.2 : 1.4,
+          tracejada: s.tipo !== 'carteira',
+        })),
+        altura: 330,
+        zeroBase: true,
+        formatar: (v) => pct(v),
+        formatarEixo: (v) => pct(v, 0, false),
+      }));
+
+      $('#sim-legenda', raiz).innerHTML = series.map((s, i) => {
+        const total = s.indice[s.indice.length - 1] - 100;
+        return `<span class="legenda-item">
+          <span class="legenda-marca" style="background:${CORES[i % CORES.length]}"></span>
+          ${esc(s.nome)}
+          <span class="legenda-valor ${classeSinal(total)}">${pct(total)}</span>
+        </span>`;
+      }).join('');
+
+      const mensal = $('#g-sim-mensal', raiz);
+      if (mensal) {
+        const pontos = rascunho.resultado.series[0].indice.map((v, i) => ({ dt: datas[i], acumulado: v - 100 }));
+        limpezas.push(barras(mensal, {
+          itens: retornosMensais(pontos).map((m) => ({ rotulo: m.mes.slice(5), valor: m.retorno })),
+          altura: 300,
+          formatar: (v) => pct(v, 1),
+        }));
+      }
+    }
+
+    function ligarEventos() {
+      $('#sim-nome', raiz)?.addEventListener('input', (e) => { rascunho.nome = e.target.value; });
+
+      raiz.querySelectorAll('.sim-linha').forEach((linha) => {
+        const i = Number(linha.dataset.i);
+        linha.querySelectorAll('[data-campo]').forEach((campo) => {
+          campo.addEventListener('input', (e) => {
+            rascunho.linhas[i][campo.dataset.campo] =
+              campo.dataset.campo === 'ticker' ? e.target.value.toUpperCase() : e.target.value;
+            simularEmBreve();
+          });
+        });
+        linha.querySelector('[data-remover]')?.addEventListener('click', () => {
+          rascunho.linhas.splice(i, 1);
+          if (!rascunho.linhas.length) rascunho.linhas.push({ ticker: '', peso: '' });
+          redesenhar();
+          simularEmBreve();
+        });
+      });
+
+      raiz.querySelector('[data-add]')?.addEventListener('click', () => {
+        rascunho.linhas.push({ ticker: '', peso: '' });
+        redesenhar();
+      });
+
+      raiz.querySelector('[data-igual]')?.addEventListener('click', () => {
+        const validas = rascunho.linhas.filter((l) => l.ticker.trim());
+        if (!validas.length) return;
+        const cada = (100 / validas.length).toFixed(1);
+        rascunho.linhas = rascunho.linhas.map((l) => (l.ticker.trim() ? { ...l, peso: cada } : l));
+        redesenhar();
+        simularEmBreve();
+      });
+
+      raiz.querySelector('[data-normalizar]')?.addEventListener('click', () => {
+        const soma = pesosValidos().reduce((t, p) => t + p.peso, 0);
+        if (!soma) return;
+        rascunho.linhas = rascunho.linhas.map((l) => {
+          const p = Number(String(l.peso).replace(',', '.'));
+          return Number.isFinite(p) && p > 0 ? { ...l, peso: ((p / soma) * 100).toFixed(1) } : l;
+        });
+        redesenhar();
+        simularEmBreve();
+      });
+
+      raiz.querySelectorAll('[data-periodo]').forEach((b) =>
+        b.addEventListener('click', () => {
+          rascunho.anos = Number(b.dataset.periodo);
+          redesenhar();
+          simularEmBreve();
+        }));
+
+      $('#sim-reb', raiz)?.addEventListener('change', (e) => {
+        rascunho.rebalanceamento = e.target.value;
+        simularEmBreve();
+      });
+
+      $('#sim-prov', raiz)?.addEventListener('change', (e) => {
+        rascunho.comProventos = e.target.checked;
+        simularEmBreve();
+      });
+
+      raiz.querySelectorAll('[data-comparar]').forEach((c) =>
+        c.addEventListener('change', () => {
+          const id = c.dataset.comparar;
+          rascunho.comparar = c.checked
+            ? [...rascunho.comparar, id]
+            : rascunho.comparar.filter((x) => x !== id);
+          simularEmBreve();
+        }));
+
+      raiz.querySelectorAll('[data-carregar]').forEach((b) =>
+        b.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          const c = (store.pref('simulador')?.carteiras || []).find((x) => x.id === b.dataset.carregar);
+          if (!c) return;
+          rascunho.nome = c.nome;
+          rascunho.linhas = c.ativos.map((a) => ({ ticker: a.ticker, peso: String(a.peso) }));
+          rascunho.rebalanceamento = c.rebalanceamento || 'mensal';
+          rascunho.editandoId = c.id;
+          redesenhar();
+          simularEmBreve();
+        }));
+
+      raiz.querySelectorAll('[data-excluir]').forEach((b) =>
+        b.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          const atual = store.pref('simulador') || { carteiras: [] };
+          store.pref('simulador', { carteiras: atual.carteiras.filter((c) => c.id !== b.dataset.excluir) });
+          if (rascunho.editandoId === b.dataset.excluir) rascunho.editandoId = null;
+          store.salvar();
+          redesenhar();
+        }));
+
+      raiz.querySelector('[data-salvar]')?.addEventListener('click', () => {
+        const pesos = pesosValidos();
+        if (!rascunho.nome.trim() || !pesos.length) {
+          toast('Dê um nome e monte pelo menos um ativo.', 'erro');
+          return;
+        }
+        const atual = store.pref('simulador') || { carteiras: [] };
+        const carteiras = [...atual.carteiras];
+        const registro = {
+          id: rascunho.editandoId || `sim-${Date.now()}`,
+          nome: rascunho.nome.trim(),
+          ativos: pesos,
+          rebalanceamento: rascunho.rebalanceamento,
+        };
+        const existente = carteiras.findIndex((c) => c.id === registro.id);
+        if (existente >= 0) carteiras[existente] = registro;
+        else carteiras.push(registro);
+
+        store.pref('simulador', { carteiras });
+        store.salvar({ imediato: true });
+        rascunho.editandoId = registro.id;
+        toast('Carteira salva.', 'ok');
+        redesenhar();
+      });
+    }
+
+    document.querySelector('[data-acao="atualizar"]')?.addEventListener('click', () => rodar(raiz, redesenhar));
+
+    redesenhar();
+    simularEmBreve();
+
+    limpezas.push(() => clearTimeout(agendado));
+    return limpezas;
+  },
+};

@@ -25,6 +25,7 @@ app/js/main.js    roteador por hash + montagem do contexto de dados
 app/js/engine.js  razão, preço médio, posições, série patrimonial diária
 app/js/metrics.js TWR, XIRR, volatilidade, Sharpe, beta, drawdown
 app/js/views/     uma tela por arquivo, com a mesma interface
+api/_simulador.js backtest de carteira por peso (não usa transação)
 ```
 
 `server.js` e `api/*.js` **não duplicam lógica**: os dois importam `api/_core.js`.
@@ -131,6 +132,30 @@ import { consolidar } from './app/js/engine.js';
 
 A conferência que sempre vale: `patrimônio − fluxoCaixa === rendimento`, e
 `fluxoCaixa === compras − vendas − proventos`.
+
+## Simulador de carteiras
+
+Tela `simulador`, fora do fluxo de carteira: em vez de partir das transações que
+aconteceram, parte de pesos alvo e responde "e se eu mudar esse percentual".
+
+Roda no servidor (`/api/simular`) porque a base tem 7,6 MB. Base própria em
+`cache/simulador-*.json`: 925 papéis desde 2020 do COTAHIST, proventos de 285
+papéis do Fundamentus e CDI do Banco Central. Atualizar com `npm run cotahist`,
+`npm run proventos` e `npm run cdi`.
+
+Por que base separada do `cache/cotahist.json`: aquele arquivo guarda data como
+string em cada ponto, o que é ótimo para 127 papéis e insustentável para 925.
+O do simulador usa calendário global mais índice, e fica 3x menor.
+
+**A detecção de evento societário aqui é mais rigorosa que a do
+`importar-gtf.mjs`.** Duas diferenças que vieram de erro real:
+
+1. A razão só é testada **depois de descontado o movimento do índice**. Testando
+   a razão bruta, o crash da covid virava "desdobramento 3:2" na PRIO e na CVC.
+2. A tolerância varia com o tamanho: 5:1 divide o preço por cinco e não se
+   confunde com nada, mas 4:3 mexe os mesmos 25% de um pregão de pânico. Com
+   tolerância fixa em 2%, o desdobramento 10:1 da CPLE3 (razão real 0,1034)
+   passava batido; com 5% fixo, crash virava evento.
 
 ## Ideias para o próximo passo
 
