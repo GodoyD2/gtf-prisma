@@ -41,16 +41,11 @@ const PERIODOS = [
 const CHAVE_LOCAL = 'prisma.simulador.carteiras';
 
 /**
- * Carteira simulada é estudo, não dado de time: cabe no navegador.
- *
- * Guardar só em `store.pref` deixaria o botão salvar sem efeito sempre que a
- * base estiver em modo leitura, que é como o Prisma roda em produção enquanto
- * não houver SUPABASE_SERVICE_ROLE_KEY. Grava nos dois: o navegador funciona
- * hoje, e a preferência sincroniza quando a base voltar a aceitar escrita.
+ * Carteira simulada é dado de time, igual às cadastradas: quem tem login vê as
+ * mesmas. O navegador entra só como rede de segurança para o caso de a base
+ * estar em modo leitura ou o servidor falhar.
  */
-function carteirasSalvas() {
-  const doStore = store.pref('simulador')?.carteiras;
-  if (doStore?.length) return doStore;
+function lerLocal() {
   try {
     return JSON.parse(localStorage.getItem(CHAVE_LOCAL) || '[]');
   } catch {
@@ -58,15 +53,45 @@ function carteirasSalvas() {
   }
 }
 
+/**
+ * União do que está no servidor com o que ficou no navegador, sem efeito
+ * colateral. Preferir uma das duas pontas faria a carteira de um sumir da tela
+ * quando outra pessoa salvasse a dela.
+ */
+function carteirasSalvas() {
+  const porId = new Map(lerLocal().map((c) => [c.id, c]));
+  for (const c of store.pref('simulador')?.carteiras || []) porId.set(c.id, c);
+  return [...porId.values()];
+}
+
+/**
+ * Sobe para o servidor o que só existia neste navegador. Roda uma vez ao abrir
+ * a tela: quem salvou antes da base aceitar escrita não precisa salvar de novo
+ * carteira por carteira.
+ */
+function sincronizarComServidor() {
+  if (store.ondeGrava() !== 'servidor') return 0;
+
+  const noServidor = store.pref('simulador')?.carteiras || [];
+  const conhecidos = new Set(noServidor.map((c) => c.id));
+  const soLocais = lerLocal().filter((c) => !conhecidos.has(c.id));
+  if (!soLocais.length) return 0;
+
+  store.pref('simulador', { carteiras: [...noServidor, ...soLocais] });
+  store.salvar({ imediato: true });
+  return soLocais.length;
+}
+
 function gravarCarteiras(carteiras) {
+  // O navegador é cópia, não fonte: guarda para não perder se o servidor cair.
   try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(carteiras)); } catch { /* cheio */ }
   store.pref('simulador', { carteiras });
   store.salvar({ imediato: true });
 
   // Diz onde foi parar, em vez de prometer o que não aconteceu.
   const onde = store.ondeGrava();
-  if (onde === 'servidor') return 'Carteira salva.';
-  if (onde === 'sem-acesso') return 'Salva neste navegador. Faça login para guardar no servidor.';
+  if (onde === 'servidor') return 'Carteira salva. Quem tiver login vê.';
+  if (onde === 'sem-acesso') return 'Salva neste navegador. Faça login para compartilhar.';
   return 'Salva neste navegador. A base do Prisma está em modo leitura.';
 }
 
@@ -391,6 +416,11 @@ export default {
         })}</div></div>`;
         return [];
       }
+    }
+
+    const migradas = sincronizarComServidor();
+    if (migradas) {
+      toast(`${migradas} carteira${migradas > 1 ? 's' : ''} deste navegador ${migradas > 1 ? 'foram enviadas' : 'foi enviada'} para o servidor.`, 'ok');
     }
 
     let agendado = null;
