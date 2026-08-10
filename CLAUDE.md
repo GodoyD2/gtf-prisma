@@ -83,6 +83,14 @@ mostra número velho.
   perda fantasma. `importar-gtf.mjs` detecta razão redonda e lança a transação;
   qualquer salto grande sem razão redonda sai avisado no log em vez de ser
   corrigido no escuro.
+- **`.campo` é o embrulho, `.entrada` é o input.** `.campo` é um `div` flex em
+  coluna que contém `<label>` + campo. Pôr `class="campo"` no próprio `<input>`
+  dá a ele `display:flex`, tira todo o estilo de campo e no Safari o input fica
+  impossível de digitar. Já aconteceu no simulador.
+- **`fmt.pct()` recebe fração, não ponto percentual.** `pct(0.15)` é "15,00%".
+  Passar 15 devolve "1.500,00%". O mesmo vale para os pontos de série: em
+  `engine.serieDiaria`, `retorno` e `acumulado` são fração. E `retornosMensais()`
+  usa `ponto.retorno`, não `acumulado` — ponto sem `retorno` devolve NaN.
 - **brapi: os ranges dependem do plano.** No plano em uso só valem `1d, 5d, 1mo,
   3mo`; `6mo` e `1y` são recusados. Não presuma range longo.
 
