@@ -10,7 +10,7 @@ import * as store from '../store.js';
 import * as auth from '../auth.js';
 import { graficoTempo, barras } from '../charts.js';
 import { anualizar, desvio, retornosMensais, drawdown } from '../metrics.js';
-import { esc, icone, toast, $, estadoVazio } from '../ui.js';
+import { esc, icone, toast, confirmar, $, estadoVazio } from '../ui.js';
 import { pct, moeda, numero, classeSinal } from '../fmt.js';
 
 const CORES = ['#5c6bf5', '#35d6a4', '#e3b341', '#c86bf5', '#ff6b7a', '#4ea8f5', '#a3e635', '#f2724b'];
@@ -119,6 +119,34 @@ function estadoInicial() {
   };
 }
 
+/** Rascunho em branco. Não mexe no que está salvo. */
+function limpar() {
+  rascunho.nome = 'Nova carteira';
+  rascunho.linhas = [{ ticker: '', peso: '' }];
+  rascunho.editandoId = null;
+  rascunho.resultado = null;
+  rascunho.erro = null;
+}
+
+/**
+ * Há trabalho que se perde ao limpar?
+ *
+ * Editando uma salva, só perde se o rascunho divergiu dela. Numa nova, perde
+ * qualquer ativo preenchido. Sem essa distinção, ou o botão pergunta sempre (e
+ * vira ruído) ou nunca (e apaga trabalho em silêncio).
+ */
+function temTrabalhoNaoSalvo() {
+  const atuais = pesosValidos();
+  if (!rascunho.editandoId) return atuais.length > 0;
+
+  const salva = carteirasSalvas().find((c) => c.id === rascunho.editandoId);
+  if (!salva) return atuais.length > 0;
+  if (salva.nome !== rascunho.nome.trim()) return true;
+  if (salva.ativos.length !== atuais.length) return true;
+
+  return atuais.some((a, i) => salva.ativos[i]?.ticker !== a.ticker || Number(salva.ativos[i]?.peso) !== a.peso);
+}
+
 const pesosValidos = () =>
   rascunho.linhas
     .map((l) => ({ ticker: l.ticker.trim().toUpperCase(), peso: Number(String(l.peso).replace(',', '.')) }))
@@ -221,7 +249,13 @@ function painelMontagem() {
 
   return `
   <div class="cartao">
-    <div class="cartao-cabeca"><h3>Carteira</h3><span class="rotulo">${catalogo.length} papéis</span></div>
+    <div class="cartao-cabeca">
+      <span style="display:flex;align-items:center;gap:10px;min-width:0">
+        <h3>Carteira</h3>
+        <span class="rotulo">${rascunho.editandoId ? 'editando uma salva' : 'não salva'}</span>
+      </span>
+      <button class="btn btn-fantasma" data-nova title="Começar uma carteira em branco">${icone('mais')} Nova</button>
+    </div>
     <div class="cartao-corpo">
       <input class="entrada" id="sim-nome" value="${esc(rascunho.nome)}" placeholder="Nome da carteira" style="margin-bottom:10px">
 
@@ -593,6 +627,20 @@ export default {
           desenharMontagem();
           simularEmBreve();
         });
+      });
+
+      raiz.querySelector('[data-nova]')?.addEventListener('click', async () => {
+        if (temTrabalhoNaoSalvo()) {
+          const ok = await confirmar('A carteira em edição tem alteração não salva. Começar uma nova descarta essa alteração.', {
+            titulo: 'Nova carteira',
+            textoOk: 'Descartar e começar',
+          });
+          if (!ok) return;
+        }
+        limpar();
+        desenharMontagem();
+        desenharResultado();
+        $('#sim-nome', raiz)?.select();
       });
 
       raiz.querySelector('[data-add]')?.addEventListener('click', () => {
