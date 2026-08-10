@@ -93,6 +93,19 @@ mostra número velho.
   usa `ponto.retorno`, não `acumulado` — ponto sem `retorno` devolve NaN.
 - **brapi: os ranges dependem do plano.** No plano em uso só valem `1d, 5d, 1mo,
   3mo`; `6mo` e `1y` são recusados. Não presuma range longo.
+- **Filtro de liquidez por total de pregões pune quem trocou de ticker.** O
+  BHIA3 negocia R$ 9 milhões por dia e ficava fora da base do simulador porque
+  só existe com esse nome desde 2023 e o corte exigia 900 pregões. A ALOS3, de
+  R$ 138 milhões por dia, pelo mesmo motivo. O critério certo é presença na
+  janela recente mais volume financeiro mediano: presença sozinha não basta,
+  porque BDR não patrocinada tem cotação todo dia e gira R$ 23 mil.
+- **A B3 corta o IP depois de algumas centenas de consultas** ao proxy de
+  empresas listadas, e devolve erro de rede em vez de 429. Como "falhou" e "não
+  tem evento" produzem o mesmo silêncio, uma rodada bloqueada apagou a
+  bonificação de 10% do BBDC4 e mudou o retorno do papel em 8 pontos
+  percentuais, sem nenhum sinal na tela. Por isso `simulador-eventos.mjs` grava
+  a união com a rodada anterior e sai com código de erro se alguma empresa nunca
+  respondeu.
 
 ## Convenções de código
 
@@ -146,24 +159,46 @@ A conferência que sempre vale: `patrimônio − fluxoCaixa === rendimento`, e
 Tela `simulador`, fora do fluxo de carteira: em vez de partir das transações que
 aconteceram, parte de pesos alvo e responde "e se eu mudar esse percentual".
 
-Roda no servidor (`/api/simular`) porque a base tem 7,6 MB. Base própria em
-`cache/simulador-*.json`: 925 papéis desde 2020 do COTAHIST, proventos de 285
-papéis do Fundamentus e CDI do Banco Central. Atualizar com `npm run cotahist`,
-`npm run proventos` e `npm run cdi`.
+Roda no servidor (`/api/simular`) porque a base é grande. Base própria em
+`cache/simulador-*.json`: 646 papéis desde 2020 do COTAHIST, proventos do
+Fundamentus, CDI do Banco Central e eventos societários da B3. Atualizar nesta
+ordem, que é a de dependência:
+
+```bash
+npm run cotahist:simulador && npm run eventos:simulador && npm run proventos && npm run cdi
+```
 
 Por que base separada do `cache/cotahist.json`: aquele arquivo guarda data como
-string em cada ponto, o que é ótimo para 127 papéis e insustentável para 925.
-O do simulador usa calendário global mais índice, e fica 3x menor.
+string em cada ponto, o que é ótimo para 127 papéis e insustentável para
+centenas. O do simulador usa calendário global mais índice.
 
-**A detecção de evento societário aqui é mais rigorosa que a do
-`importar-gtf.mjs`.** Duas diferenças que vieram de erro real:
+### Evento societário vem da B3, não de palpite
 
-1. A razão só é testada **depois de descontado o movimento do índice**. Testando
-   a razão bruta, o crash da covid virava "desdobramento 3:2" na PRIO e na CVC.
-2. A tolerância varia com o tamanho: 5:1 divide o preço por cinco e não se
-   confunde com nada, mas 4:3 mexe os mesmos 25% de um pregão de pânico. Com
-   tolerância fixa em 2%, o desdobramento 10:1 da CPLE3 (razão real 0,1034)
-   passava batido; com 5% fixo, crash virava evento.
+Desdobramento e grupamento aparecem como salto de preço no COTAHIST. Até
+2026-08-10 isso era resolvido procurando razão redonda no salto, como ainda faz
+o `importar-gtf.mjs`. Medido contra a lista oficial, o palpite **errava mais do
+que acertava**: 190 acertos, 186 eventos reais perdidos e 213 inventados.
+
+A lista de verdade está no proxy de empresas listadas da B3, de graça, e é o que
+`scripts/simulador-eventos.mjs` coleta. Três coisas que custaram a descobrir:
+
+1. **O `factor` tem unidade diferente por rótulo.** Em `GRUPAMENTO` ele já é o
+   multiplicador de quantidade (0,05 = 20 ações viram 1). Em `DESDOBRAMENTO` e
+   `BONIFICACAO` é o percentual de ações **novas** (900 = 9 novas por 1, ou seja
+   10:1). Isso não está escrito em lugar nenhum da B3.
+2. **`RESG TOTAL RV` e `REST CAP ACOES` vêm na mesma lista e não mexem no
+   preço.** O da CPLE3 tem fator 100; tratar como evento dividiria a série por
+   cem.
+3. **A consulta é por empresa, não por papel.** O mesmo desdobramento volta uma
+   vez por classe de ação, e evento na mesma data se compõe multiplicando
+   (VIVT3: desdobramento 80:1 com grupamento 40:1 dá 0,5, observado 0,4992).
+
+O que a B3 não explica vira **aviso, nunca correção**: 373 dos 646 papéis não
+têm ficha no proxy, e adivinhar neles foi o que produziu os 213 inventados.
+
+**O piso de preço é testado no preço bruto, não no ajustado.** O grupamento
+200:1 do PDGR3 multiplica os R$ 0,01 por 200 e some com o sintoma, mas o erro de
+arredondamento vem junto: vira R$ 1,00 de incerteza sobre R$ 2,00.
 
 ## Ideias para o próximo passo
 

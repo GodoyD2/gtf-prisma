@@ -21,15 +21,17 @@ Para ver funcionando com dados de verdade antes de cadastrar qualquer coisa:
 node scripts/exemplo.mjs && npm run cotahist
 ```
 
-## As três fontes de dados
+## As fontes de dados
 
-O painel cruza três fontes porque nenhuma sozinha resolve.
+O painel cruza várias fontes porque nenhuma sozinha resolve.
 
 | | fonte | serve para | limite |
 |---|---|---|---|
 | **Cotação** | brapi.dev | preço do dia, busca de ativo, proventos anunciados | token obrigatório; plano gratuito: 15.000 req/mês, **1 ticker por requisição**, histórico de **3 meses** |
 | **Histórico** | B3 COTAHIST | fechamento de todos os pregões, anos de série | só ações, units, ETFs de renda variável e FIIs |
 | **Macro** | Banco Central (SGS) | CDI, Selic, IPCA, IGP-M, poupança, dólar | público, sem token, sem limite |
+| **Evento societário** | B3, empresas listadas | desdobramento, grupamento e bonificação, com data e fator | público; corta o IP depois de algumas centenas de consultas |
+| **Provento** | Fundamentus | dividendo e JCP por ação, por data com | página HTML em ISO-8859-1, sem contrato de API |
 
 ### Token da brapi
 
@@ -62,6 +64,26 @@ Baixa a série histórica oficial da B3 (`COTAHIST_A<ano>.ZIP`, ~70 MB por ano),
 extrai só os tickers que interessam e grava em `cache/cotahist.json`. Pública,
 sem cadastro, sem limite de requisição. Rode de novo quando entrar ticker novo
 na carteira. Preço passado é imutável: baixa uma vez, fica guardado.
+
+### Base do simulador
+
+O simulador de carteiras usa uma base própria e mais ampla, em
+`cache/simulador-*.json`. Atualize nesta ordem, que é a de dependência:
+
+```bash
+npm run cotahist:simulador && npm run eventos:simulador && npm run proventos && npm run cdi
+```
+
+O universo são os papéis que dá para negociar de verdade hoje: presença em pelo
+menos 70% dos últimos 250 pregões **e** giro mediano de R$ 100 mil por dia. Os
+dois critérios são necessários. Só presença deixa entrar BDR não patrocinada,
+que tem cotação todo pregão e gira R$ 23 mil. E o critério antigo, total de
+pregões, punia quem trocou de ticker: o BHIA3 gira R$ 9 milhões por dia e ficava
+de fora por só existir com esse nome desde 2023.
+
+O `eventos:simulador` pode sair com erro dizendo que faltaram empresas. É a B3
+cortando o IP depois de algumas centenas de consultas. O que já veio fica
+gravado; espere alguns minutos e rode de novo até completar.
 
 ## Benchmarks
 

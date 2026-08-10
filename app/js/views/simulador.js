@@ -166,7 +166,9 @@ async function rodar(raiz, redesenhar) {
   if (!pesos.length || desconhecidos.length) {
     rascunho.resultado = null;
     rascunho.erro = desconhecidos.length
-      ? `Sem histórico na base: ${desconhecidos.map((d) => d.ticker).join(', ')}`
+      ? `Sem histórico na base: ${desconhecidos.map((d) => d.ticker).join(', ')}. ` +
+        'A base cobre o que dá para negociar hoje: papel presente em 70% dos últimos ' +
+        '250 pregões e com giro mediano acima de R$ 100 mil por dia.'
       : null;
     redesenhar();
     return;

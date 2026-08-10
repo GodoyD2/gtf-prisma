@@ -18,6 +18,7 @@ const CACHE = path.join(RAIZ, 'cache');
 let precos = null;
 let proventos = null;
 let cdi = null;
+let eventos = null;
 
 function lerJson(arquivo, vazio) {
   try {
@@ -31,7 +32,8 @@ function base() {
   if (!precos) precos = lerJson('simulador-precos.json', { datas: [], series: {} });
   if (!proventos) proventos = lerJson('simulador-proventos.json', { series: {} });
   if (!cdi) cdi = lerJson('simulador-cdi.json', { d: [], t: [] });
-  return { precos, proventos, cdi };
+  if (!eventos) eventos = lerJson('simulador-eventos.json', { series: {} });
+  return { precos, proventos, cdi, eventos };
 }
 
 export function baseDisponivel() {
@@ -94,67 +96,83 @@ function proventosAlinhados(ticker) {
 // ---------------------------------------------------------------------------
 
 /** [depois, antes]: quantas ações passa a ter. O preço se ajusta pelo inverso. */
-const EVENTOS = [
-  [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [8, 1], [10, 1], [20, 1], [50, 1], [100, 1],
-  [3, 2], [4, 3], [5, 2], [5, 3], [10, 3],
-  [1, 2], [1, 3], [1, 4], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100],
-];
-
-const VARIACAO_MINIMA = 0.24;
+/**
+ * Salto grande que sobrou depois de aplicar os eventos oficiais.
+ *
+ * Serve só para avisar, nunca para corrigir: papel com salto inexplicado tem
+ * histórico que o backtest não sabe ler.
+ */
+const SALTO_INEXPLICADO = 0.45;
 
 /**
- * A tolerância varia com o tamanho do evento, e isso não é capricho: 5:1 divide
- * o preço por cinco e não se confunde com nada, mas 4:3 mexe os mesmos 25% de
- * um pregão de pânico.
+ * Abaixo disto a cotação não descreve mais o valor do papel.
+ *
+ * A B3 cota em duas casas e o mínimo é R$ 0,01. Uma ação que vale menos que um
+ * centavo fica presa no piso: o PDGR3 passou meses em R$ 0,01 e, ao sair, foi a
+ * R$ 1,12 num dia. Não foi grupamento (a quantidade negociada nem mudou) nem
+ * valorização de 11.100%: foi a grade de preço deixando de conseguir
+ * representar o ativo. Backtest com esse papel não significa nada.
  */
-const toleranciaDe = (fator) => (Math.abs(1 - fator) < 0.35 ? 0.02 : 0.05);
+const PISO_DE_PRECO = 0.10;
 
-function identificar(razao) {
-  for (const [depois, antes] of EVENTOS) {
-    const fator = antes / depois;
-    if (Math.abs(razao / fator - 1) > toleranciaDe(fator)) continue;
-    return {
-      fator,
-      descricao: depois > antes ? `desdobramento ${depois}:${antes}` : `grupamento ${antes}:${depois}`,
-    };
-  }
-  return null;
-}
-
-export function ajustarEventos(serie, proventosDoPapel, referencia) {
+/**
+ * Traz a série para a escala de hoje usando a lista oficial da B3.
+ *
+ * O `dt` do evento é a data-limite: último pregão em que o papel negocia na
+ * escala antiga. Tudo até ali é multiplicado pela razão, o que preserva o
+ * retorno e mata o salto.
+ */
+export function ajustarEventos(serie, ticker, proventosDoPapel, referencia) {
+  const { precos, eventos: oficiais } = base();
+  const datas = precos.datas;
   const ajustada = [...serie];
   const eventos = [];
+
+  for (const evento of oficiais.series?.[String(ticker).toUpperCase()] || []) {
+    // Índice do último pregão com a escala antiga. Busca o dia igual ou anterior
+    // à data-limite, porque ela pode cair em pregão sem negócio no papel.
+    let corte = -1;
+    for (let i = 0; i < datas.length && datas[i] <= evento.dt; i++) corte = i;
+    if (corte < 0) continue;
+
+    for (let k = 0; k <= corte; k++) {
+      if (ajustada[k] != null) ajustada[k] = Number((ajustada[k] * evento.razao).toFixed(6));
+    }
+    eventos.push({ indice: corte + 1, descricao: evento.descricao });
+  }
+
+  return { serie: ajustada, eventos, restantes: saltosRestantes(ajustada, proventosDoPapel, referencia) };
+}
+
+/**
+ * Salto que os eventos oficiais não explicam.
+ *
+ * Não corrige: 476 dos 925 papéis não têm ficha no proxy da B3, e adivinhar
+ * neles foi exatamente o que produziu 213 eventos inventados contra 190 certos.
+ * Quem decide o que fazer com o papel é a simulação, com o aviso na mão.
+ */
+function saltosRestantes(serie, proventosDoPapel, referencia) {
+  const achados = [];
   let anterior = null;
   let iAnterior = -1;
 
-  for (let i = 0; i < ajustada.length; i++) {
-    const atual = ajustada[i];
+  for (let i = 0; i < serie.length; i++) {
+    const atual = serie[i];
     if (atual == null) continue;
 
-    if (anterior != null && Math.abs(atual / anterior - 1) >= VARIACAO_MINIMA) {
-      const razao = atual / anterior;
+    if (anterior != null && Math.abs(atual / anterior - 1) >= SALTO_INEXPLICADO) {
+      // Descontar o índice separa evento de dia de mercado: sem isso o crash da
+      // covid entrava na lista em dezenas de papéis.
+      let relativa = atual / anterior;
+      const refHoje = referencia?.[i];
+      const refAntes = referencia?.[iAnterior];
+      if (refHoje != null && refAntes != null && refAntes > 0) relativa /= refHoje / refAntes;
 
-      /*
-       * Descontar o movimento do índice antes de procurar a proporção redonda é
-       * o que separa evento de mercado. Testando a razão bruta, o crash da covid
-       * virava "desdobramento 3:2" na PRIO e na CVC.
-       */
-      let relativa = razao;
-      if (referencia && iAnterior >= 0) {
-        const refHoje = referencia[i];
-        const refAntes = referencia[iAnterior];
-        if (refHoje != null && refAntes != null && refAntes > 0) relativa = razao / (refHoje / refAntes);
-      }
-
-      const evento = identificar(relativa);
       const provento = proventosDoPapel?.[i] ?? 0;
       const quedaDeProvento = provento > 0 && provento / anterior > 0.15;
 
-      if (evento && !quedaDeProvento) {
-        for (let k = 0; k <= iAnterior; k++) {
-          if (ajustada[k] != null) ajustada[k] = Number((ajustada[k] * evento.fator).toFixed(6));
-        }
-        eventos.push({ indice: i, descricao: evento.descricao });
+      if (!quedaDeProvento && Math.abs(relativa - 1) >= SALTO_INEXPLICADO) {
+        achados.push({ indice: i, razao: Number(relativa.toFixed(4)) });
       }
     }
 
@@ -162,7 +180,7 @@ export function ajustarEventos(serie, proventosDoPapel, referencia) {
     iAnterior = i;
   }
 
-  return { serie: ajustada, eventos };
+  return achados;
 }
 
 // ---------------------------------------------------------------------------
@@ -219,18 +237,22 @@ export function simular(config) {
   const indiceRef = serieAlinhada('BOVA11') ?? undefined;
 
   const series = new Map();
+  const brutas = new Map();
   const prov = new Map();
   const eventosPorPapel = new Map();
+  const inexplicados = new Map();
 
   for (const { ticker } of pesos) {
     const bruta = serieAlinhada(ticker);
     if (!bruta) throw new Error(`Não tenho histórico de ${ticker} na base da B3.`);
 
     const p = proventosAlinhados(ticker);
-    const { serie, eventos } = ajustarEventos(bruta, p, indiceRef);
-    series.set(ticker, repetirUltimo(serie));
+    const ajuste = ajustarEventos(bruta, ticker, p, indiceRef);
+    brutas.set(ticker, bruta);
+    series.set(ticker, repetirUltimo(ajuste.serie));
     prov.set(ticker, p);
-    eventosPorPapel.set(ticker, eventos);
+    eventosPorPapel.set(ticker, ajuste.eventos);
+    inexplicados.set(ticker, ajuste.restantes);
   }
 
   let inicio = indiceDesde(datas, config.de);
@@ -246,6 +268,47 @@ export function simular(config) {
 
   let fim = Math.min(indiceDesde(datas, config.ate), datas.length - 1);
   if (fim <= inicio) throw new Error('O período escolhido não tem pregões suficientes.');
+
+  // Recusa em vez de devolver número sem sentido.
+  //
+  // O teste roda no preço BRUTO, não no ajustado: o grupamento 200:1 do PDGR3
+  // multiplica os R$ 0,01 por 200 e some com o sintoma, mas o erro de
+  // arredondamento vem junto e vira R$ 1,00 de incerteza sobre R$ 2,00.
+  const noPiso = [];
+  for (const { ticker } of pesos) {
+    const serie = brutas.get(ticker);
+    let menor = Infinity;
+    for (let i = inicio; i <= fim; i++) if (serie[i] != null && serie[i] < menor) menor = serie[i];
+    if (menor < PISO_DE_PRECO) noPiso.push({ ticker, menor });
+  }
+  if (noPiso.length) {
+    const lista = noPiso.map((p) => `${p.ticker} (mínimo de R$ ${p.menor.toFixed(2)})`).join(', ');
+    throw new Error(
+      `Não dá para simular ${lista}. A B3 cota em duas casas e o mínimo é R$ 0,01, ` +
+      'então nesse patamar a variação percentual reflete o arredondamento, não o ativo. ' +
+      'Tire esse papel da carteira ou escolha um período em que ele valia mais.',
+    );
+  }
+
+  // Salto que a lista da B3 não explica, dentro da janela simulada. Vira aviso e
+  // não correção: quase metade dos papéis não tem ficha no proxy, e chutar neles
+  // foi o que produziu mais evento inventado do que evento certo.
+  for (const [ticker, saltos] of inexplicados) {
+    const naJanela = saltos.filter((s) => s.indice >= inicio && s.indice <= fim);
+    if (!naJanela.length) continue;
+
+    // Um papel bagunçado gera dezenas de saltos. Listar todos vira ruído: basta
+    // o maior e a contagem para a pessoa saber que não deve confiar no número.
+    const maior = naJanela.reduce((a, b) => (Math.abs(Math.log(b.razao)) > Math.abs(Math.log(a.razao)) ? b : a));
+    const variacao = maior.razao > 1 ? `${maior.razao.toFixed(1)}x` : `${((1 - maior.razao) * 100).toFixed(0)}%`;
+    const resto = naJanela.length > 1 ? ` (e mais ${naJanela.length - 1} salto${naJanela.length > 2 ? 's' : ''})` : '';
+
+    avisos.push(
+      `${ticker} teve um salto de ${variacao} em ${datas[maior.indice]}${resto} que não consta na ` +
+      'lista de eventos societários da B3. Se for desdobramento ou grupamento não publicado, ' +
+      'o retorno desse papel está errado.',
+    );
+  }
 
   const qtd = new Map();
   const recebidos = new Map();

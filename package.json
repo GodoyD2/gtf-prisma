@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Prisma \u00b7 GTF Capital \u2014 carteiras, rentabilidade e proventos",
+  "description": "Prisma · GTF Capital — carteiras, rentabilidade e proventos",
   "scripts": {
     "dev": "node server.js",
     "cotahist": "node scripts/cotahist.mjs",
+    "cotahist:simulador": "node scripts/simulador-cotahist.mjs 2020 2026",
+    "eventos:simulador": "node scripts/simulador-eventos.mjs",
     "proventos": "node scripts/simulador-proventos.mjs",
     "cdi": "node scripts/cdi.mjs"
   },

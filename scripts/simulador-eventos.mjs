@@ -1,0 +1,294 @@
+// Eventos societários oficiais da B3, para o simulador.
+//
+// O COTAHIST publica preço bruto: desdobramento e grupamento aparecem como salto
+// e viram lucro ou prejuízo fantasma no backtest. Até aqui isso era resolvido
+// adivinhando — procurando razão redonda no salto. A adivinhação erra nos dois
+// sentidos: inventou 18 eventos no PDGR3 e deixou passar o 10:1 da CPLE3.
+//
+// A B3 publica a lista de verdade, de graça, no mesmo proxy que serve a página
+// de empresas listadas. Cada evento vem com data-limite, rótulo e fator exato.
+//
+// Uso: node scripts/simulador-eventos.mjs
+// Saída: cache/simulador-eventos.json
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const CACHE = path.join(RAIZ, 'cache');
+const ENTRADA = path.join(CACHE, 'simulador-precos.json');
+const SAIDA = path.join(CACHE, 'simulador-eventos.json');
+
+const PROXY = 'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany';
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126 Safari/537.36';
+
+/**
+ * A B3 corta a conexão depois de algumas centenas de consultas seguidas: passa
+ * a devolver erro de rede, não HTTP 429. Oito em paralelo derrubou o IP na
+ * segunda rodada e o BBDC4 ficou sem a bonificação de 10%, o que sozinho movia
+ * o retorno do papel em oito pontos percentuais.
+ */
+const SIMULTANEOS = 4;
+const PAUSA_ENTRE_CONSULTAS = 120;
+
+/**
+ * O que cada rótulo faz com o preço.
+ *
+ * Conferido contra o salto real da base, evento a evento: MGLU3 grupamento 0,1
+ * (esperado 10x, observado 9,96), CPLE3 desdobramento 900 (0,10 contra 0,1034),
+ * PRIO3 400 (0,20 contra 0,1979), CSMG3 200 (0,3333 contra 0,3316).
+ *
+ * Os dois fatores têm unidades diferentes e isso não está escrito em lugar
+ * nenhum da B3: no grupamento o fator já é o multiplicador de quantidade
+ * (0,05 = 20 ações viram 1), no desdobramento e na bonificação é o percentual
+ * de ações NOVAS (900 = 9 novas por 1 antiga, ou seja 10:1).
+ */
+const RAZAO_DE = {
+  GRUPAMENTO: (f) => 1 / f,
+  DESDOBRAMENTO: (f) => 1 / (1 + f / 100),
+  BONIFICACAO: (f) => 1 / (1 + f / 100),
+};
+
+/**
+ * Rótulos que aparecem na mesma lista mas não mexem na escala do preço.
+ * Restituição e resgate de capital devolvem dinheiro, como provento: o
+ * "RESG TOTAL RV" da CPLE3 tem fator 100 e o preço no dia seguinte andou 0,9876.
+ * Tratar como evento dividiria a série por cem.
+ */
+const IGNORADOS = new Set(['RESG TOTAL RV', 'REST CAP ACOES', 'CISAO', 'INCORPORACAO']);
+
+const paraIso = (br) => {
+  const [d, m, a] = String(br).split('/');
+  return a && m && d ? `${a}-${m}-${d}` : null;
+};
+
+const semAcento = (s) =>
+  String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+
+/**
+ * Descanso coletivo quando a B3 fecha a porta.
+ *
+ * O bloqueio é por IP, então não adianta cada worker insistir por conta
+ * própria: isso só renova o castigo. Ao emendar algumas falhas seguidas, todo
+ * mundo para junto e volta depois.
+ */
+const FALHAS_ATE_DESCANSAR = 8;
+const DESCANSO = 90_000;
+
+let seguidas = 0;
+let descansando = null;
+
+async function respeitarBloqueio() {
+  while (descansando) await descansando;
+}
+
+function contarFalha() {
+  seguidas++;
+  if (seguidas < FALHAS_ATE_DESCANSAR || descansando) return;
+
+  console.log(`  a B3 parou de responder, descansando ${DESCANSO / 1000}s...`);
+  descansando = new Promise((resolver) => {
+    setTimeout(() => {
+      seguidas = 0;
+      descansando = null;
+      resolver();
+    }, DESCANSO);
+  });
+}
+
+async function buscarEmpresa(empresa) {
+  const param = Buffer.from(JSON.stringify({ issuingCompany: empresa, language: 'pt-br' })).toString('base64');
+
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    await respeitarBloqueio();
+    try {
+      // Timeout obrigatório: quando bloqueia, a B3 descarta o pacote em vez de
+      // recusar a conexão. Sem prazo, o fetch fica preso até o TCP do sistema
+      // desistir, e uma rodada de dez minutos passa de meia hora sem sair do
+      // lugar.
+      const resposta = await fetch(`${PROXY}/${param}`, {
+        headers: { 'User-Agent': UA },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+
+      // Empresa sem ficha devolve 200 com corpo vazio, não 404.
+      const texto = await resposta.text();
+      if (!texto.trim()) {
+        seguidas = 0;
+        return [];
+      }
+
+      const json = JSON.parse(texto);
+      const ficha = Array.isArray(json) ? json[0] : json;
+      seguidas = 0;
+      return ficha?.stockDividends || [];
+    } catch (erro) {
+      contarFalha();
+      if (tentativa === 2) throw erro;
+      await new Promise((r) => setTimeout(r, 600 * (tentativa + 1)));
+    }
+  }
+  return [];
+}
+
+function normalizar(brutos) {
+  const vistos = new Set();
+  const eventos = [];
+
+  for (const bruto of brutos) {
+    const label = semAcento(bruto.label);
+    if (IGNORADOS.has(label)) continue;
+
+    const calcular = RAZAO_DE[label];
+    if (!calcular) continue;
+
+    const fatorB3 = Number(String(bruto.factor).replace(/\./g, '').replace(',', '.'));
+    const limite = paraIso(bruto.lastDatePrior);
+    if (!Number.isFinite(fatorB3) || fatorB3 <= 0 || !limite) continue;
+
+    const razao = calcular(fatorB3);
+    if (!Number.isFinite(razao) || razao <= 0 || razao === 1) continue;
+
+    // A consulta é por empresa: um desdobramento aparece uma vez por classe de
+    // ação. A CPLE devolve o mesmo 10:1 de 11/03/2021 três vezes.
+    const chave = `${limite}|${label}|${fatorB3}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+
+    eventos.push({
+      dt: limite,
+      razao: Number(razao.toFixed(8)),
+      descricao: descrever(label, fatorB3),
+    });
+  }
+
+  return eventos.sort((a, b) => a.dt.localeCompare(b.dt));
+}
+
+// A B3 manda o fator com onze casas e a divisão por 100 carrega o resto: a
+// bonificação de 30% da CMIG4 sai "30.00000002726%" se for impressa crua.
+const enxuto = (n) => Number(n.toFixed(2)).toString().replace('.', ',');
+
+function descrever(label, fator) {
+  if (label === 'GRUPAMENTO') return `grupamento ${enxuto(1 / fator)}:1`;
+  if (label === 'DESDOBRAMENTO') {
+    const total = 1 + fator / 100;
+    return Math.abs(total - Math.round(total)) < 0.01
+      ? `desdobramento ${Math.round(total)}:1`
+      : `desdobramento ${enxuto(fator)}%`;
+  }
+  return `bonificação ${enxuto(fator)}%`;
+}
+
+async function principal() {
+  if (!fs.existsSync(ENTRADA)) {
+    console.error(`Base de preços não encontrada em ${ENTRADA}. Rode npm run cotahist:simulador antes.`);
+    process.exit(1);
+  }
+
+  const precos = JSON.parse(fs.readFileSync(ENTRADA, 'utf8'));
+  const tickers = Object.keys(precos.series);
+
+  // A ficha é por empresa emissora, que é o radical do ticker: PETR3, PETR4 e
+  // PETR11 dividem a mesma lista de eventos.
+  const porEmpresa = new Map();
+  for (const ticker of tickers) {
+    const empresa = ticker.replace(/\d+$/, '');
+    if (!porEmpresa.has(empresa)) porEmpresa.set(empresa, []);
+    porEmpresa.get(empresa).push(ticker);
+  }
+
+  const empresas = [...porEmpresa.keys()];
+  console.log(`${tickers.length} papéis em ${empresas.length} empresas. Consultando a B3...`);
+
+  // Rodada anterior, para não perder empresa que a B3 recusar desta vez.
+  // "Sem evento" e "não consegui perguntar" produzem o mesmo silêncio, e foi
+  // exatamente isso que apagou a bonificação do BBDC4 sem nenhum sinal.
+  const anterior = fs.existsSync(SAIDA)
+    ? JSON.parse(fs.readFileSync(SAIDA, 'utf8'))
+    : { series: {}, consultadas: [] };
+  const jaConsultadas = new Set(anterior.consultadas || []);
+
+  const series = {};
+  const consultadas = new Set();
+  const falharam = [];
+  let comEventos = 0;
+  let feitas = 0;
+
+  const fila = [...empresas];
+  const trabalhador = async () => {
+    while (fila.length) {
+      const empresa = fila.shift();
+      try {
+        const eventos = normalizar(await buscarEmpresa(empresa));
+        consultadas.add(empresa);
+        if (eventos.length) {
+          for (const ticker of porEmpresa.get(empresa)) series[ticker] = eventos;
+          comEventos++;
+        }
+      } catch {
+        falharam.push(empresa);
+      }
+      feitas++;
+      if (feitas % 50 === 0) console.log(`  ${feitas}/${empresas.length}`);
+      if (PAUSA_ENTRE_CONSULTAS) await new Promise((r) => setTimeout(r, PAUSA_ENTRE_CONSULTAS));
+    }
+  };
+
+  await Promise.all(Array.from({ length: SIMULTANEOS }, trabalhador));
+
+  let herdadas = 0;
+  const semResposta = [];
+  for (const empresa of falharam) {
+    const tickers = porEmpresa.get(empresa);
+    const guardados = tickers.map((t) => anterior.series?.[t]).find(Boolean);
+
+    if (guardados) {
+      for (const ticker of tickers) series[ticker] = guardados;
+      consultadas.add(empresa);
+      herdadas++;
+    } else if (jaConsultadas.has(empresa)) {
+      // Já consultada antes e sem evento: o silêncio de agora é conhecido.
+      consultadas.add(empresa);
+      herdadas++;
+    } else {
+      semResposta.push(empresa);
+    }
+  }
+
+  console.log(`\n${comEventos} empresas com evento, ${Object.keys(series).length} papéis cobertos.`);
+  if (herdadas) console.log(`${herdadas} empresas falharam agora e foram herdadas da rodada anterior.`);
+
+  // Gravar sempre: o arquivo é a união do que veio agora com o que já se sabia,
+  // então nunca piora. Rodar de novo converge em vez de recomeçar.
+  fs.writeFileSync(
+    SAIDA,
+    JSON.stringify({
+      geradoEm: new Date().toISOString(),
+      fonte: 'B3 · listedCompaniesProxy/GetListedSupplementCompany',
+      empresas: empresas.length,
+      completa: semResposta.length === 0,
+      consultadas: [...consultadas].sort(),
+      series,
+    }),
+  );
+
+  const kb = (fs.statSync(SAIDA).size / 1024).toFixed(0);
+  console.log(`${SAIDA} (${kb} KB)`);
+
+  if (semResposta.length) {
+    console.error(
+      `\n${semResposta.length} empresas nunca responderam: ` +
+      `${semResposta.slice(0, 10).join(', ')}${semResposta.length > 10 ? '...' : ''}`,
+    );
+    console.error(
+      'A B3 corta o IP depois de algumas centenas de consultas seguidas. Espere\n' +
+      'alguns minutos e rode de novo: o que já veio ficou gravado e só falta o resto.',
+    );
+    process.exit(1);
+  }
+}
+
+principal();
