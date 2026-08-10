@@ -130,6 +130,7 @@ export default async function handler(req, res) {
       datas,
       series,
       contribuicoes: principal.contribuicoes,
+      proventos: principal.proventos,
       avisos: principal.avisos,
       periodo: { de: principal.de, ate: principal.ate },
     });

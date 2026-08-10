@@ -189,7 +189,7 @@ function painelMontagem() {
       <label class="sim-check">
         <input type="checkbox" id="sim-prov"${rascunho.comProventos ? ' checked' : ''}>
         <span><strong>Reinvestir proventos</strong><br>
-        <span class="rotulo">Dividendo e JCP voltam ao próprio papel na data com. Desligado, mede só o preço.</span></span>
+        <span class="rotulo">Dividendo e JCP voltam ao próprio papel na data com. Desligado, o retorno mede só o preço, mas o provento continua contabilizado no yield abaixo.</span></span>
       </label>
     </div>
   </div>
@@ -230,7 +230,7 @@ function painelResultado() {
     })}</div></div>`;
   }
 
-  const { series, periodo, contribuicoes, avisos } = rascunho.resultado;
+  const { series, periodo, contribuicoes, proventos, avisos } = rascunho.resultado;
   const principal = series[0];
   const pontos = paraPontos(rascunho.resultado.datas, principal.indice);
   const dd = drawdown(pontos);
@@ -271,12 +271,36 @@ function painelResultado() {
     </div>
   </div>
 
+  ${proventos ? `<div class="cartao">
+    <div class="cartao-cabeca">
+      <h3>Proventos</h3>
+      <span class="rotulo">contabilizados mesmo com o reinvestimento desligado</span>
+    </div>
+    <div class="cartao-corpo">
+      <div class="faixa-kpi">
+        <div class="kpi"><span class="kpi-rotulo">Recebido no período</span>
+          <span class="kpi-valor">${moeda(proventos.total, true)}</span>
+          <span class="kpi-nota">${pct(proventos.yieldAcumuladoSobreCusto / 100)} do capital inicial</span></div>
+        <div class="kpi"><span class="kpi-rotulo">Yield sobre o custo</span>
+          <span class="kpi-valor alta">${pct(proventos.yieldSobreCusto / 100)}</span>
+          <span class="kpi-nota">12 meses sobre o capital inicial</span></div>
+        <div class="kpi"><span class="kpi-rotulo">Yield sobre o patrimônio</span>
+          <span class="kpi-valor">${pct(proventos.yieldSobrePatrimonio / 100)}</span>
+          <span class="kpi-nota">12 meses sobre o valor de hoje</span></div>
+      </div>
+      ${proventos.porAno.length > 1 ? `<div id="g-sim-proventos" style="margin-top:14px"></div>
+      ${proventos.porAno.some((a) => a.parcial) ? `<p class="rotulo" style="margin-top:8px">
+        Anos marcados como parciais (${proventos.porAno.filter((a) => a.parcial).map((a) => a.ano).join(', ')})
+        receberam provento de parte do calendário. Não compare com ano cheio.</p>` : ''}` : ''}
+    </div>
+  </div>` : ''}
+
   <div class="grade g-2">
     <div class="cartao">
       <div class="cartao-cabeca"><h3>Contribuição por ativo</h3><span class="rotulo">quanto cada papel somou</span></div>
       <div class="cartao-corpo">
         <table class="tabela">
-          <thead><tr><th>Ativo</th><th class="num">Peso</th><th class="num">Contribuiu</th><th class="num">Papel</th><th class="num">Proventos</th></tr></thead>
+          <thead><tr><th>Ativo</th><th class="num">Peso</th><th class="num">Contribuiu</th><th class="num">Papel</th><th class="num">Proventos</th><th class="num">Yield</th></tr></thead>
           <tbody>
             ${contribuicoes.map((c) => `<tr>
               <td class="mono">${esc(c.ticker)}</td>
@@ -284,6 +308,7 @@ function painelResultado() {
               <td class="num ${classeSinal(c.contribuicao)}">${pct(c.contribuicao / 100)}</td>
               <td class="num ${classeSinal(c.retornoProprio)}">${pct(c.retornoProprio / 100)}</td>
               <td class="num rotulo">${c.proventos > 0 ? moeda(c.proventos, true) : '–'}</td>
+              <td class="num ${c.yieldSobreCusto > 0 ? 'alta' : 'rotulo'}">${c.yieldSobreCusto > 0 ? pct(c.yieldSobreCusto / 100, 1) : '–'}</td>
             </tr>`).join('')}
           </tbody>
         </table>
@@ -380,6 +405,19 @@ export default {
           <span class="legenda-valor ${classeSinal(total)}">${pct(total)}</span>
         </span>`;
       }).join('');
+
+      const alvoProventos = $('#g-sim-proventos', raiz);
+      if (alvoProventos && rascunho.resultado.proventos?.porAno?.length) {
+        limpezas.push(barras(alvoProventos, {
+          itens: rascunho.resultado.proventos.porAno.map((a) => ({
+            rotulo: a.parcial ? `${a.ano}*` : a.ano,
+            valor: a.valor,
+          })),
+          altura: 200,
+          cor: '#35d6a4',
+          formatar: (v) => moeda(v, true),
+        }));
+      }
 
       const mensal = $('#g-sim-mensal', raiz);
       if (mensal) {

@@ -264,9 +264,15 @@ export function simular(config) {
   }
 
   const curva = [];
+  // Provento por data: alimenta o dividend yield, que existe mesmo quando o
+  // reinvestimento está desligado. Quem quer medir renda quer ver quanto o
+  // arranjo paga, não só quanto ele valoriza.
+  const proventoPorData = [];
+
   for (let i = inicio; i <= fim; i++) {
-    // Provento entra na data com e é reinvestido no próprio papel.
-    if (config.comProventos && i > inicio) {
+    let proventoNoDia = 0;
+
+    if (i > inicio) {
       for (const { ticker } of pesos) {
         const porAcao = prov.get(ticker)[i];
         if (!porAcao) continue;
@@ -275,9 +281,14 @@ export function simular(config) {
 
         const dinheiro = qtd.get(ticker) * porAcao;
         recebidos.set(ticker, recebidos.get(ticker) + dinheiro);
-        qtd.set(ticker, qtd.get(ticker) + dinheiro / preco);
+        proventoNoDia += dinheiro;
+
+        // Só o reinvestimento é opcional. O recebimento sempre aconteceu.
+        if (config.comProventos) qtd.set(ticker, qtd.get(ticker) + dinheiro / preco);
       }
     }
+
+    if (proventoNoDia > 0) proventoPorData.push({ dt: datas[i], valor: proventoNoDia });
 
     let patrimonio = 0;
     for (const { ticker } of pesos) patrimonio += qtd.get(ticker) * (series.get(ticker)[i] ?? 0);
@@ -297,6 +308,9 @@ export function simular(config) {
       contribuicao: ((qtd.get(ticker) * (s[fim] ?? 0) - investido.get(ticker)) / capital) * 100,
       retornoProprio: (s[fim] / s[inicio] - 1) * 100,
       proventos: recebidos.get(ticker),
+      // Sobre o que foi posto no papel na largada: é o "yield on cost" que
+      // interessa a quem monta carteira para viver de renda.
+      yieldSobreCusto: (recebidos.get(ticker) / investido.get(ticker)) * 100,
     };
   }).sort((a, b) => b.contribuicao - a.contribuicao);
 
@@ -308,7 +322,60 @@ export function simular(config) {
     }
   }
 
-  return { curva, contribuicoes, avisos, de: datas[inicio], ate: datas[fim] };
+  return {
+    curva,
+    contribuicoes,
+    proventos: resumoDeProventos(proventoPorData, capital, curva),
+    avisos,
+    de: datas[inicio],
+    ate: datas[fim],
+  };
+}
+
+/**
+ * Dividend yield da carteira.
+ *
+ * Duas leituras, porque respondem perguntas diferentes: o yield sobre o custo
+ * diz quanto o dinheiro investido lá atrás paga hoje, e o yield sobre o
+ * patrimônio diz quanto a carteira paga para quem entrasse agora.
+ */
+function resumoDeProventos(porData, capital, curva) {
+  const total = porData.reduce((soma, p) => soma + p.valor, 0);
+  const primeiro = curva[0]?.dt || '';
+  const ultimo = curva[curva.length - 1]?.dt || '';
+  const patrimonioFinal = curva[curva.length - 1]?.valor || capital;
+
+  const fim = curva[curva.length - 1]?.dt;
+  const corte = fim ? new Date(Date.parse(fim) - 365 * 86400000).toISOString().slice(0, 10) : null;
+  const ultimos12m = corte
+    ? porData.filter((p) => p.dt > corte).reduce((soma, p) => soma + p.valor, 0)
+    : total;
+
+  const porAno = new Map();
+  for (const p of porData) porAno.set(p.dt.slice(0, 4), (porAno.get(p.dt.slice(0, 4)) ?? 0) + p.valor);
+
+  // Patrimônio no fim de cada ano, para o yield anual não comparar provento de
+  // uma carteira grande com o tamanho que ela tinha no começo.
+  const patrimonioNoAno = new Map();
+  for (const ponto of curva) patrimonioNoAno.set(ponto.dt.slice(0, 4), ponto.valor);
+
+  return {
+    total,
+    ultimos12m,
+    yieldSobreCusto: (ultimos12m / capital) * 100,
+    yieldSobrePatrimonio: (ultimos12m / patrimonioFinal) * 100,
+    yieldAcumuladoSobreCusto: (total / capital) * 100,
+    porAno: [...porAno.entries()].sort().map(([ano, valor]) => ({
+      ano,
+      valor,
+      yield: (valor / (patrimonioNoAno.get(ano) || capital)) * 100,
+      // Ano que não começa em janeiro ou não termina em dezembro recebeu
+      // provento de parte do calendário só. Comparar com ano cheio engana.
+      parcial: ano === primeiro.slice(0, 4) ? !primeiro.endsWith('-01-01') || primeiro > `${ano}-01-05`
+        : ano === ultimo.slice(0, 4) ? ultimo < `${ano}-12-25`
+        : false,
+    })),
+  };
 }
 
 /** Curva do CDI no mesmo período, para entrar como benchmark. */
