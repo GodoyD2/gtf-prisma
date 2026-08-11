@@ -9,6 +9,7 @@
     "cotahist": "node scripts/cotahist.mjs",
     "cotahist:simulador": "node scripts/simulador-cotahist.mjs 2020 2026",
     "eventos:simulador": "node scripts/simulador-eventos.mjs",
+    "fundos:simulador": "node scripts/simulador-fundos.mjs",
     "proventos": "node scripts/simulador-proventos.mjs",
     "cdi": "node scripts/cdi.mjs"
   },

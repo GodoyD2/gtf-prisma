@@ -38,6 +38,20 @@ const PERIODOS = [
   ['0', 'Tudo'],
 ];
 
+/**
+ * Os três objetivos, com o que cada um custa.
+ *
+ * A nota não é enfeite. Medido nesta base, treinando em 2021-2023 e medindo em
+ * 2024-2026, o máximo Sharpe subiu de 0,80 para 1,08 dentro da amostra e caiu
+ * para 0,58 fora. A mínima variância fez o contrário. Quem lê "Sharpe 1,08" sem
+ * essa ressalva entende promessa.
+ */
+const OBJETIVOS = [
+  ['sharpe', 'Máximo Sharpe', 'Melhor retorno por unidade de risco. Usa retorno passado como estimativa do futuro, que é a parte frágil.'],
+  ['variancia', 'Mínima variância', 'Só olha como os papéis se movem juntos, nunca o retorno passado. Foi o que melhor se sustentou fora da amostra.'],
+  ['retorno', 'Máximo retorno', 'Concentra no que mais subiu no período. É o mais sensível ao passado dos três.'],
+];
+
 const CHAVE_LOCAL = 'prisma.simulador.carteiras';
 
 /**
@@ -98,6 +112,7 @@ function gravarCarteiras(carteiras) {
 /** Estado da tela. Vive aqui e não no store: é rascunho, não carteira. */
 let rascunho = null;
 let catalogo = [];
+let fundos = [];
 let limites = { primeiro: '', ultimo: '' };
 
 function estadoInicial() {
@@ -116,8 +131,18 @@ function estadoInicial() {
     resultado: null,
     carregando: false,
     erro: null,
+    otimizacao: otimizacaoInicial(),
   };
 }
+
+const otimizacaoInicial = () => ({
+  objetivo: 'sharpe',
+  piso: '5',
+  teto: '20',
+  resultado: null,
+  carregando: false,
+  erro: null,
+});
 
 /** Rascunho em branco. Não mexe no que está salvo. */
 function limpar() {
@@ -126,6 +151,7 @@ function limpar() {
   rascunho.editandoId = null;
   rascunho.resultado = null;
   rascunho.erro = null;
+  rascunho.otimizacao = otimizacaoInicial();
 }
 
 /**
@@ -159,6 +185,53 @@ function dataDeInicio() {
   return fim.toISOString().slice(0, 10);
 }
 
+async function otimizarPesos(desenharMontagem) {
+  const o = rascunho.otimizacao;
+  const pesos = pesosValidos();
+  const desconhecidos = pesos.filter((p) => !catalogo.some((a) => a.ticker === p.ticker));
+
+  o.resultado = null;
+  if (pesos.length < 2 || desconhecidos.length) {
+    o.erro = desconhecidos.length
+      ? `Sem histórico na base: ${desconhecidos.map((d) => d.ticker).join(', ')}.`
+      : 'Otimizar peso precisa de pelo menos dois ativos com peso preenchido.';
+    desenharMontagem();
+    return;
+  }
+
+  o.carregando = true;
+  o.erro = null;
+  desenharMontagem();
+
+  try {
+    const resposta = await fetch('/api/otimizar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await auth.cabecalho()) },
+      body: JSON.stringify({
+        pesos,
+        de: dataDeInicio(),
+        ate: limites.ultimo,
+        objetivo: o.objetivo,
+        piso: Number(String(o.piso).replace(',', '.')) || 0,
+        teto: Number(String(o.teto).replace(',', '.')) || 100,
+        rebalanceamento: rascunho.rebalanceamento,
+      }),
+    });
+
+    const corpo = await resposta.json();
+    if (!resposta.ok) throw new Error(corpo.erro || `HTTP ${resposta.status}`);
+
+    // O servidor devolve peso por posição; a tela precisa do nome ao lado.
+    o.resultado = { ...corpo, tickers: pesos.map((p) => p.ticker) };
+    o.erro = null;
+  } catch (erro) {
+    o.erro = erro.message;
+  } finally {
+    o.carregando = false;
+    desenharMontagem();
+  }
+}
+
 async function rodar(raiz, redesenhar) {
   const pesos = pesosValidos();
   const desconhecidos = pesos.filter((p) => !catalogo.some((a) => a.ticker === p.ticker));
@@ -190,6 +263,12 @@ async function rodar(raiz, redesenhar) {
         rebalanceamento: rascunho.rebalanceamento,
         comProventos: rascunho.comProventos,
         comparar: rascunho.comparar,
+        // O servidor guarda CNPJ, não nome: sem isso a legenda viraria número.
+        nomesDeFundos: Object.fromEntries(
+          rascunho.comparar
+            .filter((c) => c.startsWith('fundo:'))
+            .map((c) => [c.slice(6), nomeDoFundo(c.slice(6))]),
+        ),
         outrasCarteiras: salvas
           .filter((c) => c.id !== rascunho.editandoId && rascunho.comparar.includes(`carteira:${c.id}`))
           .map((c) => ({ nome: c.nome, pesos: c.ativos })),
@@ -305,6 +384,8 @@ function painelMontagem() {
     </div>
   </div>
 
+  ${painelOtimizador()}
+
   <div class="cartao">
     <div class="cartao-cabeca"><h3>Comparar com</h3></div>
     <div class="cartao-corpo">
@@ -313,6 +394,8 @@ function painelMontagem() {
           <input type="checkbox" data-comparar="${c.id}"${rascunho.comparar.includes(c.id) ? ' checked' : ''}>
           <span>${esc(c.nome)} <span class="rotulo">${esc(c.nota)}</span></span>
         </label>`).join('')}
+
+      ${painelFundos()}
 
       ${salvas.length ? `<div class="rotulo" style="margin:12px 0 6px">Carteiras salvas</div>
       ${salvas.map((c) => `
@@ -328,6 +411,181 @@ function painelMontagem() {
       </button>
     </div>
   </div>`;
+}
+
+/**
+ * Nome do fundo sem a papelada.
+ *
+ * A razão social da CVM é toda igual: "ALASKA POLAND FUNDO DE INVESTIMENTO
+ * FINANCEIRO EM AÇÕES RESPONSABILIDADE LIMITADA". Numa legenda ao lado de
+ * BOVA11 isso estoura a linha e o que distingue um fundo do outro são as duas
+ * primeiras palavras. O que sobra vira Maiúscula Inicial, porque caixa alta em
+ * nome comprido cansa de ler.
+ */
+const RUIDO = [
+  // A ordem importa: o miolo comprido sai antes das siglas soltas.
+  /\b(DE\s+)?RESP(ONSABILIDADE)?\.?\s+LIMITADA\b/gi,
+  /\bFUNDOS?\s+DE\s+INVESTIMENTOS?(\s+FINANCEIRO)?(\s+EM\s+COTAS(\s+DE)?)?/gi,
+  /\bFIF\b|\bCIC\b|\bFIC\b|\bFIA\b/gi,
+  // Parte do cadastro vem sem cedilha e sem til: "EM ACOES MISTYQUE".
+  /\b(EM|DE|DA)\s+A[ÇC][ÕO]ES\b/gi,
+  /\bA[ÇC][ÕO]ES\b/gi,
+  /\bFINANCEIRO\b/gi,
+];
+
+function nomeCurto(nome) {
+  let limpo = String(nome || '');
+  for (const padrao of RUIDO) limpo = limpo.replace(padrao, ' ');
+
+  limpo = limpo
+    .replace(/[-–—]\s*$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    // Conectivo órfão nas pontas, resto do que foi removido no meio.
+    .replace(/^(DE|DA|DO|EM|E)\s+/i, '')
+    .replace(/\s+(DE|DA|DO|EM|E)$/i, '')
+    .trim();
+
+  // Nome que era só papelada volta inteiro: melhor comprido que vazio.
+  if (limpo.length < 3) limpo = String(nome || '');
+
+  return limpo
+    .toLowerCase()
+    .replace(/(^|[\s(])([a-zà-ú])/g, (_, antes, letra) => antes + letra.toUpperCase());
+}
+
+/**
+ * Rótulo curto e único por fundo.
+ *
+ * Tirar a papelada aproxima nomes: gestora com três fundos parecidos pode cair
+ * no mesmo rótulo, e aí a busca não saberia qual foi escolhido. Quem repete
+ * ganha o começo do CNPJ como desempate.
+ */
+function rotular(lista) {
+  const quantos = new Map();
+  for (const f of lista) {
+    const curto = nomeCurto(f.nome);
+    quantos.set(curto, (quantos.get(curto) || 0) + 1);
+  }
+
+  return lista.map((f) => {
+    const curto = nomeCurto(f.nome);
+    return { ...f, rotulo: quantos.get(curto) > 1 ? `${curto} (${f.cnpj.slice(0, 8)})` : curto };
+  });
+}
+
+const nomeDoFundo = (cnpj) => fundos.find((x) => x.cnpj === cnpj)?.rotulo || cnpj;
+
+/**
+ * Fundos escolhidos, mais um campo de busca.
+ *
+ * São quatrocentos fundos: lista de caixas de marcar viraria uma parede. O
+ * datalist deixa o navegador filtrar enquanto se digita, e só o que já foi
+ * escolhido ocupa espaço na tela.
+ */
+function painelFundos() {
+  if (!fundos.length) return '';
+  const escolhidos = rascunho.comparar.filter((c) => c.startsWith('fundo:'));
+
+  return `
+    <div class="rotulo" style="margin:14px 0 6px">Fundos de ações</div>
+
+    ${escolhidos.map((chave) => {
+      const cnpj = chave.slice(6);
+      const f = fundos.find((x) => x.cnpj === cnpj);
+      return `<label class="sim-check">
+        <input type="checkbox" data-comparar="${chave}" checked>
+        <span>${esc(nomeDoFundo(cnpj))}
+          <span class="rotulo">${f?.patrimonio ? `R$ ${numero(f.patrimonio / 1e6, 0)} mi` : ''}${f?.desde ? ` · desde ${f.desde}` : ''}</span>
+        </span>
+      </label>`;
+    }).join('')}
+
+    <datalist id="sim-fundos">
+      ${fundos.map((f) => `<option value="${esc(f.rotulo)}"></option>`).join('')}
+    </datalist>
+    <input class="entrada" id="sim-busca-fundo" list="sim-fundos"
+           placeholder="Buscar fundo por nome" style="margin-top:6px">
+    <p class="rotulo" style="margin:6px 0 0">
+      ${fundos.length} fundos de ações da CVM com patrimônio acima de R$ 300 milhões.
+      A cota já é líquida de taxa de administração e performance.
+    </p>`;
+}
+
+function painelOtimizador() {
+  const o = rascunho.otimizacao;
+  const nota = OBJETIVOS.find(([v]) => v === o.objetivo)?.[2] || '';
+
+  return `
+  <div class="cartao">
+    <div class="cartao-cabeca"><h3>Otimizar pesos</h3></div>
+    <div class="cartao-corpo">
+      <div class="rotulo" style="margin-bottom:6px">Objetivo</div>
+      <select class="entrada" id="oti-objetivo" style="margin-bottom:6px">
+        ${OBJETIVOS.map(([v, r]) => `<option value="${v}"${o.objetivo === v ? ' selected' : ''}>${r}</option>`).join('')}
+      </select>
+      <p class="rotulo" style="margin:0 0 12px">${esc(nota)}</p>
+
+      <div class="oti-limites">
+        <label class="campo">
+          <span class="rotulo">Mínimo por ativo</span>
+          <input class="entrada num" id="oti-piso" value="${esc(o.piso)}" inputmode="decimal">
+        </label>
+        <label class="campo">
+          <span class="rotulo">Máximo por ativo</span>
+          <input class="entrada num" id="oti-teto" value="${esc(o.teto)}" inputmode="decimal">
+        </label>
+      </div>
+
+      <button class="btn btn-primario" data-otimizar style="width:100%;margin-top:12px"${o.carregando ? ' disabled' : ''}>
+        ${o.carregando ? 'Otimizando...' : 'Otimizar'}
+      </button>
+
+      ${o.erro ? `<p class="alerta" style="margin-top:12px">${esc(o.erro)}</p>` : ''}
+      ${o.resultado ? resultadoDaOtimizacao(o.resultado) : ''}
+    </div>
+  </div>`;
+}
+
+function resultadoDaOtimizacao(r) {
+  const sh = (v) => (v == null ? '—' : numero(v, 2));
+  const pc = (v) => (v == null ? '—' : `${numero(v * 100, 1)}%`);
+
+  return `
+    <div class="oti-saida">
+      ${(r.avisos || []).map((a) => `<p class="alerta" style="margin:14px 0 0">${esc(a)}</p>`).join('')}
+      <div class="rotulo" style="margin:14px 0 6px">Pesos propostos</div>
+      <div class="oti-pesos">
+        ${r.pesos.map((p, i) => `<span><b>${esc(r.tickers[i])}</b> ${numero(p, 1)}%</span>`).join('')}
+      </div>
+
+      <table class="tabela oti-tabela">
+        <thead><tr><th></th><th class="num">Sharpe</th><th class="num">Retorno</th><th class="num">Volatilidade</th></tr></thead>
+        <tbody>
+          <tr><td>Pesos atuais</td><td class="num">${sh(r.atual.sharpe)}</td><td class="num">${pc(r.atual.retorno)}</td><td class="num">${pc(r.atual.volatilidade)}</td></tr>
+          <tr><td><b>Otimizada</b></td><td class="num"><b>${sh(r.resultado.sharpe)}</b></td><td class="num">${pc(r.resultado.retorno)}</td><td class="num">${pc(r.resultado.volatilidade)}</td></tr>
+        </tbody>
+      </table>
+
+      <div class="rotulo" style="margin:16px 0 6px">Teste fora da amostra</div>
+      <p class="rotulo" style="margin:0 0 8px">
+        Cada linha foi otimizada só com os dados até ${esc(r.validacao.corte)} e medida depois disso,
+        sem nunca ver o resultado. É a única coluna aqui que diz algo sobre desempenho futuro.
+      </p>
+      <table class="tabela oti-tabela">
+        <thead><tr><th></th><th class="num">Dentro</th><th class="num">Fora</th><th class="num">Ret. fora</th></tr></thead>
+        <tbody>
+          ${r.validacao.linhas.map((l) => `<tr>
+            <td>${esc(l.nome)}</td>
+            <td class="num rotulo">${sh(l.dentro.sharpe)}</td>
+            <td class="num">${sh(l.fora.sharpe)}</td>
+            <td class="num">${pc(l.fora.retorno)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+
+      <button class="btn btn-primario" data-aplicar style="width:100%;margin-top:14px">Aplicar pesos propostos</button>
+    </div>`;
 }
 
 function painelResultado() {
@@ -490,6 +748,7 @@ export default {
         const corpo = await resposta.json();
         if (!resposta.ok) throw new Error(corpo.erro || `HTTP ${resposta.status}`);
         catalogo = corpo.ativos || [];
+        fundos = rotular(corpo.fundos || []);
         limites = { primeiro: corpo.primeiro, ultimo: corpo.ultimo };
       } catch (erro) {
         raiz.innerHTML = `<div class="cartao"><div class="cartao-corpo">${estadoVazio({
@@ -668,6 +927,48 @@ export default {
           const p = Number(String(l.peso).replace(',', '.'));
           return Number.isFinite(p) && p > 0 ? { ...l, peso: ((p / soma) * 100).toFixed(1) } : l;
         });
+        desenharMontagem();
+        simularEmBreve();
+      });
+
+      $('#sim-busca-fundo', raiz)?.addEventListener('change', (e) => {
+        const escolhido = fundos.find((f) => f.rotulo === e.target.value.trim());
+        if (!escolhido) return;
+
+        const chave = `fundo:${escolhido.cnpj}`;
+        if (!rascunho.comparar.includes(chave)) rascunho.comparar.push(chave);
+        e.target.value = '';
+        desenharMontagem();
+        simularEmBreve();
+      });
+
+      $('#oti-objetivo', raiz)?.addEventListener('change', (e) => {
+        rascunho.otimizacao.objetivo = e.target.value;
+        // O resultado antigo é de outro objetivo: manter na tela confundiria.
+        rascunho.otimizacao.resultado = null;
+        desenharMontagem();
+      });
+
+      ['piso', 'teto'].forEach((campo) => {
+        $(`#oti-${campo}`, raiz)?.addEventListener('input', (e) => {
+          rascunho.otimizacao[campo] = e.target.value;
+        });
+      });
+
+      raiz.querySelector('[data-otimizar]')?.addEventListener('click', () => otimizarPesos(desenharMontagem));
+
+      raiz.querySelector('[data-aplicar]')?.addEventListener('click', () => {
+        const r = rascunho.otimizacao.resultado;
+        if (!r) return;
+
+        // Só as linhas que entraram na otimização mudam. Linha em branco no meio
+        // da lista continua em branco, no lugar dela.
+        const porTicker = new Map(r.tickers.map((t, i) => [t, r.pesos[i]]));
+        rascunho.linhas = rascunho.linhas.map((l) => {
+          const peso = porTicker.get(l.ticker.trim().toUpperCase());
+          return peso == null ? l : { ...l, peso: String(numero(peso, 1)) };
+        });
+
         desenharMontagem();
         simularEmBreve();
       });

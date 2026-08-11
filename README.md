@@ -32,6 +32,7 @@ O painel cruza várias fontes porque nenhuma sozinha resolve.
 | **Macro** | Banco Central (SGS) | CDI, Selic, IPCA, IGP-M, poupança, dólar | público, sem token, sem limite |
 | **Evento societário** | B3, empresas listadas | desdobramento, grupamento e bonificação, com data e fator | público; corta o IP depois de algumas centenas de consultas |
 | **Provento** | Fundamentus | dividendo e JCP por ação, por data com | página HTML em ISO-8859-1, sem contrato de API |
+| **Fundos** | CVM, informe diário | cota diária de fundo de ações, para comparar com carteira | público; arquivos em ISO-8859-1 e ~700 MB para baixar a série toda |
 
 ### Token da brapi
 
@@ -71,7 +72,7 @@ O simulador de carteiras usa uma base própria e mais ampla, em
 `cache/simulador-*.json`. Atualize nesta ordem, que é a de dependência:
 
 ```bash
-npm run cotahist:simulador && npm run eventos:simulador && npm run proventos && npm run cdi
+npm run cotahist:simulador && npm run eventos:simulador && npm run proventos && npm run cdi && npm run fundos:simulador
 ```
 
 O universo são os papéis que dá para negociar de verdade hoje: presença em pelo
@@ -84,6 +85,26 @@ de fora por só existir com esse nome desde 2023.
 O `eventos:simulador` pode sair com erro dizendo que faltaram empresas. É a B3
 cortando o IP depois de algumas centenas de consultas. O que já veio fica
 gravado; espere alguns minutos e rode de novo até completar.
+
+O `fundos:simulador` baixa ~700 MB de informe diário da CVM na primeira vez e
+guarda os ZIPs em `cache/`, então rodar de novo é rápido. Ele depende do `unzip`
+do sistema, que já vem no macOS.
+
+### Otimizar pesos
+
+O simulador propõe pesos por três objetivos: máximo Sharpe, mínima variância e
+máximo retorno, respeitando um mínimo e um máximo por ativo.
+
+**Toda otimização vem com um teste fora da amostra do lado**, e vale entender
+por quê. Otimizar peso em cima do passado é o jeito mais confiável de produzir
+uma carteira que parece brilhante no gráfico e decepciona depois. Treinando na
+carteira de dividendos sintéticos em 2021-2023 e medindo em 2024-2026, o máximo
+Sharpe subiu de 0,80 para **1,08** dentro da amostra e caiu para **0,58** fora,
+abaixo da carteira original sem otimização nenhuma. A mínima variância fez o
+oposto: pior número dentro, melhor fora.
+
+A coluna "dentro" mede o quanto o otimizador decorou o período. A coluna "fora"
+é a única que diz alguma coisa sobre o futuro.
 
 ## Benchmarks
 

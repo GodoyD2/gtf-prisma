@@ -928,3 +928,25 @@ select.entrada {
 .sim-check { display: flex; align-items: flex-start; gap: 9px; padding: 9px 0; cursor: pointer; }
 .sim-check input { margin-top: 3px; flex-shrink: 0; }
 .sim-check > span { flex: 1; min-width: 0; font-size: 13px; }
+
+/* ---------------------------------------------------------- otimizador */
+
+.oti-limites { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.oti-limites .entrada { text-align: right; }
+
+.oti-saida { border-top: 1px solid var(--linha); margin-top: 16px; }
+
+.oti-pesos { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 4px; }
+.oti-pesos span {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt-2);
+}
+.oti-pesos b { color: var(--txt); font-weight: 600; }
+
+/* Tabela de diagnóstico dentro do cartão: mais apertada que a de conteúdo. */
+.oti-tabela { margin-top: 8px; }
+.oti-tabela th, .oti-tabela td { padding: 6px 8px; font-size: 12px; }
+.oti-tabela th:first-child, .oti-tabela td:first-child { padding-left: 0; }
+.oti-tabela th:last-child, .oti-tabela td:last-child { padding-right: 0; }

@@ -7,7 +7,9 @@
 // é público, e a simulação revela quais papéis a casa está estudando.
 
 import { carregarEnv, tokenDoCabecalho, usuarioDoToken, autenticacaoConfigurada } from './_core.js';
-import { baseDisponivel, calendario, catalogo, curvaCdi, simular } from './_simulador.js';
+import {
+  baseDisponivel, calendario, catalogo, catalogoDeFundos, curvaCdi, curvaDeFundo, simular,
+} from './_simulador.js';
 
 carregarEnv();
 
@@ -47,6 +49,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     return res.status(200).json({
       ativos: catalogo(),
+      fundos: catalogoDeFundos(),
       primeiro: datasDaBase[0],
       ultimo: datasDaBase[datasDaBase.length - 1],
     });
@@ -98,6 +101,23 @@ export default async function handler(req, res) {
     }
 
     for (const alvo of corpo.comparar || []) {
+      if (typeof alvo === 'string' && alvo.startsWith('fundo:')) {
+        const cnpj = alvo.slice(6);
+        const curva = curvaDeFundo(cnpj);
+
+        // A cota já é retorno total, líquida de taxa: entra na comparação como
+        // está, sem somar provento nem descontar nada.
+        if (curva) {
+          series.push({
+            chave: alvo,
+            nome: corpo.nomesDeFundos?.[cnpj] || cnpj,
+            tipo: 'fundo',
+            indice: reindexar(curva, datas),
+          });
+        }
+        continue;
+      }
+
       if (alvo === 'CDI') {
         series.push({
           chave: 'CDI',

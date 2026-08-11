@@ -165,7 +165,7 @@ Fundamentus, CDI do Banco Central e eventos societários da B3. Atualizar nesta
 ordem, que é a de dependência:
 
 ```bash
-npm run cotahist:simulador && npm run eventos:simulador && npm run proventos && npm run cdi
+npm run cotahist:simulador && npm run eventos:simulador && npm run proventos && npm run cdi && npm run fundos:simulador
 ```
 
 Por que base separada do `cache/cotahist.json`: aquele arquivo guarda data como
@@ -199,6 +199,43 @@ têm ficha no proxy, e adivinhar neles foi o que produziu os 213 inventados.
 **O piso de preço é testado no preço bruto, não no ajustado.** O grupamento
 200:1 do PDGR3 multiplica os R$ 0,01 por 200 e some com o sintoma, mas o erro de
 arredondamento vem junto: vira R$ 1,00 de incerteza sobre R$ 2,00.
+
+### Otimizador de peso (`api/_otimizador.js`)
+
+Três objetivos: máximo Sharpe, mínima variância e máximo retorno, com piso e
+teto por ativo. A busca roda num modelo analítico (média e covariância dos
+retornos diários) e não no backtest, porque o backtest custa ~2ms e a busca faz
+milhares de avaliações. **Os números da tela vêm sempre do backtest de verdade**,
+rodado sobre os pesos que a busca escolheu: modelo escolhe, backtest reporta.
+
+**Toda resposta carrega o teste fora da amostra, e isso não é opcional.**
+Otimizar peso no passado é o jeito mais confiável de produzir carteira que
+parece brilhante e decepciona. Na carteira de dividendos sintéticos, treinando
+em 2021-2023 e medindo em 2024-2026:
+
+| objetivo | Sharpe dentro | Sharpe fora |
+| --- | --- | --- |
+| original, sem otimizar | 0,80 | 0,84 |
+| máximo Sharpe, teto 40% | **1,08** | **0,58** |
+| máximo Sharpe, teto 20% | 0,98 | 0,76 |
+| mínima variância, teto 20% | 0,66 | **0,88** |
+
+A ordem se inverte: o melhor dentro da amostra é o pior fora. Reproduzido em
+três carteiras diferentes. Se algum dia alguém quiser "limpar" a tela tirando a
+coluna de fora, é essa tabela que explica por que ela existe.
+
+### Fundos de investimento (CVM)
+
+`cache/simulador-fundos.json` traz a cota diária dos ~400 fundos de ações com
+patrimônio acima de R$ 300 milhões. A cota **já é retorno total**: líquida de
+taxa de administração e performance, e fundo não distribui, acumula. Compara
+direto com carteira simulada com proventos reinvestidos, sem ajuste nenhum.
+
+Duas armadilhas do coletor: a CVM publica em **ISO-8859-1** (lido como UTF-8,
+"Ações" vira byte inválido e o filtro de classificação seleciona zero fundos), e
+o **layout mudou com a lei 175** — o histórico traz `CNPJ_FUNDO` e os arquivos
+recentes `CNPJ_FUNDO_CLASSE`, com duas colunas a mais antes da data. Por isso o
+parser mapeia coluna por nome de cabeçalho, nunca por posição.
 
 ## Ideias para o próximo passo
 

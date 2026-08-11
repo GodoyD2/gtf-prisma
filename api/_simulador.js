@@ -19,6 +19,7 @@ let precos = null;
 let proventos = null;
 let cdi = null;
 let eventos = null;
+let fundos = null;
 
 function lerJson(arquivo, vazio) {
   try {
@@ -33,7 +34,41 @@ function base() {
   if (!proventos) proventos = lerJson('simulador-proventos.json', { series: {} });
   if (!cdi) cdi = lerJson('simulador-cdi.json', { d: [], t: [] });
   if (!eventos) eventos = lerJson('simulador-eventos.json', { series: {} });
-  return { precos, proventos, cdi, eventos };
+  if (!fundos) fundos = lerJson('simulador-fundos.json', { series: {}, fundos: {} });
+  return { precos, proventos, cdi, eventos, fundos };
+}
+
+/**
+ * Fundos de ações disponíveis para comparação, do maior para o menor.
+ *
+ * A cota da CVM já é retorno total: líquida de taxa de administração e de
+ * performance, e fundo não distribui, acumula. Então ela se compara direto com
+ * a carteira simulada com proventos reinvestidos, sem nenhum ajuste.
+ */
+export function catalogoDeFundos() {
+  const { precos, fundos: carteiraDeFundos } = base();
+  return Object.entries(carteiraDeFundos.series)
+    .map(([cnpj, s]) => ({
+      cnpj,
+      nome: carteiraDeFundos.fundos[cnpj]?.nome || cnpj,
+      patrimonio: carteiraDeFundos.fundos[cnpj]?.pl ?? null,
+      anbima: carteiraDeFundos.fundos[cnpj]?.anbima || null,
+      desde: precos.datas[s.i],
+    }))
+    .sort((a, b) => (b.patrimonio ?? 0) - (a.patrimonio ?? 0));
+}
+
+/** Curva do fundo no eixo de datas da bolsa, em base 100 na primeira cota. */
+export function curvaDeFundo(cnpj) {
+  const { precos, fundos: carteiraDeFundos } = base();
+  const s = carteiraDeFundos.series[String(cnpj).replace(/\D/g, '')];
+  if (!s) return null;
+
+  const curva = [];
+  for (let k = 0; k < s.c.length; k++) {
+    if (s.c[k] != null) curva.push({ dt: precos.datas[s.i + k], valor: s.c[k] });
+  }
+  return curva.length ? curva : null;
 }
 
 export function baseDisponivel() {
@@ -213,6 +248,53 @@ function ehRebalanceamento(anterior, atual, regra) {
   if (regra === 'mensal') return true;
   const passo = regra === 'trimestral' ? 3 : regra === 'semestral' ? 6 : 12;
   return (mesB - 1) % passo === 0;
+}
+
+/**
+ * Retorno total diário de cada papel, já ajustado por evento e com provento
+ * reinvestido na data com. É a matéria-prima do otimizador, que precisa de
+ * média e covariância e não da carteira montada.
+ *
+ * @returns {{datas: string[], retornos: Map<string, number[]>}}
+ */
+export function retornosDiarios(tickers, de, ate) {
+  const { precos } = base();
+  const datas = precos.datas;
+  const indiceRef = serieAlinhada('BOVA11') ?? undefined;
+
+  const ajustadas = new Map();
+  let inicio = indiceDesde(datas, de);
+
+  for (const ticker of tickers) {
+    const bruta = serieAlinhada(ticker);
+    if (!bruta) throw new Error(`Não tenho histórico de ${ticker} na base da B3.`);
+
+    const p = proventosAlinhados(ticker);
+    const { serie } = ajustarEventos(bruta, ticker, p, indiceRef);
+    ajustadas.set(ticker, { precos: repetirUltimo(serie), proventos: p });
+
+    // Todos partem juntos: papel que estreou depois manda na data de início.
+    let primeiro = 0;
+    const cheia = ajustadas.get(ticker).precos;
+    while (primeiro < cheia.length && cheia[primeiro] == null) primeiro++;
+    if (primeiro > inicio) inicio = primeiro;
+  }
+
+  const fim = Math.min(indiceDesde(datas, ate), datas.length - 1);
+  if (fim <= inicio) throw new Error('O período escolhido não tem pregões suficientes.');
+
+  const retornos = new Map();
+  for (const ticker of tickers) {
+    const { precos: serie, proventos: p } = ajustadas.get(ticker);
+    const linha = [];
+    for (let i = inicio + 1; i <= fim; i++) {
+      const antes = serie[i - 1];
+      linha.push(antes > 0 ? (serie[i] + (p[i] || 0)) / antes - 1 : 0);
+    }
+    retornos.set(ticker, linha);
+  }
+
+  return { datas: datas.slice(inicio + 1, fim + 1), retornos };
 }
 
 /**

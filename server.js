@@ -112,6 +112,18 @@ const servidor = http.createServer(async (req, res) => {
       );
     }
 
+    if (rota === '/api/otimizar') {
+      const { default: otimizadorHandler } = await import('./api/otimizar.js');
+      const corpo = req.method === 'POST' ? await lerCorpo(req) : null;
+      return otimizadorHandler(
+        { method: req.method, headers: req.headers, body: corpo },
+        {
+          status(codigo) { this._codigo = codigo; return this; },
+          json(dados) { responderJson(res, this._codigo || 200, dados); },
+        },
+      );
+    }
+
     if (rota.startsWith('/api/')) return responderJson(res, 404, { erro: 'Rota não encontrada' });
 
     // ------------------------------------------------------------ estático
