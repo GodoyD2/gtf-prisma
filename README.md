@@ -151,7 +151,7 @@ ITUB4 de todo jeito, ajuste o resto". O piso e o teto passam a valer apenas para
 os ativos livres, e a tela recusa combinação impossível em vez de devolver
 número torto.
 
-**Período.** Atalhos de 3M, 6M, 1A, 3A, 5A e Tudo, mais "Escolher" para um
+**Período.** Atalhos de 3M, 6M, 1A, 2A, 3A, 5A e Tudo, mais "Escolher" para um
 intervalo livre com data de início e de fim. O mesmo seletor aparece acima do
 gráfico, porque é olhando a curva que dá vontade de encurtar a janela. Em
 janelas curtas o otimizador recusa: abaixo de 120 pregões a covariância não se
