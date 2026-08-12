@@ -134,6 +134,97 @@ function buscar(inicial, piso, teto, objetivo, media, cov, livreDeRisco, fixos =
   return { pesos: w, valor: melhor };
 }
 
+/**
+ * Peso que dá para executar na mesa: múltiplo de meio ponto.
+ *
+ * 12,5% e 13% servem; 21,4% e 0,6% não. Arredondar no fim não resolve, porque
+ * a soma deixa de fechar em 100 e o erro tem que ir para algum lugar. Então a
+ * busca termina caminhando na própria grade: transfere 0,5 de um ativo para
+ * outro, o que mantém a soma exata por construção.
+ */
+const PASSO = 0.5;
+
+const naGrade = (x) => Math.round(x / PASSO) * PASSO;
+const tetoDaGrade = (teto) => Math.floor(teto / PASSO) * PASSO;
+const pisoDaGrade = (piso) => Math.ceil(piso / PASSO) * PASSO;
+
+/** Aproxima o vetor contínuo do ponto de grade mais próximo que ainda fecha. */
+function arredondarParaGrade(w, piso, teto, fixos, alvo) {
+  const livres = w.map((_, i) => i).filter((i) => fixos[i] == null);
+  const min = pisoDaGrade(piso);
+  const max = tetoDaGrade(teto);
+
+  const g = [...w];
+  for (const i of livres) g[i] = Math.min(max, Math.max(min, naGrade(w[i])));
+
+  // O arredondamento sozinho não fecha a conta: sobra ou falta em passos de 0,5.
+  // Quem recebe o ajuste é quem estava mais perto de subir (ou descer) de casa.
+  let resto = naGrade(alvo - livres.reduce((s, i) => s + g[i], 0));
+
+  while (Math.abs(resto) >= PASSO / 2) {
+    const subindo = resto > 0;
+    const candidatos = livres
+      .filter((i) => (subindo ? g[i] + PASSO <= max + 1e-9 : g[i] - PASSO >= min - 1e-9))
+      .sort((a, b) => {
+        // Distância até a grade, com sinal: quem o arredondamento tratou pior
+        // é o primeiro a ser corrigido.
+        const da = (w[a] - g[a]) * (subindo ? 1 : -1);
+        const db = (w[b] - g[b]) * (subindo ? 1 : -1);
+        return db - da;
+      });
+
+    if (!candidatos.length) break;
+    g[candidatos[0]] += subindo ? PASSO : -PASSO;
+    resto += subindo ? -PASSO : PASSO;
+  }
+
+  return g;
+}
+
+/**
+ * Busca por transferência entre pares, já na grade.
+ *
+ * Mover 0,5 de um ativo para outro é a única operação: ela preserva a soma
+ * exatamente, então não existe reprojeção nem erro acumulado.
+ */
+function refinarNaGrade(inicial, piso, teto, objetivo, media, cov, livreDeRisco, fixos) {
+  const w = [...inicial];
+  const livres = w.map((_, i) => i).filter((i) => fixos[i] == null);
+  const min = pisoDaGrade(piso);
+  const max = tetoDaGrade(teto);
+  let melhor = avaliar(w, objetivo, media, cov, livreDeRisco);
+
+  let melhorou = true;
+  while (melhorou) {
+    melhorou = false;
+    for (const i of livres) {
+      for (const j of livres) {
+        /*
+         * Os dois limites são conferidos aqui dentro, não antes do laço: `w[i]`
+         * cai a cada transferência aceita, e checar só na entrada deixava o
+         * mesmo ativo doar várias vezes até furar o piso. Deu peso de -1%.
+         */
+        if (i === j) continue;
+        if (w[i] - PASSO < min - 1e-9) break;
+        if (w[j] + PASSO > max + 1e-9) continue;
+
+        w[i] -= PASSO;
+        w[j] += PASSO;
+        const valor = avaliar(w, objetivo, media, cov, livreDeRisco);
+        if (valor > melhor + 1e-10) {
+          melhor = valor;
+          melhorou = true;
+        } else {
+          w[i] += PASSO;
+          w[j] -= PASSO;
+        }
+      }
+    }
+  }
+
+  return { pesos: w, valor: melhor };
+}
+
 /** Pontos de partida variados, para não parar no primeiro ótimo local. */
 function partidas(n, atuais, piso, teto, fixos) {
   const livres = fixos.filter((x) => x == null).length || n;
@@ -214,27 +305,38 @@ export function otimizar(config) {
   if (reservado > 100.0001) {
     throw new Error(`Os pesos travados somam ${reservado.toFixed(1)}%. Não sobra nada para os outros.`);
   }
-  if (piso * livres > disponivel + 0.0001) {
+  /*
+   * A grade de 0,5 só fecha em 100 se o que sobra para os livres também for
+   * múltiplo de 0,5. Travar ITUB4 em 10,3% deixa 89,7%, que nenhuma soma de
+   * meios pontos alcança: melhor dizer isso do que devolver 99,5% ou 100,2%.
+   */
+  if (Math.abs(disponivel - naGrade(disponivel)) > 1e-6) {
     throw new Error(
-      `Sobram ${disponivel.toFixed(1)}% para ${livres} ativos livres, e o piso de ${piso}% exige ` +
-      `${(piso * livres).toFixed(1)}%. Baixe o piso ou destrave algum peso.`,
+      `Os pesos travados somam ${reservado.toFixed(2)}% e deixam ${disponivel.toFixed(2)}% para os ` +
+      `livres. Como os pesos propostos são múltiplos de ${PASSO}%, isso não fecha em 100%. ` +
+      `Trave num múltiplo de ${PASSO}%.`,
     );
   }
-  if (teto * livres < disponivel - 0.0001) {
+  if (pisoDaGrade(piso) * livres > disponivel + 1e-6) {
     throw new Error(
-      `Sobram ${disponivel.toFixed(1)}% para ${livres} ativos livres, e o teto de ${teto}% alcança no ` +
-      `máximo ${(teto * livres).toFixed(1)}%. Suba o teto ou destrave algum peso.`,
+      `Sobram ${disponivel.toFixed(1)}% para ${livres} ativos livres, e o piso de ${piso}% na grade de ` +
+      `${PASSO}% exige ${(pisoDaGrade(piso) * livres).toFixed(1)}%. Baixe o piso ou destrave algum peso.`,
     );
   }
-
+  if (tetoDaGrade(teto) * livres < disponivel - 1e-6) {
+    throw new Error(
+      `Sobram ${disponivel.toFixed(1)}% para ${livres} ativos livres, e o teto de ${teto}% na grade de ` +
+      `${PASSO}% alcança no máximo ${(tetoDaGrade(teto) * livres).toFixed(1)}%. Suba o teto ou destrave algum peso.`,
+    );
+  }
   /*
    * Restrição sem folga devolve a entrada de volta, e sem dizer nada isso parece
    * defeito. Cinco ativos com teto de 20% somam exatamente 100: o único ponto
    * viável é 20% em cada, e não há o que otimizar.
    */
   const avisos = [];
-  const folga = Math.min(teto * livres - disponivel, disponivel - piso * livres);
-  if (folga < 0.5) {
+  const folga = Math.min(tetoDaGrade(teto) * livres - disponivel, disponivel - pisoDaGrade(piso) * livres);
+  if (folga < PASSO) {
     avisos.push(
       `Piso de ${piso}% e teto de ${teto}% em ${livres} ativos livres não deixam margem: ` +
       'só existe uma combinação possível. Afrouxe um dos dois para haver o que otimizar.',
@@ -255,7 +357,10 @@ export function otimizar(config) {
     const { media, cov } = momentos(tickers, janela);
     let campeao = null;
     for (const inicio of partidas(n, atuais, piso, teto, fixos)) {
-      const r = buscar(inicio, piso, teto, objetivo, media, cov, livreDeRisco, fixos);
+      // Contínuo primeiro para achar a região, grade depois para poder executar.
+      const solto = buscar(inicio, piso, teto, objetivo, media, cov, livreDeRisco, fixos);
+      const emGrade = arredondarParaGrade(solto.pesos, piso, teto, fixos, disponivel);
+      const r = refinarNaGrade(emGrade, piso, teto, objetivo, media, cov, livreDeRisco, fixos);
       if (!campeao || r.valor > campeao.valor) campeao = r;
     }
     return campeao.pesos.map((x) => Number(x.toFixed(2)));

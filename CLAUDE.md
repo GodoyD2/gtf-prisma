@@ -226,6 +226,18 @@ A ordem se inverte: o melhor dentro da amostra é o pior fora. Reproduzido em
 três carteiras diferentes. Se algum dia alguém quiser "limpar" a tela tirando a
 coluna de fora, é essa tabela que explica por que ela existe.
 
+**Os pesos propostos são múltiplos de 0,5%**, porque é o que a mesa executa.
+Arredondar no fim não serve: a soma deixa de fechar em 100 e o erro tem que ir
+para algum lugar. Então a busca faz duas etapas — contínua para achar a região,
+depois caminhando na grade por transferência de 0,5 entre pares de ativos, o que
+mantém a soma exata por construção. Peso travado que não seja múltiplo de 0,5 é
+recusado com a conta na mensagem, porque nenhuma soma de meios pontos fecha os
+89,7% que um travamento em 10,3% deixaria.
+
+Cuidado ao mexer em `refinarNaGrade`: os dois limites têm que ser conferidos
+**dentro** do laço interno. Checar só na entrada deixava o mesmo ativo doar 0,5
+várias vezes na mesma passada e produziu peso de −1%.
+
 ### Troca de ticker: tabela `SUCESSOES`
 
 Empresa que muda de nome ganha ticker novo e a série recomeça do zero. A AXIA3
