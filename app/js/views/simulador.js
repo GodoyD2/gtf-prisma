@@ -32,10 +32,13 @@ const REBALANCEAMENTOS = [
 ];
 
 const PERIODOS = [
-  ['1', '1 ano'],
-  ['3', '3 anos'],
-  ['5', '5 anos'],
-  ['0', 'Tudo'],
+  ['3m', '3M', 3],
+  ['6m', '6M', 6],
+  ['1a', '1A', 12],
+  ['3a', '3A', 36],
+  ['5a', '5A', 60],
+  ['tudo', 'Tudo', null],
+  ['livre', 'Escolher', null],
 ];
 
 /**
@@ -123,7 +126,8 @@ function estadoInicial() {
     linhas: primeira?.ativos?.length
       ? primeira.ativos.map((a) => ({ ticker: a.ticker, peso: String(a.peso) }))
       : [{ ticker: '', peso: '' }],
-    anos: 5,
+    periodo: '5a',
+    periodoLivre: { de: '', ate: '' },
     rebalanceamento: primeira?.rebalanceamento || 'mensal',
     comProventos: true,
     comparar: ['BOVA11', 'DIVO11', 'CDI'],
@@ -173,22 +177,62 @@ function temTrabalhoNaoSalvo() {
   return atuais.some((a, i) => salva.ativos[i]?.ticker !== a.ticker || Number(salva.ativos[i]?.peso) !== a.peso);
 }
 
+/**
+ * Maior peso em cima. Linha incompleta fica no fim, na ordem em que estava.
+ *
+ * Chamado ao sair do campo de peso, nunca a cada tecla: reordenar durante a
+ * digitação faria a linha escapar do dedo no meio do número.
+ */
+function ordenarPorPeso() {
+  const peso = (l) => Number(String(l.peso).replace(',', '.'));
+  const completa = (l) => Boolean(l.ticker.trim()) && Number.isFinite(peso(l)) && peso(l) > 0;
+
+  rascunho.linhas = [...rascunho.linhas].sort((a, b) => {
+    if (completa(a) !== completa(b)) return completa(a) ? -1 : 1;
+    if (!completa(a)) return 0;
+    return peso(b) - peso(a);
+  });
+}
+
 const pesosValidos = () =>
   rascunho.linhas
     .map((l) => ({ ticker: l.ticker.trim().toUpperCase(), peso: Number(String(l.peso).replace(',', '.')) }))
     .filter((p) => p.ticker && Number.isFinite(p.peso) && p.peso > 0);
 
-function dataDeInicio() {
-  if (!rascunho.anos) return limites.primeiro;
-  const fim = new Date(`${limites.ultimo}T12:00:00Z`);
-  fim.setUTCFullYear(fim.getUTCFullYear() - rascunho.anos);
-  return fim.toISOString().slice(0, 10);
+/**
+ * Intervalo da simulação. Sempre os dois lados, porque o período livre também
+ * recorta o fim, e não só o começo.
+ */
+function intervalo() {
+  const { periodo, periodoLivre } = rascunho;
+
+  if (periodo === 'livre') {
+    // Data em branco vale como "até onde a base vai".
+    return {
+      de: periodoLivre.de || limites.primeiro,
+      ate: periodoLivre.ate || limites.ultimo,
+    };
+  }
+
+  const meses = PERIODOS.find(([id]) => id === periodo)?.[2];
+  if (!meses) return { de: limites.primeiro, ate: limites.ultimo };
+
+  const inicio = new Date(`${limites.ultimo}T12:00:00Z`);
+  inicio.setUTCMonth(inicio.getUTCMonth() - meses);
+  return { de: inicio.toISOString().slice(0, 10), ate: limites.ultimo };
 }
 
 async function otimizarPesos(desenharMontagem) {
   const o = rascunho.otimizacao;
   const pesos = pesosValidos();
   const desconhecidos = pesos.filter((p) => !catalogo.some((a) => a.ticker === p.ticker));
+
+  // Na ordem de `pesosValidos`, que é a ordem que o servidor vai receber.
+  const travados = new Map(
+    rascunho.linhas
+      .filter((l) => l.travado && l.ticker.trim())
+      .map((l) => [l.ticker.trim().toUpperCase(), Number(String(l.peso).replace(',', '.'))]),
+  );
 
   o.resultado = null;
   if (pesos.length < 2 || desconhecidos.length) {
@@ -209,8 +253,9 @@ async function otimizarPesos(desenharMontagem) {
       headers: { 'Content-Type': 'application/json', ...(await auth.cabecalho()) },
       body: JSON.stringify({
         pesos,
-        de: dataDeInicio(),
-        ate: limites.ultimo,
+        fixos: pesos.map((p) => (travados.has(p.ticker) ? travados.get(p.ticker) : null)),
+        de: intervalo().de,
+        ate: intervalo().ate,
         objetivo: o.objetivo,
         piso: Number(String(o.piso).replace(',', '.')) || 0,
         teto: Number(String(o.teto).replace(',', '.')) || 100,
@@ -258,8 +303,8 @@ async function rodar(raiz, redesenhar) {
       body: JSON.stringify({
         nome: rascunho.nome,
         pesos,
-        de: dataDeInicio(),
-        ate: limites.ultimo,
+        de: intervalo().de,
+        ate: intervalo().ate,
         rebalanceamento: rascunho.rebalanceamento,
         comProventos: rascunho.comProventos,
         comparar: rascunho.comparar,
@@ -331,13 +376,19 @@ function metricasDaSerie(datas, indice, cdiAoAno) {
  * não o ETF, senão leva o número para uma reunião como se fosse LFTS11.
  */
 function notaDeSinteticos(pesos) {
-  const usados = catalogo.filter((a) => a.sintetico && pesos.some((p) => p.ticker === a.ticker));
-  if (!usados.length) return '';
+  const naCarteira = (a) => pesos.some((p) => p.ticker === a.ticker);
+  const sinteticos = catalogo.filter((a) => a.sintetico && naCarteira(a));
+  const herdeiros = catalogo.filter((a) => a.herdouDe?.length && naCarteira(a));
+  if (!sinteticos.length && !herdeiros.length) return '';
 
-  return `<p class="rotulo" style="margin:10px 0 0">
-    ${usados.map((a) => `<b>${esc(a.ticker)}</b>: ${esc(a.sintetico)}
-      Não desconta a taxa do ETF, que é de cerca de 0,20% ao ano.`).join('<br>')}
-  </p>`;
+  const linhas = [
+    ...sinteticos.map((a) => `<b>${esc(a.ticker)}</b>: ${esc(a.sintetico)}
+      Não desconta a taxa do ETF, que é de cerca de 0,20% ao ano.`),
+    ...herdeiros.map((a) => `<b>${esc(a.ticker)}</b>: histórico anterior à troca de nome vem de
+      ${esc(a.herdouDe.join(', '))}. É a mesma empresa, com ticker antigo.`),
+  ];
+
+  return `<p class="rotulo" style="margin:10px 0 0">${linhas.join('<br>')}</p>`;
 }
 
 function painelMontagem() {
@@ -364,10 +415,13 @@ function painelMontagem() {
       <div id="sim-linhas" class="sim-linhas">
         ${rascunho.linhas.map((l, i) => {
           const invalido = l.ticker.trim() && !catalogo.some((a) => a.ticker === l.ticker.trim().toUpperCase());
-          return `<div class="sim-linha" data-i="${i}">
+          return `<div class="sim-linha${l.travado ? ' travada' : ''}" data-i="${i}">
             <input class="entrada${invalido ? ' campo-erro' : ''}" list="sim-catalogo" data-campo="ticker"
                    value="${esc(l.ticker)}" placeholder="Ativo" style="text-transform:uppercase">
             <input class="entrada num" data-campo="peso" value="${esc(l.peso)}" placeholder="0" inputmode="decimal" style="text-align:right">
+            <button class="btn btn-fantasma btn-icone sim-trava" data-travar
+                    title="${l.travado ? 'Peso travado: a otimização não mexe nele' : 'Travar este peso na otimização'}"
+                    aria-pressed="${l.travado ? 'true' : 'false'}">${icone(l.travado ? 'cadeado' : 'cadeado-aberto')}</button>
             <button class="btn btn-fantasma btn-icone" data-remover title="Remover">${icone('lixo')}</button>
           </div>`;
         }).join('')}
@@ -389,8 +443,22 @@ function painelMontagem() {
     <div class="cartao-corpo">
       <div class="rotulo" style="margin-bottom:6px">Período</div>
       <div class="segmento" style="margin-bottom:12px">
-        ${PERIODOS.map(([v, r]) => `<button class="${String(rascunho.anos) === v ? 'ativo' : ''}" data-periodo="${v}">${r}</button>`).join('')}
+        ${PERIODOS.map(([v, r]) => `<button class="${rascunho.periodo === v ? 'ativo' : ''}" data-periodo="${v}">${r}</button>`).join('')}
       </div>
+
+      ${rascunho.periodo === 'livre' ? `
+      <div class="sim-datas">
+        <label class="campo">
+          <span class="rotulo">De</span>
+          <input class="entrada" type="date" id="sim-de" value="${esc(rascunho.periodoLivre.de || limites.primeiro)}"
+                 min="${limites.primeiro}" max="${limites.ultimo}">
+        </label>
+        <label class="campo">
+          <span class="rotulo">Até</span>
+          <input class="entrada" type="date" id="sim-ate" value="${esc(rascunho.periodoLivre.ate || limites.ultimo)}"
+                 min="${limites.primeiro}" max="${limites.ultimo}">
+        </label>
+      </div>` : ''}
 
       <div class="rotulo" style="margin-bottom:6px">Rebalanceamento</div>
       <select class="entrada" id="sim-reb" style="margin-bottom:12px">
@@ -577,7 +645,11 @@ function resultadoDaOtimizacao(r) {
       ${(r.avisos || []).map((a) => `<p class="alerta" style="margin:14px 0 0">${esc(a)}</p>`).join('')}
       <div class="rotulo" style="margin:14px 0 6px">Pesos propostos</div>
       <div class="oti-pesos">
-        ${r.pesos.map((p, i) => `<span><b>${esc(r.tickers[i])}</b> ${numero(p, 1)}%</span>`).join('')}
+        ${r.pesos.map((p, i) => {
+          const travado = r.fixos?.[i] != null;
+          return `<span${travado ? ' class="travado" title="Peso travado: a otimização não mexeu"' : ''}>
+            <b>${esc(r.tickers[i])}</b> ${numero(p, 1)}%${travado ? ` ${icone('cadeado')}` : ''}</span>`;
+        }).join('')}
       </div>
 
       <table class="tabela oti-tabela">
@@ -827,6 +899,38 @@ export default {
      * digitar não redesenha a lateral: redesenhar mataria o foco do campo. Por
      * isso ele é trocado no lugar, como a soma.
      */
+    /**
+     * Reordena e devolve o cursor para onde a pessoa estava.
+     *
+     * Redesenhar troca os elementos do DOM, então o foco morre. Como a linha
+     * mudou de posição, reencontrá-la pelo índice não serve: a busca é pelo
+     * ticker, que é o que identifica a linha para quem está olhando.
+     */
+    function reordenarMantendoFoco() {
+      // Quem está em foco tem que ser lido antes de ordenar: depois o índice do
+      // DOM aponta para outra linha.
+      const ativo = document.activeElement;
+      const linhaAtiva = ativo?.closest?.('.sim-linha');
+      const alvo = linhaAtiva
+        ? { ticker: rascunho.linhas[Number(linhaAtiva.dataset.i)]?.ticker, campo: ativo.dataset.campo }
+        : null;
+
+      const antes = rascunho.linhas.map((l) => l.ticker);
+      ordenarPorPeso();
+      if (rascunho.linhas.every((l, k) => l.ticker === antes[k])) return;
+
+      desenharMontagem();
+
+      if (!alvo?.campo) return;
+      const destino = rascunho.linhas.findIndex((l) => l.ticker === alvo.ticker);
+      if (destino < 0) return;
+
+      const campo = raiz.querySelector(`.sim-linha[data-i="${destino}"] [data-campo="${alvo.campo}"]`);
+      if (!campo) return;
+      campo.focus();
+      campo.setSelectionRange(campo.value.length, campo.value.length);
+    }
+
     function atualizarNota() {
       const alvo = $('.sim-nota-sintetico', raiz);
       if (!alvo) return;
@@ -915,6 +1019,20 @@ export default {
             simularEmBreve();
           });
         });
+
+        // Ao sair do peso a lista se reorganiza. No `change` e não no `input`
+        // porque durante a digitação a linha fugiria do cursor.
+        linha.querySelector('[data-campo="peso"]')?.addEventListener('change', () => {
+          reordenarMantendoFoco();
+        });
+        linha.querySelector('[data-travar]')?.addEventListener('click', () => {
+          rascunho.linhas[i].travado = !rascunho.linhas[i].travado;
+          // Resultado antigo foi calculado com outras travas: some para não
+          // ficar na tela dizendo o que já não vale.
+          rascunho.otimizacao.resultado = null;
+          desenharMontagem();
+        });
+
         linha.querySelector('[data-remover]')?.addEventListener('click', () => {
           rascunho.linhas.splice(i, 1);
           if (!rascunho.linhas.length) rascunho.linhas.push({ ticker: '', peso: '' });
@@ -949,6 +1067,7 @@ export default {
         if (!validas.length) return;
         const cada = (100 / validas.length).toFixed(1);
         rascunho.linhas = rascunho.linhas.map((l) => (l.ticker.trim() ? { ...l, peso: cada } : l));
+        ordenarPorPeso();
         desenharMontagem();
         simularEmBreve();
       });
@@ -960,6 +1079,7 @@ export default {
           const p = Number(String(l.peso).replace(',', '.'));
           return Number.isFinite(p) && p > 0 ? { ...l, peso: ((p / soma) * 100).toFixed(1) } : l;
         });
+        ordenarPorPeso();
         desenharMontagem();
         simularEmBreve();
       });
@@ -1002,16 +1122,26 @@ export default {
           return peso == null ? l : { ...l, peso: String(numero(peso, 1)) };
         });
 
+        ordenarPorPeso();
         desenharMontagem();
         simularEmBreve();
       });
 
       raiz.querySelectorAll('[data-periodo]').forEach((b) =>
         b.addEventListener('click', () => {
-          rascunho.anos = Number(b.dataset.periodo);
+          rascunho.periodo = b.dataset.periodo;
           desenharMontagem();
-          simularEmBreve();
+          // Sem datas escolhidas ainda, "Escolher" abre no período inteiro e
+          // simular agora só repetiria o "Tudo".
+          if (rascunho.periodo !== 'livre') simularEmBreve();
         }));
+
+      ['de', 'ate'].forEach((lado) => {
+        $(`#sim-${lado}`, raiz)?.addEventListener('change', (e) => {
+          rascunho.periodoLivre[lado] = e.target.value;
+          simularEmBreve();
+        });
+      });
 
       $('#sim-reb', raiz)?.addEventListener('change', (e) => {
         rascunho.rebalanceamento = e.target.value;

@@ -37,6 +37,10 @@ export default async function handler(req, res) {
       otimizar({
         tickers: pesos.map((p) => String(p.ticker).toUpperCase()),
         pesosAtuais: pesos.map((p) => Number(p.peso) || 0),
+        // Peso travado: a otimização não mexe nele, só no que sobra.
+        fixos: Array.isArray(corpo.fixos) && corpo.fixos.length === pesos.length
+          ? corpo.fixos.map((x) => (x == null || x === '' ? null : Number(x)))
+          : null,
         de: corpo.de,
         ate: corpo.ate,
         objetivo: corpo.objetivo || 'sharpe',

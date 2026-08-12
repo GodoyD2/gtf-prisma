@@ -86,6 +86,9 @@ export function catalogo() {
       desde: precos.datas[s.i],
       preco: s.c[ultimo] ?? 0,
       temProventos: Boolean(proventos.series[ticker]?.d?.length),
+      // Ticker antigo cujo histórico foi emendado neste. Quem simula AXIA3
+      // desde 2020 está olhando Eletrobras na maior parte do período.
+      herdouDe: precos.herdados?.[ticker] || null,
     };
   });
 

@@ -193,11 +193,20 @@ async function principal() {
 
   // A ficha é por empresa emissora, que é o radical do ticker: PETR3, PETR4 e
   // PETR11 dividem a mesma lista de eventos.
+  //
+  // Ticker que herdou histórico precisa da ficha do antecessor também: a série
+  // da AXIA3 começa em 2020 como ELET3, e um desdobramento da Eletrobras de
+  // 2022 só existe sob ELET. Sem isso o salto antigo fica sem explicação.
   const porEmpresa = new Map();
+  const radical = (t) => t.replace(/\d+$/, '');
+
   for (const ticker of tickers) {
-    const empresa = ticker.replace(/\d+$/, '');
-    if (!porEmpresa.has(empresa)) porEmpresa.set(empresa, []);
-    porEmpresa.get(empresa).push(ticker);
+    for (const nome of [ticker, ...(precos.herdados?.[ticker] || [])]) {
+      const empresa = radical(nome);
+      if (!porEmpresa.has(empresa)) porEmpresa.set(empresa, []);
+      // O evento vai para o ticker que sobreviveu, não para o aposentado.
+      if (!porEmpresa.get(empresa).includes(ticker)) porEmpresa.get(empresa).push(ticker);
+    }
   }
 
   const empresas = [...porEmpresa.keys()];
@@ -225,7 +234,20 @@ async function principal() {
         const eventos = normalizar(await buscarEmpresa(empresa));
         consultadas.add(empresa);
         if (eventos.length) {
-          for (const ticker of porEmpresa.get(empresa)) series[ticker] = eventos;
+          // Mescla em vez de atribuir: um ticker que herdou histórico recebe a
+          // ficha da empresa nova e a do antecessor, e atribuir perderia uma.
+          for (const ticker of porEmpresa.get(empresa)) {
+            const juntos = [...(series[ticker] || []), ...eventos];
+            const vistos = new Set();
+            series[ticker] = juntos
+              .filter((e) => {
+                const chave = `${e.dt}|${e.descricao}`;
+                if (vistos.has(chave)) return false;
+                vistos.add(chave);
+                return true;
+              })
+              .sort((a, b) => a.dt.localeCompare(b.dt));
+          }
           comEventos++;
         }
       } catch {

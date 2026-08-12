@@ -51,20 +51,29 @@ function momentos(tickers, retornos) {
  * empurra ativo para fora do intervalo, e grampear de volta quebra a soma. Uma
  * coisa corrige a outra em poucas voltas.
  */
-function projetar(w, piso, teto) {
-  let v = w.map((x) => Math.min(teto, Math.max(piso, x)));
+function projetar(w, piso, teto, fixos = []) {
+  const travado = (i) => fixos[i] != null;
+
+  // Peso travado é decisão de quem pediu, não variável: entra pelo valor
+  // escolhido e o restante do caixa é o que sobra para os livres dividirem.
+  const v = w.map((x, i) => (travado(i) ? fixos[i] : Math.min(teto, Math.max(piso, x))));
+  const reservado = v.reduce((s, x, i) => s + (travado(i) ? x : 0), 0);
+  const alvo = 100 - reservado;
 
   for (let volta = 0; volta < 80; volta++) {
-    const soma = v.reduce((a, b) => a + b, 0);
-    const erro = soma - 100;
+    const soma = v.reduce((s, x, i) => s + (travado(i) ? 0 : x), 0);
+    const erro = soma - alvo;
     if (Math.abs(erro) < 1e-9) break;
 
     // Só quem tem folga na direção certa absorve o ajuste.
-    const folga = v.map((x) => (erro > 0 ? x - piso : teto - x));
+    const folga = v.map((x, i) => (travado(i) ? 0 : erro > 0 ? x - piso : teto - x));
     const total = folga.reduce((a, b) => a + b, 0);
     if (total < 1e-12) break;
 
-    v = v.map((x, i) => Math.min(teto, Math.max(piso, x - erro * (folga[i] / total))));
+    for (let i = 0; i < v.length; i++) {
+      if (travado(i)) continue;
+      v[i] = Math.min(teto, Math.max(piso, v[i] - erro * (folga[i] / total)));
+    }
   }
 
   return v;
@@ -99,8 +108,8 @@ function avaliar(w, objetivo, media, cov, livreDeRisco) {
  * encurtando o passo, chega no mesmo lugar em milissegundos e cabe em trinta
  * linhas sem dependência nenhuma.
  */
-function buscar(inicial, piso, teto, objetivo, media, cov, livreDeRisco) {
-  let w = projetar(inicial, piso, teto);
+function buscar(inicial, piso, teto, objetivo, media, cov, livreDeRisco, fixos = []) {
+  let w = projetar(inicial, piso, teto, fixos);
   let melhor = avaliar(w, objetivo, media, cov, livreDeRisco);
 
   for (let passo = 16; passo >= 0.05; passo /= 1.7) {
@@ -108,8 +117,9 @@ function buscar(inicial, piso, teto, objetivo, media, cov, livreDeRisco) {
     while (melhorou) {
       melhorou = false;
       for (let i = 0; i < w.length; i++) {
+        if (fixos[i] != null) continue;
         for (const direcao of [passo, -passo]) {
-          const cand = projetar(w.map((x, k) => (k === i ? x + direcao : x)), piso, teto);
+          const cand = projetar(w.map((x, k) => (k === i ? x + direcao : x)), piso, teto, fixos);
           const valor = avaliar(cand, objetivo, media, cov, livreDeRisco);
           if (valor > melhor + 1e-10) {
             w = cand;
@@ -125,8 +135,10 @@ function buscar(inicial, piso, teto, objetivo, media, cov, livreDeRisco) {
 }
 
 /** Pontos de partida variados, para não parar no primeiro ótimo local. */
-function partidas(n, atuais, piso, teto) {
-  const lista = [atuais, new Array(n).fill(100 / n)];
+function partidas(n, atuais, piso, teto, fixos) {
+  const livres = fixos.filter((x) => x == null).length || n;
+  const disponivel = 100 - fixos.reduce((s, x) => s + (x ?? 0), 0);
+  const lista = [atuais, new Array(n).fill(disponivel / livres)];
   for (let s = 0; s < 4; s++) {
     // Determinístico de propósito: mesma entrada, mesma resposta. Math.random
     // faria dois cliques iguais devolverem carteiras diferentes.
@@ -190,12 +202,29 @@ export function otimizar(config) {
   const objetivo = config.objetivo || 'sharpe';
   const rebalanceamento = config.rebalanceamento || 'mensal';
 
+  // Peso travado sai da otimização e come parte do caixa: o piso e o teto
+  // valem só para quem sobra, e é contra o que sobra que a conta tem que fechar.
+  const fixos = config.fixos?.length === n ? config.fixos.map((x) => (x == null ? null : Number(x))) : new Array(n).fill(null);
+  const livres = fixos.filter((x) => x == null).length;
+  const reservado = fixos.reduce((s, x) => s + (x ?? 0), 0);
+  const disponivel = 100 - reservado;
+
   if (n < 2) throw new Error('Otimizar peso precisa de pelo menos dois ativos.');
-  if (piso * n > 100.0001) {
-    throw new Error(`Piso de ${piso}% em ${n} ativos exige ${(piso * n).toFixed(0)}%. Baixe o piso.`);
+  if (!livres) throw new Error('Todos os pesos estão travados. Destrave pelo menos um para haver o que otimizar.');
+  if (reservado > 100.0001) {
+    throw new Error(`Os pesos travados somam ${reservado.toFixed(1)}%. Não sobra nada para os outros.`);
   }
-  if (teto * n < 99.9999) {
-    throw new Error(`Teto de ${teto}% em ${n} ativos alcança no máximo ${(teto * n).toFixed(0)}%. Suba o teto.`);
+  if (piso * livres > disponivel + 0.0001) {
+    throw new Error(
+      `Sobram ${disponivel.toFixed(1)}% para ${livres} ativos livres, e o piso de ${piso}% exige ` +
+      `${(piso * livres).toFixed(1)}%. Baixe o piso ou destrave algum peso.`,
+    );
+  }
+  if (teto * livres < disponivel - 0.0001) {
+    throw new Error(
+      `Sobram ${disponivel.toFixed(1)}% para ${livres} ativos livres, e o teto de ${teto}% alcança no ` +
+      `máximo ${(teto * livres).toFixed(1)}%. Suba o teto ou destrave algum peso.`,
+    );
   }
 
   /*
@@ -204,10 +233,10 @@ export function otimizar(config) {
    * viável é 20% em cada, e não há o que otimizar.
    */
   const avisos = [];
-  const folga = Math.min(teto * n - 100, 100 - piso * n);
+  const folga = Math.min(teto * livres - disponivel, disponivel - piso * livres);
   if (folga < 0.5) {
     avisos.push(
-      `Piso de ${piso}% e teto de ${teto}% em ${n} ativos não deixam margem: ` +
+      `Piso de ${piso}% e teto de ${teto}% em ${livres} ativos livres não deixam margem: ` +
       'só existe uma combinação possível. Afrouxe um dos dois para haver o que otimizar.',
     );
   }
@@ -225,8 +254,8 @@ export function otimizar(config) {
   const resolver = (janela) => {
     const { media, cov } = momentos(tickers, janela);
     let campeao = null;
-    for (const inicio of partidas(n, atuais, piso, teto)) {
-      const r = buscar(inicio, piso, teto, objetivo, media, cov, livreDeRisco);
+    for (const inicio of partidas(n, atuais, piso, teto, fixos)) {
+      const r = buscar(inicio, piso, teto, objetivo, media, cov, livreDeRisco, fixos);
       if (!campeao || r.valor > campeao.valor) campeao = r;
     }
     return campeao.pesos.map((x) => Number(x.toFixed(2)));
@@ -257,6 +286,7 @@ export function otimizar(config) {
     objetivo,
     piso,
     teto,
+    fixos,
     avisos,
     periodo: { de: datas[0], ate: datas[datas.length - 1] },
     resultado: rodar(tickers, pesos, config.de, config.ate, rebalanceamento),
@@ -266,7 +296,7 @@ export function otimizar(config) {
       corte,
       linhas: [
         comparar('Pesos atuais', atuais),
-        comparar('Pesos iguais', projetar(new Array(n).fill(100 / n), piso, teto).map((x) => Number(x.toFixed(2)))),
+        comparar('Pesos iguais', projetar(new Array(n).fill(100 / n), piso, teto, fixos).map((x) => Number(x.toFixed(2)))),
         comparar('Otimizada', pesosTreino),
       ],
     },

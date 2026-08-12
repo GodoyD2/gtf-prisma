@@ -39,6 +39,44 @@ const BENCHMARKS = [
   "XFIX11", // IFIX
 ];
 
+/**
+ * Ticker que herda o histórico de outro.
+ *
+ * Empresa que troca de nome ganha ticker novo e a série recomeça do zero: a
+ * AXIA3 tinha 184 pregões porque a Eletrobras virou Axia em novembro de 2025.
+ * Sem emendar, qualquer estudo de prazo longo perde a empresa inteira.
+ *
+ * A tabela é escrita à mão de propósito. Detectar automaticamente (ticker some
+ * num dia, outro estreia no seguinte) foi testado e devolveu mais de cem pares,
+ * quase todos FII coincidindo por acaso: BCFF11 casou com quatro sucessores
+ * diferentes. Não existe chave para isso no COTAHIST — o ISIN muda junto
+ * (BRELETACNOR6 vira BRAXIAACNOR0) e a B3 apaga o ticker velho do cadastro.
+ *
+ * Critério para entrar aqui: negociação emendada no pregão seguinte, preço
+ * contínuo na junção e sucessão de uma empresa só. Em incorporação, o histórico
+ * é o da incorporadora, não o da soma: MBRF3 herda a Marfrig, que incorporou a
+ * BRF, e não a BRF.
+ *
+ * Para conferir uma candidata nova, a razão na emenda tem que ficar perto de 1:
+ *   VIIA3 -> BHIA3  1,000    ELET3 -> AXIA3  1,014    EMBR3 -> EMBJ3  1,003
+ *   ALSO3 -> ALOS3  0,992    TRPL4 -> ISAE4  0,995    CCRO3 -> MOTV3  1,039
+ */
+const SUCESSOES = {
+  AXIA3: 'ELET3',   // Eletrobras -> Axia Energia, nov/2025
+  AXIA6: 'ELET6',
+  EMBJ3: 'EMBR3',   // Embraer, nov/2025
+  NATU3: 'NTCO3',   // Natura &Co -> Natura, jul/2025
+  MOTV3: 'CCRO3',   // CCR -> Motiva, mai/2025
+  ISAE4: 'TRPL4',   // ISA CTEEP -> ISA Energia, nov/2024
+  ISAE3: 'TRPL3',
+  MBRF3: 'MRFG3',   // Marfrig incorporou a BRF, set/2025
+  AZZA3: 'ARZZ3',   // Arezzo incorporou o Grupo Soma, ago/2024
+  BRAV3: 'RRRP3',   // 3R Petroleum incorporou a Enauta, set/2024
+  AUAU3: 'PETZ3',   // Petz e Cobasi, jan/2026
+  BHIA3: 'VIIA3',   // Via -> Casas Bahia, set/2023
+  ALOS3: 'ALSO3',   // Aliansce Sonae -> Allos, out/2023
+};
+
 const argumentos = process.argv.slice(2);
 const anos = argumentos.filter((a) => /^\d{4}$/.test(a)).map(Number).sort();
 
@@ -185,6 +223,33 @@ async function principal() {
     await processarAno(ano, series, ano === anoFim ? volumes : null);
   }
 
+  // Emenda antes de filtrar: o ticker antigo parou de negociar e seria
+  // descartado por presença, levando o histórico junto.
+  const herdados = {};
+  for (const [novo, primeiro] of Object.entries(SUCESSOES)) {
+    if (!series[novo]) continue;
+
+    // Cadeia: se o antecessor também tiver antecessor, tudo entra.
+    const cadeia = [];
+    let atual = primeiro;
+    while (atual && series[atual] && !cadeia.includes(atual)) {
+      cadeia.push(atual);
+      atual = SUCESSOES[atual];
+    }
+    if (!cadeia.length) continue;
+
+    const estreia = Object.keys(series[novo]).sort()[0];
+    for (const velho of cadeia) {
+      for (const [data, preco] of Object.entries(series[velho])) {
+        // O ticker novo manda no dia em que os dois aparecem.
+        if (data < estreia) series[novo][data] = preco;
+      }
+      delete series[velho];
+    }
+    herdados[novo] = cadeia;
+    console.log(`  ${novo} herdou ${cadeia.join(', ')}`);
+  }
+
   // Índice global de datas: guardar "2026-08-04" uma vez e referenciar por
   // número deixa o arquivo ~3x menor do que repetir a string em cada ponto.
   const todasAsDatas = new Set();
@@ -249,6 +314,8 @@ async function principal() {
       fonte: "B3 COTAHIST",
       aviso: "Preço BRUTO: não ajustado por provento nem por evento societário.",
       anos: [anoInicio, anoFim],
+      // Quem emendou histórico de ticker antigo, para a tela poder dizer.
+      herdados,
       datas,
       series: compactada,
     }),

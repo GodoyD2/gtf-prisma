@@ -917,7 +917,13 @@ select.entrada {
 
 /* Ativo ocupa o que sobra, peso tem largura fixa: a coluna de números fica
    alinhada mesmo com ticker de tamanhos diferentes. */
-.sim-linha { display: grid; grid-template-columns: minmax(0, 1fr) 78px 34px; gap: 8px; align-items: center; }
+.sim-linha { display: grid; grid-template-columns: minmax(0, 1fr) 72px 30px 30px; gap: 6px; align-items: center; }
+
+/* Cadeado apagado por padrão: é opção, não estado normal da linha. */
+.sim-trava { opacity: 0.35; }
+.sim-trava:hover { opacity: 0.7; }
+.sim-linha.travada .sim-trava { opacity: 1; color: var(--acento); }
+.sim-linha.travada .entrada[data-campo="peso"] { border-color: var(--acento); }
 .sim-linha .entrada { margin: 0; }
 .campo-erro { border-color: var(--baixa) !important; }
 
@@ -950,3 +956,9 @@ select.entrada {
 .oti-tabela th, .oti-tabela td { padding: 6px 8px; font-size: 12px; }
 .oti-tabela th:first-child, .oti-tabela td:first-child { padding-left: 0; }
 .oti-tabela th:last-child, .oti-tabela td:last-child { padding-right: 0; }
+
+.oti-pesos span.travado { color: var(--txt); }
+.oti-pesos span.travado svg { width: 11px; height: 11px; vertical-align: -1px; opacity: 0.7; }
+
+/* Datas do período livre, lado a lado como o piso e o teto do otimizador. */
+.sim-datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }

@@ -226,6 +226,30 @@ A ordem se inverte: o melhor dentro da amostra é o pior fora. Reproduzido em
 três carteiras diferentes. Se algum dia alguém quiser "limpar" a tela tirando a
 coluna de fora, é essa tabela que explica por que ela existe.
 
+### Troca de ticker: tabela `SUCESSOES`
+
+Empresa que muda de nome ganha ticker novo e a série recomeça do zero. A AXIA3
+tinha 184 pregões porque a Eletrobras virou Axia em novembro de 2025; qualquer
+estudo de prazo longo perdia a empresa inteira. A tabela `SUCESSOES` em
+`scripts/simulador-cotahist.mjs` emenda o histórico do antecessor antes de os
+filtros rodarem (o ticker velho parou de negociar e seria descartado por
+presença, levando a série junto).
+
+**A tabela é escrita à mão de propósito.** Detectar automaticamente por
+adjacência foi testado e devolveu mais de cem pares, quase todos FII coincidindo
+por acaso: o BCFF11 casou com quatro sucessores diferentes. Não existe chave
+para isso no COTAHIST — o ISIN muda junto (`BRELETACNOR6` vira `BRAXIAACNOR0`) e
+a B3 apaga o ticker aposentado do cadastro, então nem o `codeCVM` resolve.
+
+Critério para acrescentar: negociação emendada no pregão seguinte, preço
+contínuo na junção e sucessão de uma empresa só. Em incorporação o histórico é o
+da **incorporadora**, não o da soma: MBRF3 herda a Marfrig e não a BRF.
+
+Os dois coletores dependentes leem `herdados` do arquivo de preços e consultam
+também o ticker antigo, senão o dividendo e o desdobramento do período herdado
+somem. No de eventos a atribuição é **mesclada**, porque um ticker recebe a
+ficha da empresa nova e a do antecessor.
+
 ### Renda fixa pós-fixada é sintética (`RENDAFIXA`)
 
 **ETF de renda fixa não existe no COTAHIST.** LFTS11, POSB11, LFTB11, IMAB11,

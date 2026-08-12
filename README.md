@@ -90,6 +90,24 @@ O `fundos:simulador` baixa ~700 MB de informe diário da CVM na primeira vez e
 guarda os ZIPs em `cache/`, então rodar de novo é rápido. Ele depende do `unzip`
 do sistema, que já vem no macOS.
 
+### Empresa que trocou de ticker
+
+Quando uma empresa muda de nome, a B3 dá um ticker novo e a série recomeça do
+zero. A **AXIA3** tinha 184 pregões porque a Eletrobras virou Axia Energia em
+novembro de 2025, e um estudo de cinco anos perdia a empresa inteira.
+
+A base emenda o histórico do ticker antigo no novo. Hoje isso vale para AXIA3
+(ex-ELET3), EMBJ3 (ex-EMBR3), NATU3 (ex-NTCO3), MOTV3 (ex-CCRO3), ISAE4 e ISAE3
+(ex-TRPL4 e TRPL3), MBRF3 (ex-MRFG3), AZZA3 (ex-ARZZ3), BRAV3 (ex-RRRP3), AUAU3
+(ex-PETZ3), BHIA3 (ex-VIIA3) e ALOS3 (ex-ALSO3). O simulador avisa na tela
+quando um papel da carteira tem histórico emendado.
+
+Em incorporação, o histórico é o da **incorporadora**: MBRF3 carrega a Marfrig,
+que incorporou a BRF, e não a soma das duas.
+
+A lista é mantida à mão em `scripts/simulador-cotahist.mjs`. Se aparecer uma
+troca nova, é lá que se acrescenta.
+
 ### Renda fixa na carteira
 
 Digite **`RENDAFIXA`** como ativo para alocar em pós-fixado. Ele usa a série do
@@ -122,6 +140,16 @@ oposto: pior número dentro, melhor fora.
 
 A coluna "dentro" mede o quanto o otimizador decorou o período. A coluna "fora"
 é a única que diz alguma coisa sobre o futuro.
+
+**Travar um peso.** O cadeado ao lado de cada ativo fixa aquele percentual: a
+otimização não mexe nele e redistribui só o que sobra. Serve para "quero 10% de
+ITUB4 de todo jeito, ajuste o resto". O piso e o teto passam a valer apenas para
+os ativos livres, e a tela recusa combinação impossível em vez de devolver
+número torto.
+
+**Período.** Atalhos de 3M, 6M, 1A, 3A, 5A e Tudo, mais "Escolher" para um
+intervalo livre com data de início e de fim. Em janelas curtas o otimizador
+recusa: abaixo de 120 pregões a covariância não se sustenta.
 
 ## Benchmarks
 

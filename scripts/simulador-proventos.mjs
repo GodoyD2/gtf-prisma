@@ -106,25 +106,39 @@ async function principal() {
   let semNada = 0;
   const falhas = [];
 
+  // Ticker que herdou histórico precisa também dos proventos do antecessor: a
+  // série da AXIA3 começa em 2020 como Eletrobras, e o Fundamentus guarda esses
+  // dividendos sob ELET3. Sem isso a carteira perde seis anos de provento.
+  const herdados = JSON.parse(fs.readFileSync(COTACOES, "utf8")).herdados || {};
+
   for (let i = 0; i < alvo.length; i++) {
     const ticker = alvo[i];
     try {
-      const html = await baixar(ticker);
-      if (!html) {
-        falhas.push(ticker);
-      } else {
-        const lista = extrair(html);
-        if (lista.length) {
-          // Agrega o que caiu no mesmo dia: o que importa para o backtest é
-          // quanto entrou por ação naquela data, não quantas linhas foram.
-          const porData = {};
-          for (const p of lista) porData[p.data] = (porData[p.data] ?? 0) + p.valor;
-          const datas = Object.keys(porData).sort();
-          resultado[ticker] = { d: datas, v: datas.map((d) => Number(porData[d].toFixed(8))) };
-          comProvento++;
-        } else {
-          semNada++;
+      const porData = {};
+      let achouAlgo = false;
+      let falhou = false;
+
+      for (const nome of [ticker, ...(herdados[ticker] || [])]) {
+        const html = await baixar(nome);
+        if (!html) {
+          if (nome === ticker) falhou = true;
+          continue;
         }
+        achouAlgo = true;
+        // Agrega o que caiu no mesmo dia: o que importa para o backtest é
+        // quanto entrou por ação naquela data, não quantas linhas foram.
+        for (const p of extrair(html)) porData[p.data] = (porData[p.data] ?? 0) + p.valor;
+        if (herdados[ticker]?.length) await new Promise((r) => setTimeout(r, PAUSA_MS));
+      }
+
+      const datas = Object.keys(porData).sort();
+      if (falhou && !achouAlgo) {
+        falhas.push(ticker);
+      } else if (datas.length) {
+        resultado[ticker] = { d: datas, v: datas.map((d) => Number(porData[d].toFixed(8))) };
+        comProvento++;
+      } else {
+        semNada++;
       }
     } catch {
       falhas.push(ticker);
