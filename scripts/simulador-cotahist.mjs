@@ -60,6 +60,11 @@ const BENCHMARKS = [
  * Para conferir uma candidata nova, a razão na emenda tem que ficar perto de 1:
  *   VIIA3 -> BHIA3  1,000    ELET3 -> AXIA3  1,014    EMBR3 -> EMBJ3  1,003
  *   ALSO3 -> ALOS3  0,992    TRPL4 -> ISAE4  0,995    CCRO3 -> MOTV3  1,039
+ *   ODPV3 -> SAUD3  1,061
+ *
+ * Coincidência de data não basta: a NEOE3 também parou de negociar em
+ * 04/05/2026, no mesmo dia da ODPV3, e casaria com a SAUD3 pela adjacência. A
+ * razão de 0,471 denuncia que não é a mesma ação.
  */
 const SUCESSOES = {
   AXIA3: 'ELET3',   // Eletrobras -> Axia Energia, nov/2025
@@ -75,6 +80,7 @@ const SUCESSOES = {
   AUAU3: 'PETZ3',   // Petz e Cobasi, jan/2026
   BHIA3: 'VIIA3',   // Via -> Casas Bahia, set/2023
   ALOS3: 'ALSO3',   // Aliansce Sonae -> Allos, out/2023
+  SAUD3: 'ODPV3',   // Odontoprev -> Bradesco Saúde, mai/2026
 };
 
 const argumentos = process.argv.slice(2);

@@ -185,7 +185,6 @@ function proventosAlinhados(ticker) {
 // sem tratar, o backtest registra −89,7% que nunca existiram.
 // ---------------------------------------------------------------------------
 
-/** [depois, antes]: quantas ações passa a ter. O preço se ajusta pelo inverso. */
 /**
  * Salto grande que sobrou depois de aplicar os eventos oficiais.
  *
@@ -193,6 +192,15 @@ function proventosAlinhados(ticker) {
  * histórico que o backtest não sabe ler.
  */
 const SALTO_INEXPLICADO = 0.45;
+
+/** Os rótulos da B3 vêm em caixa alta e abreviados. Em tela, por extenso. */
+const NOME_DA_DISTRIBUICAO = {
+  'REST CAP ACOES': 'restituição de capital em ações',
+  'RESG TOTAL RV': 'resgate total',
+  'CIS RED CAP': 'cisão com redução de capital',
+  CISAO: 'cisão',
+  INCORPORACAO: 'incorporação',
+};
 
 /**
  * Abaixo disto a cotação não descreve mais o valor do papel.
@@ -430,6 +438,8 @@ export function simular(config) {
   // Salto que a lista da B3 não explica, dentro da janela simulada. Vira aviso e
   // não correção: quase metade dos papéis não tem ficha no proxy, e chutar neles
   // foi o que produziu mais evento inventado do que evento certo.
+  const { eventos: fichaB3 } = base();
+
   for (const [ticker, saltos] of inexplicados) {
     const naJanela = saltos.filter((s) => s.indice >= inicio && s.indice <= fim);
     if (!naJanela.length) continue;
@@ -439,11 +449,29 @@ export function simular(config) {
     const maior = naJanela.reduce((a, b) => (Math.abs(Math.log(b.razao)) > Math.abs(Math.log(a.razao)) ? b : a));
     const variacao = maior.razao > 1 ? `${maior.razao.toFixed(1)}x` : `${((1 - maior.razao) * 100).toFixed(0)}%`;
     const resto = naJanela.length > 1 ? ` (e mais ${naJanela.length - 1} salto${naJanela.length > 2 ? 's' : ''})` : '';
+    const quando = datas[maior.indice];
+
+    /*
+     * Restituição de capital, cisão e resgate não mudam a escala do preço, mas
+     * devolvem valor ao acionista. A Bradespar distribuiu ações da Vale em
+     * 16/12/2021 e a BRAP4 caiu 58% num dia: quem tinha o papel recebeu esse
+     * valor, e o backtest não credita nada. Dizer "não consta na B3" nesses
+     * casos seria falso, e mandaria procurar no lugar errado.
+     */
+    const perto = (fichaB3.distribuicoes?.[ticker] || []).find((d) => {
+      const i = datas.findIndex((x) => x >= d.dt);
+      return i >= 0 && Math.abs(i - maior.indice) <= 3;
+    });
 
     avisos.push(
-      `${ticker} teve um salto de ${variacao} em ${datas[maior.indice]}${resto} que não consta na ` +
-      'lista de eventos societários da B3. Se for desdobramento ou grupamento não publicado, ' +
-      'o retorno desse papel está errado.',
+      perto
+        ? `${ticker} caiu ${variacao} em ${quando}${resto}, que a B3 registra como ` +
+          `${NOME_DA_DISTRIBUICAO[perto.label] || perto.label.toLowerCase()}. O acionista recebeu essa ` +
+          'distribuição, mas o backtest ' +
+          'não credita o que foi entregue: o retorno desse papel está subestimado.'
+        : `${ticker} teve um salto de ${variacao} em ${quando}${resto} que não consta na ` +
+          'lista de eventos societários da B3. Se for desdobramento ou grupamento não publicado, ' +
+          'o retorno desse papel está errado.',
     );
   }
 

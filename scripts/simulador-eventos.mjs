@@ -51,12 +51,19 @@ const RAZAO_DE = {
 };
 
 /**
- * Rótulos que aparecem na mesma lista mas não mexem na escala do preço.
- * Restituição e resgate de capital devolvem dinheiro, como provento: o
- * "RESG TOTAL RV" da CPLE3 tem fator 100 e o preço no dia seguinte andou 0,9876.
- * Tratar como evento dividiria a série por cem.
+ * Rótulos que devolvem valor ao acionista em vez de mudar a escala do preço.
+ *
+ * Não entram no ajuste: o "RESG TOTAL RV" da CPLE3 tem fator 100 e o preço no
+ * dia seguinte andou 0,9876, então tratar como desdobramento dividiria a série
+ * por cem.
+ *
+ * Mas também não podem ser esquecidos. A restituição de capital da Bradespar em
+ * 16/12/2021 distribuiu ações da Vale e derrubou a BRAP4 de R$ 55,78 para
+ * R$ 23,14 num dia. O acionista recebeu esse valor; o backtest não credita nada
+ * e vê prejuízo de 58%. Por isso ficam guardados à parte, para a simulação
+ * conseguir dizer o que aconteceu em vez de chamar de salto inexplicado.
  */
-const IGNORADOS = new Set(['RESG TOTAL RV', 'REST CAP ACOES', 'CISAO', 'INCORPORACAO']);
+const DISTRIBUICOES = new Set(['RESG TOTAL RV', 'REST CAP ACOES', 'CISAO', 'INCORPORACAO', 'CIS RED CAP']);
 
 const paraIso = (br) => {
   const [d, m, a] = String(br).split('/');
@@ -136,16 +143,23 @@ async function buscarEmpresa(empresa) {
 function normalizar(brutos) {
   const vistos = new Set();
   const eventos = [];
+  const distribuicoes = [];
 
   for (const bruto of brutos) {
     const label = semAcento(bruto.label);
-    if (IGNORADOS.has(label)) continue;
+    const fatorB3 = Number(String(bruto.factor).replace(/\./g, '').replace(',', '.'));
+    const limite = paraIso(bruto.lastDatePrior);
+
+    if (DISTRIBUICOES.has(label)) {
+      if (limite && !distribuicoes.some((d) => d.dt === limite && d.label === label)) {
+        distribuicoes.push({ dt: limite, label, fator: Number.isFinite(fatorB3) ? fatorB3 : null });
+      }
+      continue;
+    }
 
     const calcular = RAZAO_DE[label];
     if (!calcular) continue;
 
-    const fatorB3 = Number(String(bruto.factor).replace(/\./g, '').replace(',', '.'));
-    const limite = paraIso(bruto.lastDatePrior);
     if (!Number.isFinite(fatorB3) || fatorB3 <= 0 || !limite) continue;
 
     const razao = calcular(fatorB3);
@@ -164,7 +178,10 @@ function normalizar(brutos) {
     });
   }
 
-  return eventos.sort((a, b) => a.dt.localeCompare(b.dt));
+  return {
+    eventos: eventos.sort((a, b) => a.dt.localeCompare(b.dt)),
+    distribuicoes: distribuicoes.sort((a, b) => a.dt.localeCompare(b.dt)),
+  };
 }
 
 // A B3 manda o fator com onze casas e a divisão por 100 carrega o resto: a
@@ -221,6 +238,7 @@ async function principal() {
   const jaConsultadas = new Set(anterior.consultadas || []);
 
   const series = {};
+  const distribuidos = {};
   const consultadas = new Set();
   const falharam = [];
   let comEventos = 0;
@@ -231,8 +249,23 @@ async function principal() {
     while (fila.length) {
       const empresa = fila.shift();
       try {
-        const eventos = normalizar(await buscarEmpresa(empresa));
+        const { eventos, distribuicoes } = normalizar(await buscarEmpresa(empresa));
         consultadas.add(empresa);
+
+        for (const ticker of porEmpresa.get(empresa)) {
+          if (!distribuicoes.length) continue;
+          const juntas = [...(distribuidos[ticker] || []), ...distribuicoes];
+          const vistas = new Set();
+          distribuidos[ticker] = juntas
+            .filter((d) => {
+              const chave = `${d.dt}|${d.label}`;
+              if (vistas.has(chave)) return false;
+              vistas.add(chave);
+              return true;
+            })
+            .sort((a, b) => a.dt.localeCompare(b.dt));
+        }
+
         if (eventos.length) {
           // Mescla em vez de atribuir: um ticker que herdou histórico recebe a
           // ficha da empresa nova e a do antecessor, e atribuir perderia uma.
@@ -266,6 +299,8 @@ async function principal() {
   for (const empresa of falharam) {
     const tickers = porEmpresa.get(empresa);
     const guardados = tickers.map((t) => anterior.series?.[t]).find(Boolean);
+    const guardadasDist = tickers.map((t) => anterior.distribuicoes?.[t]).find(Boolean);
+    if (guardadasDist) for (const ticker of tickers) distribuidos[ticker] = guardadasDist;
 
     if (guardados) {
       for (const ticker of tickers) series[ticker] = guardados;
@@ -294,6 +329,9 @@ async function principal() {
       completa: semResposta.length === 0,
       consultadas: [...consultadas].sort(),
       series,
+      // Restituição de capital, cisão e resgate: não mexem na escala do preço,
+      // mas devolvem valor e explicam queda que senão viraria salto sem causa.
+      distribuicoes: distribuidos,
     }),
   );
 

@@ -99,8 +99,12 @@ novembro de 2025, e um estudo de cinco anos perdia a empresa inteira.
 A base emenda o histórico do ticker antigo no novo. Hoje isso vale para AXIA3
 (ex-ELET3), EMBJ3 (ex-EMBR3), NATU3 (ex-NTCO3), MOTV3 (ex-CCRO3), ISAE4 e ISAE3
 (ex-TRPL4 e TRPL3), MBRF3 (ex-MRFG3), AZZA3 (ex-ARZZ3), BRAV3 (ex-RRRP3), AUAU3
-(ex-PETZ3), BHIA3 (ex-VIIA3) e ALOS3 (ex-ALSO3). O simulador avisa na tela
-quando um papel da carteira tem histórico emendado.
+(ex-PETZ3), BHIA3 (ex-VIIA3), ALOS3 (ex-ALSO3) e SAUD3 (ex-ODPV3). O simulador
+avisa na tela quando um papel da carteira tem histórico emendado.
+
+Coincidir a data não basta para entrar na lista: a NEOE3 parou de negociar no
+mesmo pregão que a ODPV3 e casaria com a SAUD3 por adjacência, mas a razão de
+preço na junção (0,471 contra 1,061) mostra que não é a mesma ação.
 
 Em incorporação, o histórico é o da **incorporadora**: MBRF3 carrega a Marfrig,
 que incorporou a BRF, e não a soma das duas.
