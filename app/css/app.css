@@ -962,3 +962,9 @@ select.entrada {
 
 /* Datas do período livre, lado a lado como o piso e o teto do otimizador. */
 .sim-datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+
+/* Período repetido acima do gráfico: menor que o da lateral, para não competir
+   com o título do cartão. */
+.sim-periodo-grafico { margin-bottom: 14px; }
+.sim-periodo-grafico button { font-size: 12px; padding: 5px 10px; }
+.sim-datas-grafico { max-width: 380px; }

@@ -7,6 +7,7 @@
 // O backtest roda no servidor (/api/simular) porque a base de preços tem 7,6 MB.
 
 import * as store from '../store.js';
+import { contextoDe } from '../main.js';
 import * as auth from '../auth.js';
 import { graficoTempo, barras } from '../charts.js';
 import { anualizar, desvio, retornosMensais, drawdown } from '../metrics.js';
@@ -323,6 +324,45 @@ async function rodar(raiz, redesenhar) {
     const corpo = await resposta.json();
     if (!resposta.ok) throw new Error(corpo.erro || `HTTP ${resposta.status}`);
 
+    // As carteiras cadastradas entram aqui, no cliente: elas vivem das
+    // transações, que o servidor do simulador não conhece. O `contextoDe` é
+    // cacheado por carteira, então marcar e desmarcar não refaz a conta.
+    for (const chave of rascunho.comparar.filter((c) => c.startsWith('gtf:'))) {
+      const id = chave.slice(4);
+      try {
+        const ctx = await contextoDe(id);
+        const indice = serieDaCarteiraGtf(ctx?.pontos, corpo.datas);
+        if (!indice || indice.every((v) => v == null)) continue;
+
+        /*
+         * A carteira cadastrada quase sempre é mais nova que a janela simulada:
+         * as da GTF começam em 2025 e a simulação costuma abrir em 5 anos. Sem
+         * carimbar a data, a legenda põe "+155%" ao lado de "+19%" como se
+         * fossem o mesmo período, e a conclusão sai errada.
+         */
+        const estreia = ctx.pontos[0].dt;
+        const maisNova = estreia > corpo.datas[0];
+        const nome = store.carteira(id)?.nome || id;
+        const mes = `${estreia.slice(5, 7)}/${estreia.slice(0, 4)}`;
+
+        corpo.series.push({
+          chave,
+          nome: maisNova ? `${nome} (desde ${mes})` : nome,
+          tipo: 'gtf',
+          indice,
+        });
+
+        if (maisNova) {
+          (corpo.avisos ||= []).push(
+            `${nome} só tem histórico desde ${estreia}, contra ${corpo.datas[0]} da simulação. ` +
+            'O retorno dela na legenda é do período dela, não da janela inteira.',
+          );
+        }
+      } catch {
+        // Carteira sem transação ou sem preço não derruba a simulação.
+      }
+    }
+
     rascunho.resultado = corpo;
     rascunho.erro = null;
   } catch (erro) {
@@ -339,7 +379,39 @@ async function rodar(raiz, redesenhar) {
  * fração: `pct()` multiplica por 100 e `drawdown()` calcula `1 + acumulado`.
  * Entregar ponto percentual aqui multiplica tudo por cem na tela.
  */
-const paraFracao = (indice) => indice.map((v) => v / 100 - 1);
+/**
+ * Índice base 100 vira fração para o gráfico.
+ *
+ * `null` tem que sobreviver como NaN: virando número, `null / 100 - 1` dá -1 e
+ * o gráfico desenha uma linha em -100% no trecho em que a carteira ainda nem
+ * existia. O `graficoTempo` pula valor não-finito.
+ */
+const paraFracao = (indice) => indice.map((v) => (v == null ? NaN : v / 100 - 1));
+
+/**
+ * Curva de uma carteira cadastrada no eixo de datas da simulação.
+ *
+ * A carteira cadastrada vem de transação, não de peso: o que ela tem é retorno
+ * acumulado por dia. Rebaseia no primeiro dia da janela e deixa `null` antes de
+ * a carteira existir, para a linha começar onde há dado em vez de fingir que
+ * ficou parada.
+ */
+function serieDaCarteiraGtf(pontos, datas) {
+  if (!pontos?.length) return null;
+  const porData = new Map(pontos.map((p) => [p.dt, p.acumulado]));
+  const estreia = pontos[0].dt;
+
+  let ultimo = null;
+  let base = null;
+  return datas.map((dt) => {
+    if (dt < estreia) return null;
+    const v = porData.get(dt);
+    if (v != null) ultimo = v;
+    if (ultimo == null) return null;
+    if (base == null) base = ultimo;
+    return Number((((1 + ultimo) / (1 + base)) * 100).toFixed(3));
+  });
+}
 
 /** Pontos no formato de `engine.serieDiaria`: retorno diário e acumulado, em fração. */
 function paraPontos(datas, indice) {
@@ -484,6 +556,8 @@ function painelMontagem() {
           <span>${esc(c.nome)} <span class="rotulo">${esc(c.nota)}</span></span>
         </label>`).join('')}
 
+      ${painelCarteirasGtf()}
+
       ${painelFundos()}
 
       ${salvas.length ? `<div class="rotulo" style="margin:12px 0 6px">Carteiras salvas</div>
@@ -564,6 +638,26 @@ function rotular(lista) {
 }
 
 const nomeDoFundo = (cnpj) => fundos.find((x) => x.cnpj === cnpj)?.rotulo || cnpj;
+
+/**
+ * Carteiras cadastradas do painel, como referência de comparação.
+ *
+ * Elas não são simuláveis por peso: vêm de transação, com aporte e resgate no
+ * meio. O que entra no gráfico é o retorno time-weighted delas, que é
+ * justamente o número comparável com uma carteira de pesos fixos.
+ */
+function painelCarteirasGtf() {
+  const cadastradas = store.carteiras();
+  if (!cadastradas.length) return '';
+
+  return `
+    <div class="rotulo" style="margin:14px 0 6px">Carteiras da GTF</div>
+    ${cadastradas.map((c) => `
+      <label class="sim-check">
+        <input type="checkbox" data-comparar="gtf:${c.id}"${rascunho.comparar.includes(`gtf:${c.id}`) ? ' checked' : ''}>
+        <span>${esc(c.nome)} <span class="rotulo">retorno real, das transações</span></span>
+      </label>`).join('')}`;
+}
 
 /**
  * Fundos escolhidos, mais um campo de busca.
@@ -731,6 +825,19 @@ function painelResultado() {
       <span class="rotulo">todos partem do mesmo ponto${rascunho.carregando ? ' · recalculando…' : ''}</span>
     </div>
     <div class="cartao-corpo">
+      <!-- O mesmo período do painel, ao lado do gráfico: é olhando a curva que
+           dá vontade de encurtar a janela, não montando a carteira. -->
+      <div class="segmento sim-periodo-grafico">
+        ${PERIODOS.map(([v, r]) => `<button class="${rascunho.periodo === v ? 'ativo' : ''}" data-periodo="${v}">${r}</button>`).join('')}
+      </div>
+      ${rascunho.periodo === 'livre' ? `<div class="sim-datas sim-datas-grafico">
+        <label class="campo"><span class="rotulo">De</span>
+          <input class="entrada" type="date" data-data="de" value="${esc(rascunho.periodoLivre.de || limites.primeiro)}"
+                 min="${limites.primeiro}" max="${limites.ultimo}"></label>
+        <label class="campo"><span class="rotulo">Até</span>
+          <input class="entrada" type="date" data-data="ate" value="${esc(rascunho.periodoLivre.ate || limites.ultimo)}"
+                 min="${limites.primeiro}" max="${limites.ultimo}"></label>
+      </div>` : ''}
       <div id="g-simulador"></div>
       <div class="legenda" id="sim-legenda"></div>
     </div>
@@ -877,6 +984,7 @@ export default {
 
     const desenharResultado = () => {
       $('#sim-resultado', raiz).innerHTML = painelResultado();
+      ligarPeriodoDoGrafico();
       desenharGraficos();
       // A soma e o aviso de ticker inválido vivem na lateral e mudam com o
       // resultado; atualizados no lugar, sem recriar os campos.
@@ -885,6 +993,30 @@ export default {
 
     // Chamado pela simulação: só o lado direito muda.
     const redesenhar = () => desenharResultado();
+
+    /**
+     * O seletor de período existe em dois lugares, e os dois têm que continuar
+     * dizendo a mesma coisa: mudar por cima do gráfico repinta a lateral também.
+     */
+    function ligarPeriodoDoGrafico() {
+      const painel = $('#sim-resultado', raiz);
+      if (!painel) return;
+
+      painel.querySelectorAll('[data-periodo]').forEach((b) =>
+        b.addEventListener('click', () => {
+          rascunho.periodo = b.dataset.periodo;
+          desenharMontagem();
+          desenharResultado();
+          if (rascunho.periodo !== 'livre') simularEmBreve();
+        }));
+
+      painel.querySelectorAll('[data-data]').forEach((campo) =>
+        campo.addEventListener('change', (e) => {
+          rascunho.periodoLivre[campo.dataset.data] = e.target.value;
+          desenharMontagem();
+          simularEmBreve();
+        }));
+    }
 
     function atualizarSoma() {
       const soma = pesosValidos().reduce((t, p) => t + p.peso, 0);
