@@ -61,10 +61,12 @@ mostra número velho.
 - **SVG de ícone precisa de dimensão explícita.** Um `<use>` sem `width`/`height`
   herda o viewBox e ocupa a tela. Todo lugar que insere ícone precisa de regra
   CSS com tamanho (veja `.btn svg`, `.nav-item svg`, `.busca > svg`).
-- **ETF de renda fixa não está no COTAHIST.** IMAB11, IRFM11, LFTS11, B5P211 e
-  FIXA11 não aparecem na série de ações (TPMERC 010) — a B3 publica renda fixa
-  em arquivo separado. Verificado em 06/08/2026. Os de renda variável (BOVA11,
-  SMAL11, DIVO11, IVVB11, XFIX11, NASD11, GOLD11, PIBB11, BOVV11) estão todos lá.
+- **ETF de renda fixa não está no COTAHIST.** IMAB11, IRFM11, LFTS11, POSB11,
+  LFTB11, B5P211 e FIXA11 não aparecem em nenhum tipo de mercado, não só no
+  TPMERC 010 — a B3 publica renda fixa em arquivo separado. Reverificado em
+  11/08/2026 varrendo o arquivo inteiro. Os de renda variável (BOVA11, SMAL11,
+  DIVO11, IVVB11, XFIX11, NASD11, GOLD11, PIBB11, BOVV11) estão todos lá. No
+  simulador o caso pós-fixado é coberto pelo ticker sintético `RENDAFIXA`.
 - **Plano gratuito da brapi aceita 1 ticker por requisição.** `api.cotacoes()`
   tenta o lote primeiro e cai para requisições individuais quando falha. Não
   "otimize" removendo o fallback.
@@ -223,6 +225,29 @@ em 2021-2023 e medindo em 2024-2026:
 A ordem se inverte: o melhor dentro da amostra é o pior fora. Reproduzido em
 três carteiras diferentes. Se algum dia alguém quiser "limpar" a tela tirando a
 coluna de fora, é essa tabela que explica por que ela existe.
+
+### Renda fixa pós-fixada é sintética (`RENDAFIXA`)
+
+**ETF de renda fixa não existe no COTAHIST.** LFTS11, POSB11, LFTB11, IMAB11,
+IRFM11, B5P211 e FIXA11 foram procurados papel por papel no arquivo de 2026 e
+não aparecem em nenhum tipo de mercado. A B3 publica renda fixa fora da série de
+ações, e as saídas testadas não servem: o download em bloco do portal de
+arquivos devolve 504, a ANBIMA só publica o dia corrente, o Yahoo responde 429 e
+a brapi não entrega histórico longo no plano em uso.
+
+O ticker `RENDAFIXA` resolve o caso pós-fixado, que é o que a maioria desses
+ETFs faz: `serieDoCdi()` transforma a série do CDI num vetor de preço base 100 e
+devolve pelo `serieAlinhada()`. **Virar preço em vez de virar caso especial é o
+que importa**: rebalanceamento, otimizador, piso de preço e métricas tratam como
+qualquer outro ativo, sem saber da diferença. Conferido: 100% em `RENDAFIXA`
+devolve exatamente o retorno do CDI no mesmo período.
+
+É proxy: falta a taxa do ETF (0,20% ao ano no LFTS11) e o resíduo entre a LFT e
+o CDI. A tela carimba isso sempre que o ativo está na carteira, e o carimbo é
+atualizado no lugar (`atualizarNota()`) porque digitar não redesenha a lateral.
+
+**IPCA+ e prefixado continuam fora.** IMAB11 e IRFM11 seguem IMA-B e IRF-M, que
+precisariam de outra fonte.
 
 ### Fundos de investimento (CVM)
 

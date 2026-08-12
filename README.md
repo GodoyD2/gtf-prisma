@@ -90,6 +90,23 @@ O `fundos:simulador` baixa ~700 MB de informe diário da CVM na primeira vez e
 guarda os ZIPs em `cache/`, então rodar de novo é rápido. Ele depende do `unzip`
 do sistema, que já vem no macOS.
 
+### Renda fixa na carteira
+
+Digite **`RENDAFIXA`** como ativo para alocar em pós-fixado. Ele usa a série do
+CDI do Banco Central e serve de proxy para os ETFs de LFT (LFTS11, POSB11,
+LFTB11), que **não existem no COTAHIST**: a B3 publica ETF de renda fixa fora da
+série de ações.
+
+Não desconta a taxa do ETF, de cerca de 0,20% ao ano, e ignora o resíduo entre a
+LFT e o CDI. A tela avisa isso quando o ativo está na carteira.
+
+Vale sobretudo no otimizador: sem um ativo de risco baixo, ele é obrigado a
+ficar 100% em bolsa. Com 30% de pós-fixado disponível, a mínima variância
+derrubou a volatilidade da carteira de dividendos de 19,6% para 12,6%.
+
+IMAB11 e IRFM11 (IPCA+ e prefixado) continuam de fora: seguem outros índices e
+precisariam de outra fonte de dados.
+
 ### Otimizar pesos
 
 O simulador propõe pesos por três objetivos: máximo Sharpe, mínima variância e

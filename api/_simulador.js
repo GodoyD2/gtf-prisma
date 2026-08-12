@@ -78,28 +78,80 @@ export function baseDisponivel() {
 
 export function catalogo() {
   const { precos, proventos } = base();
-  return Object.entries(precos.series)
-    .map(([ticker, s]) => {
-      let ultimo = s.c.length - 1;
-      while (ultimo >= 0 && s.c[ultimo] == null) ultimo--;
-      return {
-        ticker,
-        desde: precos.datas[s.i],
-        preco: s.c[ultimo] ?? 0,
-        temProventos: Boolean(proventos.series[ticker]?.d?.length),
-      };
-    })
-    .sort((a, b) => a.ticker.localeCompare(b.ticker));
+  const acoes = Object.entries(precos.series).map(([ticker, s]) => {
+    let ultimo = s.c.length - 1;
+    while (ultimo >= 0 && s.c[ultimo] == null) ultimo--;
+    return {
+      ticker,
+      desde: precos.datas[s.i],
+      preco: s.c[ultimo] ?? 0,
+      temProventos: Boolean(proventos.series[ticker]?.d?.length),
+    };
+  });
+
+  const posFixado = serieDoCdi();
+  if (posFixado) {
+    const primeiro = posFixado.findIndex((v) => v != null);
+    acoes.push({
+      ticker: TICKER_POS_FIXADO,
+      desde: precos.datas[primeiro],
+      preco: posFixado[posFixado.length - 1] ?? 0,
+      temProventos: false,
+      sintetico: 'CDI do Banco Central, proxy de ETF de LFT (LFTS11, POSB11, LFTB11).',
+    });
+  }
+
+  return acoes.sort((a, b) => a.ticker.localeCompare(b.ticker));
 }
 
 export function calendario() {
   return base().precos.datas;
 }
 
+/**
+ * Renda fixa pós-fixada, como se fosse um papel.
+ *
+ * LFTS11, POSB11 e LFTB11 são ETFs de LFT e seguem a Selic, mas nenhum deles
+ * está no COTAHIST: a B3 publica ETF de renda fixa fora da série de ações
+ * (conferido papel por papel no arquivo de 2026). O que existe de graça e com
+ * histórico completo é a série do CDI no Banco Central.
+ *
+ * Virar preço em vez de virar caso especial é o que faz o resto do motor
+ * funcionar sem saber da diferença: rebalanceamento, otimizador e métricas
+ * tratam isso como qualquer outro ativo.
+ *
+ * É proxy, não o ETF. Falta a taxa de administração (0,20% ao ano no LFTS11) e
+ * o resíduo entre a LFT e o CDI. A tela carimba isso.
+ */
+export const TICKER_POS_FIXADO = 'RENDAFIXA';
+
+function serieDoCdi() {
+  const { precos, cdi } = base();
+  const taxa = new Map(cdi.d.map((d, i) => [d, cdi.t[i]]));
+  if (!taxa.size) return null;
+
+  const saida = new Array(precos.datas.length).fill(null);
+  let fator = 1;
+  let comecou = false;
+
+  for (let i = 0; i < precos.datas.length; i++) {
+    const doDia = taxa.get(precos.datas[i]);
+    if (doDia == null && !comecou) continue;
+    if (comecou) fator *= 1 + (doDia ?? 0);
+    comecou = true;
+    saida[i] = Number((100 * fator).toFixed(6));
+  }
+
+  return comecou ? saida : null;
+}
+
 /** Preços do papel alinhados ao calendário global, com null onde não há. */
 function serieAlinhada(ticker) {
   const { precos } = base();
-  const s = precos.series[String(ticker).toUpperCase()];
+  const nome = String(ticker).toUpperCase();
+  if (nome === TICKER_POS_FIXADO) return serieDoCdi();
+
+  const s = precos.series[nome];
   if (!s) return null;
 
   const saida = new Array(precos.datas.length).fill(null);

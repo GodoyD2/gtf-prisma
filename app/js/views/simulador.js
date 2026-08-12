@@ -323,6 +323,23 @@ function metricasDaSerie(datas, indice, cdiAoAno) {
   };
 }
 
+/**
+ * Carimbo do que não é papel de verdade.
+ *
+ * Só aparece quando o ativo está na carteira, para não virar rodapé permanente
+ * que ninguém lê. Quem alocar em RENDAFIXA precisa saber que está vendo CDI e
+ * não o ETF, senão leva o número para uma reunião como se fosse LFTS11.
+ */
+function notaDeSinteticos(pesos) {
+  const usados = catalogo.filter((a) => a.sintetico && pesos.some((p) => p.ticker === a.ticker));
+  if (!usados.length) return '';
+
+  return `<p class="rotulo" style="margin:10px 0 0">
+    ${usados.map((a) => `<b>${esc(a.ticker)}</b>: ${esc(a.sintetico)}
+      Não desconta a taxa do ETF, que é de cerca de 0,20% ao ano.`).join('<br>')}
+  </p>`;
+}
+
 function painelMontagem() {
   const pesos = pesosValidos();
   const soma = pesos.reduce((t, p) => t + p.peso, 0);
@@ -340,7 +357,9 @@ function painelMontagem() {
     <div class="cartao-corpo">
       <input class="entrada" id="sim-nome" value="${esc(rascunho.nome)}" placeholder="Nome da carteira" style="margin-bottom:10px">
 
-      <datalist id="sim-catalogo">${catalogo.map((a) => `<option value="${a.ticker}"></option>`).join('')}</datalist>
+      <datalist id="sim-catalogo">${catalogo
+        .map((a) => `<option value="${a.ticker}">${a.sintetico ? 'Renda fixa pós-fixada' : ''}</option>`)
+        .join('')}</datalist>
 
       <div id="sim-linhas" class="sim-linhas">
         ${rascunho.linhas.map((l, i) => {
@@ -360,6 +379,8 @@ function painelMontagem() {
         <button class="btn btn-fantasma" data-normalizar>Normalizar</button>
         <span class="sim-soma ${Math.abs(soma - 100) < 0.05 ? 'alta' : 'aviso'}">${numero(soma, 1)}%</span>
       </div>
+
+      <div class="sim-nota-sintetico">${notaDeSinteticos(pesos)}</div>
     </div>
   </div>
 
@@ -801,6 +822,17 @@ export default {
       alvo.className = `sim-soma ${Math.abs(soma - 100) < 0.05 ? 'alta' : 'aviso'}`;
     }
 
+    /**
+     * O carimbo dos ativos sintéticos entra e sai enquanto a pessoa digita, e
+     * digitar não redesenha a lateral: redesenhar mataria o foco do campo. Por
+     * isso ele é trocado no lugar, como a soma.
+     */
+    function atualizarNota() {
+      const alvo = $('.sim-nota-sintetico', raiz);
+      if (!alvo) return;
+      alvo.innerHTML = notaDeSinteticos(pesosValidos());
+    }
+
     const simularEmBreve = () => {
       clearTimeout(agendado);
       agendado = setTimeout(() => rodar(raiz, redesenhar), 350);
@@ -878,6 +910,7 @@ export default {
               campo.dataset.campo === 'ticker' ? e.target.value.toUpperCase() : e.target.value;
             // Sem redesenhar a lateral: o campo em foco tem que sobreviver.
             atualizarSoma();
+            atualizarNota();
             marcarInvalido(campo);
             simularEmBreve();
           });
