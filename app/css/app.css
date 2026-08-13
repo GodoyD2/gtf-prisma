@@ -968,3 +968,14 @@ select.entrada {
 .sim-periodo-grafico { margin-bottom: 14px; }
 .sim-periodo-grafico button { font-size: 12px; padding: 5px 10px; }
 .sim-datas-grafico { max-width: 380px; }
+
+/* Benchmark do mês, dentro da célula da carteira. Herda a cor do texto para
+   continuar legível tanto na célula clara quanto na escura. */
+.meses .celula small {
+  display: block;
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 400;
+  opacity: 0.6;
+  letter-spacing: -0.01em;
+}

@@ -755,6 +755,19 @@ export function tabelaMensal(mensais, { benchmark = null, rotuloBenchmark = '' }
       : `background:rgba(255,107,122,${intensidade.toFixed(3)});color:${intensidade > 0.45 ? '#1a0508' : 'var(--baixa)'}`;
   };
 
+  /**
+   * O mês do benchmark vai dentro da própria célula, embaixo do número da
+   * carteira. Coluna separada dobraria a largura da tabela; linha separada
+   * afastaria os dois números que existem justamente para serem comparados.
+   * Herda a cor do fundo com opacidade, porque a célula clara e a escura
+   * precisam das duas leituras.
+   */
+  const linhaDoBench = (ano, i) => {
+    if (!benchmark) return '';
+    const v = benchPorAno.get(ano)?.[i];
+    return Number.isFinite(v) ? `<small>${pct(v, 1, false)}</small>` : '<small>&nbsp;</small>';
+  };
+
   let corpo = '';
   for (const [ano, meses] of [...porAno.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
     const total = meses.filter(Number.isFinite).reduce((f, r) => f * (1 + r), 1) - 1;
@@ -764,9 +777,9 @@ export function tabelaMensal(mensais, { benchmark = null, rotuloBenchmark = '' }
 
     corpo += `<tr>
       <td>${ano}</td>
-      ${meses.map((v) => Number.isFinite(v)
-        ? `<td><div class="celula" style="${cor(v)}">${pct(v, 1, false)}</div></td>`
-        : '<td><div class="celula" style="color:var(--txt-3)">–</div></td>').join('')}
+      ${meses.map((v, i) => Number.isFinite(v)
+        ? `<td><div class="celula" style="${cor(v)}">${pct(v, 1, false)}${linhaDoBench(ano, i)}</div></td>`
+        : `<td><div class="celula" style="color:var(--txt-3)">–${linhaDoBench(ano, i)}</div></td>`).join('')}
       <td class="ano-total ${total >= 0 ? 'alta' : 'baixa'}">${pct(total, 1)}</td>
       ${benchmark ? `<td class="mudo-2">${totalBench === null ? '–' : pct(totalBench, 1, false)}</td>` : ''}
     </tr>`;

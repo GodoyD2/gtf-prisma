@@ -187,7 +187,7 @@ export default {
       <div class="grade g-2-1 alinha-topo">
         <div class="cartao">
           <div class="cartao-cabeca"><h3>Retornos mensais</h3>
-            ${benchPrincipal ? `<span class="rotulo">última coluna: ${esc(benchPrincipal.curto)}</span>` : ''}</div>
+            ${benchPrincipal ? `<span class="rotulo">número menor: ${esc(benchPrincipal.curto)}</span>` : ''}</div>
           <div class="cartao-corpo">${tabelaMensal(mensaisCarteira, { benchmark: mensaisBench, rotuloBenchmark: benchPrincipal?.curto || '' })}</div>
         </div>
 
