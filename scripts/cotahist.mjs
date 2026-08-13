@@ -22,9 +22,33 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
 const SAIDA = path.join(CACHE, 'cotahist.json');
 
-// Troca de ticker. A série do papel antigo é emendada na do novo, senão o
-// histórico do novo começa do zero no dia da mudança.
-const RENOMEACOES = { ODPV3: 'SAUD3' };
+/**
+ * Troca de ticker: `antigo: novo`.
+ *
+ * A mesma lista do `simulador-cotahist.mjs`, que documenta o critério de
+ * entrada e por que ela é escrita à mão. Aqui ela é ainda mais necessária: a
+ * transação guarda o código do dia em que foi feita, então uma carteira que
+ * comprou PETZ3 em 2025 continua dizendo PETZ3 depois de o papel virar AUAU3.
+ * Sem a emenda, a série termina no dia da mudança e o motor marca a posição a
+ * preço médio até a venda. Na Agressiva isso congelou a PETZ3 em R$ 4,39 por um
+ * mês inteiro.
+ */
+const RENOMEACOES = {
+  ELET3: 'AXIA3',
+  ELET6: 'AXIA6',
+  EMBR3: 'EMBJ3',
+  NTCO3: 'NATU3',
+  CCRO3: 'MOTV3',
+  TRPL4: 'ISAE4',
+  TRPL3: 'ISAE3',
+  MRFG3: 'MBRF3',
+  ARZZ3: 'AZZA3',
+  RRRP3: 'BRAV3',
+  PETZ3: 'AUAU3',
+  VIIA3: 'BHIA3',
+  ALSO3: 'ALOS3',
+  ODPV3: 'SAUD3',
+};
 
 // ETFs que servem de proxy pros índices. Ficam sempre no import.
 const BENCHMARKS = [
@@ -60,6 +84,7 @@ const alvo = querTodos
       ...tickersDasCarteiras(),
       ...BENCHMARKS,
       ...Object.keys(RENOMEACOES),
+      ...Object.values(RENOMEACOES),
     ]);
 
 // ---------------------------------------------------------------------------
@@ -183,13 +208,29 @@ async function principal() {
   // Emenda o histórico antes de compactar: o preço do papel antigo só entra
   // nas datas em que o novo ainda não existia.
   for (const [antigo, novo] of Object.entries(RENOMEACOES)) {
-    if (!series[antigo]) continue;
-    const destino = (series[novo] ||= {});
-    let emendados = 0;
-    for (const [data, preco] of Object.entries(series[antigo])) {
-      if (destino[data] === undefined) { destino[data] = preco; emendados++; }
+    if (!series[antigo] && !series[novo]) continue;
+
+    /*
+     * Emenda nos dois sentidos, de propósito. A transação guarda o código do
+     * dia em que foi feita, e ninguém volta para reescrever o histórico: a
+     * mesma empresa aparece como PETZ3 nas compras de 2025 e como AUAU3 nas de
+     * 2026. Preenchendo os dois códigos, o motor acha preço em qualquer um.
+     */
+    const velho = (series[antigo] ||= {});
+    const recente = (series[novo] ||= {});
+    let paraFrente = 0;
+    let paraTras = 0;
+
+    for (const [data, preco] of Object.entries(velho)) {
+      if (recente[data] === undefined) { recente[data] = preco; paraFrente++; }
     }
-    if (emendados) console.log(`  ${antigo} -> ${novo}: ${emendados} pregões emendados`);
+    for (const [data, preco] of Object.entries(recente)) {
+      if (velho[data] === undefined) { velho[data] = preco; paraTras++; }
+    }
+
+    if (paraFrente || paraTras) {
+      console.log(`  ${antigo} <-> ${novo}: ${paraFrente} pregões para o novo, ${paraTras} para o antigo`);
+    }
   }
 
   // Vira lista ordenada por data, que é o formato que o app consome.
