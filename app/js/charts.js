@@ -480,7 +480,8 @@ export function treemap(elemento, { itens = [], altura = 280 }) {
 // Barras (proventos por mês)
 // ===========================================================================
 
-export function barras(elemento, { itens = [], altura = 220, cor = '#e3b341', formatar = moeda, rotuloX = (i) => i.rotulo }) {
+export function barras(elemento, { itens = [], altura = 220, cor = '#e3b341', formatar = moeda,
+  formatarEixo = moedaCurta, rotuloX = (i) => i.rotulo, rotularTodos = false }) {
   elemento.classList.add('grafico');
   elemento.innerHTML = '';
   if (!itens.length) return () => {};
@@ -520,7 +521,7 @@ export function barras(elemento, { itens = [], altura = 220, cor = '#e3b341', fo
       texto.setAttribute('y', y + 3.5);
       texto.setAttribute('text-anchor', 'end');
       texto.setAttribute('class', 'eixo');
-      texto.textContent = moedaCurta(marca);
+      texto.textContent = formatarEixo(marca);
       svg.appendChild(texto);
     }
 
@@ -573,7 +574,12 @@ export function barras(elemento, { itens = [], altura = 220, cor = '#e3b341', fo
       svg.appendChild(grupo);
     });
 
-    const quantos = Math.max(2, Math.min(12, Math.floor(larguraArea / 52)));
+    // O teto de 12 rótulos existe para eixo de datas, onde mostrar um a cada
+    // três meses basta. Num eixo de papéis cada barra precisa do próprio nome,
+    // senão a maioria fica sem identificação.
+    const quantos = rotularTodos
+      ? itens.length
+      : Math.max(2, Math.min(12, Math.floor(larguraArea / 52)));
     const passoRotulo = Math.max(1, Math.ceil(itens.length / quantos));
     itens.forEach((item, i) => {
       if (i % passoRotulo !== 0 && i !== itens.length - 1) return;

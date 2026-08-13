@@ -479,3 +479,99 @@ export function agruparPor(posicoes, chave) {
     .map((g) => ({ ...g, peso: total > 0 ? g.valor / total : 0 }))
     .sort((a, b) => b.valor - a.valor);
 }
+
+/**
+ * Retorno de cada papel no período, considerando só os dias em que ele esteve
+ * na carteira.
+ *
+ * Não é o retorno da ação no período: se a carteira comprou em março e vendeu
+ * em maio, o que interessa é o que ela rendeu nesses dois meses, não no ano
+ * inteiro. Papel que entrou e saiu mais de uma vez tem os trechos encadeados,
+ * então o número responde "quanto essa posição me rendeu" mesmo com idas e
+ * vindas.
+ *
+ * Encadeia retorno diário e ignora quantidade de propósito: dobrar a posição no
+ * meio do caminho não muda como o ativo se comportou. Quem mede impacto na
+ * carteira é a contribuição, que é outra conta.
+ */
+export function retornoPorAtivo(transacoes, series, { de = null, ate = null } = {}) {
+  const ordenadas = [...transacoes].sort((a, b) => (a.dt < b.dt ? -1 : a.dt > b.dt ? 1 : 0));
+  if (!ordenadas.length) return [];
+
+  // Provento por ação na data com, para entrar no retorno do dia.
+  const proventoDoDia = new Map();
+  for (const tx of ordenadas) {
+    if (tx.tipo !== 'provento') continue;
+    const chave = `${tx.ticker}|${tx.dt}`;
+    proventoDoDia.set(chave, (proventoDoDia.get(chave) || 0) + (Number(tx.preco) || 0));
+  }
+
+  const calendario = [...new Set(Object.values(series).flatMap((s) => s?.d || []))]
+    .filter((d) => (!de || d >= de) && (!ate || d <= ate))
+    .sort();
+  if (calendario.length < 2) return [];
+
+  const porTicker = new Map();
+  for (const tx of ordenadas) {
+    if (!porTicker.has(tx.ticker)) porTicker.set(tx.ticker, []);
+    porTicker.get(tx.ticker).push(tx);
+  }
+
+  const saida = [];
+  for (const [ticker, lancamentos] of porTicker) {
+    const serie = series[ticker];
+    if (!serie?.d?.length) continue;
+
+    const preco = new Map(serie.d.map((d, i) => [d, serie.c[i]]));
+
+    // Quantidade no fechamento de cada dia do calendário.
+    const quantidade = new Map();
+    let qtd = 0;
+    let i = 0;
+    const todas = [...lancamentos];
+    for (const dia of calendario) {
+      while (i < todas.length && todas[i].dt <= dia) {
+        const tx = todas[i];
+        const q = Number(tx.qtd) || 0;
+        if (tx.tipo === 'compra' || tx.tipo === 'bonificacao') qtd += q;
+        else if (tx.tipo === 'venda') qtd = Math.max(0, qtd - q);
+        else if (tx.tipo === 'desdobramento' || tx.tipo === 'grupamento') qtd *= Number(tx.fator) || 1;
+        i++;
+      }
+      quantidade.set(dia, qtd);
+    }
+
+    // Antes do início da janela a posição pode já existir: reconstitui.
+    let anterior = 0;
+    for (const tx of todas) {
+      if (tx.dt >= calendario[0]) break;
+      const q = Number(tx.qtd) || 0;
+      if (tx.tipo === 'compra' || tx.tipo === 'bonificacao') anterior += q;
+      else if (tx.tipo === 'venda') anterior = Math.max(0, anterior - q);
+      else if (tx.tipo === 'desdobramento' || tx.tipo === 'grupamento') anterior *= Number(tx.fator) || 1;
+    }
+
+    let fator = 1;
+    let dias = 0;
+    let ultimoPreco = null;
+    let tinha = anterior > POSICAO_MINIMA;
+
+    for (const dia of calendario) {
+      const p = preco.get(dia);
+      if (p == null) continue;
+
+      if (tinha && ultimoPreco > 0) {
+        const dividendo = proventoDoDia.get(`${ticker}|${dia}`) || 0;
+        fator *= (p + dividendo) / ultimoPreco;
+        dias++;
+      }
+
+      ultimoPreco = p;
+      tinha = (quantidade.get(dia) || 0) > POSICAO_MINIMA;
+    }
+
+    if (dias > 0) saida.push({ ticker, retorno: fator - 1, dias });
+  }
+
+  return saida.sort((a, b) => b.retorno - a.retorno);
+}

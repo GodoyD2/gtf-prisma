@@ -1,7 +1,8 @@
 // Rentabilidade: a carteira contra os benchmarks.
 
-import { graficoTempo, dispersao, tabelaMensal } from '../charts.js';
+import { graficoTempo, dispersao, tabelaMensal, barras } from '../charts.js';
 import { desvio, retornosMensais, retornosDaSerie, indicadores } from '../metrics.js';
+import { retornoPorAtivo } from '../engine.js';
 import { pct, numero, dataCurta, data as fmtData, fracaoParaCampo } from '../fmt.js';
 import { esc, icone, estadoVazio, $, toast, delegar, abrirModal, fecharModal } from '../ui.js';
 import { listarBenchmarks, GRUPOS, rotuloBenchmark } from '../benchmarks.js';
@@ -39,7 +40,7 @@ export default {
     <button class="btn btn-fantasma btn-icone" data-acao="atualizar" title="Atualizar cotações">${icone('atualizar')}</button>
     <button class="btn" data-editar-bench>${icone('ajustes')} Benchmarks</button>`,
 
-  async montar(raiz, ctx) {
+  async montar(raiz, ctx, estado) {
     const limpezas = [];
 
     document.querySelector('[data-editar-bench]')?.addEventListener('click', () => abrirSeletorBenchmarks(ctx));
@@ -209,6 +210,12 @@ export default {
         </div>
       </div>
 
+      <div class="cartao">
+        <div class="cartao-cabeca"><h3>Retorno por ativo</h3>
+          <span class="rotulo">só os dias em que o papel esteve na carteira</span></div>
+        <div class="cartao-corpo"><div class="rola-x"><div id="g-por-ativo"></div></div></div>
+      </div>
+
       <div class="grade g-2">
         <div class="cartao">
           <div class="cartao-cabeca"><h3>Drawdown</h3><span class="rotulo">queda desde o topo anterior</span></div>
@@ -255,6 +262,34 @@ export default {
         formatar: (v) => pct(v), formatarEixo: (v) => pct(v, 0, false),
       });
     });
+
+    // Retorno por ativo, na mesma janela que o resto da tela usa.
+    const alvoPorAtivo = $('#g-por-ativo', raiz);
+    if (alvoPorAtivo && pontos.length) {
+      const porAtivo = retornoPorAtivo(store.transacoes(estado.carteiraId), ctx.series || {}, {
+        de: pontos[0].dt,
+        ate: pontos[pontos.length - 1].dt,
+      });
+
+      if (porAtivo.length) {
+        // 46px por barra é o mínimo em que o ticker cabe sem encostar no
+        // vizinho. Com muitos papéis o cartão rola em vez de espremer tudo.
+        alvoPorAtivo.style.minWidth = `${Math.max(320, porAtivo.length * 46)}px`;
+        limpezas.push(barras(alvoPorAtivo, {
+          itens: porAtivo.map((a) => ({
+            rotulo: a.ticker,
+            valor: a.retorno,
+            cor: a.retorno >= 0 ? 'var(--alta)' : 'var(--baixa)',
+          })),
+          altura: 260,
+          rotularTodos: true,
+          formatar: (v) => pct(v),
+          formatarEixo: (v) => pct(v, 0, false),
+        }));
+      } else {
+        alvoPorAtivo.innerHTML = '<div class="vazio"><p>Sem papel com preço no período.</p></div>';
+      }
+    }
 
     limpezas.push(graficoTempo($('#g-drawdown', raiz), {
       datas,

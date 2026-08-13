@@ -979,3 +979,7 @@ select.entrada {
   opacity: 0.6;
   letter-spacing: -0.01em;
 }
+
+/* Gráfico que não cabe no cartão rola sozinho, em vez de espremer as barras
+   até o rótulo sumir. */
+.rola-x { overflow-x: auto; overflow-y: hidden; }
