@@ -30,6 +30,21 @@ export const TIPOS_PROVENTO = {
 
 const QUASE_ZERO = 1e-9;
 
+/**
+ * Abaixo disto a posição está encerrada, não pequena.
+ *
+ * O `QUASE_ZERO` serve para não dividir por zero e precisa ser minúsculo. Para
+ * decidir se um papel ainda está na carteira ele é pequeno demais: a venda que
+ * zera a posição deixa resíduo de ponto flutuante da ordem de 0,000001 ação, e
+ * com 1e-9 de corte esse resíduo virava linha na tela. A TEND3 e a PETZ3
+ * apareciam como posição aberta em carteira que não as tem mais, e o mesmo com
+ * CPFE3, LOGG3, TIMS3, DIRR3, CMIG4, CTGP34, GMCO34, MELI34 e BABA34.
+ *
+ * Um dez-milésimo de ação não existe em lugar nenhum: nem no lote padrão, nem
+ * no fracionário, nem no rateio de bonificação.
+ */
+const POSICAO_MINIMA = 1e-4;
+
 // Valor financeiro assinado de uma transação, do ponto de vista do bolso.
 // Positivo = dinheiro saiu (compra). Negativo = dinheiro entrou.
 export function valorDaTransacao(tx) {
@@ -111,7 +126,7 @@ export function razao(transacoes, ate = null) {
         p.custoTotal -= custoBaixado;
         p.vendido += bruto;
         p.taxas += taxas;
-        if (p.qtd <= QUASE_ZERO) { p.qtd = 0; p.custoTotal = 0; p.pm = 0; p.encerrada = true; }
+        if (p.qtd <= POSICAO_MINIMA) { p.qtd = 0; p.custoTotal = 0; p.pm = 0; p.encerrada = true; }
         break;
       }
 
@@ -192,7 +207,7 @@ export function posicoesAtuais(transacoes, cotacoes = {}) {
     item.resultadoTotal = item.naoRealizado + p.realizado + p.proventos;
     item.retornoTotalPct = totalInvestido(p) > QUASE_ZERO ? item.resultadoTotal / totalInvestido(p) : 0;
 
-    (p.qtd > QUASE_ZERO ? abertas : fechadas).push(item);
+    (p.qtd > POSICAO_MINIMA ? abertas : fechadas).push(item);
   }
 
   const patrimonio = abertas.reduce((soma, p) => soma + p.valorMercado, 0);
@@ -364,7 +379,9 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
     let cobertos = 0;
     let total = 0;
     for (const [ticker, qtd] of quantidades) {
-      if (qtd <= QUASE_ZERO) continue;
+      // Mesmo corte da posição: resíduo de venda não é papel na carteira, e
+      // contá-lo aqui ainda derrubava a cobertura de preço do dia.
+      if (qtd <= POSICAO_MINIMA) continue;
       total++;
       const cursor = cursores[ticker];
       if (cursor) {
