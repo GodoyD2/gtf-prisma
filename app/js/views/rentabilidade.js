@@ -1,6 +1,6 @@
 // Rentabilidade: a carteira contra os benchmarks.
 
-import { graficoTempo, dispersao, tabelaMensal, barras } from '../charts.js';
+import { graficoTempo, dispersao, tabelaMensal, barras, ehNovo } from '../charts.js';
 import { desvio, retornosDaSerie, indicadores, retornosPorRebalanceamento, retornosDaSeriePorJanela } from '../metrics.js';
 import { retornoPorAtivo, ajustarSeriesPorEvento, contribuicaoPorAtivo } from '../engine.js';
 import { pct, numero, dataCurta, data as fmtData, fracaoParaCampo } from '../fmt.js';
@@ -156,6 +156,21 @@ export default {
     // linhas ficam indistinguíveis, então o benchmark cede e pega outra.
     const RESERVA = ['#5c6bf5', '#4ea8f5', '#e3b341', '#f2724b', '#c86bf5', '#48c5c5', '#e35d8f', '#9d8cf0', '#8fa3c8'];
     const usadas = new Set([ctx.carteira.cor.toLowerCase()]);
+    /*
+     * Novo: a carteira é o acento índigo; o benchmark principal é grafite
+     * tracejado, renda fixa grafite pontilhada, e os outros giram pelas
+     * séries 2 a 5. Nenhum deles pode repetir o acento, então a colisão que o
+     * Clássico resolve com RESERVA não acontece.
+     */
+    const novo = ehNovo();
+    let proximaSerie = 2;
+    const estiloNovo = (id, indice) => {
+      if (indice === 0) return { cor: 'var(--serie-6)', tracejada: true };
+      if (ctx.benchmarks[id]?.grupo === 'Renda fixa') return { cor: 'var(--serie-6)', tracejada: 'pontos' };
+      const cor = `var(--serie-${proximaSerie})`;
+      proximaSerie = proximaSerie >= 5 ? 2 : proximaSerie + 1;
+      return { cor, tracejada: false };
+    };
     const corDoBenchmark = (padrao) => {
       let cor = padrao;
       if (usadas.has(cor.toLowerCase())) cor = RESERVA.find((c) => !usadas.has(c.toLowerCase())) || padrao;
@@ -168,19 +183,19 @@ export default {
       {
         id: 'carteira',
         nome: ctx.carteira.nome,
-        cor: ctx.carteira.cor,
+        cor: novo ? 'var(--vivo)' : ctx.carteira.cor,
         valores: pontos.map((p) => p.acumulado),
         area: true,
         largura: 2.2,
       },
-      ...escolhidos.map((id) => {
+      ...escolhidos.map((id, indice) => {
         const bench = ctx.benchmarks[id];
         const cortada = recortarSerie(bench.serie, datas);
         const porData = new Map(cortada.d.map((dt, i) => [dt, cortada.c[i]]));
         return {
           id,
           nome: rotuloBenchmark(id, metas),
-          cor: corDoBenchmark(bench.cor),
+          ...(novo ? estiloNovo(id, indice) : { cor: corDoBenchmark(bench.cor) }),
           valores: datas.map((dt) => (porData.has(dt) ? porData.get(dt) : null)),
           largura: 1.5,
           /*
@@ -225,14 +240,14 @@ export default {
         nome: posicao.ticker,
         x: desvio(diarios) * Math.sqrt(252),
         y: dentro.c[dentro.c.length - 1] / dentro.c[0] - 1,
-        cor: PALETA_ATIVOS[i % PALETA_ATIVOS.length],
+        cor: novo ? 'var(--serie-6)' : PALETA_ATIVOS[i % PALETA_ATIVOS.length],
       });
     }
     pontosDispersao.push({
       nome: ctx.carteira.nome,
       x: ind ? ind.volatilidade : 0,
       y: retornoCarteira,
-      cor: ctx.carteira.cor,
+      cor: novo ? 'var(--vivo)' : ctx.carteira.cor,
       destaque: true,
     });
 
@@ -305,7 +320,7 @@ export default {
         </div>
       </div>` : ''}
 
-      <div class="grade g-2-1 alinha-topo">
+      <div class="grade g-2-1 alinha-topo rt-mensais">
         <div class="cartao">
           <div class="cartao-cabeca"><h3>Retornos mensais</h3>
             ${benchPrincipal ? `<span class="rotulo">número menor: ${esc(benchPrincipal.curto)}</span>` : ''}</div>
@@ -419,7 +434,7 @@ export default {
 
     limpezas.push(graficoTempo($('#g-drawdown', raiz), {
       datas,
-      series: [{ id: 'dd', nome: 'Drawdown', cor: '#ff6b7a', valores: drawdownPontos, area: true, largura: 1.6 }],
+      series: [{ id: 'dd', nome: 'Drawdown', cor: novo ? 'var(--baixa)' : '#ff6b7a', valores: drawdownPontos, area: true, largura: 1.6 }],
       altura: 252,
       zeroBase: true,
       formatar: (v) => pct(v, 2, false),

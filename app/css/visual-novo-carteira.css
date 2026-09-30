@@ -1,0 +1,260 @@
+/* Visual novo · carteira. Tudo escopado em :root[data-visual="novo"]. */
+/* ==========================================================================
+   Telas de carteira no visual novo: Carteiras, Resumo, Rentabilidade e os
+   gráficos (app/js/charts.js, ramo `ehNovo()`).
+
+   Os gráficos do Novo não trazem hex: pedem var(--serie-*), var(--vivo),
+   var(--setor-*), var(--heat-*). Os tokens que o visual-novo.css ainda não
+   tem moram aqui, com os valores do preview aprovado (10-tokens.css).
+   Documento de cliente (.rel) não usa nada disto.
+   ========================================================================== */
+
+/* ================================================================ tokens */
+
+:root[data-visual="novo"] {
+  --serie-area: .22;
+  /* setores da alocação: tons contidos da paleta de séries, misturados à superfície pelo peso */
+  --setor-1: var(--vivo); --setor-2: var(--serie-3); --setor-3: var(--serie-4); --setor-4: var(--serie-2); --setor-5: var(--serie-5);
+  --setor-outros: var(--serie-6);
+  --aloc-k: .36; --aloc-passo: .16; --aloc-realce: .16;
+  --espectro: linear-gradient(90deg, var(--serie-5), var(--serie-3) 26%, var(--serie-2) 50%, var(--vivo) 74%, var(--serie-4));
+
+  /* heatmap: 5 degraus por sinal, texto com contraste >= 4,5:1 */
+  --heat-a1: #1b3139; --heat-a2: #234947; --heat-a3: #2d6556; --heat-a4: #3e9872; --heat-a5: #4cc38a;
+  --heat-b1: #382539; --heat-b2: #593446; --heat-b3: #7f4454; --heat-b4: #c4626f; --heat-b5: #ff7b86;
+  --heat-a1-txt: #ecedf5; --heat-a2-txt: #ecedf5; --heat-a3-txt: #ecedf5; --heat-a4-txt: #0a0c1a; --heat-a5-txt: #0a0c1a;
+  --heat-b1-txt: #ecedf5; --heat-b2-txt: #ecedf5; --heat-b3-txt: #ecedf5; --heat-b4-txt: #0a0c1a; --heat-b5-txt: #0a0c1a;
+  --heat-zero: #222742; --heat-zero-txt: #a6aac4;
+}
+
+:root[data-visual="novo"][data-tema='claro'] {
+  --serie-area: .14;
+  --aloc-k: .44; --aloc-passo: .20; --aloc-realce: .08;
+  --heat-a1: #e6f2ee; --heat-a2: #c4dfd5; --heat-a3: #98c7b6; --heat-a4: #5da78d; --heat-a5: #0a7a52;
+  --heat-b1: #f9eaec; --heat-b2: #f0cbd1; --heat-b3: #e5a5ae; --heat-b4: #d57180; --heat-b5: #c0283e;
+  --heat-a1-txt: #15183a; --heat-a2-txt: #15183a; --heat-a3-txt: #15183a; --heat-a4-txt: #15183a; --heat-a5-txt: #ffffff;
+  --heat-b1-txt: #15183a; --heat-b2-txt: #15183a; --heat-b3-txt: #15183a; --heat-b4-txt: #15183a; --heat-b5-txt: #ffffff;
+  --heat-zero: #eeeeea; --heat-zero-txt: #51557a;
+}
+
+/* ============================================================== gráficos */
+
+/* Rosca: o centro é a leitura (total, ou a fatia sob o dedo). */
+:root[data-visual="novo"] .rosca-novo { position: relative; margin-inline: auto; max-width: 100%; }
+:root[data-visual="novo"] .rosca-novo svg { display: block; width: 100%; height: auto; }
+:root[data-visual="novo"] .rosca-centro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 20%;
+  text-align: center;
+  pointer-events: none;
+}
+:root[data-visual="novo"] .rosca-centro-valor {
+  font-family: var(--fonte-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.1;
+  color: var(--txt);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .rosca-centro-rotulo { font-size: 12px; line-height: 1.35; color: var(--txt-2); }
+
+/* Blocos: rótulo na tinta do texto (as peças são tons misturados à superfície). */
+:root[data-visual="novo"] .treemap-novo .treemap-nome {
+  fill: var(--txt);
+  font-family: var(--fonte);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+:root[data-visual="novo"] .treemap-novo .treemap-valor {
+  fill: var(--txt-2);
+  font-family: var(--fonte);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+:root[data-visual="novo"] .treemap-novo svg { touch-action: manipulation; }
+:root[data-visual="novo"][data-tema='claro'] .treemap-novo .treemap-valor { fill: var(--txt-2); }
+
+/* Faísca do cartão de carteira. */
+:root[data-visual="novo"] .carteira-cartao .faisca { height: 40px; margin: 0; }
+
+/* ============================================================ carteiras */
+
+/* Identidade da carteira: filete no alto (recuado das bordas), ponto com halo e faísca na cor dela. */
+:root[data-visual="novo"] .carteira-cartao .faixa-cor {
+  left: 18px;
+  right: 18px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--cor);
+}
+:root[data-visual="novo"] .carteira-ponto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: var(--cor);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor) 20%, transparent);
+}
+
+/* ================================================================ resumo */
+
+/* Herói: número grande, R$ e centavos atenuados, filete espectro no alto. */
+/* Seletor mais forte que o `.cartao` do visual-novo.css, cujo `background` zeraria a imagem. */
+:root[data-visual="novo"] .grade > .cartao.rs-heroi-cartao {
+  background-image: var(--espectro);
+  background-repeat: no-repeat;
+  background-size: calc(100% - 40px) 2px;
+  background-position: center top;
+}
+:root[data-visual="novo"] .rs-heroi-cartao .heroi-valor {
+  font-size: 40px;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .moeda-simbolo {
+  font-size: max(0.5em, 11px);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--txt-2);
+  margin-right: 0.18em;
+}
+:root[data-visual="novo"] .moeda-centavos { color: var(--txt-2); }
+:root[data-visual="novo"] .rs-heroi-cartao .heroi-delta { gap: 4px; padding: 0 10px; height: 24px; }
+:root[data-visual="novo"] .rs-heroi-cartao .heroi-delta .rs-seta { font-size: 11px; line-height: 1; }
+@media (max-width: 420px) { :root[data-visual="novo"] .rs-heroi-cartao .heroi-valor { font-size: 32px; } }
+
+/* Alocação: legenda de setores, e blocos ou rosca com a lista ao lado. */
+:root[data-visual="novo"] .rs-aloc-novo { display: grid; gap: 16px; align-content: start; padding: 8px 20px 20px; }
+:root[data-visual="novo"] .rs-setores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-visual="novo"] .rs-setores:empty { display: none; }
+:root[data-visual="novo"] .rs-setor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--txt-2);
+  white-space: nowrap;
+}
+:root[data-visual="novo"] .rs-setor b { color: var(--txt); font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+:root[data-visual="novo"] .rs-setor-marca { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+:root[data-visual="novo"] .rs-aloc-rosca {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+:root[data-visual="novo"] .rs-aloc-rosca-grafico { width: 236px; max-width: 100%; }
+:root[data-visual="novo"] .rs-aloc-lista {
+  columns: 14rem 3;
+  column-gap: 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-self: center;
+}
+:root[data-visual="novo"] .rs-aloc-item {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--linha-suave);
+  border-radius: 6px;
+  break-inside: avoid;
+  font-size: 13px;
+  transition: background 120ms;
+}
+:root[data-visual="novo"] .rs-aloc-item[data-lida] { background: var(--superficie-3); }
+:root[data-visual="novo"] .rs-aloc-ponto { width: 10px; height: 10px; border-radius: 50%; }
+:root[data-visual="novo"] .rs-aloc-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+:root[data-visual="novo"] .rs-aloc-peso { min-width: 5ch; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+:root[data-visual="novo"] .rs-aloc-valor { min-width: 9ch; text-align: right; color: var(--txt-2); font-variant-numeric: tabular-nums lining-nums; }
+@media (max-width: 767px) {
+  :root[data-visual="novo"] .rs-aloc-rosca { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  :root[data-visual="novo"] .rs-aloc-rosca-grafico { justify-self: center; }
+  :root[data-visual="novo"] .rs-aloc-lista { columns: 1; }
+}
+@media (forced-colors: active) {
+  :root[data-visual="novo"] :is(.rs-setor-marca, .rs-aloc-ponto, .carteira-ponto) { forced-color-adjust: none; background: CanvasText; }
+}
+
+/* ========================================================= rentabilidade */
+
+/* Retornos mensais e estatísticas em largura cheia: cada cartão tem a altura
+   do próprio conteúdo, sem vão morto embaixo do heatmap. */
+:root[data-visual="novo"] .grade.rt-mensais { grid-template-columns: minmax(0, 1fr); align-items: start; }
+:root[data-visual="novo"] .rt-mensais .chave-valor {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  column-gap: 32px;
+  row-gap: 0;
+}
+:root[data-visual="novo"] .rt-mensais .chave-valor > div {
+  align-items: center;
+  min-height: 36px;
+  padding: 0 !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--linha-suave);
+}
+
+/* Heatmap: células de 44 px, degraus pelos tokens --heat-*. */
+:root[data-visual="novo"] .meses { border-collapse: separate; border-spacing: 4px; }
+:root[data-visual="novo"] .meses td { padding: 0; }
+:root[data-visual="novo"] .meses .celula {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .meses div.celula { box-shadow: inset 0 0 0 1px var(--linha-suave); font-weight: 400; }
+:root[data-visual="novo"] .meses .celula small { margin-top: 0; font-size: 11px; font-weight: 400; opacity: 0.8; letter-spacing: 0.02em; }
+:root[data-visual="novo"] .meses .celula.clicavel:hover { transform: none; box-shadow: none; filter: brightness(1.08); }
+:root[data-visual="novo"] .meses .celula.clicavel:active { transform: scale(0.985); transition: none; }
+:root[data-visual="novo"] .meses .celula.em-curso { outline: 1.5px dashed var(--txt-2); outline-offset: -3px; }
+:root[data-visual="novo"] .meses .celula.clicavel:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+:root[data-visual="novo"] .meses .ano-total { border-left: 0; font-size: 13px; }
+:root[data-visual="novo"] .meses-escala {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 12px 0 0 4px;
+  font-size: 11px;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .meses-escala span { margin: 0 4px; }
+:root[data-visual="novo"] .meses-escala i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
+:root[data-visual="novo"] .meses-escala + .meses-legenda { margin-top: 8px; }

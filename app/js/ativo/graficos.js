@@ -34,6 +34,37 @@ export const PALETA = [
   'var(--txt-2)',
 ];
 
+/*
+ * Visual novo: as séries saem da paleta de gráficos da identidade (SPEC 4.4),
+ * na ordem tinta, azul, petróleo, ameixa, oliva e grafite. As cores que as
+ * abas pedem pelo nome do tema (`var(--acento)`, `var(--ouro)`...) viram a
+ * série equivalente, para nenhum gráfico da área usar cor de sinal como série.
+ * No Clássico nada muda.
+ */
+const PALETA_NOVA = ['var(--serie-1)', 'var(--serie-2)', 'var(--serie-3)', 'var(--serie-4)', 'var(--serie-5)', 'var(--serie-6)'];
+const SERIE_NOVA = {
+  'var(--brand-vivo)': 'var(--serie-1)',
+  'var(--acento)': 'var(--serie-2)',
+  'var(--alta)': 'var(--serie-3)',
+  'var(--ouro)': 'var(--serie-4)',
+  'var(--txt-2)': 'var(--serie-6)',
+  'var(--txt-3)': 'var(--serie-6)',
+};
+
+export function visualNovo() {
+  return typeof document !== 'undefined' && document.documentElement.dataset.visual === 'novo';
+}
+
+/** Paleta de séries do visual em uso. */
+export function paleta() {
+  return visualNovo() ? PALETA_NOVA : PALETA;
+}
+
+/** Cor de uma série no visual em uso: no Novo, a série da identidade equivalente. */
+export function corDaSerie(cor) {
+  return visualNovo() ? (SERIE_NOVA[cor] || cor) : cor;
+}
+
 /**
  * Valor resolvido de uma variável do tema, para quem precisa de cor literal
  * (o `graficoTempo` de charts.js grava a cor em atributo). O main.js redesenha
@@ -160,7 +191,7 @@ function trocarSvg(elemento, svg) {
 /** Legenda em HTML com as classes de legenda do app (`.legenda`). */
 export function legendaHtml(series) {
   return `<div class="legenda ac-legenda">${(series || []).map((s) => `<span class="legenda-item">
-    <span class="legenda-marca${s.tracejada ? ' ac-marca-tracejada' : ''}" style="background:${esc(s.cor)}"></span>${esc(s.nome)}</span>`).join('')}</div>`;
+    <span class="legenda-marca${s.tracejada ? ' ac-marca-tracejada' : ''}" style="background:${esc(corDaSerie(s.cor))}"></span>${esc(s.nome)}</span>`).join('')}</div>`;
 }
 
 function comLegenda(elemento, series, ligada) {
@@ -194,7 +225,7 @@ export function radar(elemento, { eixos = [], series = [], altura = 280, maximo 
     const v = Array.isArray(s.valores) ? s.valores[i] : s.valores?.[e.chave];
     return fin(v) ? Math.max(0, Math.min(maximo, v)) : null;
   });
-  const dados = series.map((s, i) => ({ ...s, cor: s.cor || PALETA[i % PALETA.length], v: valoresDe(s) }));
+  const dados = series.map((s, i) => ({ ...s, cor: corDaSerie(s.cor || paleta()[i % paleta().length]), v: valoresDe(s) }));
   const dica = novaDica(elemento);
 
   const desenhar = (largura) => {
@@ -417,7 +448,7 @@ export function barrasAgrupadas(elemento, {
 } = {}) {
   elemento.classList.add('grafico', 'ac-barras');
   elemento.innerHTML = '';
-  const dados = series.map((s, i) => ({ ...s, cor: s.cor || PALETA[i % PALETA.length] }));
+  const dados = series.map((s, i) => ({ ...s, cor: corDaSerie(s.cor || paleta()[i % paleta().length]) }));
   if (!rotulos.length || !dados.length || !dados.some((s) => (s.valores || []).some(fin))) return vazio(elemento);
   const dica = novaDica(elemento);
 
@@ -506,7 +537,7 @@ export function linhasMultiplas(elemento, {
 } = {}) {
   elemento.classList.add('grafico', 'ac-linhas');
   elemento.innerHTML = '';
-  const dados = series.map((s, i) => ({ ...s, cor: s.cor || PALETA[i % PALETA.length] }));
+  const dados = series.map((s, i) => ({ ...s, cor: corDaSerie(s.cor || paleta()[i % paleta().length]) }));
   if (!rotulos.length || !dados.some((s) => (s.valores || []).some(fin))) return vazio(elemento);
   const dica = novaDica(elemento);
   const eixoTexto = formatarEixo || formatar;

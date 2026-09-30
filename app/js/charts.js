@@ -52,6 +52,43 @@ function corCss(nome, alternativa) {
   return valor || alternativa;
 }
 
+// ---------------------------------------------------------------------------
+// Visual novo
+//
+// No Clássico os gráficos seguem com o hexadecimal de sempre, sem mudar um
+// atributo. No Novo a paleta vem das variáveis CSS (app/css/visual-novo*.css):
+// a cor acompanha o tema claro/escuro sem redesenhar, e nenhum hex novo
+// aparece no JS. Cada ramificação abaixo pergunta `ehNovo()` na hora de
+// desenhar, então trocar o visual em Ajustes vale na próxima montagem da tela.
+// ---------------------------------------------------------------------------
+
+export function ehNovo() { return document.documentElement.dataset.visual === 'novo'; }
+
+/*
+ * A cor gravada na carteira é um hex da paleta clássica (store.CORES_CARTEIRA).
+ * No Novo ela vira a série equivalente; as três sem par direto caem na série
+ * mais próxima, e é assim que a Agressiva (laranja) fica ameixa, como no
+ * preview aprovado. Cor fora da paleta passa como veio.
+ */
+const SERIE_DA_CARTEIRA = {
+  '#5c6bf5': '--serie-1', '#8b95f8': '--serie-6',
+  '#4ea8f5': '--serie-2',
+  '#35d6a4': '--serie-3', '#48c5c5': '--serie-3',
+  '#c86bf5': '--serie-4', '#f2724b': '--serie-4', '#e35d8f': '--serie-4',
+  '#e3b341': '--serie-5',
+};
+
+export function corDaCarteira(cor) {
+  if (!ehNovo()) return cor;
+  const serie = SERIE_DA_CARTEIRA[String(cor || '').toLowerCase()];
+  return serie ? `var(${serie})` : (cor || 'var(--serie-2)');
+}
+
+/** Pinta pela propriedade de estilo: aceita var() e color-mix() em qualquer navegador. */
+function pintarNovo(elemento, propriedade, cor) {
+  elemento.style.setProperty(propriedade, cor);
+}
+
 // ===========================================================================
 // Série temporal (patrimônio, rentabilidade comparada, drawdown)
 // ===========================================================================
@@ -81,6 +118,8 @@ export function graficoTempo(elemento, config) {
   dica.className = 'dica';
   dica.style.opacity = '0';
   elemento.appendChild(dica);
+
+  const novo = ehNovo();
 
   const desenhar = (largura) => {
     const visiveis = series.filter((s) => !s.oculta);
@@ -170,7 +209,11 @@ export function graficoTempo(elemento, config) {
         gradiente.setAttribute('id', idGradiente);
         gradiente.setAttribute('x1', '0'); gradiente.setAttribute('y1', '0');
         gradiente.setAttribute('x2', '0'); gradiente.setAttribute('y2', '1');
-        gradiente.innerHTML = `
+        // No Novo o degradê vai da opacidade do tema (--serie-area) a zero, pela cor da série.
+        gradiente.innerHTML = novo
+          ? `<stop offset="0%" style="stop-color:${s.cor};stop-opacity:var(--serie-area,.2)"/>
+             <stop offset="100%" style="stop-color:${s.cor};stop-opacity:0"/>`
+          : `
           <stop offset="0%" stop-color="${s.cor}" stop-opacity="0.28"/>
           <stop offset="100%" stop-color="${s.cor}" stop-opacity="0"/>`;
         defs.appendChild(gradiente);
@@ -189,7 +232,10 @@ export function graficoTempo(elemento, config) {
       linha.setAttribute('stroke-width', s.largura || 1.8);
       linha.setAttribute('stroke-linejoin', 'round');
       linha.setAttribute('stroke-linecap', 'round');
-      if (s.tracejada) linha.setAttribute('stroke-dasharray', '4 4');
+      // 'pontos' (só o Novo pede): pontilhado redondo, para a série de apoio que fica atrás.
+      if (s.tracejada === 'pontos') linha.setAttribute('stroke-dasharray', '0.1 4');
+      else if (s.tracejada) linha.setAttribute('stroke-dasharray', '4 4');
+      if (novo) pintarNovo(linha, 'stroke', s.cor);
       if (suave) linha.setAttribute('vector-effect', 'non-scaling-stroke');
       svg.appendChild(linha);
     }
@@ -202,6 +248,7 @@ export function graficoTempo(elemento, config) {
     vertical.setAttribute('y2', margem.topo + alturaArea);
     vertical.setAttribute('stroke', corCss('--linha-forte', '#334'));
     vertical.setAttribute('stroke-width', '1');
+    if (novo) pintarNovo(vertical, 'stroke', 'var(--linha-forte)');
     cursor.appendChild(vertical);
 
     const bolinhas = visiveis.map((s) => {
@@ -210,6 +257,7 @@ export function graficoTempo(elemento, config) {
       c.setAttribute('fill', corCss('--superficie', '#0d1224'));
       c.setAttribute('stroke', s.cor);
       c.setAttribute('stroke-width', '2');
+      if (novo) { pintarNovo(c, 'fill', 'var(--superficie)'); pintarNovo(c, 'stroke', s.cor); }
       cursor.appendChild(c);
       return c;
     });
@@ -263,6 +311,15 @@ export function graficoTempo(elemento, config) {
     captura.addEventListener('pointermove', mover);
     captura.addEventListener('pointerdown', mover);
     captura.addEventListener('mouseleave', () => { cursor.setAttribute('opacity', '0'); dica.style.opacity = '0'; aoPassar?.(null); });
+    if (novo) {
+      // Toque: o cursor aparece já no pointerdown (acima) e some quando o dedo sai.
+      const soltar = (ev) => {
+        if (ev.pointerType === 'mouse') return;
+        cursor.setAttribute('opacity', '0'); dica.style.opacity = '0'; aoPassar?.(null);
+      };
+      captura.addEventListener('pointerup', soltar);
+      captura.addEventListener('pointercancel', soltar);
+    }
 
     for (const anterior of elemento.querySelectorAll('svg')) anterior.remove();
     elemento.appendChild(svg);
@@ -285,7 +342,8 @@ export function graficoTempo(elemento, config) {
  * setorial do simulador, em que o valor já É o peso e a segunda linha seria a
  * repetição da primeira.
  */
-export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, centro = null }) {
+export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, centro = null, aoLer = null }) {
+  if (ehNovo()) return roscaNovo(elemento, { itens, altura, formatar, centro, aoLer });
   elemento.classList.add('grafico');
   elemento.innerHTML = '';
   if (!itens.length) return () => {};
@@ -394,6 +452,142 @@ export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, ce
   return observarTamanho(elemento, desenhar);
 }
 
+/*
+ * Rosca do visual novo.
+ *
+ * A leitura mora no centro, não numa dica flutuante: passar o mouse ou
+ * encostar o dedo numa fatia troca o total pelo valor dela e o rótulo pelo
+ * nome e o peso; soltar devolve o total. A fatia é lida já no pointerdown,
+ * para o toque ter resposta no instante em que encosta, e o arrasto com o
+ * dedo percorre as fatias. `aoLer(item | null)` avisa quem desenha uma lista
+ * ao lado, para acender a linha correspondente.
+ */
+function roscaNovo(elemento, { itens, altura, formatar, centro, aoLer }) {
+  elemento.classList.add('grafico', 'rosca-novo');
+  elemento.innerHTML = '';
+  if (!itens.length) return () => {};
+
+  const miolo = document.createElement('div');
+  miolo.className = 'rosca-centro';
+  miolo.innerHTML = '<b class="rosca-centro-valor"></b><span class="rosca-centro-rotulo"></span>';
+  elemento.appendChild(miolo);
+  const valorCentro = miolo.firstElementChild;
+  const rotuloCentro = miolo.lastElementChild;
+
+  const total = itens.reduce((soma, i) => soma + Math.abs(i.valor), 0) || 1;
+  let angulos = [];
+  let caminhos = [];
+  let lida = null;
+  let pressionado = false;
+  let svg = null;
+  let geometria = { cx: 0, cy: 0, externo: 0, interno: 0 };
+
+  const centroPadrao = () => {
+    valorCentro.textContent = centro?.valor ?? '';
+    rotuloCentro.textContent = centro?.rotulo ?? '';
+  };
+
+  const ler = (k) => {
+    if (k === lida) return;
+    lida = k;
+    caminhos.forEach((c, j) => { c.style.opacity = k === null || j === k ? '' : '0.35'; });
+    if (k === null) { centroPadrao(); aoLer?.(null); return; }
+    const item = itens[k];
+    const peso = Number.isFinite(item.peso) ? item.peso : Math.abs(item.valor) / total;
+    valorCentro.textContent = item.texto ?? formatar(item.valor);
+    rotuloCentro.textContent = `${item.nome} · ${pct(peso, 1, false)}`;
+    aoLer?.(item);
+  };
+
+  const fatiaEm = (ev) => {
+    if (!svg) return null;
+    const caixa = svg.getBoundingClientRect();
+    const escala = (Number(svg.getAttribute('width')) || caixa.width) / (caixa.width || 1);
+    const x = (ev.clientX - caixa.left) * escala - geometria.cx;
+    const y = (ev.clientY - caixa.top) * escala - geometria.cy;
+    const d = Math.hypot(x, y);
+    if (d > geometria.externo + 3 || d < geometria.interno - 3) return null;
+    let a = Math.atan2(y, x) + Math.PI / 2;
+    if (a < 0) a += Math.PI * 2;
+    const k = angulos.findIndex((g) => a >= g.a0 && a < g.a1);
+    return k < 0 ? null : k;
+  };
+
+  const desenhar = (largura) => {
+    const tamanho = Math.min(largura, altura);
+    const externo = tamanho / 2 - 2;
+    const interno = externo * 0.64;
+    const cx = tamanho / 2;
+    const cy = tamanho / 2;
+    geometria = { cx, cy, externo, interno };
+
+    const novoSvg = document.createElementNS(NS, 'svg');
+    novoSvg.setAttribute('viewBox', `0 0 ${tamanho} ${tamanho}`);
+    novoSvg.setAttribute('width', tamanho);
+    novoSvg.setAttribute('height', tamanho);
+
+    const trecho = (a0, a1) => {
+      const grande = a1 - a0 > Math.PI ? 1 : 0;
+      const p = (r, a) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+      return `M${p(externo, a0)}A${externo} ${externo} 0 ${grande} 1 ${p(externo, a1)}L${p(interno, a1)}A${interno} ${interno} 0 ${grande} 0 ${p(interno, a0)}Z`;
+    };
+
+    angulos = [];
+    caminhos = [];
+    let acumulado = 0;
+    itens.forEach((item) => {
+      const fatia = (Math.abs(item.valor) / total) * Math.PI * 2;
+      const a0 = acumulado;
+      const a1 = acumulado + fatia;
+      acumulado = a1;
+      angulos.push({ a0, a1 });
+      const inicio = a0 - Math.PI / 2;
+      const fim = a1 - Math.PI / 2;
+      const caminho = document.createElementNS(NS, 'path');
+      caminho.setAttribute('d', fatia > Math.PI * 2 - 1e-6
+        ? trecho(inicio, inicio + Math.PI) + trecho(inicio + Math.PI, fim)
+        : trecho(inicio, fim));
+      pintarNovo(caminho, 'fill', item.cor);
+      pintarNovo(caminho, 'stroke', 'var(--superficie)');
+      caminho.setAttribute('stroke-width', '1');
+      caminho.style.transition = 'opacity 140ms';
+      novoSvg.appendChild(caminho);
+      caminhos.push(caminho);
+    });
+
+    elemento.style.width = `${tamanho}px`;
+    elemento.style.height = `${tamanho}px`;
+    svg?.remove();
+    svg = novoSvg;
+    elemento.insertBefore(svg, miolo);
+    const anterior = lida;
+    lida = undefined;
+    ler(anterior ?? null);
+  };
+
+  elemento.style.touchAction = 'pan-y';
+  elemento.addEventListener('pointerdown', (ev) => { pressionado = true; ler(fatiaEm(ev)); });
+  elemento.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' || pressionado) ler(fatiaEm(ev)); });
+  elemento.addEventListener('pointerup', (ev) => { pressionado = false; if (ev.pointerType !== 'mouse') ler(null); });
+  elemento.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') ler(null); });
+  elemento.addEventListener('pointercancel', () => { pressionado = false; ler(null); });
+
+  centroPadrao();
+  // O tamanho vem da caixa de quem contém a rosca: a própria caixa ganha largura fixa ao desenhar.
+  const medida = elemento.parentElement || elemento;
+  let largura = 0;
+  const observador = new ResizeObserver(() => {
+    const nova = Math.min(medida.clientWidth, altura);
+    if (Math.abs(nova - largura) < 2 || nova < 40) return;
+    largura = nova;
+    desenhar(nova);
+  });
+  observador.observe(medida);
+  largura = Math.min(medida.clientWidth || altura, altura);
+  if (largura > 40) desenhar(largura);
+  return () => observador.disconnect();
+}
+
 // ===========================================================================
 // Treemap
 // ===========================================================================
@@ -432,6 +626,7 @@ function esquadrinhar(itens, x, y, largura, altura, saida = []) {
 }
 
 export function treemap(elemento, { itens = [], altura = 280 }) {
+  if (ehNovo()) return treemapNovo(elemento, { itens, altura });
   elemento.classList.add('grafico');
   elemento.innerHTML = '';
   if (!itens.length) return () => {};
@@ -503,6 +698,119 @@ export function treemap(elemento, { itens = [], altura = 280 }) {
   };
 
   return observarTamanho(elemento, desenhar);
+}
+
+/*
+ * Mapa de blocos do visual novo.
+ *
+ * Com `grupo` nos itens (o setor, na alocação do Resumo), o espaço é dividido
+ * primeiro entre os grupos e depois entre os ativos de cada um, então o setor
+ * aparece como uma região contígua em vez de peças espalhadas. A cor vem
+ * pronta (var() ou color-mix() dos tokens) e vai por estilo; o rótulo usa a
+ * tinta do texto, porque as peças são tons misturados à superfície do cartão.
+ * A dica aparece já no pointerdown, para o toque ter resposta.
+ */
+function treemapNovo(elemento, { itens, altura }) {
+  elemento.classList.add('grafico', 'treemap-novo');
+  elemento.innerHTML = '';
+  if (!itens.length) return () => {};
+
+  const dica = document.createElement('div');
+  dica.className = 'dica';
+  dica.style.opacity = '0';
+  elemento.appendChild(dica);
+
+  const esconder = () => {
+    dica.style.opacity = '0';
+    for (const r of elemento.querySelectorAll('rect[data-aceso]')) { r.removeAttribute('data-aceso'); r.style.filter = ''; }
+  };
+
+  const desenhar = (largura) => {
+    const positivos = itens.filter((i) => i.valor > 0);
+    const temGrupo = positivos.some((i) => i.grupo);
+    let caixas;
+    if (temGrupo) {
+      const grupos = new Map();
+      for (const item of positivos) {
+        const chave = item.grupo || '';
+        if (!grupos.has(chave)) grupos.set(chave, { valor: 0, itens: [] });
+        const g = grupos.get(chave);
+        g.valor += item.valor;
+        g.itens.push(item);
+      }
+      const ordemGrupos = [...grupos.values()].sort((a, b) => b.valor - a.valor);
+      caixas = [];
+      for (const g of esquadrinhar(ordemGrupos, 0, 0, largura, altura)) {
+        esquadrinhar([...g.itens].sort((a, b) => b.valor - a.valor), g.x, g.y, g.largura, g.altura, caixas);
+      }
+    } else {
+      caixas = esquadrinhar([...positivos].sort((a, b) => b.valor - a.valor), 0, 0, largura, altura);
+    }
+
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${largura} ${altura}`);
+    svg.setAttribute('height', altura);
+
+    for (const caixa of caixas) {
+      const grupo = document.createElementNS(NS, 'g');
+      const retangulo = document.createElementNS(NS, 'rect');
+      retangulo.setAttribute('x', caixa.x + 1.5);
+      retangulo.setAttribute('y', caixa.y + 1.5);
+      retangulo.setAttribute('width', Math.max(0, caixa.largura - 3));
+      retangulo.setAttribute('height', Math.max(0, caixa.altura - 3));
+      retangulo.setAttribute('rx', '6');
+      pintarNovo(retangulo, 'fill', caixa.cor);
+      retangulo.style.transition = 'filter 140ms';
+      grupo.appendChild(retangulo);
+
+      if (caixa.largura > 54 && caixa.altura > 30) {
+        const nome = document.createElementNS(NS, 'text');
+        nome.setAttribute('x', caixa.x + 10);
+        nome.setAttribute('y', caixa.y + 21);
+        nome.setAttribute('class', 'treemap-nome');
+        nome.textContent = caixa.nome;
+        grupo.appendChild(nome);
+
+        if (caixa.altura > 48) {
+          const valor = document.createElementNS(NS, 'text');
+          valor.setAttribute('x', caixa.x + 10);
+          valor.setAttribute('y', caixa.y + 37);
+          valor.setAttribute('class', 'treemap-valor');
+          valor.textContent = moedaCurta(caixa.valor);
+          grupo.appendChild(valor);
+        }
+      }
+
+      const mostrar = (ev) => {
+        esconder();
+        retangulo.setAttribute('data-aceso', '');
+        retangulo.style.filter = 'brightness(1.12)';
+        const area = elemento.getBoundingClientRect();
+        dica.innerHTML = `<div class="dica-data">${esc(caixa.nome)}${caixa.grupo ? ` · ${esc(caixa.grupo)}` : ''}</div>
+          <div class="dica-linha"><span class="dica-chave">Valor</span><b>${moeda(caixa.valor)}</b></div>
+          <div class="dica-linha"><span class="dica-chave">Peso</span><b>${pct(caixa.peso ?? 0, 2, false)}</b></div>
+          ${Number.isFinite(caixa.extra) ? `<div class="dica-linha"><span class="dica-chave">Resultado</span><b>${pct(caixa.extra)}</b></div>` : ''}`;
+        dica.style.opacity = '1';
+        const larguraDica = dica.offsetWidth || 180;
+        dica.style.left = `${Math.max(4, Math.min(area.width - larguraDica - 4, ev.clientX - area.left + 12))}px`;
+        dica.style.top = `${Math.max(4, ev.clientY - area.top - 10)}px`;
+      };
+      grupo.addEventListener('pointerdown', mostrar);
+      grupo.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse') mostrar(ev); });
+      grupo.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') esconder(); });
+
+      svg.appendChild(grupo);
+    }
+
+    elemento.querySelector('svg')?.remove();
+    elemento.appendChild(svg);
+  };
+
+  // Toque fora do mapa fecha a dica aberta pelo dedo.
+  const fora = (ev) => { if (!elemento.contains(ev.target)) esconder(); };
+  document.addEventListener('pointerdown', fora);
+  const parar = observarTamanho(elemento, desenhar);
+  return () => { parar(); document.removeEventListener('pointerdown', fora); };
 }
 
 // ===========================================================================
@@ -582,7 +890,7 @@ export function barras(elemento, { itens = [], altura = 220, cor = '#e3b341', fo
         acumulado += parte.valor;
       });
 
-      grupo.addEventListener('mouseenter', (ev) => {
+      const acender = (ev) => {
         for (const r of grupo.children) r.setAttribute('fill-opacity', '1');
         const area = elemento.getBoundingClientRect();
         dica.innerHTML = `<div class="dica-data">${esc(item.rotuloLongo || item.rotulo)}</div>
@@ -595,7 +903,10 @@ export function barras(elemento, { itens = [], altura = 220, cor = '#e3b341', fo
         dica.style.opacity = '1';
         dica.style.left = `${Math.min(area.width - 180, x + larguraBarra / 2)}px`;
         dica.style.top = `${Math.max(2, y - 70)}px`;
-      });
+      };
+      grupo.addEventListener('mouseenter', acender);
+      // Novo: o toque acende a barra já no pointerdown.
+      if (ehNovo()) grupo.addEventListener('pointerdown', acender);
       grupo.addEventListener('mouseleave', () => {
         for (const r of grupo.children) r.setAttribute('fill-opacity', '0.85');
         dica.style.opacity = '0';
@@ -704,7 +1015,7 @@ export function dispersao(elemento, { pontos = [], altura = 300 }) {
       forma.setAttribute('stroke-width', '1.5');
       grupo.appendChild(forma);
 
-      grupo.addEventListener('mouseenter', (ev) => {
+      const acender = (ev) => {
         const area = elemento.getBoundingClientRect();
         dica.innerHTML = `<div class="dica-data">${esc(ponto.nome)}</div>
           <div class="dica-linha"><span class="dica-chave">Retorno</span><b>${pct(ponto.y)}</b></div>
@@ -712,7 +1023,9 @@ export function dispersao(elemento, { pontos = [], altura = 300 }) {
         dica.style.opacity = '1';
         dica.style.left = `${Math.min(area.width - 180, ev.clientX - area.left + 12)}px`;
         dica.style.top = `${ev.clientY - area.top - 10}px`;
-      });
+      };
+      grupo.addEventListener('mouseenter', acender);
+      if (ehNovo()) grupo.addEventListener('pointerdown', acender);
       grupo.addEventListener('mouseleave', () => { dica.style.opacity = '0'; });
       svg.appendChild(grupo);
     }
@@ -744,6 +1057,23 @@ export function faisca(valores, { largura = 220, altura = 34, cor = '#5c6bf5' } 
 
   const positivo = limpos[limpos.length - 1] >= limpos[0];
   const corFinal = positivo ? cor : 'var(--baixa)';
+
+  /*
+   * Novo: a faísca é a identidade da carteira no cartão, na cor dela sempre
+   * (o sinal do retorno já está no número ao lado), com a área na opacidade
+   * do tema.
+   */
+  if (ehNovo()) {
+    return `<svg class="faisca" viewBox="0 0 ${largura} ${altura}" preserveAspectRatio="none" width="100%">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" style="stop-color:${cor};stop-opacity:var(--serie-area,.2)"/>
+      <stop offset="100%" style="stop-color:${cor};stop-opacity:0"/>
+    </linearGradient></defs>
+    <path d="M${pontos.join('L')}L${largura} ${altura}L0 ${altura}Z" style="fill:url(#${id})"/>
+    <path d="M${pontos.join('L')}" style="fill:none;stroke:${cor}" stroke-width="1.5"
+          stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+  }
 
   return `<svg class="faisca" viewBox="0 0 ${largura} ${altura}" preserveAspectRatio="none" width="100%">
     <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
@@ -785,8 +1115,26 @@ export function tabelaMensal(mensais, { benchmark = null, rotuloBenchmark = '' }
   const extremo = Math.max(...mensais.map((m) => Math.abs(m.retorno)), 0.01);
   const cabecalho = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
+  const novo = ehNovo();
+
+  /*
+   * Novo: cinco degraus por sinal, fundo e texto dos tokens --heat-* (texto
+   * com contraste de 4,5:1 em cada degrau, nos dois temas). O degrau é a
+   * distância a zero em quintos do maior mês da tabela.
+   */
+  const degrau = (valor) => {
+    if (!Number.isFinite(valor)) return null;
+    if (valor === 0) return 'zero';
+    const d = Math.min(5, Math.max(1, Math.ceil((5 * Math.abs(valor)) / extremo - 1e-9)));
+    return `${valor > 0 ? 'a' : 'b'}${d}`;
+  };
+
   const cor = (valor) => {
     if (!Number.isFinite(valor)) return '';
+    if (novo) {
+      const d = degrau(valor);
+      return `background:var(--heat-${d});color:var(--heat-${d}-txt)`;
+    }
     const intensidade = Math.min(1, Math.abs(valor) / extremo) * 0.75 + 0.08;
     return valor >= 0
       ? `background:rgba(53,214,164,${intensidade.toFixed(3)});color:${intensidade > 0.45 ? '#04120d' : 'var(--alta)'}`
@@ -831,5 +1179,7 @@ export function tabelaMensal(mensais, { benchmark = null, rotuloBenchmark = '' }
       ${benchmark ? `<th>${esc(rotuloBenchmark)}</th>` : ''}
     </tr></thead>
     <tbody>${corpo}</tbody>
-  </table></div>`;
+  </table></div>${novo ? `<div class="meses-escala" aria-hidden="true"><span>−</span>${
+    ['b5', 'b4', 'b3', 'b2', 'b1', 'a1', 'a2', 'a3', 'a4', 'a5'].map((d) => `<i style="background:var(--heat-${d})"></i>`).join('')
+  }<span>+</span></div>` : ''}`;
 }

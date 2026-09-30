@@ -14,7 +14,7 @@ import {
   destaquesPara, FATORES, PERIODOS_RETORNO, indicadorHtml, rotuloHtml, medianaDe, percentilDe,
   contraMediana, classeContraMediana, formatarIndicador, valorDaLinha,
 } from './catalogo.js';
-import { radar, corDoTema } from './graficos.js';
+import { radar, corDoTema, visualNovo } from './graficos.js';
 
 const fin = Number.isFinite;
 
@@ -156,6 +156,18 @@ const EXTRAS = [
   { id: 'cdi', rotulo: 'CDI', cor: 'var(--txt-3)', variavel: '--txt-3' },
 ];
 
+/*
+ * Visual novo (SPEC 4.4): o papel é a tinta, "com proventos" é a primeira
+ * série extra (azul), o Ibovespa é o benchmark principal em grafite tracejado
+ * e o CDI é referência em grafite pontilhado.
+ */
+const EXTRAS_NOVO = [
+  { id: 'total', rotulo: 'Com proventos', cor: 'var(--serie-2)', variavel: '--serie-2' },
+  { id: 'ibov', rotulo: 'Ibovespa', cor: 'var(--serie-6)', variavel: '--serie-6', tracejada: true },
+  { id: 'cdi', rotulo: 'CDI', cor: 'var(--serie-6)', variavel: '--serie-6', tracejada: 'pontos' },
+];
+const extrasDoVisual = () => (visualNovo() ? EXTRAS_NOVO : EXTRAS);
+
 /** O que cada extra tem na resposta: sem a série, o botão nem aparece. */
 function seriesExtras(d) {
   const n = d.precoAjustado?.d?.length || 0;
@@ -198,7 +210,7 @@ function cartaoPreco(d, ctx) {
     const cabe = periodoCabe(datas, p);
     return `<button type="button" data-ac-vg-periodo="${p.id}"${cabe ? '' : ` disabled title="o histórico começa em ${fmt.data(datas[0])}"`}>${p.id}</button>`;
   }).join('');
-  const botoes = EXTRAS.filter((x) => extras[x.id]).map((x) => `<button type="button" class="pilula ac-vg-extra" data-ac-vg-extra="${x.id}"
+  const botoes = extrasDoVisual().filter((x) => extras[x.id]).map((x) => `<button type="button" class="pilula ac-vg-extra" data-ac-vg-extra="${x.id}"
     aria-pressed="false" style="--cor:${x.cor}"><span class="marca-cor"></span>${x.rotulo}</button>`).join('');
 
   return `<section class="cartao ac-vg-preco">
@@ -452,15 +464,17 @@ export default {
           cor: corDoTema('--brand-vivo', '#5c6bf5'),
           valores: base100 ? rebase(recorte(pa.c)) : recorte(pa.c),
           largura: 2,
+          // Visual novo: a série em foco ganha a área do preview (degradê da tinta a zero).
+          area: visualNovo(),
           formatar: base100 ? dicaBase : (v) => fmt.moeda(v),
         }];
-        for (const x of EXTRAS) {
+        for (const x of extrasDoVisual()) {
           if (!ligados.has(x.id)) continue;
           series.push({
             nome: x.id === 'total' ? `${ctx.papel} com proventos` : x.id === 'ibov' ? 'Ibovespa (BOVA11)' : 'CDI',
             cor: corDoTema(x.variavel),
             valores: rebase(recorte(extras[x.id])),
-            tracejada: x.id === 'cdi',
+            tracejada: x.tracejada ?? x.id === 'cdi',
             formatar: dicaBase,
           });
         }

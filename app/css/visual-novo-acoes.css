@@ -1,0 +1,674 @@
+/* ==========================================================================
+   Visual novo · área de Ações (hub, busca avançada, setores, comparador,
+   página da empresa) e Simulador.
+
+   Tudo escopado em :root[data-visual="novo"]: sem o atributo, o Clássico fica
+   como era. Carregado depois do visual-novo.css, que já dá tokens, botões,
+   segmentado, campos e tabela base; aqui vai o ajuste fino de cada tela, fiel
+   ao preview aprovado (dev-rebrand.html, SPEC 4.4, 4.5, 6, 7 e 13).
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ tokens */
+
+/* Heatmap e treemap (SPEC 4.5): 5 degraus por sinal, texto com contraste. */
+:root[data-visual="novo"] {
+  --heat-a1: #1b3139; --heat-a2: #234947; --heat-a3: #2d6556; --heat-a4: #3e9872; --heat-a5: #4cc38a;
+  --heat-b1: #382539; --heat-b2: #593446; --heat-b3: #7f4454; --heat-b4: #c4626f; --heat-b5: #ff7b86;
+  --heat-a1-txt: #ecedf5; --heat-a2-txt: #ecedf5; --heat-a3-txt: #ecedf5; --heat-a4-txt: #0a0c1a; --heat-a5-txt: #0a0c1a;
+  --heat-b1-txt: #ecedf5; --heat-b2-txt: #ecedf5; --heat-b3-txt: #ecedf5; --heat-b4-txt: #0a0c1a; --heat-b5-txt: #0a0c1a;
+  --heat-zero: #222742; --heat-zero-txt: #a6aac4;
+
+  --ac-cel-y: 10px;
+  --ac-cel-x: 14px;
+  --ac-cartao-p: 24px;
+
+  /* Casas de research (preço-alvo por casa): séries 2 a 6, depois repetem. */
+  --ac-casa-1: var(--serie-2);
+  --ac-casa-2: var(--serie-3);
+  --ac-casa-3: var(--serie-4);
+  --ac-casa-4: var(--serie-5);
+  --ac-casa-5: var(--serie-6);
+  --ac-casa-6: var(--serie-2);
+  --ac-casa-7: var(--serie-3);
+  --ac-casa-8: var(--serie-4);
+}
+:root[data-visual="novo"][data-tema='claro'] {
+  --heat-a1: #e6f2ee; --heat-a2: #c4dfd5; --heat-a3: #98c7b6; --heat-a4: #5da78d; --heat-a5: #0a7a52;
+  --heat-b1: #f9eaec; --heat-b2: #f0cbd1; --heat-b3: #e5a5ae; --heat-b4: #d57180; --heat-b5: #c0283e;
+  --heat-a1-txt: #15183a; --heat-a2-txt: #15183a; --heat-a3-txt: #15183a; --heat-a4-txt: #15183a; --heat-a5-txt: #ffffff;
+  --heat-b1-txt: #15183a; --heat-b2-txt: #15183a; --heat-b3-txt: #15183a; --heat-b4-txt: #15183a; --heat-b5-txt: #ffffff;
+  --heat-zero: #eeeeea; --heat-zero-txt: #51557a;
+}
+@media (max-width: 767px) {
+  :root[data-visual="novo"] { --ac-cel-x: 12px; --ac-cartao-p: 16px; }
+}
+
+/* ====================================================== abas (segmentado) */
+
+/*
+ * As abas da área (Visão geral · Busca avançada · Setores · Comparador) e as
+ * da empresa são o segmentado do preview: trilho em pílula e a aba atual como
+ * uma pílula no tom do acento. No celular o trilho rola de lado.
+ */
+:root[data-visual="novo"] :is(.ac-abas, .ac-pg-abas) {
+  display: flex;
+  gap: 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--seg-trilho);
+  box-shadow: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+:root[data-visual="novo"] :is(.ac-aba, .ac-pg-aba) {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-family: var(--fonte);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  text-transform: none;
+  color: var(--txt-2);
+  transition: color var(--transicao), background var(--transicao);
+}
+:root[data-visual="novo"] :is(a.ac-aba, .ac-pg-aba):hover { color: var(--txt); }
+:root[data-visual="novo"] :is(a.ac-aba, .ac-pg-aba):active { background: color-mix(in srgb, var(--seg-ativo) 50%, transparent); transition: none; }
+:root[data-visual="novo"] :is(.ac-aba, .ac-pg-aba).ativa {
+  background: var(--seg-ativo);
+  color: var(--seg-ativo-txt);
+  font-weight: 600;
+  box-shadow: var(--sombra-0), 0 0 0 0.5px var(--linha);
+}
+:root[data-visual="novo"] :is(.ac-aba, .ac-pg-aba)::after,
+:root[data-visual="novo"] :is(.ac-aba, .ac-pg-aba).ativa::after { display: none; }
+:root[data-visual="novo"] :is(a.ac-aba, .ac-pg-aba):focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; border-radius: 999px; }
+
+/* A faixa da empresa gruda no topo ao rolar: fica sobre o fundo em vidro, sem filete. */
+:root[data-visual="novo"] .ac-pg-abas {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  margin: 0;
+  padding: 2px;
+  background: var(--seg-trilho);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 0;
+  box-shadow: 0 0 0 6px var(--fundo);
+}
+
+/* ==================================================== cartões e títulos */
+
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-lateral, #sim-resultado) .cartao-cabeca {
+  padding: 20px var(--ac-cartao-p) 4px;
+}
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-lateral, #sim-resultado) .cartao-cabeca h3 {
+  font-family: var(--fonte);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.008em;
+}
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-lateral, #sim-resultado) .cartao-cabeca .rotulo {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-lateral, #sim-resultado) .cartao-corpo { padding: var(--ac-cartao-p); }
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-lateral, #sim-resultado) .cartao-cabeca + .cartao-corpo { padding-top: 16px; }
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-lateral, #sim-resultado) .cartao-corpo.sem-respiro { padding: 0; }
+
+/* Título de seção do hub ("Movimento", "Fundamentos"): título de grupo, não rótulo miúdo. */
+:root[data-visual="novo"] .ac-hub-secao > .titulo-secao {
+  font-family: var(--fonte-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.008em;
+  color: var(--txt);
+}
+:root[data-visual="novo"] .ac-hub { gap: 32px; }
+:root[data-visual="novo"] .ac-hub-secoes { gap: 36px; }
+:root[data-visual="novo"] .ac-hub-secao { gap: 14px; }
+
+/* Recado de dado: filete neutro, texto de nota. */
+:root[data-visual="novo"] .ac-recado {
+  font-family: var(--fonte);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: var(--txt-2);
+  border-left-color: var(--linha-forte);
+}
+
+/* ============================================================ papel */
+
+:root[data-visual="novo"] .ac-papel { gap: 8px; }
+:root[data-visual="novo"] .ac-papel b {
+  font-family: var(--fonte);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.004em;
+}
+:root[data-visual="novo"] .ac-papel-nome { font-family: var(--fonte); font-size: 12px; letter-spacing: 0.01em; color: var(--txt-2); }
+:root[data-visual="novo"] a.ac-papel:hover b { color: var(--vivo-txt); }
+
+/* ============================================================ tabelas */
+
+/*
+ * Tabela do preview: cabeçalho em frase na cor secundária, linhas de 44px,
+ * primeira coluna com o respiro do cartão, filete suave entre linhas.
+ * Cabeçalho e primeira coluna grudados: o fundo é o do cartão para o número
+ * que rola não aparecer por baixo.
+ */
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-resultado) .tabela thead th {
+  padding: 12px var(--ac-cel-x) 10px;
+  background: var(--superficie);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--txt-2);
+  border-bottom: 1px solid var(--linha);
+}
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-resultado) .tabela tbody td {
+  padding-top: var(--ac-cel-y);
+  padding-bottom: var(--ac-cel-y);
+  padding-left: var(--ac-cel-x);
+  padding-right: var(--ac-cel-x);
+  font-size: 13px;
+  border-bottom: 1px solid var(--linha-suave);
+}
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-resultado) .tabela tbody tr:last-child td { border-bottom: 0; }
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-resultado) .tabela :is(thead th, tbody td, tfoot td):first-child { padding-left: var(--ac-cartao-p); }
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-resultado) .tabela :is(thead th, tbody td, tfoot td):last-child { padding-right: var(--ac-cartao-p); }
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-resultado) .tabela thead th.ordenavel:hover { color: var(--txt); }
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-resultado) .tabela tbody tr:hover { background: transparent; }
+:root[data-visual="novo"] :is(.ac-abas-miolo, .ac-pg, #sim-resultado) .tabela tbody tr:hover > td { background-color: var(--superficie-2); }
+
+/* Célula grudada é opaca: no hover ela pega o mesmo tom da linha. */
+:root[data-visual="novo"] :is(.ac-av-tabela .ac-av-col-papel,
+  .ac-set-arvore :is(td, th):first-child, .ac-set-empresas :is(td, th):first-child,
+  .ac-cmp-tabela :is(td, th):first-child, .ac-res-tabela :is(td, th):first-child,
+  .ac-pr-tabela :is(td, th):first-child) {
+  background: var(--superficie);
+  box-shadow: 1px 0 0 var(--linha-suave);
+}
+:root[data-visual="novo"] :is(.ac-av-tabela, .ac-set-arvore, .ac-set-empresas, .ac-cmp-tabela, .ac-res-tabela, .ac-pr-tabela) tbody tr:hover > td:first-child,
+:root[data-visual="novo"] .ac-av-tabela tbody tr:hover td.ac-av-col-papel { background: var(--superficie-2); }
+
+/*
+ * Cabeçalho grudado precisa de uma caixa que role no eixo vertical. A busca
+ * avançada já tem a sua; no Novo as tabelas longas de setores, comparador e
+ * resultados ganham a mesma caixa, no desktop, com a altura do preview.
+ */
+@media (min-width: 821px) {
+  :root[data-visual="novo"] .tabela-envolve:has(> :is(.ac-set-arvore, .ac-set-empresas, .ac-cmp-tabela, .ac-res-tabela)) {
+    max-height: min(74vh, 900px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+:root[data-visual="novo"] .ac-av-rola { overscroll-behavior: contain; }
+
+/* Coluna ordenada: sem faixa pintada; a seta diz qual é. */
+:root[data-visual="novo"] .ac-av-tabela td.ac-av-col-ordem { background: transparent; }
+:root[data-visual="novo"] .ac-av-tabela tbody tr:hover td.ac-av-col-ordem { background: var(--superficie-2); }
+:root[data-visual="novo"] .ac-av-tabela thead th.ac-av-ord { color: var(--txt); }
+:root[data-visual="novo"] .ac-av-tabela thead th.ac-av-ord::after { color: var(--txt); font-size: 11px; }
+:root[data-visual="novo"] .ac-av-tabela thead th:focus-visible { outline-color: var(--foco); }
+:root[data-visual="novo"] .ac-av-tabela thead th.ac-av-col-auto:not(.ac-av-ord) { color: var(--txt-3); }
+
+/* Ticker em cima, nome embaixo, na coluna do papel (como no preview). */
+:root[data-visual="novo"] :is(.ac-av-tabela, .ac-set-empresas) .ac-papel {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+:root[data-visual="novo"] :is(.ac-av-tabela, .ac-set-empresas) .ac-papel-nome { max-width: 100%; }
+
+/* ========================================================= hub (visão geral) */
+
+:root[data-visual="novo"] .ac-hub-busca .cartao-corpo { padding: var(--ac-cartao-p); }
+:root[data-visual="novo"] .ac-busca-grande .entrada {
+  height: 46px;
+  font-size: 17px;
+  border-radius: var(--r-p);
+}
+:root[data-visual="novo"] .ac-hub-meta { font-size: 12px; letter-spacing: 0.01em; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-hub-pessoal { gap: 12px; margin-top: 20px; padding-top: 20px; }
+
+:root[data-visual="novo"] .ac-hub-chip {
+  align-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+:root[data-visual="novo"] .ac-hub-chip:hover { background: var(--superficie-2); box-shadow: inset 0 0 0 1px var(--linha-forte); }
+:root[data-visual="novo"] .ac-hub-chip:active { background: var(--superficie-3); transition: none; }
+:root[data-visual="novo"] .ac-hub-chip-link { align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; }
+:root[data-visual="novo"] .ac-hub-chip .ac-papel b { font-size: 13px; }
+:root[data-visual="novo"] .ac-hub-chip-var { font-size: 12px; font-weight: 600; }
+:root[data-visual="novo"] .ac-hub-chip-tirar { border-radius: 999px; }
+
+:root[data-visual="novo"] .ac-hub-atalho {
+  border-radius: var(--r);
+  box-shadow: var(--sombra-min), var(--luz-cartao);
+  transition: background var(--transicao), border-color var(--transicao), transform 220ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+:root[data-visual="novo"] .ac-hub-atalho:hover { transform: none; background: var(--superficie-2); border-color: var(--linha-forte); }
+:root[data-visual="novo"] .ac-hub-atalho:active { transform: scale(0.985); background: var(--superficie-3); transition: none; }
+:root[data-visual="novo"] .ac-hub-atalho svg { color: var(--vivo); }
+:root[data-visual="novo"] .ac-hub-atalho-texto b { font-size: 15px; }
+:root[data-visual="novo"] .ac-hub-atalho-texto small { color: var(--txt-2); }
+
+/* Listas de ranking: linhas de 44px, ticker em destaque, posição discreta. */
+:root[data-visual="novo"] .ac-hub-rank-lista { padding: 4px 0 8px; }
+:root[data-visual="novo"] .ac-hub-rank-linha {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px var(--ac-cartao-p);
+}
+:root[data-visual="novo"] .ac-hub-rank-linha > * { min-width: 0; }
+:root[data-visual="novo"] .ac-hub-rank-pos { font-size: 12px; color: var(--txt-3); text-align: left; font-variant-numeric: tabular-nums; }
+:root[data-visual="novo"] .ac-hub-rank-papel .ac-papel b { font-size: 15px; letter-spacing: -0.004em; }
+:root[data-visual="novo"] .ac-hub-rank-papel .ac-papel-nome { font-size: 12.5px; }
+:root[data-visual="novo"] .ac-hub-rank-valor { font-size: 13px; font-weight: 500; }
+:root[data-visual="novo"] .ac-hub-rank-mais { font-size: 12px; color: var(--txt-2); text-decoration-color: var(--linha-forte); }
+:root[data-visual="novo"] .ac-hub-rank-mais:hover { color: var(--vivo-txt); }
+:root[data-visual="novo"] .ac-hub-rank-marca { color: var(--aviso); }
+:root[data-visual="novo"] .ac-hub-rank .cartao-cabeca { align-items: center; }
+
+/* Amplitude e acervo: número grande no display, barra fina. */
+:root[data-visual="novo"] :is(.ac-hub-amp-heroi, .ac-hub-acervo-heroi) b {
+  font-family: var(--fonte-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+:root[data-visual="novo"] .ac-hub-amp-heroi { font-size: 13px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-hub-amp-barra { height: 6px; border-radius: 999px; }
+:root[data-visual="novo"] .ac-hub-amp-estavel { background: var(--neutro); }
+:root[data-visual="novo"] .ac-hub-amp-linhas { gap: 0; }
+:root[data-visual="novo"] .ac-hub-amp-linhas > div {
+  min-height: 32px;
+  align-items: center;
+  font-size: 13px;
+  border-bottom: 1px solid var(--linha-suave);
+}
+:root[data-visual="novo"] .ac-hub-amp-linhas > div:last-child { border-bottom: 0; }
+:root[data-visual="novo"] .ac-hub-acervo-numeros dd { font-family: var(--fonte-display); font-size: 17px; font-weight: 600; }
+:root[data-visual="novo"] .ac-hub-acervo-numeros dt { font-size: 12px; color: var(--txt-2); }
+
+/* ====================================================== busca avançada */
+
+:root[data-visual="novo"] .ac-av { gap: 24px; }
+:root[data-visual="novo"] .ac-av-presets { gap: 8px; }
+:root[data-visual="novo"] .ac-av-preset.pilula,
+:root[data-visual="novo"] .ac-av-preset {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--linha-forte);
+  color: var(--txt);
+  font-size: 12px;
+  font-weight: 500;
+}
+:root[data-visual="novo"] .ac-av-preset.ativa,
+:root[data-visual="novo"] .ac-av-preset[aria-pressed='true'] { background: var(--superficie-3); box-shadow: inset 0 0 0 1px var(--vivo); }
+:root[data-visual="novo"] .ac-av-filtros-corpo { gap: 20px; }
+:root[data-visual="novo"] .ac-av-filtros-grade { gap: 16px; }
+:root[data-visual="novo"] .ac-av-filtros-chaves { gap: 12px 32px; }
+:root[data-visual="novo"] .ac-av-faixa {
+  padding: 8px 12px;
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--r-p);
+  background: var(--superficie-2);
+}
+:root[data-visual="novo"] .ac-av-faixa-rotulo { font-size: 13px; font-weight: 500; }
+:root[data-visual="novo"] .ac-av-faixa-rotulo small,
+:root[data-visual="novo"] .ac-av-faixa-dica,
+:root[data-visual="novo"] .ac-av-faixa-ate { font-size: 12px; color: var(--txt-3); }
+:root[data-visual="novo"] .ac-av-faixa-unidade { font-family: var(--fonte); font-size: 12px; }
+
+/* Contagem de resultados: o número é o KPI do cartão. */
+:root[data-visual="novo"] .ac-av-contagem { align-items: baseline; gap: 4px 10px; }
+:root[data-visual="novo"] .ac-av-contagem h3 {
+  font-family: var(--fonte-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .ac-av-cols-opcao input { accent-color: var(--primario); }
+
+/* ================================================================ setores */
+
+:root[data-visual="novo"] .ac-set-titulo h2 {
+  font-family: var(--fonte-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+}
+:root[data-visual="novo"] .ac-set-trilha { font-size: 13px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-set-trilha a {
+  color: var(--vivo-txt);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+:root[data-visual="novo"] .ac-set-trilha a:hover { color: var(--txt); }
+
+/*
+ * Treemap: blocos no tom do degrau (SPEC 4.5). A cor chega por estilo, pelo
+ * setores.js (`var(--heat-*)`); aqui vai o texto no par de contraste do degrau.
+ */
+:root[data-visual="novo"] .ac-set-mapa .ac-set-caixa text {
+  font-family: var(--fonte);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .ac-set-mapa .ac-set-caixa text:first-of-type { font-size: 13px; font-weight: 600; letter-spacing: 0; }
+:root[data-visual="novo"] .ac-set-mapa .ac-set-caixa:focus-visible rect { stroke: var(--foco); stroke-width: 2px; }
+
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="a1"] { --_hf: var(--heat-a1); --_ht: var(--heat-a1-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="a2"] { --_hf: var(--heat-a2); --_ht: var(--heat-a2-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="a3"] { --_hf: var(--heat-a3); --_ht: var(--heat-a3-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="a4"] { --_hf: var(--heat-a4); --_ht: var(--heat-a4-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="a5"] { --_hf: var(--heat-a5); --_ht: var(--heat-a5-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="b1"] { --_hf: var(--heat-b1); --_ht: var(--heat-b1-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="b2"] { --_hf: var(--heat-b2); --_ht: var(--heat-b2-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="b3"] { --_hf: var(--heat-b3); --_ht: var(--heat-b3-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="b4"] { --_hf: var(--heat-b4); --_ht: var(--heat-b4-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="b5"] { --_hf: var(--heat-b5); --_ht: var(--heat-b5-txt); }
+:root[data-visual="novo"] .ac-set-caixa[data-degrau="zero"] { --_hf: var(--heat-zero); --_ht: var(--heat-zero-txt); }
+:root[data-visual="novo"] .ac-set-mapa .ac-set-caixa[data-degrau] text { fill: var(--_ht); }
+/* Sem retorno não é zero: caixa vazada com contorno tracejado, sem fundo. */
+:root[data-visual="novo"] .ac-set-mapa .ac-set-caixa-sem rect {
+  stroke: var(--linha-forte);
+  stroke-width: 1px;
+  stroke-dasharray: 3 3;
+}
+:root[data-visual="novo"] .ac-set-mapa .ac-set-caixa-sem text { fill: var(--txt-2); }
+
+/* Régua de cor: as dez amostras dos degraus, "−" à esquerda e "+" à direita. */
+:root[data-visual="novo"] .ac-set-rodape-mapa { font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-set-escala { gap: 8px; font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-set-escala .num { font-size: 12px; }
+:root[data-visual="novo"] .ac-set-escala-barra { gap: 2px; }
+:root[data-visual="novo"] .ac-set-escala-barra i { width: 14px; height: 14px; border-radius: 3px; }
+:root[data-visual="novo"] .ac-set-escala-sem i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: transparent;
+  border: 1px dashed var(--linha-forte);
+}
+:root[data-visual="novo"] .ac-set-extremos { font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-set-extremos a { font-weight: 600; }
+:root[data-visual="novo"] .ac-set-extremos a:hover { color: var(--vivo-txt); }
+
+/* Árvore setorial. */
+:root[data-visual="novo"] .ac-set-arvore thead th,
+:root[data-visual="novo"] .ac-set-empresas thead th { white-space: normal; vertical-align: bottom; }
+:root[data-visual="novo"] .ac-set-nome a:hover { color: var(--vivo-txt); }
+:root[data-visual="novo"] .ac-set-abre { width: 28px; height: 28px; border-radius: 8px; }
+:root[data-visual="novo"] .ac-set-abre:hover { background: var(--superficie-3); }
+:root[data-visual="novo"] .ac-set-abre:focus-visible { outline-color: var(--foco); }
+:root[data-visual="novo"] .ac-set-folha { width: 28px; }
+:root[data-visual="novo"] .ac-set-empresas th.ac-set-ordenada { color: var(--txt); }
+:root[data-visual="novo"] .ac-set-seta { font-family: var(--fonte); }
+:root[data-visual="novo"] .ac-set-empresas tr.ac-set-mediana td,
+:root[data-visual="novo"] .ac-set-empresas tr.ac-set-mediana td:first-child { background: var(--superficie-2); font-weight: 600; }
+:root[data-visual="novo"] .ac-set-mediana-rotulo { font-size: 12px; font-weight: 600; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-set-contra { font-family: var(--fonte); font-size: 11px; }
+
+/* ============================================================== comparador */
+
+:root[data-visual="novo"] .ac-cmp-chip {
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+:root[data-visual="novo"] .ac-cmp-chip-falhou { box-shadow: inset 0 0 0 1px var(--baixa); }
+:root[data-visual="novo"] .ac-cmp-marca { width: 8px; height: 8px; border-radius: 50%; }
+:root[data-visual="novo"] .ac-cmp-tira { border-radius: 999px; }
+:root[data-visual="novo"] .ac-cmp-tira:hover { background: var(--superficie-3); }
+:root[data-visual="novo"] .ac-cmp-tira:focus-visible { outline-color: var(--foco); }
+:root[data-visual="novo"] .ac-cmp-sugestoes-rotulo { font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-cmp-sugestao b { font-family: var(--fonte); font-size: 12px; }
+:root[data-visual="novo"] .ac-cmp-res {
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--linha);
+  font-size: 12px;
+}
+:root[data-visual="novo"] .ac-cmp-res i { width: 8px; height: 8px; border-radius: 50%; }
+:root[data-visual="novo"] .ac-cmp-res b { font-family: var(--fonte); font-size: 13px; }
+:root[data-visual="novo"] .ac-cmp-res .num { font-size: 13px; font-weight: 600; }
+:root[data-visual="novo"] .ac-cmp-th-papel { font-family: var(--fonte); font-weight: 600; color: var(--txt); }
+:root[data-visual="novo"] .ac-cmp-th-papel:hover { color: var(--vivo-txt); }
+:root[data-visual="novo"] .ac-cmp-th-papel i { width: 8px; height: 8px; border-radius: 50%; }
+:root[data-visual="novo"] .ac-cmp-th small { font-family: var(--fonte); font-size: 11px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-cmp-tabela tr.ac-cmp-grupo td {
+  padding-top: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--txt-2);
+  background: var(--superficie);
+}
+:root[data-visual="novo"] .ac-cmp-tabela tbody tr.ac-cmp-grupo:hover > td { background: var(--superficie); }
+/* Melhor da linha: superfície elevada e peso, sem filete colorido. */
+:root[data-visual="novo"] .ac-cmp-tabela td.ac-cmp-melhor { background: var(--superficie-3); box-shadow: none; }
+:root[data-visual="novo"] .ac-cmp-tabela td.ac-cmp-melhor .num { font-weight: 600; }
+
+/* ======================================================= página da empresa */
+
+:root[data-visual="novo"] .ac-pg { gap: 20px; }
+:root[data-visual="novo"] .ac-pg-topo { padding: 24px var(--ac-cartao-p) 20px; }
+:root[data-visual="novo"] .ac-pg-ticker {
+  font-family: var(--fonte-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+}
+:root[data-visual="novo"] .ac-pg-nome { font-family: var(--fonte); font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-pg-tipo { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; border-radius: 6px; }
+:root[data-visual="novo"] .ac-pg-trilha { font-size: 13px; }
+:root[data-visual="novo"] .ac-pg-trilha a { color: var(--vivo-txt); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+:root[data-visual="novo"] .ac-pg-trilha a:hover { color: var(--txt); }
+:root[data-visual="novo"] .ac-pg-classes-rot { font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-pg-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--linha);
+  font-family: var(--fonte);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--txt);
+}
+:root[data-visual="novo"] .ac-pg-chip:hover { background: var(--superficie-2); box-shadow: inset 0 0 0 1px var(--linha-forte); }
+:root[data-visual="novo"] .ac-pg-fav[aria-pressed='true'] { color: var(--ouro); box-shadow: inset 0 0 0 1px var(--ouro); }
+
+/* Faixa de números: rótulo em frase, valor no tamanho de KPI. */
+:root[data-visual="novo"] .ac-pg-numeros > * { gap: 4px; padding: 16px 20px 18px; }
+:root[data-visual="novo"] .ac-pg-numeros > *:first-child { padding-left: var(--ac-cartao-p); }
+:root[data-visual="novo"] .ac-pg-numeros .rotulo { font-size: 13px; font-weight: 500; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-pg-preco-valor {
+  font-family: var(--fonte-display);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+:root[data-visual="novo"] .ac-pg-var { font-size: 13px; font-weight: 600; }
+:root[data-visual="novo"] .ac-pg-nota { font-size: 12px; letter-spacing: 0.01em; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-pg-valor {
+  font-family: var(--fonte-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.1;
+}
+:root[data-visual="novo"] .ac-pg-valor small { font-family: var(--fonte); font-size: 12px; font-weight: 400; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-pg-selo { height: 22px; border-radius: 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.01em; }
+:root[data-visual="novo"] button.ac-pg-consenso { border-radius: var(--r-p); }
+:root[data-visual="novo"] button.ac-pg-consenso:hover { background: var(--superficie-2); }
+:root[data-visual="novo"] button.ac-pg-consenso:focus-visible { outline-color: var(--foco); }
+
+/* Faixa de 52 semanas e percentil: trilho fino, marca clara. */
+:root[data-visual="novo"] .ac-f52 { font-family: var(--fonte); font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-f52-trilho { height: 4px; border-radius: 999px; background: var(--superficie-3); }
+:root[data-visual="novo"] .ac-f52-trilho i { background: var(--txt); box-shadow: 0 0 0 2px var(--superficie); }
+:root[data-visual="novo"] .ac-pctl-trilho { border-radius: 999px; background: var(--superficie-3); }
+:root[data-visual="novo"] .ac-pctl-trilho i { border-radius: 999px; background: var(--neutro); }
+:root[data-visual="novo"] .ac-pctl-num { font-family: var(--fonte); font-size: 12px; }
+
+/* Visão geral: número herói do período, pílulas das séries, raio-x. */
+:root[data-visual="novo"] .ac-vg-heroi-valor {
+  font-family: var(--fonte-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+:root[data-visual="novo"] .ac-vg-heroi-nota { font-family: var(--fonte); font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-vg-extras .pilula { height: 28px; border-radius: 999px; font-size: 12px; }
+:root[data-visual="novo"] .ac-vg-extras .pilula .legenda-marca { width: 8px; height: 8px; border-radius: 50%; }
+:root[data-visual="novo"] .ac-vg-raio-item { gap: 12px; padding: 12px var(--ac-cartao-p); font-size: 13px; line-height: 1.5; color: var(--txt); }
+:root[data-visual="novo"] .ac-vg-tom { width: 7px; height: 7px; }
+:root[data-visual="novo"] .ac-vg-raio-mais { padding: 12px var(--ac-cartao-p); font-size: 13px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-vg-raio-mais:hover { color: var(--vivo-txt); }
+:root[data-visual="novo"] .ac-vg-kpi { padding: 16px 20px; }
+:root[data-visual="novo"] .ac-vg-kpi .kpi-valor { font-size: 24px; }
+:root[data-visual="novo"] :is(.ac-vg-med, .ac-ind-med) { font-family: var(--fonte); font-size: 12px; color: var(--txt-3); }
+
+/* Indicadores. */
+:root[data-visual="novo"] .ac-ind-cab { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-ind-celulas { min-height: 44px; font-size: 13px; }
+:root[data-visual="novo"] .ac-ind-rot { color: var(--txt); }
+:root[data-visual="novo"] .ac-ind-abre:hover,
+:root[data-visual="novo"] .ac-ind-abre.aberto { background: var(--superficie-2); }
+:root[data-visual="novo"] .ac-ind-abre:focus-visible { outline-color: var(--foco); }
+:root[data-visual="novo"] .ac-ind-hist { background: var(--superficie-2); }
+:root[data-visual="novo"] .ac-ind-topo a:hover { color: var(--vivo-txt); }
+
+/* Qualidade. */
+:root[data-visual="novo"] .ac-ql-heroi-valor {
+  font-family: var(--fonte-display);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+:root[data-visual="novo"] .ac-ql-heroi-valor small { font-family: var(--fonte); font-size: 15px; font-weight: 400; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-ql-nota { font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-ql-crit-val { font-size: 13px; }
+
+/* Dividendos e simulação de renda na aba de dividendos. */
+:root[data-visual="novo"] .ac-div-sim-heroi .num {
+  font-family: var(--fonte-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Gráficos da página: rótulos em fonte do sistema, grade suave. */
+:root[data-visual="novo"] :is(.ac-linhas, .ac-barras, .ac-campo, .ac-radar) text { font-family: var(--fonte); }
+:root[data-visual="novo"] .ac-linhas .ac-linhas-ref-rotulo,
+:root[data-visual="novo"] .ac-campo .ac-campo-preco-rotulo,
+:root[data-visual="novo"] .ac-campo .ac-campo-valor { font-family: var(--fonte); }
+:root[data-visual="novo"] .ac-linhas .ac-linhas-faixa { fill: var(--vivo-fraco); }
+:root[data-visual="novo"] .ac-campo .ac-campo-preco { stroke: var(--txt); stroke-dasharray: 4 3; }
+:root[data-visual="novo"] .ac-campo .ac-campo-preco-rotulo { fill: var(--txt-2); }
+:root[data-visual="novo"] .ac-radar .ac-radar-area { fill-opacity: 0.12; stroke-width: 2; }
+:root[data-visual="novo"] .ac-barras .ac-barra { fill-opacity: 0.9; }
+:root[data-visual="novo"] .legenda-marca.ac-marca-tracejada { border-radius: 2px; }
+
+/* ============================================================== simulador */
+
+:root[data-visual="novo"] #sim-lateral .segmento,
+:root[data-visual="novo"] #sim-resultado .segmento {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root[data-visual="novo"] :is(#sim-lateral, #sim-resultado) .segmento::-webkit-scrollbar { display: none; }
+:root[data-visual="novo"] :is(#sim-lateral, #sim-resultado) .segmento button { flex-shrink: 0; }
+:root[data-visual="novo"] .sim-linhas { gap: 8px; }
+:root[data-visual="novo"] .sim-linha { grid-template-columns: minmax(0, 1fr) 80px 32px 32px; gap: 6px; }
+:root[data-visual="novo"] .sim-linha .entrada { height: 36px; font-size: 15px; }
+:root[data-visual="novo"] .sim-linha .entrada[data-campo="peso"] { text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+:root[data-visual="novo"] .sim-trava { opacity: 0.55; }
+:root[data-visual="novo"] .sim-linha.travada .sim-trava { opacity: 1; color: var(--vivo-txt); }
+:root[data-visual="novo"] .sim-linha.travada .entrada[data-campo="peso"] { border-color: var(--vivo); box-shadow: inset 0 0 0 1px var(--vivo); }
+:root[data-visual="novo"] .sim-soma { font-family: var(--fonte); font-size: 15px; font-weight: 600; }
+:root[data-visual="novo"] .sim-soma.aviso { color: var(--aviso); }
+:root[data-visual="novo"] .sim-check > span { font-size: 13px; }
+:root[data-visual="novo"] .sim-check input { accent-color: var(--primario); }
+:root[data-visual="novo"] .sim-nota-sintetico { font-size: 12px; color: var(--txt-2); }
+
+/* Faixa de KPIs do resultado: rótulo em frase, valor no tamanho de KPI. */
+:root[data-visual="novo"] #sim-resultado .faixa-kpi { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+:root[data-visual="novo"] #sim-resultado .faixa-kpi > .kpi { padding: 16px 18px; }
+:root[data-visual="novo"] #sim-resultado .faixa-kpi > .kpi > .kpi-valor { font-size: clamp(17px, 15cqi, 22px); }
+:root[data-visual="novo"] #sim-resultado .kpi-nota { color: var(--txt-2); }
+
+/* ================================================================= celular */
+
+@media (max-width: 767px) {
+  :root[data-visual="novo"] .ac-pg-abas { top: 4px; }
+  :root[data-visual="novo"] :is(.ac-aba, .ac-pg-aba) { flex-shrink: 0; }
+  :root[data-visual="novo"] .ac-pg-ticker { font-size: 20px; }
+  :root[data-visual="novo"] .ac-pg-preco-valor { font-size: 28px; }
+  :root[data-visual="novo"] .ac-pg-valor { font-size: 20px; }
+  :root[data-visual="novo"] .ac-pg-numeros > *,
+  :root[data-visual="novo"] .ac-pg-numeros > *:first-child { padding: 12px 16px; }
+  :root[data-visual="novo"] .ac-hub-rank-papel .ac-papel b { font-size: 14px; }
+  :root[data-visual="novo"] .ac-busca-grande .entrada { font-size: 16px; }
+  :root[data-visual="novo"] .ac-av-contagem h3 { font-size: 20px; }
+  :root[data-visual="novo"] .ac-hub-rank .cartao-cabeca h3 { font-size: 15px; }
+}
+
+/* Segmentado de período no comparador: uma linha só, rola de lado se faltar espaço. */
+:root[data-visual="novo"] .ac-cmp-cartao .segmento {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root[data-visual="novo"] .ac-cmp-cartao .segmento::-webkit-scrollbar { display: none; }
+:root[data-visual="novo"] .ac-cmp-cartao .segmento button { flex-shrink: 0; }
+
+/* Movimento reduzido: sem troca de tom animada nas abas nem no mapa. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-visual="novo"] :is(.ac-aba, .ac-pg-aba) { transition: none; }
+}
+
+/* Research: a linha de apoio do consenso respeita o respiro do cartão. */
+:root[data-visual="novo"] .ac-rs-secundario { padding: 0 var(--ac-cartao-p); font-size: 12px; letter-spacing: 0.01em; }
+:root[data-visual="novo"] .ac-rs-secundario + * { margin-inline: var(--ac-cartao-p); }

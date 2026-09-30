@@ -4,7 +4,7 @@ import * as store from '../store.js';
 import * as api from '../api.js';
 import { consolidar, serieDiaria } from '../engine.js';
 import { indicadores } from '../metrics.js';
-import { faisca } from '../charts.js';
+import { faisca, ehNovo, corDaCarteira } from '../charts.js';
 import { abrirModal, fecharModal, confirmar, toast, esc, icone, delegar, estadoVazio, $ } from '../ui.js';
 import { moeda, pct, dataCurta, numero } from '../fmt.js';
 import { listarBenchmarks, GRUPOS, serieLivreRisco } from '../benchmarks.js';
@@ -202,16 +202,20 @@ export default {
     raiz.innerHTML = `<div class="carteiras-grade" id="grade"></div>`;
     const grade = $('#grade', raiz);
 
+    // Novo: a cor da carteira vira a série equivalente (filete, ponto e faísca).
+    const novo = ehNovo();
+
     for (const carteira of carteiras) {
+      const cor = corDaCarteira(carteira.cor);
       const cartao = document.createElement('div');
       cartao.className = 'carteira-cartao';
-      cartao.style.setProperty('--cor', carteira.cor);
+      cartao.style.setProperty('--cor', cor);
       cartao.dataset.id = carteira.id;
       cartao.innerHTML = `
         <span class="faixa-cor"></span>
         <div class="entre" style="align-items:flex-start">
           <div class="empilha" style="gap:2px;min-width:0">
-            <div class="carteira-nome corta">${carteira.privada ? `<span title="Privada: só o seu login vê" style="display:inline-flex;vertical-align:-2px;margin-right:6px;color:var(--txt-3)"><svg width="13" height="13"><use href="#i-cadeado"/></svg></span>` : ''}${esc(carteira.nome)}</div>
+            <div class="carteira-nome corta">${novo ? '<span class="carteira-ponto" aria-hidden="true"></span>' : ''}${carteira.privada ? `<span title="Privada: só o seu login vê" style="display:inline-flex;vertical-align:-2px;margin-right:6px;color:var(--txt-3)"><svg width="13" height="13"><use href="#i-cadeado"/></svg></span>` : ''}${esc(carteira.nome)}</div>
             <div class="carteira-meta">${esc(carteira.descricao || 'carregando...')}</div>
           </div>
           ${store.podeEditar(carteira.id) ? `<button class="btn btn-fantasma btn-icone btn-p" data-editar title="Editar">${icone('editar')}</button>` : '<span class="mudo-2" style="font-size:11px" title="Seu acesso a esta carteira é só de leitura">leitura</span>'}
@@ -246,7 +250,7 @@ export default {
               <span class="num ${retorno >= 0 ? 'alta' : 'baixa'}" style="font-size:15px;font-weight:500">${pct(retorno)}</span>
             </div>
           </div>
-          ${faisca(pontos.map((p) => 1 + p.acumulado), { cor: carteira.cor })}
+          ${faisca(pontos.map((p) => 1 + p.acumulado), novo ? { cor, altura: 40 } : { cor: carteira.cor })}
           <div class="entre" style="font-size:11.5px;padding-top:2px">
             <span class="mudo-2" title="Retorno acima do CDI dividido pela volatilidade. Quanto de prêmio por unidade de risco.">Sharpe</span>
             <span class="num">${sharpe === null ? '–' : numero(sharpe, 2)}${volatilidade === null ? '' : ` <span class="mudo-2">· vol ${pct(volatilidade, 0, false)}</span>`}</span>

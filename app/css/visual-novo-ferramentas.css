@@ -1,0 +1,898 @@
+/* Visual novo · ferramentas. Tudo escopado em :root[data-visual="novo"]. */
+/* ==========================================================================
+   Telas de ferramenta no visual novo: Proventos, Operações, Transações,
+   Notícias, Assessoria (gerador), painel de Trade Ideas, Acessos, Ajustes, e
+   os modais, formulários e toasts do app.
+
+   Só roupa. Nenhuma regra daqui existe sem o atributo data-visual="novo" no
+   <html>, então o Clássico fica como era. Documento de cliente (.rel,
+   .rel-impressao, o documento de trade idea e a página do cliente .sp-cliente)
+   não é tocado: toda regra de tela está presa a um marcador que só existe no
+   painel.
+
+   As telas não têm classe própria no contêiner (#tela é o mesmo para todas),
+   então cada bloco se prende a algo que só aquela tela desenha:
+     Proventos     .tela:has(#g-proventos)
+     Operações     .principal:has(#topo-acoes [data-whatsapp])
+     Transações    .tela:has(#lista-tx)
+     Notícias      .news-page
+     Assessoria    .stock-picking
+     Trade Ideas   .tela:has(.ti-placar) / .tp-apresentacao / .ti-editor
+     Acessos       .tela:has(tr[data-email])
+     Ajustes       .tela:has([data-visual-seletor])
+
+   Referência: preview aprovado (dev-rebrand.html), 20-componentes.css.
+   ========================================================================== */
+
+
+/* ============================================================ formulários */
+
+/* Campo: 36px, texto de leitura, filete por sombra interna (não borda). */
+:root[data-visual="novo"] .entrada:not(:is(.rel, .rel-impressao) *) {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  box-shadow: inset 0 0 0 1px var(--linha-forte);
+  background-color: var(--superficie-2);
+  color: var(--txt);
+  font-size: 14px;
+  letter-spacing: 0;
+  transition: box-shadow var(--transicao), background-color var(--transicao);
+}
+:root[data-visual="novo"] textarea.entrada:not(:is(.rel, .rel-impressao) *) {
+  height: auto;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+:root[data-visual="novo"] .entrada:not(:is(.rel, .rel-impressao) *):hover:not(:disabled):not(:focus) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--txt-3) 60%, transparent);
+}
+:root[data-visual="novo"] .entrada:not(:is(.rel, .rel-impressao) *):focus {
+  border-color: transparent;
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 1px var(--foco);
+}
+:root[data-visual="novo"] .entrada:not(:is(.rel, .rel-impressao) *)::placeholder { color: var(--txt-3); opacity: 1; }
+:root[data-visual="novo"] .entrada:not(:is(.rel, .rel-impressao) *):disabled { opacity: 0.55; cursor: not-allowed; }
+:root[data-visual="novo"] .entrada.num:not(:is(.rel, .rel-impressao) *) { font-family: var(--fonte); font-variant-numeric: tabular-nums lining-nums; }
+
+/* Seleção: chevron fino no tom do texto secundário, nos dois temas. */
+:root[data-visual="novo"] select.entrada:not(:is(.rel, .rel-impressao) *) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 34px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5l5 5 5-5' fill='none' stroke='%23a6aac4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+}
+:root[data-visual="novo"][data-tema='claro'] select.entrada:not(:is(.rel, .rel-impressao) *) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5l5 5 5-5' fill='none' stroke='%2351557a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Busca com lupa: ícone no tom terciário, campo abre espaço para ele. */
+:root[data-visual="novo"] .busca > svg { color: var(--txt-3); }
+:root[data-visual="novo"] .busca .entrada { padding-left: 34px; }
+
+:root[data-visual="novo"] .campo { gap: 6px; }
+:root[data-visual="novo"] .campo > label { font-size: 13px; line-height: 1.4; }
+:root[data-visual="novo"] .campo .ajuda,
+:root[data-visual="novo"] .modal .ajuda {
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: var(--txt-3);
+}
+
+/* Interruptor 36 x 22 com botão de 18: o do preview. */
+:root[data-visual="novo"] .interruptor { gap: 10px; font-size: 13px; font-weight: 500; letter-spacing: 0.004em; color: var(--txt); }
+:root[data-visual="novo"] .interruptor .trilho {
+  width: 36px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--superficie-3);
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+:root[data-visual="novo"] .interruptor .trilho::after {
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 0 0 0.5px var(--linha-forte);
+}
+:root[data-visual="novo"] .interruptor input:checked + .trilho { background: var(--primario); box-shadow: none; }
+:root[data-visual="novo"] .interruptor input:checked + .trilho::after { transform: translateX(14px); background: var(--sobre-primario); }
+:root[data-visual="novo"] .interruptor input:focus-visible + .trilho { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+/* Caixa de seleção e rádio nativos na cor do botão primário. */
+:root[data-visual="novo"] :is(.modal, .tela) input:is([type='checkbox'], [type='radio']):not(:is(.rel, .rel-impressao) *) { accent-color: var(--primario); }
+
+/* Pílula de escolha (benchmarks, carteiras compartilhadas). */
+:root[data-visual="novo"] .pilula { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; }
+:root[data-visual="novo"] .pilula .marca-cor { border-radius: 50%; }
+:root[data-visual="novo"] .pilula.ativa {
+  border-color: transparent;
+  background: var(--vivo-fraco);
+  color: var(--txt);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor, var(--vivo)) 70%, transparent);
+}
+
+/* Aviso em linha (.filete): recado de fundo suave, sem barra grossa. */
+:root[data-visual="novo"] .filete:not(:is(.rel, .rel-impressao) *) {
+  border: 0;
+  border-radius: var(--r-p);
+  background: color-mix(in srgb, var(--aviso) 10%, var(--superficie));
+  color: var(--txt);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 10px 12px;
+}
+:root[data-visual="novo"] .filete.info:not(:is(.rel, .rel-impressao) *) { background: var(--superficie-2); color: var(--txt-2); }
+:root[data-visual="novo"] .filete.info:not(:is(.rel, .rel-impressao) *) svg { color: var(--txt-2); width: 14px; height: 14px; margin-top: 2px; }
+
+/* Estado vazio. */
+:root[data-visual="novo"] .vazio:not(:is(.rel, .rel-impressao) *) h3 { font-family: var(--fonte-display); font-size: 17px; font-weight: 600; color: var(--txt); letter-spacing: -0.008em; }
+:root[data-visual="novo"] .vazio:not(:is(.rel, .rel-impressao) *) p { font-size: 13px; color: var(--txt-2); }
+:root[data-visual="novo"] .vazio:not(:is(.rel, .rel-impressao) *) svg { opacity: 0.5; color: var(--txt-3); }
+
+
+/* ================================================================== modal */
+
+/*
+ * Folha central do preview: 560 / 880, cantos de 20, cabeça de 56. O
+ * movimento (mola, véu) e a folha de baixo do celular são do visual-novo.css
+ * e do app/js/movimento.js; aqui ficam só medidas e respiro.
+ */
+:root[data-visual="novo"] .modal-fundo:not(.modal-folha) { align-items: center; padding: 24px 20px; }
+:root[data-visual="novo"] .modal-fundo:not(.modal-folha) .modal { max-width: 560px; max-height: 86vh; display: flex; flex-direction: column; }
+:root[data-visual="novo"] .modal-fundo:not(.modal-folha) .modal.largo { max-width: 880px; }
+:root[data-visual="novo"] .modal-cabeca {
+  flex: none;
+  min-height: 56px;
+  padding: 0 12px 0 24px;
+  border-bottom: 0;
+}
+:root[data-visual="novo"] .modal-cabeca h2 {
+  font-family: var(--fonte-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-transform: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-visual="novo"] .modal-cabeca [data-fechar] { width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+:root[data-visual="novo"] .modal-corpo { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 24px 24px; gap: 18px; }
+:root[data-visual="novo"] .modal-pe { flex: none; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--linha-suave); background: transparent; }
+:root[data-visual="novo"] .modal-pe .cresce { margin-right: auto; }
+:root[data-visual="novo"] .modal .tabela-envolve { border-radius: var(--r-p); }
+
+/* Celular (folha de baixo): respiro de 16. */
+@media (max-width: 600px) {
+  :root[data-visual="novo"] .modal-cabeca { padding: 0 8px 0 16px; }
+  :root[data-visual="novo"] .modal-corpo { padding: 4px 16px 16px; }
+  :root[data-visual="novo"] .modal-pe { padding: 12px 16px; flex-wrap: wrap; }
+}
+
+
+/* ================================================================= toasts */
+
+/* O ícone do tipo já vem no toast: ele leva a cor, e o ponto do Novo sai. */
+:root[data-visual="novo"] .toasts { right: 16px; bottom: 16px; gap: 8px; }
+:root[data-visual="novo"] .toast {
+  min-width: 280px;
+  max-width: 380px;
+  gap: 10px;
+  padding: 12px 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.004em;
+  color: var(--txt);
+}
+:root[data-visual="novo"] .toast:has(> svg)::before { display: none; }
+:root[data-visual="novo"] .toast > svg { width: 18px !important; height: 18px !important; margin-top: 0 !important; color: var(--txt-2); }
+:root[data-visual="novo"] .toast.ok > svg { color: var(--alta); }
+:root[data-visual="novo"] .toast.erro > svg { color: var(--baixa); }
+:root[data-visual="novo"] .toast.alerta > svg { color: var(--aviso); }
+:root[data-visual="novo"] .toast.info > svg { color: var(--vivo-txt); }
+@media (max-width: 600px) {
+  :root[data-visual="novo"] .toasts { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: none; }
+  :root[data-visual="novo"] .toast { min-width: 0; max-width: none; }
+}
+
+
+/* ==================================================== telas de ferramenta */
+
+/*
+ * Respiro de cartão do preview nas telas desta frente: cabeça com título de
+ * 17 e 24px de lado; tabela com 24px na primeira e na última coluna.
+ */
+:root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email]), .tela:has([data-visual-seletor])) .tela-conteudo .cartao-cabeca {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 20px 24px 8px;
+}
+:root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email]), .tela:has([data-visual-seletor])) .tela-conteudo .cartao-cabeca h3 {
+  font-family: var(--fonte-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.008em;
+}
+:root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email]), .tela:has([data-visual-seletor])) .tela-conteudo .cartao-cabeca .rotulo {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email]), .tela:has([data-visual-seletor])) .tela-conteudo .cartao-corpo:not(.sem-respiro) { padding: 16px 24px 24px; }
+@media (min-width: 601px) { :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email])) .tela-conteudo .tabela :is(th, td):first-child { padding-left: 24px; } }
+@media (min-width: 601px) { :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email])) .tela-conteudo .tabela :is(th, td):last-child { padding-right: 24px; } }
+@media (min-width: 601px) { :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email])) .tela-conteudo .tabela thead th { padding-top: 14px; padding-bottom: 10px; } }
+@media (min-width: 601px) { :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email])) .tela-conteudo .tabela tbody td { padding-top: 13px; padding-bottom: 13px; } }
+
+/* KPI da faixa com os tamanhos do preview. */
+:root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela) .tela-conteudo .faixa-kpi .kpi { padding: 18px 22px; gap: 4px; }
+:root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela) .tela-conteudo .kpi-rotulo { font-size: 13px; }
+:root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela) .tela-conteudo .kpi-valor { font-size: 24px; line-height: 1.2; }
+:root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela) .tela-conteudo .kpi-nota { font-size: 12px; color: var(--txt-3); }
+
+
+/* ============================================================== proventos */
+
+/* No preview o total é tinta de texto; o ouro fica para o valor na tabela. */
+:root[data-visual="novo"] .tela:has(#g-proventos) .kpi-valor.ouro { color: var(--txt); }
+
+/*
+ * Natureza do provento. A tag vem com a cor em `style` (hex + alfa, "#e3b34122")
+ * e a regra de séries do visual-novo.css casa o prefixo e pinta o fundo de
+ * cheio, apagando o texto. Aqui ela vira a tag de provento do preview.
+ */
+:root[data-visual="novo"] .tela:has(#g-proventos) .tag[style],
+:root[data-visual="novo"] .modal .tag[style*="#e3b341" i],
+:root[data-visual="novo"] .modal .tag[style*="#4ea8f5" i],
+:root[data-visual="novo"] .modal .tag[style*="#35d6a4" i],
+:root[data-visual="novo"] .modal .tag[style*="#c86bf5" i] {
+  background: var(--ouro-fraco) !important;
+  color: var(--ouro) !important;
+}
+
+/* Barras: dividendo em ouro, JCP em ouro fechado (o par do preview). */
+:root[data-visual="novo"] #g-proventos :is(rect, path)[fill="#e3b341" i] { fill: var(--ouro); }
+:root[data-visual="novo"] #g-proventos :is(rect, path)[fill="#4ea8f5" i] { fill: color-mix(in srgb, var(--ouro) 62%, var(--superficie)); }
+:root[data-visual="novo"] .cartao:has(#g-proventos) .legenda-marca[style*="#e3b341" i] { background: var(--ouro) !important; }
+:root[data-visual="novo"] .cartao:has(#g-proventos) .legenda-marca[style*="#4ea8f5" i] { background: color-mix(in srgb, var(--ouro) 62%, var(--superficie)) !important; }
+:root[data-visual="novo"] .cartao:has(#g-proventos) .legenda-marca { width: 12px; height: 3px; border-radius: 2px; }
+
+/* Por ativo: nome e créditos em duas linhas; valor em ouro. */
+:root[data-visual="novo"] .tela:has(#g-proventos) .papel { display: flex; flex-direction: column; gap: 1px; }
+:root[data-visual="novo"] .tela:has(#g-proventos) .cartao-cabeca select.entrada { height: 32px; font-size: 13px; }
+@media (min-width: 601px) { :root[data-visual="novo"] #lista-proventos .tabela :is(th, td):is(:nth-child(1), :nth-child(2), :nth-child(3)) { text-align: left; } }
+@media (min-width: 601px) { :root[data-visual="novo"] .tela:has(#g-proventos) .grade > .cartao:first-child .tabela :is(th, td):not(:first-child):not(:last-child) { padding-left: 10px; padding-right: 10px; } }
+@media (min-width: 601px) { :root[data-visual="novo"] .tela:has(#g-proventos) .grade > .cartao:first-child .tabela :is(th, td):last-child { padding-left: 10px; padding-right: 20px; } }
+
+
+/* ============================================================== operações */
+
+/* Papel em duas linhas: ticker e, embaixo, o nome da empresa. */
+:root[data-visual="novo"] .principal:has(#topo-acoes [data-whatsapp]) .tela .tabela td.txt > b { display: block; font-weight: 600; }
+:root[data-visual="novo"] .principal:has(#topo-acoes [data-whatsapp]) .tela .tabela td.txt > b + .mudo-2 {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: var(--txt-2);
+}
+@media (min-width: 601px) { :root[data-visual="novo"] .principal:has(#topo-acoes [data-whatsapp]) .tela .tabela tbody td { padding-top: 10px; padding-bottom: 10px; } }
+:root[data-visual="novo"] .principal:has(#topo-acoes [data-whatsapp]) .tela .cartao-cabeca > .rotulo { margin-left: auto; align-self: center; }
+
+
+/* ============================================================= transações */
+
+:root[data-visual="novo"] .tela:has(#lista-tx) .cartao-cabeca { align-items: center; padding-bottom: 12px; }
+:root[data-visual="novo"] .tela:has(#lista-tx) #f-busca { width: 320px !important; max-width: 100%; }
+:root[data-visual="novo"] .tela:has(#lista-tx) :is(#f-tipo, #f-ticker) { min-width: 180px; }
+:root[data-visual="novo"] .tela:has(#lista-tx) #f-contagem { margin-left: auto; align-self: center; font-size: 12px; }
+
+/* Data, tipo, ativo e observação são texto: à esquerda, como no preview. */
+@media (min-width: 601px) { :root[data-visual="novo"] #lista-tx .tabela :is(th, td):is(:nth-child(1), :nth-child(2), :nth-child(3), :nth-child(8)) { text-align: left; } }
+@media (min-width: 601px) { :root[data-visual="novo"] #lista-tx .tabela tbody td { padding-top: 8px; padding-bottom: 8px; height: 48px; } }
+:root[data-visual="novo"] #lista-tx .tabela td:nth-child(8) { color: var(--txt-2); }
+:root[data-visual="novo"] #lista-tx .tabela td:last-child .btn { color: var(--txt-3); }
+:root[data-visual="novo"] #lista-tx .tabela td:last-child .btn:hover { color: var(--baixa); }
+
+
+/* =============================================================== notícias */
+
+:root[data-visual="novo"] .news-page { max-width: 720px; gap: 24px; }
+:root[data-visual="novo"] .news-intro { padding: 8px 0 0; align-items: flex-end; }
+:root[data-visual="novo"] .news-intro h2 { font-family: var(--fonte-display); font-size: 20px; font-weight: 600; letter-spacing: -0.012em; }
+:root[data-visual="novo"] .news-intro p { margin-top: 4px; font-size: 15px; line-height: 1.45; color: var(--txt-2); }
+:root[data-visual="novo"] .news-status { font-size: 12px; color: var(--txt-2); }
+
+:root[data-visual="novo"] :is(.news-controls, .news-edition) { padding: 20px 24px 24px; }
+:root[data-visual="novo"] .news-fields { gap: 16px; }
+:root[data-visual="novo"] .news-fields > label { gap: 6px; font-size: 13px; font-weight: 500; color: var(--txt-2); }
+:root[data-visual="novo"] .news-fields > .btn { min-height: 36px; height: 36px; }
+:root[data-visual="novo"] .news-universe { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linha-suave); font-size: 13px; color: var(--txt-2); }
+:root[data-visual="novo"] :is(.news-universe, .news-editor) > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; }
+:root[data-visual="novo"] :is(.news-universe, .news-editor) > summary::-webkit-details-marker { display: none; }
+:root[data-visual="novo"] :is(.news-universe, .news-editor) > summary::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7.5 5l5 5-5 5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7.5 5l5 5-5 5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+  transition: transform 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+:root[data-visual="novo"] :is(.news-universe, .news-editor)[open] > summary::before { transform: rotate(90deg); }
+:root[data-visual="novo"] :is(.news-universe, .news-editor) > summary:hover { color: var(--txt); }
+:root[data-visual="novo"] .news-tickers span { padding: 4px 8px; border: 0; border-radius: 6px; background: var(--superficie-3); color: var(--txt-2); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+
+:root[data-visual="novo"] .news-edition-head { align-items: flex-start; padding-bottom: 8px; border-bottom: 0; }
+:root[data-visual="novo"] .news-edition h2 { font-family: var(--fonte-display); font-size: 17px; font-weight: 600; letter-spacing: -0.008em; }
+:root[data-visual="novo"] .news-edition-head p { margin-top: 2px; font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .news-date { flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; font-weight: 500; }
+:root[data-visual="novo"] .news-date select { min-width: 152px; }
+
+:root[data-visual="novo"] .news-headlines li { padding: 16px 0; border-bottom: 1px solid var(--linha-suave); }
+:root[data-visual="novo"] .news-headlines li:last-child { border-bottom: 0; }
+:root[data-visual="novo"] .news-item-top { gap: 8px; margin-bottom: 4px; }
+:root[data-visual="novo"] .news-item-top > span { font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: var(--txt-2); }
+:root[data-visual="novo"] .news-item-top small { font-size: 12px; color: var(--txt-3); }
+:root[data-visual="novo"] .news-headlines h3 { font-family: var(--fonte); font-size: 15px; font-weight: 500; line-height: 1.45; letter-spacing: -0.004em; margin: 0 0 6px; color: var(--txt); }
+:root[data-visual="novo"] .news-headlines a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--txt-3);
+  transition: color var(--transicao), background var(--transicao);
+}
+:root[data-visual="novo"] .news-headlines a:hover { color: var(--txt); background: var(--superficie-2); }
+:root[data-visual="novo"] .news-edition-actions { margin-top: 16px; gap: 8px; }
+:root[data-visual="novo"] .news-editor { margin-top: 16px; font-size: 13px; }
+:root[data-visual="novo"] .news-editor-foot span { font-size: 12px; }
+:root[data-visual="novo"] .news-empty h3 { font-family: var(--fonte-display); font-size: 17px; font-weight: 600; color: var(--txt); }
+:root[data-visual="novo"] .news-empty p { color: var(--txt-2); }
+
+/* Recados: fundo suave, sem borda; o erro ganha tinta de baixa só no texto. */
+:root[data-visual="novo"] :is(.news-setup, .news-note, .news-error) {
+  border: 0;
+  border-radius: var(--r-p);
+  background: var(--superficie-2);
+  font-size: 13px;
+  color: var(--txt);
+  padding: 10px 12px;
+}
+:root[data-visual="novo"] .news-error { background: var(--baixa-fraca); color: var(--baixa); }
+
+
+/* ========================================================= trade ideas */
+
+/* Placar do painel: a faixa de KPI do preview dentro de um cartão. */
+:root[data-visual="novo"] .ti-placar {
+  gap: 0;
+  border: 1px solid var(--linha);
+  border-radius: var(--r);
+  background: var(--superficie);
+  box-shadow: var(--sombra-min), var(--luz-cartao);
+}
+:root[data-visual="novo"] .ti-placar > div { position: relative; padding: 18px 22px; background: transparent; }
+:root[data-visual="novo"] .ti-placar > div + div::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 1px;
+  background: var(--linha);
+}
+:root[data-visual="novo"] .ti-placar span { font-size: 13px; font-weight: 500; letter-spacing: 0.004em; color: var(--txt-2); }
+:root[data-visual="novo"] .ti-placar b {
+  margin-top: 4px;
+  font-family: var(--fonte-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .ti-placar i { margin-top: 4px; font-size: 12px; letter-spacing: 0.01em; color: var(--txt-3); }
+
+:root[data-visual="novo"] .tela-conteudo:has(> .ti-placar) { gap: 24px; }
+:root[data-visual="novo"] .tela-conteudo > .ti-placar { margin-bottom: 0; }
+:root[data-visual="novo"] .ti-graficos { gap: 24px; }
+
+/* Desfechos: rosca centrada e a legenda em lista embaixo. */
+:root[data-visual="novo"] .cartao:has(> .cartao-corpo > #g-ti-rosca) > .cartao-corpo { display: grid; gap: 16px; padding: 12px 24px 20px; }
+:root[data-visual="novo"] #g-ti-rosca { justify-self: center; }
+:root[data-visual="novo"] :is(#legenda-ti-rosca, #legenda-tp-rosca) { display: grid; gap: 0; }
+:root[data-visual="novo"] :is(#legenda-ti-rosca, #legenda-tp-rosca) > * {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--linha-suave);
+}
+:root[data-visual="novo"] :is(#legenda-ti-rosca, #legenda-tp-rosca) > *:last-child { border-bottom: 0; }
+
+/* Ganho em verde de alta (o par de perda já vem em baixa). */
+:root[data-visual="novo"] #g-ti-barras :is(rect, path)[fill="#35d6a4" i] { fill: var(--alta); }
+:root[data-visual="novo"] #g-ti-barras :is(rect, path)[fill="#ff6b7a" i] { fill: var(--baixa); }
+:root[data-visual="novo"] :is(#g-ti-rosca, #g-tp-rosca) path:is([fill="#35d6a4" i], [style*="rgb(53, 214, 164)"]) { fill: var(--alta) !important; }
+:root[data-visual="novo"] :is(#g-ti-rosca, #g-tp-rosca) path:is([fill="#ff6b7a" i], [style*="rgb(255, 107, 122)"]) { fill: var(--baixa) !important; }
+:root[data-visual="novo"] :is(#legenda-ti-rosca, #legenda-tp-rosca) [style*="#ff6b7a" i] { background: var(--baixa) !important; }
+:root[data-visual="novo"] :is(#legenda-ti-rosca, #legenda-tp-rosca) b { font-family: var(--fonte) !important; font-weight: 600; }
+:root[data-visual="novo"] :is(#legenda-ti-rosca, #legenda-tp-rosca) b + span { font-family: var(--fonte) !important; font-size: 12px; }
+:root[data-visual="novo"] :is(#legenda-ti-rosca, #legenda-tp-rosca) [style*="#35d6a4" i] { background: var(--alta) !important; }
+
+/* Desfecho da operação: tags do preview. */
+:root[data-visual="novo"] .ti-desfecho { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+:root[data-visual="novo"] .ti-desfecho.alvo1 { background: var(--vivo-fraco); color: var(--vivo-txt); }
+
+/* Editor de operação. */
+:root[data-visual="novo"] .ti-perna-form { border-radius: var(--r); background: var(--superficie-2); border-color: var(--linha); padding: 16px 20px; }
+
+/* Apresentação ao cliente, na tela (o PDF é documento e fica de fora). */
+:root[data-visual="novo"] .tp-apresentacao { gap: 20px; }
+:root[data-visual="novo"] .tp-eyebrow { font-size: 13px; font-weight: 500; color: var(--txt-2); letter-spacing: 0.004em; }
+:root[data-visual="novo"] .tp-cabeca h2 { font-family: var(--fonte-display); font-size: 28px; font-weight: 600; letter-spacing: -0.02em; text-transform: none; }
+:root[data-visual="novo"] .tp-kpis { gap: 0; border-radius: var(--r); background: var(--superficie); box-shadow: var(--sombra-min), var(--luz-cartao); }
+:root[data-visual="novo"] .tp-kpis > div { position: relative; background: transparent; padding: 18px 22px; }
+:root[data-visual="novo"] .tp-kpis > div + div::before { content: ''; position: absolute; left: 0; top: 20%; bottom: 20%; width: 1px; background: var(--linha); }
+:root[data-visual="novo"] .tp-kpis span { font-size: 13px; font-weight: 500; color: var(--txt-2); }
+:root[data-visual="novo"] .tp-kpis b { font-family: var(--fonte-display); font-size: 28px; letter-spacing: -0.02em; margin-top: 6px; }
+:root[data-visual="novo"] .tp-kpis i { font-size: 12px; }
+:root[data-visual="novo"] :is(.tp-num, .tp-pos, .tp-acumulado > b) { font-family: var(--fonte); font-variant-numeric: tabular-nums lining-nums; }
+:root[data-visual="novo"] .tp-acumulado > b { font-family: var(--fonte-display); }
+:root[data-visual="novo"] .tp-valor { border-radius: 3px; }
+:root[data-visual="novo"] .tp-leitura { font-size: 15px; line-height: 1.6; }
+
+
+/* ================================================================ acessos */
+
+/* Coluna de leitura de 720, como no preview. */
+:root[data-visual="novo"] .tela-conteudo:has(tr[data-email]) { max-width: 720px; }
+:root[data-visual="novo"] .tela-conteudo:has(tr[data-email]) > .grade { gap: 24px; }
+:root[data-visual="novo"] .tela:has(tr[data-email]) .cartao-cabeca .btn-p { height: 30px; }
+:root[data-visual="novo"] .tela:has(tr[data-email]) .cartao-cabeca + .cartao-corpo { font-size: 15px; padding-top: 12px; }
+:root[data-visual="novo"] .tela:has(tr[data-email]) .tabela { font-size: 13px; }
+@media (min-width: 601px) { :root[data-visual="novo"] .tela:has(tr[data-email]) .tabela thead th { padding-top: 16px; } }
+@media (min-width: 601px) { :root[data-visual="novo"] .tela:has(tr[data-email]) .tabela tbody td { padding-top: 11px; padding-bottom: 11px; white-space: normal; } }
+:root[data-visual="novo"] .tela:has(tr[data-email]) .tabela td:nth-child(2) { color: var(--txt); }
+:root[data-visual="novo"] .tela:has(tr[data-email]) .tabela td:nth-child(3) { color: var(--txt-2); }
+:root[data-visual="novo"] .tela:has(tr[data-email]) .tabela tbody tr:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+:root[data-visual="novo"] .tela:has(tr[data-email]) .cartao > .cartao-corpo.mudo-2 { padding: 12px 24px 16px; border-top: 1px solid var(--linha-suave); line-height: 1.5; }
+
+
+/* ================================================================ ajustes */
+
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) { --ajustes-largura: 720px; }
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) > * { max-width: var(--ajustes-largura); margin-inline: auto; }
+:root[data-visual="novo"] .tela-conteudo:has([data-visual-seletor]) { gap: 24px; }
+
+/* Fontes de dados: três ladrilhos lado a lado. */
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .entre:has(> .empilha > .estado-fonte),
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .entre:has(> .empilha .ponto) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .entre:has(> .empilha .ponto) > .empilha {
+  min-width: 0 !important;
+  padding: 14px 16px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r-p);
+  background: var(--superficie-2);
+}
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .entre:has(> .empilha .ponto) > .empilha > .rotulo { font-size: 13px; font-weight: 600; color: var(--txt); }
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .entre:has(> .empilha .ponto) > .empilha > .mudo-2 { font-size: 12px !important; line-height: 1.45; color: var(--txt-2); }
+
+/* Linha de preferência: rótulo à esquerda, controle à direita. */
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .mudo-2[style*="11.5px"] { font-size: 12px !important; color: var(--txt-2); }
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .chave-valor > div { font-size: 13px; }
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .chave-valor > div > span:last-child { font-family: var(--fonte); }
+:root[data-visual="novo"] .tela:has([data-visual-seletor]) .grade.g-3 { border-top-color: var(--linha-suave) !important; padding-top: 16px !important; }
+
+
+/* ============================================================= assessoria */
+
+/*
+ * O gerador herda os tokens do painel pelo native.css (.stock-picking mapeia
+ * --bg, --text, --accent...). No Novo o acento dele é o índigo do prisma, os
+ * cantos seguem a escala do preview e os controles viram os do app. A página
+ * do cliente (.sp-cliente) e os documentos gerados (PDF, PPTX) ficam de fora.
+ */
+:root[data-visual="novo"] .stock-picking {
+  --accent: var(--vivo);
+  --accent-2: var(--vivo);
+  --accent-grad: var(--primario);
+  --bg-2: var(--superficie-2);
+  --bg-3: var(--superficie-2);
+  --good: var(--alta);
+  --warn: var(--aviso);
+  --bad: var(--baixa);
+  --radius: var(--r);
+  --radius-sm: var(--r-p);
+  font-family: var(--fonte);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Títulos: frase, sem caixa alta, na fonte de exibição. */
+:root[data-visual="novo"] .stock-picking :is(h1, h2) { font-family: var(--fonte-display); font-weight: 600; text-transform: none; letter-spacing: -0.012em; color: var(--txt); }
+:root[data-visual="novo"] .stock-picking h2 { font-size: 17px; }
+:root[data-visual="novo"] .stock-picking .sp-build-heading h2 { font-size: 17px; }
+:root[data-visual="novo"] .stock-picking h3 { font-family: var(--fonte); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0.004em; color: var(--txt); }
+:root[data-visual="novo"] .stock-picking .card__hint { margin-top: 2px; font-size: 12px; line-height: 1.45; letter-spacing: 0.01em; color: var(--txt-2); }
+
+/* Abas: o segmentado de pílula do preview. */
+:root[data-visual="novo"] .stock-picking > .tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 20px;
+  border-bottom: 0;
+  background: var(--fundo);
+}
+:root[data-visual="novo"] .stock-picking > .tabs > .tab:first-child { margin-left: 0; }
+:root[data-visual="novo"] .stock-picking > .tabs > .tab {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--txt-2);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  transition: background var(--transicao), color var(--transicao);
+}
+:root[data-visual="novo"] .stock-picking > .tabs > .tab:hover { color: var(--txt); background: color-mix(in srgb, var(--superficie-3) 60%, transparent); }
+:root[data-visual="novo"] .stock-picking > .tabs > .tab.is-active {
+  background: var(--seg-ativo);
+  color: var(--seg-ativo-txt);
+  font-weight: 600;
+  box-shadow: var(--sombra-0), 0 0 0 0.5px var(--linha);
+}
+:root[data-visual="novo"] .stock-picking .tab.is-active::after { display: none; }
+
+/* Menus suspensos (Configurações, Arquivos, Outros documentos). */
+:root[data-visual="novo"] .stock-picking .sp-utility-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-p);
+  box-shadow: inset 0 0 0 1px var(--linha-forte);
+  background: var(--superficie);
+  color: var(--txt);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--transicao);
+}
+:root[data-visual="novo"] .stock-picking .sp-utility-menu > summary:hover { background: var(--superficie-2); }
+:root[data-visual="novo"] .stock-picking .sp-utility-menu > summary::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  background: currentColor;
+  opacity: 0.7;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5l5 5 5-5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5l5 5 5-5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+:root[data-visual="novo"] .stock-picking .sp-utility-menu > summary::-webkit-details-marker { display: none; }
+:root[data-visual="novo"] .stock-picking .sp-menu-content {
+  padding: 6px;
+  gap: 2px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--vidro-3);
+  -webkit-backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  box-shadow: var(--luz-3), var(--sombra);
+}
+:root[data-visual="novo"] .stock-picking .sp-menu-content :is(.btn, .tab) {
+  justify-content: flex-start;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--txt);
+  font-size: 13px;
+  font-weight: 500;
+}
+:root[data-visual="novo"] .stock-picking .sp-menu-content :is(.btn, .tab):hover { background: color-mix(in srgb, var(--superficie-3) 70%, transparent); }
+:root[data-visual="novo"] .stock-picking .sp-menu-content h3 { padding: 6px 10px 2px; font-size: 12px; font-weight: 500; color: var(--txt-2); }
+
+/* Estado da nuvem: pílula pequena e discreta. */
+:root[data-visual="novo"] .stock-picking .cloud-status {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--superficie-3);
+  color: var(--txt-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+}
+:root[data-visual="novo"] .stock-picking .cloud-status.is-cloud { background: var(--alta-fraca); color: var(--alta); }
+:root[data-visual="novo"] .stock-picking .cloud-status.is-syncing { background: var(--vivo-fraco); color: var(--vivo-txt); }
+:root[data-visual="novo"] .stock-picking .cloud-status.is-error { background: var(--baixa-fraca); color: var(--baixa); }
+
+/* Recado de sincronização: fundo suave de baixa, cantos do app. */
+:root[data-visual="novo"] .stock-picking .sp-sync-error {
+  border: 0;
+  border-radius: var(--r-p);
+  background: var(--baixa-fraca);
+  color: var(--txt);
+  padding: 12px 14px;
+  font-size: 13px;
+}
+:root[data-visual="novo"] .stock-picking .sp-sync-error .btn { margin-right: 6px; }
+
+/* Cartões. */
+:root[data-visual="novo"] .stock-picking .card {
+  padding: 20px 24px 24px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r);
+  background: var(--superficie);
+  box-shadow: var(--sombra-min), var(--luz-cartao);
+}
+:root[data-visual="novo"] .stock-picking .card__head { margin-bottom: 16px; }
+:root[data-visual="novo"] .stock-picking .sp-build-header { padding: 20px 24px; margin-bottom: 20px; border: 1px solid var(--linha); border-radius: var(--r); background: var(--superficie); }
+:root[data-visual="novo"] .stock-picking .sp-build-heading { margin-bottom: 0; }
+:root[data-visual="novo"] .stock-picking .sp-build-actions { margin-top: 16px; gap: 8px; }
+:root[data-visual="novo"] .stock-picking .sp-build-actions .btn { min-height: 36px; height: 36px; }
+:root[data-visual="novo"] .stock-picking .sp-build-header .side-note { font-size: 12px; color: var(--txt-2); text-align: left; }
+:root[data-visual="novo"] .stock-picking .side-note:empty { display: none; }
+
+/* Botões: os do app, e o primário do gerador vira o primário do Novo. */
+:root[data-visual="novo"] .stock-picking .btn { height: auto; min-height: 36px; padding: 0 14px; font-size: 13px; font-weight: 500; letter-spacing: 0.004em; }
+:root[data-visual="novo"] .stock-picking .btn--sm { min-height: 30px; padding: 0 10px; font-size: 13px; }
+:root[data-visual="novo"] .stock-picking .btn--ghost { background: transparent; box-shadow: none; color: var(--txt-2); }
+:root[data-visual="novo"] .stock-picking .btn--ghost:hover { background: var(--superficie-3); color: var(--txt); }
+:root[data-visual="novo"] .stock-picking .btn--accent {
+  background: var(--primario);
+  box-shadow: none;
+  color: var(--sobre-primario);
+}
+:root[data-visual="novo"] .stock-picking .btn--accent:hover { background: var(--primario-hover); filter: none; }
+:root[data-visual="novo"] .stock-picking .btn--accent:disabled { opacity: 0.45; }
+:root[data-visual="novo"] .stock-picking .btn--danger { background: var(--baixa-fraca); color: var(--baixa); box-shadow: none; }
+
+/* Campos: rótulo em frase, campo de 36 igual ao do app. */
+:root[data-visual="novo"] .stock-picking .field { gap: 6px; }
+:root[data-visual="novo"] .stock-picking .field__label {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  text-transform: none;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .stock-picking .grid-3 { gap: 16px; }
+:root[data-visual="novo"] .stock-picking :is(input:not([type]), input[type=text], input[type=number], input[type=date], input[type=search], select) {
+  height: 36px;
+  padding-block: 0;
+  border-color: transparent;
+  border-radius: var(--r-p);
+  box-shadow: inset 0 0 0 1px var(--linha-forte);
+  background-color: var(--superficie-2);
+  font-size: 14px;
+}
+:root[data-visual="novo"] .stock-picking textarea {
+  border-color: transparent;
+  border-radius: var(--r-p);
+  box-shadow: inset 0 0 0 1px var(--linha-forte);
+  background-color: var(--superficie-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+:root[data-visual="novo"] .stock-picking :is(input, select, textarea):focus {
+  border-color: transparent;
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 1px var(--foco);
+}
+:root[data-visual="novo"] .stock-picking input::placeholder { color: var(--txt-3); }
+:root[data-visual="novo"] .stock-picking select {
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5l5 5 5-5' fill='none' stroke='%23a6aac4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 16px;
+  background-position: right 10px center;
+}
+:root[data-visual="novo"][data-tema='claro'] .stock-picking select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5l5 5 5-5' fill='none' stroke='%2351557a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:root[data-visual="novo"] .stock-picking input[type=checkbox] { accent-color: var(--primario); }
+
+/* Etapas da proposta: quatro passos com número em círculo, sem régua. */
+:root[data-visual="novo"] .stock-picking .ad-steps {
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 8px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r);
+  background: var(--superficie);
+}
+:root[data-visual="novo"] .stock-picking .ad-step {
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--r-p);
+  color: var(--txt-2);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: background var(--transicao), color var(--transicao);
+}
+:root[data-visual="novo"] .stock-picking .ad-step:hover { background: var(--superficie-2); color: var(--txt); }
+:root[data-visual="novo"] .stock-picking .ad-step span {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--superficie-3);
+  color: var(--txt-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+:root[data-visual="novo"] .stock-picking .ad-step.is-active { background: var(--superficie-3); color: var(--txt); font-weight: 600; }
+:root[data-visual="novo"] .stock-picking .ad-step.is-active span { background: var(--primario); color: var(--sobre-primario); }
+
+/* Blocos que abrem (detalhes, ferramentas, validação). */
+:root[data-visual="novo"] .stock-picking :is(.ad-details, .ad-tools, .ad-validation) > summary,
+:root[data-visual="novo"] .stock-picking :is(.sp-import-disclosure, .sp-house-composition, .gpref) > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .stock-picking :is(.ad-details, .ad-tools, .ad-validation, .sp-import-disclosure, .sp-house-composition) > summary::-webkit-details-marker { display: none; }
+:root[data-visual="novo"] .stock-picking :is(.ad-details, .ad-tools, .ad-validation, .sp-import-disclosure, .sp-house-composition) > summary::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7.5 5l5 5-5 5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7.5 5l5 5-5 5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+  transition: transform 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+:root[data-visual="novo"] .stock-picking :is(.ad-details, .ad-tools, .ad-validation, .sp-import-disclosure, .sp-house-composition)[open] > summary::before { transform: rotate(90deg); }
+:root[data-visual="novo"] .stock-picking :is(.ad-details, .ad-tools, .ad-validation) > summary:hover { color: var(--txt); }
+:root[data-visual="novo"] .stock-picking .ad-details { border-top-color: var(--linha-suave); }
+:root[data-visual="novo"] .stock-picking .ad-step-footer { font-size: 13px; color: var(--txt-2); }
+
+/* Resumo e roteiro da apresentação. */
+:root[data-visual="novo"] .stock-picking .ad-eyebrow { font-size: 12px; font-weight: 500; letter-spacing: 0.004em; color: var(--txt-2); text-transform: none; }
+:root[data-visual="novo"] .stock-picking .ad-summary { border-bottom-color: var(--linha-suave); }
+:root[data-visual="novo"] .stock-picking .ad-summary span { font-size: 13px; }
+:root[data-visual="novo"] .stock-picking .ad-summary strong { font-family: var(--fonte-display); font-size: 24px; font-weight: 600; letter-spacing: -0.018em; }
+:root[data-visual="novo"] .stock-picking .ad-outline li { border-bottom-color: var(--linha-suave); }
+:root[data-visual="novo"] .stock-picking .ad-outline li > span { font-size: 12px; font-weight: 600; color: var(--txt-3); }
+:root[data-visual="novo"] .stock-picking .ad-outline small { font-size: 12px; }
+:root[data-visual="novo"] .stock-picking :is(.ad-warning, .ad-dialog-error) { color: var(--aviso); }
+
+/* Alocação: linhas, rosca do setor, totais. */
+:root[data-visual="novo"] .stock-picking .ad-sector { border-left-color: var(--linha-suave); }
+:root[data-visual="novo"] .stock-picking .ad-sector li { font-size: 12px; }
+:root[data-visual="novo"] .stock-picking .ad-donut strong { font-family: var(--fonte-display); font-weight: 600; letter-spacing: -0.018em; }
+:root[data-visual="novo"] .stock-picking .port-table--new .prow { border-bottom-color: var(--linha-suave); }
+:root[data-visual="novo"] .stock-picking .prow__meta { font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .stock-picking .pt-note { font-size: 12px; }
+:root[data-visual="novo"] .stock-picking :is(.ptable, .uni) th { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; text-transform: none; color: var(--txt-2); }
+:root[data-visual="novo"] .stock-picking :is(.ptable, .uni) td { border-bottom-color: var(--linha-suave); }
+:root[data-visual="novo"] .stock-picking .tag { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
+:root[data-visual="novo"] .stock-picking .pill { border-radius: 999px; font-size: 12px; font-weight: 500; }
+
+/* Alertas de limite e checagens. */
+:root[data-visual="novo"] .stock-picking .alerta { border: 0; border-radius: var(--r-p); background: var(--superficie-2); font-size: 13px; }
+:root[data-visual="novo"] .stock-picking :is(.alerta--bad, .alerta--fail) { background: var(--baixa-fraca); }
+:root[data-visual="novo"] .stock-picking .alerta--warn { background: color-mix(in srgb, var(--aviso) 12%, var(--superficie)); }
+
+/* Seleção de ativos e carteiras da casa. */
+:root[data-visual="novo"] .stock-picking .recsec { border-color: var(--linha); border-radius: var(--r-p); }
+:root[data-visual="novo"] .stock-picking button.recsec__head { background: var(--superficie-2); }
+:root[data-visual="novo"] .stock-picking button.recsec__head:hover { background: var(--superficie-3); }
+:root[data-visual="novo"] .stock-picking .recsec__title { font-size: 13px; }
+:root[data-visual="novo"] .stock-picking .recsec__chevron { color: var(--txt-3); }
+:root[data-visual="novo"] .stock-picking .recrow { border-top-color: var(--linha-suave); }
+:root[data-visual="novo"] .stock-picking .r-edit strong { color: var(--txt); font-weight: 600; }
+:root[data-visual="novo"] .stock-picking .r-edit:hover strong { color: var(--vivo-txt); }
+:root[data-visual="novo"] .stock-picking .rec-columns { font-size: 11px; color: var(--txt-3); }
+:root[data-visual="novo"] .stock-picking .sp-house-card { border-color: var(--linha); border-radius: var(--r); background: var(--superficie-2); }
+:root[data-visual="novo"] .stock-picking .sp-house-card h3 { font-family: var(--fonte-display); font-size: 17px; font-weight: 600; }
+:root[data-visual="novo"] .stock-picking .pcard { border-radius: var(--r-p); }
+
+/* Diálogos do gerador (<dialog>): a folha do app. */
+:root[data-visual="novo"] .stock-picking :is(.sp-rec-dialog, .ad-asset-dialog) {
+  border: 0;
+  border-radius: var(--r-g);
+  background: var(--vidro-3);
+  -webkit-backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  box-shadow: var(--luz-3), var(--sombra-alta);
+}
+:root[data-visual="novo"] .stock-picking :is(.sp-rec-dialog, .ad-asset-dialog)::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-visual="novo"] .stock-picking .sp-rec-dialog > header { background: transparent; border-bottom-color: var(--linha-suave); padding: 16px 24px; }
+:root[data-visual="novo"] .stock-picking .ad-asset-dialog :is(header, footer) { padding: 16px 24px; border-color: var(--linha-suave); }
+
+/* Toast próprio do gerador. */
+:root[data-visual="novo"] .stock-picking .toast { border: 0; border-radius: 14px; background: var(--vidro-3); box-shadow: var(--luz-3), var(--sombra); color: var(--txt); font-size: 13px; }
+
+
+/* =============================================================== celular */
+
+@media (max-width: 600px) {
+  /* Transações: filtros em coluna, busca na largura toda. */
+  :root[data-visual="novo"] .tela:has(#lista-tx) .cartao-cabeca > .linha-flex { width: 100%; }
+  :root[data-visual="novo"] .tela:has(#lista-tx) .busca { flex: 1 1 100%; }
+  :root[data-visual="novo"] .tela:has(#lista-tx) #f-busca { width: 100% !important; }
+  :root[data-visual="novo"] .tela:has(#lista-tx) :is(#f-tipo, #f-ticker) { flex: 1 1 0; min-width: 0; width: 100% !important; }
+  :root[data-visual="novo"] .tela:has(#lista-tx) #f-contagem { margin-left: 0; }
+
+  :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email]), .tela:has([data-visual-seletor])) .tela-conteudo .cartao-cabeca { padding: 16px 16px 8px; }
+  :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email]), .tela:has([data-visual-seletor])) .tela-conteudo .cartao-corpo:not(.sem-respiro) { padding: 12px 16px 16px; }
+
+  /* Tabelas que continuam tabela no celular: respiro de 16 nas pontas. */
+  :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email])) .tela-conteudo .tabela:not(.em-cartoes) :is(th, td):first-child { padding-left: 16px; }
+  :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela, .tela:has(#lista-tx), .tela:has(.ti-placar), .tela:has(tr[data-email])) .tela-conteudo .tabela:not(.em-cartoes) :is(th, td):last-child { padding-right: 16px; }
+  :root[data-visual="novo"] .tela:has(tr[data-email]) .tabela:not(.em-cartoes) td:first-child { white-space: nowrap; }
+
+  /* Placar de trade ideas em 2 x 2. */
+  :root[data-visual="novo"] .ti-placar { grid-template-columns: repeat(2, 1fr); }
+  :root[data-visual="novo"] .ti-placar > div { padding: 14px 16px; }
+  :root[data-visual="novo"] .ti-placar > div:nth-child(3)::before { display: none; }
+  :root[data-visual="novo"] .ti-placar > div:nth-child(n+3) { border-top: 1px solid var(--linha-suave); }
+  :root[data-visual="novo"] .ti-placar b { font-size: 22px; }
+
+  /* KPI na faixa estreita: o valor cabe na coluna. */
+  :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela) .tela-conteudo .faixa-kpi .kpi { padding: 14px 16px; }
+  :root[data-visual="novo"] :where(.tela:has(#g-proventos), .principal:has(#topo-acoes [data-whatsapp]) .tela) .tela-conteudo .kpi-valor { font-size: 20px; }
+
+  /* Notícias e ajustes: o cartão ocupa a largura; respiro de 16. */
+  :root[data-visual="novo"] :is(.news-controls, .news-edition) { padding: 16px; }
+  :root[data-visual="novo"] .news-edition-head { flex-wrap: wrap; }
+  :root[data-visual="novo"] .news-date { width: 100%; }
+
+  /* Assessoria: abas roláveis numa linha, etapas em duas colunas. */
+  :root[data-visual="novo"] .stock-picking > .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding-inline: 4px; }
+  :root[data-visual="novo"] .stock-picking > .tabs::-webkit-scrollbar { display: none; }
+  :root[data-visual="novo"] .stock-picking > .tabs > .tab { flex: none; font-size: 13px; padding: 0 12px; }
+  :root[data-visual="novo"] .stock-picking .ad-steps { grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; }
+  :root[data-visual="novo"] .stock-picking .ad-step { flex-direction: row; font-size: 13px; padding: 8px; }
+  :root[data-visual="novo"] .stock-picking .card,
+  :root[data-visual="novo"] .stock-picking .sp-build-header { padding: 16px; }
+  :root[data-visual="novo"] .stock-picking .sp-build-actions .btn { flex: 1 1 auto; }
+}

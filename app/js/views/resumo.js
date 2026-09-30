@@ -1,13 +1,13 @@
 // Resumo da carteira: o retrato de hoje.
 
-import { graficoTempo, treemap, rosca } from '../charts.js';
+import { graficoTempo, treemap, rosca, ehNovo } from '../charts.js';
 import { moeda, moedaCurta, sinalMoeda, pct, numero, quantidade, dataCurta, data as fmtData } from '../fmt.js';
 import { indicadores } from '../metrics.js';
 import { FORA_DA_B3 } from '../api.js';
 import { esc, icone, estadoVazio, $ } from '../ui.js';
 import { recortar, faixaPeriodo, periodoAtual, ir } from '../main.js';
 import { temAba } from '../store.js';
-import { pegarNomesDosPapeis, nomesJaCarregados } from '../ativo/comum.js';
+import { pegarNomesDosPapeis, nomesJaCarregados, pegarAtivo, nomeSetor } from '../ativo/comum.js';
 import { abrirFormularioTransacao } from './transacoes.js';
 
 /*
@@ -46,6 +46,117 @@ function lerAlocacao() {
 }
 function gravarAlocacao(v) {
   try { localStorage.setItem(CHAVE_ALOCACAO, v); } catch { /* vale até recarregar */ }
+}
+
+// Visual novo: a alocação é "Blocos | Rosca", os dois por setor. Chave própria:
+// o Clássico guarda rosca/mapa e o padrão dele (rosca) não muda.
+const CHAVE_ALOCACAO_NOVO = 'prisma.resumo.alocacao.novo';
+function lerAlocacaoNovo() {
+  try { return localStorage.getItem(CHAVE_ALOCACAO_NOVO) === 'rosca' ? 'rosca' : 'blocos'; } catch { return 'blocos'; }
+}
+function gravarAlocacaoNovo(v) {
+  try { localStorage.setItem(CHAVE_ALOCACAO_NOVO, v); } catch { /* vale até recarregar */ }
+}
+
+/*
+ * Setor de cada papel, para a alocação do visual novo.
+ *
+ * Vem da lista do hub de ações (o `s` de cada linha da busca, a classificação
+ * da B3), a mesma de onde saem os nomes. Sem acesso à área de ações, ou papel
+ * fora dela, o BDR vira "Exterior" e o resto "Outros": a tela nunca espera o
+ * setor para existir, e a alocação só fica menos colorida.
+ */
+let setoresDoHub = null;
+async function carregarSetores() {
+  if (setoresDoHub) return setoresDoHub;
+  if (!temAba('ativo')) return new Map();
+  try {
+    const hub = await pegarAtivo();
+    setoresDoHub = new Map((hub?.busca || []).filter((i) => i.t && i.s).map((i) => [i.t, nomeSetor(i.s)]));
+  } catch {
+    return new Map();
+  }
+  return setoresDoHub;
+}
+
+function setorDoPapel(ticker, setores) {
+  if (ticker === 'CAIXA') return 'Caixa';
+  const doHub = setores?.get(ticker);
+  if (doHub) return doHub;
+  if (/3[2-5]$/.test(ticker)) return 'Exterior';
+  return 'Outros';
+}
+
+/*
+ * Cor por setor, tom pelo peso.
+ *
+ * Os cinco maiores setores levam as cores de setor (--setor-1 a 5); o resto
+ * fica grafite (--setor-outros). Cada ativo é a cor do setor misturada à
+ * superfície do cartão, e o mais pesado do setor é o tom mais cheio. A rosca
+ * e os pontos da lista não levam texto por cima e podem ser um pouco mais
+ * cheios (`realce`) que os blocos, onde o nome precisa de contraste.
+ */
+const VARS_SETOR = ['--setor-1', '--setor-2', '--setor-3', '--setor-4', '--setor-5'];
+const tintaDoSetor = (variavel, relativo, realce = false) =>
+  `color-mix(in oklab, var(${variavel}) calc((var(--aloc-k) + var(--aloc-passo) * ${relativo.toFixed(3)}${realce ? ' + var(--aloc-realce)' : ''}) * 100%), var(--superficie))`;
+
+export function alocacaoPorSetor(posicoes, setores) {
+  const comValor = posicoes.filter((p) => p.valorMercado > 0);
+  const total = comValor.reduce((t, p) => t + p.valorMercado, 0) || 1;
+  const mapa = new Map();
+  for (const p of comValor) {
+    const nome = setorDoPapel(p.ticker, setores);
+    if (!mapa.has(nome)) mapa.set(nome, { nome, valor: 0, itens: [] });
+    const s = mapa.get(nome);
+    s.valor += p.valorMercado;
+    s.itens.push(p);
+  }
+  // "Outros" e "Caixa" nunca disputam cor de setor: vão para o fim, em grafite.
+  const genericos = new Set(['Outros', 'Caixa']);
+  const lista = [...mapa.values()].sort((a, b) => (genericos.has(a.nome) - genericos.has(b.nome)) || (b.valor - a.valor));
+  let cor = 0;
+  const ordem = [];
+  for (const s of lista) {
+    s.peso = s.valor / total;
+    s.variavel = !genericos.has(s.nome) && cor < VARS_SETOR.length ? VARS_SETOR[cor++] : '--setor-outros';
+    s.itens.sort((a, b) => b.valorMercado - a.valorMercado);
+    const maior = s.itens[0].valorMercado;
+    const menor = s.itens[s.itens.length - 1].valorMercado;
+    for (const p of s.itens) {
+      const relativo = maior > menor ? (p.valorMercado - menor) / (maior - menor) : 1;
+      ordem.push({
+        ticker: p.ticker,
+        setor: s.nome,
+        valor: p.valorMercado,
+        peso: p.valorMercado / total,
+        extra: p.naoRealizadoPct,
+        cor: tintaDoSetor(s.variavel, relativo),
+        corForte: tintaDoSetor(s.variavel, relativo, true),
+      });
+    }
+  }
+  const coloridos = lista.filter((s) => s.variavel !== '--setor-outros');
+  const cinzas = lista.filter((s) => s.variavel === '--setor-outros');
+  const legenda = coloridos.map((s) => ({ nome: s.nome, peso: s.peso, variavel: s.variavel }));
+  if (cinzas.length === 1) legenda.push({ nome: cinzas[0].nome, peso: cinzas[0].peso, variavel: '--setor-outros' });
+  else if (cinzas.length > 1) {
+    legenda.push({
+      nome: 'Outros setores',
+      peso: cinzas.reduce((t, s) => t + s.peso, 0),
+      variavel: '--setor-outros',
+      dica: cinzas.map((s) => s.nome).join(', '),
+    });
+  }
+  return { total, setores: lista, legenda, ordem };
+}
+
+/** Valor do herói do Novo: R$ pequeno, inteiro cheio, centavos atenuados. */
+function moedaHeroi(valor) {
+  const texto = moeda(valor);
+  const partes = /^(-?)R\$\s*([\d.]+),(\d+)$/.exec(texto.replace(/\u00a0/g, ' '));
+  if (!partes) return esc(texto);
+  const [, sinal, inteiro, centavos] = partes;
+  return `<span class="moeda"><span class="moeda-simbolo">${sinal ? '−' : ''}R$</span><span class="moeda-inteiro">${inteiro}</span><span class="moeda-centavos">,${centavos}</span></span>`;
 }
 
 function gravarModo(modo) {
@@ -134,6 +245,7 @@ export default {
         Rode <code>npm run cotahist</code> pra puxar o histórico completo da B3.</span></div>`);
     }
     const referencia = legendaDosPrecos(ctx.porFechamento, consolidado.abertas);
+    const novo = ehNovo();
     const proventosApoio = apoioDosProventos(proventos, consolidado.custoDasAbertas);
 
     // Nome das empresas (ver `nomeDaPosicao`): com a área de ações, a lista do
@@ -152,16 +264,16 @@ export default {
       ${avisos.join('')}
 
       <div class="grade g-principal">
-        <div class="cartao">
+        <div class="cartao rs-heroi-cartao">
           <div class="heroi">
             <div class="empilha" style="gap:9px">
               <div class="rs-patrimonio-cabeca">
                 <span class="rotulo">Patrimônio</span>
                 ${referencia ? `<span class="rs-referencia" title="${esc(referencia.titulo)}">${esc(referencia.texto)}</span>` : ''}
               </div>
-              <span class="heroi-valor">${moeda(consolidado.patrimonio)}</span>
+              <span class="heroi-valor">${novo ? moedaHeroi(consolidado.patrimonio) : moeda(consolidado.patrimonio)}</span>
               <span class="heroi-delta ${retornoPeriodo > 0 ? 'pos' : retornoPeriodo < 0 ? 'neg' : 'zero'}" title="Retorno do período, ponderado pelo tempo (desconta aportes e retiradas)">
-                ${pct(retornoPeriodo)} <span style="opacity:.65">no período</span>
+                ${novo && retornoPeriodo !== 0 ? `<span class="rs-seta" aria-hidden="true">${retornoPeriodo > 0 ? '▲' : '▼'}</span>` : ''}${pct(retornoPeriodo)} <span style="opacity:.65">no período</span>
               </span>
             </div>
 
@@ -195,13 +307,23 @@ export default {
       </div>
 
 
-      <div class="cartao" id="rs-alocacao">
+      ${novo ? `<div class="cartao" id="rs-alocacao">
+        <div class="cartao-cabeca">
+          <div><h3>Alocação</h3><div class="rotulo">por valor de mercado · cor pelo setor, tom pelo peso</div></div>
+          <div class="segmento rs-modo" role="group" aria-label="Forma da alocação">
+            ${[['blocos', 'Blocos'], ['rosca', 'Rosca']].map(([id, r]) => `<button type="button" data-rs-alocacao="${id}" class="${id === lerAlocacaoNovo() ? 'ativo' : ''}" aria-pressed="${id === lerAlocacaoNovo()}">${r}</button>`).join('')}
+          </div></div>
+        <div class="cartao-corpo rs-aloc-novo">
+          <ul class="rs-setores" aria-label="Setores"></ul>
+          <div id="g-alocacao"><div class="esqueleto" style="height:280px"></div></div>
+        </div>
+      </div>` : `<div class="cartao" id="rs-alocacao">
         <div class="cartao-cabeca"><h3>Alocação do patrimônio</h3>
           <div class="segmento rs-modo" role="group" aria-label="Exibição da alocação">
             ${[['rosca', 'Rosca'], ['mapa', 'Mapa']].map(([id, r]) => `<button type="button" data-rs-alocacao="${id}" class="${id === lerAlocacao() ? 'ativo' : ''}" aria-pressed="${id === lerAlocacao()}">${r}</button>`).join('')}
           </div></div>
         <div class="cartao-corpo rs-mapa"><div id="g-alocacao"></div></div>
-      </div>
+      </div>`}
 
       <div class="cartao rs-posicoes" id="rs-posicoes">
         <div class="cartao-cabeca">
@@ -226,7 +348,12 @@ export default {
 
     // -------------------------------------------------------------- gráficos
     const datas = pontos.map((p) => p.dt);
-    const seriesGrafico = [
+    // Novo: patrimônio no acento com área, capital em grafite, custo em grafite pontilhado (como no preview).
+    const seriesGrafico = novo ? [
+      { id: 'patrimonio', nome: 'Patrimônio', cor: 'var(--vivo)', valores: pontos.map((p) => p.patrimonio), area: true, largura: 2 },
+      { id: 'fluxo', nome: 'Capital investido', cor: 'var(--serie-6)', valores: pontos.map((p) => p.fluxo), largura: 1.5 },
+      { id: 'custo', nome: 'Custo das posições', cor: 'var(--serie-6)', valores: pontos.map((p) => p.custo), tracejada: 'pontos', largura: 1.6, oculta: true },
+    ] : [
       { id: 'patrimonio', nome: 'Patrimônio', cor: 'var(--brand-vivo)', corReal: '#5c6bf5', valores: pontos.map((p) => p.patrimonio), area: true, largura: 2 },
       { id: 'fluxo', nome: 'Capital investido', cor: '#8b95f8', valores: pontos.map((p) => p.fluxo), largura: 1.5 },
       { id: 'custo', nome: 'Custo das posições', cor: '#e3b341', valores: pontos.map((p) => p.custo), tracejada: true, largura: 1.3, oculta: true },
@@ -314,6 +441,9 @@ export default {
         centro: { valor: moedaCurta(consolidado.patrimonio), rotulo: 'patrimônio' },
       });
     };
+    if (novo) {
+      limpezas.push(montarAlocacaoNovo(raiz, consolidado, () => vivo));
+    } else {
     desenharAlocacao(lerAlocacao());
     limpezas.push(() => limparAlocacao());
     $('#rs-alocacao', raiz).addEventListener('click', (ev) => {
@@ -325,6 +455,7 @@ export default {
       }
       desenharAlocacao(b.dataset.rsAlocacao);
     });
+    }
 
     // Encerradas
     raiz.querySelector('[data-ver-encerradas]')?.addEventListener('click', (ev) => {
@@ -376,6 +507,84 @@ export default {
 };
 
 // ---------------------------------------------------------------------------
+
+/*
+ * Alocação do visual novo: legenda de setores em cima e, embaixo, blocos ou
+ * rosca, os dois coloridos pelo setor. A rosca vem com a lista de ativos ao
+ * lado (ponto, ticker, peso, valor), e passar numa fatia acende a linha dela.
+ * Devolve a limpeza.
+ */
+function montarAlocacaoNovo(raiz, consolidado, aindaVivo) {
+  const cartao = $('#rs-alocacao', raiz);
+  const alvo = $('#g-alocacao', raiz);
+  const listaSetores = cartao.querySelector('.rs-setores');
+  let dados = null;
+  let limpar = () => {};
+  let desligado = false;
+
+  const desenhar = (tipo) => {
+    limpar();
+    limpar = () => {};
+    alvo.className = '';
+    alvo.removeAttribute('style');
+    alvo.innerHTML = '';
+    if (!dados?.ordem.length) { alvo.innerHTML = estadoVazio({ titulo: 'Nenhuma posição aberta' }); return; }
+    const { ordem, total, setores } = dados;
+    if (tipo === 'rosca') {
+      const ativos = ordem.filter((p) => p.ticker !== 'CAIXA').length;
+      alvo.innerHTML = `<div class="rs-aloc-rosca">
+        <div class="rs-aloc-rosca-grafico"><div></div></div>
+        <ol class="rs-aloc-lista" aria-label="Ativos por setor">${ordem.map((p) => `
+          <li class="rs-aloc-item" data-ticker="${esc(p.ticker)}" title="${esc(`${p.ticker} · ${p.setor}`)}">
+            <span class="rs-aloc-ponto" style="background:${p.corForte}" aria-hidden="true"></span>
+            <span class="rs-aloc-nome">${esc(p.ticker)}</span>
+            <span class="rs-aloc-peso">${pct(p.peso, 1, false)}</span>
+            <span class="rs-aloc-valor">${moeda(p.valor, true)}</span>
+          </li>`).join('')}</ol>
+      </div>`;
+      const linhas = [...alvo.querySelectorAll('.rs-aloc-item')];
+      limpar = rosca(alvo.querySelector('.rs-aloc-rosca-grafico > div'), {
+        itens: ordem.map((p) => ({ nome: p.ticker, valor: p.valor, peso: p.peso, cor: p.corForte, texto: moedaCurta(p.valor) })),
+        altura: 236,
+        centro: {
+          valor: moedaCurta(total),
+          rotulo: `${ativos} ${ativos === 1 ? 'ativo' : 'ativos'} · ${setores.length} ${setores.length === 1 ? 'setor' : 'setores'}`,
+        },
+        aoLer: (item) => {
+          for (const li of linhas) li.toggleAttribute('data-lida', !!item && li.dataset.ticker === item.nome);
+        },
+      });
+      return;
+    }
+    limpar = treemap(alvo, {
+      itens: ordem.map((p) => ({ nome: p.ticker, valor: p.valor, peso: p.peso, cor: p.cor, grupo: p.setor, extra: p.extra })),
+      altura: alvo.clientWidth && alvo.clientWidth < 520 ? 340 : 292,
+    });
+  };
+
+  carregarSetores().then((setores) => {
+    if (desligado || !aindaVivo()) return;
+    dados = alocacaoPorSetor(consolidado.abertas, setores);
+    listaSetores.innerHTML = dados.legenda.map((s) => `
+      <li class="rs-setor"${s.dica ? ` title="${esc(s.dica)}"` : ''}>
+        <span class="rs-setor-marca" style="background:var(${s.variavel})" aria-hidden="true"></span>${esc(s.nome)} <b>${pct(s.peso, 1, false)}</b>
+      </li>`).join('');
+    desenhar(lerAlocacaoNovo());
+  });
+
+  const aoClicar = (ev) => {
+    const b = ev.target.closest('[data-rs-alocacao]');
+    if (!b) return;
+    gravarAlocacaoNovo(b.dataset.rsAlocacao);
+    for (const x of cartao.querySelectorAll('[data-rs-alocacao]')) {
+      const ativo = x === b; x.classList.toggle('ativo', ativo); x.setAttribute('aria-pressed', ativo);
+    }
+    if (dados) desenhar(b.dataset.rsAlocacao);
+  };
+  cartao.addEventListener('click', aoClicar);
+
+  return () => { desligado = true; limpar(); cartao.removeEventListener('click', aoClicar); };
+}
 
 /**
  * Legenda miúda da data dos preços, ao lado do patrimônio.

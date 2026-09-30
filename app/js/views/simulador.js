@@ -13,8 +13,36 @@ import { graficoTempo, barras, rosca } from '../charts.js';
 import { anualizar, desvio, retornosMensais, drawdown } from '../metrics.js';
 import { esc, icone, toast, confirmar, $, estadoVazio } from '../ui.js';
 import { pct, moeda, numero, classeSinal } from '../fmt.js';
+import { corDoTema, visualNovo } from '../ativo/graficos.js';
 
 const CORES = ['#5c6bf5', '#35d6a4', '#e3b341', '#c86bf5', '#ff6b7a', '#4ea8f5', '#a3e635', '#f2724b'];
+
+/*
+ * Visual novo (SPEC 4.4): a carteira simulada é a tinta; o primeiro benchmark
+ * é o grafite tracejado; o CDI é o grafite pontilhado; o resto (outras
+ * carteiras, fundos, ativos, demais benchmarks) pega azul, petróleo, ameixa e
+ * oliva, nessa ordem, tracejados como no Clássico. A cor é literal porque o
+ * gráfico a grava em atributo; a troca de tema redesenha a tela.
+ * No Clássico devolve exatamente o que a tela sempre usou.
+ */
+function estilosDasSeries(series) {
+  if (!visualNovo()) {
+    return series.map((s, i) => ({ cor: CORES[i % CORES.length], tracejada: s.tipo !== 'carteira' }));
+  }
+  const extras = ['--serie-2', '--serie-3', '--serie-4', '--serie-5'];
+  let proxima = 0;
+  let benchmarkPrincipal = false;
+  return series.map((s, i) => {
+    if (i === 0) return { cor: corDoTema('--serie-1'), tracejada: false };
+    if (s.tipo === 'cdi') return { cor: corDoTema('--serie-6'), tracejada: 'pontos' };
+    if (s.tipo === 'benchmark' && !benchmarkPrincipal) {
+      benchmarkPrincipal = true;
+      return { cor: corDoTema('--serie-6'), tracejada: true };
+    }
+    const variavel = extras[proxima++ % extras.length];
+    return { cor: corDoTema(variavel), tracejada: s.tipo !== 'carteira' };
+  });
+}
 
 const COMPARAVEIS = [
   { id: 'BOVA11', nome: 'Ibovespa', nota: 'via BOVA11' },
@@ -805,6 +833,7 @@ function painelResultado() {
 
   const { series, periodo, contribuicoes, proventos, avisos } = rascunho.resultado;
   const principal = series[0];
+  const estilos = estilosDasSeries(series);
   const pontos = paraPontos(rascunho.resultado.datas, principal.indice);
   const dd = drawdown(pontos);
 
@@ -872,7 +901,7 @@ function painelResultado() {
           ${series.map((s, i) => {
             const m = metricasDaSerie(rascunho.resultado.datas, s.indice, cdiAoAno);
             return `<tr>
-              <td><span class="legenda-marca" style="background:${CORES[i % CORES.length]};display:inline-block;margin-right:7px"></span>${esc(s.nome)}</td>
+              <td><span class="legenda-marca" style="background:${estilos[i].cor};display:inline-block;margin-right:7px"></span>${esc(s.nome)}</td>
               <td class="num ${classeSinal(m.retorno)}">${pct(m.retorno)}</td>
               <td class="num">${pct(m.aoAno)}</td>
               <td class="num rotulo">${pct(m.volatilidade, 1, false)}</td>
@@ -1140,10 +1169,14 @@ export default {
       if (!porSetor.size) { cartao?.classList.add('esconde'); return; }
       cartao?.classList.remove('esconde');
 
-      const CORES = ['#5c6bf5', '#35d6a4', '#4ea8f5', '#e3b341', '#ff6b7a', '#8b95f8', '#2ec7b8', '#c88fe0', '#f59b5c', '#7b86ad', '#4450bd'];
+      const CORES = visualNovo()
+        // Visual novo: as seis séries da identidade, na ordem; sem classificação fica no neutro.
+        ? ['--serie-1', '--serie-2', '--serie-3', '--serie-4', '--serie-5', '--serie-6'].map((v) => corDoTema(v))
+        : ['#5c6bf5', '#35d6a4', '#4ea8f5', '#e3b341', '#ff6b7a', '#8b95f8', '#2ec7b8', '#c88fe0', '#f59b5c', '#7b86ad', '#4450bd'];
+      const semClasse = visualNovo() ? corDoTema('--neutro') : '#5e6889';
       const itens = [...porSetor.entries()]
         .sort((a, b) => b[1] - a[1])
-        .map(([nome, valor], i) => ({ nome, valor, cor: nome === 'Não classificado' ? '#5e6889' : CORES[i % CORES.length] }));
+        .map(([nome, valor], i) => ({ nome, valor, cor: nome === 'Não classificado' ? semClasse : CORES[i % CORES.length] }));
 
       const total = itens.reduce((a, x) => a + x.valor, 0);
       limpezaSetores = rosca(alvo, {
@@ -1179,15 +1212,18 @@ export default {
       if (!alvo || !rascunho.resultado) return;
 
       const { datas, series } = rascunho.resultado;
+      const estilos = estilosDasSeries(series);
       limpezas.push(graficoTempo(alvo, {
         datas,
         series: series.map((s, i) => ({
           id: s.chave,
           nome: s.nome,
-          cor: CORES[i % CORES.length],
+          cor: estilos[i].cor,
           valores: paraFracao(s.indice),
-          largura: i === 0 ? 2.2 : 1.4,
-          tracejada: s.tipo !== 'carteira',
+          largura: i === 0 ? (visualNovo() ? 2 : 2.2) : (visualNovo() ? 1.5 : 1.4),
+          tracejada: estilos[i].tracejada,
+          // Visual novo: a carteira em foco ganha a área do preview.
+          area: i === 0 && visualNovo(),
         })),
         altura: 330,
         zeroBase: true,
@@ -1198,7 +1234,7 @@ export default {
       $('#sim-legenda', raiz).innerHTML = series.map((s, i) => {
         const total = s.indice[s.indice.length - 1] / 100 - 1;
         return `<span class="legenda-item">
-          <span class="legenda-marca" style="background:${CORES[i % CORES.length]}"></span>
+          <span class="legenda-marca${visualNovo() && estilos[i].tracejada ? ' ac-marca-tracejada' : ''}" style="background:${estilos[i].cor}"></span>
           ${esc(s.nome)}
           <span class="legenda-valor ${classeSinal(total)}">${pct(total)}</span>
         </span>`;

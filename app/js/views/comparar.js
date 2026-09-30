@@ -22,7 +22,7 @@ import {
   INDICADOR, GRUPOS, FATORES, PERIODOS_RETORNO, valorDaLinha, indicadorHtml, melhorIndice, rotuloHtml,
   rotuloDaReceita,
 } from '../ativo/catalogo.js';
-import { PALETA, radar, barrasAgrupadas, linhasMultiplas, legendaHtml } from '../ativo/graficos.js';
+import { paleta, radar, barrasAgrupadas, linhasMultiplas, legendaHtml } from '../ativo/graficos.js';
 
 const fin = Number.isFinite;
 
@@ -345,10 +345,11 @@ export default {
       if (indiceDeCor.has(t)) return;
       const usados = new Set(indiceDeCor.values());
       let i = 0;
-      while (usados.has(i) && i < PALETA.length - 1) i++;
+      while (usados.has(i) && i < paleta().length - 1) i++;
       indiceDeCor.set(t, i);
     };
-    const corDe = (t) => PALETA[indiceDeCor.get(t) ?? 0];
+    // No visual novo a paleta é a das séries da identidade (SPEC 4.4).
+    const corDe = (t) => paleta()[indiceDeCor.get(t) ?? 0];
     lista.forEach(atribuirCor);
 
     const gravarUrl = () => {

@@ -1,4 +1,10 @@
 // Helpers de interface: HTML seguro, toasts, modais, delegação de eventos.
+//
+// No visual Novo, modal e toast andam por mola (app/js/movimento.js): o modal
+// nasce do botão que o abriu e volta para ele, o toast materializa e sai
+// arrastado. No Clássico as chamadas ao movimento devolvem cedo.
+
+import { ehNovo, entrarModal, sairModal, mostrarToast, tirarToast } from './movimento.js';
 
 export function esc(valor) {
   return String(valor ?? '')
@@ -41,6 +47,11 @@ export function toast(mensagem, tipo = 'info', duracao = 4200) {
       <div class="cresce">${esc(mensagem)}</div>
     </div>`);
   item.querySelector('svg').style.cssText = 'width:15px;height:15px;flex-shrink:0;margin-top:1px';
+  if (ehNovo()) {
+    mostrarToast(caixa, item);
+    setTimeout(() => tirarToast(item), duracao);
+    return item;
+  }
   caixa.appendChild(item);
   setTimeout(() => {
     item.classList.add('saindo');
@@ -73,6 +84,7 @@ export function abrirModal({ titulo, corpo, pe = '', largo = false, aoMontar }) 
 
   document.getElementById('modais').appendChild(fundo);
   modalAberto = fundo;
+  entrarModal(fundo, { fechar: fecharModal });
 
   const primeiro = fundo.querySelector('.modal-corpo input, .modal-corpo select, .modal-corpo textarea');
   if (primeiro) setTimeout(() => primeiro.focus(), 60);
@@ -82,8 +94,13 @@ export function abrirModal({ titulo, corpo, pe = '', largo = false, aoMontar }) 
 }
 
 export function fecharModal() {
-  modalAberto?.remove();
+  const fundo = modalAberto;
   modalAberto = null;
+  if (!fundo) return;
+  // Quem espera resposta (confirmar) sabe na hora, não quando a saída termina.
+  fundo.dispatchEvent(new CustomEvent('fechando'));
+  if (ehNovo()) sairModal(fundo);
+  else fundo.remove();
 }
 
 document.addEventListener('keydown', (ev) => {
@@ -103,6 +120,7 @@ export function confirmar(mensagem, { textoOk = 'Confirmar', perigo = true, titu
     fundo.querySelector('[data-sim]').addEventListener('click', () => responder(true));
     fundo.querySelector('[data-nao]').addEventListener('click', () => responder(false));
     fundo.addEventListener('mousedown', (ev) => { if (ev.target === fundo) responder(false); });
+    fundo.addEventListener('fechando', () => responder(false));
     new MutationObserver(() => { if (!document.body.contains(fundo)) responder(false); })
       .observe(document.getElementById('modais'), { childList: true });
   });

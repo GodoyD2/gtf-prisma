@@ -836,6 +836,260 @@
   :root[data-visual="novo"] .pt-acao { padding: 0 20px 40px; }
 }
 
+/* ============================================================== movimento */
+
+/*
+ * Tudo o que anda no Novo anda por mola (app/js/movimento.js), escrevendo
+ * `transform`, `opacity` e `--desfoque` direto no elemento. As animações de
+ * CSS do Clássico (subir, aparecer, entrar-lado) saem para não brigar com ela.
+ */
+:root[data-visual="novo"] :is(.modal-fundo, .modal, .toast) { animation: none; }
+
+/* Véu à parte do fundo: o modal materializa por cima dele, na mesma mola. */
+:root[data-visual="novo"] .modal-fundo { background: transparent; }
+:root[data-visual="novo"] .modal-veu {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--scrim);
+  pointer-events: none;
+}
+:root[data-visual="novo"] .modal-fundo[data-saindo] { pointer-events: none; }
+/* O desfoque do vidro nasce junto com a escala (materializar, SPEC 5.3). */
+:root[data-visual="novo"] .modal {
+  -webkit-backdrop-filter: blur(var(--desfoque, 40px)) saturate(var(--vidro-sat));
+  backdrop-filter: blur(var(--desfoque, 40px)) saturate(var(--vidro-sat));
+}
+:root[data-visual="novo"] .toast {
+  -webkit-backdrop-filter: blur(var(--desfoque, 40px)) saturate(var(--vidro-sat));
+  backdrop-filter: blur(var(--desfoque, 40px)) saturate(var(--vidro-sat));
+  cursor: default;
+}
+
+/* Alça das folhas de baixo (modal no celular e login no celular). */
+:root[data-visual="novo"] .modal-alca {
+  flex: none;
+  width: 36px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 999px;
+  background: var(--linha-forte);
+  touch-action: none;
+  cursor: grab;
+}
+
+/* No celular o modal é folha de baixo, arrastável pela alça e pelo cabeçalho. */
+:root[data-visual="novo"] .modal-fundo.modal-folha {
+  align-items: flex-end;
+  padding: 0;
+  overflow: hidden;
+}
+:root[data-visual="novo"] .modal-folha .modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  max-height: 92dvh;
+  border-radius: 20px 20px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+:root[data-visual="novo"] .modal-folha .modal-cabeca { flex: none; border-bottom: 0; }
+:root[data-visual="novo"] .modal-folha .modal-corpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+}
+:root[data-visual="novo"] .modal-folha .modal-pe { flex: none; }
+
+/*
+ * Indicador deslizante dos segmentados e das abas em pílula. O botão ativo
+ * perde o próprio fundo e o indicador (atrás dos botões) faz o papel dele.
+ */
+:root[data-visual="novo"] :is(.segmento, .ati-abas)[data-indicador] { position: relative; isolation: isolate; }
+:root[data-visual="novo"] :is(.segmento, .ati-abas)[data-indicador] > :not(.seg-indicador) { position: relative; z-index: 1; }
+:root[data-visual="novo"] :is(.segmento, .ati-abas)[data-indicador] > :is(.ativo, .ativa) {
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-visual="novo"] .seg-indicador {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--seg-ativo);
+  box-shadow: var(--sombra-0), 0 0 0 0.5px var(--linha);
+  pointer-events: none;
+}
+
+/* ------------------------------------------------ login ancorado no Entrar */
+
+/*
+ * O login não cobre a entrada: nasce do botão Entrar, sem véu, e a página
+ * continua viva em volta. O botão de fechar vai para dentro do cartão.
+ */
+:root[data-visual="novo"] .pt-caixa.pt-caixa-ancorada {
+  display: block;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+}
+:root[data-visual="novo"] .pt-caixa-ancorada form {
+  position: fixed;
+  margin: 0;
+  width: min(360px, calc(100vw - 24px));
+  padding: 24px 24px 22px;
+  pointer-events: auto;
+  -webkit-backdrop-filter: blur(var(--desfoque, 28px)) saturate(var(--vidro-sat));
+  backdrop-filter: blur(var(--desfoque, 28px)) saturate(var(--vidro-sat));
+}
+:root[data-visual="novo"] .pt-caixa-ancorada h3 { padding-right: 40px; font-size: 19px; }
+:root[data-visual="novo"] .pt-caixa-ancorada .pt-fechar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 30px;
+  height: 30px;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .pt-caixa-ancorada .pt-fechar svg { width: 14px; height: 14px; }
+
+/* No celular: folha de baixo com véu, arrastável pela alça e pelo título. */
+:root[data-visual="novo"] .pt-caixa.pt-caixa-folha { background: var(--scrim); pointer-events: auto; }
+:root[data-visual="novo"] .pt-caixa-folha form {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 20px 20px 0 0;
+  padding: 0 20px calc(24px + env(safe-area-inset-bottom));
+}
+:root[data-visual="novo"] .pt-caixa-folha .modal-alca { margin: 8px auto 2px; }
+:root[data-visual="novo"] .pt-caixa-folha h3 { touch-action: none; }
+:root[data-visual="novo"] .pt-caixa-folha .pt-fechar { top: 20px; }
+
+/* ------------------------------------------------------------- paleta ⌘K */
+
+:root[data-visual="novo"] .paleta {
+  position: fixed;
+  z-index: 250;
+  top: 12vh;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 24px));
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--vidro-3);
+  -webkit-backdrop-filter: blur(var(--desfoque, 28px)) saturate(var(--vidro-sat));
+  backdrop-filter: blur(var(--desfoque, 28px)) saturate(var(--vidro-sat));
+  box-shadow: var(--luz-3), var(--sombra-alta);
+  color: var(--txt);
+  font-family: var(--fonte);
+}
+:root[data-visual="novo"] .paleta-busca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 14px 0 16px;
+  box-shadow: inset 0 -1px 0 var(--linha-suave);
+}
+:root[data-visual="novo"] .paleta-busca svg { flex: none; width: 18px; height: 18px; color: var(--txt-2); }
+:root[data-visual="novo"] .paleta-campo {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--txt);
+  font: 400 17px/1.3 var(--fonte);
+  letter-spacing: -0.008em;
+}
+:root[data-visual="novo"] .paleta-campo::placeholder { color: var(--txt-2); opacity: 1; }
+:root[data-visual="novo"] .paleta-tecla {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--linha-forte);
+  color: var(--txt-2);
+  font: 500 11px/1.2 var(--fonte);
+}
+:root[data-visual="novo"] .paleta-lista {
+  max-height: min(28rem, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+:root[data-visual="novo"] .paleta-grupo {
+  margin: 0;
+  padding: 10px 10px 4px;
+  font: 600 11.5px/1.3 var(--fonte);
+  letter-spacing: 0.02em;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .paleta-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  font: 500 13.5px/1.4 var(--fonte);
+  letter-spacing: 0.004em;
+  color: var(--txt);
+  transition: background 120ms ease-out;
+}
+:root[data-visual="novo"] .paleta-item[aria-selected="true"] { background: var(--superficie-3); }
+:root[data-visual="novo"] .paleta-rotulo { white-space: nowrap; }
+:root[data-visual="novo"] .paleta-detalhe {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--txt-2);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+:root[data-visual="novo"] .paleta-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+:root[data-visual="novo"] .paleta-vazio { margin: 0; padding: 24px 16px; text-align: center; color: var(--txt-2); font-size: 13px; }
+@media (max-width: 600px) {
+  :root[data-visual="novo"] .paleta { top: 8px; }
+  :root[data-visual="novo"] .paleta-item { min-height: 44px; }
+}
+
+/* -------------------------------------------------- entrada no celular */
+
+/*
+ * Sem o vídeo, a primeira faixa de altura de tela inteira sobrava vazia
+ * embaixo do botão. No celular ela passa a ter a altura do conteúdo: o
+ * símbolo, o título e o botão largo, e logo depois a segunda faixa.
+ */
+@media (max-width: 700px) {
+  :root[data-visual="novo"] .pt-hero { min-height: 0; }
+  :root[data-visual="novo"] .pt-titulo { margin-top: 0; padding: 0 20px 24px; }
+  :root[data-visual="novo"] .pt-titulo::before {
+    content: '';
+    display: block;
+    width: 176px;
+    height: 176px;
+    margin: 28px 0 32px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cpath fill='%23DCDFF5' d='M29.79 63.48L53.34 18.61A3 3 0 0 1 58.66 18.61L86.56 71.76ZM89.09 76.57L100.66 98.61A3 3 0 0 1 98 103L14 103A3 3 0 0 1 11.34 98.61L27.62 67.61Z'/%3E%3Cg fill='none' stroke-width='4.6' stroke-linecap='round'%3E%3Cpath stroke='%23DCDFF5' d='M4 66H24.51'/%3E%3Cpath stroke='%23494B5C' d='M92.11 74.79L121 97.61'/%3E%3Cpath stroke='%237E8092' d='M92.11 74.79L121 79.01'/%3E%3Cpath stroke='%23DCDFF5' d='M92.11 74.79L121 63.29'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  :root[data-visual="novo"][data-tema='claro'] .pt-titulo::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cpath fill='%23202456' d='M29.79 63.48L53.34 18.61A3 3 0 0 1 58.66 18.61L86.56 71.76ZM89.09 76.57L100.66 98.61A3 3 0 0 1 98 103L14 103A3 3 0 0 1 11.34 98.61L27.62 67.61Z'/%3E%3Cg fill='none' stroke-width='4.6' stroke-linecap='round'%3E%3Cpath stroke='%23202456' d='M4 66H24.51'/%3E%3Cpath stroke='%23B5B6C3' d='M92.11 74.79L121 97.61'/%3E%3Cpath stroke='%2380829C' d='M92.11 74.79L121 79.01'/%3E%3Cpath stroke='%23202456' d='M92.11 74.79L121 63.29'/%3E%3C/g%3E%3C/svg%3E"); }
+  :root[data-visual="novo"] .pt-acao { padding: 0 20px 44px; }
+  :root[data-visual="novo"] .pt-acao .btn-marca { width: 100%; height: 50px; justify-content: center; }
+  :root[data-visual="novo"] .pt-sobre { padding-top: 48px; }
+}
+
 /* =================================================== acessibilidade */
 
 /* Transparência reduzida: todo material vira superfície sólida. */
@@ -847,6 +1101,15 @@
   :root[data-visual="novo"] .topo { background: var(--fundo); }
   :root[data-visual="novo"] :is(.dica, .modal, .toast, .pt-caixa form) { background: var(--superficie); box-shadow: 0 0 0 1px var(--linha-forte), var(--sombra); }
   :root[data-visual="novo"] .modal-fundo, :root[data-visual="novo"] .pt-caixa { background: rgba(0, 0, 0, 0.5); }
+  :root[data-visual="novo"] .modal-fundo { background: transparent; }
+  :root[data-visual="novo"] .modal-veu { background: rgba(0, 0, 0, 0.5); }
+  :root[data-visual="novo"] .pt-caixa.pt-caixa-ancorada:not(.pt-caixa-folha) { background: transparent; }
+  :root[data-visual="novo"] :is(.paleta, .pt-caixa-ancorada form) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--superficie);
+    box-shadow: 0 0 0 1px var(--linha-forte), var(--sombra-alta);
+  }
 }
 @media (prefers-reduced-transparency: reduce) and (max-width: 600px) {
   :root[data-visual="novo"] .app > .lateral,

@@ -17,7 +17,7 @@ import {
   linkComparar, linkEmpresa, lerPreferencia, gravarPreferencia, MAXIMO_COMPARAR, comAbasDeAcoes,
 } from '../ativo/comum.js';
 import { INDICADOR, formatarIndicador, contraMediana, motivoNulo, valorDaLinha, classeDoValor } from '../ativo/catalogo.js';
-import { corDoTema } from '../ativo/graficos.js';
+import { corDoTema, visualNovo } from '../ativo/graficos.js';
 
 const fin = Number.isFinite;
 
@@ -212,8 +212,30 @@ function corDoRetorno(r, escala, paleta) {
   return misturar(paleta.neutro, r >= 0 ? paleta.alta : paleta.baixa, Math.min(1, Math.abs(r) / escala));
 }
 
+/*
+ * Visual novo (SPEC 4.5): a cor do mapa é a régua de degraus do heatmap, cinco
+ * por sinal, saturando na mesma escala fixa da janela. Degrau =
+ * teto(5 × |retorno| ÷ escala), entre 1 e 5; retorno exatamente zero é o tom
+ * neutro. Fundo e texto vêm dos tokens `--heat-*` (visual-novo-acoes.css).
+ */
+function degrauDoRetorno(r, escala) {
+  if (!fin(r)) return null;
+  if (r === 0) return 'zero';
+  const n = Math.min(5, Math.max(1, Math.ceil((5 * Math.abs(r)) / escala)));
+  return `${r > 0 ? 'a' : 'b'}${n}`;
+}
+
 function escalaHtml(janela, paleta) {
   const { escala } = JANELAS[janela];
+  if (visualNovo()) {
+    const degraus = ['b5', 'b4', 'b3', 'b2', 'b1', 'a1', 'a2', 'a3', 'a4', 'a5'];
+    return `<div class="ac-set-escala" aria-hidden="true">
+    <span class="num">${fmt.pct(-escala, 0)}</span>
+    <span class="ac-set-escala-barra">${degraus.map((d) => `<i style="background:var(--heat-${d})"></i>`).join('')}</span>
+    <span class="num">${fmt.pct(escala, 0)}</span>
+    <span class="ac-set-escala-sem"><i></i>sem retorno</span>
+  </div>`;
+  }
   const passos = [-1, -0.5, 0, 0.5, 1].map((f) => corDoRetorno(f * escala, escala, paleta));
   return `<div class="ac-set-escala" aria-hidden="true">
     <span class="num">${fmt.pct(-escala, 0)}</span>
@@ -259,10 +281,16 @@ function mapa(elemento, { itens, janela, altura = 320 }) {
   }
   const total = validos.reduce((s, i) => s + i.valor, 0);
   const textoRetorno = (r) => (fin(r) ? formatarIndicador(janela, r) : '–');
+  // No Novo o mapa desenha a cor por estilo: vai o token do degrau; sem retorno, vazado.
+  const corDoMapa = (r) => {
+    if (!visualNovo()) return corDoRetorno(r, escala, paleta);
+    const degrau = degrauDoRetorno(r, escala);
+    return degrau ? `var(--heat-${degrau})` : 'transparent';
+  };
 
   const limparTreemap = treemap(elemento, {
     altura,
-    itens: validos.map((i) => ({ nome: i.curto, valor: i.valor, cor: corDoRetorno(i.retorno, escala, paleta), peso: i.valor / total, extra: i.retorno })),
+    itens: validos.map((i) => ({ nome: i.curto, valor: i.valor, cor: corDoMapa(i.retorno), peso: i.valor / total, extra: i.retorno })),
   });
   elemento.classList.add('ac-set-mapa');
 
@@ -297,6 +325,7 @@ function mapa(elemento, { itens, janela, altura = 320 }) {
       g.setAttribute('aria-label', `${item.nome}, ${rotuloJanela} ${textoRetorno(item.retorno)}`);
       const retangulo = g.querySelector('rect');
       if (!fin(item.retorno)) g.classList.add('ac-set-caixa-sem');
+      else if (visualNovo()) g.dataset.degrau = degrauDoRetorno(item.retorno, escala);
       const [nome, segunda] = g.querySelectorAll('text');
       const largura = Number(retangulo?.getAttribute('width')) || 0;
       if (nome) caberNaCaixa(nome, item.curto, largura);
