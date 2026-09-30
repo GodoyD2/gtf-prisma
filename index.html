@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#05070f">
 
 <!-- Visual escolhido em Ajustes (app/js/visual.js), aplicado antes da primeira
-     pintura para o painel não piscar no visual errado. Sem escolha: Clássico. -->
-<script>try{if(localStorage.getItem('prisma.visual')==='novo')document.documentElement.dataset.visual='novo'}catch(e){}</script>
+     pintura para o painel não piscar no visual errado. Sem escolha: Novo. -->
+<script>try{if(localStorage.getItem('prisma.visual')!=='classico')document.documentElement.dataset.visual='novo'}catch(e){document.documentElement.dataset.visual='novo'}</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -90,13 +90,25 @@
     <!-- Visual novo: o prisma plano, em tinta, com o feixe e três raios. As cores
          saem dos tokens --simbolo-* do visual-novo.css. -->
     <symbol id="i-prisma-novo" viewBox="0 0 32 32">
-      <path style="fill:var(--simbolo-1,currentColor)" d="M7.26 15.69L13.11 4.54A1 1 0 0 1 14.89 4.54L21.86 17.82ZM22.66 19.35L25.39 24.54A1 1 0 0 1 24.5 26L3.5 26A1 1 0 0 1 2.61 24.54L6.57 17Z"/>
-      <g fill="none" stroke-width="1.5" stroke-linecap="round">
-        <path style="stroke:var(--simbolo-1,currentColor)" d="M1 16.5H5.65"/>
-        <path style="stroke:var(--simbolo-3,currentColor)" d="M23.55 18.77L30.25 24.07"/>
-        <path style="stroke:var(--simbolo-2,currentColor)" d="M23.55 18.77L30.25 19.75"/>
-        <path style="stroke:var(--simbolo-1,currentColor)" d="M23.55 18.77L30.25 16.11"/>
-      </g>
+      <!-- Prisma facetado: feixe branco entra à esquerda, três raios saem pela face direita. -->
+      <defs>
+        <linearGradient id="pn-feixe" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>
+        <linearGradient id="pn-r1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3441c8"/><stop offset="1" stop-color="#6f7cff" stop-opacity=".35"/></linearGradient>
+        <linearGradient id="pn-r2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#138a8e"/><stop offset="1" stop-color="#4fd0cf" stop-opacity=".35"/></linearGradient>
+        <linearGradient id="pn-r3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b6cf5"/><stop offset="1" stop-color="#c7b6ff" stop-opacity=".35"/></linearGradient>
+        <linearGradient id="pn-esq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4557dc"/><stop offset="1" stop-color="#232b78"/></linearGradient>
+        <linearGradient id="pn-dir" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8196ff"/><stop offset="1" stop-color="#3143c2"/></linearGradient>
+        <linearGradient id="pn-base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1e50"/><stop offset="1" stop-color="#262f82"/></linearGradient>
+      </defs>
+      <path d="M0 15.3L14 16.4L14 17.2L0 18.3Z" fill="url(#pn-feixe)"/>
+      <path d="M17.1 13.6L32 8L32 12.2L17.7 15.1Z" fill="url(#pn-r1)"/>
+      <path d="M18.2 16L32 15.4L32 19.2L18.9 17.6Z" fill="url(#pn-r2)"/>
+      <path d="M19.3 18.4L32 22.6L32 26.6L20.2 19.9Z" fill="url(#pn-r3)"/>
+      <path d="M12.5 6.5L1 26L14 16.8Z" fill="url(#pn-esq)"/>
+      <path d="M1 26L14 16.8L19.5 26Z" fill="url(#pn-base)"/>
+      <path d="M12.5 6.5L24.5 26L19.5 26L14 16.8Z" fill="url(#pn-dir)"/>
+      <path d="M12.5 6.5L14 16.8" stroke="#fff" stroke-opacity=".85" stroke-width=".55" stroke-linecap="round"/>
+      <path d="M14 16.8L19.5 26" stroke="#fff" stroke-opacity=".22" stroke-width=".4"/>
     </symbol>
     <symbol id="i-prisma-palavra" viewBox="0 0 131.3 24"><path d="M1.8 24V1.8H9a6.3 6.3 0 0 1 0 12.6H1.8" fill="none" style="stroke:currentColor" stroke-width="3.6"/><path transform="translate(1.2 0)" d="M24.9 24V1.8h7.2a6.3 6.3 0 0 1 0 12.6h-7.2" fill="none" style="stroke:currentColor" stroke-width="3.6"/><path transform="translate(1.2 0)" d="M30.7 14.4h4.2l5.6 9.6h-4.2z" style="fill:currentColor" fill-rule="evenodd"/><path transform="translate(2.4 0)" d="M48.3 0V24" fill="none" style="stroke:currentColor" stroke-width="3.6"/><path transform="translate(3.6 0)" d="M70 4.9A4.9 4.9 0 0 0 65.5 1.8H62.8A4.9 4.9 0 0 0 62.8 11.6H65.2A5.3 5.3 0 0 1 65.2 22.2H62.5A5.3 5.3 0 0 1 57.7 19.1" fill="none" style="stroke:currentColor" stroke-width="3.6"/><path transform="translate(4.8 0)" d="M78.3 24V0h4.2l6.8 14.2L96.1 0h4.2v24h-3.6V7.6l-5.8 12h-3.2l-5.8-12V24z" style="fill:currentColor" fill-rule="evenodd"/><path transform="translate(6 0)" d="M106.3 24l8-24h3l8 24h-3.79l-1.8-5.4h-7.82l-1.8 5.4zM113.09 15h5.42l-2.71-8.13z" style="fill:currentColor" fill-rule="evenodd"/></symbol>
 

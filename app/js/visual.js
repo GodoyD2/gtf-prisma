@@ -39,20 +39,18 @@ export function visualAtual() {
 
 /**
  * Chamada depois de a base carregar. O navegador vence (é o que já foi pintado);
- * sem escolha local, vale a da base; sem nenhuma, Clássico.
+ * sem escolha, o Novo.
  */
 export function sincronizarVisual() {
-  const local = lerLocal();
-  const daBase = valido(store.pref('visual'));
-  const valor = local || daBase || 'classico';
-  if (!local && daBase) gravarLocal(daBase);
+  // O Novo é o padrão: só fica no Clássico quem escolheu o Clássico neste navegador.
+  const valor = lerLocal() || 'novo';
   aplicarVisual(valor);
   return valor;
 }
 
 /** Escolha explícita do usuário (Ajustes). */
 export function definirVisual(valor) {
-  const escolhido = valido(valor) || 'classico';
+  const escolhido = valido(valor) || 'novo';
   gravarLocal(escolhido);
   aplicarVisual(escolhido);
   store.pref('visual', escolhido);
@@ -68,7 +66,7 @@ export function definirVisual(valor) {
  * lido uma vez na carga para não duplicar o valor aqui.
  */
 const FAVICON_NOVO = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style>.q{fill:#202456}.p{fill:#F5F5F2}.r1{stroke:#F5F5F2}.r2{stroke:#A0A1B4}.r3{stroke:#6B6D8D}@media (prefers-color-scheme:dark){.q{fill:#DCDFF5}.p{fill:#202456}.r1{stroke:#202456}.r2{stroke:#6B6F96}.r3{stroke:#9A9EBD}}</style><rect class="q" width="32" height="32" rx="7"/><path class="p" d="M3.6 23.07L11.6 6.07A1 1 0 0 1 13.4 6.07L21.4 23.07A1 1 0 0 1 20.5 24.5L4.5 24.5A1 1 0 0 1 3.6 23.07Z"/><g fill="none" stroke-width="2.4" stroke-linecap="round"><path class="r3" d="M19.38 14.89L27.8 21.01"/><path class="r2" d="M19.38 14.89L27.8 15.78"/><path class="r1" d="M19.38 14.89L27.8 11.14"/></g></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1c2150"/><path d="M1.5 16.2L15 15.4L15 16.9L1.5 18Z" fill="#fff"/><path d="M19 14.2L30.5 9.5L30.5 13.4L19.6 15.8Z" fill="#4d5cf0"/><path d="M19.8 16.4L30.5 16L30.5 19.6L20.3 17.8Z" fill="#22b3b0"/><path d="M20.5 18.6L30.5 22.4L30.5 26L21 19.9Z" fill="#a58cff"/><path d="M14.3 4.5L3.5 26.5L15 16.2Z" fill="#3949c9"/><path d="M3.5 26.5L15 16.2L20.2 26.5Z" fill="#171b48"/><path d="M14.3 4.5L25 26.5L20.2 26.5L15 16.2Z" fill="#6f84ff"/></svg>',
 )}`;
 const COR_NOVO = { claro: '#f5f5f2', escuro: '#0a0c1a' };
 const original = { icone: null, cor: null };
