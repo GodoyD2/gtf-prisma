@@ -5,7 +5,7 @@
 // Ibovespa aqui é o BOVA11, o small caps é o SMAL11, e assim por diante.
 // Renda fixa e inflação vêm direto do Banco Central, sem token e sem limite.
 
-import { historico, serieBcb } from './api.js';
+import { historico, serieBcb, cotacoes } from './api.js';
 import { hoje } from './fmt.js';
 
 export const BENCHMARKS = {
@@ -151,6 +151,41 @@ function aplicarSpread(serie, spreadAnual) {
 
 const emCache = new Map();
 
+/*
+ * O ponto de hoje vem da cotação ao vivo, como na carteira.
+ *
+ * A carteira é marcada a mercado pelo `precosAtuais` e ganha um ponto em hoje;
+ * o benchmark parava no último fechamento da base. No dia do rebalanceamento
+ * isso punha, na mesma célula, a carteira de hoje contra o benchmark de ontem,
+ * e a diferença parecia erro de fronteira. Com o mesmo último negócio dos dois
+ * lados, a janela em curso termina na mesma hora para os dois.
+ *
+ * Cotação que veio "por fechamento" (sem token, ou papel sem negócio) não
+ * acrescenta nada: seria repetir o último ponto da série.
+ */
+function dataEmBrasilia(instante) {
+  const texto = String(instante || '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(texto)) return texto;
+  const data = new Date(texto);
+  if (Number.isNaN(data.getTime())) return '';
+  return data.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+}
+
+async function comCotacaoDoDia(ticker, serie) {
+  try {
+    const { cotacoes: mapa } = await cotacoes([ticker]);
+    const q = mapa?.[ticker];
+    // `atualizadoEm` é o instante do negócio em UTC: depois das 21h em Brasília
+    // a data UTC já é amanhã, e o ponto cairia num pregão que não existiu.
+    const dia = dataEmBrasilia(q?.atualizadoEm);
+    const ultimo = serie.d[serie.d.length - 1];
+    if (!q || q.fechamento || !Number.isFinite(q.preco) || !/^\d{4}-\d{2}-\d{2}$/.test(dia) || dia <= ultimo) return serie;
+    return { d: [...serie.d, dia], c: [...serie.c, q.preco] };
+  } catch {
+    return serie;
+  }
+}
+
 async function serieBruta(id, datas, metas) {
   const meta = BENCHMARKS[id];
   if (!meta) return null;
@@ -158,7 +193,7 @@ async function serieBruta(id, datas, metas) {
   if (meta.fonte === 'etf') {
     const { series } = await historico([meta.ticker]);
     const serie = series[meta.ticker];
-    return serie?.d?.length ? serie : null;
+    return serie?.d?.length ? comCotacaoDoDia(meta.ticker, serie) : null;
   }
 
   if (meta.fonte === 'bcb') {

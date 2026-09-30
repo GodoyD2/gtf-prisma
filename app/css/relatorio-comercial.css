@@ -1,0 +1,217 @@
+/*
+ * Apresentação comercial da carteira · 16:9, para quem ainda não é cliente.
+ *
+ * Terceiro formato do relatório, e o único voltado a venda: o deck mensal
+ * presta contas a quem já assina, a nota de research documenta, este aqui
+ * convence. A régua foi a apresentação que a casa já usava (problema, solução,
+ * resultados, público, metodologia, composição, risco, acompanhamento, como
+ * investir), com os números vivos vindos do mesmo lugar que os outros dois
+ * formatos: o que muda é a narrativa, nunca o dado.
+ *
+ * Reaproveita a moldura .rel-pagina do relatorio.css, que já resolve o 16:9 e
+ * a impressão. Tudo daqui é escopo .com-*.
+ */
+
+/* ------------------------------------------------------- página de tese */
+
+.com-pagina .rel-corpo { padding-top: 30px; }
+
+/* Manchete grande à esquerda, argumentos à direita. É página de conversa,
+   não de dado: o respiro é parte do argumento. */
+.com-duas { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 54px; flex: 1 1 auto; min-height: 0; }
+
+.com-manchete {
+  font-size: 44px;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  color: var(--marca);
+  margin: 0;
+}
+.com-manchete em { font-style: normal; color: var(--marca-clara); }
+.com-apoio { font-size: 15px; line-height: 1.6; color: var(--tinta-2); margin-top: 18px; max-width: 40ch; }
+
+.com-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; align-content: center; }
+.com-lista li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 16px;
+  align-items: baseline;
+  padding: 15px 0;
+  border-top: 1px solid var(--risco);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--tinta-2);
+}
+.com-lista li:first-child { border-top: none; }
+.com-lista .n {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--marca-clara);
+}
+.com-lista strong { color: var(--tinta); font-weight: 600; }
+
+/* --------------------------------------------------------- cartões */
+
+.com-cartoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-content: center; }
+.com-cartao {
+  background: var(--papel-2);
+  border: 1px solid var(--risco);
+  border-left: 3px solid var(--marca);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+.com-cartao h4 { margin: 0 0 6px; font-size: 14.5px; font-weight: 600; color: var(--tinta); }
+.com-cartao p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--tinta-2); }
+
+/* ------------------------------------------------------------ resultados */
+
+.com-faixa-numeros {
+  display: grid;
+  grid-auto-flow: column;
+  border: 1px solid var(--risco);
+  border-radius: 10px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.com-faixa-numeros > div { padding: 16px 20px 17px; border-left: 1px solid var(--risco); }
+.com-faixa-numeros > div:first-child { border-left: none; }
+.com-faixa-numeros .rot {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.09em;
+  color: var(--tinta-3); font-weight: 600;
+}
+.com-faixa-numeros .val {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 32px; font-weight: 600; letter-spacing: -0.03em; margin-top: 6px; line-height: 1;
+}
+.com-faixa-numeros .obs { font-size: 11px; color: var(--tinta-3); margin-top: 6px; }
+
+/* --------------------------------------------------------------- CTA */
+
+.com-cta {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 50px;
+  align-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.com-cta .qr {
+  justify-self: center;
+  width: 240px; height: 240px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid var(--risco);
+  border-radius: 14px;
+  box-shadow: 0 12px 34px -18px rgba(15, 20, 36, 0.4);
+}
+.com-cta .qr img { width: 100%; height: 100%; display: block; }
+.com-cta .qr-rotulo { text-align: center; font-size: 12px; color: var(--tinta-3); margin-top: 12px; }
+
+.com-miudos {
+  font-size: 10px; line-height: 1.55; color: var(--tinta-3);
+  border-top: 1px solid var(--risco); padding-top: 10px; flex: 0 0 auto;
+}
+
+/* A manchete centra na vertical: no topo ela deixava a metade de baixo morta. */
+.com-duas > div:first-child { align-self: center; }
+
+/*
+ * Barras de peso em tamanho de apresentação.
+ *
+ * O componente veio do relatório mensal, onde divide a página com uma tabela.
+ * Aqui ele é o único conteúdo da página: na escala original sobrava um vão
+ * morto embaixo. As linhas crescem e a coluna se espalha pela altura útil.
+ */
+.com-pagina .rel-pesos { align-content: space-evenly; gap: 0; height: 100%; }
+.com-pagina .rel-peso { grid-template-columns: 76px 1fr 56px; font-size: 14px; }
+.com-pagina .rel-peso .rel-trilho { height: 13px; }
+.com-pagina .rel-peso .v { font-size: 13px; }
+
+/* ------------------------------------------------------ página escura */
+
+/*
+ * Abertura e fechamento em navy fecham o arco da apresentação e quebram a
+ * monotonia: dez páginas claras seguidas viravam papel de parede. O texto
+ * inverte junto; o rodapé também.
+ */
+.com-escura { background: linear-gradient(150deg, #1a1f42 0%, #202456 55%, #2a3070 100%) !important; }
+.com-escura .com-manchete { color: #fff; }
+.com-escura .com-manchete em { color: #8ea0ff; }
+.com-escura .com-apoio { color: rgba(255, 255, 255, 0.72); }
+.com-escura .com-lista li { border-top-color: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.82); }
+.com-escura .com-lista li strong { color: #fff; }
+.com-escura .com-lista .n { color: #8ea0ff; }
+.com-escura .rel-rodape { color: rgba(255, 255, 255, 0.45); }
+.com-escura .rel-rodape .rel-num { color: rgba(255, 255, 255, 0.75); }
+.com-escura .com-miudos { color: rgba(255, 255, 255, 0.5); border-top-color: rgba(255, 255, 255, 0.16); }
+.com-escura .com-cta .qr-rotulo { color: rgba(255, 255, 255, 0.6); }
+
+/* ---------------------------------------------------------- etapas */
+
+/* Metodologia em quatro passos lado a lado, com a régua ligando os números:
+   é processo, e processo se desenha na horizontal. */
+/* flex 0 0 auto com margem automática: a caixa abraça o conteúdo e centra no
+   que sobra, e a régua tracejada cruza o centro dos círculos como deve. */
+.com-etapas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; flex: 0 0 auto; margin: auto 0; position: relative; }
+.com-etapas::before {
+  content: ''; position: absolute; left: 30px; right: 30px; top: 29px;
+  border-top: 2px dashed var(--risco-forte);
+}
+.com-etapa { position: relative; padding-top: 74px; }
+.com-etapa .n {
+  position: absolute; top: 0; left: 0;
+  width: 58px; height: 58px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--marca); color: #fff;
+  font-family: var(--mono); font-size: 20px; font-weight: 600;
+}
+.com-etapa h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--tinta); line-height: 1.35; }
+.com-etapa p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--tinta-2); }
+
+/* Faixa de processo embaixo das etapas. */
+.com-processo {
+  background: var(--marca-fraca);
+  border-radius: 10px;
+  padding: 16px 22px;
+  font-size: 13px; line-height: 1.6; color: var(--tinta-2);
+  flex: 0 0 auto;
+}
+.com-processo strong { color: var(--marca); font-weight: 600; }
+
+/* --------------------------------------------------------- rosca */
+
+.com-rosca { display: grid; grid-template-columns: 380px 1fr; gap: 46px; align-items: center; flex: 1 1 auto; min-height: 0; }
+.com-legenda { display: grid; gap: 9px; align-content: center; }
+.com-legenda .item {
+  display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center;
+  font-size: 14px; color: var(--tinta-2);
+  padding: 7px 0; border-bottom: 1px solid var(--risco);
+}
+.com-legenda .item:last-child { border-bottom: none; }
+.com-legenda .bola { width: 14px; height: 14px; border-radius: 4px; }
+.com-legenda .v { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--tinta); }
+
+/* ------------------------------------------------- posição em destaque */
+
+.com-destaque {
+  background: var(--papel-2);
+  border: 1px solid var(--risco);
+  border-radius: 14px;
+  padding: 26px 30px;
+  align-self: center;
+}
+.com-destaque .rotulo-destaque {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--marca-clara); font-weight: 700;
+}
+.com-destaque .cabeca { display: flex; align-items: baseline; gap: 12px; margin-top: 12px; }
+.com-destaque .tk { font-family: var(--mono); font-size: 26px; font-weight: 700; color: var(--marca); }
+.com-destaque .nome { font-size: 15px; color: var(--tinta-2); }
+.com-destaque .ret {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 46px; font-weight: 600; letter-spacing: -0.03em; margin-top: 8px; line-height: 1;
+}
+.com-destaque .quando { font-size: 12px; color: var(--tinta-3); margin-top: 6px; }

@@ -1,0 +1,338 @@
+/*
+ * Relatório em formato de nota de research · A4 retrato.
+ *
+ * O outro formato é o deck 16:9, que é apresentação. Este é documento de banco:
+ * página em pé, coluna de texto estreita, quadro numerado com a fonte declarada
+ * embaixo, cabeçalho e rodapé correndo em todas as páginas. A régua foi a nota
+ * diária do Goldman.
+ *
+ * **O conteúdo flui, não é paginado à mão.** A primeira versão tinha página de
+ * altura fixa como o deck, e bastou um racional mais longo para o texto passar
+ * por cima do rodapé. Aqui o navegador quebra onde precisa e nada transborda
+ * por construção. A moldura de cada página (cabeçalho, rodapé e número) é
+ * carimbada no PDF pelo scripts/carimbar-nota.py, porque nem elemento fixo nem
+ * margin box de @page se comportam igual em toda página no Chrome.
+ *
+ * A4 e não Letter porque quem imprime está no Brasil.
+ * Reaproveita as variáveis de cor do relatorio.css, que precisa vir antes.
+ */
+
+.nota-folha {
+  --marg-lat: 58px;
+  --marg-topo: 74px;
+  --marg-pe: 62px;
+  background: #fff;
+  color: var(--tinta);
+  font-family: var(--fonte);
+  position: relative;
+  width: 794px;          /* 210 mm a 96 dpi */
+  margin: 0 auto;
+  padding: var(--marg-topo) var(--marg-lat) var(--marg-pe);
+  box-shadow: 0 18px 50px -20px rgba(0, 0, 0, 0.75);
+}
+
+/*
+ * Na impressão a margem sai do @page, não do padding.
+ *
+ * Com padding, só a primeira página ganha recuo: as seguintes começam no topo
+ * do papel e o texto entrava embaixo da moldura. A regra do @page é declarada
+ * por quem gera o PDF, junto com o tamanho do papel, porque `@page` não aceita
+ * seletor e os dois formatos convivem no mesmo app.
+ */
+/*
+ * A margem da página, e a exceção da capa.
+ *
+ * `@page :first` zera a margem só na primeira folha, que é a capa: a arte
+ * encosta nas quatro bordas sem que o resto do documento perca o recuo. É o que
+ * permite gerar tudo numa impressão só, direto do navegador, em vez de duas
+ * renderizações costuradas depois.
+ */
+/*
+ * Quem declara o @page (tamanho e margem do papel) é sempre quem imprime: o
+ * botão da tela injeta a regra do formato ativo, e o gerador de PDF injeta a
+ * sua. Três folhas de estilo com @page diferentes conviviam no app e a ordem
+ * de carregamento decidia o papel: o comercial 16:9 saiu em A4 por causa da
+ * regra daqui.
+ */
+@media print {
+  .nota-folha { padding: 0 !important; width: auto !important; }
+  .nota-capa { margin: 0 !important; }
+}
+.nota-folha * { box-sizing: border-box; }
+
+/* ------------------------------------------------- cabeçalho e rodapé */
+
+/* Cabeçalho e rodapé de pré-visualização; na impressão eles saem (ver o @media print). */
+.nota-cab, .nota-pe {
+  position: absolute;
+  left: var(--marg-lat);
+  right: var(--marg-lat);
+  display: flex;
+  align-items: baseline;
+  font-size: 9.5px;
+  color: var(--tinta-3);
+  background: #fff;
+  z-index: 1;
+}
+.nota-cab {
+  top: 0;
+  height: var(--marg-topo);
+  padding-top: 40px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--risco);
+}
+.nota-pe {
+  bottom: 0;
+  height: var(--marg-pe);
+  padding-top: 12px;
+  border-top: 1px solid var(--risco);
+  align-items: flex-start;
+}
+.nota-cab .dir, .nota-pe .dir { margin-left: auto; }
+
+/* ------------------------------------------------------------- capa */
+
+/*
+ * A capa cobre a página inteira e passa por cima do cabeçalho e do rodapé
+ * fixos. É por isso que ela tem z-index e sangra para fora do padding da folha:
+ * a arte precisa encostar nas quatro bordas, como no deck.
+ */
+.nota-capa {
+  position: relative;
+  z-index: 5;
+  height: 1123px;        /* 297 mm */
+  margin: calc(var(--marg-topo) * -1) calc(var(--marg-lat) * -1) 0;
+  background: #fff;
+  overflow: hidden;
+  break-after: page;
+  page-break-after: always;
+}
+/*
+ * A arte é 16:9 e a capa é retrato: o corte perde as laterais. Puxar para a
+ * direita mantém o assunto no quadro, que é onde ele está nas três imagens
+ * (o Franklin dos BDR, as pilhas de moeda em Dividendos).
+ */
+.nota-capa .arte { position: absolute; inset: 0; background-size: cover; background-position: 76% center; }
+/*
+ * Duas camadas de véu: a diagonal, que abre espaço para o título, e um clarão
+ * no pé à esquerda, onde fica a ficha. Sem o segundo, "com as cotações de
+ * encerramento do pregão" cai em cima da parte escura da nota e some.
+ */
+.nota-capa .veu {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 42% at 6% 100%, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.86) 42%, rgba(255, 255, 255, 0) 78%),
+    linear-gradient(163deg, #fff 0%, #fff 42%, rgba(255, 255, 255, 0.88) 54%, rgba(255, 255, 255, 0) 72%);
+}
+.nota-capa .txt { position: relative; padding: 96px 72px 0; }
+.nota-capa .eyebrow {
+  font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase;
+  color: var(--marca-clara); font-weight: 600;
+}
+.nota-capa h1 {
+  font-size: 58px; line-height: 1; letter-spacing: -0.035em;
+  font-weight: 700; margin: 18px 0 0; color: var(--marca);
+}
+.nota-capa .mes { font-size: 21px; color: var(--tinta-2); margin-top: 14px; }
+.nota-capa .ficha {
+  position: absolute; left: 72px; bottom: 84px;
+  display: grid; gap: 7px; font-size: 12px; color: var(--tinta-2);
+}
+.nota-capa .ficha b { color: var(--tinta); font-weight: 600; }
+
+/* ------------------------------------------------------------ texto */
+
+.nota-secao {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--marca);
+  margin: 26px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--risco);
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.nota-secao:first-child { margin-top: 0; }
+.nota-secao.nova-pagina { break-before: page; page-break-before: always; margin-top: 0; }
+
+/*
+ * O corpo cresceu de 11,5 para 12,5 px.
+ *
+ * A nota vive impressa em A4 e lida em mesa de reunião, não em tela ampliada.
+ * Em 11,5 px as duas colunas de texto da página de tese fechavam num bloco
+ * cinza que ninguém encara, e sobrava folga de página. Uma pinça de tamanho
+ * resolve mais do que qualquer reorganização.
+ */
+.nota-texto { font-size: 12.5px; line-height: 1.75; color: var(--tinta-2); }
+.nota-texto p { margin: 0 0 13px; }
+.nota-texto p:last-child { margin-bottom: 0; }
+.nota-texto strong { color: var(--tinta); font-weight: 600; }
+
+.nota-bullets { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 15px; }
+.nota-bullets li {
+  position: relative; padding-left: 20px;
+  font-size: 12.5px; line-height: 1.7; color: var(--tinta-2);
+}
+.nota-bullets li::before {
+  content: ''; position: absolute; left: 0; top: 7px;
+  width: 7px; height: 7px; background: var(--marca);
+}
+.nota-bullets strong { color: var(--tinta); font-weight: 600; }
+
+/* ----------------------------------------------------------- quadros */
+
+/*
+ * "Quadro N" com título em negrito, régua acima e a fonte declarada logo
+ * abaixo. É a convenção da casa de research: a tabela é peça citável, com
+ * número e procedência. `break-inside: avoid` mantém título, peça e fonte na
+ * mesma página, que é o único jeito de a citação continuar fazendo sentido.
+ */
+.nota-quadro { margin: 20px 0; }
+/* Gráfico não quebra ao meio; tabela longa quebra e repete o cabeçalho. */
+.nota-quadro.inteiro { break-inside: avoid; page-break-inside: avoid; }
+.nota-quadro > h4 { break-after: avoid; page-break-after: avoid; }
+.nota-tabela thead { display: table-header-group; }
+/*
+ * O rodapé sai UMA vez, no fim da tabela.
+ *
+ * `tfoot` repete a cada fragmento por padrão em mídia paginada, e a linha
+ * "Total 100,0%" aparecia embaixo das doze primeiras posições, que somam 92,5%.
+ * Número errado impresso com cara de certo.
+ */
+.nota-tabela tfoot { display: table-row-group; }
+.nota-tabela tr { break-inside: avoid; page-break-inside: avoid; }
+.nota-quadro > h4 {
+  font-size: 11px; font-weight: 700; color: var(--tinta);
+  margin: 0 0 8px; padding-top: 7px;
+  border-top: 1px solid var(--risco-forte);
+}
+.nota-quadro > h4 span { color: var(--marca); }
+.nota-fonte { font-size: 8.5px; color: var(--tinta-3); margin-top: 6px; line-height: 1.45; }
+
+.nota-tabela { width: 100%; border-collapse: collapse; font-size: 10px; }
+.nota-tabela th {
+  background: var(--marca); color: #fff; font-weight: 600;
+  font-size: 8.5px; letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 6px 8px; text-align: right;
+}
+.nota-tabela th:first-child, .nota-tabela td:first-child { text-align: left; }
+.nota-tabela td {
+  padding: 4.5px 8px; text-align: right;
+  font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--risco);
+}
+.nota-tabela td.txt { font-variant-numeric: normal; text-align: left; }
+.nota-tabela tbody tr:nth-child(even) { background: var(--papel-2); }
+.nota-tabela .ticker { font-weight: 700; }
+.nota-tabela tfoot td {
+  border-top: 1.5px solid var(--marca); border-bottom: none;
+  font-weight: 700; background: #fff;
+}
+
+.nota-grafico { width: 100%; }
+.nota-grafico svg { display: block; width: 100%; height: 100%; }
+
+.nota-numeros {
+  display: grid; grid-auto-flow: column;
+  border: 1px solid var(--risco); border-radius: 6px; overflow: hidden;
+  margin: 14px 0;
+}
+.nota-numeros > div { padding: 10px 13px 11px; border-left: 1px solid var(--risco); }
+.nota-numeros > div:first-child { border-left: none; }
+.nota-numeros .rot {
+  font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--tinta-3); font-weight: 600;
+}
+.nota-numeros .val {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin-top: 3px; line-height: 1;
+}
+
+/* --------------------------------------------------------- ativo */
+
+/*
+ * Cada tese tem gráfico grande no topo e texto embaixo.
+ * O gráfico ocupa a largura da coluna porque a versão anterior o espremia numa
+ * lateral de 232 px, onde o eixo não cabia e a linha não dizia mais nada.
+ */
+.nota-ativo { margin: 26px 0 0; }
+/* O topo é indivisível; o texto embaixo pode virar a página. */
+.nota-ativo-topo { break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }
+.nota-ativo + .nota-ativo { padding-top: 26px; border-top: 1px solid var(--risco); }
+.nota-ativo .cabeca { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.nota-ativo .tk {
+  font-family: var(--mono); font-weight: 700; font-size: 17px;
+  color: var(--marca); letter-spacing: -0.01em;
+}
+.nota-ativo .nome { font-size: 13.5px; color: var(--tinta-2); }
+.nota-ativo .peso {
+  margin-left: auto; font-size: 10px; font-weight: 600; color: var(--marca);
+  background: var(--marca-fraca); padding: 3px 10px; border-radius: 20px;
+}
+.nota-ativo .faixa {
+  display: grid; grid-auto-flow: column;
+  border: 1px solid var(--risco); border-radius: 6px; overflow: hidden;
+  margin: 12px 0 16px;
+}
+.nota-ativo .faixa > div { padding: 9px 13px 10px; border-left: 1px solid var(--risco); }
+.nota-ativo .faixa > div:first-child { border-left: none; }
+.nota-ativo .faixa .rot {
+  font-size: 8px; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--tinta-3); font-weight: 600;
+}
+.nota-ativo .faixa .val {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 14px; font-weight: 600; margin-top: 2px; line-height: 1;
+}
+
+/*
+ * Entra e sai, com o nome da empresa ao lado do código.
+ *
+ * Era um punhado de `<span>` inline coladinho logo abaixo do parágrafo, com
+ * 11,5 px e 6 px de respiro: com sete entradas viravam três linhas emendadas
+ * que ninguém lê. Aqui cada papel é um item de lista, com o código em coluna
+ * fixa e o nome ao lado, e o bloco ganha distância do texto que vem antes.
+ */
+.nota-trocas {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 34px;
+  margin: 22px 0 26px;
+}
+.nota-trocas h5 {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em;
+  font-weight: 700; margin: 0 0 10px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--risco);
+}
+.nota-trocas h5.entra { color: var(--alta); }
+.nota-trocas h5.sai { color: var(--baixa); }
+.nota-troca { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.nota-troca li {
+  display: grid; grid-template-columns: 66px 1fr; align-items: baseline;
+  gap: 10px; font-size: 12px; line-height: 1.45;
+}
+.nota-troca li b { font-family: var(--mono); font-weight: 700; font-size: 11.5px; }
+.nota-troca li span { color: var(--tinta-2); }
+.nota-troca-vazia { margin: 0; font-size: 12px; color: var(--tinta-3); }
+
+.nota-disc { font-size: 9.5px; line-height: 1.65; color: var(--tinta-2); column-count: 2; column-gap: 26px; }
+
+/* --------------------------------------------------------- impressão */
+
+.nota-palco { background: #1a1f33; padding: 26px 0; }
+
+@media print {
+  /*
+   * A moldura corrente fica só na tela.
+   *
+   * `position: fixed` se repete na impressão, mas o Chrome troca a âncora de
+   * `top` e `bottom` entre as páginas: o rodapé aparecia no alto e o cabeçalho
+   * no pé. Não há como corrigir isso por CSS, e um documento com a moldura
+   * trocada de lugar é pior do que um sem moldura. A identificação está na
+   * capa e no título de cada seção.
+   */
+  .nota-cab, .nota-pe { display: none !important; }
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .nota-palco { background: #fff !important; padding: 0 !important; }
+  .nota-folha { box-shadow: none !important; width: auto !important; }
+}

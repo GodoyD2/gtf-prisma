@@ -66,6 +66,8 @@ export function graficoTempo(elemento, config) {
     datas = [], series = [], altura = 300,
     formatar = (v) => moeda(v), formatarEixo = (v) => moedaCurta(v),
     zeroBase = false, suave = true, aoPassar = null,
+    // Série diária de poucos meses repetiria "jun/26" no eixo; quem desenha semanas passa a data curta.
+    formatarData = mesAno,
   } = config;
 
   elemento.classList.add('grafico');
@@ -141,7 +143,7 @@ export function graficoTempo(elemento, config) {
       texto.setAttribute('y', altura - 8);
       texto.setAttribute('text-anchor', i === 0 ? 'start' : 'middle');
       texto.setAttribute('class', 'eixo');
-      texto.textContent = mesAno(datas[i]);
+      texto.textContent = formatarData(datas[i]);
       svg.appendChild(texto);
     }
 
@@ -255,7 +257,11 @@ export function graficoTempo(elemento, config) {
       aoPassar?.(i, datas[i]);
     };
 
-    captura.addEventListener('mousemove', mover);
+    // Ponteiro, não mouse: no iPhone arrastar o dedo na horizontal percorre a série
+    // e na vertical continua rolando a página (touch-action pan-y).
+    captura.style.touchAction = 'pan-y';
+    captura.addEventListener('pointermove', mover);
+    captura.addEventListener('pointerdown', mover);
     captura.addEventListener('mouseleave', () => { cursor.setAttribute('opacity', '0'); dica.style.opacity = '0'; aoPassar?.(null); });
 
     for (const anterior of elemento.querySelectorAll('svg')) anterior.remove();
@@ -269,6 +275,16 @@ export function graficoTempo(elemento, config) {
 // Rosca
 // ===========================================================================
 
+/**
+ * Rosca de composição.
+ *
+ * Cada item é `{ nome, valor, cor }`, e `peso` é opcional: quando existe, a
+ * dica mostra a participação numa segunda linha. Quando não existe, a linha
+ * some. Antes ela era sempre desenhada e, para quem passava só `valor`, saía um
+ * "Peso –" pendurado, que é pior que não mostrar nada. É o caso da composição
+ * setorial do simulador, em que o valor já É o peso e a segunda linha seria a
+ * repetição da primeira.
+ */
 export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, centro = null }) {
   elemento.classList.add('grafico');
   elemento.innerHTML = '';
@@ -291,26 +307,39 @@ export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, ce
     svg.setAttribute('viewBox', `0 0 ${largura} ${altura}`);
     svg.setAttribute('height', altura);
 
+    const externo = raio;
+    const interno = raio - espessura;
+
+    /*
+     * Um trecho de anel entre dois ângulos.
+     *
+     * Fatia de 360 graus é o caso que quebra: o ponto final do arco coincide com
+     * o inicial e o SVG não desenha nada, então uma carteira de um setor só
+     * aparecia como um buraco com a legenda ao lado. Por isso a volta inteira é
+     * cortada em duas metades antes de virar caminho.
+     */
+    const trecho = (a0, a1) => {
+      const grande = a1 - a0 > Math.PI ? 1 : 0;
+      const x1 = cx + externo * Math.cos(a0);
+      const y1 = cy + externo * Math.sin(a0);
+      const x2 = cx + externo * Math.cos(a1);
+      const y2 = cy + externo * Math.sin(a1);
+      const x3 = cx + interno * Math.cos(a1);
+      const y3 = cy + interno * Math.sin(a1);
+      const x4 = cx + interno * Math.cos(a0);
+      const y4 = cy + interno * Math.sin(a0);
+      return `M${x1} ${y1}A${externo} ${externo} 0 ${grande} 1 ${x2} ${y2}L${x3} ${y3}A${interno} ${interno} 0 ${grande} 0 ${x4} ${y4}Z`;
+    };
+
     let angulo = -Math.PI / 2;
     itens.forEach((item) => {
       const fatia = (Math.abs(item.valor) / total) * Math.PI * 2;
       const fim = angulo + fatia;
-      const externo = raio;
-      const interno = raio - espessura;
-      const grande = fatia > Math.PI ? 1 : 0;
-
-      const x1 = cx + externo * Math.cos(angulo);
-      const y1 = cy + externo * Math.sin(angulo);
-      const x2 = cx + externo * Math.cos(fim);
-      const y2 = cy + externo * Math.sin(fim);
-      const x3 = cx + interno * Math.cos(fim);
-      const y3 = cy + interno * Math.sin(fim);
-      const x4 = cx + interno * Math.cos(angulo);
-      const y4 = cy + interno * Math.sin(angulo);
 
       const caminho = document.createElementNS(NS, 'path');
-      caminho.setAttribute('d',
-        `M${x1} ${y1}A${externo} ${externo} 0 ${grande} 1 ${x2} ${y2}L${x3} ${y3}A${interno} ${interno} 0 ${grande} 0 ${x4} ${y4}Z`);
+      caminho.setAttribute('d', fatia > Math.PI * 2 - 1e-6
+        ? trecho(angulo, angulo + Math.PI) + trecho(angulo + Math.PI, fim)
+        : trecho(angulo, fim));
       caminho.setAttribute('fill', item.cor);
       caminho.setAttribute('stroke', corCss('--superficie', '#0d1224'));
       caminho.setAttribute('stroke-width', '1.5');
@@ -324,7 +353,7 @@ export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, ce
             <span class="dica-chave"><span class="dica-cor" style="background:${item.cor}"></span>${esc(item.nome)}</span>
             <b>${formatar(item.valor)}</b>
           </div>
-          <div class="dica-linha"><span class="dica-chave">Peso</span><b>${pct(item.peso, 2, false)}</b></div>`;
+          ${Number.isFinite(item.peso) ? `<div class="dica-linha"><span class="dica-chave">Peso</span><b>${pct(item.peso, 2, false)}</b></div>` : ''}`;
         dica.style.opacity = '1';
         dica.style.left = `${Math.min(caixa.width - 180, ev.clientX - caixa.left + 12)}px`;
         dica.style.top = `${ev.clientY - caixa.top - 10}px`;
@@ -735,10 +764,13 @@ export function tabelaMensal(mensais, { benchmark = null, rotuloBenchmark = '' }
   if (!mensais.length) return '<div class="vazio"><p>Sem meses fechados ainda.</p></div>';
 
   const porAno = new Map();
-  for (const { mes, retorno } of mensais) {
+  const parciais = new Set();
+  for (const { mes, retorno, parcial } of mensais) {
     const [ano, numero] = mes.split('-');
     if (!porAno.has(ano)) porAno.set(ano, new Array(12).fill(null));
     porAno.get(ano)[Number(numero) - 1] = retorno;
+    // Mês ainda aberto: o rebalanceamento seguinte não aconteceu.
+    if (parcial) parciais.add(mes);
   }
 
   const benchPorAno = new Map();
@@ -784,7 +816,7 @@ export function tabelaMensal(mensais, { benchmark = null, rotuloBenchmark = '' }
     corpo += `<tr>
       <td>${ano}</td>
       ${meses.map((v, i) => Number.isFinite(v)
-        ? `<td><div class="celula" style="${cor(v)}">${pct(v, 1, false)}${linhaDoBench(ano, i)}</div></td>`
+        ? `<td><button class="celula clicavel${parciais.has(`${ano}-${String(i + 1).padStart(2, '0')}`) ? ' em-curso' : ''}" data-mes="${ano}-${String(i + 1).padStart(2, '0')}" style="${cor(v)}" title="${parciais.has(`${ano}-${String(i + 1).padStart(2, '0')}`) ? 'Mês em curso: o próximo rebalanceamento ainda não aconteceu' : 'Ver de onde veio este número'}">${pct(v, 1, false)}${linhaDoBench(ano, i)}</button></td>`
         : `<td><div class="celula" style="color:var(--txt-3)">–${linhaDoBench(ano, i)}</div></td>`).join('')}
       <td class="ano-total ${total >= 0 ? 'alta' : 'baixa'}">${pct(total, 1)}</td>
       ${benchmark ? `<td class="mudo-2">${totalBench === null ? '–' : pct(totalBench, 1, false)}</td>` : ''}

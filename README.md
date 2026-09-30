@@ -47,6 +47,22 @@ Reinicie o servidor. O token fica **só no servidor**: o navegador chama
 `/api/brapi` e quem coloca o `Authorization: Bearer` é o `server.js`. Nunca
 coloque o token no código nem no front.
 
+A cota da brapi é por token e acaba no meio do mês. Para não ter que trocar a
+variável na mão quando isso acontece, dá para cadastrar reservas:
+
+```
+BRAPI_TOKEN=principal
+BRAPI_TOKEN_2=reserva
+BRAPI_TOKEN_3=outra_reserva
+```
+
+Quando a brapi recusa por cota ou permissão (401, 402, 403, 429, ou mensagem
+falando em cota), o proxy marca aquele token e passa para o próximo da lista, na
+mesma requisição. O token queimado fica de molho meia hora e depois volta a ser
+testado, caso a recusa tenha sido passageira. Erro de parâmetro não queima token
+nenhum: repetir com a reserva só gastaria a cota dela à toa. Vale até
+`BRAPI_TOKEN_5`, e o mesmo mecanismo serve o `scripts/renda-fixa.mjs`.
+
 Sem token o painel continua funcionando: os ativos são marcados pelo último
 fechamento do COTAHIST em vez do preço ao vivo, e o aviso no topo do Resumo diz
 de que dia é o preço.
@@ -239,6 +255,68 @@ cache/                 COTAHIST e séries do BCB (reconstrutível)
 
 ## Onde os dados ficam
 
+### Gerador de carteiras e Top Picks
+
+O menu **Gerador de carteiras** (`#/gerador`) reúne a ferramenta antes hospedada
+em The Link · Carteiras: recomendações, teses, classificação setorial, preferência
+por setor/segmento, limites, carteira anterior e proposta, PDF, PPTX e painéis de
+clientes. **Ajustes**, dentro do gerador, abre recomendações, universo e parâmetros.
+
+O Stock picking usa o login e a navegação do Prisma. `app/js/views/gerador.js`
+monta os módulos de `app/gerador/` no DOM da aplicação, sem iframe. O CSS fica
+limitado a `.stock-picking` e `.sp-cliente`; a identidade dos documentos é
+preservada. Os endereços antigos do módulo redirecionam para as rotas nativas.
+
+A entrada é **Stock picking**, com um resumo dos setores em duas colunas. Cada
+setor abre uma lista compacta com ordem e elegibilidade para Top Picks. Tese,
+argumentos, DY e potencial de alta são editados no diálogo da ação; busca e filtro
+setorial permitem encontrar um papel sem percorrer a lista completa. A prioridade das ações dentro do setor e dos
+setores/segmentos pode ser alterada por arraste ou pelos botões ↑/↓. Os argumentos
+selecionados acompanham os Top Picks; cada proposta pode editar seu próprio texto
+pela opção **Editar argumentos**, recolhida por padrão na montagem.
+A aba **Montagem** permite aplicar pesos setoriais mantendo a proporção entre as
+ações de cada setor e mostra a validação dos limites. O botão **Gerar PDF da
+carteira** fica no topo da montagem, ao lado de **Salvar carteira**. Apresentações
+PPTX e escolha da capa ficam em **Apresentações e capa**. Links antigos de
+Documentos abrem Montagem. **Clientes**, **Carteiras da casa**, **Regras** e
+**Universo** permanecem em abas.
+
+**Carteiras da casa** lê a mesma base, cotações e consolidação de **Carteiras**,
+incluindo nomes, ativos e pesos atuais. Não usa a cópia antiga de modelos mensais.
+É possível usar uma carteira inteira ou combinar participações somando 100%;
+ativos repetidos são consolidados e o arredondamento preserva o total. A composição
+fica recolhida por padrão. Alterações na base atualizam essa visão, e propostas
+geradas continuam editáveis sem modificar as posições da carteira de origem.
+Pesos setoriais são alterações da proposta, não da configuração compartilhada.
+
+**Carregar posições** traz uma posição atual do Prisma para uma nova proposta,
+sem alterar o razão. **Simular no Prisma** leva os tickers e percentuais para o
+Simulador; exige pesos somando 100% e ativos com ticker. Posições de renda fixa
+com nome livre continuam no gerador e nas exportações.
+
+A API autenticada `/api/gerador` persiste em registros `gerador:*` da tabela
+`sx_base`: configuração, cada proposta e cada cliente com histórico. Esses
+registros são independentes de `default` e das trade ideas. O registro legado de
+carteiras da casa é preservado no backup, mas a tela usa a base principal do Prisma.
+Gravações usam o carimbo lido anteriormente, comparado no mesmo PATCH: uma aba
+desatualizada recebe 409, preserva seu rascunho e pede recarregamento.
+No ambiente local sem banco, o arquivo é `data/gerador.json`. Dados e backups
+nunca são publicados como arquivos estáticos ou incluídos no git.
+
+**Salvar carteira** grava a proposta para a equipe. **Exportar rascunho** baixa
+o trabalho aberto; **Backup completo** inclui também propostas salvas, parâmetros,
+recomendações, clientes e históricos. Contas e senhas antigas não são copiadas:
+o acesso ao módulo é pelo login do Prisma.
+
+A migração inicial usa snapshots privados de `shared_config`, `portfolios`,
+clientes e carteiras da casa. `scripts/migrar-gerador.mjs --snapshot=<pasta>`
+prepara o arquivo local; acrescente `--publicar` para criar os registros ausentes
+no banco e conferir cada payload após a gravação. Execuções posteriores preservam
+registros já existentes. A base antiga e o razão do Prisma não são sobrescritos.
+
+Validação de autenticação, persistência e concorrência:
+`node --test tests/gerador*.test.mjs`.
+
 Local: arquivo `data/db.json`, gravado de forma atômica a cada mudança. Não vai
 para o git. Exporte backup em **Ajustes → Exportar backup**.
 
@@ -260,6 +338,7 @@ alter table sx_base enable row level security;
 vercel env add SUPABASE_URL
 vercel env add SUPABASE_SERVICE_ROLE_KEY
 vercel env add BRAPI_TOKEN
+vercel env add BRAPI_TOKEN_2   # opcional, reserva para quando a cota acabar
 ```
 
 Nunca cole chave no chat nem no código.
@@ -347,3 +426,67 @@ amortização.
 **Proventos → Buscar anunciados** consulta a brapi, cruza cada anúncio com a
 quantidade que a carteira tinha na data com e propõe os lançamentos que faltam.
 Confira antes de aceitar: a brapi nem sempre traz o IR do JCP descontado.
+
+## Notícias no Prisma
+
+A aba **Notícias** (`#/noticias`) reúne blue chips e as carteiras da casa. Os
+ativos das carteiras vêm das posições abertas calculadas pelo mesmo motor de
+Carteiras; compras e vendas atualizam a seleção sem importar PDFs ou manter
+outro cadastro. Blue chips tem uma lista inicial editável, compartilhada pela equipe.
+
+O fluxo é escolher o grupo e período, gerar, revisar e copiar para WhatsApp.
+São até seis headlines, em português simples, com até 12 palavras e 90 caracteres,
+sem parágrafos de resumo. Links e veículos vêm da coleta; a IA só escolhe o
+candidato e escreve a headline. A prova literal da menção à empresa é conferida
+no servidor. Notícias fora do período ou com data futura são descartadas.
+
+A integração usa a Responses API com **`gpt-5.6-terra`**, raciocínio baixo,
+saída estruturada e `store:false`. **OPENAI_API_KEY permanece vazia por solicitação
+do usuário.** Sem ela, geração manual fica indisponível e a rotina automática
+retorna pendência sem chamar a OpenAI. Para ativar, configure essa variável na
+produção da Vercel e publique novamente. A chave nunca vai para o navegador.
+Referência: https://developers.openai.com/api/docs/models/gpt-5.6-terra
+
+O cron de `vercel.json` chama `/api/noticias?acao=cron` às 10h UTC, 7h de Brasília,
+nos dias úteis, autenticado por `CRON_SECRET`. A rotina inclui blue chips e todas
+as carteiras com posições abertas. Segunda-feira cobre 78h, demais dias 30h.
+A tela permite ampliar para sete dias. Falhas de coleta/modelo não apagam uma
+edição anterior; lock por grupo evita gerações concorrentes, e edição do texto
+usa versão para evitar sobrescrever outra sessão.
+
+Configuração e novas edições ficam em registros `noticias:*` da tabela `sx_base`,
+separados da base de carteiras. No ambiente local usa `data/noticias.json` (ou
+`PRISMA_NOTICIAS_ARQUIVO` para testes isolados). A consulta, geração, lista de blue
+chips e edição da mensagem exigem o login do Prisma. Mensagens podem ser copiadas,
+baixadas como texto ou ajustadas antes do compartilhamento. A tela não envia
+mensagens automaticamente a nenhum contato.
+
+O coletor e o mapa de BDRs foram adaptados do projeto `gtf-noticias-carteiras`.
+O site antigo e seu histórico não foram apagados; a nova aba armazena suas próprias
+edições. Não há dependência das chaves Anthropic nem da senha do site antigo.
+
+Validação: `node --test tests/noticias.test.mjs`. Os testes cobrem sincronização
+de posições, limites da headline, prova por empresa, links, estrutura da chamada
+Terra, falha das fontes, datas, concorrência e autenticação. A chamada real à IA
+somente pode ser verificada após cadastrar a chave.
+
+### Assessoria patrimonial e pesquisa sincronizada
+
+`#/gerador` abre a assessoria em quatro etapas: cliente, patrimônio atual,
+nova alocação e apresentação. As propostas preservam seus campos anteriores.
+Renda fixa e outros ativos podem ser cadastrados manualmente com instituição,
+carteira, emissor, taxa, vencimento e liquidez. Na realocação parcial, transferências
+não liberam caixa; vendas, resgates e reduções alimentam as origens dos recursos.
+PDF e PPTX usam o mesmo modelo editorial em `app/gerador/proposta.js`.
+
+`node scripts/sincronizar-sellside.mjs` atualiza o acervo usando o Drive Desktop.
+O processo cria somente arquivos locais em `cache/sellside-sync`, extrai PDFs
+com PDFKit, reaproveita textos existentes e publica `research:acervo` na tabela
+privada `sx_base`. Não modifica o Drive e não precisa republicar o site.
+Requer macOS, Swift/PDFKit, Drive sincronizando e as variáveis Supabase já
+configuradas no `.env.local`. Roda todo dia às 7h pelo launchd
+(`com.gtf.prisma-sellside`, log em `~/Library/Logs/prisma-sellside.log`); Mac e Drive
+precisam estar funcionando. O último índice continua
+acessível durante indisponibilidade. PDFs sem texto legível ficam pendentes.
+`PRISMA_SYNC_LOTE` controla o lote (padrão 500); `PRISMA_SELLSIDE_PASTA` permite
+informar uma pasta de origem diferente. Nunca exponha a chave de serviço.

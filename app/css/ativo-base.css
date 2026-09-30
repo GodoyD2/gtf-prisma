@@ -1,0 +1,299 @@
+/* ==========================================================================
+   Plataforma de ações · base
+   Peças compartilhadas pelas telas de ações (hub, empresa, busca avançada,
+   setores, comparador): as de app/js/ativo/comum.js e graficos.js.
+
+   Prefixo ac- em tudo. O app tem classes sem escopo (.entrada, .marca) que
+   já colidiram com classe de documento; com prefixo, nada daqui pega nada
+   de lá. Cor só por variável do tema, para o claro e o escuro saírem certos.
+   ========================================================================== */
+
+/* ------------------------------------------------ abas da área de ações */
+
+/*
+ * Visão geral, Busca avançada, Setores e Comparador (comAbasDeAcoes). Mesma
+ * voz das abas da página da empresa (.ac-pg-abas), sem o fundo nem o grude:
+ * aqui a faixa só diz onde se está e leva ao vizinho. A primeira aba começa
+ * na borda do conteúdo, alinhada com os cartões de baixo.
+ *
+ * A linha de base é sombra interna, não borda: numa faixa que rola de lado a
+ * borda fica fora da área rolável, e o traço da aba atual, descendo 1px para
+ * cobri-la, abria uma rolagem vertical de 1px.
+ */
+.ac-abas {
+  position: relative;
+  display: flex;
+  gap: 26px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--linha);
+}
+.ac-abas::-webkit-scrollbar { display: none; }
+
+.ac-aba {
+  position: relative;
+  flex-shrink: 0;
+  padding: 2px 0 11px;
+  font-family: var(--display, var(--fonte));
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+  white-space: nowrap;
+  transition: color var(--transicao);
+}
+a.ac-aba:hover { color: var(--txt); }
+.ac-aba.ativa { color: var(--txt); cursor: default; }
+.ac-aba.ativa::after,
+a.ac-aba:focus-visible::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--ciano, var(--brand-vivo));
+}
+/* Foco de teclado: o mesmo traço, neutro, para não se confundir com a aba atual. */
+a.ac-aba:focus-visible { outline: none; color: var(--txt); }
+a.ac-aba:focus-visible::after { background: var(--txt-3); }
+
+/* O miolo é onde a tela desenha: herda o espaçamento da raiz, então nada muda de lugar. */
+.ac-abas-miolo {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .ac-abas { gap: 20px; }
+}
+
+/* "comparar os N" na ponta dos favoritos do hub: herdeiro do cartão de atalho
+   do comparador, que saiu com as abas. Centrado na altura dos chips. */
+.ac-hub-chips > .ac-hub-rank-mais { align-self: center; margin-left: 4px; }
+
+/* Título de seção do hub que guarda a metodologia no title: o cursor avisa. */
+.ac-hub-secao > .titulo-secao[title] { align-self: flex-start; cursor: help; }
+
+/* ---------------------------------------------------------- valor ausente */
+
+/* O traço de número que não existe: o porquê está no title, e o cursor avisa. */
+.ac-traco {
+  color: var(--txt-3);
+  font-family: var(--mono);
+  cursor: help;
+}
+
+/* Rótulo de indicador com a fórmula no hover. */
+.ac-rotulo-ind {
+  cursor: help;
+  text-decoration: underline dotted var(--txt-3);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* Recado operacional: filete discreto, nunca faixa gritando no topo. */
+.ac-recado {
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--txt-3);
+  border-left: 2px solid var(--linha-forte);
+  padding: 1px 0 1px 10px;
+  margin: 0;
+}
+
+/* ------------------------------------------------------ ticker e nome */
+
+/* Ticker e nome numa coluna só: o código em negrito, o nome ao lado. */
+.ac-papel {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+}
+.ac-papel b {
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  color: var(--txt);
+  flex-shrink: 0;
+}
+.ac-papel-nome {
+  font-weight: 400;
+  color: var(--txt-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.ac-papel:hover b { color: var(--acento); }
+
+/* -------------------------------------------------------- campo de busca */
+
+.busca.ac-busca { display: block; width: 100%; }
+
+.ac-busca-grande > svg { left: 14px; width: 18px; height: 18px; }
+.ac-busca-grande .entrada {
+  height: 46px;
+  padding-left: 42px;
+  font-size: 15px;
+  border-radius: var(--r);
+}
+
+/* Fixa, posicionada pelo campo: escapa do overflow: hidden do .cartao. */
+.sugestoes.ac-sugestoes { position: fixed; z-index: 60; max-height: 340px; }
+
+.ac-sug { align-items: center; }
+.ac-sug .ac-papel { flex: 1; }
+.sugestao.ac-sug b { font-weight: 600; }
+.ac-sug-meta {
+  flex-shrink: 1;
+  max-width: 45%;
+  text-align: right;
+}
+.ac-sug-research { color: var(--acento); }
+.ac-sug-vazio { padding: 10px 11px; font-size: 12.5px; color: var(--txt-3); }
+
+/* Abaixo de 16px o Safari do iPhone dá zoom na página ao focar o campo. */
+@media (max-width: 600px) {
+  .ac-busca .entrada { font-size: 16px; }
+  /* Setor e research descem para uma segunda linha em vez de sumir: o contrato pede os dois. */
+  .ac-sug { flex-wrap: wrap; row-gap: 2px; }
+  .ac-sug-meta { flex-basis: 100%; max-width: 100%; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ------------------------------------------------------------- gráficos */
+
+.ac-grafico-vazio { padding: 32px 16px; }
+.ac-legenda { margin-top: 10px; }
+.legenda-marca.ac-marca-tracejada {
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 7px);
+  mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 7px);
+}
+.ac-dica-nota {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--linha-suave);
+  max-width: 250px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--txt-3);
+  white-space: normal;
+}
+
+/* Radar: anéis finos, o de 50 (mediana do mercado) tracejado. */
+.ac-radar .ac-radar-anel { fill: none; stroke: var(--linha); stroke-width: 1; }
+.ac-radar .ac-radar-meio { stroke: var(--linha-forte); stroke-dasharray: 3 3; }
+.ac-radar .ac-radar-eixo { stroke: var(--linha-suave); stroke-width: 1; }
+.ac-radar .ac-radar-eixo.ativo { stroke: var(--txt-3); }
+.ac-radar .ac-radar-rotulo { fill: var(--txt-2); font-family: var(--fonte); font-size: 11px; }
+.ac-radar .ac-radar-area { fill-opacity: 0.14; stroke-width: 1.8; stroke-linejoin: round; }
+.ac-radar .ac-radar-ponto { fill: var(--superficie); stroke-width: 1.8; }
+
+/* Campo de futebol: uma linha por método, a do preço atravessando todas. */
+.ac-campo .ac-campo-fundo { fill: transparent; transition: fill var(--transicao); }
+.ac-campo .ac-campo-linha:hover .ac-campo-fundo { fill: var(--linha-suave); }
+.ac-campo .ac-campo-rotulo { fill: var(--txt-2); font-family: var(--fonte); font-size: 12px; }
+.ac-campo .ac-campo-faixa { fill-opacity: 0.26; }
+.ac-campo .ac-campo-marca { fill-opacity: 1; }
+.ac-campo .ac-campo-valor { fill: var(--txt); font-family: var(--mono); font-size: 11.5px; font-weight: 500; }
+.ac-campo .ac-campo-sem { fill: var(--txt-3); cursor: help; }
+.ac-campo .ac-campo-preco { stroke: var(--ouro); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.ac-campo .ac-campo-preco-rotulo { fill: var(--ouro); font-family: var(--mono); font-size: 10.5px; }
+
+/* Barras agrupadas. Estimado (capex, FCF) sai esmaecido e contornado. */
+.ac-barras .ac-barra { fill-opacity: 0.85; transition: fill-opacity 140ms; }
+.ac-barras .ac-barras-grupo:hover .ac-barra { fill-opacity: 1; }
+.ac-barras .ac-barra.ac-estimado {
+  fill-opacity: 0.4;
+  stroke: var(--txt-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+/* Linhas por período, com banda e referência atrás. */
+.ac-linhas .ac-linhas-faixa { fill: var(--brand-fraco); }
+.ac-linhas .ac-linhas-ref { stroke: var(--txt-3); stroke-width: 1; }
+.ac-linhas .ac-linhas-ref.tracejada { stroke-dasharray: 4 4; }
+.ac-linhas .ac-linhas-ref-rotulo { fill: var(--txt-3); font-family: var(--mono); font-size: 10px; }
+.ac-linhas .ac-linhas-ponto { fill: var(--superficie); stroke-width: 1.6; }
+.ac-linhas .ac-linhas-ponto.ac-estimado { stroke-dasharray: 1.5 1.5; }
+.ac-linhas .ac-cursor { stroke: var(--linha-forte); stroke-width: 1; }
+.ac-linhas .ac-cursor-ponto { fill: var(--superficie); stroke-width: 2; }
+
+/* --------------------------------------------------- faixa de 52 semanas */
+
+.ac-f52 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 300px;
+  font-size: 11px;
+  color: var(--txt-3);
+}
+.ac-f52-ponta { flex-shrink: 0; }
+.ac-f52-trilho {
+  position: relative;
+  flex: 1;
+  min-width: 56px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--linha-forte);
+}
+.ac-f52-trilho i {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--txt);
+  border: 2px solid var(--superficie);
+  box-shadow: 0 0 0 1px var(--linha-forte);
+  transform: translate(-50%, -50%);
+}
+
+/* ----------------------------------------------------- barra de percentil */
+
+/* Neutra no meio; só os extremos ganham cor, que é o que destoa. */
+.ac-pctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 84px;
+  width: 100%;
+  max-width: 160px;
+  vertical-align: middle;
+}
+.ac-pctl-trilho {
+  flex: 1;
+  min-width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--linha-suave);
+  overflow: hidden;
+}
+.ac-pctl-trilho i { display: block; height: 100%; border-radius: 2px; background: var(--txt-3); }
+.ac-pctl-alto .ac-pctl-trilho i { background: var(--alta); }
+.ac-pctl-baixo .ac-pctl-trilho i { background: var(--baixa); }
+.ac-pctl-num { width: 2.2em; text-align: right; font-size: 11px; color: var(--txt-3); }
+.ac-pctl-alto .ac-pctl-num { color: var(--alta); }
+.ac-pctl-baixo .ac-pctl-num { color: var(--baixa); }
+
+/* ------------------------------------------------------------ mini linha */
+
+.ac-mini { display: block; overflow: visible; }
+.ac-mini .ac-mini-zero { stroke: var(--linha-forte); stroke-width: 1; stroke-dasharray: 2 3; }
+
+/* Empresa contra a mediana do grupo: o tom vai no número da empresa (classeContraMediana). */
+.ac-tom-melhor, .ac-tom-melhor .num { color: var(--alta); }
+.ac-tom-pior, .ac-tom-pior .num { color: var(--baixa); }

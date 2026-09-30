@@ -11,7 +11,19 @@
     "eventos:simulador": "node scripts/simulador-eventos.mjs",
     "fundos:simulador": "node scripts/simulador-fundos.mjs",
     "proventos": "node scripts/simulador-proventos.mjs",
-    "cdi": "node scripts/cdi.mjs"
+    "cdi": "node scripts/cdi.mjs",
+    "relatorio": "node scripts/relatorio-pdf.mjs",
+    "trade-ideas": "node scripts/trade-idea-pdf.mjs",
+    "setores:simulador": "node scripts/simulador-setores.mjs",
+    "cotacoes:conferir": "node scripts/conferir-cotacoes.mjs",
+    "sellside": "node scripts/sellside.mjs",
+    "empresas": "node scripts/empresas-b3.mjs",
+    "fundamentos": "node scripts/fundamentos.mjs",
+    "universo": "node scripts/universo.mjs",
+    "publicar:ativo": "node scripts/publicar-ativo.mjs",
+    "acoes": "node scripts/acoes-b3.mjs",
+    "publicar:cache": "node scripts/publicar-cache.mjs",
+    "cripto": "node scripts/cripto.mjs"
   },
   "engines": {
     "node": ">=20"

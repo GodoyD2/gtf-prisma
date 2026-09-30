@@ -1,0 +1,22 @@
+/* The generator is a same-origin module inside the Prisma navigation. */
+:root {
+  --bg:#05070f; --bg-1:#0d1224; --bg-2:#121834; --bg-3:#17203f;
+  --line:rgba(140,162,226,.16); --line-2:rgba(140,162,226,.28);
+  --text:#e9edfa; --text-dim:#97a2c4; --text-dimmer:#7380a5;
+  --accent:#15bcdf; --accent-2:#15bcdf;
+  --accent-grad:linear-gradient(90deg,#15bcdf,#4ea8f5);
+  --radius:10px; --maxw:1500px;
+}
+:root[data-tema="claro"] {
+  --bg:#f2f1f0; --bg-1:#fff; --bg-2:#f5f6f9; --bg-3:#edf0f5;
+  --line:#d8dce5; --line-2:#bec5d4; --text:#17203f;
+  --text-dim:#53607a; --text-dimmer:#6c7790; --shadow:0 8px 25px #2024560a;
+}
+.appbar { position:relative; background:var(--bg-1); padding:14px 20px; gap:12px; flex-wrap:wrap; }
+.prisma-gerador-titulo { font-size:14px; font-weight:700; letter-spacing:.04em; }
+.appbar__right { flex-wrap:wrap; gap:8px; }
+.wrap { padding:20px; }
+.tabs { position:sticky; top:0; z-index:10; background:var(--bg); }
+.btn--accent { color:#061321; }
+.appbar .logo, .appfoot { display:none; }
+@media(max-width:760px) { .wrap{padding:12px 4px;} .appbar{padding:12px 8px;} .build-grid{display:block;} .build-side{margin-top:16px;} }

@@ -1,0 +1,189 @@
+/* ==========================================================================
+   PRISMA · celular (Safari do iPhone)
+   Carregado por último. Só age abaixo de 600 px, fora os ajustes de WebKit que
+   valem sempre. Medido com o motor do Safari a 390 px (iPhone 14/15).
+   ========================================================================== */
+
+/* WebKit: sem o flash cinza no toque e sem o iOS aumentar a letra ao girar o aparelho. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+a, button, [data-ticker], tr { -webkit-tap-highlight-color: transparent; }
+
+/* O botão "Menu" só existe na barra de abas do celular. */
+.nav-mais { display: none; }
+
+@media (max-width: 600px) {
+  /*
+   * Campo com letra menor que 16 px faz o Safari dar zoom ao focar, e a página
+   * fica ampliada depois de digitar. 16 px é o limite exato.
+   */
+  input, select, textarea, .entrada { font-size: 16px !important; }
+
+  /* ---------------------------------------------------- barra de abas no rodapé
+   * O trilho lateral de 60 px comia 15% da largura em toda tela. No celular ele
+   * vira a barra de baixo, como nos apps: quatro atalhos e o Menu com o resto.
+   * A grade continua presa a 100dvh (ver .app no app.css), só ganha uma linha.
+   */
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .app > .principal { grid-row: 1; grid-column: 1; }
+  .app > .lateral {
+    grid-row: 2;
+    grid-column: 1;
+    flex-direction: row;
+    overflow: visible;
+    border-right: 0;
+    border-top: 1px solid var(--linha);
+    background: var(--fundo-2);
+    backdrop-filter: none;
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    position: relative;
+    z-index: 30;
+  }
+  .lateral .marca, .lateral .lateral-rodape { display: none !important; }
+
+  .lateral .nav {
+    display: flex;
+    flex-direction: row;
+    flex: 1;
+    justify-content: space-around;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .lateral .nav > .nav-titulo { display: none; }
+  .lateral .nav > .nav-item { display: none; }
+  .lateral .nav > .nav-item:is([data-rota='carteiras'], [data-rota='resumo'], [data-rota='transacoes'], [data-rota='ativo'], .nav-mais):not(.esconde) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    height: 56px;
+    padding: 0;
+    margin: 0;
+    border-radius: 0;
+    background: none;
+    border: 0;
+    color: var(--txt-3);
+  }
+  .lateral .nav > .nav-item.ativo { color: var(--txt); }
+  .lateral .nav > .nav-mais { order: 99; }
+  .lateral .nav > .nav-item::before, .lateral .nav > .nav-item::after { display: none; }
+  .lateral .nav > .nav-item svg { width: 21px; height: 21px; }
+  .lateral .nav > .nav-item span {
+    display: block !important;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  /* Menu completo: folha por cima da barra, com todas as áreas que o login vê. */
+  .lateral.menu-aberto .nav-mais { color: var(--txt); }
+  .lateral.menu-aberto .nav {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 10px;
+    max-height: 70dvh;
+    overflow-y: auto;
+    background: var(--superficie);
+    border: 1px solid var(--linha-forte);
+    border-radius: var(--r-g);
+    box-shadow: var(--sombra-alta);
+  }
+  .lateral.menu-aberto .nav > .nav-item:not(.esconde):not(.nav-mais) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    height: 74px;
+    padding: 6px;
+    border-radius: var(--r);
+    color: var(--txt-2);
+  }
+  .lateral.menu-aberto .nav > .nav-item.ativo { background: var(--linha-suave); color: var(--txt); }
+  /* O próprio Menu fica na barra, não dentro da folha. */
+  .lateral.menu-aberto .nav > .nav-mais {
+    position: fixed;
+    right: calc(10px + env(safe-area-inset-right));
+    bottom: env(safe-area-inset-bottom);
+    width: calc((100vw - 20px) / 5);
+    height: 56px;
+  }
+
+  /* Toast não pode cair em cima da barra. */
+  .toasts { bottom: calc(70px + env(safe-area-inset-bottom)) !important; left: 12px; right: 12px; }
+
+  /* ----------------------------------------------- tabela larga vira cartão
+   * `app/js/celular.js` marca com .em-cartoes as tabelas de 6 colunas ou mais e
+   * põe o nome da coluna em cada célula. A primeira célula é o título do cartão
+   * (data na de transações, papel nas demais); o resto vira pares rótulo e valor.
+   */
+  .tabela-envolve:has(> .tabela.em-cartoes) { overflow-x: visible; }
+  .tabela.em-cartoes, .tabela.em-cartoes > tbody, .tabela.em-cartoes > tfoot { display: block; width: 100%; }
+  .tabela.em-cartoes > thead { display: none; }
+  .tabela.em-cartoes > tbody > tr, .tabela.em-cartoes > tfoot > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 14px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--linha-suave);
+  }
+  .tabela.em-cartoes > tbody > tr > td, .tabela.em-cartoes > tfoot > tr > td {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: left !important;
+    white-space: normal;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    align-items: flex-start;
+    /* Coluna fixa de rolagem lateral não existe no cartão. */
+    position: static !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  .tabela.em-cartoes > tbody > tr > td::before, .tabela.em-cartoes > tfoot > tr > td::before {
+    content: attr(data-rotulo);
+    font-family: var(--fonte);
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--txt-3);
+  }
+  .tabela.em-cartoes > tbody > tr > td:first-child, .tabela.em-cartoes > tfoot > tr > td:first-child {
+    grid-column: 1 / -1;
+    font-size: 14px;
+  }
+  .tabela.em-cartoes > tbody > tr > td:first-child::before { display: none; }
+  /* Célula vazia (coluna de botões sem título, observação em branco) não ocupa espaço. */
+  .tabela.em-cartoes td[data-rotulo='']::before, .tabela.em-cartoes td:not([data-rotulo])::before { display: none; }
+  .tabela.em-cartoes td:empty { display: none !important; }
+
+  /* Contagem ao lado dos filtros ("320 de 320 lançamentos") quebra em vez de cortar. */
+  .cartao-cabeca .rotulo, .cartao-corpo .rotulo { white-space: normal; }
+
+  /* Abas que rolam de lado: um degradê na borda avisa que tem mais. */
+  .ac-pg-abas, .ac-abas {
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+}

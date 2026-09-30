@@ -1,0 +1,189 @@
+/* Resumo da carteira (app/js/views/resumo.js): posições em blocos e ajustes da tela. Prefixo rs-. */
+
+/* ------------------------------------------------------ data dos preços */
+
+/* Legenda miúda ao lado do rótulo do patrimônio. Não é aviso: é o carimbo de
+   quando o número foi marcado, e o detalhe por ativo fica no title. */
+.rs-patrimonio-cabeca {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rs-referencia {
+  font-size: 11px;
+  color: var(--txt-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+/* ------------------------------------------------------------- gráficos */
+
+/* Sem espaço ao lado do título, a legenda desce para a linha de baixo em vez
+   de espremer título e datas em três linhas. */
+.rs-evolucao .cartao-cabeca { flex-wrap: wrap; row-gap: 8px; }
+
+/* O mapa segue o recuo de 20 px do título do cartão e da tabela. */
+.cartao-corpo.rs-mapa { padding: 4px 20px 20px; }
+
+/*
+ * Tinta do rótulo do mapa pela luminância da peça. O `fill` do CSS vence o
+ * atributo que o desenho escreve (branco, e o valor em branco a 78%).
+ *
+ * Branco em toda peça dava 2,5:1 sobre menta, ouro e teal no tema escuro, e o
+ * cinza do valor no tema claro caía a 1,9:1 sobre o índigo. Medido com a peça
+ * misturada ao cartão (opacidade 0,85): a tinta escura passa de 4,5:1 em toda
+ * cor da paleta nos dois temas, menos nas duas peças escuras do tema escuro,
+ * que levam a clara. O valor usa a mesma tinta que o nome, sem transparência:
+ * quem o põe em segundo plano é o peso e o tamanho da letra. A lista das peças
+ * escuras acompanha a PALETA do resumo.js.
+ */
+#g-treemap text { fill: var(--txt-inv); }
+#g-treemap rect:is([fill='#5c6bf5'], [fill='#7064dc']) ~ text { fill: var(--txt); }
+:root[data-tema='claro'] #g-treemap text,
+:root[data-tema='claro'] #g-treemap rect ~ text { fill: var(--txt); }
+
+/* ------------------------------------------------------------------ herói */
+
+/* A TIR, única linha abaixo da decomposição, no pé do cartão. */
+.rs-heroi-pe { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--linha-suave); }
+
+/* O rendimento dos proventos em 12 meses, miúdo embaixo do rótulo. O valor
+   acompanha a linha do rótulo, não o meio das duas. */
+.decomposicao-linha:has(> span > .rs-decomp-apoio) { align-items: baseline; }
+.rs-decomp-apoio {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--txt-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------ cabeçalho das posições */
+
+.rs-posicoes .cartao-cabeca { flex-wrap: wrap; }
+.rs-posicoes-acoes { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 560px) {
+  .rs-posicoes-acoes { width: 100%; justify-content: space-between; }
+}
+
+/* O seletor de período do topo, um número menor: aqui ele é secundário. */
+.rs-modo { padding: 2px; }
+.rs-modo button { height: 22px; padding: 0 10px; font-size: 11.5px; }
+
+/* ---------------------------------------------------------------- blocos */
+
+/*
+ * Quatro por linha no máximo, três quando a tela aperta, um no celular.
+ * O `max()` fixa a coluna em um quarto da largura enquanto isso passa do
+ * mínimo, e o `min(100%)` impede que o mínimo estoure uma tela estreita.
+ */
+.rs-blocos {
+  --rs-vao: 10px;
+  display: grid;
+  gap: var(--rs-vao);
+  /* 20 px dos lados: o primeiro bloco alinha com o título do cartão e com a
+     coluna Ativo da tabela. */
+  padding: 8px 20px 20px;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(185px, calc((100% - 4 * var(--rs-vao)) / 5))), 1fr)
+  );
+}
+
+.rs-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r);
+  background: var(--superficie-2);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color var(--transicao), background var(--transicao);
+}
+
+.rs-bloco:hover { border-color: var(--linha-forte); background: var(--superficie-3); }
+.rs-bloco:focus-visible { outline: 2px solid var(--ciano, var(--brand-vivo)); outline-offset: 2px; }
+
+.rs-bloco-topo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.rs-bloco-ticker {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--txt);
+}
+
+.rs-bloco-nome {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--txt-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* O número herói do bloco. */
+.rs-bloco-valor {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--txt);
+}
+
+.rs-bloco-pares { display: flex; flex-direction: column; gap: 5px; }
+
+.rs-bloco-pares > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.rs-bloco-pares dt { flex-shrink: 0; color: var(--txt-2); white-space: nowrap; }
+
+/* No bloco estreito o resultado em R$ desce para baixo do percentual em vez de
+   ser cortado. */
+.rs-bloco-pares dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0 7px;
+  min-width: 0;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+}
+
+.rs-bloco-pares dd > span { white-space: nowrap; }
+
+.rs-seta { font-size: 8.5px; margin-right: 4px; vertical-align: 1px; }
+.rs-secundario { font-weight: 400; color: var(--txt-3); }
+
+/* Alocação em rosca: gráfico e legenda curta lado a lado (oito maiores e "outros"). */
+.rs-rosca { display: grid; grid-template-columns: 250px 1fr; gap: 48px; align-items: center; }
+/* A legenda ocupa a largura que sobra, em colunas, para o cartão não ficar com um vão à direita. */
+.rs-rosca-legenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 36px; }
+.rs-rosca-legenda > div { display: flex; align-items: center; gap: 9px; font-size: 12.5px; min-width: 0; }
+.rs-rosca-legenda b { font-family: var(--mono); font-weight: 500; }
+.rs-rosca-legenda b { min-width: 58px; }
+.rs-rosca-legenda span:last-child { font-family: var(--mono); color: var(--txt-2); }
+.rs-cor { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; background: var(--txt-3); }
+.rs-outros b { color: var(--txt-2); font-weight: 400; }
+#rs-alocacao .cartao-cabeca { display: flex; justify-content: space-between; align-items: center; }
+@media (max-width: 700px) { .rs-rosca { grid-template-columns: 1fr; } }

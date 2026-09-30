@@ -6,7 +6,7 @@
 // Exige login pelo mesmo caminho de /api/data: o domínio de produção da Vercel
 // é público, e a simulação revela quais papéis a casa está estudando.
 
-import { carregarEnv, tokenDoCabecalho, usuarioDoToken, autenticacaoConfigurada } from './_core.js';
+import { carregarEnv, tokenDoCabecalho, usuarioDoToken, autenticacaoConfigurada, barrarArea } from './_core.js';
 import {
   baseDisponivel, calendario, catalogo, catalogoDeFundos, curvaCdi, curvaDeFundo, simular,
 } from './_simulador.js';
@@ -30,7 +30,7 @@ function reindexar(curva, datas) {
 
 async function autorizado(req) {
   if (!autenticacaoConfigurada()) return true;
-  return Boolean(await usuarioDoToken(tokenDoCabecalho(req.headers)));
+  return !(await barrarArea({ token: tokenDoCabecalho(req.headers), area: 'simulador', usuarioDoToken, autenticacaoConfigurada }));
 }
 
 export default async function handler(req, res) {

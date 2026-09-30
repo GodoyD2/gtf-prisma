@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Plataforma de ações · abas de números da página da empresa
+   Resultados (ac-res-), Dividendos (ac-div-) e Valuation (ac-val-).
+
+   Prefixo ac- em tudo, pelo mesmo motivo do ativo-base.css: o app tem classe
+   sem escopo que já colidiu com classe de documento. Cor só por variável do
+   tema; o tom "discreto" da análise horizontal é mistura da cor do tema com o
+   texto apagado, para acompanhar o claro e o escuro sem cor nova.
+   ========================================================================== */
+
+/* Cabeçalho de cartão com seletores: quebra de linha no lugar de estourar. */
+.ac-res .cartao-cabeca,
+.ac-div .cartao-cabeca,
+.ac-val .cartao-cabeca { flex-wrap: wrap; row-gap: 10px; }
+
+/* Seletor segmentado (.ati-abas do app) que rola sozinho em vez de empurrar a página. */
+.ac-res-abas,
+.ac-div-abas,
+.ac-val-abas {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.ac-res-abas::-webkit-scrollbar,
+.ac-div-abas::-webkit-scrollbar,
+.ac-val-abas::-webkit-scrollbar { display: none; }
+.ac-res-abas button,
+.ac-div-abas button,
+.ac-val-abas button { white-space: nowrap; }
+
+/* Rodapé de cartão com os recados: filetes empilhados, sem o respiro de cima. */
+.ac-res-rodape,
+.ac-div-rodape { display: flex; flex-direction: column; gap: 6px; padding-top: 0; }
+.ac-res-rodape:first-child,
+.ac-div-rodape:first-child { padding-top: 14px; }
+
+/* ==================================================================== Resultados */
+
+.ac-res-barra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.ac-res-fonte { font-size: 11.5px; color: var(--txt-3); }
+
+.ac-res-grafico { min-height: 230px; }
+
+.ac-res-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
+/*
+ * A coluna da conta fica presa à esquerda enquanto os períodos rolam: sem
+ * isso, no celular a pessoa rola até o 2T26 e já não sabe de que linha é o
+ * número. O fundo opaco é o que impede o número de passar por baixo do rótulo.
+ */
+.ac-res-tabela thead th:first-child,
+.ac-res-tabela tbody td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--superficie);
+  box-shadow: 1px 0 0 var(--linha-suave);
+}
+.ac-res-tabela thead th:first-child { z-index: 3; }
+.ac-res-tabela tbody td:first-child { z-index: 1; }
+.ac-res-tabela tbody tr:hover td:first-child { background: var(--superficie-2); }
+.ac-res-tabela thead th:first-child { text-transform: none; letter-spacing: 0.02em; }
+
+.ac-res-tabela tbody td { padding-top: 8px; padding-bottom: 8px; vertical-align: top; }
+/* A regra da tabela põe toda célula em mono e sem quebra; o nome da conta é texto e pode quebrar. */
+.ac-res-tabela tbody td.ac-res-conta {
+  font-family: var(--fonte);
+  white-space: normal;
+  min-width: 170px;
+  max-width: 230px;
+  line-height: 1.35;
+}
+.ac-res-tabela tr.ac-res-n0 td.ac-res-conta { font-weight: 600; color: var(--txt); }
+.ac-res-tabela tr.ac-res-n0 td .num { color: var(--txt); }
+.ac-res-tabela tr.ac-res-n1 td.ac-res-conta { padding-left: 30px; color: var(--txt-2); font-weight: 400; }
+.ac-res-tabela tr.ac-res-n1 td .num { color: var(--txt-2); }
+
+.ac-res-marca {
+  margin-left: 4px;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--txt-3);
+  cursor: help;
+}
+
+/* Variação: segunda linha da célula, pequena e apagada. */
+.ac-res-var {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--txt-3);
+  cursor: default;
+}
+.ac-res-var-alta { color: color-mix(in srgb, var(--alta) 70%, var(--txt-3)); }
+.ac-res-var-baixa { color: color-mix(in srgb, var(--baixa) 70%, var(--txt-3)); }
+.ac-res-var-ns { font-style: italic; cursor: help; }
+
+.ac-res-est {
+  margin-left: 2px;
+  font-size: 9px;
+  font-family: var(--fonte);
+  color: var(--ouro);
+  vertical-align: super;
+  line-height: 0;
+}
+.ac-res-nota { cursor: help; text-decoration: underline dotted var(--txt-3); text-underline-offset: 3px; }
+
+/* ==================================================================== Dividendos */
+
+.ac-div-heroi .kpi-valor { font-size: 24px; }
+
+.ac-div-proximos { border-color: color-mix(in srgb, var(--alta) 35%, var(--linha)); }
+.ac-div-prox-total { display: flex; align-items: baseline; gap: 6px; }
+.ac-div-prox-total .num { font-size: 20px; font-weight: 500; color: var(--alta); letter-spacing: -0.03em; }
+.ac-div-prox-total small { font-size: 11px; color: var(--txt-3); }
+
+.ac-div-prox-lista { list-style: none; margin: 0; padding: 4px 0; }
+.ac-div-prox-item {
+  display: grid;
+  grid-template-columns: 96px minmax(90px, 1fr) auto;
+  grid-template-areas: 'data tipo valor' 'data com valor';
+  align-items: baseline;
+  column-gap: 14px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--linha-suave);
+}
+.ac-div-prox-item:last-child { border-bottom: none; }
+.ac-div-prox-data { grid-area: data; font-size: 13px; color: var(--txt); }
+.ac-div-prox-tipo { grid-area: tipo; font-size: 13px; color: var(--txt); }
+.ac-div-prox-valor { grid-area: valor; font-size: 13px; text-align: right; color: var(--txt); }
+.ac-div-prox-com { grid-area: com; font-size: 11px; color: var(--txt-3); }
+.ac-div-prox-com b { font-weight: 500; color: var(--ouro); }
+
+.ac-div-grafico { min-height: 220px; }
+
+.ac-div-tabela td.txt,
+.ac-div-tabela th.txt { text-align: left; }
+.ac-div-futuro td { background: color-mix(in srgb, var(--alta) 7%, transparent); }
+.ac-div-tag {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-family: var(--fonte);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--alta);
+  background: var(--alta-fraca);
+}
+.ac-div-ajustado { cursor: help; text-decoration: underline dotted var(--txt-3); text-underline-offset: 3px; }
+.ac-div-mais-lugar { padding-top: 10px; padding-bottom: 10px; border-top: 1px solid var(--linha-suave); }
+
+.ac-div-sim .cartao-corpo { display: flex; flex-direction: column; gap: 14px; }
+.ac-div-sim .campo { max-width: 240px; }
+.ac-div-sim-res { display: flex; flex-direction: column; gap: 4px; }
+.ac-div-sim-heroi { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.ac-div-sim-heroi .num { font-size: 24px; font-weight: 500; letter-spacing: -0.03em; }
+.ac-div-sim-heroi small { font-size: 12px; color: var(--txt-3); }
+.ac-div-sim-nota { margin: 0; font-size: 12px; color: var(--txt-2); line-height: 1.5; }
+
+/* ==================================================================== Valuation */
+
+.ac-val-campo { min-height: 120px; }
+.ac-val-avisos { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.ac-val-avisos:empty { display: none; }
+
+/* Seis métodos em duas fileiras de três: cinco numa linha e um sozinho embaixo parecia sobra. */
+.ac-val-metodos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1180px) {
+  .ac-val-metodos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ac-val-metodo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r-p);
+  background: var(--superficie-2);
+  min-width: 0;
+}
+.ac-val-res { display: flex; flex-direction: column; gap: 3px; }
+.ac-val-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ac-val-nome { font-size: 13px; font-weight: 600; color: var(--txt); }
+.ac-val-preco { font-size: 18px; font-weight: 500; letter-spacing: -0.03em; color: var(--txt); }
+.ac-val-pot,
+.ac-val-base,
+.ac-val-motivo,
+.ac-val-formula { margin: 0; font-size: 11.5px; line-height: 1.45; }
+.ac-val-pot { color: var(--txt-3); min-height: 1.45em; }
+.ac-val-base { color: var(--txt-3); }
+.ac-val-motivo { color: var(--txt-2); }
+.ac-val-formula { font-family: var(--mono); font-size: 10.5px; color: var(--txt-3); padding-top: 6px; border-top: 1px solid var(--linha-suave); }
+
+.ac-val-premissas { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.ac-val-premissa {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--txt-2);
+}
+.ac-val-premissa .entrada {
+  width: 72px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 13px;
+  text-align: right;
+}
+.ac-val-premissa em { font-style: normal; font-family: var(--mono); font-size: 11.5px; color: var(--txt-3); }
+/* Premissa trocada fica marcada: quem volta à aba sabe que o número não é o padrão. */
+.ac-val-premissa .entrada.ac-val-mudou { border-color: var(--ouro); }
+
+.ac-val-leitura { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+.ac-val-heroi { font-size: 24px; font-weight: 500; letter-spacing: -0.03em; color: var(--txt); }
+.ac-val-leitura p { flex: 1; min-width: 220px; margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--txt-2); }
+.ac-val-pctl { font-family: var(--mono); color: var(--txt); }
+.ac-val-bandas-grafico { min-height: 250px; margin-bottom: 10px; }
+.ac-val-bandas-corpo { display: flex; flex-direction: column; gap: 6px; }
+.ac-val-bandas-corpo > .ac-val-bandas-grafico { margin-bottom: 4px; }
+
+.ac-val-serie { font-size: 11.5px; color: var(--txt-3); }
+.ac-val-serie summary { cursor: pointer; width: fit-content; }
+.ac-val-serie summary:hover { color: var(--txt-2); }
+.ac-val-serie p { margin: 6px 0 0; line-height: 1.6; max-width: 900px; }
+
+/* ==================================================================== celular */
+
+@media (max-width: 600px) {
+  /* Dois números por linha no celular: "R$ 548,49 bi" tem de caber sem quebrar o "bi". */
+  .ac-res-resumo .faixa-kpi > .kpi,
+  .ac-div-resumo .faixa-kpi > .kpi { padding: 12px 14px; }
+  .ac-res-resumo .kpi-valor,
+  .ac-div-resumo .kpi-valor { font-size: 17px; white-space: nowrap; }
+  .ac-res-tabela tbody td.ac-res-conta { min-width: 128px; max-width: 150px; }
+  .ac-res-tabela tr.ac-res-n1 td.ac-res-conta { padding-left: 24px; }
+  .ac-div-prox-item { grid-template-columns: 84px minmax(0, 1fr) auto; column-gap: 10px; }
+  .ac-val-metodos { grid-template-columns: minmax(0, 1fr); }
+  /* Abaixo de 16px o Safari do iPhone dá zoom na página ao focar o campo. */
+  .ac-val-premissa .entrada,
+  .ac-div-sim .entrada { font-size: 16px; }
+}

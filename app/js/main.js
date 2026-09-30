@@ -15,17 +15,93 @@ import telaRentabilidade from './views/rentabilidade.js';
 import telaProventos from './views/proventos.js';
 import telaTransacoes from './views/transacoes.js';
 import telaSimulador from './views/simulador.js';
+import telaGerador from './views/gerador.js';
+import telaNoticias from './views/noticias.js';
+import telaAtivo from './views/ativo.js';
+import telaAcoes from './views/acoes.js';
+import telaSetores from './views/setores.js';
+import telaComparar from './views/comparar.js';
+import { lerRota } from './rotas.js';
+import telaRelatorio from './views/relatorio.js';
+import telaTradeIdeas from './views/trade-ideas.js';
 import telaAjustes from './views/ajustes.js';
+import telaAcessos from './views/acessos.js';
+import telaOperacoes from './views/operacoes.js';
 
 const TELAS = {
   carteiras: telaCarteiras,
   resumo: telaResumo,
+  operacoes: telaOperacoes,
   rentabilidade: telaRentabilidade,
   proventos: telaProventos,
   transacoes: telaTransacoes,
   simulador: telaSimulador,
+  gerador: telaGerador,
+  noticias: telaNoticias,
+  ativo: telaAtivo,
+  acoes: telaAcoes,
+  setores: telaSetores,
+  comparar: telaComparar,
+  relatorio: telaRelatorio,
+  'trade-ideas': telaTradeIdeas,
   ajustes: telaAjustes,
+  acessos: telaAcessos,
 };
+
+/*
+ * Rotas que vivem fora de uma carteira.
+ *
+ * Era uma lista repetida em dois lugares que já estavam fora de sincronia: o
+ * `ir()` conhecia o simulador e o href da lateral não, então o link virava
+ * `#/<carteiraId>/simulador` e só funcionava por acidente do roteador.
+ */
+const ROTAS_SEM_CARTEIRA = new Set(['carteiras', 'ajustes', 'simulador', 'gerador', 'noticias', 'trade-ideas', 'ativo', 'acoes', 'setores', 'comparar', 'acessos']);
+
+/** Rotas que dependem de uma área restrita liberada para o usuário logado. */
+// Rota -> área de permissão (api/_permissoes.js). O servidor barra de novo em cada endpoint.
+const ABA_DA_ROTA = {
+  'trade-ideas': 'tradeIdeas', noticias: 'noticias', gerador: 'gerador', simulador: 'simulador',
+  ativo: 'ativo', acoes: 'ativo', setores: 'ativo', comparar: 'ativo', acessos: 'acessos',
+};
+
+/*
+ * Rota sem item próprio na lateral -> o item que acende por ela.
+ *
+ * Busca avançada, Setores e Comparador eram quatro itens com o hub e viraram
+ * abas dentro de "Ações" (a faixa de abas mora em app/js/ativo/comum.js). As
+ * rotas continuam existindo, porque link antigo e botão interno usam elas, e
+ * quem está numa delas precisa ver o item da área aceso, senão o menu parece
+ * não saber onde a pessoa está.
+ */
+const ITEM_DO_MENU = { acoes: 'ativo', setores: 'ativo', comparar: 'ativo' };
+
+/*
+ * O rodapé da lateral só fala quando há problema.
+ *
+ * "17 ativos · fechamento" e "base em arquivo" repetiam em toda tela que
+ * estava tudo certo, e regra cumprida não é informação. O estado continua
+ * sendo marcado igual (`marcarEstado`, mesmo ponto, mesmo texto); o que muda é
+ * que a linha só aparece em erro ou alerta (sem preço, sem token, base no
+ * navegador, somente leitura) e o rodapé inteiro some quando não sobra nada.
+ *
+ * `transitorio` é o "buscando cotações": não mexe na visibilidade, senão o
+ * rodapé piscaria a cada troca de carteira com tudo em ordem, e uma linha de
+ * erro já à vista também não some só porque uma nova busca começou.
+ */
+function marcarNaLateral(id, situacao, texto, { transitorio = false } = {}) {
+  marcarEstado(id, situacao, texto);
+  const linha = document.getElementById(id);
+  // No celular a lateral é um trilho estreito e o texto quebra: no toque, o title diz inteiro.
+  if (linha) linha.title = texto;
+  if (linha && !transitorio) linha.classList.toggle('esconde', situacao !== 'erro' && situacao !== 'alerta');
+  acertarRodape();
+}
+
+function acertarRodape() {
+  const rodape = document.querySelector('.lateral-rodape');
+  if (!rodape) return;
+  rodape.classList.toggle('esconde', ![...rodape.children].some((filho) => !filho.classList.contains('esconde')));
+}
 
 export const PERIODOS = [
   { id: 'completo', rotulo: 'Completo' },
@@ -51,6 +127,18 @@ export function faixaPeriodo(atual) {
         ${p.id === 'personalizado' ? 'title="Escolher as datas"' : ''}>${rotulo}</button>`;
     }).join('')}
   </div>`;
+}
+
+/*
+ * Em janela estreita o seletor de período rola por dentro (app.css, topo), e o
+ * período escolhido podia nascer fora da vista: "Escolher" é o último botão.
+ */
+function mostrarPeriodoEscolhido(caixa) {
+  const faixa = caixa.querySelector('.segmento');
+  const escolhido = faixa?.querySelector('button.ativo');
+  if (!escolhido || faixa.scrollWidth <= faixa.clientWidth) return;
+  const inicio = escolhido.getBoundingClientRect().left - faixa.getBoundingClientRect().left + faixa.scrollLeft;
+  faixa.scrollLeft = Math.max(0, inicio - (faixa.clientWidth - escolhido.offsetWidth) / 2);
 }
 
 /** Modal de intervalo livre. Limita ao que a carteira realmente tem. */
@@ -153,7 +241,7 @@ async function montarContexto(carteiraId, { forcarCotacoes }) {
   const transacoes = store.transacoes(carteiraId);
   const tickers = [...new Set(transacoes.map((t) => t.ticker).filter(Boolean))];
 
-  marcarEstado('estado-cotacao', 'alerta', 'buscando cotações');
+  marcarNaLateral('estado-cotacao', 'alerta', 'buscando cotações', { transitorio: true });
 
   const precos = await api.carregarPrecos(tickers, { forcar: forcarCotacoes });
   const { cotacoes, precosAtuais, porFechamento } = precos;
@@ -181,10 +269,10 @@ async function montarContexto(carteiraId, { forcarCotacoes }) {
   const falhas = precos.falhas.filter((f) => semPrecoNenhum.includes(f.ticker));
   const fechamentoEmAberto = porFechamento.filter((f) => abertos.has(f.ticker));
 
-  if (!tickers.length) marcarEstado('estado-cotacao', '', 'sem ativos');
-  else if (semPrecoNenhum.length) marcarEstado('estado-cotacao', 'erro', `${semPrecoNenhum.length} sem preço`);
-  else if (fechamentoEmAberto.length) marcarEstado('estado-cotacao', 'alerta', `${fechamentoEmAberto.length} pelo fechamento`);
-  else marcarEstado('estado-cotacao', 'ok', `cotações ${horaAgora()}`);
+  if (!tickers.length) marcarNaLateral('estado-cotacao', '', 'sem ativos');
+  else if (semPrecoNenhum.length) marcarNaLateral('estado-cotacao', 'erro', `${semPrecoNenhum.length} sem preço`);
+  else if (fechamentoEmAberto.length) marcarNaLateral('estado-cotacao', '', `${fechamentoEmAberto.length} ${fechamentoEmAberto.length === 1 ? 'ativo' : 'ativos'} · fechamento`);
+  else marcarNaLateral('estado-cotacao', 'ok', `cotações ${horaAgora()}`);
 
   return {
     carteira,
@@ -194,6 +282,7 @@ async function montarContexto(carteiraId, { forcarCotacoes }) {
     falhasCotacao: falhas,
     porFechamento: fechamentoEmAberto,
     series: precos.series,
+    eventos: precos.eventos || {},
     fonteHistorico: precos.fonte,
     semHistorico: precos.semHistorico,
     consolidado,
@@ -267,7 +356,7 @@ export function recortarSerie(serie, datas) {
 // ---------------------------------------------------------------------------
 
 export function ir(rota, carteiraId = estado.carteiraId) {
-  location.hash = rota === 'carteiras' || rota === 'ajustes' || rota === 'simulador'
+  location.hash = ROTAS_SEM_CARTEIRA.has(rota)
     ? `#/${rota}`
     : `#/${carteiraId}/${rota}`;
 }
@@ -285,28 +374,18 @@ export async function recarregar({ forcarCotacoes = false } = {}) {
   await desenhar({ forcarCotacoes });
 }
 
-function lerRota() {
-  const bruto = location.hash.replace(/^#\/?/, '');
-  const partes = bruto.split('/').filter(Boolean);
-
-  if (!partes.length) return { rota: 'carteiras', carteiraId: null };
-  if (TELAS[partes[0]] && partes[0] !== 'carteiras') {
-    // rota sem carteira (ajustes)
-    return { rota: partes[0], carteiraId: partes[1] || estado.carteiraId };
-  }
-  if (partes[0] === 'carteiras') return { rota: 'carteiras', carteiraId: null };
-  if (partes[0] === 'simulador') return { rota: 'simulador', carteiraId: null };
-  return { rota: TELAS[partes[1]] ? partes[1] : 'resumo', carteiraId: partes[0] };
-}
-
 // ---------------------------------------------------------------------------
 // Desenho
 // ---------------------------------------------------------------------------
 
 async function desenhar({ forcarCotacoes = false } = {}) {
-  const { rota, carteiraId } = lerRota();
+  const { rota, carteiraId, ticker, alvo: alvoDaRota } = lerRota(location.hash, { telas: TELAS, carteiraAtual: estado.carteiraId });
   estado.rota = rota;
   estado.carteiraId = carteiraId;
+  // O papel da rota #/ativo/PETR4 chega à tela pelo estado, como o resto.
+  estado.ticker = ticker || null;
+  // O alvo cru das rotas de estudo: slug do setor, lista do comparador.
+  estado.alvo = alvoDaRota || null;
 
   // Só grava quando a carteira realmente mudou. Gravar a cada navegação
   // reescreveria a base inteira à toa, e qualquer estado ruim em memória
@@ -324,9 +403,13 @@ async function desenhar({ forcarCotacoes = false } = {}) {
   estado.desmontar = [];
 
   // Marca o item ativo da navegação.
+  const itemAceso = ITEM_DO_MENU[rota] || rota;
   for (const item of document.querySelectorAll('.nav-item')) {
-    item.classList.toggle('ativo', item.dataset.rota === rota);
-    item.href = item.dataset.rota === 'carteiras' || item.dataset.rota === 'ajustes'
+    const aceso = item.dataset.rota === itemAceso;
+    item.classList.toggle('ativo', aceso);
+    if (aceso) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+    item.href = ROTAS_SEM_CARTEIRA.has(item.dataset.rota)
       ? `#/${item.dataset.rota}`
       : `#/${carteiraId || ''}/${item.dataset.rota}`;
   }
@@ -334,8 +417,17 @@ async function desenhar({ forcarCotacoes = false } = {}) {
   for (const item of document.querySelectorAll('[data-precisa-carteira]')) {
     item.classList.toggle('esconde', !temCarteira);
   }
+  /*
+   * Áreas restritas somem do menu para quem não tem acesso. Sumir do menu é
+   * conforto: o conteúdo é barrado no servidor, e digitar a rota na mão só
+   * leva a uma tela dizendo que a área é restrita.
+   */
+  for (const item of document.querySelectorAll('[data-aba]')) {
+    item.classList.toggle('esconde', !store.temAba(item.dataset.aba));
+  }
 
   if (tela.precisaCarteira && !temCarteira) { location.hash = '#/carteiras'; return; }
+  if (ABA_DA_ROTA[rota] && !store.temAba(ABA_DA_ROTA[rota])) { location.hash = '#/carteiras'; return; }
 
   alvo.innerHTML = '<div class="tela-conteudo"><div class="cartao" style="height:220px" ></div></div>';
   alvo.querySelector('.cartao').classList.add('esqueleto');
@@ -353,6 +445,7 @@ async function desenhar({ forcarCotacoes = false } = {}) {
 
   topoTitulo.innerHTML = tela.titulo(ctx, estado);
   topoAcoes.innerHTML = tela.acoes ? tela.acoes(ctx, estado) : '';
+  mostrarPeriodoEscolhido(topoAcoes);
 
   alvo.innerHTML = '';
   alvo.scrollTop = 0;
@@ -404,21 +497,154 @@ delegar(document.body, 'click', '[data-acao]', async (ev, alvo) => {
 // Login
 // ---------------------------------------------------------------------------
 
-function telaDeLogin() {
+/*
+ * A entrada é pública, e o login é chamado dentro dela.
+ *
+ * O domínio sempre foi público e a porta sempre foi um formulário: quem não
+ * tem conta batia num campo de senha sem saber o que havia do outro lado. A
+ * apresentação vem primeiro e o formulário entra por cima quando alguém pede,
+ * o que não muda nada de segurança (quem barra continua sendo o `/api/data`,
+ * com o token conferido no servidor) e muda tudo de primeira impressão.
+ */
+
+/*
+ * Vídeo de fundo teima em não tocar, e o navegador não avisa.
+ *
+ * `autoplay` é recusado sem `muted`, e mesmo com ele o Safari devolve uma
+ * promessa rejeitada quando a aba abre em segundo plano. Insistir de segundo
+ * em segundo e no primeiro toque cobre os dois casos; a rejeição é engolida
+ * porque ela é esperada, não é erro.
+ */
+/*
+ * A peça do topo tem dois tamanhos, e a escolha é por largura de tela.
+ *
+ * O master é 1080p. Numa tela Retina o vídeo é exibido com cerca de 2500 pixels
+ * de dispositivo, então o navegador esticava 1,3 vez com filtro simples e o
+ * wireframe fino saía borrado. A cópia de 2560 já chega pronta, ampliada com
+ * lanczos e realce leve fora do navegador: não inventa detalhe que o master não
+ * tem, mas troca uma interpolação ruim por uma boa. No celular a mesma peça é
+ * exibida com menos de 900 pixels, onde 2560 seria 4,5 MB de dado jogado fora.
+ *
+ * Tudo em H.264. O material original vinha em HEVC, que o Chrome no Windows só
+ * decodifica com apoio do hardware e o Firefox não decodifica: a entrada abriria
+ * sem fundo nenhum, sem erro na tela.
+ */
+/* Largura zero acontece em aba escondida e em painel ainda sem layout, e não
+   é celular: na dúvida vale a peça grande, que é a que não tem como decepcionar. */
+const ehTelaEstreita = () => window.innerWidth > 0 && window.innerWidth <= 700;
+const videoDoTopo = () => (ehTelaEstreita() ? '/app/midia/hero-pequeno.mp4' : '/app/midia/hero.mp4');
+
+/* Girar o celular ou arrastar a janela pode cruzar a fronteira. Só troca quando
+   ela é cruzada de fato, porque trocar o `src` recomeça a peça do zero. */
+function acompanharLargura(video) {
+  const aoRedimensionar = () => {
+    const alvo = videoDoTopo();
+    if (video.getAttribute('src') === alvo) return;
+    video.setAttribute('src', alvo);
+    video.muted = true;
+    video.play().catch(() => {});
+  };
+  window.addEventListener('resize', aoRedimensionar);
+  return () => window.removeEventListener('resize', aoRedimensionar);
+}
+
+function insistirNoVideo(video) {
+  if (!video) return () => {};
+  const tocar = () => { video.muted = true; video.play().catch(() => {}); };
+  tocar();
+  const relogio = setInterval(() => { if (video.paused) tocar(); }, 1000);
+  document.addEventListener('click', tocar, { once: true });
+  document.addEventListener('touchstart', tocar, { once: true });
+  return () => clearInterval(relogio);
+}
+
+function telaDeLogin(recado = '', { jaEntrou = false, aoEntrar = null } = {}) {
   document.querySelector('.app').classList.add('esconde');
 
   const porta = document.createElement('div');
   porta.className = 'porta';
   porta.innerHTML = `
-    <form class="porta-cartao" id="form-login">
-      <div class="porta-marca">
-        <svg><use href="#i-prisma"/></svg>
-        <div>
-          <div class="marca-nome">PRISMA</div>
-          <div class="marca-sub">GTF Capital</div>
+    <section class="pt-hero">
+      <video class="pt-video" src="${videoDoTopo()}" autoplay muted loop playsinline preload="auto"></video>
+      <div class="pt-veu"></div>
+
+      <header class="pt-topo">
+        <div class="pt-marca">
+          <svg><use href="#i-prisma"/></svg>
+          <b>prisma</b>
         </div>
+        <button class="pt-tema chanfro" id="pt-tema" type="button" title="Alternar tema">
+          <svg><use href="#i-tema"/></svg>
+        </button>
+      </header>
+
+      <h1 class="pt-titulo">
+        <span>Inteligência</span>
+        <span>de</span>
+        <span>carteira</span>
+        <span class="recuo">para</span>
+        <span class="recuo">a</span>
+        <span class="recuo ciano">mesa</span>
+      </h1>
+
+      <div class="pt-acao">
+        <button class="btn-marca" id="pt-entrar" type="button">Entrar</button>
+        <span class="pt-risco"></span>
       </div>
-      <p class="porta-texto">Acesso restrito à equipe da GTF Capital.</p>
+    </section>
+
+    <section class="pt-sobre">
+      <div class="pt-sobre-txt">
+        <h2>
+          <span>Do pregão</span>
+          <span class="recuo">ao relatório</span>
+        </h2>
+        <p>Rentabilidade, proventos, benchmark e o acervo de research na mesma tela.
+        Os números vêm da B3 e da CVM, e o que não fecha aparece declarado.</p>
+      </div>
+      <div class="pt-sobre-media">
+        <video src="/app/midia/sobre.mp4" autoplay muted loop playsinline preload="auto"></video>
+        <span class="pt-tinta"></span>
+      </div>
+    </section>`;
+  document.body.appendChild(porta);
+
+  const paradas = [
+    insistirNoVideo(porta.querySelector('.pt-video')),
+    insistirNoVideo(porta.querySelector('.pt-sobre-media video')),
+    acompanharLargura(porta.querySelector('.pt-video')),
+  ];
+
+  porta.querySelector('#pt-tema').addEventListener('click', () => {
+    const atual = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro';
+    document.documentElement.dataset.tema = atual;
+    store.pref('tema', atual);
+  });
+
+  porta.querySelector('#pt-entrar').addEventListener('click', () => {
+    // Sessão de pé não pede senha outra vez: o botão só abre o painel.
+    if (jaEntrou && aoEntrar) {
+      paradas.forEach((parar) => parar());
+      aoEntrar();
+      return;
+    }
+    abrirFormulario(porta, recado, paradas);
+  });
+  if (recado) abrirFormulario(porta, recado, paradas);
+}
+
+function abrirFormulario(porta, recado, paradas) {
+  if (porta.querySelector('.pt-caixa')) return;
+
+  const caixa = document.createElement('div');
+  caixa.className = 'pt-caixa';
+  caixa.innerHTML = `
+    <button class="pt-fechar chanfro" id="l-fechar" type="button" title="Voltar">
+      <svg><use href="#i-fechar"/></svg>
+    </button>
+    <form id="form-login">
+      <h3>Entrar</h3>
+      <p class="porta-texto">${recado || 'Acesso restrito à equipe da GTF Capital.'}</p>
       <div class="campo">
         <label for="l-email">Email</label>
         <input class="entrada" id="l-email" type="email" autocomplete="username" required>
@@ -428,14 +654,23 @@ function telaDeLogin() {
         <input class="entrada" id="l-senha" type="password" autocomplete="current-password" required>
       </div>
       <div class="porta-erro esconde" id="l-erro"></div>
-      <button class="btn btn-primario" type="submit" id="l-enviar">Entrar</button>
+      <button class="btn-marca" type="submit" id="l-enviar">Entrar</button>
     </form>`;
-  document.body.appendChild(porta);
+  porta.appendChild(caixa);
 
-  const form = porta.querySelector('#form-login');
-  const erro = porta.querySelector('#l-erro');
-  const botao = porta.querySelector('#l-enviar');
-  porta.querySelector('#l-email').focus();
+  const form = caixa.querySelector('#form-login');
+  const erro = caixa.querySelector('#l-erro');
+  const botao = caixa.querySelector('#l-enviar');
+  caixa.querySelector('#l-email').focus();
+
+  const fechar = () => caixa.remove();
+  caixa.querySelector('#l-fechar').addEventListener('click', fechar);
+  caixa.addEventListener('click', (ev) => { if (ev.target === caixa) fechar(); });
+  document.addEventListener('keydown', function aoEscapar(ev) {
+    if (ev.key !== 'Escape') return;
+    fechar();
+    document.removeEventListener('keydown', aoEscapar);
+  });
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -444,6 +679,7 @@ function telaDeLogin() {
     botao.textContent = 'Entrando...';
     try {
       await auth.entrar(form.querySelector('#l-email').value, form.querySelector('#l-senha').value);
+      paradas.forEach((parar) => parar());
       location.reload();
     } catch (falha) {
       erro.textContent = /invalid|credential/i.test(falha.message)
@@ -460,15 +696,55 @@ function telaDeLogin() {
 // Início
 // ---------------------------------------------------------------------------
 
+/*
+ * A porta da frente aparece para quem chega pela porta da frente.
+ *
+ * Quem já tem sessão válida ia direto para o painel e nunca via a entrada: o
+ * roteador escrevia `#/gtf-dividendos/resumo` sozinho e a apresentação passava
+ * batido. Mas forçar a entrada em todo carregamento quebraria marcador e link
+ * compartilhado, que é justamente como a mesa navega.
+ *
+ * O critério é o hash. Sem hash, a pessoa digitou o domínio e a entrada é o
+ * destino; com hash, ela pediu uma tela específica e o destino é aquela tela.
+ * Com sessão válida o ENTRAR não pede senha de novo, só abre.
+ */
 async function iniciar() {
   const ambiente = await api.ambiente();
+  const exigeLogin = auth.configurar(ambiente);
+  const temSessao = !exigeLogin || (await auth.temSessaoValida());
 
-  if (auth.configurar(ambiente) && !(await auth.temSessaoValida())) {
-    telaDeLogin();
+  if (!temSessao || !location.hash) {
+    telaDeLogin('', { jaEntrou: temSessao, aoEntrar: () => abrirPainel(ambiente) });
     return;
   }
 
+  await abrirPainel(ambiente);
+}
+
+async function abrirPainel(ambiente) {
+  document.querySelector('.porta')?.remove();
+  document.querySelector('.app').classList.remove('esconde');
+
   await store.carregar();
+
+  /*
+   * Sessão aceita pelo navegador e recusada pelo servidor.
+   *
+   * `temSessaoValida()` só olha o relógio da sessão guardada; quem decide é o
+   * Supabase, e ele pode recusar um token que ainda não venceu localmente
+   * (revogado, projeto com chave girada, refresh já consumido por outra aba).
+   * Nesse caso o GET da base volta 401 e o store entrega uma base vazia, sem
+   * erro nenhum na tela: o painel abre com "Nenhuma carteira ainda" e some com
+   * as áreas restritas, como se os dados tivessem sumido. Aconteceu em
+   * produção. Sessão recusada pelo servidor é sessão inválida, e o caminho é a
+   * porta de login, não um painel vazio que mente sobre o estado da base.
+   */
+  if (store.ondeGrava() === 'sem-acesso') {
+    await auth.sair();
+    document.querySelector('.app').classList.add('esconde');
+    telaDeLogin('A sessão expirou. Entre de novo para continuar.');
+    return;
+  }
 
   document.documentElement.dataset.tema = store.pref('tema') || 'escuro';
   estado.periodo = store.pref('periodo') || 'completo';
@@ -478,28 +754,41 @@ async function iniciar() {
     leitura: ['alerta', 'somente leitura'],
     navegador: ['alerta', 'base no navegador'],
   }[ambiente.persistencia] || ['alerta', ambiente.persistencia];
-  marcarEstado('estado-base', rotuloBase[0], rotuloBase[1]);
+  marcarNaLateral('estado-base', rotuloBase[0], rotuloBase[1]);
 
   if (store.somenteLeitura()) {
     toast('Painel em modo leitura: as carteiras são publicadas por push no repositório.', 'info', 7000);
   }
 
-  if (!ambiente.brapiToken) marcarEstado('estado-cotacao', 'erro', 'sem token brapi');
+  if (!ambiente.brapiToken) marcarNaLateral('estado-cotacao', 'erro', 'sem token brapi');
 
+  /*
+   * A conta fica no rodapé mesmo com tudo em ordem: é o botão de sair, não um
+   * estado. Sem o ponto verde que tinha antes, que só dizia "logado", e isso
+   * quem está na tela já sabe.
+   */
   const quem = auth.usuario();
   if (quem?.email) {
     const rodape = document.querySelector('.lateral-rodape');
     const linha = document.createElement('button');
+    linha.type = 'button';
     linha.className = 'estado-fonte sair';
-    linha.title = 'Sair';
-    linha.innerHTML = `<span class="ponto ok"></span><span class="corta">${quem.email}</span>`;
+    linha.title = `Sair (${quem.email})`;
+    const email = document.createElement('span');
+    email.className = 'corta';
+    email.textContent = quem.email;
+    linha.appendChild(email);
     linha.addEventListener('click', async () => { await auth.sair(); location.reload(); });
     rodape.appendChild(linha);
+    acertarRodape();
   }
 
   if (!location.hash) {
+    // Carteira de entrada definida em Acessos vence a última usada; se o login não a vê, segue o de sempre.
+    const inicial = store.meuAcesso()?.inicial;
     const guardada = store.pref('carteiraAtual');
-    location.hash = guardada && store.carteira(guardada) ? `#/${guardada}/resumo` : '#/carteiras';
+    location.hash = inicial && store.carteira(inicial) ? `#/${inicial}/resumo`
+      : guardada && store.carteira(guardada) ? `#/${guardada}/resumo` : '#/carteiras';
   }
 
   window.addEventListener('hashchange', () => desenhar());

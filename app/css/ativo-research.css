@@ -1,0 +1,224 @@
+/* ==========================================================================
+   Plataforma de ações · abas Research e Pares da página da empresa
+   (app/js/ativo/aba-research.js e aba-pares.js).
+
+   Prefixo ac-rs (research) e ac-pr (pares). As classes ati-* da tela antiga
+   (selo, barra de recomendações, link "abrir") continuam no app.css e são
+   reutilizadas daqui; o que muda nelas é só por escopo, sob .ac-rs.
+   Cor só por variável do tema.
+   ========================================================================== */
+
+/* ------------------------------------------------------ cores das casas */
+
+/*
+ * Uma cor por casa no gráfico de preço-alvo. Eram hexadecimais fixos na tela
+ * antiga; como variável, o tema claro ganha tons mais fechados, que aguentam
+ * o fundo branco. O graficoTempo lê o valor resolvido na hora de desenhar.
+ */
+:root {
+  --ac-casa-1: #5c6bf5;
+  --ac-casa-2: #35d6a4;
+  --ac-casa-3: #e3b341;
+  --ac-casa-4: #f2724b;
+  --ac-casa-5: #c8385a;
+  --ac-casa-6: #8b7cf6;
+  --ac-casa-7: #3ba9d4;
+  --ac-casa-8: #9aa4bf;
+}
+:root[data-tema='claro'] {
+  --ac-casa-1: #3a44b8;
+  --ac-casa-2: #0f9d6b;
+  --ac-casa-3: #b8860b;
+  --ac-casa-4: #d4561f;
+  --ac-casa-5: #b32a4e;
+  --ac-casa-6: #6b55d6;
+  --ac-casa-7: #1c7ed6;
+  --ac-casa-8: #6f7896;
+}
+
+/* ================================================================ Research */
+
+/* O preço-alvo mediano e o potencial são os números heróis da faixa. */
+.ac-rs .ac-rs-heroi .kpi-valor { font-size: 24px; }
+.ac-rs .ac-rs-resto { font-size: 14px; color: var(--txt-3); }
+.ac-rs .ac-rs-data { font-size: 16px; }
+
+/* O selo neutro da tela antiga é branco translúcido, e some no tema claro. */
+.ac-rs .ati-selo.neutro { background: var(--linha); }
+.ac-rs .ac-rs-bruto { margin-left: 6px; color: var(--txt-3); font-family: var(--fonte); font-size: 12px; }
+
+/* Legenda do gráfico: cada casa é um botão que esconde ou mostra a linha. */
+.ac-rs-legenda { margin-top: 12px; }
+.ac-rs-legenda .legenda-item { padding: 2px 0; border-radius: 4px; }
+.ac-rs-legenda .legenda-item:focus-visible { outline: 1px solid var(--linha-forte); outline-offset: 2px; }
+.ac-rs .cartao-corpo > .ac-recado:last-child { margin-top: 12px; }
+
+/* Na tabela por casa, a cor da linha dela no gráfico. */
+.ac-rs-cor {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+
+/* ADR e alvo fora de escala: presentes na tabela, fora da mediana. */
+.ac-rs-marca {
+  margin-left: 6px;
+  font-family: var(--fonte);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--txt-3);
+  cursor: help;
+}
+.ac-rs-fora td { opacity: 0.62; }
+
+.ac-rs-rodape {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 14px;
+}
+.ac-rs-rodape-docs {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--linha-suave);
+}
+.ac-rs-contagem { font-size: 12px; color: var(--txt-3); }
+
+/* ================================================================== Pares */
+
+.ac-pr-grupo { text-decoration: none; transition: color var(--transicao); text-align: right; }
+.ac-pr-grupo:hover { color: var(--acento); }
+
+/* Cabeçalho ordenável: o botão ocupa o th e herda a tipografia dele. */
+.ac-pr-tabela thead th.ordenavel { padding: 0; }
+.ac-pr-ord {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  width: 100%;
+  padding: 10px 14px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+.ac-pr-ord:focus-visible { outline: 1px solid var(--linha-forte); outline-offset: -3px; border-radius: 4px; }
+.ac-pr-ord::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0;
+}
+.ac-pr-tabela th[aria-sort='ascending'],
+.ac-pr-tabela th[aria-sort='descending'] { color: var(--txt); }
+.ac-pr-tabela th[aria-sort='descending'] .ac-pr-ord::after { opacity: 1; }
+.ac-pr-tabela th[aria-sort='ascending'] .ac-pr-ord::after { opacity: 1; border-top: none; border-bottom: 4px solid currentColor; }
+/* O sublinhado pontilhado do rótulo já diz que há fórmula no hover; o cursor da coluna é o de clicar. */
+.ac-pr-ord .ac-rotulo-ind { cursor: inherit; }
+
+/* A coluna do papel fica presa à esquerda quando a tabela rola no celular. */
+.ac-pr-tabela thead th:first-child,
+.ac-pr-tabela tbody td:first-child,
+.ac-pr-tabela tfoot td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--superficie);
+}
+.ac-pr-tabela thead th:first-child { z-index: 3; }
+.ac-pr-tabela tfoot td:first-child { background: var(--superficie-2); }
+.ac-pr-tabela .ac-papel-nome { max-width: 150px; }
+
+.ac-pr-tabela tbody tr[data-ticker] { cursor: pointer; }
+.ac-pr-tabela tbody tr[data-ticker]:hover td:first-child {
+  background: linear-gradient(var(--linha-suave), var(--linha-suave)), var(--superficie);
+}
+
+/* A empresa aberta: faixa da marca e filete à esquerda. */
+.ac-pr-tabela tr.ac-pr-eu td { background: var(--brand-fraco); }
+.ac-pr-tabela tr.ac-pr-eu td:first-child {
+  background: linear-gradient(var(--brand-fraco), var(--brand-fraco)), var(--superficie);
+  box-shadow: inset 2px 0 0 var(--brand-vivo);
+}
+.ac-pr-tabela tr.ac-pr-eu .ac-papel b { color: var(--brand-vivo); }
+
+/* Onde a empresa aberta destoa da mediana do grupo, para melhor ou para pior. */
+.ac-pr-tabela td.ac-pr-melhor .num { color: var(--alta); }
+.ac-pr-tabela td.ac-pr-pior .num { color: var(--baixa); }
+
+.ac-pr-dist { margin-left: 2px; color: var(--ouro); cursor: help; font-family: var(--fonte); }
+
+.ac-pr-tabela .ac-pr-mediana td { color: var(--txt-2); }
+.ac-pr-n { margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--txt-3); }
+
+.ac-pr-rodape {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--linha-suave);
+}
+.ac-pr-rodape:empty { display: none; }
+.ac-pr-todas { margin-top: 2px; }
+
+/* --------------------------------------------------------- dispersão */
+
+.ac-pr-disp .ac-pr-alvo { cursor: pointer; }
+.ac-pr-disp .ac-pr-alvo-eu { cursor: default; }
+.ac-pr-disp .ac-pr-ponto {
+  fill: var(--txt-3);
+  fill-opacity: 0.8;
+  stroke: var(--superficie);
+  stroke-width: 1.5;
+  transition: fill var(--transicao), fill-opacity var(--transicao);
+}
+.ac-pr-disp .ac-pr-alvo:hover .ac-pr-ponto { fill: var(--txt-2); fill-opacity: 1; }
+.ac-pr-disp .ac-pr-ponto.ac-pr-ponto-eu,
+.ac-pr-disp .ac-pr-alvo:hover .ac-pr-ponto.ac-pr-ponto-eu { fill: var(--brand-vivo); fill-opacity: 1; }
+/* Preso na borda por estar fora da escala: vazado e tracejado, o valor está na dica. */
+.ac-pr-disp .ac-pr-ponto.ac-pr-fora {
+  fill: var(--superficie);
+  fill-opacity: 1;
+  stroke: var(--txt-2);
+  stroke-dasharray: 2 2;
+}
+.ac-pr-disp .ac-pr-ponto.ac-pr-ponto-eu.ac-pr-fora { fill: var(--superficie); stroke: var(--brand-vivo); }
+.ac-pr-disp .ac-pr-rotulo {
+  fill: var(--txt-2);
+  font-family: var(--mono);
+  font-size: 10px;
+  pointer-events: none;
+}
+.ac-pr-disp .ac-pr-rotulo-eu { fill: var(--txt); font-weight: 600; }
+.ac-pr-disp .ac-pr-mediana { stroke: var(--linha-forte); stroke-width: 1; stroke-dasharray: 4 4; }
+.ac-pr-disp .ac-pr-mediana-rotulo { fill: var(--txt-3); font-family: var(--mono); font-size: 9.5px; }
+.ac-pr-disp .ac-pr-titulo-eixo {
+  fill: var(--txt-3);
+  font-family: var(--fonte);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.ac-pr-disp .ac-pr-quadrante { fill: var(--txt-3); font-family: var(--fonte); font-size: 10.5px; opacity: 0.75; }
+
+.ac-pr-disp-nota:not(:empty) { margin-top: 12px; }
+.ac-pr-sem { cursor: help; text-decoration: underline dotted var(--txt-3); text-underline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .ac-pr-tabela .ac-papel-nome { max-width: 84px; }
+  .ac-rs .ac-rs-heroi .kpi-valor { font-size: 21px; }
+}
+
+/* Linha de apoio do consenso: dispersão, placar e cobertura, abaixo do herói. */
+.ac-rs-secundario { margin: 8px 0 0; font-size: 12.5px; color: var(--txt-2); }

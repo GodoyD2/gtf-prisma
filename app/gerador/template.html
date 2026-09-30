@@ -1,0 +1,217 @@
+
+<header class="appbar">
+<div class="appbar__right">
+<span class="cloud-status" id="cloudStatus" title="Armazenamento">● local</span>
+
+
+
+
+<details class="sp-utility-menu"><summary>Arquivos e backup</summary><div class="sp-menu-content"><button class="btn btn--ghost" id="btnExport" title="Exportar todos os dados">Exportar rascunho</button><button class="btn btn--ghost" id="btnImport" title="Importar dados de um arquivo .json">Importar</button><input accept="application/json" hidden="" id="fileImport" type="file"/><button class="btn btn--ghost" id="btnBackupPrisma">Backup completo</button></div></details></div>
+</header>
+<div class="sp-sync-error" hidden="" id="syncError"><p id="syncErrorText"></p><button class="btn" id="btnRetrySync">Tentar sincronizar</button><button class="btn" id="btnReloadShared">Carregar versão da equipe</button><span>Use Exportar rascunho para preservar suas edições antes de resolver um conflito.</span></div><nav class="tabs" role="tablist"><button class="tab is-active" data-tab="build" role="tab" aria-selected="true">Proposta do cliente</button><button class="tab" data-tab="clients" role="tab" aria-selected="false">Propostas salvas</button><button class="tab" data-tab="models" role="tab" aria-selected="false">Carteiras da casa</button><button class="tab" data-tab="recommended" role="tab" aria-selected="false">Seleção de ativos</button><details class="sp-utility-menu sp-config-menu"><summary>Configurações</summary><div class="sp-menu-content"><button class="tab" data-tab="sectors" role="tab">Prioridade dos setores</button><button class="tab" data-tab="params" role="tab">Limites da carteira</button><button class="tab" data-tab="universe" role="tab">Universo de ativos</button></div></details></nav>
+<main class="wrap">
+<section class="tabpane is-active" data-pane="build">
+<header class="sp-build-header card">
+<div class="sp-build-heading"><div><h2>Proposta patrimonial</h2><p class="card__hint">Do diagnóstico à apresentação para o cliente.</p></div>
+<button class="btn btn--ghost btn--sm" id="btnNewPortfolio" title="Começar uma carteira nova">+ Nova proposta</button></div>
+<div class="sp-build-actions">
+<button class="btn btn--accent" id="btnPdf">Gerar proposta · PDF</button>
+<button class="btn" id="btnProposalDeck">Proposta · PowerPoint</button><button class="btn" id="btnSavePortfolio">Salvar proposta</button>
+<details class="sp-utility-menu sp-export-menu"><summary>Outros documentos</summary><div class="sp-menu-content">
+<h3>Apresentação PowerPoint</h3>
+<button class="btn" id="btnDeckDiv">Dividendos · PPTX</button>
+<button class="btn" id="btnDeckVal">Valorização · PPTX</button>
+<div class="logopick"><div class="logopick__head"><span class="field__label">Logo na capa da apresentação</span>
+<button class="btn btn--ghost btn--sm" id="btnAddLogo">+ Enviar</button><input accept="image/png,image/jpeg,image/svg+xml" hidden id="fileLogo" type="file"/></div><div class="logopick__list" id="logoList"></div></div>
+</div></details>
+</div><p class="side-note" id="pdfNote" aria-live="polite"></p>
+</header>
+
+<nav class="ad-steps" aria-label="Etapas da proposta"><button data-step="0" class="ad-step is-active"><span>01</span>Cliente</button><button data-step="1" class="ad-step"><span>02</span>Patrimônio atual</button><button data-step="2" class="ad-step"><span>03</span>Nova alocação</button><button data-step="3" class="ad-step"><span>04</span>Apresentação</button></nav><div class="build-grid">
+<div class="build-main">
+<div class="card">
+<div class="card__head">
+<h2>O ponto de partida</h2>
+<p class="card__hint">Identifique o cliente e o objetivo desta proposta.</p>
+</div>
+<div class="grid-3">
+<label class="field">
+<span class="field__label">Nome do cliente</span>
+<input id="clientName" placeholder="Ex.: João da Silva" type="text"/>
+</label>
+<label class="field">
+<span class="field__label">Perfil / Suitability</span>
+<select id="clientProfile">
+<option value="">—</option>
+<option>Conservador</option>
+<option>Moderado</option>
+<option selected="">Arrojado</option>
+<option>Agressivo</option>
+</select>
+</label>
+<label class="field">
+<span class="field__label">Data de referência</span>
+<input id="refDate" type="date"/>
+</label>
+<label class="field">
+<span class="field__label">Assessor</span>
+<input id="analystName" placeholder="Seu nome" type="text"/>
+</label></div><div class="ad-context" id="proposalContext"></div>
+</div>
+<div class="card">
+<div class="card__head card__head--row">
+<div>
+<h2>Patrimônio financeiro atual</h2>
+<p class="card__hint">Importe as posições ou cadastre ativos. Em cada linha, defina o que será mantido, vendido ou transferido.</p>
+</div>
+<div class="card__head-actions">
+<button class="btn btn--ghost btn--sm" id="btnUpdatePrices" title="Buscar o preço atual de cada papel (B3) e a cotação do dólar">Atualizar preços</button>
+<button class="btn btn--ghost btn--sm" id="btnImportPrev" title="Importar carteira de um arquivo .xlsx">Importar Excel</button>
+<button class="btn btn--ghost btn--sm" id="btnAddPrev">+ Ação</button><button class="btn btn--ghost btn--sm" id="btnAddPrevRF">+ Renda fixa / outro ativo</button>
+<button class="btn btn--ghost btn--sm" id="btnClearPrev" title="Remover todas as posições da carteira anterior">Limpar</button>
+<input accept=".xlsx,.xls" hidden="" id="filePrev" type="file"/>
+</div>
+</div>
+<details class="sp-import-disclosure"><summary>Importar posições de uma carteira do Prisma</summary><div id="prismaPositions"></div></details>
+<div id="prevTable"></div>
+<div class="port-total" id="prevTotalBar"></div>
+</div>
+<div class="card">
+<div class="card__head card__head--row">
+<div>
+<h2>Nova alocação</h2>
+<p class="card__hint">Escolha os ativos e informe os valores ou percentuais. A composição é atualizada ao lado.</p>
+</div>
+<div class="card__head-actions">
+<span class="pill" id="newSumPill">0%</span>
+<button class="btn btn--ghost btn--sm" id="btnImportNew" title="Importar as posições de um .xlsx — a mesma planilha da carteira anterior. Os pesos saem do valor de cada posição.">Importar Excel</button>
+<button class="btn btn--ghost btn--sm" id="btnAddNew">+ Ação</button>
+<button class="btn btn--ghost btn--sm" id="btnAddNewRF" title="CDB, Tesouro, LCI, debênture, fundo — ou um ETF de renda fixa (LFTS11)">+ Renda fixa</button>
+<input accept=".xlsx,.xls" hidden="" id="fileNew" type="file"/>
+</div>
+</div>
+<details class="ad-tools"><summary>Usar Top Picks, equalizar ou copiar posições</summary><div class="autopick">
+<div class="autopick__left">
+<label class="field field--inline">
+<span class="field__label">Nº de ações</span>
+<input id="autoCount" max="20" min="5" type="number" value="8"/>
+</label>
+<button class="btn btn--accent" id="btnAutoPick">Gerar Top Picks</button>
+</div>
+<div class="autopick__right">
+<button class="btn btn--ghost btn--sm" id="btnEqualize" title="Distribuir pesos igualmente respeitando os limites">Equalizar pesos</button>
+<button class="btn btn--ghost btn--sm" id="btnCopyPrev" title="Copiar carteira anterior para a nova">Copiar anterior</button>
+<button class="btn btn--ghost btn--sm" id="btnClearNew">Limpar</button>
+</div>
+</div>
+</details><div class="ad-allocation-layout"><div><div class="port-total" id="newTotalBar"></div><div class="port-table port-table--new" id="newTable"></div></div><aside id="sectorDonut" class="ad-sector"></aside></div>
+</div><div class="card ad-presentation" id="proposalReview"></div>
+</div>
+<aside class="build-side">
+<details class="card ad-validation"><summary>Conferir limites e diversificação</summary>
+<div class="alertas" id="alertas"></div>
+<ul class="checks" id="checks"></ul>
+<div class="alloc" id="classAlloc"><h3>Classes de ativos</h3>
+<div class="bars" id="classBars"></div>
+</div>
+<div class="alloc">
+<h3>Setores e segmentos</h3><div class="bars" id="sectorBars"></div>
+</div>
+</details>
+</aside>
+</div>
+</section>
+<section class="tabpane" data-pane="recommended" id="recWorkspace">
+<div class="card">
+<div class="card__head card__head--row">
+<div>
+<h2>Ações por setor</h2>
+<p class="card__hint">Abra um setor para ordenar as ações. Clique em uma ação para editar a tese e os argumentos.</p>
+</div>
+<div class="card__head-actions rec-toolbar">
+<input class="search" id="recSearch" placeholder="Buscar ticker, nome ou setor…" type="search"/><select aria-label="Filtrar setor" id="recSector"><option value="">Todos os setores</option></select>
+
+
+
+<button class="btn btn--accent btn--sm" id="btnAddRec">+ Adicionar ação</button>
+<details class="sp-utility-menu"><summary>Gerenciar lista</summary><div class="sp-menu-content"><button class="btn btn--ghost btn--sm" id="btnImportRec" title="Importar um .json de ações: adiciona as novas e atualiza as existentes, sem apagar nada">⬆ Importar ações</button><input accept="application/json,.json" hidden="" id="fileRec" type="file"/><button class="btn btn--ghost btn--sm" id="btnResetRec" title="Apagar todas as ações recomendadas">Limpar lista</button></div></details></div>
+</div><p class="uni-foot" id="recFoot"></p>
+<div class="recsecs" id="recList"></div>
+</div>
+<dialog aria-labelledby="recEditorTitle" class="sp-rec-dialog" id="recEditor"><header><div><h2 id="recEditorTitle"></h2><p>Alterações salvas automaticamente para a equipe.</p></div><button aria-label="Fechar detalhes da ação" class="btn" id="recEditorClose">Concluir ×</button></header><div id="recEditorBody"></div></dialog></section>
+<section class="tabpane" data-pane="universe">
+<div class="card">
+<div class="card__head card__head--row">
+<div>
+<h2>Universo de ações <span class="tag">Classificação B3</span></h2>
+<p class="card__hint">Registra o <b>setor</b> e o <b>segmento</b> de cada papel (base da regra dos 25%). Importado do XLSX. Edite se precisar — é salvo na nuvem.</p>
+</div>
+<div class="card__head-actions">
+<input class="search" id="clsSearch" placeholder="Buscar ticker, nome, setor ou segmento…" type="search"/>
+<button class="btn btn--ghost btn--sm" id="btnResetCls" title="Recarregar a classificação original">Restaurar</button>
+<button class="btn btn--accent btn--sm" id="btnAddCls">+ Adicionar papel</button>
+</div>
+</div>
+<div class="uni-wrap">
+<table class="uni" id="clsTable">
+<thead>
+<tr><th>Ticker</th><th>Empresa</th><th>Setor</th><th>Segmento</th><th></th></tr>
+</thead>
+<tbody id="clsBody"></tbody>
+</table>
+</div>
+<p class="uni-foot" id="clsFoot"></p>
+</div>
+</section>
+<section class="tabpane" data-pane="params">
+<div class="card card--narrow">
+<div class="card__head card__head--row">
+<div>
+<h2>Parâmetros da carteira</h2>
+<p class="card__hint">Limites de risco e diversificação aplicados na validação e no motor de Top Picks.</p>
+</div>
+<button class="btn btn--ghost btn--sm" id="btnResetParams">Restaurar padrão</button>
+</div>
+<div class="params">
+<div class="param">
+<div class="param__info">
+<span class="param__title">Máximo por setor + segmento</span>
+<span class="param__desc">Exposição máxima somada em ações do <b>mesmo setor E mesmo segmento</b>.</span>
+</div>
+<div class="param__input"><input id="pMaxGroup" max="100" min="0" step="1" type="number"/><span class="suffix">%</span></div>
+</div>
+<div class="param">
+<div class="param__info">
+<span class="param__title">Máximo por ação</span>
+<span class="param__desc">Peso máximo de uma única ação na carteira.</span>
+</div>
+<div class="param__input"><input id="pMaxStock" max="100" min="0" step="1" type="number"/><span class="suffix">%</span></div>
+</div>
+<div class="param">
+<div class="param__info">
+<span class="param__title">Mínimo de setores</span>
+<span class="param__desc">Quantidade mínima de setores diferentes na carteira.</span>
+</div>
+<div class="param__input"><input id="pMinSectors" max="20" min="1" step="1" type="number"/><span class="suffix">setores</span></div>
+</div>
+<div class="param">
+<div class="param__info">
+<span class="param__title">Máximo em turn around</span>
+<span class="param__desc">Exposição máxima somada em teses de turn around.</span>
+</div>
+<div class="param__input"><input id="pMaxTurn" max="100" min="0" step="1" type="number"/><span class="suffix">%</span></div>
+</div>
+</div>
+</div>
+</section>
+<section class="tabpane" data-pane="sectors"><div class="card"><div class="card__head"><h2>Ordem dos setores</h2><p class="card__hint">Defina a prioridade dos setores e dos segmentos. Use ↑ e ↓ ou arraste pelo ⠿. A ordem influencia a seleção e os pesos dos Top Picks; os limites ficam em Regras.</p></div><div class="gpref" id="gprefBox" open="">
+<div class="gpref__list" id="gprefList"></div>
+</div></div></section><section class="tabpane" data-pane="clients"><div class="card" id="portfoliosCard">
+<div class="card__head card__head--row">
+<div>
+<h2>Propostas salvas</h2>
+</div>
+</div>
+<div class="portfolio-list" id="portfolioList"></div>
+</div></section><section class="tabpane" data-pane="models"><div class="card"><div class="card__head"><h2>Carteiras da casa</h2></div></div></section></main>
+<div aria-live="polite" class="toast" id="toast" role="status"></div>

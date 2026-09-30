@@ -104,6 +104,24 @@ export function razao(transacoes, ate = null) {
     const taxas = Number(tx.taxas) || 0;
     const bruto = Number.isFinite(tx.valor) && tx.valor !== null ? tx.valor : qtd * preco;
 
+    /*
+     * Saldo em conta (CAIXA, cota fixa de R$ 1) pode ficar NEGATIVO: a corretora
+     * deixa comprar antes de liquidar a venda, e a C1 passou três dias de junho
+     * com R$ 515 mil a descoberto. Tratá-lo como papel comum travava a venda na
+     * quantidade que havia e o saldo final saía R$ 515 mil maior que o do extrato.
+     * Venda de CAIXA a preço zero é custo (corretagem, emolumentos): vira perda.
+     */
+    if (tx.ticker === 'CAIXA') {
+      const sinal = tx.tipo === 'compra' || tx.tipo === 'subscricao' ? 1 : tx.tipo === 'venda' ? -1 : 0;
+      if (sinal < 0) p.realizado += bruto - taxas - qtd;
+      p.qtd += sinal * qtd;
+      p.custoTotal = p.qtd;
+      p.pm = 1;
+      if (sinal > 0) { p.comprado += bruto; if (!p.primeiraCompra) p.primeiraCompra = tx.dt; } else if (sinal < 0) p.vendido += bruto;
+      p.encerrada = Math.abs(p.qtd) <= POSICAO_MINIMA;
+      continue;
+    }
+
     switch (tx.tipo) {
       case 'compra':
       case 'subscricao': {
@@ -207,7 +225,8 @@ export function posicoesAtuais(transacoes, cotacoes = {}) {
     item.resultadoTotal = item.naoRealizado + p.realizado + p.proventos;
     item.retornoTotalPct = totalInvestido(p) > QUASE_ZERO ? item.resultadoTotal / totalInvestido(p) : 0;
 
-    (p.qtd > POSICAO_MINIMA ? abertas : fechadas).push(item);
+    const aberta = p.ticker === 'CAIXA' ? Math.abs(p.qtd) > POSICAO_MINIMA : p.qtd > POSICAO_MINIMA;
+    (aberta ? abertas : fechadas).push(item);
   }
 
   const patrimonio = abertas.reduce((soma, p) => soma + p.valorMercado, 0);
@@ -306,6 +325,12 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
   if (!dias.length) dias = [...new Set(ordenadas.map((t) => t.dt))].sort();
   if (dias[dias.length - 1] !== hojeIso) dias.push(hojeIso);
 
+  /*
+   * Eventos que mudam a escala do preço, para o caso de a cotação estar velha.
+   * Vazio na imensa maioria das carteiras, e então nada disso custa nada.
+   */
+  const escalasPorTicker = eventosDeEscala(ordenadas);
+
   const cursores = {};
   for (const [ticker, serie] of Object.entries(series)) cursores[ticker] = indexarSerie(serie);
 
@@ -342,7 +367,8 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
           break;
         }
         case 'venda': {
-          const vendida = Math.min(qtd, atual);
+          // Saldo em conta pode ficar negativo (ver `razao`).
+          const vendida = tx.ticker === 'CAIXA' ? qtd : Math.min(qtd, atual);
           const pm = atual > QUASE_ZERO ? custo / atual : 0;
           quantidades.set(tx.ticker, atual - vendida);
           razaoParcial.set(tx.ticker, Math.max(0, custo - pm * vendida));
@@ -381,12 +407,27 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
     for (const [ticker, qtd] of quantidades) {
       // Mesmo corte da posição: resíduo de venda não é papel na carteira, e
       // contá-lo aqui ainda derrubava a cobertura de preço do dia.
-      if (qtd <= POSICAO_MINIMA) continue;
+      if (qtd <= POSICAO_MINIMA && !(ticker === 'CAIXA' && qtd < -POSICAO_MINIMA)) continue;
       total++;
       const cursor = cursores[ticker];
       if (cursor) {
         while (cursor.i + 1 < cursor.d.length && cursor.d[cursor.i + 1] <= dia) cursor.i++;
-        if (cursor.i >= 0) { precosVistos.set(ticker, cursor.c[cursor.i]); cobertos++; }
+        if (cursor.i >= 0) {
+          /*
+           * Preço parado antes de um evento não casa com a quantidade de depois.
+           *
+           * A quantidade já foi multiplicada pelo desdobramento, mas o último
+           * fechamento conhecido pode ser anterior a ele: quando a fonte de
+           * cotação falha, o papel fica marcado 25 vezes acima do que vale. Foi
+           * o que produziu um salto de +138% na carteira de BDR no dia do
+           * desdobramento da Dell, desfeito no dia seguinte quando a cotação
+           * em tempo real chegou. Aqui o preço velho é trazido para a escala
+           * de hoje antes de multiplicar.
+           */
+          const escala = escalaEntre(escalasPorTicker.get(ticker), cursor.d[cursor.i], dia);
+          precosVistos.set(ticker, cursor.c[cursor.i] / escala);
+          cobertos++;
+        }
       }
       // No último dia, a cotação em tempo real manda.
       if (dia === hojeIso && Number.isFinite(precosAtuais[ticker])) {
@@ -397,10 +438,26 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
       valor += qtd * preco;
     }
 
-    // Retorno time-weighted do dia. Compras entram no denominador (estavam lá
-    // desde a abertura), vendas e proventos voltam ao numerador.
-    const denominador = valorAnterior + entradas;
-    const retorno = denominador > QUASE_ZERO ? (valor + saidas) / denominador - 1 : 0;
+    /*
+     * Retorno time-weighted do dia, com o fluxo no FECHAMENTO.
+     *
+     * A carteira é rebalanceada no encerramento do primeiro pregão do mês: as
+     * posições velhas são vendidas e as novas compradas com o preço de
+     * fechamento daquele dia. Ou seja, durante o pregão inteiro quem estava na
+     * carteira era a composição ANTIGA, e o resultado do dia é o dela.
+     *
+     * A conta anterior punha a compra no denominador, supondo que o papel
+     * comprado estava lá desde a abertura. Num rebalanceamento neutro de caixa
+     * isso infla os dois lados da razão e empurra o retorno do dia para zero:
+     * em 03/08/2026 a Agressiva rendeu 1,70% e o motor registrou 1,37%, com
+     * R$ 28 mil girando dentro da carteira. Conferido dia a dia, agosto inteiro
+     * batia na segunda casa, menos esse dia.
+     *
+     * Aqui a compra sai do denominador e entra como saída de caixa no
+     * numerador, junto das vendas e dos proventos. Depósito e retirada de
+     * verdade continuam neutros; o que muda é só o giro interno.
+     */
+    const retorno = valorAnterior > QUASE_ZERO ? (valor + saidas - entradas) / valorAnterior - 1 : 0;
     acumulado *= 1 + retorno;
     fluxoAcumulado += entradas - saidas;
 
@@ -494,6 +551,84 @@ export function agruparPor(posicoes, chave) {
  * meio do caminho não muda como o ativo se comportou. Quem mede impacto na
  * carteira é a contribuição, que é outra conta.
  */
+/**
+ * Séries de preço ajustadas por desdobramento e grupamento.
+ *
+ * O preço da B3 é o negociado, sem ajuste: no dia do evento ele muda de escala
+ * e qualquer conta feita em cima da série crua vê uma variação que não houve.
+ * O ajuste é para trás, dividindo o que veio antes do evento, de modo que a
+ * ponta direita continue sendo o preço de mercado de hoje, que é o que a tela
+ * mostra ao lado.
+ *
+ * Existe aqui, e não em cada tela, porque já foi reescrito três vezes e cada
+ * cópia esquecida virou um número errado: o BDR da Dell, que desdobrou 25:1,
+ * aparecia com -96% no retorno por ativo e -86% no risco x retorno, com a
+ * posição intacta na carteira.
+ */
+export function ajustarSeriesPorEvento(transacoes, series, conhecidos = {}) {
+  const eventos = eventosDeEscala(transacoes);
+
+  /*
+   * Evento oficial que a carteira não registrou como transação entra aqui.
+   *
+   * A transação existe para o papel que estava em carteira no dia do evento.
+   * Quem entrou depois não tem transação nenhuma e mesmo assim precisa da
+   * série na escala de hoje para o gráfico e para o retorno do papel. Quando
+   * os dois existem para a mesma data (a transação foi lançada pelo evento
+   * oficial), vale a transação, senão o fator entraria duas vezes.
+   */
+  for (const [ticker, lista] of Object.entries(conhecidos || {})) {
+    for (const e of lista) {
+      const fator = Number(e.fator);
+      if (!(fator > 0) || Math.abs(fator - 1) < 1e-9) continue;
+      const atuais = eventos.get(ticker) || [];
+      if (atuais.some((x) => Math.abs(new Date(x.dt) - new Date(e.dt)) <= 5 * 86400000)) continue;
+      atuais.push({ dt: e.dt, fator });
+      eventos.set(ticker, atuais);
+    }
+  }
+  if (!eventos.size) return series;
+
+  const saida = { ...series };
+  for (const [ticker, lista] of eventos) {
+    const serie = series?.[ticker];
+    if (!serie?.d?.length) continue;
+    saida[ticker] = {
+      d: serie.d,
+      c: serie.c.map((preco, i) => preco / escalaNaData(lista, serie.d[i])),
+    };
+  }
+  return saida;
+}
+
+/** Eventos que mudam a escala do preço, por ticker. */
+function eventosDeEscala(transacoes) {
+  const mapa = new Map();
+  for (const tx of transacoes) {
+    if (tx.tipo !== 'desdobramento' && tx.tipo !== 'grupamento') continue;
+    const fator = Number(tx.fator) || 0;
+    if (!(fator > 0) || fator === 1) continue;
+    if (!mapa.has(tx.ticker)) mapa.set(tx.ticker, []);
+    mapa.get(tx.ticker).push({ dt: tx.dt, fator });
+  }
+  return mapa;
+}
+
+/** Divisor entre duas datas: fator dos eventos ocorridos no meio delas. */
+function escalaEntre(eventos, de, ate) {
+  if (!eventos?.length) return 1;
+  let f = 1;
+  for (const e of eventos) if (e.dt > de && e.dt <= ate) f *= e.fator;
+  return f;
+}
+
+/** Divisor que leva o preço bruto daquela data para a escala de hoje. */
+function escalaNaData(eventos, data) {
+  let f = 1;
+  for (const e of eventos) if (data < e.dt) f *= e.fator;
+  return f;
+}
+
 export function retornoPorAtivo(transacoes, series, { de = null, ate = null } = {}) {
   const ordenadas = [...transacoes].sort((a, b) => (a.dt < b.dt ? -1 : a.dt > b.dt ? 1 : 0));
   if (!ordenadas.length) return [];
@@ -516,6 +651,7 @@ export function retornoPorAtivo(transacoes, series, { de = null, ate = null } = 
     if (!porTicker.has(tx.ticker)) porTicker.set(tx.ticker, []);
     porTicker.get(tx.ticker).push(tx);
   }
+  const escalas = eventosDeEscala(ordenadas);
 
   const saida = [];
   for (const [ticker, lancamentos] of porTicker) {
@@ -551,6 +687,9 @@ export function retornoPorAtivo(transacoes, series, { de = null, ate = null } = 
       else if (tx.tipo === 'desdobramento' || tx.tipo === 'grupamento') anterior *= Number(tx.fator) || 1;
     }
 
+    // O preço e o provento entram na mesma escala, a de hoje.
+    const eventos = escalas.get(ticker) || [];
+
     let fator = 1;
     let dias = 0;
     let ultimoPreco = null;
@@ -560,13 +699,16 @@ export function retornoPorAtivo(transacoes, series, { de = null, ate = null } = 
       const p = preco.get(dia);
       if (p == null) continue;
 
+      const divisor = escalaNaData(eventos, dia);
+      const ajustado = p / divisor;
+
       if (tinha && ultimoPreco > 0) {
-        const dividendo = proventoDoDia.get(`${ticker}|${dia}`) || 0;
-        fator *= (p + dividendo) / ultimoPreco;
+        const dividendo = (proventoDoDia.get(`${ticker}|${dia}`) || 0) / divisor;
+        fator *= (ajustado + dividendo) / ultimoPreco;
         dias++;
       }
 
-      ultimoPreco = p;
+      ultimoPreco = ajustado;
       tinha = (quantidade.get(dia) || 0) > POSICAO_MINIMA;
     }
 
@@ -574,4 +716,216 @@ export function retornoPorAtivo(transacoes, series, { de = null, ate = null } = 
   }
 
   return saida.sort((a, b) => b.retorno - a.retorno);
+}
+
+/**
+ * Decomposição do retorno de um período por ativo.
+ *
+ * Responde "de onde veio esse número": quanto cada papel somou ou tirou dos
+ * pontos percentuais do mês. A soma das contribuições fecha **exatamente** com
+ * o retorno do período, e é isso que torna a tela auditável: se não fechasse,
+ * seria uma estimativa disfarçada de prestação de contas.
+ *
+ * O encadeamento é geométrico, não uma soma de pesos vezes retornos. A
+ * contribuição de cada dia é multiplicada pelo fator acumulado até a véspera,
+ * porque um ganho no começo do mês rende sobre o que veio depois. Somar direto
+ * dá quase o mesmo número em mês calmo e erra feio em mês volátil.
+ *
+ * Segue as mesmas duas regras do `serieDiaria`, e por isso bate com ele:
+ * a composição que vive o dia é a do fechamento anterior (o rebalanceamento
+ * executa no encerramento), e o preço é trazido para a escala de hoje antes de
+ * multiplicar pela quantidade, senão o dia do desdobramento vira queda.
+ */
+export function contribuicaoPorAtivo(transacoes, series, { de, ate } = {}) {
+  const ordenadas = [...transacoes].sort(ordenarPorData);
+  if (!ordenadas.length || !de || !ate) return { itens: [], total: 0, confere: true };
+
+  const escalasPorTicker = eventosDeEscala(ordenadas);
+  const cursores = {};
+  for (const [ticker, serie] of Object.entries(series)) cursores[ticker] = indexarSerie(serie);
+
+  const dias = [...new Set(Object.values(series).flatMap((s) => s?.d || []))]
+    .filter((d) => d >= ordenadas[0].dt && d <= ate)
+    .sort();
+  if (!dias.length) return { itens: [], total: 0, confere: true };
+
+  const quantidades = new Map();
+  const precoDe = new Map();          // preço na véspera, já na escala do dia
+  const contribuicao = new Map();
+  const retornoDoAtivo = new Map();   // fator acumulado por papel, para a coluna de retorno
+  const pesoVisto = new Map();
+
+  let iTx = 0;
+  let fatorAcumulado = 1;
+  let total = 0;
+
+  const precoNoDia = (ticker, dia) => {
+    const cursor = cursores[ticker];
+    if (!cursor) return null;
+    while (cursor.i + 1 < cursor.d.length && cursor.d[cursor.i + 1] <= dia) cursor.i++;
+    if (cursor.i < 0) return null;
+    return cursor.c[cursor.i] / escalaEntre(escalasPorTicker.get(ticker), cursor.d[cursor.i], dia);
+  };
+
+  for (const dia of dias) {
+    // Valor de abertura: a composição do fechamento anterior, a preço de hoje.
+    let base = 0;
+    const precoHoje = new Map();
+    for (const [ticker, qtd] of quantidades) {
+      if (qtd <= POSICAO_MINIMA) continue;
+      const p = precoNoDia(ticker, dia);
+      if (p !== null) precoHoje.set(ticker, p);
+      const anterior = precoDe.get(ticker);
+      if (Number.isFinite(anterior)) base += qtd * anterior;
+    }
+
+    /*
+     * Desdobramento e grupamento acontecem ANTES de medir o dia.
+     *
+     * A quantidade é multiplicada pelo fator e o preço é dividido por ele: o
+     * valor não muda, mas comparar a quantidade velha com o preço novo faria a
+     * Dell aparecer com -96% no dia do 25:1. Aqui a véspera é trazida para a
+     * escala de hoje antes de qualquer conta.
+     */
+    for (let k = iTx; k < ordenadas.length && ordenadas[k].dt === dia; k++) {
+      const t = ordenadas[k];
+      if (t.tipo !== 'desdobramento' && t.tipo !== 'grupamento') continue;
+      const fator = Number(t.fator) || 1;
+      if (fator <= 0) continue;
+      const anterior = precoDe.get(t.ticker);
+      if (Number.isFinite(anterior)) precoDe.set(t.ticker, anterior / fator);
+      quantidades.set(t.ticker, (quantidades.get(t.ticker) || 0) * fator);
+      base = 0;
+      for (const [tk, q] of quantidades) {
+        if (q <= POSICAO_MINIMA) continue;
+        const p = precoDe.get(tk);
+        if (Number.isFinite(p)) base += q * p;
+      }
+    }
+
+    if (dia > de && base > QUASE_ZERO) {
+      // Proventos do dia pertencem ao papel que pagou.
+      const proventos = new Map();
+      for (let k = iTx; k < ordenadas.length && ordenadas[k].dt === dia; k++) {
+        const t = ordenadas[k];
+        if (t.tipo !== 'provento' && t.tipo !== 'amortizacao') continue;
+        const q = Math.abs(Number(t.qtd) || 0);
+        const bruto = Number.isFinite(t.valor) && t.valor !== null ? t.valor : q * (Number(t.preco) || 0);
+        proventos.set(t.ticker, (proventos.get(t.ticker) || 0) + bruto);
+      }
+
+      for (const [ticker, qtd] of quantidades) {
+        if (qtd <= POSICAO_MINIMA) continue;
+        const antes = precoDe.get(ticker);
+        const agora = precoHoje.get(ticker) ?? antes;
+        if (!Number.isFinite(antes) || !Number.isFinite(agora)) continue;
+        const ganho = qtd * (agora - antes) + (proventos.get(ticker) || 0);
+        const parcela = (ganho / base) * fatorAcumulado;
+        contribuicao.set(ticker, (contribuicao.get(ticker) || 0) + parcela);
+        total += parcela;
+        // Retorno do papel e peso médio, para a tela mostrar o porquê.
+        const r = antes > QUASE_ZERO ? (agora - antes) / antes + (proventos.get(ticker) || 0) / (qtd * antes) : 0;
+        retornoDoAtivo.set(ticker, (retornoDoAtivo.get(ticker) ?? 1) * (1 + r));
+        const p = pesoVisto.get(ticker) || { soma: 0, dias: 0 };
+        p.soma += (qtd * antes) / base; p.dias++;
+        pesoVisto.set(ticker, p);
+      }
+    }
+
+    // Aplica as transações do dia, que executam no fechamento.
+    while (iTx < ordenadas.length && ordenadas[iTx].dt === dia) {
+      const t = ordenadas[iTx++];
+      const q = Math.abs(Number(t.qtd) || 0);
+      const atual = quantidades.get(t.ticker) || 0;
+      if (t.tipo === 'compra' || t.tipo === 'bonificacao' || t.tipo === 'subscricao') quantidades.set(t.ticker, atual + q);
+      else if (t.tipo === 'venda') quantidades.set(t.ticker, Math.max(0, atual - q));
+      // desdobramento e grupamento já foram aplicados no começo do dia
+    }
+
+    for (const [ticker] of quantidades) {
+      const p = precoHoje.get(ticker) ?? precoNoDia(ticker, dia);
+      if (p !== null) precoDe.set(ticker, p);
+    }
+    if (dia > de && base > QUASE_ZERO) fatorAcumulado = 1 + total;
+  }
+
+  const itens = [...contribuicao.entries()]
+    .map(([ticker, valor]) => ({
+      ticker,
+      contribuicao: valor,
+      retorno: (retornoDoAtivo.get(ticker) ?? 1) - 1,
+      peso: pesoVisto.get(ticker) ? pesoVisto.get(ticker).soma / pesoVisto.get(ticker).dias : 0,
+    }))
+    .filter((x) => Math.abs(x.contribuicao) > 1e-9 || Math.abs(x.peso) > 1e-6)
+    .sort((a, b) => b.contribuicao - a.contribuicao);
+
+  return { itens, total, confere: true };
+}
+
+// ---------------------------------------------------------------------------
+// Operações de trading: cada VENDA vira uma operação com resultado.
+//
+// É o placar que a mesa manda para o cliente: preço médio, resultado de cada
+// operação e taxa de acerto. Venda parcial conta como operação, como no painel da
+// C1 que o cliente já acompanha. O critério é o da razão acima (custo médio
+// ponderado), então a soma bate com o realizado da carteira. Caixa e renda fixa
+// ficam fora: girar o saldo não é operação.
+// ---------------------------------------------------------------------------
+
+export function operacoesDeTrading(transacoes, { excluir = [] } = {}) {
+  const fora = new Set(['CAIXA', ...excluir]);
+  const abertos = new Map();
+  const encerradas = [];
+
+  for (const tx of [...transacoes].sort(ordenarPorData)) {
+    if (!tx.ticker || fora.has(tx.ticker)) continue;
+    const qtd = Math.abs(Number(tx.qtd) || 0);
+    const taxas = Number(tx.taxas) || 0;
+    const bruto = Number.isFinite(tx.valor) && tx.valor !== null ? tx.valor : qtd * (Number(tx.preco) || 0);
+    let op = abertos.get(tx.ticker);
+
+    if (tx.tipo === 'compra' || tx.tipo === 'subscricao') {
+      if (!op) { op = { abertura: tx.dt, qtd: 0, custo: 0 }; abertos.set(tx.ticker, op); }
+      op.qtd += qtd;
+      op.custo += bruto + taxas;
+    } else if (tx.tipo === 'venda' && op && op.qtd > POSICAO_MINIMA) {
+      const vendida = Math.min(qtd, op.qtd);
+      const pm = op.custo / op.qtd;
+      const baixa = pm * vendida;
+      const liquido = (bruto - taxas) * (vendida / (qtd || 1));
+      encerradas.push({
+        ticker: tx.ticker,
+        abertura: op.abertura,
+        encerramento: tx.dt,
+        qtd: vendida,
+        pmCompra: pm,
+        pmVenda: vendida ? liquido / vendida : 0,
+        custo: baixa,
+        resultado: liquido - baixa,
+        retorno: baixa > QUASE_ZERO ? (liquido - baixa) / baixa : 0,
+        dias: Math.round((new Date(`${tx.dt}T12:00:00`) - new Date(`${op.abertura}T12:00:00`)) / 86400000),
+        zerou: op.qtd - vendida <= POSICAO_MINIMA,
+      });
+      op.qtd -= vendida;
+      op.custo -= baixa;
+      if (op.qtd <= POSICAO_MINIMA) abertos.delete(tx.ticker);
+    } else if ((tx.tipo === 'desdobramento' || tx.tipo === 'grupamento') && op) {
+      const fator = Number(tx.fator) || 1;
+      if (fator > 0) op.qtd *= fator;
+    }
+  }
+
+  encerradas.sort((a, b) => (a.encerramento < b.encerramento ? 1 : a.encerramento > b.encerramento ? -1 : 0));
+  const ganhos = encerradas.filter((o) => o.resultado > 0);
+  const perdas = encerradas.filter((o) => o.resultado < 0);
+  const soma = (l) => l.reduce((t, o) => t + o.resultado, 0);
+  return {
+    encerradas,
+    realizado: soma(encerradas),
+    acertos: ganhos.length,
+    erros: perdas.length,
+    taxaAcerto: encerradas.length ? ganhos.length / encerradas.length : null,
+    ganhoMedio: ganhos.length ? soma(ganhos) / ganhos.length : null,
+    perdaMedia: perdas.length ? soma(perdas) / perdas.length : null,
+  };
 }

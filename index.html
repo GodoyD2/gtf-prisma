@@ -2,17 +2,33 @@
 <html lang="pt-BR" data-tema="escuro">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prisma · GTF Capital</title>
 <meta name="description" content="Carteiras, rentabilidade e proventos da GTF Capital.">
 <meta name="theme-color" content="#05070f">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Quantico:wght@400;700&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="/app/css/base.css">
 <link rel="stylesheet" href="/app/css/app.css">
+<link rel="stylesheet" href="/app/css/relatorio.css">
+<link rel="stylesheet" href="/app/css/relatorio-nota.css">
+<link rel="stylesheet" href="/app/css/relatorio-comercial.css">
+<link rel="stylesheet" href="/app/css/trade-ideas.css">
+<link rel="stylesheet" href="/app/css/noticias.css">
+<!-- Plataforma de ações: a base primeiro, depois um arquivo por área (classes ac-). -->
+<link rel="stylesheet" href="/app/css/ativo-base.css">
+<link rel="stylesheet" href="/app/css/ativo-pagina.css">
+<link rel="stylesheet" href="/app/css/ativo-resultados.css">
+<link rel="stylesheet" href="/app/css/ativo-research.css">
+<link rel="stylesheet" href="/app/css/ativo-mercado.css">
+<link rel="stylesheet" href="/app/css/ativo-setores.css">
+<link rel="stylesheet" href="/app/css/resumo.css">
+<!-- Por último: a identidade nova, e o reset que preserva os documentos. -->
+<link rel="stylesheet" href="/app/css/marca.css">
+<link rel="stylesheet" href="/app/css/celular.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3.5 3.8 26.5H16Z' fill='%235c6bf5'/%3E%3Cpath d='M16 3.5 28.2 26.5H16Z' fill='%23272c73'/%3E%3Cg stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M22.9 16.5 32 12.6' stroke='%234ea8f5'/%3E%3Cpath d='M22.9 16.5 32 16.4' stroke='%2335d6a4'/%3E%3Cpath d='M22.9 16.5 32 20.2' stroke='%23ff6b7a'/%3E%3C/g%3E%3Cpath d='M0 13.5H10.7' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -66,7 +82,18 @@
     <symbol id="i-rentabilidade" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M16.5 6.5H21v4.5"/></g></symbol>
     <symbol id="i-proventos" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-5"/><path d="M4.5 11.5v5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-5"/></g></symbol>
     <symbol id="i-transacoes" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h11M4 7.5 7 4.5M4 7.5l3 3"/><path d="M20 16.5H9M20 16.5l-3-3M20 16.5l-3 3"/></g></symbol>
+    <symbol id="i-trade" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7.5H9M20 7.5l-3-3M20 7.5l-3 3"/><path d="M4 16.5h11M4 16.5l3-3M4 16.5l3 3"/></g></symbol>
     <symbol id="i-ajustes" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></g></symbol>
+
+    <!-- Um ícone por item do menu: dois itens com o mesmo desenho, lado a lado, liam como a mesma tela. -->
+    <symbol id="i-relatorio" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M9 17v-2.5M12 17v-5M15 17v-3.5"/></g></symbol>
+    <symbol id="i-assessoria" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></g></symbol>
+    <symbol id="i-simulador" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></g></symbol>
+    <symbol id="i-ideia" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z"/></g></symbol>
+
+    <!-- Estudo de ações: hub, busca avançada, setores e comparador. -->
+    <symbol id="i-acoes" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5v3M7.5 16.5v4"/><rect x="5" y="6.5" width="5" height="10" rx="1"/><path d="M16.5 5v4M16.5 15v3.5"/><rect x="14" y="9" width="5" height="6" rx="1"/></g></symbol>
+    <symbol id="i-comparar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M8 20h8M5 7.5h14"/><path d="M5 7.5 2.5 13a2.5 2.5 0 0 0 5 0L5 7.5ZM19 7.5 16.5 13a2.5 2.5 0 0 0 5 0L19 7.5Z"/></g></symbol>
 
     <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-atualizar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-.7 4.3"/><path d="M20 5.5V11h-5.5"/></g></symbol>
@@ -98,24 +125,37 @@
     </div>
 
     <nav class="nav" id="nav">
+      <!-- Só no celular: abre o menu completo por cima da barra de abas (app/js/celular.js). -->
+      <button class="nav-item nav-mais" id="nav-mais" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
       <a class="nav-item" data-rota="carteiras"><svg><use href="#i-carteiras"/></svg><span>Carteiras</span></a>
 
       <div class="nav-titulo" data-precisa-carteira>Carteira</div>
       <a class="nav-item" data-rota="resumo" data-precisa-carteira><svg><use href="#i-resumo"/></svg><span>Resumo</span></a>
       <a class="nav-item" data-rota="rentabilidade" data-precisa-carteira><svg><use href="#i-rentabilidade"/></svg><span>Rentabilidade</span></a>
       <a class="nav-item" data-rota="proventos" data-precisa-carteira><svg><use href="#i-proventos"/></svg><span>Proventos</span></a>
+      <a class="nav-item" data-rota="operacoes" data-precisa-carteira><svg><use href="#i-trade"/></svg><span>Operações</span></a>
       <a class="nav-item" data-rota="transacoes" data-precisa-carteira><svg><use href="#i-transacoes"/></svg><span>Transações</span></a>
+      <a class="nav-item" data-rota="relatorio" data-precisa-carteira><svg><use href="#i-relatorio"/></svg><span>Relatório</span></a>
 
       <div class="nav-titulo">Estudo</div>
-      <a class="nav-item" data-rota="simulador"><svg><use href="#i-rentabilidade"/></svg><span>Simulador</span></a>
+      <a class="nav-item" data-rota="noticias" data-aba="noticias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h3M8 18h8"/></svg><span>Notícias</span></a>
+      <a class="nav-item" data-rota="gerador" data-aba="gerador"><svg><use href="#i-assessoria"/></svg><span>Assessoria</span></a>
+      <a class="nav-item" data-rota="simulador" data-aba="simulador"><svg><use href="#i-simulador"/></svg><span>Simulador</span></a>
+      <!-- Um item só para a área: busca avançada, setores e comparador são abas dentro dela. -->
+      <a class="nav-item" data-rota="ativo" data-aba="ativo"><svg><use href="#i-acoes"/></svg><span>Ações</span></a>
+
+      <div class="nav-titulo" data-aba="tradeIdeas">Mesa</div>
+      <a class="nav-item" data-rota="trade-ideas" data-aba="tradeIdeas"><svg><use href="#i-ideia"/></svg><span>Trade Ideas</span></a>
 
       <div class="nav-titulo">Sistema</div>
+      <a class="nav-item" data-rota="acessos" data-aba="acessos"><svg><use href="#i-cadeado"/></svg><span>Acessos</span></a>
       <a class="nav-item" data-rota="ajustes"><svg><use href="#i-ajustes"/></svg><span>Ajustes</span></a>
     </nav>
 
-    <div class="lateral-rodape">
-      <div class="estado-fonte" id="estado-cotacao"><span class="ponto"></span><span>iniciando</span></div>
-      <div class="estado-fonte" id="estado-base"><span class="ponto"></span><span>base local</span></div>
+    <!-- Nasce escondido: só aparece quando há problema a dizer (acertarRodape no main.js). -->
+    <div class="lateral-rodape esconde">
+      <div class="estado-fonte esconde" id="estado-cotacao"><span class="ponto"></span><span>iniciando</span></div>
+      <div class="estado-fonte esconde" id="estado-base"><span class="ponto"></span><span>base local</span></div>
     </div>
   </aside>
 
@@ -133,5 +173,6 @@
 <div id="modais"></div>
 
 <script type="module" src="/app/js/main.js"></script>
+<script type="module" src="/app/js/celular.js"></script>
 </body>
 </html>

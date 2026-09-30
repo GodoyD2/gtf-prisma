@@ -89,16 +89,27 @@ function normalizarCotacao(item) {
  * se o plano não permitir, cai pra uma requisição por papel.
  * @returns { cotacoes: {TICKER: cotacao}, falhas: [], doCache: [] }
  */
+/*
+ * Ativos fora da B3 (api/_sinteticos.js): caixinha CDI e bitcoin. O preço deles
+ * vem só da série diária do servidor; pedir cotação ou provento à brapi ou à B3
+ * gastaria requisição e voltaria como falha, e o fechamento de ontem de uma
+ * caixinha não é "preço atrasado".
+ */
+export const FORA_DA_B3 = new Set(['CDI', 'BTC', 'CAIXA']);
+
 export async function cotacoes(tickers, { forcar = false } = {}) {
   const lista = [...new Set(tickers.map((t) => String(t).toUpperCase()).filter(Boolean))];
   if (!lista.length) return { cotacoes: {}, falhas: [], doCache: [] };
 
-  // Sem token, toda chamada volta 401. Não gasta requisição nem enche o console.
+  // Sem token, toda chamada volta 401. Não gasta requisição nem enche o console:
+  // vai direto na cotação da B3, que não pede token.
   if (!(await ambiente()).brapiToken) {
+    const daB3 = await cotacoesPelaB3(lista);
+    const faltam = lista.filter((t) => !daB3[t]);
     return {
-      cotacoes: {},
+      cotacoes: daB3,
       doCache: [],
-      falhas: lista.map((ticker) => ({
+      falhas: faltam.map((ticker) => ({
         ticker,
         motivo: 'sem token da brapi',
         dica: 'Preencha BRAPI_TOKEN no .env.local e reinicie o servidor para ter preço ao vivo.',
@@ -158,21 +169,85 @@ export async function cotacoes(tickers, { forcar = false } = {}) {
     });
   }
 
+  /*
+   * O que a brapi não entregou vai para a cotação da própria B3.
+   *
+   * A brapi tem cota mensal por token; quando um token acaba, parte dos papéis
+   * volta com 429 e caía no fechamento da véspera com o pregão aberto. A B3 não
+   * pede token e só responde em dia útil com negócio no dia, então nunca troca
+   * um fechamento por um preço de outro pregão.
+   */
+  if (falhas.length) {
+    const daB3 = await cotacoesPelaB3(falhas.map((f) => f.ticker));
+    for (const cotacao of Object.values(daB3)) guardar(cotacao);
+    for (let i = falhas.length - 1; i >= 0; i--) if (daB3[falhas[i].ticker]) falhas.splice(i, 1);
+  }
+
   gravarCacheCotacoes(cache);
   return { cotacoes: resultado, falhas, doCache };
 }
 
+/** Cotação do dia pela B3, no mesmo formato da brapi. Falha silenciosa: quem chama cai no fechamento. */
+async function cotacoesPelaB3(tickers) {
+  if (!tickers.length) return {};
+  try {
+    const corpo = await pegarJson(`/api/cotacao-b3?tickers=${encodeURIComponent(tickers.join(','))}`);
+    const saida = {};
+    for (const item of Object.values(corpo?.cotacoes || {})) {
+      const cotacao = normalizarCotacao(item);
+      if (cotacao) saida[cotacao.ticker] = { ...cotacao, fonte: 'b3' };
+    }
+    return saida;
+  } catch {
+    return {};
+  }
+}
+
 // ----------------------------------------------------------------- histórico
 
+/**
+ * Emenda o histórico local com o da brapi, sem misturar escalas.
+ *
+ * As duas fontes discordam quando há evento societário: o COTAHIST guarda o
+ * preço como negociado e a brapi entrega a série já ajustada. Na CrowdStrike,
+ * que desdobrou 4:1 em 02/07/2026, a brapi mostra R$ 36,80 onde a B3 mostra
+ * R$ 147,22 na mesma data. Sobrescrever data a data produzia uma série metade
+ * ajustada e metade crua, com um degrau de -75% no dia em que a janela da
+ * brapi começa. Isso sozinho já bagunçava retorno e volatilidade, e ainda era
+ * corrigido de novo pelo ajuste por evento, dobrando o estrago.
+ *
+ * A regra: o COTAHIST manda em toda data que ele tem, e a brapi só estende
+ * depois do fim dele. O rabo entra na escala do último dia em comum, que é o
+ * único ponto onde as duas fontes se comparam sem ambiguidade. A série sai
+ * inteira na convenção crua da B3, que é a que o ajuste por evento espera.
+ */
 function juntarSeries(base, extra) {
-  const mapa = new Map();
-  for (let i = 0; i < (base?.d?.length || 0); i++) mapa.set(base.d[i], base.c[i]);
-  for (let i = 0; i < (extra?.d?.length || 0); i++) mapa.set(extra.d[i], extra.c[i]);
-  const datas = [...mapa.keys()].sort();
-  return { d: datas, c: datas.map((dt) => mapa.get(dt)) };
+  if (!base?.d?.length) return extra?.d?.length ? { d: [...extra.d], c: [...extra.c] } : { d: [], c: [] };
+  if (!extra?.d?.length) return base;
+
+  const fim = base.d[base.d.length - 1];
+  const doExtra = new Map(extra.d.map((dt, i) => [dt, extra.c[i]]));
+
+  // Escala do rabo: razão no último dia em comum. Sem dia em comum, não mexe.
+  let escala = 1;
+  for (let i = base.d.length - 1; i >= 0; i--) {
+    const daBrapi = doExtra.get(base.d[i]);
+    if (daBrapi > 0 && base.c[i] > 0) { escala = base.c[i] / daBrapi; break; }
+  }
+
+  const juntos = base.d.map((dt, i) => [dt, base.c[i]]);
+  for (let i = 0; i < extra.d.length; i++) {
+    if (extra.d[i] <= fim) continue;
+    juntos.push([extra.d[i], extra.c[i] * escala]);
+  }
+  // Ordena por segurança: fonte fora de ordem já quebrou o cursor de preço.
+  juntos.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return { d: juntos.map((x) => x[0]), c: juntos.map((x) => x[1]) };
 }
 
 /** Série do COTAHIST (rápida, local, anos de histórico). */
+const memoriaEventos = new Map();
+
 export async function historicoLocal(tickers) {
   const pedidos = [...new Set(tickers)].filter(Boolean);
   const pendentes = pedidos.filter((t) => !memoriaHistorico.has(t));
@@ -180,7 +255,10 @@ export async function historicoLocal(tickers) {
   if (pendentes.length) {
     try {
       const corpo = await pegarJson(`/api/historico?tickers=${encodeURIComponent(pendentes.join(','))}`);
-      for (const ticker of pendentes) memoriaHistorico.set(ticker, corpo.series?.[ticker] || null);
+      for (const ticker of pendentes) {
+        memoriaHistorico.set(ticker, corpo.series?.[ticker] || null);
+        memoriaEventos.set(ticker, corpo.eventos?.[ticker] || []);
+      }
     } catch {
       for (const ticker of pendentes) memoriaHistorico.set(ticker, null);
     }
@@ -191,6 +269,13 @@ export async function historicoLocal(tickers) {
     const serie = memoriaHistorico.get(ticker);
     if (serie?.d?.length) saida[ticker] = serie;
   }
+  return saida;
+}
+
+/** Eventos societários oficiais dos tickers já carregados por `historicoLocal`. */
+export function eventosConhecidos(tickers) {
+  const saida = {};
+  for (const t of tickers) if (memoriaEventos.get(t)?.length) saida[t] = memoriaEventos.get(t);
   return saida;
 }
 
@@ -214,7 +299,17 @@ export async function historicoRecente(tickers, { range = '3mo' } = {}) {
         d.push(dt);
         c.push(fechamento);
       }
-      if (d.length) saida[ticker] = { d, c };
+      /*
+       * A brapi devolve do mais novo para o mais antigo.
+       *
+       * Todo o resto do app assume ordem crescente: o cursor de preço do
+       * serieDiaria anda para frente e nunca volta. Ordenar aqui, na entrada,
+       * é mais barato que descobrir depois que a carteira saltou 138% num dia.
+       */
+      if (d.length) {
+        const ordem = d.map((dt, i) => [dt, c[i]]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+        saida[ticker] = { d: ordem.map((x) => x[0]), c: ordem.map((x) => x[1]) };
+      }
     } catch { /* segue com o que tem */ }
   });
   return saida;
@@ -237,6 +332,7 @@ export async function historico(tickers, { completarComBrapi = true } = {}) {
   if (completarComBrapi) {
     // Só chama a brapi para o que está faltando ou desatualizado. Requisição é recurso escasso.
     const precisa = lista.filter((ticker) => {
+      if (FORA_DA_B3.has(ticker)) return false;
       const serie = series[ticker];
       if (!serie?.d?.length) return true;
       return serie.d[serie.d.length - 1] < ontem;
@@ -253,6 +349,7 @@ export async function historico(tickers, { completarComBrapi = true } = {}) {
 
   return {
     series,
+    eventos: eventosConhecidos(lista),
     fonte,
     semHistorico: lista.filter((t) => !series[t]?.d?.length),
   };
@@ -271,8 +368,8 @@ export async function carregarPrecos(tickers, { forcar = false } = {}) {
   if (!lista.length) return { cotacoes: {}, precosAtuais: {}, series: {}, fonte: {}, semHistorico: [], porFechamento: [], falhas: [] };
 
   const [resultadoCotacoes, resultadoHistorico] = await Promise.all([
-    cotacoes(lista, { forcar }).catch(() => ({ cotacoes: {}, falhas: lista.map((t) => ({ ticker: t })) })),
-    historico(lista).catch(() => ({ series: {}, semHistorico: lista, fonte: {} })),
+    cotacoes(lista.filter((t) => !FORA_DA_B3.has(t)), { forcar }).catch(() => ({ cotacoes: {}, falhas: lista.map((t) => ({ ticker: t })) })),
+    historico(lista).catch(() => ({ series: {}, eventos: {}, semHistorico: lista, fonte: {} })),
   ]);
 
   const mapa = { ...resultadoCotacoes.cotacoes };
@@ -289,15 +386,16 @@ export async function carregarPrecos(tickers, { forcar = false } = {}) {
       preco: serie.c[ultimo],
       variacaoDia: ultimo > 0 && serie.c[ultimo - 1] > 0 ? serie.c[ultimo] / serie.c[ultimo - 1] - 1 : null,
       atualizadoEm: serie.d[ultimo],
-      fechamento: true,
+      fechamento: !FORA_DA_B3.has(ticker),
     };
-    porFechamento.push({ ticker, dt: serie.d[ultimo] });
+    if (!FORA_DA_B3.has(ticker)) porFechamento.push({ ticker, dt: serie.d[ultimo] });
   }
 
   return {
     cotacoes: mapa,
     precosAtuais: Object.fromEntries(Object.entries(mapa).map(([t, c]) => [t, c.preco])),
     series: resultadoHistorico.series,
+    eventos: resultadoHistorico.eventos || {},
     fonte: resultadoHistorico.fonte,
     semHistorico: resultadoHistorico.semHistorico,
     porFechamento,
@@ -333,6 +431,7 @@ export async function buscarTickers(termo) {
 
 /** Proventos anunciados pela empresa. Vira sugestão de lançamento, não lançamento. */
 export async function proventosDoAtivo(ticker, { de = null } = {}) {
+  if (FORA_DA_B3.has(String(ticker).toUpperCase())) return [];
   if (!(await ambiente()).brapiToken) return { erro: 'sem token da brapi' };
   try {
     const params = { symbols: ticker };

@@ -1,0 +1,430 @@
+/*
+ * Relatório mensal · folha clara, 16:9, pronta para impressão.
+ *
+ * O app é escuro; o relatório não. Ele é um documento que sai da tela: vira PDF
+ * e vai para o cliente. Por isso as variáveis aqui são próprias e não herdam o
+ * tema do painel, e ficam todas escopadas em .rel para não vazarem.
+ *
+ * A página tem 1280x720 fixos. Slide de PowerPoint em 16:9 tem 10x5,625 pol, e
+ * 1280x720 é a mesma proporção com 128 px por polegada: o que couber aqui cabe
+ * lá, e a impressão em paisagem sai idêntica à tela.
+ */
+
+.rel {
+  --tinta: #0f1424;
+  --tinta-2: #4a5372;
+  --tinta-3: #8b93ab;
+  --marca: #202456;
+  --marca-clara: #3a4183;
+  --marca-fraca: #eef0f9;
+  --alta: #0e8a5f;
+  --baixa: #c8385a;
+  --ouro: #a67c1a;
+  --papel: #ffffff;
+  --papel-2: #f7f8fc;
+  --risco: #e2e5f0;
+  --risco-forte: #c3c9dd;
+
+  --pag-l: 1280px;
+  --pag-a: 720px;
+}
+
+/* --------------------------------------------------------------- a folha */
+
+.rel-pagina {
+  position: relative;
+  width: var(--pag-l);
+  height: var(--pag-a);
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--fonte);
+  overflow: hidden;
+  margin: 0 auto 28px;
+  box-shadow: 0 18px 50px -20px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+}
+
+.rel-pagina * { box-sizing: border-box; }
+
+/* Cabeçalho e rodapé de todas as páginas, menos capa e contracapa. */
+.rel-topo {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 34px 56px 0;
+  flex: 0 0 auto;
+}
+.rel-topo h2 {
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--marca);
+}
+.rel-topo .rel-sub {
+  font-size: 13px;
+  color: var(--tinta-3);
+  margin-left: auto;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rel-regua {
+  height: 3px;
+  width: 52px;
+  background: var(--marca);
+  margin: 12px 56px 0;
+  flex: 0 0 auto;
+}
+
+.rel-corpo {
+  flex: 1 1 auto;
+  /* O rodapé é absoluto a 20px do pé: sem esta folga a nota final encostava nele. */
+  padding: 22px 56px 48px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rel-rodape {
+  position: absolute;
+  left: 56px;
+  right: 56px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10.5px;
+  color: var(--tinta-3);
+  letter-spacing: 0.05em;
+}
+.rel-rodape .rel-num {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--marca);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------------ capa */
+
+.rel-capa { padding: 0; }
+.rel-capa .rel-arte {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+/* A arte já clareia à esquerda, mas o texto precisa de garantia: uma faixa
+   branca que some antes da metade não altera a foto e trava o contraste. */
+.rel-capa .rel-veu {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, #fff 0%, #fff 34%, rgba(255, 255, 255, 0.86) 44%, rgba(255, 255, 255, 0) 58%);
+}
+.rel-capa .rel-capa-txt {
+  position: relative;
+  padding: 82px 0 0 72px;
+  width: 62%;
+}
+.rel-capa .rel-eyebrow {
+  font-size: 15px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--marca-clara);
+  font-weight: 600;
+}
+.rel-capa h1 {
+  font-size: 76px;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  margin: 16px 0 0;
+  color: var(--marca);
+}
+.rel-capa .rel-mes {
+  font-size: 25px;
+  font-weight: 400;
+  color: var(--tinta-2);
+  margin-top: 14px;
+  letter-spacing: -0.01em;
+}
+.rel-capa .rel-ficha {
+  position: absolute;
+  left: 72px;
+  bottom: 62px;
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--tinta-2);
+}
+.rel-capa .rel-ficha b { color: var(--tinta); font-weight: 600; }
+.rel-capa .rel-marca {
+  position: absolute;
+  right: 56px;
+  bottom: 46px;
+  font-size: 15px;
+  letter-spacing: 0.3em;
+  font-weight: 700;
+  color: #fff;
+  text-transform: uppercase;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+}
+
+/* --------------------------------------------------------------- números */
+
+.rel-destaques {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  flex: 0 0 auto;
+}
+.rel-destaque {
+  background: var(--papel-2);
+  border: 1px solid var(--risco);
+  border-radius: 10px;
+  padding: 14px 16px 15px;
+}
+.rel-destaque .rot {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--tinta-3);
+  font-weight: 600;
+}
+.rel-destaque .val {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin-top: 5px;
+  line-height: 1;
+}
+.rel-destaque .obs { font-size: 11px; color: var(--tinta-3); margin-top: 5px; }
+.rel .alta { color: var(--alta); }
+.rel .baixa { color: var(--baixa); }
+
+/* --------------------------------------------------------------- tabelas */
+
+.rel-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rel-tabela th {
+  background: var(--marca);
+  color: #fff;
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 9px 12px;
+  text-align: right;
+}
+.rel-tabela th:first-child, .rel-tabela td:first-child { text-align: left; }
+.rel-tabela td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--risco);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rel-tabela td.txt { font-variant-numeric: normal; text-align: left; }
+.rel-tabela tbody tr:nth-child(even) { background: var(--papel-2); }
+.rel-tabela .ticker { font-weight: 700; letter-spacing: -0.01em; }
+.rel-tabela tfoot td {
+  border-top: 2px solid var(--marca);
+  border-bottom: none;
+  font-weight: 700;
+  background: #fff;
+}
+.rel-tabela.compacta td { padding: 5.5px 10px; }
+.rel-tabela.compacta th { padding: 7px 10px; }
+
+/*
+ * A última linha do corpo fica sem filete. Além de mais limpo, isso remove o
+ * traço que era cortado ao meio quando a tabela terminava rente ao limite do
+ * bloco, como no mês a mês da página de resultados.
+ */
+.rel-tabela tbody tr:last-child td { border-bottom: none; }
+
+/* Versão com respiro, para página em que a tabela é o único conteúdo. */
+.rel-tabela.folgada { font-size: 13.5px; }
+.rel-tabela.folgada th { padding: 10px 14px; }
+.rel-tabela.folgada td { padding: 9.5px 14px; }
+
+/* --------------------------------------------------------------- blocos */
+
+.rel-duas { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; flex: 1 1 auto; min-height: 0; }
+.rel-duas.larga-esq { grid-template-columns: 1.35fr 1fr; }
+.rel-duas.larga-dir { grid-template-columns: 1fr 1.35fr; }
+
+.rel-bloco { display: flex; flex-direction: column; min-height: 0; }
+.rel-bloco > h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  color: var(--tinta-3);
+  font-weight: 700;
+  margin: 0 0 9px;
+}
+.rel-bloco .conteudo { flex: 1 1 auto; min-height: 0; }
+
+.rel-texto { font-size: 13.5px; line-height: 1.62; color: var(--tinta-2); }
+.rel-texto strong { color: var(--tinta); font-weight: 600; }
+.rel-texto p { margin: 0 0 10px; }
+
+/* Entra / sai */
+.rel-troca { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.rel-troca .lado h4 {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em;
+  margin: 0 0 10px; font-weight: 700;
+}
+.rel-troca .entra h4 { color: var(--alta); }
+.rel-troca .sai h4 { color: var(--baixa); }
+.rel-troca ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.rel-troca li {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 9px 13px; border-radius: 8px; background: var(--papel-2);
+  border-left: 3px solid var(--risco-forte); font-size: 13px;
+}
+.rel-troca .entra li { border-left-color: var(--alta); }
+.rel-troca .sai li { border-left-color: var(--baixa); }
+.rel-troca li b { font-weight: 700; }
+.rel-troca li span { color: var(--tinta-3); font-size: 12px; margin-left: auto; }
+
+/* Barras de peso */
+.rel-pesos { display: grid; gap: 6px; }
+.rel-peso { display: grid; grid-template-columns: 62px 1fr 46px; align-items: center; gap: 10px; font-size: 12px; }
+.rel-peso b { font-weight: 700; }
+.rel-peso .rel-trilho { height: 9px; background: var(--marca-fraca); border-radius: 5px; overflow: hidden; }
+.rel-peso .rel-trilho i { display: block; height: 100%; background: var(--marca); border-radius: 5px; }
+.rel-peso .v { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tinta-2); }
+
+/* Gráficos: o charts.js pinta em SVG e recebe cor, então só o contêiner. */
+.rel-grafico { width: 100%; }
+.rel-grafico svg { display: block; width: 100%; height: auto; }
+/*
+ * Onde a caixa tem altura definida, o SVG se encaixa nela em vez de impor a
+ * própria altura pelo viewBox. É o que impede o gráfico de passar por cima da
+ * nota e do rodapé quando o conteúdo é maior que o espaço sobrando.
+ */
+.rel-grafico.conteudo svg,
+.rel-grafico[style*="height:"] svg { height: 100%; }
+
+/*
+ * A nota é empurrada para o pé da página, mas nunca encolhe nem é atravessada.
+ *
+ * `flex: 0 0 auto` garante a altura dela; quem cede espaço é o bloco de
+ * conteúdo acima, que tem `min-height: 0` e recorta. Texto sobreposto é o pior
+ * resultado possível num documento: melhor faltar uma linha e se ver do que a
+ * nota passar por cima das barras.
+ */
+.rel-nota {
+  font-size: 10.5px; color: var(--tinta-3); line-height: 1.5;
+  border-top: 1px solid var(--risco); padding-top: 8px; margin-top: auto;
+  flex: 0 0 auto;
+}
+
+/* Página de ativo */
+.rel-ativo-cab { display: flex; align-items: baseline; gap: 12px; }
+.rel-ativo-cab .tk {
+  font-family: var(--mono); font-weight: 700; font-size: 27px;
+  color: var(--marca); letter-spacing: -0.02em;
+}
+.rel-ativo-cab .nome { font-size: 19px; color: var(--tinta-2); }
+.rel-ativo-cab .peso {
+  margin-left: auto; font-size: 12px; font-weight: 600; color: var(--marca);
+  background: var(--marca-fraca); padding: 5px 12px; border-radius: 20px;
+}
+
+.rel-mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.rel-mini div { background: var(--papel-2); border: 1px solid var(--risco); border-radius: 8px; padding: 9px 11px; }
+.rel-mini .rot { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tinta-3); font-weight: 600; }
+.rel-mini .val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; margin-top: 3px; }
+
+.rel-disclaimer { font-size: 11px; line-height: 1.7; color: var(--tinta-2); column-count: 2; column-gap: 34px; }
+
+/* --------------------------------------------------- tela do gerador */
+
+.rel-palco { background: #1a1f33; padding: 26px 0; overflow: auto; }
+.rel-barra {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; background: var(--superficie); border-bottom: 1px solid var(--linha);
+}
+
+/* ------------------------------------------------------------ impressão */
+
+/*
+ * A regra de esconder é presa a `body.rel-imprimindo`, que só o botão da tela
+ * põe. Antes ela valia sempre, e num arquivo aberto direto no navegador (sem o
+ * app em volta) escondia tudo: o PDF saía com uma única página em branco.
+ *
+ * Quem imprime pela tela recebe as páginas copiadas para um elemento filho
+ * direto do body. Sem isso não há como esconder a moldura do app, porque o
+ * palco fica dentro de vários níveis de layout e `body > *` não o alcança.
+ */
+@media print {
+  /*
+   * Três regras do app quebram a impressão e precisam ser desligadas aqui.
+   *
+   * `body::before` é uma textura `position: fixed` com gradiente escuro: em
+   * impressão, elemento fixo se repete em toda página, e ela pintava a margem
+   * inteira de preto em volta do documento. `overflow: hidden` no body recorta
+   * o que passa da primeira tela, e `height: 100%` impede o conteúdo de fluir
+   * além dela. Juntas, produziam a moldura preta com o gráfico cortado na
+   * borda direita.
+   */
+  /*
+   * O app declara `color-scheme: dark` no :root, e com isso o Chrome pinta o
+   * papel inteiro de #121212 por baixo de tudo, inclusive fora da margem. Era
+   * essa a moldura preta em volta do documento, não o fundo do body.
+   */
+  :root, html { color-scheme: light !important; }
+
+  html, body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body::before, body::after { display: none !important; content: none !important; }
+
+  /*
+   * `print-color-adjust: exact` faz o cabeçalho azul das tabelas e o fundo dos
+   * cartões saírem no PDF sem depender de "Imprimir fundos" no diálogo. Sem
+   * isso o documento sai com metade do desenho faltando e ninguém entende por
+   * quê, porque na tela está tudo lá.
+   */
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+  body.rel-imprimindo > *:not(.rel-impressao) { display: none !important; }
+  body.rel-imprimindo > .rel-impressao { display: block !important; }
+  .rel-barra { display: none !important; }
+
+  .rel-palco {
+    background: #fff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  /*
+   * A página impressa tem exatamente a medida do slide: 1280x720 px, que a
+   * 96 dpi são as 13,333 x 7,5 polegadas declaradas no @page. Sem margem e sem
+   * sombra, senão sobra papel de um lado e falta do outro.
+   */
+  .rel-pagina {
+    width: 1280px !important;
+    height: 720px !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .rel-pagina:last-child { page-break-after: auto; break-after: auto; }
+}

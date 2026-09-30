@@ -18,3 +18,38 @@ cache/brapi_*.json
 !cache/.gitkeep
 .vercel
 .env*
+
+dados/relatorios/
+
+# As trade ideas são a área restrita de um analista, e em produção moram no
+# Supabase. O arquivo local é só o atalho do servidor de desenvolvimento:
+# versioná-lo entregaria no repositório justamente o que a aba existe para
+# restringir.
+data/trade-ideas.json
+# Ideia a publicar e cópia de produção feita antes de gravar: mesmo conteúdo
+# restrito, mesmo motivo.
+data/trade-idea-*.json
+data/trade-ideas-producao-*.json
+
+# O índice do acervo de research é derivado e pesado: sai de `npm run sellside`
+# sobre a pasta do Drive. Versionar traria research de terceiros para dentro do
+# repositório, que é justamente o que não se deve fazer.
+cache/sellside.json
+cache/sellside-registro.json
+cache/sellside-progresso.txt
+
+# Harness de tela: existe só para abrir uma view sem passar pelo login.
+dev-*.html
+dev-*.json
+
+# Propostas, clientes e snapshots da migração nunca entram no repositório.
+data/gerador.json
+dados/backups/integracao-gerador-*/
+
+# Última data de cotação publicada pela tarefa diária (scripts/cotacoes-diarias.sh).
+cache/.cotacoes-publicadas
+
+# Espelho do acervo de research (texto extraído de relatórios de terceiros) e
+# cópias locais da base: ficam na máquina, não no repositório.
+cache/sellside-sync/
+dados/backups/

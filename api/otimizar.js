@@ -3,7 +3,7 @@
 // Exige login pelo mesmo caminho de /api/simular: o domínio de produção da
 // Vercel é público, e a otimização revela o que a casa está estudando.
 
-import { carregarEnv, tokenDoCabecalho, usuarioDoToken, autenticacaoConfigurada } from './_core.js';
+import { carregarEnv, tokenDoCabecalho, usuarioDoToken, autenticacaoConfigurada, barrarArea } from './_core.js';
 import { baseDisponivel } from './_simulador.js';
 import { otimizar } from './_otimizador.js';
 
@@ -12,9 +12,8 @@ carregarEnv();
 const OBJETIVOS = new Set(['sharpe', 'variancia', 'retorno']);
 
 export default async function handler(req, res) {
-  if (autenticacaoConfigurada() && !(await usuarioDoToken(tokenDoCabecalho(req.headers)))) {
-    return res.status(401).json({ erro: 'Faça login para usar o simulador.', precisaLogin: true });
-  }
+  const barrado = await barrarArea({ token: tokenDoCabecalho(req.headers), area: 'simulador', usuarioDoToken, autenticacaoConfigurada });
+  if (barrado) return res.status(barrado.status).json(barrado.body);
 
   if (!baseDisponivel()) {
     return res.status(503).json({ erro: 'Base histórica do simulador não encontrada.' });

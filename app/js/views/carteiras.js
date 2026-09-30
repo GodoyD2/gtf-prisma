@@ -9,6 +9,7 @@ import { abrirModal, fecharModal, confirmar, toast, esc, icone, delegar, estadoV
 import { moeda, pct, dataCurta, numero } from '../fmt.js';
 import { listarBenchmarks, GRUPOS, serieLivreRisco } from '../benchmarks.js';
 import { ir, invalidarContexto } from '../main.js';
+import { exigeLogin } from '../auth.js';
 
 async function resumoRapido(carteira) {
   const transacoes = store.transacoes(carteira.id);
@@ -62,6 +63,9 @@ function seletorBenchmarks(selecionados) {
   }).join('');
 }
 
+/* Quem não tem permissão de criar carteira compartilhada ainda cria as privadas dele. */
+const soPrivada = (carteira) => !carteira && store.meuAcesso() && !store.meuAcesso().criar;
+
 function formularioCarteira(carteira = null) {
   const cores = store.CORES_CARTEIRA || [];
   const selecionados = carteira?.benchmarks || ['ibov', 'cdi'];
@@ -84,6 +88,13 @@ function formularioCarteira(carteira = null) {
           </label>`).join('')}
       </div>
     </div>
+    ${exigeLogin() ? `<div class="campo">
+      <label class="pilula ${carteira?.privada || soPrivada(carteira) ? 'ativa' : ''}" style="align-self:flex-start">
+        <input type="checkbox" name="privada" ${carteira?.privada || soPrivada(carteira) ? 'checked' : ''} ${soPrivada(carteira) ? 'disabled' : ''} hidden>
+        <svg width="14" height="14"><use href="#i-cadeado"/></svg> Privada
+      </label>
+      <div class="ajuda">Só o seu login vê e edita. As outras contas não recebem esta carteira do servidor.</div>
+    </div>` : ''}
     <div class="campo">
       <label>Benchmarks desta carteira</label>
       <div class="ajuda">Aparecem sobrepostos no gráfico de rentabilidade. O CDI entra sempre no cálculo de Sharpe e alfa.</div>
@@ -113,7 +124,7 @@ function abrirFormulario(carteira = null) {
 
   ligarPilulas(fundo);
 
-  const salvar = () => {
+  const salvar = async () => {
     const form = fundo.querySelector('#form-carteira');
     const nome = form.nome.value.trim();
     if (!nome) { toast('Dê um nome pra carteira.', 'alerta'); form.nome.focus(); return; }
@@ -124,6 +135,7 @@ function abrirFormulario(carteira = null) {
       descricao: form.descricao.value.trim(),
       cor: form.querySelector('input[name=cor]:checked')?.value,
       benchmarks: benchmarks.length ? benchmarks : ['ibov', 'cdi'],
+      ...(form.privada ? { privada: form.privada.checked || soPrivada(carteira) } : {}),
     };
 
     if (carteira) {
@@ -138,6 +150,7 @@ function abrirFormulario(carteira = null) {
       return;
     }
     fecharModal();
+    await store.garantirGravado();
     location.reload();
   };
 
@@ -154,6 +167,7 @@ function abrirFormulario(carteira = null) {
     );
     if (!certeza) return;
     store.removerCarteira(carteira.id);
+    await store.garantirGravado();
     invalidarContexto();
     toast('Carteira apagada.', 'ok', 2200);
     location.hash = '#/carteiras';
@@ -197,10 +211,10 @@ export default {
         <span class="faixa-cor"></span>
         <div class="entre" style="align-items:flex-start">
           <div class="empilha" style="gap:2px;min-width:0">
-            <div class="carteira-nome corta">${esc(carteira.nome)}</div>
+            <div class="carteira-nome corta">${carteira.privada ? `<span title="Privada: só o seu login vê" style="display:inline-flex;vertical-align:-2px;margin-right:6px;color:var(--txt-3)"><svg width="13" height="13"><use href="#i-cadeado"/></svg></span>` : ''}${esc(carteira.nome)}</div>
             <div class="carteira-meta">${esc(carteira.descricao || 'carregando...')}</div>
           </div>
-          <button class="btn btn-fantasma btn-icone btn-p" data-editar title="Editar">${icone('editar')}</button>
+          ${store.podeEditar(carteira.id) ? `<button class="btn btn-fantasma btn-icone btn-p" data-editar title="Editar">${icone('editar')}</button>` : '<span class="mudo-2" style="font-size:11px" title="Seu acesso a esta carteira é só de leitura">leitura</span>'}
         </div>
         <div class="empilha" style="gap:10px">
           <div class="esqueleto" style="height:26px;width:60%"></div>

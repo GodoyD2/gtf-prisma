@@ -115,6 +115,26 @@ const MIN_PREGOES = Number(
  * que não ter o papel. Medido em R$ e por mediana, que não se deixa levar por
  * um leilão isolado.
  */
+/**
+ * Papéis que entram na base mesmo sem passar no corte de volume.
+ *
+ * O filtro existe para não oferecer alocação em papel que a mesa não consegue
+ * comprar, e está certo: o VERZ34 gira R$ 67 mil por dia na mediana, dois
+ * terços abaixo do piso. Mas "não cabe 10% da carteira" é diferente de "não
+ * existe": barrado, o papel some do simulador e nem dá para medir quanto ele
+ * diversifica antes de decidir o peso, que foi exatamente o que travou o estudo
+ * da carteira de BDR.
+ *
+ * A lista é escrita à mão de propósito, como a de sucessões. Entrar aqui é uma
+ * decisão de quem opera, não um afrouxamento do critério para todo mundo: o
+ * corte geral continua em R$ 100 mil e segue descartando as centenas de papéis
+ * que ele foi criado para descartar. Quem entra aqui carrega o aviso de
+ * liquidez junto.
+ */
+const EXCECOES_DE_LIQUIDEZ = new Set([
+  'VERZ34',   // Verizon · mediana de R$ 67 mil/dia em agosto de 2026
+]);
+
 const VOLUME_MINIMO = Number(
   (argumentos.find((a) => a.startsWith("--min-volume=")) ?? "").split("=")[1] || 100_000,
 );
@@ -176,7 +196,7 @@ function abrirZip(arquivo) {
   return metodo === 0 ? bruto : bruto.pipe(zlib.createInflateRaw());
 }
 
-async function processarAno(ano, series, volumes) {
+async function processarAno(ano, series, volumes, volumesPorData) {
   const arquivo = await baixarAno(ano);
   if (!arquivo) return 0;
 
@@ -205,13 +225,59 @@ async function processarAno(ano, series, volumes) {
 
     // VOLTOT 171-188, duas casas implícitas. Só do último ano: é o que o corte
     // de liquidez olha, e guardar de todos multiplicaria a memória por sete.
-    if (volumes) (volumes[ticker] ||= []).push(Number(linha.slice(170, 188)) / 100);
+    const volume = Number(linha.slice(170, 188)) / 100;
+    if (volumes) (volumes[ticker] ||= []).push(volume);
+    // O mapa `liquidez` precisa de janela móvel de pregões, não do ano civil:
+    // em janeiro o ano corrente teria dez pregões. Por isso o penúltimo ano
+    // também entra aqui, com a data, e a janela é cortada no calendário global.
+    if (volumesPorData) {
+      const doPapel = (volumesPorData[ticker] ||= {});
+      doPapel[data] = (doPapel[data] ?? 0) + volume;
+    }
 
     aproveitadas++;
   }
 
   console.log(`${aproveitadas.toLocaleString("pt-BR")} negócios`);
   return aproveitadas;
+}
+
+/** 42 pregões são os "dois meses" da média; 252, o ano da mediana. */
+const PREGOES_MEDIA = 42;
+const PREGOES_MEDIANA = 252;
+
+/**
+ * Liquidez de um papel mantido na base, em R$ por dia.
+ *
+ * `media2m` é a média dos últimos 42 pregões do calendário global e
+ * `mediana12m` a mediana dos últimos 252. As duas contam como ZERO o pregão em
+ * que o papel não negociou: "quanto gira por dia" inclui o dia em que não
+ * girou nada, e a média só dos dias com negócio faria um papel que negocia um
+ * dia sim, um dia não, parecer duas vezes mais líquido do que é. Papel que
+ * parou de negociar sai com média zero, e é isso mesmo que ele vale hoje.
+ *
+ * A janela começa na estreia do papel (com o histórico herdado já emendado):
+ * contar como zero os dias anteriores ao IPO derrubaria a mediana de quem
+ * estreou há seis meses para perto de zero, o que não é iliquidez, é idade.
+ *
+ * Não é o mesmo número do corte de `VOLUME_MINIMO`: aquele é a mediana dos
+ * dias com negócio do ano civil corrente, e continua como estava para não
+ * mudar quem entra na base. Esta é a medida para mostrar e comparar.
+ */
+function liquidezDoPapel(porData, datas, estreia) {
+  const janela = (n) => datas.slice(-n).filter((d) => d >= estreia).map((d) => porData?.[d] ?? 0);
+
+  const recentes = janela(PREGOES_MEDIA);
+  const ano = janela(PREGOES_MEDIANA).sort((a, b) => a - b);
+  const meio = Math.floor(ano.length / 2);
+  const mediana = !ano.length ? null
+    : ano.length % 2 ? ano[meio]
+    : (ano[meio - 1] + ano[meio]) / 2;
+
+  return {
+    media2m: recentes.length ? Math.round(recentes.reduce((s, v) => s + v, 0) / recentes.length) : null,
+    mediana12m: mediana == null ? null : Math.round(mediana),
+  };
 }
 
 async function principal() {
@@ -225,8 +291,14 @@ async function principal() {
 
   const series = {};
   const volumes = {};
+  const volumesPorData = {};
   for (let ano = anoInicio; ano <= anoFim; ano++) {
-    await processarAno(ano, series, ano === anoFim ? volumes : null);
+    await processarAno(
+      ano,
+      series,
+      ano === anoFim ? volumes : null,
+      ano >= anoFim - 1 ? volumesPorData : null,
+    );
   }
 
   // Emenda antes de filtrar: o ticker antigo parou de negociar e seria
@@ -250,6 +322,11 @@ async function principal() {
         // O ticker novo manda no dia em que os dois aparecem.
         if (data < estreia) series[novo][data] = preco;
       }
+      // Volume segue a mesma regra do preço: a SAUD3 estreou em maio de 2026 e
+      // sem o giro da ODPV3 a mediana de doze meses dela sairia de quatro meses.
+      for (const [data, volume] of Object.entries(volumesPorData[velho] ?? {})) {
+        if (data < estreia) (volumesPorData[novo] ||= {})[data] = volume;
+      }
       delete series[velho];
     }
     herdados[novo] = cadeia;
@@ -267,6 +344,7 @@ async function principal() {
 
   const janela = new Set(datas.slice(-JANELA_RECENTE));
   const compactada = {};
+  const liquidez = {};
   let descartadosPorPresenca = 0;
   let descartadosPorHistorico = 0;
   let descartadosPorVolume = 0;
@@ -279,7 +357,7 @@ async function principal() {
 
   for (const [ticker, pontos] of Object.entries(series)) {
     const ordenadas = Object.keys(pontos).sort();
-    const ehBenchmark = BENCHMARKS.includes(ticker);
+    const ehBenchmark = BENCHMARKS.includes(ticker) || EXCECOES_DE_LIQUIDEZ.has(ticker);
 
     if (!ehBenchmark && ordenadas.length < MIN_PREGOES) {
       descartadosPorHistorico++;
@@ -311,6 +389,7 @@ async function principal() {
     }
 
     compactada[ticker] = { i: inicio, c: precos };
+    liquidez[ticker] = liquidezDoPapel(volumesPorData[ticker], datas, ordenadas[0]);
   }
 
   fs.writeFileSync(
@@ -324,6 +403,9 @@ async function principal() {
       herdados,
       datas,
       series: compactada,
+      // R$/dia de volume financeiro (VOLTOT), para a tela e o filtro de busca.
+      // A regra de cada número está em `liquidezDoPapel`.
+      liquidez,
     }),
   );
 
@@ -331,6 +413,8 @@ async function principal() {
   console.log("");
   console.log(`  ${Object.keys(compactada).length} papéis · ${datas.length} pregões · ${mb} MB`);
   console.log(`  descartados: ${descartadosPorPresenca} por presença, ${descartadosPorVolume} por volume, ${descartadosPorHistorico} por histórico curto`);
+  const semGiro = Object.values(liquidez).filter((l) => !l.media2m).length;
+  console.log(`  liquidez de ${Object.keys(liquidez).length} papéis (${semGiro} sem negócio nos últimos ${PREGOES_MEDIA} pregões)`);
   console.log(`  gravado em cache/simulador-precos.json`);
   console.log("");
 }

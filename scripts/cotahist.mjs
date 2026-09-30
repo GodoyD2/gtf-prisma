@@ -5,7 +5,8 @@
 // fechamento de todos os pregões do ano. Roda uma vez, guarda em cache/cotahist.json,
 // e o app passa a ter histórico completo de graça.
 //
-//   npm run cotahist                          -> últimos 6 anos, tickers das carteiras + benchmarks
+//   npm run cotahist                          -> últimos 6 anos, tickers das carteiras,
+//                                                das trade ideas e benchmarks
 //   node scripts/cotahist.mjs 2019 2026       -> intervalo de anos
 //   node scripts/cotahist.mjs --tickers=PETR4,VALE3
 //   node scripts/cotahist.mjs --todos         -> guarda todo mundo (arquivo grande)
@@ -17,6 +18,7 @@ import readline from 'node:readline';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { carregarEnv } from '../api/_core.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
@@ -77,11 +79,53 @@ function tickersDasCarteiras() {
   } catch { return []; }
 }
 
+/**
+ * Papéis citados nas trade ideas.
+ *
+ * Uma operação recomendada quase nunca é sobre papel que já está em carteira,
+ * então esses códigos não aparecem em transação nenhuma. Sem incluí-los aqui, a
+ * próxima rodada do cache regeneraria o arquivo sem eles e o documento perderia
+ * o gráfico e o acompanhamento de uma vez, sem erro nenhum na tela.
+ */
+function tickersDasTradeIdeas() {
+  try {
+    const base = JSON.parse(fs.readFileSync(path.join(RAIZ, 'data', 'trade-ideas.json'), 'utf8'));
+    const encontrados = new Set();
+    for (const ideia of base.ideias || []) {
+      for (const perna of ideia.pernas || []) if (perna.ticker) encontrados.add(String(perna.ticker).toUpperCase());
+    }
+    return [...encontrados];
+  } catch { return []; }
+}
+
+/*
+ * Papéis das carteiras PRIVADAS, que moram no Supabase (linhas `privado:*`) e
+ * não no data/db.json. Sem isto, papel que só existe numa carteira privada
+ * sumiria da base de preço na rodada seguinte e a carteira abriria sem gráfico.
+ */
+async function tickersDasPrivadas() {
+  carregarEnv();
+  const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: chave } = process.env;
+  if (!url || !chave) return [];
+  try {
+    // A base compartilhada de produção também: carteira criada pela tela mora só lá (a C1, por exemplo).
+    const r = await fetch(`${url}/rest/v1/sx_base?or=(id.eq.default,id.like.privado:*)&select=payload`, {
+      headers: { apikey: chave, Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(20000),
+    });
+    if (!r.ok) return [];
+    const encontrados = new Set();
+    for (const linha of await r.json()) for (const tx of linha.payload?.transacoes || []) if (tx.ticker) encontrados.add(String(tx.ticker).toUpperCase());
+    return [...encontrados];
+  } catch { return []; }
+}
+
 const alvo = querTodos
   ? null
   : new Set([
       ...(tickersArg ? tickersArg.replace('--tickers=', '').split(',') : []).map((t) => t.trim().toUpperCase()).filter(Boolean),
       ...tickersDasCarteiras(),
+      ...(await tickersDasPrivadas()),
+      ...tickersDasTradeIdeas(),
       ...BENCHMARKS,
       ...Object.keys(RENOMEACOES),
       ...Object.values(RENOMEACOES),
@@ -92,12 +136,39 @@ const alvo = querTodos
 async function baixarAno(ano) {
   const destino = path.join(CACHE, `COTAHIST_A${ano}.ZIP`);
   const ehAnoCorrente = ano === anoAtual;
-  const existe = fs.existsSync(destino);
+  // Zip local sem o fim do arquivo (download pela metade, ou arquivo quebrado na origem) não conta
+  // como existente: a data dele não diz nada, e comparar com a da B3 manteria o arquivo quebrado.
+  const ehZipInteiro = (arquivo) => {
+    try {
+      const tam = fs.statSync(arquivo).size;
+      const fd = fs.openSync(arquivo, 'r');
+      const cauda = Buffer.alloc(Math.min(tam, 65557));
+      fs.readSync(fd, cauda, 0, cauda.length, tam - cauda.length);
+      fs.closeSync(fd);
+      return cauda.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])) >= 0;
+    } catch { return false; }
+  };
+  const existe = fs.existsSync(destino) && ehZipInteiro(destino);
 
   if (existe && !ehAnoCorrente) return destino;
+  /*
+   * Ano corrente: rebaixa só quando a B3 publicou versão nova.
+   *
+   * A regra antiga era "no máximo duas vezes por dia" pela idade do arquivo local, e
+   * um zip baixado às 19h41 (antes de a B3 publicar o pregão, por volta das 20h50)
+   * ficava valendo até a manhã seguinte: a rodada das 21h30 lia o arquivo velho e não
+   * via o dia. Agora a data de publicação vem do Last-Modified da própria B3, e o
+   * arquivo local recebe essa data depois do download.
+   */
+  let publicadoEm = null;
   if (existe && ehAnoCorrente) {
-    const idade = Date.now() - fs.statSync(destino).mtimeMs;
-    if (idade < 12 * 60 * 60 * 1000) return destino; // ano corrente: rebaixa no máximo 2x por dia
+    try {
+      const cab = await fetch(`https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A${ano}.ZIP`, {
+        method: 'HEAD', headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) prisma-gtf/0.1' }, signal: AbortSignal.timeout(20000),
+      });
+      publicadoEm = Date.parse(cab.headers.get('last-modified') || '');
+    } catch { /* sem rede: usa o local */ }
+    if (!Number.isFinite(publicadoEm) || publicadoEm <= fs.statSync(destino).mtimeMs) return destino;
   }
 
   const url = `https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A${ano}.ZIP`;
@@ -115,7 +186,23 @@ async function baixarAno(ano) {
 
   const temporario = `${destino}.parcial`;
   await pipeline(Readable.fromWeb(resposta.body), fs.createWriteStream(temporario));
+  /*
+   * Zip sem o diretório central é arquivo pela metade: em 29/09/2026 a B3 publicou o
+   * do ano com 76 MB contra 80 MB do dia anterior e sem o fim do zip. Aceitar trocava
+   * o arquivo bom de ontem por um que não abre. Aqui ele é recusado e o anterior fica.
+   */
+  const bytes = fs.readFileSync(temporario);
+  const fimDoZip = bytes.subarray(Math.max(0, bytes.length - 65557)).lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (fimDoZip < 0) {
+    fs.unlinkSync(temporario);
+    console.log('zip incompleto na B3, mantido o anterior');
+    if (existe) return destino;
+    throw new Error(`COTAHIST ${ano} incompleto na origem`);
+  }
   fs.renameSync(temporario, destino);
+  // O arquivo local leva a data de publicação da B3, que é o que a próxima rodada compara.
+  const lm = Date.parse(resposta.headers.get('last-modified') || '');
+  if (Number.isFinite(lm)) fs.utimesSync(destino, new Date(), new Date(lm));
   console.log(`${(fs.statSync(destino).size / 1024 / 1024).toFixed(0)} MB`);
   return destino;
 }
@@ -150,8 +237,12 @@ async function processarAno(ano, series) {
   for await (const linha of linhas) {
     // TIPREG 1-2 = "01" (cotação). Layout de largura fixa, posições 1-indexadas.
     if (linha.charCodeAt(0) !== 48 || linha.charCodeAt(1) !== 49) continue;
-    // TPMERC 25-27 = "010" (mercado à vista). Pega ação, unit, ETF e FII.
-    if (linha.charCodeAt(24) !== 48 || linha.charCodeAt(25) !== 49 || linha.charCodeAt(26) !== 48) continue;
+    // TPMERC 25-27: "010" é o mercado à vista (ação, unit, ETF e FII); "070" e "080"
+    // são opção de compra e de venda. Filtrar só o 010 fazia a opção de uma
+    // carteira (a C1 tem calls) ficar sem preço nenhum. É a única fonte gratuita
+    // que precifica opção: Fundamentus e brapi não cobrem.
+    const tpmerc = linha.slice(24, 27);
+    if (tpmerc !== '010' && tpmerc !== '070' && tpmerc !== '080') continue;
 
     const ticker = linha.slice(12, 24).trim();
     if (alvo && !alvo.has(ticker)) continue;

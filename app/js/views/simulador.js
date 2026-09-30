@@ -9,7 +9,7 @@
 import * as store from '../store.js';
 import { contextoDe } from '../main.js';
 import * as auth from '../auth.js';
-import { graficoTempo, barras } from '../charts.js';
+import { graficoTempo, barras, rosca } from '../charts.js';
 import { anualizar, desvio, retornosMensais, drawdown } from '../metrics.js';
 import { esc, icone, toast, confirmar, $, estadoVazio } from '../ui.js';
 import { pct, moeda, numero, classeSinal } from '../fmt.js';
@@ -464,6 +464,12 @@ function notaDeSinteticos(pesos) {
   return `<p class="rotulo" style="margin:10px 0 0">${linhas.join('<br>')}</p>`;
 }
 
+/** O que dizer ao lado do título: o estado que importa, numa linha só. */
+function rotuloDoRascunho() {
+  if (temTrabalhoNaoSalvo()) return rascunho.editandoId ? 'alterações não salvas' : 'não salva';
+  return rascunho.editandoId ? 'salva' : 'vazia';
+}
+
 function painelMontagem() {
   const pesos = pesosValidos();
   const soma = pesos.reduce((t, p) => t + p.peso, 0);
@@ -474,9 +480,14 @@ function painelMontagem() {
     <div class="cartao-cabeca">
       <span style="display:flex;align-items:center;gap:10px;min-width:0">
         <h3>Carteira</h3>
-        <span class="rotulo">${rascunho.editandoId ? 'editando uma salva' : 'não salva'}</span>
+        <span class="rotulo">${rotuloDoRascunho()}</span>
       </span>
-      <button class="btn btn-fantasma" data-nova title="Começar uma carteira em branco">${icone('mais')} Nova</button>
+      <span style="display:flex;align-items:center;gap:8px">
+        <button class="btn btn-fantasma btn-p" data-nova title="Começar uma carteira em branco">${icone('mais')} Nova</button>
+        <button class="btn btn-primario btn-p" data-salvar${temTrabalhoNaoSalvo() ? '' : ' disabled'}>
+          ${rascunho.editandoId ? 'Salvar alterações' : 'Salvar carteira'}
+        </button>
+      </span>
     </div>
     <div class="cartao-corpo">
       <input class="entrada" id="sim-nome" value="${esc(rascunho.nome)}" placeholder="Nome da carteira" style="margin-bottom:10px">
@@ -508,6 +519,14 @@ function painelMontagem() {
       </div>
 
       <div class="sim-nota-sintetico">${notaDeSinteticos(pesos)}</div>
+    </div>
+  </div>
+
+  <div class="cartao" id="sim-cartao-setores">
+    <div class="cartao-cabeca"><h3>Composição setorial</h3><span class="rotulo">classificação da B3</span></div>
+    <div class="cartao-corpo sem-respiro">
+      <div id="g-sim-setores"></div>
+      <div class="legenda" id="sim-legenda-setores" style="padding:0 16px 16px"></div>
     </div>
   </div>
 
@@ -570,9 +589,6 @@ function painelMontagem() {
           <button class="btn btn-fantasma btn-icone" data-excluir="${c.id}" title="Excluir">${icone('lixo')}</button>
         </label>`).join('')}` : ''}
 
-      <button class="btn btn-primario" data-salvar style="width:100%;margin-top:12px">
-        ${rascunho.editandoId ? 'Salvar alterações' : 'Salvar carteira'}
-      </button>
     </div>
   </div>`;
 }
@@ -941,6 +957,18 @@ export default {
   async montar(raiz, ctx) {
     const limpezas = [];
     if (!rascunho) rascunho = estadoInicial();
+    const importacao = sessionStorage.getItem('prisma.simulador.importacao');
+    if (importacao) {
+      try {
+        const carteira = JSON.parse(importacao);
+        if (Array.isArray(carteira.ativos) && carteira.ativos.length) {
+          rascunho = estadoInicial();
+          rascunho.nome = carteira.nome || 'Top Picks';
+          rascunho.linhas = carteira.ativos.map(a => ({ ticker: a.ticker, peso: String(a.peso) }));
+          rascunho.editandoId = null;
+        }
+      } finally { sessionStorage.removeItem('prisma.simulador.importacao'); }
+    }
 
     // Catálogo e limites vêm uma vez por sessão.
     if (!catalogo.length) {
@@ -981,6 +1009,7 @@ export default {
     const desenharMontagem = () => {
       $('#sim-lateral', raiz).innerHTML = painelMontagem();
       ligarEventos();
+      atualizarSetores();
     };
 
     const desenharResultado = () => {
@@ -990,6 +1019,7 @@ export default {
       // A soma e o aviso de ticker inválido vivem na lateral e mudam com o
       // resultado; atualizados no lugar, sem recriar os campos.
       atualizarSoma();
+      atualizarSalvar();
     };
 
     // Chamado pela simulação: só o lado direito muda.
@@ -1017,6 +1047,23 @@ export default {
           desenharMontagem();
           simularEmBreve();
         }));
+    }
+
+    /*
+     * Estado do botão de salvar, atualizado no lugar.
+     *
+     * O botão mora no cabeçalho do cartão que está sendo editado, e digitar não
+     * redesenha a lateral: redesenhar mataria o foco do campo. Então o estado é
+     * ajustado aqui, junto da soma dos pesos, que muda pelo mesmo motivo.
+     */
+    function atualizarSalvar() {
+      const botao = $('[data-salvar]', raiz);
+      if (!botao) return;
+      const pendente = temTrabalhoNaoSalvo();
+      botao.disabled = !pendente;
+      botao.textContent = rascunho.editandoId ? 'Salvar alterações' : 'Salvar carteira';
+      const rotulo = $('.cartao-cabeca .rotulo', raiz);
+      if (rotulo) rotulo.textContent = rotuloDoRascunho();
     }
 
     function atualizarSoma() {
@@ -1062,6 +1109,58 @@ export default {
       if (!campo) return;
       campo.focus();
       campo.setSelectionRange(campo.value.length, campo.value.length);
+    }
+
+    /*
+     * Composição setorial da carteira em montagem.
+     *
+     * Redesenhada no lugar, como a nota de sintéticos: recriar o painel a cada
+     * tecla tiraria o foco do campo que está sendo digitado.
+     *
+     * O peso é o do rascunho, não o valor de mercado: aqui a carteira é uma
+     * intenção, e é a intenção que se quer ver dividida por setor.
+     */
+    let limpezaSetores = null;
+    function atualizarSetores() {
+      const alvo = $('#g-sim-setores', raiz);
+      if (!alvo) return;
+      if (limpezaSetores) { try { limpezaSetores(); } catch { /* já desmontado */ } limpezaSetores = null; }
+
+      const porSetor = new Map();
+      let semFicha = 0;
+      for (const p of pesosValidos()) {
+        const ficha = catalogo.find((a) => a.ticker === p.ticker);
+        const setor = ficha?.setor || (ficha?.sintetico ? 'Renda fixa' : null);
+        if (!setor) { semFicha += p.peso; continue; }
+        porSetor.set(setor, (porSetor.get(setor) || 0) + p.peso);
+      }
+      if (semFicha > 0.001) porSetor.set('Não classificado', (porSetor.get('Não classificado') || 0) + semFicha);
+
+      const cartao = $('#sim-cartao-setores', raiz);
+      if (!porSetor.size) { cartao?.classList.add('esconde'); return; }
+      cartao?.classList.remove('esconde');
+
+      const CORES = ['#5c6bf5', '#35d6a4', '#4ea8f5', '#e3b341', '#ff6b7a', '#8b95f8', '#2ec7b8', '#c88fe0', '#f59b5c', '#7b86ad', '#4450bd'];
+      const itens = [...porSetor.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([nome, valor], i) => ({ nome, valor, cor: nome === 'Não classificado' ? '#5e6889' : CORES[i % CORES.length] }));
+
+      const total = itens.reduce((a, x) => a + x.valor, 0);
+      limpezaSetores = rosca(alvo, {
+        itens,
+        altura: 210,
+        formatar: (v) => `${numero(v, 1)}%`,
+        centro: { valor: `${itens.length}`, rotulo: itens.length === 1 ? 'setor' : 'setores' },
+      });
+
+      $('#sim-legenda-setores', raiz).innerHTML = itens.map((x) => `
+        <span class="legenda-item" style="justify-content:space-between;cursor:default">
+          <span class="linha-flex" style="gap:7px;min-width:0">
+            <span class="legenda-marca" style="background:${x.cor}"></span>
+            <span class="corta">${esc(x.nome)}</span>
+          </span>
+          <b style="font-family:var(--mono)">${numero(x.valor / total * 100, 1)}%</b>
+        </span>`).join('');
     }
 
     function atualizarNota() {
@@ -1147,7 +1246,10 @@ export default {
               campo.dataset.campo === 'ticker' ? e.target.value.toUpperCase() : e.target.value;
             // Sem redesenhar a lateral: o campo em foco tem que sobreviver.
             atualizarSoma();
+            atualizarSalvar();
             atualizarNota();
+            atualizarSetores();
+            atualizarSalvar();
             marcarInvalido(campo);
             simularEmBreve();
           });
@@ -1347,6 +1449,7 @@ export default {
     simularEmBreve();
 
     limpezas.push(() => clearTimeout(agendado));
+    limpezas.push(() => { if (limpezaSetores) try { limpezaSetores(); } catch { /* já desmontado */ } });
     return limpezas;
   },
 };

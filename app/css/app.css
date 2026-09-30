@@ -9,14 +9,26 @@
   z-index: 1;
   display: grid;
   grid-template-columns: var(--lateral) 1fr;
+  /*
+   * A linha da grade é presa à altura da janela, e as duas colunas podem encolher
+   * abaixo do próprio conteúdo (min-height: 0). Sem isso a linha crescia até a
+   * altura do menu lateral: com o menu de 2026-09 (984 px) numa janela de 700 px,
+   * a página inteira passava da tela e os 284 px de baixo ficavam inalcançáveis,
+   * porque o body não rola. Agora o menu rola dentro dele e a tela dentro dela.
+   * `dvh` acompanha a barra do navegador no celular; `vh` fica de reserva.
+   */
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
+  height: 100dvh;
 }
+.app > .lateral, .app > .principal { min-height: 0; }
 
 /* ------------------------------------------------------------------- lateral */
 
 .lateral {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   border-right: 1px solid var(--linha);
   background: linear-gradient(180deg, rgba(32, 36, 86, 0.28), rgba(8, 11, 24, 0.1));
   backdrop-filter: blur(8px);
@@ -63,6 +75,7 @@
 
 .nav {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 14px 10px;
   display: flex;
@@ -70,20 +83,23 @@
   gap: 2px;
 }
 
+/* Título de seção do menu: marca o agrupamento sem competir com os itens.
+   Peso regular (a Quantico não tem meio-termo: 600 vira negrito) e mais ar
+   em cima, que é o que separa um grupo do outro. */
 .nav-titulo {
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--txt-3);
-  padding: 14px 10px 6px;
+  padding: 18px 12px 6px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 9px 10px;
+  gap: 12px;
+  padding: 9px 12px;
   border-radius: var(--r-p);
   color: var(--txt-2);
   font-size: 13.5px;
@@ -98,18 +114,6 @@
 .nav-item.ativo {
   background: linear-gradient(90deg, rgba(92, 107, 245, 0.18), rgba(92, 107, 245, 0.04));
   color: var(--txt);
-}
-
-.nav-item.ativo::before {
-  content: '';
-  position: absolute;
-  left: -10px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 18px;
-  border-radius: 0 3px 3px 0;
-  background: var(--brand-vivo);
 }
 
 .nav-item.ativo svg { opacity: 1; color: var(--brand-vivo); }
@@ -155,16 +159,84 @@
   justify-content: space-between;
   gap: 16px;
   padding: 0 22px;
-  border-bottom: 1px solid var(--linha);
+  border-bottom: 1px solid var(--linha-suave);
   background: rgba(8, 11, 24, 0.55);
   backdrop-filter: blur(14px);
+  /* As regras de janela estreita abaixo medem o topo, não a janela: o menu
+     lateral muda de 228 para 60 px e a mesma janela dá topos diferentes. */
+  container: topo / inline-size;
 }
 
 :root[data-tema='claro'] .topo { background: rgba(255, 255, 255, 0.7); }
 
+/*
+ * Fora da tela cheia, quem cede é o seletor de período, nunca o nome da
+ * carteira.
+ *
+ * Antes as ações não encolhiam e o título espremia até sumir: em 960 px o topo
+ * ficava sem nome de carteira e o "Nova transação" saía cortado da janela. Com
+ * o seletor de período, o título não encolhe (só com nome maior que 45% do
+ * topo, e aí com reticências), e o que cede, em ordem: o nome da tela, que o
+ * menu já destaca; o texto dos botões com ícone; os períodos 2A e 3A; e por fim
+ * o seletor rola por dentro. O período escolhido nunca some (`:not(.ativo)`).
+ *
+ * O teto de 45% é só para quem tem seletor. Valendo para todo topo, ele cortava
+ * "Assessoria patrimonial" em 1280 px com 554 px livres e uma tela sem ação
+ * nenhuma. Sem seletor, as ações ficam inteiras e o título usa o resto.
+ *
+ * Dentro do título, o nome da tela e o subtítulo cedem antes do h1
+ * (`flex-shrink: 100`): o nome principal é o último a perder letra.
+ */
 .topo-titulo { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.topo-titulo h1 { font-size: 17px; font-weight: 600; }
+.topo:has(#topo-acoes > .segmento) .topo-titulo { flex-shrink: 0; max-width: 45%; }
+.topo:not(:has(#topo-acoes > .segmento)) #topo-acoes { flex-shrink: 0; }
+.topo-titulo h1 { min-width: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo-titulo .rotulo,
+.topo-titulo .sub { min-width: 0; flex-shrink: 100; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topo-titulo .rotulo { font-size: 10.5px; }
+/* O subtítulo em parágrafo (Trade Ideas, Relatório) com a cara do nome da
+   tela: era texto de corpo em 14 px, mais forte que o próprio rótulo. */
+.topo-titulo .sub:not(.rotulo) {
+  font-family: var(--display, var(--fonte));
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+}
+
+#topo-acoes { min-width: 0; }
+#topo-acoes > * { flex-shrink: 0; }
+#topo-acoes > .segmento { flex-shrink: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#topo-acoes > .segmento::-webkit-scrollbar { display: none; }
+
+@container topo (max-width: 860px) {
+  .topo-titulo .rotulo,
+  .topo-titulo .sub { display: none; }
+}
+/* Botão de ícone e texto vira só o ícone. O texto continua no botão, com
+   tamanho zero, e segue sendo o nome acessível. Com o seletor de período no
+   topo isso vem cedo; sem ele, só quando o topo aperta de verdade. */
+@container topo (max-width: 800px) {
+  #topo-acoes:has(> .segmento) > .btn:has(> svg):not(.btn-icone) { width: 34px; padding: 0; gap: 0; font-size: 0; }
+}
+@container topo (max-width: 680px) {
+  #topo-acoes .segmento button[data-periodo='2a']:not(.ativo),
+  #topo-acoes .segmento button[data-periodo='3a']:not(.ativo) { display: none; }
+}
+@container topo (max-width: 560px) {
+  #topo-acoes > .btn:has(> svg):not(.btn-icone) { width: 34px; padding: 0; gap: 0; font-size: 0; }
+}
+
+/* Celular: o seletor de período desce para uma segunda linha, inteira dele. */
+@media (max-width: 600px) {
+  .topo { height: auto; min-height: var(--topo); flex-wrap: wrap; gap: 8px 10px; padding: 10px 16px; }
+  #topo-acoes { display: contents; }
+  .topo .topo-titulo,
+  .topo:has(#topo-acoes > .segmento) .topo-titulo { flex: 1 1 auto; max-width: none; }
+  #topo-acoes > .segmento { order: 1; flex: 1 0 100%; }
+  #topo-acoes .segmento button { padding: 0 8px; }
+}
 
 .tela {
   flex: 1;
@@ -173,6 +245,8 @@
   padding: 22px;
   scroll-behavior: smooth;
 }
+/* No celular, o mesmo recuo de 16 px do topo. */
+@media (max-width: 600px) { .tela { padding: 16px; } }
 
 .tela-conteudo {
   max-width: 1560px;
@@ -192,7 +266,7 @@
   height: 34px;
   padding: 0 13px;
   border-radius: var(--r-p);
-  border: 1px solid var(--linha-forte);
+  border: 1px solid var(--linha);
   background: var(--superficie-2);
   color: var(--txt);
   font-size: 13px;
@@ -202,7 +276,7 @@
 }
 
 .btn svg { width: 15px; height: 15px; }
-.btn:hover { background: var(--superficie-3); border-color: var(--txt-3); }
+.btn:hover { background: var(--superficie-3); border-color: var(--linha-forte); }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
@@ -231,7 +305,7 @@
   padding: 3px;
   gap: 2px;
   border-radius: var(--r-p);
-  border: 1px solid var(--linha);
+  border: 1px solid var(--linha-suave);
   background: var(--superficie);
 }
 
@@ -247,15 +321,21 @@
 }
 
 .segmento button:hover { color: var(--txt); }
-.segmento button.ativo { background: var(--superficie-3); color: var(--txt); box-shadow: var(--sombra); }
+.segmento button.ativo { background: var(--superficie-3); color: var(--txt); }
 
 /* ------------------------------------------------------------------ cartões */
 
+/*
+ * Cartão limpo: a superfície já separa do fundo, então a borda é só um fio e
+ * a sombra só descola. O cabeçalho não tem linha embaixo: título e conteúdo
+ * se separam por espaço, e o respiro de cima do corpo encolhe quando vem logo
+ * depois de um cabeçalho para a distância não dobrar.
+ */
 .cartao {
   background: var(--superficie);
-  border: 1px solid var(--linha);
+  border: 1px solid var(--linha-suave);
   border-radius: var(--r);
-  box-shadow: var(--sombra);
+  box-shadow: var(--sombra-min);
   overflow: hidden;
 }
 
@@ -264,14 +344,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--linha-suave);
-  min-height: 50px;
+  padding: 16px 20px 8px;
+  min-height: 48px;
 }
 
-.cartao-cabeca h3 { font-size: 13.5px; font-weight: 600; }
-.cartao-cabeca .rotulo { margin-top: 2px; }
-.cartao-corpo { padding: 16px; }
+.cartao-cabeca h3 { font-size: 13px; font-weight: 600; color: var(--txt); }
+.cartao-cabeca .rotulo { margin-top: 3px; }
+.cartao-corpo { padding: 20px; }
+.cartao-cabeca + .cartao-corpo { padding-top: 12px; }
 .cartao-corpo.sem-respiro { padding: 0; }
 
 .grade { display: grid; gap: 18px; }
@@ -296,22 +376,61 @@
 
 /* --------------------------------------------------------------------- KPI */
 
-.kpi { display: flex; flex-direction: column; gap: 5px; }
-.kpi-rotulo { font-size: 11px; letter-spacing: 0.05em; color: var(--txt-3); text-transform: uppercase; font-weight: 500; }
-.kpi-valor { font-family: var(--mono); font-size: 20px; font-weight: 500; letter-spacing: -0.03em; }
-.kpi-nota { font-size: 11.5px; color: var(--txt-3); font-family: var(--mono); }
+/* O valor é o herói da célula; rótulo e nota ficam em segundo plano. */
+.kpi { display: flex; flex-direction: column; gap: 6px; }
+.kpi-rotulo { font-size: 10px; letter-spacing: 0.05em; color: var(--txt-3); text-transform: uppercase; font-weight: 400; }
+.kpi-valor { font-family: var(--mono); font-size: 21px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.25; }
+.kpi-nota { font-size: 11px; color: var(--txt-3); font-family: var(--mono); }
 
+/*
+ * Faixa de indicadores sem grade desenhada: nenhuma linha horizontal, e entre
+ * colunas só um fio curto que não encosta nas bordas. O fio fica 1px à
+ * esquerda da célula; na primeira de cada linha isso cai fora da faixa e o
+ * `overflow: hidden` o corta, então a faixa quebrada em várias linhas não
+ * ganha risco colado na borda do cartão.
+ */
 .faixa-kpi {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  overflow: hidden;
 }
 
 .faixa-kpi > .kpi {
-  padding: 15px 18px;
-  border-right: 1px solid var(--linha-suave);
-  border-bottom: 1px solid var(--linha-suave);
+  position: relative;
+  padding: 18px 20px;
+  container-type: inline-size;
 }
-.faixa-kpi > .kpi:last-child { border-right: none; }
+/*
+ * Janela fora da tela cheia: a célula encolhe e um valor em moeda
+ * ("R$ 12.696,98", com espaço que não quebra) passava da célula e encostava
+ * na vizinha. O tamanho segue a largura da célula: 21px a partir de ~145px de
+ * conteúdo, 16px no mínimo. O 14,5 é o que faz os doze caracteres de
+ * "R$ 12.696,98" caberem (medido: 15 ainda passava 3 px em 960 e 1100).
+ * `:where` deixa a regra com o peso de `.kpi-valor`, então o tamanho próprio
+ * de uma tela (`.ac-div-heroi .kpi-valor`, por exemplo) continua valendo.
+ * Navegador sem `cqi` ignora a linha e fica nos 21px.
+ */
+:where(.faixa-kpi > .kpi) > .kpi-valor { font-size: clamp(16px, 14.5cqi, 21px); }
+/*
+ * Faixa longa (os 12 indicadores da Rentabilidade): no máximo seis por linha.
+ * Em tela cheia o `auto-fit` punha oito, a célula ficava com 105 px de conteúdo
+ * e os doze números caíam para o piso de 16px, mais uma linha órfã de quatro.
+ * Seis por linha dá duas linhas iguais e o número volta aos 21px. O `- 1px`
+ * evita que o arredondamento transforme seis colunas exatas em cinco.
+ */
+.faixa-kpi:has(> .kpi:nth-child(9)) {
+  grid-template-columns: repeat(auto-fit, minmax(max(140px, calc(100% / 6 - 1px)), 1fr));
+}
+.faixa-kpi > .kpi::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 20px;
+  bottom: 20px;
+  width: 1px;
+  background: var(--linha-suave);
+  pointer-events: none;
+}
 
 /* -------------------------------------------------------------------- herói */
 
@@ -367,19 +486,24 @@
 
 .tabela { font-size: 13px; }
 
+/*
+ * Cabeçalho leve: caixa alta pequena na cor terciária. O fundo é o mesmo do
+ * cartão (não há faixa pintada); ele só existe para a linha fixa no topo não
+ * deixar o conteúdo rolando aparecer por baixo.
+ */
 .tabela thead th {
   position: sticky;
   top: 0;
   z-index: 2;
   background: var(--superficie);
   text-align: right;
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--txt-3);
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--linha);
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--linha-suave);
   white-space: nowrap;
   cursor: default;
   user-select: none;
@@ -387,12 +511,20 @@
 
 .tabela thead th.ordenavel { cursor: pointer; }
 .tabela thead th.ordenavel:hover { color: var(--txt); }
-.tabela thead th:first-child, .tabela td:first-child { text-align: left; padding-left: 16px; }
-.tabela thead th:last-child, .tabela td:last-child { padding-right: 16px; }
+.tabela thead th:first-child, .tabela td:first-child { text-align: left; padding-left: 20px; }
+/*
+ * Coluna de texto alinha à esquerda; número, à direita.
+ *
+ * A regra da tabela alinha tudo à direita e abre exceção só para a primeira
+ * coluna. Numa tabela com duas ou três colunas de texto no meio, isso deixava
+ * nome de casa e título de documento boiando à direita, longe do cabeçalho.
+ */
+.tabela th.txt, .tabela td.txt { text-align: left; font-variant-numeric: normal; }
+.tabela thead th:last-child, .tabela td:last-child { padding-right: 20px; }
 
 .tabela tbody td {
   text-align: right;
-  padding: 11px 14px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--linha-suave);
   white-space: nowrap;
   font-family: var(--mono);
@@ -403,12 +535,15 @@
 .tabela tbody tr { transition: background var(--transicao); }
 .tabela tbody tr:hover { background: var(--linha-suave); }
 .tabela tbody tr:last-child td { border-bottom: none; }
+/* Rodapé: fio fino e o tom de superfície logo acima do cartão. O fundo fica
+   porque a tabela de pares fixa a primeira célula do rodapé com esse mesmo
+   tom (ativo-research.css); tirar daqui descasaria as duas. */
 .tabela tfoot td {
-  padding: 11px 14px;
+  padding: 12px 14px;
   text-align: right;
   font-family: var(--mono);
   font-weight: 500;
-  border-top: 1px solid var(--linha);
+  border-top: 1px solid var(--linha-suave);
   background: var(--superficie-2);
 }
 .tabela tfoot td:first-child { text-align: left; font-family: var(--fonte); }
@@ -697,21 +832,33 @@ select.entrada {
 
 /* -------------------------------------------------------------------- avisos */
 
+/*
+ * Recado operacional em filete, nunca em caixa.
+ *
+ * O alerta fica com o risco ouro à esquerda e o ícone na mesma cor: visível,
+ * sem fundo pintado nem moldura. O informativo nem risco tem: é uma linha de
+ * texto terciário com ícone pequeno, porque informar não é alertar.
+ */
 .filete {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
-  padding: 9px 14px;
-  border-radius: var(--r-p);
-  border: 1px solid var(--linha);
+  padding: 6px 0 6px 12px;
   border-left: 2px solid var(--ouro);
-  background: var(--superficie);
   font-size: 12.5px;
+  line-height: 1.5;
   color: var(--txt-2);
 }
-.filete svg { width: 15px; height: 15px; color: var(--ouro); flex-shrink: 0; }
-.filete.info { border-left-color: var(--brand-vivo); }
-.filete.info svg { color: var(--brand-vivo); }
+.filete svg { width: 14px; height: 14px; margin-top: 2px; color: var(--ouro); flex-shrink: 0; }
+.filete.info {
+  gap: 7px;
+  padding: 0;
+  border-left: none;
+  font-size: 12px;
+  color: var(--txt-3);
+}
+.filete.info svg { width: 12px; height: 12px; margin-top: 3px; color: var(--txt-3); }
+.filete.info b { font-weight: 500; color: var(--txt-2); }
 
 .vazio {
   display: flex;
@@ -737,8 +884,9 @@ select.entrada {
   gap: 16px;
   padding: 18px;
   background: var(--superficie);
-  border: 1px solid var(--linha);
+  border: 1px solid var(--linha-suave);
   border-radius: var(--r);
+  box-shadow: var(--sombra-min);
   cursor: pointer;
   position: relative;
   overflow: hidden;
@@ -786,7 +934,7 @@ select.entrada {
   height: 28px;
   padding: 0 11px;
   border-radius: 100px;
-  border: 1px solid var(--linha-forte);
+  border: 1px solid var(--linha);
   background: var(--superficie);
   font-size: 12px;
   color: var(--txt-2);
@@ -794,7 +942,7 @@ select.entrada {
   cursor: pointer;
   user-select: none;
 }
-.pilula:hover { border-color: var(--txt-3); color: var(--txt); }
+.pilula:hover { border-color: var(--linha-forte); color: var(--txt); }
 .pilula.ativa { border-color: var(--cor, var(--brand-vivo)); color: var(--txt); background: var(--superficie-3); }
 .pilula .marca-cor { width: 8px; height: 8px; border-radius: 2px; background: var(--cor, var(--brand-vivo)); flex-shrink: 0; }
 
@@ -806,7 +954,12 @@ select.entrada {
 .chave-valor > div > span:first-child { color: var(--txt-2); }
 .chave-valor > div > span:last-child { font-family: var(--mono); font-weight: 500; }
 
-.indicador-ajuda { cursor: help; border-bottom: 1px dotted var(--txt-3); }
+.indicador-ajuda {
+  cursor: help;
+  text-decoration: underline dotted var(--txt-3);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
 
 .carregando {
   display: inline-block;
@@ -983,3 +1136,225 @@ select.entrada {
 /* Gráfico que não cabe no cartão rola sozinho, em vez de espremer as barras
    até o rótulo sumir. */
 .rola-x { overflow-x: auto; overflow-y: hidden; }
+
+/* ============================================================ */
+/* Abertura do mês: de onde veio aquele número                   */
+/* ============================================================ */
+
+/*
+ * A célula do heatmap vira botão. Sem moldura nem cor própria: ela já carrega
+ * a cor do retorno, e um botão desenhado por cima disso viraria ruído numa
+ * grade de 180 células. O convite é o cursor e o realce no passar do mouse.
+ */
+.meses .celula.clicavel {
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  width: 100%;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.meses .celula.clicavel:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.7);
+}
+.meses .celula.clicavel:focus-visible { outline: 2px solid var(--brand-vivo); outline-offset: 2px; }
+
+/*
+ * Mês em curso: a janela ainda não fechou porque o rebalanceamento seguinte não
+ * aconteceu. O tracejado avisa sem gritar, e evita que alguém publique como
+ * fechado um número que ainda vai mudar.
+ */
+/* A cor do tracejado sai da cor do texto da célula, que já é escolhida para
+   contrastar com o fundo dela; branco fixo sumia no tema claro. */
+.meses .celula.em-curso {
+  outline: 1px dashed var(--txt-3);
+  outline: 1px dashed color-mix(in srgb, currentColor 55%, transparent);
+  outline-offset: -2px;
+}
+
+/*
+ * A legenda embaixo da tabela.
+ *
+ * O tracejado sozinho não se explica: quem olha vê uma marca e não sabe o que
+ * ela quer dizer, e sinal que ninguém decodifica é ruído. A frase também diz a
+ * regra da janela, que é a pergunta seguinte de quem estranha o número.
+ */
+.meses-legenda {
+  margin: 12px 16px 4px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--txt-3);
+}
+.meses-legenda-marca {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px dashed var(--txt-3);
+  border: 1px dashed color-mix(in srgb, currentColor 55%, transparent);
+  border-radius: 4px;
+  color: var(--txt-2);
+}
+
+.abre-mes { display: grid; gap: 26px; }
+
+.abre-cabeca { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; }
+.abre-numero {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 52px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.abre-numero.alta { color: var(--alta); }
+.abre-numero.baixa { color: var(--baixa); }
+.abre-contexto { display: grid; gap: 3px; font-size: 12.5px; color: var(--txt-2); padding-bottom: 4px; }
+.abre-contexto b { color: var(--txt); font-weight: 600; font-family: var(--mono); }
+
+/* Frase de leitura: quem mandou no mês, em português. */
+.abre-frase {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--txt-2);
+  border-left: 2px solid var(--linha-forte);
+  padding-left: 16px;
+}
+.abre-frase b { color: var(--txt); font-weight: 600; }
+
+/*
+ * Uma linha por papel, com a barra saindo do zero para os dois lados.
+ * O eixo central é o que deixa a leitura instantânea: o que puxou para baixo
+ * fica à esquerda, o que segurou fica à direita, e o comprimento é a
+ * contribuição em pontos percentuais.
+ */
+.abre-lista { display: grid; gap: 2px; }
+.abre-linha {
+  display: grid;
+  grid-template-columns: 74px 1fr 78px 68px;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+.abre-linha:hover { background: var(--superficie-2); }
+.abre-linha .tk { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--txt); }
+.abre-barra { position: relative; height: 22px; }
+.abre-barra .eixo { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--linha-forte); }
+.abre-barra i {
+  position: absolute; top: 4px; height: 14px; border-radius: 3px; display: block;
+}
+.abre-barra i.mais { background: linear-gradient(90deg, rgba(53,214,164,0.55), var(--alta)); }
+.abre-barra i.menos { background: linear-gradient(270deg, rgba(255,107,122,0.55), var(--baixa)); }
+.abre-linha .num {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+}
+.abre-linha .peso { color: var(--txt-3); }
+.abre-linha .pp { font-weight: 600; }
+.abre-linha .pp.alta { color: var(--alta); }
+.abre-linha .pp.baixa { color: var(--baixa); }
+
+.abre-cabecalho-lista {
+  display: grid;
+  grid-template-columns: 74px 1fr 78px 68px;
+  gap: 14px;
+  padding: 0 10px 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--txt-3);
+  font-weight: 600;
+  border-bottom: 1px solid var(--linha);
+  margin-bottom: 6px;
+}
+.abre-cabecalho-lista span:nth-child(3), .abre-cabecalho-lista span:nth-child(4) { text-align: right; }
+
+.abre-soma {
+  display: flex; align-items: baseline; justify-content: space-between;
+  padding: 14px 10px 0;
+  border-top: 1px solid var(--linha-forte);
+  font-size: 13px; color: var(--txt-2);
+}
+.abre-soma b { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; color: var(--txt); }
+.abre-residuo { font-size: 11.5px; color: var(--ouro); padding: 8px 10px 0; }
+
+/* Modal que explica o papel do Safari antes de abrir o diálogo de impressão. */
+.impressao { display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.55; color: var(--txt-2); }
+.impressao p { margin: 0; }
+.impressao b { font-weight: 600; color: var(--txt-1); }
+.impressao-passos { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.impressao-miudo { font-size: 12px; color: var(--txt-3); }
+
+/* ------------------------------------------------------ tela Ativo */
+
+.ati-busca h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.ati-busca p { margin: 6px 0 0; }
+
+/*
+ * A barra de recomendações é proporção, não contagem.
+ *
+ * Três números soltos ("8 / 3 / 1") exigem uma conta mental para virar
+ * "a maioria está comprada". A barra responde antes de o olho ler o número.
+ */
+.ati-barra { display: flex; height: 6px; margin: 0 20px 20px; border-radius: 3px; overflow: hidden; gap: 2px; }
+.ati-fatia { display: block; }
+.ati-fatia.compra { background: var(--alta); }
+.ati-fatia.neutro { background: var(--txt-3); }
+.ati-fatia.venda { background: var(--baixa); }
+
+.ati-selo {
+  display: inline-block; padding: 1px 8px; border-radius: 20px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+}
+.ati-selo.compra { background: rgba(53, 214, 164, 0.14); color: var(--alta); }
+.ati-selo.neutro { background: rgba(255, 255, 255, 0.07); color: var(--txt-2); }
+.ati-selo.venda { background: rgba(200, 56, 90, 0.16); color: var(--baixa); }
+.ati-selo.sem { background: transparent; color: var(--txt-3); }
+
+.ati-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ati-chip {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
+  padding: 8px 12px; border: 1px solid var(--linha); border-radius: 8px;
+  background: var(--superficie-2); color: inherit; cursor: pointer; text-align: left;
+}
+.ati-chip:hover { border-color: var(--marca); }
+.ati-chip b { font-family: var(--mono); font-size: 13px; }
+.ati-chip span { font-size: 11px; color: var(--txt-3); }
+/* Linha em outra moeda: presente na tabela, fora da mediana. */
+.ati-outra-moeda td { opacity: 0.62; }
+
+/* Tamanho do acervo, em números grandes: é a primeira pergunta de quem chega. */
+.ati-acervo { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 16px; }
+.ati-acervo > div { display: flex; flex-direction: column; gap: 1px; }
+.ati-acervo b { font-family: var(--mono); font-size: 22px; font-weight: 500; letter-spacing: -0.03em; }
+.ati-acervo span { font-size: 11px; color: var(--txt-3); }
+.ati-chip .nome { font-size: 11px; color: var(--txt-2); }
+
+/* Seletor anual/trimestral no cabeçalho do cartão. */
+.ati-abas { display: flex; gap: 2px; background: var(--superficie-2); border-radius: 7px; padding: 2px; }
+.ati-abas button {
+  border: none; background: transparent; color: var(--txt-3); cursor: pointer;
+  font-size: 11.5px; font-weight: 500; padding: 4px 12px; border-radius: 5px;
+}
+.ati-abas button.ativa { background: var(--linha-forte); color: var(--txt); }
+.ati-abas button:hover:not(.ativa) { color: var(--txt-2); }
+.ati-abas button[disabled] { opacity: 0.35; cursor: default; }
+
+/* Link para o relatório original, na ponta da linha. */
+.ati-abrir {
+  font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--txt-3); text-decoration: none; white-space: nowrap;
+  transition: color var(--transicao);
+}
+.ati-abrir:hover { color: var(--acento); }
+
+/* Gerador: mesmo login, navegação e banco; CSS do módulo isolado dos relatórios. */
+
+/* Tela Acessos (app/js/views/acessos.js). Prefixo acs- para não colidir com o ac- da plataforma de ações. */
+.acs-opcao { display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 4px 0; cursor: pointer; }
+.acs-opcao input { accent-color: var(--brand-vivo); }
+.acs-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 14px; padding: 4px 0 0 24px; }
+.acs-cor { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+.acs-sel { font-size: 11.5px; padding: 2px 8px; border-radius: 5px; background: var(--brand-fraco); color: var(--txt); }
+.acs-sel.baixa { background: var(--baixa-fraca); color: var(--baixa); }

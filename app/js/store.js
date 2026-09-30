@@ -5,6 +5,7 @@
 
 import { hoje } from './fmt.js';
 import { cabecalho } from './auth.js';
+import { toast } from './ui.js';
 
 const CHAVE_LOCAL = 'prisma.base.v1';
 
@@ -19,6 +20,7 @@ export const CORES_CARTEIRA = ['#5c6bf5', '#4ea8f5', '#35d6a4', '#e3b341', '#f27
 
 let base = structuredClone(BASE_VAZIA);
 let destino = 'navegador';
+let abas = {};
 const ouvintes = new Set();
 
 // --------------------------------------------------------------- utilidades
@@ -45,6 +47,20 @@ function normalizar(bruta) {
     benchmarks: Array.isArray(c.benchmarks) && c.benchmarks.length ? c.benchmarks : ['ibov', 'cdi'],
     criadaEm: c.criadaEm || hoje(),
     ordem: Number.isFinite(c.ordem) ? c.ordem : i,
+    /*
+     * As duas marcas de acesso PRECISAM sobreviver aqui. A normalização reconstrói
+     * cada carteira campo a campo, e sem elas a privada voltava ao servidor sem a
+     * flag e caía na base compartilhada na primeira gravação (aconteceu em
+     * 29/09/2026 com a primeira carteira privada).
+     */
+    // `false` explícito também sobrevive: é o que diz ao servidor "tornar pública"
+    // (sem ele, a privacidade pegajosa do servidor manteria a carteira privada).
+    ...(typeof c.privada === 'boolean' ? { privada: c.privada } : {}),
+    ...(c.somenteLeitura ? { somenteLeitura: true } : {}),
+    // Saldo em conta calculado pelas operações (ver `comCaixa`) e papéis que são
+    // caixa/renda fixa e ficam fora do placar de operações.
+    ...(c.caixaAutomatico === true ? { caixaAutomatico: true } : {}),
+    ...(Array.isArray(c.rendaFixa) && c.rendaFixa.length ? { rendaFixa: c.rendaFixa.map(String) } : {}),
   }));
   limpa.transacoes = (limpa.transacoes || []).map((t) => ({
     id: t.id || novoId(),
@@ -59,12 +75,22 @@ function normalizar(bruta) {
     provTipo: t.provTipo || null,
     fator: numeroOuNulo(t.fator),
     obs: t.obs || '',
+    // Contrapartida no saldo em conta: aponta para a transação que a gerou.
+    ...(t.par ? { par: String(t.par) } : {}),
   })).filter((t) => t.dt && t.carteiraId);
   limpa.preferencias = { ...BASE_VAZIA.preferencias, ...(limpa.preferencias || {}) };
   return limpa;
 }
 
 function avisar() { for (const fn of ouvintes) fn(base); }
+
+/** Aba com versão velha: avisa e recarrega, em vez de gravar por cima. */
+function avisarDesatualizado(mensagem) {
+  console.warn('[prisma]', mensagem);
+  if (typeof window === 'undefined') return;
+  window.alert(`${mensagem}\n\nA página vai recarregar para pegar a versão atual.`);
+  window.location.reload();
+}
 
 export function aoMudar(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); }
 
@@ -76,13 +102,20 @@ export async function carregar() {
     if (resposta.ok) {
       const corpo = await resposta.json();
       base = normalizar(corpo);
+      // Carimbo da versão carregada: o servidor recusa gravação de aba velha.
+      carimbo = corpo.atualizadoEm ?? null;
+      carimboPrivada = corpo.atualizadoEmPrivada ?? null;
       // Em produção a base vem do repositório e não tem onde gravar. O servidor
       // manda a verdade; guardar edição local aqui só criaria divergência
       // silenciosa entre o que cada um vê.
       destino = corpo.somenteLeitura ? 'leitura' : 'servidor';
+      // Quais áreas restritas este usuário enxerga. É dica de navegação, não
+      // controle: quem decide é o gate do endpoint de cada área.
+      abas = corpo.abas || {};
+      acesso = corpo.acesso || null;
       return base;
     }
-    if (resposta.status === 401) { destino = 'sem-acesso'; base = structuredClone(BASE_VAZIA); return base; }
+    if (resposta.status === 401 || resposta.status === 403) { destino = 'sem-acesso'; base = structuredClone(BASE_VAZIA); return base; }
     if (resposta.status !== 501) throw new Error(`HTTP ${resposta.status}`);
   } catch { /* cai pro navegador */ }
 
@@ -95,7 +128,9 @@ export async function carregar() {
 }
 
 let agendado = null;
-let gravando = false;
+let emVoo = null;
+let carimbo = null;
+let carimboPrivada = null;
 
 export function salvar({ imediato = false } = {}) {
   clearTimeout(agendado);
@@ -104,18 +139,52 @@ export function salvar({ imediato = false } = {}) {
   return Promise.resolve();
 }
 
+/**
+ * Descarrega a gravação pendente e espera terminar.
+ *
+ * Toda edição agenda a gravação com 400 ms de espera, para não mandar a base
+ * inteira a cada tecla. Quem recarrega a página logo depois de editar precisa
+ * chamar isto antes: apagar uma carteira e recarregar na sequência descartava a
+ * exclusão, que ainda estava na fila, e ela voltava do servidor intacta.
+ */
+export async function garantirGravado() {
+  clearTimeout(agendado);
+  agendado = null;
+  await gravar();
+}
+
 async function gravar() {
   if (destino === 'leitura') return;
-  if (gravando) { agendado = setTimeout(gravar, 300); return; }
-  gravando = true;
+  // Uma gravação de cada vez: a segunda espera a primeira em vez de se reagendar.
+  if (emVoo) await emVoo.catch(() => {});
+  emVoo = enviar();
+  try { await emVoo; } finally { emVoo = null; }
+}
+
+async function enviar() {
   try {
     if (destino === 'servidor') {
       const resposta = await fetch('/api/data', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...(await cabecalho()) },
-        body: JSON.stringify(base),
+        body: JSON.stringify({ ...base, atualizadoEm: carimbo, atualizadoEmPrivada: carimboPrivada }),
       });
+
+      /*
+       * 409: alguém gravou depois que esta aba carregou.
+       *
+       * Insistir sobrescreveria o trabalho do outro. A aba avisa e recarrega,
+       * que é a única saída correta: o que está na tela é uma versão velha.
+       */
+      if (resposta.status === 409) {
+        const corpo = await resposta.json().catch(() => ({}));
+        avisarDesatualizado(corpo?.erro || 'A base mudou em outra sessão.');
+        return;
+      }
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+      const corpo = await resposta.json().catch(() => ({}));
+      carimbo = corpo?.atualizadoEm ?? carimbo;
+      if (corpo && 'atualizadoEmPrivada' in corpo) carimboPrivada = corpo.atualizadoEmPrivada;
     } else {
       localStorage.setItem(CHAVE_LOCAL, JSON.stringify(base));
     }
@@ -123,12 +192,33 @@ async function gravar() {
     // Nunca perder dado: se o servidor falhar, guarda no navegador do mesmo jeito.
     try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(base)); } catch { /* cheio */ }
     console.error('[prisma] falha ao gravar:', erro);
-  } finally {
-    gravando = false;
   }
 }
 
 export function ondeGrava() { return destino; }
+let acesso = null;
+/** O que este login pode fazer (vem do servidor em /api/data). Null no modo local. */
+export function meuAcesso() { return acesso; }
+/*
+ * Carteira que o login vê mas não edita chega marcada `somenteLeitura`. A trava
+ * aqui evita a edição que o servidor ia ignorar na gravação, e que sumiria da
+ * tela no próximo carregamento sem explicação.
+ */
+export function podeEditar(carteiraId) {
+  if (destino === 'leitura') return false;
+  const c = base.carteiras.find((x) => x.id === carteiraId);
+  return !c?.somenteLeitura;
+}
+function barrar(carteiraId) {
+  if (podeEditar(carteiraId)) return false;
+  toast('Você tem acesso só de leitura a esta carteira.', 'alerta');
+  return true;
+}
+export function temAba(nome) {
+  // Sem resposta do servidor (modo navegador) não há login nem permissão: só as áreas restritas somem.
+  if (!(nome in abas)) return !['acessos', 'tradeIdeas'].includes(nome);
+  return !!abas[nome];
+}
 export function somenteLeitura() { return destino === 'leitura'; }
 export function tudo() { return base; }
 
@@ -142,7 +232,7 @@ export function carteira(id) {
   return base.carteiras.find((c) => c.id === id) || null;
 }
 
-export function criarCarteira({ nome, descricao = '', cor, benchmarks }) {
+export function criarCarteira({ nome, descricao = '', cor, benchmarks, privada = false }) {
   const nova = {
     id: novoId(),
     nome: nome.trim(),
@@ -151,6 +241,7 @@ export function criarCarteira({ nome, descricao = '', cor, benchmarks }) {
     benchmarks: benchmarks?.length ? benchmarks : [...base.preferencias.benchmarksPadrao],
     criadaEm: hoje(),
     ordem: base.carteiras.length,
+    ...(privada ? { privada: true } : {}),
   };
   base.carteiras.push(nova);
   salvar();
@@ -160,7 +251,7 @@ export function criarCarteira({ nome, descricao = '', cor, benchmarks }) {
 
 export function atualizarCarteira(id, mudancas) {
   const alvo = carteira(id);
-  if (!alvo) return null;
+  if (!alvo || barrar(id)) return null;
   Object.assign(alvo, mudancas);
   salvar();
   avisar();
@@ -168,6 +259,7 @@ export function atualizarCarteira(id, mudancas) {
 }
 
 export function removerCarteira(id) {
+  if (barrar(id)) return;
   base.carteiras = base.carteiras.filter((c) => c.id !== id);
   base.transacoes = base.transacoes.filter((t) => t.carteiraId !== id);
   if (base.preferencias.carteiraAtual === id) base.preferencias.carteiraAtual = null;
@@ -182,17 +274,45 @@ export function transacoes(carteiraId) {
   return [...lista].sort((a, b) => (a.dt < b.dt ? -1 : a.dt > b.dt ? 1 : 0));
 }
 
+/*
+ * Saldo em conta: carteira com `caixaAutomatico` tem o ticker CAIXA (cota fixa de
+ * R$ 1,00), e cada compra, venda ou provento gera a contrapartida nele, ligada por
+ * `par`. Assim o dinheiro que sai numa compra sai do saldo, em vez de parecer
+ * aporte novo, e o patrimônio é ativos mais saldo, como no extrato da corretora.
+ * Editar ou apagar a transação refaz ou apaga a contrapartida.
+ */
+function contrapartida(tx) {
+  const c = base.carteiras.find((x) => x.id === tx.carteiraId);
+  if (!c?.caixaAutomatico || tx.ticker === 'CAIXA' || tx.par) return null;
+  const bruto = Number.isFinite(tx.valor) && tx.valor !== null ? tx.valor : (Number(tx.qtd) || 0) * (Number(tx.preco) || 0);
+  const taxas = Number(tx.taxas) || 0;
+  let tipo = null;
+  let valor = 0;
+  if (tx.tipo === 'compra' || tx.tipo === 'subscricao') { tipo = 'venda'; valor = bruto + taxas; }
+  else if (tx.tipo === 'venda') { tipo = 'compra'; valor = bruto - taxas; }
+  else if (tx.tipo === 'provento' || tx.tipo === 'amortizacao') { tipo = 'compra'; valor = bruto; }
+  if (!tipo || !(valor > 0)) return null;
+  return { id: `${tx.id}-caixa`, carteiraId: tx.carteiraId, dt: tx.dt, tipo, ticker: 'CAIXA', qtd: valor, preco: 1, taxas: 0, valor: null, provTipo: null, fator: null, obs: `saldo: ${tx.tipo} de ${tx.ticker}`, par: tx.id };
+}
+function comCaixa(lista) {
+  const saida = [];
+  for (const tx of lista) { saida.push(tx); const par = contrapartida(tx); if (par) saida.push(par); }
+  return saida;
+}
+
 export function adicionarTransacao(tx) {
+  if (barrar(tx.carteiraId)) return null;
   const nova = { ...tx, id: tx.id || novoId() };
-  base.transacoes.push(nova);
+  base.transacoes.push(...comCaixa([nova]));
   salvar();
   avisar();
   return nova;
 }
 
 export function adicionarTransacoes(lista) {
+  if (lista.some((tx) => barrar(tx.carteiraId))) return [];
   const novas = lista.map((tx) => ({ ...tx, id: tx.id || novoId() }));
-  base.transacoes.push(...novas);
+  base.transacoes.push(...comCaixa(novas));
   salvar();
   avisar();
   return novas;
@@ -200,22 +320,28 @@ export function adicionarTransacoes(lista) {
 
 export function atualizarTransacao(id, mudancas) {
   const alvo = base.transacoes.find((t) => t.id === id);
-  if (!alvo) return null;
+  if (!alvo || barrar(alvo.carteiraId)) return null;
   Object.assign(alvo, mudancas);
+  base.transacoes = base.transacoes.filter((t) => t.par !== alvo.id);
+  const par = contrapartida(alvo);
+  if (par) base.transacoes.push(par);
   salvar();
   avisar();
   return alvo;
 }
 
 export function removerTransacao(id) {
-  base.transacoes = base.transacoes.filter((t) => t.id !== id);
+  const alvo = base.transacoes.find((t) => t.id === id);
+  if (alvo && barrar(alvo.carteiraId)) return;
+  base.transacoes = base.transacoes.filter((t) => t.id !== id && t.par !== id);
   salvar();
   avisar();
 }
 
 export function removerTransacoes(ids) {
   const conjunto = new Set(ids);
-  base.transacoes = base.transacoes.filter((t) => !conjunto.has(t.id));
+  if (base.transacoes.some((t) => conjunto.has(t.id) && barrar(t.carteiraId))) return;
+  base.transacoes = base.transacoes.filter((t) => !conjunto.has(t.id) && !conjunto.has(t.par));
   salvar();
   avisar();
 }

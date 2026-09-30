@@ -11,11 +11,14 @@ server.js
 supabase.sql
 README.md
 CLAUDE.md
-cache/*.ZIP
-cache/*.zip
-cache/bcb_*.json
-cache/brapi_*.json
+# A pasta inteira fica fora: arquivo na raiz do projeto vira estático PÚBLICO
+# na Vercel, e o índice de research entregaria material de terceiros a quem
+# soubesse a URL. Em produção esses dados entram por api/_ativo-dados.js.
+cache/
 
 .env.local
 .claude/
 /private
+tests/
+dev-*.html
+dev-*.json

@@ -206,6 +206,7 @@ export default {
       );
       if (!certeza) return;
       await store.limparTudo();
+      await store.garantirGravado();
       invalidarContexto();
       toast('Base zerada.', 'ok', 2200);
       location.hash = '#/carteiras';

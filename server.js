@@ -4,20 +4,36 @@
 //
 //   node server.js            -> http://localhost:5173
 //   PORT=8080 node server.js
+//   HOST=0.0.0.0 node server.js   -> expõe na rede local (só de propósito, ver `HOST`)
 
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  carregarEnv, chamarBrapi, chamarBcb, lerBase, gravarBase,
+  carregarEnv, chamarBrapi, cotacoesDaB3, chamarBcb, lerBase, gravarBase,
   lerHistoricoLocal, estadoDoAmbiente, tokenDoCabecalho,
+  lerTradeIdeas,
+  gravarTradeIdeas,
+  executarAcessos,
 } from './api/_core.js';
+import { responderAtivo } from './api/_ativo-servico.js';
+import { localizarRelatorio } from './api/_relatorio-sellside.js';
+import { executarGerador } from './api/_gerador.js';
+import { executarNoticias } from './api/_noticias.js';
 
 carregarEnv();
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const PORTA = Number(process.env.PORT || 5173);
+/*
+ * Só a própria máquina, a menos que se peça outra coisa.
+ *
+ * O servidor ouvia em todas as interfaces, sem login no /api/ativo, e servia a
+ * pasta do projeto: qualquer um na mesma rede lia a base inteira. Quem precisa
+ * abrir de outro aparelho passa HOST=0.0.0.0 sabendo disso.
+ */
+const HOST = process.env.HOST || '127.0.0.1';
 
 const TIPOS = {
   '.html': 'text/html; charset=utf-8',
@@ -78,6 +94,10 @@ const servidor = http.createServer(async (req, res) => {
       return responderJson(res, r.status, r.body);
     }
 
+    if (rota === '/api/cotacao-b3') {
+      return responderJson(res, 200, await cotacoesDaB3(url.searchParams.get('tickers') || ''));
+    }
+
     if (rota === '/api/bcb') {
       const r = await chamarBcb(url.searchParams.get('serie'), url.searchParams.get('inicio'), url.searchParams.get('fim'));
       return responderJson(res, r.status, r.body);
@@ -87,14 +107,60 @@ const servidor = http.createServer(async (req, res) => {
       return responderJson(res, 200, lerHistoricoLocal(url.searchParams.get('tickers') || ''));
     }
 
+    if (rota === '/api/relatorio-sellside') {
+      const alvo = localizarRelatorio(url.searchParams.get('chave') || '');
+      if (!alvo) return responderJson(res, 400, { erro: 'Chave de relatório inválida.' });
+      if (alvo.tipo === 'drive') { res.writeHead(302, { Location: alvo.url }); return res.end(); }
+      const pdf = fs.readFileSync(alvo.caminho);
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(alvo.nome)}`,
+        'Content-Length': pdf.length,
+      });
+      return res.end(pdf);
+    }
+
+    if (rota === '/api/ativo') {
+      // Mesma função da Function da Vercel, sem o login, como sempre foi aqui.
+      const r = await responderAtivo(Object.fromEntries(url.searchParams.entries()));
+      return responderJson(res, r.status, r.body);
+    }
+
+    if (rota === '/api/noticias') {
+      const r = await executarNoticias({method:req.method,query:Object.fromEntries(url.searchParams),body:['POST','PUT'].includes(req.method)?await lerCorpo(req):{},token:tokenDoCabecalho(req.headers)});
+      return responderJson(res,r.status,r.body);
+    }
+
+    if (rota === '/api/gerador') {
+      const r = await executarGerador({ method: req.method, query: Object.fromEntries(url.searchParams), body: ['PUT', 'POST', 'DELETE'].includes(req.method) ? await lerCorpo(req) : {}, token: tokenDoCabecalho(req.headers) });
+      return responderJson(res, r.status, r.body);
+    }
+
     if (rota === '/api/data') {
+      if (url.searchParams.get('acao') === 'acessos') {
+        const r = await executarAcessos({ method: req.method, body: ['PUT', 'POST'].includes(req.method) ? await lerCorpo(req) : null, token: tokenDoCabecalho(req.headers) });
+        return responderJson(res, r.status, r.body);
+      }
       if (req.method === 'GET') {
         const r = await lerBase({ token: tokenDoCabecalho(req.headers) });
         return responderJson(res, r.status, r.body);
       }
       if (req.method === 'PUT' || req.method === 'POST') {
         const corpo = await lerCorpo(req);
-        const r = await gravarBase(corpo);
+        const r = await gravarBase(corpo, { token: tokenDoCabecalho(req.headers) });
+        return responderJson(res, r.status, r.body);
+      }
+      return responderJson(res, 405, { erro: 'Método não permitido' });
+    }
+
+    if (rota === '/api/trade-ideas') {
+      if (req.method === 'GET') {
+        const r = await lerTradeIdeas({ token: tokenDoCabecalho(req.headers) });
+        return responderJson(res, r.status, r.body);
+      }
+      if (req.method === 'PUT' || req.method === 'POST') {
+        const corpo = await lerCorpo(req);
+        const r = await gravarTradeIdeas(corpo, { token: tokenDoCabecalho(req.headers) });
         return responderJson(res, r.status, r.body);
       }
       return responderJson(res, 405, { erro: 'Método não permitido' });
@@ -127,7 +193,21 @@ const servidor = http.createServer(async (req, res) => {
     if (rota.startsWith('/api/')) return responderJson(res, 404, { erro: 'Rota não encontrada' });
 
     // ------------------------------------------------------------ estático
-    let relativo = decodeURIComponent(rota);
+    // Normalizado ANTES do filtro: "/app/..%2Fcache/x" só vira "/cache/x" depois de decodificar.
+    let relativo = path.posix.normalize(decodeURIComponent(rota));
+    /*
+     * Dados privados e fontes de servidor não são conteúdo estático.
+     *
+     * `cache/` entra na lista pelo mesmo motivo de estar no `.vercelignore`: ali
+     * mora o acervo de research de terceiros (`sellside.json`, 9,8 MB com os
+     * setoriais e macro que o /api/ativo nunca expõe), o universo e as fichas.
+     * Servido como estático, saía inteiro para quem soubesse a URL. Sem
+     * diferenciar maiúscula: o disco do Mac não diferencia, e "/CACHE/" abria
+     * o mesmo arquivo.
+     */
+    if (/^\/(?:api|cache|data|dados|scripts|private|\.git|\.vercel)(?:\/|$)/i.test(relativo) || relativo.split('/').some(p => p.toLowerCase().startsWith('.env'))) {
+      res.writeHead(404); return res.end('Não encontrado');
+    }
     if (relativo === '/' || relativo === '') relativo = '/index.html';
 
     const arquivo = path.join(RAIZ, relativo);
@@ -152,11 +232,11 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 
-servidor.listen(PORTA, () => {
+servidor.listen(PORTA, HOST, () => {
   const estado = estadoDoAmbiente();
   console.log('');
   console.log('  PRISMA · GTF Capital');
-  console.log(`  http://localhost:${PORTA}`);
+  console.log(`  http://localhost:${PORTA}${HOST === '127.0.0.1' ? '' : `  (ouvindo em ${HOST})`}`);
   console.log('');
   console.log(`  brapi token .... ${estado.brapiToken ? 'configurado' : 'FALTANDO (preencha .env.local)'}`);
   console.log(`  persistência ... ${estado.persistencia}`);

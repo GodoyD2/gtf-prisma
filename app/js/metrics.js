@@ -283,3 +283,80 @@ export function fluxosParaXirr(transacoes, patrimonioFinal, dataFinal) {
   if (patrimonioFinal > 0) fluxos.push({ dt: dataFinal, valor: patrimonioFinal });
   return fluxos.sort((a, b) => (a.dt < b.dt ? -1 : 1));
 }
+
+/**
+ * Retorno por janela de rebalanceamento, e não por mês de calendário.
+ *
+ * A carteira é remontada no fechamento do primeiro pregão do mês, e é essa
+ * composição que vive o mês inteiro. Medir de 1º a 31 mistura dois portfólios:
+ * os primeiros pregões pertencem à carteira do mês anterior. A janela certa vai
+ * do rebalanceamento ao rebalanceamento seguinte, e leva o nome do mês em que
+ * ela COMEÇA, porque é a carteira daquele mês que está sendo medida.
+ *
+ * Dois casos que a regra tem de aguentar:
+ *
+ *   dois rebalanceamentos no mesmo mês  as janelas se encadeiam e viram um
+ *                                       número só (a Agressiva teve isso em
+ *                                       setembro de 2025).
+ *   mês sem rebalanceamento             a janela anterior simplesmente se
+ *                                       estende, e o mês pulado não aparece.
+ *                                       Inventar uma quebra ali seria fabricar
+ *                                       um rebalanceamento que não houve.
+ *
+ * A última janela fica aberta até o último pregão disponível, e sai marcada
+ * como parcial: um mês em curso não é um mês fechado.
+ */
+export function retornosPorRebalanceamento(pontos, cortes) {
+  if (!pontos?.length) return [];
+  const datas = pontos.map((p) => p.dt);
+  const inicio = datas[0];
+  const fim = datas[datas.length - 1];
+
+  const marcos = [...new Set((cortes || []).filter((d) => d >= inicio && d <= fim))].sort();
+  if (!marcos.length) return [];
+  // Antes do primeiro rebalanceamento a carteira já existia: essa ponta entra
+  // na primeira janela em vez de virar um mês solto.
+  if (marcos[0] > inicio) marcos.unshift(inicio);
+
+  const janelas = new Map();
+  for (let i = 0; i < marcos.length; i++) {
+    const de = marcos[i];
+    const ate = i + 1 < marcos.length ? marcos[i + 1] : fim;
+    if (ate <= de) continue;
+
+    let fator = 1;
+    for (const p of pontos) if (p.dt > de && p.dt <= ate) fator *= 1 + (p.retorno || 0);
+
+    const mes = de.slice(0, 7);
+    const atual = janelas.get(mes) || { mes, fator: 1, de, ate, parcial: false };
+    atual.fator *= fator;
+    atual.ate = ate;
+    atual.parcial = i + 1 >= marcos.length;
+    janelas.set(mes, atual);
+  }
+
+  return [...janelas.values()]
+    .sort((a, b) => a.mes.localeCompare(b.mes))
+    .map(({ mes, fator, de, ate, parcial }) => ({ mes, retorno: fator - 1, de, ate, parcial }));
+}
+
+/**
+ * O mesmo recorte, aplicado a uma série de preço.
+ *
+ * O benchmark precisa das MESMAS janelas da carteira, senão a comparação lado a
+ * lado é entre períodos diferentes. Usa o último fechamento conhecido em cada
+ * marco, que é como o resto do app lê série com buraco.
+ */
+export function retornosDaSeriePorJanela(serie, janelas) {
+  if (!serie?.d?.length || !janelas?.length) return [];
+  const em = (alvo) => {
+    let i = 0; let f = serie.d.length - 1; let achado = -1;
+    while (i <= f) { const m = (i + f) >> 1; if (serie.d[m] <= alvo) { achado = m; i = m + 1; } else f = m - 1; }
+    return achado >= 0 ? serie.c[achado] : null;
+  };
+  return janelas.map(({ mes, de, ate, parcial }) => {
+    const a = em(de);
+    const b = em(ate);
+    return { mes, retorno: a && b ? b / a - 1 : null, de, ate, parcial };
+  }).filter((x) => x.retorno !== null);
+}

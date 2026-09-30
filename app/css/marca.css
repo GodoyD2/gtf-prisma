@@ -1,0 +1,547 @@
+/* Identidade Prisma: Quantico, ciano e canto chanfrado.
+ *
+ * Carregado por ÚLTIMO de propósito. A última regra do arquivo devolve a fonte
+ * original aos documentos que vão para o cliente, e ela só ganha se vier depois
+ * do `relatorio.css`. Sem isso, trocar a fonte da interface trocaria também a
+ * do PDF que o cliente recebe, que é justamente o que não pode mudar.
+ *
+ * Os dois temas continuam existindo: o que muda aqui é a tipografia, o acento
+ * e a geometria, não o esquema de cores do painel.
+ */
+
+:root {
+  --display: 'Quantico', 'Arial Narrow', var(--fonte);
+
+  --ciano: #15bcdf;
+  --ciano-claro: #3fd0ef;
+  --ciano-borda: #0fa3c2;
+  --ciano-fraco: rgba(21, 188, 223, 0.14);
+
+  /* O chanfro é a assinatura geométrica: um canto cortado em cima à direita e
+     outro embaixo à esquerda, no mesmo ângulo. */
+  --chanfro: 12px;
+  --chanfro-g: 16px;
+
+  /* Fundo da entrada. No escuro é o próprio fundo do painel; no claro, o
+     cinza-pedra da referência, que não é branco e por isso não estoura. */
+  --entrada-fundo: var(--navy-1000);
+  --entrada-fundo-2: var(--navy-900);
+  --entrada-tinta: #eef1fb;
+  --entrada-tinta-2: #9aa3bd;
+}
+
+:root[data-tema='claro'] {
+  --entrada-fundo: #f2f1f0;
+  --entrada-fundo-2: #f7f6f8;
+  --entrada-tinta: #2b3033;
+  --entrada-tinta-2: #6b6f72;
+}
+
+/* ---------------------------------------------------------------- utilidades */
+
+.chanfro {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chanfro)) 0,
+    100% var(--chanfro),
+    100% 100%,
+    var(--chanfro) 100%,
+    0 calc(100% - var(--chanfro))
+  );
+}
+
+.chanfro-g {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chanfro-g)) 0,
+    100% var(--chanfro-g),
+    100% 100%,
+    var(--chanfro-g) 100%,
+    0 calc(100% - var(--chanfro-g))
+  );
+}
+
+/* ------------------------------------------------------------------ entrada */
+
+/*
+ * A porta antiga era um cartão centralizado, e os restos disso atrapalham.
+ *
+ * O `.porta` do `app.css` é um flex centralizado com 24px de padding e um
+ * gradiente radial no fundo. Trocar só o `display` deixava o padding de pé: a
+ * seção nascia 24px para dentro e o título saía do lugar. Cada propriedade
+ * herdada é desfeita nominalmente em vez de se confiar na cascata.
+ */
+.porta {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: block;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+  overflow: hidden auto;
+  background: var(--entrada-fundo);
+  color: var(--entrada-tinta);
+  font-family: var(--display);
+}
+
+.pt-hero {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/*
+ * O vídeo entra inteiro, sem corte.
+ *
+ * `contain` com altura automática mantém a peça como ela foi produzida; cobrir
+ * a seção cortaria justamente o miolo dela. À direita no desktop, para o texto
+ * ocupar a metade esquerda; acima no celular, onde não há metade nenhuma.
+ */
+.pt-video {
+  position: absolute;
+  top: 0;
+  right: -20%;
+  width: 99%;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* O véu apaga a borda do vídeo por baixo do texto, sem escurecer a peça toda. */
+.pt-veu {
+  position: absolute;
+  inset: 0 30% 0 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--entrada-fundo) 0%,
+    var(--entrada-fundo) 55%,
+    color-mix(in srgb, var(--entrada-fundo) 85%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+.pt-topo {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(20px, 5vw, 56px);
+  padding: clamp(20px, 3vw, 38px) clamp(20px, 4vw, 48px) 0;
+}
+
+.pt-marca {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pt-marca svg {
+  width: 38px;
+  height: 38px;
+}
+
+.pt-marca b {
+  font-family: var(--display);
+  font-size: clamp(22px, 5vw, 30px);
+  font-weight: 400;
+  letter-spacing: -0.5px;
+  color: var(--entrada-tinta);
+}
+
+.pt-tema {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--entrada-tinta) 8%, transparent);
+  color: var(--entrada-tinta);
+  transition: background var(--transicao);
+}
+
+.pt-tema:hover { background: color-mix(in srgb, var(--entrada-tinta) 16%, transparent); }
+.pt-tema svg { width: 18px; height: 18px; }
+
+/*
+ * Título em escada: três linhas à esquerda, três recuadas.
+ *
+ * O recuo é o mesmo do botão logo abaixo, então a coluna da direita tem uma
+ * borda vertical invisível que alinha tudo. `min()` porque em tela estreita
+ * 28vw ainda cabe e 238px já não.
+ */
+.pt-titulo {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: min(clamp(40px, 9vw, 120px), 9vh) 20px min(clamp(24px, 4vw, 44px), 5vh) clamp(20px, 9vw, 118px);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: min(clamp(34px, 7.6vw, 80px), 9.2vh);
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--entrada-tinta);
+}
+
+.pt-titulo span { display: block; }
+.pt-titulo .recuo { padding-left: min(238px, 28vw); }
+.pt-titulo .ciano { color: var(--ciano); }
+
+.pt-acao {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding: 0 20px min(clamp(36px, 6vw, 80px), 7vh) calc(clamp(20px, 9vw, 118px) + min(238px, 28vw));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.btn-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--ciano-borda);
+  background: var(--ciano);
+  color: #0b1416;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(13px, 2.2vw, 16px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 18px 34px;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(21, 188, 223, 0.35), 0 10px 30px -12px rgba(15, 163, 194, 0.6);
+  transition: background var(--transicao), box-shadow var(--transicao);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chanfro-g)) 0,
+    100% var(--chanfro-g),
+    100% 100%,
+    var(--chanfro-g) 100%,
+    0 calc(100% - var(--chanfro-g))
+  );
+}
+
+.btn-marca:hover {
+  background: var(--ciano-claro);
+  box-shadow: 0 0 0 1px rgba(21, 188, 223, 0.55), 0 14px 40px -12px rgba(15, 163, 194, 0.8);
+}
+
+.btn-marca:disabled { opacity: 0.6; cursor: default; }
+
+/* O risco que continua o botão: sinaliza direção sem escrever "saiba mais". */
+.pt-risco {
+  width: 22px;
+  height: 1px;
+  background: var(--entrada-tinta);
+  opacity: 0.5;
+}
+
+/* ------------------------------------------------------- segunda faixa */
+
+.pt-sobre {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 40px;
+  padding: clamp(60px, 10vw, 140px) 0 clamp(30px, 5vw, 70px) clamp(20px, 9vw, 118px);
+  background: linear-gradient(180deg, var(--entrada-fundo) 0%, var(--entrada-fundo-2) 18%, var(--entrada-fundo-2) 100%);
+}
+
+.pt-sobre-txt {
+  flex: 1 1 420px;
+  min-width: 300px;
+}
+
+.pt-sobre h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(34px, 6.5vw, 72px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--entrada-tinta);
+}
+
+.pt-sobre h2 span { display: block; }
+.pt-sobre h2 .recuo { padding-left: min(160px, 18vw); color: var(--ciano); }
+
+.pt-sobre p {
+  max-width: 520px;
+  margin: 32px 0 0 min(160px, 18vw);
+  font-family: var(--fonte);
+  font-size: clamp(14px, 1.6vw, 17px);
+  line-height: 1.7;
+  color: var(--entrada-tinta-2);
+}
+
+.pt-sobre-media {
+  flex: 1 1 360px;
+  min-width: 280px;
+  display: flex;
+  justify-content: flex-end;
+  position: relative;
+}
+
+.pt-sobre-media video {
+  width: 100%;
+  max-width: 644px;
+  height: auto;
+  display: block;
+}
+
+/*
+ * Tingir de ciano com `hue` não funciona em peça quase cinza.
+ *
+ * O modo `hue` empresta o matiz da camada e MANTÉM a saturação do fundo; num
+ * vídeo praticamente sem cor, saturação zero continua zero e o resultado é
+ * idêntico ao original. `color` empresta matiz e saturação, e a 38% deixa o
+ * cinza puxando para o ciano sem apagar o desenho da peça.
+ */
+.pt-tinta {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 100%;
+  max-width: 644px;
+  background: var(--ciano);
+  mix-blend-mode: color;
+  opacity: 0.38;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/*
+ * No tema escuro a peça é um retângulo branco, e retângulo branco vira buraco.
+ *
+ * O vídeo foi produzido em estúdio claro: sobre o fundo #F2F1F0 da referência
+ * ele encosta e some, sobre o azul-marinho do painel ele grita. A borda
+ * esquerda, que é a que encara o texto, entra por uma máscara, e o brilho cai
+ * um pouco. No tema claro nada disso acontece e o corte reto da referência
+ * fica como é.
+ */
+:root:not([data-tema='claro']) .pt-sobre-media video,
+:root:not([data-tema='claro']) .pt-tinta {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 26%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 26%);
+}
+
+:root:not([data-tema='claro']) .pt-sobre-media video { filter: brightness(0.88) contrast(1.04); }
+
+/* ------------------------------------------------------------ formulário */
+
+/*
+ * O login não abre a página: ele é chamado.
+ *
+ * A entrada é pública e a maior parte de quem chega não tem conta. Deixar dois
+ * campos e uma senha como primeira coisa da tela é ruído para quase todo mundo,
+ * e some com a peça. O formulário entra por cima quando alguém pede.
+ */
+.pt-caixa {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--entrada-fundo) 82%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.pt-caixa form {
+  width: min(380px, 100%);
+  background: var(--superficie);
+  border: 1px solid var(--linha-forte);
+  padding: 30px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--sombra-alta);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chanfro-g)) 0,
+    100% var(--chanfro-g),
+    100% 100%,
+    var(--chanfro-g) 100%,
+    0 calc(100% - var(--chanfro-g))
+  );
+}
+
+.pt-caixa h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--txt);
+}
+
+.pt-caixa .porta-texto {
+  margin: 0;
+  font-family: var(--fonte);
+  font-size: 12.5px;
+  color: var(--txt-2);
+}
+
+.pt-caixa .btn-marca { justify-content: center; margin-top: 4px; }
+
+.pt-fechar {
+  position: absolute;
+  top: clamp(20px, 3vw, 38px);
+  right: clamp(20px, 4vw, 48px);
+  width: 38px;
+  height: 38px;
+  border: 0;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--txt) 10%, transparent);
+  color: var(--txt);
+}
+
+.pt-fechar svg { width: 16px; height: 16px; }
+
+.porta-erro {
+  font-family: var(--fonte);
+  font-size: 12.5px;
+  color: var(--baixa);
+  background: var(--baixa-fraca);
+  padding: 8px 10px;
+}
+
+/* ------------------------------------------------------------------ celular */
+
+@media (max-width: 700px) {
+  /*
+   * No celular o vídeo desce para debaixo do cabeçalho.
+   *
+   * Ele ocupa a largura toda, e a marca branca por cima da metade clara da
+   * peça ficava ilegível. Empurrar o vídeo para depois do cabeçalho resolve
+   * sem cortar nada; o fundo sólido na barra é a segunda linha de defesa, para
+   * o caso de a altura do cabeçalho mudar.
+   */
+  .pt-video { top: 78px; left: -12%; right: auto; width: 119%; }
+  .pt-veu { display: none; }
+  .pt-topo { background: var(--entrada-fundo); }
+
+  .pt-titulo {
+    margin-top: 284px;
+    padding: 0 20px 24px 20px;
+    font-size: clamp(34px, 10vw, 56px);
+  }
+  .pt-titulo .recuo { padding-left: min(120px, 22vw); }
+
+  /* Sem `margin-top: auto` a folga vai para o pé da seção em vez de virar um
+     buraco entre o título e o botão. */
+  .pt-acao { margin-top: 0; padding: 0 20px 40px 20px; }
+
+  .pt-sobre { padding: clamp(48px, 12vw, 90px) 0 40px 20px; }
+  .pt-sobre p, .pt-sobre h2 .recuo { margin-left: 0; padding-left: 0; }
+}
+
+/* --------------------------------------------------------- painel por dentro */
+
+/*
+ * A tipografia de título do painel acompanha a entrada; a de leitura, não.
+ *
+ * Quantico é uma fonte de display: ótima em caixa alta e curta, cansativa em
+ * parágrafo e em célula de tabela. Título, rótulo e botão passam para ela; o
+ * corpo, o número e a tabela continuam onde estavam.
+ */
+.marca-nome,
+.topo-titulo h1,
+.cartao-cabeca h3,
+.nav-titulo,
+.kpi-rotulo,
+.rotulo {
+  font-family: var(--display);
+  letter-spacing: 0.06em;
+}
+
+.topo-titulo h1 { text-transform: uppercase; letter-spacing: 0.04em; }
+
+.btn {
+  font-family: var(--display);
+  letter-spacing: 0.06em;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+
+.btn-primario {
+  background: var(--ciano);
+  border-color: var(--ciano-borda);
+  color: #0b1416;
+}
+
+.btn-primario:hover { background: var(--ciano-claro); }
+
+/* O item ativo da lateral ganha o corte e o ciano, que é a marca nova. */
+.nav-item.ativo {
+  border-left: 2px solid var(--ciano);
+  background: var(--ciano-fraco);
+}
+
+/* ---------------------------------------------------------------- documentos */
+
+/*
+ * A ÚLTIMA palavra: documento de cliente não entra no rebranding.
+ *
+ * O relatório 16:9, a nota e o trade idea já circularam com a tipografia da
+ * casa e não podem virar outra coisa porque a interface virou. Três das classes
+ * que a interface reestilizou aparecem dentro do documento (`rotulo`,
+ * `cartao-cabeca`, `btn`), então cada uma é devolvida nominalmente. Não se usa
+ * seletor universal aqui de propósito: `.rel-pagina *` teria força para
+ * atropelar a fonte monoespaçada de alguma linha de número e o estrago sairia
+ * impresso, não na tela.
+ */
+.rel-pagina .rotulo,
+.rel-pagina .cartao-cabeca h3,
+.rel-pagina .btn,
+.ti-pagina .rotulo,
+.ti-pagina .cartao-cabeca h3,
+.ti-pagina .btn {
+  font-family: var(--fonte);
+  letter-spacing: normal;
+}
+
+.rel-pagina .btn,
+.ti-pagina .btn { clip-path: none; }
+
+/* Filete de recado operacional: aparece só quando a base de preço envelhece. */
+.ati-defasado {
+  border-left: 2px solid var(--ouro);
+  background: var(--ouro-fraco);
+}
+.ati-defasado .cartao-corpo { font-size: 12.5px; color: var(--txt-2); line-height: 1.6; }
+.ati-defasado code {
+  font-family: var(--mono); font-size: 11.5px;
+  background: var(--superficie-3); padding: 1px 5px; color: var(--txt);
+}
+
+/* Tabela de pares: a empresa aberta se destaca e a mediana fecha a leitura. */
+.ati-pares tbody tr { cursor: pointer; }
+.ati-pares tbody tr:hover { background: var(--superficie-2); }
+.ati-pares tbody tr.ati-eu { background: var(--ciano-fraco); }
+.ati-pares tbody tr.ati-eu td { color: var(--txt); font-weight: 600; }
+.ati-pares tfoot { display: table-row-group; }
+.ati-pares tfoot td {
+  border-top: 1px solid var(--linha-forte);
+  color: var(--txt-2);
+  font-weight: 600;
+}

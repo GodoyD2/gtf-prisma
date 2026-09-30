@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
@@ -20,22 +21,43 @@ let proventos = null;
 let cdi = null;
 let eventos = null;
 let fundos = null;
+let setores = null;
 
-function lerJson(arquivo, vazio) {
+/*
+ * Em produção `cache/` não sobe, e a base vem do bundle.
+ *
+ * Mesma razão do `_core.js`: a pasta inteira fica fora do deploy porque
+ * arquivo na raiz vira estático público na Vercel. Sem este segundo caminho o
+ * simulador respondia com a base vazia, sem erro nenhum.
+ */
+const exigir = createRequire(import.meta.url);
+let doBundle;
+function dadosDoBundle() {
+  if (doBundle === undefined) {
+    try { doBundle = exigir('./_dados-simulador.cjs'); } catch { doBundle = null; }
+  }
+  return doBundle;
+}
+
+function lerJson(arquivo, vazio, chave) {
   try {
     return JSON.parse(fs.readFileSync(path.join(CACHE, arquivo), 'utf8'));
   } catch {
-    return vazio;
+    return dadosDoBundle()?.[chave] || vazio;
   }
 }
 
 function base() {
-  if (!precos) precos = lerJson('simulador-precos.json', { datas: [], series: {} });
-  if (!proventos) proventos = lerJson('simulador-proventos.json', { series: {} });
-  if (!cdi) cdi = lerJson('simulador-cdi.json', { d: [], t: [] });
-  if (!eventos) eventos = lerJson('simulador-eventos.json', { series: {} });
-  if (!fundos) fundos = lerJson('simulador-fundos.json', { series: {}, fundos: {} });
-  return { precos, proventos, cdi, eventos, fundos };
+  if (!precos) precos = lerJson('simulador-precos.json', { datas: [], series: {} }, 'precos');
+  if (!proventos) proventos = lerJson('simulador-proventos.json', { series: {} }, 'proventos');
+  if (!cdi) cdi = lerJson('simulador-cdi.json', { d: [], t: [] }, 'cdi');
+  if (!eventos) eventos = lerJson('simulador-eventos.json', { series: {} }, 'eventos');
+  if (!fundos) fundos = lerJson('simulador-fundos.json', { series: {}, fundos: {} }, 'fundos');
+  // Setor econômico por papel, para a tela desenhar a composição setorial.
+  // Ausente é ausente: papel sem ficha vira "não classificado" na tela, e não
+  // um balde inventado que some com o buraco.
+  if (!setores) setores = lerJson('simulador-setores.json', { porTicker: {} }, 'setores');
+  return { precos, proventos, cdi, eventos, fundos, setores };
 }
 
 /**
@@ -77,7 +99,7 @@ export function baseDisponivel() {
 }
 
 export function catalogo() {
-  const { precos, proventos } = base();
+  const { precos, proventos, setores } = base();
   const acoes = Object.entries(precos.series).map(([ticker, s]) => {
     let ultimo = s.c.length - 1;
     while (ultimo >= 0 && s.c[ultimo] == null) ultimo--;
@@ -89,6 +111,7 @@ export function catalogo() {
       // Ticker antigo cujo histórico foi emendado neste. Quem simula AXIA3
       // desde 2020 está olhando Eletrobras na maior parte do período.
       herdouDe: precos.herdados?.[ticker] || null,
+      setor: setores.porTicker?.[ticker] || null,
     };
   });
 

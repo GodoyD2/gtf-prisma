@@ -1,0 +1,570 @@
+/* ==========================================================================
+   Plataforma de ações · página da empresa (#/ativo/PETR4)
+   app/js/ativo/pagina.js e as abas Visão geral, Indicadores e Qualidade.
+
+   Prefixos: ac-pg (cabeçalho e abas), ac-vg (visão geral), ac-ind
+   (indicadores), ac-ql (qualidade). As outras abas têm CSS próprio. Cor só
+   por variável do tema; o ciano da identidade entra por var(--ciano) com o
+   azul do tema de reserva, para a página não depender da ordem dos arquivos.
+   ========================================================================== */
+
+.ac-pg { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* ---------------------------------------------------------------- espera */
+
+.ac-pg-esq-cab { height: 168px; }
+.ac-pg-esq-abas { height: 38px; max-width: 640px; }
+.ac-pg-esq-corpo { height: 360px; }
+
+.ac-pg-vazio-acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ac-pg-nada-busca { width: min(420px, 100%); margin-top: 6px; }
+
+/* ------------------------------------------------------------ cabeçalho */
+
+.ac-pg-cab { overflow: visible; }
+
+.ac-pg-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 18px 14px;
+}
+
+.ac-pg-id { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+
+/* Ticker em negrito e nome ao lado, em peso normal: a mesma coluna das tabelas. */
+.ac-pg-titulo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.ac-pg-ticker {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.ac-pg-nome {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--txt-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ac-pg-nome[title] { cursor: help; }
+.ac-pg-tipo {
+  align-self: center;
+  padding: 1px 7px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+}
+
+.ac-pg-trilha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; font-size: 12.5px; }
+.ac-pg-trilha a { color: var(--txt-2); transition: color var(--transicao); }
+.ac-pg-trilha a:hover { color: var(--ciano, var(--acento)); }
+.ac-pg-sep { color: var(--txt-3); }
+
+.ac-pg-classes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ac-pg-classes-rot { font-size: 11px; color: var(--txt-3); margin-right: 2px; }
+.ac-pg-chip {
+  padding: 1px 8px;
+  border: 1px solid var(--linha);
+  border-radius: 100px;
+  background: var(--superficie-2);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--txt-2);
+  transition: border-color var(--transicao), color var(--transicao);
+}
+.ac-pg-chip:hover { border-color: var(--txt-3); color: var(--txt); }
+
+.ac-pg-acoes { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.ac-pg-acoes .btn svg { width: 14px; height: 14px; }
+.ac-pg-fav svg path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.ac-pg-fav[aria-pressed='true'] { color: var(--ouro); border-color: var(--ouro); }
+.ac-pg-fav[aria-pressed='true'] svg path { fill: var(--ouro); stroke: var(--ouro); }
+
+/* Números do cabeçalho: o preço é o herói, o resto em segundo plano. */
+.ac-pg-numeros {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.25fr) repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--linha-suave);
+}
+.ac-pg-numeros > * {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 13px 18px 14px;
+  border-right: 1px solid var(--linha-suave);
+}
+.ac-pg-numeros > *:last-child { border-right: none; }
+
+.ac-pg-preco-linha { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.ac-pg-preco-valor { font-size: 26px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.05; }
+.ac-pg-var { font-size: 13.5px; font-weight: 500; }
+.ac-pg-nota { font-size: 11.5px; color: var(--txt-3); }
+.ac-pg-valor { font-size: 16px; font-weight: 500; letter-spacing: -0.02em; }
+.ac-pg-valor small { font-size: 11px; color: var(--txt-3); margin-left: 2px; letter-spacing: 0; }
+.ac-pg-valor[title] { cursor: help; }
+.ac-pg-numeros .ac-f52 { max-width: none; }
+
+/* O bloco de consenso é um botão para a aba Research, sem cara de botão. */
+button.ac-pg-consenso {
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transicao);
+}
+button.ac-pg-consenso:hover { background: var(--linha-suave); }
+button.ac-pg-consenso:focus-visible { outline: 2px solid var(--ciano, var(--acento)); outline-offset: -2px; }
+.ac-pg-consenso .ac-pg-nota { overflow-wrap: anywhere; }
+
+.ac-pg-selo {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--linha-suave);
+  color: var(--txt-2);
+}
+.ac-pg-selo-compra { background: var(--alta-fraca); color: var(--alta); }
+.ac-pg-selo-venda { background: var(--baixa-fraca); color: var(--baixa); }
+.ac-pg-selo-dividido { background: var(--ouro-fraco); color: var(--ouro); }
+
+/* Recado do cabeçalho: uma linha, o texto inteiro no hover (vale em toda aba). */
+.ac-pg-recado-curto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+.ac-pg-avisos { margin-bottom: 14px; }
+
+.ac-pg-recados {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 18px 13px;
+  border-top: 1px solid var(--linha-suave);
+}
+
+/* ------------------------------------------------------------------ abas */
+
+/*
+ * A faixa gruda no alto da tela ao rolar: as abas longas (resultados,
+ * indicadores) passam de três telas, e voltar ao topo para trocar de aba
+ * seria o gesto mais repetido da página.
+ */
+.ac-pg-abas {
+  position: sticky;
+  top: -22px;
+  z-index: 20;
+  display: flex;
+  gap: 2px;
+  margin: 0 -22px;
+  padding: 8px 22px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: color-mix(in srgb, var(--fundo) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--linha);
+}
+.ac-pg-abas::-webkit-scrollbar { display: none; }
+
+.ac-pg-aba {
+  position: relative;
+  flex-shrink: 0;
+  padding: 9px 14px 11px;
+  font-family: var(--display, var(--fonte));
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+  white-space: nowrap;
+  transition: color var(--transicao);
+}
+.ac-pg-aba:hover { color: var(--txt); }
+.ac-pg-aba.ativa { color: var(--txt); }
+.ac-pg-aba.ativa::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--ciano, var(--brand-vivo));
+}
+.ac-pg-aba:focus-visible { outline: 2px solid var(--ciano, var(--acento)); outline-offset: -4px; border-radius: 4px; }
+
+.ac-pg-painel { min-width: 0; }
+.ac-pg-corpo { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* ============================================================ visão geral */
+
+.ac-vg { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ac-vg .grade > * { min-width: 0; }
+/* Cartões lado a lado com a altura do próprio conteúdo: esticar o mais curto só deixava um vão vazio nele. */
+.ac-vg-topo, .ac-vg-baixo { align-items: start; }
+
+.ac-vg-titulo { display: flex; flex-direction: column; min-width: 0; }
+.ac-vg-cabeca { flex-wrap: wrap; }
+.ac-vg-periodos { flex-wrap: wrap; }
+.ac-vg-periodos button[disabled] { opacity: 0.35; cursor: default; }
+
+.ac-vg-preco-topo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 10px;
+}
+.ac-vg-heroi { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ac-vg-heroi-valor { font-size: 24px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; }
+.ac-vg-heroi-nota { font-size: 11.5px; color: var(--txt-3); font-family: var(--mono); }
+.ac-vg-extras .pilula { height: 26px; }
+.ac-vg-grafico { min-height: 300px; }
+.ac-vg-preco [data-ac-vg-base] { margin-top: 10px; }
+.ac-vg-preco [data-ac-vg-base][hidden] { display: none; }
+.ac-vg-vazio { padding: 48px 16px; }
+
+/* Raio-X: frase por linha, com um ponto de tom discreto na frente. */
+.ac-vg-raio-lista { list-style: none; display: flex; flex-direction: column; }
+.ac-vg-raio-item {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  padding: 10px 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--txt-2);
+  border-bottom: 1px solid var(--linha-suave);
+}
+.ac-vg-raio-item:last-child { border-bottom: none; }
+.ac-vg-tom {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translateY(-1px);
+  cursor: help;
+}
+.ac-vg-tom-positivo { background: var(--alta); }
+.ac-vg-tom-negativo { background: var(--baixa); }
+.ac-vg-tom-neutro { background: transparent; box-shadow: inset 0 0 0 1.5px var(--txt-3); }
+.ac-vg-raio-item[hidden] { display: none; }
+.ac-vg-raio-mais {
+  width: 100%;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--linha-suave);
+  text-align: left;
+  font-size: 12px;
+  color: var(--txt-3);
+  transition: color var(--transicao);
+}
+.ac-vg-raio-mais:hover { color: var(--txt); }
+
+/* Oito indicadores em duas linhas de quatro; no celular, duas colunas. */
+.ac-vg-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ac-vg-kpi {
+  padding: 15px 18px;
+  border-right: 1px solid var(--linha-suave);
+  border-bottom: 1px solid var(--linha-suave);
+  min-width: 0;
+}
+.ac-vg-kpi:nth-child(4n) { border-right: none; }
+.ac-vg-kpi:nth-last-child(-n + 4) { border-bottom: none; }
+.ac-vg-kpi .kpi-valor { font-size: 21px; }
+.ac-vg-med { font-size: 11.5px; font-family: var(--mono); color: var(--txt-3); }
+.ac-vg-med[title] { cursor: help; }
+.ac-vg-melhor { color: var(--alta); }
+.ac-vg-pior { color: var(--baixa); }
+
+/* Múltiplo sequestrado por um trimestre: o número fica, marcado. */
+.ac-vg-distorcido {
+  margin-left: 3px;
+  font-family: var(--mono);
+  font-size: 0.7em;
+  vertical-align: super;
+  color: var(--ouro);
+  cursor: help;
+}
+
+/* Oito colunas na coluna larga da grade: o respiro padrão da tabela empurrava o 5A para a rolagem. */
+.ac-vg-ret thead th, .ac-vg-ret tbody td { padding-left: 8px; padding-right: 8px; }
+.ac-vg-ret td:first-child { white-space: nowrap; }
+.ac-vg-ret .ac-vg-ref td { color: var(--txt-2); }
+.ac-vg-ret .ac-vg-ref td:first-child { font-family: var(--fonte); }
+.ac-vg-ret td.txt[title] { cursor: help; }
+.ac-vg-recuo { padding-left: 12px; color: var(--txt-2); }
+.ac-vg-rodape { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
+
+.ac-vg-radar { margin: -4px 0 6px; }
+.ac-vg-fatores-lista { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.ac-vg-fatores-lista li {
+  display: grid;
+  grid-template-columns: minmax(84px, 1fr) minmax(0, 1.6fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--txt-2);
+}
+.ac-vg-fatores-lista .ac-pctl { max-width: none; }
+
+/* ============================================================= indicadores */
+
+.ac-ind { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ac-ind-topo a { color: var(--txt-2); text-decoration: underline dotted var(--txt-3); text-underline-offset: 3px; }
+.ac-ind-topo a:hover { color: var(--ciano, var(--acento)); }
+
+.ac-ind-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.ac-ind-grupo { min-width: 0; }
+
+/* Indicador | valor | mediana | percentil. A mesma grade no cabeçalho e nas linhas. */
+.ac-ind-cab,
+.ac-ind-celulas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(96px, 1.15fr);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+}
+.ac-ind-cab {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+  border-bottom: 1px solid var(--linha);
+}
+.ac-ind-cab > span:nth-child(n + 2) { text-align: right; }
+.ac-ind-cab > span:last-child { text-align: left; }
+
+.ac-ind-linha { border-bottom: 1px solid var(--linha-suave); }
+.ac-ind-linha:last-child { border-bottom: none; }
+.ac-ind-celulas { font-size: 13px; min-height: 40px; }
+.ac-ind-abre { cursor: pointer; transition: background var(--transicao); }
+.ac-ind-abre:hover, .ac-ind-abre.aberto { background: var(--linha-suave); }
+.ac-ind-abre:focus-visible { outline: 2px solid var(--ciano, var(--acento)); outline-offset: -2px; }
+
+.ac-ind-rot { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--txt-2); }
+.ac-ind-seta {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-right: 1.5px solid var(--txt-3);
+  border-bottom: 1.5px solid var(--txt-3);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform var(--transicao);
+}
+.ac-ind-abre.aberto .ac-ind-seta { transform: rotate(225deg) translate(-1px, -1px); }
+.ac-ind-val { text-align: right; font-weight: 500; white-space: nowrap; }
+.ac-ind-med { text-align: right; font-size: 12px; color: var(--txt-3); white-space: nowrap; }
+.ac-ind-melhor { color: var(--alta); }
+.ac-ind-pior { color: var(--baixa); }
+.ac-ind-pct .ac-pctl { max-width: none; min-width: 0; }
+
+.ac-ind-hist { padding: 4px 16px 14px; background: var(--linha-suave); }
+.ac-ind-hist[hidden] { display: none; }
+.ac-ind-hist-cab {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0 4px;
+  font-size: 11.5px;
+  color: var(--txt-3);
+}
+.ac-ind-hist .ac-recado { margin-top: 6px; }
+
+.ac-ind-fora { padding: 10px 16px 13px; border-top: 1px solid var(--linha-suave); }
+.ac-ind-fora span[title] { cursor: help; }
+
+/* ============================================================== qualidade */
+
+.ac-ql { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ac-ql .grade > * { min-width: 0; }
+.ac-ql-coluna { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ac-ql-titulo { display: flex; flex-direction: column; min-width: 0; }
+
+.ac-ql-heroi { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.ac-ql-heroi-linha { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.ac-ql-heroi-valor { font-size: 30px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.05; }
+.ac-ql-heroi-valor small { font-size: 15px; color: var(--txt-3); letter-spacing: 0; }
+.ac-ql-nota { font-size: 12px; color: var(--txt-3); line-height: 1.5; }
+.ac-ql-pctl { display: flex; align-items: center; gap: 10px; margin-top: 6px; max-width: 280px; }
+
+/* Critério cumprido fica discreto; o que falhou é o que se lê. */
+.ac-ql-criterios { list-style: none; display: flex; flex-direction: column; border-top: 1px solid var(--linha-suave); }
+.ac-ql-crit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 92px;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--linha-suave);
+}
+.ac-ql-crit:last-child { border-bottom: none; }
+.ac-ql-crit-rot { color: var(--txt-2); min-width: 0; cursor: help; }
+.ac-ql-crit-val { text-align: right; font-size: 12.5px; white-space: nowrap; }
+.ac-ql-crit-est { text-align: right; font-size: 12px; }
+.ac-ql-ok { color: var(--txt-3); }
+.ac-ql-falha { color: var(--baixa); font-weight: 500; }
+.ac-ql-sem { color: var(--txt-3); cursor: help; text-decoration: underline dotted var(--txt-3); text-underline-offset: 3px; }
+.ac-ql-crit-falha .ac-ql-crit-rot { color: var(--txt); }
+
+.ac-ql-zona {
+  padding: 2px 10px;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--linha-suave);
+  color: var(--txt-2);
+}
+.ac-ql-zona-risco { background: var(--baixa-fraca); color: var(--baixa); }
+.ac-ql-zona-cinzenta { background: var(--ouro-fraco); color: var(--ouro); }
+.ac-ql-zona-segura { background: var(--alta-fraca); color: var(--alta); }
+
+/* Régua do Z'': as três zonas e o ponto da empresa. */
+.ac-ql-regua {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  overflow: visible;
+  background: var(--linha-suave);
+  cursor: help;
+}
+.ac-ql-regua-faixa { position: absolute; top: 0; bottom: 0; }
+.ac-ql-regua-risco { left: 0; border-radius: 4px 0 0 4px; background: var(--baixa-fraca); }
+.ac-ql-regua-cinza { background: var(--ouro-fraco); }
+.ac-ql-regua-segura { border-radius: 0 4px 4px 0; background: var(--alta-fraca); }
+.ac-ql-regua i {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--txt);
+  border: 2px solid var(--superficie);
+  box-shadow: 0 0 0 1px var(--linha-forte);
+  transform: translate(-50%, -50%);
+}
+.ac-ql-regua-cortes { position: relative; height: 16px; margin-top: 4px; font-size: 10.5px; color: var(--txt-3); }
+.ac-ql-regua-cortes span { position: absolute; transform: translateX(-50%); }
+
+.ac-ql-comp td.txt { white-space: normal; min-width: 180px; font-family: var(--fonte); }
+
+.ac-ql-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border-top: 1px solid var(--linha-suave); padding-top: 12px; }
+.ac-ql-pares > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ac-ql-par-valor { font-family: var(--mono); font-size: 17px; font-weight: 500; }
+
+.ac-ql-fatores-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 24px; }
+.ac-ql-fator { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.ac-ql-fator-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ac-ql-fator-rot { font-size: 13px; font-weight: 500; }
+.ac-ql-fator-val { font-size: 18px; font-weight: 500; }
+.ac-ql-fator .ac-pctl { max-width: none; }
+.ac-ql-fator .ac-pctl-num { display: none; }
+.ac-ql-fator-texto { font-size: 11.5px; line-height: 1.5; color: var(--txt-3); }
+
+/* ============================================================ responsivo */
+
+@media (max-width: 1180px) {
+  .ac-pg-numeros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ac-pg-numeros > * { border-bottom: 1px solid var(--linha-suave); }
+  .ac-pg-numeros > *:nth-child(3n) { border-right: none; }
+  .ac-ind-grade { grid-template-columns: minmax(0, 1fr); }
+  .ac-ql-fatores-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 820px) {
+  .ac-pg-topo { flex-direction: column; }
+  /*
+   * Duas colunas, com o preço na linha inteira: é o número que se procura
+   * primeiro. Com ele ocupando a primeira linha, a coluna da esquerda é a dos
+   * filhos pares; o último sozinho na linha ocupa a linha toda.
+   */
+  .ac-pg-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-pg-numeros > * { border-right: none; }
+  .ac-pg-numeros > *:nth-child(2n):not(:last-child) { border-right: 1px solid var(--linha-suave); }
+  .ac-pg-numeros > .ac-pg-preco,
+  .ac-pg-numeros > *:last-child:nth-child(2n) { grid-column: 1 / -1; }
+  .ac-pg-valor { white-space: nowrap; }
+  .ac-vg-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-vg-kpi:nth-child(4n) { border-right: 1px solid var(--linha-suave); }
+  .ac-vg-kpi:nth-child(2n) { border-right: none; }
+  .ac-vg-kpi:nth-last-child(-n + 4) { border-bottom: 1px solid var(--linha-suave); }
+  .ac-vg-kpi:nth-last-child(-n + 2) { border-bottom: none; }
+}
+
+@media (max-width: 600px) {
+  /*
+   * Cabeçalho compacto: no celular ele ocupava a primeira tela inteira (612px
+   * no PETR4) e nenhuma aba aparecia sem rolar. Preço numa linha só; 52
+   * semanas numa linha fina; valor de mercado e liquidez lado a lado (em três
+   * colunas os valores se encostavam em 375px); consenso numa linha; botões
+   * só com o ícone.
+   */
+  .ac-pg-topo { padding: 12px 14px 8px; gap: 8px; flex-direction: row; align-items: flex-start; }
+  .ac-pg-id { gap: 4px; }
+  .ac-pg-ticker { font-size: 22px; }
+  .ac-pg-nome { font-size: 14px; }
+  .ac-pg-trilha { font-size: 11.5px; }
+  .ac-pg-acoes .btn span { display: none; }
+  .ac-pg-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-pg-cab .ac-pg-numeros > * {
+    grid-column: auto;
+    padding: 8px 10px;
+    gap: 3px;
+    border-right: 1px solid var(--linha-suave);
+    border-bottom: 1px solid var(--linha-suave);
+  }
+  .ac-pg-cab .ac-pg-numeros > .ac-pg-preco,
+  .ac-pg-cab .ac-pg-numeros > .ac-pg-f52,
+  .ac-pg-cab .ac-pg-numeros > .ac-pg-consenso { grid-column: 1 / -1; border-right: none; }
+  .ac-pg-cab .ac-pg-numeros > :nth-child(4) { border-right: none; }
+  .ac-pg-cab .ac-pg-numeros > :last-child { border-bottom: none; }
+  .ac-pg-cab .ac-pg-numeros > .ac-pg-consenso { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .ac-pg-numeros .kpi-rotulo { font-size: 10px; }
+  .ac-pg-valor { font-size: 13.5px; }
+  .ac-pg-preco-valor { font-size: 22px; }
+  .ac-pg-recados { padding: 6px 14px 8px; }
+  .ac-vg-kpi { padding: 13px 14px; }
+  .ac-vg-kpi .kpi-valor { font-size: 18px; }
+  .ac-vg-grafico { min-height: 260px; }
+
+  /* Linha de indicador em dois andares: rótulo e valor em cima, a comparação embaixo. */
+  .ac-ind-cab { display: none; }
+  .ac-ind-celulas {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'rot val' 'med pct';
+    row-gap: 4px;
+    padding: 10px 14px;
+  }
+  .ac-ind-rot { grid-area: rot; }
+  .ac-ind-val { grid-area: val; }
+  .ac-ind-med { grid-area: med; text-align: left; }
+  .ac-ind-med:not(:empty)::before { content: 'mediana '; font-family: var(--fonte); }
+  .ac-ind-pct { grid-area: pct; min-width: 110px; }
+  .ac-ind-hist { padding: 4px 14px 12px; }
+
+  .ac-ql-crit { grid-template-columns: minmax(0, 1fr) auto; }
+  .ac-ql-crit-est { grid-column: 1 / -1; text-align: left; margin-top: -4px; }
+  .ac-ql-fatores-grade { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* O campo de busca do "Nada encontrado" mora dentro de .vazio, cuja regra de svg
+   (40px, opacidade .35) ganharia da lupa do campo. */
+.vazio .busca > svg { width: 15px; height: 15px; opacity: 1; }
+.ac-pg-abas[hidden] { display: none; }

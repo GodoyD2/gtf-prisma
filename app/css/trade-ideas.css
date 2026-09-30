@@ -1,0 +1,754 @@
+/*
+ * Trade Ideas · documento 16:9 e a tela que o edita.
+ *
+ * Reaproveita a moldura .rel-pagina do relatorio.css, que já resolve o slide e
+ * a impressão, e a paleta de papel dele. Tudo daqui é escopo .ti-*.
+ *
+ * A diferença editorial em relação ao relatório mensal: o mensal presta contas
+ * de uma carteira inteira, este documento defende UMA operação. Por isso a
+ * hierarquia é mais dura, com o número da operação e os níveis em destaque, e
+ * a capa é escura: é peça de convicção, não de acompanhamento.
+ */
+
+/* -------------------------------------------------------------- capa */
+
+/*
+ * `box-sizing` aqui não é detalhe: a regra do relatorio.css é `.rel-pagina *`,
+ * que pega os filhos e não a própria página. Sem isto, o padding lateral de 84
+ * somava à largura fixa de 1280 e a página ia a 1448 px; o Chrome então
+ * encolhia a FOLHA INTEIRA em 88% para caber nas 13,333 polegadas do @page, e
+ * a capa saía com uma faixa branca de 84 px no pé. O sintoma aparece longe da
+ * causa, então fica registrado.
+ */
+.ti-capa {
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  background: #0d1024 !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 84px;
+}
+/*
+ * Sem arte fotográfica: a capa é construída em CSS.
+ *
+ * Trade idea nasce a qualquer momento e sobre qualquer papel, então depender de
+ * uma imagem por operação seria travar a publicação numa etapa manual. O
+ * gradiente com a malha diagonal dá identidade sem pedir arquivo nenhum.
+ */
+.ti-capa-fundo {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(90% 120% at 88% 10%, rgba(92, 107, 245, 0.42) 0%, rgba(92, 107, 245, 0) 60%),
+    radial-gradient(70% 90% at 4% 96%, rgba(78, 168, 245, 0.22) 0%, rgba(78, 168, 245, 0) 62%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 1px, rgba(255, 255, 255, 0) 1px 26px),
+    linear-gradient(155deg, #0d1024 0%, #171c46 58%, #232a6b 100%);
+}
+.ti-capa-txt { position: relative; z-index: 2; }
+.ti-capa .eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #8ea0ff;
+  font-weight: 600;
+}
+.ti-capa h1 {
+  font-family: var(--mono);
+  font-size: 74px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  margin: 20px 0 0;
+  color: #fff;
+}
+.ti-capa-pernas { display: flex; gap: 40px; margin-top: 34px; flex-wrap: wrap; }
+.ti-capa-perna { display: flex; align-items: baseline; gap: 11px; }
+.ti-capa-perna .tk { font-family: var(--mono); font-size: 19px; font-weight: 600; color: #fff; }
+.ti-capa-perna .nome { font-size: 14px; color: rgba(255, 255, 255, 0.62); }
+.ti-capa-perna .lado {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em;
+  padding: 3px 9px; border-radius: 4px;
+}
+.ti-capa-perna .lado.compra { background: rgba(53, 214, 164, 0.18); color: #35d6a4; }
+.ti-capa-perna .lado.venda { background: rgba(255, 107, 122, 0.18); color: #ff8b96; }
+
+.ti-capa-ficha {
+  position: absolute;
+  left: 84px;
+  bottom: 62px;
+  z-index: 2;
+  display: grid;
+  gap: 7px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.58);
+}
+.ti-capa-ficha b { color: rgba(255, 255, 255, 0.92); font-weight: 600; }
+
+/* ---------------------------------------------------- página comum */
+
+.ti-pagina .rel-corpo { padding-top: 26px; gap: 20px; }
+
+.ti-tag {
+  display: inline-block;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em;
+  padding: 3px 9px; border-radius: 4px;
+}
+.ti-tag.compra { background: rgba(14, 138, 95, 0.13); color: #0e8a5f; }
+.ti-tag.venda { background: rgba(200, 56, 90, 0.12); color: #c8385a; }
+
+/* --------------------------------------------- fichas de nível */
+
+.ti-fichas { display: grid; gap: 22px; flex: 1 1 auto; min-height: 0; align-content: center; }
+.ti-ficha {
+  border: 1px solid var(--risco);
+  border-radius: 12px;
+  padding: 18px 22px 16px;
+  background: var(--papel-2);
+}
+.ti-ficha .cab { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ti-ficha .cab .tk { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--marca); }
+
+.ti-niveis { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ti-niveis td { padding: 7px 0; border-bottom: 1px solid var(--risco); color: var(--tinta-2); }
+.ti-niveis tr:last-child td { border-bottom: none; }
+.ti-niveis .v {
+  text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-weight: 600; color: var(--tinta); padding-right: 14px;
+}
+.ti-niveis .d {
+  text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 12px; width: 74px;
+}
+.ti-niveis .d.alta { color: #0e8a5f; }
+.ti-niveis .d.baixa { color: #c8385a; }
+.ti-niveis tr.stop td { color: var(--tinta-2); }
+
+.ti-ficha .pe {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--risco-forte);
+  font-size: 12px; color: var(--tinta-3);
+}
+.ti-ficha .pe b {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 19px; font-weight: 600; color: var(--marca);
+}
+
+/* ------------------------------------------------------ racional */
+
+.ti-racional {
+  font-size: 14.5px; line-height: 1.72; color: var(--tinta-2);
+  column-count: 2; column-gap: 52px;
+  flex: 1 1 auto; min-height: 0;
+}
+.ti-racional p { margin: 0 0 14px; }
+/*
+ * O primeiro parágrafo é a tese em uma frase, e ganha corpo maior com um filete
+ * à esquerda. Num documento de recomendação o leitor decide nos primeiros dez
+ * segundos se lê o resto.
+ */
+.ti-racional p.abertura {
+  font-size: 17px; line-height: 1.55; color: var(--tinta);
+  border-left: 3px solid var(--marca); padding-left: 18px;
+  break-inside: avoid;
+}
+
+/* --------------------------------------------------- página do ativo */
+
+.ti-ativo { display: grid; grid-template-columns: 1fr 1.2fr; gap: 46px; flex: 1 1 auto; min-height: 0; align-items: center; }
+.ti-ativo-txt { font-size: 13px; line-height: 1.68; color: var(--tinta-2); overflow: hidden; }
+.ti-ativo-txt p { margin: 0 0 11px; }
+.ti-ativo-txt p.vazio { color: var(--tinta-3); font-style: italic; }
+.ti-ativo-graf { display: flex; flex-direction: column; min-height: 0; }
+
+.ti-rotulo {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--marca); margin: 0 0 10px;
+}
+.ti-fonte { font-size: 9.5px; color: var(--tinta-3); margin-top: 8px; }
+
+.ti-mini {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 20px;
+  margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--risco);
+}
+.ti-mini span {
+  display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.09em;
+  color: var(--tinta-3); font-weight: 600;
+}
+.ti-mini b {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 17px; font-weight: 600; color: var(--tinta); margin-top: 3px; display: block;
+}
+
+/* ------------------------------------------------- acompanhamento */
+
+.ti-acomps { display: grid; gap: 20px; flex: 0 0 auto; margin-top: auto; }
+.ti-acomp {
+  border: 1px solid var(--risco);
+  border-left: 4px solid var(--risco-forte);
+  border-radius: 12px;
+  padding: 18px 22px;
+  background: var(--papel-2);
+}
+.ti-acomp.alvo1, .ti-acomp.alvo2 { border-left-color: #0e8a5f; }
+.ti-acomp.stop { border-left-color: #c8385a; }
+.ti-acomp.aberta { border-left-color: var(--marca); }
+.ti-acomp .cab { display: flex; align-items: center; gap: 11px; }
+.ti-acomp .cab .tk { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--marca); }
+.ti-acomp .estado { font-size: 16px; font-weight: 600; color: var(--tinta); margin: 10px 0 4px; }
+.ti-acomp .detalhe { font-size: 12.5px; color: var(--tinta-2); line-height: 1.55; }
+.ti-acomp .detalhe b { color: var(--tinta); font-weight: 600; }
+.ti-acomp .detalhe b.alta { color: #0e8a5f; }
+.ti-acomp .detalhe b.baixa { color: #c8385a; }
+
+.ti-resultado {
+  margin-bottom: auto;
+  border: 1px solid var(--risco);
+  border-radius: 12px;
+  padding: 18px 24px;
+  text-align: center;
+  flex: 0 0 auto;
+}
+.ti-resultado .rot {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--tinta-3); font-weight: 600;
+}
+.ti-resultado .val {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 40px; font-weight: 600; letter-spacing: -0.03em; margin: 6px 0 4px; line-height: 1;
+}
+.ti-resultado .obs { font-size: 11px; color: var(--tinta-3); }
+
+/* ---------------------------------------------------- disclaimer */
+
+/*
+ * Corpo 8,5 em três colunas: o texto da CVM é longo e precisa sair inteiro, sem
+ * segunda página. Menor que isso deixa de ser legível em papel.
+ */
+.ti-disclaimer {
+  font-size: 8.5px;
+  line-height: 1.62;
+  color: var(--tinta-3);
+  text-align: justify;
+  column-count: 3;
+  column-gap: 30px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ================================================================= */
+/* A tela de edição, no tema escuro do app                            */
+/* ================================================================= */
+
+/*
+ * A lista virou tabela.
+ *
+ * Com vinte operações, cartão de 60 px vira meio metro de rolagem e nenhuma
+ * comparação: os números de uma linha não se alinham com os da seguinte. A
+ * tabela responde de relance quanto cada operação arriscava e onde parou, que
+ * é para isso que a tela existe.
+ */
+.ti-tabela tbody tr { cursor: pointer; }
+.ti-tabela tbody tr:hover { background: var(--superficie-2); }
+.ti-tabela td { padding: 9px 12px; vertical-align: middle; }
+.ti-tabela .n {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.ti-tabela .n.alta { color: var(--alta); }
+.ti-tabela .n.baixa { color: var(--baixa); }
+
+/* Ativo: uma linha por ponta, com a letra do lado à esquerda. */
+.ti-ativos { min-width: 116px; }
+/* O `.tabela` do app alinha todo th à direita menos o primeiro; sem isto o
+   cabeçalho "Ativo" ficava na outra ponta da coluna que ele nomeia. */
+.ti-tabela th.esq, .ti-tabela td.esq, .ti-tabela td.ti-ativos { text-align: left; }
+.ti-perna-linha {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--txt);
+}
+.ti-perna-linha + .ti-perna-linha { margin-top: 3px; }
+.ti-lado {
+  display: inline-grid; place-items: center;
+  width: 15px; height: 15px; border-radius: 4px;
+  font-style: normal; font-size: 9px; font-weight: 700;
+}
+.ti-lado.c { background: var(--alta-fraca); color: var(--alta); }
+.ti-lado.v { background: var(--baixa-fraca); color: var(--baixa); }
+
+/* Botões de desfecho na linha da tabela. */
+.ti-acoes { display: flex; gap: 5px; flex-wrap: wrap; }
+.ti-acoes .btn {
+  padding: 3px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.ti-b-stop { color: var(--baixa); border-color: rgba(255, 107, 122, 0.3); }
+.ti-b-stop:hover { background: var(--baixa-fraca); }
+.ti-b-alvo { color: var(--alta); border-color: rgba(53, 214, 164, 0.28); }
+.ti-b-alvo:hover { background: var(--alta-fraca); }
+.ti-b-auto { color: var(--txt-3); }
+
+/* Carimbo no documento quando o desfecho não veio da série. */
+.ti-marca-mao {
+  display: inline-block; margin-left: 10px; vertical-align: middle;
+  font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--tinta-3); background: var(--marca-fraca);
+  padding: 2px 7px; border-radius: 4px;
+}
+
+.ti-desfecho {
+  display: inline-block; white-space: nowrap;
+  font-size: 11px; font-weight: 600;
+  padding: 3px 9px; border-radius: 5px;
+  background: var(--linha-suave); color: var(--txt-2);
+}
+.ti-desfecho.alvo1 { background: rgba(78, 168, 245, 0.14); color: var(--acento); }
+.ti-desfecho.alvo2 { background: var(--alta-fraca); color: var(--alta); }
+.ti-desfecho.stop { background: var(--baixa-fraca); color: var(--baixa); }
+.ti-desfecho.manual { background: var(--ouro-fraco); color: var(--ouro); }
+
+/* Curva e rosca dividem a linha; a rosca é mais estreita porque é contagem. */
+.ti-graficos { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+@media (max-width: 1100px) { .ti-graficos { grid-template-columns: 1fr; } }
+
+.ti-editor { display: grid; gap: 20px; }
+.ti-pernas-form { display: grid; gap: 16px; }
+.ti-perna-form {
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: var(--superficie);
+  display: grid;
+  gap: 12px;
+}
+.ti-perna-form .cabeca { display: flex; align-items: center; gap: 12px; }
+.ti-perna-form .grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.ti-perna-form textarea { min-height: 88px; resize: vertical; }
+.ti-editor textarea { min-height: 150px; resize: vertical; }
+
+/* Pré-visualização do documento dentro da tela escura. */
+.ti-previa { margin-top: 24px; }
+.ti-aviso-doc { padding: 10px 16px; font-size: 12.5px; color: var(--baixa); border-bottom: 1px solid var(--linha); }
+
+/* ---------------------------------------------- placar do histórico */
+
+.ti-placar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--linha);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+.ti-placar > div { background: var(--superficie); padding: 16px 20px; }
+.ti-placar span {
+  display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.09em;
+  color: var(--txt-3); font-weight: 600;
+}
+.ti-placar b {
+  display: block; font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 28px; font-weight: 600; letter-spacing: -0.02em; color: var(--txt); margin-top: 6px; line-height: 1;
+}
+.ti-placar b.alta { color: var(--alta); }
+.ti-placar b.baixa { color: var(--baixa); }
+.ti-placar i { display: block; font-style: normal; font-size: 11px; color: var(--txt-3); margin-top: 5px; }
+
+/* ============================================================================
+ * Resultados para o cliente.
+ *
+ * Bloco novo e só acrescentado: nenhuma regra acima foi tocada, porque o
+ * documento de cada trade idea já circula e não muda com isto. Prefixo `tp-`
+ * para não colidir com nada do `ti-`.
+ * ========================================================================= */
+
+/* ------------------------------------------------------------- na tela */
+
+.tp-apresentacao { display: grid; gap: 18px; }
+.tp-cabeca { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+.tp-eyebrow {
+  font-family: var(--display); font-size: 11px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--txt-3);
+}
+.tp-cabeca h2 {
+  margin: 4px 0 2px; font-family: var(--display); font-size: 30px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.02em; color: var(--txt);
+}
+.tp-cabeca p { margin: 0; color: var(--txt-2); font-size: 13px; }
+.tp-botoes { display: flex; gap: 8px; }
+
+.tp-kpis {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+  background: var(--linha); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden;
+}
+.tp-kpis > div { background: var(--superficie); padding: 20px 22px; }
+.tp-kpis span {
+  display: block; font-family: var(--display); font-size: 11px; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--txt-3);
+}
+.tp-kpis b {
+  display: block; font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 34px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; line-height: 1; color: var(--txt);
+}
+.tp-kpis b.alta { color: var(--alta); }
+.tp-kpis b.baixa { color: var(--baixa); }
+.tp-kpis i { display: block; font-style: normal; font-size: 12px; color: var(--txt-3); margin-top: 6px; }
+
+.tp-leitura { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--txt-2); max-width: 920px; }
+
+.tp-ranking { display: grid; }
+.tp-linha {
+  display: grid; align-items: center; gap: 14px; padding: 12px 20px;
+  grid-template-columns: 30px minmax(190px, 1.4fr) minmax(130px, 1fr) minmax(160px, 1.6fr) 72px;
+  border-top: 1px solid var(--linha-suave);
+}
+.tp-linha:first-child { border-top: 0; }
+.tp-pos { font-family: var(--mono); font-size: 12px; color: var(--txt-3); }
+.tp-op b { display: block; font-size: 14px; font-weight: 600; color: var(--txt); }
+.tp-op i { display: block; font-style: normal; font-size: 11.5px; color: var(--txt-3); margin-top: 2px; }
+.tp-desfecho { font-size: 12px; color: var(--txt-2); }
+
+/* Barra que diverge do centro: ganho cresce para a direita, perda para a esquerda. */
+.tp-barra { position: relative; height: 10px; }
+.tp-eixo { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--linha-forte); }
+.tp-valor { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.tp-valor.pos { left: 50%; background: var(--alta); }
+.tp-valor.neg { right: 50%; background: var(--baixa); }
+.tp-num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
+.tp-num.pos { color: var(--alta); }
+.tp-num.neg { color: var(--baixa); }
+
+.tp-nota { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--txt-3); }
+
+@media (max-width: 900px) {
+  .tp-kpis { grid-template-columns: repeat(2, 1fr); }
+  .tp-linha { grid-template-columns: 24px 1fr 64px; }
+  .tp-desfecho, .tp-barra { display: none; }
+}
+
+/* Acertos e lucro acumulado: os dois gráficos do painel, na visão do cliente. */
+.tp-graficos { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2.2fr); gap: 18px; }
+.tp-rosca { display: grid; gap: 14px; align-content: start; }
+.tp-rosca .legenda { flex-direction: column; align-items: stretch; }
+.tp-acumulado { display: grid; gap: 6px; }
+.tp-acumulado > b {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; color: var(--txt);
+}
+.tp-acumulado > b.alta { color: var(--alta); }
+.tp-acumulado > b.baixa { color: var(--baixa); }
+
+@media (max-width: 900px) {
+  .tp-graficos { grid-template-columns: 1fr; }
+}
+
+/* ------------------------------------------------------- no documento */
+
+.rel .tp-doc-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 34px; }
+.rel .tp-doc-kpi { border-top: 3px solid var(--marca); padding-top: 16px; }
+.rel .tp-doc-kpi span { display: block; font-size: 13px; font-weight: 600; color: var(--tinta-2); }
+.rel .tp-doc-kpi b {
+  display: block; font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 46px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin-top: 12px; color: var(--marca);
+}
+.rel .tp-doc-kpi b.alta { color: var(--alta); }
+.rel .tp-doc-kpi b.baixa { color: var(--baixa); }
+.rel .tp-doc-kpi i { display: block; font-style: normal; font-size: 13px; color: var(--tinta-3); margin-top: 8px; }
+.rel .tp-doc-leitura { margin: 40px 0 0; font-size: 19px; line-height: 1.6; color: var(--tinta); max-width: 1000px; }
+.rel .tp-doc-nota { margin: 10px 0 0; font-size: 11px; line-height: 1.45; color: var(--tinta-3); }
+
+.rel .tp-doc-linhas { display: grid; }
+.rel .tp-doc-linha {
+  /* Oito linhas mais a nota têm de caber em 720 px: com 12 px de respiro a
+     nota caía embaixo do rodapé e era cortada na borda da folha. */
+  display: grid; align-items: center; gap: 18px; padding: 8px 0;
+  grid-template-columns: 30px 1.5fr 1fr 1.6fr 84px;
+  border-bottom: 1px solid var(--risco);
+}
+.rel .tp-doc-pos { font-family: var(--mono); font-size: 13px; color: var(--tinta-3); }
+.rel .tp-doc-op b { display: block; font-size: 15px; font-weight: 600; color: var(--tinta); }
+.rel .tp-doc-op i { display: block; font-style: normal; font-size: 11.5px; color: var(--tinta-3); margin-top: 2px; }
+.rel .tp-doc-desfecho { font-size: 13px; color: var(--tinta-2); }
+.rel .tp-doc-barra { position: relative; height: 12px; }
+.rel .tp-doc-eixo { position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: var(--risco-forte); }
+.rel .tp-doc-valor { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.rel .tp-doc-valor.pos { left: 50%; background: var(--alta); }
+.rel .tp-doc-valor.neg { right: 50%; background: var(--baixa); }
+.rel .tp-doc-num { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 700; text-align: right; }
+.rel .tp-doc-num.pos { color: var(--alta); }
+.rel .tp-doc-num.neg { color: var(--baixa); }
+
+/* Página de acertos e lucro acumulado. */
+.rel .tp-doc-graficos {
+  display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 56px; align-items: start; margin-top: 22px;
+}
+.rel .tp-doc-rosca { display: grid; justify-items: center; gap: 22px; }
+.rel .tp-doc-rosca svg { display: block; width: 230px; height: 230px; }
+.rel .tp-doc-legenda { display: grid; gap: 12px; width: 100%; }
+.rel .tp-doc-legenda > div {
+  display: grid; grid-template-columns: 12px 1fr auto; column-gap: 10px; align-items: baseline;
+  font-size: 14px; color: var(--tinta-2);
+}
+/* Não é `.marca`: essa classe é o bloco do logotipo no app.css, sem escopo, e
+   dentro do app ela vazava para o documento e esticava o quadradinho da legenda
+   por cima do texto. */
+.rel .tp-doc-legenda .tp-doc-cor { width: 12px; height: 12px; border-radius: 3px; align-self: center; }
+.rel .tp-doc-legenda .tp-doc-cor.alta { background: var(--alta); }
+.rel .tp-doc-legenda .tp-doc-cor.baixa { background: var(--baixa); }
+.rel .tp-doc-legenda b { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 700; color: var(--tinta); }
+.rel .tp-doc-legenda i { grid-column: 2 / -1; font-style: normal; font-size: 12px; color: var(--tinta-3); }
+.rel .tp-doc-acum > span { display: block; font-size: 13px; font-weight: 600; color: var(--tinta-2); }
+.rel .tp-doc-acum > b {
+  display: block; font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 46px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin-top: 10px; color: var(--marca);
+}
+.rel .tp-doc-acum > b.alta { color: var(--alta); }
+.rel .tp-doc-acum > b.baixa { color: var(--baixa); }
+.rel .tp-doc-acum svg { display: block; width: 100%; height: auto; margin-top: 16px; }
+
+/* ============================================================================
+ * Documento da operação na identidade Prisma (prefixo `td-`).
+ *
+ * Mesmo conteúdo do deck da casa, com a roupa da plataforma: Quantico em caixa
+ * alta, ciano de acento, canto chanfrado, número em mono. A capa é escura, com
+ * a peça do prisma da entrada pública; as páginas de leitura são claras, porque
+ * racional, histórico e disclaimer são texto corrido e o PDF também é impresso.
+ *
+ * As cores são locais ao documento e não os tokens do tema: o PDF tem de sair
+ * igual com o painel no escuro ou no claro.
+ * ========================================================================= */
+
+.rel .td-pagina {
+  --td-fundo: #f5f6fa;
+  --td-cartao: #ffffff;
+  --td-tinta: #131736;
+  --td-tinta-2: #4b5379;
+  --td-tinta-3: #8a92b3;
+  --td-linha: rgba(32, 36, 86, 0.12);
+  --td-noite: #05070f;
+  --td-ciano: #15bcdf;
+  --td-ciano-escuro: #0a7f9c;
+  --td-alta: #0f9d6b;
+  --td-baixa: #d64550;
+  --td-chanfro: 14px;
+  /* A regra `.rel-pagina *` do relatorio.css não pega a própria página: sem
+     isto o padding somaria à largura de 1280 e o Chrome encolheria a folha. */
+  box-sizing: border-box;
+  padding: 44px 72px 0;
+  background: var(--td-fundo);
+  color: var(--td-tinta);
+  font-family: var(--fonte);
+}
+
+.rel .td-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Um só polígono para todo chanfro: canto cortado em cima à direita e embaixo à esquerda. */
+.rel .td-cartao,
+.rel .td-tabela,
+.rel .td-selo,
+.rel .td-lado,
+.rel .td-tipo,
+.rel .td-num {
+  clip-path: polygon(0 0, calc(100% - var(--td-c, var(--td-chanfro))) 0, 100% var(--td-c, var(--td-chanfro)),
+    100% 100%, var(--td-c, var(--td-chanfro)) 100%, 0 calc(100% - var(--td-c, var(--td-chanfro))));
+}
+.rel .td-lado, .rel .td-tipo, .rel .td-num { --td-c: 8px; }
+.rel .td-selo { --td-c: 12px; }
+
+/* ------------------------------------------------------ moldura interna */
+
+.rel .td-cabeca { flex: 0 0 auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.rel .td-eyebrow {
+  display: block; font-family: var(--display); font-size: 12.5px; font-weight: 700;
+  letter-spacing: 0.2em; text-transform: uppercase; color: var(--td-ciano-escuro);
+}
+.rel .td-titulo {
+  margin: 8px 0 0; font-family: var(--display); font-size: 34px; font-weight: 700; line-height: 1.05;
+  letter-spacing: 0.01em; text-transform: uppercase; color: var(--td-tinta);
+}
+.rel .td-titulo-ticker { color: var(--td-ciano-escuro); margin-right: 6px; }
+.rel .td-cabeca-lateral { padding-bottom: 4px; }
+.rel .td-regua { flex: 0 0 auto; position: relative; height: 1px; margin-top: 18px; background: var(--td-linha); }
+.rel .td-regua::before { content: ''; position: absolute; left: 0; top: -1px; width: 72px; height: 3px; background: var(--td-ciano); }
+.rel .td-corpo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 26px 0 22px; }
+
+.rel .td-rodape {
+  flex: 0 0 auto; height: 60px; display: flex; align-items: center; gap: 14px;
+  border-top: 1px solid var(--td-linha);
+}
+.rel .td-marca { display: flex; align-items: center; gap: 8px; }
+.rel .td-logo-icone { width: 22px; height: 22px; flex: 0 0 auto; }
+.rel .td-marca b { font-family: var(--display); font-size: 17px; font-weight: 400; letter-spacing: -0.3px; color: var(--td-tinta); }
+.rel .td-rodape-txt {
+  padding-left: 14px; border-left: 1px solid var(--td-linha);
+  font-family: var(--display); font-size: 11.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--td-tinta-3);
+}
+.rel .td-num {
+  margin-left: auto; padding: 5px 12px; background: var(--td-tinta); color: #fff;
+  font-family: var(--display); font-size: 15px; font-weight: 700; letter-spacing: 0.06em;
+}
+
+.rel .td-lado,
+.rel .td-tipo {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 14px;
+  font-family: var(--display); font-size: 12.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.rel .td-lado.compra { background: rgba(15, 157, 107, 0.13); color: var(--td-alta); }
+.rel .td-lado.venda { background: rgba(214, 69, 80, 0.12); color: var(--td-baixa); }
+.rel .td-tipo { background: var(--td-tinta); color: #fff; }
+
+.rel .td-secao {
+  display: flex; align-items: center; gap: 12px; margin: 26px 0 14px;
+  font-family: var(--display); font-size: 15px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--td-tinta);
+}
+.rel .td-secao::before {
+  content: ''; flex: 0 0 auto; width: 10px; height: 10px; background: var(--td-ciano);
+  clip-path: polygon(0 0, 60% 0, 100% 40%, 100% 100%, 40% 100%, 0 60%);
+}
+.rel .td-cartao { background: var(--td-cartao); }
+
+/* ------------------------------------------------------------------ capa */
+
+.rel .td-pagina.td-capa {
+  padding: 0;
+  background: var(--td-noite);
+  color: #eef1fb;
+}
+/*
+ * A capa é uma imagem pronta, com o véu e o brilho já compostos nela.
+ *
+ * A primeira versão fundia a arte no fundo com mask-image e filter no CSS. Na
+ * tela ficava certo; no PDF o Chrome rasterizou a máscara em blocos e a emenda
+ * apareceu como um retângulo claro em cima da esfera. Imagem composta não
+ * depende de como cada navegador imprime composição.
+ */
+.rel .td-capa-arte { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.rel .td-capa-topo { position: absolute; z-index: 2; left: 72px; top: 56px; }
+.rel .td-capa .td-marca { gap: 12px; }
+.rel .td-capa .td-logo-icone { width: 34px; height: 34px; }
+.rel .td-capa .td-marca b { font-size: 27px; color: #eef1fb; }
+.rel .td-capa-miolo { position: absolute; z-index: 2; left: 72px; top: 206px; }
+.rel .td-selo {
+  display: inline-flex; align-items: center; height: 40px; padding: 0 22px;
+  background: var(--td-ciano); color: var(--td-noite);
+  font-family: var(--display); font-size: 15px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+}
+.rel .td-capa-titulo {
+  margin: 24px 0 0; font-family: var(--display); font-size: 120px; font-weight: 700; line-height: 0.95;
+  letter-spacing: 0.01em; text-transform: uppercase; color: #eef1fb;
+}
+.rel .td-capa-titulo span { display: block; color: var(--td-ciano); }
+.rel .td-capa-ficha {
+  position: absolute; z-index: 2; left: 72px; bottom: 58px; margin: 0;
+  display: grid; grid-template-columns: 150px 170px 320px; column-gap: 28px;
+}
+.rel .td-capa-ficha > div { position: relative; padding-top: 14px; border-top: 1px solid rgba(238, 241, 251, 0.18); }
+.rel .td-capa-ficha > div:first-child::before {
+  content: ''; position: absolute; left: 0; top: -2px; width: 48px; height: 3px; background: var(--td-ciano);
+}
+.rel .td-capa-ficha dt {
+  font-family: var(--display); font-size: 11.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #9aa3bd;
+}
+.rel .td-capa-ficha dd { margin: 8px 0 0; font-size: 18px; line-height: 1.35; color: #eef1fb; }
+
+/* -------------------------------------------------------------- operação */
+
+.rel .td-tabela { flex: 0 0 auto; width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--td-cartao); }
+.rel .td-tabela th {
+  height: 44px; padding: 0 28px; text-align: left; background: var(--td-tinta); color: #fff;
+  font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+}
+.rel .td-tabela td { height: 54px; padding: 0 28px; border-top: 1px solid var(--td-linha); font-size: 18px; color: var(--td-tinta); }
+.rel .td-tabela tbody tr:first-child td { border-top: 0; }
+.rel .td-tabela .td-ticker { font-size: 20px; font-weight: 700; }
+.rel .td-duas .td-tabela td { height: 50px; }
+
+.rel .td-recos { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 20px; align-content: start; }
+.rel .td-duas .td-recos { grid-template-columns: 1fr 1fr; }
+.rel .td-reco { position: relative; display: flex; flex-direction: column; gap: 18px; padding: 20px 28px 24px 32px; }
+.rel .td-duas .td-reco { gap: 12px; padding: 16px 24px 16px 28px; }
+.rel .td-reco::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--td-alta); }
+.rel .td-reco.venda::before { background: var(--td-baixa); }
+.rel .td-reco-cabeca {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--td-linha);
+}
+.rel .td-duas .td-reco-cabeca { min-height: 66px; padding-bottom: 10px; }
+.rel .td-reco-cabeca b { font-size: 26px; font-weight: 700; color: var(--td-tinta); margin-right: 12px; }
+.rel .td-reco-cabeca div > span { font-size: 16px; color: var(--td-tinta-2); }
+.rel .td-niveis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 24px; }
+.rel .td-duas .td-niveis { grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.rel .td-nivel span {
+  display: block; font-family: var(--display); font-size: 11.5px; font-weight: 700;
+  letter-spacing: 0.13em; text-transform: uppercase; color: var(--td-tinta-3);
+}
+.rel .td-nivel b { display: block; margin-top: 6px; font-size: 28px; font-weight: 600; color: var(--td-tinta); }
+.rel .td-duas .td-nivel b { font-size: 25px; }
+/* Classe com prefixo, e não o nome do campo: `.entrada` é o estilo de input do
+   app.css, sem escopo, e pintava o rótulo do preço de entrada como campo de
+   formulário, com fundo escuro. */
+.rel .td-nivel-alvo1 b,
+.rel .td-nivel-alvo2 b { color: var(--td-alta); }
+.rel .td-nivel-stop b { color: var(--td-baixa); }
+.rel .td-nivel-pct {
+  display: block; margin-top: 8px; font-family: var(--fonte); font-size: 13px;
+  font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none;
+  color: var(--td-tinta-2);
+}
+.rel .td-nivel-alvo1 .td-nivel-pct,
+.rel .td-nivel-alvo2 .td-nivel-pct { color: var(--td-alta); }
+.rel .td-nivel-stop .td-nivel-pct { color: var(--td-baixa); }
+.rel .td-duas .td-nivel-pct { margin-top: 5px; }
+
+/* Com uma ponta só o cartão ocupa a largura inteira, e os números crescem para a
+   página não ficar com meia altura vazia. */
+.rel .td-pagina:not(.td-duas) .td-tabela td { height: 60px; }
+.rel .td-pagina:not(.td-duas) .td-reco { gap: 26px; padding: 30px 40px 36px 44px; }
+.rel .td-pagina:not(.td-duas) .td-reco-cabeca { padding-bottom: 18px; }
+.rel .td-pagina:not(.td-duas) .td-reco-cabeca b { font-size: 34px; }
+.rel .td-pagina:not(.td-duas) .td-reco-cabeca div > span { font-size: 18px; }
+.rel .td-pagina:not(.td-duas) .td-nivel span { font-size: 12.5px; }
+.rel .td-pagina:not(.td-duas) .td-nivel b { margin-top: 12px; font-size: 42px; }
+.rel .td-pagina:not(.td-duas) .td-nivel-pct { margin-top: 9px; font-size: 15px; }
+
+/* -------------------------------------------------------------- racional */
+
+.rel .td-racional { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.rel .td-racional [data-corpo] {
+  max-width: 1060px; padding-left: 30px; border-left: 3px solid var(--td-ciano);
+  line-height: 1.6; color: var(--td-tinta-2);
+}
+.rel .td-racional p { margin: 0; }
+.rel .td-racional p + p { margin-top: 0.9em; }
+.rel .td-racional p:first-child { color: var(--td-tinta); font-weight: 500; }
+
+/* ---------------------------------------------------------------- resumo */
+
+.rel .td-resumo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 640px minmax(0, 1fr); gap: 44px; }
+.rel .td-grafico { margin: 0; min-height: 0; display: flex; flex-direction: column; padding: 18px 20px 14px 24px; }
+.rel .td-grafico figcaption {
+  font-family: var(--display); font-size: 11.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--td-tinta-3);
+}
+.rel .td-grafico-svg { flex: 1 1 auto; min-height: 0; margin-top: 8px; }
+.rel .td-grafico-svg svg { display: block; width: 100%; height: 100%; }
+.rel .td-fonte { margin: 8px 0 0; font-size: 11.5px; color: var(--td-tinta-3); }
+.rel .td-sem-grafico {
+  height: 100%; display: flex; align-items: center; justify-content: center; padding: 30px;
+  text-align: center; font-size: 15px; color: var(--td-tinta-3);
+}
+.rel .td-historico { min-height: 0; overflow: hidden; color: var(--td-tinta-2); }
+.rel .td-historico .td-secao { margin-top: 2px; }
+.rel .td-historico p { margin: 0; line-height: 1.6; }
+.rel .td-historico p + p { margin-top: 0.9em; }
+.rel .td-historico .td-vazio { color: var(--td-tinta-3); }
+
+/* ------------------------------------------------------------ disclaimer */
+
+.rel .td-disclaimer { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.rel .td-disclaimer [data-corpo] { line-height: 1.55; color: var(--td-tinta-2); text-align: justify; }
+.rel .td-disclaimer p { margin: 0 0 0.55em; }
+.rel .td-disclaimer b { font-weight: 600; color: var(--td-tinta); }

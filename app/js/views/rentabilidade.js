@@ -1,8 +1,8 @@
 // Rentabilidade: a carteira contra os benchmarks.
 
 import { graficoTempo, dispersao, tabelaMensal, barras } from '../charts.js';
-import { desvio, retornosMensais, retornosDaSerie, indicadores } from '../metrics.js';
-import { retornoPorAtivo } from '../engine.js';
+import { desvio, retornosDaSerie, indicadores, retornosPorRebalanceamento, retornosDaSeriePorJanela } from '../metrics.js';
+import { retornoPorAtivo, ajustarSeriesPorEvento, contribuicaoPorAtivo } from '../engine.js';
 import { pct, numero, dataCurta, data as fmtData, fracaoParaCampo } from '../fmt.js';
 import { esc, icone, estadoVazio, $, toast, delegar, abrirModal, fecharModal } from '../ui.js';
 import { listarBenchmarks, GRUPOS, rotuloBenchmark } from '../benchmarks.js';
@@ -12,22 +12,107 @@ import { recortar, recortarSerie, faixaPeriodo, invalidarContexto, recarregar } 
 const PALETA_ATIVOS = ['#5c6bf5', '#4ea8f5', '#35d6a4', '#e3b341', '#f2724b', '#c86bf5', '#e35d8f', '#48c5c5'];
 
 // Retorno mensal de uma série de níveis, pra coluna do benchmark no heatmap.
-function mensalDaSerie(serie) {
-  const retornos = retornosDaSerie(serie);
-  const meses = new Map();
-  for (const [dt, r] of retornos) {
-    const mes = dt.slice(0, 7);
-    meses.set(mes, (meses.get(mes) ?? 1) * (1 + r));
-  }
-  return [...meses.entries()].sort().map(([mes, fator]) => ({ mes, retorno: fator - 1 }));
-}
-
 function celulaIndicador(rotulo, valor, { ajuda = '', classe = '', nota = '' } = {}) {
   return `<div class="kpi">
     <span class="kpi-rotulo ${ajuda ? 'indicador-ajuda' : ''}" ${ajuda ? `title="${esc(ajuda)}"` : ''}>${esc(rotulo)}</span>
     <span class="kpi-valor ${classe}">${valor}</span>
     ${nota ? `<span class="kpi-nota">${esc(nota)}</span>` : ''}
   </div>`;
+}
+
+const MESES_LONGOS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+/**
+ * De onde veio o retorno de um mês.
+ *
+ * O heatmap responde "quanto"; isto responde "por causa de quem". A soma das
+ * contribuições fecha com o número da célula, e quando não fecha a diferença
+ * aparece declarada em vez de ser distribuída no meio das linhas: resíduo
+ * escondido é o jeito mais rápido de uma tela de auditoria virar decoração.
+ */
+function abrirMes({ mes, ctx, pontos, mensais, mensaisBench, rotuloBench }) {
+  const janela = mensais.find((m) => m.mes === mes);
+  if (!janela) return;
+  const { de, ate } = janela;
+  const dias = pontos.filter((p) => p.dt > de && p.dt <= ate);
+  if (!dias.length) return;
+
+  const doMes = janela.retorno ?? 0;
+  const doBench = mensaisBench?.find((m) => m.mes === mes)?.retorno;
+  const { itens, total } = contribuicaoPorAtivo(ctx.transacoes || [], ctx.series || {}, { de, ate });
+
+  const maior = Math.max(...itens.map((x) => Math.abs(x.contribuicao)), 1e-6);
+  const positivos = itens.filter((x) => x.contribuicao > 0);
+  const negativos = itens.filter((x) => x.contribuicao < 0);
+  const soma = (lista) => lista.reduce((a, x) => a + x.contribuicao, 0);
+
+  const linha = (x) => {
+    const largura = (Math.abs(x.contribuicao) / maior) * 50;
+    const positivo = x.contribuicao >= 0;
+    return `<div class="abre-linha">
+      <span class="tk">${esc(x.ticker)}</span>
+      <span class="abre-barra">
+        <span class="eixo" style="left:50%"></span>
+        <i class="${positivo ? 'mais' : 'menos'}" style="${positivo ? `left:50%;width:${largura.toFixed(2)}%` : `right:50%;width:${largura.toFixed(2)}%`}"></i>
+      </span>
+      <span class="num peso">${pct(x.retorno, 1)}</span>
+      <span class="num pp ${positivo ? 'alta' : 'baixa'}">${(x.contribuicao >= 0 ? '+' : '') + numero(x.contribuicao * 100, 2)}</span>
+    </div>`;
+  };
+
+  // Quem mandou no mês, em uma frase.
+  const puxou = negativos.slice(-3).reverse();
+  const segurou = positivos.slice(0, 3);
+  const nomes = (lista) => lista.map((x) => `<b>${esc(x.ticker)}</b>`).join(', ');
+  /*
+   * "3,33 dos 3,15 pontos" era a frase antiga, e ela se lê errado: as três
+   * piores somam mais que o resultado porque as altas compensam parte. O texto
+   * agora dá os dois lados como parcelas, sem fingir que uma é fração da outra.
+   */
+  const frase = doMes < 0
+    ? `${puxou.length ? `${nomes(puxou)} tiraram <b>${numero(Math.abs(soma(puxou)) * 100, 2)} pontos</b> do mês.` : ''}
+       ${segurou.length ? ` Do outro lado, ${nomes(segurou)} devolveram <b>${numero(soma(segurou) * 100, 2)}</b>.` : ''}
+       ${` O saldo é <b>${numero(total * 100, 2)}pp</b>.`}`
+    : `${segurou.length ? `${nomes(segurou)} somaram <b>${numero(soma(segurou) * 100, 2)} pontos</b> ao mês.` : ''}
+       ${puxou.length ? ` Do outro lado, ${nomes(puxou)} tiraram <b>${numero(Math.abs(soma(puxou)) * 100, 2)}</b>.` : ''}
+       ${` O saldo é <b>+${numero(total * 100, 2)}pp</b>.`}`;
+
+  const residuo = doMes - total;
+
+  abrirModal({
+    largo: true,
+    titulo: `${MESES_LONGOS[Number(mes.slice(5)) - 1]} de ${mes.slice(0, 4)}`,
+    corpo: `<div class="abre-mes">
+      <div class="abre-cabeca">
+        <div class="abre-numero ${doMes >= 0 ? 'alta' : 'baixa'}">${pct(doMes, 2)}</div>
+        <div class="abre-contexto">
+          <span>${dias.length} pregões, do fechamento de ${fmtData(de)} ao de ${fmtData(ate)}${janela.parcial ? ' · mês em curso' : ''}</span>
+          ${Number.isFinite(doBench) ? `<span>${esc(rotuloBench || 'benchmark')} no mesmo período: <b>${pct(doBench, 2)}</b>, diferença de <b>${numero((doMes - doBench) * 100, 2)}pp</b></span>` : ''}
+          <span>${itens.length} papéis passaram pela carteira</span>
+        </div>
+      </div>
+
+      <p class="abre-frase">${frase}</p>
+
+      <div>
+        <div class="abre-cabecalho-lista">
+          <span>Ativo</span><span></span><span>Retorno</span><span>Contribuição</span>
+        </div>
+        <div class="abre-lista">${itens.map(linha).join('')}</div>
+        <div class="abre-soma">
+          <span>Soma das contribuições</span>
+          <b class="${total >= 0 ? 'alta' : 'baixa'}">${numero(total * 100, 2)}pp</b>
+        </div>
+        ${Math.abs(residuo) > 0.0001 ? `<div class="abre-residuo">
+          Sobram ${numero(residuo * 100, 2)}pp não explicados. Acontece quando algum lançamento do mês
+          foi registrado a um preço diferente do fechamento do dia, e o valor fica declarado aqui em vez
+          de ser diluído nas linhas acima.</div>` : ''}
+      </div>
+    </div>`,
+    pe: '<button class="btn" data-fechar-abre>Fechar</button>',
+    aoMontar: (fundo) => fundo.querySelector('[data-fechar-abre]').addEventListener('click', fecharModal),
+  });
 }
 
 export default {
@@ -98,6 +183,14 @@ export default {
           cor: corDoBenchmark(bench.cor),
           valores: datas.map((dt) => (porData.has(dt) ? porData.get(dt) : null)),
           largura: 1.5,
+          /*
+           * Só o índice de referência da carteira aparece de saída.
+           *
+           * A carteira guarda quatro benchmarks e o gráfico virava um feixe de
+           * linhas em que a curva que interessa se perde. Os outros continuam
+           * ali, a um clique na legenda.
+           */
+          oculta: id !== escolhidos[0],
         };
       }),
     ];
@@ -107,10 +200,17 @@ export default {
       return { ...s, total: ultimos.length ? ultimos[ultimos.length - 1] : null };
     });
 
-    // Ativos para o gráfico de risco x retorno.
+    /*
+     * Ativos para o gráfico de risco x retorno.
+     *
+     * Série ajustada por evento societário: sem isso o dia do desdobramento
+     * entra como retorno diário gigante e contamina retorno e volatilidade. A
+     * Dell aparecia com -86% e 165% de volatilidade por causa do 25:1.
+     */
+    const seriesAjustadas = ajustarSeriesPorEvento(store.transacoes(estado.carteiraId), ctx.series || {});
     const pontosDispersao = [];
     for (const [i, posicao] of ctx.consolidado.abertas.entries()) {
-      const serie = ctx.series[posicao.ticker];
+      const serie = seriesAjustadas[posicao.ticker];
       if (!serie?.d?.length) continue;
       const dentro = { d: [], c: [] };
       for (let j = 0; j < serie.d.length; j++) {
@@ -142,12 +242,32 @@ export default {
       return pico > 0 ? (1 + p.acumulado) / pico - 1 : 0;
     });
 
-    const mensaisCarteira = retornosMensais(pontos);
+    /*
+     * O mês da tabela é a janela entre dois rebalanceamentos, não o calendário.
+     *
+     * A carteira é remontada no fechamento do primeiro pregão e é essa
+     * composição que vive o mês. De 1º a 31 os primeiros pregões ainda são da
+     * carteira anterior, e o número mistura dois portfólios: em agosto de 2026
+     * a diferença foi de 2,9 pontos nos BDR.
+     */
+    const cortes = [...new Set((ctx.transacoes || [])
+      .filter((t) => t.tipo === 'compra' || t.tipo === 'venda')
+      .map((t) => t.dt))].sort();
+    const mensaisCarteira = retornosPorRebalanceamento(pontos, cortes);
     const benchPrincipal = escolhidos[0] ? ctx.benchmarks[escolhidos[0]] : null;
-    const mensaisBench = benchPrincipal ? mensalDaSerie(recortarSerie(benchPrincipal.serie, datas).d.length
-      ? { d: benchPrincipal.serie.d.filter((d) => d >= datas[0] && d <= datas[datas.length - 1]),
-          c: benchPrincipal.serie.c.filter((_, i) => benchPrincipal.serie.d[i] >= datas[0] && benchPrincipal.serie.d[i] <= datas[datas.length - 1]) }
-      : benchPrincipal.serie) : null;
+    /*
+     * O recorte do benchmark leva um pregão a mais para trás.
+     *
+     * O retorno de um dia é a razão contra o fechamento anterior. Cortando a
+     * série exatamente em `datas[0]`, o primeiro dia da janela fica sem véspera
+     * e o movimento dele some da conta: com o período em 1 mês, agosto de 2026
+     * aparecia como -0,07% em vez de -0,14%, porque a queda de 31/07 para 03/08
+     * não entrava em mês nenhum. O erro é sempre no primeiro mês da janela, que
+     * é justamente o mês que se está olhando quando se aperta "1M".
+     */
+    // O benchmark usa as MESMAS janelas: comparar lado a lado períodos
+    // diferentes seria pior do que não comparar.
+    const mensaisBench = benchPrincipal ? retornosDaSeriePorJanela(benchPrincipal.serie, mensaisCarteira) : null;
 
     raiz.innerHTML = `
       <div class="cartao">
@@ -189,7 +309,13 @@ export default {
         <div class="cartao">
           <div class="cartao-cabeca"><h3>Retornos mensais</h3>
             ${benchPrincipal ? `<span class="rotulo">número menor: ${esc(benchPrincipal.curto)}</span>` : ''}</div>
-          <div class="cartao-corpo">${tabelaMensal(mensaisCarteira, { benchmark: mensaisBench, rotuloBenchmark: benchPrincipal?.curto || '' })}</div>
+          <div class="cartao-corpo">${tabelaMensal(mensaisCarteira, { benchmark: mensaisBench, rotuloBenchmark: benchPrincipal?.curto || '' })}
+            <p class="meses-legenda">
+              Cada mês vai do rebalanceamento ao seguinte: agosto é do fechamento de 03/08 ao do primeiro pregão de setembro.
+              Clique num mês para ver de onde veio o número.
+              ${mensaisCarteira.some((m) => m.parcial) ? '<span class="meses-legenda-marca">tracejado</span> marca o mês em curso, cuja janela ainda não fechou.' : ''}
+            </p>
+          </div>
         </div>
 
         <div class="cartao">
@@ -242,7 +368,7 @@ export default {
 
     const legenda = $('#legenda-comparativo', raiz);
     legenda.innerHTML = comparativo.map((s) => `
-      <span class="legenda-item" data-serie="${esc(s.id)}">
+      <span class="legenda-item${seriesGrafico.find((g) => g.id === s.id)?.oculta ? ' desligado' : ''}" data-serie="${esc(s.id)}">
         <span class="legenda-marca" style="background:${s.cor}"></span>
         ${esc(s.nome)}
         <span class="legenda-valor ${(s.total ?? 0) >= 0 ? 'alta' : 'baixa'}">${s.total === null ? '–' : pct(s.total)}</span>
@@ -303,6 +429,20 @@ export default {
     limpezas.push(dispersao($('#g-dispersao', raiz), { pontos: pontosDispersao, altura: 252 }));
 
     raiz.querySelector('[data-editar-bench-2]')?.addEventListener('click', () => abrirSeletorBenchmarks(ctx));
+
+    // Clique numa célula do mês abre a decomposição daquele retorno.
+    // O ouvinte vive na raiz da tela, que é descartada na navegação: não entra
+    // na lista de limpezas, e `delegar` não devolve função de desmonte.
+    delegar(raiz, 'click', '[data-mes]', (ev, alvo) => {
+      abrirMes({
+        mes: alvo.dataset.mes,
+        ctx,
+        pontos,
+        mensais: mensaisCarteira,
+        mensaisBench,
+        rotuloBench: benchPrincipal?.curto || '',
+      });
+    });
 
     return limpezas;
   },

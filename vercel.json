@@ -2,6 +2,19 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "functions": {
-    "api/*.js": { "memory": 1024, "maxDuration": 30 }
-  }
+    "api/noticias.js": {
+      "memory": 1024,
+      "maxDuration": 300
+    },
+    "api/*.js": {
+      "memory": 1024,
+      "maxDuration": 30
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/noticias?acao=cron",
+      "schedule": "0 10 * * 1-5"
+    }
+  ]
 }

@@ -1,0 +1,374 @@
+/* ==========================================================================
+   Plataforma de ações · setores e comparador
+   Telas #/setores e #/comparar (app/js/views/setores.js e comparar.js).
+
+   Prefixo ac-set- e ac-cmp-. Cor só por variável do tema; as únicas cores
+   literais das duas telas são as do mapa, lidas do tema na hora de desenhar
+   (o treemap do charts.js grava a cor em atributo).
+   ========================================================================== */
+
+/* ------------------------------------------------------ cabeçalho do cartão */
+
+/* Seletores no cabeçalho descem para a linha de baixo no celular em vez de espremer o título. */
+.ac-set-cartao .cartao-cabeca,
+.ac-cmp-cartao .cartao-cabeca { flex-wrap: wrap; row-gap: 10px; }
+
+.ac-set-notas,
+.ac-cmp-notas { display: grid; gap: 6px; }
+.ac-set-notas { padding-top: 12px; }
+.ac-cmp-notas:empty { display: none; }
+.ac-cmp-notas { margin-top: 12px; }
+.cartao-corpo.ac-cmp-notas { margin-top: 0; padding-top: 12px; }
+
+/* ================================================================== SETORES */
+
+/* ------------------------------------------------------------- título do nó */
+
+.ac-set-titulo { display: grid; gap: 6px; }
+.ac-set-titulo h2 {
+  font-family: var(--display, var(--fonte));
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+}
+
+.ac-set-trilha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 0;
+  font-size: 12px;
+  color: var(--txt-3);
+}
+.ac-set-trilha a { color: var(--txt-2); transition: color var(--transicao); }
+.ac-set-trilha a:hover { color: var(--acento); }
+.ac-set-trilha [aria-current] { color: var(--txt-2); }
+.ac-set-sep { margin: 0 7px; color: var(--txt-3); }
+
+/* ------------------------------------------------------------------- mapa */
+
+.ac-set-mapa .ac-set-caixa { cursor: pointer; outline: none; }
+.ac-set-mapa .ac-set-caixa:focus-visible rect { stroke: var(--txt); stroke-width: 2; }
+.ac-set-mapa .ac-set-caixa text { font-family: var(--mono); }
+
+/* Sem retorno não é zero: caixa vazada, fora da escala de cor. */
+.ac-set-mapa .ac-set-caixa-sem rect {
+  fill: var(--superficie-3);
+  stroke: var(--linha-forte);
+  stroke-dasharray: 3 3;
+}
+.ac-set-mapa .ac-set-caixa-sem text { fill: var(--txt-2); }
+
+.ac-set-rodape-mapa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-top: 12px;
+}
+.ac-set-rodape-mapa:empty { display: none; }
+
+.ac-set-escala {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--txt-3);
+}
+.ac-set-escala-barra { display: inline-flex; gap: 2px; }
+.ac-set-escala-barra i { display: block; width: 18px; height: 8px; border-radius: 2px; }
+.ac-set-escala-sem { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+.ac-set-escala-sem i {
+  display: block;
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--superficie-3);
+  border: 1px dashed var(--linha-forte);
+}
+
+.ac-set-extremos { font-size: 12px; color: var(--txt-2); margin: 0; }
+.ac-set-extremos a { color: var(--txt); font-weight: 500; }
+.ac-set-extremos a:hover { color: var(--acento); }
+.ac-set-extremos .num { margin-left: 4px; }
+.ac-set-ponto { margin: 0 8px; color: var(--txt-3); }
+
+/* ----------------------------------------------------------------- árvore */
+
+/*
+ * Onze colunas não cabem com o cabeçalho numa linha só: "MARGEM LÍQUIDA" em
+ * caixa alta ocupava mais que o número embaixo dele e empurrava as duas
+ * colunas de retorno para fora do cartão. O cabeçalho quebra; o número não.
+ */
+.ac-set-arvore thead th,
+.ac-set-empresas thead th {
+  white-space: normal;
+  line-height: 1.3;
+  vertical-align: bottom;
+  min-width: 58px;
+}
+.ac-set-arvore thead th,
+.ac-set-arvore tbody td,
+.ac-set-empresas thead th,
+.ac-set-empresas tbody td { padding-left: 10px; padding-right: 10px; }
+.ac-set-arvore thead th:first-child,
+.ac-set-arvore tbody td:first-child,
+.ac-set-empresas thead th:first-child,
+.ac-set-empresas tbody td:first-child { padding-left: 16px; }
+.ac-set-arvore thead th:last-child,
+.ac-set-arvore tbody td:last-child,
+.ac-set-empresas thead th:last-child,
+.ac-set-empresas tbody td:last-child { padding-right: 16px; }
+
+/* O nome do grupo quebra em duas linhas antes de alargar a tabela inteira. */
+.ac-set-arvore tbody td:first-child { white-space: normal; min-width: 200px; max-width: 300px; }
+.ac-set-nome a { line-height: 1.35; }
+
+.ac-set-arvore th.ac-set-ordenada,
+.ac-set-empresas th.ac-set-ordenada { color: var(--txt); }
+.ac-set-seta { margin-left: 4px; font-family: var(--mono); }
+
+.ac-set-nome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: calc(var(--ac-nivel, 0) * 20px);
+  min-width: 0;
+}
+.ac-set-nome a { color: var(--txt); transition: color var(--transicao); }
+.ac-set-nome a:hover { color: var(--acento); }
+
+.ac-set-n0 .ac-set-nome a { font-weight: 600; }
+.ac-set-n1 .ac-set-nome a { font-weight: 500; }
+.ac-set-n2 .ac-set-nome a { color: var(--txt-2); }
+
+/* O chevron é o "voltar" do sprite girado: para a direita fechado, para baixo aberto. */
+.ac-set-abre {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--txt-3);
+  transition: background var(--transicao), color var(--transicao);
+}
+.ac-set-abre:hover { background: var(--linha-suave); color: var(--txt); }
+.ac-set-abre:focus-visible { outline: 2px solid var(--brand-vivo); outline-offset: 1px; }
+.ac-set-abre svg { width: 12px; height: 12px; transform: rotate(180deg); transition: transform var(--transicao); }
+.ac-set-abre[aria-expanded='true'] svg { transform: rotate(-90deg); }
+.ac-set-folha { display: inline-block; flex-shrink: 0; width: 22px; }
+
+/* Primeira coluna presa na rolagem lateral: no celular a tabela rola e o nome fica. */
+.ac-set-arvore td:first-child,
+.ac-set-arvore th:first-child,
+.ac-set-empresas td:first-child,
+.ac-set-empresas th:first-child,
+.ac-cmp-tabela td:first-child,
+.ac-cmp-tabela th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--superficie);
+}
+.ac-set-arvore th:first-child,
+.ac-set-empresas th:first-child,
+.ac-cmp-tabela th:first-child { z-index: 3; }
+.ac-set-arvore tbody tr:hover td:first-child,
+.ac-set-empresas tbody tr:hover td:first-child,
+.ac-cmp-tabela tbody tr:hover td:first-child { background: var(--superficie-2); }
+
+/* ----------------------------------------------------------- empresas do nó */
+
+.ac-set-empresas tr.ac-set-empresa { cursor: pointer; }
+.ac-set-empresas td:first-child { max-width: 280px; }
+.ac-set-empresas .ac-papel { max-width: 250px; }
+
+.ac-set-empresas tr.ac-set-mediana td {
+  background: var(--superficie-2);
+  border-bottom: 1px solid var(--linha);
+  color: var(--txt-2);
+}
+.ac-set-empresas tr.ac-set-mediana td:first-child { background: var(--superficie-2); }
+.ac-set-mediana-rotulo {
+  font-family: var(--display, var(--fonte));
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--txt-2);
+}
+
+/* Marca contra a mediana: largura fixa, presente ou não, para os números seguirem alinhados. */
+.ac-set-contra {
+  display: inline-block;
+  width: 12px;
+  margin-left: 4px;
+  font-size: 8px;
+  font-style: normal;
+  line-height: 1;
+  text-align: center;
+  vertical-align: 1px;
+}
+.ac-set-contra[title] { cursor: help; }
+.ac-set-melhor { color: var(--alta); }
+.ac-set-pior { color: var(--baixa); }
+.ac-set-neutro { color: var(--txt-3); }
+
+/* ================================================================ COMPARADOR */
+
+/* ------------------------------------------------------------ escolha */
+
+.ac-cmp-topo { display: grid; gap: 12px; }
+
+.ac-cmp-escolha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ac-cmp-chips { display: contents; }
+.ac-cmp-campo { flex: 1 1 240px; min-width: 200px; max-width: 420px; }
+.ac-cmp-cheio { font-size: 12px; color: var(--txt-3); }
+
+.ac-cmp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--r-p);
+  background: var(--superficie-2);
+}
+.ac-cmp-marca {
+  display: block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--ac-cor, var(--brand-vivo));
+}
+.ac-cmp-chip .ac-papel { max-width: 220px; }
+.ac-cmp-chip .ac-papel-nome { font-size: 12px; }
+.ac-cmp-chip-carregando { opacity: 0.7; }
+.ac-cmp-chip-falhou { border-style: dashed; border-color: var(--baixa); }
+.ac-cmp-chip .carregando { width: 12px; height: 12px; }
+
+.ac-cmp-tira {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  color: var(--txt-3);
+  transition: background var(--transicao), color var(--transicao);
+}
+.ac-cmp-tira:hover { background: var(--linha-suave); color: var(--txt); }
+.ac-cmp-tira:focus-visible { outline: 2px solid var(--brand-vivo); outline-offset: 1px; }
+.ac-cmp-tira svg { width: 13px; height: 13px; }
+
+.ac-cmp-sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.ac-cmp-sugestoes:empty { display: none; }
+.ac-cmp-sugestoes-rotulo { font-size: 11.5px; color: var(--txt-3); margin-right: 4px; }
+.ac-cmp-sugestao svg { width: 11px; height: 11px; }
+.ac-cmp-sugestao b { font-family: var(--mono); font-weight: 600; font-size: 12px; color: var(--txt); }
+
+/* -------------------------------------------------------- base 100 */
+
+.ac-cmp-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* Sete janelas não cabem numa linha de 300px: o seletor quebra dentro do cartão em vez de ser cortado por ele. */
+.ac-cmp-cartao .segmento { flex-wrap: wrap; max-width: 100%; }
+
+.ac-cmp-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 12px;
+}
+.ac-cmp-resumo:empty { display: none; }
+.ac-cmp-res { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.ac-cmp-res i { display: block; width: 12px; height: 3px; border-radius: 2px; }
+.ac-cmp-res b { font-family: var(--mono); font-weight: 600; font-size: 12.5px; }
+.ac-cmp-res .num { font-size: 13px; font-weight: 500; }
+
+.ac-cmp-conteudo { display: flex; flex-direction: column; gap: 18px; }
+
+/* ----------------------------------------------------------- tabela */
+
+.ac-cmp-tabela thead th.ac-cmp-th {
+  text-transform: none;
+  letter-spacing: 0;
+  vertical-align: bottom;
+  min-width: 112px;
+}
+.ac-cmp-th-papel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt);
+}
+.ac-cmp-th-papel:hover { color: var(--acento); }
+.ac-cmp-th-papel i { display: block; width: 10px; height: 10px; border-radius: 2px; }
+.ac-cmp-th small {
+  display: block;
+  max-width: 150px;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--txt-3);
+}
+
+.ac-cmp-tabela tr.ac-cmp-grupo td {
+  padding-top: 16px;
+  padding-bottom: 6px;
+  font-family: var(--display, var(--fonte));
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+  border-bottom: 1px solid var(--linha);
+}
+.ac-cmp-tabela tbody tr.ac-cmp-grupo:hover { background: transparent; }
+.ac-cmp-tabela tbody tr.ac-cmp-grupo:hover td:first-child { background: var(--superficie); }
+.ac-cmp-tabela td.txt { color: var(--txt-2); }
+
+/* O melhor da linha: tom da marca, não o verde de "regra cumprida". */
+.ac-cmp-tabela td.ac-cmp-melhor { background: var(--brand-fraco); box-shadow: inset 2px 0 0 var(--brand-vivo); }
+.ac-cmp-tabela td.ac-cmp-melhor .num { font-weight: 600; }
+.ac-cmp-tabela td.ac-cmp-melhor .num:not(.alta):not(.baixa) { color: var(--txt); }
+
+/* ------------------------------------------------------------ celular */
+
+@media (max-width: 600px) {
+  .ac-set-titulo h2 { font-size: 19px; }
+  .ac-set-escala-sem { margin-left: 0; }
+  .ac-set-empresas td:first-child { max-width: 170px; }
+  .ac-set-empresas .ac-papel { max-width: 150px; }
+  .ac-set-nome { padding-left: calc(var(--ac-nivel, 0) * 12px); }
+  .ac-cmp-campo { max-width: none; flex-basis: 100%; }
+  .ac-cmp-cartao .segmento button { padding: 0 7px; }
+  .ac-cmp-chip .ac-papel-nome { display: none; }
+  .ac-cmp-th small { max-width: 96px; }
+}

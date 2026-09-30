@@ -1,0 +1,114 @@
+
+
+
+
+<div hidden="" id="app">
+<header class="appbar">
+<div class="appbar__left">
+
+
+<span class="appbar__sub" id="appTitulo">CARTEIRA</span>
+
+<label class="troca" hidden="" id="troca">
+<span class="troca__rot">cliente</span>
+<select aria-label="Trocar de cliente" id="selCliente"></select>
+</label>
+</div>
+<div class="appbar__right">
+<span class="tick" id="tick" title="Última atualização das cotações">
+<i class="tick__dot"></i><span id="tickTxt">carregando…</span>
+</span>
+<button class="btn btn--ghost" id="btnAtualizar" title="Buscar cotações agora">Atualizar</button>
+<button class="btn btn--ghost" id="btnResumo" title="Copiar resumo pronto pro WhatsApp">Resumo</button>
+<button class="btn btn--ghost" id="btnImprimir" title="Gerar PDF / imprimir">PDF</button>
+<button class="btn btn--ghost" hidden="" id="btnSenhaCliente" title="Definir a senha de acesso deste cliente">Senha do cliente</button>
+<a class="btn btn--ghost" hidden="" href="#/gerador/clients" id="voltar" title="Voltar para a ferramenta de carteiras">Ferramenta</a>
+</div>
+</header>
+<main class="wrap">
+
+<div class="notas" hidden="" id="notas"></div>
+
+<section class="topo">
+<div class="hero" id="hero"></div>
+<div class="tiles" id="tiles"></div>
+</section>
+
+<nav class="tabs" role="tablist">
+<button class="tab is-active" data-tab="carteira" role="tab">Carteira</button>
+<button class="tab" data-tab="ops" role="tab">Operações</button>
+<button class="tab" data-tab="perf" role="tab">Desempenho</button>
+</nav>
+
+<section class="pane is-active" data-pane="carteira">
+<div class="card">
+<div class="card__head">
+<h2>Posições abertas</h2>
+<span class="card__note" id="notaPosicoes"></span>
+</div>
+<div id="listaPosicoes"></div>
+</div>
+<div class="card">
+<div class="card__head">
+<h2>Alocação</h2>
+<span class="card__note">onde o dinheiro está hoje</span>
+</div>
+<div class="rosca-wrap" id="rosca"></div>
+</div>
+</section>
+
+<section class="pane" data-pane="ops">
+<div class="card">
+<div class="card__head">
+<h2>Operações encerradas</h2>
+<span class="card__note" id="notaEncerradas"></span>
+</div>
+<div id="listaEncerradas"></div>
+</div>
+<div class="card">
+<div class="card__head">
+<h2>Extrato</h2>
+<div class="filtros" id="filtros"></div>
+</div>
+<div class="tabela-wrap"><table class="tabela" id="tblExtrato"></table></div>
+</div>
+</section>
+
+<section class="pane" data-pane="perf">
+<div class="card">
+<div class="card__head"><h2>Placar das operações encerradas</h2></div>
+<div class="placar" id="placar"></div>
+</div>
+<div class="card">
+<div class="card__head">
+<h2>Patrimônio desde o início</h2>
+<span class="card__note">fechamento de cada pregão · pontos marcam dias com operação</span>
+</div>
+<div id="curva"></div>
+</div>
+<div class="grid-2">
+<div class="card">
+<div class="card__head">
+<h2>Cada operação encerrada</h2>
+<span class="card__note">resultado já embolsado</span>
+</div>
+<div id="barrasEncerradas"></div>
+</div>
+<div class="card">
+<div class="card__head">
+<h2>Resultado das posições abertas</h2>
+<span class="card__note">ainda no papel, muda com o mercado</span>
+</div>
+<div id="barrasAbertas"></div>
+</div>
+</div>
+</section>
+<footer class="rodape">
+<span id="rodapeTxt"></span>
+<span class="rodape__disc" id="rodapeDisc">Documento informativo, não é
+      recomendação de investimento.</span>
+</footer>
+</main>
+</div>
+<div class="toast" hidden="" id="clienteToast"></div>
+

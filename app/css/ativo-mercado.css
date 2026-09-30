@@ -1,0 +1,375 @@
+/* ==========================================================================
+   Plataforma de ações · mercado
+   Hub de ações (#/ativo sem ticker, prefixo ac-hub-) e busca avançada
+   (#/acoes, prefixo ac-av-). O subprefixo existe porque "chip", "seção" e
+   "faixa" são nomes que qualquer outra tela da plataforma também quer usar.
+   Cor só por variável do tema.
+   ========================================================================== */
+
+/* =================================================================== hub */
+
+.ac-hub { display: flex; flex-direction: column; gap: 24px; }
+
+/* ---------------------------------------------------------------- topo */
+
+.ac-hub-topo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.ac-hub-busca .cartao-corpo { padding: 20px; }
+
+.ac-hub-meta {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--txt-3);
+}
+
+.ac-hub-pessoal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--linha-suave);
+}
+
+.ac-hub-lista { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.ac-hub-vazio { font-size: 12.5px; color: var(--txt-3); }
+
+.ac-hub-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Chip de papel: o link ocupa o corpo, o "tirar" fica na ponta, fora do link. */
+.ac-hub-chip {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  border: 1px solid var(--linha);
+  border-radius: var(--r-p);
+  background: var(--superficie-2);
+  transition: border-color var(--transicao), background var(--transicao);
+}
+.ac-hub-chip:hover { border-color: var(--linha-forte); background: var(--superficie-3); }
+
+.ac-hub-chip-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px;
+}
+.ac-hub-chip .ac-papel-nome { max-width: 150px; font-size: 12px; }
+.ac-hub-chip-var { font-size: 11.5px; flex-shrink: 0; }
+
+.ac-hub-chip-tirar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  flex-shrink: 0;
+  color: var(--txt-3);
+  border-left: 1px solid var(--linha-suave);
+  transition: color var(--transicao);
+}
+.ac-hub-chip-tirar svg { width: 11px; height: 11px; }
+.ac-hub-chip-tirar:hover { color: var(--baixa); }
+
+/* ------------------------------------------------------------- atalhos */
+
+.ac-hub-atalhos { display: flex; flex-direction: column; gap: 12px; }
+
+.ac-hub-atalho {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 15px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--r);
+  box-shadow: var(--sombra);
+  transition: border-color var(--transicao), transform var(--transicao);
+}
+.ac-hub-atalho:hover { border-color: var(--linha-forte); transform: translateY(-1px); }
+.ac-hub-atalho svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; color: var(--acento); }
+
+.ac-hub-atalho-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ac-hub-atalho-texto b { font-size: 13.5px; font-weight: 600; color: var(--txt); }
+.ac-hub-atalho-texto small { font-size: 12px; line-height: 1.45; color: var(--txt-3); }
+
+/* -------------------------------------------------------------- seções */
+
+.ac-hub-secoes { display: flex; flex-direction: column; gap: 28px; }
+.ac-hub-secao { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* Três colunas fixas: seção com três cartões não deixa buraco na grade. */
+.ac-hub-grade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+/* ----------------------------------------------------- cartão de ranking */
+
+.ac-hub-rank { display: flex; flex-direction: column; min-width: 0; }
+.ac-hub-rank .cartao-cabeca h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-hub-rank .cartao-cabeca h3[title] { cursor: help; }
+.ac-hub-rank-lado button { height: 22px; padding: 0 9px; font-size: 11.5px; }
+
+.ac-hub-rank-lista { list-style: none; margin: 0; padding: 4px 0; flex: 1; }
+
+.ac-hub-rank-linha {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--linha-suave);
+}
+.ac-hub-rank-linha:last-child { border-bottom: none; }
+
+.ac-hub-rank-pos { font-size: 11px; color: var(--txt-3); text-align: right; }
+.ac-hub-rank-papel { min-width: 0; }
+.ac-hub-rank-papel .ac-papel-nome { font-size: 12.5px; }
+.ac-hub-rank-valor { font-size: 13px; white-space: nowrap; text-align: right; }
+.ac-hub-rank-marca { margin-left: 2px; color: var(--ouro); cursor: help; }
+.ac-hub-rank-vazio { padding: 16px; flex: 1; }
+
+/* "Ver todos": link discreto ao lado do título, não uma faixa em cada cartão. */
+.ac-hub-rank-tit { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.ac-hub-rank-mais {
+  padding: 0;
+  font-size: 11.5px;
+  color: var(--txt-3);
+  text-decoration: underline;
+  text-decoration-color: var(--linha-forte);
+  text-underline-offset: 3px;
+  transition: color var(--transicao);
+}
+.ac-hub-rank-mais:hover { color: var(--acento); }
+.ac-hub-rank-apoio { font-size: 11px; }
+
+/* ------------------------------------------------------------ amplitude */
+
+.ac-hub-amp-corpo { display: flex; flex-direction: column; gap: 14px; }
+
+.ac-hub-amp-heroi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 20px;
+  font-size: 13px;
+  color: var(--txt-2);
+}
+.ac-hub-amp-heroi b { font-size: 26px; font-weight: 500; letter-spacing: -0.03em; margin-right: 3px; }
+
+/* Proporção, não contagem: a barra responde antes de o olho ler o número. */
+.ac-hub-amp-barra { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; }
+.ac-hub-amp-alta { background: var(--alta); }
+.ac-hub-amp-estavel { background: var(--txt-3); }
+.ac-hub-amp-baixa { background: var(--baixa); }
+
+.ac-hub-amp-linhas { display: flex; flex-direction: column; gap: 7px; margin: 0; }
+.ac-hub-amp-linhas > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.ac-hub-amp-linhas dt { color: var(--txt-2); }
+.ac-hub-amp-linhas dt[title] { cursor: help; }
+.ac-hub-amp-linhas dd { margin: 0; color: var(--txt); }
+
+/* ------------------------------------------------------ acervo (rodapé) */
+
+.ac-hub-acervo-corpo { display: flex; flex-direction: column; gap: 14px; }
+
+.ac-hub-acervo-heroi { display: flex; align-items: baseline; gap: 8px; }
+.ac-hub-acervo-heroi b { font-size: 26px; font-weight: 500; letter-spacing: -0.03em; }
+.ac-hub-acervo-heroi span { font-size: 12.5px; color: var(--txt-3); }
+
+.ac-hub-acervo-numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+/* O número em cima e o rótulo embaixo, com o dt antes do dd na marcação. */
+.ac-hub-acervo-numeros > div { display: flex; flex-direction: column-reverse; gap: 1px; }
+.ac-hub-acervo-numeros dt { font-size: 11px; color: var(--txt-3); }
+.ac-hub-acervo-numeros dd { margin: 0; font-size: 15px; color: var(--txt); }
+
+.ac-hub-acervo-recados { display: flex; flex-direction: column; gap: 6px; }
+
+/* ------------------------------------------------------------ responsivo */
+
+@media (max-width: 1180px) {
+  .ac-hub-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 980px) {
+  .ac-hub-topo { grid-template-columns: minmax(0, 1fr); }
+  .ac-hub-atalhos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .ac-hub-grade { grid-template-columns: minmax(0, 1fr); }
+  .ac-hub-atalhos { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  /* No celular o atalho é só o caminho: a descrição empurraria o mercado duas telas para baixo. */
+  .ac-hub-atalho { align-items: center; padding: 12px 14px; }
+  .ac-hub-atalho-texto small { display: none; }
+  .ac-hub-busca .cartao-corpo { padding: 16px; }
+  .ac-hub-chip .ac-papel-nome { max-width: 110px; }
+}
+
+/* ========================================================= busca avançada */
+
+.ac-av { display: flex; flex-direction: column; gap: 18px; }
+
+/* ------------------------------------------------------------- filtros */
+
+.ac-av-filtros-cabeca { flex-wrap: wrap; }
+.ac-av-presets { justify-content: flex-end; }
+.ac-av-preset { font-family: inherit; }
+
+.ac-av-filtros-corpo { display: flex; flex-direction: column; gap: 16px; }
+
+.ac-av-nota { display: flex; flex-direction: column; gap: 6px; }
+.ac-av-nota:empty { display: none; }
+
+.ac-av-filtros-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px 14px;
+}
+
+.ac-av-filtros-chaves { display: flex; flex-wrap: wrap; gap: 12px 26px; }
+
+/* Uma linha por indicador filtrado: rótulo, mínimo e máximo, a mediana de referência. */
+.ac-av-faixas { display: flex; flex-direction: column; gap: 8px; }
+.ac-av-faixas:empty { display: none; }
+
+.ac-av-faixa {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) auto minmax(0, 1fr) auto;
+  grid-template-areas: 'rotulo campos dica tirar';
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--r-p);
+  background: var(--superficie-2);
+}
+
+.ac-av-faixa-rotulo { grid-area: rotulo; display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 13px; }
+.ac-av-faixa-rotulo small { font-size: 11px; color: var(--txt-3); }
+
+.ac-av-faixa-campos { grid-area: campos; display: inline-flex; align-items: center; gap: 6px; }
+.ac-av-faixa-campos .entrada { width: 92px; height: 32px; text-align: right; }
+.ac-av-faixa-ate { font-size: 12px; color: var(--txt-3); }
+.ac-av-faixa-unidade { min-width: 2.5em; font-family: var(--mono); font-size: 11.5px; color: var(--txt-3); }
+
+.ac-av-faixa-igual { grid-area: campos; width: 170px; height: 32px; }
+.ac-av-faixa-dica { grid-area: dica; font-size: 11.5px; color: var(--txt-3); min-width: 0; }
+.ac-av-faixa-tirar { grid-area: tirar; justify-self: end; }
+
+.ac-av-faixas-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ac-av-add { flex: 1 1 240px; max-width: 340px; }
+
+/* ----------------------------------------------------------- resultado */
+
+.ac-av-resultado .cartao-cabeca { flex-wrap: wrap; }
+.ac-av-contagem { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.ac-av-resultado-acoes { display: flex; gap: 8px; }
+.ac-av-resultado-pe { padding-top: 12px; }
+
+.ac-av-tabela tbody tr { cursor: pointer; }
+
+/* O papel fica parado quando a tabela larga rola para o lado. */
+.ac-av-tabela .ac-av-col-papel {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 250px;
+  overflow: hidden;
+  background: var(--superficie);
+  box-shadow: 1px 0 0 var(--linha-suave);
+}
+.ac-av-tabela thead th.ac-av-col-papel { z-index: 3; }
+/* Célula parada é opaca e esconderia o realce da linha: o realce vai por cima do fundo. */
+.ac-av-tabela tbody tr:hover td.ac-av-col-papel {
+  background: linear-gradient(var(--linha-suave), var(--linha-suave)), var(--superficie);
+}
+.ac-av-tabela .ac-papel { max-width: 100%; }
+
+.ac-av-col-setor { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+
+/* A coluna que ordena ganha um fundo leve e a seta no cabeçalho. */
+.ac-av-tabela td.ac-av-col-ordem { background: var(--linha-suave); }
+.ac-av-tabela thead th.ac-av-ord { color: var(--txt); }
+.ac-av-tabela thead th.ac-av-ord::after { margin-left: 4px; color: var(--acento); }
+.ac-av-tabela thead th.ac-av-ord-desc::after { content: '↓'; }
+.ac-av-tabela thead th.ac-av-ord-asc::after { content: '↑'; }
+.ac-av-tabela thead th.ac-av-col-auto:not(.ac-av-ord) { color: var(--txt-2); }
+.ac-av-tabela thead th:focus-visible { outline: 2px solid var(--brand-vivo); outline-offset: -2px; }
+
+.ac-av-vazio { padding: 40px 20px; }
+
+/* ------------------------------------------------- escolha de colunas */
+
+.ac-av-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 18px 22px;
+}
+.ac-av-cols-grupo { display: flex; flex-direction: column; gap: 8px; }
+.ac-av-cols-opcoes { display: flex; flex-direction: column; gap: 3px; }
+.ac-av-cols-opcao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 13px;
+  color: var(--txt-2);
+  cursor: pointer;
+}
+.ac-av-cols-opcao input { accent-color: var(--brand-vivo); flex-shrink: 0; }
+.ac-av-cols-opcao input:checked + span { color: var(--txt); }
+
+/* ------------------------------------------------------------ responsivo */
+
+/*
+ * No computador a tabela rola dentro do cartão, com o cabeçalho parado; no
+ * celular uma rolagem dentro da outra prende o dedo, então quem rola é a página.
+ */
+@media (min-width: 821px) {
+  .ac-av-rola { max-height: min(74vh, 900px); overflow: auto; }
+}
+
+@media (max-width: 720px) {
+  .ac-av-presets { justify-content: flex-start; }
+  /* Duas colunas de seletor: uma só empurrava a tabela três telas para baixo. */
+  .ac-av-filtros-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ac-av-filtros-grade > .campo:first-child { grid-column: 1 / -1; }
+  .ac-av-faixa {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'rotulo tirar' 'campos campos' 'dica dica';
+  }
+  .ac-av-faixa-campos .entrada { width: 78px; }
+  .ac-av-faixa-igual { width: 100%; }
+  .ac-av-add { max-width: none; }
+  .ac-av-tabela .ac-av-col-papel { max-width: 150px; }
+}
+
+/* Filtros recolhíveis: no computador o resumo some e o bloco fica sempre aberto;
+   no celular (acoes.js tira o `open`) só estratégia, contagem e tabela aparecem. */
+.ac-av-filtros > .ac-av-nota { padding: 12px 16px 0; }
+.ac-av-recolhe-rotulo { display: none; }
+@media (max-width: 600px) {
+  .ac-av-recolhe-rotulo {
+    display: block;
+    padding: 10px 16px;
+    font-size: 12.5px;
+    color: var(--txt-2);
+    cursor: pointer;
+    border-top: 1px solid var(--linha-suave);
+  }
+}

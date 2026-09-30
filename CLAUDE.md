@@ -93,6 +93,14 @@ mostra número velho.
   Passar 15 devolve "1.500,00%". O mesmo vale para os pontos de série: em
   `engine.serieDiaria`, `retorno` e `acumulado` são fração. E `retornosMensais()`
   usa `ponto.retorno`, não `acumulado` — ponto sem `retorno` devolve NaN.
+- **A cotação do dia tem reserva na B3** (`/api/cotacao-b3`, `cotacoesDaB3` no
+  `_core.js`). A brapi tem cota mensal por token e ela acaba: em 28/09/2026 um em
+  cada quatro papéis voltava com 429 e a tela mostrava "fechamento de 25/09" com
+  o pregão aberto. O que a brapi não entrega vai para o endpoint público da B3,
+  sem token, que só vale em dia útil com negócio no dia; fora disso fica o
+  fechamento do COTAHIST. Junto, o rodízio de tokens passou a tentar a lista
+  inteira quando a instância não tem nenhum livre: antes ela tentava só o
+  principal, que era justamente o de cota estourada.
 - **brapi: os ranges dependem do plano.** No plano em uso só valem `1d, 5d, 1mo,
   3mo`; `6mo` e `1y` são recusados. Não presuma range longo.
 - **Filtro de liquidez por total de pregões pune quem trocou de ticker.** O
@@ -108,6 +116,919 @@ mostra número velho.
   percentuais, sem nenhum sinal na tela. Por isso `simulador-eventos.mjs` grava
   a união com a rodada anterior e sai com código de erro se alguma empresa nunca
   respondeu.
+- **Produção não lê `cache/`, e o sintoma disso é uma série curta, não um
+  erro.** A pasta está inteira no `.vercelignore`. Quem precisa de dado de lá em
+  produção tem que ter um segundo caminho pelo bundle, como `_core.js`,
+  `_simulador.js`, `_sellside.js`, `_fundamentos.js`, `_precos-ativo.js` e
+  `_multiplos.js` têm. Sem esse caminho o app não quebra: ele silenciosamente
+  mostra menos história, porque o cliente completa com a brapi, que no plano em
+  uso só entrega três meses.
+
+- **O "mês" é a janela entre dois rebalanceamentos, não o calendário.** A
+  carteira é remontada no fechamento do primeiro pregão e é essa composição que
+  vive o mês; de 1º a 31 os primeiros pregões ainda são da carteira anterior. A
+  janela leva o nome do mês em que COMEÇA: agosto de 2026 vai de 03/08 a 01/09.
+  Em agosto de 2026 a diferença entre as duas leituras foi de 2,9pp nos BDR.
+  `retornosPorRebalanceamento` no metrics.js, e o benchmark usa as MESMAS
+  janelas via `retornosDaSeriePorJanela`. O composto das janelas bate com o
+  acumulado do motor nas três carteiras.
+  A janela em curso termina em HOJE nos dois lados: a carteira é marcada pela
+  cotação ao vivo e ganha um ponto em hoje, e o benchmark de ETF também
+  (`comCotacaoDoDia` no benchmarks.js), senão a célula comparava a carteira de
+  hoje com o benchmark de ontem e parecia erro de fronteira. A data do ponto é
+  a de Brasília: `regularMarketTime` vem em UTC e depois das 21h já é amanhã.
+- **A decomposição do mês (`contribuicaoPorAtivo`) tem de FECHAR.** A soma das
+  contribuições bate com o retorno do período até a quarta casa; quando não
+  bate, a diferença é declarada na tela como "não explicado", nunca diluída nas
+  linhas. O encadeamento é geométrico (cada dia multiplicado pelo fator
+  acumulado até a véspera), não soma de peso vezes retorno: em mês volátil os
+  dois divergem. Segue as mesmas duas regras do `serieDiaria`, e é isso que faz
+  os números baterem: composição do fechamento anterior, e preço trazido para a
+  escala de hoje antes de multiplicar pela quantidade. O evento societário é
+  aplicado ANTES de medir o dia, dividindo o preço da véspera pelo fator; sem
+  isso o 25:1 da Dell produzia 4,95pp de resíduo em agosto de 2026.
+  O resíduo residual das outras duas carteiras (0,25pp na Agressiva em out/2025,
+  1,14pp nos BDR em mai/2025) não é bug: são os lançamentos registrados a preço
+  diferente do fechamento, e a tela os expõe.
+- **O fluxo do dia entra no FECHAMENTO, não na abertura.** O retorno diário é
+  `(valor + saídas - entradas) / patrimônio anterior - 1`. A conta antiga punha
+  a compra no denominador, supondo o papel comprado presente desde a abertura;
+  como o rebalanceamento executa no encerramento do pregão, a composição que
+  viveu o dia é a ANTIGA. Num giro neutro de caixa isso inflava os dois lados da
+  razão e empurrava o retorno do dia para zero: em 03/08/2026 a Agressiva rendeu
+  1,70% e o motor registrava 1,37%, com R$ 28 mil girando dentro da carteira.
+  Conferido dia a dia, agosto inteiro batia na segunda casa **menos** esse dia.
+  A troca mexe em todo mês que teve rebalanceamento, até 1,5pp num caso.
+- **Preço médio do Prisma não é o da corretora, e não deveria ser.** O histórico
+  daqui é reconstruído dos pesos publicados a cada mês, em cotas fracionárias
+  sobre um valor nocional; a conta real executa em lote inteiro e, na prática,
+  zera e recompra a carteira toda no fechamento. As duas coisas são
+  economicamente idênticas e produzem preço médio diferente. Conferido: com o
+  motor corrigido, registrar o mês como ajuste parcial ou como recompra total dá
+  **exatamente o mesmo retorno mensal**; com o motor antigo os dois divergiam em
+  até 0,3pp. Comparar preço médio contra extrato é reconciliação de custo, não
+  de rentabilidade, e vai divergir sempre.
+- **`retornoPorAtivo` precisa do fator do evento, não só da quantidade.** O
+  motor multiplica a quantidade no dia do desdobramento e a carteira fica
+  correta, mas o retorno por papel é calculado sobre o preço bruto: sem trazer o
+  preço de volta à escala da véspera, o dia do evento vira queda. O BDR da Dell
+  desdobrou 25:1 em 24/08/2026 e o papel aparecia com **-96%** na tela de
+  rentabilidade com a posição intacta; a CrowdStrike, 4:1 em julho, aparecia com
+  -72%. Lançar a transação de desdobramento corrige a posição e **não** corrige
+  esse gráfico: os dois ajustes são separados.
+
+- **O acumulado de anos esconde o mês, e o mês é o assunto do documento.** Em
+  agosto de 2026 a Agressiva caiu 8 pontos até o dia 18 e devolveu tudo: o olho
+  lê "forte alta no fim" na curva e o número diz -0,48%. As duas coisas são
+  verdade. `linhaAcumulada` aceita `janela: { de, ate }` e desenha a faixa do
+  período com uma horizontal tracejada NO NÍVEL em que ele começou, então
+  terminar abaixo dela é o mês negativo sem ler número. Um quadro extra com
+  uma barra por janela de rebalanceamento foi testado e descartado: a marca na
+  própria curva já resolve, e a barra do mês do documento pode ser a menor de
+  todas. `janelas` desenha os meses como faixas alternadas com a virada
+  pontilhada e o nome embaixo de cada uma, no lugar das sete datas espalhadas
+  por igual, que não diziam onde um mês começa nem onde acaba. A rotulagem
+  usa um passo único para o eixo inteiro, contado do fim para o começo: todo
+  mês, ou de dois em dois, ou de três em três. Descartar por colisão, um a um,
+  produzia buraco irregular (as faixas têm larguras diferentes) e alguém leu
+  "dez/25, fev/26" e perguntou, com razão, cadê janeiro. Contar do fim garante
+  que o sacrificado nunca seja o mês do relatório.
+
+- **Nome de empresa que SAIU não está na composição.** A lista de saídas era
+  batida contra `d.composicao`, que é a carteira nova, e saía só com o código
+  enquanto as entradas vinham com o nome. `d.nomeDoTicker(ticker)` cobre os
+  dois lados, lendo primeiro o texto cadastrado (escrito quando o papel entrou)
+  e depois o razão.
+
+- **`tfoot` repete a cada fragmento em mídia paginada.** A linha "Total 100,0%"
+  aparecia embaixo das doze primeiras posições da tabela quebrada, que somam
+  92,5%: número errado impresso com cara de certo. `display: table-row-group`
+  no tfoot faz o rodapé sair uma vez só, no fim.
+
+- **Papel que entrou hoje não tem transação de evento, e a página dele desenha
+  o ano anterior.** O ajuste de escala do relatório vinha só das transações de
+  desdobramento e grupamento da carteira; quem entrou depois do evento não tem
+  nenhuma, e a série bruta da B3 mostrava o ServiceNow caindo 80% em dezembro
+  de 2025, a Sabesp 80% em abril de 2026 e a Axia 22% na bonificação de
+  dezembro de 2025. Agora `/api/historico` devolve os eventos oficiais do
+  `cache/simulador-eventos.json` já na convenção do motor (data do PRIMEIRO
+  pregão na escala nova, fator multiplicador de quantidade), e
+  `ajustarSeriesPorEvento` os funde com os das transações, com a transação
+  valendo quando as duas existem para a mesma data. Quem gera o PDF por script
+  lê o mesmo `lerHistoricoLocal`, então tela e script não divergem.
+
+- **O Safari imprime no papel do diálogo, não no `@page` do documento.** O
+  botão "Salvar em PDF" injeta `@page { size: 13.333in 7.5in }` e o Chromium
+  obedece; o Safari não implementa `size` e usa o papel do diálogo, A4 em pé
+  por padrão: o slide de 1280 px sai encolhido no alto de uma folha em pé com
+  metade em branco, nas 25 páginas. Ele respeita o papel ESCOLHIDO, e um papel
+  personalizado de 33,87 x 19,05 cm (960 x 540 pt), margens 0, orientação
+  Horizontal, produz página por página o mesmo PDF do Chrome. Conferido em
+  01/09/2026 com `scripts/webkit-print.swift`, que usa o motor do Safari fora
+  do diálogo: mesmo texto nas 25 páginas, fundo sai mesmo com "Imprimir fundos"
+  desmarcado (o CSS pede `print-color-adjust: exact`), redimensionamento em
+  100% serve, e em Vertical o motor vira o papel e sai 540 x 960. Não existe
+  jeito de o documento escolher o papel, então `impressao.js` explica o
+  cadastro num modal antes de abrir o diálogo. Todo formato 16:9 (relatório,
+  comercial, trade ideas) passa por esse mesmo `imprimirPaginas`.
+
+## Celular e Safari (desde 29/09/2026)
+
+`app/css/celular.css` (carregado por último) e `app/js/celular.js`. Abaixo de 600 px:
+- o trilho lateral vira **barra de abas no rodapé** (Carteiras, Resumo, Transações, Ações e
+  Menu); o Menu abre a lista completa numa folha por cima. A grade `.app` continua presa a
+  `100dvh`, só ganha uma linha;
+- **tabela com 6 colunas ou mais vira cartão**: `celular.js` observa o DOM, marca `.em-cartoes`
+  e copia o nome da coluna para `data-rotulo` de cada célula. Tabela que deve continuar
+  rolando de lado leva `.sem-cartoes`. O rótulo é aplicado por `setTimeout`, não por
+  `requestAnimationFrame`, que fica pausado em aba em segundo plano;
+- campo com letra de 16 px: abaixo disso o Safari dá zoom ao focar e a página fica ampliada;
+- `viewport-fit=cover` com `env(safe-area-inset-*)` na barra de baixo.
+Os gráficos usam `pointermove`/`pointerdown` e `touch-action: pan-y`: arrastar o dedo na
+horizontal percorre a série e na vertical rola a página. Com `mousemove`, o toque não mostrava
+valor nenhum.
+
+**Conferir no motor do Safari sem Xcode:** um WKWebView em Swift com user agent de iPhone
+renderiza a página a 390 px e tira print (`swiftc` das ferramentas de linha de comando basta).
+O simulador de iOS exige o Xcode completo, que este Mac não tem.
+
+## Identidade: a entrada pública e o que ela NÃO pode tocar
+
+`app/css/marca.css` traz a identidade nova: Quantico em caixa alta para título e
+rótulo, ciano `#15BCDF` como acento e o canto chanfrado como assinatura
+geométrica. O arquivo é carregado **por último** no `index.html`, e isso não é
+arrumação: a regra que devolve a fonte antiga aos documentos só ganha se vier
+depois do `relatorio.css`.
+
+**Documento de cliente não entra no rebranding, e a proteção é nominal.** O
+relatório 16:9 e a nota já circularam com a tipografia da casa. O documento de
+trade idea é a exceção, por pedido da mesa: usa a identidade nova, escopo `.td-`. A
+fonte do corpo (`--fonte`, Outfit) continua intacta em `:root`, então o
+documento fica correto por herança; só três classes reestilizadas pela interface
+também aparecem dentro dele (`rotulo`, `cartao-cabeca`, `btn`) e cada uma é
+devolvida por nome. **Não se usa `.rel-pagina *` aqui**: esse seletor teria força
+para atropelar a fonte monoespaçada de uma linha de número, e o estrago sairia
+impresso em vez de aparecer na tela. Conferido elemento a elemento: interface em
+Quantico, documento em Outfit, número do documento em JetBrains Mono.
+
+**A entrada é a `telaDeLogin`, não uma página nova.** Não há rota nova nem
+mudança de roteamento: o mesmo lugar que mostrava o formulário agora mostra a
+apresentação, e o formulário entra por cima quando alguém clica em ENTRAR. Quem
+barra continua sendo o `/api/data`, com o token conferido no servidor; a mudança
+é de primeira impressão, não de segurança.
+
+Armadilhas que já morderam nessa tela:
+
+- **O `.porta` antigo era um cartão centralizado.** `app.css` o define como flex
+  centralizado com `padding: 24px` e um gradiente radial. Trocar só o `display`
+  deixava o padding de pé, a seção nascia 24px para dentro e o título saía do
+  lugar. Cada propriedade herdada é desfeita nominalmente.
+- **`mix-blend-mode: hue` não tinge peça cinza.** O modo empresta o matiz e
+  MANTÉM a saturação do fundo; num vídeo quase sem cor, saturação zero continua
+  zero e o resultado é idêntico ao original. É `color` com 38% de opacidade que
+  produz o tingimento da referência.
+- **O vídeo foi produzido em estúdio claro.** Sobre o `#F2F1F0` do tema claro ele
+  encosta e some; sobre o azul-marinho do tema escuro vira um retângulo branco
+  com cara de buraco. No escuro a borda esquerda entra por máscara e o brilho
+  cai; no claro o corte reto da referência fica como é.
+- **No celular a marca ficava por cima da metade clara do vídeo**, branco sobre
+  branco. O vídeo desce para depois do cabeçalho e a barra ganha fundo sólido.
+- **Autoplay é recusado sem `muted`**, e mesmo com ele o Safari rejeita a
+  promessa quando a aba abre em segundo plano. `insistirNoVideo` tenta de
+  segundo em segundo e no primeiro toque, engolindo a rejeição, que é esperada.
+- **Quem já tinha sessão nunca via a entrada.** O `iniciar()` só mostrava a
+  porta quando faltava sessão, então a mesa abria o domínio e o roteador
+  escrevia `#/gtf-dividendos/resumo` sozinho: a apresentação passava batido.
+  Forçar a entrada em todo carregamento também não serve, porque quebraria
+  marcador e link compartilhado, que é como a mesa navega. **O critério é o
+  hash**: sem hash a pessoa digitou o domínio e a entrada é o destino, com hash
+  ela pediu uma tela e o destino é aquela tela. Com sessão de pé o ENTRAR não
+  pede senha de novo, chama o `abrirPainel` direto.
+
+Os dois vídeos moram em `app/midia/` e são servidos pelo próprio projeto. Não
+ficam apontados para o CDN de onde vieram: origem de terceiro pode sumir sem
+aviso e deixaria a entrada sem fundo.
+
+**O material chegou em HEVC 1080p, e as duas coisas eram problema.**
+
+O codec, primeiro: o Chrome no Windows só decodifica HEVC com apoio do hardware
+e o Firefox não decodifica nada. A entrada abriria **sem fundo e sem erro na
+tela** para quem não estivesse num Mac. Tudo foi reconvertido para H.264.
+
+A resolução, depois: numa tela Retina o vídeo do topo é exibido com cerca de
+2.500 pixels de dispositivo, e o master de 1920 era esticado 1,3 vez pelo
+navegador, com filtro simples. A cópia agora chega em 2560, ampliada fora do
+navegador com lanczos e realce leve. **Isso não inventa detalhe que o master não
+tem**, só troca uma interpolação ruim por uma boa, e o ganho aparece nas linhas
+finas do wireframe e nas paredes do labirinto. O teto continua sendo 1080p: se
+um dia aparecer um master maior, é só trocar o arquivo.
+
+Há duas cópias do topo e a escolha é por largura de tela (`videoDoTopo`), porque
+no celular a mesma peça é exibida com menos de 900 pixels e os 4,5 MB da versão
+grande seriam dado jogado fora. **Largura zero não conta como celular**: aba
+escondida e painel ainda sem layout reportam zero, e cair na peça pequena por
+causa disso deixaria o desktop borrado.
+
+## Rebalanceamento do mês (`scripts/rebalancear.mjs`)
+
+```bash
+node scripts/rebalancear.mjs 2026-09-01 --previa   # ordens com o último fechamento, não grava
+node scripts/rebalancear.mjs 2026-09-01            # grava em data/db.json e api/_base.js
+```
+
+Ordem do mês: registrar a composição nova em `dados/gtf-composicoes.json` (na
+mesma chave que o importador lê), `python3 scripts/proventos.py` para trazer as
+datas com do período, `npm run cotahist` com os papéis que entram, e só então o
+script. Depois, publicar, porque produção lê o Supabase:
+
+```bash
+node scripts/publicar-producao.mjs --conferir   # mostra o que seria somado
+node scripts/publicar-producao.mjs              # pede a senha do Prisma e grava
+```
+
+**A chave de serviço do Supabase não sai da Vercel**: está gravada como
+sensível e o `vercel env pull` devolve o valor vazio, então o
+`publicar-supabase.mjs` só funciona para quem tem a chave por outro caminho.
+O `publicar-producao.mjs` entra com o login de quem usa o Prisma, lê a base de
+produção pelo `/api/data` e grava de volta a SOMA: só transações cujo id ainda
+não existe lá. Tese de relatório e ajuste feitos pela tela ficam como estão.
+
+Para gerar o relatório no mesmo dia, antes de a B3 publicar o COTAHIST,
+`node scripts/cotahist-hoje.mjs` acrescenta o pregão de hoje ao cache com o
+último negócio da própria B3; o `npm run cotahist` da noite regrava tudo com o
+fechamento oficial.
+
+**Não use o `importar-gtf.mjs` para o mês novo.** Ele regenera o histórico
+inteiro a partir das composições, e a base tem lançamentos corrigidos à mão
+depois da importação (data e preço conferidos com o extrato). O rebalancear.mjs
+parte da posição que está na base e lança só o mês pedido, com a mesma conta.
+
+**O preço é o fechamento do próprio dia**, e a B3 só publica o COTAHIST do dia
+por volta das 20h50. Para não esperar, `--agora` usa a cotação ao vivo da
+própria B3 (`cotacao.b3.com.br/mds/api/v1/instrumentQuotation/TICKER`, sem
+token) e anota na observação da transação que o preço é o último negócio, não
+o fechamento publicado: o after-market pode deixar alguns centavos de
+diferença, que aparecem como "não explicado" na decomposição do mês. O script
+para se faltar preço de qualquer papel do universo, e para se houver salto de
+preço com cara de evento societário sem transação de evento na base. A brapi
+não serve para isso: o token local estourou a cota mensal no dia do
+rebalanceamento de setembro de 2026.
+
+## Acervo de research e fundamentos (tela `ativo`)
+
+```bash
+npm run empresas       # catálogo da B3: ticker, CNPJ, código CVM  (rode primeiro)
+npm run fundamentos    # DFP e ITR da CVM, 6 anos
+npm run sellside       # indexa o acervo de relatórios do Drive
+```
+
+A tela `ativo` responde "o que as casas dizem sobre esta ação" com duas fontes:
+o acervo de research da casa e as demonstrações oficiais da CVM.
+
+### O acervo é SOMENTE LEITURA. Não se escreve nele, nunca.
+
+Os relatórios são material de terceiros e a pasta do Drive é a fonte, não um
+diretório de trabalho. **Nenhum código deste projeto pode criar, alterar,
+mover, renomear ou apagar arquivo dentro dela**, e isso vale também para
+"organizar", "converter" ou "corrigir o nome" de arquivo: o acervo tem 50
+arquivos com nome trocado e a resposta a isso é a trava de conferência de nome,
+nunca renomear o original.
+
+Como está hoje, conferido chamada por chamada: tudo que toca o caminho do
+acervo em `scripts/sellside.mjs` e `api/_relatorio-sellside.js` é
+`readdirSync`, `readFileSync`, `existsSync` e `statSync`. As únicas escritas do
+indexador são `cache/sellside.json`, `cache/sellside-registro.json` e
+`cache/sellside-progresso.txt`, todas dentro do projeto. A rota que abre o
+relatório serve o PDF e não tem caminho de escrita.
+
+**A garantia de verdade não é o código, é a permissão do Drive.** Se a conta que
+sincroniza a pasta tiver acesso de leitor, nada nesta máquina consegue alterar
+os arquivos, independentemente do que rode. O aplicativo não tem credencial de
+Drive nenhuma: em produção o botão "abrir" redireciona para a busca do Drive e
+quem abre é a conta de quem clicou, com as permissões dela.
+
+### O acervo mora no Drive e é lido do disco, não pela API
+
+A pasta "Consolidação SellSide" tem três ramos: `SellSide/` com os PDFs,
+`SellSide-Texto/` com o MESMO acervo já em texto, e `Valuation-Modelagem/` com
+planilhas dos analistas. **A ingestão usa só o ramo de texto**: são 4% do
+tamanho e trazem tudo que interessa (rating, preço-alvo, preço, projeções por
+ano, riscos, metodologia). Em agosto de 2026 o acervo tinha 10.940 relatórios.
+
+**A paginação do conector do Drive não é confiável.** Numa pasta com mais de
+100 itens, a segunda página devolveu 60 arquivos repetidos da primeira e omitiu
+outros que existem; o mesmo mês contado pelo conector deu 373 e pelo disco 522.
+Serve para amostra, nunca para varrer. Por isso o pipeline exige a pasta
+sincronizada pelo **Google Drive para Desktop em modo streaming** (o atalho tem
+de ser adicionado ao "Meu Drive", senão pasta compartilhada não sincroniza) e
+lê o caminho local, que é exato.
+
+**Duas armadilhas de desempenho, ambas medidas.** Um `stat` por arquivo na
+varredura custava mais de 20 minutos só para montar a lista de 10.940 nomes,
+porque cada chamada é uma ida ao servidor: `withFileTypes` resolve sem custo e
+a data de modificação é buscada uma vez, na hora de decidir se relê. E a
+leitura é feita por 24 trabalhadores concorrentes, porque o gargalo é latência
+(1,27s por arquivo de 90 KB), não banda: em fila única a primeira varredura
+levaria quase 4 horas.
+
+### Sincronização agendada (desde 28/09/2026)
+
+`~/Library/LaunchAgents/com.gtf.prisma-sellside.plist` roda
+`scripts/sellside-agendado.sh` **uma vez por dia, às 7h** (se o Mac estiver dormindo, roda ao acordar), que chama
+`scripts/sincronizar-sellside.mjs`: lê o Drive, extrai até 500 PDFs sem texto e
+publica o índice `research:acervo` no Supabase. **Não faz deploy.** Log em
+`~/Library/Logs/prisma-sellside.log`. Antes disso quem disparava era uma
+automação do Codex, que parou em silêncio: a tela ficou em 23/09 e um lock
+órfão de 26/09 ficou em `cache/sellside-sync/lock.json` (o lock é por PID, então
+órfão não trava).
+
+**Há planilhas Excel salvas com extensão `.pdf` no Drive** (setoriais do BTG,
+entre outras). O PDFKit não abre, e como a falha não era registrada as mesmas
+~460 voltavam à frente de todo lote e a fila andava 39 por rodada. Falha agora
+fica em `pdf-registro.json` como `falha:<tamanho>:<mtime>` e só volta se o
+arquivo mudar; conta em `sincronizacao.ilegiveisPdf`, separada de
+`pendentesPdf`.
+
+**"Sincronizou" não é "tem relatório novo".** Em 28/09 o relatório mais
+recente da própria pasta do Drive era de 18/09: quem alimenta a Consolidação
+SellSide parou, e isso é fora do Prisma.
+
+### Extração: nome do arquivo primeiro, texto depois
+
+O nome segue `<Alvo> - <Casa> - DD-MM-AA.txt` e já entrega empresa, casa e
+data. O ticker vem do texto quando a casa o imprime (`BBG: CYRE3 BZ` no BTG,
+`Ticker (local) KLBN11` no Itaú BBA) e, quando não vem, é deduzido do nome pelo
+catálogo da B3. A origem fica anotada em `tickerDe`, porque ticker lido no
+documento e ticker deduzido não valem a mesma coisa.
+
+- **O nome da casa aparece de dois jeitos**: `Itaú BBA` na pasta e `Itau BBA`
+  no arquivo. Sem canonizar, o extrator dedicado não é encontrado e o
+  relatório cai no genérico sem erro nenhum.
+- **O genérico exige marcador de moeda colado no número.** Sem isso,
+  `Target Price – BRL (YE26) 21.50` casava com o **26** do ano e o Klabin saía
+  valendo R$ 26 em vez de R$ 21,50.
+- **Versão do extrator por casa** no registro: subir a versão de uma casa refaz
+  só os relatórios dela, sem reprocessar o acervo inteiro nem deixar registro
+  velho gerado por regra que já se sabe errada.
+- Relatório que não resolve ticker ou preço-alvo vira **pendência declarada**,
+  nunca número chutado.
+
+### CVM: quatro armadilhas, todas silenciosas
+
+1. **O plano de contas muda por setor e o CÓDIGO muda junto.** Patrimônio
+   líquido é `2.03` na Petrobras e `2.08` no Itaú; lucro é `3.11`, `3.09` e
+   `3.13` conforme a empresa. Mapeando por código, o Itaú saía com "patrimônio
+   líquido" de R$ 2.350 bilhões, que é a conta de passivos financeiros ao custo
+   amortizado. **A descrição é estável entre os planos; o código não é.**
+2. **Nem a descrição é uniforme.** Bradesco escreve "Lucro ou Prejuízo Líquido
+   Consolidado" e "Receitas **de** Intermediação"; Itaú escreve "Lucro/Prejuízo
+   Consolidado" e "**da** Intermediação". Os padrões toleram as duas formas.
+3. **Holding não publica consolidado.** Taesa e outras 184 empresas só têm
+   demonstração individual. A individual entra como reserva, carimbada em
+   `consolidado: false`, em vez de a empresa sumir da tela.
+4. **A B3 devolve o CNPJ sem o zero à esquerda** (13 dígitos) e a CVM com 14.
+   Toda empresa com CNPJ iniciado em zero era descartada sem aviso: o
+   casamento parava em 319 das 438 companhias. Com o zero completado, 597.
+
+**O ITR traz o trimestre E o acumulado do ano, com a mesma data final.** No
+2T26 a Petrobras aparece duas vezes: 01/01 a 30/06 com R$ 293,2 bi e 01/04 a
+30/06 com R$ 169,5 bi. Chaveando só pela data final as duas colidiam e ficava a
+última lida, por acaso. Vence sempre a janela mais curta, que é o trimestre
+isolado. **A CVM não publica ITR do quarto trimestre**: ele é derivado do anual
+menos os três, e sai marcado como derivado. E **28 das 626 companhias só
+publicam o acumulado**; nessas o trimestre é isolado por subtração, senão o 3T
+delas somaria nove meses ao lado do 3T de quem publica três.
+
+**Banco não tem EBIT e trimestre não tem ROE comparável.** "Resultado antes do
+resultado financeiro" não existe no plano de banco, onde o resultado financeiro
+É a operação. E ROE de trimestre isolado mede lucro de três meses contra
+patrimônio de um instante: ao lado do ROE anual, engana. As duas colunas somem
+em vez de aparecer erradas.
+
+**Receita de banco e de seguradora fica em campo separado.** "Receita de Venda
+de Bens" e "Receitas de Intermediação Financeira" não são a mesma grandeza e
+não podem cair na mesma linha do gráfico. Cada período sai carimbado com o
+plano, e a tela troca o rótulo da coluna conforme ele.
+
+### O roteador tem um módulo próprio, e é por causa disto
+
+`app/js/rotas.js` existe porque a leitura da rota morava dentro do `main.js`,
+onde não dava para exercitar sem navegador, e foi ali que passou um erro
+silencioso: a regra genérica de "rota conhecida" vinha ANTES do caso do
+`#/ativo/PETR4`, então o PETR4 era lido como **id de carteira**, o ticker
+chegava nulo e a tela do ativo abria sempre na busca, sem erro nenhum no
+console. Rota com alvo próprio agora é resolvida primeiro, e `ROTAS_COM_ALVO`
+é onde se declara a próxima. O módulo não toca no DOM justamente para poder ser
+testado em Node.
+
+### Publicar em produção
+
+```bash
+npm run sellside && npm run publicar:ativo
+vercel --prod --cwd ~/gtf-prisma --scope the-link-37ad8d02
+```
+
+**A pasta `cache/` inteira está no `.vercelignore`, e isso derrubou a produção
+uma vez.** Arquivo na raiz do projeto vira estático PÚBLICO na Vercel, e
+`cache/sellside.json` ficaria baixável em `/cache/sellside.json`, entregando
+research de terceiros a quem soubesse a URL. Só que **o COTAHIST e a base do
+simulador moram na mesma pasta**: excluir tudo levou os dois junto, sem erro
+nenhum. `lerHistoricoLocal` passou a devolver `{ series: {} }`, o cliente caiu
+no fallback de TRÊS MESES da brapi (é o único range que o plano em uso aceita)
+e a carteira de dividendos, montada em 02/06/2025, apareceu na tela começando em
+05/06/2026. O simulador respondia com a base vazia pelo mesmo motivo.
+
+O conserto é `npm run publicar:cache`, que grava `api/_dados-carteira.cjs`
+(COTAHIST e eventos societários) e `api/_dados-simulador.cjs` (a base do
+backtest). **CommonJS de propósito**: `lerHistoricoLocal` e o `base()` do
+simulador são síncronos e estão no caminho de várias telas; `createRequire`
+mantém isso síncrono, enquanto `import()` obrigaria a tornar assíncrona uma
+cadeia inteira de chamadas. Como qualquer arquivo em `api/` começando com `_`,
+eles entram no bundle e não são servidos: conferido depois do deploy, os dois
+devolvem 404 de verdade, com corpo `NOT_FOUND`.
+
+**Toda vez que um coletor rodar, republique o bundle correspondente.** São três
+e é fácil esquecer o do meio:
+
+```bash
+npm run publicar:cache    # cotahist, eventos, base do simulador
+npm run publicar:ativo    # acervo de research, fundamentos, ações, setores, universo e fichas
+node scripts/publicar-producao.mjs   # transações, que moram no Supabase
+```
+
+Em produção os dados entram por `api/_ativo-dados.js`, que por estar dentro de
+`api/` e começar com `_` vai para o bundle da função e não é servido. Conferido
+depois do deploy: os três caminhos devolvem 404 de verdade, com corpo
+`NOT_FOUND` e não o `index.html` do fallback de SPA.
+
+O módulo publicado é **enxuto**: só os registros atribuídos a uma empresa (5.256
+dos 10.940), mais as contagens por tipo. Setorial e macro entram como número,
+porque a tela os soma no tamanho do acervo e nunca os consulta. São 5,7 MB.
+
+Os leitores tentam o arquivo de `cache/` primeiro e caem no bundle quando ele
+não existe, que é o caso da Vercel. `estadoDoAcervo` calcula a quebra por tipo
+quando ela não vem pronta, senão o resumo apareceria em produção e sumiria no
+desenvolvimento.
+
+### Consenso é a foto de hoje
+
+`api/_sellside.js` agrupa por EMPRESA (o prefixo do ticker), não por papel: um
+relatório da Petrobras vale para PETR3 e PETR4, e agrupar por papel partiria o
+consenso pela classe da ação. O consenso usa **a última palavra de cada casa**,
+e casa que não fala há mais de um ano sai dele e fica só na cobertura.
+
+**Mesma empresa, mesma casa, mesma data vira um registro só.** O acervo tem o
+mesmo relatório em português e em inglês, variantes com `#2` no nome e versões
+`ERRATUM`. Sem juntar, quem publica em dois idiomas entra duas vezes e enviesa
+o preço-alvo mediano; vence o registro mais completo e, no empate, a errata.
+
+**Moeda não se mistura.** Casa que cobre a ADR publica em dólar: o Santander
+escreve `Target Price US$24.00 / R$60.00` na mesma linha e o Itaú deu à Vale
+alvo 18 contra preço 13,78, que são dólares de Nova York. Só alvo em real entra
+na mediana e no gráfico; a linha continua na tabela, marcada "ADR" e esmaecida,
+porque a opinião vale e só não se soma com as outras.
+
+**O preço vem da base do simulador, não do cotahist.** `cache/cotahist.json`
+tem os 163 papéis das carteiras; das 212 empresas com research, a maioria abria
+sem cotação por isso. `cache/simulador-precos.json` tem 646 papéis desde 2020 e
+cobre 180 delas. `api/_precos-ativo.js` resolve emissor em papel negociado
+(o acervo às vezes só sabe "PETR"), segue papel renomeado pela tabela
+`herdados` (ODPV3 vira SAUD3, PETZ3 vira AUAU3) e aceita ticker com dígito no
+prefixo, porque **B3SA3 não casa com "quatro letras mais número"** e a B3, uma
+das mais cobertas do acervo, abria sem gráfico. As 32 sem preço são em geral
+empresas que as casas cobrem mas que não negociam na B3 (Nu Holdings, Afya,
+StoneCo, Globant).
+
+**O último preço é o de D-1, e a data vai na tela.** O COTAHIST só sai depois
+do fechamento e relatório de research é sempre mais antigo que o pregão
+corrente. Comparar preço-alvo com preço sem dizer de quando ele é faz o
+potencial parecer de agora.
+
+**A busca aceita nome de empresa, não só ticker.** Ninguém guarda que a Rede
+D'Or é RDOR3 ou que o Inter é INBR32. O nome vem do catálogo da B3, que tem um
+nome por emissor, e não do acervo, que escreve de oito jeitos diferentes.
+
+**Preço-alvo fora de escala do papel é atribuição errada, não opinião.** A
+trava de nome não pega tudo: "Rede D'Or - Safra" é um relatório da CSN e passou
+porque a palavra "rede" aparece solta no texto. Cinco variantes de casamento de
+nome foram medidas contra os 6.019 relatórios de empresa e todas barravam
+material legítimo (frase inteira: 365; só cabeçalho: 113; palavra inteira: 19),
+então a defesa mudou de lugar: o sintoma inconfundível é alvo de R$ 8,30 num
+papel a R$ 47. A faixa aceita (0,25 a 6) saiu da distribuição real de 4.132
+pares alvo/preço, cujo percentil 0,1% é 0,36 e o 99,9% é 3,98; a chamada
+baixista mais extrema de verdade é 0,33 (Raízen pela UBS) e a otimista 5,0
+(Armac pelo Santander). O registro não some: sai do consenso e do gráfico e é
+contado à parte.
+
+**O acervo tem arquivo com o nome trocado, e são 50.** "Petrobras - Safra -
+04-05-26.txt" é um relatório da Bradsaúde e cita "Petrobras" zero vezes; o
+preço-alvo de R$ 13,50 dela entrava no consenso de uma empresa que negocia a
+R$ 47. "Klabin - Itaú BBA" é um setorial de celulose e "Movida - Itaú BBA" é um
+índice de preços de carros. Por isso o nome do arquivo só serve para deduzir a
+empresa quando alguma palavra dele aparece no próprio documento; quando não
+aparece, vira pendência em vez de atribuição errada.
+
+**O gráfico de preço-alvo é em degrau.** Ligar duas publicações com uma reta
+inventaria uma trajetória que a casa nunca disse; o degrau mostra o que ela
+sustentava em cada dia, que é o último número publicado até publicar outro.
+
+### Múltiplos: P/L e EV/EBITDA (`api/_multiplos.js`)
+
+**A base é os últimos DOZE MESES, não o último exercício.** P/L sobre o ano
+fechado pode estar oito meses atrasado. Quatro trimestres seguidos acompanham o
+que a empresa já publicou; só cai no anual quando não há quatro. Dívida e caixa
+são foto, valem os do balanço mais recente e não a soma.
+
+**EBITDA é EBIT mais depreciação, e a depreciação vem da DVA.** A DRE não a
+isola. Sem a âncora `valor adicionado total a distribuir`, DVA vazia é
+indistinguível de empresa que não deprecia, e o EBITDA sairia igual ao EBIT.
+Os quatro trimestres de 2025 da Petrobras somam exatamente os R$ 230,0 bi do
+anual; antes do casamento de vão por campo davam R$ 349,6 bi, porque a DRE vem
+isolada e a DVA vem acumulada no mesmo arquivo.
+
+**Valor de mercado de empresa com duas classes tem quatro caminhos, nessa
+ordem.** As duas classes com preço próprio: soma direta. Só a unit negociando:
+`total x preço da unit / ações por unit`. Uma classe só: a outra entra pela razão
+de provento entre elas. Nada disso: paridade, marcada como aproximada na tela.
+A ordem não é preferência estética, é quanta suposição cada caminho carrega.
+
+**A composição da unit é derivada do DIVIDENDO, não de tabela escrita à mão.**
+Não existe campo na B3 dizendo que a ENGI11 é uma ON mais quatro PN, mas o
+provento é publicado por ISIN e o da unit é a soma do que as ações dentro dela
+recebem: a Energisa paga 0,10 na ON, 0,10 na PN e 0,50 na unit. Conferido nos
+casos em que as três pontas negociam, o valor de mercado calculado pela unit bate
+com o calculado classe a classe em 0,4% no Santander e exatamente na Klabin.
+
+**Três erros que essa ordem corrigiu, todos medidos contra o mercado:**
+
+| papel | antes | depois | causa |
+| --- | --- | --- | --- |
+| ENGI11 | R$ 119,5 bi | R$ 23,9 bi | cada uma das 2,5 bi de ações precificada pela unit inteira |
+| TFCO4 | R$ 12,0 bi | R$ 2,0 bi | ON e PN tratadas como equivalentes, e a PN paga 10x mais |
+| IGTI11 | R$ 3,7 bi | R$ 9,7 bi | o inverso: unit lida como ação solta |
+
+**A causa raiz dos três era `serieDoAtivo` sendo usada como teste de
+existência.** Ela é tolerante de propósito, porque a busca da tela pede "PETR" e
+quer o papel mais negociado da empresa. O cálculo de valor de mercado pergunta
+outra coisa, "a classe ENGI3 tem preço próprio?", e a tolerância respondia SIM
+com o preço da ENGI11. Por isso existe `serieDoAtivo(t, { estrito: true })`, e
+`precoDaClasse` mora no módulo de preço em vez de ser remontada no `server.js` e
+no `api/ativo.js`, onde uma das duas podia esquecer o modo estrito.
+
+**O erro da paridade foi medido, não estimado.** Onde as duas classes negociam:
+GOAU4 vale 1,10 vez a GOAU3 e BRAP4 vale 1,18 vez a BRAP3, as duas com dividendo
+igual. É um desvio de dez a vinte por cento sobre a fatia NÃO negociada, que na
+Cyrela são 15% do capital e valem 3% do valor de mercado. Recusar o número
+custaria mais do que esse erro. O caso perigoso, a classe que vale dez vezes a
+outra, é justamente o que o provento revela e o passo anterior já resolveu.
+
+**Empresa financeira não tem EV, e o plano de contas não basta para saber
+disso.** A dívida líquida subtrai "aplicações financeiras" do endividamento, o
+que faz sentido numa indústria, onde aplicação é caixa sobrando, e é falso num
+banco, onde é a carteira. A BR Partners escritura pelo plano industrial e saía
+com R$ 1,2 bi de caixa líquido sobre R$ 17 bi de aplicações e EV/EBITDA de 174
+vezes; a Porto Seguro, com R$ 14,5 bi de caixa líquido que são reservas técnicas.
+Quem separa é a classificação setorial da B3: intermediário financeiro,
+seguradora e resseguradora perdem EV e EV/EBITDA. O arquivo de setores é chaveado
+pelo **emissor**, não pelo papel.
+
+**Um trimestre extraordinário sequestra o múltiplo dos doze meses.** A Klabin
+perdeu R$ 497 milhões de câmbio num trimestre e aparece a 43 vezes lucro; a
+Vitru ganhou R$ 795 milhões e aparece a 1,9; a Usiminas está a 48 vezes EBITDA
+por um trimestre de impairment. Os números estão aritmeticamente certos e nenhum
+descreve a empresa. O cálculo não muda: a tela declara quando um trimestre
+responde por mais de 60% (ou menos de -20%) do lucro ou do EBIT do período. São
+33 das 212 empresas, o que mostra que não é caso de exceção.
+
+**Valor de mercado não depende da CVM.** Trinta e uma empresas do acervo não têm
+demonstração na CVM porque o emissor é de fora (Nu Holdings, StoneCo, Afya). Sair
+cedo por falta de balanço apagava também o valor de mercado delas, que só precisa
+de preço e quantidade de ações.
+
+**A quantidade de ações vem da B3, nunca da CVM** (`npm run acoes`). O
+suplemento do emissor devolve `numberCommonShares` e `numberPreferredShares`
+sempre em unidades. O arquivo de composição de capital da CVM tem a mesma
+informação **sem coluna de escala**: metade digita em milhares, e a MESMA
+companhia troca entre trimestres (Bradesco em 2024, Petrobras entre o 1T e o 2T
+de 2021). Errar isso não gera erro visível, gera P/L de 0,02 ou de 20.000. A CVM
+entra só para a ação em tesouraria, que a B3 não publica, e a escala dela é
+resolvida contra o número da B3, que é a única âncora. Tesouraria acima de 15%
+do capital é erro de digitação e é ignorada com aviso.
+
+Lucro negativo não produz P/L, produz número sem significado. Conferido: PETR4 a
+4,4x lucro e 3,3x EBITDA, CYRE3 a 4,3x, Itaú sem EBITDA, WEG com caixa líquido.
+
+**O coletor de ações grava a UNIÃO com a rodada anterior.** Mesmo motivo do
+coletor de eventos: a B3 corta o IP depois de algumas centenas de consultas e
+devolve erro de rede, não 429. Sem isso uma rodada estrangulada gravaria um
+arquivo menor sem nenhum sinal, e as empresas perdidas ficariam sem valor de
+mercado na tela. Perda acima de 10% dos emissores sai com código de erro.
+
+### P/L projetado sai do lucro por ação das casas
+
+A tabela de projeções do relatório é lida por **alinhamento de coluna**, não por
+ordem de aparição: o fim de cada número é casado com o fim da coluna do ano mais
+próxima (tolerância de 9 caracteres) e a linha só é aceita com 60% das colunas
+preenchidas. Ler em sequência embaralhava ano com valor em qualquer tabela que
+tivesse célula vazia. Cobertura: Santander 100%, UBS 92%, BTG 89%; Itaú BBA, BBI
+e XP não publicam a tabela em texto e não têm nenhuma.
+
+O múltiplo projetado é preço dividido pela **mediana do lucro por ação** daquele
+ano entre as casas, só em real, uma projeção por casa (a mais recente). CYRE3
+sai a 5,2x para 2026 com LPA de R$ 4,56, que é o número da tabela do BTG.
+
+**Em papel cotado por unit, o lucro por ação das casas é POR UNIT.** Conferido
+pelo produto do LPA com o P/E que elas mesmas publicam: ele reproduz o preço da
+unit em ENGI11, KLBN11, SANB11, BPAC11, ALUP11 e TAEE11, com razão entre 0,98 e
+1,09. Então dividir o preço da unit pelo LPA está certo, e não se corrige por
+ações por unit.
+
+**Mas nem toda casa usa a mesma base, e a mediana entre bases não quer dizer
+nada.** Na Energisa a Santander publica LPA 0,78 com P/E 16,4, o que implica um
+papel a R$ 12,79 quando ele negocia a R$ 47,50. Misturado com a UBS, isso punha
+o P/L 2026 da Energisa em 21,6 vezes contra 11,1 do corrente. O teste é o
+produto do LPA pelo P/E da própria casa contra o fechamento da B3 na data: erro
+acima de 30% é outra base ou extração ruim, e fica fora. Quem não publica P/E
+entra, porque não dá para conferir e barrar custaria as casas que publicam
+menos. Depois do filtro, a razão entre o P/L corrente e o de 2026 tem mediana
+1,06 nas 130 empresas que têm os dois.
+
+**Ano já fechado não é projeção.** `projetado` marca o ano contra a data DO
+RELATÓRIO, então um documento de 2025 traz 2025 como estimativa e ele continuava
+sendo o primeiro cartão da tela: vinte empresas exibiam "P/L 2025E" em setembro
+de 2026.
+
+**A tabela de anos que vale para uma linha é a última ACIMA dela, não a última
+do documento.** Relatório com duas caixas (a da empresa e a de um par, ou uma em
+real e outra em dólar) fazia as linhas da primeira serem lidas contra as colunas
+da segunda. 37% dos relatórios com projeção têm mais de uma caixa. O produto
+LPA vezes P/E confere: 98% no BTG, 90% no Santander.
+
+**O preço que a casa imprime perde para o fechamento da B3.** Medido no acervo:
+95,2% dos relatórios com preço em real batem com o fechamento do dia dentro de
+10%, e os 4,8% restantes são erro de extração, não divergência de fonte. A UBS
+erra 9 das 11 vezes em que imprime preço em real (o extrator genérico dela quase
+nunca acha o número, e quando acha erra). O estrago aparecia na coluna
+"Potencial": alvo de R$ 25 sobre um preço lido como R$ 3,90 virava +541%. O
+potencial da tabela por casa passou a ser medido contra o fechamento, que é o
+mesmo número que a trava de escala já usava. O preço do documento sobra só onde
+não existe série, que é o caso das empresas de fora.
+
+### O acervo resolve a empresa errada, e o sintoma é mudo
+
+O nome do arquivo é casado contra o catálogo da B3, e o catálogo só tem emissor
+brasileiro. **"Nubank" casa exatamente com o pregão `NUBANK`, que é a NU
+FINANCEIRA**, a subsidiária de crédito: os 26 relatórios da Nu Holdings ficavam
+arquivados numa empresa que não negocia, e a tela abria sem preço, sem gráfico e
+sem múltiplo, como se a companhia não existisse na bolsa. O preço da ROXO34
+estava na base o tempo todo, com 766 fechamentos desde 2023.
+
+`PAPEL_DA_EMPRESA`, em `api/_precos-ativo.js`, desfaz isso, e `emissorNegociado`
+é o único lugar que traduz. Preço, quantidade de ações, setor e CVM passam todos
+por ele; sem isso cada consulta remendaria o prefixo do seu jeito. São dez
+empresas e 80 relatórios recuperados:
+
+| acervo | empresa | papel |
+| --- | --- | --- |
+| NUFN | Nubank | ROXO34 |
+| AUGO | Aura Minerals | AURA33 |
+| CAWP | C&A | CEAB3 |
+| MTSM | Grupo Mateus | GMAT3 |
+| INTR | Banco Inter | INBR32 |
+| BTGH | BTG Pactual (holding) | BPAC11 |
+| MTPN | Multiplan | MULT3 |
+| ADAG | Adecoagro | AGRO3 |
+| CPFS | CPFL | CPFE3 |
+| BRFS | BRF | MBRF3 |
+
+**A tabela é escrita à mão pelo mesmo motivo da `SUCESSOES`**: não existe chave
+que ligue "BTGHOLDING" a `BPAC11` sem alguém decidir que são a mesma coisa. Cada
+linha foi conferida contra a base de preço antes de entrar, e empresa que de
+fato não negocia mais fica de fora de propósito: Guararapes, Neoenergia, Azul,
+Tecnisa, Serena e as estrangeiras sem BDR ativo (Stone, Afya, Arcos Dorados,
+Globant, CI&T, BYMA). Para essas a ausência é a resposta certa, e são 22.
+
+### Pares do setor (`api/_pares.js`)
+
+Múltiplo sozinho não diz se está caro: o Itaú a 10 vezes lucro só significa
+alguma coisa ao lado do Bradesco a 7 e do BTG a 14. A tabela põe o grupo na
+mesma régua, marca a mediana e destaca a empresa aberta.
+
+**Cada par passa pelo MESMO `multiplosDoAtivo`**, com as mesmas recusas. Nada é
+buscado em outra fonte para "completar" a tabela: par que não fecha aparece com
+traço, e é assim que o INBR32 aparece sem P/L no meio dos bancos, coerente com a
+regra de BDR.
+
+O recorte é o **segmento** da B3, que é como a mesa compara: "Bancos" não se
+compara com "Seguradoras" mesmo os dois sendo Financeiro. Mas 19 dos 54
+segmentos do acervo têm uma empresa só, então o grupo sobe para subsetor e
+depois para setor quando fica com menos de três, e a tela diz qual recorte está
+mostrando. Grupo grande é cortado pelos mais cobertos pelo acervo, com a empresa
+aberta entrando sempre.
+
+**P/VP entrou junto e é o motivo de a tabela funcionar para banco.** EV/EBITDA
+não existe em intermediário financeiro, então sem ele a comparação de bancos
+seria uma coluna de traços. A coluna de EV/EBITDA some quando o grupo inteiro é
+financeiro. Conferido contra o mercado: Itaú 2,15x, Bradesco 0,99x, Banco do
+Brasil 0,68x, BTG 2,92x, WEG 10,94x.
+
+### BDR não tem valor de mercado a partir da B3
+
+Para uma linha de BDR o suplemento responde com o registro do **programa**, não
+com a companhia: `stockCapital` volta como `1,00` e o segmento como `BOLSA`. O
+`totalNumberShares` de lá não é o capital do emissor estrangeiro, e multiplicá-lo
+pelo preço do BDR produz um valor de mercado plausível e errado.
+
+O sintoma apareceu no cruzamento entre corrente e projetado: o JBSS32 saía a 6,7
+vezes lucro corrente contra 17,2 projetado, que é exatamente o que se espera de
+uma base de ações contada a menos. Terminação 31 a 35 perde valor de mercado,
+P/L e EV/EBITDA; preço, gráfico, consenso e fundamentos da CVM continuam valendo.
+A unit (terminação 11) não entra nessa regra, que é papel comum de companhia
+brasileira.
+
+### Abrir o relatório original
+
+O índice guarda a chave do arquivo de TEXTO e o PDF tem exatamente o mesmo nome
+no ramo `SellSide/`. `/api/relatorio-sellside?chave=...` serve o PDF direto
+quando o Drive para Desktop está montado, e **redireciona para a busca do Drive
+pelo nome** quando não está, que é o caso da Vercel.
+
+**O PDF não é servido a partir da Vercel, e isso é deliberado.** O acervo é
+research de terceiros: no redirecionamento quem abre é o Drive, com a conta de
+quem clicou, respeitando o acesso à pasta. A chave vem da URL e é tratada como
+hostil: passa por um padrão exato (mês, casa, arquivo `.txt`, sem `..` e sem
+caminho absoluto) e ainda por uma checagem de contenção com `path.resolve`.
+
+
+## Plataforma de ações (desde 28/09/2026)
+
+A tela `ativo` deixou de ser só o acervo de research: toda ação, unit, BDR e ETF com preço na
+base do simulador tem página, e a plataforma tem busca avançada, setores e comparador. O
+cálculo é feito uma vez por dia no Mac e servido pronto.
+
+```bash
+npm run fundamentos   # CVM: DRE, balanço, DFC e DVA ampliados (ver campos em scripts/fundamentos.mjs)
+npm run proventos     # Fundamentus: valor, tipo (.t), pagamento (.p), linhas de várias parcelas (.x)
+npm run universo      # cache/universo.json (linha por empresa) e cache/fichas.json (detalhe)
+npm run publicar:ativo
+node --test tests/*.test.mjs
+```
+
+**Camadas, cada uma num arquivo, e nenhuma regra repetida:**
+
+| arquivo | faz |
+| --- | --- |
+| `scripts/fundamentos.mjs` | extrai e CONFERE as demonstrações (identidades da DRE, escala, sinal) |
+| `api/_fundamentos.js` | isola trimestre, deriva 4T, deriva margens, EBITDA, dívida, FCF |
+| `api/_multiplos.js` | valor de mercado e EV, com as recusas de sempre |
+| `api/_indicadores.js` | PURO: todos os indicadores, histórico, múltiplos no tempo, desempenho, scores, valuation, percentis, fatores, raio-X |
+| `scripts/universo.mjs` | aplica tudo a cada empresa, percentis de setor e de mercado, rankings, árvore setorial |
+| `api/_ativo-servico.js` | `responderAtivo(query)`: modos sem parâmetro, `ticker`, `universo=1`, `setores=1`, `comparar=A,B` |
+
+`api/ativo.js` e a rota do `server.js` só chamam `responderAtivo`; a lógica não é mais
+duplicada entre os dois.
+
+**Cinco módulos de bundle, carregados sob demanda** (`scripts/publicar-ativo.mjs`):
+`_ativo-dados.js` (research enxuto, nomes, ações, setores), `_ativo-precos.js` (base COMPLETA
+do simulador, eventos, proventos, CDI: qualquer empresa tem página agora),
+`_ativo-fundamentos.js`, `_ativo-universo.js` e `_ativo-fichas.js`. O hub e a busca avançada
+carregam só os dois primeiros; a página da empresa carrega os cinco (cerca de 0,3 s a frio e
+400 MB, a função tem 1024 MB). Cada um é `JSON.parse` de uma string, que carrega mais rápido que
+literal de objeto. O `publicar:ativo` refaz o universo quando ele está mais velho que as bases.
+
+**Armadilhas da CVM que a extração ampliada revelou, todas medidas:**
+- Consolidado entregue TODO zerado não é consolidado: 151 demonstrativos. E a marca de "tem
+  consolidado" é por empresa e data, não pela rodada inteira; antes, quem publicou consolidado
+  uma vez e depois só individual parava no tempo (Assaí em 2021, Bradespar em 2023).
+- A linha do controlador vem zerada, com o sinal do minoritário invertido ou sem fechar a
+  identidade em 1.888 períodos de 254 empresas. A Klabin saía a 42x lucro quando o do acionista
+  dava 127x. O coletor confere controlador + minoritário = lucro, corrige sinal pela identidade e,
+  em quem tem histórico de bater, busca o controlador na DRE individual (`origens`).
+- O Santander zerou o IR no 2T26 e o "lucro" gravado era o lucro ANTES do IR.
+- Escala declarada errada: documento em UNIDADE com valores em milhares, ancorado pelo ativo
+  total de outros documentos da mesma data (35 documentos).
+- 4T derivado subtrai ITRs de perímetro antigo quando a DFP reapresenta operação descontinuada: a
+  Raízen aparecia com lucro de R$ 15,6 bi num 4T de prejuízo de R$ 2,5 bi. O 4T usa o exercício
+  FISCAL (Jalles, Camil, São Martinho, Raízen fecham em março) e só adota o comparativo
+  reapresentado quando há sinal de mudança de perímetro.
+- Capex e dividendos pagos são texto livre do DFC: são SOMA de linhas, marcados em `estimados`.
+  Capex inclui ativo de contrato de concessão (CPC 47), senão o FCF de distribuidora troca de
+  sinal; dividendo pago vem do DFC individual, sem o que as controladas pagam aos minoritários.
+
+**Definições que diferem do Fundamentus e do Status Invest, de propósito:** banco pela
+demonstração consolidada IFRS (eles usam a individual BRGAAP, e é daí que vem a diferença de
+P/L do BB e de P/VP do Santander: a tela avisa); EBIT como a conta 3.05 da CVM, com o EBIT deles
+em `ebitOperacional12m`; DY sem restituição de capital (`dyComRestituicao` ao lado); P/L e ROE
+pelo lucro dos controladores quando a identidade fecha. A média histórica de P/L, P/VP e
+EV/EBITDA é HARMÔNICA: aritmética de uma série com um mês a 3.000x virava preço justo absurdo.
+
+**Provento do Fundamentus NÃO é ajustado por desdobramento.** Valor na escala de ações da data
+com (VIVT3, EGIE3, BBAS3 conferidos). DY histórico, Bazin e retorno total multiplicam pelas
+razões de `simulador-eventos.json` posteriores à data com (`proventosNaEscalaDeHoje`).
+Subscrição (CEBR3, AMER3) sai de tudo.
+
+**Múltiplos no tempo** usam o valor de mercado de hoje vezes a razão de preço ajustado (quantidade
+de ações de hoje, declarado) e só demonstrações já PUBLICÁVEIS em cada mês: fim + 45 dias no
+ITR e + 90 na DFP. Sem isso a Petrobras aparecia a 70x lucro em 2021, lendo o exercício de 2020.
+
+**Interface** (`app/js/ativo/`): `comum.js` (fetch com cache, favoritos, recentes, busca,
+setores por caminho de slug), `catalogo.js` (TODO rótulo, formato, direção e explicação de
+indicador sai daqui; nenhuma tela escreve rótulo à mão), `graficos.js` (radar, campo de futebol,
+barras agrupadas, faixa de 52 semanas). A página da empresa (`pagina.js`) tem abas em módulos
+`aba-*.js` com o contrato `{id, rotulo, disponivel, html, montar}`. Telas: `#/ativo` (hub),
+`#/ativo/PETR4`, `#/acoes` (busca avançada), `#/setores/<setor>/<subsetor>/<segmento>`,
+`#/comparar/A,B`. Classes CSS novas com prefixo `ac-`, em `app/css/ativo-*.css`.
+
+Para conferir a interface localmente sem login, suba o `server.js` escondendo o `.env.local` do
+`carregarEnv` (um wrapper que faz `fs.existsSync` devolver false para ele): com login ligado a
+tela pede senha, e credencial nunca se digita.
+
+**ROIC pelo lado do ativo** (ativo total - caixa - aplicações - fornecedores), igual ao
+Fundamentus, e a Fórmula Mágica usa o mesmo capital. Por PL + dívida líquida, empresa que se
+financia com dinheiro do cliente e tem prejuízo acumulado quase não tem capital: a CVC saía com
+ROIC de 30,5% dando prejuízo e em PRIMEIRO na Fórmula Mágica (retorno de 176%). Agora 5,8%,
+contra 5,9% no Fundamentus.
+
+**Rankings só com liquidez média de 2 meses de R$ 1 mi/dia**, e os que ordenam por lucro ou
+EBIT tiram quem tem um trimestre respondendo pelo campo; os critérios vão no próprio arquivo
+(`mercado.criterios`). Concessionária sai da Fórmula Mágica (o ativo de concessão não é
+imobilizado e o ROIC passa de 1.000%).
+
+## Manter as bases de preço em dia
+
+São **duas** bases de preço, com donos diferentes, e as duas envelhecem em
+silêncio:
+
+| base | quem usa | comando |
+| --- | --- | --- |
+| `cache/cotahist.json` | rentabilidade, resumo, relatório | `npm run cotahist` |
+| `cache/simulador-precos.json` | tela `ativo` e simulador | `npm run cotahist:simulador` |
+
+**O zip do ano corrente é renovado pela data de publicação da B3, e zip quebrado nunca vale**
+(`baixarAno` em `scripts/cotahist.mjs`, 29/09/2026). Três falhas no mesmo dia: a regra de "no
+máximo duas vezes por dia" manteve um zip das 19h41 e a rodada das 21h30 não viu o pregão; a B3
+publicou às 20h33 um zip SEM o diretório central (76 MB contra 80 do dia anterior) e ele substituiu
+o bom; e depois, com a data local mais nova que a da B3, o quebrado continuava sendo reusado. Agora
+a comparação é com o `Last-Modified` da B3, o download que não tem o fim do zip é recusado (o
+anterior fica), e zip local quebrado é tratado como inexistente. O `cotahist` lê também as carteiras
+da linha `default` do Supabase: carteira criada pela tela (a C1) só existe lá.
+
+**Os dois coletores compartilham o mesmo zip da B3 e NÃO podem rodar ao mesmo
+tempo.** Ambos baixam `cache/COTAHIST_A<ano>.ZIP`; rodando em paralelo, um lê o
+arquivo enquanto o outro o substitui, e o sintoma não parece disputa: o primeiro
+morre com `invalid literal/length/distance code`, que tem cara de download
+corrompido, e o segundo com `ENOENT` no rename do `.parcial`. O zip em disco
+fica íntegro (`unzip -t` passa), o que despista ainda mais. Rode em sequência.
+
+**Depois de coletar, republique**, senão produção continua com o número velho:
+`npm run publicar:cache` para as carteiras e `npm run publicar:ativo` para o
+estudo. Foi exatamente isso que deixou a tela `ativo` mostrando preço de 27 de
+agosto no dia 9 de setembro.
+
+**A tela avisa quando a base passa de três pregões de atraso.** O potencial, os
+múltiplos e o P/L projetado saem todos do último fechamento, e antes o único
+sinal era a data em letra miúda ao lado do preço, que tem cara de carimbo normal.
+Passando da tolerância, `avisoDePreco` põe um filete dizendo há quantos pregões
+a base parou e qual comando resolve.
+
+### Tarefa automática (desde 28/09/2026)
+
+`scripts/cotacoes-diarias.sh`, agendado por
+`~/Library/LaunchAgents/com.gtf.prisma-cotacoes.plist` às 21h30 e 23h30 de
+segunda a sexta (a B3 publica o COTAHIST por volta das 20h50). Roda os dois
+coletores e o CDI em sequência e, havendo pregão novo em relação a
+`cache/.cotacoes-publicadas`, atualiza a plataforma de ações (CVM, proventos, um coletor da B3
+por noite entre eventos, ações e setores, o mais velho e só com mais de 6 dias, e o universo),
+republica os pacotes e faz o deploy. Coletor da plataforma que falha não derruba a publicação:
+o universo é refeito com a base anterior e o aviso fica no log. Não publica se
+existir `dev-*` na raiz ou código alterado na última hora, porque o deploy sobe
+a pasta inteira. Log em `~/Library/Logs/prisma-cotacoes.log`. Só roda com o Mac
+ligado; se estava dormindo, roda ao acordar. Desligar:
+`launchctl bootout gui/$(id -u)/com.gtf.prisma-cotacoes`.
+
+## Conferir cotação de fora (`npm run cotacoes:conferir`)
+
+```bash
+node scripts/conferir-cotacoes.mjs planilha.csv --carteira=gtf-dividendos
+```
+
+Compara uma tabela de preços de outra fonte (Profit, corretora, planilha) com a
+série da B3, papel a papel. Aceita formato longo e largo, separador `,` `;` ou
+tab, data em ISO ou dd/mm/aaaa, e decimal com vírgula ou ponto.
+
+O valor está na coluna de leitura, que classifica o TIPO de divergência:
+
+- **ajuste de evento** — razão mediana longe de 1 e quase sem dispersão. A outra
+  fonte dividiu a série inteira por um desdobramento. **Não muda rentabilidade**,
+  porque retorno é razão entre dois dias e o fator se cancela.
+- **pregão isolado diverge** — quase tudo bate e um dia não. Feriado tratado
+  diferente, leilão, ou dado faltando.
+- **deriva de X% no período** — a razão sobe devagar e sem parar. É série de
+  retorno total contra série de preço puro. **Esta muda rentabilidade**, e o
+  tamanho da deriva é o tamanho do erro.
+
+A distinção importa: preço diferente nem sempre é rentabilidade diferente, e
+sem separar os três casos a conversa vira opinião.
 
 ## Convenções de código
 
@@ -135,6 +1056,11 @@ Contexto profissional de assessoria de investimentos:
 ## Segurança
 
 - `BRAPI_TOKEN` só no servidor, via `.env.local`. O navegador chama `/api/brapi`.
+- **Reserva de token da brapi**: `BRAPI_TOKEN_2` até `_5`. A cota é por token e
+  acaba no meio do mês; o proxy passa para o próximo quando o atual recusa por
+  cota ou permissão, e guarda o queimado por meia hora para não redescobrir isso
+  a cada requisição. Recusa por parâmetro não troca de token, senão a reserva
+  seria gasta repetindo um erro que ela também vai dar.
 - Nunca commitar `.env.local`, `data/db.json` ou chave em texto claro.
 - Em produção, variável vai por `vercel env add`.
 - O proxy da brapi valida o caminho por regex antes de montar a URL. Não
@@ -142,8 +1068,9 @@ Contexto profissional de assessoria de investimentos:
 
 ## Testar
 
-Não há suíte automatizada. Para validar o motor depois de mexer nele, rode o
-cálculo em Node contra a carteira de exemplo e confira as identidades:
+`node --test tests/*.test.mjs` (no Node 26 o diretório sozinho, `node --test tests/`, não acha os
+arquivos). Para validar o motor das carteiras depois de mexer nele, rode o cálculo em Node contra
+a carteira de exemplo e confira as identidades:
 
 ```bash
 node scripts/exemplo.mjs
@@ -262,6 +1189,46 @@ também o ticker antigo, senão o dividendo e o desdobramento do período herdad
 somem. No de eventos a atribuição é **mesclada**, porque um ticker recebe a
 ficha da empresa nova e a do antecessor.
 
+### Setor de cada papel (`cache/simulador-setores.json`)
+
+`npm run setores:simulador` coleta a classificação setorial oficial da B3 pelo
+mesmo proxy do coletor de eventos, e é o que alimenta a rosca de composição
+setorial do simulador. Três armadilhas:
+
+1. **`GetInitialCompanies` com `pageSize` acima de 100 devolve HTTP 200 com
+   `results` vazio**, sem erro nenhum. Uma coleta com 200 termina "com sucesso"
+   e zero empresas.
+2. **`GetDetail` só aceita `codeCVM`.** O prefixo do ticker não serve, então o
+   catálogo tem de ser montado antes para traduzir `PETR` em `9512`.
+3. **A B3 não classifica BDR**, porque o emissor é empresa estrangeira: dos 105
+   BDR da base, o proxy devolve setor para exatamente um (AURA33, de emissora
+   brasileira). A tabela `SETOR_DOS_BDR` no próprio script cobre isso à mão,
+   usando os nomes da taxonomia da B3 e não da GICS, para que carteira com ação
+   e BDR some no mesmo balde em vez de exibir "Tecnologia" e "Tecnologia da
+   Informação" como setores distintos.
+
+Cobertura atual: 366 dos 646 papéis (57%), e **100% dos papéis das três
+carteiras da casa**. Papel sem ficha aparece como "não classificado" na tela,
+nunca redistribuído em silêncio.
+
+### Duas lacunas conhecidas da base do simulador
+
+**BDR entra sem provento.** A fonte de dividendo é o Fundamentus, que cobre ação
+brasileira: dos 105 BDR na base de preços, exatamente **um** tem provento
+registrado (AURA33, que é BDR de empresa brasileira). Backtest de carteira de
+BDR sai, portanto, só com o preço, e o erro não é uniforme: penaliza os
+defensivos de yield alto (Chevron, Verizon, J&J) e quase não toca nos de
+crescimento. Ao comparar carteira de BDR contra o S&P no simulador, some o yield
+de cabeça antes de concluir qualquer coisa.
+
+**Papel líquido o bastante para estudo, ilíquido para posição grande, precisa de
+exceção explícita.** `EXCECOES_DE_LIQUIDEZ` em `scripts/simulador-cotahist.mjs`
+libera nomes específicos do corte de R$ 100 mil de giro mediano. O corte geral
+continua valendo e segue descartando as centenas de papéis para os quais foi
+criado; a lista é escrita à mão porque "não cabe 10% da carteira" é diferente de
+"não existe", e barrado o papel some do simulador antes mesmo de dar para medir
+quanto ele diversifica. Primeiro caso: VERZ34, R$ 67 mil/dia na mediana.
+
 ### Renda fixa pós-fixada é sintética (`RENDAFIXA`)
 
 **ETF de renda fixa não existe no COTAHIST.** LFTS11, POSB11, LFTB11, IMAB11,
@@ -297,6 +1264,279 @@ Duas armadilhas do coletor: a CVM publica em **ISO-8859-1** (lido como UTF-8,
 o **layout mudou com a lei 175** — o histórico traz `CNPJ_FUNDO` e os arquivos
 recentes `CNPJ_FUNDO_CLASSE`, com duas colunas a mais antes da data. Por isso o
 parser mapeia coluna por nome de cabeçalho, nunca por posição.
+
+## Limpeza visual (29/09/2026)
+
+Layout: `.app` prende a linha da grade à altura da janela (`grid-template-rows: minmax(0, 1fr)`,
+`100dvh`) e as colunas têm `min-height: 0`. Sem isso o menu lateral, que cresceu com a plataforma
+de ações, empurrava a página para 984 px numa janela de 700 e o fim da tela ficava inalcançável
+(o `body` não rola). O menu rola dentro dele. No menu, Ações, Busca avançada, Setores e Comparador
+viraram um item "Ações" com abas internas (`comAbasDeAcoes` em `app/js/ativo/comum.js`); as rotas
+antigas continuam. O rodapé de status da lateral só aparece com problema. Resumo: posições em
+Tabela ou Blocos (escolha no localStorage `prisma.resumo.posicoes`, nunca em `store.pref`, que grava
+na base compartilhada), a alocação em Rosca (padrão, o dono pediu de volta) ou Mapa, com a legenda
+curta (oito maiores e "outros", localStorage `prisma.resumo.alocacao`), e volatilidade e drawdown no
+pé do cartão do patrimônio.
+
+## Carteiras privadas (desde 29/09/2026)
+
+Carteira com `privada: true` mora na linha `sx_base` de id `privado:<id do usuário no Supabase
+Auth>`, junto com as transações e os textos do relatório dela. `lerBase` junta a linha
+compartilhada (`default`) com a do usuário do token; `gravarBase` separa de novo pela flag. O id
+vem do token conferido no servidor, nunca do corpo, então não existe pedido que leia a linha de
+outra pessoa. Uma flag dentro da linha compartilhada não serviria: todo login recebe a linha
+inteira. Consequências: carteira privada não entra nas notícias por carteira (que leem só a
+`default`) nem em `scripts/publicar-producao.mjs`. Teste: `tests/carteiras-privadas.test.mjs`.
+
+**Duas travas contra a privada vazar para a compartilhada, as duas aprendidas no mesmo dia.**
+A linha privada tem carimbo próprio (`atualizadoEmPrivada`, conferido como o da compartilhada):
+aba carregada antes de uma mudança feita por fora recebe 409 em vez de regravar a linha inteira
+com a versão dela. E a privacidade é pegajosa: carteira que já está na linha privada só sai dela
+com `privada: false` EXPLÍCITO, que é o que o botão do cadeado manda; marca ausente (código velho,
+normalização que perdeu o campo) mantém privada. Por isso `store.normalizar` preserva `privada`
+booleano dos dois jeitos. Tornar compartilhada e liberar para alguém em Acessos é o caminho para
+mostrar uma carteira a um login específico (C1 para o Artur, a proposta para o cliente).
+
+**Carteira de entrada** (`inicial` na regra do login, campo "Ao entrar no site" em Acessos): quem
+abre o endereço sem hash cai direto nela, se puder vê-la; link para outra tela continua valendo.
+No Resumo, Blocos e Rosca são o padrão; a troca fica no localStorage.
+
+### Ativos fora da B3 na carteira: `CDI` e `BTC` (desde 29/09/2026)
+
+Caixinha CDI e bitcoin direto viram SÉRIE DE PREÇO no `lerHistoricoLocal` (`api/_sinteticos.js`),
+então o motor trata os dois como qualquer papel. `CDI` é uma cota base 1,00 em 02/01/2020 que
+rende o CDI diário do BC (`cache/simulador-cdi.json`); os dias que o BC ainda não publicou
+repetem a última taxa até o último pregão. `BTC` é o fechamento diário em reais do Mercado
+Bitcoin (`npm run cripto`, `cache/cripto.json`), só dias úteis e sem o candle do dia, que ainda
+está aberto. O cliente não pede cotação ao vivo nem provento desses dois (`FORA_DA_B3` em
+`app/js/api.js`) e não os conta como "preço de fechamento". Os dois entram no bundle da carteira
+pelo `publicar:cache`, e o `cripto` roda na tarefa noturna. O `cotahist` agora também lê os papéis
+das carteiras privadas no Supabase, senão papel que só existe numa privada perdia a série.
+
+### Saldo em conta, opções e placar de operações (desde 29/09/2026, carteira C1)
+
+- **`CAIXA`** é o saldo em conta na corretora: cota fixa de R$ 1,00 (`api/_sinteticos.js`).
+  Carteira com `caixaAutomatico: true` gera, no `store`, a contrapartida em CAIXA de cada
+  compra, venda e provento (`par` aponta para a transação de origem; editar ou apagar refaz ou
+  apaga a contrapartida). Assim compra com o próprio saldo não vira aporte novo. **CAIXA pode
+  ficar negativo** (`razao` e `serieDiaria` não travam a venda nele): a corretora deixa comprar
+  antes de liquidar, e a C1 passou três dias de junho com R$ 515 mil a descoberto; travar deixava
+  o saldo final R$ 515 mil acima do extrato. Venda de CAIXA a preço ZERO é custo (corretagem,
+  emolumentos): vira perda, não retirada.
+- **Opção no COTAHIST** é TPMERC 070 (call) e 080 (put); o `cotahist.mjs` lê os dois além do 010.
+- **Série externa** (`cache/series-externas.json`) cobre papel da B3 fora do COTAHIST e completa
+  série que o COTAHIST parou de trazer (LFTS11, do Yahoo, coletado pelo carteira-c1).
+- **Tela Operações** (`#/<carteira>/operacoes`, `operacoesDeTrading` no engine): cada VENDA é
+  uma operação contra o preço médio da posição, inclusive venda parcial, que é o placar que o
+  cliente da C1 já conhece. `rendaFixa` da carteira e o CAIXA ficam fora. Conferido contra o site
+  da C1 em 29/09/2026: realizado -R$ 132.829,60, 11 acertos em 17, saldo R$ 455.352,84,
+  patrimônio R$ 6.372.256,84, todos iguais. A C1 é carteira privada do asouza
+  (`privada-c1`), importada de `carteira-c1/api/_clientes/c1.js`.
+
+## Permissões por login (desde 29/09/2026)
+
+`api/_permissoes.js`, linha `sx_base` de id `permissoes` (local: `data/permissoes.json`). Por
+e-mail: bloqueado, administrador, carteiras compartilhadas (`'todas'` ou lista de ids), editar,
+criar, e as áreas (`carteiras`, `ativo`, `noticias`, `gerador`, `simulador`, `tradeIdeas`). Quem
+não tem regra própria recebe o `padrao`, que começa liberado para o deploy não trancar ninguém.
+`asouza@brazilwealth.com.br` é administrador FIXO (`ADMINS_FIXOS`): a tela não o restringe, senão
+um clique errado trancaria a única pessoa capaz de destrancar. Tela: `#/acessos`, só admin;
+endpoint `/api/data?acao=acessos` (mesma Function, para não criar outra na Vercel).
+
+**O servidor decide, o menu só acompanha.** `lerBase` não entrega carteira que o login não vê
+(nem transações nem textos dela) e marca `somenteLeitura` as que ele vê sem editar.
+`gravarBase` de quem não é admin parte da base GUARDADA e troca só o que ele pode editar: sem
+isso, quem vê três carteiras apagaria as outras ao salvar, e quem só lê desfaria o trabalho de um
+editor. Quem vê só algumas e cria uma nova passa a ver a nova (a lista dele é atualizada). Cada
+endpoint de área chama `barrarArea` (inclusive `/api/relatorio-sellside`, que antes não pedia
+login). Falha ao ler a lista NÃO vira "liberado". Testes em `tests/carteiras-privadas.test.mjs`.
+
+## Trade Ideas: acesso para usuários com login
+
+Tela `trade-ideas`, fora do fluxo de carteira. Monta o documento de operação
+recomendada (long e short, só compra ou só venda) no modelo de PowerPoint da
+casa, com uma diferença: o gráfico nasce da série de preço, não de print colado.
+
+**O servidor valida o login.** Qualquer usuário autenticado pode ler e gravar.
+O `/api/trade-ideas` devolve 401 sem um token válido, tanto na leitura quanto
+na gravação. A visibilidade do menu acompanha o resultado de `/api/data`.
+
+**As ideias moram numa linha própria do `sx_base` (`id='trade-ideas'`), e não
+dentro da base das carteiras.** O GET de `/api/data` devolve o payload inteiro
+para qualquer pessoa logada; a linha separada mantém a persistência e o fluxo
+da área independentes. Nenhuma migração foi necessária, a tabela já é chaveada
+por id.
+
+A resposta de `/api/data` carrega `abas: { tradeIdeas: bool }` para mostrar o
+item a toda sessão aceita. Forjar essa flag no navegador não abre o endpoint
+sem login.
+
+Armadilhas registradas:
+
+- **`box-sizing` na página do documento.** A regra do `relatorio.css` é
+  `.rel-pagina *`, que pega os filhos e **não** a própria página. Uma capa com
+  `padding: 0 84px` virou 1448 px de largura, e o Chrome encolheu a folha
+  inteira em 88% para caber nas 13,333 polegadas do `@page`: o sintoma foi uma
+  faixa branca no pé da capa, a 84 px de distância da causa.
+- **`gravarTradeIdeas` sem Supabase configurado escreve `data/trade-ideas.json`.**
+  É o espelho do `gravarBase` e está certo, mas um teste de gate rodado em Node
+  com `SUPABASE_URL` definido e sem `SERVICE_ROLE_KEY` cai nesse caminho e
+  sobrescreve o arquivo local. Já aconteceu.
+- **O arquivo local é ignorado pelo git de propósito.** Em produção as
+  operações moram no Supabase; versionar a área restrita entregaria no
+  repositório justamente o que a aba existe para restringir.
+- **Um nível atingido é decidido pelo fechamento, e o stop ganha do alvo no
+  mesmo pregão.** Sem essa ordem o acompanhamento vira o histórico mais
+  otimista possível.
+- **A mesa pode sobrepor a inferência, e a sobreposição sempre vence.**
+  `perna.fechamento` fecha a operação; `perna.manterAberta` a mantém de pé
+  ignorando o nível que a série viu; `ideia.resultado` guarda o total de um long
+  e short, que não se reparte entre as pontas. O botão de nível registra o preço
+  do NÍVEL, não o fechamento que o disparou: clicar em "Stop" afirma que a ordem
+  executou. A diferença é real, o stop do MDNE3 dá -10,3% pela ordem e -13,0%
+  pelo fechamento que a furou.
+
+Gerar em PDF sem abrir o navegador:
+
+```bash
+npm run trade-ideas
+```
+
+### O documento da operação
+
+O conteúdo é o do deck de PowerPoint da casa, página por página: capa, operação
+recomendada, racional, um resumo por ativo e disclaimer, para long, short e long
+e short. A roupa é a identidade Prisma: capa escura com a peça do prisma
+(`app/img/trade-ideas/capa-prisma.jpg`, refeita por
+`scripts/capa-trade-idea.swift` a partir do `hero.mp4`), páginas de leitura
+claras, Quantico em caixa alta, ciano, canto chanfrado e número em mono. As
+cores são locais ao documento (`--td-*`), não os tokens do tema: o PDF sai igual
+com o painel no escuro ou no claro. CSS com prefixo `td-`.
+
+Em 14/09/2026 o documento chegou a reproduzir o deck ao pixel, com as fotos e a
+Plus Jakarta Sans do `.pptx`; no mesmo dia a mesa pediu a identidade nova com o
+mesmo conteúdo. O que ficou daquela rodada:
+
+- **O resumo usa gráfico da B3, não print do TradingView.** Print colado é o que
+  deixava passar erro: o PDF da UGPA3 de 07/08/2026 saiu com "Ativo: B3SA3" e
+  entrada de R$ 31,30, enquanto o cadastro tem R$ 31,70, e o deck de MDNE3 levou
+  gráfico de POMO4 e de CXSE3. Aqui a tabela, a recomendação e o resumo leem o
+  mesmo campo.
+- **Ficaram de fora as páginas que o deck não tem**: fichas com risco e retorno,
+  curva do spread e acompanhamento. O payoff segue no editor, e o
+  acompanhamento, na tela e no placar.
+- **A letra encolhe medindo, não estimando** (`ajustarTextosDoDocumento`).
+  Estimar pelo número de caracteres errava no texto longo, e a caixa cortava o
+  fim sem aviso. O dobro do texto dos decks reais ainda cabe; com duas vezes e
+  meia o editor diz qual caixa não coube e não gera o PDF. O script de PDF
+  injeta a mesma função na página antes de imprimir, e ela não usa nada de fora
+  de si por isso.
+- **O disclaimer é o texto do deck, como está**, inclusive a numeração que
+  alterna (i) e (II). O documento de resultados continua com o dele.
+- **Classe do documento leva prefixo, sempre.** O nível de entrada saiu com a
+  classe `entrada`, que é o input do app.css sem escopo, e o rótulo apareceu
+  numa caixa preta. Pelo mesmo motivo de isolamento o logo é desenhado no
+  próprio documento: o PDF por script abre fora do app e não tem o sprite.
+- **A capa é imagem composta, não máscara de CSS.** Com `mask-image` e `filter`
+  a arte se fundia no fundo na tela, mas no PDF o Chrome rasterizou a máscara
+  em blocos e a emenda apareceu como um retângulo claro sobre a esfera. Com o
+  véu composto na própria imagem o PDF ainda caiu de 1,6 MB para 0,4 MB.
+
+### Apresentar para cliente (botão "Apresentar")
+
+A tela da mesa foi feita para operar: botões de desfecho, R/R, "stop acionado",
+pregões e uma soma de resultados. Nada disso serve para cliente. "Apresentar"
+troca a tela por uma visão limpa, e "Salvar em PDF" imprime o mesmo conteúdo
+em 16:9, com a moldura e o disclaimer das trade ideas.
+
+**Tela e PDF saem do mesmo `resumoDoPlacar`**, em `app/js/trade-ideas.js`. É a
+mesma regra da tela de cada operação: o cliente nunca recebe um número que a
+tela não mostra.
+
+- **Todas as encerradas entram, ordenadas e não filtradas.** Mostrar só as que
+  deram certo seria material de venda, não resultado.
+- **Sem "soma dos resultados".** Somar porcentagem de operações independentes
+  não é retorno de nada. No lugar ficam taxa de acerto, resultado médio, ganho
+  médio e perda média: são as quatro coisas que dizem se o método funciona, e
+  a frase de leitura (`leituraDoPlacar`) as repete sem adjetivo.
+- **O acumulado vai em reais, com o ticket escrito do lado.** O painel da mesa
+  soma as porcentagens; a apresentação desenha a mesma curva em reais, com
+  R$ 10.000 em cada recomendação (`TICKET_DO_PLACAR`, e em cada ponta nos long e
+  short). O desenho é idêntico, só muda a régua, e em reais a soma é verdadeira.
+  "+39%" leria como rentabilidade e não é a de ninguém, porque as operações
+  ficaram abertas ao mesmo tempo: por isso `notaDoAcumulado` diz também o pico
+  de posições abertas juntas (8 em setembro de 2026). A curva é por data de
+  saída, em degrau no calendário. Em 2026 ela subiu até R$ 8,0 mil em 18/06 e
+  devolveu metade até o fim de agosto, e é assim que ela tem de aparecer.
+- **A rosca de acertos é a mesma do painel**: lucro contra prejuízo, taxa no
+  centro. No PDF os dois gráficos saem em SVG escrito no modelo
+  (`donutDoPlacar`, `graficoDoAcumulado`), na página "Acertos e lucro
+  acumulado"; na tela saem do `charts.js`, cujo `graficoTempo` ganhou
+  `formatarData` porque série diária de poucos meses repetia o mesmo mês no eixo.
+- **Linguagem de cliente**: `DESFECHO_SIMPLES` troca "Stop acionado" por "Saiu no
+  stop" e "Alvo inicial atingido" por "Atingiu o alvo".
+- **Saída não registrada leva asterisco.** Sem registro da mesa, a tela infere a
+  saída pelo fechamento que rompeu o nível, e esse fechamento costuma estar além
+  do stop. Antes de mandar o PDF, registre as saídas: aí vale o preço real.
+- **O disclaimer nomeia o Eduardo como analista**, e o histórico já tem
+  recomendações do Artur Horta (BEEF3, MUTC34, ASML34, ORCL34). Confira com
+  compliance antes de distribuir o PDF.
+
+**O estado é da operação inteira, não da primeira perna** (`itemDoPlacar`). A
+lista lia só a perna de índice zero: num long e short a operação fechava quando
+a ponta comprada saía, e a data de saída era a dela. ITLC34 contra MSFT34
+aparecia encerrada em 19/08, e a MSFT34 só saiu em 28/08. O painel passou a usar
+o mesmo helper, e os números do placar da mesa não mudaram com isso.
+
+O histórico do painel ordena por "Mais recentes", "Maior lucro" e "Maior
+perda"; operação sem resultado apurável vai para o fim nas duas ordens por
+valor. O CSS novo está no fim do `trade-ideas.css`, com prefixo `tp-`, e nenhuma
+regra existente foi alterada: o documento de cada trade idea sai igual.
+
+### Acrescentar operação em produção (`scripts/publicar-trade-idea.mjs`)
+
+```bash
+node scripts/publicar-trade-idea.mjs --arquivo=data/trade-idea-x.json --conferir
+node scripts/publicar-trade-idea.mjs --arquivo=data/trade-idea-x.json
+```
+
+Mesmo caminho do `publicar-producao.mjs`: entra com a senha de quem usa o Prisma,
+digitada no terminal sem eco, e grava pelo `/api/trade-ideas`. **Acrescenta por
+padrão**: id que já existe em produção não é tocado. Recusa stop ou alvo do lado
+errado da entrada, aceita arquivo com uma ideia ou uma lista, e guarda em `data/`
+uma cópia do que havia antes. Os arquivos `data/trade-idea-*.json` ficam fora do
+git: são conteúdo da área restrita.
+
+- **Rodar só com `--conferir` não grava nada**, e o terminal termina sem erro.
+  Já aconteceu de a conferência passar três vezes e ninguém perceber que faltava
+  o segundo comando.
+- **Saída já executada entra como `fechamento` registrado**, com o preço real da
+  venda, para a tela não inferir nada pela série.
+- **`observacao` guarda o que a tela não mostra e não pode se perder.** A data de
+  entrada da ASML34 é estimada (a mensagem de compra não foi localizada), a da
+  ORCL34 é inferida (o print não mostrava o cabeçalho do dia), e os dois
+  registros dizem isso e como se chegou à data.
+- **Correção de registro publicado é explícita e deixa rastro.** Ideia com
+  `substitui: [ids]` troca esses registros e só roda com `--corrigir`; exige
+  `fonte` e os mesmos papéis, e a fonte e o registro trocado, inteiro, vão para
+  `correcoes` dentro do que fica. Rodar o mesmo lote de novo não empilha rastro.
+  Para manter um registro sem preço e tirar a duplicata, o arquivo repete o
+  registro como está em produção: a validação aceita a falta de entrada e stop
+  só nesse caso. `--base=data/trade-ideas-producao-X.json` roda o plano contra
+  uma cópia salva, sem senha e sem gravar.
+- **Encerrar operação aberta também passa pelo `--corrigir`**, com o próprio id
+  em `substitui` e o `fechamento` preenchido do mesmo jeito que o botão da tela
+  grava. A BEEF3 foi encerrada assim em 11/09/2026 sem mensagem de saída com
+  preço: vale o último negócio da B3 depois do leilão de fechamento, e o
+  registro diz isso em `observacao`.
+- **As operações encerradas até julho de 2026 foram lançadas sem preço**, só com
+  o percentual, e três delas batem de data com mensagens do grupo e não de
+  resultado: AVGO34 (+4,50% no Prisma, +8,90% na mensagem), RIOT34 (+3,10%
+  contra +1,24%) e CXSE3 (a de 09/06 com +5,00%, contra uma de 11/06 com
+  +20,24%). Em 11/09/2026 a mesa decidiu que vale o Prisma nas três: as versões
+  das mensagens não entram e a CXSE3 de 11/06 sai. **A regra escolhida vale para
+  o conjunto, nunca operação a operação pelo resultado**: pegar em cada caso a
+  versão que ganhou mais é montar histórico para cliente.
 
 ## Ideias para o próximo passo
 

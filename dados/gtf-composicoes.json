@@ -357,6 +357,40 @@
      "TSMC34": 0.05
     },
     "sai": []
+   },
+   "2026-09-01": {
+    "entra": [
+     "IVVB11",
+     "VALE3",
+     "PETR4",
+     "BBDC4",
+     "SBSP3",
+     "WEGE3"
+    ],
+    "origem": "Composição enviada por WhatsApp em 01/09/2026",
+    "pesos": {
+     "AXIA3": 0.075,
+     "BBDC4": 0.05,
+     "BPAC11": 0.05,
+     "EQTL3": 0.05,
+     "ITUB4": 0.125,
+     "IVVB11": 0.125,
+     "MDNE3": 0.05,
+     "PCAR3": 0.025,
+     "PETR4": 0.075,
+     "PRIO3": 0.075,
+     "SAUD3": 0.025,
+     "SBSP3": 0.05,
+     "SEER3": 0.025,
+     "SMFT3": 0.025,
+     "VALE3": 0.125,
+     "WEGE3": 0.05
+    },
+    "sai": [
+     "CURY3",
+     "TSMC34",
+     "MUTC34"
+    ]
    }
   },
   "bdrs": {
@@ -658,6 +692,46 @@
      "UNHH34": 0.075
     },
     "sai": []
+   },
+   "2026-09-01": {
+    "entra": [
+     "DISB34",
+     "MSFT34",
+     "NVDC34",
+     "P2LT34",
+     "MSCD34",
+     "N1OW34",
+     "SSFO34"
+    ],
+    "origem": "Composição enviada por WhatsApp em 01/09/2026",
+    "pesos": {
+     "AAPL34": 0.075,
+     "C2RW34": 0.075,
+     "CHVX34": 0.1,
+     "COCA34": 0.1,
+     "D1EL34": 0.05,
+     "DISB34": 0.075,
+     "JPMC34": 0.075,
+     "LILY34": 0.05,
+     "MSCD34": 0.05,
+     "MSFT34": 0.075,
+     "N1OW34": 0.05,
+     "NVDC34": 0.075,
+     "P2LT34": 0.05,
+     "RIOT34": 0.05,
+     "SSFO34": 0.05
+    },
+    "sai": [
+     "UNHH34",
+     "ASML34",
+     "A1MD34",
+     "MUTC34",
+     "BOAC34",
+     "A1NE34",
+     "AMZO34",
+     "ITLC34",
+     "TSMC34"
+    ]
    }
   },
   "dividendos": {
@@ -924,6 +998,42 @@
      "VIVT3": 0.025
     },
     "sai": []
+   },
+   "2026-09-01": {
+    "entra": [
+     "BBDC4",
+     "TAEE11",
+     "CMIG4",
+     "TIMS3",
+     "CPFE3",
+     "ALOS3"
+    ],
+    "origem": "Composição enviada por WhatsApp em 01/09/2026",
+    "pesos": {
+     "ALOS3": 0.025,
+     "AXIA3": 0.05,
+     "BBDC4": 0.075,
+     "BBSE3": 0.05,
+     "CMIG4": 0.05,
+     "CPFE3": 0.05,
+     "CSMG3": 0.05,
+     "CXSE3": 0.05,
+     "FLRY3": 0.05,
+     "ITUB4": 0.15,
+     "JHSF3": 0.025,
+     "PETR4": 0.1,
+     "SAUD3": 0.025,
+     "TAEE11": 0.05,
+     "TIMS3": 0.05,
+     "VALE3": 0.1,
+     "VBBR3": 0.05
+    },
+    "sai": [
+     "KLBN11",
+     "VIVT3",
+     "MBRF3",
+     "UNIP6"
+    ]
    }
   }
  }
