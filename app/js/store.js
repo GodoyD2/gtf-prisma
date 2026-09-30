@@ -16,7 +16,10 @@ const BASE_VAZIA = {
   preferencias: { tema: 'escuro', carteiraAtual: null, periodo: 'completo', benchmarksPadrao: ['ibov', 'cdi'] },
 };
 
-export const CORES_CARTEIRA = ['#5c6bf5', '#4ea8f5', '#35d6a4', '#e3b341', '#f2724b', '#c86bf5', '#e35d8f', '#48c5c5'];
+export const CORES_CARTEIRA = [
+  '#5c6bf5', '#4ea8f5', '#35d6a4', '#e3b341', '#f2724b', '#c86bf5', '#e35d8f', '#48c5c5',
+  '#8b95f8', '#2b7fb8', '#2f9e6b', '#a3c94a', '#c08a4a', '#9e4a6b', '#d65fc4', '#6e7fa3',
+];
 
 let base = structuredClone(BASE_VAZIA);
 let destino = 'navegador';
@@ -415,7 +418,29 @@ export function removerTransacoes(ids) {
 
 // -------------------------------------------------------------- preferências
 
+/*
+ * Preferências de tela ficam no navegador de cada um.
+ *
+ * Elas moravam na base compartilhada, então trocar o período ou o tema gravava
+ * a base inteira e mudava o carimbo para todo mundo: a aba de outra pessoa
+ * levava 409 na gravação seguinte sem ter feito nada de errado. Só o que é
+ * decisão da casa (benchmarks padrão e metas) continua na base.
+ */
+const PREF_LOCAIS = new Set(['tema', 'visual', 'periodo', 'periodoCustom', 'carteiraAtual', 'simulador']);
+const chaveLocal = (chave) => `prisma.pref.${chave}`;
+
 export function pref(chave, valor) {
+  if (PREF_LOCAIS.has(chave)) {
+    if (valor === undefined) {
+      try {
+        const guardado = localStorage.getItem(chaveLocal(chave));
+        if (guardado !== null) return JSON.parse(guardado);
+      } catch { /* sem armazenamento */ }
+      return base.preferencias[chave];
+    }
+    try { localStorage.setItem(chaveLocal(chave), JSON.stringify(valor)); } catch { /* cheio */ }
+    return valor;
+  }
   if (valor === undefined) return base.preferencias[chave];
   if (base.preferencias[chave] === valor) return valor;
   base.preferencias[chave] = valor;

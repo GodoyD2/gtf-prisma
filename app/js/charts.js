@@ -73,11 +73,14 @@ export function ehNovo() { return document.documentElement.dataset.visual === 'n
 const SERIE_DA_CARTEIRA = {
   // Uma cor do Novo para cada cor do seletor: duas carteiras com cores
   // diferentes no Clássico não podem ficar iguais no Novo.
-  '#5c6bf5': '--serie-1', '#8b95f8': '--serie-6',
+  '#5c6bf5': '--serie-1',
   '#4ea8f5': '--serie-2',
   '#35d6a4': '--serie-3', '#48c5c5': '--carteira-ciano',
   '#c86bf5': '--serie-4', '#f2724b': '--carteira-terracota', '#e35d8f': '--carteira-rosa',
   '#e3b341': '--serie-5',
+  '#8b95f8': '--carteira-lavanda', '#2b7fb8': '--carteira-oceano', '#2f9e6b': '--carteira-floresta',
+  '#a3c94a': '--carteira-lima', '#c08a4a': '--carteira-bronze', '#9e4a6b': '--carteira-vinho',
+  '#d65fc4': '--carteira-magenta', '#6e7fa3': '--carteira-ardosia',
 };
 
 export function corDaCarteira(cor) {
