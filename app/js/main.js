@@ -8,6 +8,7 @@ import { carregarBenchmarks, limparCacheBenchmarks } from './benchmarks.js';
 import { $, marcarEstado, toast, delegar, abrirModal, fecharModal } from './ui.js';
 import { horaAgora, dataCurta } from './fmt.js';
 import * as auth from './auth.js';
+import { sincronizarVisual } from './visual.js';
 
 import telaCarteiras from './views/carteiras.js';
 import telaResumo from './views/resumo.js';
@@ -570,8 +571,10 @@ function telaDeLogin(recado = '', { jaEntrou = false, aoEntrar = null } = {}) {
 
       <header class="pt-topo">
         <div class="pt-marca">
-          <svg><use href="#i-prisma"/></svg>
-          <b>prisma</b>
+          <svg class="so-classico"><use href="#i-prisma"/></svg>
+          <b class="so-classico">prisma</b>
+          <svg class="so-novo pt-simbolo-novo" aria-hidden="true"><use href="#i-prisma-novo"/></svg>
+          <svg class="so-novo pt-palavra-novo" role="img" aria-label="Prisma"><use href="#i-prisma-palavra"/></svg>
         </div>
         <button class="pt-tema chanfro" id="pt-tema" type="button" title="Alternar tema">
           <svg><use href="#i-tema"/></svg>
@@ -747,6 +750,7 @@ async function abrirPainel(ambiente) {
   }
 
   document.documentElement.dataset.tema = store.pref('tema') || 'escuro';
+  sincronizarVisual();
   estado.periodo = store.pref('periodo') || 'completo';
   const rotuloBase = {
     arquivo: ['ok', 'base em arquivo'],

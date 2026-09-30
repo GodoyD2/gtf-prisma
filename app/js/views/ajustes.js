@@ -6,6 +6,7 @@ import { listarBenchmarks, GRUPOS } from '../benchmarks.js';
 import { esc, icone, toast, confirmar, baixarArquivo, escolherArquivo, delegar, $ } from '../ui.js';
 import { hoje, fracaoParaCampo } from '../fmt.js';
 import { invalidarContexto } from '../main.js';
+import { visualAtual, definirVisual } from '../visual.js';
 
 function bloco(titulo, subtitulo, corpo) {
   return `<div class="cartao">
@@ -34,7 +35,20 @@ export default {
     const carteiras = store.carteiras();
     const totalTransacoes = store.tudo().transacoes.length;
 
+    const visual = visualAtual();
     raiz.innerHTML = `
+      ${bloco('Aparência', 'só a roupa do painel: números e documentos de cliente não mudam', `
+        <div class="linha-flex" style="gap:14px;flex-wrap:wrap">
+          <span class="rotulo">Visual</span>
+          <div class="segmento" role="radiogroup" aria-label="Visual do painel" data-visual-seletor>
+            <button type="button" role="radio" data-visual="classico" aria-checked="${visual === 'classico'}"
+              class="${visual === 'classico' ? 'ativo' : ''}">Clássico</button>
+            <button type="button" role="radio" data-visual="novo" aria-checked="${visual === 'novo'}"
+              class="${visual === 'novo' ? 'ativo' : ''}">Novo</button>
+          </div>
+          <span class="mudo-2" style="font-size:11.5px">vale para este navegador; o padrão é o Clássico</span>
+        </div>`)}
+
       ${bloco('Fontes de dados', 'de onde vem cada número', `
         <div class="empilha" style="gap:16px">
           <div class="entre" style="align-items:flex-start;gap:20px;flex-wrap:wrap">
@@ -149,6 +163,15 @@ export default {
       </div>`;
 
     // ------------------------------------------------------------------ ações
+    delegar(raiz, 'click', '[data-visual-seletor] button', (ev, botao) => {
+      const escolhido = definirVisual(botao.dataset.visual);
+      raiz.querySelectorAll('[data-visual-seletor] button').forEach((b) => {
+        const ligado = b.dataset.visual === escolhido;
+        b.classList.toggle('ativo', ligado);
+        b.setAttribute('aria-checked', String(ligado));
+      });
+    });
+
     delegar(raiz, 'change', 'input[type=checkbox]', (ev, campo) => {
       campo.closest('.pilula')?.classList.toggle('ativa', campo.checked);
     });

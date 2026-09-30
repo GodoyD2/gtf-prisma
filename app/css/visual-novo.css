@@ -1,0 +1,939 @@
+/* ==========================================================================
+   PRISMA · visual novo (rebranding, etapa 1)
+
+   Só roupa. Nada aqui muda dado, rota ou cálculo: a escolha é feita em Ajustes
+   (app/js/visual.js) e vira `data-visual="novo"` no <html>, aplicado antes da
+   primeira pintura por um script curto no <head>.
+
+   Regras da casa para este arquivo:
+
+   1. TODA regra é escopada em :root[data-visual="novo"]. Sem o atributo o
+      painel é o Clássico, pixel a pixel. A única exceção é o bloco logo abaixo,
+      que esconde no Clássico os elementos que só o Novo usa (o logo novo).
+   2. Carregado por último, depois do marca.css e do celular.css, para vencer
+      a cascata sem !important (salvo as cores inline dos gráficos).
+   3. Documento de cliente não entra (relatório 16:9, nota A4, apresentação,
+      trade idea). Eles vivem dentro de `.rel` / `.rel-impressao`; o último
+      bloco devolve a eles os tokens e a tipografia do Clássico.
+
+   Referência: preview aprovado (dev-rebrand.html) e a SPEC da identidade.
+   Acento índigo derivado do prisma (--vivo), botão primário próprio
+   (--primario), fonte do sistema com numerais tabulares, sem chanfro.
+   ========================================================================== */
+
+/* ---------------------------------------------- o que só existe no Novo */
+
+:root:not([data-visual="novo"]) .so-novo { display: none !important; }
+:root[data-visual="novo"] .so-classico { display: none !important; }
+
+/* ================================================================ tokens */
+
+/* Escuro (padrão do painel). */
+:root[data-visual="novo"] {
+  color-scheme: dark;
+
+  --fundo: #0a0c1a;
+  --fundo-2: #0e1022;
+  --superficie: #12152a;
+  --superficie-2: #191d36;
+  --superficie-3: #222742;
+  --linha: rgba(200, 206, 242, 0.10);
+  --linha-forte: rgba(200, 206, 242, 0.18);
+  --linha-suave: rgba(200, 206, 242, 0.06);
+
+  --txt: #ecedf5;
+  --txt-2: #a6aac4;
+  --txt-3: #8c91ae;
+  --txt-inv: #0a0c1a;
+
+  --vivo: #7d7bff;
+  --vivo-txt: #a9a8ff;
+  --vivo-fraco: #23265a;
+  --primario: #5b5cf0;
+  --primario-hover: #5452e6;
+  --sobre-primario: #ffffff;
+  --foco: #7d7bff;
+  --selecao: rgba(125, 123, 255, 0.30);
+  --seg-trilho: #191d36;
+  --seg-ativo: #2c2e66;
+  --seg-ativo-txt: #ecedf5;
+
+  --brand: #202456;
+  --brand-vivo: var(--vivo);
+  --acento: #9aa5ff;
+  --ouro: #d8ac4c;
+  --alta: #4cc38a;
+  --baixa: #ff7b86;
+  --neutro: #9a9eb4;
+  --aviso: #ff8f3f;
+
+  --alta-fraca: #1a2d37;
+  --baixa-fraca: #332337;
+  --ouro-fraco: #2e2a2f;
+  --brand-fraco: var(--vivo-fraco);
+
+  /* O marca.css chama o acento de "ciano"; no Novo ele é o índigo do prisma. */
+  --ciano: var(--primario);
+  --ciano-claro: var(--primario-hover);
+  --ciano-borda: transparent;
+  --ciano-fraco: var(--vivo-fraco);
+
+  --serie-1: #7d7bff;
+  --serie-2: #6da3ee;
+  --serie-3: #4fbdc4;
+  --serie-4: #c391db;
+  --serie-5: #b3bd62;
+  --serie-6: #8e92a8;
+
+  --simbolo-1: #dcdff5;
+  --simbolo-2: #7e8092;
+  --simbolo-3: #494b5c;
+
+  --scrim: rgba(0, 0, 0, 0.50);
+  --vidro-1: rgba(10, 12, 26, 0.68);
+  --vidro-1-solido: rgba(10, 12, 26, 0.96);
+  --vidro-3: rgba(22, 25, 46, 0.92);
+  --vidro-sat: 140%;
+  --luz-3: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 0.5px rgba(200, 206, 242, 0.12);
+
+  --sombra-0: none;
+  --sombra: 0 16px 40px -8px rgba(0, 0, 0, 0.55);
+  --sombra-alta: 0 28px 72px -12px rgba(0, 0, 0, 0.70);
+  --sombra-min: none;
+  --luz-cartao: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  --r-p: 10px;
+  --r: 14px;
+  --r-g: 20px;
+
+  --fonte: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --fonte-display: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI Variable Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Número em fonte do sistema com algarismo tabular, não em monoespaçada. */
+  --mono: var(--fonte);
+  --display: var(--fonte-display);
+
+  --transicao: 160ms cubic-bezier(0.25, 0.1, 0.25, 1);
+
+  --entrada-fundo: var(--fundo);
+  --entrada-fundo-2: var(--fundo-2);
+  --entrada-tinta: var(--txt);
+  --entrada-tinta-2: var(--txt-2);
+}
+
+/* Claro. */
+:root[data-visual="novo"][data-tema='claro'] {
+  color-scheme: light;
+
+  --fundo: #f5f5f2;
+  --fundo-2: #efefeb;
+  --superficie: #ffffff;
+  --superficie-2: #fafaf8;
+  --superficie-3: #eeeeea;
+  --linha: rgba(32, 36, 86, 0.10);
+  --linha-forte: rgba(32, 36, 86, 0.18);
+  --linha-suave: rgba(32, 36, 86, 0.06);
+
+  --txt: #15183a;
+  --txt-2: #51557a;
+  --txt-3: #666a88;
+  --txt-inv: #ffffff;
+
+  --vivo: #3441c8;
+  --vivo-txt: #3441c8;
+  --vivo-fraco: #ecedfb;
+  --primario: #202456;
+  --primario-hover: #3b3e6a;
+  --sobre-primario: #ffffff;
+  --foco: #3441c8;
+  --selecao: rgba(52, 65, 200, 0.18);
+  --seg-trilho: #eeeeea;
+  --seg-ativo: #ffffff;
+  --seg-ativo-txt: #3441c8;
+
+  --acento: #3441c8;
+  --ouro: #8a5e00;
+  --alta: #0a7a52;
+  --baixa: #c0283e;
+  --neutro: #646880;
+  --aviso: #b9480e;
+
+  --alta-fraca: #e6f2ee;
+  --baixa-fraca: #f9eaec;
+  --ouro-fraco: #f3efe6;
+
+  --serie-1: #3441c8;
+  --serie-2: #2f6bc4;
+  --serie-3: #16808a;
+  --serie-4: #7e4596;
+  --serie-5: #6b7424;
+  --serie-6: #5c6075;
+
+  --simbolo-1: #202456;
+  --simbolo-2: #80829c;
+  --simbolo-3: #b5b6c3;
+
+  --scrim: rgba(21, 24, 58, 0.18);
+  --vidro-1: rgba(245, 245, 242, 0.72);
+  --vidro-1-solido: rgba(245, 245, 242, 0.96);
+  --vidro-3: rgba(252, 252, 250, 0.94);
+  --vidro-sat: 180%;
+  --luz-3: inset 0 1px 0 rgba(255, 255, 255, 0.80), 0 0 0 0.5px rgba(32, 36, 86, 0.12);
+
+  --sombra-0: 0 1px 2px rgba(21, 24, 58, 0.04);
+  --sombra: 0 12px 32px -8px rgba(21, 24, 58, 0.18), 0 2px 6px rgba(21, 24, 58, 0.06);
+  --sombra-alta: 0 24px 64px -12px rgba(21, 24, 58, 0.28);
+  --sombra-min: 0 1px 2px rgba(21, 24, 58, 0.04);
+  --luz-cartao: none;
+}
+
+/* Contraste alto: filetes e texto terciário mais fortes, sem vidro. */
+@media (prefers-contrast: more) {
+  :root[data-visual="novo"] {
+    --linha: rgba(200, 206, 242, 0.30);
+    --linha-forte: rgba(200, 206, 242, 0.55);
+    --linha-suave: rgba(200, 206, 242, 0.22);
+    --txt-3: #a6aac4;
+    --simbolo-1: #ffffff; --simbolo-2: #ffffff; --simbolo-3: #ffffff;
+    --vidro-1: #0a0c1a; --vidro-1-solido: #0a0c1a; --vidro-3: #12152a;
+  }
+  :root[data-visual="novo"][data-tema='claro'] {
+    --linha: rgba(32, 36, 86, 0.30);
+    --linha-forte: rgba(32, 36, 86, 0.55);
+    --linha-suave: rgba(32, 36, 86, 0.22);
+    --txt-3: #51557a;
+    --simbolo-1: #000000; --simbolo-2: #000000; --simbolo-3: #000000;
+    --vidro-1: #f5f5f2; --vidro-1-solido: #f5f5f2; --vidro-3: #ffffff;
+  }
+}
+
+/* ============================================================ tipografia */
+
+:root[data-visual="novo"] body {
+  font-family: var(--fonte);
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Sem a textura de grade e brilho do Clássico: o fundo é papel liso. */
+:root[data-visual="novo"] body::before { display: none; }
+
+:root[data-visual="novo"] ::selection { background: var(--selecao); }
+:root[data-visual="novo"] :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+/* Texto corrido volta ao algarismo proporcional; tabela e número ficam tabulares. */
+:root[data-visual="novo"] :is(p, h1, h2, h3, h4):not(:is(.rel, .rel-impressao) *) { font-variant-numeric: proportional-nums; }
+:root[data-visual="novo"] :is(h1, h2, h3, h4):not(:is(.rel, .rel-impressao) *) { font-family: var(--fonte-display); letter-spacing: -0.016em; }
+
+/* Tracking por tamanho: quem é pequeno abre, quem é grande fecha. Nada em caixa alta. */
+:root[data-visual="novo"] :is(.titulo-secao, .rotulo):not(:is(.rel, .rel-impressao) *) {
+  font-family: var(--fonte);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  text-transform: none;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .titulo-secao:not(:is(.rel, .rel-impressao) *) { font-weight: 600; color: var(--txt-3); }
+
+:root[data-visual="novo"] .num:not(:is(.rel, .rel-impressao) *) {
+  font-family: var(--fonte);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0;
+}
+
+/* ================================================================= casca */
+
+:root[data-visual="novo"] .lateral {
+  background: var(--fundo-2);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-right: 0;
+  box-shadow: inset -1px 0 0 var(--linha-suave);
+}
+
+:root[data-visual="novo"] .marca {
+  gap: 10px;
+  height: 64px;
+  padding: 0 18px;
+  border-bottom: 0;
+}
+:root[data-visual="novo"] .marca > .marca-simbolo { display: none; }
+:root[data-visual="novo"] .marca-simbolo-novo { width: 26px; height: 26px; flex-shrink: 0; }
+:root[data-visual="novo"] .marca-texto { gap: 5px; }
+:root[data-visual="novo"] .marca-nome { display: none; }
+:root[data-visual="novo"] .marca-palavra-novo { display: block; width: 72px; height: 13px; color: var(--simbolo-1); }
+:root[data-visual="novo"] .marca-sub {
+  font-family: var(--fonte);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-indent: 0;
+  text-transform: none;
+  color: var(--txt-2);
+}
+
+:root[data-visual="novo"] .nav { padding: 8px 12px 14px; }
+
+:root[data-visual="novo"] .nav-titulo {
+  font-family: var(--fonte);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--txt-3);
+  padding: 20px 10px 6px;
+}
+
+:root[data-visual="novo"] .nav-item {
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--r-p);
+  border-left: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .nav-item svg { width: 18px; height: 18px; opacity: 1; }
+:root[data-visual="novo"] .nav-item:hover { background: color-mix(in srgb, var(--superficie-3) 60%, transparent); color: var(--txt); }
+:root[data-visual="novo"] .nav-item:active { background: var(--superficie-3); transition: none; }
+:root[data-visual="novo"] .nav-item.ativo {
+  border-left: 0;
+  background: var(--vivo-fraco);
+  color: var(--txt);
+}
+:root[data-visual="novo"] .nav-item.ativo svg { color: var(--vivo); }
+
+:root[data-visual="novo"] .lateral-rodape { border-top: 1px solid var(--linha-suave); }
+:root[data-visual="novo"] .estado-fonte { font-family: var(--fonte); font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .ponto.ok,
+:root[data-visual="novo"] .ponto.alerta,
+:root[data-visual="novo"] .ponto.erro { box-shadow: none; }
+:root[data-visual="novo"] .ponto.alerta { background: var(--aviso); }
+
+/* Topo: material fino sobre o conteúdo que rola por baixo. */
+:root[data-visual="novo"] .topo {
+  background: var(--vidro-1);
+  -webkit-backdrop-filter: blur(20px) saturate(var(--vidro-sat));
+  backdrop-filter: blur(20px) saturate(var(--vidro-sat));
+  border-bottom: 1px solid var(--linha-suave);
+}
+:root[data-visual="novo"] .topo-titulo h1 {
+  font-family: var(--fonte-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-transform: none;
+}
+:root[data-visual="novo"] .topo-titulo .rotulo,
+:root[data-visual="novo"] .topo-titulo .sub:not(.rotulo) {
+  font-family: var(--fonte);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--txt-2);
+}
+
+/* ================================================================ botões */
+
+:root[data-visual="novo"] .btn:not(:is(.rel, .rel-impressao) *) {
+  border: 1px solid transparent;
+  box-shadow: inset 0 0 0 1px var(--linha-forte);
+  background: var(--superficie);
+  border-radius: var(--r-p);
+  clip-path: none;
+  font-family: var(--fonte);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  text-transform: none;
+  transition: background var(--transicao), color var(--transicao), transform 220ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+:root[data-visual="novo"] .btn svg:not(:is(.rel, .rel-impressao) *) { width: 16px; height: 16px; }
+:root[data-visual="novo"] .btn:hover:not(:is(.rel, .rel-impressao) *) { background: var(--superficie-2); border-color: transparent; }
+/* Pressão imediata: responde no toque e solta com calma. */
+:root[data-visual="novo"] .btn:active:not(:is(.rel, .rel-impressao) *) {
+  background: var(--superficie-3);
+  transform: scale(0.97);
+  transition: none;
+}
+:root[data-visual="novo"] .btn:disabled:not(:is(.rel, .rel-impressao) *) { transform: none; }
+
+:root[data-visual="novo"] .btn-primario:not(:is(.rel, .rel-impressao) *) {
+  background: var(--primario);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--sobre-primario);
+}
+:root[data-visual="novo"] .btn-primario:hover:not(:is(.rel, .rel-impressao) *) { background: var(--primario-hover); }
+:root[data-visual="novo"] .btn-primario:active:not(:is(.rel, .rel-impressao) *) { background: var(--primario-hover); }
+
+:root[data-visual="novo"] .btn-fantasma:not(:is(.rel, .rel-impressao) *) { background: transparent; box-shadow: none; color: var(--txt-2); }
+:root[data-visual="novo"] .btn-fantasma:hover:not(:is(.rel, .rel-impressao) *) { background: var(--superficie-3); color: var(--txt); }
+
+:root[data-visual="novo"] .btn-perigo:not(:is(.rel, .rel-impressao) *) {
+  background: var(--baixa-fraca);
+  color: var(--baixa);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--baixa) 30%, transparent);
+}
+:root[data-visual="novo"] .btn-perigo:hover:not(:is(.rel, .rel-impressao) *) { background: color-mix(in srgb, var(--baixa) 16%, var(--superficie)); border-color: transparent; }
+
+:root[data-visual="novo"] .btn-p:not(:is(.rel, .rel-impressao) *) { font-size: 12px; letter-spacing: 0.01em; border-radius: 8px; }
+
+/* ============================================== segmentado, abas, pílulas */
+
+:root[data-visual="novo"] .segmento {
+  padding: 2px;
+  gap: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--seg-trilho);
+}
+:root[data-visual="novo"] .segmento button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-family: var(--fonte);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .segmento button:hover { color: var(--txt); }
+:root[data-visual="novo"] .segmento button:active { background: color-mix(in srgb, var(--seg-ativo) 50%, transparent); transition: none; }
+:root[data-visual="novo"] .segmento button.ativo {
+  background: var(--seg-ativo);
+  color: var(--seg-ativo-txt);
+  font-weight: 600;
+  box-shadow: var(--sombra-0), 0 0 0 0.5px var(--linha);
+}
+
+:root[data-visual="novo"] :is(.ati-abas) { background: var(--seg-trilho); border-radius: 999px; }
+:root[data-visual="novo"] .ati-abas button { border-radius: 999px; }
+:root[data-visual="novo"] .ati-abas button.ativa { background: var(--seg-ativo); color: var(--seg-ativo-txt); box-shadow: var(--sombra-0); }
+
+:root[data-visual="novo"] .pilula {
+  border-color: var(--linha-forte);
+  background: var(--superficie);
+  color: var(--txt-2);
+  font-family: var(--fonte);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+:root[data-visual="novo"] .pilula:hover { background: var(--superficie-2); color: var(--txt); }
+:root[data-visual="novo"] .pilula:active { background: var(--superficie-3); transform: scale(0.97); transition: none; }
+:root[data-visual="novo"] .pilula.ativa { background: var(--superficie-3); color: var(--txt); border-color: var(--cor, var(--vivo)); }
+
+/* ================================================================ badges */
+
+:root[data-visual="novo"] .tag:not(:is(.rel, .rel-impressao) *) {
+  height: 20px;
+  border-radius: 6px;
+  font-family: var(--fonte);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  background: var(--superficie-3);
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .tag-compra:not(:is(.rel, .rel-impressao) *) { background: var(--alta-fraca); color: var(--alta); }
+:root[data-visual="novo"] .tag-venda:not(:is(.rel, .rel-impressao) *) { background: var(--baixa-fraca); color: var(--baixa); }
+:root[data-visual="novo"] .tag-provento:not(:is(.rel, .rel-impressao) *) { background: var(--ouro-fraco); color: var(--ouro); }
+:root[data-visual="novo"] .tag-evento:not(:is(.rel, .rel-impressao) *) { background: var(--vivo-fraco); color: var(--vivo-txt); }
+
+:root[data-visual="novo"] .heroi-delta { font-family: var(--fonte); font-weight: 600; font-size: 13px; }
+:root[data-visual="novo"] .heroi-delta.zero { background: var(--superficie-3); }
+
+/* ================================================================ cartões */
+
+:root[data-visual="novo"] .cartao:not(:is(.rel, .rel-impressao) *),
+:root[data-visual="novo"] .carteira-cartao {
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--r);
+  box-shadow: var(--sombra-min), var(--luz-cartao);
+}
+
+:root[data-visual="novo"] .cartao-cabeca:not(:is(.rel, .rel-impressao) *) { padding: 18px 20px 6px; }
+:root[data-visual="novo"] .cartao-cabeca h3:not(:is(.rel, .rel-impressao) *) {
+  font-family: var(--fonte);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.008em;
+  text-transform: none;
+}
+:root[data-visual="novo"] .cartao-cabeca .rotulo { font-size: 12px; font-weight: 400; color: var(--txt-2); }
+
+/* Cartão de carteira: não sobe no hover, só troca o tom; pressiona no toque. */
+:root[data-visual="novo"] .carteira-cartao { transition: background var(--transicao), border-color var(--transicao), transform 220ms cubic-bezier(0.25, 0.1, 0.25, 1); }
+:root[data-visual="novo"] .carteira-cartao::after { display: none; }
+:root[data-visual="novo"] .carteira-cartao:hover {
+  transform: none;
+  border-color: var(--linha-forte);
+  background: var(--superficie-2);
+  box-shadow: var(--sombra-min), var(--luz-cartao);
+}
+:root[data-visual="novo"] .carteira-cartao:active { transform: scale(0.985); background: var(--superficie-3); transition: none; }
+:root[data-visual="novo"] .carteira-nome { font-family: var(--fonte-display); font-size: 16px; letter-spacing: -0.01em; }
+:root[data-visual="novo"] .carteira-meta { font-family: var(--fonte); font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .carteira-valor { font-family: var(--fonte-display); font-size: 24px; font-weight: 600; letter-spacing: -0.018em; }
+
+/* ================================================================== KPIs */
+
+:root[data-visual="novo"] .kpi-rotulo {
+  font-family: var(--fonte);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  text-transform: none;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .kpi-valor {
+  font-family: var(--fonte-display);
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .kpi-nota { font-family: var(--fonte); font-size: 12px; letter-spacing: 0.01em; }
+:root[data-visual="novo"] .faixa-kpi > .kpi::before { background: var(--linha); }
+
+:root[data-visual="novo"] .heroi-valor {
+  font-family: var(--fonte-display);
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+:root[data-visual="novo"] .decomposicao-linha span:last-child,
+:root[data-visual="novo"] .chave-valor > div > span:last-child,
+:root[data-visual="novo"] .legenda-valor,
+:root[data-visual="novo"] .dica-linha b { font-family: var(--fonte); font-weight: 600; }
+
+/* ================================================================ tabelas */
+
+:root[data-visual="novo"] .tabela { font-size: 13px; }
+:root[data-visual="novo"] .tabela thead th {
+  font-family: var(--fonte);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--txt-2);
+  border-bottom: 1px solid var(--linha);
+}
+:root[data-visual="novo"] .tabela tbody td { font-family: var(--fonte); border-bottom-color: var(--linha-suave); }
+:root[data-visual="novo"] .tabela tbody tr:hover { background: var(--superficie-2); }
+:root[data-visual="novo"] .tabela tbody tr:active { background: var(--superficie-3); transition: none; }
+:root[data-visual="novo"] .tabela tfoot td { font-family: var(--fonte); font-weight: 600; background: transparent; border-top: 1px solid var(--linha-forte); }
+:root[data-visual="novo"] .papel b { font-weight: 600; letter-spacing: 0.004em; }
+:root[data-visual="novo"] .papel small { font-size: 12px; color: var(--txt-2); }
+:root[data-visual="novo"] .peso-fundo::before {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--vivo) 14%, transparent), color-mix(in srgb, var(--vivo) 3%, transparent));
+}
+
+:root[data-visual="novo"] .meses th { font-family: var(--fonte); font-size: 11.5px; font-weight: 500; letter-spacing: 0.01em; text-transform: none; color: var(--txt-2); }
+:root[data-visual="novo"] .meses td { font-family: var(--fonte); }
+:root[data-visual="novo"] .meses .celula { border-radius: 6px; }
+
+/* ================================================================ gráficos */
+
+:root[data-visual="novo"] .grafico .eixo { font-family: var(--fonte); font-size: 11px; fill: var(--txt-3); }
+:root[data-visual="novo"] .grafico .grade-linha { stroke: var(--linha-suave); stroke-dasharray: none; }
+
+/*
+ * Séries. As paletas vêm do JS com hexadecimal fixo (store.CORES_CARTEIRA, as
+ * PALETAs das telas, a linha de capital investido); aqui cada cor da paleta
+ * clássica é trocada pela série equivalente do Novo. O atributo de
+ * apresentação do SVG (stroke, fill, stop-color) perde para qualquer regra CSS;
+ * a bolinha de legenda vem em `style` inline e precisa de !important. As cores
+ * sem par (#f2724b, #e35d8f, #48c5c5) ficam como estão. Documento de cliente
+ * fica de fora: tudo exclui o que está dentro de .rel.
+ */
+:root[data-visual="novo"] svg :not(.rel *)[stroke="#5c6bf5" i] { stroke: var(--serie-1); }
+:root[data-visual="novo"] svg :not(.rel *)[fill="#5c6bf5" i] { fill: var(--serie-1); }
+:root[data-visual="novo"] svg :not(.rel *)[stop-color="#5c6bf5" i] { stop-color: var(--serie-1); }
+:root[data-visual="novo"] :not(.rel *)[style*="background:#5c6bf5" i] { background: var(--serie-1) !important; }
+:root[data-visual="novo"] svg :not(.rel *)[stroke="#4ea8f5" i] { stroke: var(--serie-2); }
+:root[data-visual="novo"] svg :not(.rel *)[fill="#4ea8f5" i] { fill: var(--serie-2); }
+:root[data-visual="novo"] svg :not(.rel *)[stop-color="#4ea8f5" i] { stop-color: var(--serie-2); }
+:root[data-visual="novo"] :not(.rel *)[style*="background:#4ea8f5" i] { background: var(--serie-2) !important; }
+:root[data-visual="novo"] svg :not(.rel *)[stroke="#35d6a4" i] { stroke: var(--serie-3); }
+:root[data-visual="novo"] svg :not(.rel *)[fill="#35d6a4" i] { fill: var(--serie-3); }
+:root[data-visual="novo"] svg :not(.rel *)[stop-color="#35d6a4" i] { stop-color: var(--serie-3); }
+:root[data-visual="novo"] :not(.rel *)[style*="background:#35d6a4" i] { background: var(--serie-3) !important; }
+:root[data-visual="novo"] svg :not(.rel *)[stroke="#c86bf5" i] { stroke: var(--serie-4); }
+:root[data-visual="novo"] svg :not(.rel *)[fill="#c86bf5" i] { fill: var(--serie-4); }
+:root[data-visual="novo"] svg :not(.rel *)[stop-color="#c86bf5" i] { stop-color: var(--serie-4); }
+:root[data-visual="novo"] :not(.rel *)[style*="background:#c86bf5" i] { background: var(--serie-4) !important; }
+:root[data-visual="novo"] svg :not(.rel *)[stroke="#e3b341" i] { stroke: var(--serie-5); }
+:root[data-visual="novo"] svg :not(.rel *)[fill="#e3b341" i] { fill: var(--serie-5); }
+:root[data-visual="novo"] svg :not(.rel *)[stop-color="#e3b341" i] { stop-color: var(--serie-5); }
+:root[data-visual="novo"] :not(.rel *)[style*="background:#e3b341" i] { background: var(--serie-5) !important; }
+:root[data-visual="novo"] svg :not(.rel *)[stroke="#8b95f8" i] { stroke: var(--serie-6); }
+:root[data-visual="novo"] svg :not(.rel *)[fill="#8b95f8" i] { fill: var(--serie-6); }
+:root[data-visual="novo"] svg :not(.rel *)[stop-color="#8b95f8" i] { stop-color: var(--serie-6); }
+:root[data-visual="novo"] :not(.rel *)[style*="background:#8b95f8" i] { background: var(--serie-6) !important; }
+
+/* Dica do gráfico: material espesso, cantos maiores. */
+:root[data-visual="novo"] .dica {
+  border: 0;
+  border-radius: 12px;
+  background: var(--vidro-3);
+  -webkit-backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  box-shadow: var(--luz-3), var(--sombra);
+}
+:root[data-visual="novo"] .dica-data { font-family: var(--fonte); font-size: 12px; letter-spacing: 0.01em; color: var(--txt-2); }
+:root[data-visual="novo"] .dica-cor { border-radius: 50%; }
+:root[data-visual="novo"] .legenda-marca { height: 8px; width: 8px; border-radius: 50%; }
+
+/* ============================================= rótulos das outras áreas */
+
+/* Abas e rótulos da plataforma de ações e do painel de trade ideas: frase, não caixa alta. */
+:root[data-visual="novo"] :is(.ac-aba, .ac-pg-aba, .ac-pg-tipo, .ac-ind-cab, .ac-set-mediana-rotulo, .ac-cmp-tabela tr.ac-cmp-grupo td,
+  .abre-cabecalho-lista, .ati-abrir, .tp-eyebrow, .tp-cabeca h2, .tp-kpis span, .ti-placar span, .ti-marca-mao):not(:is(.rel, .rel-impressao) *) {
+  font-family: var(--fonte);
+  text-transform: none;
+  letter-spacing: 0.004em;
+}
+:root[data-visual="novo"] .ac-aba { font-size: 13px; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-aba.ativa { color: var(--txt); font-weight: 600; }
+:root[data-visual="novo"] .ac-aba.ativa::after { background: var(--vivo); }
+
+/* ================================================================= campos */
+
+:root[data-visual="novo"] .campo > label {
+  font-family: var(--fonte);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.004em;
+  color: var(--txt-2);
+}
+:root[data-visual="novo"] .entrada {
+  border-radius: var(--r-p);
+  border-color: var(--linha-forte);
+  background: var(--superficie-2);
+  font-family: var(--fonte);
+}
+:root[data-visual="novo"] textarea.entrada { font-family: var(--fonte); font-size: 13px; }
+:root[data-visual="novo"] .entrada:focus {
+  border-color: var(--foco);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 22%, transparent);
+}
+
+:root[data-visual="novo"] .interruptor .trilho { background: var(--superficie-3); border-color: var(--linha); }
+:root[data-visual="novo"] .interruptor .trilho::after { background: #ffffff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+:root[data-visual="novo"] .interruptor input:checked + .trilho { background: var(--primario); border-color: transparent; }
+
+:root[data-visual="novo"] .filete { border-left-color: var(--aviso); }
+:root[data-visual="novo"] .filete svg { color: var(--aviso); }
+
+:root[data-visual="novo"] .carregando { border-top-color: var(--vivo); }
+
+/* ======================================================= modais e toasts */
+
+:root[data-visual="novo"] .modal-fundo {
+  background: var(--scrim);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-visual="novo"] .modal {
+  border: 0;
+  border-radius: var(--r-g);
+  background: var(--vidro-3);
+  -webkit-backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  box-shadow: var(--luz-3), var(--sombra-alta);
+}
+:root[data-visual="novo"] .modal-cabeca { border-bottom: 1px solid var(--linha-suave); }
+:root[data-visual="novo"] .modal-cabeca h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.012em; }
+:root[data-visual="novo"] .modal-pe { background: transparent; border-top: 1px solid var(--linha-suave); }
+
+:root[data-visual="novo"] .toast {
+  align-items: center;
+  border: 0;
+  border-radius: 14px;
+  background: var(--vidro-3);
+  -webkit-backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  box-shadow: var(--luz-3), var(--sombra);
+  font-size: 13px;
+}
+/* O tipo vira um ponto de cor à esquerda, não uma borda grossa. */
+:root[data-visual="novo"] .toast::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--txt-3);
+}
+:root[data-visual="novo"] .toast.ok::before { background: var(--alta); }
+:root[data-visual="novo"] .toast.erro::before { background: var(--baixa); }
+:root[data-visual="novo"] .toast.alerta::before { background: var(--aviso); }
+:root[data-visual="novo"] .toast.info::before { background: var(--vivo); }
+
+/* Sugestões de busca e outros menus suspensos. */
+:root[data-visual="novo"] .sugestoes {
+  border: 0;
+  border-radius: 12px;
+  background: var(--superficie);
+  box-shadow: 0 0 0 1px var(--linha-forte), var(--sombra);
+}
+
+/* ================================================================ celular */
+
+@media (max-width: 600px) {
+  :root[data-visual="novo"] .app > .lateral {
+    background: var(--vidro-1);
+    -webkit-backdrop-filter: blur(20px) saturate(var(--vidro-sat));
+    backdrop-filter: blur(20px) saturate(var(--vidro-sat));
+    border-top: 1px solid var(--linha-suave);
+    box-shadow: none;
+  }
+  :root[data-visual="novo"] .lateral .nav > .nav-item.ativo { background: none; color: var(--vivo-txt); }
+  :root[data-visual="novo"] .lateral .nav > .nav-item.ativo svg { color: var(--vivo-txt); }
+  :root[data-visual="novo"] .lateral .nav > .nav-item span { font-size: 10.5px; font-weight: 500; }
+  :root[data-visual="novo"] .lateral.menu-aberto .nav {
+    background: var(--vidro-3);
+    -webkit-backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+    backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+    border: 0;
+    border-radius: var(--r-g);
+    box-shadow: var(--luz-3), var(--sombra-alta);
+  }
+  :root[data-visual="novo"] .lateral.menu-aberto .nav > .nav-item.ativo { background: var(--vivo-fraco); color: var(--txt); }
+  :root[data-visual="novo"] .tabela.em-cartoes > tbody > tr > td::before,
+  :root[data-visual="novo"] .tabela.em-cartoes > tfoot > tr > td::before {
+    font-size: 11.5px;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    color: var(--txt-2);
+  }
+}
+
+/* ================================================================ entrada */
+
+/*
+ * Versão limpa da porta: papel liso, título em frase (sem caixa alta), botão
+ * primário em pílula, sem chanfro e sem o vídeo de abertura. O vídeo da
+ * segunda faixa fica, com canto arredondado e sem a tinta ciano.
+ */
+:root[data-visual="novo"] .porta {
+  background: var(--fundo);
+  color: var(--txt);
+  font-family: var(--fonte);
+}
+:root[data-visual="novo"] .pt-video,
+:root[data-visual="novo"] .pt-veu,
+:root[data-visual="novo"] .pt-tinta { display: none; }
+
+:root[data-visual="novo"] .pt-marca { gap: 10px; color: var(--simbolo-1); }
+:root[data-visual="novo"] .pt-marca .pt-simbolo-novo { width: 30px; height: 30px; }
+:root[data-visual="novo"] .pt-marca .pt-palavra-novo { width: 84px; height: 16px; }
+
+:root[data-visual="novo"] .pt-tema {
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--linha);
+  color: var(--txt-2);
+  transition: background var(--transicao), transform 220ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+:root[data-visual="novo"] .pt-tema:hover { background: var(--superficie-2); color: var(--txt); }
+:root[data-visual="novo"] .pt-tema:active { transform: scale(0.97); background: var(--superficie-3); transition: none; }
+
+:root[data-visual="novo"] :is(.chanfro, .chanfro-g) { clip-path: none; }
+
+:root[data-visual="novo"] .pt-titulo {
+  font-family: var(--fonte-display);
+  font-weight: 600;
+  font-size: min(clamp(40px, 6.4vw, 72px), 9vh);
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  text-transform: none;
+  color: var(--txt);
+}
+/* As seis linhas viram duas frases, sem a escada. */
+:root[data-visual="novo"] .pt-titulo span { display: inline; }
+:root[data-visual="novo"] .pt-titulo span:nth-child(3)::after { content: '\A'; white-space: pre; }
+:root[data-visual="novo"] .pt-titulo .recuo { padding-left: 0; }
+:root[data-visual="novo"] .pt-titulo .ciano { color: var(--vivo-txt); }
+
+:root[data-visual="novo"] .pt-titulo { margin-top: auto; padding-top: 0; }
+:root[data-visual="novo"] .pt-acao { margin-top: 0; padding-left: clamp(20px, 9vw, 118px); }
+:root[data-visual="novo"] .pt-risco { display: none; }
+
+:root[data-visual="novo"] .btn-marca:not(:is(.rel, .rel-impressao) *) {
+  border: 0;
+  border-radius: 999px;
+  clip-path: none;
+  background: var(--primario);
+  color: var(--sobre-primario);
+  box-shadow: none;
+  font-family: var(--fonte);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 0 26px;
+  height: 44px;
+  transition: background var(--transicao), transform 220ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+:root[data-visual="novo"] .btn-marca:hover:not(:is(.rel, .rel-impressao) *) { background: var(--primario-hover); box-shadow: none; }
+:root[data-visual="novo"] .btn-marca:active:not(:is(.rel, .rel-impressao) *) { transform: scale(0.97); transition: none; }
+
+:root[data-visual="novo"] .pt-sobre { background: var(--fundo-2); }
+:root[data-visual="novo"] .pt-sobre h2 {
+  font-family: var(--fonte-display);
+  font-size: clamp(30px, 4.6vw, 52px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.024em;
+  text-transform: none;
+}
+:root[data-visual="novo"] .pt-sobre h2 .recuo { padding-left: 0; color: var(--vivo-txt); }
+:root[data-visual="novo"] .pt-sobre p { margin-left: 0; color: var(--txt-2); }
+:root[data-visual="novo"] .pt-sobre-media video {
+  border-radius: var(--r-g);
+  -webkit-mask-image: none;
+  mask-image: none;
+  filter: none;
+}
+
+:root[data-visual="novo"] .pt-caixa {
+  background: var(--scrim);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-visual="novo"] .pt-caixa form {
+  border: 0;
+  border-radius: var(--r-g);
+  clip-path: none;
+  background: var(--vidro-3);
+  -webkit-backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  backdrop-filter: blur(40px) saturate(var(--vidro-sat));
+  box-shadow: var(--luz-3), var(--sombra-alta);
+}
+:root[data-visual="novo"] .pt-caixa h3 {
+  font-family: var(--fonte-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+  text-transform: none;
+}
+:root[data-visual="novo"] .pt-caixa .porta-texto { font-family: var(--fonte); font-size: 13px; }
+:root[data-visual="novo"] .pt-caixa .btn-marca { width: 100%; }
+:root[data-visual="novo"] .pt-fechar { border-radius: 999px; background: var(--superficie); box-shadow: inset 0 0 0 1px var(--linha); }
+:root[data-visual="novo"] .porta-erro { font-family: var(--fonte); border-radius: var(--r-p); }
+
+@media (max-width: 700px) {
+  :root[data-visual="novo"] .pt-topo { background: transparent; }
+  :root[data-visual="novo"] .pt-titulo { margin-top: 20vh; padding: 0 20px 24px; font-size: clamp(36px, 10vw, 52px); }
+  :root[data-visual="novo"] .pt-acao { padding: 0 20px 40px; }
+}
+
+/* =================================================== acessibilidade */
+
+/* Transparência reduzida: todo material vira superfície sólida. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-visual="novo"] :is(.topo, .dica, .modal, .toast, .pt-caixa form) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :root[data-visual="novo"] .topo { background: var(--fundo); }
+  :root[data-visual="novo"] :is(.dica, .modal, .toast, .pt-caixa form) { background: var(--superficie); box-shadow: 0 0 0 1px var(--linha-forte), var(--sombra); }
+  :root[data-visual="novo"] .modal-fundo, :root[data-visual="novo"] .pt-caixa { background: rgba(0, 0, 0, 0.5); }
+}
+@media (prefers-reduced-transparency: reduce) and (max-width: 600px) {
+  :root[data-visual="novo"] .app > .lateral,
+  :root[data-visual="novo"] .lateral.menu-aberto .nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--fundo-2);
+  }
+}
+
+/* Movimento reduzido: sem escala na pressão; a cor continua respondendo. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-visual="novo"] :is(.btn, .pilula, .carteira-cartao, .btn-marca, .pt-tema):active { transform: none; }
+}
+
+/* ============================================ documentos de cliente */
+
+/*
+ * A ÚLTIMA palavra, como no marca.css: relatório 16:9, nota A4, apresentação
+ * comercial e trade idea não entram no rebranding.
+ *
+ * Eles herdam do painel a fonte (--fonte, --mono, --display) e alguns tokens
+ * (--txt, --linha, --superficie...). Aqui cada um volta ao valor do Clássico,
+ * nos dois temas. --alta, --baixa e --ouro NÃO entram: o .rel já os define
+ * com as cores do papel, e repor aqui atropelaria as dele.
+ */
+:root[data-visual="novo"] :is(.rel, .rel-impressao) {
+  --fonte: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --display: 'Quantico', 'Arial Narrow', 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ciano: #15bcdf;
+  --ciano-claro: #3fd0ef;
+  --ciano-borda: #0fa3c2;
+  --ciano-fraco: rgba(21, 188, 223, 0.14);
+  --brand-vivo: #5c6bf5;
+  --acento: #4ea8f5;
+  --neutro: #7b86ad;
+  --fundo: #05070f;
+  --fundo-2: #080b18;
+  --superficie: #0d1224;
+  --superficie-2: #121834;
+  --superficie-3: #17203f;
+  --linha: rgba(140, 162, 226, 0.12);
+  --linha-forte: rgba(140, 162, 226, 0.22);
+  --linha-suave: rgba(140, 162, 226, 0.07);
+  --txt: #e9edfa;
+  --txt-2: #97a2c4;
+  --txt-3: #5e6889;
+  --txt-inv: #070a15;
+  --alta-fraca: rgba(53, 214, 164, 0.14);
+  --baixa-fraca: rgba(255, 107, 122, 0.14);
+  --ouro-fraco: rgba(227, 179, 65, 0.14);
+  --brand-fraco: rgba(92, 107, 245, 0.14);
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 28px -12px rgba(0, 0, 0, 0.7);
+  --sombra-alta: 0 24px 70px -24px rgba(0, 0, 0, 0.85);
+  --sombra-min: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --r-p: 6px;
+  --r: 10px;
+  --r-g: 14px;
+}
+/*
+ * O que o documento herdaria do body do Novo volta ao que o body do Clássico
+ * daria. Especificidade zero de propósito: a folha que declara a própria cor
+ * (a nota A4 usa --tinta) continua vencendo.
+ */
+:where(:root[data-visual="novo"]) :where(.rel, .rel-impressao) {
+  color: var(--txt);
+  font-family: var(--fonte);
+  font-variant-numeric: normal;
+  text-rendering: auto;
+}
+:root[data-visual="novo"][data-tema='claro'] :is(.rel, .rel-impressao) {
+  --fundo: #f4f6fc;
+  --fundo-2: #eef1f9;
+  --superficie: #ffffff;
+  --superficie-2: #f6f8fd;
+  --superficie-3: #eceffa;
+  --linha: rgba(32, 36, 86, 0.12);
+  --linha-forte: rgba(32, 36, 86, 0.22);
+  --linha-suave: rgba(32, 36, 86, 0.07);
+  --txt: #131736;
+  --txt-2: #545c82;
+  --txt-3: #8a92b3;
+  --txt-inv: #ffffff;
+  --brand-vivo: #3a44b8;
+  --acento: #1c7ed6;
+  --sombra: 0 1px 2px rgba(32, 36, 86, 0.06), 0 8px 24px -14px rgba(32, 36, 86, 0.28);
+  --sombra-alta: 0 24px 60px -22px rgba(32, 36, 86, 0.35);
+  --sombra-min: 0 1px 2px rgba(32, 36, 86, 0.06);
+}

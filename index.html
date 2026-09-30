@@ -7,6 +7,10 @@
 <meta name="description" content="Carteiras, rentabilidade e proventos da GTF Capital.">
 <meta name="theme-color" content="#05070f">
 
+<!-- Visual escolhido em Ajustes (app/js/visual.js), aplicado antes da primeira
+     pintura para o painel não piscar no visual errado. Sem escolha: Clássico. -->
+<script>try{if(localStorage.getItem('prisma.visual')==='novo')document.documentElement.dataset.visual='novo'}catch(e){}</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Quantico:wght@400;700&display=swap" rel="stylesheet">
@@ -29,6 +33,8 @@
 <!-- Por último: a identidade nova, e o reset que preserva os documentos. -->
 <link rel="stylesheet" href="/app/css/marca.css">
 <link rel="stylesheet" href="/app/css/celular.css">
+<!-- Visual novo (rebranding, etapa 1): tudo escopado em :root[data-visual="novo"]. -->
+<link rel="stylesheet" href="/app/css/visual-novo.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3.5 3.8 26.5H16Z' fill='%235c6bf5'/%3E%3Cpath d='M16 3.5 28.2 26.5H16Z' fill='%23272c73'/%3E%3Cg stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M22.9 16.5 32 12.6' stroke='%234ea8f5'/%3E%3Cpath d='M22.9 16.5 32 16.4' stroke='%2335d6a4'/%3E%3Cpath d='M22.9 16.5 32 20.2' stroke='%23ff6b7a'/%3E%3C/g%3E%3Cpath d='M0 13.5H10.7' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -77,6 +83,19 @@
       </g>
     </symbol>
 
+    <!-- Visual novo: o prisma plano, em tinta, com o feixe e três raios. As cores
+         saem dos tokens --simbolo-* do visual-novo.css. -->
+    <symbol id="i-prisma-novo" viewBox="0 0 32 32">
+      <path style="fill:var(--simbolo-1,currentColor)" d="M7.26 15.69L13.11 4.54A1 1 0 0 1 14.89 4.54L21.86 17.82ZM22.66 19.35L25.39 24.54A1 1 0 0 1 24.5 26L3.5 26A1 1 0 0 1 2.61 24.54L6.57 17Z"/>
+      <g fill="none" stroke-width="1.5" stroke-linecap="round">
+        <path style="stroke:var(--simbolo-1,currentColor)" d="M1 16.5H5.65"/>
+        <path style="stroke:var(--simbolo-3,currentColor)" d="M23.55 18.77L30.25 24.07"/>
+        <path style="stroke:var(--simbolo-2,currentColor)" d="M23.55 18.77L30.25 19.75"/>
+        <path style="stroke:var(--simbolo-1,currentColor)" d="M23.55 18.77L30.25 16.11"/>
+      </g>
+    </symbol>
+    <symbol id="i-prisma-palavra" viewBox="0 0 131.3 24"><path d="M1.8 24V1.8H9a6.3 6.3 0 0 1 0 12.6H1.8" fill="none" style="stroke:currentColor" stroke-width="3.6"/><path transform="translate(1.2 0)" d="M24.9 24V1.8h7.2a6.3 6.3 0 0 1 0 12.6h-7.2" fill="none" style="stroke:currentColor" stroke-width="3.6"/><path transform="translate(1.2 0)" d="M30.7 14.4h4.2l5.6 9.6h-4.2z" style="fill:currentColor" fill-rule="evenodd"/><path transform="translate(2.4 0)" d="M48.3 0V24" fill="none" style="stroke:currentColor" stroke-width="3.6"/><path transform="translate(3.6 0)" d="M70 4.9A4.9 4.9 0 0 0 65.5 1.8H62.8A4.9 4.9 0 0 0 62.8 11.6H65.2A5.3 5.3 0 0 1 65.2 22.2H62.5A5.3 5.3 0 0 1 57.7 19.1" fill="none" style="stroke:currentColor" stroke-width="3.6"/><path transform="translate(4.8 0)" d="M78.3 24V0h4.2l6.8 14.2L96.1 0h4.2v24h-3.6V7.6l-5.8 12h-3.2l-5.8-12V24z" style="fill:currentColor" fill-rule="evenodd"/><path transform="translate(6 0)" d="M106.3 24l8-24h3l8 24h-3.79l-1.8-5.4h-7.82l-1.8 5.4zM113.09 15h5.42l-2.71-8.13z" style="fill:currentColor" fill-rule="evenodd"/></symbol>
+
     <symbol id="i-carteiras" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a1 1 0 0 1 1 1v2"/><path d="M3 7.5v9A2.5 2.5 0 0 0 5.5 19H19a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5.5A2.5 2.5 0 0 1 3 7.5Z"/><circle cx="16" cy="14" r="1.1" fill="currentColor" stroke="none"/></g></symbol>
     <symbol id="i-resumo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/></g></symbol>
     <symbol id="i-rentabilidade" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M16.5 6.5H21v4.5"/></g></symbol>
@@ -118,8 +137,10 @@
   <aside class="lateral">
     <div class="marca">
       <svg class="marca-simbolo"><use href="#i-prisma"/></svg>
+      <svg class="marca-simbolo-novo so-novo" aria-hidden="true"><use href="#i-prisma-novo"/></svg>
       <div class="marca-texto">
         <div class="marca-nome">PRISMA</div>
+        <svg class="marca-palavra-novo so-novo" role="img" aria-label="Prisma"><use href="#i-prisma-palavra"/></svg>
         <div class="marca-sub">GTF Capital</div>
       </div>
     </div>
