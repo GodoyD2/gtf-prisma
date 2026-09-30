@@ -939,6 +939,17 @@ barras agrupadas, faixa de 52 semanas). A página da empresa (`pagina.js`) tem a
 `#/ativo/PETR4`, `#/acoes` (busca avançada), `#/setores/<setor>/<subsetor>/<segmento>`,
 `#/comparar/A,B`. Classes CSS novas com prefixo `ac-`, em `app/css/ativo-*.css`.
 
+**Visão geral e Indicadores no formato do Investidor10 (30/09/2026).** A Visão geral abre com
+uma faixa de cartões (Cotação com o selo do dia, Variação 12M, P/L, P/VP, DY). Ao lado do P/L
+vai "2026: X,XXx" só quando `d.ativo.projecoes` tem o ano corrente: é preço sobre a mediana do
+LPA das casas (`plProjetadoDoAno` em `aba-visao.js`, mesma conta do cartão da aba Research), e
+nada é estimado quando falta. A aba Indicadores virou grupos com filete e ladrilhos; o botão de
+gráfico abre o histórico no painel do grupo. A tabela "Histórico dos indicadores" usa só o que a
+resposta traz: `ficha.historico.anual`, o último mês do ano de `ficha.multiplosNoTempo` para os
+múltiplos de preço e `ficha.dyPorAno` para o DY (a base tem 6 exercícios, então o 10A mostra 6).
+O "?" de explicação é `ajudaHtml` + `ligarAjudas` (comum.js): balão único preso à janela, que
+funciona no toque, onde o `title` não aparece.
+
 Para conferir a interface localmente sem login, suba o `server.js` escondendo o `.env.local` do
 `carregarEnv` (um wrapper que faz `fs.existsSync` devolver false para ele): com login ligado a
 tela pede senha, e credencial nunca se digita.

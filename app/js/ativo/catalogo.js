@@ -589,11 +589,12 @@ export function motivoNulo(chave, { linha = null, motivos = null } = {}) {
  *
  * @param opcoes.max   o máximo do formato 'pontos' (Piotroski 6/8)
  * @param opcoes.sinal força o '+' (ou tira, com false)
+ * @param opcoes.casas troca as casas do catálogo (cartão grande da Visão geral)
  */
-export function formatarIndicador(chave, v, { max = null, sinal = null } = {}) {
+export function formatarIndicador(chave, v, { max = null, sinal = null, casas: casasPedidas = null } = {}) {
   const e = INDICADOR[chave];
   const formato = e?.formato || 'n';
-  const casas = e?.casas ?? 2;
+  const casas = casasPedidas ?? e?.casas ?? 2;
   if (formato === 'bool') return typeof v === 'boolean' ? (v ? 'sim' : 'não') : '–';
   if (formato === 'texto') return v == null || v === '' ? '–' : esc(v);
   if (!fin(v)) return '–';
@@ -627,13 +628,13 @@ export function classeDoValor(chave, v) {
  *
  *   indicadorHtml('pl', linha.indicadores.pl, { linha, motivos: d.ficha.motivos })
  */
-export function indicadorHtml(chave, v, { linha = null, motivos = null, max = null, classe = '' } = {}) {
+export function indicadorHtml(chave, v, { linha = null, motivos = null, max = null, classe = '', casas = null } = {}) {
   const e = INDICADOR[chave];
   const vazio = e?.formato === 'bool' ? typeof v !== 'boolean' : e?.formato === 'texto' ? v == null || v === '' : !fin(v);
   if (vazio) return traco(motivoNulo(chave, { linha, motivos }));
   const maximo = max ?? (chave === 'piotroski' ? linha?.scores?.piotroskiMax : null);
   const cor = classeDoValor(chave, v);
-  return `<span class="num${cor ? ` ${cor}` : ''}${classe ? ` ${classe}` : ''}">${formatarIndicador(chave, v, { max: maximo })}</span>`;
+  return `<span class="num${cor ? ` ${cor}` : ''}${classe ? ` ${classe}` : ''}">${formatarIndicador(chave, v, { max: maximo, casas })}</span>`;
 }
 
 /** Rótulo com a fórmula no hover. */

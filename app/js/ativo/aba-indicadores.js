@@ -12,10 +12,10 @@
 
 import * as fmt from '../fmt.js';
 import { esc } from '../ui.js';
-import { recado } from './comum.js';
+import { recado, ajudaHtml, ligarAjudas, lerPreferencia, gravarPreferencia } from './comum.js';
 import {
   GRUPOS, doGrupo, indicador, valorDaLinha, aplicavel, medianaDe, percentilDe, contraMediana,
-  indicadorHtml, rotuloHtml, formatarIndicador, serieHistorica, classeContraMediana,
+  indicadorHtml, formatarIndicador, serieHistorica, classeContraMediana, rotuloDoIndicador,
 } from './catalogo.js';
 import { barraPercentil, linhasMultiplas } from './graficos.js';
 import { marcaDeDistorcao } from './aba-visao.js';
@@ -32,21 +32,27 @@ function baseDosIndicadores(linha) {
   return b.tipo === '12 meses' ? `12 meses até ${fmt.data(b.fim)}` : `exercício de ${String(b.fim).slice(0, 4)}`;
 }
 
-const idDaLinha = (chave) => `ac-ind-h-${chave}`;
+// Ícone do botão de histórico: três barras. Inline, porque o harness e o index têm sprites próprios.
+const ICONE_GRAFICO = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5h11" /><path d="M4.5 11V8M8 11V4.5M11.5 11V6.5" /></svg>';
 
-function linhaHtml(chave, d, ctx) {
+const temSerie = (d, chave) => {
+  const serie = serieHistorica(d, chave, { modo: 'anual', preferir: 'anual' });
+  return !!serie && serie.valores.filter(fin).length >= 2;
+};
+
+/*
+ * Um ladrilho por indicador: rótulo pequeno com o "?" da fórmula, o número
+ * grande, e embaixo a comparação com o grupo (mediana e percentil), que é o
+ * que diz se o número é alto ou baixo. O botão de gráfico no canto abre o
+ * histórico do indicador no painel do grupo.
+ */
+function ladrilhoHtml(chave, d, ctx) {
   const e = indicador(chave);
   const linha = d.linha;
   const v = valorDaLinha(linha, chave);
   const motivos = d.ficha?.motivos || null;
   const onde = ctx.grupo?.nivel || 'setor';
 
-  /*
-   * Mediana e percentil só aparecem onde existem por construção. Indicador
-   * sem mediana no servidor (LPA, valor da firma) fica com a célula vazia,
-   * que é "não se compara"; traço é para o número que deveria existir e não
-   * existe, com o motivo no hover.
-   */
   let mediana = '';
   let tomDoValor = '';
   if (e.mediana) {
@@ -55,48 +61,131 @@ function linhaHtml(chave, d, ctx) {
       const comp = contraMediana(chave, v, m);
       tomDoValor = classeContraMediana(chave, v, m);
       const leitura = comp ? (comp.rel === 'em linha' ? `em linha com a mediana do ${onde}` : `${comp.rel} da mediana do ${onde}`) : `mediana do ${onde}`;
-      mediana = `<span class="num" title="${esc(leitura)}">${formatarIndicador(chave, m)}</span>`;
+      mediana = `<span class="ac-ind-med" title="${esc(leitura)}">med. <span class="num">${formatarIndicador(chave, m)}</span></span>`;
     } else {
-      mediana = `<span class="ac-traco" title="${esc(`sem mediana: o ${onde} não tem três empresas com o número`)}">–</span>`;
+      mediana = `<span class="ac-ind-med" title="${esc(`sem mediana: o ${onde} não tem três empresas com o número`)}">med. –</span>`;
     }
   }
   const p = e.percentil ? percentilDe(linha, chave, 'setor') : null;
-  const percentil = e.percentil
-    ? barraPercentil(p, { titulo: `percentil ${fin(p) ? fmt.numero(p, 0) : '–'} no ${onde} (100 = melhor${e.menorEhMelhor ? ', o menor valor' : ''})` })
+  const percentil = e.percentil && fin(p)
+    ? barraPercentil(p, { titulo: `percentil ${fmt.numero(p, 0)} no ${onde} (100 = melhor${e.menorEhMelhor ? ', o menor valor' : ''})` })
+    : '';
+  const grafico = temSerie(d, chave)
+    ? `<button type="button" class="ac-ind-graf" data-ac-ind="${esc(chave)}" aria-expanded="false" title="Histórico de ${esc(e.rotulo)}" aria-label="Histórico de ${esc(e.rotulo)}">${ICONE_GRAFICO}</button>`
     : '';
 
-  const serie = serieHistorica(d, chave, { modo: 'anual', preferir: 'anual' });
-  const temHistorico = !!serie && serie.valores.filter(fin).length >= 2;
-  const miolo = `<span class="ac-ind-rot">${rotuloHtml(chave, linha)}${temHistorico ? '<span class="ac-ind-seta" aria-hidden="true"></span>' : ''}</span>
-    <span class="ac-ind-val${tomDoValor ? ` ${tomDoValor}` : ''}">${indicadorHtml(chave, v, { linha, motivos })}${marcaDeDistorcao(linha, chave)}</span>
-    <span class="ac-ind-med">${mediana}</span>
-    <span class="ac-ind-pct">${percentil}</span>`;
-
-  if (!temHistorico) return `<div class="ac-ind-linha"><div class="ac-ind-celulas">${miolo}</div></div>`;
-  return `<div class="ac-ind-linha">
-    <div class="ac-ind-celulas ac-ind-abre" role="button" tabindex="0" data-ac-ind="${esc(chave)}"
-      aria-expanded="false" aria-controls="${idDaLinha(chave)}" title="Ver o histórico de ${esc(e.rotulo)}">${miolo}</div>
-    <div class="ac-ind-hist" id="${idDaLinha(chave)}" hidden></div>
+  return `<div class="ac-ind-lad" data-ac-ind-lad="${esc(chave)}">
+    <div class="ac-ind-lad-topo">
+      <span class="ac-ind-lad-rot">${esc(rotuloDoIndicador(chave, linha))}</span>${ajudaHtml(e.explicacao, e.rotulo)}
+      ${grafico}
+    </div>
+    <span class="ac-ind-lad-val${tomDoValor ? ` ${tomDoValor}` : ''}">${indicadorHtml(chave, v, { linha, motivos })}${marcaDeDistorcao(linha, chave)}</span>
+    ${mediana || percentil ? `<div class="ac-ind-lad-pe">${mediana}${percentil}</div>` : ''}
   </div>`;
 }
 
-function grupoHtml(grupo, d, ctx) {
-  const linha = d.linha;
-  const entradas = doGrupo(grupo);
+const aparecemNoGrupo = (grupo, linha) => doGrupo(grupo)
   // DY com restituição só aparece quando difere do DY: igual em quase todas, era uma linha repetida.
-  const aparecem = entradas.filter((e) => aplicavel(e.chave, linha) && !(e.chave === 'dyComRestituicao' && mesmoDy(linha)));
-  if (!aparecem.length) return '';
-  const comparaAlgum = aparecem.some((e) => e.mediana || e.percentil);
-  const onde = ctx.grupo?.nivel || 'setor';
+  .filter((e) => aplicavel(e.chave, linha) && !(e.chave === 'dyComRestituicao' && mesmoDy(linha)));
 
-  return `<section class="cartao ac-ind-grupo">
-    <div class="cartao-cabeca"><h3>${esc(ROTULO_DO_GRUPO[grupo] || grupo)}</h3></div>
-    ${aparecem.length ? `<div class="ac-ind-lista">
-      <div class="ac-ind-cab" aria-hidden="true">
-        <span>Indicador</span><span>Valor</span><span>${comparaAlgum ? `Mediana do ${esc(onde)}` : ''}</span><span>${comparaAlgum ? `Percentil no ${esc(onde)}` : ''}</span>
-      </div>
-      ${aparecem.map((e) => linhaHtml(e.chave, d, ctx)).join('')}
-    </div>` : ''}
+function grupoHtml(grupo, d, ctx) {
+  const aparecem = aparecemNoGrupo(grupo, d.linha);
+  if (!aparecem.length) return '';
+  return `<section class="cartao ac-ind-grupo" data-ac-ind-grupo="${esc(grupo)}">
+    <div class="cartao-cabeca"><h3 class="ac-ind-titulo">${esc(ROTULO_DO_GRUPO[grupo] || grupo)}</h3></div>
+    <div class="ac-ind-ladrilhos">${aparecem.map((e) => ladrilhoHtml(e.chave, d, ctx)).join('')}</div>
+    <div class="ac-ind-hist" hidden></div>
+  </section>`;
+}
+
+// ===========================================================================
+// Tabela de histórico: indicadores nas linhas, Atual e os exercícios nas colunas
+// ===========================================================================
+
+const LINHAS_A_VISTA = 8;
+const ANOS_DA_TABELA = { '5A': 5, '10A': 10 };
+
+/*
+ * Valor de cada exercício, só com o que a resposta já traz: o campo do
+ * indicador em `ficha.historico.anual` (por ano fiscal) e, para os múltiplos
+ * de preço, o último mês do ano em `ficha.multiplosNoTempo`, que já usa a
+ * demonstração publicável naquela data. O DY do ano é o de `ficha.dyPorAno`,
+ * sem o ano corrente, que ainda está pela metade e é o "Atual".
+ */
+function historicoPorAno(d, chave, anoAtual) {
+  const e = indicador(chave);
+  const ficha = d.ficha || {};
+  const porAno = new Map();
+  if (e.historico) {
+    for (const p of ficha.historico?.anual || []) {
+      const v = p?.[e.historico];
+      if (fin(v) && p.fim) porAno.set(Number(String(p.fim).slice(0, 4)), v);
+    }
+  }
+  if (chave === 'dy' && Array.isArray(ficha.dyPorAno)) {
+    for (const a of ficha.dyPorAno) if (fin(a?.dy) && !a.parcial && a.ano < anoAtual) porAno.set(a.ano, a.dy);
+  } else if (e.noTempo && !porAno.size) {
+    const nt = ficha.multiplosNoTempo;
+    const serie = nt?.[e.noTempo] || [];
+    (nt?.datas || []).forEach((dt, i) => {
+      const ano = Number(String(dt).slice(0, 4));
+      // Datas em ordem: o último ponto do ano vence.
+      if (ano < anoAtual && fin(serie[i])) porAno.set(ano, serie[i]);
+    });
+  }
+  return porAno;
+}
+
+function dadosDaTabela(d) {
+  const linha = d.linha;
+  const anoAtual = Number(String(d.dataPreco || new Date().toISOString()).slice(0, 4));
+  const linhas = [];
+  const anos = new Set();
+  for (const g of GRUPOS.filter((x) => x.fundamentos)) {
+    for (const e of aparecemNoGrupo(g.id, linha)) {
+      const porAno = historicoPorAno(d, e.chave, anoAtual);
+      if (!porAno.size) continue;
+      for (const a of porAno.keys()) anos.add(a);
+      linhas.push({ chave: e.chave, porAno, grafico: temSerie(d, e.chave) });
+    }
+  }
+  return { linhas, anos: [...anos].sort((a, b) => b - a) };
+}
+
+function tabelaHistoricoHtml(d) {
+  const { linhas, anos } = dadosDaTabela(d);
+  if (!linhas.length || !anos.length) return '';
+  const linha = d.linha;
+  const motivos = d.ficha?.motivos || null;
+  const cabeAnos = (n) => anos.length > (n === 10 ? 5 : 0);
+  const periodos = Object.entries(ANOS_DA_TABELA).map(([id, n]) => `<button type="button" data-ac-ind-anos="${id}"${cabeAnos(n) ? '' : ` disabled title="o histórico tem ${anos.length} exercícios"`}>${id}</button>`).join('');
+  const corpo = linhas.map((l, i) => {
+    const e = indicador(l.chave);
+    const celulas = anos.map((a, j) => `<td data-ac-ind-col="${j}">${fin(l.porAno.get(a)) ? `<span class="num">${formatarIndicador(l.chave, l.porAno.get(a))}</span>` : '<span class="ac-traco">–</span>'}</td>`).join('');
+    return `<tr${i >= LINHAS_A_VISTA ? ' data-ac-ind-extra' : ''}>
+      <th scope="row" class="txt"><span class="ac-ind-tab-rot">${l.grafico
+    ? `<button type="button" class="ac-ind-graf" data-ac-ind="${esc(l.chave)}" data-ac-ind-da-tabela aria-label="Histórico de ${esc(e.rotulo)}" title="Histórico de ${esc(e.rotulo)}">${ICONE_GRAFICO}</button>`
+    : '<span class="ac-ind-graf-vazio" aria-hidden="true"></span>'}<span title="${esc(e.explicacao)}">${esc(rotuloDoIndicador(l.chave, linha))}</span></span></th>
+      <td class="ac-ind-atual">${indicadorHtml(l.chave, valorDaLinha(linha, l.chave), { linha, motivos })}</td>
+      ${celulas}
+    </tr>`;
+  }).join('');
+  const sobra = linhas.length - LINHAS_A_VISTA;
+  return `<section class="cartao ac-ind-tab" data-ac-ind-tab>
+    <div class="cartao-cabeca ac-ind-tab-cabeca">
+      <div class="ac-vg-titulo"><h3 class="ac-ind-titulo">Histórico dos indicadores</h3>
+        <span class="rotulo">Atual: 12 meses. Anos: exercício fiscal; múltiplos de preço no último mês do ano.</span></div>
+      <div class="segmento" role="group" aria-label="Anos da tabela">${periodos}</div>
+    </div>
+    <div class="ac-ind-tab-caixa${sobra > 0 ? ' recolhida' : ''}">
+      <div class="tabela-envolve ac-ind-tab-rola"><table class="tabela sem-cartoes ac-ind-tab-tabela">
+        <thead><tr><th class="txt" scope="col">Indicador</th><th scope="col">Atual</th>${anos.map((a, j) => `<th scope="col" data-ac-ind-col="${j}">${a}</th>`).join('')}</tr></thead>
+        <tbody>${corpo}</tbody>
+      </table></div>
+      ${sobra > 0 ? '<div class="ac-ind-tab-degrade" aria-hidden="true"></div>' : ''}
+    </div>
+    ${sobra > 0 ? `<button type="button" class="ac-ind-tab-mais" data-ac-ind-mais aria-expanded="false"
+      data-mais="Mostrar todos os ${linhas.length} indicadores" data-menos="Mostrar menos">Mostrar todos os ${linhas.length} indicadores</button>` : ''}
   </section>`;
 }
 
@@ -140,82 +229,113 @@ export default {
     return `<div class="ac-ind">
       <div class="ac-ind-topo">${recado(resumo, { html: true })}${foraDaGrade(linha)}</div>
       <div class="ac-ind-grade">${GRUPOS_DA_ABA.map((g) => grupoHtml(g, d, ctx)).join('')}</div>
+      ${tabelaHistoricoHtml(d)}
     </div>`;
   },
 
   montar(raiz, d, ctx) {
+    // Um painel de histórico por grupo, com um indicador aberto por vez.
     const abertos = new Map();
     const onde = ctx.grupo?.nivel || 'setor';
 
-    const fechar = (chave, botao, caixa) => {
-      abertos.get(chave)?.();
-      abertos.delete(chave);
-      botao.setAttribute('aria-expanded', 'false');
-      botao.classList.remove('aberto');
+    const marcar = (chave, aberto) => {
+      for (const b of raiz.querySelectorAll(`[data-ac-ind="${chave}"]`)) b.setAttribute('aria-expanded', String(aberto));
+      raiz.querySelector(`[data-ac-ind-lad="${chave}"]`)?.classList.toggle('aberto', aberto);
+    };
+
+    const fechar = (caixa) => {
+      const atual = abertos.get(caixa);
+      if (!atual) return;
+      try { atual.limpar?.(); } catch { /* ok */ }
+      marcar(atual.chave, false);
+      abertos.delete(caixa);
       caixa.hidden = true;
       caixa.replaceChildren();
     };
 
-    const abrir = (chave, botao, caixa) => {
+    const abrir = (chave, caixa) => {
       const e = indicador(chave);
       const serie = serieHistorica(d, chave, { modo: 'anual', preferir: 'anual' });
       if (!serie) return;
-      botao.setAttribute('aria-expanded', 'true');
-      botao.classList.add('aberto');
+      fechar(caixa);
       caixa.hidden = false;
+      marcar(chave, true);
 
       const mensal = serie.tipo === 'mensal';
       const mediana = e.mediana ? medianaDe(d.setor, chave) : null;
       const estimado = serie.estimados.some(Boolean);
       const premissa = mensal ? d.ficha?.multiplosNoTempo?.premissa || '' : '';
       caixa.innerHTML = `<div class="ac-ind-hist-cab">
-          <span>${mensal ? 'Mês a mês, com o preço de cada mês e a demonstração já publicada naquela data' : `Por exercício, ${serie.rotulos[0]} a ${serie.rotulos[serie.rotulos.length - 1]}`}</span>
-          ${premissa ? `<span class="ac-rotulo-ind" title="${esc(premissa)}">premissa</span>` : ''}
+          <div class="ac-ind-hist-tit"><b>${esc(e.rotulo)}</b>
+            <span>${mensal ? 'mês a mês, com o preço de cada mês e a demonstração já publicada naquela data' : `por exercício, ${serie.rotulos[0]} a ${serie.rotulos[serie.rotulos.length - 1]}`}</span>
+            ${premissa ? ajudaHtml(premissa, 'premissa') : ''}</div>
+          <button type="button" class="btn btn-p btn-fantasma ac-ind-hist-fechar" data-ac-ind-fechar aria-label="Fechar o histórico">Fechar</button>
         </div>
         <div class="ac-ind-hist-grafico"></div>
         ${estimado ? recado('Ponto contornado: exercício com capex ou dividendos pagos somados de linhas de texto livre da DFC, marcado como estimado.') : ''}`;
       const limpar = linhasMultiplas(caixa.querySelector('.ac-ind-hist-grafico'), {
         rotulos: serie.rotulos,
         series: [{ nome: e.rotulo, valores: serie.valores, cor: 'var(--brand-vivo)' }],
-        altura: 170,
+        altura: 190,
         formatar: (v) => formatarIndicador(chave, v),
         formatarEixo: (v) => formatarIndicador(chave, v, { sinal: false }),
         referencias: fin(mediana) ? [{ valor: mediana, rotulo: `mediana do ${onde} hoje` }] : [],
         estimados: serie.estimados,
         pontos: !mensal,
       });
-      abertos.set(chave, limpar);
+      abertos.set(caixa, { chave, limpar });
     };
 
     const alternar = (botao) => {
       const chave = botao.dataset.acInd;
-      const caixa = raiz.querySelector(`#${idDaLinha(chave)}`);
+      const ladrilho = raiz.querySelector(`[data-ac-ind-lad="${chave}"]`);
+      const caixa = ladrilho?.closest('.ac-ind-grupo')?.querySelector('.ac-ind-hist');
       if (!caixa) return;
-      if (abertos.has(chave)) fechar(chave, botao, caixa);
-      else abrir(chave, botao, caixa);
+      if (abertos.get(caixa)?.chave === chave) { fechar(caixa); return; }
+      abrir(chave, caixa);
+      // Da tabela, o gráfico abre no grupo, lá em cima: a tela vai até ele.
+      if (botao.hasAttribute('data-ac-ind-da-tabela')) caixa.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
 
-    const aoClicar = (ev) => {
-      // Link dentro do rótulo (não há hoje) e seleção de texto não devem abrir o gráfico.
-      if (ev.target.closest('a')) return;
-      const botao = ev.target.closest('[data-ac-ind]');
-      if (botao && raiz.contains(botao)) alternar(botao);
+    // ---- Tabela: janela de anos e lista recolhida.
+    const tabela = raiz.querySelector('[data-ac-ind-tab]');
+    const aplicarAnos = (id) => {
+      if (!tabela) return;
+      const botoes = [...tabela.querySelectorAll('[data-ac-ind-anos]')];
+      const valido = botoes.find((b) => b.dataset.acIndAnos === id && !b.disabled) || botoes[0];
+      const n = ANOS_DA_TABELA[valido.dataset.acIndAnos];
+      for (const b of botoes) b.classList.toggle('ativo', b === valido);
+      for (const c of tabela.querySelectorAll('[data-ac-ind-col]')) c.hidden = Number(c.dataset.acIndCol) >= n;
     };
-    const aoTeclar = (ev) => {
-      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    aplicarAnos(lerPreferencia('indicadores.anos', '5A'));
+
+    const aoClicar = (ev) => {
+      if (ev.target.closest('a')) return;
+      const fecharBotao = ev.target.closest('[data-ac-ind-fechar]');
+      if (fecharBotao && raiz.contains(fecharBotao)) { fechar(fecharBotao.closest('.ac-ind-hist')); return; }
       const botao = ev.target.closest('[data-ac-ind]');
-      if (!botao || !raiz.contains(botao)) return;
-      ev.preventDefault();
-      alternar(botao);
+      if (botao && raiz.contains(botao)) { alternar(botao); return; }
+      const anos = ev.target.closest('[data-ac-ind-anos]');
+      if (anos && !anos.disabled && raiz.contains(anos)) {
+        gravarPreferencia('indicadores.anos', anos.dataset.acIndAnos);
+        aplicarAnos(anos.dataset.acIndAnos);
+        return;
+      }
+      const mais = ev.target.closest('[data-ac-ind-mais]');
+      if (mais && raiz.contains(mais)) {
+        const abrirLista = mais.getAttribute('aria-expanded') !== 'true';
+        mais.setAttribute('aria-expanded', String(abrirLista));
+        mais.textContent = abrirLista ? mais.dataset.menos : mais.dataset.mais;
+        tabela.querySelector('.ac-ind-tab-caixa')?.classList.toggle('recolhida', !abrirLista);
+      }
     };
     raiz.addEventListener('click', aoClicar);
-    raiz.addEventListener('keydown', aoTeclar);
+    const limparAjudas = ligarAjudas(raiz);
 
     return () => {
       raiz.removeEventListener('click', aoClicar);
-      raiz.removeEventListener('keydown', aoTeclar);
-      for (const limpar of abertos.values()) { try { limpar?.(); } catch { /* ok */ } }
-      abertos.clear();
+      limparAjudas();
+      for (const caixa of [...abertos.keys()]) fechar(caixa);
     };
   },
 };

@@ -9,10 +9,10 @@
 import * as fmt from '../fmt.js';
 import { esc } from '../ui.js';
 import { graficoTempo } from '../charts.js';
-import { lerPreferencia, gravarPreferencia, nomeSetor, recado, traco } from './comum.js';
+import { lerPreferencia, gravarPreferencia, nomeSetor, recado, traco, ajudaHtml, ligarAjudas } from './comum.js';
 import {
   destaquesPara, FATORES, PERIODOS_RETORNO, indicadorHtml, rotuloHtml, medianaDe, percentilDe,
-  contraMediana, classeContraMediana, formatarIndicador, valorDaLinha,
+  contraMediana, classeContraMediana, formatarIndicador, valorDaLinha, indicador,
 } from './catalogo.js';
 import { radar, corDoTema, visualNovo } from './graficos.js';
 
@@ -236,6 +236,108 @@ function cartaoPreco(d, ctx) {
 }
 
 // ===========================================================================
+// Faixa de cartões do topo
+// ===========================================================================
+
+const SETA_ALTA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.2 10 7H7.2v2.8H4.8V7H2z"/></svg>';
+const SETA_BAIXA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 9.8 2 5h2.8V2.2h2.4V5H10z"/></svg>';
+
+/*
+ * P/L do ano corrente pelas casas: preço de hoje sobre a MEDIANA do lucro por
+ * ação que o acervo sell-side projeta para o ano (`d.ativo.projecoes`, a mesma
+ * conta do cartão "P/L projetado" da aba Research, com as mesmas recusas: só
+ * a última palavra de cada casa, só real, base conferida pelo P/E da casa).
+ * Sem projeção para o ano, não há número: nada é estimado aqui.
+ */
+export function plProjetadoDoAno(d, preco, ano) {
+  if (!fin(preco) || preco <= 0) return null;
+  const p = (d?.ativo?.projecoes || []).find((x) => x?.ano === ano && fin(x.epsMediano) && x.epsMediano > 0);
+  if (!p) return null;
+  return { ano, pl: preco / p.epsMediano, eps: p.epsMediano, casas: p.casas, porCasa: p.porCasa || [] };
+}
+
+function textoDaProjecao(proj, preco) {
+  const quem = proj.porCasa
+    .filter((c) => fin(c.eps))
+    .map((c) => `${c.casa} ${fmt.moeda(c.eps)}${c.dt ? ` (${fmt.data(c.dt)})` : ''}`)
+    .join('; ');
+  return `P/L ${proj.ano} projetado: preço de hoje, ${fmt.moeda(preco)}, sobre o lucro por ação estimado para ${proj.ano}, `
+    + `${fmt.moeda(proj.eps)}, ${proj.casas === 1 ? 'de uma casa só' : `mediana de ${proj.casas} casas`}. `
+    + `Fonte: tabelas de projeção dos relatórios sell-side do acervo, a última de cada casa nos últimos 12 meses${quem ? `: ${quem}` : ''}.`;
+}
+
+function cartaoFaixa({ rotulo, ajuda, valor, extra = '', nota = '', classe = '' }) {
+  return `<div class="cartao ac-vg-fx${classe ? ` ${classe}` : ''}">
+    <div class="ac-vg-fx-topo"><span class="ac-vg-fx-rot">${esc(rotulo)}</span>${ajudaHtml(ajuda, rotulo)}</div>
+    <div class="ac-vg-fx-linha"><span class="ac-vg-fx-valor">${valor}</span>${extra}</div>
+    ${nota ? `<span class="ac-vg-fx-nota">${nota}</span>` : ''}
+  </div>`;
+}
+
+function faixaDoTopo(d, ctx) {
+  const linha = d.linha;
+  const preco = ctx.precoAtual;
+  const cartoes = [];
+
+  // Cotação, com o selo da variação do último pregão.
+  const d1 = ctx.mercado?.d1;
+  const dataPreco = ctx.dataDoPreco || d.dataPreco;
+  cartoes.push(cartaoFaixa({
+    rotulo: 'Cotação',
+    classe: 'ac-vg-fx-cotacao',
+    ajuda: `Último fechamento de ${ctx.papel} na base da B3${dataPreco ? `, de ${fmt.data(dataPreco)}` : ''}. O selo é a variação sobre o fechamento do pregão anterior.`,
+    valor: fin(preco) ? `<span class="num">${fmt.moeda(preco)}</span>` : traco('sem cotação na base da B3'),
+    extra: fin(preco) && fin(d1) ? `<span class="ac-vg-fx-selo ${d1 > 0 ? 'ac-vg-fx-alta' : d1 < 0 ? 'ac-vg-fx-baixa' : ''} num">${fmt.pct(d1, 2)}</span>` : '',
+    nota: dataPreco ? `fechamento de ${fmt.data(dataPreco)}` : '',
+  }));
+
+  // Variação de 12 meses: a do servidor no papel principal, a da série própria na outra classe.
+  const pa = d.precoAjustado;
+  const hoje = d.dataPreco || pa?.d?.[pa.d.length - 1] || null;
+  const doPrincipal = linha && linha.ticker === ctx.papel && linha.retornos;
+  const a1 = doPrincipal ? linha.retornos.a1 : retornosDaSerie(pa?.d, pa?.c, hoje).a1;
+  if (fin(preco) || fin(a1)) {
+    cartoes.push(cartaoFaixa({
+      rotulo: 'Variação 12M',
+      ajuda: 'Variação do preço nos últimos 12 meses, ajustado por desdobramento e grupamento. Não inclui proventos: o retorno com eles está no quadro Retornos, mais abaixo.',
+      valor: fin(a1)
+        ? `<span class="num ${fmt.classeSinal(a1)} ac-vg-fx-seta">${a1 > 0 ? SETA_ALTA : a1 < 0 ? SETA_BAIXA : ''}${fmt.pct(a1, 2)}</span>`
+        : traco('sem pregão há 12 meses: histórico mais curto que a janela'),
+      nota: hoje ? `até ${fmt.data(hoje)}` : '',
+    }));
+  }
+
+  /*
+   * Múltiplos só onde há demonstração: BDR, ETF e emissor de fora ficariam
+   * com três cartões de traço, que não dizem nada que o cabeçalho não diga.
+   */
+  const temNumeros = !!linha?.indicadores;
+  const motivos = d.ficha?.motivos || null;
+  const multiplo = (chave, extra = '') => {
+    const e = indicador(chave);
+    const v = valorDaLinha(linha, chave);
+    if (!temNumeros && !fin(v)) return;
+    cartoes.push(cartaoFaixa({
+      rotulo: e.rotulo,
+      ajuda: e.explicacao,
+      valor: `${indicadorHtml(chave, v, { linha, motivos, casas: 2 })}${marcaDeDistorcao(linha, chave)}`,
+      extra,
+    }));
+  };
+
+  const ano = Number(String(dataPreco || hoje || new Date().toISOString()).slice(0, 4));
+  const proj = plProjetadoDoAno(d, preco, ano);
+  const extraPl = proj
+    ? `<span class="ac-vg-fx-proj"><span class="num">${proj.ano}: ${formatarIndicador('pl', proj.pl, { casas: 2 })}</span>${ajudaHtml(textoDaProjecao(proj, preco), `P/L ${proj.ano} projetado`)}</span>`
+    : '';
+  multiplo('pl', extraPl);
+  multiplo('pvp');
+  multiplo('dy');
+
+  return `<div class="ac-vg-faixa ac-vg-faixa-${cartoes.length}">${cartoes.join('')}</div>`;
+}
+
+// ===========================================================================
 // Blocos em HTML
 // ===========================================================================
 
@@ -407,11 +509,11 @@ export default {
     const destaques = d.linha?.indicadores ? cartaoDestaques(d, ctx) : '';
     const baixo = [cartaoRetornos(d, ctx), cartaoFatores(d)].filter(Boolean);
     const rodape = baixo.length === 2 ? `<div class="grade g-2-1 ac-vg-baixo">${baixo.join('')}</div>` : baixo.join('');
-    return `<div class="ac-vg">${topo}${destaques}${rodape}</div>`;
+    return `<div class="ac-vg">${faixaDoTopo(d, ctx)}${topo}${destaques}${rodape}</div>`;
   },
 
   montar(raiz, d, ctx) {
-    const limpezas = [];
+    const limpezas = [ligarAjudas(raiz)];
 
     // ---- Radar de fatores.
     const lugarDoRadar = raiz.querySelector('[data-ac-vg-radar]');

@@ -568,15 +568,50 @@
 :root[data-visual="novo"] .ac-vg-kpi .kpi-valor { font-size: 24px; }
 :root[data-visual="novo"] :is(.ac-vg-med, .ac-ind-med) { font-family: var(--fonte); font-size: 12px; color: var(--txt-3); }
 
-/* Indicadores. */
-:root[data-visual="novo"] .ac-ind-cab { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; color: var(--txt-2); }
-:root[data-visual="novo"] .ac-ind-celulas { min-height: 44px; font-size: 13px; }
-:root[data-visual="novo"] .ac-ind-rot { color: var(--txt); }
-:root[data-visual="novo"] .ac-ind-abre:hover,
-:root[data-visual="novo"] .ac-ind-abre.aberto { background: var(--superficie-2); }
-:root[data-visual="novo"] .ac-ind-abre:focus-visible { outline-color: var(--foco); }
-:root[data-visual="novo"] .ac-ind-hist { background: var(--superficie-2); }
+/* Indicadores: grupos com filete índigo, ladrilhos em superfície, tabela zebrada. */
+:root[data-visual="novo"] .ac-ind-titulo { padding-left: 13px; font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
+:root[data-visual="novo"] .ac-ind-titulo::before { width: 3px; border-radius: 999px; background: var(--vivo); }
+:root[data-visual="novo"] .ac-ind-ladrilhos { gap: 12px; padding: 4px var(--ac-cartao-p) var(--ac-cartao-p); }
+:root[data-visual="novo"] .ac-ind-lad { padding: 14px 16px; border-color: var(--linha); border-radius: var(--r-p); background: var(--superficie-2); }
+:root[data-visual="novo"] .ac-ind-lad.aberto { border-color: var(--vivo); box-shadow: 0 0 0 1px var(--vivo); }
+:root[data-visual="novo"] .ac-ind-lad-rot { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; text-transform: none; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-ind-lad-val {
+  font-family: var(--fonte-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .ac-ind-lad-val .num { font-family: inherit; }
+:root[data-visual="novo"] .ac-ind-graf:hover,
+:root[data-visual="novo"] .ac-ind-graf[aria-expanded="true"] { color: var(--vivo-txt); background: var(--vivo-fraco); }
+:root[data-visual="novo"] .ac-ind-graf:focus-visible,
+:root[data-visual="novo"] .ac-ajuda:focus-visible { outline-color: var(--foco); }
+:root[data-visual="novo"] .ac-ind-hist { margin: 0 var(--ac-cartao-p) var(--ac-cartao-p); background: var(--superficie-2); }
 :root[data-visual="novo"] .ac-ind-topo a:hover { color: var(--vivo-txt); }
+:root[data-visual="novo"] .ac-ajuda { width: 16px; height: 16px; font-size: 10.5px; border-color: var(--linha-forte); color: var(--txt-3); }
+:root[data-visual="novo"] .ac-ajuda:hover,
+:root[data-visual="novo"] .ac-ajuda[aria-expanded="true"] { color: var(--vivo-txt); border-color: var(--vivo); }
+:root[data-visual="novo"] .ac-ajuda-balao { border-radius: var(--r-p); border-color: var(--linha-forte); background: var(--superficie); box-shadow: var(--sombra); font-size: 12.5px; }
+:root[data-visual="novo"] .ac-ind-tab-tabela tbody tr:nth-child(even) > * { background: var(--superficie-2); }
+:root[data-visual="novo"] .ac-ind-tab-tabela tbody th { font-family: var(--fonte); font-size: 13px; }
+:root[data-visual="novo"] .ac-ind-tab-mais { padding: 13px var(--ac-cartao-p) 15px; font-size: 13px; color: var(--vivo-txt); }
+:root[data-visual="novo"] .ac-ind-tab-mais:hover { color: var(--txt); }
+
+/* Faixa de cartões do topo da Visão geral: número grande em fonte de display. */
+:root[data-visual="novo"] .ac-vg-fx { padding: 16px 20px 17px; gap: 8px; }
+:root[data-visual="novo"] .ac-vg-fx-rot { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; text-transform: none; color: var(--txt-2); }
+:root[data-visual="novo"] .ac-vg-fx-valor {
+  font-family: var(--fonte-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-visual="novo"] .ac-vg-fx-valor .num { font-family: inherit; }
+:root[data-visual="novo"] .ac-vg-fx-nota { font-size: 12px; color: var(--txt-3); }
+:root[data-visual="novo"] .ac-vg-fx-selo { font-family: var(--fonte); font-variant-numeric: tabular-nums; }
+:root[data-visual="novo"] .ac-vg-fx-proj { font-family: var(--fonte); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* Qualidade. */
 :root[data-visual="novo"] .ac-ql-heroi-valor {
@@ -652,6 +687,11 @@
   :root[data-visual="novo"] .ac-busca-grande .entrada { font-size: 16px; }
   :root[data-visual="novo"] .ac-av-contagem h3 { font-size: 20px; }
   :root[data-visual="novo"] .ac-hub-rank .cartao-cabeca h3 { font-size: 15px; }
+  :root[data-visual="novo"] .ac-ind-ladrilhos { gap: 8px; }
+  :root[data-visual="novo"] .ac-ind-lad { padding: 11px 12px; }
+  :root[data-visual="novo"] .ac-ind-lad-val { font-size: 19px; }
+  :root[data-visual="novo"] .ac-vg-fx { padding: 13px 14px; }
+  :root[data-visual="novo"] .ac-vg-fx-valor { font-size: 22px; }
 }
 
 /* Segmentado de período no comparador: uma linha só, rola de lado se faltar espaço. */

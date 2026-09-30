@@ -467,6 +467,9 @@ async function montarUmaVez(raiz, estado, { forcar = false, tentarDeNovo }) {
     principal,
     dataPreco: d.dataPreco || dataDoPreco,
     grupo: descreverGrupo(d),
+    // Variação do dia e faixa de 52 semanas do papel ABERTO, e a data do último negócio dele.
+    mercado: info.mercado,
+    dataDoPreco,
     irParaAba: (id) => abrirAba(id, { escolhida: true, rolar: true }),
   };
 

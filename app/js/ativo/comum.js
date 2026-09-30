@@ -430,6 +430,84 @@ export function recado(texto, { html = false } = {}) {
   return `<p class="ac-recado">${html ? texto : esc(texto)}</p>`;
 }
 
+/**
+ * Botão "?" que explica um número.
+ *
+ * O `title` não aparece no toque, e no celular a fórmula ficava inalcançável.
+ * O texto vai em `data-ac-ajuda` e `ligarAjudas` mostra um balão só, preso à
+ * janela, no hover, no foco e no toque.
+ */
+export function ajudaHtml(texto, rotulo = '') {
+  if (!texto) return '';
+  return `<button type="button" class="ac-ajuda" data-ac-ajuda="${esc(texto)}" aria-label="${esc(rotulo ? `Sobre ${rotulo}` : 'Explicação')}">?</button>`;
+}
+
+/** Liga os "?" de `raiz` ao balão. Devolve a limpeza. */
+export function ligarAjudas(raiz) {
+  let balao = null;
+  let dono = null;
+  const fechar = () => {
+    balao?.remove();
+    balao = null;
+    dono?.setAttribute('aria-expanded', 'false');
+    dono = null;
+  };
+  const abrir = (botao) => {
+    if (dono === botao) return;
+    fechar();
+    dono = botao;
+    balao = document.createElement('div');
+    balao.className = 'ac-ajuda-balao';
+    balao.setAttribute('role', 'tooltip');
+    balao.textContent = botao.dataset.acAjuda;
+    document.body.appendChild(balao);
+    botao.setAttribute('aria-expanded', 'true');
+    // Abaixo do "?", preso às bordas da janela com 12px de folga; sem espaço embaixo, vai para cima.
+    const r = botao.getBoundingClientRect();
+    const largura = balao.offsetWidth;
+    const altura = balao.offsetHeight;
+    const esquerda = Math.max(12, Math.min(r.left + r.width / 2 - largura / 2, window.innerWidth - largura - 12));
+    const embaixo = r.bottom + 8 + altura <= window.innerHeight - 12;
+    balao.style.left = `${esquerda}px`;
+    balao.style.top = `${embaixo ? r.bottom + 8 : Math.max(12, r.top - 8 - altura)}px`;
+  };
+  const alvo = (ev) => {
+    const b = ev.target.closest?.('[data-ac-ajuda]');
+    return b && raiz.contains(b) ? b : null;
+  };
+  const aoEntrar = (ev) => { if (ev.pointerType === 'mouse') { const b = alvo(ev); if (b) abrir(b); } };
+  const aoSair = (ev) => { if (ev.pointerType === 'mouse' && dono && alvo(ev) === dono && document.activeElement !== dono) fechar(); };
+  const aoClicar = (ev) => {
+    const b = alvo(ev);
+    if (b) { ev.stopPropagation(); if (dono === b && ev.pointerType !== 'mouse' && ev.detail) fechar(); else abrir(b); return; }
+    fechar();
+  };
+  // Só o foco de teclado abre: o toque também foca, e o clique que vem junto fecharia o balão.
+  const aoFocar = (ev) => { const b = alvo(ev); if (b && b.matches(':focus-visible')) abrir(b); };
+  const aoDesfocar = (ev) => { if (alvo(ev) === dono) fechar(); };
+  const aoTeclar = (ev) => { if (ev.key === 'Escape') fechar(); };
+  const aoRolar = () => fechar();
+  raiz.addEventListener('pointerover', aoEntrar);
+  raiz.addEventListener('pointerout', aoSair);
+  raiz.addEventListener('focusin', aoFocar);
+  raiz.addEventListener('focusout', aoDesfocar);
+  document.addEventListener('click', aoClicar, true);
+  document.addEventListener('keydown', aoTeclar);
+  window.addEventListener('scroll', aoRolar, true);
+  window.addEventListener('resize', aoRolar);
+  return () => {
+    fechar();
+    raiz.removeEventListener('pointerover', aoEntrar);
+    raiz.removeEventListener('pointerout', aoSair);
+    raiz.removeEventListener('focusin', aoFocar);
+    raiz.removeEventListener('focusout', aoDesfocar);
+    document.removeEventListener('click', aoClicar, true);
+    document.removeEventListener('keydown', aoTeclar);
+    window.removeEventListener('scroll', aoRolar, true);
+    window.removeEventListener('resize', aoRolar);
+  };
+}
+
 /** "2025-12-31" -> "2025" no anual, "4T25" no trimestral. */
 export function rotuloPeriodo(fim, modo = 'anual') {
   const iso = String(fim ?? '');
