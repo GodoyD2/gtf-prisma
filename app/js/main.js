@@ -797,6 +797,8 @@ async function abrirPainel(ambiente) {
 
   window.addEventListener('hashchange', () => desenhar());
   store.aoMudar(() => { /* redesenho é explícito nas telas */ });
+  // Base mesclada depois de um conflito: os números em cache podem ser de antes da mescla.
+  window.addEventListener('prisma:base-mesclada', () => invalidarContexto());
 
   await desenhar();
 

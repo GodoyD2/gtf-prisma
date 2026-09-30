@@ -84,6 +84,10 @@
   --serie-4: #c391db;
   --serie-5: #b3bd62;
   --serie-6: #8e92a8;
+  /* Cores de carteira sem par nas séries: as oito do seletor precisam ser distintas. */
+  --carteira-terracota: #e0896a;
+  --carteira-rosa: #df7fa3;
+  --carteira-ciano: #5fc9e0;
 
   --simbolo-1: #dcdff5;
   --simbolo-2: #7e8092;
@@ -167,6 +171,9 @@
   --serie-4: #7e4596;
   --serie-5: #6b7424;
   --serie-6: #5c6075;
+  --carteira-terracota: #b0512f;
+  --carteira-rosa: #a8386a;
+  --carteira-ciano: #117893;
 
   --simbolo-1: #202456;
   --simbolo-2: #80829c;

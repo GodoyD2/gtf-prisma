@@ -88,8 +88,35 @@ function avisar() { for (const fn of ouvintes) fn(base); }
 function avisarDesatualizado(mensagem) {
   console.warn('[prisma]', mensagem);
   if (typeof window === 'undefined') return;
-  window.alert(`${mensagem}\n\nA página vai recarregar para pegar a versão atual.`);
-  window.location.reload();
+  // Sem alert e sem recarregar: o que está na tela fica, e a cópia vai para o navegador.
+  try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(base)); } catch { /* cheio */ }
+  toast('Não deu para gravar agora: a base mudou em outra sessão. Suas alterações estão guardadas neste navegador; recarregue quando puder.', 'alerta', 9000);
+}
+
+/**
+ * Busca a base atual do servidor e refaz por cima dela as edições pendentes.
+ * Devolve true quando deu para rebasear e vale tentar gravar de novo.
+ */
+async function rebasear() {
+  try {
+    const resposta = await fetch('/api/data', { headers: await cabecalho() });
+    if (!resposta.ok) return false;
+    const corpo = await resposta.json();
+    const nova = normalizar(corpo);
+    for (const refazer of pendentes) {
+      try { refazer(nova); } catch (erro) { console.warn('[prisma] edição não reaplicada:', erro); }
+    }
+    base = nova;
+    carimbo = corpo.atualizadoEm ?? null;
+    carimboPrivada = corpo.atualizadoEmPrivada ?? null;
+    abas = corpo.abas || abas;
+    acesso = corpo.acesso || acesso;
+    avisar();
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('prisma:base-mesclada'));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function aoMudar(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); }
@@ -129,6 +156,18 @@ export async function carregar() {
 
 let agendado = null;
 let emVoo = null;
+
+/*
+ * Diário das edições ainda não confirmadas pelo servidor.
+ *
+ * Cada edição guarda, além do efeito na base, uma função que refaz o mesmo
+ * efeito sobre outra cópia da base. Quando o servidor recusa a gravação porque
+ * alguém gravou antes (409), a aba busca a versão nova, refaz por cima dela o
+ * que a pessoa editou e grava de novo. Antes disso a aba dava alert e
+ * recarregava, e quem estava no meio de um lançamento perdia o trabalho.
+ */
+let pendentes = [];
+function registrar(refazer) { pendentes.push(refazer); }
 let carimbo = null;
 let carimboPrivada = null;
 
@@ -161,9 +200,10 @@ async function gravar() {
   try { await emVoo; } finally { emVoo = null; }
 }
 
-async function enviar() {
+async function enviar(tentativa = 0) {
   try {
     if (destino === 'servidor') {
+      const enviados = pendentes.length;
       const resposta = await fetch('/api/data', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...(await cabecalho()) },
@@ -178,10 +218,12 @@ async function enviar() {
        */
       if (resposta.status === 409) {
         const corpo = await resposta.json().catch(() => ({}));
+        if (tentativa < 3 && await rebasear()) return enviar(tentativa + 1);
         avisarDesatualizado(corpo?.erro || 'A base mudou em outra sessão.');
         return;
       }
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+      pendentes.splice(0, enviados);
       const corpo = await resposta.json().catch(() => ({}));
       carimbo = corpo?.atualizadoEm ?? carimbo;
       if (corpo && 'atualizadoEmPrivada' in corpo) carimboPrivada = corpo.atualizadoEmPrivada;
@@ -244,6 +286,7 @@ export function criarCarteira({ nome, descricao = '', cor, benchmarks, privada =
     ...(privada ? { privada: true } : {}),
   };
   base.carteiras.push(nova);
+  registrar((b) => { if (!b.carteiras.some((c) => c.id === nova.id)) b.carteiras.push(structuredClone(nova)); });
   salvar();
   avisar();
   return nova;
@@ -253,6 +296,8 @@ export function atualizarCarteira(id, mudancas) {
   const alvo = carteira(id);
   if (!alvo || barrar(id)) return null;
   Object.assign(alvo, mudancas);
+  const copia = structuredClone(mudancas);
+  registrar((b) => { const c = b.carteiras.find((x) => x.id === id); if (c) Object.assign(c, structuredClone(copia)); });
   salvar();
   avisar();
   return alvo;
@@ -263,6 +308,10 @@ export function removerCarteira(id) {
   base.carteiras = base.carteiras.filter((c) => c.id !== id);
   base.transacoes = base.transacoes.filter((t) => t.carteiraId !== id);
   if (base.preferencias.carteiraAtual === id) base.preferencias.carteiraAtual = null;
+  registrar((b) => {
+    b.carteiras = b.carteiras.filter((c) => c.id !== id);
+    b.transacoes = b.transacoes.filter((t) => t.carteiraId !== id);
+  });
   salvar();
   avisar();
 }
@@ -294,6 +343,13 @@ function contrapartida(tx) {
   if (!tipo || !(valor > 0)) return null;
   return { id: `${tx.id}-caixa`, carteiraId: tx.carteiraId, dt: tx.dt, tipo, ticker: 'CAIXA', qtd: valor, preco: 1, taxas: 0, valor: null, provTipo: null, fator: null, obs: `saldo: ${tx.tipo} de ${tx.ticker}`, par: tx.id };
 }
+function registrarInsercao(inseridas) {
+  const copia = structuredClone(inseridas);
+  registrar((b) => {
+    const ids = new Set(b.transacoes.map((t) => t.id));
+    b.transacoes.push(...structuredClone(copia.filter((t) => !ids.has(t.id))));
+  });
+}
 function comCaixa(lista) {
   const saida = [];
   for (const tx of lista) { saida.push(tx); const par = contrapartida(tx); if (par) saida.push(par); }
@@ -303,7 +359,9 @@ function comCaixa(lista) {
 export function adicionarTransacao(tx) {
   if (barrar(tx.carteiraId)) return null;
   const nova = { ...tx, id: tx.id || novoId() };
-  base.transacoes.push(...comCaixa([nova]));
+  const inseridas = comCaixa([nova]);
+  base.transacoes.push(...inseridas);
+  registrarInsercao(inseridas);
   salvar();
   avisar();
   return nova;
@@ -312,7 +370,9 @@ export function adicionarTransacao(tx) {
 export function adicionarTransacoes(lista) {
   if (lista.some((tx) => barrar(tx.carteiraId))) return [];
   const novas = lista.map((tx) => ({ ...tx, id: tx.id || novoId() }));
-  base.transacoes.push(...comCaixa(novas));
+  const inseridas = comCaixa(novas);
+  base.transacoes.push(...inseridas);
+  registrarInsercao(inseridas);
   salvar();
   avisar();
   return novas;
@@ -325,6 +385,11 @@ export function atualizarTransacao(id, mudancas) {
   base.transacoes = base.transacoes.filter((t) => t.par !== alvo.id);
   const par = contrapartida(alvo);
   if (par) base.transacoes.push(par);
+  const final = structuredClone([alvo, ...(par ? [par] : [])]);
+  registrar((b) => {
+    b.transacoes = b.transacoes.filter((t) => t.id !== id && t.par !== id);
+    b.transacoes.push(...structuredClone(final));
+  });
   salvar();
   avisar();
   return alvo;
@@ -334,6 +399,7 @@ export function removerTransacao(id) {
   const alvo = base.transacoes.find((t) => t.id === id);
   if (alvo && barrar(alvo.carteiraId)) return;
   base.transacoes = base.transacoes.filter((t) => t.id !== id && t.par !== id);
+  registrar((b) => { b.transacoes = b.transacoes.filter((t) => t.id !== id && t.par !== id); });
   salvar();
   avisar();
 }
@@ -342,6 +408,7 @@ export function removerTransacoes(ids) {
   const conjunto = new Set(ids);
   if (base.transacoes.some((t) => conjunto.has(t.id) && barrar(t.carteiraId))) return;
   base.transacoes = base.transacoes.filter((t) => !conjunto.has(t.id) && !conjunto.has(t.par));
+  registrar((b) => { b.transacoes = b.transacoes.filter((t) => !conjunto.has(t.id) && !conjunto.has(t.par)); });
   salvar();
   avisar();
 }
@@ -352,6 +419,8 @@ export function pref(chave, valor) {
   if (valor === undefined) return base.preferencias[chave];
   if (base.preferencias[chave] === valor) return valor;
   base.preferencias[chave] = valor;
+  const copia = valor === undefined ? valor : structuredClone(valor);
+  registrar((b) => { b.preferencias[chave] = copia; });
   salvar();
   return valor;
 }
@@ -366,7 +435,10 @@ export async function importar(texto, { substituir = false } = {}) {
   const entrada = normalizar(JSON.parse(texto));
   if (substituir) {
     base = entrada;
+    { const copia = structuredClone(entrada); registrar((b) => { Object.keys(b).forEach((k) => delete b[k]); Object.assign(b, structuredClone(copia)); }); }
   } else {
+    const antesCarteiras = new Set(base.carteiras.map((c) => c.id));
+    const antesTransacoes = new Set(base.transacoes.map((t) => t.id));
     const idsExistentes = new Set(base.carteiras.map((c) => c.id));
     const mapaNomes = new Map(base.carteiras.map((c) => [c.nome.toLowerCase(), c.id]));
     const remapa = new Map();
@@ -387,6 +459,12 @@ export async function importar(texto, { substituir = false } = {}) {
       chaves.add(chaveTransacao(candidata));
       base.transacoes.push(candidata);
     }
+    const carteirasNovas = structuredClone(base.carteiras.filter((c) => !antesCarteiras.has(c.id)));
+    registrar((b) => {
+      const ids = new Set(b.carteiras.map((c) => c.id));
+      b.carteiras.push(...structuredClone(carteirasNovas.filter((c) => !ids.has(c.id))));
+    });
+    registrarInsercao(base.transacoes.filter((t) => !antesTransacoes.has(t.id)));
   }
   await salvar({ imediato: true });
   avisar();
@@ -399,5 +477,6 @@ function chaveTransacao(tx) {
 
 export function limparTudo() {
   base = structuredClone(BASE_VAZIA);
+  registrar((b) => { Object.keys(b).forEach((k) => delete b[k]); Object.assign(b, structuredClone(BASE_VAZIA)); });
   return salvar({ imediato: true }).then(avisar);
 }

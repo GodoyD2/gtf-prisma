@@ -82,7 +82,7 @@ function formularioCarteira(carteira = null) {
       <label>Cor</label>
       <div class="pilulas">
         ${cores.map((cor, i) => `
-          <label class="pilula ${(carteira?.cor || cores[0]) === cor ? 'ativa' : ''}" style="--cor:${cor};width:32px;justify-content:center">
+          <label class="pilula ${(carteira?.cor || cores[0]) === cor ? 'ativa' : ''}" style="--cor:${corDaCarteira(cor)};width:32px;justify-content:center">
             <input type="radio" name="cor" value="${cor}" ${(carteira?.cor || cores[0]) === cor ? 'checked' : ''} hidden>
             <span class="marca-cor"></span>
           </label>`).join('')}
