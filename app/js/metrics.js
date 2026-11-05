@@ -275,6 +275,8 @@ export function xirr(fluxos, palpite = 0.12) {
 export function fluxosParaXirr(transacoes, patrimonioFinal, dataFinal) {
   const fluxos = [];
   for (const tx of transacoes) {
+    // Garantia e resultado de vendido não são aporte nem retirada (ver `semFluxo` no engine).
+    if (tx.semFluxo || (tx.tipo === 'venda' && tx.descoberto) || ((tx.tipo === 'compra' || tx.tipo === 'subscricao') && tx.cobre)) continue;
     const bruto = Number.isFinite(tx.valor) && tx.valor !== null ? tx.valor : (tx.qtd || 0) * (tx.preco || 0);
     if (tx.tipo === 'compra' || tx.tipo === 'subscricao') fluxos.push({ dt: tx.dt, valor: -(bruto + (tx.taxas || 0)) });
     else if (tx.tipo === 'venda') fluxos.push({ dt: tx.dt, valor: bruto - (tx.taxas || 0) });
@@ -338,6 +340,36 @@ export function retornosPorRebalanceamento(pontos, cortes) {
   return [...janelas.values()]
     .sort((a, b) => a.mes.localeCompare(b.mes))
     .map(({ mes, fator, de, ate, parcial }) => ({ mes, retorno: fator - 1, de, ate, parcial }));
+}
+
+/**
+ * Retorno por mês de calendário, no mesmo formato das janelas de rebalanceamento.
+ *
+ * Para carteira sem giro mensal obrigatório (cliente, proposta): ali a compra e
+ * a venda acontecem quando a mesa decide, e usar essas datas como fronteira de
+ * mês juntava semanas num mês e partia outro ao meio. Cada mês vai do último
+ * fechamento do mês anterior ao último do próprio mês; o primeiro começa no
+ * primeiro ponto da série. `de` e `ate` saem como nas janelas, então o benchmark
+ * (`retornosDaSeriePorJanela`) e a decomposição do mês servem sem mudança.
+ * O mês de `hoje` sai marcado como parcial.
+ */
+export function retornosPorCalendario(pontos, hoje = null) {
+  if (!pontos?.length) return [];
+  const meses = new Map();
+  let anterior = pontos[0].dt;
+  for (const [i, p] of pontos.entries()) {
+    const mes = p.dt.slice(0, 7);
+    if (!meses.has(mes)) meses.set(mes, { mes, fator: 1, de: anterior, ate: p.dt });
+    const m = meses.get(mes);
+    // O primeiro ponto é a base da série: o retorno dele não pertence a mês nenhum daqui.
+    if (i > 0) m.fator *= 1 + (p.retorno || 0);
+    m.ate = p.dt;
+    anterior = p.dt;
+  }
+  const mesDeHoje = (hoje || '').slice(0, 7);
+  return [...meses.values()]
+    .filter((m) => m.ate > m.de)
+    .map(({ mes, fator, de, ate }) => ({ mes, retorno: fator - 1, de, ate, parcial: mes === mesDeHoje }));
 }
 
 /**

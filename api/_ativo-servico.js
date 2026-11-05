@@ -688,7 +688,40 @@ async function respostaInicial() {
  * Resposta de `/api/ativo` para a query da URL.
  * @returns {Promise<{status: number, body: object}>}
  */
+/**
+ * Setor de uma lista de papéis, para colorir a alocação da carteira.
+ *
+ * Fica fora da barreira da área de ações de propósito: quem só vê uma carteira
+ * (login de cliente) também precisa do setor dos papéis DELA, e a classificação
+ * da B3 não é conteúdo restrito. Antes a tela lia o hub inteiro, que exige a
+ * área, e nesses logins a rosca saía toda grafite. Devolve só o que foi pedido.
+ */
+export async function setoresDosPapeis(pedido) {
+  const tickers = [...new Set(String(pedido || '').toUpperCase().split(',').map((t) => t.trim()).filter((t) => /^[A-Z0-9]{4,12}$/.test(t)))].slice(0, 300);
+  const u = await universo();
+  const porTicker = new Map();
+  const porEmissor = new Map();
+  for (const l of Object.values(u.empresas || {})) {
+    if (l.sucedidaPor || !l.ticker) continue;
+    if (l.setor) {
+      porTicker.set(l.ticker, l.setor);
+      if (l.prefixo && !porEmissor.has(l.prefixo)) porEmissor.set(l.prefixo, l.setor);
+    } else if (l.tipo === 'etf') porTicker.set(l.ticker, 'ETFs');
+  }
+  const setores = {};
+  for (const t of tickers) {
+    // Outra classe da mesma empresa (PETR3) e opção (BEEFJ449) herdam o setor do emissor.
+    const achado = porTicker.get(t) || (/^[A-Z0-9]{4}(\d{1,2}|[A-X]\d{2,4})$/.test(t) ? porEmissor.get(t.slice(0, 4)) : null);
+    if (achado) setores[t] = achado;
+  }
+  return { status: 200, body: { setores } };
+}
+
 export async function responderAtivo(query) {
+  if (['1', 'true', 'sim'].includes(String(query?.relatorios || '').toLowerCase())) {
+    const { buscarRelatorios } = await import('./_research.js');
+    return buscarRelatorios(query);
+  }
   const q = lerParametros(query);
   if (q.erro) return { status: 400, body: { erro: q.erro } };
   if (q.modo === 'ticker') return { status: 200, body: await respostaDoTicker(q.ticker) };

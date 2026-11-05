@@ -347,8 +347,12 @@ export function graficoTempo(elemento, config) {
  * setorial do simulador, em que o valor já É o peso e a segunda linha seria a
  * repetição da primeira.
  */
-export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, centro = null, aoLer = null }) {
-  if (ehNovo()) return roscaNovo(elemento, { itens, altura, formatar, centro, aoLer });
+/*
+ * `aoClicar(item)`: quando passado, a fatia vira botão (clique no computador, toque
+ * no celular). Quem não passa continua com a rosca só de leitura, como antes.
+ */
+export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, centro = null, aoLer = null, aoClicar = null }) {
+  if (ehNovo()) return roscaNovo(elemento, { itens, altura, formatar, centro, aoLer, aoClicar });
   elemento.classList.add('grafico');
   elemento.innerHTML = '';
   if (!itens.length) return () => {};
@@ -407,7 +411,8 @@ export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, ce
       caminho.setAttribute('stroke', corCss('--superficie', '#0d1224'));
       caminho.setAttribute('stroke-width', '1.5');
       caminho.style.transition = 'opacity 140ms';
-      caminho.style.cursor = 'default';
+      caminho.style.cursor = aoClicar ? 'pointer' : 'default';
+      if (aoClicar) caminho.addEventListener('click', () => aoClicar(item));
 
       caminho.addEventListener('mouseenter', (ev) => {
         [...svg.querySelectorAll('path')].forEach((p) => { p.style.opacity = p === caminho ? '1' : '0.35'; });
@@ -467,7 +472,7 @@ export function rosca(elemento, { itens = [], altura = 210, formatar = moeda, ce
  * dedo percorre as fatias. `aoLer(item | null)` avisa quem desenha uma lista
  * ao lado, para acender a linha correspondente.
  */
-function roscaNovo(elemento, { itens, altura, formatar, centro, aoLer }) {
+function roscaNovo(elemento, { itens, altura, formatar, centro, aoLer, aoClicar = null }) {
   elemento.classList.add('grafico', 'rosca-novo');
   elemento.innerHTML = '';
   if (!itens.length) return () => {};
@@ -573,7 +578,14 @@ function roscaNovo(elemento, { itens, altura, formatar, centro, aoLer }) {
   elemento.style.touchAction = 'pan-y';
   elemento.addEventListener('pointerdown', (ev) => { pressionado = true; ler(fatiaEm(ev)); });
   elemento.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' || pressionado) ler(fatiaEm(ev)); });
-  elemento.addEventListener('pointerup', (ev) => { pressionado = false; if (ev.pointerType !== 'mouse') ler(null); });
+  elemento.addEventListener('pointerup', (ev) => {
+    pressionado = false;
+    // Toque e clique na mesma fatia em que começou abrem o detalhe, se houver.
+    const k = fatiaEm(ev);
+    if (aoClicar && k !== null && itens[k]) aoClicar(itens[k]);
+    if (ev.pointerType !== 'mouse') ler(null);
+  });
+  if (aoClicar) elemento.style.cursor = 'pointer';
   elemento.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') ler(null); });
   elemento.addEventListener('pointercancel', () => { pressionado = false; ler(null); });
 
@@ -630,8 +642,8 @@ function esquadrinhar(itens, x, y, largura, altura, saida = []) {
   return saida;
 }
 
-export function treemap(elemento, { itens = [], altura = 280 }) {
-  if (ehNovo()) return treemapNovo(elemento, { itens, altura });
+export function treemap(elemento, { itens = [], altura = 280, agrupar = true }) {
+  if (ehNovo()) return treemapNovo(elemento, { itens, altura, agrupar });
   elemento.classList.add('grafico');
   elemento.innerHTML = '';
   if (!itens.length) return () => {};
@@ -715,7 +727,7 @@ export function treemap(elemento, { itens = [], altura = 280 }) {
  * tinta do texto, porque as peças são tons misturados à superfície do cartão.
  * A dica aparece já no pointerdown, para o toque ter resposta.
  */
-function treemapNovo(elemento, { itens, altura }) {
+function treemapNovo(elemento, { itens, altura, agrupar = true }) {
   elemento.classList.add('grafico', 'treemap-novo');
   elemento.innerHTML = '';
   if (!itens.length) return () => {};
@@ -732,7 +744,8 @@ function treemapNovo(elemento, { itens, altura }) {
 
   const desenhar = (largura) => {
     const positivos = itens.filter((i) => i.valor > 0);
-    const temGrupo = positivos.some((i) => i.grupo);
+    // `agrupar: false` mantém o setor só na dica e ordena tudo pelo valor, do maior para o menor.
+    const temGrupo = agrupar && positivos.some((i) => i.grupo);
     let caixas;
     if (temGrupo) {
       const grupos = new Map();

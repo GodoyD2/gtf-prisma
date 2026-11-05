@@ -21,9 +21,12 @@
     "fundamentos": "node scripts/fundamentos.mjs",
     "universo": "node scripts/universo.mjs",
     "publicar:ativo": "node scripts/publicar-ativo.mjs",
+    "publicar:research": "node scripts/publicar-research.mjs",
     "acoes": "node scripts/acoes-b3.mjs",
     "publicar:cache": "node scripts/publicar-cache.mjs",
-    "cripto": "node scripts/cripto.mjs"
+    "publicar:relatorios": "node scripts/publicar-relatorios.mjs",
+    "cripto": "node scripts/cripto.mjs",
+    "externas": "node scripts/series-externas.mjs"
   },
   "engines": {
     "node": ">=20"

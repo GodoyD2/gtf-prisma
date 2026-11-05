@@ -42,12 +42,26 @@ const CHROME = [
 /** Proxy de índice por carteira: o índice em si não tem série pública longa. */
 const BENCH = {
   'gtf-dividendos': { ticker: 'DIVO11', curto: 'IDIV' },
-  'gtf-bdrs': { ticker: 'IVVB11', curto: 'S&P 500' },
+  'gtf-bdrs': { ticker: 'IVVB11', curto: 'S&P 500 em reais' },
   'gtf-agressiva': { ticker: 'BOVA11', curto: 'Ibovespa' },
 };
 
 const base = JSON.parse(fs.readFileSync(path.join(RAIZ, 'data', 'db.json'), 'utf8'));
 const series = JSON.parse(fs.readFileSync(path.join(RAIZ, 'cache', 'cotahist.json'), 'utf8')).series;
+/*
+ * CDI como índice, para o Sharpe. A série passada vazia fazia o índice sair sem
+ * desconto nenhum (1,14 no PDF contra 0,27 no site, Dividendos, outubro de 2026).
+ * Sem o arquivo o script para: Sharpe errado impresso é pior que PDF nenhum.
+ */
+const cdiBruto = JSON.parse(fs.readFileSync(path.join(RAIZ, 'cache', 'simulador-cdi.json'), 'utf8'));
+if (!cdiBruto?.d?.length) throw new Error('cache/simulador-cdi.json sem dados: rode `npm run cdi`.');
+const livreRisco = { d: [], c: [] };
+cdiBruto.d.reduce((nivel, dt, i) => {
+  const novo = nivel * (1 + cdiBruto.t[i]);
+  livreRisco.d.push(dt);
+  livreRisco.c.push(novo);
+  return novo;
+}, 100);
 const css = fs.readFileSync(path.join(RAIZ, 'app', 'css', 'relatorio.css'), 'utf8');
 const cssNota = fs.readFileSync(path.join(RAIZ, 'app', 'css', 'relatorio-nota.css'), 'utf8');
 const cssComercial = fs.readFileSync(path.join(RAIZ, 'app', 'css', 'relatorio-comercial.css'), 'utf8');
@@ -99,7 +113,8 @@ function contexto(carteiraId) {
     consolidado,
     pontos,
     benchmarks,
-    indicadores: pontos.length > 2 ? indicadores(pontos, benchmarks[cfg.ticker].serie, { d: [], c: [] }) : null,
+    livreRisco,
+    indicadores: pontos.length > 2 ? indicadores(pontos, benchmarks[cfg.ticker].serie, livreRisco) : null,
     proventos: proventosDetalhados(transacoes),
     series,
     cotacoes,

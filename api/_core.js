@@ -253,7 +253,7 @@ export async function chamarBrapi(caminho, params, opcoes = {}) {
  * `curPrc` é o último negócio de outro pregão, e o fechamento do COTAHIST já é
  * a referência certa.
  */
-const TICKER_B3 = /^[A-Z0-9]{4,7}$/;
+const TICKER_B3 = /^[A-Z0-9]{4,8}$/;
 const memoriaB3 = new Map();
 const VALIDADE_B3 = 60 * 1000;
 

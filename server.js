@@ -18,7 +18,7 @@ import {
   executarAcessos,
 } from './api/_core.js';
 import { responderAtivo } from './api/_ativo-servico.js';
-import { localizarRelatorio } from './api/_relatorio-sellside.js';
+import { consultarRelatorio } from './api/_relatorio-sellside.js';
 import { executarGerador } from './api/_gerador.js';
 import { executarNoticias } from './api/_noticias.js';
 
@@ -108,20 +108,26 @@ const servidor = http.createServer(async (req, res) => {
     }
 
     if (rota === '/api/relatorio-sellside') {
-      const alvo = localizarRelatorio(url.searchParams.get('chave') || '');
-      if (!alvo) return responderJson(res, 400, { erro: 'Chave de relatório inválida.' });
-      if (alvo.tipo === 'drive') { res.writeHead(302, { Location: alvo.url }); return res.end(); }
-      const pdf = fs.readFileSync(alvo.caminho);
+      const alvo = await consultarRelatorio(url.searchParams.get('chave') || '', { formato: url.searchParams.get('formato') });
+      if (alvo.body) return responderJson(res, alvo.status, alvo.body);
+      if (alvo.url) { res.writeHead(302, { Location: alvo.url, 'Cache-Control': 'private, no-store' }); return res.end(); }
+      const pdf = alvo.pdf;
       res.writeHead(200, {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(alvo.nome)}`,
         'Content-Length': pdf.length,
+        'Cache-Control': 'private, no-store',
       });
       return res.end(pdf);
     }
 
     if (rota === '/api/ativo') {
       // Mesma função da Function da Vercel, sem o login, como sempre foi aqui.
+      if (url.searchParams.has('setoresDe')) {
+        const { setoresDosPapeis } = await import('./api/_ativo-servico.js');
+        const r = await setoresDosPapeis(url.searchParams.get('setoresDe'));
+        return responderJson(res, r.status, r.body);
+      }
       const r = await responderAtivo(Object.fromEntries(url.searchParams.entries()));
       return responderJson(res, r.status, r.body);
     }
@@ -129,6 +135,23 @@ const servidor = http.createServer(async (req, res) => {
     if (rota === '/api/noticias') {
       const r = await executarNoticias({method:req.method,query:Object.fromEntries(url.searchParams),body:['POST','PUT'].includes(req.method)?await lerCorpo(req):{},token:tokenDoCabecalho(req.headers)});
       return responderJson(res,r.status,r.body);
+    }
+
+    if (rota === '/api/assistente') {
+      if (req.method !== 'POST') return responderJson(res, 405, { erro: 'Método não permitido' });
+      const { responderPergunta } = await import('./api/_assistente.js');
+      const corpo = (await lerCorpo(req)) || {};
+      try {
+        return responderJson(res, 200, await responderPergunta({ token: tokenDoCabecalho(req.headers), pergunta: corpo.pergunta, historico: corpo.historico, rota: corpo.rota || {} }));
+      } catch (e) {
+        return responderJson(res, e.status || 500, { erro: e.message });
+      }
+    }
+
+    if (rota === '/api/bw') {
+      const { executarBwCarta } = await import('./api/_bw-carta.js');
+      const r = await executarBwCarta({ method: req.method, query: Object.fromEntries(url.searchParams), body: ['PUT', 'POST'].includes(req.method) ? (await lerCorpo(req)) || {} : {}, token: tokenDoCabecalho(req.headers) });
+      return responderJson(res, r.status, r.body);
     }
 
     if (rota === '/api/gerador') {
@@ -140,6 +163,20 @@ const servidor = http.createServer(async (req, res) => {
       if (url.searchParams.get('acao') === 'acessos') {
         const r = await executarAcessos({ method: req.method, body: ['PUT', 'POST'].includes(req.method) ? await lerCorpo(req) : null, token: tokenDoCabecalho(req.headers) });
         return responderJson(res, r.status, r.body);
+      }
+      const acao = url.searchParams.get('acao');
+      if (acao === 'bw-macro') {
+        const { executarBwMacro } = await import('./api/_bw.js');
+        const r = await executarBwMacro({ token: tokenDoCabecalho(req.headers) });
+        return responderJson(res, r.status, r.body);
+      }
+      if (acao === 'relatorios' || acao === 'relatorio-pdf') {
+        if (req.method !== 'GET') return responderJson(res, 405, { erro: 'Método não permitido' });
+        const { executarRelatoriosPdf, cabecalhosDoPdf } = await import('./api/_relatorios-pdf.js');
+        const r = await executarRelatoriosPdf({ chave: acao === 'relatorio-pdf' ? url.searchParams.get('chave') || 'x' : null, token: tokenDoCabecalho(req.headers) });
+        if (!r.pdf) return responderJson(res, r.status, r.body);
+        res.writeHead(200, cabecalhosDoPdf(r.nome, r.pdf.length));
+        return res.end(r.pdf);
       }
       if (req.method === 'GET') {
         const r = await lerBase({ token: tokenDoCabecalho(req.headers) });

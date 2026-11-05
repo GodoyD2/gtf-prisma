@@ -280,6 +280,8 @@
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
+/* `display` do .btn vence o atributo `hidden` do navegador. */
+.btn[hidden] { display: none; }
 .btn-primario {
   background: linear-gradient(135deg, var(--navy-500), var(--navy-300));
   border-color: transparent;

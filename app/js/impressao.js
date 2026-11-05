@@ -69,12 +69,13 @@ export function prepararNavegador() {
  * O título do documento vira o nome sugerido no salvamento, e volta ao normal
  * na limpeza, senão a aba fica batizada com o nome do último arquivo.
  */
-export function imprimirPaginas({ classe, html, page, margem = '0', primeiraSemMargem = false, titulo }) {
+export function imprimirPaginas({ classe, html, page, margem = '0', primeiraSemMargem = false, titulo, dentroDaPagina = '', depoisDaPagina = '' }) {
   document.querySelector('body > .rel-impressao')?.remove();
 
   const regra = document.createElement('style');
   regra.dataset.papel = 'page';
-  regra.textContent = `@page { size: ${page}; margin: ${margem}; }${primeiraSemMargem ? ' @page :first { margin: 0; }' : ''}`;
+  // `dentroDaPagina`: caixas de margem (@bottom-left etc.), para rodapé com número de página.
+  regra.textContent = `@page { size: ${page}; margin: ${margem}; ${dentroDaPagina} }${primeiraSemMargem ? ' @page :first { margin: 0; }' : ''} ${depoisDaPagina}`;
   document.head.appendChild(regra);
 
   const tituloAntigo = document.title;

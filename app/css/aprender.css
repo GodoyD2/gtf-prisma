@@ -1,0 +1,236 @@
+/* ==========================================================================
+   Aprender (#/aprender): indicadores explicados com a conta de uma empresa.
+   Prefixo ap- em tudo; cor só por variável do tema.
+   ========================================================================== */
+
+.ap {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+/* ------------------------------------------------------------- índice */
+
+.ap-indice {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 12px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r-g);
+  background: var(--superficie);
+  scrollbar-width: thin;
+}
+.ap-indice a {
+  display: block;
+  padding: 5px 8px;
+  border-radius: var(--r-p);
+  color: var(--txt-2);
+  font-size: 13px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.ap-indice a:hover { color: var(--txt); background: var(--linha-suave); }
+.ap-indice a.ativo { color: var(--txt); background: var(--brand-fraco); font-weight: 600; }
+.ap-ind-inicio { font-weight: 600; }
+.ap-ind-modulo { display: flex; flex-direction: column; gap: 1px; }
+.ap-ind-modulo > span {
+  padding: 0 8px 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+}
+
+/* ------------------------------------------------------------- miolo */
+
+.ap-miolo { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+.ap-exemplo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r-g);
+  background: var(--superficie);
+}
+.ap-ex-txt { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.ap-ex-txt b { font-size: 15px; color: var(--txt); }
+.ap-ex-txt small { flex-basis: 100%; color: var(--txt-3); font-size: 12px; }
+.ap-ex-link { font-family: var(--mono); font-size: 12px; color: var(--brand-vivo); text-decoration: none; }
+.ap-ex-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ap-ex-busca { min-width: 190px; }
+.ap-ex-busca .ac-busca { margin: 0; }
+
+.ap-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--txt-2);
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ap-chip:hover { color: var(--txt); border-color: var(--brand-vivo); }
+.ap-chip.ativo { color: var(--txt); background: var(--brand-fraco); border-color: var(--brand-vivo); }
+
+/* ------------------------------------------------------------- tópico */
+
+.ap-topico {
+  padding: 26px 30px 30px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r-g);
+  background: var(--superficie);
+}
+.ap-topico h2 { margin: 4px 0 6px; font-size: 26px; line-height: 1.2; color: var(--txt); }
+.ap-lead { margin: 0 0 8px; font-size: 16px; color: var(--txt-2); max-width: 72ch; }
+.ap-topico p { margin: 0 0 12px; max-width: 78ch; line-height: 1.65; color: var(--txt); }
+.ap-topico p:last-child { margin-bottom: 0; }
+
+.ap-secao { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--linha-suave); }
+.ap-secao h3 {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+}
+.ap-secao h4 { margin: 22px 0 8px; font-size: 13px; color: var(--txt-2); }
+
+.ap-formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: var(--r);
+  background: var(--fundo-2);
+  border: 1px solid var(--linha);
+}
+.ap-f-res { font-weight: 700; color: var(--brand-vivo); font-size: 16px; }
+.ap-f-termo {
+  padding: 6px 12px;
+  border-radius: var(--r-p);
+  background: var(--superficie);
+  border: 1px solid var(--linha-forte);
+  color: var(--txt);
+  font-size: 14px;
+}
+.ap-f-op { font-size: 20px; font-weight: 700; color: var(--txt-2); font-family: var(--mono); }
+
+.ap-svg { display: block; width: 100%; height: auto; margin: 6px 0 14px; overflow: visible; }
+.ap-svg text { pointer-events: none; }
+.ap-svg [data-dica] { cursor: pointer; }
+.ap-svg rect[data-dica]:hover { filter: brightness(1.15); }
+
+.ap-dica {
+  position: fixed;
+  z-index: 1000;
+  max-width: 320px;
+  padding: 8px 11px;
+  border-radius: var(--r-p);
+  border: 1px solid var(--linha-forte);
+  background: var(--superficie-3, var(--superficie));
+  box-shadow: var(--sombra-alta);
+  color: var(--txt);
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ap-passos { width: 100%; max-width: 720px; border-collapse: collapse; margin-top: 6px; }
+.ap-passos td { padding: 8px 10px; border-bottom: 1px solid var(--linha-suave); font-size: 14px; color: var(--txt-2); vertical-align: top; }
+.ap-passos td:last-child { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--txt); white-space: nowrap; }
+.ap-passos td small { display: block; margin-top: 2px; font-size: 12px; color: var(--txt-3); }
+.ap-passos tr.destaque td { color: var(--txt); font-weight: 700; background: var(--brand-fraco); }
+.ap-passos tr.oficial td { color: var(--txt-3); font-size: 13px; border-bottom: 0; }
+.ap-passos tr.oficial td:last-child { color: var(--txt-2); }
+
+.ap-lista { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 78ch; }
+.ap-lista li { line-height: 1.6; color: var(--txt); }
+
+.ap-nota { font-size: 12.5px !important; color: var(--txt-3) !important; }
+.ap-aviso {
+  padding: 12px 16px;
+  border-left: 3px solid var(--ouro);
+  border-radius: var(--r-p);
+  background: var(--ouro-fraco);
+  color: var(--txt);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.ap-q { border: 1px solid var(--linha); border-radius: var(--r); padding: 0 14px; margin-bottom: 8px; background: var(--fundo-2); }
+.ap-q summary { cursor: pointer; padding: 12px 0; font-size: 14px; color: var(--txt); line-height: 1.5; }
+.ap-q[open] summary { color: var(--brand-vivo); }
+.ap-q p { margin: 0 0 12px; font-size: 14px; color: var(--txt-2) !important; }
+
+.ap-rel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 26px; }
+.ap-rel .rotulo { margin-right: 6px; }
+
+.ap-navega { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--linha-suave); }
+.ap-navega a { color: var(--brand-vivo); text-decoration: none; font-size: 14px; }
+
+.ap-legenda { display: flex; gap: 18px; font-size: 12px; color: var(--txt-2); }
+.ap-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+/* DuPont */
+.ap-dupont { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin: 6px 0 12px; }
+.ap-dupont > i { align-self: center; font-style: normal; font-size: 22px; font-weight: 700; color: var(--txt-2); font-family: var(--mono); }
+.ap-dp-caixa {
+  flex: 1 1 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--r);
+  border: 1px solid var(--linha-forte);
+  background: var(--fundo-2);
+}
+.ap-dp-caixa span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--txt-3); }
+.ap-dp-caixa b { font-size: 22px; font-family: var(--mono); color: var(--txt); }
+.ap-dp-caixa small { font-size: 11.5px; color: var(--txt-3); font-family: var(--mono); }
+.ap-dp-caixa:last-child { border-color: var(--brand-vivo); background: var(--brand-fraco); }
+
+/* Início */
+.ap-como { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 22px 0; }
+.ap-como > div { padding: 14px 16px; border-radius: var(--r); background: var(--fundo-2); border: 1px solid var(--linha); font-size: 13.5px; line-height: 1.55; color: var(--txt-2); }
+.ap-como b { color: var(--txt); }
+.ap-modulos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.ap-mod { padding: 16px; border: 1px solid var(--linha); border-radius: var(--r); }
+.ap-mod h3 { margin: 0 0 4px; font-size: 15px; color: var(--txt); }
+.ap-mod p { margin: 0 0 10px; font-size: 13px; color: var(--txt-3) !important; }
+.ap-mod ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.ap-mod a { color: var(--brand-vivo); text-decoration: none; font-size: 13.5px; }
+
+/* ------------------------------------------------------------- celular */
+
+@media (max-width: 1100px) {
+  .ap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ap-indice { position: static; max-height: 260px; }
+}
+
+@media (max-width: 900px) {
+  .ap-topico { padding: 20px 16px 24px; }
+  .ap-topico h2 { font-size: 22px; }
+  /*
+   * O desenho é feito em 720 a 760 de largura; encolhido para 300 px o texto dele
+   * cairia para menos de 5 px. Abaixo disso o gráfico mantém a largura mínima e
+   * rola de lado dentro da própria seção; o texto da página continua quebrando normal.
+   */
+  .ap-secao { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ap-svg { min-width: 600px; }
+}

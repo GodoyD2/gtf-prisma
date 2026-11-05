@@ -9,8 +9,25 @@
 # Cada rodada extrai até 500 PDFs; o acúmulo vai sendo vencido nas rodadas seguintes.
 # O próprio sincronizar-sellside.mjs tem lock por PID, então rodada lenta não encavala.
 
-export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="$HOME/.local/node/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# A varredura limita as leituras a 12; disponibiliza threads para o File Provider.
+export UV_THREADPOOL_SIZE=16
 cd "$HOME/gtf-prisma" || exit 1
 echo "$(date '+%Y-%m-%d %H:%M:%S') início"
+
+# Com o Google Drive para Desktop fechado, a pasta do Drive no Mac continua de pé mostrando a
+# ÚLTIMA lista de arquivos que ele conhecia, e a varredura terminava "ok" sem nada novo. Foi assim
+# de 28/10 a 04/11/2026: 66 relatórios de novembro e ~800 de outubro ficaram fora do Prisma. Agora
+# o app é aberto antes, e com tempo para ele trazer a lista nova; se não subir, a rodada para.
+if ! pgrep -x "Google Drive" >/dev/null; then
+  echo "Google Drive para Desktop estava fechado; abrindo e esperando a lista de arquivos atualizar."
+  open -a "Google Drive"
+  sleep 180
+  if ! pgrep -x "Google Drive" >/dev/null; then
+    echo "Google Drive para Desktop não abriu: sincronização NÃO feita, para não publicar acervo parado."
+    echo "$(date '+%Y-%m-%d %H:%M:%S') fim (código 2)"
+    exit 2
+  fi
+fi
 node scripts/sincronizar-sellside.mjs 2>&1 | tail -5
 echo "$(date '+%Y-%m-%d %H:%M:%S') fim (código ${PIPESTATUS[0]})"

@@ -29,6 +29,7 @@ export const AREAS = {
   gerador: 'Assessoria (gerador de carteiras)',
   simulador: 'Simulador',
   tradeIdeas: 'Trade Ideas',
+  bw: 'Brazil Wealth (painel macro e Carta Macro)',
 };
 
 export const PADRAO_INICIAL = {
@@ -40,7 +41,9 @@ export const PADRAO_INICIAL = {
   editar: true,
   // Cria carteira compartilhada nova.
   criar: true,
-  areas: Object.fromEntries(Object.keys(AREAS).map((a) => [a, true])),
+  // Brazil Wealth nasce FECHADA: é material confidencial do comitê de outra casa, e o padrão
+  // liberado das outras áreas abriria a área para todo login que já existe.
+  areas: Object.fromEntries(Object.keys(AREAS).map((a) => [a, a !== 'bw'])),
 };
 
 const vazio = () => ({ versao: 1, padrao: PADRAO_INICIAL, usuarios: {} });
@@ -152,7 +155,7 @@ export function podeEditarCarteira(acesso, id) {
 /** Abas que o cliente usa para montar o menu. Dica de navegação, não controle. */
 export function abasDo(acesso) {
   const abas = {};
-  for (const a of Object.keys(AREAS)) abas[a] = !acesso?.bloqueado && !!acesso?.areas?.[a];
+  for (const a of Object.keys(AREAS)) abas[a] = !acesso?.bloqueado && (!!acesso?.admin || !!acesso?.areas?.[a]);
   abas.acessos = !!acesso?.admin;
   return abas;
 }
@@ -168,7 +171,7 @@ export async function barrarArea({ token, area, usuarioDoToken, autenticacaoConf
   let acesso;
   try { acesso = await acessoDe(usuario); } catch (e) { return { status: 502, body: { erro: e.message } }; }
   if (acesso.bloqueado) return { status: 403, body: { erro: 'Seu acesso ao Prisma está suspenso. Fale com o administrador.' } };
-  if (area && !acesso.areas?.[area]) return { status: 403, body: { erro: 'Você não tem acesso a esta área do Prisma.', semAcesso: area } };
+  if (area && !acesso.admin && !acesso.areas?.[area]) return { status: 403, body: { erro: 'Você não tem acesso a esta área do Prisma.', semAcesso: area } };
   return null;
 }
 

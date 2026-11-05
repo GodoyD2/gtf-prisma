@@ -13,7 +13,7 @@
 import * as fmt from './fmt.js';
 import {
   linhaAcumulada, barrasAtivos, miniLinha,
-  esc, sinal, mesPorExtenso, rotuloBench, MOSTRA_YIELD, NOMES_LONGOS, CAPAS,
+  esc, sinal, mesPorExtenso, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -56,6 +56,7 @@ function capa(d) {
       <div class="mes">${esc(mesPorExtenso(d.corte))}</div>
     </div>
     <div class="ficha">
+      <div>Relatório elaborado em <b>${esc(fmt.data(d.corte))}</b></div>
       <div>Fechamento em <b>${esc(fmt.data(d.corte))}</b>, com as cotações de encerramento do pregão</div>
       <div>Frequência de atualização: <b>mensal</b> &middot; Perfil: <b>${esc(d.carteira?.perfil || 'agressivo')}</b></div>
       <div>Analista: <b>Eduardo Augusto Stumpp Curvo, CNPI</b></div>
@@ -264,7 +265,7 @@ function tese(d, posicao) {
 
 // ------------------------------------------------------------ encerramento
 
-function encerramento() {
+function encerramento(d) {
   return `<h2 class="nota-secao nova-pagina">Metodologia</h2>
     <div class="nota-texto">
       <p><strong>Preços.</strong> Série histórica oficial da B3, ajustada por desdobramento, grupamento e bonificação
@@ -278,21 +279,7 @@ function encerramento() {
       encerradas e a nova composição é montada com as cotações de encerramento do mesmo pregão.</p>
     </div>
     <h2 class="nota-secao">Disclaimer</h2>
-    <div class="nota-disc">
-      <p>Este documento foi elaborado pelo analista Eduardo Augusto Stumpp Curvo unicamente para uso do destinatário
-      original, e tem como objetivo somente informar os investidores, não constituindo oferta de compra ou venda de
-      qualquer título ou valor mobiliário.</p>
-      <p>As informações contidas neste relatório são consideradas confiáveis na data de sua publicação. Entretanto, não
-      representam garantia de exatidão ou de completude, e podem sofrer alteração sem aviso prévio.</p>
-      <p>As opiniões aqui expressas refletem o julgamento do analista na data de emissão e podem ser revistas a
-      qualquer momento em função de novas informações ou mudança nas condições de mercado.</p>
-      <p>Rentabilidade passada não representa garantia de rentabilidade futura. Investimentos em renda variável estão
-      sujeitos a perdas, inclusive superiores ao capital aplicado no caso de operações alavancadas.</p>
-      <p>O analista responsável declara, nos termos da Resolução CVM 20, que as recomendações aqui apresentadas
-      refletem única e exclusivamente sua opinião pessoal e foram elaboradas de forma independente.</p>
-      <p>Antes de investir, leia atentamente as informações do produto, avalie sua adequação ao seu perfil de risco e,
-      se necessário, consulte seu assessor de investimentos.</p>
-    </div>`;
+    <div class="nota-disc">${disclaimerCompleto(d.corte)}</div>`;
 }
 
 /**
@@ -322,5 +309,5 @@ export function paginasDaNota(d, { parte = 'tudo' } = {}) {
     ${risco(d)}
     <h2 class="nota-secao nova-pagina">Teses de investimento</h2>
     ${d.composicao.map((p) => tese(d, p)).join('')}
-    ${encerramento()}`;
+    ${encerramento(d)}`;
 }

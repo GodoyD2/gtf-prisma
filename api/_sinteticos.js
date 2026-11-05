@@ -26,10 +26,10 @@ export const SINTETICOS = {
 
 /*
  * Papel da B3 que não sai no COTAHIST. ETF de renda fixa (LFTS11) é publicado
- * fora da série de ações; a série vem de cache/series-externas.json, que hoje
- * guarda o LFTS11 coletado pelo carteira-c1 no Yahoo. Posição aberta nele
- * precisaria de coletor diário; a C1 zerou o fundo em 22/09/2026 e a série só
- * serve à curva do passado.
+ * fora da série de ações; a série vem de cache/series-externas.json, coletada
+ * do Yahoo toda noite por `npm run externas`. A C1 ainda carrega cotas do fundo
+ * (a venda de 22/09/2026 foi de 2.200 das 2.420), então a série precisa andar:
+ * enquanto era uma cópia feita à mão do site antigo, ficou parada em 22/09.
  */
 function serieExterna(ticker) {
   const base = lerCache('series-externas.json') || doBundle('externas');

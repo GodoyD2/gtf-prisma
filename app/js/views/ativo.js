@@ -362,6 +362,7 @@ function acervoHtml(hub) {
       <div class="ac-hub-acervo-heroi"><b class="num">${fin(acervo.documentos) ? fmt.numero(acervo.documentos, 0) : '–'}</b><span>relatórios</span></div>
       ${numeros.length ? `<dl class="ac-hub-acervo-numeros">${numeros.map(([n, r]) => `<div><dt>${esc(r)}</dt><dd class="num">${fmt.numero(n, 0)}</dd></div>`).join('')}</dl>` : ''}
       <div class="ac-hub-acervo-recados">${recados.map((t) => recado(t)).join('')}</div>
+      <a class="btn btn-p" href="#/research">Pesquisar relatórios</a>
     </div>
   </div>`;
 }

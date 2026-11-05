@@ -401,28 +401,9 @@ export function montarTradeIdea(ideia, series = {}) {
 
 // -------------------------------------------------------------- páginas
 
-const DISCLAIMER = `Este documento foi elaborado pelo analista Eduardo Augusto Stumpp Curvo unicamente para uso do
-destinatário original, e tem como objetivo somente informar os investidores, não constituindo oferta de compra ou de
-venda de nenhum título ou valor mobiliário nele contido. As decisões de investimento e as estratégias financeiras devem
-ser tomadas pelo próprio leitor. O analista elabora o presente relatório de forma independente, e o seu conteúdo não
-pode ser copiado, reproduzido ou distribuído, no todo ou em parte, a terceiros, sem prévia e expressa autorização.
-Todas as informações aqui utilizadas foram redigidas com base em informações públicas, de fontes consideradas
-fidedignas. Embora tenham sido tomadas todas as medidas razoáveis para assegurar que as informações aqui contidas não
-são incertas ou equívocas no momento de sua publicação, o analista não responde pela veracidade do conteúdo.
-Em observância aos Artigos 20 e 21 da Resolução CVM nº 20/2021, o analista Eduardo Augusto Stumpp Curvo declara que:
-(i) é inteiramente responsável pelas informações e afirmações contidas neste relatório de análise;
-(ii) as recomendações aqui contidas refletem única e exclusivamente sua opinião pessoal sobre as companhias analisadas
-e seus valores mobiliários, e foram elaboradas de forma independente e autônoma;
-(iii) as informações, opiniões, estimativas e projeções contidas neste documento referem-se à data presente e estão
-sujeitas a mudanças, não implicando necessariamente a obrigação de qualquer comunicação de atualização ou revisão;
-(iv) declara não possuir qualquer vínculo, interesse financeiro direto ou indireto, ou qualquer outra situação que
-possa comprometer sua imparcialidade ou configurar conflito de interesses em relação aos valores mobiliários
-mencionados neste relatório. Caso haja alteração relevante nesse sentido, compromete-se a divulgar tal informação de
-maneira clara e com o devido destaque no disclaimer dos relatórios de análise subsequentes. Para mais informações
-consulte a Resolução CVM nº 20, de 25 de fevereiro de 2021, e o Código de Conduta da Apimec para o Analista de Valores
-Mobiliários. Este relatório é destinado exclusivamente ao cliente que o contratou. A sua reprodução ou distribuição não
-autorizada, sob qualquer forma, no todo ou em parte, implicará nas sanções cíveis e criminais cabíveis, incluindo a
-obrigação de reparação de todas as perdas e danos causados, nos termos da Lei nº 9.610/98 e demais aplicáveis.`;
+// O placar usa o mesmo texto exigido pela compliance, montado do modelo abaixo
+// (antes era uma versão reescrita com outras palavras).
+const disclaimerDoPlacar = () => DISCLAIMER_TRADE_IDEAS.map(([marca, texto]) => (marca ? `${marca} ` : '') + texto).join(' ');
 
 function moldura({ titulo = '', sub = '', corpo, numero, total, escura = false }) {
   return `<section class="rel-pagina ti-pagina${escura ? ' ti-escura' : ''}">
@@ -454,13 +435,12 @@ const IMG_DOCUMENTO = '/app/img/trade-ideas';
 const ANALISTA_PADRAO = 'Eduardo Augusto Stumpp Curvo, CNPI';
 
 /*
- * Texto jurídico copiado do modelo como está, inclusive a numeração que alterna
- * (i) e (II): mudar redação de disclaimer é assunto de compliance, não de
+ * Texto jurídico copiado do modelo como está, com a numeração (I) a (IV): mudar redação de disclaimer é assunto de compliance, não de
  * diagramação.
  */
 const DISCLAIMER_TRADE_IDEAS = [
   ['', 'Este documento foi elaborado pelo analista Eduardo Augusto Stumpp Curvo unicamente para uso do destinatário original, e tem como objetivo somente informar os investidores, não constituindo oferta de compra ou de venda de nenhum título ou valor mobiliário contido neste relatório. As decisões de investimentos e estratégias financeiras devem ser realizadas pelo próprio leitor. O analista elabora o presente relatório de forma independente, e o conteúdo do mesmo não pode ser copiado, reproduzido ou distribuído, no todo ou em parte, a terceiros, sem prévia e expressa autorização. Todas as informações utilizadas neste documento foram redigidas com base em informações públicas, de fontes consideradas fidedignas. Embora tenham sido tomadas todas as medidas razoáveis para assegurar que as informações aqui contidas não são incertas ou equívocas no momento de sua publicação, o analista não responde pela veracidade das informações do conteúdo. Em observância aos Artigos 20 e 21 da Resolução CVM nº 20/2021, o analista Eduardo Augusto Stumpp Curvo declara que:'],
-  ['(i)', 'É inteiramente responsável pelas informações e afirmações contidas neste relatório de análise;'],
+  ['(I)', 'É inteiramente responsável pelas informações e afirmações contidas neste relatório de análise;'],
   ['(II)', 'As recomendações contidas neste relatório refletem única e exclusivamente sua opinião pessoal sobre a companhia analisada e seus valores mobiliários e foram elaborados de forma independente e autônoma;'],
   ['(III)', 'Que as informações, opiniões, estimativas e projeções contidas neste documento referem-se à data presente e estão sujeitas a mudanças, não implicando necessariamente na obrigação de qualquer comunicação no sentido de atualização ou revisão com respeito a tal mudança;'],
   ['(IV)', 'Declaro que não possuo qualquer vínculo, interesse financeiro direto ou indireto, ou qualquer outra situação que possa comprometer minha imparcialidade ou configurar conflito de interesses em relação aos valores mobiliários mencionados neste relatório. Caso haja qualquer alteração relevante neste sentido, comprometo-me a divulgar tal informação de maneira clara e com o devido destaque no disclaimer dos relatórios de análise subsequentes.'],
@@ -662,7 +642,7 @@ function paginaDisclaimer(d, n, total) {
     titulo: 'Disclaimer',
     numero: n,
     total,
-    corpo: `<div class="ti-disclaimer">${esc(DISCLAIMER).replace(/\n/g, ' ')}</div>`,
+    corpo: `<div class="ti-disclaimer">${esc(disclaimerDoPlacar())}</div>`,
   });
 }
 

@@ -1,0 +1,84 @@
+/* Busca do acervo de research. As cores acompanham os dois temas do painel. */
+.ac-rep-pagina { display: grid; gap: 20px; width: 100%; min-width: 0; max-width: 1120px; }
+.ac-rep-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 3px 0 1px; }
+.ac-rep-intro h2 { font-size: 23px; font-weight: 600; letter-spacing: -.025em; line-height: 1.3; }
+.ac-rep-intro p { margin-top: 7px; font-size: 13px; line-height: 1.6; color: var(--txt-2); }
+.ac-rep-intro .ac-rep-acervo { max-width: 265px; margin-top: 3px; font-size: 11.5px; text-align: right; color: var(--txt-3); }
+.ac-rep-form { padding: 23px 24px 16px; min-width: 0; }
+.ac-rep-busca-linha { display: flex; align-items: flex-end; gap: 12px; }
+.ac-rep-campo { display: flex; flex-direction: column; gap: 7px; min-width: 0; font-size: 12px; color: var(--txt-2); }
+.ac-rep-campo .entrada { width: 100%; min-width: 0; }
+.ac-rep-busca { flex: 1; }
+.ac-rep-entrada-busca { display: block; position: relative; }
+.ac-rep-entrada-busca > svg { position: absolute; top: 50%; left: 13px; width: 18px; height: 18px; transform: translateY(-50%); pointer-events: none; color: var(--txt-3); }
+.ac-rep-entrada-busca .entrada { height: 44px; padding-left: 40px; font-size: 14px; }
+.ac-rep-busca-linha > .ac-rep-pesquisar { min-height: 44px; }
+.ac-rep-filtros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.ac-rep-form-rodape { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 15px; min-height: 28px; }
+.ac-rep-periodo { flex: 1; min-width: 0; color: var(--txt-2); font-size: 12px; }
+.ac-rep-periodo > summary { width: fit-content; padding: 5px 0; cursor: pointer; }
+.ac-rep-periodo > summary > span { margin-left: 4px; color: var(--txt-3); }
+.ac-rep-periodo[open] > summary { margin-bottom: 10px; }
+.ac-rep-datas { display: grid; grid-template-columns: repeat(2, minmax(0, 180px)); gap: 14px; margin-bottom: 4px; }
+.ac-rep-limpar { flex-shrink: 0; }
+.ac-rep-validacao { color: var(--baixa); font-size: 12px; margin-top: 10px; }
+.ac-rep-resultados { min-width: 0; overflow: hidden; scroll-margin-top: 18px; }
+.ac-rep-resultados-cabeca { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 19px 24px 15px; border-bottom: 1px solid var(--linha); }
+.ac-rep-resultados-cabeca h3 { font-family: var(--fonte); font-size: 14px; font-weight: 500; letter-spacing: normal; text-transform: none; }
+.ac-rep-resultados-cabeca > span { font-size: 11.5px; color: var(--txt-3); white-space: nowrap; }
+.ac-rep-lista { list-style: none; padding: 0; margin: 0; }
+.ac-rep-item { display: flex; align-items: center; gap: 24px; padding: 17px 24px; border-bottom: 1px solid var(--linha-suave); }
+.ac-rep-item:last-child { border-bottom: 0; }
+.ac-rep-item-conteudo { flex: 1; min-width: 0; }
+.ac-rep-item-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--txt-3); }
+.ac-rep-casa { color: var(--txt-2); font-weight: 500; }
+.ac-rep-item-meta time { font-family: var(--mono); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.ac-rep-tipo { font-size: 10px; padding: 1px 6px; border: 1px solid var(--linha); border-radius: var(--r-p); }
+.ac-rep-item h3 { margin: 6px 0 0; font-family: var(--fonte); font-size: 14px; line-height: 1.5; font-weight: 500; letter-spacing: -.005em; text-transform: none; overflow-wrap: anywhere; }
+.ac-rep-contexto { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 5px; font-size: 11px; line-height: 1.6; color: var(--txt-3); }
+.ac-rep-contexto > span + span { border-left: 1px solid var(--linha-forte); padding-left: 10px; }
+.ac-rep-ticker { font-family: var(--mono); color: var(--acento); font-size: 10.5px; font-weight: 500; }
+.ac-rep-ticker:hover { text-decoration: underline; }
+.ac-rep-abrir { flex-shrink: 0; white-space: nowrap; }
+.ac-rep-abrir > svg { width: 13px; height: 13px; }
+.ac-rep-paginacao { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 24px; border-top: 1px solid var(--linha); }
+.ac-rep-intervalo { color: var(--txt-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ac-rep-paginas { display: flex; align-items: center; gap: 13px; }
+.ac-rep-paginas > span { color: var(--txt-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ac-rep-carregando { display: grid; gap: 16px; padding: 24px; }
+.ac-rep-carregando > div { height: 70px; border-radius: var(--r-p); }
+.ac-rep-resultados .vazio { padding: 42px 22px; }
+.ac-rep-nota { max-width: 640px; }
+.ac-rep-pagina [hidden] { display: none !important; }
+
+:root[data-visual="novo"] .ac-rep-intro h2 { font-family: var(--fonte); font-size: 23px; text-transform: none; letter-spacing: -.025em; }
+:root[data-visual="novo"] .ac-rep-busca-linha > .ac-rep-pesquisar { height: 44px; }
+:root[data-visual="novo"] .ac-rep-form .ac-rep-entrada-busca .entrada { height: 44px; padding-left: 40px; }
+
+@media (max-width: 900px) {
+  .ac-rep-intro { flex-direction: column; gap: 8px; }
+  .ac-rep-intro .ac-rep-acervo { max-width: none; text-align: left; margin-top: 0; }
+}
+@media (max-width: 600px) {
+  .ac-rep-pagina { gap: 16px; }
+  .ac-rep-intro h2, :root[data-visual="novo"] .ac-rep-intro h2 { font-size: 21px; }
+  .ac-rep-intro p { font-size: 12.5px; }
+  .ac-rep-form { padding: 18px 16px 12px; }
+  .ac-rep-busca-linha { align-items: stretch; flex-direction: column; gap: 10px; }
+  .ac-rep-entrada-busca .entrada { font-size: 16px; }
+  .ac-rep-busca-linha > .ac-rep-pesquisar { align-self: flex-start; }
+  .ac-rep-filtros { grid-template-columns: 1fr; gap: 12px; margin-top: 18px; }
+  .ac-rep-form-rodape { gap: 10px; }
+  .ac-rep-datas { grid-template-columns: 1fr; gap: 12px; }
+  .ac-rep-resultados-cabeca { padding: 16px; flex-wrap: wrap; gap: 4px 10px; }
+  .ac-rep-resultados-cabeca h3 { font-size: 13px; }
+  .ac-rep-item { align-items: flex-start; flex-direction: column; gap: 12px; padding: 16px; }
+  .ac-rep-item-conteudo { width: 100%; }
+  .ac-rep-item-meta { gap: 6px 10px; }
+  .ac-rep-item h3 { font-size: 14px; }
+  .ac-rep-abrir { align-self: flex-start; min-height: 34px; }
+  .ac-rep-paginacao { padding: 16px; flex-direction: column; align-items: stretch; gap: 12px; }
+  .ac-rep-paginas { justify-content: space-between; gap: 8px; }
+  .ac-rep-paginas > span { text-align: center; }
+  .ac-rep-carregando { padding: 16px; }
+}

@@ -152,8 +152,10 @@ async function baixarAno(ano) {
 
   if (fs.existsSync(destino)) {
     const idade = Date.now() - fs.statSync(destino).mtimeMs;
-    // Ano fechado nunca muda; o corrente rebaixa no máximo duas vezes por dia.
-    if (!ehAnoCorrente || idade < 12 * 60 * 60 * 1000) return destino;
+    // A automação pode consultar o ano corrente antes e depois do pregão no
+    // mesmo dia. Um cache de 12h manteria no horário noturno o arquivo baixado
+    // à tarde, sem o último fechamento oficial da B3.
+    if (!ehAnoCorrente || idade < 3 * 60 * 60 * 1000) return destino;
   }
 
   const url = `https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A${ano}.ZIP`;

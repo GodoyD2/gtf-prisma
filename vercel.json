@@ -6,6 +6,14 @@
       "memory": 1024,
       "maxDuration": 300
     },
+    "api/bw.js": {
+      "memory": 1024,
+      "maxDuration": 300
+    },
+    "api/assistente.js": {
+      "memory": 1024,
+      "maxDuration": 120
+    },
     "api/*.js": {
       "memory": 1024,
       "maxDuration": 30

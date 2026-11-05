@@ -45,6 +45,19 @@ const QUASE_ZERO = 1e-9;
  */
 const POSICAO_MINIMA = 1e-4;
 
+/*
+ * Transação que não é aporte nem retirada, e por isso não entra no fluxo de caixa
+ * da carteira (rentabilidade, capital investido, TIR):
+ * - venda a descoberto: o recebido fica de GARANTIA, não é dinheiro da carteira;
+ * - compra que cobre o vendido: idem, só devolve a garantia;
+ * - `semFluxo`: o resultado realizado do vendido, creditado no saldo em conta.
+ * Assim uma carteira de R$ 100 mil em shorts vale R$ 100 mil de caixa mais o
+ * resultado de cada vendido, e não R$ 200 mil de caixa contra -R$ 100 mil de papel.
+ */
+export function semFluxo(tx) {
+  return !!(tx.semFluxo || (tx.tipo === 'venda' && tx.descoberto) || ((tx.tipo === 'compra' || tx.tipo === 'subscricao') && tx.cobre));
+}
+
 // Valor financeiro assinado de uma transação, do ponto de vista do bolso.
 // Positivo = dinheiro saiu (compra). Negativo = dinheiro entrou.
 export function valorDaTransacao(tx) {
@@ -125,6 +138,23 @@ export function razao(transacoes, ate = null) {
     switch (tx.tipo) {
       case 'compra':
       case 'subscricao': {
+        /*
+         * Venda a descoberto (posição negativa): compra COBRE o vendido. O preço
+         * médio do vendido é o da venda; o resultado é o que se vendeu acima do que
+         * se recomprou. Só cobre até zerar: compra maior que o vendido não vira
+         * comprado na mesma transação (lance as duas separadas).
+         */
+        if (p.qtd < -POSICAO_MINIMA) {
+          const cobertas = Math.min(qtd, -p.qtd);
+          const custoDaCompra = (bruto + taxas) * (qtd ? cobertas / qtd : 0);
+          p.realizado += p.pm * cobertas - custoDaCompra;
+          p.qtd += cobertas;
+          p.custoTotal = p.qtd * p.pm;
+          p.comprado += bruto;
+          p.taxas += taxas;
+          if (Math.abs(p.qtd) <= POSICAO_MINIMA) { p.qtd = 0; p.custoTotal = 0; p.pm = 0; p.encerrada = true; }
+          break;
+        }
         p.qtd += qtd;
         p.custoTotal += bruto + taxas;
         p.comprado += bruto;
@@ -136,6 +166,22 @@ export function razao(transacoes, ate = null) {
       }
 
       case 'venda': {
+        /*
+         * `descoberto: true` abre ou aumenta posição VENDIDA (quantidade negativa,
+         * custo negativo, preço médio positivo = preço médio de venda). Sem a marca a
+         * venda continua travada na quantidade que existe, como sempre: venda maior
+         * que a posição é erro de lançamento, não short.
+         */
+        if (tx.descoberto && p.qtd <= POSICAO_MINIMA) {
+          p.qtd -= qtd;
+          p.custoTotal -= bruto - taxas;
+          p.pm = p.qtd < -QUASE_ZERO ? p.custoTotal / p.qtd : 0;
+          p.vendido += bruto;
+          p.taxas += taxas;
+          if (!p.primeiraCompra) p.primeiraCompra = tx.dt;
+          p.encerrada = false;
+          break;
+        }
         const vendida = Math.min(qtd, p.qtd);
         const custoBaixado = p.pm * vendida;
         const liquido = bruto - taxas;
@@ -217,15 +263,20 @@ export function posicoesAtuais(transacoes, cotacoes = {}) {
       fechamento: !!cotacao?.fechamento,
       variacaoDia: cotacao?.variacaoDia ?? null,
       atualizadoEm: cotacao?.atualizadoEm || null,
-      valorMercado: p.qtd * precoUsado,
+      // Vendido: o valor é o resultado (vendido ao preço médio, recomprável ao preço de
+      // hoje); `exposicao` guarda o tamanho da posição a mercado.
+      valorMercado: p.qtd < 0 && p.ticker !== 'CAIXA' ? p.qtd * precoUsado - p.custoTotal : p.qtd * precoUsado,
+      exposicao: p.qtd * precoUsado,
       naoRealizado: p.qtd * precoUsado - p.custoTotal,
-      naoRealizadoPct: p.custoTotal > QUASE_ZERO ? (p.qtd * precoUsado - p.custoTotal) / p.custoTotal : 0,
+      // Em posição vendida o custo é negativo; o percentual é sobre o valor vendido.
+      naoRealizadoPct: Math.abs(p.custoTotal) > QUASE_ZERO ? (p.qtd * precoUsado - p.custoTotal) / Math.abs(p.custoTotal) : 0,
       yieldSobreCusto: p.custoTotal > QUASE_ZERO ? p.proventos / p.custoTotal : 0,
     };
     item.resultadoTotal = item.naoRealizado + p.realizado + p.proventos;
     item.retornoTotalPct = totalInvestido(p) > QUASE_ZERO ? item.resultadoTotal / totalInvestido(p) : 0;
 
-    const aberta = p.ticker === 'CAIXA' ? Math.abs(p.qtd) > POSICAO_MINIMA : p.qtd > POSICAO_MINIMA;
+    // CAIXA e posição vendida têm quantidade negativa e continuam abertas.
+    const aberta = Math.abs(p.qtd) > POSICAO_MINIMA;
     (aberta ? abertas : fechadas).push(item);
   }
 
@@ -239,7 +290,7 @@ export function posicoesAtuais(transacoes, cotacoes = {}) {
 }
 
 function totalInvestido(p) {
-  return Math.max(p.comprado, p.custoTotal);
+  return Math.max(p.comprado, Math.abs(p.custoTotal));
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +307,7 @@ export function consolidar(transacoes, cotacoes = {}) {
   const porTipoProvento = {};
 
   for (const tx of transacoes) {
+    if (semFluxo(tx)) continue;
     const bruto = Number.isFinite(tx.valor) && tx.valor !== null ? tx.valor : (tx.qtd || 0) * (tx.preco || 0);
     if (tx.tipo === 'compra' || tx.tipo === 'subscricao') { compras += bruto + (tx.taxas || 0); taxas += tx.taxas || 0; }
     else if (tx.tipo === 'venda') { vendas += bruto - (tx.taxas || 0); taxas += tx.taxas || 0; }
@@ -362,17 +414,20 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
         case 'compra':
         case 'subscricao': {
           quantidades.set(tx.ticker, atual + qtd);
-          razaoParcial.set(tx.ticker, custo + bruto + taxas);
-          entradas += bruto + taxas;
+          // Compra que cobre vendido devolve o custo ao preço médio da venda.
+          razaoParcial.set(tx.ticker, atual < -POSICAO_MINIMA ? (atual + qtd) * (custo / atual) : custo + bruto + taxas);
+          if (!semFluxo(tx)) entradas += bruto + taxas;
           break;
         }
         case 'venda': {
           // Saldo em conta pode ficar negativo (ver `razao`).
-          const vendida = tx.ticker === 'CAIXA' ? qtd : Math.min(qtd, atual);
+          // Saldo em conta e venda a descoberto podem ficar negativos.
+          const descoberto = tx.descoberto && atual <= POSICAO_MINIMA;
+          const vendida = tx.ticker === 'CAIXA' || descoberto ? qtd : Math.min(qtd, atual);
           const pm = atual > QUASE_ZERO ? custo / atual : 0;
           quantidades.set(tx.ticker, atual - vendida);
-          razaoParcial.set(tx.ticker, Math.max(0, custo - pm * vendida));
-          saidas += bruto - taxas;
+          razaoParcial.set(tx.ticker, descoberto ? custo - (bruto - taxas) : Math.max(0, custo - pm * vendida));
+          if (!semFluxo(tx)) saidas += bruto - taxas;
           break;
         }
         case 'bonificacao': {
@@ -395,7 +450,7 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
         default:
           break;
       }
-      if (quantidades.get(tx.ticker) > QUASE_ZERO) {
+      if (Math.abs(quantidades.get(tx.ticker)) > QUASE_ZERO) {
         pmAtual.set(tx.ticker, (razaoParcial.get(tx.ticker) || 0) / quantidades.get(tx.ticker));
       }
     }
@@ -407,7 +462,7 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
     for (const [ticker, qtd] of quantidades) {
       // Mesmo corte da posição: resíduo de venda não é papel na carteira, e
       // contá-lo aqui ainda derrubava a cobertura de preço do dia.
-      if (qtd <= POSICAO_MINIMA && !(ticker === 'CAIXA' && qtd < -POSICAO_MINIMA)) continue;
+      if (Math.abs(qtd) <= POSICAO_MINIMA) continue;
       total++;
       const cursor = cursores[ticker];
       if (cursor) {
@@ -435,7 +490,8 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
         if (!cursor || cursor.i < 0) cobertos++;
       }
       const preco = precosVistos.get(ticker) ?? pmAtual.get(ticker) ?? 0;
-      valor += qtd * preco;
+      // Vendido vale o seu resultado (garantia não é dinheiro da carteira, ver `semFluxo`).
+      valor += qtd < 0 && ticker !== 'CAIXA' ? qtd * preco - (razaoParcial.get(ticker) || 0) : qtd * preco;
     }
 
     /*
@@ -884,11 +940,35 @@ export function operacoesDeTrading(transacoes, { excluir = [] } = {}) {
     const bruto = Number.isFinite(tx.valor) && tx.valor !== null ? tx.valor : qtd * (Number(tx.preco) || 0);
     let op = abertos.get(tx.ticker);
 
+    // Venda a descoberto: a operação abre na venda e fecha na compra que cobre.
+    if (tx.tipo === 'venda' && tx.descoberto && (!op || op.vendido)) {
+      if (!op) { op = { abertura: tx.dt, qtd: 0, recebido: 0, vendido: true }; abertos.set(tx.ticker, op); }
+      op.qtd += qtd;
+      op.recebido += bruto - taxas;
+      continue;
+    }
+    if ((tx.tipo === 'compra' || tx.tipo === 'subscricao') && op?.vendido) {
+      const cobertas = Math.min(qtd, op.qtd);
+      const pmVenda = op.recebido / op.qtd;
+      const pago = (bruto + taxas) * (qtd ? cobertas / qtd : 0);
+      const base = pmVenda * cobertas;
+      encerradas.push({
+        ticker: tx.ticker, abertura: op.abertura, encerramento: tx.dt, qtd: cobertas, vendido: true,
+        pmCompra: cobertas ? pago / cobertas : 0, pmVenda,
+        custo: base, resultado: base - pago, retorno: base > QUASE_ZERO ? (base - pago) / base : 0,
+        dias: Math.round((new Date(`${tx.dt}T12:00:00`) - new Date(`${op.abertura}T12:00:00`)) / 86400000),
+        zerou: op.qtd - cobertas <= POSICAO_MINIMA,
+      });
+      op.qtd -= cobertas;
+      op.recebido -= base;
+      if (op.qtd <= POSICAO_MINIMA) abertos.delete(tx.ticker);
+      continue;
+    }
     if (tx.tipo === 'compra' || tx.tipo === 'subscricao') {
       if (!op) { op = { abertura: tx.dt, qtd: 0, custo: 0 }; abertos.set(tx.ticker, op); }
       op.qtd += qtd;
       op.custo += bruto + taxas;
-    } else if (tx.tipo === 'venda' && op && op.qtd > POSICAO_MINIMA) {
+    } else if (tx.tipo === 'venda' && op && !op.vendido && op.qtd > POSICAO_MINIMA) {
       const vendida = Math.min(qtd, op.qtd);
       const pm = op.custo / op.qtd;
       const baixa = pm * vendida;

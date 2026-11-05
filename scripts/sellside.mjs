@@ -24,6 +24,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 import { resolverEmpresa } from './empresas-b3.mjs';
+import { consertarMojibake } from './_sellside-arquivos.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SAIDA = path.join(RAIZ, 'cache', 'sellside.json');
@@ -531,23 +532,27 @@ async function principal() {
   async function trabalhar() {
     while (cursor < arquivos.length) {
       const a = arquivos[cursor++];
-      const chave = path.relative(raizTexto, a.caminho);
-      const guardado = registro.itens?.[chave];
-      const versaoAtual = VERSAO[a.casa] ?? VERSAO.generico;
+      // `bruta` é o caminho como está no disco (chave do registro de leitura); `chave` é o nome
+      // consertado, que é o do PDF e o que a tela usa para abrir o relatório.
+      const bruta = path.relative(raizTexto, a.caminho);
+      const chave = consertarMojibake(bruta);
+      const guardado = registro.itens?.[bruta];
+      a.casa = consertarMojibake(a.casa);
+      const versaoAtual = VERSAO[canonizarCasa(a.casa)] ?? VERSAO[a.casa] ?? VERSAO.generico;
 
       let st = null;
       try { st = await fs.promises.stat(a.caminho); } catch { continue; }
       a.bytes = st.size;
       a.modificado = st.mtimeMs;
 
-      if (guardado && guardado.modificado === a.modificado && guardado.versao === versaoAtual) {
+      if (guardado && guardado.modificado === a.modificado && guardado.versao === versaoAtual && guardado.item?.chave === chave) {
         if (guardado.item) itens.push(guardado.item);
         if (guardado.pendencia) pendencias.push(guardado.pendencia);
         reaproveitados++;
         continue;
       }
 
-      const { alvo, casa: casaDoNome, dt } = lerNome(a.caminho);
+      const { alvo, casa: casaDoNome, dt } = lerNome(consertarMojibake(a.caminho));
       const casa = canonizarCasa(casaDoNome || a.casa);
       const tipo = classificar(alvo, a.emMacro);
       let texto = '';
@@ -624,12 +629,33 @@ async function principal() {
 
       itens.push(item);
       if (pendencia) pendencias.push(pendencia);
-      registro.itens[chave] = { modificado: a.modificado, versao: versaoAtual, item, pendencia };
+      registro.itens[bruta] = { modificado: a.modificado, versao: versaoAtual, item, pendencia };
     }
   }
 
   await Promise.all(Array.from({ length: PARALELO }, trabalhar));
   process.stdout.write('\r' + ' '.repeat(60) + '\r');
+
+  /*
+   * O mesmo relatório pode chegar duas vezes com o mesmo nome consertado: o texto de nome
+   * estragado que veio do Drive e o texto extraído do PDF de nome certo. Fica um só, o mais
+   * completo (com ticker, preço-alvo e recomendação), e no empate o maior texto.
+   */
+  {
+    const pontos = (x) => (x.ticker ? 4 : 0) + (x.precoAlvo != null ? 2 : 0) + (x.rating ? 1 : 0);
+    const porChave = new Map();
+    for (const x of itens) {
+      const atual = porChave.get(x.chave);
+      if (!atual || pontos(x) > pontos(atual) || (pontos(x) === pontos(atual) && (x.bytes || 0) > (atual.bytes || 0))) porChave.set(x.chave, x);
+    }
+    const antes = itens.length;
+    itens.splice(0, itens.length, ...porChave.values());
+    const mantidas = new Set(itens.map((x) => x.chave));
+    for (let i = pendencias.length - 1; i >= 0; i--) if (!mantidas.has(pendencias[i].chave)) pendencias.splice(i, 1);
+    const vistas = new Set();
+    for (let i = pendencias.length - 1; i >= 0; i--) { if (vistas.has(pendencias[i].chave)) pendencias.splice(i, 1); else vistas.add(pendencias[i].chave); }
+    if (antes !== itens.length) console.log(`  ${antes - itens.length} duplicata(s) de nome consertado removida(s)`);
+  }
 
   /*
    * Segunda passada: quem não tem ticker no texto tenta pelo nome do arquivo.

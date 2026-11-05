@@ -9,6 +9,7 @@ import { $, marcarEstado, toast, delegar, abrirModal, fecharModal } from './ui.j
 import { horaAgora, dataCurta } from './fmt.js';
 import * as auth from './auth.js';
 import { sincronizarVisual } from './visual.js';
+import { iniciarAssistente, telaDoAssistente } from './assistente.js';
 
 import telaCarteiras from './views/carteiras.js';
 import telaResumo from './views/resumo.js';
@@ -22,12 +23,18 @@ import telaAtivo from './views/ativo.js';
 import telaAcoes from './views/acoes.js';
 import telaSetores from './views/setores.js';
 import telaComparar from './views/comparar.js';
+import telaResearch from './views/research.js';
 import { lerRota } from './rotas.js';
 import telaRelatorio from './views/relatorio.js';
 import telaTradeIdeas from './views/trade-ideas.js';
 import telaAjustes from './views/ajustes.js';
 import telaAcessos from './views/acessos.js';
 import telaOperacoes from './views/operacoes.js';
+import telaAprender from './views/aprender.js';
+import telaBwMacro from './views/bw-macro.js';
+import telaBwCarta from './views/bw-carta.js';
+import telaBwPropostas from './views/bw-propostas.js';
+import telaBwRegras from './views/bw-regras.js';
 
 const TELAS = {
   carteiras: telaCarteiras,
@@ -43,10 +50,16 @@ const TELAS = {
   acoes: telaAcoes,
   setores: telaSetores,
   comparar: telaComparar,
+  research: telaResearch,
   relatorio: telaRelatorio,
   'trade-ideas': telaTradeIdeas,
   ajustes: telaAjustes,
   acessos: telaAcessos,
+  aprender: telaAprender,
+  bw: telaBwMacro,
+  'bw-carta': telaBwCarta,
+  'bw-propostas': telaBwPropostas,
+  'bw-regras': telaBwRegras,
 };
 
 /*
@@ -56,13 +69,13 @@ const TELAS = {
  * `ir()` conhecia o simulador e o href da lateral não, então o link virava
  * `#/<carteiraId>/simulador` e só funcionava por acidente do roteador.
  */
-const ROTAS_SEM_CARTEIRA = new Set(['carteiras', 'ajustes', 'simulador', 'gerador', 'noticias', 'trade-ideas', 'ativo', 'acoes', 'setores', 'comparar', 'acessos']);
+const ROTAS_SEM_CARTEIRA = new Set(['carteiras', 'ajustes', 'simulador', 'gerador', 'noticias', 'trade-ideas', 'ativo', 'acoes', 'setores', 'comparar', 'research', 'acessos', 'aprender', 'bw', 'bw-carta', 'bw-propostas', 'bw-regras']);
 
 /** Rotas que dependem de uma área restrita liberada para o usuário logado. */
 // Rota -> área de permissão (api/_permissoes.js). O servidor barra de novo em cada endpoint.
 const ABA_DA_ROTA = {
   'trade-ideas': 'tradeIdeas', noticias: 'noticias', gerador: 'gerador', simulador: 'simulador',
-  ativo: 'ativo', acoes: 'ativo', setores: 'ativo', comparar: 'ativo', acessos: 'acessos',
+  ativo: 'ativo', acoes: 'ativo', setores: 'ativo', comparar: 'ativo', research: 'ativo', aprender: 'ativo', bw: 'bw', 'bw-carta': 'bw', 'bw-propostas': 'bw', 'bw-regras': 'bw', acessos: 'acessos',
 };
 
 /*
@@ -74,6 +87,7 @@ const ABA_DA_ROTA = {
  * quem está numa delas precisa ver o item da área aceso, senão o menu parece
  * não saber onde a pessoa está.
  */
+// Relatórios e Aprender têm item próprio na lateral desde 04/11/2026 e acendem por ele.
 const ITEM_DO_MENU = { acoes: 'ativo', setores: 'ativo', comparar: 'ativo' };
 
 /*
@@ -387,6 +401,8 @@ async function desenhar({ forcarCotacoes = false } = {}) {
   estado.ticker = ticker || null;
   // O alvo cru das rotas de estudo: slug do setor, lista do comparador.
   estado.alvo = alvoDaRota || null;
+  // O assistente pergunta sempre com a tela atual: carteira, papel ou proposta aberta.
+  telaDoAssistente({ view: rota, carteira: carteiraId, alvo: ticker || alvoDaRota || null });
 
   // Só grava quando a carteira realmente mudou. Gravar a cada navegação
   // reescreveria a base inteira à toa, e qualquer estado ruim em memória
@@ -751,6 +767,7 @@ async function abrirPainel(ambiente) {
 
   document.documentElement.dataset.tema = store.pref('tema') || 'escuro';
   sincronizarVisual();
+  iniciarAssistente();
   estado.periodo = store.pref('periodo') || 'completo';
   const rotuloBase = {
     arquivo: ['ok', 'base em arquivo'],

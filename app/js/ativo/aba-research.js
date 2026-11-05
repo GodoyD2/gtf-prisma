@@ -14,7 +14,8 @@
 // Resultados. Aqui fica o P/L corrente só como régua do P/L projetado.
 
 import * as fmt from '../fmt.js';
-import { esc } from '../ui.js';
+import { esc, toast } from '../ui.js';
+import { abrirRelatorio as abrirDocumento } from './relatorios.js';
 import { graficoTempo } from '../charts.js';
 import { corDoTema } from './graficos.js';
 import { indicadorHtml, formatarIndicador } from './catalogo.js';
@@ -294,7 +295,7 @@ function blocoProjecoes(d, precoAtual) {
  * em nenhum dos dois casos.
  */
 const abrirRelatorio = (chave, rotulo = 'abrir') => (chave
-  ? `<a class="ati-abrir" href="/api/relatorio-sellside?chave=${encodeURIComponent(chave)}" target="_blank" rel="noopener" title="abrir o relatório original">${rotulo}</a>`
+  ? `<button type="button" class="btn btn-p btn-fantasma ati-abrir" data-relatorio="${esc(chave)}" title="Abrir relatório original">${rotulo}</button>`
   : '');
 
 function tabelaCasas(a, principal) {
@@ -433,6 +434,14 @@ export default {
     const caixa = raiz?.querySelector('.ac-rs');
     if (!a?.encontrado || !caixa) return () => {};
     const limpezas = [];
+    limpezas.push(ouvir(caixa, 'click', async (ev) => {
+      const botao = ev.target.closest('[data-relatorio]');
+      if (!botao || botao.disabled) return;
+      botao.disabled = true;
+      try { await abrirDocumento(botao.dataset.relatorio); }
+      catch (erro) { toast(erro.message, 'erro'); }
+      finally { botao.disabled = false; }
+    }));
     const { serie, papel } = contexto(d, ctx);
 
     const alvo = caixa.querySelector('.ac-rs-alvos');

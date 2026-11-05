@@ -137,6 +137,10 @@ mostra número velho.
   (`comCotacaoDoDia` no benchmarks.js), senão a célula comparava a carteira de
   hoje com o benchmark de ontem e parecia erro de fronteira. A data do ponto é
   a de Brasília: `regularMarketTime` vem em UTC e depois das 21h já é amanhã.
+  **Só as três carteiras da casa usam a janela de giro** (`CARTEIRAS_COM_GIRO_MENSAL` em
+  `views/rentabilidade.js`). As demais (cliente, proposta) não têm giro mensal obrigatório, e nelas
+  os retornos mensais são de calendário (`retornosPorCalendario`, mesmo formato de janela, então
+  benchmark e decomposição servem iguais). O relatório mensal continua por data de giro.
 - **A decomposição do mês (`contribuicaoPorAtivo`) tem de FECHAR.** A soma das
   contribuições bate com o retorno do período até a quarta casa; quando não
   bate, a diferença é declarada na tela como "não explicado", nunca diluída nas
@@ -346,9 +350,11 @@ node scripts/publicar-producao.mjs --conferir   # mostra o que seria somado
 node scripts/publicar-producao.mjs              # pede a senha do Prisma e grava
 ```
 
-**A chave de serviço do Supabase não sai da Vercel**: está gravada como
-sensível e o `vercel env pull` devolve o valor vazio, então o
-`publicar-supabase.mjs` só funciona para quem tem a chave por outro caminho.
+**A chave de serviço do Supabase não vem pelo `vercel env pull`**: está gravada
+como sensível e o pull devolve o valor vazio. Desde outubro de 2026 ela está no
+`.env.local` desta máquina (`SUPABASE_SERVICE_ROLE_KEY`), que não entra no git
+nem no deploy, e é por ela que o `lancar.mjs` grava. Script que a usa carrega o
+arquivo e nunca imprime o valor.
 O `publicar-producao.mjs` entra com o login de quem usa o Prisma, lê a base de
 produção pelo `/api/data` e grava de volta a SOMA: só transações cujo id ainda
 não existe lá. Tese de relatório e ajuste feitos pela tela ficam como estão.
@@ -373,6 +379,71 @@ para se faltar preço de qualquer papel do universo, e para se houver salto de
 preço com cara de evento societário sem transação de evento na base. A brapi
 não serve para isso: o token local estourou a cota mensal no dia do
 rebalanceamento de setembro de 2026.
+
+### Lançar operação direto no Supabase (`scripts/lancar.mjs`, desde 05/10/2026)
+
+```bash
+node scripts/lancar.mjs privada-c1 --listar          # últimas operações
+node scripts/lancar.mjs privada-c1 --posicao
+node scripts/lancar.mjs privada-c1 ordens.csv        # CONFERE, não grava
+node scripts/lancar.mjs privada-c1 ordens.csv --confirmar
+```
+
+Para carteira criada pela tela (a C1), que só existe na linha `default` do
+`sx_base` e nenhum script de publicação alcança. O CSV é o do botão Importar:
+`data;tipo;ativo;quantidade;preco;taxas;obs`, só compra e venda.
+
+- **A linha `default` é uma só para todas as carteiras e é regravada inteira.**
+  A gravação é condicional ao carimbo lido (`atualizado_em=eq.<lido>` no PATCH):
+  se alguém lançou pela tela no intervalo, volta zero registros, nada é gravado
+  e o script manda rodar de novo. O carimbo novo é o que faz a aba aberta com a
+  versão velha levar 409 em vez de sobrescrever.
+- **Cópia do payload em `dados/backups/` antes de gravar.**
+- **A contrapartida em CAIXA é refeita aqui**, com a mesma conta e o mesmo id
+  (`<id>-caixa`) do `contrapartida()` do `store.js`. Mudou lá, muda aqui.
+- **Repetida se conta por quantas existem**, não por existir: duas ordens
+  idênticas no mesmo dia são legítimas (duas de 25.000 MOTVK168 a 1,03 em
+  29/09/2026). Rodar o mesmo CSV de novo não lança nada.
+- Venda maior que a posição é recusada (`--forcar` passa por cima).
+- Não enxerga carteira que esteja numa linha `privado:<usuário>`.
+
+Sem `--confirmar` só mostra o que entraria, e termina sem erro: é a mesma
+armadilha do `publicar-trade-idea.mjs`. Testes em `tests/lancar.test.mjs`.
+
+### PDF pronto para download na tela Relatório (desde 02/10/2026)
+
+```bash
+node scripts/relatorio-pdf.mjs && npm run publicar:relatorios   # e depois o deploy
+```
+
+`publicar-relatorios.mjs` lê `dados/relatorios/` e grava cada PDF das três carteiras da casa como
+módulo em `api/_relatorios/` (base64, nome com `_`), mais o `_indice.js` com um `import()` literal
+por arquivo. Ficam os 4 últimos fechamentos de cada carteira. O arquivo só sai por
+`/api/data?acao=relatorio-pdf&chave=<carteira>_<corte>_<formato>`, que confere login, bloqueio e
+`podeVerCarteira`; `acao=relatorios` devolve a lista do que a pessoa pode baixar. Na tela, o botão
+"Baixar PDF" aparece quando existe arquivo para o fechamento e o formato escolhidos, e o de
+impressão vira "Imprimir".
+
+- **PDF solto na raiz ou em `app/` viraria estático público**, e `dados/` não sobe. Por isso o
+  caminho é o bundle da função.
+- **`api/_relatorios-pdf.js` é importado só pelo `api/data.js` e pelo `server.js`**, nunca pelo
+  `_core.js`: toda Function importa o `_core`, e os 32 MB iriam para o bundle de todas.
+- **O macOS grava nome de arquivo decomposto (NFD)**: o script normaliza para NFC antes de casar
+  "Relatório" e "Apresentação".
+- **Data de elaboração é exigência da autorregulação (SSA, out/2026).** Relatório e nota trazem
+  "Relatório elaborado em DD/MM/AAAA" na capa e "elaborado em DD/MM/AAAA" no disclaimer, sempre a
+  data do corte (o giro do primeiro dia útil). Não remover: a supervisão do analista cobrou a falta.
+  O disclaimer dos dois é o texto COMPLETO da compliance (`disclaimerCompleto` no relatorio.js,
+  usado também pela nota), sem resumo nem omissão; só a data e o plural de "companhias" foram adaptados.
+- O PDF baixado é o que a mesa gerou no fechamento. Tese editada pela tela depois disso só entra
+  no arquivo gerando e publicando de novo; a tela e o "Imprimir" mostram sempre o texto atual.
+
+- **O Sharpe dos PDFs gerados por script saiu sem descontar o CDI até setembro de 2026.**
+  `relatorio-pdf.mjs` passava a série do CDI vazia ao `indicadores`, e o número impresso ao lado
+  de "excesso sobre o CDI" era retorno sobre volatilidade: Dividendos 1,14 no arquivo de outubro
+  contra 0,27 no site. Agora `montarRelatorio` mede o risco ele mesmo, até o corte, com
+  `ctx.livreRisco` (script, de `cache/simulador-cdi.json`) ou `benchmarks.cdi` (tela), e sem CDI o
+  Sharpe sai em branco. Os PDFs de 03/08 e 01/09 que circularam trazem o número antigo.
 
 ## Acervo de research e fundamentos (tela `ativo`)
 
@@ -433,6 +504,13 @@ levaria quase 4 horas.
 
 ### Sincronização agendada (desde 28/09/2026)
 
+**Ao reconectar o Drive no macOS, ignore a pasta interna `.Encrypted`.** Ela
+repete parte da árvore do File Provider, mas não contém o acervo completo. Em
+14/10/2026 a busca recursiva encontrou essa camada antes de
+`.shortcut-targets-by-id`, e outubro do BBI tinha uma entrada ali contra 117 no
+alvo visível. `sincronizar-sellside.mjs` exclui `.Encrypted` da descoberta; os
+atalhos antigos no cache continuam apontando para o alvo visível do Drive.
+
 `~/Library/LaunchAgents/com.gtf.prisma-sellside.plist` roda
 `scripts/sellside-agendado.sh` **uma vez por dia, às 7h** (se o Mac estiver dormindo, roda ao acordar), que chama
 `scripts/sincronizar-sellside.mjs`: lê o Drive, extrai até 500 PDFs sem texto e
@@ -448,6 +526,21 @@ entre outras). O PDFKit não abre, e como a falha não era registrada as mesmas
 fica em `pdf-registro.json` como `falha:<tamanho>:<mtime>` e só volta se o
 arquivo mudar; conta em `sincronizacao.ilegiveisPdf`, separada de
 `pendentesPdf`.
+
+**Google Drive para Desktop fechado congela o acervo em silêncio.** A pasta em
+`~/Library/CloudStorage` continua montada e mostra a última lista de arquivos que o app conhecia;
+a varredura lia essa cópia, não via nada novo e terminava "ok". De 28/10 a 04/11/2026 o app ficou
+fechado e cerca de 800 relatórios (de 22/10 a 03/11) ficaram fora do Prisma, e a pasta parecia
+"parada em 21/10". Agora o `sellside-agendado.sh` abre o app e espera 3 minutos quando ele está
+fechado, e o `sincronizar-sellside.mjs` recusa rodar sem o processo `Google Drive` vivo.
+Antes de dizer que a pasta não tem nada novo, confira `pgrep -x "Google Drive"`.
+
+**Nome com acento estragado vindo do Drive.** Em outubro de 2026 quem alimenta a pasta criou
+`SellSide-Texto/2026-10/ItaÃº BBA` ao lado de `Itaú BBA`, e 168 textos de vários meses têm nome
+assim ("AssaÃ­", "dâ€™"). O PDF tem o nome certo. `consertarMojibake` (`_sellside-arquivos.mjs`)
+desfaz isso no NOME ao indexar (o arquivo nunca é tocado) e o índice junta o que fica com a mesma
+chave: eram 206 duplicatas, porque o PDF parecia sem texto e era extraído de novo. "VISÃO" em
+caixa alta é grafia certa e não é tocado.
 
 **"Sincronizou" não é "tem relatório novo".** Em 28/09 o relatório mais
 recente da própria pasta do Drive era de 18/09: quem alimenta a Consolidação
@@ -846,7 +939,29 @@ P/L e EV/EBITDA; preço, gráfico, consenso e fundamentos da CVM continuam valen
 A unit (terminação 11) não entra nessa regra, que é papel comum de companhia
 brasileira.
 
-### Abrir o relatório original
+### Biblioteca de relatórios (desde 16/10/2026)
+
+`#/research`, item **Relatórios** da seção Estudo do menu (era aba de Ações até 04/11/2026), pesquisa por empresa, ticker,
+tema, setor, casa, tipo e período. `/api/ativo?relatorios=1` usa o mesmo login e
+permissão da área de ações; resultados paginados, sem enviar o catálogo inteiro
+ao navegador. A classificação setorial das empresas vem da B3; relatórios
+setoriais usam os assuntos explícitos do título.
+
+`research:catalogo` no Supabase contém os metadados de TODOS os documentos,
+inclusive setorial, macro e empresas sem ticker resolvido. É separado de
+`research:acervo`, que continua sendo a fonte do consenso. O sincronizador
+publica os dois. `npm run publicar:research` gera somente `api/_research-dados.js`,
+reserva do catálogo em produção, sem incluir PDFs ou textos de relatórios.
+
+O botão de abertura consulta `/api/relatorio-sellside?formato=json&chave=...`
+com Bearer antes de navegar: um `<a>` direto para a API não leva o login. A
+chave precisa pertencer ao catálogo e aceita apenas a estrutura mês/casa/arquivo
+ou mês/casa/Macro/arquivo. Em produção o botão abre a busca pelo título exato
+no Drive; a conta Google do usuário precisa ter acesso ao arquivo. Localmente
+o PDF pode ser servido com o mesmo cabeçalho autenticado. Nunca leve token na
+URL nem publique os originais como estáticos.
+
+### Localização dos PDFs
 
 O índice guarda a chave do arquivo de TEXTO e o PDF tem exatamente o mesmo nome
 no ramo `SellSide/`. `/api/relatorio-sellside?chave=...` serve o PDF direto
@@ -965,6 +1080,487 @@ EBIT tiram quem tem um trimestre respondendo pelo campo; os critérios vão no p
 (`mercado.criterios`). Concessionária sai da Fórmula Mágica (o ativo de concessão não é
 imobilizado e o ROIC passa de 1.000%).
 
+## Aprender (#/aprender, desde 04/11/2026)
+
+Item próprio da seção Estudo do menu (nasceu como aba de Ações e saiu dela no mesmo dia), com 40 tópicos em 10 módulos (demonstrativos, margens, rentabilidade,
+endividamento, valuation, proventos, crescimento, scores, risco, bancos). Texto e contas em
+`app/js/ativo/aprender-conteudo.js`, desenho em `app/js/views/aprender.js`, estilo em
+`app/css/aprender.css` (prefixo `ap-`). Rota com alvo `slug`: `#/aprender/divLiqEbitda`.
+
+- **A conta de exemplo usa a DFP do último exercício** (`ficha.historico.anual`) e a última
+  linha mostra o número do Prisma, de 12 meses. Os dois diferem, e o tópico "12 meses ou
+  exercício?" ensina por quê. Não "corrija" o exemplo para bater com o do Prisma.
+- **A interface continua sem recalcular indicador oficial**: a conta do Aprender é didática,
+  feita na frente do leitor, e o número oficial vem pronto de `/api/ativo`.
+- **Faixas de leitura são referência geral**, e o texto diz isso em cada régua. A cor da barra
+  do histórico não julga (negativo pode ser bom: caixa líquido); quem julga é a régua.
+- **Banco**: tópico com `financeira` mostra o aviso no lugar da conta quando o exemplo é
+  financeiro; a DRE de banco tem cascata própria (intermediação, IR, lucro).
+- **Celular**: o SVG tem `min-width: 600px` e rola dentro da seção. Encolhido para 300 px o texto
+  dele ficava com menos de 5 px.
+- Conferido rodando os 40 tópicos com WEGE3, PETR4, TAEE11, MGLU3 e ITUB4: sem NaN, undefined ou
+  tópico vazio; traço só onde o indicador não existe, com o motivo escrito.
+
+## Brazil Wealth (#/bw, desde 04/11/2026)
+
+Área da Brazil Wealth dentro do Prisma: painel macro com os números da Carta Macro, da fonte
+oficial. Próximas etapas combinadas: renda fixa e fundos (ANBIMA e CVM) e o gerador da Carta a
+partir da transcrição do comitê (Claude pela API; a chave entra por `vercel env add`, nunca pelo chat).
+Os pesos por perfil partem dos da carta de novembro e mudam conforme as cartas.
+
+- **Área `bw` nasce FECHADA** (`api/_permissoes.js`): o padrão das outras áreas é liberado, e esta
+  é confidencial do comitê. Administrador vê; os demais só se liberados em Acessos.
+- `scripts/bw-macro.mjs [AAAA-MM-DD] [--publicar]` monta `cache/bw-macro.json` e publica a linha
+  `bw:macro` do sx_base; `api/_bw.js` entrega por `/api/data?acao=bw-macro`. Roda na tarefa das
+  21h30, antes dos coletores da B3, com log em `~/Library/Logs/prisma-bw.log`.
+- **A ANBIMA só serve os últimos SEIS dias úteis** (curva zero, títulos públicos, debêntures).
+  `scripts/bw-anbima-arquivo.mjs` guarda o bruto em `dados/bw-anbima/` todo dia; o arquivo começa
+  em 26/10/2026 e o que não foi guardado não volta. A comparação de curvas mês contra mês da carta
+  só existe a partir daí.
+- **Validado contra a Carta de novembro** (referência 30/10): 64 dos 74 números batem; os outros
+  são erro ou dado velho da carta (IPCA 12m de setembro é 4,58% no IBGE, não 4,57%; primário usado
+  de julho com setembro já publicado; Tesouro de 23/10 estimado pela imprensa) ou fonte diferente
+  (Treasuries do TradingView contra o Tesouro americano).
+- **Brent é o FUTURO, primeiro contrato não vencido** (a carta usa TVC:UKOIL; USOIL é o WTI, não o
+  Brent). O contrato do mês M vence no último dia útil de M-2, e no dia do vencimento já vale o
+  seguinte: em 30/10/2026 venceu o de dezembro, e o de jan/27 fechou 113,43 contra 113,41 da carta.
+  Fonte: Yahoo, Brent da NYMEX (BZ), que difere da ICE em centavos e às vezes em até US$ 1 (dado da
+  ICE é pago). O à vista da EIA no FRED chegou a US$ 10 acima do futuro em outubro e não serve.
+- Armadilhas: o FRED não responde com User-Agent de navegador; o SGS recusa `ultimos/N` acima de
+  20; o SGS 5793 é NECESSIDADE de financiamento (o primário é o sinal trocado); a ETTJ escreve o
+  prazo com ponto de milhar ("1.008" dias úteis).
+
+- **Painel aprofundado** (05/11/2026), seções novas na tela e fatos novos no catálogo da carta:
+  qualidade da inflação (núcleos MS 4466, MA 11426, EX0 11427 e DP 16122 em 12 meses, serviços
+  10844, livres 11428, monitorados 4449, difusão 21379, IGP-M 189, IPCA esperado 12 meses do Focus
+  suavizado), juro real EX-ANTE (Selic e pré de 1 ano contra a inflação esperada), P/L do Ibovespa
+  e prêmio da bolsa sobre a NTN-B de 10 anos, atividade e crédito (IBC-Br 24364 e 24363, PNAD da
+  tabela 6381, inadimplência PF 21084, endividamento 29037, comprometimento 29034, crédito/PIB
+  20622, juro médio 20714, spread 20783), fiscal completo (DLSP 4513, nominal 5727, juros = 5727 −
+  5793), contas externas (23079, reservas 13621, balança 22707), condições globais pelo FRED (HY,
+  IG e crédito emergente OAS, breakevens, TIPS, prêmio de prazo Kim-Wright, NFCI, dólar amplo,
+  balanço do Fed, seguro-desemprego, JOLTS, Michigan, BCE, Bund) e commodities pelo Yahoo (minério
+  TIO=F, cobre, soja).
+  - **Todo código de série foi conferido contra o título oficial** (catálogo de dados abertos do
+    BCB, metadados do IPEA, cabeçalho do SIDRA) e o último valor. Os pares que enganam: 24363 é o
+    IBC-Br SEM ajuste e 24364 o COM; 21082 é a inadimplência total e 21084 a de PF; 5727 é o
+    resultado nominal e 5793 a necessidade primária.
+  - **Contas da casa num módulo só** (`app/js/bw-contas.js`): a tela e o catálogo importam a mesma
+    fórmula. Juro real ex-ante é contra a inflação ESPERADA; o CDI real ex-post continua no catálogo.
+  - **P/L do Ibovespa**: carteira teórica do dia da B3 (`GetPortfolioDay`) e o P/L de cada empresa
+    do universo; o lucro sobre preço do índice é a média ponderada pelo peso, com prejuízo entrando
+    NEGATIVO (sumir com ele deixaria o índice mais barato do que é). `lpa × ações / valor de mercado`
+    errava nas units (TAEE11 com 35,9% de lucro sobre preço para P/L de 8,4). A carteira é a de
+    hoje: refazer uma data antiga não refaz o P/L, e o coletor nem tenta com data pedida.
+  - **IPCA esperado 12 meses não se compara com a semana anterior**: a janela vira no fim do mês e a
+    mediana salta sem mudança de opinião (29/10/2026 4,57%, 30/10 4,96%).
+  - **Lacunas sem fonte oficial gratuita, declaradas e não estimadas**: risco-país (o EMBI+ do IPEA
+    está inativo desde 08/2024), CDS de 5 anos, PMI/ISM, confiança da FGV.
+  - O catálogo da carta cresceu de ~104 mil para ~112 mil caracteres (só o último ponto de cada
+    série nova entra).
+
+### Gerador da Carta Macro (#/bw-carta/<AAAA-MM>, desde 04/11/2026)
+
+**Custo e fluxo (decisão do dono, 04/11/2026, depois de US$ 16 gastos sem uma carta pronta):**
+- **Um botão, "Gerar carta"**, faz tudo no navegador, uma chamada curta por vez: pesquisa (fatos
+  entram ACEITOS), proposta (tese, scores e projeções APLICADOS, marcados `decisoesPeloModelo`),
+  alocação pelo motor e as seis partes. A equipe confere o produto final; os ajustes (scores, tese,
+  fontes) ficam recolhidos e "Salvar ajustes" refaz só a redação. Amarelo não trava publicação;
+  vermelho trava.
+- **Modelos:** proposta e redação no Opus 5.5 em esforço BAIXO (`MODELO_REDACAO`); pesquisa no
+  Sonnet 5.5, esforço baixo, 6 buscas. Medido: pesquisa US$ 0,36, proposta US$ 0,66, cada parte ~US$ 0,15 sem regravar o cache; cerca de US$ 2 por carta.
+- **Teto de US$ 5 por edição** (`PRISMA_BW_TETO_USD`, subido de 4 pelo dono): cada chamada paga
+  grava o custo (`custos` na edição, `custo` em cada grupo, pelo `usage` da própria API).
+  `exigirOrcamento` recusa com 402 o que PASSARIA do teto (gasto + `PREVISAO_USD` da etapa), e a
+  tela confere o orçamento das seis partes antes de soltá-las, porque em paralelo cada uma só vê o
+  gasto anterior a ela. Com a trava antiga (só "já passou") a carta de teste chegou a US$ 4,29.
+- **O bloco cacheado é idêntico na proposta e na redação** (`montarInsumos`; as decisões vão no
+  fim do pedido, `decisoesParaTarefa`). A proposta grava o cache (~124 mil tokens, ~US$ 0,62 no
+  Opus) e as seis partes só leem (~US$ 0,03 cada). No teste de 04/11/2026 quatro partes regravaram
+  o cache porque saíram 8 s depois da primeira, antes de ela gravar: US$ 1,90 jogados fora. Em
+  "Refazer só a redação" a primeira parte termina antes das outras saírem.
+- **Agente não roda chamada paga à API sem pedir ao dono.** Teste é com a API simulada
+  (`tests/bw-carta.test.mjs`).
+
+`api/_bw-carta.js` (ações, gravação), `api/_bw-prompts.js` (prompts e esquemas, para o research
+revisar sem abrir código), `api/_bw-fatos.js` (catálogo do painel), `api/_bw-verificar.js`
+(conferência), `api/_claude.js` (API da Anthropic por `fetch`, sem SDK, porque o projeto não tem
+dependência npm), Function `api/bw.js` (maxDuration 300), tela `app/js/views/bw-carta.js`.
+Testes: `tests/bw-carta.test.mjs`, com a foto do painel de 30/10 em `tests/fixtures/`.
+
+Caminho: criar (fotografa o painel na edição) → transcrição (.docx do Meet, lido sem biblioteca)
+e notas → **propor** (modelo propõe 2 ou 3 teses candidatas, scores e projeções, com trecho
+literal da transcrição) → **decisões** (o Comitê escolhe a tese e confirma scores e projeções; a
+alocação por perfil é CALCULADA pelo motor, `api/_bw-motor.js`) → **redigir** (6 grupos em
+paralelo) → revisão → publicar.
+
+Regras vindas da "BW Plataforma · Especificação técnica" (Felipe, 04/11/2026), que descreve o
+sistema irmão `bw-plataforma` (Next.js + Neon):
+- **Motor** (seções 6.2 e 6.3): peso = mín + (máx − mín) × score/100, normalizado, bandas da
+  política SAA 2026 por perfil; o caso da carta é Híbrido com liquidez zero. Peso por perfil nunca
+  é digitado nem editável. Arredondamento da carta: cada classe a duas casas e o centésimo que
+  sobra vai para RF Pós-fixada; com isso os 40 pesos e as 40 variações (contra outubro) da carta
+  de novembro saem iguais ao impresso (`tests/bw-carta.test.mjs`). Política nova = chave nova em
+  `POLITICAS`, nunca edição da vigente.
+- **Checagens de coerência dos scores** (5.3, `checarScores`): IPCA 12m acima do teto com RF
+  Inflação < 40, Selic ≥ 13% com RF Pós < 40, curva pré inclinada com RF Pré < 40, Multimercados ou
+  Previdência ≠ 0, mais de 4 classes numa faixa extrema. Alertam, não bloqueiam. A checagem
+  tese × score por LLM ficou de fora (custo).
+- **Voz BW** (8.3, `verificarVoz`): termo vetado (lista `TERMOS_VETADOS`, a mesma injetada no
+  prompt) e número fora do padrão pt-BR bloqueiam a publicação; parágrafo com mais de cinco linhas
+  pede revisão. Não há reescrita automática: a correção é pela tela.
+- **Tese** (etapa 2): só vale com escolha explícita; sem tese, as decisões não se confirmam.
+- **A variação do mês parte dos pesos IMPRESSOS na edição anterior** (`anterior.pesos`; na
+  importada, os lidos do PDF), não do motor rodado de novo nos scores antigos. A carta de
+  setembro/2026 arredondou o Agressivo tirando o centavo de RV Exterior (30,28%) e não de RF Pós
+  (7,21%), e a de outubro imprimiu −0,59 e −1,44 contra esses números. Com essa regra o motor
+  reproduz as duas cartas técnicas (outubro e novembro) ao centésimo: 80 pesos, 80 variações e as
+  linhas de total "Exterior (RF + RV)" e "RV Brasil (Cons. + Agr.)" (`agregados`, ids
+  `alocacao.<perfil>.Exterior (RF + RV)` para o modelo citar).
+- **Padrão das cartas (mapeamento de ago a nov/2026)** está nos prompts: a cadeia "fato →
+  mecanismo → reenquadramento → classe e score → instrumento → gatilho" e os enquadramentos da casa
+  (custo de oportunidade contra o CDI, limiar de 8% de juro real, implícita contra o teto, causa do
+  movimento, dólar como hedge, ponto de duration, casa × Focus, cenários com resposta em scores,
+  r − g e dominância em fase 1 / fase 2). As contas desses enquadramentos são feitas em código e
+  entram no catálogo como `casa.*` (CDI real, Selic − Fed, pico do juro real e distância a 8%,
+  implícita menos teto, inclinação da pré, primário que estabiliza a dívida). Mais de 80% dos
+  números da carta de novembro NÃO estavam na reunião: daí o painel ampliado e a pesquisa.
+- **Painel ampliado** (`scripts/bw-macro.mjs`, 04/11/2026): CPI e núcleo, payroll, desemprego,
+  PIB dos EUA, hipoteca de 30 anos, Nasdaq, VIX, dólar à vista (Fed H.10, não a PTAX), mediana do
+  dot plot, Treasury de 30 anos, spread 10 − 2 e bitcoin pelo FRED; ouro pelo Yahoo (COMEX);
+  **DI futuro por vencimento** pelo endpoint público da B3, último negócio do dia, guardado em
+  `dados/bw-di/` (o histórico de ajustes da B3 virou página dinâmica; o arquivo começa em
+  04/11/2026). Séries de apoio entram no catálogo com janela diária de 15 dias, para o catálogo não
+  pesar em toda chamada (~112 mil caracteres).
+- **Levantamento com busca na web** (etapa 1 da especificação, ação `levantar`):
+  - Usa a busca BÁSICA (`web_search_20250305`). A variante com filtragem dinâmica (20260209)
+    processa os resultados em código e devolve o texto final sem citação nenhuma (conferido em
+    04/11/2026), o que torna o fato inconferível.
+  - O fato é o parágrafo com todas as fontes citadas nele. Só o que alguém confirma na tela entra
+    nos insumos, e a origem "pesquisa" é conferida contra o TRECHO da fonte (`cited_text`), nunca
+    contra o resumo do modelo.
+  - Primeiro teste real: 43 fatos com fonte, 12 buscas, 102 s, ~424 mil tokens de entrada (os
+    resultados são reenviados a cada passo), cerca de US$ 2. `PRISMA_BW_BUSCAS` limita as buscas.
+  - O modelo às vezes usa fonte secundária e avisa no texto; por isso a confirmação é fato a fato.
+- **PDF da carta** (botão "Baixar PDF", `app/js/bw-documento.js` e `app/css/bw-documento.css`):
+  documento A4 em pé pelo `imprimirPaginas`. A4 em pé porque é o papel padrão do Safari, então sai
+  igual nos dois navegadores sem o cadastro de papel dos slides. Tabelas (grid, alocação com totais,
+  BW × Focus, Focus, Tesouro) e curvas saem do dado. **Ordem de perfis e classes é sempre a fixa**
+  (`PERFIS`, `CLASSES`): o Supabase guarda em jsonb, que devolve as chaves na ordem dele, e a tabela
+  de alocação saiu com Arrojado antes de Conservador. Nunca usar `Object.keys` para ordenar.
+- **Context Pack (`macro-vigente.md`), a versão Máquina da carta** (`api/_bw-contexto.js`, botão
+  "Context Pack", `/api/bw?acao=contexto`): o cartão que a skill `bw-analise-carteira` consome
+  (documentos da casa "Padrão das duas versões" e "Precedência e anti-vieses", ago/2026). Sai da
+  edição sem chamada ao modelo (scores, pesos do motor, painel) e é gravado NA MESMA publicação do
+  texto (`carta.contextPack`): publicar uma sem a outra é o que faz a IA aplicar algo que a casa
+  não disse. `conferirContextPack` roda a parte testável do checklist de aceite.
+  - **Conflito de bandas, pendência do Comitê, NÃO resolvido aqui:** as bandas da skill de carteira
+    (SKILL.md §Agente 4: Conservador RF Pós 55-75, RF Pré e RF Exterior com teto de 10% e 5%) não
+    são as SAA do motor da carta (Conservador RF Pré 9-15, RF Exterior 9-15). A carta de novembro
+    põe o Conservador com 10,34% em RF Pré, então o T-ALO-04 da skill dispara contra a própria
+    carteira-modelo. O pack declara isso na linha R1a em vez de escolher um lado.
+  - **Revisão do motor (Felipe, 03/11/2026):** o motor daqui é o mesmo da reimplementação dele
+    (bandas iguais, MM e Previdência lineares de 0 a 10%). Dos oito pontos em aberto, dois viraram
+    leitura automática, sem mudar peso nenhum: o efeito cruzado da normalização (`efeitoCruzado`:
+    classe com score parado que mudou de peso, ex. Alternativos +0,05 a +0,45 pp em novembro), que
+    vai para o PDF ("Leitura do motor"), para o pack e para as decisões do modelo; e o peso final
+    fora da banda (`foraDaBanda`: Agressivo com RF Pós 7,57% contra teto de 7,5% em novembro).
+    As metas do Arrojado somavam 104,5%: desde 05/11/2026 vale a política 2026b, com RV Conservadora, RV Agressiva e RV Exterior do Arrojado em 13-16-19 (era 14,5-17,5-20,5). Novembro foi publicada com a 2026 e continua reproduzível por ela; carta sem `alocacao.politica` gravada é lida como 2026.
+  - A visão da casa do cartão 00 (exterior redutor de risco, ciclo por CDI e IPCA+ e não por pré,
+    MM alvo 0, sem "acreditamos que") entrou no `REGRAS` dos prompts: a carta é a fonte N2 que os
+    agentes de carteira aplicam, então não pode contradizê-la.
+- **PDF no padrão gráfico das cartas** (reescrito em 04/11/2026 depois de o dono achar a primeira
+  versão muito abaixo): capa e fechamento escuros (`@page escura`, injetada DEPOIS da regra geral,
+  senão o Chrome aplica a margem também à capa), rodapé por caixas de margem do `@page`
+  (`dentroDaPagina` no `imprimirPaginas`), Fraunces itálica no lugar da Larken comercial. O reset
+  do documento é `:where()`: com especificidade normal ele vencia os rótulos em caixa alta.
+  O Focus não entra (pedido do dono). Conferido página a página contra a carta de novembro impressa
+  pelo Chrome headless.
+  - **Espaço em branco (05/11/2026, 23 para 17 páginas):** cada seção é uma PÁGINA NOMEADA do
+    `@page` (`paginasNomeadas`): logo (SVG em data URL) e sobretítulo saem nas caixas de margem de
+    toda folha, e o texto corre de uma folha para a outra. Antes o cabeçalho estava no HTML e cada
+    bloco abria folha nova. Página nomeada nova sempre quebra folha, por isso Doméstico e Política
+    dividem uma (`s04`) e Classes e Riscos outra (`s06`), com filete (`.continua`). Gráfico vai no
+    FIM da subseção: posto antes das caixas, empurrava o título para o pé da folha (18 páginas).
+  - **Gráficos que saem do painel, sem modelo:** Brent em barras mensais, Treasuries 2 e 10 anos,
+    ouro e bitcoin, Ibovespa e dólar, mapa de calor do primário que estabiliza a dívida
+    (s* = (r − g)/(1 + g) × dívida, juro real da ETTJ contra PIB do Focus), primário de 12 meses e
+    cartões fiscais. Cada um é casado com a subseção pelo TÍTULO e, sem título que case, pela frase;
+    os essenciais (`sempre`) que nenhuma pediu vão para o apêndice da seção. A caixa de implicação
+    cujo título nomeia uma classe ganha o cartão de score da carta (score, posição, "era X").
+- **Pauta do mês: a estrutura da carta se adapta (05/11/2026).** Mapeamento das cartas de ago a
+  nov/2026: FIXO é capa, sumário, resumo, posicionamento, alocação, visão por classe, riscos e
+  fechamento; FLEXÍVEL é a lista de subseções de internacional, doméstico, economia e política, e
+  o tema extra do mês. A proposta (mesma chamada, sem custo a mais) devolve `pauta`: leitura do que
+  mudou de regime, subseções de cada seção flexível com título e foco, uma seção ESPECIAL quando um
+  tema domina o mês e muda mais de uma classe (ex.: IA quebra e o fluxo vai para commodities), e
+  gráficos extras escolhidos do cardápio de séries do painel (`app/js/bw-series.js`: uma série ou
+  de duas a quatro em base 100). `sanearPauta` tira gráfico de série que o painel não tem. A
+  redação segue a pauta com os títulos exatos; o grupo `especial` só é redigido e cobrado quando a
+  pauta o pede, e entra no PDF como "Em foco", sem número, antes dos cenários, para não renumerar as
+  seções fixas. A equipe ajusta em "Ajustar estrutura" (uma subseção por linha,
+  `Título | foco | serie+serie 12m`) e refaz a redação. Minério, cobre e soja passaram a guardar a
+  série no painel (`scripts/bw-macro.mjs`) para poderem virar gráfico.
+- Há duas cartas por mês: a técnica do Comitê (confidencial, 13 a 20 páginas, com pesos, a que o
+  gerador produz) e a versão ao cliente (7 páginas, linguagem simples, sem pesos). A técnica de
+  outubro trouxe a **segunda etapa condicionada** (grades de alternância e continuidade para
+  depois do 2º turno), que o gerador ainda não modela. A carta publicada vira a "carta anterior" da seguinte; a primeira entra por
+"Importar carta publicada (PDF)".
+
+- **Todo número do texto é conferido, e o modelo não tem origem "memória".** O catálogo dá um id a
+  cada número do painel (`td.ipca2032@2026-10-30`, `focus.IPCA.2027.hoje`, `ibov.max`). O modelo
+  declara a origem de cada número: id do painel, conta sobre ids (avaliada aqui), decisão do
+  comitê, trecho LITERAL da transcrição ou das notas, trecho da carta anterior (amarelo: pode ter
+  envelhecido) ou contagem. Sem origem, escreve `[VERIFICAR: ...]`. Bloqueado ou amarelo não
+  conferido trava a publicação. Rodado contra a carta de novembro, pega os erros que passaram nela:
+  Tesouro IPCA+ 2032 de 23/10 era 6,76% (não 6,72%), então a alta foi de 113 bps (não 117), e o
+  IPCA 12 meses de setembro é 4,58%.
+- **Número corrigido à mão herda a origem do que estava na mesma posição** (`herdarDeclaracoes`) e é
+  conferido de novo: corrigir o valor não exige redeclarar, e corrigir para um valor que a origem
+  não sustenta continua bloqueado.
+- **Sinal só conta colado no número**: em "IPCA + 7,89%" o + é da fórmula. Traço entre dois números
+  ("3,75-4,00%") é faixa, não negativo. Ano solto, data, ordinal, "01" de numeração e nome com
+  número (S&P 500) não são dado.
+- **As regras vão como `system` idêntico em todas as chamadas e os insumos (catálogo, decisões,
+  transcrição, notas, carta anterior) como primeiro bloco com cache**; só a tarefa do grupo muda no
+  fim. "Redigir tudo" dispara o primeiro grupo e os outros 8 s depois, para reaproveitar o cache.
+- Cada grupo grava numa linha própria (`bw:carta:<mês>:<grupo>`): as cinco redações paralelas não
+  disputam a versão da edição (`bw:carta:<mês>`). Local: `data/bw.json` (`PRISMA_BW_ARQUIVO` nos testes).
+- Chave: `ANTHROPIC_API_KEY` só no servidor (`vercel env add`); sem ela, criar, decidir, editar e
+  revisar funcionam, e propor, redigir e importar respondem 503 com o recado.
+- A tabela do Focus, o grid, a alocação, o Tesouro Direto e as curvas são desenhados a partir do
+  dado (as funções da tela do painel), nunca reescritos pelo modelo.
+- **Primeiro teste real (04/11/2026, comitê de 28/10, Opus 5.5 esforço alto; desde então o padrão é médio (`ESFORCO`)):**
+  - **Proposta (89 s):** acertou a direção dos movimentos de pré, RV Agressiva e RF Exterior, mas
+    não a intensidade. Não moveu RF Pós, RF Inflação nem RV Conservadora, e listou as três como
+    dúvida. A transcrição não diz número de score, por isso a confirmação humana é obrigatória.
+  - **Redação:** cada grupo grava ~93 mil tokens de insumo no cache; o primeiro grava e os outros
+    só leem.
+  - **Precisão:** nas partes refeitas, 273 números conferidos e 5 bloqueios, todos legítimos
+    (dado que não está em insumo nenhum).
+  - **Tempo:** o "Cenário doméstico" inteiro estourou 32 mil tokens de saída em 277 s, perto dos
+    300 s da Function, e foi dividido em `domestico` (mercado e juros) e `economia` (inflação,
+    atividade, fiscal). Com seis grupos, cada um levou de 131 a 206 s. Grupo novo que crescer
+    precisa ser dividido de novo, não ganhar mais `maxTokens`.
+- **Score mudado pela equipe perde a justificativa da proposta.** Sem isso as decisões iam ao modelo
+  como "90 -> 60 · Mantido em Strong OW", e ele travava o texto em [VERIFICAR], com razão.
+- **Ids das decisões vão escritos por extenso** (`score.RF Pré = 30`, `alocacao.Moderado.RF Pré = 8,87`,
+  `projecao.Selic (fim).2027 = 15`): o modelo não pode adivinhar o formato.
+- Meta de inflação (3,00% / 4,50% / 1,50%) e o limiar de 8% de juro real estão no catálogo como
+  `meta.*` e `limiar.juroreal`. Conta aceita o resultado com cada parcela arredondada como a carta
+  a exibe (4,62 − 4,20 = 0,42 pp, mesmo que os valores cheios deem 0,43).
+
+## Proposta comercial: análise de carteira BW (desde 05/11/2026, só o motor)
+
+Segundo produto da Brazil Wealth, separado da Carta: carteira do cliente + transcrição da call →
+R1 (consolidação comparada à carta) → R2 (apresentação com as premissas da reunião). A proposta é
+por CLASSE, não por ativo. Fonte: skill `bw-analise-carteira` v2 (cartões em `cards/`, Pedro
+Cultrera, ago/2026) e a "Especificação técnica" do Felipe, §7.
+
+- `api/_bwp-cartoes.js`: os cartões de universo como DADO (ações, FIIs, offshore, emissores, com
+  vigência). Nenhuma regra deles pode ser redigitada num prompt (especificação, §4).
+- `api/_bwp-analise.js`: agentes 2 a 6 em código (tributação, liquidez, alocação, custos, produtos),
+  o catálogo de gatilhos T-CRED a T-EST e a Dor Primária. Não chama API.
+- `tests/bw-proposta.test.mjs` com `api/_bwp-exemplo.js`: o Caso Sintético 01
+  e a Variante B. Os 30 IDs que devem disparar disparam, os 21 proibidos não, e a Dor Primária
+  (T-CRED-01, R$ 180 mil) e as secundárias (T-LIQ-02; T-TRIB-05 + T-PROD-06) batem.
+- **O gabarito tem seis erros, e o código segue a regra, não o exemplo** (lista no fim do teste):
+  BMG acima do FGC também dispara T-CRED-03, A01 vence em 652 dias e entra em T-TRIB-03 e no bucket
+  Médio, T-PROD-08 também acusa KNCR11, a gestora e os setores, a corretagem incide sobre R$ 910 mil
+  e os buckets do gabarito somam R$ 3,26 MM para um patrimônio de R$ 3,2 MM. Avisar o dono do caso
+  antes de "corrigir" o código para bater com ele.
+- **Bandas:** os gatilhos T-ALO usam as do mandato (SKILL.md §Agente 4, `BANDAS_MANDATO`), que NÃO
+  são as SAA do motor da carta. Pendência do Comitê.
+- **Duas leituras minhas onde o cartão não fixa a regra:** secundárias são uma por família, a mais
+  severa, na ordem com a promoção do objetivo, juntando gatilhos sobre as mesmas posições; e
+  T-LIQ-06 dispara com necessidade de caixa declarada e cota marcada a mercado no bucket Curto (a
+  Variante B mantém o gatilho mesmo sem mês descoberto).
+- Cartões de universo vencidos em 30/09/2026: até 14/11 vale com `[PRELIMINAR]`; depois, não
+  recomendar compra nas classes deles (`semCompra`) e escalar à mesa.
+- **Tela `#/bw-propostas/<id>`** (menu Brazil Wealth · Propostas, área `bw`, fechada), sem API:
+  Bloco 0 em formulário, posições numa tabela editável (nome, classe, tipo, emissor, quantidade,
+  preço médio, valor atual, P/L, vencimento, liquidez; o resto em "Mais"), com "Colar do Excel"
+  para acrescentar linhas (cabeçalho com os nomes de `COLUNAS`). Aplicado = quantidade × preço
+  médio quando a fonte não traz o aplicado. SELO-1, perguntas da Fase 1 e o
+  diagnóstico (Dor Primária, Bloco 7, alocação contra a banda e contra o alvo da carta publicada,
+  liquidez, FGC, custos). "Abrir o caso de teste" cria uma proposta com o Caso Sintético 01.
+  Servidor: `api/_bwp.js`, pela mesma Function e rota da carta (`/api/bw?acao=proposta*`, desviado
+  no começo de `executarBwCarta`). Linha `bw:proposta:<id>` no sx_base; a gravação da BW mudou para
+  `api/_bw-registros.js`, compartilhada pelas duas.
+  - **Os agentes só rodam com o Bloco 1 selado** e o SELO-1 fechando (soma dentro de 0,5% do
+    patrimônio declarado). Salvar posições desfaz o selo: o selado é imutável.
+  - Classe fora das 10 é recusada com o erro na tela, não adivinhada.
+- **Leitura do extrato (Agente 1, `api/_bwp-leitura.js`, botão "Enviar extratos")**: PDF de
+  corretora, print, .xlsx ou CSV, UM arquivo por chamada (a Function recusa corpo acima de 4,5 MB;
+  limite de 3,2 MB por arquivo). Sonnet em esforço baixo, cerca de US$ 0,10 a 0,20 por arquivo
+  (estimado, não medido em chamada real). Teto por proposta `PRISMA_BWP_TETO_USD` (padrão US$ 1),
+  conferido ANTES de chamar com previsão de US$ 0,30. As posições lidas se SOMAM às da tabela, a
+  custódia entra no Bloco 0 como não reconciliada, e o selo cai.
+  - **Excel vai como TEXTO** (`api/_planilha.js`, leitor de .xlsx sem biblioteca): custa uma fração
+    do PDF e deixa conferir cada número. Valor que não aparece na planilha ganha [A CONFIRMAR];
+    soma lida contra o total da própria fonte acima de 0,5% vira aviso. No PDF não há texto para
+    conferir: o que vale é o selo contra o total do extrato. .xls antigo é recusado (salvar como .xlsx).
+  - As regras de classe vão no prompt a partir da SKILL.md §Agente 1 (FII é Alternativos). A
+    especificação do Felipe (§7.2) separa FII de tijolo e de papel em RV; a matriz de consistência
+    põe a SKILL como fonte da verdade, então vale a SKILL até o Comitê decidir.
+  - Total do extrato vira o patrimônio declarado quando o consultor não digitou outro
+    (`patrimonioOrigem: 'fonte'`).
+  - **Excel da XP ("Posição Consolidada") é lido em CÓDIGO** (`api/_bwp-xp.js`): custo zero e exato.
+    Conferido em 05/11/2026 num arquivo real: quatro posições, soma igual ao patrimônio da XP ao
+    centavo. A categoria da XP ("Renda Fixa > Pós-Fixada") nunca vira classe: a classe é a BW, pela
+    regra da SKILL. Seção que o leitor não conhece devolve null e o arquivo vai para o modelo. O
+    Excel da XP prefixa toda tag (`<x:row>`), e o leitor de .xlsx tira o prefixo; sem isso ele dizia
+    "nenhuma célula preenchida". Teste com arquivo FICTÍCIO no mesmo formato
+    (`tests/fixtures/bwp-xp-consolidada-ficticia.xlsx`): dado de cliente não entra no repositório.
+  - **PDF da XP pelo modelo: US$ 0,05 e 14 s, medido** (3 leituras reais em 05/11/2026, com
+    autorização do dono). O texto do PDF sai picotado pelo PDFKit ("R$ 1 . 082. 984 ,76"), então
+    não há leitor em código para ele. As regras do prompt que a leitura real pediu: indexador só
+    CDI%/CDI+/IPCA+/Pré, cotização de fundo só se a fonte disser (o modelo deduzia D+0 de coluna
+    zerada), [A CONFIRMAR] só para valor ou identidade duvidosa (data incoerente da corretora é
+    aviso), e aviso só de problema.
+  - Avenue: o print vai como imagem. Símbolo .XLON e ISIN IE = UCITS irlandês, ISIN LU = Luxemburgo,
+    money market em dólar = RF Exterior. Ainda não testado com print real.
+  - O Banco XP não está no lookup do cartão de emissores: sai "sem dados" e dispara T-CRED-02. É a
+    regra (nunca inferir tier por marca); quem resolve é a atualização do cartão.
+- **Posição em dólar (Avenue e conta lá fora)**: cada custódia tem o checkmark "Em dólar", que já
+  nasce marcado para nome de corretora no exterior (`RE_CORRETORA_EXTERIOR` em `api/_bwp.js`:
+  Avenue, Interactive Brokers, Schwab, Nomad...). Posição em US$ guarda o número DIGITADO como
+  original (`valorOriginal`, `aplicadoOriginal`, preço médio em US$) e o `valor` em reais sai de
+  `converterMoeda` com o USD/BRL do Bloco 0, gravado em `cambio`. Trocar o câmbio reconverte tudo e
+  derruba o selo; marcar ou desmarcar "Em dólar" reinterpreta o número digitado da custódia. Sem
+  câmbio a posição fica zerada com [A CONFIRMAR] e uma pergunta, e o SELO não fecha. A leitura do
+  extrato devolve a moeda da fonte e NÃO converte: quem converte é o Prisma.
+- **Fase 3, a reunião (R2)** (`api/_bwp-call.js`, cartão "Fase 3 · Reunião com o cliente"): a
+  transcrição (colada, .docx, .txt, .vtt) vira premissas tema · o que ficou definido · trecho
+  literal · ajuste num campo do Bloco 0 (perfil, objetivo, horizonte, necessidade de caixa,
+  titularidade, residência, qualificado, restrição, posições a manter, ou só registro). Sonnet em
+  esforço baixo: **US$ 0,02 e 7 s, medido** com uma call fictícia em 05/11/2026.
+  - **O trecho é conferido no código** contra a transcrição (sem acento, caixa e pontuação):
+    premissa sem fala que a sustente fica "não aplicável" e não entra nem selecionada.
+  - Nada se aplica sem clique. Aplicar guarda o Bloco 0 anterior em `historico` e sobe a revisão
+    (R1 → R2, "Proposta de fechamento"). A call NUNCA muda posição: número dito que diverge do
+    extrato vira pergunta [A CONFIRMAR] (`divergenciasCall`), e o selo do Bloco 1 continua de pé.
+  - O primeiro teste real mostrou que o modelo juntava "viver de renda" à retirada e não criava a
+    premissa de objetivo; o prompt agora pede o objetivo como premissa própria.
+  - Restrições e posições a manter ficam registradas no Bloco 0; o motor ainda não as aplica como
+    trava (a especificação prevê `fator` e `travar_valor`).
+- **Apresentação (Agente 7)** (`api/_bwp-apresentacao.js` no servidor, `app/js/bwp-apresentacao.js`
+  e `app/css/bwp-apresentacao.css`, prefixo `bwa-`): 16:9 na identidade da carta, de 15 a 18
+  slides na ordem da SKILL.md §Agente 7, com PDF pelo `imprimirPaginas` (13,333 x 7,5 pol.) e
+  Markdown para o Claude Design (`# SLIDE N — TÍTULO`, `**Agente:**`, `**Gatilhos:**`).
+  - **Tabela, KPI e gráfico saem do código; o modelo escreve só título-achado e pontos.** Todo
+    número do texto passa por `conferirFrase` contra `fatosDaProposta` (valores da análise,
+    números das fórmulas dos gatilhos e das descrições das posições): número sem origem, termo
+    vetado ou formato fora do pt-BR derruba o trecho, e a tela usa o título de reserva. Medido em
+    05/11/2026 com o caso sintético: **US$ 0,06, 19 s, 132 números conferidos**. Na primeira rodada
+    o modelo somou C6 e BMG (R$ 220 mil) por conta própria; a conferência barrou.
+  - **Trava da especificação: sem Carta Macro PUBLICADA o Agente 7 não roda** (409). A carta de
+    novembro de 2026 ainda está em rascunho.
+  - `movimentosPropostos`: alvo da carta (motor, perfil do cliente) contra o atual, em R$.
+    Multimercado e previdência cortam só o excesso acima do teto da banda (AV-11, AV-12): a
+    primeira versão mandava resgatar o VGBL inteiro. Compra em classe com cartão vencido sai
+    "suspensa"; em RV Agressiva, "fora do mandato". `trocasDeterminadas` nomeia o substituto do
+    cartão (SPY → CSPX) e pula o que o cliente pediu para manter.
+- **Taxa contratada** (`app/js/taxa.js`, compartilhado entre servidor e tela): `indexador` (CDI%,
+  CDI+, IPCA+, Pré) e `taxa` (o número naquele indexador). Lida da coluna Taxa do Excel da XP, do
+  modelo na leitura, do campo "Taxa" da tabela ("110% CDI", "IPCA+7,5") ou, na falta, do nome da
+  posição ("CDB C6 105% CDI"); só número colado a % ou + conta, senão "TESOURO IPCA+ 2035" virava
+  taxa de 2035. Isento de PF mostra o equivalente bruto a 15% de IR (só % do CDI e prefixado, em que
+  a conta é direta). Na apresentação: coluna Taxa na composição, e nos movimentos a referência do
+  Tesouro Direto que a carta fotografou (`referenciasDaCarta`, vértices de 1 a 7 anos).
+- **Linguagem de cliente na apresentação (05/11/2026)**: AID, código de gatilho (T-CRED-03),
+  marca entre colchetes, "Tier", "cartão" e "mesa" não saem no slide. A tradução é uma só,
+  `app/js/bwp-linguagem.js` (nome e tema de cada achado, prioridade em palavras, o que é só para a
+  mesa em `SO_PARA_A_MESA`), e `conferirFrase` recusa o texto do modelo que traga código ou data
+  ISO. O renderizador também filtra texto gravado antes dessa trava. Estrutura dos slides tirada
+  do deck de referência da casa (proposta Leonardo Zortea, out/2026): capa, alinhamento e
+  ressalvas (A confirmar, Preliminar, Definido), perfil e objetivos, carteira atual, composição,
+  diagnóstico, pontos de atenção, cenário do Comitê, alocação proposta, implementação por classe,
+  posições a trocar, tributação, liquidez, custos e proposta comercial (0,50% a.a.), execução e
+  próximos passos. O anexo de gatilhos saiu do deck: o detalhe técnico fica na tela.
+- **Alvo da proposta fecha em 100%** (`app/js/bwp-alvo.js`, usado pelo servidor e pelo slide):
+  multimercado e previdência tolerados até o teto da banda saem das outras classes na proporção
+  da carta. Antes a tolerância ia por cima dos pesos da carta e o caso sintético somava 117,6%,
+  com compras maiores que as vendas.
+- **Tela em etapas** (Cliente, Carteira, Diagnóstico, Reunião, Apresentação), uma de cada vez. O
+  diagnóstico abre no resumo em palavras; Dor Primária, gatilhos e blocos ficam em "Detalhe técnico
+  para a mesa". A Carta Macro tem a mesma régua (Insumos, Gerar, Revisar, Publicar).
+- **Assistente da BW** (`api/_bw-assistente.js`): o cardápio de alterações de proposta (classe,
+  tipo, nome, emissor, taxa, vencimento, liquidez, quantidade, preço médio; perfil, objetivo,
+  horizonte, titularidade) e de carta (trocar trecho exato, mudar score), as validações e o MANUAL
+  técnico montado com as constantes do código. Quem conversa é o assistente global (abaixo); a
+  aplicação continua nas rotas da BW (`proposta-assistente-aplicar`, `assistente-aplicar`), que
+  conferem cada ação de novo. Nada muda sem o clique, valor de extrato não se edita conversando,
+  carta publicada não recebe mudança.
+- Falta: as travas de restrição no motor.
+
+## Regras do motor da BW como dado (#/bw-regras, desde 05/11/2026)
+
+Bandas da carta (SAA) e do mandato, reserva mínima, custos, garantias, listas da casa (ações, FIIs,
+gestoras, ETFs, substitutos, bancos por tier), validade dos cartões, a TABELA DE TIPOS DE ATIVO e
+instruções livres a cada modelo moram na linha `bw:regras` do sx_base (`api/_bw-regras.js`); cada
+gravação cria `bw:regras:v<n>` com quem, quando e por quê. Sem nada gravado vale `regrasPadrao()`,
+que é exatamente o que o código fazia. Qualquer login da área `bw` edita (decisão do dono).
+
+- **A análise lê as regras vigentes** (`analisar` no `_bwp.js`, `analisarCarteira(dossie, { regras })`):
+  a troca é síncrona no começo da análise, então duas análises não se misturam.
+- **Tela:** "Motor ao vivo" roda a análise de uma proposta (ou do caso de teste) e mostra cada
+  decisão por posição (tipo, classe, tributação, prazo, tier, universo, achados); com rascunho, roda
+  vigente contra rascunho e lista o que entra, sai e muda ANTES de salvar (`regras-simular`).
+  Histórico com diferença de cada versão e "Restaurar" (grava versão nova igual à escolhida).
+- **Bandas da carta editadas viram política nova** (`regras-v<n>`); a carta grava as bandas que usou
+  em `alocacao.bandas`, então editar não muda carta feita.
+- **Tabela de tipos de ativo** (`TIPOS_PADRAO`, 40 tipos: bancária, crédito, fundos pelas classes da
+  CVM 175, RV, exterior, previdência, COE, cripto): classe BW fixa, "pela taxa" (indexador) ou "pelo
+  mandato" (classes permitidas), tributação, FGC, cota e crédito. A leitura do extrato escolhe o
+  TIPO e `classePelaTabela` aplica a classe por código, com aviso quando troca: Fiagro com meta
+  IPCA+ continua Alternativos. A tabela também decide o que o FGC cobre: **Letra Financeira e LIG
+  não têm FGC**, e até 05/11/2026 o motor contava a LF.
+- **Metas do mandato da SKILL somam 95% no Conservador e no Moderado**: aviso na tela, não trava (a
+  proposta usa só mínimo e máximo). Pendência do Comitê.
+- **O cartão "macro vigente" é a Carta publicada**: vale da publicação até o fim do mês seguinte ao da
+  carta. Antes contava como vencido desde 30/06 e suspendia compra em RF e multimercados.
+- **Instruções da casa** (leitura, apresentação, carta, Carlos) entram no fim das instruções de cada
+  etapa; na carta vão na tarefa, fora do bloco em cache.
+- **Pelo Carlos:** ferramenta `regras_do_motor` (o que está gravado, com o caminho de cada regra) e
+  ação `regra` (caminho e valor), conferida por `aplicarCaminho` e aplicada pela rota
+  `regras-aplicar`, que grava versão nova com o motivo "Pedido ao Carlos".
+- **Teste de estresse do Carlos** (perguntas do Pedro, 05/11/2026, US$ 0,21 por rodada): ele não
+  inventou regra, mas a primeira rodada mostrou cinco buracos, fechados no mesmo dia. (1) Os regimes
+  de tributação passaram a ter o texto da regra (`regimes`, editável). (2) Os tipos de fundo ganharam
+  os nomes do mercado (`aliases`: FIC, Referenciado DI, Curto Prazo, FOF, Fundo de índice). (3) O
+  spread de cada título agora é calculado contra a referência de mesmo prazo (`rendaFixa` na
+  análise: % do CDI contra 100%, IPCA+ e pré contra a ETTJ da Carta, isento pelo equivalente bruto).
+  Antes só havia a premissa de spread de balcão. (4) Rebate estimado por tipo
+  (`custos.rebateSobreTaxaAdm`), nulo de fábrica: é número da casa, e sem ele só entra o rebate
+  informado. (5) As decisões de manter, comprar ou vender, que estão em código, passaram a ser
+  descritas no texto das regras que o Carlos lê. Para refazer o teste, rode as mesmas oito perguntas.
+- Testes: `tests/bw-regras.test.mjs` e os de tabela de tipos, LF, spread e rebate em
+  `tests/bw-proposta.test.mjs`.
+
+## Assistente do Prisma, o Carlos (o robozinho, desde 05/11/2026)
+
+Um painel só para o app inteiro (`app/js/assistente.js`, montado no login pelo `main.js`; boneco em
+pixel art em `app/js/bw-boneco.js`, estilo `bwi-` em `app/css/bw.css`). Cada pergunta leva a tela
+atual (rota, carteira, papel ou proposta aberta) para `POST /api/assistente` (Function própria,
+`maxDuration` 120, porque carrega as bases de ações e pode fazer várias rodadas).
+
+- **O modelo busca o dado por ferramentas** (`api/_assistente.js`): `listar_carteiras`, `carteira`
+  (retorno do mês, do ano e desde o início contra o benchmark, risco, maiores posições, quem mais
+  contribuiu e tirou no último mês FECHADO), `ativo`, `buscar_ativo`, `explicar_indicador`
+  (catálogo da tela e tópicos do Aprender), `macro_e_carta`, `trade_ideas` e, só em proposta ou
+  carta da BW, `tela_bw`. O laço é `conversarComFerramentas` no `_claude.js`, sem SDK; na última
+  rodada só a ferramenta `responder` é permitida, para nunca sair sem resposta.
+- **Acesso é o do login de quem pergunta.** Carteira vem do `lerBase` (que já filtra), área fechada
+  devolve `semAcesso` à ferramenta e o modelo diz isso em vez de responder.
+- **Os números saem do mesmo motor da tela** (engine, metrics, `responderAtivo`), com a mesma
+  janela de giro nas três carteiras da casa e a cotação do dia da B3 (`cotacoesDaB3`), também no
+  benchmark. Sem a cotação ao vivo o assistente dizia 12,99% onde a tela mostrava 12,40%: a base
+  repete o fechamento anterior no dia corrente. Sem cotação do dia, a resposta diz a data do último
+  pregão.
+- Sonnet em esforço baixo, até 6 rodadas (`PRISMA_ASSISTENTE_RODADAS`). Testes com a API simulada em
+  `tests/assistente.test.mjs`; o teste passa `cotar` vazio para não ir à B3.
+
 ## Manter as bases de preço em dia
 
 São **duas** bases de preço, com donos diferentes, e as duas envelhecem em
@@ -982,7 +1578,9 @@ publicou às 20h33 um zip SEM o diretório central (76 MB contra 80 do dia anter
 o bom; e depois, com a data local mais nova que a da B3, o quebrado continuava sendo reusado. Agora
 a comparação é com o `Last-Modified` da B3, o download que não tem o fim do zip é recusado (o
 anterior fica), e zip local quebrado é tratado como inexistente. O `cotahist` lê também as carteiras
-da linha `default` do Supabase: carteira criada pela tela (a C1) só existe lá.
+da linha `default` do Supabase: carteira criada pela tela (a C1) só existe lá. E os papéis da
+composição mais recente de `dados/gtf-composicoes.json`: a composição do mês seguinte é registrada
+na véspera do giro, e sem isso a rodada da noite derrubava a série de quem ia entrar.
 
 **Os dois coletores compartilham o mesmo zip da B3 e NÃO podem rodar ao mesmo
 tempo.** Ambos baixam `cache/COTAHIST_A<ano>.ZIP`; rodando em paralelo, um lê o
@@ -1012,8 +1610,12 @@ coletores e o CDI em sequência e, havendo pregão novo em relação a
 por noite entre eventos, ações e setores, o mais velho e só com mais de 6 dias, e o universo),
 republica os pacotes e faz o deploy. Coletor da plataforma que falha não derruba a publicação:
 o universo é refeito com a base anterior e o aviso fica no log. Não publica se
-existir `dev-*` na raiz ou código alterado na última hora, porque o deploy sobe
-a pasta inteira. Log em `~/Library/Logs/prisma-cotacoes.log`. Só roda com o Mac
+houver código alterado na última hora, porque o deploy sobe a pasta inteira, nem
+se existir na raiz um `dev-*` que o `.vercelignore` não cubra (`dev-*.html` e
+`dev-*.json` ficam fora do deploy e não bloqueiam mais, desde 05/10/2026).
+**O script tem PATH fixo**: quando o node mudou de lugar em outubro de 2026 as
+duas tarefas agendadas morreram com `node: command not found` por três dias sem
+aviso. Depois de trocar de máquina ou de node, olhe o log. Log em `~/Library/Logs/prisma-cotacoes.log`. Só roda com o Mac
 ligado; se estava dormindo, roda ao acordar. Desligar:
 `launchctl bootout gui/$(id -u)/com.gtf.prisma-cotacoes`.
 
@@ -1335,14 +1937,37 @@ das carteiras privadas no Supabase, senão papel que só existe numa privada per
   o saldo final R$ 515 mil acima do extrato. Venda de CAIXA a preço ZERO é custo (corretagem,
   emolumentos): vira perda, não retirada.
 - **Opção no COTAHIST** é TPMERC 070 (call) e 080 (put); o `cotahist.mjs` lê os dois além do 010.
-- **Série externa** (`cache/series-externas.json`) cobre papel da B3 fora do COTAHIST e completa
-  série que o COTAHIST parou de trazer (LFTS11, do Yahoo, coletado pelo carteira-c1).
+- **Série externa** (`cache/series-externas.json`, `npm run externas`) cobre papel da B3 fora do
+  COTAHIST: hoje o LFTS11, do gráfico diário do Yahoo. Roda na tarefa noturna e grava a união com
+  o que já existe, então noite de 429 não apaga série. Até 05/10/2026 era cópia manual do site
+  antigo da C1 (`carteira-c1`, aposentado nesse dia) e ficou duas semanas parada sem aviso.
 - **Tela Operações** (`#/<carteira>/operacoes`, `operacoesDeTrading` no engine): cada VENDA é
   uma operação contra o preço médio da posição, inclusive venda parcial, que é o placar que o
   cliente da C1 já conhece. `rendaFixa` da carteira e o CAIXA ficam fora. Conferido contra o site
   da C1 em 29/09/2026: realizado -R$ 132.829,60, 11 acertos em 17, saldo R$ 455.352,84,
   patrimônio R$ 6.372.256,84, todos iguais. A C1 é carteira privada do asouza
   (`privada-c1`), importada de `carteira-c1/api/_clientes/c1.js`.
+
+### Venda a descoberto (desde 29/10/2026)
+
+Transação `venda` com `descoberto: true` abre ou aumenta posição VENDIDA (quantidade negativa,
+preço médio = preço médio de venda). Sem a marca, a venda continua travada na posição existente:
+venda maior que a posição é erro de lançamento, não short. A compra sobre posição negativa COBRE
+o vendido (`cobre: true`) e realiza `pm × qtd − pago`.
+
+**Modelo de garantia, não de caixa.** O recebido na venda a descoberto é garantia e NÃO entra no
+saldo: o vendido vale o seu RESULTADO (`valorMercado = qtd × preço − custo`, com `exposicao` ao
+lado), e venda a descoberto, cobertura e o crédito do resultado no saldo (`semFluxo: true`) não
+são aporte nem retirada (`semFluxo()` no engine, também na TIR). A primeira versão creditava o
+recebido no caixa e a carteira de R$ 100 mil aparecia com R$ 200 mil de caixa contra -R$ 100 mil
+de papel: a conta fechava, mas ninguém lê short assim. Com `caixaAutomatico`, o store não gera
+contrapartida na venda a descoberto e, na cobertura, credita só o resultado. `store.normalizar`
+preserva `descoberto`, `cobre` e `semFluxo`: uma tela aberta com o código antigo apagou a marca
+das seis vendas em 29/10/2026 e a carteira virou só caixa (restaurada pelo backup). A alocação do
+Resumo mostra o vendido pelo tamanho da exposição, em grupo "(vendido)". **A marca é `aDescoberto`, nunca `vendido`**: a posição do engine já
+tem `vendido` (total vendido em reais), e de 29/10 a 04/11/2026 todo papel com venda parcial saía
+"(vendido)" na legenda das carteiras da casa. Conferido que as
+carteiras existentes dão exatamente os mesmos números. Primeira carteira: `vendida-20261029`.
 
 ## Permissões por login (desde 29/09/2026)
 
@@ -1361,6 +1986,20 @@ isso, quem vê três carteiras apagaria as outras ao salvar, e quem só lê desf
 editor. Quem vê só algumas e cria uma nova passa a ver a nova (a lista dele é atualizada). Cada
 endpoint de área chama `barrarArea` (inclusive `/api/relatorio-sellside`, que antes não pedia
 login). Falha ao ler a lista NÃO vira "liberado". Testes em `tests/carteiras-privadas.test.mjs`.
+
+**Ajustes só mostra ações de base inteira para administrador** (02/10/2026): fontes de dados,
+benchmarks padrão, backup e a zona de perigo somem para os demais. O servidor já ignorava o
+"Apagar tudo" de quem não pode editar (`tests/zona-de-perigo.test.mjs`), mas um login de leitura
+via o botão na tela.
+
+**Donut da alocação (visual novo; na tela o nome é "Donut", no código `rosca`, e é o padrão)**:
+oito cores de setor cheias (`--setor-1` a `8`), e cada papel do setor ganha uma variação por
+posição (`DEGRAUS_DA_FATIA`: matiz até 24 graus para cada lado e luminosidade alternada, via
+`oklch(from ...)`, com mistura à superfície como reserva). Pelo peso relativo, papéis de peso
+parecido saíam com a mesma cor. O setor vem de `/api/ativo?setoresDe=T1,T2`, que pede login mas
+NÃO a área de ações: login que só vê uma carteira ficava sem setor nenhum e a rosca saía toda
+grafite (era a causa do "cinza" na C1 vista pelo login do cliente). Todo setor leva cor, inclusive
+"Outros" e "Caixa"; a lista ao lado é por peso, as fatias seguem agrupadas por setor. Opção herda o setor do papel de origem e ETF sem setor vira "ETFs".
 
 ## Trade Ideas: acesso para usuários com login
 
@@ -1442,8 +2081,8 @@ mesmo conteúdo. O que ficou daquela rodada:
   meia o editor diz qual caixa não coube e não gera o PDF. O script de PDF
   injeta a mesma função na página antes de imprimir, e ela não usa nada de fora
   de si por isso.
-- **O disclaimer é o texto do deck, como está**, inclusive a numeração que
-  alterna (i) e (II). O documento de resultados continua com o dele.
+- **O disclaimer é o texto da compliance, como está**, numerado de (I) a (IV). O
+  placar usa o mesmo texto (`disclaimerDoPlacar`), não uma versão reescrita.
 - **Classe do documento leva prefixo, sempre.** O nível de entrada saiu com a
   classe `entrada`, que é o input do app.css sem escopo, e o rótulo apareceu
   numa caixa preta. Pelo mesmo motivo de isolamento o logo é desenhado no

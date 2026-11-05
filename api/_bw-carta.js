@@ -1,0 +1,784 @@
+// Brazil Wealth · gerador da Carta Macro (`/api/bw`).
+//
+// O caminho de uma edição:
+//   1. criar     fotografa o painel macro (os números ficam congelados na edição)
+//                e traz da edição anterior o texto, os scores e a alocação
+//   2. insumos   transcrição do comitê (.docx ou .txt) e notas da rodada
+//   3. propor    o modelo lê a transcrição e PROPÕE scores e projeções BW
+//   4. decisoes  gente confirma scores, projeções e cola a tabela do motor
+//   5. redigir   o modelo escreve cada grupo de seções (chamadas em paralelo)
+//   6. revisar   cada número é conferido (api/_bw-verificar.js); texto editável
+//   7. publicar  só com zero bloqueio e todo item "revisar" confirmado
+//
+// Gravação: linhas `bw:carta:<AAAA-MM>` (a edição) e `bw:carta:<AAAA-MM>:<grupo>`
+// (o texto de cada grupo, numa linha própria para as redações paralelas não
+// disputarem a mesma versão). Local: data/bw.json. A área `bw` nasce fechada.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { randomUUID } from 'node:crypto';
+import { usuarioDoToken, autenticacaoConfigurada } from './_core.js';
+import { lerRegistros, lerRegistro, gravarRegistro } from './_bw-registros.js';
+import { barrarArea } from './_permissoes.js';
+import { lerPainel } from './_bw.js';
+import { chamarClaude, pesquisarNaWeb, temChave, MODELO, MODELO_REDACAO } from './_claude.js';
+import { catalogoDoPainel, catalogoEmTexto } from './_bw-fatos.js';
+import { verificarCarta, normalizar, extrairNumeros, verificarVoz, checarScores, distribuicaoDeScores } from './_bw-verificar.js';
+import { pesosPublicaveis, variacoes, agregados, POLITICA_VIGENTE, POLITICAS } from './_bw-motor.js';
+import { contextPackDaCarta, conferirContextPack, efeitoCruzado, fraseDoEfeitoCruzado } from './_bw-contexto.js';
+import {
+  REGRAS, CLASSES, PERFIS, GRUPOS, faixaDoScore, BANDA_ASSIMETRICA,
+  ESQUEMA_PROPOSTA, ESQUEMA_SECOES, ESQUEMA_IMPORTACAO, promptProposta, promptSecoes, promptImportacao,
+  SISTEMA_LEVANTAMENTO, promptLevantamento, promptCorrecao, cardapioEmTexto, SECOES_FLEXIVEIS,
+} from './_bw-prompts.js';
+import { cardapioDeSeries, conferirGrafico } from '../app/js/bw-series.js';
+import { regrasVigentes } from './_bw-regras.js';
+import { perguntar, contextoDaCarta, validarAcaoCarta, trocarTrecho, PREVISAO_ASSISTENTE_USD } from './_bw-assistente.js';
+
+// Esforço médio por decisão do dono (04/11/2026): no alto, ~70% da saída era raciocínio e uma
+// rodada de teste custou ~US$ 2,50. A conferência de números não depende do esforço: erro a mais
+// aparece em vermelho, não passa. PRISMA_BW_ESFORCO troca sem deploy de código.
+const ESFORCO = process.env.PRISMA_BW_ESFORCO || 'low';
+// Teto de gasto por edição: passou disso, nenhuma chamada paga sai (dono, 04/11/2026: até US$ 4).
+const tetoUsd = () => Number(process.env.PRISMA_BW_TETO_USD || 5);
+// Previsão conservadora do custo de cada chamada (medida em 04/11/2026), somada ao gasto antes de
+// chamar: a trava recusa o que PASSARIA do teto, não só o que já passou.
+export const PREVISAO_USD = { pesquisa: 0.6, proposta: 1.0, redacao: 0.9, correcao: 0.1 };
+const erro = (status, message) => Object.assign(new Error(message), { status });
+const fin = Number.isFinite;
+const RE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const nomeDoMes = (mes) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+
+// ------------------------------------------------------------------ pauta da edição
+
+const texto = (t, max = 400) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, max);
+/**
+ * Pauta saneada: só as quatro seções flexíveis, de uma a quatro subseções cada, e gráfico só com
+ * série que o painel desta edição TEM (o resto sai, com o motivo em `recusados`). A especial
+ * tem de ter título e ao menos uma subseção, senão vira null. Vale para a pauta do modelo e para
+ * a editada na tela.
+ */
+export function sanearPauta(pauta, painel) {
+  if (!pauta || typeof pauta !== 'object') return null;
+  const recusados = [];
+  const subsecoes = (lista, max, onde) => (Array.isArray(lista) ? lista : []).map((x) => ({
+    titulo: texto(x?.titulo, 90), foco: texto(x?.foco, 400),
+    graficos: (Array.isArray(x?.graficos) ? x.graficos : []).map((g) => { const r = conferirGrafico(g, painel); if (r.recusa) recusados.push(`${onde} · ${texto(x?.titulo, 60)}: ${r.recusa}`); return r.recusa ? null : r; }).filter(Boolean).slice(0, max),
+  })).filter((x) => x.titulo).slice(0, 4);
+  const secoes = SECOES_FLEXIVEIS.map((secao) => ({ secao, subsecoes: subsecoes((pauta.secoes || []).find((x) => x?.secao === secao)?.subsecoes, 2, secao) })).filter((x) => x.subsecoes.length);
+  const e = pauta.especial;
+  const especial = e && texto(e.titulo) && Array.isArray(e.subsecoes) && e.subsecoes.length
+    ? { titulo: texto(e.titulo, 120), sobretitulo: texto(e.sobretitulo || e.titulo, 40), porque: texto(e.porque, 600), subsecoes: subsecoes(e.subsecoes, 3, 'especial') }
+    : null;
+  return { leitura: texto(pauta.leitura, 800), secoes, especial: especial?.subsecoes.length ? especial : null, recusados, em: new Date().toISOString() };
+}
+
+/** Instrução da casa para a carta (tela Regras): vai no fim da tarefa, fora do bloco em cache. */
+async function instrucaoDaCarta() {
+  const t = String((await regrasVigentes()).instrucoes?.carta || '').trim();
+  return t ? `\n\nINSTRUÇÕES DA CASA (editáveis em Regras)\n${t}` : '';
+}
+
+/** Grupo opcional (a especial) só conta quando a pauta da edição o pede. */
+const grupoAtivo = (g, carta) => !GRUPOS[g].opcional || Boolean(carta?.pauta?.especial);
+
+// ------------------------------------------------------------------ gravação (api/_bw-registros.js)
+
+const idDaCarta = (mes) => `bw:carta:${mes}`;
+// Cada chamada paga fica registrada na edição, para a tela mostrar quanto a carta custou.
+async function gastoDaEdicao(mes, carta) {
+  let total = (carta.custos || []).reduce((a, x) => a + (x.usd || 0), 0);
+  for (const g of Object.keys(GRUPOS)) total += (await lerRegistro(idDoGrupo(mes, g)))?.payload?.custo || 0;
+  return total;
+}
+async function exigirOrcamento(mes, carta, previsto = 0) {
+  const gasto = await gastoDaEdicao(mes, carta);
+  const teto = tetoUsd();
+  if (gasto + previsto > teto) throw erro(402, `Esta edição já custou US$ ${gasto.toFixed(2).replace('.', ',')} e esta etapa pode custar até US$ ${previsto.toFixed(2).replace('.', ',')}, passando do teto de US$ ${teto.toFixed(2).replace('.', ',')}. Nada foi chamado. Ajuste o texto à mão ou peça para subir o teto (PRISMA_BW_TETO_USD).`);
+}
+const registrarCusto = (c, etapa, r) => { (c.custos ||= []).push({ etapa, modelo: r.modelo || MODELO, usd: Math.round((r.custo || 0) * 10000) / 10000, em: new Date().toISOString() }); };
+const idDoGrupo = (mes, grupo) => `bw:carta:${mes}:${grupo}`;
+
+// ------------------------------------------------------------------ transcrição
+
+/**
+ * Texto de um .docx sem biblioteca: o arquivo é um zip, o corpo está em
+ * word/document.xml, e cada <w:p> é um parágrafo. Exportado para o teste.
+ */
+export function textoDoDocx(buf) {
+  const fimCentral = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (fimCentral < 0) throw erro(400, 'O arquivo não é um .docx válido.');
+  const total = buf.readUInt16LE(fimCentral + 10);
+  let p = buf.readUInt32LE(fimCentral + 16);
+  for (let i = 0; i < total; i++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) break;
+    const metodo = buf.readUInt16LE(p + 10);
+    const tamanho = buf.readUInt32LE(p + 20);
+    const nomeTam = buf.readUInt16LE(p + 28);
+    const extraTam = buf.readUInt16LE(p + 30);
+    const comentTam = buf.readUInt16LE(p + 32);
+    const local = buf.readUInt32LE(p + 42);
+    const nome = buf.toString('utf8', p + 46, p + 46 + nomeTam);
+    if (nome === 'word/document.xml') {
+      const inicio = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+      const bruto = buf.subarray(inicio, inicio + tamanho);
+      const xml = (metodo === 8 ? zlib.inflateRawSync(bruto) : bruto).toString('utf8');
+      return xml
+        .replace(/<w:tab\/>/g, '\t').replace(/<w:br[^>]*\/>/g, '\n').replace(/<\/w:p>/g, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+        .replace(/\n{3,}/g, '\n\n').trim();
+    }
+    p += 46 + nomeTam + extraTam + comentTam;
+  }
+  throw erro(400, 'O .docx não tem o corpo do documento (word/document.xml).');
+}
+
+// ------------------------------------------------------------------ alocação do motor
+
+/**
+ * Pesos por perfil CALCULADOS pelo motor a partir dos scores (api/_bw-motor.js).
+ * Nunca digitados: especificação BW Plataforma, 5.1 e 5.7.
+ *
+ * A variação é contra os pesos PUBLICADOS na edição anterior, como impressos
+ * (`publicadosAntes`), e só na falta deles contra o motor rodado nos scores
+ * anteriores. A diferença existe: a carta de setembro/2026 arredondou o perfil
+ * Agressivo tirando o centavo de RV Exterior (30,28%) e não de RF Pós (7,21%), e a
+ * de outubro imprimiu −0,59 e −1,44 contra esses números impressos. Exportado para o teste.
+ */
+export function alocacaoDosScores(classes, politica = POLITICA_VIGENTE, publicadosAntes = null) {
+  const atual = Object.fromEntries((classes || []).map((c) => [c.classe, c.score]));
+  const antes = Object.fromEntries((classes || []).map((c) => [c.classe, c.anterior]));
+  if (!CLASSES.every((c) => Number.isInteger(atual[c]))) return null;
+  const pesos = pesosPublicaveis(atual, politica);
+  const completos = (t) => t && PERFIS.every((p) => CLASSES.every((c) => fin(t[p]?.[c])));
+  const anteriores = completos(publicadosAntes) ? publicadosAntes
+    : CLASSES.every((c) => Number.isInteger(antes[c])) ? pesosPublicaveis(antes, politica) : null;
+  // A política vai gravada com as bandas: regra editada depois não muda a conta de uma carta já feita.
+  return { pesos, anteriores, politica: typeof politica === 'object' ? politica.id : politica, bandas: typeof politica === 'object' ? politica.bandas : POLITICAS[politica], motor: 'BW Híbrido, liquidez zero', variacoes: anteriores ? variacoes(pesos, anteriores) : null, agregados: agregados(pesos), agregadosAntes: agregados(anteriores) };
+}
+
+// ------------------------------------------------------------------ insumos para o modelo
+
+function decisoesEmTexto(carta) {
+  const num = (v) => (Math.round(v * 100) / 100).toString().replace('.', ',');
+  const comSinal = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v))}`;
+  const linhas = [`TESE APROVADA PELO COMITÊ: ${carta.tese || '(não definida)'}`, '', 'SCORES CONFIRMADOS. Cada linha traz os ids exatos para a origem "comite".'];
+  for (const c of carta.grade?.classes || []) {
+    const ids = [`score.${c.classe} = ${c.score}`];
+    if (fin(c.anterior)) ids.unshift(`score_anterior.${c.classe} = ${c.anterior}`), ids.push(`score_delta.${c.classe} = ${comSinal(c.score - c.anterior)}`);
+    linhas.push(`- ${c.classe}: ${fin(c.anterior) ? `${c.anterior} -> ` : ''}${c.score} (${faixaDoScore(c.score, c.classe)})${c.justificativa ? `. Por quê: ${c.justificativa}` : ''}`, `  ids: ${ids.join(' | ')}`);
+  }
+  if (carta.alocacao?.confirmada) {
+    linhas.push('', `ALOCAÇÃO POR PERFIL calculada pelo motor BW (política SAA ${carta.alocacao.politica || POLITICA_VIGENTE}, cliente Híbrido, liquidez zero, R$ 1 MM), em % do patrimônio. A variação é em pp contra os scores anteriores, pelo mesmo motor. Ids exatos:`)
+    for (const p of PERFIS) {
+      for (const c of CLASSES) {
+        const v = carta.alocacao.pesos[p][c];
+        const a = carta.alocacao.anteriores?.[p]?.[c];
+        linhas.push(`- alocacao.${p}.${c} = ${num(v)}${fin(a) ? ` | alocacao_delta.${p}.${c} = ${comSinal(v - a)}` : ''}`);
+      }
+    }
+    for (const p of PERFIS) {
+      for (const [nome, v] of Object.entries(carta.alocacao.agregados?.[p] || {})) {
+        const a = carta.alocacao.agregadosAntes?.[p]?.[nome];
+        linhas.push(`- alocacao.${p}.${nome} = ${num(v)}${fin(a) ? ` | alocacao_delta.${p}.${nome} = ${comSinal(v - a)}` : ''}`);
+      }
+    }
+    if (!carta.alocacao.anteriores) linhas.push('(sem alocação anterior: não há variação contra o mês passado)');
+    const cruz = fraseDoEfeitoCruzado(efeitoCruzado(carta));
+    if (cruz) linhas.push('', `efeitoCruzado: ${cruz}`);
+  } else {
+    linhas.push('', 'ALOCAÇÃO DO MOTOR: ainda não confirmada.');
+  }
+  if (carta.projecoes?.length) {
+    linhas.push('', 'PROJEÇÕES BW CONFIRMADAS. Ids exatos:');
+    for (const p of carta.projecoes) linhas.push(`- projecao.${p.indicador}.${p.ano} = ${num(p.valor)}`);
+  }
+  return linhas.join('\n');
+}
+
+/** Os fatos da pesquisa na web que alguém confirmou, com o trecho exato de cada fonte. */
+function pesquisaConfirmada(carta) {
+  return (carta.levantamento?.fatos || []).filter((f) => f.confirmado);
+}
+function pesquisaEmTexto(carta) {
+  return pesquisaConfirmada(carta).map((f) => `[P${f.id}] (${f.secao}) ${f.texto}\n${f.fontes.map((x) => `  Fonte: ${x.titulo} · ${x.url}\n  "${x.trecho}"`).join('\n')}`).join('\n');
+}
+/** Texto contra o qual a origem "pesquisa" é conferida: só os trechos das fontes, nunca o resumo do modelo. */
+function textoDaPesquisa(carta) {
+  return pesquisaConfirmada(carta).flatMap((f) => f.fontes.map((x) => x.trecho)).join('\n');
+}
+
+/**
+ * Transforma a resposta da busca em fatos conferíveis. A API devolve o texto em
+ * fragmentos: os trechos sustentados por fonte vêm com `citations` (url, título e
+ * o texto exato da página) e as ligações entre eles vêm sem. O fato é o PARÁGRAFO
+ * inteiro, com todas as fontes citadas nele; parágrafo sem nenhuma citação não
+ * vira fato. Exportado para o teste.
+ *
+ * Usa a busca básica (web_search_20250305): a variante com filtragem dinâmica
+ * processa os resultados em código e devolve o texto final SEM citações
+ * (conferido em 04/11/2026), o que tornaria o fato inconferível.
+ */
+export function fatosDaPesquisa(blocos) {
+  const fatos = [];
+  let secao = 'GLOBAL';
+  let atual = { texto: '', fontes: [] };
+  const fechar = () => {
+    let texto = atual.texto.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+    const cab = texto.match(/^(GLOBAL|BRASIL|PRÓXIMOS EVENTOS)[^:]*:\s*/i);
+    if (cab) { secao = cab[1].toUpperCase(); texto = texto.slice(cab[0].length); }
+    texto = texto.replace(/^[-•]\s*/, '');
+    if (atual.fontes.length && texto.length >= 15) fatos.push({ id: fatos.length + 1, secao, texto, fontes: atual.fontes, confirmado: false });
+    atual = { texto: '', fontes: [] };
+  };
+  for (const b of blocos || []) {
+    if (b.type !== 'text') continue;
+    const pedacos = String(b.text).split(/\n+/);
+    pedacos.forEach((p, k) => {
+      if (k > 0) fechar();
+      atual.texto += p;
+    });
+    // A citação vale para o pedaço em que o bloco termina.
+    for (const c of b.citations || []) {
+      if (c.url && c.cited_text && !atual.fontes.some((f) => f.url === c.url && f.trecho === c.cited_text)) atual.fontes.push({ url: c.url, titulo: c.title || c.url, trecho: c.cited_text });
+    }
+  }
+  fechar();
+  return fatos;
+}
+
+/**
+ * O bloco grande que vai para o cache da Anthropic. Tem de ser IDÊNTICO na proposta e nas seis
+ * partes da redação: a proposta grava o cache e a redação só lê (1/20 do preço). Por isso as
+ * decisões, que mudam entre uma e outra, NÃO entram aqui; vão no fim de cada pedido
+ * (`decisoesParaTarefa`). Na carta de teste de 04/11/2026 quatro partes regravaram o cache e a
+ * carta saiu por US$ 4,29; sem a regravação, a conta é de uns US$ 2.
+ */
+function montarInsumos(carta) {
+  const fatos = catalogoDoPainel(carta.painel);
+  return [
+    `EDIÇÃO: Carta Macro de ${nomeDoMes(carta.mes)} · Comitê de ${carta.comite ? carta.comite.split('-').reverse().join('/') : 'n.d.'} · dados do painel até ${carta.painel?.referencia?.split('-').reverse().join('/') || 'n.d.'}`,
+    '',
+    '═══════════ CATÁLOGO DO PAINEL (id | valor | o que é | data | fonte) ═══════════',
+    catalogoEmTexto(fatos),
+    '',
+    '═══════════ TRANSCRIÇÃO DO COMITÊ ═══════════',
+    carta.transcricao?.texto || '(sem transcrição)',
+    '',
+    '═══════════ NOTAS E NOTÍCIAS DA RODADA ═══════════',
+    carta.notas?.trim() || '(nenhuma)',
+    '',
+    '═══════════ PESQUISA CONFIRMADA PELO COMITÊ (fato · fonte · trecho literal da fonte) ═══════════',
+    pesquisaEmTexto(carta) || '(nenhuma)',
+    '',
+    `═══════════ CARTA ANTERIOR (${carta.anterior?.mes ? nomeDoMes(carta.anterior.mes) : 'nenhuma'}) ═══════════`,
+    carta.anterior?.texto || '(sem carta anterior)',
+  ].join('\n');
+}
+
+/** O que muda entre proposta e redação, fora do cache: scores de partida ou decisões confirmadas. */
+function decisoesParaTarefa(carta, { proposta = false } = {}) {
+  if (proposta) {
+    return `═══════════ SCORES DA CARTA ANTERIOR ═══════════\n${(carta.grade?.classes || []).map((c) => `- ${c.classe}: ${c.anterior ?? 'n.d.'}`).join('\n')}\n${carta.anterior?.scoresAntesDela ? `Scores da edição anterior a ela: ${carta.anterior.scoresAntesDela}\n` : ''}`;
+  }
+  return `═══════════ DECISÕES CONFIRMADAS PELO COMITÊ ═══════════\n${decisoesEmTexto(carta)}\n`;
+}
+
+// ------------------------------------------------------------------ montagem e verificação
+
+async function lerCartaCompleta(mes) {
+  const reg = await lerRegistro(idDaCarta(mes));
+  if (!reg) throw erro(404, `Não existe carta de ${nomeDoMes(mes)}.`);
+  const carta = reg.payload;
+  const grupos = {};
+  for (const g of Object.keys(GRUPOS)) {
+    // Especial de uma pauta antiga não entra na carta depois que a pauta deixou de pedi-la.
+    if (!grupoAtivo(g, carta)) continue;
+    const r = await lerRegistro(idDoGrupo(mes, g));
+    if (r) grupos[g] = { ...r.payload, versao: r.atualizado_em };
+  }
+  return { carta, versao: reg.atualizado_em, grupos };
+}
+
+function secoesNaOrdem(grupos) {
+  return Object.keys(GRUPOS).flatMap((g) => (grupos[g]?.secoes || []).map((s) => ({ ...s, grupo: g })));
+}
+
+export function verificar(carta, grupos) {
+  const secoes = secoesNaOrdem(grupos);
+  const numeros = Object.values(grupos).flatMap((g) => g.numeros || []);
+  const v = verificarCarta({
+    secoes, numeros, catalogo: catalogoDoPainel(carta.painel), carta,
+    transcricao: carta.transcricao?.texto || '', anterior: carta.anterior?.texto || '', notas: carta.notas || '', pesquisa: textoDaPesquisa(carta),
+  });
+  // Voz BW: termo vetado e número fora do padrão bloqueiam como número sem origem.
+  const voz = verificarVoz(secoes);
+  v.itens.push(...voz);
+  for (const i of voz) v.resumo[i.status]++;
+  // O item "revisar" já confirmado por alguém não pesa mais.
+  const confirmados = carta.revisados || {};
+  for (const i of v.itens) i.chave = `${i.secao}|${i.trecho}|${i.ref || ''}`;
+  const pendentesRevisar = v.itens.filter((i) => i.status === 'revisar' && !confirmados[i.chave]).length;
+  const faltando = Object.keys(GRUPOS).filter((g) => grupoAtivo(g, carta) && !grupos[g]?.secoes?.length);
+  const somaOk = carta.alocacao?.pesos && PERFIS.every((p) => Math.abs(Object.values(carta.alocacao.pesos[p]).reduce((a, b) => a + b, 0) - 100) <= 0.02);
+  return { ...v, pendentesRevisar, gruposFaltando: faltando, podePublicar: Boolean(!faltando.length && !v.resumo.bloqueado && carta.grade?.confirmada && carta.teseConfirmada && carta.alocacao?.confirmada && somaOk) };
+}
+
+/** A carta publicada vira texto corrido: é o que a edição seguinte recebe como "carta anterior". */
+export function cartaEmMarkdown(carta, grupos) {
+  const linhas = [`# Carta Macro · ${nomeDoMes(carta.mes)}`, ''];
+  for (const s of secoesNaOrdem(grupos)) {
+    linhas.push(`## ${s.titulo}`, '', s.manchete ? `**${s.manchete}**` : '', '');
+    if (s.id === 'posicionamento') {
+      linhas.push('| Classe | Anterior | Score | Posição |', '| --- | --- | --- | --- |');
+      for (const c of carta.grade?.classes || []) linhas.push(`| ${c.classe} | ${c.anterior ?? 'n.d.'} | ${c.score} | ${faixaDoScore(c.score, c.classe)} |`);
+      linhas.push('');
+    }
+    if (s.id === 'alocacao' && carta.alocacao?.confirmada) {
+      linhas.push(`| Classe | ${PERFIS.join(' | ')} |`, `| --- |${PERFIS.map(() => ' --- |').join('')}`);
+      for (const c of CLASSES) linhas.push(`| ${c} | ${PERFIS.map((p) => `${carta.alocacao.pesos[p][c].toFixed(2).replace('.', ',')}%`).join(' | ')} |`);
+      for (const nome of Object.keys(carta.alocacao.agregados?.[PERFIS[0]] || {})) linhas.push(`| ${nome} | ${PERFIS.map((p) => `${carta.alocacao.agregados[p][nome].toFixed(2).replace('.', ',')}%`).join(' | ')} |`);
+      linhas.push('');
+    }
+    for (const b of s.blocos || []) linhas.push(b.titulo ? `**${b.titulo}** ${b.texto}` : b.texto, '');
+  }
+  return linhas.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
+}
+
+// ------------------------------------------------------------------ ações
+
+function resumoDaCarta(r) {
+  const c = r.payload;
+  return { mes: c.mes, status: c.status, comite: c.comite, referencia: c.painel?.referencia || null, atualizadoEm: r.atualizado_em, importada: Boolean(c.importada) };
+}
+
+async function criar({ mes, comite, anteriorMes }) {
+  if (!RE_MES.test(mes || '')) throw erro(400, 'Informe o mês da edição (AAAA-MM).');
+  if (await lerRegistro(idDaCarta(mes))) throw erro(409, `Já existe carta de ${nomeDoMes(mes)}.`);
+  const painel = await lerPainel();
+  if (!painel) throw erro(409, 'O painel macro ainda não foi publicado.');
+  let anterior = null;
+  let classes = CLASSES.map((c) => ({ classe: c, anterior: null, score: null, justificativa: '', citacoes: [] }));
+  let projecoes = [];
+  if (anteriorMes) {
+    const a = (await lerRegistro(idDaCarta(anteriorMes)))?.payload;
+    if (!a) throw erro(404, `Não existe carta de ${nomeDoMes(anteriorMes)} para servir de anterior.`);
+    if (a.status !== 'publicada') throw erro(409, `A carta de ${nomeDoMes(anteriorMes)} ainda não foi publicada.`);
+    const antes = Object.fromEntries((a.grade?.classes || []).map((c) => [c.classe, c.anterior]));
+    anterior = {
+      mes: a.mes, texto: a.texto || '', dataDados: a.painel?.referencia || null,
+      scoresAntesDela: CLASSES.filter((c) => fin(antes[c])).map((c) => `${c} ${antes[c]}`).join('; ') || null,
+      // Base das variações do mês: os pesos como saíram impressos na edição anterior.
+      pesos: (a.importada && a.alocacao?.lidaDoPdf) || a.alocacao?.pesos || null,
+    };
+    const sc = Object.fromEntries((a.grade?.classes || []).map((c) => [c.classe, c.score]));
+    classes = CLASSES.map((c) => ({ classe: c, anterior: fin(sc[c]) ? sc[c] : null, score: fin(sc[c]) ? sc[c] : null, justificativa: '', citacoes: [] }));
+    projecoes = (a.projecoes || []).map((p) => ({ ...p, citacao: '' }));
+  }
+  const carta = {
+    mes, status: 'rascunho', comite: comite || null, painel, anterior,
+    grade: { classes, confirmada: false, proposta: null },
+    alocacao: { pesos: null, anteriores: null, confirmada: false },
+    projecoes, transcricao: null, notas: '', revisados: {}, criadaEm: new Date().toISOString(),
+  };
+  const r = await gravarRegistro(idDaCarta(mes), carta, null);
+  return { status: 201, body: { mes, versao: r.atualizado_em } };
+}
+
+async function importar({ mes, nome, pdfBase64 }) {
+  if (!RE_MES.test(mes || '')) throw erro(400, 'Informe o mês da edição importada (AAAA-MM).');
+  if (!pdfBase64) throw erro(400, 'Envie o PDF da carta publicada.');
+  if (await lerRegistro(idDaCarta(mes))) throw erro(409, `Já existe carta de ${nomeDoMes(mes)}.`);
+  const r = await chamarClaude({
+    sistema: REGRAS, tarefa: `${promptImportacao()}\n\nArquivo: ${nome || 'carta.pdf'}.`, esquema: ESQUEMA_IMPORTACAO, esforco: 'low', maxTokens: 64000,
+    documentos: [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } }],
+  });
+  const j = r.json;
+  const lidos = Object.fromEntries(PERFIS.map((p) => [p, {}]));
+  for (const a of j.alocacao || []) lidos[a.perfil][a.classe] = a.peso;
+  const classes = CLASSES.map((c) => ({ classe: c, anterior: null, score: j.scores.find((s) => s.classe === c)?.score ?? null }));
+  const aloc = alocacaoDosScores(classes);
+  // O PDF é conferido contra o motor: peso impresso que o motor não reproduz é aviso, não verdade.
+  const divergencias = aloc ? PERFIS.flatMap((p) => CLASSES.filter((c) => fin(lidos[p][c]) && Math.abs(lidos[p][c] - aloc.pesos[p][c]) > 0.011).map((c) => `${p} · ${c}: PDF ${lidos[p][c]}, motor ${aloc.pesos[p][c]}`)) : [];
+  const carta = {
+    mes, status: 'publicada', importada: true, edicao: j.edicao, texto: j.texto, comite: null, painel: null, anterior: null,
+    grade: { classes, confirmada: true },
+    alocacao: aloc ? { ...aloc, anteriores: null, variacoes: null, confirmada: true, lidaDoPdf: lidos, divergencias } : { pesos: null, confirmada: false, lidaDoPdf: lidos }, projecoes: j.projecoes || [],
+    importadaDe: nome || null, criadaEm: new Date().toISOString(), modelo: r.modelo,
+    custos: [{ etapa: 'importação', modelo: r.modelo || MODELO, usd: Math.round((r.custo || 0) * 10000) / 10000, em: new Date().toISOString() }],
+  };
+  const g = await gravarRegistro(idDaCarta(mes), carta, null);
+  return { status: 201, body: { mes, versao: g.atualizado_em, aviso: divergencias.length ? `Importada, mas o motor não reproduz ${divergencias.length} peso(s) do PDF: confira os scores extraídos.` : 'Importada. Os pesos do PDF batem com o motor. Confira os scores extraídos.' } };
+}
+
+async function salvarCarta(mes, versao, mudar) {
+  const reg = await lerRegistro(idDaCarta(mes));
+  if (!reg) throw erro(404, `Não existe carta de ${nomeDoMes(mes)}.`);
+  if (versao && reg.atualizado_em !== versao) throw erro(409, 'Esta carta foi alterada em outra sessão. Atualize a página.');
+  const carta = reg.payload;
+  if (carta.status === 'publicada' && !carta.importada) throw erro(409, 'Carta publicada não se altera.');
+  mudar(carta);
+  return gravarRegistro(idDaCarta(mes), carta, reg.atualizado_em);
+}
+
+async function levantar({ mes }) {
+  const { carta, versao } = await lerCartaCompleta(mes);
+  if (carta.status === 'publicada') throw erro(409, 'Carta publicada não se altera.');
+  const ate = carta.painel?.referencia || new Date().toISOString().slice(0, 10);
+  // A janela começa no fechamento da carta anterior; sem ela, 35 dias antes dos dados.
+  const desde = carta.anterior?.dataDados || new Date(Date.parse(`${ate}T12:00:00Z`) - 35 * 864e5).toISOString().slice(0, 10);
+  await exigirOrcamento(mes, carta, PREVISAO_USD.pesquisa);
+  const familias = [...new Set(catalogoDoPainel(carta.painel).map((f) => f.rotulo.replace(/\s*\(.*$/, '').replace(/, (máxima|mínima).*$/, '')))].slice(0, 80);
+  const r = await pesquisarNaWeb({
+    sistema: SISTEMA_LEVANTAMENTO,
+    tarefa: promptLevantamento({ mes: nomeDoMes(mes), desde: desde.split('-').reverse().join('/'), ate: ate.split('-').reverse().join('/'), transcricao: carta.transcricao?.texto, notas: carta.notas, cobertos: familias.map((f) => `- ${f}`).join('\n') }),
+    maxBuscas: Number(process.env.PRISMA_BW_BUSCAS || 6), esforco: 'low',
+  });
+  const fatos = fatosDaPesquisa(r.blocos);
+  if (!fatos.length) throw erro(502, 'A pesquisa não trouxe nenhum fato com fonte citada. Nada foi gravado.');
+  // Os fatos entram aceitos: a conferência que vale é a do número contra o trecho da fonte, e
+  // quem quiser tira um fato depois, na revisão.
+  for (const f of fatos) f.confirmado = true;
+  const salvo = await salvarCarta(mes, versao, (c) => { c.levantamento = { em: new Date().toISOString(), modelo: r.modelo, uso: r.uso, desde, ate, fatos }; registrarCusto(c, 'pesquisa', r); });
+  return { status: 200, body: { versao: salvo.atualizado_em, fatos: fatos.length, buscas: r.uso.buscas } };
+}
+
+async function propor({ mes }) {
+  const { carta, versao } = await lerCartaCompleta(mes);
+  const politicaSaa = (await regrasVigentes()).politicaSaa;
+  if (!carta.transcricao?.texto) throw erro(409, 'Envie a transcrição do comitê antes.');
+  await exigirOrcamento(mes, carta, PREVISAO_USD.proposta);
+  const r = await chamarClaude({ sistema: REGRAS, insumos: montarInsumos(carta), tarefa: `${decisoesParaTarefa(carta, { proposta: true })}\n${cardapioEmTexto(cardapioDeSeries(carta.painel))}\n\n${promptProposta()}${await instrucaoDaCarta()}`, esquema: ESQUEMA_PROPOSTA, esforco: ESFORCO, maxTokens: 16000, modelo: MODELO_REDACAO });
+  const j = r.json;
+  // A proposta é APLICADA (pedido do dono, 04/11/2026: a equipe confere o produto final, não cada
+  // etapa). Fica marcada como decisão do modelo; a tela mostra isso e qualquer ajuste refaz a carta.
+  const salvo = await salvarCarta(mes, versao, (c) => {
+    c.grade.proposta = { ...j, modelo: r.modelo, em: new Date().toISOString() };
+    for (const s of j.scores) {
+      const linha = c.grade.classes.find((x) => x.classe === s.classe);
+      const maximo = BANDA_ASSIMETRICA.has(s.classe) ? 10 : 100;
+      if (linha) Object.assign(linha, { score: Math.max(0, Math.min(maximo, Math.round(s.score))), justificativa: s.justificativa, citacoes: s.citacoes });
+    }
+    if (j.projecoes?.length) c.projecoes = j.projecoes;
+    c.pauta = sanearPauta(j.pauta, c.painel);
+    c.tese = j.teses?.[0]?.tese || c.tese || '';
+    c.grade.confirmada = c.grade.classes.every((l) => Number.isInteger(l.score)) && Boolean(c.tese);
+    c.teseConfirmada = Boolean(c.tese);
+    c.decisoesPeloModelo = true;
+    const aloc = alocacaoDosScores(c.grade.classes, politicaSaa, c.anterior?.pesos);
+    c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false };
+    registrarCusto(c, 'proposta', r);
+  });
+  return { status: 200, body: { versao: salvo.atualizado_em, proposta: j } };
+}
+
+async function decidir({ mes, versao, classes, projecoes, tese, confirmarGrade }) {
+  // Bandas SAA das regras vigentes (tela #/bw-regras); gravadas junto da alocação.
+  const politicaSaa = (await regrasVigentes()).politicaSaa;
+  const salvo = await salvarCarta(mes, versao, (c) => {
+    if (Array.isArray(classes)) {
+      for (const x of classes) {
+        const linha = c.grade.classes.find((l) => l.classe === x.classe);
+        if (!linha) continue;
+        const s = Number(x.score);
+        const maximo = BANDA_ASSIMETRICA.has(linha.classe) ? 10 : 100;
+        if (!Number.isInteger(s) || s < 0 || s > maximo) throw erro(400, `${linha.classe}: score ${x.score} fora da banda [0-${maximo}].`);
+        // A justificativa veio da proposta para OUTRO número: com o score mudado pela equipe, ela mente.
+        if (s !== linha.score && typeof x.justificativa !== 'string') { linha.justificativa = ''; linha.citacoes = []; }
+        linha.score = s;
+        if ('anterior' in x) linha.anterior = x.anterior === null || x.anterior === '' ? null : Number(x.anterior);
+        if (typeof x.justificativa === 'string') linha.justificativa = x.justificativa;
+      }
+      c.grade.confirmada = Boolean(confirmarGrade) && Boolean((typeof tese === 'string' ? tese : c.tese || '').trim()) && c.grade.classes.every((l) => Number.isInteger(l.score));
+    }
+    c.decisoesPeloModelo = false;
+    if (typeof tese === 'string') c.tese = tese.trim();
+    // Tese só vale com clique explícito (especificação, etapa 2): sem tese escolhida, nada se confirma.
+    c.teseConfirmada = Boolean(confirmarGrade) && Boolean(c.tese);
+    if (Array.isArray(projecoes)) {
+      c.projecoes = projecoes.filter((p) => p.indicador && p.ano && fin(Number(p.valor))).map((p) => ({ indicador: p.indicador, ano: String(p.ano), valor: Number(p.valor), citacao: p.citacao || '' }));
+    }
+    // A alocação acompanha os scores, sempre: recalculada a cada gravação e confirmada junto com eles.
+    const aloc = alocacaoDosScores(c.grade.classes, politicaSaa, c.anterior?.pesos);
+    c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false };
+  });
+  return { status: 200, body: { versao: salvo.atualizado_em } };
+}
+
+async function redigir({ mes, grupo }) {
+  if (!GRUPOS[grupo]) throw erro(400, 'Grupo de seções desconhecido.');
+  const { carta } = await lerCartaCompleta(mes);
+  if (carta.status === 'publicada') throw erro(409, 'Carta publicada não se altera.');
+  if (!carta.transcricao?.texto) throw erro(409, 'Envie a transcrição do comitê antes.');
+  if (!carta.grade?.confirmada) throw erro(409, 'Confirme os scores do comitê antes de redigir.');
+  // Sem seção especial na pauta, não há o que redigir nem o que cobrar.
+  const pedido = promptSecoes(grupo, carta.pauta);
+  if (!pedido) return { status: 200, body: { grupo, vazio: true } };
+  await exigirOrcamento(mes, carta, PREVISAO_USD.redacao);
+  const r = await chamarClaude({ sistema: REGRAS, insumos: montarInsumos(carta), tarefa: `${decisoesParaTarefa(carta)}\n${pedido}${await instrucaoDaCarta()}`, esquema: ESQUEMA_SECOES, esforco: ESFORCO, maxTokens: 32000, modelo: MODELO_REDACAO });
+  const atual = await lerRegistro(idDoGrupo(mes, grupo));
+  const salvo = await gravarRegistro(idDoGrupo(mes, grupo), {
+    ...r.json, grupo, geradoEm: new Date().toISOString(), modelo: r.modelo, uso: r.uso, custo: Math.round((r.custo || 0) * 10000) / 10000, editado: false,
+  }, atual?.atualizado_em ?? null);
+  return { status: 200, body: { grupo, versao: salvo.atualizado_em } };
+}
+
+/**
+ * Quem corrige "6,72%" para "6,76%" na tela está corrigindo o VALOR, não a
+ * origem. O número novo herda a declaração do que estava na mesma posição do
+ * mesmo trecho, e passa pela mesma conferência: se a origem não sustentar o
+ * valor novo, continua bloqueado. Exportado para o teste.
+ */
+export function herdarDeclaracoes(antigas, novas, numeros) {
+  const porChave = new Map();
+  for (const d of numeros || []) {
+    const n = extrairNumeros(d.trecho)[0];
+    if (n && !porChave.has(n.chave)) porChave.set(n.chave, d);
+  }
+  const herdadas = [];
+  const textos = (s) => [s.manchete, ...(s.blocos || []).flatMap((b) => [b.titulo, b.texto])];
+  for (const nova of novas || []) {
+    const velha = (antigas || []).find((s) => s.id === nova.id);
+    if (!velha) continue;
+    const [tv, tn] = [textos(velha), textos(nova)];
+    tn.forEach((texto, i) => {
+      const a = extrairNumeros(tv[i]);
+      const b = extrairNumeros(texto);
+      if (a.length !== b.length) return;
+      b.forEach((n, k) => {
+        if (n.chave === a[k].chave || porChave.has(n.chave)) return;
+        const d = porChave.get(a[k].chave);
+        if (d) { herdadas.push({ ...d, trecho: n.bruto, herdadaDe: a[k].bruto }); porChave.set(n.chave, d); }
+      });
+    });
+  }
+  return [...herdadas, ...(numeros || [])];
+}
+
+/**
+ * Último recurso, sem modelo: tira a frase que contém o trecho barrado. Garante que nada sem
+ * fonte fica na carta, mesmo se a correção pelo modelo não resolver. Exportado para o teste.
+ */
+export function removerFrases(secoes, itens) {
+  const frases = (t) => String(t || '').split(/(?<=[.!?])\s+/);
+  return secoes.map((s) => {
+    const meus = itens.filter((i) => i.secao === s.id);
+    if (!meus.length) return s;
+    const limpar = (texto, onde) => {
+      const alvos = meus.filter((i) => i.onde === onde).map((i) => i.trecho);
+      if (!alvos.length || !texto) return texto;
+      return frases(texto).filter((f) => !alvos.some((a) => f.includes(a))).join(' ').trim();
+    };
+    const blocos = (s.blocos || []).map((b, i) => ({ ...b, titulo: limpar(b.titulo, `bloco ${i + 1} titulo`), texto: limpar(b.texto, `bloco ${i + 1}`) }))
+      .filter((b) => (b.texto || '').trim().length > 0);
+    return { ...s, manchete: limpar(s.manchete, 'manchete'), blocos };
+  });
+}
+
+/**
+ * Corrige sozinho o que a conferência barrou: o modelo (Sonnet, esforço baixo, só as partes com
+ * problema) reescreve os trechos; o que ainda ficar vermelho tem a frase removida. A equipe não
+ * confere item por item (dono, 04/11/2026). Amarelo não é tocado.
+ */
+async function corrigir({ mes }) {
+  const { carta, grupos } = await lerCartaCompleta(mes);
+  if (carta.status === 'publicada') throw erro(409, 'Carta publicada não se altera.');
+  const v0 = verificar(carta, grupos);
+  const vermelhos = v0.itens.filter((i) => i.status === 'bloqueado');
+  if (!vermelhos.length) return { status: 200, body: { corrigidos: 0, removidos: 0 } };
+  const grupoDe = (secao) => Object.keys(grupos).find((g) => grupos[g].secoes?.some((s) => s.id === secao));
+  let corrigidos = 0;
+  let removidos = 0;
+  for (const g of [...new Set(vermelhos.map((i) => grupoDe(i.secao)).filter(Boolean))]) {
+    const atual = await lerRegistro(idDoGrupo(mes, g));
+    const antigas = atual.payload.secoes;
+    const problemas = vermelhos.filter((i) => grupoDe(i.secao) === g);
+    let novas = antigas;
+    let custo = 0;
+    try {
+      await exigirOrcamento(mes, carta, PREVISAO_USD.correcao);
+      const r = await chamarClaude({ sistema: REGRAS, tarefa: `${promptCorrecao(problemas)}\n\nSEÇÕES:\n${JSON.stringify(antigas)}`, esquema: ESQUEMA_SECOES, esforco: 'low', maxTokens: 16000, modelo: MODELO });
+      // Só aceita a resposta se vier com as mesmas seções: correção não reescreve a parte.
+      if (r.json?.secoes?.length === antigas.length && r.json.secoes.every((s, i) => s.id === antigas[i].id)) novas = r.json.secoes;
+      custo = r.custo || 0;
+    } catch { /* sem modelo ou sem orçamento: cai no último recurso */ }
+    let numeros = herdarDeclaracoes(antigas, novas, atual.payload.numeros);
+    const conferir = () => verificar(carta, { ...grupos, [g]: { ...atual.payload, secoes: novas, numeros } }).itens.filter((i) => i.status === 'bloqueado' && grupoDe(i.secao) === g);
+    const resto = conferir();
+    corrigidos += problemas.filter((p) => !resto.some((x) => x.secao === p.secao && x.trecho === p.trecho)).length;
+    if (resto.length) { novas = removerFrases(novas, resto); removidos += resto.length; numeros = herdarDeclaracoes(antigas, novas, atual.payload.numeros); }
+    await gravarRegistro(idDoGrupo(mes, g), {
+      ...atual.payload, secoes: novas, numeros, custo: Math.round(((atual.payload.custo || 0) + custo) * 10000) / 10000,
+      corrigidoEm: new Date().toISOString(), correcao: { problemas: problemas.length, pelaRemocao: resto.length },
+    }, atual.atualizado_em);
+  }
+  return { status: 200, body: { corrigidos, removidos } };
+}
+
+async function editarGrupo({ mes, grupo, versao, secoes, numeros }) {
+  if (!GRUPOS[grupo]) throw erro(400, 'Grupo de seções desconhecido.');
+  const principal = (await lerRegistro(idDaCarta(mes)))?.payload;
+  if (principal?.status === 'publicada') throw erro(409, 'Carta publicada não se altera.');
+  const atual = await lerRegistro(idDoGrupo(mes, grupo));
+  if (!atual) throw erro(404, 'Este grupo ainda não foi redigido.');
+  if (atual.atualizado_em !== versao) throw erro(409, 'Este trecho foi alterado em outra sessão. Atualize a página.');
+  const novasSecoes = Array.isArray(secoes) ? secoes : atual.payload.secoes;
+  const declaradas = Array.isArray(numeros) ? numeros : atual.payload.numeros;
+  const salvo = await gravarRegistro(idDoGrupo(mes, grupo), {
+    ...atual.payload, secoes: novasSecoes, numeros: herdarDeclaracoes(atual.payload.secoes, novasSecoes, declaradas), editado: true, editadoEm: new Date().toISOString(),
+  }, versao);
+  return { status: 200, body: { versao: salvo.atualizado_em } };
+}
+
+export async function publicar({ mes, versao, usuario }) {
+  const { carta, versao: v, grupos } = await lerCartaCompleta(mes);
+  if (versao && v !== versao) throw erro(409, 'Esta carta foi alterada em outra sessão. Atualize a página.');
+  const ver = verificar(carta, grupos);
+  if (!ver.podePublicar) {
+    const motivos = [
+      ver.gruposFaltando.length && `faltam seções: ${ver.gruposFaltando.map((g) => GRUPOS[g].rotulo).join(', ')}`,
+      ver.resumo.bloqueado && `${ver.resumo.bloqueado} número(s) bloqueado(s)`,
+      !carta.grade?.confirmada && 'scores não confirmados',
+      !carta.teseConfirmada && 'tese não escolhida',
+      !carta.alocacao?.confirmada && 'alocação não calculada',
+    ].filter(Boolean);
+    throw erro(409, `Ainda não dá para publicar: ${motivos.join('; ')}.`);
+  }
+  const salvo = await salvarCarta(mes, v, (c) => {
+    c.status = 'publicada';
+    c.texto = cartaEmMarkdown(c, grupos);
+    c.publicadaEm = new Date().toISOString();
+    c.publicadaPor = usuario?.email || null;
+    // Versão Máquina na MESMA gravação da versão Cliente (Padrão das duas versões, §1).
+    c.contextPack = contextPackDaCarta(c, grupos);
+  });
+  return { status: 200, body: { versao: salvo.atualizado_em } };
+}
+
+export async function executarBwCarta({ method = 'GET', query = {}, body = {}, token = null } = {}) {
+  // As propostas comerciais usam a mesma Function e a mesma área (`bw`), em módulo próprio.
+  if (/^propostas?(-|$)/.test(String(query.acao || body.acao || ''))) {
+    const { executarBwProposta } = await import('./_bwp.js');
+    return executarBwProposta({ method, query, body, token });
+  }
+  const barrado = await barrarArea({ token, area: 'bw', usuarioDoToken, autenticacaoConfigurada });
+  if (barrado) return barrado;
+  const usuario = autenticacaoConfigurada() ? await usuarioDoToken(token) : null;
+  const acao = query.acao || body.acao || '';
+  const mes = String(query.mes || body.mes || '');
+  try {
+    if (/^regras(-|$)/.test(acao)) {
+      const { executarRegras } = await import('./_bw-regras-rotas.js');
+      const r = await executarRegras({ method, acao, body, query, usuario });
+      if (r) return r;
+    }
+    if (method === 'GET' && acao === 'lista') {
+      const regs = (await lerRegistros('bw:carta:')).filter((r) => /^bw:carta:\d{4}-\d{2}$/.test(r.id));
+      return { status: 200, body: { cartas: regs.map(resumoDaCarta).sort((a, b) => b.mes.localeCompare(a.mes)), temChave: temChave(), modelo: MODELO, grupos: Object.fromEntries(Object.entries(GRUPOS).map(([k, g]) => [k, g.rotulo])), classes: CLASSES, perfis: PERFIS } };
+    }
+    if (method === 'GET' && acao === 'carta') {
+      if (!RE_MES.test(mes)) throw erro(400, 'Mês inválido.');
+      const { carta, versao, grupos } = await lerCartaCompleta(mes);
+      const verificacao = carta.status === 'publicada' && carta.importada ? null : verificar(carta, grupos);
+      const { texto: _t, ...transcricao } = carta.transcricao || {};
+      return {
+        status: 200,
+        body: {
+          carta: { ...carta, transcricao: carta.transcricao ? { ...transcricao, caracteres: carta.transcricao.texto.length } : null, anterior: carta.anterior ? { mes: carta.anterior.mes, caracteres: carta.anterior.texto.length } : null },
+          catalogo: catalogoDoPainel(carta.painel).length, versao, grupos, verificacao, temChave: temChave(),
+          alertasScores: checarScores(carta.grade?.classes, carta.painel), distribuicao: distribuicaoDeScores(carta.grade?.classes),
+          tetoUsd: tetoUsd(), previsaoUsd: PREVISAO_USD,
+          custoTotal: Math.round(((carta.custos || []).reduce((a, x) => a + (x.usd || 0), 0) + Object.values(grupos).reduce((a, g) => a + (g.custo || 0), 0)) * 100) / 100,
+        },
+      };
+    }
+    if (method === 'POST' && acao === 'criar') return await criar(body);
+    if (method === 'POST' && acao === 'importar') return await importar(body);
+    if (method === 'PUT' && acao === 'transcricao') {
+      let texto = typeof body.texto === 'string' ? body.texto : '';
+      if (!texto && body.base64) {
+        const buf = Buffer.from(body.base64, 'base64');
+        texto = /\.docx$/i.test(body.nome || '') ? textoDoDocx(buf) : buf.toString('utf8');
+      }
+      if (texto.trim().length < 500) throw erro(400, 'A transcrição veio vazia ou curta demais.');
+      const s = await salvarCarta(mes, body.versao, (c) => { c.transcricao = { nome: body.nome || 'transcrição colada', texto, enviadaEm: new Date().toISOString() }; });
+      return { status: 200, body: { versao: s.atualizado_em, caracteres: texto.length } };
+    }
+    if (method === 'PUT' && acao === 'notas') {
+      const s = await salvarCarta(mes, body.versao, (c) => { c.notas = String(body.notas || ''); c.comite = /^\d{4}-\d{2}-\d{2}$/.test(body.comite || '') ? body.comite : c.comite; });
+      return { status: 200, body: { versao: s.atualizado_em } };
+    }
+    if (method === 'PUT' && acao === 'painel') {
+      const painel = await lerPainel();
+      if (!painel) throw erro(409, 'O painel macro ainda não foi publicado.');
+      const s = await salvarCarta(mes, body.versao, (c) => { c.painel = painel; });
+      return { status: 200, body: { versao: s.atualizado_em, referencia: painel.referencia } };
+    }
+    if (method === 'POST' && acao === 'levantar') return await levantar({ mes });
+    if (method === 'PUT' && acao === 'pesquisa') {
+      const ok = new Set((body.confirmados || []).map(Number));
+      const s = await salvarCarta(mes, body.versao, (c) => {
+        if (!c.levantamento) throw erro(409, 'Ainda não há pesquisa nesta carta.');
+        for (const f of c.levantamento.fatos) f.confirmado = ok.has(f.id);
+        c.levantamento.confirmadoEm = new Date().toISOString();
+      });
+      return { status: 200, body: { versao: s.atualizado_em, confirmados: ok.size } };
+    }
+    if (method === 'POST' && acao === 'propor') return await propor({ mes });
+    if (method === 'PUT' && acao === 'decisoes') return await decidir({ ...body, mes });
+    if (method === 'POST' && acao === 'assistente') {
+      if (!temChave()) throw erro(503, 'Assistente indisponível: falta a chave da Anthropic no servidor.');
+      const aberta = RE_MES.test(mes || '') ? await lerCartaCompleta(mes).catch(() => null) : null;
+      if (aberta) await exigirOrcamento(mes, aberta.carta, PREVISAO_ASSISTENTE_USD);
+      const x = await perguntar({ pergunta: body.pergunta, historico: body.historico, contexto: aberta ? contextoDaCarta(aberta.carta, aberta.grupos) : null, validar: (a) => (aberta ? validarAcaoCarta(a, aberta.carta, aberta.grupos) : { ...a, recusa: 'nenhuma carta aberta' }) });
+      // Carta publicada não se altera: a pergunta vale, mas nenhuma mudança é oferecida nem o custo gravado nela.
+      if (aberta?.carta.status === 'publicada' && !aberta.carta.importada) x.acoes = x.acoes.map((a) => ({ ...a, recusa: a.recusa || 'carta publicada não se altera' }));
+      else if (aberta) await salvarCarta(mes, null, (c) => registrarCusto(c, 'assistente', x));
+      return { status: 200, body: { resposta: x.resposta, acoes: x.acoes, custo: x.custo } };
+    }
+    if (method === 'POST' && acao === 'assistente-aplicar') {
+      const { carta, grupos } = await lerCartaCompleta(mes);
+      if (carta.status === 'publicada') throw erro(409, 'Carta publicada não se altera.');
+      const acoes = (body.acoes || []).map((a) => validarAcaoCarta(a, carta, grupos));
+      const recusadas = acoes.filter((a) => a.recusa);
+      if (recusadas.length) throw erro(400, `Alteração recusada: ${recusadas.map((a) => a.recusa).join('; ')}.`);
+      for (const a of acoes.filter((x) => x.tipo === 'trecho')) {
+        const atual = await lerRegistro(idDoGrupo(mes, a.grupo));
+        await editarGrupo({ mes, grupo: a.grupo, versao: atual.atualizado_em, secoes: trocarTrecho(atual.payload.secoes, a) });
+      }
+      const scores = acoes.filter((x) => x.tipo === 'score');
+      if (scores.length) {
+        const reg = await lerRegistro(idDaCarta(mes));
+        await decidir({ mes, versao: reg.atualizado_em, classes: scores.map((x) => ({ classe: x.classe, score: x.score })), confirmarGrade: Boolean(reg.payload.grade?.confirmada) });
+      }
+      return { status: 200, body: { aplicadas: acoes.length, refazerRedacao: scores.length > 0 } };
+    }
+    if (method === 'PUT' && acao === 'pauta') {
+      const salvo = await salvarCarta(mes, body.versao, (c) => { c.pauta = sanearPauta(body.pauta, c.painel); c.pautaEditada = true; });
+      return { status: 200, body: { versao: salvo.atualizado_em } };
+    }
+    if (method === 'POST' && acao === 'redigir') return await redigir({ mes, grupo: body.grupo });
+    if (method === 'PUT' && acao === 'grupo') return await editarGrupo({ ...body, mes });
+    if (method === 'POST' && acao === 'corrigir') return await corrigir({ mes });
+    if (method === 'PUT' && acao === 'revisados') {
+      const s = await salvarCarta(mes, body.versao, (c) => { c.revisados = { ...(c.revisados || {}), ...(body.revisados || {}) }; });
+      return { status: 200, body: { versao: s.atualizado_em } };
+    }
+    if (method === 'POST' && acao === 'publicar') return await publicar({ mes, versao: body.versao, usuario });
+    if (method === 'GET' && acao === 'contexto') {
+      const { carta, grupos } = await lerCartaCompleta(mes);
+      const md = carta.status === 'publicada' && carta.contextPack ? carta.contextPack : contextPackDaCarta(carta, grupos);
+      return { status: 200, body: { markdown: md, falhas: conferirContextPack(md) } };
+    }
+    if (method === 'GET' && acao === 'markdown') {
+      const { carta, grupos } = await lerCartaCompleta(mes);
+      return { status: 200, body: { markdown: carta.texto || cartaEmMarkdown(carta, grupos) } };
+    }
+    return { status: 400, body: { erro: 'Ação desconhecida.' } };
+  } catch (e) {
+    return { status: e.status || 500, body: { erro: e.message } };
+  }
+}

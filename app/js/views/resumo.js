@@ -7,6 +7,7 @@ import { FORA_DA_B3 } from '../api.js';
 import { esc, icone, estadoVazio, $ } from '../ui.js';
 import { recortar, faixaPeriodo, periodoAtual, ir } from '../main.js';
 import { temAba } from '../store.js';
+import { cabecalho } from '../auth.js';
 import { pegarNomesDosPapeis, nomesJaCarregados, pegarAtivo, nomeSetor } from '../ativo/comum.js';
 import { abrirFormularioTransacao } from './transacoes.js';
 
@@ -48,11 +49,12 @@ function gravarAlocacao(v) {
   try { localStorage.setItem(CHAVE_ALOCACAO, v); } catch { /* vale até recarregar */ }
 }
 
-// Visual novo: a alocação é "Blocos | Rosca", os dois por setor. Chave própria:
+// Visual novo: a alocação é "Donut | Blocos", os dois por setor, e o donut é o padrão
+// (pedido do dono, 02/10/2026; na tela o nome é Donut, no código segue `rosca`). Chave própria:
 // o Clássico guarda rosca/mapa e o padrão dele (rosca) não muda.
 const CHAVE_ALOCACAO_NOVO = 'prisma.resumo.alocacao.novo';
 function lerAlocacaoNovo() {
-  try { return localStorage.getItem(CHAVE_ALOCACAO_NOVO) === 'rosca' ? 'rosca' : 'blocos'; } catch { return 'blocos'; }
+  try { return localStorage.getItem(CHAVE_ALOCACAO_NOVO) === 'blocos' ? 'blocos' : 'rosca'; } catch { return 'rosca'; }
 }
 function gravarAlocacaoNovo(v) {
   try { localStorage.setItem(CHAVE_ALOCACAO_NOVO, v); } catch { /* vale até recarregar */ }
@@ -61,22 +63,31 @@ function gravarAlocacaoNovo(v) {
 /*
  * Setor de cada papel, para a alocação do visual novo.
  *
- * Vem da lista do hub de ações (o `s` de cada linha da busca, a classificação
- * da B3), a mesma de onde saem os nomes. Sem acesso à área de ações, ou papel
- * fora dela, o BDR vira "Exterior" e o resto "Outros": a tela nunca espera o
- * setor para existir, e a alocação só fica menos colorida.
+ * Vem de `/api/ativo?setoresDe=`, que devolve a classificação da B3 só dos
+ * papéis pedidos e NÃO exige a área de ações: login que só vê uma carteira
+ * também tem a alocação colorida (antes lia o hub, que exige a área, e nesses
+ * logins tudo virava "Exterior" e "Outros"). Falhou, o BDR vira "Exterior" e o
+ * resto "Outros": a tela nunca espera o setor para existir.
  */
-let setoresDoHub = null;
-async function carregarSetores() {
-  if (setoresDoHub) return setoresDoHub;
-  if (!temAba('ativo')) return new Map();
-  try {
-    const hub = await pegarAtivo();
-    setoresDoHub = new Map((hub?.busca || []).filter((i) => i.t && i.s).map((i) => [i.t, nomeSetor(i.s)]));
-  } catch {
-    return new Map();
+const setoresPedidos = new Map();
+function carregarSetores(tickers) {
+  const lista = [...new Set(tickers)].filter((t) => t && t !== 'CAIXA' && !FORA_DA_B3.has(t)).sort();
+  if (!lista.length) return Promise.resolve(new Map());
+  const chave = lista.join(',');
+  if (!setoresPedidos.has(chave)) {
+    setoresPedidos.set(chave, (async () => {
+      try {
+        const r = await fetch(`/api/ativo?setoresDe=${encodeURIComponent(chave)}`, { headers: await cabecalho() });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const { setores = {} } = await r.json();
+        return new Map(Object.entries(setores).map(([t, nome]) => [t, nomeSetor(nome)]));
+      } catch {
+        setoresPedidos.delete(chave);
+        return new Map();
+      }
+    })());
   }
-  return setoresDoHub;
+  return setoresPedidos.get(chave);
 }
 
 function setorDoPapel(ticker, setores) {
@@ -90,39 +101,83 @@ function setorDoPapel(ticker, setores) {
 /*
  * Cor por setor, tom pelo peso.
  *
- * Os cinco maiores setores levam as cores de setor (--setor-1 a 5); o resto
+ * Os oito maiores setores levam as cores de setor (--setor-1 a 8); o resto
  * fica grafite (--setor-outros). Cada ativo é a cor do setor misturada à
  * superfície do cartão, e o mais pesado do setor é o tom mais cheio. A rosca
  * e os pontos da lista não levam texto por cima e podem ser um pouco mais
  * cheios (`realce`) que os blocos, onde o nome precisa de contraste.
  */
-const VARS_SETOR = ['--setor-1', '--setor-2', '--setor-3', '--setor-4', '--setor-5'];
+const VARS_SETOR = ['--setor-1', '--setor-2', '--setor-3', '--setor-4', '--setor-5', '--setor-6', '--setor-7', '--setor-8'];
+/*
+ * Na rosca cada papel do setor ganha a sua variação da cor do setor, por POSIÇÃO.
+ *
+ * Pelo peso relativo (como nos blocos), dois papéis de peso parecido saíam com
+ * a mesma cor, e o intervalo inteiro cabia em 16 pontos de mistura: uma carteira
+ * com um setor dominante virava um anel de uma cor só. Só escurecer também ficou
+ * pouco. Agora o matiz gira um pouco para cada lado (no máximo 24 graus, para não
+ * invadir a cor do setor vizinho) e a luminosidade alterna entre mais escuro e
+ * mais claro: vizinhos de anel nunca ficam parecidos, e a família do setor ainda
+ * se reconhece. A fatia não leva texto por cima, então pode ser cor cheia.
+ *
+ * Navegador sem cor relativa (`oklch(from ...)`) cai na mistura com a superfície.
+ */
+const DEGRAUS_DA_FATIA = [[0, 0], [-0.11, 16], [0.09, -16], [-0.2, 24], [0.15, -24], [-0.27, 8], [0.2, -8], [-0.32, 0]];
+let corRelativa = null;
+const temCorRelativa = () => {
+  if (corRelativa === null) {
+    try { corRelativa = CSS.supports('color', 'oklch(from red l c h)'); } catch { corRelativa = false; }
+  }
+  return corRelativa;
+};
+const tintaDaFatia = (variavel, posicao, quantos) => {
+  if (!temCorRelativa()) {
+    const passo = quantos > 1 ? Math.min(0.17, 0.6 / (quantos - 1)) : 0;
+    return `color-mix(in oklab, var(${variavel}) ${Math.round((1 - passo * posicao) * 100)}%, var(--superficie))`;
+  }
+  const [dl, dh] = DEGRAUS_DA_FATIA[posicao % DEGRAUS_DA_FATIA.length];
+  if (!dl && !dh) return `var(${variavel})`;
+  return `oklch(from var(${variavel}) clamp(0.36, calc(l + ${dl}), 0.86) c calc(h + ${dh}))`;
+};
 const tintaDoSetor = (variavel, relativo, realce = false) =>
   `color-mix(in oklab, var(${variavel}) calc((var(--aloc-k) + var(--aloc-passo) * ${relativo.toFixed(3)}${realce ? ' + var(--aloc-realce)' : ''}) * 100%), var(--superficie))`;
 
 export function alocacaoPorSetor(posicoes, setores) {
-  const comValor = posicoes.filter((p) => p.valorMercado > 0);
+  /*
+   * Posição vendida (venda a descoberto) entra pelo tamanho da exposição, num grupo
+   * próprio "(vendido)". Filtrar só valor positivo fazia a carteira vendida
+   * aparecer como 100% caixa e "0 ativos", com seis shorts abertos.
+   */
+  const comValor = posicoes
+    // A marca NÃO pode se chamar `vendido`: a posição do engine já tem `vendido` com o total
+    // vendido em reais, e qualquer papel com venda parcial virava "(vendido)" na legenda.
+    .map((p) => (p.qtd < 0 && p.ticker !== 'CAIXA' ? { ...p, valorMercado: Math.abs(p.exposicao ?? p.valorMercado), aDescoberto: true } : p))
+    .filter((p) => p.valorMercado > 0);
   const total = comValor.reduce((t, p) => t + p.valorMercado, 0) || 1;
   const mapa = new Map();
   for (const p of comValor) {
-    const nome = setorDoPapel(p.ticker, setores);
+    const nome = `${setorDoPapel(p.ticker, setores)}${p.aDescoberto ? ' (vendido)' : ''}`;
     if (!mapa.has(nome)) mapa.set(nome, { nome, valor: 0, itens: [] });
     const s = mapa.get(nome);
     s.valor += p.valorMercado;
     s.itens.push(p);
   }
-  // "Outros" e "Caixa" nunca disputam cor de setor: vão para o fim, em grafite.
+  /*
+   * Todo setor leva cor, inclusive "Outros" e "Caixa" (que só vão para o fim).
+   * O grafite repetido era o que deixava a rosca sem graça; passando de oito
+   * setores a paleta dá a volta, e a segunda volta começa noutro degrau para
+   * não repetir a cor exata da primeira.
+   */
   const genericos = new Set(['Outros', 'Caixa']);
   const lista = [...mapa.values()].sort((a, b) => (genericos.has(a.nome) - genericos.has(b.nome)) || (b.valor - a.valor));
-  let cor = 0;
   const ordem = [];
-  for (const s of lista) {
+  for (const [indice, s] of lista.entries()) {
     s.peso = s.valor / total;
-    s.variavel = !genericos.has(s.nome) && cor < VARS_SETOR.length ? VARS_SETOR[cor++] : '--setor-outros';
+    s.variavel = VARS_SETOR[indice % VARS_SETOR.length];
+    const volta = Math.floor(indice / VARS_SETOR.length) * 3;
     s.itens.sort((a, b) => b.valorMercado - a.valorMercado);
     const maior = s.itens[0].valorMercado;
     const menor = s.itens[s.itens.length - 1].valorMercado;
-    for (const p of s.itens) {
+    for (const [posicao, p] of s.itens.entries()) {
       const relativo = maior > menor ? (p.valorMercado - menor) / (maior - menor) : 1;
       ordem.push({
         ticker: p.ticker,
@@ -131,7 +186,7 @@ export function alocacaoPorSetor(posicoes, setores) {
         peso: p.valorMercado / total,
         extra: p.naoRealizadoPct,
         cor: tintaDoSetor(s.variavel, relativo),
-        corForte: tintaDoSetor(s.variavel, relativo, true),
+        corForte: tintaDaFatia(s.variavel, posicao + volta, s.itens.length),
       });
     }
   }
@@ -309,9 +364,9 @@ export default {
 
       ${novo ? `<div class="cartao" id="rs-alocacao">
         <div class="cartao-cabeca">
-          <div><h3>Alocação</h3><div class="rotulo">por valor de mercado · cor pelo setor, tom pelo peso</div></div>
+          <div><h3>Alocação</h3><div class="rotulo">por valor de mercado · cor pelo setor</div></div>
           <div class="segmento rs-modo" role="group" aria-label="Forma da alocação">
-            ${[['blocos', 'Blocos'], ['rosca', 'Rosca']].map(([id, r]) => `<button type="button" data-rs-alocacao="${id}" class="${id === lerAlocacaoNovo() ? 'ativo' : ''}" aria-pressed="${id === lerAlocacaoNovo()}">${r}</button>`).join('')}
+            ${[['rosca', 'Donut'], ['blocos', 'Blocos']].map(([id, r]) => `<button type="button" data-rs-alocacao="${id}" class="${id === lerAlocacaoNovo() ? 'ativo' : ''}" aria-pressed="${id === lerAlocacaoNovo()}">${r}</button>`).join('')}
           </div></div>
         <div class="cartao-corpo rs-aloc-novo">
           <ul class="rs-setores" aria-label="Setores"></ul>
@@ -320,7 +375,7 @@ export default {
       </div>` : `<div class="cartao" id="rs-alocacao">
         <div class="cartao-cabeca"><h3>Alocação do patrimônio</h3>
           <div class="segmento rs-modo" role="group" aria-label="Exibição da alocação">
-            ${[['rosca', 'Rosca'], ['mapa', 'Mapa']].map(([id, r]) => `<button type="button" data-rs-alocacao="${id}" class="${id === lerAlocacao() ? 'ativo' : ''}" aria-pressed="${id === lerAlocacao()}">${r}</button>`).join('')}
+            ${[['rosca', 'Donut'], ['mapa', 'Mapa']].map(([id, r]) => `<button type="button" data-rs-alocacao="${id}" class="${id === lerAlocacao() ? 'ativo' : ''}" aria-pressed="${id === lerAlocacao()}">${r}</button>`).join('')}
           </div></div>
         <div class="cartao-corpo rs-mapa"><div id="g-alocacao"></div></div>
       </div>`}
@@ -534,7 +589,7 @@ function montarAlocacaoNovo(raiz, consolidado, aindaVivo) {
       const ativos = ordem.filter((p) => p.ticker !== 'CAIXA').length;
       alvo.innerHTML = `<div class="rs-aloc-rosca">
         <div class="rs-aloc-rosca-grafico"><div></div></div>
-        <ol class="rs-aloc-lista" aria-label="Ativos por setor">${ordem.map((p) => `
+        <ol class="rs-aloc-lista" aria-label="Ativos por peso">${[...ordem].sort((a, b) => b.valor - a.valor).map((p) => `
           <li class="rs-aloc-item" data-ticker="${esc(p.ticker)}" title="${esc(`${p.ticker} · ${p.setor}`)}">
             <span class="rs-aloc-ponto" style="background:${p.corForte}" aria-hidden="true"></span>
             <span class="rs-aloc-nome">${esc(p.ticker)}</span>
@@ -558,11 +613,13 @@ function montarAlocacaoNovo(raiz, consolidado, aindaVivo) {
     }
     limpar = treemap(alvo, {
       itens: ordem.map((p) => ({ nome: p.ticker, valor: p.valor, peso: p.peso, cor: p.cor, grupo: p.setor, extra: p.extra })),
+      // Ordem de peso na carteira inteira (pedido do dono): o setor fica na cor e na dica.
+      agrupar: false,
       altura: alvo.clientWidth && alvo.clientWidth < 520 ? 340 : 292,
     });
   };
 
-  carregarSetores().then((setores) => {
+  carregarSetores(consolidado.abertas.map((p) => p.ticker)).then((setores) => {
     if (desligado || !aindaVivo()) return;
     dados = alocacaoPorSetor(consolidado.abertas, setores);
     listaSetores.innerHTML = dados.legenda.map((s) => `
@@ -672,6 +729,9 @@ function nomeDaPosicao(p, nomes) {
  * como par, sem a barrinha no pé que repetia o número e o mapa de alocação;
  * os proventos por papel ficam na tabela.
  */
+/** Do maior para o menor peso na carteira, sem depender da ordem em que a lista chegou. */
+const porPeso = (posicoes) => [...posicoes].sort((a, b) => (b.peso ?? 0) - (a.peso ?? 0) || (b.valorMercado ?? 0) - (a.valorMercado ?? 0));
+
 function blocoPosicao(p, nomes) {
   const nome = nomeDaPosicao(p, nomes);
   return `<article class="rs-bloco" data-rs-bloco data-ticker="${esc(p.ticker)}" tabindex="0" role="link" aria-label="${esc(p.ticker)}: abrir transações">
@@ -693,7 +753,7 @@ function blocoPosicao(p, nomes) {
 /** Posições abertas em cartões, na mesma ordem da tabela. */
 export function blocosPosicoes(posicoes, nomes = null) {
   if (!posicoes.length) return estadoVazio({ titulo: 'Nenhuma posição aberta' });
-  return `<div class="rs-blocos">${posicoes.map((p) => blocoPosicao(p, nomes)).join('')}</div>`;
+  return `<div class="rs-blocos">${porPeso(posicoes).map((p) => blocoPosicao(p, nomes)).join('')}</div>`;
 }
 
 function tabelaPosicoes(posicoes, patrimonio, nomes = null) {
@@ -712,7 +772,7 @@ function tabelaPosicoes(posicoes, patrimonio, nomes = null) {
       <th>Custo</th><th>Valor</th><th>Resultado</th><th>%</th><th>Proventos</th><th>Peso</th>
     </tr></thead>
     <tbody>
-      ${posicoes.map((p) => `
+      ${porPeso(posicoes).map((p) => `
         <tr data-ticker="${esc(p.ticker)}" style="cursor:pointer">
           <td class="texto peso-fundo" style="--peso:${(p.peso * 100).toFixed(1)}%">
             <div class="papel"><b>${esc(p.ticker)}</b>${nomeDaPosicao(p, nomes) ? `<small>${esc(nomeDaPosicao(p, nomes))}</small>` : ''}</div>

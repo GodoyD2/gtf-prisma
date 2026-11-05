@@ -36,6 +36,16 @@ export default {
     const totalTransacoes = store.tudo().transacoes.length;
 
     const visual = visualAtual();
+    /*
+     * Só administrador vê fontes, benchmarks padrão, backup e a zona de perigo.
+     *
+     * São ações sobre a base INTEIRA. O servidor já ignora a gravação de quem não
+     * pode editar, mas um login de leitura via "Apagar tudo" e "Importar backup"
+     * na tela (02/10/2026), e botão que não faz nada, ou que assusta, não é
+     * controle de acesso. `meuAcesso()` é null no modo local, sem login: aí vale tudo.
+     */
+    const acesso = store.meuAcesso();
+    const admin = !acesso || !!acesso.admin;
     raiz.innerHTML = `
       ${bloco('Aparência', 'só a roupa do painel: números e documentos de cliente não mudam', `
         <div class="linha-flex" style="gap:14px;flex-wrap:wrap">
@@ -49,7 +59,7 @@ export default {
           <span class="mudo-2" style="font-size:11.5px">vale para este navegador; o padrão é o Clássico</span>
         </div>`)}
 
-      ${bloco('Fontes de dados', 'de onde vem cada número', `
+      ${admin ? bloco('Fontes de dados', 'de onde vem cada número', `
         <div class="empilha" style="gap:16px">
           <div class="entre" style="align-items:flex-start;gap:20px;flex-wrap:wrap">
             <div class="empilha" style="gap:6px;min-width:230px">
@@ -85,9 +95,9 @@ export default {
             <button class="btn btn-p" data-limpar-cache>Limpar cache de cotações</button>
             <span class="mudo-2" style="font-size:11.5px">força buscar tudo de novo na próxima atualização</span>
           </div>
-        </div>`)}
+        </div>`) : ''}
 
-      ${bloco('Benchmarks', 'quais aparecem por padrão em carteira nova', `
+      ${admin ? bloco('Benchmarks', 'quais aparecem por padrão em carteira nova', `
         <form id="form-padrao" class="empilha" style="gap:14px">
           ${GRUPOS.map((grupo) => {
             const doGrupo = listarBenchmarks().filter((b) => b.grupo === grupo);
@@ -114,9 +124,9 @@ export default {
           </div>
 
           <div><button class="btn btn-primario btn-p" type="submit">Salvar preferências</button></div>
-        </form>`)}
+        </form>`) : ''}
 
-      ${bloco('Base de dados', `${carteiras.length} carteiras · ${totalTransacoes} transações`, `
+      ${admin ? bloco('Base de dados', `${carteiras.length} carteiras · ${totalTransacoes} transações`, `
         <div class="empilha" style="gap:14px">
           <div class="chave-valor">
             <div><span>Onde está gravada</span><span>${esc({
@@ -138,13 +148,13 @@ export default {
             <button class="btn btn-p" data-exportar>${icone('baixar')} Exportar backup</button>
             <button class="btn btn-p" data-importar>${icone('subir')} Importar backup</button>
           </div>
-        </div>`)}
+        </div>`) : ''}
 
-      ${bloco('Zona de perigo', 'não tem desfazer', `
+      ${admin ? bloco('Zona de perigo', 'não tem desfazer', `
         <div class="entre" style="gap:16px;flex-wrap:wrap">
           <span class="mudo" style="font-size:13px">Apagar todas as carteiras e transações deste Prisma.</span>
           <button class="btn btn-perigo btn-p" data-apagar-tudo>Apagar tudo</button>
-        </div>`)}
+        </div>`) : ''}
 
       <div class="cartao">
         <div class="cartao-corpo" style="display:flex;gap:16px;align-items:flex-start">
@@ -176,7 +186,7 @@ export default {
       campo.closest('.pilula')?.classList.toggle('ativa', campo.checked);
     });
 
-    $('#form-padrao', raiz).addEventListener('submit', (ev) => {
+    $('#form-padrao', raiz)?.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const form = ev.target;
       const marcados = [...form.querySelectorAll('input[name=bench]:checked')].map((i) => i.value);
@@ -194,18 +204,18 @@ export default {
       toast('Preferências salvas.', 'ok', 2200);
     });
 
-    raiz.querySelector('[data-limpar-cache]').addEventListener('click', () => {
+    raiz.querySelector('[data-limpar-cache]')?.addEventListener('click', () => {
       api.limparCacheCotacoes();
       invalidarContexto();
       toast('Cache limpo. As próximas cotações vêm direto da fonte.', 'ok', 2600);
     });
 
-    raiz.querySelector('[data-exportar]').addEventListener('click', () => {
+    raiz.querySelector('[data-exportar]')?.addEventListener('click', () => {
       baixarArquivo(`prisma-backup-${hoje()}.json`, store.exportar());
       toast('Backup exportado.', 'ok', 2200);
     });
 
-    raiz.querySelector('[data-importar]').addEventListener('click', async () => {
+    raiz.querySelector('[data-importar]')?.addEventListener('click', async () => {
       const arquivo = await escolherArquivo('.json');
       if (!arquivo) return;
       const substituir = await confirmar(
@@ -222,7 +232,7 @@ export default {
       }
     });
 
-    raiz.querySelector('[data-apagar-tudo]').addEventListener('click', async () => {
+    raiz.querySelector('[data-apagar-tudo]')?.addEventListener('click', async () => {
       const certeza = await confirmar(
         `Apagar ${carteiras.length} carteiras e ${totalTransacoes} transações. Exporte um backup antes se tiver dúvida.`,
         { textoOk: 'Apagar tudo' },

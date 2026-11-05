@@ -99,6 +99,28 @@ function tickersDasTradeIdeas() {
 }
 
 /*
+ * As trade ideas de produção moram no Supabase (linha `trade-ideas`), e o arquivo
+ * local fica para trás: as dez calls de 20/10/2026 foram gravadas direto lá e
+ * ficariam sem série nenhuma, com o acompanhamento parado na entrada.
+ */
+async function tickersDasTradeIdeasDoBanco() {
+  carregarEnv();
+  const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: chave } = process.env;
+  if (!url || !chave) return [];
+  try {
+    const r = await fetch(`${url}/rest/v1/sx_base?id=eq.trade-ideas&select=payload`, {
+      headers: { apikey: chave, Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(20000),
+    });
+    if (!r.ok) return [];
+    const encontrados = new Set();
+    for (const ideia of (await r.json())[0]?.payload?.ideias || []) {
+      for (const perna of ideia.pernas || []) if (perna.ticker) encontrados.add(String(perna.ticker).toUpperCase());
+    }
+    return [...encontrados];
+  } catch { return []; }
+}
+
+/*
  * Papéis das carteiras PRIVADAS, que moram no Supabase (linhas `privado:*`) e
  * não no data/db.json. Sem isto, papel que só existe numa carteira privada
  * sumiria da base de preço na rodada seguinte e a carteira abriria sem gráfico.
@@ -119,13 +141,32 @@ async function tickersDasPrivadas() {
   } catch { return []; }
 }
 
+/*
+ * Papéis da composição mais recente de cada carteira da casa (dados/gtf-composicoes.json).
+ * A composição do mês seguinte é registrada ANTES do rebalanceamento, e quem entra ainda não
+ * tem transação: sem isto, a rodada da noite derrubava a série dos entrantes na véspera do giro.
+ */
+function tickersDasComposicoes() {
+  try {
+    const comp = JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados', 'gtf-composicoes.json'), 'utf8'));
+    const encontrados = new Set();
+    for (const historico of Object.values(comp.carteiras || {})) {
+      const ultima = Object.keys(historico).sort().at(-1);
+      for (const t of Object.keys(historico[ultima]?.pesos || {})) encontrados.add(t.toUpperCase());
+    }
+    return [...encontrados];
+  } catch { return []; }
+}
+
 const alvo = querTodos
   ? null
   : new Set([
       ...(tickersArg ? tickersArg.replace('--tickers=', '').split(',') : []).map((t) => t.trim().toUpperCase()).filter(Boolean),
       ...tickersDasCarteiras(),
       ...(await tickersDasPrivadas()),
+      ...tickersDasComposicoes(),
       ...tickersDasTradeIdeas(),
+      ...(await tickersDasTradeIdeasDoBanco()),
       ...BENCHMARKS,
       ...Object.keys(RENOMEACOES),
       ...Object.values(RENOMEACOES),

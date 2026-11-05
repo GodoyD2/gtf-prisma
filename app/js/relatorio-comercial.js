@@ -41,7 +41,13 @@ const SETOR = {
   JHSF3: 'Imobiliário', MDNE3: 'Imobiliário', CURY3: 'Imobiliário',
   ASML34: 'Tecnologia', A1MD34: 'Tecnologia', MUTC34: 'Tecnologia', C2RW34: 'Tecnologia',
   A1NE34: 'Tecnologia', ITLC34: 'Tecnologia', AAPL34: 'Tecnologia', TSMC34: 'Tecnologia',
-  D1EL34: 'Tecnologia',
+  D1EL34: 'Tecnologia', MSFT34: 'Tecnologia', P2LT34: 'Tecnologia', P2AN34: 'Tecnologia',
+  ROXO34: 'Financeiro', BERK34: 'Financeiro', VISA34: 'Financeiro',
+  GGBR4: 'Commodities', SUZB3: 'Commodities',
+  CMIG4: 'Utilities', CPLE3: 'Utilities', TAEE11: 'Utilities', SBSP3: 'Utilities',
+  TIMS3: 'Telecom', DISB34: 'Comunicação', S1PO34: 'Comunicação',
+  TSLA34: 'Consumo', WALM34: 'Consumo',
+  EMBJ3: 'Indústria', IVVB11: 'Exterior (ETF)',
 };
 
 const PALETA_SETOR = ['#202456', '#4450bd', '#5c6bf5', '#4ea8f5', '#35d6a4', '#e3b341', '#c8385a', '#8b93ab'];

@@ -13,7 +13,7 @@
 
 import * as fmt from './fmt.js';
 import { retornoPorAtivo, contribuicaoPorAtivo, razao as razaoDaCarteira, ajustarSeriesPorEvento } from './engine.js';
-import { drawdown } from './metrics.js';
+import { drawdown, indicadores } from './metrics.js';
 
 const MARCA = '#202456';
 const ALTA = '#0e8a5f';
@@ -415,7 +415,7 @@ function anteriorAoCorte(corte) {
  * é operada (fecha tudo no fechamento e recompra).
  */
 export function montarRelatorio(ctx, { ate = null, textos = {} } = {}) {
-  const { carteira, transacoes, consolidado, pontos, benchmarks, indicadores: painel, proventos, series, eventos = {} } = ctx;
+  const { carteira, transacoes, consolidado, pontos, benchmarks, proventos, series, eventos = {} } = ctx;
 
   const datas = datasDeRebalanceamento(transacoes);
   const corte = ate || datas[datas.length - 1];
@@ -564,6 +564,23 @@ export function montarRelatorio(ctx, { ate = null, textos = {} } = {}) {
   }
   const spread = acumBench === null ? null : acumulado - acumBench;
 
+  /*
+   * Risco medido ATÉ O CORTE e com o CDI de verdade.
+   *
+   * O painel vinha pronto do contexto, e o script de PDF o montava com a série
+   * do CDI vazia: o Sharpe saía como retorno sobre volatilidade, sem descontar
+   * nada, impresso ao lado de "excesso sobre o CDI". Em outubro de 2026 a
+   * carteira de Dividendos aparecia com 1,14 no arquivo e 0,27 no site. Além
+   * disso o painel do contexto vai até hoje, e um fechamento antigo mostrava o
+   * risco de agora. Sem CDI o Sharpe fica em branco, nunca calculado contra zero.
+   */
+  const livreRisco = ctx.livreRisco || benchmarks?.cdi?.serie || null;
+  const temCdi = !!livreRisco?.d?.length;
+  const medido = ateCorte.length > 2
+    ? indicadores(ateCorte, bench?.serie || { d: [], c: [] }, temCdi ? livreRisco : { d: [], c: [] })
+    : null;
+  const painel = medido && !temCdi ? { ...medido, sharpe: null, sortino: null } : medido;
+
   const contribuicao = retornoPorAtivo(transacoes, series, { de: anterior, ate: corte });
 
   /*
@@ -680,6 +697,7 @@ function capa(d) {
       <div class="rel-mes">${esc(mesPorExtenso(d.corte))}</div>
     </div>
     <div class="rel-ficha">
+      <div>Relatório elaborado em <b>${esc(fmt.data(d.corte))}</b></div>
       <div>Fechamento em <b>${esc(fmt.data(d.corte))}</b>, com as cotações de encerramento do pregão</div>
       <div>Frequência de atualização: <b>mensal</b> &middot; Perfil: <b>${esc(d.carteira?.perfil || 'agressivo')}</b></div>
       <div>Analista: <b>Eduardo Augusto Stumpp Curvo, CNPI</b></div>
@@ -789,13 +807,18 @@ function paginaResultados(d, n, total) {
    * rodapé e ninguém avisou: o gráfico é quem manda na altura da página, e o
    * que sobra para a tabela dá exatamente quatro linhas. Então a conta é ao
    * contrário: quatro linhas, e tantas colunas quantas forem precisas.
+   *
+   * "Exatamente" era otimista: medidas, as quatro linhas passavam 22 px do
+   * bloco e a última encostava no filete da nota (outubro de 2026). O gráfico
+   * cedeu 20 px e a tabela ganhou linha mais justa (`rel-meses`), o que deixa
+   * folga em vez de caber no limite.
    */
   const LINHAS = 4;
   const COLUNAS = Math.max(4, Math.ceil(d.mensais.length / LINHAS));
   const porColuna = Math.ceil(d.mensais.length / COLUNAS);
   const colunas = Array.from({ length: COLUNAS }, (_, i) => d.mensais.slice(i * porColuna, (i + 1) * porColuna))
     .filter((c) => c.length)
-    .map((c) => `<table class="rel-tabela compacta">
+    .map((c) => `<table class="rel-tabela compacta rel-meses">
       <thead><tr><th>Mês</th><th>Carteira</th></tr></thead>
       <tbody>${c.map((m) => `<tr><td class="txt">${esc(m.rotulo)}</td><td class="${sinal(m.retorno)}">${fmt.pct(m.retorno, 2)}</td></tr>`).join('')}</tbody>
     </table>`).join('');
@@ -813,7 +836,7 @@ function paginaResultados(d, n, total) {
       ${mostraYield ? `<div class="rel-destaque"><div class="rot">Dividend yield</div><div class="val">${fmt.pct(d.dy12m, 2, false)}</div><div class="obs">${fmt.moeda(d.proventos12m, true)} em 12 meses</div></div>` : ''}
     </div>
     <div class="rel-bloco" style="flex:0 0 auto"><h3>Retorno acumulado</h3>
-      <div class="rel-grafico" style="height:216px;overflow:hidden">${linhaAcumulada({ datas, series, janela: { de: d.anterior, ate: d.corte }, janelas: d.mensais })}</div>
+      <div class="rel-grafico" style="height:196px;overflow:hidden">${linhaAcumulada({ datas, series, altura: 190, janela: { de: d.anterior, ate: d.corte }, janelas: d.mensais })}</div>
     </div>
     <div class="rel-bloco" style="flex:1 1 auto;min-height:0"><h3>Mês a mês</h3>
       <div style="display:grid;grid-template-columns:repeat(${COLUNAS},1fr);gap:16px;align-items:start">${colunas}</div>
@@ -882,7 +905,7 @@ function paginaRisco(d, n, total) {
       ${cx('Volatilidade anualizada', Number.isFinite(p.volatilidade) ? fmt.pct(p.volatilidade, 1, false) : '–', 'desvio dos retornos diários')}
       ${cx('Índice de Sharpe', Number.isFinite(p.sharpe) ? fmt.numero(p.sharpe) : '–', 'excesso sobre o CDI')}
       ${cx('Queda máxima', Number.isFinite(d.quedaMaxima) ? fmt.pct(d.quedaMaxima, 1) : '–', 'de topo a fundo')}
-      ${cx('Beta', Number.isFinite(p.beta) ? fmt.numero(p.beta) : '–', `contra ${esc(rotuloBench(d))}`)}
+      ${cx('Beta', Number.isFinite(p.beta) ? fmt.numero(p.beta) : '–', `contra ${rotuloBench(d)}`)}
     </div>
     <div class="rel-duas larga-esq" style="gap:26px">
       <div class="rel-bloco"><h3>Retorno de cada período</h3>
@@ -981,8 +1004,29 @@ function paginaInformacoes(d, n, total) {
         <p><strong>Comparação.</strong> O índice de referência é medido no mesmo intervalo de datas da carteira.</p>
       </div></div>
     </div>
-    <div class="rel-nota">Documento gerado pelo Prisma em ${esc(fmt.hoje())} a partir da base de transações da carteira.</div>`,
+    <div class="rel-nota">Documento gerado pelo Prisma em ${esc(fmt.data(fmt.hoje()))} a partir da base de transações da carteira.</div>`,
   });
+}
+
+/*
+ * Disclaimer dos relatórios de análise (relatório 16:9 e nota). É o texto exigido
+ * pela compliance (Resolução CVM 20, arts. 20 e 21) e não se resume nem se omite
+ * trecho: em out/2026 a supervisão do analista cobrou o texto completo e a data de
+ * elaboração. Adaptações permitidas: a data entra na primeira frase e "a companhia
+ * analisada" vai para o plural, porque a carteira tem várias. Os dois parágrafos
+ * finais são acréscimo da casa, não substituem nada do texto.
+ */
+export function disclaimerCompleto(corte) {
+  const paragrafos = [
+    ['', `Este documento foi elaborado em ${fmt.data(corte)} pelo analista Eduardo Augusto Stumpp Curvo unicamente para uso do destinatário original, e tem como objetivo somente informar os investidores, não constituindo oferta de compra ou de venda de nenhum título ou valor mobiliário contido neste relatório. As decisões de investimentos e estratégias financeiras devem ser realizadas pelo próprio leitor. O analista elabora o presente relatório de forma independente, e o conteúdo do mesmo não pode ser copiado, reproduzido ou distribuído, no todo ou em parte, a terceiros, sem prévia e expressa autorização. Todas as informações utilizadas neste documento foram redigidas com base em informações públicas, de fontes consideradas fidedignas. Embora tenham sido tomadas todas as medidas razoáveis para assegurar que as informações aqui contidas não são incertas ou equívocas no momento de sua publicação, o analista não responde pela veracidade das informações do conteúdo. Em observância aos Artigos 20 e 21 da Resolução CVM nº 20/2021, o analista Eduardo Augusto Stumpp Curvo declara que:`],
+    ['(I)', 'É inteiramente responsável pelas informações e afirmações contidas neste relatório de análise;'],
+    ['(II)', 'As recomendações contidas neste relatório refletem única e exclusivamente sua opinião pessoal sobre as companhias analisadas e seus valores mobiliários e foram elaboradas de forma independente e autônoma;'],
+    ['(III)', 'Que as informações, opiniões, estimativas e projeções contidas neste documento referem-se à data presente e estão sujeitas a mudanças, não implicando necessariamente na obrigação de qualquer comunicação no sentido de atualização ou revisão com respeito a tal mudança;'],
+    ['(IV)', 'Declaro que não possuo qualquer vínculo, interesse financeiro direto ou indireto, ou qualquer outra situação que possa comprometer minha imparcialidade ou configurar conflito de interesses em relação aos valores mobiliários mencionados neste relatório. Caso haja qualquer alteração relevante neste sentido, comprometo-me a divulgar tal informação de maneira clara e com o devido destaque no disclaimer dos relatórios de análise subsequentes.'],
+    ['', 'Para mais informações consulte a Resolução CVM nº 20, de 25 de fevereiro de 2021, e também o Código de Conduta da Apimec para o Analista de Valores Mobiliários. Este relatório é destinado exclusivamente ao cliente que o contratou. A sua reprodução ou distribuição não autorizada, sob qualquer forma, no todo ou em parte, implicará em sanções cíveis e criminais cabíveis, incluindo a obrigação de reparação de todas as perdas e danos causados, nos termos da Lei nº 9.610/98 e de outras aplicáveis.'],
+    ['', 'Rentabilidade passada não representa garantia de rentabilidade futura. Investimentos em renda variável estão sujeitos a perdas, inclusive superiores ao capital aplicado no caso de operações alavancadas. Antes de investir, leia atentamente as informações do produto, avalie sua adequação ao seu perfil de risco e, se necessário, consulte seu assessor de investimentos.'],
+  ];
+  return paragrafos.map(([marca, texto]) => `<p>${marca ? `<b>${marca}</b> ` : ''}${esc(texto)}</p>`).join('');
 }
 
 function paginaDisclaimer(d, n, total) {
@@ -990,21 +1034,7 @@ function paginaDisclaimer(d, n, total) {
     titulo: 'Disclaimer',
     numero: n,
     total,
-    corpo: `<div class="rel-disclaimer">
-      <p>Este documento foi elaborado pelo analista Eduardo Augusto Stumpp Curvo unicamente para uso do destinatário
-      original, e tem como objetivo somente informar os investidores, não constituindo oferta de compra ou venda de
-      qualquer título ou valor mobiliário.</p>
-      <p>As informações contidas neste relatório são consideradas confiáveis na data de sua publicação. Entretanto, não
-      representam garantia de exatidão ou de completude, e podem sofrer alteração sem aviso prévio.</p>
-      <p>As opiniões aqui expressas refletem o julgamento do analista na data de emissão e podem ser revistas a
-      qualquer momento em função de novas informações ou mudança nas condições de mercado.</p>
-      <p>Rentabilidade passada não representa garantia de rentabilidade futura. Investimentos em renda variável estão
-      sujeitos a perdas, inclusive superiores ao capital aplicado no caso de operações alavancadas.</p>
-      <p>O analista responsável declara, nos termos da Resolução CVM 20, que as recomendações aqui apresentadas
-      refletem única e exclusivamente sua opinião pessoal e foram elaboradas de forma independente.</p>
-      <p>Antes de investir, leia atentamente as informações do produto, avalie sua adequação ao seu perfil de risco e,
-      se necessário, consulte seu assessor de investimentos.</p>
-    </div>`,
+    corpo: `<div class="rel-disclaimer">${disclaimerCompleto(d.corte)}</div>`,
   });
 }
 

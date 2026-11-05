@@ -11,10 +11,14 @@
 # 2. Só publica se apareceu pregão novo. Feriado, ou a B3 atrasada às 21h30, sai sem deploy, e a
 #    rodada das 23h30 tenta de novo.
 # 3. O deploy sobe a pasta inteira, então não publica se alguém está mexendo no código (arquivo de
-#    código alterado na última hora) nem se há harness `dev-*` na raiz, que viraria página pública.
+#    código alterado na última hora) nem se há `dev-*` na raiz que o .vercelignore não cubra, que
+#    viraria página pública.
 # 4. Uma rodada por vez: o lock impede a das 23h30 de encavalar numa lenta das 21h30.
 
-export PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# O node saiu do Homebrew para ~/.local/node em outubro de 2026 e a tarefa passou a morrer com
+# "node: command not found" na primeira linha que o usa, sem publicar nada: a base ficou parada em
+# 01/10 até alguém estranhar o preço das opções no dia 05. Os dois caminhos ficam, na ordem.
+export PATH="$HOME/.local/node/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 RAIZ="$HOME/gtf-prisma"
 LOCK="/tmp/prisma-cotacoes.lock"
 cd "$RAIZ" || exit 1
@@ -32,10 +36,18 @@ PUBLICADA_ARQ="$RAIZ/cache/.cotacoes-publicadas"
 publicada=$(cat "$PUBLICADA_ARQ" 2>/dev/null || echo "")
 log "início · base local até $(ultima) · publicada até ${publicada:-desconhecido}"
 
+# Brazil Wealth: vem ANTES dos coletores da B3 de propósito, porque um erro ali sai com exit e
+# o painel macro não pode depender disso. Não faz deploy: publica a linha bw:macro no Supabase.
+# O arquivo da ANBIMA é o passo que não tem volta: ela só serve os últimos seis dias úteis, e
+# dia que não for guardado aqui some do histórico para sempre.
+node scripts/bw-anbima-arquivo.mjs >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 || log "aviso: arquivo diário da ANBIMA falhou (ver prisma-bw.log)"
+node scripts/bw-macro.mjs --publicar >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 && log "BW: painel macro publicado" || log "aviso: painel macro BW não publicou (ver prisma-bw.log)"
+
 npm run --silent cotahist >/dev/null 2>&1 || { log "ERRO no npm run cotahist"; exit 1; }
 npm run --silent cotahist:simulador >/dev/null 2>&1 || { log "ERRO no npm run cotahist:simulador"; exit 1; }
 npm run --silent cdi >/dev/null 2>&1 || log "aviso: CDI não atualizou (segue com o anterior)"
 npm run --silent cripto >/dev/null 2>&1 || log "aviso: bitcoin não atualizou (segue com a série anterior)"
+npm run --silent externas >/dev/null 2>&1 || log "aviso: LFTS11 não atualizou, o Yahoo recusou (segue com a série anterior)"
 
 depois=$(ultima)
 log "base agora até $depois"
@@ -46,7 +58,15 @@ if [ -n "$publicada" ] && [[ ! "$depois" > "$publicada" ]]; then
 fi
 
 # Trava do deploy: ninguém editando código agora.
-if ls dev-* >/dev/null 2>&1; then log "BLOQUEADO: há harness dev-* na raiz, não publico"; exit 2; fi
+# Só bloqueia o dev-* que o .vercelignore NÃO cobre. Ele já tira dev-*.html e dev-*.json do deploy
+# (conferido em 05/10/2026: os três harness de 30/09 devolvem 404 em produção), e bloquear por eles
+# deixava a base de preços parada por dias à espera de alguém apagar um arquivo que nunca subiria.
+expostos=$(ls -d dev-* 2>/dev/null | grep -vE '\.(html|json)$')
+if [ -n "$expostos" ]; then
+  log "BLOQUEADO: há dev-* na raiz que o .vercelignore não cobre, não publico:"
+  echo "$expostos" | sed 's/^/    /'
+  exit 2
+fi
 recentes=$(find app api index.html server.js vercel.json -type f -mmin -60 \
   ! -name '_dados-carteira.cjs' ! -name '_dados-simulador.cjs' ! -name '_ativo-dados.js' \
   ! -name '_ativo-precos.js' ! -name '_ativo-fundamentos.js' ! -name '_ativo-universo.js' ! -name '_ativo-fichas.js' 2>/dev/null)
@@ -84,9 +104,21 @@ npm run --silent universo >/dev/null 2>&1 || log "aviso: universo não foi refei
 npm run --silent publicar:cache >/dev/null 2>&1 || { log "ERRO no publicar:cache"; exit 1; }
 npm run --silent publicar:ativo >/dev/null 2>&1 || { log "ERRO no publicar:ativo"; exit 1; }
 
-if vercel --prod --cwd "$RAIZ" --scope the-link-37ad8d02 --yes >/tmp/prisma-cotacoes-deploy.txt 2>&1; then
+# O CLI da Vercel (62 em diante) usa token que vence em 8 horas. A chamada que encontra o token
+# vencido falha com "Not authorized" e só ENTÃO o renova, sem tentar de novo: em 05/10/2026 a
+# rodada das 23h30 coletou e republicou tudo e morreu exatamente aqui. O `whoami` renova antes, e
+# o deploy tem segunda tentativa para o caso de a renovação acontecer no meio.
+vercel whoami --scope the-link-37ad8d02 >/dev/null 2>&1
+
+publicou=""
+for tentativa in 1 2; do
+  if vercel --prod --cwd "$RAIZ" --scope the-link-37ad8d02 --yes >/tmp/prisma-cotacoes-deploy.txt 2>&1; then publicou=1; break; fi
+  log "deploy falhou na tentativa $tentativa:"; tail -3 /tmp/prisma-cotacoes-deploy.txt | sed 's/^/    /'
+  sleep 20
+done
+if [ -n "$publicou" ]; then
   echo "$depois" > "$PUBLICADA_ARQ"
   log "publicado em produção com cotações até $depois"
 else
-  log "ERRO no deploy:"; tail -5 /tmp/prisma-cotacoes-deploy.txt | sed 's/^/    /'; exit 1
+  log "ERRO no deploy, desisti depois de duas tentativas"; exit 1
 fi

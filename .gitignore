@@ -53,3 +53,12 @@ cache/.cotacoes-publicadas
 # cópias locais da base: ficam na máquina, não no repositório.
 cache/sellside-sync/
 dados/backups/
+
+# Ordens e execuções de cliente (base dos lançamentos por scripts/lancar.mjs): dado de cliente.
+dados/operacoes/
+# Pacotes gerados para o deploy: os PDFs dos relatórios (scripts/publicar-relatorios.mjs, 40+ MB)
+# e o catálogo de research de terceiros (scripts/publicar-research.mjs). Saem dos scripts.
+api/_relatorios/
+api/_research-dados.js
+# Base local da Brazil Wealth (cartas, propostas de cliente, regras) sem Supabase.
+data/bw.json

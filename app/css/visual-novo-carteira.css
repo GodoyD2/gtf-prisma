@@ -14,7 +14,11 @@
 :root[data-visual="novo"] {
   --serie-area: .22;
   /* setores da alocação: tons contidos da paleta de séries, misturados à superfície pelo peso */
-  --setor-1: var(--vivo); --setor-2: var(--serie-3); --setor-3: var(--serie-4); --setor-4: var(--serie-2); --setor-5: var(--serie-5);
+  /* Oito matizes cheios e afastados no círculo de cores (os "tons contidos" de antes deixavam a
+     rosca sem graça, pedido do dono em 02/10/2026). A ordem alterna quente e frio, e vizinhos
+     foram conferidos par a par, também para daltonismo. */
+  --setor-1: var(--vivo); --setor-2: #2ec4d6; --setor-3: #ff9354; --setor-4: #4d9bff;
+  --setor-5: #ff6f9f; --setor-6: #c8d645; --setor-7: #d977f2; --setor-8: #4ade9a;
   --setor-outros: var(--serie-6);
   --aloc-k: .36; --aloc-passo: .16; --aloc-realce: .16;
   --espectro: linear-gradient(90deg, var(--serie-5), var(--serie-3) 26%, var(--serie-2) 50%, var(--vivo) 74%, var(--serie-4));
@@ -30,6 +34,7 @@
 :root[data-visual="novo"][data-tema='claro'] {
   --serie-area: .14;
   --aloc-k: .44; --aloc-passo: .20; --aloc-realce: .08;
+  --setor-2: #0a93a8; --setor-3: #c2551b; --setor-4: #2166d1; --setor-5: #d0407d; --setor-6: #6e7a12; --setor-7: #9a35b8; --setor-8: #12733f;
   --heat-a1: #e6f2ee; --heat-a2: #c4dfd5; --heat-a3: #98c7b6; --heat-a4: #5da78d; --heat-a5: #0a7a52;
   --heat-b1: #f9eaec; --heat-b2: #f0cbd1; --heat-b3: #e5a5ae; --heat-b4: #d57180; --heat-b5: #c0283e;
   --heat-a1-txt: #15183a; --heat-a2-txt: #15183a; --heat-a3-txt: #15183a; --heat-a4-txt: #15183a; --heat-a5-txt: #ffffff;

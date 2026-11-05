@@ -10,6 +10,8 @@ import { montarRelatorio, paginasDoRelatorio } from '../relatorio.js';
 import { paginasDaNota } from '../relatorio-nota.js';
 import { paginasComercial } from '../relatorio-comercial.js';
 import { avisoDoNavegador, prepararNavegador, imprimirPaginas } from '../impressao.js';
+import { cabecalho } from '../auth.js';
+import { toast } from '../ui.js';
 
 /*
  * Dois formatos do mesmo relatório, com a mesma origem de dados.
@@ -30,6 +32,33 @@ const FORMATOS = {
 
 const CHAVE_TEXTOS = 'relatorioTextos';
 
+/*
+ * PDFs prontos, gerados pela mesa no fechamento (scripts/relatorio-pdf.mjs) e
+ * publicados com o deploy. É o arquivo que circula: baixar dispensa o diálogo
+ * de impressão, que no Safari exige cadastrar papel. A lista é pedida uma vez.
+ */
+let prontos = null;
+async function relatoriosProntos() {
+  if (!prontos) {
+    prontos = fetch('/api/data?acao=relatorios', { headers: await cabecalho() })
+      .then((r) => (r.ok ? r.json() : { relatorios: [] }))
+      .then((j) => j.relatorios || [])
+      .catch(() => { prontos = null; return []; });
+  }
+  return prontos;
+}
+
+async function baixarPronto(item) {
+  const r = await fetch(`/api/data?acao=relatorio-pdf&chave=${encodeURIComponent(item.chave)}`, { headers: await cabecalho() });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || `HTTP ${r.status}`);
+  const url = URL.createObjectURL(await r.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: item.nome });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 /** Datas de rebalanceamento, que são as datas possíveis de fechamento. */
 function datasPossiveis(transacoes) {
   return [...new Set(transacoes
@@ -42,7 +71,8 @@ export default {
 
   titulo: (ctx) => `<h1>Relatório</h1><p class="sub">${ctx.carteira?.nome || ''}</p>`,
 
-  acoes: () => '<button class="btn" data-acao="imprimir">Salvar em PDF</button>',
+  acoes: () => `<button class="btn" data-acao="imprimir">Salvar em PDF</button>
+    <button class="btn btn-primario" data-acao="baixar" hidden>Baixar PDF</button>`,
 
   async montar(raiz, ctx, estado) {
     const transacoes = ctx.transacoes || [];
@@ -79,7 +109,8 @@ export default {
     // Safari e Chromium tratam o tamanho da página de jeitos diferentes; o
     // porquê e o cadastro do papel estão no impressao.js.
     const aviso = raiz.querySelector('[data-papel="aviso"]');
-    function atualizarAviso() { aviso.textContent = avisoDoNavegador(); }
+    // Com o arquivo pronto, a orientação do diálogo de impressão é ruído.
+    function atualizarAviso() { aviso.textContent = pronto ? '' : avisoDoNavegador(); }
     const resumo = raiz.querySelector('[data-papel="resumo"]');
     const selecao = raiz.querySelector('[data-campo="corte"]');
     const seletorFormato = raiz.querySelector('[data-campo="formato"]');
@@ -87,7 +118,20 @@ export default {
     let formato = estado?.relatorioFormato && FORMATOS[estado.relatorioFormato] ? estado.relatorioFormato : 'deck';
     seletorFormato.value = formato;
 
+    // O arquivo pronto deste fechamento e formato, quando a mesa já gerou.
+    let lista = [];
+    let pronto = null;
+    function atualizarDownload() {
+      pronto = lista.find((i) => i.carteiraId === ctx.carteira?.id && i.corte === corte && i.formato === formato) || null;
+      const botao = document.querySelector('[data-acao="baixar"]');
+      if (botao) botao.hidden = !pronto;
+      const imprimirBtn = document.querySelector('[data-acao="imprimir"]');
+      if (imprimirBtn) imprimirBtn.textContent = pronto ? 'Imprimir' : 'Salvar em PDF';
+      atualizarAviso();
+    }
+
     function desenhar() {
+      atualizarDownload();
       const dados = montarRelatorio({ ...ctx, transacoes }, { ate: corte, textos: guardados[ctx.carteira?.id] || {} });
       palco.className = `${FORMATOS[formato].classe} rel-palco`;
       palco.dataset.papel = 'palco';
@@ -123,11 +167,23 @@ export default {
         titulo: f.arquivo(ctx.carteira?.nome || 'Carteira', corte.split('-').reverse().join('.')),
       });
     };
-    const naBarra = (e) => { if (e.target.closest('[data-acao="imprimir"]')) imprimir(); };
+    const baixar = async (botao) => {
+      if (!pronto || botao.disabled) return;
+      botao.disabled = true;
+      try { await baixarPronto(pronto); } catch (erro) { toast(`Não foi possível baixar: ${erro.message}`, 'erro'); }
+      botao.disabled = false;
+    };
+    const naBarra = (e) => {
+      if (e.target.closest('[data-acao="imprimir"]')) imprimir();
+      const botao = e.target.closest('[data-acao="baixar"]');
+      if (botao) baixar(botao);
+    };
     document.addEventListener('click', naBarra);
 
     atualizarAviso();
     desenhar();
-    return () => document.removeEventListener('click', naBarra);
+    let montada = true;
+    relatoriosProntos().then((itens) => { if (montada) { lista = itens; atualizarDownload(); } });
+    return () => { montada = false; document.removeEventListener('click', naBarra); };
   },
 };

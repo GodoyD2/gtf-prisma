@@ -1,12 +1,15 @@
 // Rentabilidade: a carteira contra os benchmarks.
 
 import { graficoTempo, dispersao, tabelaMensal, barras, ehNovo } from '../charts.js';
-import { desvio, retornosDaSerie, indicadores, retornosPorRebalanceamento, retornosDaSeriePorJanela } from '../metrics.js';
+import { desvio, retornosDaSerie, indicadores, retornosPorRebalanceamento, retornosPorCalendario, retornosDaSeriePorJanela } from '../metrics.js';
 import { retornoPorAtivo, ajustarSeriesPorEvento, contribuicaoPorAtivo } from '../engine.js';
-import { pct, numero, dataCurta, data as fmtData, fracaoParaCampo } from '../fmt.js';
+import { pct, numero, dataCurta, data as fmtData, fracaoParaCampo, hoje } from '../fmt.js';
 import { esc, icone, estadoVazio, $, toast, delegar, abrirModal, fecharModal } from '../ui.js';
 import { listarBenchmarks, GRUPOS, rotuloBenchmark } from '../benchmarks.js';
 import * as store from '../store.js';
+
+/** Carteiras da casa: remontadas todo primeiro pregão, e por isso medidas de giro a giro. */
+const CARTEIRAS_COM_GIRO_MENSAL = new Set(['gtf-dividendos', 'gtf-agressiva', 'gtf-bdrs']);
 import { recortar, recortarSerie, faixaPeriodo, invalidarContexto, recarregar } from '../main.js';
 
 const PALETA_ATIVOS = ['#5c6bf5', '#4ea8f5', '#35d6a4', '#e3b341', '#f2724b', '#c86bf5', '#e35d8f', '#48c5c5'];
@@ -268,7 +271,13 @@ export default {
     const cortes = [...new Set((ctx.transacoes || [])
       .filter((t) => t.tipo === 'compra' || t.tipo === 'venda')
       .map((t) => t.dt))].sort();
-    const mensaisCarteira = retornosPorRebalanceamento(pontos, cortes);
+    /*
+     * Isso vale só para as três carteiras da casa, que giram todo primeiro pregão.
+     * As outras (cliente, proposta) operam quando a mesa decide: nelas a data de
+     * uma compra não é fronteira de mês, e o mês é o do calendário.
+     */
+    const giroMensal = CARTEIRAS_COM_GIRO_MENSAL.has(ctx.carteira?.id);
+    const mensaisCarteira = giroMensal ? retornosPorRebalanceamento(pontos, cortes) : retornosPorCalendario(pontos, hoje());
     const benchPrincipal = escolhidos[0] ? ctx.benchmarks[escolhidos[0]] : null;
     /*
      * O recorte do benchmark leva um pregão a mais para trás.
@@ -326,9 +335,11 @@ export default {
             ${benchPrincipal ? `<span class="rotulo">número menor: ${esc(benchPrincipal.curto)}</span>` : ''}</div>
           <div class="cartao-corpo">${tabelaMensal(mensaisCarteira, { benchmark: mensaisBench, rotuloBenchmark: benchPrincipal?.curto || '' })}
             <p class="meses-legenda">
-              Cada mês vai do rebalanceamento ao seguinte: agosto é do fechamento de 03/08 ao do primeiro pregão de setembro.
+              ${giroMensal
+                ? 'Cada mês vai do rebalanceamento ao seguinte: agosto é do fechamento de 03/08 ao do primeiro pregão de setembro.'
+                : 'Mês de calendário: do último fechamento do mês anterior ao último do mês.'}
               Clique num mês para ver de onde veio o número.
-              ${mensaisCarteira.some((m) => m.parcial) ? '<span class="meses-legenda-marca">tracejado</span> marca o mês em curso, cuja janela ainda não fechou.' : ''}
+              ${mensaisCarteira.some((m) => m.parcial) ? `<span class="meses-legenda-marca">tracejado</span> marca o mês em curso${giroMensal ? ', cuja janela ainda não fechou' : ''}.` : ''}
             </p>
           </div>
         </div>

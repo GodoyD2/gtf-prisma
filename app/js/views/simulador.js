@@ -11,7 +11,7 @@ import { contextoDe } from '../main.js';
 import * as auth from '../auth.js';
 import { graficoTempo, barras, rosca } from '../charts.js';
 import { anualizar, desvio, retornosMensais, drawdown } from '../metrics.js';
-import { esc, icone, toast, confirmar, $, estadoVazio } from '../ui.js';
+import { esc, icone, toast, confirmar, $, estadoVazio, abrirModal, fecharModal } from '../ui.js';
 import { pct, moeda, numero, classeSinal } from '../fmt.js';
 import { corDoTema, visualNovo } from '../ativo/graficos.js';
 
@@ -1156,12 +1156,15 @@ export default {
       if (limpezaSetores) { try { limpezaSetores(); } catch { /* já desmontado */ } limpezaSetores = null; }
 
       const porSetor = new Map();
+      const papeisDoSetor = new Map();
       let semFicha = 0;
       for (const p of pesosValidos()) {
         const ficha = catalogo.find((a) => a.ticker === p.ticker);
-        const setor = ficha?.setor || (ficha?.sintetico ? 'Renda fixa' : null);
-        if (!setor) { semFicha += p.peso; continue; }
-        porSetor.set(setor, (porSetor.get(setor) || 0) + p.peso);
+        const setor = ficha?.setor || (ficha?.sintetico ? 'Renda fixa' : null) || 'Não classificado';
+        if (setor === 'Não classificado') semFicha += p.peso;
+        else porSetor.set(setor, (porSetor.get(setor) || 0) + p.peso);
+        if (!papeisDoSetor.has(setor)) papeisDoSetor.set(setor, []);
+        papeisDoSetor.get(setor).push({ ticker: p.ticker, peso: p.peso, nome: ficha?.nome || '', subsetor: ficha?.subsetor || ficha?.segmento || '' });
       }
       if (semFicha > 0.001) porSetor.set('Não classificado', (porSetor.get('Não classificado') || 0) + semFicha);
 
@@ -1184,10 +1187,33 @@ export default {
         altura: 210,
         formatar: (v) => `${numero(v, 1)}%`,
         centro: { valor: `${itens.length}`, rotulo: itens.length === 1 ? 'setor' : 'setores' },
+        aoClicar: (item) => abrirSetor(item),
       });
 
-      $('#sim-legenda-setores', raiz).innerHTML = itens.map((x) => `
-        <span class="legenda-item" style="justify-content:space-between;cursor:default">
+      /* Clique na fatia ou na legenda: os papéis da carteira simulada naquele setor. */
+      function abrirSetor(item) {
+        const papeis = [...(papeisDoSetor.get(item.nome) || [])].sort((a, b) => b.peso - a.peso);
+        const soma = papeis.reduce((t, x) => t + x.peso, 0);
+        abrirModal({
+          titulo: item.nome,
+          corpo: `<div class="rotulo" style="margin-bottom:10px">${papeis.length} ${papeis.length === 1 ? 'papel' : 'papéis'} · ${numero(item.valor / total * 100, 1)}% da carteira simulada</div>
+            <div class="tabela-envolve"><table class="tabela">
+              <thead><tr><th class="txt">Papel</th><th>Peso</th><th>No setor</th></tr></thead>
+              <tbody>${papeis.map((x) => `<tr>
+                <td class="txt"><b>${esc(x.ticker)}</b>${x.nome ? ` <span class="mudo-2">${esc(x.nome)}</span>` : ''}${x.subsetor ? `<div class="mudo-2" style="font-size:11px">${esc(x.subsetor)}</div>` : ''}</td>
+                <td>${numero(x.peso, 1)}%</td>
+                <td>${soma > 0 ? numero(x.peso / soma * 100, 1) : '–'}%</td>
+              </tr>`).join('')}</tbody>
+            </table></div>`,
+          pe: '<button class="btn" data-fechar-setor>Fechar</button>',
+          aoMontar: (fundo) => fundo.querySelector('[data-fechar-setor]')?.addEventListener('click', fecharModal),
+        });
+      }
+
+      const legenda = $('#sim-legenda-setores', raiz);
+      legenda.onclick = (ev) => { const el = ev.target.closest('[data-setor]'); if (el) abrirSetor(itens[Number(el.dataset.setor)]); };
+      legenda.innerHTML = itens.map((x, i) => `
+        <span class="legenda-item" data-setor="${i}" style="justify-content:space-between;cursor:pointer" title="Ver os papéis deste setor">
           <span class="linha-flex" style="gap:7px;min-width:0">
             <span class="legenda-marca" style="background:${x.cor}"></span>
             <span class="corta">${esc(x.nome)}</span>

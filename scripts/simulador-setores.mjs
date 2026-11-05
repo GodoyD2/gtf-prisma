@@ -83,7 +83,7 @@ const SETOR_DOS_BDR = {
   DEEC34: 'Materiais Básicos', S1BS34: 'Consumo não Cíclico',
   // Bens Industriais
   CATP34: 'Bens Industriais', G1LW34: 'Bens Industriais', N1EM34: 'Bens Industriais',
-  R2BL34: 'Bens Industriais', CTGP34: 'Bens Industriais', Q2SC34: 'Bens Industriais',
+  R2BL34: 'Bens Industriais', CTGP34: 'Financeiro', Q2SC34: 'Bens Industriais',
   // Consumo / alimentos brasileiros com BDR
   JBSS32: 'Consumo não Cíclico',
   // Utilidade Pública

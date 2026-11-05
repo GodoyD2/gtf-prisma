@@ -238,6 +238,9 @@
 }
 .rel-tabela.compacta td { padding: 5.5px 10px; }
 .rel-tabela.compacta th { padding: 7px 10px; }
+/* Mês a mês da página de resultados: quatro linhas têm de caber abaixo do gráfico. */
+.rel-tabela.compacta.rel-meses td { padding: 3.5px 10px; }
+.rel-tabela.compacta.rel-meses th { padding: 5px 10px; }
 
 /*
  * A última linha do corpo fica sem filete. Além de mais limpo, isso remove o

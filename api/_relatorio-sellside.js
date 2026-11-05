@@ -18,19 +18,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { carregarCatalogo, chaveDeRelatorioValida } from './_research.js';
 
 /*
  * A chave vem da URL e por isso é tratada como hostil.
  *
- * Só passa o formato exato que o índice produz: mês, casa e nome de arquivo
- * `.txt`, sem barra a mais, sem `..`, sem caminho absoluto. Qualquer outra
- * coisa é recusada antes de tocar no disco.
+ * Aceita somente a estrutura do catálogo, inclusive o ramo Macro. A chave
+ * precisa pertencer ao índice antes de o endpoint consultar o arquivo.
  */
-const CHAVE = /^(\d{4}-\d{2})\/([^/]{1,60})\/([^/]{1,200}\.txt)$/;
-
 let raizAcervo;
 
 function acharAcervo() {
+  if (process.env.PRISMA_SELLSIDE_PASTA) return process.env.PRISMA_SELLSIDE_PASTA;
   if (raizAcervo !== undefined) return raizAcervo;
   raizAcervo = null;
   const nuvem = path.join(os.homedir(), 'Library', 'CloudStorage');
@@ -52,7 +51,7 @@ function procurar(raiz, alvo, profundidade) {
   let itens = [];
   try { itens = fs.readdirSync(raiz, { withFileTypes: true }); } catch { return null; }
   for (const item of itens) {
-    if (!item.isDirectory()) continue;
+    if (!item.isDirectory() || item.name === '.Encrypted') continue;
     if (item.name === alvo) return path.join(raiz, item.name);
     const fundo = procurar(path.join(raiz, item.name), alvo, profundidade - 1);
     if (fundo) return fundo;
@@ -65,16 +64,16 @@ function procurar(raiz, alvo, profundidade) {
  * @returns {{ tipo: 'arquivo', caminho: string, nome: string } | { tipo: 'drive', url: string, nome: string } | null}
  */
 export function localizarRelatorio(chave) {
-  const m = String(chave || '').match(CHAVE);
-  if (!m) return null;
-  const [, mes, casa, arquivo] = m;
+  if (!chaveDeRelatorioValida(chave)) return null;
+  const arquivo = path.basename(chave);
   const nome = arquivo.replace(/\.txt$/, '');
 
   const acervo = acharAcervo();
   if (acervo) {
-    const pdf = path.join(acervo, 'SellSide', mes, casa, `${nome}.pdf`);
+    const basePdf = path.resolve(acervo, 'SellSide');
+    const pdf = path.resolve(basePdf, chave.replace(/\.txt$/, '.pdf'));
     // `resolve` fecha a porta para qualquer travessia que o regex tenha deixado passar.
-    if (path.resolve(pdf).startsWith(path.resolve(acervo)) && fs.existsSync(pdf)) {
+    if (pdf.startsWith(basePdf + path.sep) && fs.existsSync(pdf)) {
       return { tipo: 'arquivo', caminho: pdf, nome: `${nome}.pdf` };
     }
   }
@@ -82,7 +81,29 @@ export function localizarRelatorio(chave) {
   // Busca por título no Drive: abre com a conta de quem clicou, sem expor nada.
   return {
     tipo: 'drive',
-    url: `https://drive.google.com/drive/search?q=${encodeURIComponent(`title:"${nome}"`)}`,
+    url: `https://drive.google.com/drive/search?q=${encodeURIComponent(`type:pdf title:"${nome}"`)}`,
     nome,
   };
+}
+
+// Pertinência ao catálogo impede usar esta rota para explorar outros arquivos do Drive.
+export async function consultarRelatorio(chave, { formato = 'pdf' } = {}) {
+  if (!chaveDeRelatorioValida(chave)) return { status: 400, body: { erro: 'Chave de relatório inválida.' } };
+  const catalogo = await carregarCatalogo();
+  if (!catalogo?.itens?.some((item) => item.chave === chave)) {
+    return { status: 404, body: { erro: 'Relatório não encontrado no acervo.' } };
+  }
+  const alvo = localizarRelatorio(chave);
+  if (formato === 'json') {
+    return { status: 200, body: {
+      tipo: alvo.tipo, nome: alvo.nome,
+      url: alvo.tipo === 'drive' ? alvo.url : `/api/relatorio-sellside?chave=${encodeURIComponent(chave)}`,
+    } };
+  }
+  if (alvo.tipo === 'drive') return { status: 302, url: alvo.url };
+  const pdf = fs.readFileSync(alvo.caminho);
+  if (pdf.subarray(0, 5).toString() !== '%PDF-') {
+    return { status: 422, body: { erro: 'O arquivo original não é um PDF legível. Consulte o documento no Drive.' } };
+  }
+  return { status: 200, pdf, nome: alvo.nome };
 }

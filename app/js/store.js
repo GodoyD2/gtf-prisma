@@ -6,6 +6,7 @@
 import { hoje } from './fmt.js';
 import { cabecalho } from './auth.js';
 import { toast } from './ui.js';
+import { razao } from './engine.js';
 
 const CHAVE_LOCAL = 'prisma.base.v1';
 
@@ -80,6 +81,11 @@ function normalizar(bruta) {
     obs: t.obs || '',
     // Contrapartida no saldo em conta: aponta para a transação que a gerou.
     ...(t.par ? { par: String(t.par) } : {}),
+    // Venda a descoberto (posição vendida): sem a marca o motor trava a venda na posição.
+    ...(t.descoberto === true ? { descoberto: true } : {}),
+    // Compra que cobre vendido e crédito do resultado dele: não são fluxo (engine.semFluxo).
+    ...(t.cobre === true ? { cobre: true } : {}),
+    ...(t.semFluxo === true ? { semFluxo: true } : {}),
   })).filter((t) => t.dt && t.carteiraId);
   limpa.preferencias = { ...BASE_VAZIA.preferencias, ...(limpa.preferencias || {}) };
   return limpa;
@@ -336,6 +342,25 @@ export function transacoes(carteiraId) {
 function contrapartida(tx) {
   const c = base.carteiras.find((x) => x.id === tx.carteiraId);
   if (!c?.caixaAutomatico || tx.ticker === 'CAIXA' || tx.par) return null;
+  /*
+   * Vendido: a venda a descoberto não mexe no saldo (o recebido é garantia), e a
+   * compra que cobre credita no saldo só o RESULTADO, sem ser fluxo. Ver semFluxo
+   * no engine.
+   */
+  if (tx.tipo === 'venda' && tx.descoberto) return null;
+  if (tx.tipo === 'compra') {
+    const anteriores = base.transacoes.filter((t) => t.carteiraId === tx.carteiraId && t.id !== tx.id && t.dt <= tx.dt);
+    const p = razao(anteriores).get(tx.ticker);
+    if (p && p.qtd < 0) {
+      const qtd = Number(tx.qtd) || 0;
+      const cobertas = Math.min(qtd, -p.qtd);
+      const pago = ((Number.isFinite(tx.valor) && tx.valor !== null ? tx.valor : qtd * (Number(tx.preco) || 0)) + (Number(tx.taxas) || 0)) * (qtd ? cobertas / qtd : 0);
+      const resultado = p.pm * cobertas - pago;
+      tx.cobre = true;
+      if (Math.abs(resultado) < 0.005) return null;
+      return { id: `${tx.id}-caixa`, carteiraId: tx.carteiraId, dt: tx.dt, tipo: resultado > 0 ? 'compra' : 'venda', ticker: 'CAIXA', qtd: Math.abs(resultado), preco: 1, taxas: 0, valor: null, provTipo: null, fator: null, obs: `resultado do vendido em ${tx.ticker}`, par: tx.id, semFluxo: true };
+    }
+  }
   const bruto = Number.isFinite(tx.valor) && tx.valor !== null ? tx.valor : (Number(tx.qtd) || 0) * (Number(tx.preco) || 0);
   const taxas = Number(tx.taxas) || 0;
   let tipo = null;
