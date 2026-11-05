@@ -89,7 +89,7 @@ export function iniciarAssistente() {
   if (el) return;
   el = document.createElement('div');
   el.className = 'bwi-assist';
-  el.innerHTML = `<button class="bwi-assist-abrir" type="button" title="Carlos, o assistente do Prisma">${bonecoSvg({ tamanho: 44, rotulo: 'Carlos' })}<span>Carlos</span></button>
+  el.innerHTML = `<button class="bwi-assist-abrir" type="button" title="Assistente do Prisma">${bonecoSvg({ tamanho: 44, rotulo: 'Assistente' })}<span>Assistente</span></button>
     <aside class="bwi-assist-painel" hidden>
       <header><span class="bwi-assist-quem">${bonecoSvg({ tamanho: 30, rotulo: 'Carlos' })}<b>Carlos</b></span><span><button class="btn btn-fantasma btn-p" type="button" data-nova title="Começar outra conversa">Nova</button><button class="btn btn-fantasma btn-p" type="button" data-x>Fechar</button></span></header>
       <div class="bwi-assist-msgs">${saudacao()}</div>
