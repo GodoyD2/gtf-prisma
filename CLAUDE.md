@@ -1889,6 +1889,12 @@ o **layout mudou com a lei 175** — o histórico traz `CNPJ_FUNDO` e os arquivo
 recentes `CNPJ_FUNDO_CLASSE`, com duas colunas a mais antes da data. Por isso o
 parser mapeia coluna por nome de cabeçalho, nunca por posição.
 
+**Roda na tarefa noturna desde 10/11/2026**, e por isso o coletor passou a renovar o que a CVM
+ainda está mudando: o informe mensal é baixado de novo (no máximo a cada 20 h) até 15 dias depois
+do fim do mês, e o cadastro uma vez por semana. Antes todo zip baixado valia para sempre e o de
+agosto, baixado em 11/08, congelou a base em 07/08. Download que falha mantém o arquivo anterior,
+e perda de mais de 10% dos fundos sai com erro sem gravar.
+
 ## Limpeza visual (29/09/2026)
 
 Layout: `.app` prende a linha da grade à altura da janela (`grid-template-rows: minmax(0, 1fr)`,
@@ -1930,9 +1936,14 @@ No Resumo, Blocos e Rosca são o padrão; a troca fica no localStorage.
 Caixinha CDI e bitcoin direto viram SÉRIE DE PREÇO no `lerHistoricoLocal` (`api/_sinteticos.js`),
 então o motor trata os dois como qualquer papel. `CDI` é uma cota base 1,00 em 02/01/2020 que
 rende o CDI diário do BC (`cache/simulador-cdi.json`); os dias que o BC ainda não publicou
-repetem a última taxa até o último pregão. `BTC` é o fechamento diário em reais do Mercado
-Bitcoin (`npm run cripto`, `cache/cripto.json`), só dias úteis e sem o candle do dia, que ainda
-está aberto. O cliente não pede cotação ao vivo nem provento desses dois (`FORA_DA_B3` em
+repetem a última taxa até o último pregão. `BTC` é o fechamento diário em reais
+(`npm run cripto`, `cache/cripto.json`), só dias úteis e sem o candle do dia, que ainda
+está aberto. **Fonte desde 10/11/2026: Binance, par BTCBRL** (com o espelho
+`data-api.binance.vision`), e CoinGecko como reserva (só o último ano, ~0,5% de diferença por ser
+média de bolsas). O Mercado Bitcoin, fonte até 30/10/2026, passou a responder HTTP 403 do
+Cloudflare a qualquer pedido e ficou por último na lista. **O coletor só ACRESCENTA dias**: o
+histórico gravado não é refeito por outra fonte, para trocar de fonte não mexer em rentabilidade
+passada; `cripto.json` guarda os `trechos` (fonte e período de cada uma). `--completo` refaz tudo. O cliente não pede cotação ao vivo nem provento desses dois (`FORA_DA_B3` em
 `app/js/api.js`) e não os conta como "preço de fechamento". Os dois entram no bundle da carteira
 pelo `publicar:cache`, e o `cripto` roda na tarefa noturna. O `cotahist` agora também lê os papéis
 das carteiras privadas no Supabase, senão papel que só existe numa privada perdia a série.

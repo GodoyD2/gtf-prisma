@@ -46,25 +46,51 @@ const ANO_INICIAL = Number(opcao('de', 2020));
 
 const anoAtual = new Date().getFullYear();
 
-async function baixar(url, destino, rotulo) {
-  if (fs.existsSync(destino) && fs.statSync(destino).size > 1000) return destino;
+/**
+ * Baixa uma vez e reusa, MENOS o que a CVM ainda está mudando.
+ *
+ * Até 10/11/2026 todo arquivo baixado valia para sempre, e o do mês corrente congelava no dia do
+ * download: o `cvm_inf_202608.zip` de 11/08 tinha dez dias de agosto e nenhuma rodada o renovava,
+ * então a base parou ali mesmo rodando de novo. Agora o arquivo com `renovarSe` verdadeiro é
+ * baixado outra vez, e se o download falha fica o que havia (cota velha é melhor que nenhuma).
+ */
+async function baixar(url, destino, rotulo, renovarSe = () => false) {
+  const existe = fs.existsSync(destino) && fs.statSync(destino).size > 1000;
+  if (existe && !renovarSe(fs.statSync(destino).mtime)) return destino;
 
   process.stdout.write(`  baixando ${rotulo}... `);
-  const resposta = await fetch(url, {
-    headers: { 'User-Agent': UA },
-    signal: AbortSignal.timeout(30 * 60 * 1000),
-  });
-  if (!resposta.ok) {
-    console.log(`HTTP ${resposta.status}`);
-    return null;
+  try {
+    const resposta = await fetch(url, {
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(30 * 60 * 1000),
+    });
+    if (!resposta.ok) {
+      console.log(`HTTP ${resposta.status}${existe ? ' (fica o arquivo anterior)' : ''}`);
+      return existe ? destino : null;
+    }
+    const parcial = `${destino}.parcial`;
+    await pipeline(Readable.fromWeb(resposta.body), fs.createWriteStream(parcial));
+    fs.renameSync(parcial, destino);
+  } catch (e) {
+    console.log(`falhou: ${e.message}${existe ? ' (fica o arquivo anterior)' : ''}`);
+    return existe ? destino : null;
   }
-
-  const parcial = `${destino}.parcial`;
-  await pipeline(Readable.fromWeb(resposta.body), fs.createWriteStream(parcial));
-  fs.renameSync(parcial, destino);
   console.log(`${(fs.statSync(destino).size / 1024 / 1024).toFixed(0)} MB`);
   return destino;
 }
+
+const HORA = 3600 * 1000;
+/** Mais velho que `horas`. */
+const velho = (horas) => (mtime) => Date.now() - mtime.getTime() > horas * HORA;
+/**
+ * Informe mensal: a CVM o regrava todo dia enquanto o mês corre e ainda recebe retificação nas
+ * semanas seguintes. Renova se foi baixado antes de o mês fechar há 15 dias, com no máximo uma
+ * descarga a cada 20 horas.
+ */
+const mensalAberto = (ano, mes) => (mtime) => {
+  const assenta = Date.UTC(ano, mes, 1) + 15 * 24 * HORA; // mes é 1-12: Date.UTC(ano, mes) é o mês seguinte
+  return mtime.getTime() < assenta && velho(20)(mtime);
+};
 
 /** Nomes das entradas de um ZIP, pelo unzip do sistema. */
 function listarZip(arquivo) {
@@ -154,6 +180,7 @@ async function cadastro() {
     `${BASE}/CAD/DADOS/registro_fundo_classe.zip`,
     path.join(CACHE, 'cvm_registro.zip'),
     'cadastro de fundos',
+    velho(7 * 24), // fundo novo, encerrado ou mudança de patrimônio: semanal basta
   );
   if (!zip) throw new Error('Não consegui baixar o cadastro da CVM.');
 
@@ -241,6 +268,7 @@ async function principal() {
         `${BASE}/DOC/INF_DIARIO/DADOS/inf_diario_fi_${aamm}.zip`,
         path.join(CACHE, `cvm_inf_${aamm}.zip`),
         `informe ${aamm}`,
+        mensalAberto(ano, mes),
       );
       if (!mensal) continue;
       for (const entrada of await listarZip(mensal)) total += await lerInforme(mensal, entrada, alvos, cotas);
@@ -273,6 +301,15 @@ async function principal() {
 
     series[cnpj] = { i: inicio, c: valores };
     meta[cnpj] = alvos.get(cnpj);
+  }
+
+  // Roda toda noite desde 10/11/2026: CVM fora do ar no meio da leitura não pode encolher a base em
+  // silêncio. Perda de mais de 10% dos fundos sai com erro e o arquivo anterior fica.
+  let antes = 0;
+  try { antes = Object.keys(JSON.parse(fs.readFileSync(SAIDA, 'utf8')).series || {}).length; } catch { /* primeira rodada */ }
+  if (antes && Object.keys(series).length < antes * 0.9) {
+    console.error(`  ${Object.keys(series).length} fundos contra ${antes} da base anterior: não gravei.`);
+    process.exit(1);
   }
 
   fs.writeFileSync(
