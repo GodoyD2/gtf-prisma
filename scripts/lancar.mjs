@@ -53,6 +53,8 @@ const COLUNAS = {
   obs: 'obs', observacao: 'obs', 'observação': 'obs',
 };
 const TIPOS = { c: 'compra', compra: 'compra', buy: 'compra', v: 'venda', venda: 'venda', sell: 'venda' };
+// Venda a descoberto (entrada vendida): marcada para o motor não travar a venda na posição.
+const DESCOBERTO = new Set(['vd', 'venda descoberto', 'venda a descoberto', 'vendido']);
 
 const novoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const brl = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -78,7 +80,9 @@ export function lerCsv(texto) {
     cab.forEach((k, j) => { if (k) b[k] = cel[j]; });
     const dt = lerData(b.dt);
     const ticker = normalizarTicker(b.ticker);
-    const tipo = TIPOS[String(b.tipo || '').toLowerCase().trim()];
+    const tipoBruto = String(b.tipo || '').toLowerCase().trim();
+    const descoberto = DESCOBERTO.has(tipoBruto);
+    const tipo = descoberto ? 'venda' : TIPOS[tipoBruto];
     const qtd = lerNumero(b.qtd);
     const preco = lerNumero(b.preco);
     if (!dt) return erros.push(`Linha ${n}: data inválida ("${b.dt}").`);
@@ -92,7 +96,7 @@ export function lerCsv(texto) {
     // Venda a ZERO é opção que virou pó no vencimento: a perda é o custo inteiro, e sem esse
     // lançamento a série vencida continua na carteira para sempre (BEEFJ449, 16/10/2026).
     if (!(preco > 0) && !(tipo === 'venda' && preco === 0)) return erros.push(`Linha ${n}: preço inválido ("${b.preco}").`);
-    out.push({ dt, tipo, ticker, qtd, preco, taxas: Math.abs(lerNumero(b.taxas) || 0), obs: b.obs || '' });
+    out.push({ dt, tipo, ticker, qtd, preco, taxas: Math.abs(lerNumero(b.taxas) || 0), obs: b.obs || '', ...(descoberto ? { descoberto: true } : {}) });
   });
   return { linhas: out, erros };
 }
@@ -155,17 +159,18 @@ export function planejar(payload, carteiraId, linhas, { forcar = false, gerarId 
     if (jaNaBase.get(k) > 0) { jaNaBase.set(k, jaNaBase.get(k) - 1); puladas.push(l); continue; }
 
     const p = (pos[l.ticker] ||= { qtd: 0, evento: false });
-    if (l.ticker !== 'CAIXA' && l.tipo === 'venda' && !p.evento && l.qtd > p.qtd + 1e-6 && !forcar) {
+    if (l.ticker !== 'CAIXA' && l.tipo === 'venda' && !l.descoberto && !p.evento && l.qtd > p.qtd + 1e-6 && !forcar) {
       erros.push(`${l.dt} venda de ${l.qtd} ${l.ticker}: a carteira só tem ${p.qtd}. Confira a quantidade (ou use --forcar).`);
       continue;
     }
     p.qtd += l.tipo === 'compra' ? l.qtd : -l.qtd;
 
     const tx = { id: gerarId(), carteiraId, dt: l.dt, tipo: l.tipo, ticker: l.ticker, qtd: l.qtd, preco: l.preco,
-      taxas: l.taxas, valor: null, provTipo: null, fator: null, obs: l.obs };
+      taxas: l.taxas, valor: null, provTipo: null, fator: null, obs: l.obs, ...(l.descoberto ? { descoberto: true } : {}) };
     novas.push(tx);
     // CAIXA lançado à mão já É o dinheiro: contrapartida dele anularia o próprio lançamento.
-    if (carteira.caixaAutomatico && tx.ticker !== 'CAIXA') { const c = contrapartida(tx); if (c) novas.push(c); }
+    // Venda a descoberto não mexe no saldo (o recebido é garantia), igual ao store.js.
+    if (carteira.caixaAutomatico && tx.ticker !== 'CAIXA' && !tx.descoberto) { const c = contrapartida(tx); if (c) novas.push(c); }
   }
   return { carteira, novas, puladas, erros, posicaoDepois: pos };
 }

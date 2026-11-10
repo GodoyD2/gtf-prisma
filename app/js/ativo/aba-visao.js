@@ -256,7 +256,7 @@ export function plProjetadoDoAno(d, preco, ano) {
   return { ano, pl: preco / p.epsMediano, eps: p.epsMediano, casas: p.casas, porCasa: p.porCasa || [] };
 }
 
-function textoDaProjecao(proj, preco) {
+export function textoDaProjecao(proj, preco) {
   const quem = proj.porCasa
     .filter((c) => fin(c.eps))
     .map((c) => `${c.casa} ${fmt.moeda(c.eps)}${c.dt ? ` (${fmt.data(c.dt)})` : ''}`)
@@ -326,9 +326,10 @@ function faixaDoTopo(d, ctx) {
   };
 
   const ano = Number(String(dataPreco || hoje || new Date().toISOString()).slice(0, 4));
-  const proj = plProjetadoDoAno(d, preco, ano);
-  const extraPl = proj
-    ? `<span class="ac-vg-fx-proj"><span class="num">${proj.ano}: ${formatarIndicador('pl', proj.pl, { casas: 2 })}</span>${ajudaHtml(textoDaProjecao(proj, preco), `P/L ${proj.ano} projetado`)}</span>`
+  // Ano corrente e o seguinte, cada um só quando as casas publicaram o lucro por ação daquele ano.
+  const projs = [ano, ano + 1].map((x) => plProjetadoDoAno(d, preco, x)).filter(Boolean);
+  const extraPl = projs.length
+    ? `<span class="ac-vg-fx-projs">${projs.map((proj) => `<span class="ac-vg-fx-proj"><span class="num">${proj.ano}: ${formatarIndicador('pl', proj.pl, { casas: 2 })}</span>${ajudaHtml(textoDaProjecao(proj, preco), `P/L ${proj.ano} projetado`)}</span>`).join('')}</span>`
     : '';
   multiplo('pl', extraPl);
   multiplo('pvp');

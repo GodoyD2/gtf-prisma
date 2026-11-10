@@ -510,6 +510,8 @@ button.ac-pg-consenso:focus-visible { outline: 2px solid var(--ciano, var(--acen
 .ac-vg-fx-baixa { color: var(--baixa); background: var(--baixa-fraca); }
 .ac-vg-fx-seta { display: inline-flex; align-items: center; gap: 4px; }
 .ac-vg-fx-seta svg { width: 0.62em; height: 0.62em; fill: currentColor; }
+/* P/L projetado do ano e do seguinte, um embaixo do outro: lado a lado não cabe no cartão. */
+.ac-vg-fx-projs { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .ac-vg-fx-proj { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--txt-2); white-space: nowrap; }
 
 .ac-ind-fora { padding: 10px 16px 13px; border-top: 1px solid var(--linha-suave); }

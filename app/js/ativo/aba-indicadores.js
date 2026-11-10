@@ -18,7 +18,7 @@ import {
   indicadorHtml, formatarIndicador, serieHistorica, classeContraMediana, rotuloDoIndicador,
 } from './catalogo.js';
 import { barraPercentil, linhasMultiplas } from './graficos.js';
-import { marcaDeDistorcao } from './aba-visao.js';
+import { marcaDeDistorcao, plProjetadoDoAno, textoDaProjecao } from './aba-visao.js';
 
 const fin = Number.isFinite;
 
@@ -84,6 +84,27 @@ function ladrilhoHtml(chave, d, ctx) {
   </div>`;
 }
 
+/*
+ * P/L projetado pelas casas, do ano corrente e do seguinte, logo depois do P/L de 12 meses.
+ * Mesma conta da Visão geral (plProjetadoDoAno): preço de hoje sobre a mediana do lucro por ação
+ * que as casas projetam, a última de cada uma. Sem projeção, o ladrilho fica com o traço e o porquê,
+ * em vez de sumir: assim fica claro que o número não existe, e não que a tela esqueceu.
+ */
+function ladrilhoProjetado(ano, d) {
+  const preco = d.linha?.preco;
+  const proj = plProjetadoDoAno(d, preco, ano);
+  const rotulo = `P/L ${ano}E`;
+  const valor = proj
+    ? `<span class="num">${formatarIndicador('pl', proj.pl)}</span>`
+    : `<span class="ac-traco" title="${esc(`sem projeção: nenhuma casa do acervo publicou lucro por ação para ${ano} em reais`)}">–</span>`;
+  const ajuda = proj ? textoDaProjecao(proj, preco) : `P/L ${ano} projetado: preço de hoje sobre a mediana do lucro por ação que as casas projetam para ${ano}. Só BTG, UBS e Santander publicam essas tabelas de forma legível.`;
+  return `<div class="ac-ind-lad" data-ac-ind-lad="pl${ano}">
+    <div class="ac-ind-lad-topo"><span class="ac-ind-lad-rot">${esc(rotulo)}</span>${ajudaHtml(ajuda, rotulo)}</div>
+    <span class="ac-ind-lad-val">${valor}</span>
+    ${proj ? `<div class="ac-ind-lad-pe"><span class="ac-ind-med">LPA <span class="num">${fmt.moeda(proj.eps)}</span> · ${proj.casas === 1 ? '1 casa' : `${proj.casas} casas`}</span></div>` : ''}
+  </div>`;
+}
+
 const aparecemNoGrupo = (grupo, linha) => doGrupo(grupo)
   // DY com restituição só aparece quando difere do DY: igual em quase todas, era uma linha repetida.
   .filter((e) => aplicavel(e.chave, linha) && !(e.chave === 'dyComRestituicao' && mesmoDy(linha)));
@@ -93,7 +114,12 @@ function grupoHtml(grupo, d, ctx) {
   if (!aparecem.length) return '';
   return `<section class="cartao ac-ind-grupo" data-ac-ind-grupo="${esc(grupo)}">
     <div class="cartao-cabeca"><h3 class="ac-ind-titulo">${esc(ROTULO_DO_GRUPO[grupo] || grupo)}</h3></div>
-    <div class="ac-ind-ladrilhos">${aparecem.map((e) => ladrilhoHtml(e.chave, d, ctx)).join('')}</div>
+    <div class="ac-ind-ladrilhos">${aparecem.map((e) => {
+      const lad = ladrilhoHtml(e.chave, d, ctx);
+      if (grupo !== 'valuation' || e.chave !== 'pl') return lad;
+      const ano = Number(String(d.dataPreco || new Date().toISOString()).slice(0, 4));
+      return lad + ladrilhoProjetado(ano, d) + ladrilhoProjetado(ano + 1, d);
+    }).join('')}</div>
     <div class="ac-ind-hist" hidden></div>
   </section>`;
 }
@@ -257,6 +283,22 @@ export default {
       const e = indicador(chave);
       const serie = serieHistorica(d, chave, { modo: 'anual', preferir: 'anual' });
       if (!serie) return;
+      /*
+       * Os exercícios param no último ano fechado (2025), mas o ladrilho mostra os 12 meses mais
+       * recentes: sem este ponto o gráfico terminava num número diferente do que está escrito acima
+       * dele. Entra só quando a base é de 12 meses e termina depois do último exercício.
+       */
+      const base = d.linha?.baseIndicadores;
+      const atual = valorDaLinha(d.linha, chave);
+      const ultimoFim = serie.datas?.[serie.datas.length - 1];
+      let comDoze = false;
+      if (serie.tipo !== 'mensal' && base?.tipo === '12 meses' && base.fim && (!ultimoFim || base.fim > ultimoFim) && fin(atual)) {
+        serie.rotulos = [...serie.rotulos, `12m ${fmt.mesAno(base.fim)}`];
+        serie.datas = [...serie.datas, base.fim];
+        serie.valores = [...serie.valores, atual];
+        serie.estimados = [...serie.estimados, false];
+        comDoze = true;
+      }
       fechar(caixa);
       caixa.hidden = false;
       marcar(chave, true);
@@ -267,7 +309,7 @@ export default {
       const premissa = mensal ? d.ficha?.multiplosNoTempo?.premissa || '' : '';
       caixa.innerHTML = `<div class="ac-ind-hist-cab">
           <div class="ac-ind-hist-tit"><b>${esc(e.rotulo)}</b>
-            <span>${mensal ? 'mês a mês, com o preço de cada mês e a demonstração já publicada naquela data' : `por exercício, ${serie.rotulos[0]} a ${serie.rotulos[serie.rotulos.length - 1]}`}</span>
+            <span>${mensal ? 'mês a mês, com o preço de cada mês e a demonstração já publicada naquela data' : comDoze ? `por exercício, ${serie.rotulos[0]} a ${serie.rotulos[serie.rotulos.length - 2]}, e os 12 meses até ${fmt.data(base.fim)}` : `por exercício, ${serie.rotulos[0]} a ${serie.rotulos[serie.rotulos.length - 1]}`}</span>
             ${premissa ? ajudaHtml(premissa, 'premissa') : ''}</div>
           <button type="button" class="btn btn-p btn-fantasma ac-ind-hist-fechar" data-ac-ind-fechar aria-label="Fechar o histórico">Fechar</button>
         </div>
