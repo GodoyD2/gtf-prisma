@@ -629,8 +629,12 @@ testado em Node.
 
 ```bash
 npm run sellside && npm run publicar:ativo
-vercel --prod --cwd ~/gtf-prisma --scope the-link-37ad8d02
+SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh   # sobe o main commitado + os pacotes gerados
 ```
+
+Desde 10/11/2026 o deploy sai da cópia limpa `~/gtf-prisma-deploy` (ver "Tarefa automática").
+`vercel --prod --cwd ~/gtf-prisma` ainda funciona, mas sobe a pasta de trabalho com o que estiver
+pela metade nela: evite.
 
 **A pasta `cache/` inteira está no `.vercelignore`, e isso derrubou a produção
 uma vez.** Arquivo na raiz do projeto vira estático PÚBLICO na Vercel, e
@@ -1620,10 +1624,38 @@ coletores e o CDI em sequência e, havendo pregão novo em relação a
 `cache/.cotacoes-publicadas`, atualiza a plataforma de ações (CVM, proventos, um coletor da B3
 por noite entre eventos, ações e setores, o mais velho e só com mais de 6 dias, e o universo),
 republica os pacotes e faz o deploy. Coletor da plataforma que falha não derruba a publicação:
-o universo é refeito com a base anterior e o aviso fica no log. Não publica se
-houver código alterado na última hora, porque o deploy sobe a pasta inteira, nem
-se existir na raiz um `dev-*` que o `.vercelignore` não cubra (`dev-*.html` e
-`dev-*.json` ficam fora do deploy e não bloqueiam mais, desde 05/10/2026).
+o universo é refeito com a base anterior e o aviso fica no log. Os fundos da CVM
+(`npm run fundos:simulador`) rodam aqui desde 10/11/2026, como passo que não derruba nada.
+
+**O deploy sai de uma cópia limpa do `main`, nunca da pasta de trabalho (desde 10/11/2026).**
+`~/gtf-prisma-deploy` é um `git worktree` destacado no commit do `main` (o script cria se não
+existir). A cada rodada ele leva `reset --hard main` e `clean -fdx` (só `.vercel/` fica), recebe
+da pasta de trabalho SÓ os arquivos gerados (lista `GERADOS` no script: `api/_dados-carteira.cjs`,
+`api/_dados-simulador.cjs`, os cinco `api/_ativo-*.js` de dados, `api/_research-dados.js` e a
+pasta `api/_relatorios/`) e o `.vercel/project.json`, e sobe com
+`vercel --prod --cwd ~/gtf-prisma-deploy --scope the-link-37ad8d02 --yes`. Antes o deploy subia
+`~/gtf-prisma` inteiro, com o que houvesse pela metade, e a única defesa era não publicar com
+código alterado na última hora (essa trava saiu). Consequências:
+- **Código só chega a produção depois de commitado no `main`** (local; não precisa de push).
+- **Pacote novo gerado por script tem de entrar em `GERADOS`**, senão produção fica com a versão do
+  último commit, ou sem o arquivo se ele for ignorado pelo git (`_research-dados.js` e
+  `_relatorios/` são). A cópia confere que nada fora da lista difere do commit.
+- Os pacotes são gerados pelos scripts da pasta de trabalho, inclusive os não commitados: mudança
+  de FORMATO de pacote precisa ir para o `main` junto com o leitor.
+- Não publica se o `main` tiver na raiz um `dev-*` que o `.vercelignore` não cubra.
+- Deploy com três tentativas e espera de 60 s e 180 s (de 05 a 06/11/2026 morreu várias vezes com
+  `Error: fetch failed`), cada uma precedida do `vercel whoami` que renova o token.
+- Não mexa à mão em `~/gtf-prisma-deploy`: tudo nele é apagado na rodada seguinte.
+
+Modos: `DRY_RUN=1` faz tudo menos o `vercel` e a marca em `cache/.cotacoes-publicadas`;
+`SO_DEPLOY=1` pula coleta e pacotes e sobe o que já está gerado (republicar depois de um commit);
+`DRY_RUN=1 SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh` monta a cópia e para antes de subir.
+
+**Batimento no Supabase** (desde 10/11/2026): no fim de toda rodada, inclusive sem pregão novo,
+bloqueada ou com erro, `scripts/saude.mjs` grava a linha `saude:cotacoes` do `sx_base` com
+`{job, ok, inicio, fim, msg}` (o resumo e os avisos da noite). A rodada das 7h grava
+`saude:sellside`. Batimento que falha só avisa: nunca derruba a tarefa. É o que a tela de saúde
+lê. As duas tarefas rodam sob `caffeinate -i`, para o Mac não voltar a dormir no meio.
 **O script tem PATH fixo**: quando o node mudou de lugar em outubro de 2026 as
 duas tarefas agendadas morreram com `node: command not found` por três dias sem
 aviso. Depois de trocar de máquina ou de node, olhe o log. Log em `~/Library/Logs/prisma-cotacoes.log`. Só roda com o Mac

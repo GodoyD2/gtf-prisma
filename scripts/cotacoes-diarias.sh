@@ -4,29 +4,63 @@
 #
 #   Agendado por ~/Library/LaunchAgents/com.gtf.prisma-cotacoes.plist: 21h30 e 23h30, seg a sex.
 #   Rodar à mão:   bash scripts/cotacoes-diarias.sh
+#   Ensaio:        DRY_RUN=1 bash scripts/cotacoes-diarias.sh   (tudo, menos o vercel e a marca
+#                  de publicado)
+#   Só publicar:   SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh (pula coleta e pacotes; sobe o que
+#                  já está gerado. Junto com DRY_RUN=1 confere o deploy sem subir nada)
 #   Log:           ~/Library/Logs/prisma-cotacoes.log
 #
 # Regras, nenhuma é enfeite:
 # 1. Os coletores rodam EM SEQUÊNCIA: os dois leem o mesmo zip da B3 e em paralelo corrompem a leitura.
 # 2. Só publica se apareceu pregão novo. Feriado, ou a B3 atrasada às 21h30, sai sem deploy, e a
 #    rodada das 23h30 tenta de novo.
-# 3. O deploy sobe a pasta inteira, então não publica se alguém está mexendo no código (arquivo de
-#    código alterado na última hora) nem se há `dev-*` na raiz que o .vercelignore não cubra, que
-#    viraria página pública.
+# 3. O deploy sai de uma cópia LIMPA do `main` (worktree em ~/gtf-prisma-deploy), nunca da pasta de
+#    trabalho. Coletores e pacotes rodam aqui em ~/gtf-prisma, e para a cópia vão SÓ os arquivos
+#    gerados (lista GERADOS abaixo). Código só chega a produção depois de commitado no main. Antes
+#    de 10/11/2026 o deploy subia a pasta inteira, com o que estivesse pela metade nela, e a única
+#    defesa era não publicar se houvesse código alterado na última hora.
 # 4. Uma rodada por vez: o lock impede a das 23h30 de encavalar numa lenta das 21h30.
+# 5. Toda rodada grava o batimento saude:cotacoes no Supabase (scripts/saude.mjs), com ok, início,
+#    fim e o resumo. Falha do batimento não derruba nada.
 
 # O node saiu do Homebrew para ~/.local/node em outubro de 2026 e a tarefa passou a morrer com
 # "node: command not found" na primeira linha que o usa, sem publicar nada: a base ficou parada em
 # 01/10 até alguém estranhar o preço das opções no dia 05. Os dois caminhos ficam, na ordem.
 export PATH="$HOME/.local/node/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 RAIZ="$HOME/gtf-prisma"
+DEPLOY="$HOME/gtf-prisma-deploy"
+ESCOPO="the-link-37ad8d02"
 LOCK="/tmp/prisma-cotacoes.lock"
 cd "$RAIZ" || exit 1
 
+# Tudo que o deploy precisa e que NÃO sai do git como está no main. Os sete primeiros são
+# versionados, mas a coleta da noite os regrava; os demais são ignorados pelo git de propósito
+# (research de terceiros, PDFs dos relatórios) e só existem nesta pasta. Pacote novo gerado por
+# script entra AQUI, senão produção fica com a versão do último commit, ou sem ele.
+GERADOS="api/_dados-carteira.cjs api/_dados-simulador.cjs api/_ativo-dados.js api/_ativo-precos.js
+api/_ativo-fundamentos.js api/_ativo-universo.js api/_ativo-fichas.js api/_research-dados.js"
+GERADOS_PASTAS="api/_relatorios"
+
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
+INICIO=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+RESUMO=""
+AVISOS=""
+aviso() { log "aviso: $*"; AVISOS="${AVISOS:+$AVISOS; }$*"; }
+erro() { log "ERRO $*"; RESUMO="ERRO $*"; exit 1; }
+[ -n "$DRY_RUN" ] && log "DRY_RUN: nada sobe para a Vercel nesta rodada"
 
 if ! mkdir "$LOCK" 2>/dev/null; then log "outra rodada em andamento, saindo"; exit 0; fi
-trap 'rmdir "$LOCK"' EXIT
+terminar() {
+  local codigo=$1 estado=ok
+  rmdir "$LOCK" 2>/dev/null
+  [ "$codigo" -ne 0 ] && estado=falha
+  local msg="${RESUMO:-código $codigo}${AVISOS:+ · avisos: $AVISOS}"
+  [ -n "$DRY_RUN" ] && msg="DRY_RUN, sem deploy · $msg"
+  node "$RAIZ/scripts/saude.mjs" cotacoes "$estado" "$INICIO" "$msg"
+}
+trap 'terminar $?' EXIT
+# O Mac não dorme no meio da rodada (despertar escuro deixa a rede parada e o deploy morre).
+caffeinate -i -w $$ >/dev/null 2>&1 &
 
 ultima() {
   node -e 'const j=JSON.parse(require("fs").readFileSync("cache/cotahist.json","utf8"));let m="";for(const v of Object.values(j.series)){const d=Array.isArray(v.d)?v.d.at(-1):Object.keys(v).sort().at(-1);if(d>m)m=d}console.log(m)'
@@ -36,89 +70,128 @@ PUBLICADA_ARQ="$RAIZ/cache/.cotacoes-publicadas"
 publicada=$(cat "$PUBLICADA_ARQ" 2>/dev/null || echo "")
 log "início · base local até $(ultima) · publicada até ${publicada:-desconhecido}"
 
-# Brazil Wealth: vem ANTES dos coletores da B3 de propósito, porque um erro ali sai com exit e
-# o painel macro não pode depender disso. Não faz deploy: publica a linha bw:macro no Supabase.
-# O arquivo da ANBIMA é o passo que não tem volta: ela só serve os últimos seis dias úteis, e
-# dia que não for guardado aqui some do histórico para sempre.
-node scripts/bw-anbima-arquivo.mjs >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 || log "aviso: arquivo diário da ANBIMA falhou (ver prisma-bw.log)"
-node scripts/bw-macro.mjs --publicar >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 && log "BW: painel macro publicado" || log "aviso: painel macro BW não publicou (ver prisma-bw.log)"
+if [ -z "$SO_DEPLOY" ]; then
+  # Brazil Wealth: vem ANTES dos coletores da B3 de propósito, porque um erro ali sai com exit e
+  # o painel macro não pode depender disso. Não faz deploy: publica a linha bw:macro no Supabase.
+  # O arquivo da ANBIMA é o passo que não tem volta: ela só serve os últimos seis dias úteis, e
+  # dia que não for guardado aqui some do histórico para sempre.
+  node scripts/bw-anbima-arquivo.mjs >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 || aviso "arquivo diário da ANBIMA falhou (ver prisma-bw.log)"
+  node scripts/bw-macro.mjs --publicar >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 && log "BW: painel macro publicado" || aviso "painel macro BW não publicou (ver prisma-bw.log)"
 
-npm run --silent cotahist >/dev/null 2>&1 || { log "ERRO no npm run cotahist"; exit 1; }
-npm run --silent cotahist:simulador >/dev/null 2>&1 || { log "ERRO no npm run cotahist:simulador"; exit 1; }
-npm run --silent cdi >/dev/null 2>&1 || log "aviso: CDI não atualizou (segue com o anterior)"
-npm run --silent cripto >/dev/null 2>&1 || log "aviso: bitcoin não atualizou (segue com a série anterior)"
-npm run --silent externas >/dev/null 2>&1 || log "aviso: LFTS11 não atualizou, o Yahoo recusou (segue com a série anterior)"
+  npm run --silent cotahist >/dev/null 2>&1 || erro "no npm run cotahist"
+  npm run --silent cotahist:simulador >/dev/null 2>&1 || erro "no npm run cotahist:simulador"
+  npm run --silent cdi >/dev/null 2>&1 || aviso "CDI não atualizou (segue com o anterior)"
+  npm run --silent cripto >/dev/null 2>&1 || aviso "bitcoin não atualizou (segue com a série anterior)"
+  npm run --silent externas >/dev/null 2>&1 || aviso "LFTS11 não atualizou, o Yahoo recusou (segue com a série anterior)"
+fi
 
 depois=$(ultima)
 log "base agora até $depois"
 
-if [ -n "$publicada" ] && [[ ! "$depois" > "$publicada" ]]; then
-  log "sem pregão novo desde a última publicação ($publicada), nada a publicar"
+if [ -z "$SO_DEPLOY" ] && [ -n "$publicada" ] && [[ ! "$depois" > "$publicada" ]]; then
+  RESUMO="sem pregão novo desde $publicada, nada a publicar"
+  log "$RESUMO"
   exit 0
 fi
 
-# Trava do deploy: ninguém editando código agora.
-# Só bloqueia o dev-* que o .vercelignore NÃO cobre. Ele já tira dev-*.html e dev-*.json do deploy
-# (conferido em 05/10/2026: os três harness de 30/09 devolvem 404 em produção), e bloquear por eles
-# deixava a base de preços parada por dias à espera de alguém apagar um arquivo que nunca subiria.
-expostos=$(ls -d dev-* 2>/dev/null | grep -vE '\.(html|json)$')
-if [ -n "$expostos" ]; then
-  log "BLOQUEADO: há dev-* na raiz que o .vercelignore não cobre, não publico:"
-  echo "$expostos" | sed 's/^/    /'
-  exit 2
-fi
-recentes=$(find app api index.html server.js vercel.json -type f -mmin -60 \
-  ! -name '_dados-carteira.cjs' ! -name '_dados-simulador.cjs' ! -name '_ativo-dados.js' \
-  ! -name '_ativo-precos.js' ! -name '_ativo-fundamentos.js' ! -name '_ativo-universo.js' ! -name '_ativo-fichas.js' 2>/dev/null)
-if [ -n "$recentes" ]; then
-  log "BLOQUEADO: código alterado na última hora, não publico para não subir trabalho pela metade:"
-  echo "$recentes" | sed 's/^/    /'
-  exit 2
+if [ -z "$SO_DEPLOY" ]; then
+  # Plataforma de ações (tela Ativo, busca avançada, setores): demonstrações, proventos e o universo
+  # de indicadores. Tudo depois da trava do pregão novo, para não gastar a noite num dia sem
+  # publicação, e nenhum passo derruba a publicação das cotações: se um coletor falha, o universo é
+  # refeito com a base anterior dele, e o aviso fica no log.
+  npm run --silent fundamentos >/dev/null 2>&1 || aviso "CVM não atualizou (segue com as demonstrações anteriores)"
+  npm run --silent proventos >/dev/null 2>&1 || aviso "proventos não atualizaram (segue com a base anterior)"
+  # Fundos da CVM (comparação do simulador): depende do calendário do cotahist:simulador e vai no
+  # pacote do simulador, então roda antes do publicar:cache. Desde 10/11/2026; antes a base ficou
+  # parada em 07/08 porque só rodava à mão.
+  npm run --silent fundos:simulador >/dev/null 2>&1 || aviso "fundos da CVM não atualizaram (segue com a base anterior)"
+
+  # Os coletores que consultam a B3 um emissor por vez rodam UM por noite, o mais velho, e só se tiver
+  # mais de 6 dias. A B3 corta o IP depois de algumas centenas de consultas (erro de rede, não 429), e
+  # quantidade de ações, setor e evento societário mudam pouco: três seguidos na mesma noite
+  # derrubariam os três.
+  velho=""; idade_velho=0
+  for par in "eventos:simulador:simulador-eventos.json" "acoes:acoes.json" "setores:simulador:simulador-setores.json"; do
+    alvo="${par##*:}"; script="${par%:*}"
+    arq="cache/$alvo"
+    idade=$(( ( $(date +%s) - $(stat -f %m "$arq" 2>/dev/null || echo 0) ) / 86400 ))
+    if [ "$idade" -gt 6 ] && [ "$idade" -gt "$idade_velho" ]; then velho="$script"; idade_velho=$idade; fi
+  done
+  if [ -n "$velho" ]; then
+    npm run --silent "$velho" >/dev/null 2>&1 && log "B3: $velho atualizado (tinha $idade_velho dias)" \
+      || aviso "$velho não atualizou (a B3 pode ter cortado o IP; tenta de novo amanhã)"
+  fi
+
+  npm run --silent universo >/dev/null 2>&1 || aviso "universo não foi refeito (publica o anterior)"
+
+  npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
+  npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"
 fi
 
-# Plataforma de ações (tela Ativo, busca avançada, setores): demonstrações, proventos e o universo
-# de indicadores. Tudo depois da trava do deploy, para não gastar a noite num dia sem publicação,
-# e nenhum passo derruba a publicação das cotações: se um coletor falha, o universo é refeito com
-# a base anterior dele, e o aviso fica no log.
-npm run --silent fundamentos >/dev/null 2>&1 || log "aviso: CVM não atualizou (segue com as demonstrações anteriores)"
-npm run --silent proventos >/dev/null 2>&1 || log "aviso: proventos não atualizaram (segue com a base anterior)"
+# ---- Cópia limpa para o deploy ---------------------------------------------------------------
+# Worktree destacado no commit do main: o main pode continuar aberto na pasta de trabalho, e o
+# reset + clean a cada rodada garante que nada além do commit e dos GERADOS sobe.
+if [ ! -e "$DEPLOY/.git" ]; then
+  [ -e "$DEPLOY" ] && erro "$DEPLOY existe e não é worktree deste repositório; não mexo nele"
+  git -C "$RAIZ" worktree add --detach "$DEPLOY" main >/dev/null 2>&1 || erro "não consegui criar o worktree $DEPLOY"
+  log "worktree de deploy criado em $DEPLOY"
+fi
+comum=$(cd "$DEPLOY" && git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+[ "$comum" = "$RAIZ/.git" ] || erro "$DEPLOY não é worktree de $RAIZ ($comum)"
+[ "$(cd "$DEPLOY" && pwd -P)" != "$(cd "$RAIZ" && pwd -P)" ] || erro "a pasta de deploy é a própria pasta de trabalho"
+git -C "$DEPLOY" checkout -q --detach -f main && git -C "$DEPLOY" reset -q --hard main \
+  && git -C "$DEPLOY" clean -q -fdx -e /.vercel || erro "não consegui limpar $DEPLOY"
 
-# Os coletores que consultam a B3 um emissor por vez rodam UM por noite, o mais velho, e só se tiver
-# mais de 6 dias. A B3 corta o IP depois de algumas centenas de consultas (erro de rede, não 429), e
-# quantidade de ações, setor e evento societário mudam pouco: três seguidos na mesma noite
-# derrubariam os três.
-velho=""; idade_velho=0
-for par in "eventos:simulador:simulador-eventos.json" "acoes:acoes.json" "setores:simulador:simulador-setores.json"; do
-  alvo="${par##*:}"; script="${par%:*}"
-  arq="cache/$alvo"
-  idade=$(( ( $(date +%s) - $(stat -f %m "$arq" 2>/dev/null || echo 0) ) / 86400 ))
-  if [ "$idade" -gt 6 ] && [ "$idade" -gt "$idade_velho" ]; then velho="$script"; idade_velho=$idade; fi
+for f in $GERADOS; do
+  [ -s "$RAIZ/$f" ] || erro "falta $f na pasta de trabalho; não publico sem ele"
+  cp -p "$RAIZ/$f" "$DEPLOY/$f" || erro "não copiei $f"
 done
-if [ -n "$velho" ]; then
-  npm run --silent "$velho" >/dev/null 2>&1 && log "B3: $velho atualizado (tinha $idade_velho dias)" \
-    || log "aviso: $velho não atualizou (a B3 pode ter cortado o IP; tenta de novo amanhã)"
+for d in $GERADOS_PASTAS; do
+  [ -d "$RAIZ/$d" ] || erro "falta a pasta $d na pasta de trabalho; não publico sem ela"
+  rm -rf "${DEPLOY:?}/$d" && cp -Rp "$RAIZ/$d" "$DEPLOY/$d" || erro "não copiei $d"
+done
+mkdir -p "$DEPLOY/.vercel" && cp -p "$RAIZ/.vercel/project.json" "$DEPLOY/.vercel/project.json" \
+  || erro "não copiei o vínculo .vercel/project.json"
+
+# Conferência: na cópia, a única diferença para o commit pode ser algum dos GERADOS.
+estranhos=$(git -C "$DEPLOY" status --porcelain --untracked-files=all | awk '{print $NF}' \
+  | grep -vxF -f <(echo "$GERADOS" | tr ' ' '\n' | grep .))
+[ -z "$estranhos" ] || erro "a cópia de deploy tem arquivo fora da lista GERADOS: $(echo $estranhos)"
+# dev-* commitado e fora do .vercelignore viraria página pública (dev-*.html e dev-*.json ficam fora).
+expostos=$(cd "$DEPLOY" && ls -d dev-* 2>/dev/null | grep -vE '\.(html|json)$')
+if [ -n "$expostos" ]; then
+  RESUMO="BLOQUEADO: dev-* no main que o .vercelignore não cobre: $(echo $expostos)"
+  log "$RESUMO"; exit 2
 fi
+commit=$(git -C "$DEPLOY" rev-parse --short HEAD)
+log "cópia de deploy pronta: main em $commit + $(echo $GERADOS | wc -w | tr -d ' ') pacotes e $GERADOS_PASTAS"
 
-npm run --silent universo >/dev/null 2>&1 || log "aviso: universo não foi refeito (publica o anterior)"
-
-npm run --silent publicar:cache >/dev/null 2>&1 || { log "ERRO no publicar:cache"; exit 1; }
-npm run --silent publicar:ativo >/dev/null 2>&1 || { log "ERRO no publicar:ativo"; exit 1; }
+if [ -n "$DRY_RUN" ]; then
+  RESUMO="ensaio ok: subiria main $commit com cotações até $depois"
+  log "DRY_RUN: pulei o vercel --prod --cwd $DEPLOY --scope $ESCOPO --yes"
+  exit 0
+fi
 
 # O CLI da Vercel (62 em diante) usa token que vence em 8 horas. A chamada que encontra o token
 # vencido falha com "Not authorized" e só ENTÃO o renova, sem tentar de novo: em 05/10/2026 a
-# rodada das 23h30 coletou e republicou tudo e morreu exatamente aqui. O `whoami` renova antes, e
-# o deploy tem segunda tentativa para o caso de a renovação acontecer no meio.
-vercel whoami --scope the-link-37ad8d02 >/dev/null 2>&1
-
+# rodada das 23h30 coletou e republicou tudo e morreu exatamente aqui. O `whoami` renova antes.
+# Três tentativas com espera de 60 s e 180 s: de 05 a 06/11/2026 o deploy morreu várias vezes com
+# "Error: fetch failed" e duas tentativas a 20 s de distância caíam na mesma instabilidade.
+SAIDA_DEPLOY=/tmp/prisma-cotacoes-deploy.txt
 publicou=""
-for tentativa in 1 2; do
-  if vercel --prod --cwd "$RAIZ" --scope the-link-37ad8d02 --yes >/tmp/prisma-cotacoes-deploy.txt 2>&1; then publicou=1; break; fi
-  log "deploy falhou na tentativa $tentativa:"; tail -3 /tmp/prisma-cotacoes-deploy.txt | sed 's/^/    /'
-  sleep 20
+for tentativa in 1 2 3; do
+  vercel whoami --scope "$ESCOPO" >/dev/null 2>&1
+  if vercel --prod --cwd "$DEPLOY" --scope "$ESCOPO" --yes >"$SAIDA_DEPLOY" 2>&1; then publicou=1; break; fi
+  log "deploy falhou na tentativa $tentativa de 3:"; tail -3 "$SAIDA_DEPLOY" | sed 's/^/    /'
+  if [ "$tentativa" -lt 3 ]; then
+    espera=$([ "$tentativa" -eq 1 ] && echo 60 || echo 180)
+    log "nova tentativa em ${espera}s"; sleep "$espera"
+  fi
 done
 if [ -n "$publicou" ]; then
   echo "$depois" > "$PUBLICADA_ARQ"
-  log "publicado em produção com cotações até $depois"
+  RESUMO="publicado em produção (main $commit) com cotações até $depois"
+  log "$RESUMO"
 else
-  log "ERRO no deploy, desisti depois de duas tentativas"; exit 1
+  erro "no deploy, desisti depois de três tentativas"
 fi
