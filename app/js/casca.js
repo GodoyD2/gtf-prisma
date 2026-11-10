@@ -598,12 +598,7 @@ export function atualizarCasca({ rota, carteiraId, ticker, href }) {
   desenharTopo();
   celular?.atualizar();
 
-  // Carlos: sem escolha guardada, acompanha as telas de carteira em janela larga (como no canvas).
-  if (ler(CHAVE_CARLOS) == null && largo()) {
-    const quer = ROTAS_DE_CARTEIRA.has(rota) && window.innerWidth >= 1360 && papel() !== 'cliente';
-    if (quer && !assistenteAberto()) { carlosAutomatico = true; abrirAssistente(true, { foco: false }); }
-    else if (!quer && carlosAutomatico && assistenteAberto()) { carlosAutomatico = false; abrirAssistente(false); }
-  }
+  // Carlos só abre quando a pessoa clica: nada de abrir sozinho nas carteiras.
 
   const carteira = carteiraId ? store.carteira(carteiraId) : null;
   const item = ITEM_DA_ROTA[rota];
