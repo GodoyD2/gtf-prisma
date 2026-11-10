@@ -515,7 +515,18 @@ atalhos antigos no cache continuam apontando para o alvo visível do Drive.
 `scripts/sellside-agendado.sh` **uma vez por dia, às 7h** (se o Mac estiver dormindo, roda ao acordar), que chama
 `scripts/sincronizar-sellside.mjs`: lê o Drive, extrai até 500 PDFs sem texto e
 publica o índice `research:acervo` no Supabase. **Não faz deploy.** Log em
-`~/Library/Logs/prisma-sellside.log`. Antes disso quem disparava era uma
+`~/Library/Logs/prisma-sellside.log`.
+
+**Só sobe o que mudou (desde 10/11/2026).** De 06 a 10/11/2026 toda rodada morreu com "The
+operation was aborted due to timeout": cada uma baixava e regravava os dois índices inteiros
+(~4,5 MB cada) com limite de 30 a 60 s, e às 7h o Mac está em despertar escuro, com a rede lenta.
+Agora a rodada lê do Supabase só o carimbo (`payload->>hashConteudo` e `payload->>qtd`), compara
+com o hash do índice novo e não sobe o que for igual; cada pedido tem 180 s e duas novas
+tentativas, e o script roda sob `caffeinate -i`. **O indexador devolve os itens em ordem diferente a
+cada rodada** (24 leitores concorrentes), por isso o hash é sobre a lista ORDENADA; sem isso tudo
+parecia mudança. Consequência: o "Drive sincronizado em" da tela é a última vez que o acervo MUDOU;
+a última conferência está no batimento `saude:sellside`. Os payloads continuam numa linha cada,
+sem partir em pedaços: subir 4,4 MB levou 5 s medido à tarde, o problema era repetir sem precisar. Antes disso quem disparava era uma
 automação do Codex, que parou em silêncio: a tela ficou em 23/09 e um lock
 órfão de 26/09 ficou em `cache/sellside-sync/lock.json` (o lock é por PID, então
 órfão não trava).
