@@ -181,7 +181,23 @@ export async function analisar(p, carta, regrasEmTeste = null) {
 
 function resumo(r) {
   const p = r.payload;
-  return { id: r.id.slice('bw:proposta:'.length), cliente: p.bloco0?.cliente || 'Sem nome', perfil: p.bloco0?.perfil || null, patrimonio: (p.posicoes || []).reduce((a, x) => a + (x.valor || 0), 0), selada: Boolean(p.selo), exemplo: Boolean(p.exemplo), atualizadoEm: r.atualizado_em };
+  return { id: r.id.slice('bw:proposta:'.length), cliente: p.bloco0?.cliente || 'Sem nome', perfil: p.bloco0?.perfil || null, patrimonio: (p.posicoes || []).reduce((a, x) => a + (x.valor || 0), 0), selada: Boolean(p.selo), exemplo: Boolean(p.exemplo), etapa: etapaDaProposta(p), atualizadoEm: r.atualizado_em };
+}
+
+/**
+ * Em que etapa a proposta está, na régua da tela (Cliente, Carteira, Diagnóstico, Reunião,
+ * Apresentação), sem rodar a análise, que é cara para uma lista: sem perfil está no Cliente,
+ * sem selo na Carteira, selada em R1 no Diagnóstico, e da R2 em diante na Apresentação.
+ * A Reunião não se distingue do Diagnóstico sem a análise, e fica vazia na visão geral.
+ */
+export function etapaDaProposta(p) {
+  const b = p?.bloco0 || {};
+  if (p?.apresentacao) return 'apresentacao';
+  if ((p?.revisao || 'R1') !== 'R1') return 'apresentacao';
+  // Selada com a revisão R1: o diagnóstico está pronto e a reunião ainda não aconteceu.
+  if (p?.selo) return 'diagnostico';
+  if (b.cliente && b.perfil && b.perfil !== 'não_declarado') return 'carteira';
+  return 'cliente';
 }
 
 async function lerProposta(id) {

@@ -1,0 +1,273 @@
+/* Resumo da carteira (app/js/views/resumo.js). Prefixo rs-.
+   Medidas do quadro aprovado (Carteira): faixa de números, evolução com
+   "comparar com", posições e, ao lado, alocação por setor e operações.
+   Cores só dos tokens: o tema claro sai sem regra própria. */
+
+.rs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rs h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; text-transform: none; color: var(--txt); }
+
+.rs-cartao {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+}
+
+.rs-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.rs-nota { margin: 0; color: var(--txt-3); font-size: 12px; }
+.rs-cresce { flex: 1 1 0; }
+
+/* -------------------------------------------------------------- números */
+
+/* Seis números numa faixa só; sem largura, quebra em duas linhas como no quadro
+   (quatro e dois). O filete é sombra para a esquerda: o da primeira célula de
+   cada linha cai fora da faixa e é cortado. */
+.rs-faixa {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+}
+
+.rs-num {
+  box-sizing: border-box;
+  flex: 1 1 156px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+  box-shadow: -1px 0 0 var(--linha);
+}
+.rs-num.rs-num-g { flex: 1.4 1 206px; }
+.rs-num.rs-num-m { flex: 1.2 1 176px; }
+.rs-num.rs-num-p { flex: 1 1 146px; }
+
+.rs-num-rotulo { color: var(--txt-2); font-size: 12px; }
+.rs-num-valor { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.rs-num-apoio { color: var(--txt-3); font-size: 12px; }
+
+/* -------------------------------------------------------------- evolução */
+
+.rs-comparar-rotulo { color: var(--txt-2); font-size: 12px; }
+
+.rs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--linha-forte);
+  background: transparent;
+  color: var(--txt-2);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transicao), color var(--transicao), border-color var(--transicao);
+}
+.rs-chip:hover { color: var(--txt); }
+.rs-chip[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--vivo) 55%, transparent);
+  background: var(--vivo-fraco);
+  color: var(--txt);
+}
+.rs-chip:disabled { opacity: 0.55; cursor: default; }
+/* O traço na cor da linha só aparece no botão ligado: é a legenda do gráfico. */
+.rs-chip i { display: none; width: 10px; height: 2px; border-radius: 1px; flex: none; }
+.rs-chip[aria-pressed='true'] i { display: block; }
+
+.rs-comparar-nota { margin-top: 6px; }
+.rs-comparar-nota[hidden] { display: none; }
+
+/* ------------------------------------------------- posições e a lateral */
+
+.rs-duas { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.rs-posicoes { flex: 999 1 400px; padding-bottom: 8px; }
+.rs-posicoes .rs-cabeca { gap: 8px 10px; }
+.rs-lado { flex: 1 1 250px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+
+/* Em blocos as posições ficam com a largura toda, e os dois cartões da lateral descem lado a lado. */
+.rs-duas[data-rs-modo-atual='blocos'] .rs-posicoes { flex-basis: 100%; }
+.rs-duas[data-rs-modo-atual='blocos'] .rs-lado { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.rs-duas[data-rs-modo-atual='blocos'] .rs-lado > * { flex: 1 1 250px; }
+
+/* O seletor de período do topo, um número menor: aqui ele é secundário. */
+.rs-modo { padding: 2px; }
+.rs-modo button { height: 22px; padding: 0 10px; font-size: 11.5px; }
+
+.rs-tabela-cabeca,
+.rs-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.8fr);
+  column-gap: 14px;
+  align-items: center;
+}
+.rs-tabela-cabeca { padding: 6px 0; color: var(--txt-3); font-size: 12px; }
+.rs-tabela-cabeca > :nth-child(n + 3), .rs-dir { text-align: right; white-space: nowrap; }
+.rs-tabela ul { margin: 0; padding: 0; list-style: none; }
+
+.rs-linha { min-height: 34px; border-top: 1px solid var(--linha); transition: background var(--transicao); }
+/* Só a linha que abre as transações se comporta como link (para o cliente ela é leitura). */
+.rs-linha[data-rs-linha] { cursor: pointer; }
+.rs-linha[data-rs-linha]:hover { background: color-mix(in srgb, var(--superficie-2) 55%, transparent); }
+.rs-linha:focus-visible { outline: 2px solid var(--foco, var(--vivo)); outline-offset: -2px; }
+
+.rs-papel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-papel b { font-weight: 600; }
+.rs-papel span { color: var(--txt-2); }
+
+.rs-peso { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rs-peso > :last-child { flex: 0 0 42px; text-align: right; }
+.rs-barra { flex: 1 1 0; display: block; min-width: 0; height: 6px; border-radius: 3px; background: var(--superficie-2); }
+.rs-barra i { display: block; height: 6px; border-radius: 3px; background: var(--vivo); }
+
+/* No celular as frações deixavam "Resultado" mais largo que a própria coluna. Valor e
+   resultado passam a ter a largura do maior texto, a mesma em todas as linhas (subgrid). */
+@media (max-width: 560px) {
+  @supports (grid-template-columns: subgrid) {
+    .rs-tabela { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(56px, 1fr) auto auto; column-gap: 10px; }
+    .rs-tabela ul { display: grid; }
+    .rs-tabela-cabeca, .rs-tabela ul, .rs-linha { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 10px; }
+  }
+}
+
+.rs-pe { border-top: 1px solid var(--linha); padding-top: 2px; }
+.rs-link {
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vivo-txt);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.rs-link:hover { color: var(--txt); }
+
+.rs-setores-cartao h2, .rs-operacoes h2 { margin-bottom: 10px; }
+.rs-setor-lista { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.rs-setor-linha { display: flex; gap: 8px; }
+.rs-setor-linha span { flex: 1 1 0; min-width: 0; }
+.rs-setor-linha b { font-weight: 600; }
+.rs-setor-lista .rs-barra { margin-top: 4px; }
+
+.rs-par { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; }
+.rs-par + .rs-par { border-top: 1px solid var(--linha); }
+.rs-par span { color: var(--txt-2); }
+.rs-par b { font-weight: 600; text-align: right; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- blocos */
+
+/*
+ * Quatro por linha no máximo, três quando a tela aperta, um no celular.
+ * O `max()` fixa a coluna em um quarto da largura enquanto isso passa do
+ * mínimo, e o `min(100%)` impede que o mínimo estoure uma tela estreita.
+ */
+.rs-blocos {
+  --rs-vao: 10px;
+  display: grid;
+  gap: var(--rs-vao);
+  /* 20 px dos lados: o primeiro bloco alinha com o título do cartão e com a
+     coluna Ativo da tabela. */
+  padding: 8px 20px 20px;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(185px, calc((100% - 4 * var(--rs-vao)) / 5))), 1fr)
+  );
+}
+
+.rs-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r);
+  background: var(--superficie-2);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color var(--transicao), background var(--transicao);
+}
+
+.rs-bloco:not([data-rs-bloco]) { cursor: default; }
+.rs-bloco[data-rs-bloco]:hover { border-color: var(--linha-forte); background: var(--superficie-3); }
+.rs-bloco:focus-visible { outline: 2px solid var(--ciano, var(--brand-vivo)); outline-offset: 2px; }
+
+.rs-bloco-topo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.rs-bloco-ticker {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--txt);
+}
+
+.rs-bloco-nome {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--txt-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* O número herói do bloco. */
+.rs-bloco-valor {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--txt);
+}
+
+.rs-bloco-pares { display: flex; flex-direction: column; gap: 5px; }
+
+.rs-bloco-pares > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.rs-bloco-pares dt { flex-shrink: 0; color: var(--txt-2); white-space: nowrap; }
+
+/* No bloco estreito o resultado em R$ desce para baixo do percentual em vez de
+   ser cortado. */
+.rs-bloco-pares dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0 7px;
+  min-width: 0;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+}
+
+.rs-bloco-pares dd > span { white-space: nowrap; }
+
+.rs-seta { font-size: 8.5px; margin-right: 4px; vertical-align: 1px; }
+.rs-secundario { font-weight: 400; color: var(--txt-3); }
+
+/* Dentro do cartão das posições o recuo já é o do cartão. */
+.rs-posicoes .rs-blocos { padding: 4px 0 12px; }

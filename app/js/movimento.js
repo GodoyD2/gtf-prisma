@@ -1058,7 +1058,7 @@ function resultados(termo) {
 
 const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-function abrirPaleta() {
+export function abrirPaleta() {
   if (paleta) { paleta.campo.focus(); return; }
   const anterior = doc.activeElement;
   const el = doc.createElement('div');

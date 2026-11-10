@@ -10,6 +10,7 @@ import { horaAgora, dataCurta } from './fmt.js';
 import * as auth from './auth.js';
 import { sincronizarVisual } from './visual.js';
 import { iniciarAssistente, telaDoAssistente } from './assistente.js';
+import { decidirCasca, cascaLigada, vestirCasca, definirRecursosLocais, recursosLocais } from './casca-bandeira.js';
 
 import telaCarteiras from './views/carteiras.js';
 import telaResumo from './views/resumo.js';
@@ -89,6 +90,52 @@ const ABA_DA_ROTA = {
  */
 // Relatórios e Aprender têm item próprio na lateral desde 04/11/2026 e acendem por ele.
 const ITEM_DO_MENU = { acoes: 'ativo', setores: 'ativo', comparar: 'ativo' };
+
+// ---------------------------------------------------------------------------
+// Casca nova (prévia v5), atrás de bandeira (app/js/casca-bandeira.js)
+// ---------------------------------------------------------------------------
+/*
+ * Desligada, nada abaixo roda e nenhum módulo da casca é baixado: a interface é a de produção.
+ * Ligada, `ligarCasca` importa a casca e as telas novas e acrescenta as rotas novas aos mapas
+ * acima. As telas reescritas (Resumo, Ações, Ativo, Setores, Comparar, Acessos) moram em
+ * arquivos `-v5.js` ao lado das atuais, que continuam intactas para quem está sem a bandeira.
+ * Todas as rotas antigas seguem valendo nos dois modos.
+ */
+let casca = null;
+let telasDoCliente = {};
+
+async function ligarCasca() {
+  const [modulo, cliente, hoje, inicio, saude, guia, bwVisao, resumo, ativo, acoes, setores, comparar, acessos] = await Promise.all([
+    import('./casca.js'), import('./views/cliente.js'), import('./views/hoje.js'), import('./views/inicio.js'),
+    import('./views/saude.js'), import('./views/guia.js'), import('./views/bw-visao.js'),
+    import('./views/resumo-v5.js'), import('./views/ativo-v5.js'), import('./views/acoes-v5.js'),
+    import('./views/setores-v5.js'), import('./views/comparar-v5.js'), import('./views/acessos-v5.js'),
+  ]);
+  casca = modulo;
+  telasDoCliente = cliente.TELAS_DO_CLIENTE;
+  Object.assign(TELAS, {
+    hoje: hoje.default, inicio: inicio.default, 'bw-visao': bwVisao.default,
+    resumo: resumo.default, ativo: ativo.default, acoes: acoes.default, setores: setores.default,
+    comparar: comparar.default, acessos: acessos.default,
+  });
+  for (const r of ['hoje', 'inicio', 'bw-visao']) ROTAS_SEM_CARTEIRA.add(r);
+  Object.assign(ABA_DA_ROTA, { 'bw-visao': 'bw' });
+  ITEM_DO_MENU.inicio = 'hoje';
+  // Guia (rascunho em data/guia.json) e Saúde (logs do Mac) só no servidor local.
+  if (recursosLocais()) {
+    Object.assign(TELAS, { saude: saude.default, guia: guia.default });
+    for (const r of ['saude', 'guia']) ROTAS_SEM_CARTEIRA.add(r);
+    Object.assign(ABA_DA_ROTA, { guia: 'ativo', saude: 'acessos' });
+  }
+}
+
+/** Itens da lateral antiga que só existem com a casca (Hoje, Saúde): fora dela, saem do DOM. */
+function acertarItensDaCasca() {
+  for (const item of document.querySelectorAll('[data-so-casca]')) {
+    const local = item.dataset.soCasca === 'local';
+    if (!cascaLigada() || (local && !recursosLocais())) item.remove();
+  }
+}
 
 /*
  * O rodapé da lateral só fala quando há problema.
@@ -235,6 +282,7 @@ const cacheContexto = new Map();
 export function invalidarContexto(carteiraId = null) {
   if (carteiraId) cacheContexto.delete(carteiraId);
   else cacheContexto.clear();
+  casca?.esquecerRetornos(carteiraId);
   limparCacheBenchmarks();
 }
 
@@ -264,6 +312,7 @@ async function montarContexto(carteiraId, { forcarCotacoes }) {
   const consolidado = consolidar(transacoes, cotacoes);
   const { pontos } = serieDiaria(transacoes, precos.series, { precosAtuais });
   const datas = pontos.map((p) => p.dt);
+  casca?.informarDados(datas[datas.length - 1]);
 
   const metas = store.pref('metas') || {};
   const idsBenchmark = [...new Set([...(carteira?.benchmarks || []), 'cdi'])];
@@ -393,8 +442,18 @@ export async function recarregar({ forcarCotacoes = false } = {}) {
 // Desenho
 // ---------------------------------------------------------------------------
 
+let desenhos = 0;
+
 async function desenhar({ forcarCotacoes = false } = {}) {
   const { rota, carteiraId, ticker, alvo: alvoDaRota } = lerRota(location.hash, { telas: TELAS, carteiraAtual: estado.carteiraId });
+  if (casca) {
+    // Casca nova: #/hoje virou #/inicio, e o cliente entra direto na carteira dele ("Ver como").
+    if (rota === 'hoje') { location.hash = '#/inicio'; return; }
+    const desvio = casca.desvioDoPapel(rota);
+    if (desvio && location.hash !== desvio) { location.hash = desvio; return; }
+  }
+  // Navegação mais nova que este desenho: o cabeçalho não pode ser escrito pela tela que ficou para trás.
+  const vez = ++desenhos;
   estado.rota = rota;
   estado.carteiraId = carteiraId;
   // O papel da rota #/ativo/PETR4 chega à tela pelo estado, como o resto.
@@ -411,7 +470,8 @@ async function desenhar({ forcarCotacoes = false } = {}) {
     store.pref('carteiraAtual', carteiraId);
   }
 
-  const tela = TELAS[rota] || TELAS.carteiras;
+  // Cliente ("Ver como" ou login de cliente) tem a própria versão do Resumo e dos documentos.
+  const tela = (casca && casca.papel() === 'cliente' && telasDoCliente[rota]) || TELAS[rota] || TELAS.carteiras;
   const alvo = $('#tela');
   const topoTitulo = $('#topo-titulo');
   const topoAcoes = $('#topo-acoes');
@@ -443,6 +503,8 @@ async function desenhar({ forcarCotacoes = false } = {}) {
     item.classList.toggle('esconde', !store.temAba(item.dataset.aba));
   }
 
+  casca?.atualizarCasca({ rota, carteiraId, ticker, href: (r) => (ROTAS_SEM_CARTEIRA.has(r) ? `#/${r}` : `#/${carteiraId || ''}/${r}`) });
+
   if (tela.precisaCarteira && !temCarteira) { location.hash = '#/carteiras'; return; }
   if (ABA_DA_ROTA[rota] && !store.temAba(ABA_DA_ROTA[rota])) { location.hash = '#/carteiras'; return; }
 
@@ -459,9 +521,11 @@ async function desenhar({ forcarCotacoes = false } = {}) {
       return;
     }
   }
+  if (casca && vez !== desenhos) return;
 
   topoTitulo.innerHTML = tela.titulo(ctx, estado);
   topoAcoes.innerHTML = tela.acoes ? tela.acoes(ctx, estado) : '';
+  casca?.vestirCabecalho({ rota, carteiraId, ticker, ctx });
   mostrarPeriodoEscolhido(topoAcoes);
 
   alvo.innerHTML = '';
@@ -473,6 +537,7 @@ async function desenhar({ forcarCotacoes = false } = {}) {
   const limpezas = await tela.montar(conteudo, ctx, estado);
   if (Array.isArray(limpezas)) estado.desmontar.push(...limpezas.filter(Boolean));
   else if (typeof limpezas === 'function') estado.desmontar.push(limpezas);
+  casca?.depoisDeDesenhar();
 }
 
 // ---------------------------------------------------------------------------
@@ -767,7 +832,19 @@ async function abrirPainel(ambiente) {
 
   document.documentElement.dataset.tema = store.pref('tema') || 'escuro';
   sincronizarVisual();
+  // Casca nova: ligada para todos, menos quem escolheu o visual anterior em Ajustes.
+  definirRecursosLocais(ambiente.recursosLocais);
+  if (decidirCasca()) {
+    await Promise.all([vestirCasca(true), ligarCasca()]);
+  } else {
+    vestirCasca(false);
+  }
+  acertarItensDaCasca();
   iniciarAssistente();
+  casca?.iniciarCasca({
+    retornoDaCarteira: (id) => contextoDe(id).then((c) => (c.pontos.length ? c.pontos[c.pontos.length - 1].acumulado : null)),
+    redesenhar: () => desenhar(),
+  });
   estado.periodo = store.pref('periodo') || 'completo';
   const rotuloBase = {
     arquivo: ['ok', 'base em arquivo'],
@@ -808,8 +885,10 @@ async function abrirPainel(ambiente) {
     // Carteira de entrada definida em Acessos vence a última usada; se o login não a vê, segue o de sempre.
     const inicial = store.meuAcesso()?.inicial;
     const guardada = store.pref('carteiraAtual');
-    location.hash = inicial && store.carteira(inicial) ? `#/${inicial}/resumo`
-      : guardada && store.carteira(guardada) ? `#/${guardada}/resumo` : '#/carteiras';
+    // Na casca nova a entrada é a Início; o cliente é desviado para a carteira dele no desenhar.
+    location.hash = casca ? `#/${casca.rotaDeEntrada()}`
+      : inicial && store.carteira(inicial) ? `#/${inicial}/resumo`
+        : guardada && store.carteira(guardada) ? `#/${guardada}/resumo` : '#/carteiras';
   }
 
   window.addEventListener('hashchange', () => desenhar());
@@ -819,7 +898,7 @@ async function abrirPainel(ambiente) {
 
   await desenhar();
 
-  if (!ambiente.brapiToken) {
+  if (!ambiente.brapiToken && !(casca && casca.papel() === 'cliente')) {
     toast('Sem token da brapi: as cotações não vão carregar. Ajustes explica como configurar.', 'alerta', 9000);
   }
 }

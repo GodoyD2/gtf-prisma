@@ -10,7 +10,7 @@ import { esc, toast, estadoVazio } from '../ui.js';
 
 // Código de opção: 4 do papel + letra da série + strike. Ação e ETF nunca têm letra na 5ª posição.
 const EH_OPCAO = /^[A-Z0-9]{4}[A-X]\d{2,3}$/;
-const NOMES_ESPECIAIS = { CAIXA: 'Saldo em conta', CDI: 'Caixinha CDI', BTC: 'Bitcoin' };
+export const NOMES_ESPECIAIS = { CAIXA: 'Saldo em conta', CDI: 'Caixinha CDI', BTC: 'Bitcoin' };
 
 const sinal = (v) => `<span class="${classeSinal(v)}">${moeda(v)}</span>`;
 const sinalPct = (v) => `<span class="${classeSinal(v)}">${pct(v, 1)}</span>`;

@@ -1,0 +1,225 @@
+/* ==========================================================================
+   Comparar (prévia): #/comparar/A,B,C, de dois a seis papéis lado a lado.
+
+   O quadro de sete linhas do canvas aprovado (Comparar) é o Resumo; abaixo
+   dele a comparação completa, em seções. Cabeçalho dos papéis, resumo e todas
+   as tabelas usam a MESMA grade (--cp-grade), então a coluna de um papel é a
+   mesma do alto ao fim da tela. Cores só dos tokens do visual novo.
+   Prefixo es-cp-; as classes es-cmp- do estudo.css são do quadro antigo.
+   ========================================================================== */
+
+.es-cp {
+  --cp-n: 3;
+  --cp-rot: minmax(190px, 1.25fr);
+  --cp-grade: var(--cp-rot) repeat(var(--cp-n), minmax(0, 1fr));
+  --cp-min: calc(190px + var(--cp-n) * 112px);
+  --cp-lado: 20px;
+  gap: 16px;
+  width: 100%;
+  max-width: calc(600px + var(--cp-n) * 170px);
+  font-size: 14px;
+}
+
+/* ------------------------------------------------------------- cabeçalho */
+.es-cp-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.es-cp-tit { flex: 1 1 220px; min-width: 0; }
+.es-cp-tit h1 { margin: 0; font-family: inherit; font-size: 18px; font-weight: 600; letter-spacing: 0; line-height: 1.45; text-transform: none; color: var(--txt); }
+.es-cp-tit div { color: var(--txt-2); font-size: 13px; }
+.es-cp .es-bt { font-size: 13px; }
+.es-cp .es-bt svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+/* ----------------------------------------------- grade comum das tabelas */
+.es-cp-rola { overflow-x: auto; scrollbar-width: none; }
+.es-cp-rola::-webkit-scrollbar { display: none; }
+.es-cp-tab { box-sizing: border-box; min-width: calc(var(--cp-min) + 2 * var(--cp-lado)); padding: 0 var(--cp-lado); }
+.es-cp-l { display: grid; grid-template-columns: var(--cp-grade); align-items: center; min-height: 38px; margin: 0 calc(-1 * var(--cp-lado)); padding: 0 var(--cp-lado); border-top: 1px solid var(--linha); }
+.es-cp-l:not(.es-cp-l-topo):hover { background: var(--superficie-2); }
+.es-cp-tab > .es-cp-l:first-child { border-top: 0; }
+.es-cp-sub + .es-cp-l { border-top: 0; }
+
+.es-cp-rot { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px 6px 0; color: var(--txt-2); line-height: 1.3; }
+.es-cp-rot > span[title] { cursor: help; }
+.es-cp-dir { flex-shrink: 0; font-style: normal; font-size: 12px; line-height: 1; color: var(--txt-3); cursor: help; }
+
+.es-cp-c { min-width: 0; padding: 0 8px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--txt); }
+.es-cp-c.alta { color: var(--alta); }
+.es-cp-c.baixa { color: var(--baixa); }
+.es-cp-c-nota { padding-top: 5px; padding-bottom: 5px; line-height: 1.25; }
+.es-cp-c small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; font-weight: 400; color: var(--txt-3); }
+.es-cp-c small .alta { color: var(--alta); }
+.es-cp-c small .baixa { color: var(--baixa); }
+
+/* O melhor da linha: a cor do canvas (lilás, peso 700), com o fundo que deixa a coluna legível numa tabela longa. */
+.es-cp-m { display: inline-block; margin-right: -8px; padding: 2px 8px; border-radius: 7px; background: var(--vivo-fraco); color: var(--vivo-txt); font-weight: 700; }
+.es-cp-na { color: var(--txt-3); font-size: 12px; cursor: help; }
+.es-cp-esp { color: var(--txt-3); }
+.es-cp .ac-traco { font-family: inherit; }
+
+.es-cp-sub { padding: 16px 0 6px; border-top: 1px solid var(--linha); color: var(--txt-3); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.es-cp-tab > .es-cp-sub:first-child { padding-top: 14px; border-top: 0; }
+/* Um bloco de linhas depois de outro: filete de ponta a ponta, para o grupo novo começar à vista. */
+.es-cp-rola + .es-cp-rola { border-top: 1px solid var(--linha); }
+
+/* ----------------------------------------------- cabeçalho dos papéis (preso) */
+.es-cp-sentinela { height: 1px; margin-bottom: -17px; }
+/* A moldura é o que prende: sem cor solta, com o fundo da página quando presa, para tampar o que rola
+   por trás dos cantos do cartão. O `top` vem do JS (o negativo do recuo da área que rola). */
+.es-cp-fixo { position: sticky; top: -24px; z-index: 30; margin-top: -10px; padding-top: 10px; }
+.es-cp-fixo.es-cp-preso { background: var(--fundo); }
+.es-cp-fixo-cartao { display: flex; flex-direction: column; border-radius: 14px; background: var(--superficie); border: 1px solid var(--linha-forte); }
+.es-cp-preso .es-cp-fixo-cartao { box-shadow: var(--sombra); }
+.es-cp-papeis { padding-top: 14px; padding-bottom: 12px; }
+.es-cp-l-topo { align-items: start; min-height: 0; border-top: 0; }
+.es-cp-canto { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding-right: 8px; }
+.es-cp-conta { color: var(--txt-3); font-size: 12px; }
+.es-cp .es-cp-mais { height: 36px; padding: 0 12px; }
+
+.es-cp-papel { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; padding: 0 8px; text-align: right; line-height: 1.35; }
+.es-cp-papel > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-cp-papel-topo { display: flex; align-items: center; gap: 2px; margin-right: -6px; }
+.es-cp-papel-topo a { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--txt); }
+.es-cp-papel-topo a i { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--cp-cor, var(--vivo)); }
+.es-cp-papel-topo a b { font-size: 16px; font-weight: 600; }
+.es-cp-papel-topo a:hover b { color: var(--vivo-txt); }
+.es-cp-tira { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--txt-3); cursor: pointer; transition: background var(--transicao), color var(--transicao); }
+.es-cp-tira:hover { background: var(--superficie-3); color: var(--txt); }
+.es-cp-tira:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+.es-cp-tira svg { width: 12px; height: 12px; }
+.es-cp-papel-nome { color: var(--txt-2); font-size: 13px; }
+.es-cp-papel-setor { color: var(--txt-3); font-size: 12px; }
+.es-cp-papel-preco { display: inline-flex; align-items: baseline; gap: 8px; margin-top: 5px; }
+.es-cp-papel-preco b { font-weight: 600; }
+.es-cp-papel-preco span { font-size: 12.5px; }
+.es-cp-papel-preco .mudo { color: var(--txt-2); }
+.es-cp-papel-vm { color: var(--txt-2); font-size: 12.5px; }
+.es-cp-papel-falhou .es-cp-papel-nome { color: var(--baixa); }
+
+/* Preso, o cabeçalho encolhe para o que identifica a coluna: papel, nome, preço e dia. */
+.es-cp-preso .es-cp-so-cheio { display: none; }
+.es-cp-preso .es-cp-papeis { padding-top: 10px; padding-bottom: 8px; }
+.es-cp-preso .es-cp-papel-preco { margin-top: 1px; }
+
+.es-cp-troca { display: flex; flex-direction: column; gap: 10px; padding: 12px var(--cp-lado); border-top: 1px solid var(--linha); }
+.es-cp-troca[hidden] { display: none; }
+.es-cp-troca-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.es-cp-limpar { height: 32px; padding: 0; border: 0; background: none; color: var(--vivo-txt); font: inherit; font-size: 13px; cursor: pointer; }
+.es-cp-limpar:hover { color: var(--txt); }
+
+.es-cp-indice { position: relative; display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; border-top: 1px solid var(--linha); scrollbar-width: none; }
+.es-cp-indice::-webkit-scrollbar { display: none; }
+.es-cp-indice:empty { display: none; }
+.es-cp-indice button { flex-shrink: 0; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--txt-2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; transition: background var(--transicao), color var(--transicao); }
+.es-cp-indice button:hover { color: var(--txt); background: var(--superficie-2); }
+.es-cp-indice button.on { background: var(--seg-ativo); color: var(--seg-ativo-txt); font-weight: 600; }
+.es-cp-indice button:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+
+.es-cp-avisos:empty { display: none; }
+.es-cp-conteudo { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.es-cp-espera { height: 320px; border-radius: 14px; }
+.es-cp-espera-graf { height: 220px; border-radius: 10px; }
+.es-cp-pe { margin: 0; color: var(--txt-3); font-size: 12px; }
+
+/* ------------------------------------------------------------------ seções */
+.es-cp-sec { box-sizing: border-box; min-width: 0; border-radius: 14px; background: var(--superficie); border: 1px solid var(--linha); }
+.es-cp-sec > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 15px var(--cp-lado); list-style: none; cursor: pointer; border-radius: 14px; }
+.es-cp-sec > summary::-webkit-details-marker { display: none; }
+.es-cp-sec > summary > span { flex: 1 1 auto; color: var(--txt-3); font-size: 12.5px; }
+.es-cp-sec > summary > em { flex-shrink: 0; font-style: normal; color: var(--txt-3); font-size: 12px; }
+.es-cp-sec > summary::after { content: ''; flex-shrink: 0; align-self: center; width: 7px; height: 7px; margin: 0 4px 3px; border-right: 1.5px solid var(--txt-2); border-bottom: 1.5px solid var(--txt-2); transform: rotate(45deg); transition: transform var(--transicao); }
+.es-cp-sec:not([open]) > summary::after { transform: rotate(-45deg); margin-bottom: 0; }
+.es-cp-sec > summary:hover h2 { color: var(--vivo-txt); }
+.es-cp-sec > summary:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+.es-cp-sec[open] > summary { border-bottom: 1px solid var(--linha); border-radius: 14px 14px 0 0; }
+.es-cp-corpo { padding-bottom: 6px; }
+.es-cp-sem { margin: 0; padding: 16px var(--cp-lado); color: var(--txt-3); }
+.es-cp-notas { display: grid; gap: 6px; padding: 12px var(--cp-lado) 14px; border-top: 1px solid var(--linha); }
+.es-cp-recados { display: grid; gap: 6px; margin-top: 10px; }
+.es-cp-recados:empty { display: none; }
+
+/* O resumo é o quadro do canvas: borda forte, linhas de 46 px, destaque só em cor e peso. */
+.es-cp-resumo { border-color: var(--linha-forte); }
+.es-cp-resumo-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 15px var(--cp-lado) 9px; }
+.es-cp-resumo-cab span { color: var(--txt-3); font-size: 12.5px; }
+.es-cp-resumo .es-cp-l { min-height: 46px; }
+.es-cp-resumo .es-cp-tab > .es-cp-l:first-child { border-top: 1px solid var(--linha); }
+.es-cp-resumo .es-cp-m { margin: 0; padding: 0; background: none; }
+.es-cp-legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 12px var(--cp-lado); border-top: 1px solid var(--linha); color: var(--txt-3); font-size: 12px; }
+.es-cp-legenda > span { display: inline-flex; align-items: center; gap: 6px; }
+.es-cp-legenda .es-cp-m { margin: 0; padding: 1px 7px; background: var(--vivo-fraco); font-weight: 600; }
+.es-cp-legenda .es-cp-dir, .es-cp-legenda .es-cp-na, .es-cp-legenda .ac-traco { cursor: default; }
+
+/* --------------------------------------------------------------- gráficos */
+.es-cp-graf { padding: 16px var(--cp-lado) 14px; }
+.es-cp-graf + .es-cp-rola > .es-cp-tab > .es-cp-sub:first-child,
+.es-cp-rola + .es-cp-graf { border-top: 1px solid var(--linha); }
+.es-cp-graf + .es-cp-rola > .es-cp-tab > .es-cp-sub:first-child { margin: 0 calc(-1 * var(--cp-lado)); padding: 16px var(--cp-lado) 6px; }
+.es-cp-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+.es-cp-ctrl-lado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.es-cp-ctrl .segmento { flex-wrap: wrap; max-width: 100%; }
+.es-cp-refs { display: inline-flex; gap: 6px; }
+.es-cp .es-cp-refs .es-chip { height: 32px; padding: 0 12px; font-size: 12.5px; color: var(--txt-2); }
+.es-cp .es-cp-refs .es-chip[aria-pressed="true"] { color: var(--txt); }
+.es-cp-graf-tit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.es-cp-graf-tit b { font-size: 14px; font-weight: 600; color: var(--txt); }
+.es-cp-graf-tit span { color: var(--txt-3); font-size: 12.5px; }
+.es-cp-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 22px 28px; }
+.es-cp-duo > div { min-width: 0; }
+.es-cp-duo .es-cp-graf-tit { margin-bottom: 10px; }
+.es-cp-graf > .es-cp-graf-tit { margin-bottom: 10px; }
+.es-cp .ac-cmp-resumo { margin-top: 12px; }
+.es-cp-res-ref b { font-weight: 500; color: var(--txt-2); }
+.es-cp .ac-radar { max-width: 520px; margin: 0 auto; }
+.es-cp .ac-legenda { justify-content: center; }
+.es-cp-duo .ac-legenda, .es-cp [data-cp-grafico="tempo"] .ac-legenda, .es-cp [data-cp-grafico="dy"] .ac-legenda { justify-content: flex-start; }
+
+/* ------------------------------------------------- células com desenho */
+.es-cp-faixa { display: inline-flex; align-items: center; gap: 8px; cursor: help; }
+.es-cp-faixa > span { position: relative; width: 56px; height: 4px; border-radius: 999px; background: var(--superficie-3); }
+.es-cp-faixa i { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--txt); box-shadow: 0 0 0 2px var(--superficie); }
+.es-cp-m .es-cp-faixa i { background: var(--vivo-txt); }
+
+.es-cp-fator { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; line-height: 1.2; }
+.es-cp-fator > span { width: 64px; height: 3px; border-radius: 999px; background: var(--superficie-3); overflow: hidden; }
+.es-cp-fator i { display: block; height: 100%; border-radius: 999px; background: var(--txt-3); }
+.es-cp-m .es-cp-fator i { background: var(--vivo-txt); }
+.es-cp-m .es-cp-fator > span { background: color-mix(in srgb, var(--vivo-txt) 22%, transparent); }
+
+.es-cp-rec { display: inline-flex; align-items: center; cursor: help; }
+.es-cp-rec > span { display: flex; gap: 2px; width: 72px; height: 6px; border-radius: 999px; overflow: hidden; }
+.es-cp-rec i { display: block; min-width: 3px; }
+.es-cp-rec i.c { background: var(--alta); }
+.es-cp-rec i.n { background: var(--neutro); }
+.es-cp-rec i.v { background: var(--baixa); }
+
+/* ------------------------------------------------------------- estreito */
+@media (max-width: 760px) {
+  .es-cp { --cp-rot: minmax(128px, 1.1fr); --cp-min: calc(128px + var(--cp-n) * 92px); --cp-lado: 14px; font-size: 13px; }
+  .es-cp-tit { flex-basis: 100%; }
+  .es-cp-papel-topo a b { font-size: 14px; }
+  .es-cp-papel-setor { display: none; }
+  .es-cp .es-cp-mais { padding: 0 10px; font-size: 12px; }
+  .es-cp-sec > summary > span { flex-basis: 100%; }
+}
+
+/* Celular: três papéis cabem sem rolar de lado; a partir do quarto a tabela rola junto com o cabeçalho. */
+@media (max-width: 520px) {
+  .es-cp { --cp-rot: minmax(100px, 1fr); --cp-min: calc(100px + var(--cp-n) * 78px); --cp-lado: 12px; font-size: 12.5px; }
+  .es-cp-c, .es-cp-papel { padding: 0 4px; }
+  .es-cp-m { margin-right: -4px; padding: 2px 4px; }
+  .es-cp-rot { padding-right: 4px; }
+  .es-cp-papel-topo { margin-right: -4px; gap: 0; }
+  .es-cp-papel-topo a { gap: 4px; }
+  .es-cp-papel-topo a i { width: 6px; height: 6px; }
+  .es-cp-papel-topo a b { font-size: 12.5px; }
+  .es-cp-tira { width: 18px; height: 18px; }
+  .es-cp-tira svg { width: 10px; height: 10px; }
+  .es-cp-papel-nome, .es-cp-papel-vm { font-size: 11.5px; }
+  .es-cp-papel-preco { flex-direction: column; align-items: flex-end; gap: 0; }
+  .es-cp-papel-preco span { font-size: 11.5px; }
+  .es-cp .es-cp-mais { width: 36px; padding: 0; justify-content: center; }
+  .es-cp-mais-texto { display: none; }
+  .es-cp-c small { font-size: 10.5px; }
+  .es-cp-faixa > span, .es-cp-rec > span { width: 36px; }
+  .es-cp-fator > span { width: 44px; }
+  .es-cp-topo .es-bt { height: 36px; padding: 0 10px; font-size: 12px; }
+}

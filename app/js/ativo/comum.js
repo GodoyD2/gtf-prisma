@@ -25,6 +25,7 @@
 
 import { cabecalho } from '../auth.js';
 import { esc } from '../ui.js';
+import { nomeDaEmpresa } from '../nomes.js';
 
 // ===========================================================================
 // Dados
@@ -146,6 +147,17 @@ export function limparTicker(t) {
   return String(t ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+/*
+ * Nome de leitura da empresa ("Itaú Unibanco", "BB Seguridade", "Banco do
+ * Brasil"). A regra mora em app/js/nomes.js, que o servidor (Guia) também usa:
+ * mapa curado por prefixo e, fora dele, o nome de pregão da B3 em caixa de
+ * leitura, sem S.A. e com as abreviações conhecidas desfeitas. Passe o ticker
+ * sempre que o tiver; sem ele só a leitura automática do nome trabalha.
+ */
+export function nomeBonito(nome, ticker = '') {
+  return nomeDaEmpresa(ticker, nome);
+}
+
 // Mesmo formato que o servidor aceita (`lerParametros` no _ativo-servico.js).
 const TICKER_VALIDO = /^[A-Z0-9]{4,7}$/;
 
@@ -216,6 +228,30 @@ export function nomeSetor(texto) {
     // "Petróleo. Gás": palavra inteira, ponto e maiúscula.
     .replace(/(\p{L}+)\.\s+(?=\p{Lu})/gu, (casado, palavra) => (ABREVIACOES_DA_B3.has(chaveDeBusca(palavra)) ? casado : `${palavra}, `))
     .replace(/\s{2,}/g, ' ');
+}
+
+/*
+ * Nomes de setor para ladrilho estreito de mapa, do mais comprido para o mais
+ * curto. O mapa tenta o nome inteiro, depois estes, e só então fica com o
+ * percentual sozinho; o nome inteiro segue na dica. Só os dez setores da B3
+ * têm forma curta combinada: subsetor e segmento, que são dezenas, caem nas
+ * reticências de quem desenha.
+ */
+const NOMES_CURTOS_DE_SETOR = {
+  'Petróleo, Gás e Biocombustíveis': ['Petróleo e Gás', 'Petróleo'],
+  'Tecnologia da Informação': ['Tecnologia', 'Tecnol.', 'TI'],
+  'Consumo não Cíclico': ['Consumo não cíc.', 'Cons. não cíc.'],
+  'Consumo Cíclico': ['Consumo cíc.', 'Cons. cíc.'],
+  'Comunicações': ['Comunic.'],
+  'Utilidade Pública': ['Util. Pública', 'Utilidades'],
+  'Materiais Básicos': ['Mat. Básicos', 'Materiais'],
+  'Bens Industriais': ['Bens Indust.', 'Indústria'],
+  'Financeiro': ['Financ.'],
+};
+
+/** As formas curtas de um nome de setor (já passado por `nomeSetor` ou cru), ou lista vazia. */
+export function nomesCurtosDoSetor(nome) {
+  return NOMES_CURTOS_DE_SETOR[nomeSetor(nome)] || [];
 }
 
 const slugDeUmNome = (nome) => chaveDeBusca(nomeSetor(nome)).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
