@@ -23,6 +23,9 @@ import { executarGerador } from './api/_gerador.js';
 import { executarNoticias } from './api/_noticias.js';
 
 carregarEnv();
+// Telas que dependem do disco desta máquina (Guia, saúde lida dos logs): ligadas aqui, desligadas
+// na Vercel. PRISMA_RECURSOS_LOCAIS=0 no .env.local simula a produção (ver api/_casca.js).
+if (process.env.PRISMA_RECURSOS_LOCAIS === undefined) process.env.PRISMA_RECURSOS_LOCAIS = '1';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const PORTA = Number(process.env.PORT || 5173);
@@ -156,6 +159,15 @@ const servidor = http.createServer(async (req, res) => {
 
     if (rota === '/api/gerador') {
       const r = await executarGerador({ method: req.method, query: Object.fromEntries(url.searchParams), body: ['PUT', 'POST', 'DELETE'].includes(req.method) ? await lerCorpo(req) : {}, token: tokenDoCabecalho(req.headers) });
+      return responderJson(res, r.status, r.body);
+    }
+
+    // Casca nova (prévia v5): Hoje, saúde dos dados e Guia de Ações (api/_casca.js). Na Vercel
+    // entram por /api/data?acao=...; aqui valem os dois caminhos.
+    const acaoDaCasca = rota === '/api/data' ? url.searchParams.get('acao') : rota.startsWith('/api/') ? rota.slice(5) : null;
+    if (acaoDaCasca && ['hoje', 'saude', 'guia', 'guia-casas', 'guia-editar', 'guia-publicar'].includes(acaoDaCasca)) {
+      const { executarCasca } = await import('./api/_casca.js');
+      const r = await executarCasca({ acao: acaoDaCasca, method: req.method, query: Object.fromEntries(url.searchParams), body: req.method === 'POST' ? (await lerCorpo(req)) || {} : null, token: tokenDoCabecalho(req.headers) });
       return responderJson(res, r.status, r.body);
     }
 

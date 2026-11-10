@@ -46,6 +46,21 @@ export const PADRAO_INICIAL = {
   areas: Object.fromEntries(Object.keys(AREAS).map((a) => [a, a !== 'bw'])),
 };
 
+/** Entradas que a tela Acessos pode fixar. Administrador não é perfil: é a chave `admin`. */
+export const PERFIS = ['cliente', 'equipe'];
+
+/**
+ * Por qual entrada o login começa: 'admin', 'cliente' ou 'equipe'. O perfil gravado manda;
+ * sem ele, cliente é o login com carteira de entrada e sem edição, e o resto é equipe.
+ * Só desenho: a barreira continua sendo a regra de áreas e carteiras.
+ */
+export function perfilDe(r) {
+  if (!r) return 'equipe';
+  if (r.admin) return 'admin';
+  if (PERFIS.includes(r.perfil)) return r.perfil;
+  return r.inicial && r.editar === false ? 'cliente' : 'equipe';
+}
+
 const vazio = () => ({ versao: 1, padrao: PADRAO_INICIAL, usuarios: {} });
 const normalizarEmail = (e) => String(e || '').trim().toLowerCase();
 const supabase = () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -112,6 +127,9 @@ function regra(bruta, base = PADRAO_INICIAL) {
     // Carteira em que o login cai ao entrar no site (opcional). Só um id; se ele não
     // puder ver essa carteira, a entrada ignora e segue o caminho de sempre.
     inicial: typeof r.inicial === 'string' && r.inicial ? r.inicial.slice(0, 120) : (r.inicial === null ? null : base.inicial ?? null),
+    // Entrada escolhida na tela Acessos: 'cliente' ou 'equipe'. Sem escolha (null), vale a regra
+    // automática (`perfilDe`): cliente é quem tem carteira de entrada e não edita.
+    perfil: PERFIS.includes(r.perfil) ? r.perfil : (r.perfil === null ? null : (PERFIS.includes(base.perfil) ? base.perfil : null)),
     areas,
   };
 }

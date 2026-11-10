@@ -12,7 +12,7 @@
  * de setor é minúsculo por construção e a lista do comparador é várias coisas
  * de uma vez, então passar os dois pelo `toUpperCase` do ticker os estragaria.
  */
-export const ROTAS_COM_ALVO = { ativo: 'ticker', setores: 'slug', comparar: 'lista', aprender: 'slug', 'bw-carta': 'mes', 'bw-propostas': 'id' };
+export const ROTAS_COM_ALVO = { ativo: 'ticker', setores: 'slug', comparar: 'lista', aprender: 'slug', 'bw-carta': 'mes', 'bw-propostas': 'id', guia: 'aba' };
 
 // `%` solto no hash faz o decodeURIComponent lançar, e uma rota digitada à mão
 // não pode derrubar o desenho da tela inteira.

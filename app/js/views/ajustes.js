@@ -7,6 +7,7 @@ import { esc, icone, toast, confirmar, baixarArquivo, escolherArquivo, delegar, 
 import { hoje, fracaoParaCampo } from '../fmt.js';
 import { invalidarContexto } from '../main.js';
 import { visualAtual, definirVisual } from '../visual.js';
+import { cascaLigada, definirEscolhaDaCasca } from '../casca-bandeira.js';
 
 function bloco(titulo, subtitulo, corpo) {
   return `<div class="cartao">
@@ -48,7 +49,17 @@ export default {
     const admin = !acesso || !!acesso.admin;
     raiz.innerHTML = `
       ${bloco('Aparência', 'só a roupa do painel: números e documentos de cliente não mudam', `
-        <div class="linha-flex" style="gap:14px;flex-wrap:wrap">
+        <div class="linha-flex" style="gap:14px;flex-wrap:wrap;margin-bottom:12px">
+          <span class="rotulo">Interface</span>
+          <div class="segmento" role="radiogroup" aria-label="Interface do painel" data-casca-seletor>
+            <button type="button" role="radio" data-casca="nova" aria-checked="${cascaLigada()}"
+              class="${cascaLigada() ? 'ativo' : ''}">Nova</button>
+            <button type="button" role="radio" data-casca="atual" aria-checked="${!cascaLigada()}"
+              class="${cascaLigada() ? '' : 'ativo'}">Visual anterior</button>
+          </div>
+          <span class="mudo-2" style="font-size:11.5px">vale para este navegador e recarrega a página; o padrão é a Nova</span>
+        </div>
+        <div class="linha-flex" style="gap:14px;flex-wrap:wrap${cascaLigada() ? ';display:none' : ''}">
           <span class="rotulo">Visual</span>
           <div class="segmento" role="radiogroup" aria-label="Visual do painel" data-visual-seletor>
             <button type="button" role="radio" data-visual="classico" aria-checked="${visual === 'classico'}"
@@ -173,6 +184,13 @@ export default {
       </div>`;
 
     // ------------------------------------------------------------------ ações
+    delegar(raiz, 'click', '[data-casca-seletor] button', (ev, botao) => {
+      const quer = botao.dataset.casca;
+      if ((quer === 'nova') === cascaLigada()) return;
+      // A Nova é o padrão: escolhê-la apaga a escolha em vez de gravar 'nova'.
+      definirEscolhaDaCasca(quer === 'nova' ? 'auto' : 'atual');
+    });
+
     delegar(raiz, 'click', '[data-visual-seletor] button', (ev, botao) => {
       const escolhido = definirVisual(botao.dataset.visual);
       raiz.querySelectorAll('[data-visual-seletor] button').forEach((b) => {

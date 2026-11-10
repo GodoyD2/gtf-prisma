@@ -44,6 +44,10 @@
 <link rel="stylesheet" href="/app/css/visual-novo-carteira.css">
 <link rel="stylesheet" href="/app/css/visual-novo-acoes.css">
 <link rel="stylesheet" href="/app/css/visual-novo-ferramentas.css">
+<!-- Casca nova (app/js/casca-bandeira.js): ligada para todos, menos quem escolheu o
+     "Visual anterior" em Ajustes. As folhas dela entram aqui, antes da primeira pintura,
+     o Resumo troca de folha e o visual novo passa a valer sempre. -->
+<script>try{if(localStorage.getItem('prisma.casca')!=='atual'){var r=document.querySelector('link[href="/app/css/resumo.css"]');if(r)r.href='/app/css/resumo-v5.css';document.documentElement.dataset.visual='novo';['casca','inicio','guia','estudo','comparar','telas-v5'].forEach(function(n){document.write('<link rel="stylesheet" href="/app/css/'+n+'.css" data-casca-css="'+n+'">')})}}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3.5 3.8 26.5H16Z' fill='%235c6bf5'/%3E%3Cpath d='M16 3.5 28.2 26.5H16Z' fill='%23272c73'/%3E%3Cg stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M22.9 16.5 32 12.6' stroke='%234ea8f5'/%3E%3Cpath d='M22.9 16.5 32 16.4' stroke='%2335d6a4'/%3E%3Cpath d='M22.9 16.5 32 20.2' stroke='%23ff6b7a'/%3E%3C/g%3E%3Cpath d='M0 13.5H10.7' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -169,6 +173,8 @@
     <nav class="nav" id="nav">
       <!-- Só no celular: abre o menu completo por cima da barra de abas (app/js/celular.js). -->
       <button class="nav-item nav-mais" id="nav-mais" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+      <!-- Hoje: entrada da casca nova. Fica na lista para a paleta de busca enxergar a tela; sem a casca, sai do DOM. -->
+      <a class="nav-item" data-rota="hoje" data-so-casca><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Hoje</span></a>
       <a class="nav-item" data-rota="carteiras"><svg><use href="#i-carteiras"/></svg><span>Carteiras</span></a>
 
       <div class="nav-titulo" data-precisa-carteira>Carteira</div>
@@ -200,6 +206,7 @@
       <a class="nav-item" data-rota="trade-ideas" data-aba="tradeIdeas"><svg><use href="#i-ideia"/></svg><span>Trade Ideas</span></a>
 
       <div class="nav-titulo">Sistema</div>
+      <a class="nav-item" data-rota="saude" data-aba="acessos" data-so-casca="local"><svg><use href="#i-info"/></svg><span>Saúde dos dados</span></a>
       <a class="nav-item" data-rota="acessos" data-aba="acessos"><svg><use href="#i-cadeado"/></svg><span>Acessos</span></a>
       <a class="nav-item" data-rota="ajustes"><svg><use href="#i-ajustes"/></svg><span>Ajustes</span></a>
     </nav>

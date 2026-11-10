@@ -785,7 +785,9 @@ export async function lerBase({ token = null } = {}) {
   if (acesso.bloqueado) return { status: 403, body: { erro: 'Seu acesso ao Prisma está suspenso. Fale com o administrador.', bloqueado: true } };
   // Quais áreas o menu mostra. Cada endpoint confere de novo.
   const abas = abasDo(acesso);
-  const meuAcesso = { admin: !!acesso.admin, editar: !!acesso.editar, criar: !!acesso.criar, email: acesso.email || null, inicial: acesso.inicial || null };
+  // `fixo` (administrador fixo) e `local` (servidor sem login) dizem à tela quem é o dono: a casca
+  // nova (app/js/casca-bandeira.js) liga sozinha para ele. `perfil` é a entrada escolhida em Acessos.
+  const meuAcesso = { admin: !!acesso.admin, editar: !!acesso.editar, criar: !!acesso.criar, email: acesso.email || null, inicial: acesso.inicial || null, fixo: !!acesso.fixo, local: !!acesso.local, perfil: acesso.perfil || null };
 
   if (supabaseConfigurado()) {
     const url = `${process.env.SUPABASE_URL}/rest/v1/sx_base?id=eq.default&select=payload,atualizado_em`;
@@ -1014,7 +1016,18 @@ export function estadoDoAmbiente() {
     login: autenticacaoConfigurada(),
     supabaseUrl: process.env.SUPABASE_URL || null,
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null,
+    // Telas que só funcionam nesta máquina (rascunho do Guia em data/, saúde lida dos logs).
+    recursosLocais: recursosLocais(),
   };
+}
+
+/**
+ * PRISMA_RECURSOS_LOCAIS=1 liga o que depende do disco desta máquina: o rascunho do Guia de
+ * Ações (data/guia.json), as edições congeladas e a saúde dos dados lida de cache/ e dos logs.
+ * O server.js liga; na Vercel fica desligado, e as rotas respondem 404.
+ */
+export function recursosLocais() {
+  return process.env.PRISMA_RECURSOS_LOCAIS === '1';
 }
 
 export { ROOT, CACHE_DIR, DATA_DIR };

@@ -1,0 +1,239 @@
+/* ==========================================================================
+   Início (prévia): a página inicial calma, alternativa à Hoje. Prefixo ini-.
+
+   Uma coluna centrada, muito respiro, um foco por faixa: saudação e frase do
+   dia, carteiras, mercado, de onde parou e atalhos. Cores só dos tokens do
+   visual novo, então claro e escuro saem do mesmo arquivo. A largura é medida
+   pelo contêiner (não pela janela): com o Carlos aberto a coluna encolhe e o
+   desenho acompanha.
+   ========================================================================== */
+
+/* O cabeçalho antigo repetiria a saudação: nesta tela ele some (no celular também). */
+.cs-corpo:has(> .tela .ini) > .topo,
+.principal:has(> .tela .ini) > .topo { display: none; }
+
+.ini {
+  container: ini / inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 36px 0 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+}
+:where(.ini) a { text-decoration: none; color: inherit; }
+.ini [data-ini]:empty { display: none; }
+.ini :is(.alta) { color: var(--alta); }
+.ini :is(.baixa) { color: var(--baixa); }
+.ini-cresce { flex: 1 1 0; }
+.ini-ic { flex: none; }
+
+/* --------------------------------------------------------------- saudação */
+.ini-topo { display: flex; flex-direction: column; }
+.ini-sobre { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; color: var(--txt-3); font-size: 13px; font-weight: 500; }
+.ini-topo h1 {
+  margin: 10px 0 0;
+  font-family: var(--fonte-display, inherit);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  color: var(--txt);
+  text-transform: none;
+}
+.ini-frase { margin: 14px 0 0; max-width: 46em; min-height: 27px; font-size: 18px; line-height: 1.5; letter-spacing: -0.006em; color: var(--txt-2); text-wrap: pretty; }
+.ini-frase b { font-weight: 600; }
+.ini-espera { display: inline-block; height: 14px; border-radius: 7px; background: var(--linha); vertical-align: middle; animation: ini-pulso 1.4s ease-in-out infinite; }
+@keyframes ini-pulso { 50% { opacity: 0.45; } }
+
+/* A troca entre as duas páginas iniciais: discreta, mas sempre no mesmo lugar. */
+.ini-troca {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; margin-right: -10px;
+  border-radius: 999px; color: var(--txt-3); font-size: 12.5px; font-weight: 500; white-space: nowrap;
+  text-decoration: none; transition: color var(--transicao), background var(--transicao);
+}
+.ini-troca:hover { color: var(--txt); background: var(--superficie-2); }
+.ini-troca:active { transform: scale(0.97); }
+/* Na Hoje (#/hoje): o convite para a página nova, uma linha acima de tudo. */
+.ini-troca-hoje { flex: 0 0 auto; margin: -6px 0 -6px auto; padding: 0 12px; height: 32px; border: 1px solid color-mix(in srgb, var(--vivo) 38%, transparent); background: color-mix(in srgb, var(--vivo-fraco) 55%, transparent); color: var(--txt); }
+.ini-troca-hoje > i { width: 6px; height: 6px; border-radius: 50%; background: var(--vivo); }
+.ini-troca-hoje:hover { background: var(--vivo-fraco); color: var(--txt); }
+.hj > .ini-troca-linha { flex: 0 0 100%; display: flex; }
+
+/* ---------------------------------------------------------------- atenção
+   Uma pílula só. O que precisa de ação fica a um toque, não espalhado na tela. */
+.ini-atencao { margin-top: 22px; }
+.ini-pilula {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 40px; box-sizing: border-box; padding: 0 12px 0 14px;
+  border-radius: 999px; border: 1px solid var(--linha-forte); background: var(--superficie);
+  color: var(--txt); font: inherit; font-size: 13.5px; cursor: pointer; text-align: left;
+  transition: background var(--transicao), border-color var(--transicao), transform 100ms ease-out;
+}
+.ini-atencao[data-pior="erro"] .ini-pilula { border-color: color-mix(in srgb, var(--baixa) 34%, var(--linha)); background: color-mix(in srgb, var(--baixa) 7%, var(--superficie)); }
+.ini-atencao[data-pior="aviso"] .ini-pilula { border-color: color-mix(in srgb, var(--aviso) 34%, var(--linha)); background: color-mix(in srgb, var(--aviso) 7%, var(--superficie)); }
+.ini-pilula:hover { background: var(--superficie-2); }
+.ini-pilula:active { transform: scale(0.98); }
+.ini-pilula > i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.ini-pilula b { font-weight: 600; }
+.ini-pilula small { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--linha-forte); font-size: 13px; color: var(--txt-2); }
+.ini-pilula .ini-ic { color: var(--txt-3); transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ini-atencao.aberta .ini-pilula .ini-ic { transform: rotate(180deg); }
+
+.ini-atencao-corpo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ini-atencao.aberta .ini-atencao-corpo { grid-template-rows: 1fr; }
+.ini-atencao-corpo > div { min-height: 0; overflow: hidden; opacity: 0; transition: opacity 200ms ease; }
+.ini-atencao.aberta .ini-atencao-corpo > div { opacity: 1; transition-delay: 80ms; }
+.ini-atencao-corpo ul { margin: 14px 0 0; padding: 6px; list-style: none; border-radius: 16px; border: 1px solid var(--linha); background: var(--superficie); box-shadow: var(--sombra-min, none); }
+.ini-atencao-corpo li + li { border-top: 1px solid var(--linha-suave); }
+.ini-pend { display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 12px; border-radius: 10px; transition: background var(--transicao); }
+.ini-pend:hover { background: var(--superficie-2); }
+.ini-pend > i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.ini-pend-txt { flex: 1 1 0; min-width: 0; }
+.ini-pend-txt b { display: block; font-size: 14px; font-weight: 500; color: var(--txt); }
+.ini-pend-txt span { display: block; margin-top: 1px; font-size: 13px; color: var(--txt-2); }
+/* O nome da ação só aparece na linha em que o ponteiro (ou o foco) está: seis vezes o mesmo rótulo é ruído. */
+.ini-pend-acao { flex: none; font-size: 13px; font-weight: 500; color: var(--vivo-txt); white-space: nowrap; opacity: 0; transition: opacity var(--transicao); }
+.ini-pend:is(:hover, :focus-visible) .ini-pend-acao { opacity: 1; }
+.ini-pend > .ini-ic { color: var(--txt-3); }
+.ini-atencao-corpo .ini-link { margin: 10px 0 0 12px; }
+
+/* ------------------------------------------------------------------ seções */
+.ini-secao { min-width: 0; }
+.ini-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.ini h2 { margin: 0; font-family: inherit; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--txt-2); }
+.ini-nota { font-size: 12.5px; color: var(--txt-3); }
+.ini-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: var(--txt-3); transition: color var(--transicao); }
+a.ini-link:hover { color: var(--txt); }
+
+/* --------------------------------------------------------------- carteiras */
+.ini-carts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ini-carts[data-n="1"] { grid-template-columns: minmax(0, 420px); }
+.ini-carts[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ini-cart {
+  position: relative; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column;
+  padding: 22px 22px 18px; border-radius: 20px;
+  background: var(--superficie); border: 1px solid var(--linha);
+  box-shadow: var(--luz-cartao, none), var(--sombra-min, 0 0 #0000);
+  transition: border-color var(--transicao), background var(--transicao), transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ini a.ini-cart:hover { border-color: var(--linha-forte); }
+.ini a.ini-cart:active { transform: scale(0.985); }
+.ini-cart-espera { height: 260px; border-color: transparent; border-radius: 20px; box-shadow: none; }
+.ini-cart-nome { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--txt-2); }
+.ini-cart-nome i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.ini-cart-nome b { min-width: 0; font-weight: 600; color: var(--txt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ini-cart-valor { margin-top: 14px; font-family: var(--fonte-display, inherit); font-size: 30px; font-weight: 600; line-height: 1.15; letter-spacing: -0.022em; white-space: nowrap; }
+.ini-cart-dia { margin-top: 4px; font-size: 13px; color: var(--txt-3); }
+.ini-cart-dia b { font-weight: 600; }
+.ini-cart-falha { margin-top: 12px; font-size: 13px; color: var(--txt-3); }
+.ini-cart-pe { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linha-suave); font-size: 12.5px; color: var(--txt-3); }
+.ini-cart-pe b { font-size: 14px; font-weight: 600; color: var(--txt); }
+
+/* A curva: linha fina na cor da carteira, área que some para baixo, o ponto de hoje marcado. */
+.ini-graf { position: relative; display: block; height: 64px; margin: 18px 4px 0 0; touch-action: pan-y; }
+.ini-graf svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ini-ponta { position: absolute; right: 0; width: 7px; height: 7px; margin: -3.5px -3.5px 0 0; border-radius: 50%; background: var(--cor); box-shadow: 0 0 0 3px var(--superficie); transition: opacity var(--transicao); }
+.ini-graf.lendo .ini-ponta { opacity: 0; }
+.ini-mira { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: var(--linha-forte); pointer-events: none; }
+.ini-mira[hidden] { display: none; }
+.ini-mira::after { content: ''; position: absolute; left: 50%; top: var(--topo, 50%); width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--cor); box-shadow: 0 0 0 3px var(--superficie); }
+
+/* ------------------------------------------------------------------ mercado
+   Sem cartão: quatro números numa faixa entre dois filetes. */
+.ini-mercado { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--linha); }
+.ini-mercado > div { min-width: 0; padding: 16px 20px; border-left: 1px solid var(--linha-suave); }
+.ini-mercado > div:first-child { padding-left: 0; border-left: 0; }
+.ini-mercado dt { font-size: 12.5px; color: var(--txt-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-mercado dd { margin: 4px 0 0; display: flex; flex-direction: column; gap: 1px; }
+.ini-mercado b { font-family: var(--fonte-display, inherit); font-size: 20px; font-weight: 600; letter-spacing: -0.014em; line-height: 1.25; white-space: nowrap; }
+.ini-mercado small { font-size: 12.5px; color: var(--txt-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ------------------------------------------- de onde parou e os atalhos */
+.ini-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 56px; }
+.ini-duo > [data-ini] { min-width: 0; }
+.ini-duo > [data-ini]:empty { display: none; }
+.ini-duo[data-colunas="1"] { grid-template-columns: minmax(0, 1fr); }
+.ini-duo[data-colunas="0"] { display: none; }
+.ini-duo .ini-cab { margin-bottom: 6px; }
+.ini-lista { margin: 0 -10px; padding: 0; list-style: none; }
+.ini-lista li + li { position: relative; }
+.ini-lista li + li::before { content: ''; position: absolute; top: 0; left: 58px; right: 10px; border-top: 1px solid var(--linha-suave); }
+.ini-linha { display: flex; align-items: center; gap: 12px; min-height: 56px; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; transition: background var(--transicao); }
+.ini-linha:hover { background: var(--superficie); }
+.ini-linha:active { background: var(--superficie-2); }
+.ini-linha-ic { width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--superficie-2); color: var(--txt-2); }
+.ini-linha-txt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.ini-linha-txt b { font-size: 14px; font-weight: 600; color: var(--txt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ini-linha-txt span { font-size: 12.5px; color: var(--txt-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ini-linha > .ini-ic { color: var(--txt-3); opacity: 0.7; transition: transform var(--transicao), opacity var(--transicao); }
+.ini-linha:hover > .ini-ic { opacity: 1; transform: translateX(2px); }
+.ini-selo { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--vivo-fraco); color: var(--vivo-txt); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+:root:not([data-tema='claro']) .ini-selo { color: var(--txt); }
+
+/* ------------------------------------------------------------------- rodapé */
+.ini-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding-top: 18px; border-top: 1px solid var(--linha-suave); font-size: 12.5px; color: var(--txt-3); }
+.ini-pe:empty { display: none; }
+.ini-pe a { color: var(--txt-2); font-weight: 500; transition: color var(--transicao); }
+.ini-pe a span { font-weight: 400; color: var(--txt-3); }
+.ini-pe a:hover { color: var(--txt); }
+
+/* ------------------------------------------------------------------ entrada
+   Cada faixa chega um instante depois da anterior. Quem pediu menos movimento não vê. */
+@media (prefers-reduced-motion: no-preference) {
+  .ini > * { animation: ini-entra 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .ini > :nth-child(2) { animation-delay: 50ms; }
+  .ini > :nth-child(3) { animation-delay: 100ms; }
+  .ini > :nth-child(4) { animation-delay: 150ms; }
+  .ini > :nth-child(5) { animation-delay: 200ms; }
+  @keyframes ini-entra { from { opacity: 0; transform: translateY(8px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ini-atencao-corpo, .ini-atencao-corpo > div, .ini-pilula .ini-ic, .ini-cart, .ini-linha > .ini-ic { transition: none; }
+  .ini-espera { animation: none; }
+}
+
+/* ------------------------------------------------------- coluna estreita
+   Tablet, janela dividida ou Carlos aberto: as carteiras viram linhas de lista. */
+@container ini (max-width: 700px) {
+  .ini-carts, .ini-carts[data-n] { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ini-cart {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 34%); grid-template-areas: 'nome graf' 'valor graf';
+    column-gap: 16px; align-items: center; padding: 16px 18px 14px; border-radius: 18px;
+  }
+  .ini-cart-espera { height: 94px; }
+  .ini-cart-nome { grid-area: nome; }
+  .ini-cart-valor { grid-area: valor; margin-top: 6px; font-size: 24px; }
+  /* Variação do dia e retorno total dividem a última linha, cada um numa ponta. */
+  .ini-cart-dia { grid-column: 1 / -1; grid-row: 3; justify-self: start; margin-top: 10px; }
+  .ini-graf { grid-area: graf; height: 46px; margin: 0 4px 0 0; align-self: center; }
+  .ini-cart-pe { grid-column: 1 / -1; grid-row: 3; justify-self: end; margin: 10px 0 0; padding: 0; border: 0; gap: 8px; white-space: nowrap; }
+  .ini-cart-pe b { font-size: 13px; }
+  .ini-mercado { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ini-mercado > div { padding: 14px 16px; }
+  .ini-mercado > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .ini-mercado > div:nth-child(n + 3) { border-top: 1px solid var(--linha-suave); }
+  .ini-duo { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+}
+
+/* ------------------------------------------------------------------ celular */
+@media (max-width: 700px) {
+  /* O pé deixa passar o botão flutuante do assistente. */
+  .ini { padding: 12px 2px 84px; gap: 32px; }
+  .ini-topo h1 { margin-top: 6px; font-size: 32px; }
+  .ini-frase { margin-top: 10px; font-size: 16.5px; }
+  .ini-atencao { margin-top: 18px; }
+  .ini-pend-acao { display: none; }
+  .ini-pend-txt span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .ini-pend { padding: 12px 6px 12px 10px; }
+  .ini-cab { margin-bottom: 10px; }
+  .ini-pe { gap: 8px 18px; }
+  .ini-pe .ini-nota { flex: 0 0 100%; }
+  .ini-pe .ini-cresce { display: none; }
+  .hj > .ini-troca-linha { margin-bottom: -4px; }
+}

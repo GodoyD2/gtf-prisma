@@ -40,6 +40,8 @@ export function delegar(raiz, evento, seletor, manipulador) {
 const ICONE_TOAST = { ok: 'info', erro: 'alerta', alerta: 'alerta', info: 'info' };
 
 export function toast(mensagem, tipo = 'info', duracao = 4200) {
+  // O cliente não vê aviso de sistema (token, modo leitura, base): só confirmação e erro de ação dele.
+  if (document.documentElement.dataset.papel === 'cliente' && (tipo === 'info' || tipo === 'alerta')) return;
   const caixa = document.getElementById('toasts');
   const item = criar(`
     <div class="toast ${tipo}">

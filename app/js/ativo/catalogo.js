@@ -427,6 +427,10 @@ export const CATALOGO = [
     origem: 'research', universo: 'casas', precisaCvm: false,
     explicacao: 'Casas do acervo com a palavra mais recente dentro de um ano.',
   }),
+  def('comPrecoAlvo', 'Casas com alvo', 'research', 'int', {
+    origem: 'research', universo: 'comPrecoAlvo', precisaCvm: false,
+    explicacao: 'Casas cujo preço-alvo mais recente é em real: só elas entram no preço-alvo mediano e no potencial.',
+  }),
   def('alvoMediano', 'Preço-alvo mediano', 'research', 'R$', {
     origem: 'research', universo: 'alvoMediano', precisaCvm: false,
     explicacao: 'Mediana do preço-alvo mais recente de cada casa, só alvos em real.',
