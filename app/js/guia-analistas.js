@@ -36,6 +36,7 @@ const POR_FAIXA = {
   'Logística e transportes': 'Pedro',
   'Aluguel de veículos': 'Pedro',
   'Autopeças': 'Pedro',
+  'Bens de capital': 'Pedro',
 };
 
 /** Açúcar e álcool é do Augusto, mesmo dentro de Agronegócio. */
