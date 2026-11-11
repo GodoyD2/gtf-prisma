@@ -1228,7 +1228,7 @@ function montarGuia(raiz, estadoDaRota) {
     pane.innerHTML = `<div class="gui-alt">
       <section class="gui-cartao" style="overflow:hidden"><div class="gui-alt-cab"><div class="gui-t2" role="heading" aria-level="2">Registro de alterações</div><span>quem mudou o quê ${publicada() ? 'até a publicação' : 'neste rascunho'}, do mais recente ao mais antigo</span></div>${linhas || `<div class="gui-vazio-msg">${publicada() ? 'Esta edição foi publicada sem alterações registradas.' : 'Nenhuma alteração ainda. Defina uma recomendação na Cobertura ou na fila de revisão e ela aparece aqui.'}</div>`}</section>
       <div class="gui-alt-lado">
-        <section class="gui-cartao"><div class="gui-h-rot">${m.primeira ? 'Edição anterior' : `Desde ${esc(S.d.anterior.mes)}`}<small>${m.primeira ? 'não há' : `${m.total} ${m.total === 1 ? 'mudança' : 'mudanças'}`}</small></div>${difHtml(m)}<div class="gui-dica" style="margin-top:12px">É o que sai na capa do PDF e o que o publicador confere antes de congelar a edição.</div></section>
+        <section class="gui-cartao"><div class="gui-h-rot">${m.primeira ? 'Edição anterior' : `Desde ${esc(S.d.anterior.mes)}`}<small>${m.primeira ? 'não há' : `${m.total} ${m.total === 1 ? 'mudança' : 'mudanças'}`}</small></div>${difHtml(m)}<div class="gui-dica" style="margin-top:12px">É o que o publicador confere antes de congelar a edição.</div></section>
         <section class="gui-cartao"><div class="gui-h-rot">Edições</div><ul class="gui-eds">
           ${!veRascunho() ? '' : publicada() ? `<li data-ed="" style="cursor:pointer"><i class="gui-pt gui-rasc"></i><div><b>Rascunho</b><small>Segue vivo para a próxima edição</small></div><span class="gui-dir">abrir</span></li>` : `<li><i class="gui-pt gui-rasc"></i><div><b>${esc(S.d.edicao.mes)}</b><small>Rascunho, ${textoDoSalvo()}</small></div><span class="gui-dir">em edição</span></li>`}
           ${pubs.map((e) => `<li data-ed="${e.id}" style="cursor:pointer"><i class="gui-pt"></i><div><b>${esc(e.mes)}</b><small>Publicada em ${dataBR(String(e.publicadaEm || '').slice(0, 10))}</small></div><span class="gui-dir">${ic('cadeado', 13)}imutável</span></li>`).join('')}
@@ -1257,7 +1257,7 @@ function montarGuia(raiz, estadoDaRota) {
     const m = mudancas();
     const itens = [
       ['ok', `Preços de fechamento de ${dataBR(S.d.precosDe)}`, 'Último pregão disponível na base da B3.'],
-      ['ok', `Relatório elaborado em ${dataBR(hoje())}`, 'A data sai na capa e no disclaimer, como pede a autorregulação.'],
+      ['ok', `Relatório elaborado em ${dataBR(hoje())}`, 'A data sai no topo de cada página e no disclaimer, como pede a autorregulação.'],
       ['ok', 'Disclaimer completo na última página', 'Texto da compliance, sem assinatura individual por enquanto.'],
       [c.rec ? 'at' : 'ok', c.rec ? `${c.rec} empresas sem recomendação` : 'Todas as empresas têm recomendação', c.rec ? 'Saem com traço na coluna de recomendação.' : '', 'rec'],
       [c.alto ? 'at' : 'ok', c.alto ? `${c.alto} potenciais acima de 80% sem conferência` : 'Nenhum potencial acima de 80% sem conferência', c.alto ? 'O alvo de consenso pode estar defasado.' : '', 'alto'],
@@ -1388,15 +1388,15 @@ function montarGuia(raiz, estadoDaRota) {
     const cs = [...pane.querySelectorAll('.gui-pg-corpo')];
     if (!cs.length || !cs[0].getBoundingClientRect().height) return;
     const est = cs.map((x) => x.scrollHeight - x.clientHeight).filter((d) => d > 0.5);
-    document.documentElement.dataset.guiPdf = `${cs.length + 3} páginas, ${cs.length} de tabela, linhas ${pane.querySelectorAll('.gui-pl').length}, estouro ${est.length ? est.join('/') : 'nenhum'}`;
+    document.documentElement.dataset.guiPdf = `${pane.querySelectorAll('.gui-pg-cx').length} páginas, ${cs.length} de tabela, linhas ${pane.querySelectorAll('.gui-pl').length}, estouro ${est.length ? est.join('/') : 'nenhum'}`;
   }
   function renderPdf() {
     const pane = el('p-pdf');
     if (!S.pdfSujo && pane.firstChild) { ajustarZoom(); conferirPdf(); return; }
-    const { paginas, total } = paginasDoGuia(dadosDoPdf());
+    const { paginas, total, comCapa } = paginasDoGuia(dadosDoPdf());
     const mes = esc(S.d.edicao.mes);
     pane.innerHTML = `<div class="gui-pdf-barra"><div class="gui-tt"><b>Guia de Ações · ${mes}</b><span>A4 paisagem, ${total} páginas, ${publicada() ? 'edição publicada' : 'gerado do rascunho atual'}</span></div>
-        <div class="gui-pdf-saltos">${[['Capa', 1], ['Tabela', 2], ['Glossário', total - 1], ['Disclaimer', total]].map(([r, n]) => `<button type="button" data-pg="${n}">${r}</button>`).join('')}</div>
+        <div class="gui-pdf-saltos">${[...(comCapa ? [['Capa', 1]] : []), ['Tabela', comCapa ? 2 : 1], ['Glossário', total - 1], ['Disclaimer', total]].map(([r, n]) => `<button type="button" data-pg="${n}">${r}</button>`).join('')}</div>
         <button type="button" class="gui-bt" id="gui-btImprimir">${ic('imprimir', 15)}Imprimir ou salvar em PDF</button></div>
       <div class="gui-pdf-nota">${publicada()
     ? `Edição publicada em ${dataBR(String(S.d.edicao.publicadaEm || '').slice(0, 10))}: o documento é o que foi congelado e não muda mais.`

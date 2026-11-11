@@ -27,6 +27,9 @@ export const MARCA = {
   // Capa do PDF: 'a' feixe (faixa escura no alto, planos em sangria), 'b' editorial (toda clara), 'c' prisma (símbolo gigante à esquerda).
   // Para ver outra sem mexer aqui: /?capa=a#/guia/imprimir (o ?capa= tem de vir antes do #; a forma #/guia/imprimir?capa=a não funciona).
   capa: 'b',
+  // Sem capa desde 11/11/2026 (pedido da equipe): o PDF abre direto na tabela. A data de elaboração
+  // segue no topo de cada página e no disclaimer. Para voltar, `comCapa: true`.
+  comCapa: false,
 };
 const logoSvg = (cls, paths, caixa = MARCA.caixa.horizontal) => `<svg class="${cls}" viewBox="${caixa}" role="img" aria-label="The Link Research">${paths}</svg>`;
 
@@ -179,7 +182,8 @@ export function paginasDoGuia(dados) {
   const m = d.mudancas;
   const tot = d.linhas.length;
   const pags = paginar(grupos);
-  const total = pags.length + 3;
+  const capas = MARCA.comCapa ? 1 : 0;
+  const total = pags.length + 2 + capas;
   const agua = d.rascunho ? '<div class="gui-agua">RASCUNHO</div>' : '';
 
   // capa
@@ -193,7 +197,7 @@ export function paginasDoGuia(dados) {
   const MAXM = qualCapa(d.capa) === 'c' ? 8 : 10; // na capa 'c' o índice divide a coluna com as mudanças
   const mostra = it.slice(0, MAXM);
   const pgDe = {};
-  pags.forEach((pg, i) => pg.forEach((b) => { if (!(b.g.nome in pgDe)) pgDe[b.g.nome] = i + 2; }));
+  pags.forEach((pg, i) => pg.forEach((b) => { if (!(b.g.nome in pgDe)) pgDe[b.g.nome] = i + 1 + capas; }));
   const semMudanca = m.primeira
     ? 'Primeira edição do guia: não há edição anterior para comparar.'
     : 'Sem mudanças em relação à edição anterior.';
@@ -240,14 +244,14 @@ export function paginasDoGuia(dados) {
       ${ind}
       ${peC(false)}</div></div>`,
   };
-  const capa = CAPAS[tipo]();
+  const capa = capas ? CAPAS[tipo]() : '';
 
   // tabela
   const faixasDeColunas = [[2, ''], [3, 'Preço e alvo, em R$'], [1, ''], [2, 'Tamanho, em R$ milhões'], [3, 'Resultado de 12 meses'], [4, 'Múltiplos'], [2, 'Desempenho']];
   const cabT = `<div class="gui-pt-g" style="--pc:${PDF_COLS}">${faixasDeColunas.map(([n, t]) => `<span style="grid-column:span ${n}"${t ? '' : ' class="gui-v"'}>${t}</span>`).join('')}</div>
     <div class="gui-pt-c" style="--pc:${PDF_COLS}"><span>Companhia</span><span>Código</span><span class="gui-n">Preço</span><span class="gui-n">Preço-alvo</span><span class="gui-n">Potencial</span><span>Recomendação</span><span class="gui-n">Valor de mercado</span><span class="gui-n">Vol. médio</span><span class="gui-n">Lucro líquido</span><span class="gui-n">ROE</span><span class="gui-n">LPA</span><span class="gui-n">P/L</span><span class="gui-n">P/VPA</span><span class="gui-n">EV/EBITDA</span><span class="gui-n">DY</span><span class="gui-n">No ano</span><span class="gui-n">12 meses</span></div>`;
   const notaT = '<i class="gui-dmd"></i>alvo escolhido pela equipe (a letra diz a origem, ver glossário); os demais, mediana do consenso das casas. Indicadores de 12 meses a partir das demonstrações na CVM. DY com proventos de 12 meses. Volume médio de 2 meses.';
-  const tabs = pags.map((pg, i) => `<div class="gui-pg gui-pg-int">${agua}${topo(d)}${cabT}<div class="gui-pg-corpo" style="--pc:${PDF_COLS}">${pg.map((b) => `<div class="gui-pf">${esc(b.g.nome)}${b.cont ? '<small>continuação</small>' : ''}<em>${b.g.linhas.length} ${b.g.linhas.length === 1 ? 'companhia' : 'companhias'}</em></div>${b.linhas.map(linhaDaTabela).join('')}`).join('')}</div>${pe(d, i + 2, total, notaT)}</div>`);
+  const tabs = pags.map((pg, i) => `<div class="gui-pg gui-pg-int">${agua}${topo(d)}${cabT}<div class="gui-pg-corpo" style="--pc:${PDF_COLS}">${pg.map((b) => `<div class="gui-pf">${esc(b.g.nome)}${b.cont ? '<small>continuação</small>' : ''}<em>${b.g.linhas.length} ${b.g.linhas.length === 1 ? 'companhia' : 'companhias'}</em></div>${b.linhas.map(linhaDaTabela).join('')}`).join('')}</div>${pe(d, i + 1 + capas, total, notaT)}</div>`);
 
   // glossário
   const gloss = `<div class="gui-pg gui-pg-int">${agua}${topo(d)}<div class="gui-pg-h2" role="heading" aria-level="2">Glossário e metodologia<small>Como ler cada coluna da tabela e de onde vem cada número.</small></div>
@@ -269,12 +273,12 @@ export function paginasDoGuia(dados) {
     ${pe(d, total, total, 'Rentabilidade passada não representa garantia de rentabilidade futura.')}</div>`;
 
   const paginas = [
-    { rotulo: 'Capa', html: capa },
+    ...(capas ? [{ rotulo: 'Capa', html: capa }] : []),
     ...tabs.map((html, i) => ({ rotulo: `Tabela ${i + 1} de ${tabs.length}`, html })),
     { rotulo: 'Glossário e metodologia', html: gloss },
     { rotulo: 'Disclaimer', html: disc },
   ];
-  return { paginas, total, tabelas: tabs.length, ids: d.ids };
+  return { paginas, total, tabelas: tabs.length, comCapa: !!capas, ids: d.ids };
 }
 
 /** As folhas empilhadas, com o rótulo de cada uma (some na impressão). `ids`: o mesmo prefixo dado a `paginasDoGuia`. */
