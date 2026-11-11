@@ -3,8 +3,9 @@
    Prefixo bn-. Carregada pelo próprio módulo (views/bento.js).
 
    Fundo calmo, bandejas, cartões brancos de sombra dupla, alguns cartões
-   escuros e UM acento (o azul da The Link). Tokens próprios (--bn-*), claros
-   por padrão e com variante escura: a prévia não depende das cores do tema.
+   escuros e UM acento (o azul da The Link). Tokens próprios (--bn-*); as
+   rotas abrem no ESCURO (bento.js), que é o desenho principal, e o claro
+   fica no botão. A prévia não depende das cores do tema.
    A grade mede o contêiner, não a janela: com o menu ou o Carlos abertos o
    desenho acompanha a coluna que sobrou.
    ========================================================================== */
@@ -28,20 +29,35 @@
   --bn-sombra-2: 0 1px 2px rgba(20, 20, 30, 0.06), 0 4px 14px rgba(20, 20, 30, 0.05);
   --bn-mola: cubic-bezier(0.3, 1.35, 0.5, 1);
 }
+:root { --bn-ic-fundo: #0F0F12; --bn-escuro-fundo: #0F0F12; --bn-borda: transparent; --bn-realce: none; --bn-hoje: #1A9CD6; }
+
+/* --------------------------------------------------------------- escuro
+   O tema principal destas telas. Fundo quase preto, cartões ERGUIDOS (um
+   degrau de luz no topo, filete de 1px e sombra funda) em vez de lajes
+   cinza chapadas; o azul da The Link é o único acento. Contraste conferido
+   contra o cartão (#15181D): texto 16:1, mudo 6,0:1, mudo-2 4,6:1,
+   acento claro 9,6:1, queda 6,9:1. */
 :root[data-tema="escuro"] {
-  --bn-fundo: #0B0B0D;
-  --bn-bandeja: #151518;
-  --bn-bandeja-2: #232327;
-  --bn-cartao: #1D1D21;
-  --bn-escuro: #000000;
-  --bn-tinta: #F2F2EE;
-  --bn-mudo: #8B8B87;
-  --bn-mudo-2: #5C5C59;
+  --bn-fundo: #07080A;
+  --bn-bandeja: #0F1115;
+  --bn-bandeja-2: #20242B;
+  --bn-cartao: #15181D;
+  --bn-escuro: #0B1A22;
+  --bn-tinta: #F1F3F5;
+  --bn-mudo: #9AA1AB;
+  --bn-mudo-2: #7D848E;
+  --bn-acento: #1A9CD6;
+  --bn-acento-claro: #7FD0F4;
   --bn-acento-fundo: #7FD0F4;
-  --bn-acento-veu: rgba(26, 156, 214, 0.2);
-  --bn-queda: #E08A72;
-  --bn-sombra: 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --bn-sombra-2: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --bn-acento-veu: rgba(26, 156, 214, 0.16);
+  --bn-anel-3: #D7E6EE;
+  --bn-queda: #F2977E;
+  --bn-ic-fundo: #252A32;
+  --bn-borda: rgba(255, 255, 255, 0.07);
+  --bn-realce: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --bn-hoje: linear-gradient(180deg, #1A9CD6, #0B7FB0);
+  --bn-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px rgba(0, 0, 0, 0.45);
+  --bn-sombra-2: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.06), 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 /* O fundo da prévia cobre a área da tela inteira, não só a coluna da grade. */
@@ -99,6 +115,24 @@
 .bn-c.branco { background: var(--bn-cartao); box-shadow: var(--bn-sombra); }
 .bn-c.escuro { background: var(--bn-escuro); color: #fff; }
 .bn-c.escuro .bn-rot { color: rgba(255, 255, 255, 0.55); }
+/* Escuro: bandeja vira cartão rebaixado (filete, sem sombra), branco ganha luz no topo, escuro vira azul profundo. */
+:root[data-tema="escuro"] .bn-c { box-shadow: inset 0 0 0 1px var(--bn-borda); background: linear-gradient(180deg, rgba(255, 255, 255, 0.015), rgba(255, 255, 255, 0) 60%), var(--bn-bandeja); }
+:root[data-tema="escuro"] .bn-c.branco { background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%), var(--bn-cartao); box-shadow: var(--bn-sombra); }
+:root[data-tema="escuro"] .bn-c.escuro {
+  background: radial-gradient(120% 90% at 100% 0%, rgba(26, 156, 214, 0.22), rgba(26, 156, 214, 0) 60%), linear-gradient(180deg, #0E2230, #0A141B);
+  box-shadow: inset 0 1px 0 rgba(127, 208, 244, 0.12), 0 0 0 1px rgba(127, 208, 244, 0.12), 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+:root[data-tema="escuro"] .bn-c.escuro .bn-rot { color: rgba(215, 230, 238, 0.68); }
+:root[data-tema="escuro"] .bn-anel-trilho { stroke: rgba(127, 208, 244, 0.1); }
+:root[data-tema="escuro"] .bn-pilula { background: var(--bn-cartao); box-shadow: var(--bn-sombra-2); }
+:root[data-tema="escuro"] .bn-pilula:hover { background: #1C2026; }
+:root[data-tema="escuro"] .bn-g0 { stop-opacity: 0.28; }
+:root[data-tema="escuro"] .bn-graf path[fill="none"] { stroke: #3DB2E6; }
+:root[data-tema="escuro"] .bn .ini-ponta { background: var(--bn-acento-claro); box-shadow: 0 0 0 3px rgba(127, 208, 244, 0.2), 0 0 12px rgba(127, 208, 244, 0.55); }
+:root[data-tema="escuro"] .bn-seq i { background: #262B33; }
+/* Barra branca cheia no escuro grita mais que o número; fica um cinza-azulado e só a primeira é azul. */
+:root[data-tema="escuro"] .bn-trilho > i { background: #56606E; }
+:root[data-tema="escuro"] .bn-seq i.on { background: var(--bn-acento); box-shadow: 0 0 8px rgba(26, 156, 214, 0.35); }
 a.bn-c { transition: transform 220ms var(--bn-mola), box-shadow 220ms; }
 a.bn-c:hover { transform: translateY(-2px); }
 .bn-espera { min-height: 150px; grid-column: span 2; }
@@ -116,6 +150,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-selo.on { background: var(--bn-acento-veu); color: var(--bn-acento-fundo); }
 .bn-selo.queda { color: var(--bn-queda); }
 .bn-c.escuro .bn-selo.on { background: var(--bn-acento); color: #fff; }
+:root[data-tema="escuro"] .bn-selo.on { background: rgba(26, 156, 214, 0.16); color: var(--bn-acento-claro); box-shadow: inset 0 0 0 1px rgba(127, 208, 244, 0.18); }
 .bn-par { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--bn-mudo); }
 .bn-par b { font-size: 13px; font-weight: 620; color: var(--bn-tinta); }
 .bn-par b.sobe { color: var(--bn-acento-fundo); }
@@ -179,7 +214,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-dia small { font-size: 9.5px; font-weight: 520; color: var(--bn-mudo); }
 .bn-dia b { font-size: 14px; font-weight: 600; }
 .bn-dia > span { display: flex; gap: 3px; height: 5px; margin-top: 3px; }
-.bn-dia.hoje { background: var(--bn-acento); color: #fff; box-shadow: 0 4px 10px rgba(26, 156, 214, 0.35); }
+.bn-dia.hoje { background: var(--bn-hoje); color: #fff; box-shadow: 0 4px 12px rgba(26, 156, 214, 0.35); }
 .bn-dia.hoje small { color: rgba(255, 255, 255, 0.75); }
 .bn i.pg, .bn i.com { flex: none; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--bn-acento); }
 .bn i.com { background: none; box-shadow: inset 0 0 0 1.2px var(--bn-mudo); }
@@ -206,7 +241,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-pilha { display: flex; flex-direction: column; gap: 8px; }
 .bn-aviso { display: flex; align-items: center; gap: 11px; padding: 10px 12px 10px 10px; border-radius: 14px; background: var(--bn-cartao); box-shadow: var(--bn-sombra-2); transition: transform 220ms var(--bn-mola); }
 .bn-aviso:hover { transform: translateX(2px); }
-.bn-aviso-ic { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; background: var(--bn-escuro); color: #fff; }
+.bn-aviso-ic { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; background: var(--bn-ic-fundo); color: #fff; }
 .bn-aviso-ic.on { background: var(--bn-acento); }
 .bn-aviso-txt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
 .bn-aviso-txt b { font-size: 12px; font-weight: 600; }
@@ -252,6 +287,33 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-calma [data-bn="cal"] .bn-semana { margin: auto 0; }
 .bn-calma [data-bn="cal"] .bn-semana-pe { margin-top: 0; }
 
+/* ------------------------------------------------------------ desempenho */
+.bn-cab-seg { align-items: center; }
+.bn-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; flex: none; height: 28px; padding: 3px; border-radius: 10px; background: var(--bn-bandeja-2); }
+.bn-seg > i { position: absolute; top: 3px; left: 3px; width: calc(50% - 3px); height: 22px; border-radius: 7px; background: var(--bn-cartao); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.06); transition: transform 380ms var(--bn-mola); }
+:root[data-tema="escuro"] .bn-seg { background: #0B0D10; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+:root[data-tema="escuro"] .bn-seg > i { background: #2A3038; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.4); }
+.bn-seg[data-em="ano"] > i { transform: translateX(100%); }
+.bn-seg button { position: relative; padding: 0 10px; border: 0; background: none; color: var(--bn-mudo); font: inherit; font-size: 11.5px; font-weight: 560; cursor: pointer; transition: color 200ms; }
+.bn-seg button[aria-pressed="true"] { color: var(--bn-tinta); }
+.bn-ret { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px; }
+.bn-ret li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; }
+.bn-ret li > span:first-child { grid-column: 1 / -1; font-size: 11px; color: var(--bn-mudo); }
+.bn-ret .bn-num { font-size: 22px; }
+.bn-ret .bn-selo { align-self: center; }
+.bn-ret-pe { margin-top: 12px; }
+.bn-seqs { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 14px; }
+.bn-seqs li { display: grid; grid-template-columns: minmax(0, 1fr) auto 38px; align-items: center; gap: 10px; }
+.bn-seqs li > span:first-child { font-size: 12px; font-weight: 540; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bn-seqs li > span:first-child small { display: block; font-size: 10px; font-weight: 460; color: var(--bn-mudo); }
+.bn-seqs .bn-seq { gap: 3px; }
+.bn-seqs .bn-seq i { width: 10px; height: 10px; border-radius: 3px; }
+.bn-seqs .bn-num { font-size: 16px; text-align: right; }
+.bn-seqs .bn-num small { font-size: 0.62em; }
+.bn-calma [data-bn="an"] .bn-aneis { flex-direction: row; align-items: center; gap: 18px; }
+.bn-calma [data-bn="an"] .bn-aneis svg { width: 148px; flex: none; }
+.bn-calma [data-bn="an"] .bn-aneis ul { flex: 1 1 0; min-width: 0; gap: 10px; }
+
 /* -------------------------------------------------------- áreas da grade */
 .bn-grade > [data-bn="carts"] { grid-area: carts; }
 .bn-grade > [data-bn="merc"] { grid-area: merc; }
@@ -265,11 +327,13 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-grade > [data-bn="evo"] { grid-area: evo; }
 .bn-grade > [data-bn="pos"] { grid-area: pos; }
 .bn-grade > [data-bn="ops"] { grid-area: ops; }
+.bn-grade > [data-bn="ret"] { grid-area: ret; }
 
 .bn-grade[data-bn-grade="inicio"] {
   grid-template-areas:
     "carts carts carts carts carts carts"
-    "merc  merc  cal   cal   res   res";
+    "merc  merc  cal   cal   res   res"
+    "ret   ret   an    an    seq   seq";
 }
 .bn-grade[data-bn-grade="resumo"] {
   grid-template-areas:
@@ -312,7 +376,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 @container bn (max-width: 959px) {
   .bn-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bn-grade[data-bn-grade="inicio"] {
-    grid-template-areas: "carts carts" "merc merc" "cal res";
+    grid-template-areas: "carts carts" "merc merc" "cal res" "ret an" "seq seq";
   }
   .bn-grade[data-bn-grade="resumo"] {
     grid-template-areas: "heroi heroi" "kp kp" "evo evo" "an seq" "pos pos" "cal cal" "ops pv";
@@ -328,7 +392,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 /* ------------------------------------------------------- celular: 1 coluna */
 @container bn (max-width: 599px) {
   .bn-grade { grid-template-columns: minmax(0, 1fr); }
-  .bn-grade[data-bn-grade="inicio"] { grid-template-areas: "carts" "merc" "cal" "res"; }
+  .bn-grade[data-bn-grade="inicio"] { grid-template-areas: "carts" "merc" "cal" "res" "ret" "an" "seq"; }
   .bn-grade[data-bn-grade="resumo"] { grid-template-areas: "heroi" "kp" "evo" "pos" "an" "seq" "cal" "ops" "pv"; }
   .bn-grade[data-bn-grade="resumo"][data-falta="cal"] { grid-template-areas: "heroi" "kp" "evo" "pos" "an" "seq" "ops" "pv"; }
   .bn-grade[data-bn-grade="resumo"][data-falta="cal,pv"] { grid-template-areas: "heroi" "kp" "evo" "pos" "an" "seq" "ops"; }
@@ -351,5 +415,5 @@ a.bn-c:hover { transform: translateY(-2px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  a.bn-c, .bn-aviso { transition: none; }
+  .bn-seg > i, a.bn-c, .bn-aviso { transition: none; }
 }

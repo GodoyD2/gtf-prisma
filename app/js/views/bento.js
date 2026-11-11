@@ -32,14 +32,15 @@ if (typeof document !== 'undefined' && !document.querySelector('link[data-bento-
 
 // -------------------------------------------------------------------- tema
 /*
- * Estas rotas nascem claras. O tema do app (data-tema no <html>) é trocado só enquanto a pessoa
- * está numa rota bento e volta ao que era quando ela sai; a preferência do app não é regravada.
- * O botão do cabeçalho guarda a escolha destas telas à parte.
+ * Estas rotas nascem ESCURAS (pedido do dono: o foco é o modo escuro; o claro fica no botão).
+ * O tema do app (data-tema no <html>) é trocado só enquanto a pessoa está numa rota bento e volta
+ * ao que era quando ela sai; a preferência do app não é regravada. O botão do cabeçalho guarda a
+ * escolha destas telas à parte.
  */
 const CHAVE_TEMA = 'prisma.bento.tema';
 let temaDeFora = null;
 const ehBento = () => /^#\/(inicio-bento|[^/]+\/resumo-bento)\b/.test(location.hash);
-const temaBento = () => { try { return localStorage.getItem(CHAVE_TEMA) === 'escuro' ? 'escuro' : 'claro'; } catch { return 'claro'; } };
+const temaBento = () => { try { return localStorage.getItem(CHAVE_TEMA) === 'claro' ? 'claro' : 'escuro'; } catch { return 'escuro'; } };
 function vestirTema() {
   const raiz = document.documentElement;
   if (temaDeFora === null) temaDeFora = raiz.dataset.tema || 'escuro';
@@ -124,6 +125,20 @@ function aneis(fatias) {
     <ul>${fatias.slice(0, 3).map((x, i) => `<li><i style="background:${TONS[i]}"></i><span>${esc(x.nome)}</span><b>${pct(x.peso, 0, false)}</b></li>`).join('')}</ul></div>`;
 }
 
+/** Brasil, Exterior (BDR) e Caixa: a mesma leitura de ticker que o Resumo usa para o setor "Exterior". */
+function classes(ctxs) {
+  const soma = { Brasil: 0, Exterior: 0, Caixa: 0 };
+  for (const ctx of ctxs) {
+    for (const p of ctx.consolidado.abertas) {
+      if (!(p.valorMercado > 0)) continue;
+      soma[p.ticker === 'CAIXA' ? 'Caixa' : /3[2-5]$/.test(p.ticker) ? 'Exterior' : 'Brasil'] += p.valorMercado;
+    }
+  }
+  const total = soma.Brasil + soma.Exterior + soma.Caixa;
+  if (!(total > 0)) return [];
+  return Object.entries(soma).map(([nome, valor]) => ({ nome, peso: valor / total })).filter((x) => x.peso > 0).sort((a, b) => b.peso - a.peso);
+}
+
 // --------------------------------------------------- meses contra o índice
 
 /*
@@ -164,6 +179,8 @@ function janelas(ctx) {
     ano: { rotulo: ano, v: compor(meses.filter((x) => x.mes.startsWith(ano))), cdi: cdiDoAno.length && cdiDoAno.every((x) => Number.isFinite(x.retorno)) ? compor(cdiDoAno) : null },
   };
 }
+
+const seloCdi = (j) => (j.cdi == null ? '' : `<span class="bn-selo${j.v > j.cdi ? ' on' : ''}">${j.v > j.cdi ? 'acima do CDI' : 'abaixo do CDI'}</span>`);
 
 // ----------------------------------------------------------- semana de proventos
 
@@ -301,6 +318,51 @@ function cartaoMercado(m) {
     <ul class="bn-merc">${itens.map(([rotulo, valor, nota, cor]) => `<li><span class="bn-rot">${rotulo}</span><b class="bn-num" data-mo-num="bn:merc:${esc(rotulo)}">${valor}</b><small class="${cor}">${esc(nota)}</small></li>`).join('')}</ul>`;
 }
 
+/** Desempenho das carteiras no mês ou no ano, cada uma contra o CDI das mesmas janelas. */
+function cartaoRetornos(prontas) {
+  const linhas = prontas.map((c) => ({ c, j: janelas(c.ctx) })).filter((x) => x.j);
+  if (!linhas.length) return '';
+  return `<header class="bn-cab bn-cab-seg"><h2>Desempenho</h2><div class="bn-seg" role="group" aria-label="Período dos retornos" data-bn-seg="ret">
+      <i aria-hidden="true"></i><button type="button" data-v="mes" aria-pressed="true">No mês</button><button type="button" data-v="ano" aria-pressed="false">No ano</button></div></header>
+    <ul class="bn-ret">${linhas.map(({ c, j }) => `<li data-mes="${esc(pct(j.mes.v))}" data-ano="${esc(pct(j.ano.v))}" data-mes-sinal="${sinal(j.mes.v)}" data-ano-sinal="${sinal(j.ano.v)}" data-mes-cdi="${j.mes.cdi == null ? '' : j.mes.v > j.mes.cdi ? '1' : '0'}" data-ano-cdi="${j.ano.cdi == null ? '' : j.ano.v > j.ano.cdi ? '1' : '0'}">
+      <span>${esc(c.carteira.nome)}</span><b class="bn-num ${sinal(j.mes.v)}">${pct(j.mes.v)}</b>${seloCdi(j.mes) || '<span class="bn-selo" hidden></span>'}</li>`).join('')}</ul>
+    <footer class="bn-rot bn-ret-pe" data-bn-ret-pe data-mes="${esc(linhas[0].j.mes.rotulo)}" data-ano="${esc(linhas[0].j.ano.rotulo)}">${esc(maiuscula(linhas[0].j.mes.rotulo))}, até agora</footer>`;
+}
+function ligarRetornos(raiz) {
+  const seg = raiz.querySelector('[data-bn-seg="ret"]');
+  if (!seg) return;
+  seg.addEventListener('click', (ev) => {
+    const botao = ev.target.closest('button[data-v]');
+    if (!botao || botao.getAttribute('aria-pressed') === 'true') return;
+    const v = botao.dataset.v;
+    for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === botao));
+    seg.dataset.em = v;
+    const cartaoRet = seg.closest('.bn-c');
+    for (const li of cartaoRet.querySelectorAll('.bn-ret li')) {
+      const num = li.querySelector('.bn-num');
+      num.classList.remove('sobe', 'cai');
+      if (li.dataset[`${v}Sinal`]) num.classList.add(li.dataset[`${v}Sinal`]);
+      mo.rolarPara(num, li.dataset[v], { de: num.textContent, dur: 0.45, stagger: 0.03 });
+      const selo = li.querySelector('.bn-selo');
+      const acima = li.dataset[`${v}Cdi`];
+      selo.hidden = acima === '';
+      selo.classList.toggle('on', acima === '1');
+      selo.textContent = acima === '1' ? 'acima do CDI' : 'abaixo do CDI';
+      mo.trocaSuave(selo);
+    }
+    const pe = cartaoRet.querySelector('[data-bn-ret-pe]');
+    pe.textContent = `${maiuscula(pe.dataset[v])}, até agora`;
+  });
+}
+
+/** Meses acima do índice, as três carteiras em linhas compactas. */
+function cartaoSequencias(prontas) {
+  const linhas = prontas.map((c) => ({ c, s: sequencia(c.ctx) })).filter((x) => x.s);
+  if (!linhas.length) return '';
+  return `${cabeca('Meses acima do índice', 'últimos 12')}
+    <ul class="bn-seqs">${linhas.map(({ c, s }) => `<li><span>${esc(c.carteira.nome)}<small>${esc(s.indice)}</small></span>${pontosDaSequencia(s)}<b class="bn-num">${s.n}<small>/${s.meses.length}</small></b></li>`).join('')}</ul>`;
+}
+
 async function pegarResearch() {
   if (!store.temAba('ativo')) return [];
   try {
@@ -346,19 +408,25 @@ export const inicioBento = {
     const prontas = carteiras.filter((c) => c.ctx && c.ctx.pontos.length > 1);
     const ctxs = prontas.map((c) => c.ctx);
 
-    // Três faixas e nada mais: carteiras da casa, depois mercado, semana e research lado a lado.
-    // O resto (classes, meses contra o índice, setores) mora no Resumo de cada carteira.
+    // Quatro faixas, no meio-termo entre a primeira versão (informação demais) e a de três
+    // (de menos): carteiras; mercado, semana e research; desempenho, classes e meses contra o
+    // índice. Setores e Guia ficam fora: moram no Resumo e na tela da Guia.
+    const fatias = classes(ctxs);
     const pecas = [
       prontas.length ? `<div class="bn-sub bn-carts" data-bn="carts" data-n="${prontas.length}">${prontas.map(cartaoCarteira).join('')}</div>` : '',
       cartao('merc', cartaoMercado(hoje?.mercado), { tipo: 'branco' }),
       cartao('cal', cartaoSemana(ctxs, { comTotal: true }), { tipo: 'branco' }),
       cartao('res', cartaoResearch(research)),
+      cartao('ret', cartaoRetornos(prontas), { tipo: 'branco' }),
+      cartao('an', fatias.length > 1 ? `${cabeca(admin ? 'Casa por classe' : 'Por classe')}${aneis(fatias)}` : '', { tipo: 'escuro' }),
+      cartao('seq', cartaoSequencias(prontas)),
     ];
     const completa = pecas.every(Boolean);
     // Pendências só para o dono, recolhidas numa pílula (a mesma da Início atual).
     const atencao = admin ? blocoAtencao(hoje?.pendencias) : '';
     raiz.innerHTML = `<div class="bn bn-calma">${topo}${atencao ? `<div class="bn-atencao">${atencao}</div>` : ''}<div class="bn-grade${completa ? '' : ' solta'}" data-bn-grade="inicio">${pecas.join('')}</div></div>`;
     ligarTema(raiz);
+    ligarRetornos(raiz);
     raiz.querySelector('[data-ini-atencao]')?.addEventListener('click', (ev) => {
       const pilula = ev.currentTarget;
       const aberta = pilula.getAttribute('aria-expanded') !== 'true';
