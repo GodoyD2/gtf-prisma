@@ -17,6 +17,7 @@ import { temAba, pref } from '../store.js';
 import { cabecalho } from '../auth.js';
 import { pegarNomesDosPapeis, nomesJaCarregados, nomeSetor, nomeBonito } from '../ativo/comum.js';
 import { abrirFormularioTransacao } from './transacoes.js';
+import * as movimento from '../motion.js';
 import { NOMES_ESPECIAIS } from './operacoes.js';
 
 /*
@@ -145,10 +146,10 @@ function apoioDosProventos(proventos, custo) {
 }
 
 /** Uma célula da faixa de números: rótulo, valor e a linha de apoio. */
-function celula(rotulo, valor, apoio = '', { cor = '', dica = '', largura = '' } = {}) {
+function celula(rotulo, valor, apoio = '', { cor = '', dica = '', largura = '', chave = '' } = {}) {
   return `<div class="rs-num${largura ? ` rs-num-${largura}` : ''}"${dica ? ` title="${esc(dica)}"` : ''}>
     <span class="rs-num-rotulo">${esc(rotulo)}</span>
-    <b class="rs-num-valor${cor ? ` ${cor}` : ''}">${valor}</b>
+    <b class="rs-num-valor${cor ? ` ${cor}` : ''}"${chave ? ` data-mo-num="${esc(chave)}"` : ''}>${valor}</b>
     <span class="rs-num-apoio">${apoio ? esc(apoio) : '&nbsp;'}</span>
   </div>`;
 }
@@ -274,20 +275,22 @@ export default {
     const janela = !pontos.length ? '' : ateHoje
       ? `desde ${fmtData(pontos[0].dt)}`
       : `${dataCurta(pontos[0].dt)} a ${dataCurta(pontos[pontos.length - 1].dt)}`;
+    // Odômetro por carteira e por número: troca de período rola só o que mudou (motion.js).
+    const mo = (qual) => `rs:${carteira.id}:${qual}`;
     const fundo = ind?.drawdown?.fundo ? `, com o fundo em ${fmtData(ind.drawdown.fundo)}` : '';
 
     const numeros = [
       celula('Patrimônio', moeda(consolidado.patrimonio), `capital investido ${moeda(consolidado.fluxoCaixa)}`,
-        { largura: 'g', dica: `Capital investido: compras menos vendas menos proventos.${referencia ? `\n${referencia.titulo}` : ''}` }),
+        { largura: 'g', chave: mo('patrimonio'), dica: `Capital investido: compras menos vendas menos proventos.${referencia ? `\n${referencia.titulo}` : ''}` }),
       celula('No período', pct(retornoPeriodo), janela,
-        { cor: sinalDe(retornoPeriodo), dica: 'Retorno do período, ponderado pelo tempo (desconta aportes e retiradas)' }),
+        { cor: sinalDe(retornoPeriodo), chave: mo('periodo'), dica: 'Retorno do período, ponderado pelo tempo (desconta aportes e retiradas)' }),
       taxaInterna !== null ? celula('TIR anualizada', pct(taxaInterna), 'com aportes e proventos',
-        { cor: sinalDe(taxaInterna), dica: 'Taxa interna de retorno: o retorno anualizado do seu dinheiro, considerando quando cada aporte entrou.' }) : '',
-      celula('Proventos', moeda(consolidado.proventos), proventosApoio.apoio, { largura: 'm', dica: proventosApoio.nota }),
+        { cor: sinalDe(taxaInterna), chave: mo('tir'), dica: 'Taxa interna de retorno: o retorno anualizado do seu dinheiro, considerando quando cada aporte entrou.' }) : '',
+      celula('Proventos', moeda(consolidado.proventos), proventosApoio.apoio, { largura: 'm', chave: mo('proventos'), dica: proventosApoio.nota }),
       ind ? celula('Volatilidade', pct(ind.volatilidade, 1, false), `Sharpe ${Number.isFinite(ind.sharpe) ? numero(ind.sharpe, 2) : '–'}`,
-        { largura: 'p', dica: 'Desvio-padrão dos retornos diários do período, anualizado. Sharpe: retorno acima do CDI dividido pela volatilidade.' }) : '',
+        { largura: 'p', chave: mo('vol'), dica: 'Desvio-padrão dos retornos diários do período, anualizado. Sharpe: retorno acima do CDI dividido pela volatilidade.' }) : '',
       ind ? celula('Drawdown máximo', pct(ind.drawdownMaximo, 1, false), 'pior queda do pico',
-        { largura: 'p', cor: ind.drawdownMaximo < 0 ? 'baixa' : '', dica: `Maior queda do pico ao fundo no período${fundo}.` }) : '',
+        { largura: 'p', chave: mo('drawdown'), cor: ind.drawdownMaximo < 0 ? 'baixa' : '', dica: `Maior queda do pico ao fundo no período${fundo}.` }) : '',
     ].join('');
 
     // -------------------------------------------------------------- operações
@@ -360,6 +363,18 @@ export default {
       </div>` : ''}
     </div>`;
 
+    // ------------------------------------------------------------- movimento
+    // Primeira pintura desta carteira na sessão: cascata, curva que se desenha e barras que
+    // crescem. Troca de período redesenha a tela inteira: aí só os números que mudaram rolam e
+    // o gráfico troca por esmaecimento.
+    const primeira = movimento.primeiraVez(`resumo:${carteira.id}`);
+    const chaveGrafico = `rs:${carteira.id}:grafico`;
+    movimento.animarNumeros(raiz.querySelector('.rs-faixa'));
+    if (primeira) {
+      const blocos = raiz.querySelector('.rs');
+      movimento.entradaEmCascata(blocos, [...blocos.querySelectorAll('.rs-num, .rs-evolucao, .rs-posicoes, .rs-lado > .rs-cartao')]);
+    }
+
     // --------------------------------------------------------------- gráfico
     const datas = pontos.map((p) => p.dt);
     const alvoPatrimonio = $('#g-patrimonio', raiz);
@@ -393,6 +408,9 @@ export default {
       notaComparar.hidden = !visiveis.some((o) => o.benchmark);
     };
     desenharGrafico();
+    if (!movimento.trocarGrafico(chaveGrafico, alvoPatrimonio) && primeira) movimento.animarGrafico(alvoPatrimonio);
+    // Guardado ANTES de limpar: se a próxima tela for esta mesma (troca de período), ela esmaece dele.
+    limpezas.push(() => movimento.guardarParaTroca(chaveGrafico, alvoPatrimonio));
     limpezas.push(() => limparGrafico());
 
     cartaoGrafico.addEventListener('click', (ev) => {
@@ -401,7 +419,9 @@ export default {
       const id = botao.dataset.rsComparar;
       if (ligados.has(id)) ligados.delete(id); else ligados.add(id);
       gravarComparar(ligados);
+      movimento.guardarParaTroca(chaveGrafico, alvoPatrimonio);
       desenharGrafico();
+      movimento.trocarGrafico(chaveGrafico, alvoPatrimonio);
     });
 
     const faltam = opcoes.filter((o) => o.benchmark && !seriesDeIndice.has(o.id)).map((o) => o.id);
@@ -427,6 +447,7 @@ export default {
           <span class="rs-setor-linha"><span>${esc(s.nome)}</span><b>${pct(s.peso, 1, false)}</b></span>
           <span class="rs-barra"><i style="width:${(s.peso / maior * 100).toFixed(1)}%;background:var(${s.variavel})"></i></span>
         </li>`).join('');
+      if (primeira) movimento.crescerBarras(alvo.querySelectorAll('.rs-barra > i'));
     });
 
     // ---------------------------------------------------------------- posições
@@ -441,7 +462,9 @@ export default {
         botao.setAttribute('aria-pressed', String(ativo));
       }
       for (const painel of cartaoPosicoes.querySelectorAll('[data-rs-painel]')) {
+        const era = painel.classList.contains('esconde');
         painel.classList.toggle('esconde', painel.dataset.rsPainel !== escolhido);
+        if (era && painel.dataset.rsPainel === escolhido) movimento.trocaSuave(painel);
       }
       // Em blocos as posições pedem a largura toda, e alocação e operações descem para baixo delas.
       duas.dataset.rsModoAtual = escolhido;

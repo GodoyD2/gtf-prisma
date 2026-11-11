@@ -1,0 +1,37 @@
+/* ==========================================================================
+   Movimento das telas (prévia, branch movimento): peças do app/js/motion.js.
+   Prefixo mo-. Só o que o odômetro e a troca de gráfico precisam para existir;
+   quem anima é o Web Animations, chamado pelas telas.
+   ========================================================================== */
+
+/* Número animado (ou já animado) fica tabular: a largura não dança entre valores. */
+.mo-num { font-variant-numeric: tabular-nums lining-nums; }
+
+/* Odômetro. O texto final fica no DOM transparente (dá largura, linha de base e o
+   nome acessível); as colunas rolam por cima e somem quando a rolagem acaba. */
+.mo-rolo { position: relative; display: inline-block; white-space: pre; vertical-align: baseline; }
+.mo-fantasma { color: transparent; -webkit-text-fill-color: transparent; }
+.mo-colunas { position: absolute; inset: 0 auto 0 0; display: flex; align-items: flex-start; white-space: pre; pointer-events: none; }
+.mo-colunas.mo-direita { inset: 0 0 0 auto; justify-content: flex-end; }
+.mo-col { display: inline-block; height: var(--mo-h); overflow: hidden; flex: none; }
+.mo-fita { display: block; will-change: transform; }
+.mo-fita mo-d, .mo-ch { display: block; height: var(--mo-h); line-height: var(--mo-h); font-weight: inherit; text-align: center; }
+.mo-ch { flex: none; }
+
+/* Gráfico velho por cima do novo na troca de período. */
+.mo-veu { position: absolute; z-index: 1; pointer-events: none; }
+.mo-veu svg { display: block; width: 100%; }
+.rs-evolucao { position: relative; }
+
+/* A barra de setor passa do ponto na mola: o trilho corta, arredondado. */
+.rs-barra { overflow: hidden; }
+
+/* Estado final, sempre: movimento reduzido e papel. */
+@media (prefers-reduced-motion: reduce) {
+  .mo-colunas, .mo-veu { display: none; }
+  .mo-fantasma { color: inherit; -webkit-text-fill-color: currentColor; }
+}
+@media print {
+  .mo-colunas, .mo-veu { display: none !important; }
+  .mo-fantasma { color: inherit !important; -webkit-text-fill-color: currentColor !important; }
+}
