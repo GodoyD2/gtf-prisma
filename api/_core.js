@@ -267,7 +267,8 @@ export async function cotacoesDaB3(lista) {
   if (!diaUtil) return { cotacoes, falhas: tickers.map((ticker) => ({ ticker, motivo: 'fim de semana' })) };
 
   let i = 0;
-  await Promise.all(Array.from({ length: 6 }, async () => {
+  // 12 em paralelo: a carteira de BDR (~30 papéis) levava 2,8 s com 6.
+  await Promise.all(Array.from({ length: 12 }, async () => {
     while (i < tickers.length) {
       const ticker = tickers[i++];
       const guardada = memoriaB3.get(ticker);

@@ -164,8 +164,11 @@ export async function cotacoes(tickers, { forcar = false } = {}) {
    */
   const daB3Antes = await cotacoesPelaB3(faltando);
   for (const cotacao of Object.values(daB3Antes)) guardar(cotacao);
-  const semB3 = faltando.filter((t) => !daB3Antes[t]);
-  if (!semB3.length) { gravarCacheCotacoes(cache); return { cotacoes: resultado, falhas: [], doCache }; }
+  // Opção a brapi não tem (404 em todas): o que a B3 não trouxe fica no fechamento.
+  const semB3 = faltando.filter((t) => !daB3Antes[t] && !OPCAO.test(t));
+  const opcoesSemPreco = faltando.filter((t) => !daB3Antes[t] && OPCAO.test(t));
+  for (const ticker of opcoesSemPreco) falhas.push({ ticker, motivo: 'opção sem negócio hoje na B3' });
+  if (!semB3.length) { gravarCacheCotacoes(cache); return { cotacoes: resultado, falhas, doCache }; }
 
   let precisaIndividual = semB3;
 
