@@ -30,6 +30,7 @@ import {
   LIMITES, fonteDe, fonteLimpa, mesmaFonte, rotuloDeFonte, rotuloDaFonte, fontePorExtenso,
 } from '../guia-regras.js';
 import { paginasDoGuia, folhasHtml } from '../guia-pdf.js';
+import { ANALISTAS, SEM_ANALISTA, analistaDe } from '../guia-analistas.js';
 import { abrirRelatorio } from '../ativo/relatorios.js';
 import * as movimento from '../motion.js';
 
@@ -89,7 +90,10 @@ const PRESETS = {
 const INDS = [['vm', 'Valor de mercado', 'B3, fechamento', 'R$ mi', 1e6, 0], ['liq', 'Volume médio diário', 'B3, média de 2 meses', 'R$ mi', 1e6, 1], ['l', 'Lucro líquido 12m', 'CVM, 12 meses', 'R$ mi', 1e6, 0], ['roe', 'ROE', 'CVM, 12 meses', '%', 0.01, 1], ['lpa', 'LPA', 'CVM, 12 meses', 'R$', 1, 2], ['pl', 'P/L', 'preço sobre LPA', 'x', 1, 1], ['pvp', 'P/VPA', 'CVM', 'x', 1, 2], ['ev', 'EV/EBITDA', 'CVM, 12 meses', 'x', 1, 1], ['dy', 'Dividend yield', 'proventos de 12 meses', '%', 0.01, 1], ['ytd', 'No ano', 'B3', '%', 0.01, 1], ['a1', 'Em 12 meses', 'B3', '%', 0.01, 1]];
 
 /** Conforto que atravessa a troca de tela: o conjunto de colunas e os setores recolhidos. */
-const memoria = { preset: 'essencial', fechadas: new Set(), avisoFechado: false };
+const memoria = { preset: 'essencial', fechadas: new Set(), avisoFechado: false, analista: lerAnalista() };
+/** O analista escolhido fica no navegador: cada um abre o guia já nos seus setores. */
+function lerAnalista() { try { return localStorage.getItem('prisma.guia.analista') || ''; } catch { return ''; } }
+function gravarAnalista(v) { try { localStorage.setItem('prisma.guia.analista', v); } catch { /* sem armazenamento */ } }
 
 // ------------------------------------------------------------------ a tela
 
@@ -102,7 +106,7 @@ function montarGuia(raiz, estadoDaRota) {
   /** Tudo que a tela sabe. `d` é a resposta de /api/guia. */
   const S = {
     d: null, linhas: [], por: {}, grupos: [], log: [], salvoEm: null,
-    aba: 'cobertura', preset: memoria.preset, busca: '', setor: '', rec: 'todas', fechadas: memoria.fechadas,
+    aba: 'cobertura', preset: memoria.preset, busca: '', setor: '', analista: memoria.analista, rec: 'todas', fechadas: memoria.fechadas,
     gaveta: null, foco: null, rv: null, filtroFila: 'todas', papelVisto: null, feitas: 0, pop: null, modal: null,
     pdfSujo: true, salvando: 0, imprimindo: false,
     // Alvos das casas por papel, pedidos quando a empresa abre: { d } | { carregando } | { erro }.
@@ -144,7 +148,9 @@ function montarGuia(raiz, estadoDaRota) {
   const hoje = () => S.d.hoje;
   const dias = (r) => diasDoAlvo(r, hoje());
   const flags = (r) => (publicada() ? [] : sinais(r, hoje()));
-  const filaToda = () => (publicada() ? [] : filaDe(S.linhas, hoje()));
+  /** Linhas do analista escolhido (todas quando nenhum). */
+  const doAnalista = (linhas) => (S.analista ? linhas.filter((r) => analistaDe(r) === S.analista) : linhas);
+  const filaToda = () => (publicada() ? [] : filaDe(doAnalista(S.linhas), hoje()));
   const contagens = () => {
     const c = contar(S.linhas, hoje());
     if (publicada()) { c.fila = 0; c.rec = 0; c.alto = 0; c.antigo = 0; c.acima = 0; }
@@ -374,9 +380,17 @@ function montarGuia(raiz, estadoDaRota) {
     const dica = f.length ? `Na fila de revisão: ${f.map((k) => MOTIVO[k].r.toLowerCase()).join(', ')}` : '';
     return `<div class="gui-ln${f.length ? ' gui-pend' : ''}${S.gaveta === r.t ? ' gui-ativa' : ''}" data-t="${r.t}" role="row" tabindex="0"><div class="gui-c gui-c-emp"><span class="gui-sinal" title="${dica}"><i></i></span><b class="gui-tk">${r.t}</b><span class="gui-nm">${esc(r.nome)}</span></div>${cols.map((c) => celula(r, c, modo)).join('')}<div class="gui-c gui-c-ir">${ic('direita', 14)}</div></div>`;
   }
+  function opcoesDeAnalista() {
+    const n = (a) => S.linhas.filter((r) => analistaDe(r) === a).length;
+    const sem = n(SEM_ANALISTA);
+    return `<option value="">Todos os analistas</option>${ANALISTAS.map((a) => `<option value="${a}"${S.analista === a ? ' selected' : ''}>${a} (${n(a)})</option>`).join('')}${sem ? `<option value="${SEM_ANALISTA}"${S.analista === SEM_ANALISTA ? ' selected' : ''}>${SEM_ANALISTA} (${sem})</option>` : ''}`;
+  }
+  function opcoesDeSetor() {
+    return `<option value="">Todos os setores</option>${S.grupos.map((g) => [g, doAnalista(g.linhas).length]).filter(([, n]) => n).map(([g, n]) => `<option value="${esc(g.nome)}"${S.setor === g.nome ? ' selected' : ''}>${esc(g.nome)} (${n})</option>`).join('')}`;
+  }
   function filtradas(linhas) {
     const b = norm(S.busca.trim());
-    return linhas.filter((r) => (!b || norm(r.t).includes(b) || norm(r.nome).includes(b) || norm(r.n || '').includes(b))
+    return doAnalista(linhas).filter((r) => (!b || norm(r.t).includes(b) || norm(r.nome).includes(b) || norm(r.n || '').includes(b))
       && (S.rec === 'todas' || (S.rec === 'vazio' ? !r.rec : r.rec === S.rec)));
   }
   /*
@@ -490,7 +504,7 @@ function montarGuia(raiz, estadoDaRota) {
     <div id="gui-estado3">${terceiroCartao()}</div>`;
     const segs = [...el('estado').querySelectorAll('.gui-dist-barra > i')];
     movimento.crescerFlex(segs, segAntes.length ? segs.map((x) => flexAntes.get(x.className) ?? 0) : null);
-    el('ctFila').textContent = c.fila;
+    el('ctFila').textContent = filaToda().length;
     el('ctAlt').textContent = S.log.length;
     pintarSub();
     el('segRec').innerHTML = [['todas', 'Todas'], ['COMPRA', 'Compra'], ['NEUTRO', 'Neutro'], ['VENDA', 'Venda'], ['vazio', 'A definir']].map(([k, r]) => `<button type="button" data-frec="${k}" class="${S.rec === k ? 'gui-on' : ''}">${r}</button>`).join('');
@@ -1079,10 +1093,10 @@ function montarGuia(raiz, estadoDaRota) {
       i: focoAntes ? listaFila().findIndex((x) => x.r.t === focoAntes.dataset.moFoco) : -1,
     };
     antes.copia?.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-    const c = contagens();
+    const c = S.analista && !publicada() ? contar(doAnalista(S.linhas), hoje()) : contagens();
     const todos = filaToda();
     const lista = listaFila();
-    const tot = S.linhas.length;
+    const tot = doAnalista(S.linhas).length;
     if (!lista.some((x) => x.r.t === S.foco)) S.foco = lista[0]?.r.t || null;
     rascunhoFoco();
     if (S.foco && !publicada()) {
@@ -1512,7 +1526,8 @@ function montarGuia(raiz, estadoDaRota) {
         <div class="gui-estado" id="gui-estado"></div>
         <div class="gui-filtros">
           <label class="gui-campo-b">${ic('lupa', 15, 2)}<input id="gui-busca" type="text" placeholder="Buscar empresa ou código" autocomplete="off" value="${esc(S.busca)}"><kbd>/</kbd></label>
-          <select class="gui-sel" id="gui-selSetor" aria-label="Setor"><option value="">Todos os setores</option>${S.grupos.map((g) => `<option value="${esc(g.nome)}"${S.setor === g.nome ? ' selected' : ''}>${esc(g.nome)} (${g.linhas.length})</option>`).join('')}</select>
+          <select class="gui-sel" id="gui-selAnalista" aria-label="Analista">${opcoesDeAnalista()}</select>
+          <select class="gui-sel" id="gui-selSetor" aria-label="Setor">${opcoesDeSetor()}</select>
           <div class="gui-seg" id="gui-segRec" role="group" aria-label="Recomendação"></div>
           <span class="gui-cresce"></span>
           <div class="gui-seg" id="gui-segCols" role="group" aria-label="Colunas">
@@ -1633,7 +1648,18 @@ function montarGuia(raiz, estadoDaRota) {
     }
     if (ev.target.id === 'gui-rfNota') S.rv.nota = ev.target.value;
   });
-  ouvir(raiz, 'change', (ev) => { if (ev.target.id === 'gui-selSetor') { S.setor = ev.target.value; renderTabela(); } });
+  ouvir(raiz, 'change', (ev) => {
+    if (ev.target.id === 'gui-selSetor') { S.setor = ev.target.value; renderTabela(); }
+    if (ev.target.id === 'gui-selAnalista') {
+      S.analista = ev.target.value; memoria.analista = S.analista; gravarAnalista(S.analista);
+      if (S.setor && !doAnalista(S.grupos.find((g) => g.nome === S.setor)?.linhas || []).length) S.setor = '';
+      el('selSetor').innerHTML = opcoesDeSetor();
+      S.foco = null;
+      renderTabela();
+      if (S.aba === 'revisar') renderFila();
+      el('ctFila').textContent = filaToda().length;
+    }
+  });
   ouvir(raiz, 'keydown', (ev) => {
     if (ev.key === 'Enter' && ev.target.classList?.contains('gui-ln')) { abrirGaveta(ev.target.dataset.t); return; }
     if (ev.target.id === 'gui-rfAlvo' || ev.target.id === 'gui-rfNota') {
