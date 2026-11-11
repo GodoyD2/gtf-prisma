@@ -121,11 +121,15 @@ async function ligarCasca() {
   for (const r of ['hoje', 'inicio', 'bw-visao']) ROTAS_SEM_CARTEIRA.add(r);
   Object.assign(ABA_DA_ROTA, { 'bw-visao': 'bw' });
   ITEM_DO_MENU.inicio = 'hoje';
-  // Guia (rascunho em data/guia.json) e Saúde (logs do Mac) só no servidor local.
+  // O Guia vale em todo lugar (rascunho e edições no sx_base; o servidor barra pela área `guia`).
+  Object.assign(TELAS, { guia: guia.default });
+  ROTAS_SEM_CARTEIRA.add('guia');
+  Object.assign(ABA_DA_ROTA, { guia: 'guia' });
+  // Saúde lê os logs do Mac: só no servidor local.
   if (recursosLocais()) {
-    Object.assign(TELAS, { saude: saude.default, guia: guia.default });
-    for (const r of ['saude', 'guia']) ROTAS_SEM_CARTEIRA.add(r);
-    Object.assign(ABA_DA_ROTA, { guia: 'ativo', saude: 'acessos' });
+    Object.assign(TELAS, { saude: saude.default });
+    ROTAS_SEM_CARTEIRA.add('saude');
+    Object.assign(ABA_DA_ROTA, { saude: 'acessos' });
   }
 }
 

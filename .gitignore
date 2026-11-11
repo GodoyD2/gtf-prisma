@@ -62,3 +62,7 @@ api/_relatorios/
 api/_research-dados.js
 # Base local da Brazil Wealth (cartas, propostas de cliente, regras) sem Supabase.
 data/bw.json
+# Guia de Ações sem Supabase (servidor local): rascunho e edições. Em produção moram no sx_base.
+data/guia.json
+data/guia.json.tmp
+data/guia-edicoes/

@@ -320,8 +320,8 @@ async function researchNovo() {
 
 function blocoAtalhos(research) {
   const itens = [];
+  if (store.temAba('guia')) itens.push({ h: '#/guia', titulo: 'Guia de Ações', sub: 'A cobertura mensal da casa', icone: IC.guia });
   if (store.temAba('ativo')) {
-    if (recursosLocais()) itens.push({ h: '#/guia', titulo: 'Guia de Ações', sub: 'A cobertura mensal da casa', icone: IC.guia });
     itens.push({
       h: '#/research', titulo: 'Research', icone: IC.research,
       sub: research?.novos ? 'Relatórios dos últimos 7 dias' : research?.ultima ? `Último relatório em ${dataBr(research.ultima)}` : 'O acervo de relatórios',

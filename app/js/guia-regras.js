@@ -234,8 +234,12 @@ export function lerNumero(texto) {
 }
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-/** '2026-11' -> 'Novembro 2026'. */
-export const mesDaEdicao = (id) => (/^\d{4}-\d{2}$/.test(String(id)) ? `${MESES[Number(id.slice(5, 7)) - 1]} ${id.slice(0, 4)}` : String(id || ''));
+/** '2026-11' -> 'Novembro 2026'; '2026-11-r2' (revisão publicada depois) -> 'Novembro 2026, revisão 2'. */
+export const mesDaEdicao = (id) => {
+  const m = String(id || '').match(/^(\d{4})-(\d{2})(?:-r(\d+))?$/);
+  if (!m) return String(id || '');
+  return `${MESES[Number(m[2]) - 1]} ${m[1]}${m[3] ? `, revisão ${m[3]}` : ''}`;
+};
 export function mesSeguinte(id) {
   const ano = Number(id.slice(0, 4));
   const mes = Number(id.slice(5, 7));
