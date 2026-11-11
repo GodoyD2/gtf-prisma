@@ -42,28 +42,29 @@
    cor. Contraste contra o cartão (#15181D): texto 16:1, mudo 6,0:1, mudo-2
    4,6:1, acento claro (#A9A8FF) 8,0:1, alta 8,3:1, queda 6,9:1. */
 :root[data-tema="escuro"] {
-  --bn-fundo: #07080A;
-  --bn-bandeja: #0F1115;
-  --bn-bandeja-2: #20242B;
-  --bn-cartao: #15181D;
-  --bn-escuro: #0B1A22;
-  --bn-tinta: #F1F3F5;
-  --bn-mudo: #9AA1AB;
-  --bn-mudo-2: #7D848E;
-  --bn-acento: #7D7BFF;
-  --bn-acento-claro: #A9A8FF;
-  --bn-acento-fundo: #A9A8FF;
+  --bn-fundo: var(--fundo, #0a0c1a);
+  --bn-bandeja: var(--superficie, #12152a);
+  --bn-bandeja-2: var(--superficie-3, #222742);
+  --bn-cartao: var(--superficie, #12152a);
+  --bn-escuro: var(--fundo-2, #0e1022);
+  --bn-tinta: var(--txt, #ecedf5);
+  --bn-mudo: var(--txt-2, #a6aac4);
+  --bn-mudo-2: var(--txt-3, #8c91ae);
+  --bn-acento: var(--vivo, #7d7bff);
+  --bn-acento-claro: var(--vivo-txt, #a9a8ff);
+  --bn-acento-fundo: var(--vivo-txt, #a9a8ff);
   --bn-acento-veu: rgba(125, 123, 255, 0.16);
   --bn-anel-3: #D7E6EE;
-  --bn-queda: #FF7B86;
-  --bn-alta: #4CC38A;
-  --bn-ic-fundo: #252A32;
-  --bn-borda: rgba(255, 255, 255, 0.07);
-  --bn-realce: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --bn-queda: var(--baixa, #ff7b86);
+  --bn-alta: var(--alta, #4cc38a);
+  --bn-ic-fundo: var(--superficie-3, #222742);
+  --bn-borda: var(--linha, rgba(200, 206, 242, 0.10));
+  --bn-realce: inset 0 1px 0 rgba(169, 168, 255, 0.07);
   --bn-hoje: linear-gradient(180deg, #7D7BFF, #5B5CF0);
-  --bn-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px rgba(0, 0, 0, 0.45);
-  --bn-sombra-2: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.06), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --bn-sombra: inset 0 1px 0 rgba(169, 168, 255, 0.07), 0 0 0 1px var(--linha, rgba(200, 206, 242, 0.10)), 0 1px 2px rgba(5, 7, 20, 0.5), 0 12px 32px rgba(5, 7, 20, 0.5);
+  --bn-sombra-2: inset 0 1px 0 rgba(169, 168, 255, 0.06), 0 0 0 1px var(--linha-suave, rgba(200, 206, 242, 0.06)), 0 4px 12px rgba(5, 7, 20, 0.4);
 }
+:root[data-tema="escuro"] .bn-aviso, :root[data-tema="escuro"] .bn-bola { background: var(--superficie-2, #191d36); }
 
 /* O fundo da prévia cobre a área da tela inteira, não só a coluna da grade. */
 .tela:has(.bn) { background: var(--bn-fundo); }
@@ -121,21 +122,21 @@
 .bn-c.escuro { background: var(--bn-escuro); color: #fff; }
 .bn-c.escuro .bn-rot { color: rgba(255, 255, 255, 0.55); }
 /* Escuro: bandeja vira cartão rebaixado (filete, sem sombra), branco ganha luz no topo, escuro vira azul profundo. */
-:root[data-tema="escuro"] .bn-c { box-shadow: inset 0 0 0 1px var(--bn-borda); background: linear-gradient(180deg, rgba(255, 255, 255, 0.015), rgba(255, 255, 255, 0) 60%), var(--bn-bandeja); }
-:root[data-tema="escuro"] .bn-c.branco { background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%), var(--bn-cartao); box-shadow: var(--bn-sombra); }
+:root[data-tema="escuro"] .bn-c { box-shadow: inset 0 0 0 1px var(--bn-borda); background: linear-gradient(180deg, rgba(169, 168, 255, 0.025), rgba(169, 168, 255, 0) 60%), var(--bn-bandeja); }
+:root[data-tema="escuro"] .bn-c.branco { background: linear-gradient(180deg, rgba(169, 168, 255, 0.05), rgba(169, 168, 255, 0) 42%), var(--bn-cartao); box-shadow: var(--bn-sombra); }
 :root[data-tema="escuro"] .bn-c.escuro {
-  background: radial-gradient(120% 90% at 100% 0%, rgba(125, 123, 255, 0.22), rgba(125, 123, 255, 0) 60%), linear-gradient(180deg, #171A3A, #0D0F22);
-  box-shadow: inset 0 1px 0 rgba(169, 168, 255, 0.12), 0 0 0 1px rgba(169, 168, 255, 0.12), 0 12px 32px rgba(0, 0, 0, 0.45);
+  background: radial-gradient(120% 90% at 100% 0%, rgba(125, 123, 255, 0.22), rgba(125, 123, 255, 0) 60%), linear-gradient(180deg, var(--superficie-2, #191d36), var(--fundo-2, #0e1022));
+  box-shadow: inset 0 1px 0 rgba(169, 168, 255, 0.12), 0 0 0 1px rgba(169, 168, 255, 0.12), 0 12px 32px rgba(5, 7, 20, 0.5);
 }
 :root[data-tema="escuro"] .bn-c.escuro .bn-rot { color: rgba(215, 230, 238, 0.68); }
 :root[data-tema="escuro"] .bn-anel-trilho { stroke: rgba(169, 168, 255, 0.1); }
 :root[data-tema="escuro"] .bn-pilula { background: var(--bn-cartao); box-shadow: var(--bn-sombra-2); }
-:root[data-tema="escuro"] .bn-pilula:hover { background: #1C2026; }
+:root[data-tema="escuro"] .bn-pilula:hover { background: var(--superficie-2, #191d36); }
 :root[data-tema="escuro"] .bn-g0 { stop-opacity: 0.28; }
 :root[data-tema="escuro"] .bn .ini-ponta { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 22%, transparent), 0 0 12px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 60%, transparent); }
-:root[data-tema="escuro"] .bn-seq i { background: #262B33; }
+:root[data-tema="escuro"] .bn-seq i { background: var(--superficie-3, #222742); }
 /* Barra branca cheia no escuro grita mais que o número; fica um cinza-azulado e só a primeira é azul. */
-:root[data-tema="escuro"] .bn-trilho > i { background: #56606E; }
+:root[data-tema="escuro"] .bn-trilho > i { background: var(--txt-3, #8c91ae); }
 :root[data-tema="escuro"] .bn-seq i.on { background: var(--bn-cor, var(--bn-acento)); box-shadow: 0 0 8px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 40%, transparent); }
 a.bn-c { transition: transform 220ms var(--bn-mola), box-shadow 220ms; }
 a.bn-c:hover { transform: translateY(-2px); }
@@ -177,7 +178,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-cart .bn-cab { margin-bottom: 8px; }
 .bn-cart .bn-cab h2 { font-weight: 560; color: var(--bn-tinta); }
 .bn-cart { background-image: radial-gradient(90% 70% at 100% 100%, color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 10%, transparent), transparent 70%) !important; }
-:root[data-tema="escuro"] .bn-cart { background: radial-gradient(90% 70% at 100% 100%, color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 12%, transparent), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%), var(--bn-cartao) !important; }
+:root[data-tema="escuro"] .bn-cart { background: radial-gradient(90% 70% at 100% 100%, color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 12%, transparent), transparent 70%), linear-gradient(180deg, rgba(169, 168, 255, 0.05), rgba(169, 168, 255, 0) 42%), var(--bn-cartao) !important; }
 .bn-graf { position: relative; display: block; height: 66px; margin: 12px 4px 12px 0; }
 .bn-graf svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .bn-graf path[fill="none"] { stroke: var(--bn-cor, var(--bn-acento)); }
@@ -303,8 +304,8 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-cab-seg { align-items: center; }
 .bn-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; flex: none; height: 28px; padding: 3px; border-radius: 10px; background: var(--bn-bandeja-2); }
 .bn-seg > i { position: absolute; top: 3px; left: 3px; width: calc(50% - 3px); height: 22px; border-radius: 7px; background: var(--bn-cartao); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.06); transition: transform 380ms var(--bn-mola); }
-:root[data-tema="escuro"] .bn-seg { background: #0B0D10; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
-:root[data-tema="escuro"] .bn-seg > i { background: #2A3038; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.4); }
+:root[data-tema="escuro"] .bn-seg { background: var(--seg-trilho, #191d36); box-shadow: inset 0 0 0 1px var(--linha-suave, rgba(200, 206, 242, 0.06)); }
+:root[data-tema="escuro"] .bn-seg > i { background: var(--seg-ativo, #2c2e66); box-shadow: inset 0 1px 0 rgba(169, 168, 255, 0.12), 0 2px 6px rgba(5, 7, 20, 0.5); }
 .bn-seg[data-em="ano"] > i { transform: translateX(100%); }
 .bn-seg button { position: relative; padding: 0 10px; border: 0; background: none; color: var(--bn-mudo); font: inherit; font-size: 11.5px; font-weight: 560; cursor: pointer; transition: color 200ms; }
 .bn-seg button[aria-pressed="true"] { color: var(--bn-tinta); }
