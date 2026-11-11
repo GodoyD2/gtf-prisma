@@ -54,6 +54,12 @@ const EASE = temLinear
   ? { mola: amostrar(mola, 64), suave: amostrar(suave, 32), expo: amostrar(expo, 32), io: amostrar(io, 32) }
   : { mola: 'cubic-bezier(.3,1.3,.4,1)', suave: 'cubic-bezier(.25,.8,.3,1)', expo: 'cubic-bezier(.16,1,.3,1)', io: 'cubic-bezier(.83,0,.17,1)' };
 
+// As mesmas curvas para transições de CSS (hover, barras): `transition: x 500ms var(--mo-mola)`.
+if (temDOM) {
+  document.documentElement.style.setProperty('--mo-mola', EASE.mola);
+  document.documentElement.style.setProperty('--mo-suave', EASE.suave);
+}
+
 // ------------------------------------------------------- animações vivas
 
 const vivas = new Set();
@@ -200,20 +206,58 @@ export function rolarNumero(el, de, para, { dur = 0.7, stagger = 0.045, atraso =
  */
 const lembrados = new Map();
 
-/** Anima um elemento cujo texto já é o valor final, lembrando o último pela `chave`. */
-export function animarNumero(el, chave, opcoes) {
+/** Texto formatado em pt-BR para número ("R$ 1.234,56" → 1234.56, "-3,2%" → -3.2). */
+export function lerNumero(texto) {
+  const m = /-?\d[\d.]*(,\d+)?/.exec(String(texto ?? '').replace(/\u2212/g, '-'));
+  if (!m) return null;
+  const n = Number(m[0].replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Tique de cotação: o número acende verde ou vermelho e esmaece em 600 ms (CSS, mo-tique-*). */
+export function tique(el, sobe) {
+  if (!el || desligado()) return;
+  el.classList.remove('mo-tique-alta', 'mo-tique-baixa');
+  void el.offsetWidth; // reinicia a animação de CSS
+  el.classList.add(sobe ? 'mo-tique-alta' : 'mo-tique-baixa');
+  el.addEventListener('animationend', () => el.classList.remove('mo-tique-alta', 'mo-tique-baixa'), { once: true });
+}
+
+/**
+ * Anima um elemento cujo texto já é o valor final, lembrando o último pela `chave`.
+ * `semPrimeira`: na primeira vez fica parado (linhas de tabela). `tique`: quando o valor
+ * muda, acende para cima ou para baixo, como cotação que chegou.
+ */
+export function animarNumero(el, chave, { semPrimeira = false, tique: comTique = false, ...opcoes } = {}) {
   if (!el || !chave) return;
   const alvo = el.textContent;
   const antes = lembrados.get(chave);
   lembrados.set(chave, alvo);
-  if (antes === alvo) { el.classList.add('mo-num'); return; }
+  if (antes === alvo || (antes == null && semPrimeira)) { el.classList.add('mo-num'); return; }
   rolarNumero(el, antes ?? zerado(alvo), alvo, opcoes);
+  if (comTique && antes != null) {
+    const a = lerNumero(antes);
+    const b = lerNumero(alvo);
+    if (a != null && b != null && a !== b) tique(el, b > a);
+  }
+}
+
+/** Troca rápida no mesmo elemento (dica do gráfico): rola do texto mostrado ao novo, curto. */
+const mostrados = new WeakMap();
+export function rolarPara(el, texto, { dur = 0.26, stagger = 0.012, de = undefined } = {}) {
+  if (!el) return;
+  const antes = mostrados.has(el) ? mostrados.get(el) : de;
+  mostrados.set(el, texto);
+  if (antes === texto) return;
+  rolarNumero(el, antes ?? null, texto, { dur, stagger });
 }
 
 /** Todos os `[data-mo-num="chave"]` de um contêiner. */
 export function animarNumeros(raiz, opcoes) {
   if (!raiz) return;
-  for (const el of raiz.querySelectorAll('[data-mo-num]')) animarNumero(el, el.dataset.moNum, opcoes);
+  for (const el of raiz.querySelectorAll('[data-mo-num]')) {
+    animarNumero(el, el.dataset.moNum, { ...opcoes, ...('moTique' in el.dataset ? { tique: true, semPrimeira: true } : {}) });
+  }
 }
 
 // =============================================================== cascata
@@ -223,7 +267,7 @@ export function animarNumeros(raiz, opcoes) {
  * item no contêiner (esquerda e alto primeiro), até 150 ms; mola de 330 ms no transform e
  * suave de 260 ms na opacidade: tudo pronto em menos de meio segundo.
  */
-export function entradaEmCascata(container, itens, { atrasoMax = 150 } = {}) {
+export function entradaEmCascata(container, itens, { atrasoMax = 150, escala = 0.97 } = {}) {
   if (!container || desligado()) return;
   const lista = [...(itens || [])].filter((el) => el && el.getClientRects().length);
   if (!lista.length) return;
@@ -235,7 +279,7 @@ export function entradaEmCascata(container, itens, { atrasoMax = 150 } = {}) {
     const fx = limitar((r.left - c.left) / W);
     const fy = limitar((r.top - c.top) / H);
     const delay = Math.round(atrasoMax * limitar(fx * 0.6 + fy * 0.4));
-    animar(el, [{ transform: 'translateY(6px) scale(.97)' }, { transform: 'none' }], { duration: 330, delay, easing: EASE.mola, fill: 'backwards' });
+    animar(el, [{ transform: `translateY(6px) scale(${escala})` }, { transform: 'none' }], { duration: 330, delay, easing: EASE.mola, fill: 'backwards' });
     animar(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay, easing: EASE.suave, fill: 'backwards' });
   }
 }
@@ -385,4 +429,202 @@ export function trocarGrafico(chave, alvo, { dur = 320 } = {}) {
   sai.finished.then(tirar, tirar);
   animar(alvo, [{ opacity: 0 }, { opacity: 1 }], { duration: dur, easing: EASE.suave });
   return true;
+}
+
+// =========================================================== segunda leva
+
+/*
+ * Peças pequenas para as telas: seguir o cursor, altura na mola, deslizar o painel da fila,
+ * estalo de escolha, visto desenhado, FLIP de listas e de mensagens, crescer em grupo.
+ * Todas devolvem cedo com o movimento desligado: o estado final já está no DOM.
+ */
+
+/**
+ * Seguidor suave: devolve `ir(alvo)`, que leva o valor até o alvo por aproximação
+ * exponencial (constante de 70 ms, a "suave" contínua), chamando `aplicar(v)` a cada quadro.
+ * Pensado para a mira do gráfico, que muda de alvo a cada movimento do mouse.
+ */
+export function seguidor(aplicar, { tau = 70 } = {}) {
+  let v = null;
+  let alvo = null;
+  let quadro = 0;
+  let t0 = 0;
+  const passo = (t) => {
+    const dt = Math.min(64, t - (t0 || t));
+    t0 = t;
+    v += (alvo - v) * (1 - Math.exp(-dt / tau));
+    if (Math.abs(alvo - v) < 0.25) { v = alvo; quadro = 0; t0 = 0; aplicar(v); return; }
+    aplicar(v);
+    quadro = requestAnimationFrame(passo);
+  };
+  return {
+    ir(novo, { pular = false } = {}) {
+      alvo = novo;
+      if (v == null || pular || desligado()) { v = novo; if (quadro) cancelAnimationFrame(quadro); quadro = 0; t0 = 0; aplicar(v); return; }
+      if (!quadro) quadro = requestAnimationFrame(passo);
+    },
+    soltar() { if (quadro) cancelAnimationFrame(quadro); quadro = 0; t0 = 0; v = null; },
+  };
+}
+
+/** Abre ou fecha um bloco na mola de altura (o conteúdo já está no estado final no DOM). */
+export function alturaNaMola(el, abrir, { de = null } = {}) {
+  if (!el || desligado()) return null;
+  const inicio = de ?? (abrir ? 0 : el.getBoundingClientRect().height);
+  el.classList.add('mo-sem-transicao');
+  const fim = abrir ? el.scrollHeight : 0;
+  const a = animar(el, [{ height: `${inicio}px`, overflow: 'hidden' }, { height: `${fim}px`, overflow: 'hidden' }],
+    { duration: abrir ? 520 : 300, easing: abrir ? EASE.mola : EASE.suave });
+  const fimDe = () => el.classList.remove('mo-sem-transicao');
+  a.finished.then(fimDe, fimDe);
+  return a;
+}
+
+/**
+ * O painel da fila troca de empresa: a cópia do velho sai para um lado e o novo entra do
+ * outro (`dir` 1 avança, -1 volta). `copia` é o nó velho já fora do documento.
+ */
+export function deslizarTroca(novo, copia, dir = 1) {
+  if (!novo || desligado()) return;
+  const d = 28 * (dir < 0 ? -1 : 1);
+  if (copia && novo.offsetParent) {
+    const pai = novo.offsetParent;
+    const cp = pai.getBoundingClientRect();
+    const cn = novo.getBoundingClientRect();
+    Object.assign(copia.style, {
+      position: 'absolute', margin: '0', pointerEvents: 'none', zIndex: '2',
+      left: `${cn.left - cp.left + pai.scrollLeft - pai.clientLeft}px`,
+      top: `${cn.top - cp.top + pai.scrollTop - pai.clientTop}px`,
+      width: `${cn.width}px`,
+    });
+    copia.setAttribute('aria-hidden', 'true');
+    copia.inert = true;
+    pai.appendChild(copia);
+    const sai = animar(copia, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-d}px)`, opacity: 0 }], { duration: 170, easing: EASE.suave, fill: 'forwards' });
+    const tirar = () => copia.remove();
+    sai.finished.then(tirar, tirar);
+  }
+  // O novo entra quando o velho já quase saiu: os dois textos não se sobrepõem legíveis.
+  animar(novo, [{ transform: `translateX(${d}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: copia ? 130 : 0, easing: EASE.mola, fill: 'backwards' });
+}
+
+/** Estalo de escolha: 0,92 → 1 na mola, para chip e botão que acabaram de ser escolhidos. */
+export function estalo(el) {
+  if (!el || desligado()) return;
+  animar(el, [{ transform: 'scale(.92)' }, { transform: 'scale(1)' }], { duration: 380, easing: EASE.mola });
+}
+
+/** Visto desenhado (✓) num SVG com `path` dentro: o traço anda e a bolinha estala. */
+export function vistoDesenhado(svg, { atraso = 0 } = {}) {
+  if (!svg || desligado()) return;
+  for (const p of svg.querySelectorAll('path')) {
+    p.setAttribute('pathLength', '1');
+    animar(p, [{ strokeDasharray: '1 1', strokeDashoffset: '1' }, { strokeDasharray: '1 1', strokeDashoffset: '0' }], { duration: 360, delay: atraso + 60, easing: EASE.suave, fill: 'backwards' });
+  }
+  animar(svg, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, delay: atraso, easing: EASE.mola, fill: 'backwards' });
+}
+
+/** Itens que entram um a um (lista de conferência, resultados): sobem 6 px e acendem. */
+export function umAUm(itens, { passo = 45, atraso = 0, max = 14 } = {}) {
+  if (desligado()) return;
+  [...(itens || [])].slice(0, max).forEach((el, i) => {
+    animar(el, [{ transform: 'translateY(6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: atraso + i * passo, easing: EASE.mola, fill: 'backwards' });
+  });
+}
+
+/** Segmentos de barra (flex) crescem do zero, ou do tamanho anterior, na mola. */
+export function crescerFlex(segmentos, antes = null) {
+  if (desligado()) return;
+  [...(segmentos || [])].forEach((s, i) => {
+    const fim = getComputedStyle(s).flexGrow;
+    const ini = antes?.[i] ?? 0;
+    if (String(ini) === String(fim)) return;
+    animar(s, [{ flexGrow: ini }, { flexGrow: fim }], { duration: 600, delay: antes ? 0 : 80 + i * 50, easing: EASE.mola, fill: 'backwards' });
+  });
+}
+
+/** Largura que muda (barra de progresso): parte da anterior, na mola. */
+export function larguraNaMola(el, deLargura) {
+  if (!el || desligado() || deLargura == null) return;
+  const fim = el.style.width;
+  if (!fim || fim === deLargura) return;
+  animar(el, [{ width: deLargura }, { width: fim }], { duration: 650, easing: EASE.mola });
+}
+
+/*
+ * FLIP de lista: `guardarPosicoes` lembra onde cada item (pela chave) estava; `flip` move
+ * cada item que continua de onde estava até onde está agora, e os novos acendem. Serve para
+ * redesenho completo (a lista renasce com outra ordem) e para lista que muda no lugar.
+ */
+const posicoesGuardadas = new Map();
+export function guardarPosicoes(nome, itens, chave = (el) => el.dataset.chave) {
+  const mapa = new Map();
+  for (const el of itens || []) { const k = chave(el); if (k) mapa.set(k, el.getBoundingClientRect()); }
+  posicoesGuardadas.set(nome, { mapa, t: agora(), rota: String(location.hash || '').split('?')[0] });
+}
+export function flip(nome, itens, chave = (el) => el.dataset.chave, { validade = 1500, novosAcendem = true } = {}) {
+  const g = posicoesGuardadas.get(nome);
+  posicoesGuardadas.delete(nome);
+  if (!g || desligado() || agora() - g.t > validade || g.rota !== String(location.hash || '').split('?')[0]) return false;
+  let mexeu = false;
+  for (const el of itens || []) {
+    const r0 = g.mapa.get(chave(el));
+    if (!r0) {
+      if (novosAcendem) animar(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 120, easing: EASE.suave, fill: 'backwards' });
+      continue;
+    }
+    const r1 = el.getBoundingClientRect();
+    const dx = r0.left - r1.left;
+    const dy = r0.top - r1.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+    mexeu = true;
+    animar(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 520, easing: EASE.mola });
+  }
+  return mexeu;
+}
+
+/**
+ * Mensagem nova numa conversa que rola para o fim: quem já estava sobe junto (FLIP) e a
+ * nova entra de baixo. `acrescentar` faz o append e o scroll.
+ */
+export function entrarMensagem(lista, acrescentar) {
+  const antes = desligado() ? null : new Map([...lista.children].map((n) => [n, n.getBoundingClientRect().top]));
+  const nova = acrescentar();
+  if (!antes || !nova) return nova;
+  antes.forEach((topo, n) => {
+    const d = topo - n.getBoundingClientRect().top;
+    if (Math.abs(d) > 0.5) animar(n, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 420, easing: EASE.mola });
+  });
+  animar(nova, [{ transform: 'translateY(12px) scale(.98)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: EASE.mola, fill: 'backwards' });
+  return nova;
+}
+
+/** Painel que entra de lado (Carlos): 24 px e opacidade na mola; `sair` devolve a promessa do fim. */
+export function painelEntra(el, { de = 24 } = {}) {
+  if (!el || desligado()) return;
+  animar(el, [{ transform: `translateX(${de}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: EASE.mola, fill: 'backwards' });
+}
+export function painelSai(el, { para = 24 } = {}) {
+  if (!el || desligado()) return Promise.resolve();
+  const a = animar(el, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${para}px)`, opacity: 0 }], { duration: 200, easing: EASE.suave, fill: 'forwards' });
+  return a.finished.then(() => a.cancel(), () => {});
+}
+
+/** Janela que materializa (modal da Guia): escala .96 → 1 na mola e opacidade suave. */
+export function materializa(el) {
+  if (!el || desligado()) return;
+  animar(el, [{ transform: 'translateY(6px) scale(.96)' }, { transform: 'none' }], { duration: 440, easing: EASE.mola, fill: 'backwards' });
+  animar(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: EASE.suave, fill: 'backwards' });
+}
+
+/** Conteúdo que chega no lugar do esqueleto: esmaece por cima, sem pular. */
+export function chegou(el) { trocaSuave(el, { dur: 320 }); }
+
+/**
+ * Troca de tema por esmaecimento da página (View Transitions, `::view-transition-*` no
+ * motion.css). Sem a API ou com movimento desligado, troca na hora.
+ */
+export function trocarTema(mudar) {
+  if (desligado() || typeof document.startViewTransition !== 'function') return mudar();
+  try { return document.startViewTransition(mudar).finished.catch(() => {}); } catch { return mudar(); }
 }

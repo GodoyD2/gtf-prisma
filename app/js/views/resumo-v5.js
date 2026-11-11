@@ -343,7 +343,7 @@ export default {
               ${MODOS.map(([id, rotulo]) => `<button type="button" data-rs-modo="${id}" class="${id === modo ? 'ativo' : ''}" aria-pressed="${id === modo}">${rotulo}</button>`).join('')}
             </div>
           </div>
-          <div class="${modo === 'tabela' ? '' : 'esconde'}" data-rs-painel="tabela">${tabelaPosicoes(consolidado.abertas, nomes, daCasa, abreTransacoes)}</div>
+          <div class="${modo === 'tabela' ? '' : 'esconde'}" data-rs-painel="tabela">${tabelaPosicoes(consolidado.abertas, nomes, daCasa, abreTransacoes, `rs:${carteira.id}:pos`)}</div>
           <div class="${modo === 'blocos' ? '' : 'esconde'}" data-rs-painel="blocos">${blocosPosicoes(consolidado.abertas, nomes, daCasa, abreTransacoes)}</div>
           ${nFechadas ? `<div class="rs-pe"><button type="button" class="rs-link" data-ver-encerradas aria-expanded="false">${nFechadas} ${nFechadas === 1 ? 'encerrada' : 'encerradas'}</button></div>` : ''}
         </section>
@@ -448,11 +448,19 @@ export default {
           <span class="rs-barra"><i style="width:${(s.peso / maior * 100).toFixed(1)}%;background:var(${s.variavel})"></i></span>
         </li>`).join('');
       if (primeira) movimento.crescerBarras(alvo.querySelectorAll('.rs-barra > i'));
+      else movimento.chegou(alvo);
     });
 
     // ---------------------------------------------------------------- posições
     const cartaoPosicoes = $('#rs-posicoes', raiz);
     const duas = cartaoPosicoes.closest('.rs-duas');
+    // Linhas da tabela: valor e resultado rolam (e acendem) quando a cotação muda; a ordem por
+    // peso que mudou desliza (FLIP) em vez de pular. Só tabela pequena: até 30 posições.
+    const linhasDaTabela = () => [...cartaoPosicoes.querySelectorAll('[data-rs-painel="tabela"] .rs-linha')];
+    const chaveFlip = `rs:${carteira.id}:linhas`;
+    movimento.animarNumeros(cartaoPosicoes.querySelector('[data-rs-painel="tabela"]'));
+    if (linhasDaTabela().length <= 30) movimento.flip(chaveFlip, linhasDaTabela(), (el) => el.dataset.ticker, { novosAcendem: false });
+    limpezas.push(() => { const l = linhasDaTabela(); if (l.length <= 30) movimento.guardarPosicoes(chaveFlip, l, (el) => el.dataset.ticker); });
     const abrirTransacoes = () => ir('transacoes', ctx.carteira.id);
 
     const aplicarModo = (escolhido) => {
@@ -496,7 +504,8 @@ export default {
         .catch(() => null) // sem a lista (403 fora da área de ações), vale o nome da cotação
         .then((lista) => {
           if (!vivo) return;
-          cartaoPosicoes.querySelector('[data-rs-painel="tabela"]').innerHTML = tabelaPosicoes(consolidado.abertas, lista, daCasa, abreTransacoes);
+          cartaoPosicoes.querySelector('[data-rs-painel="tabela"]').innerHTML = tabelaPosicoes(consolidado.abertas, lista, daCasa, abreTransacoes, `rs:${carteira.id}:pos`);
+          movimento.animarNumeros(cartaoPosicoes.querySelector('[data-rs-painel="tabela"]'));
           cartaoPosicoes.querySelector('[data-rs-painel="blocos"]').innerHTML = blocosPosicoes(consolidado.abertas, lista, daCasa, abreTransacoes);
         });
     }
@@ -691,7 +700,9 @@ function detalheDaPosicao(p) {
  * contra o preço médio. A barra é relativa à maior posição, não a 100%: numa
  * carteira de quinze papéis a maior tem 13% e todas as barras seriam um toco.
  */
-function tabelaPosicoes(posicoes, nomes = null, daCasa = null, clicavel = true) {
+// `chave`: prefixo do odômetro das linhas (motion.js). Linha de tabela não rola na primeira
+// pintura; quando valor ou resultado mudam (cotação nova), rola e acende para cima ou para baixo.
+function tabelaPosicoes(posicoes, nomes = null, daCasa = null, clicavel = true, chave = '') {
   if (!posicoes.length) return estadoVazio({ titulo: 'Nenhuma posição aberta' });
   const lista = porPeso(posicoes);
   const maior = lista.reduce((m, p) => Math.max(m, p.peso || 0), 0) || 1;
@@ -709,8 +720,8 @@ function tabelaPosicoes(posicoes, nomes = null, daCasa = null, clicavel = true) 
           ? ` data-rs-linha tabindex="0" role="link" aria-label="${esc(p.ticker)}: abrir transações"` : ''}>
           <span class="rs-papel"><b>${esc(p.ticker)}</b>${nome ? ` <span>${esc(nome)}</span>` : ''}${p.qtd < 0 && p.ticker !== 'CAIXA' ? ' <span>(vendido)</span>' : ''}</span>
           <span class="rs-peso"><span class="rs-barra"><i style="width:${(Math.max(0, p.peso || 0) / maior * 100).toFixed(1)}%"></i></span><span>${pct(p.peso, 1, false)}</span></span>
-          <span class="rs-dir">${moeda(p.valorMercado, true)}${p.temPreco ? '' : '*'}</span>
-          <span class="rs-dir ${semResultado || zerado ? '' : sinalDe(p.naoRealizadoPct)}">${semResultado ? '–' : pct(zerado ? 0 : p.naoRealizadoPct, 1)}</span>
+          <span class="rs-dir"${chave ? ` data-mo-num="${esc(`${chave}:${p.ticker}:valor`)}" data-mo-tique` : ''}>${moeda(p.valorMercado, true)}${p.temPreco ? '' : '*'}</span>
+          <span class="rs-dir ${semResultado || zerado ? '' : sinalDe(p.naoRealizadoPct)}"${chave ? ` data-mo-num="${esc(`${chave}:${p.ticker}:res`)}" data-mo-tique` : ''}>${semResultado ? '–' : pct(zerado ? 0 : p.naoRealizadoPct, 1)}</span>
         </li>`;
       }).join('')}
     </ul>

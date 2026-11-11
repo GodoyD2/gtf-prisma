@@ -2,6 +2,7 @@ import * as fmt from '../fmt.js';
 import { esc, estadoVazio, toast } from '../ui.js';
 import { linkEmpresa, pegarAtivo } from '../ativo/comum.js';
 import { abrirRelatorio } from '../ativo/relatorios.js';
+import { guardarPosicoes, flip } from '../motion.js';
 
 const POR_PAGINA = 20;
 const TIPOS = [
@@ -36,7 +37,7 @@ function linhaDoRelatorio(item, indice, nomesDosTipos) {
     empresa && !titulo.toLocaleLowerCase('pt-BR').includes(empresa.toLocaleLowerCase('pt-BR')) ? `<span>${esc(empresa)}</span>` : '',
     item.setor ? `<span>${esc(item.setor)}</span>` : '',
   ].filter(Boolean);
-  return `<li class="ac-rep-item">
+  return `<li class="ac-rep-item" data-chave="${esc(item.chave || `${item.casa}|${item.data}|${titulo}`)}">
     <div class="ac-rep-item-conteudo">
       <div class="ac-rep-item-meta"><span class="ac-rep-casa">${esc(item.casa || 'Casa não informada')}</span>
         ${item.data ? `<time datetime="${esc(item.data)}">${esc(fmt.data(item.data))}</time>` : '<span>Sem data</span>'}
@@ -171,7 +172,11 @@ export default {
       }
 
       const nomesDosTipos = new Map([...(dados.filtros?.tipos || TIPOS)].map((tipo) => [tipo.id, tipo.nome]));
+      // Lista pequena (uma página): o que continua na nova pesquisa desliza até o lugar novo (FLIP)
+      // e o que chegou acende, em vez de a lista inteira trocar de uma vez.
+      guardarPosicoes('research', resultados.querySelectorAll('.ac-rep-item'));
       resultados.innerHTML = `<ol class="ac-rep-lista">${itens.map((item, indice) => linhaDoRelatorio(item, indice, nomesDosTipos)).join('')}</ol>`;
+      if (itens.length <= 30) flip('research', resultados.querySelectorAll('.ac-rep-item'), undefined, { validade: 60000 });
       paginacao.hidden = paginas < 2;
       paginacao.innerHTML = `<span class="ac-rep-intervalo">${fmt.numero((pagina - 1) * porPagina + 1, 0)} a ${fmt.numero(Math.min(pagina * porPagina, total), 0)} de ${fmt.numero(total, 0)}</span>
         <div class="ac-rep-paginas"><button type="button" class="btn btn-p" data-pagina="${pagina - 1}"${pagina <= 1 ? ' disabled' : ''}>Anterior</button>

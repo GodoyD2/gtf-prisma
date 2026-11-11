@@ -573,9 +573,13 @@ delegar(document.body, 'click', '[data-acao]', async (ev, alvo) => {
 
   if (acao === 'tema') {
     const atual = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro';
-    document.documentElement.dataset.tema = atual;
-    store.pref('tema', atual);
-    desenhar();
+    // Claro e escuro trocam por esmaecimento da página inteira (motion.trocarTema), sem piscar.
+    const { trocarTema } = await import('./motion.js');
+    trocarTema(() => {
+      document.documentElement.dataset.tema = atual;
+      store.pref('tema', atual);
+      return desenhar();
+    });
   }
 });
 

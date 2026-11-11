@@ -739,11 +739,12 @@ function ligarArrastoToast(item) {
  * guarda onde ele estava, e o grupo que renasce com as mesmas opções parte de
  * lá. Sem pressionar recente, ele aparece no lugar, sem movimento à toa.
  */
-const SEL_GRUPO = '.segmento, .ati-abas';
+// Desde a branch movimento também os segmentados e abas da Guia, o Ver como e as abas da carteira (motion.css).
+const SEL_GRUPO = '.segmento, .ati-abas, .gui-seg, .gui-abas, .cs-vercomo, .cs-abas';
 const grupos = new Map();
 const memoria = new Map();
 const chaveDoGrupo = (el) => `${el.className}|${[...el.children].filter((n) => !n.classList.contains('seg-indicador')).map((n) => n.textContent.trim()).join('|')}`;
-const ativoDoGrupo = (el) => el.querySelector(':scope > .ativo, :scope > .ativa');
+const ativoDoGrupo = (el) => el.querySelector(':scope > :is(.ativo, .ativa, .gui-on, .on):not([hidden])');
 
 function ligarGrupo(el) {
   if (grupos.has(el)) return;
@@ -788,6 +789,7 @@ function ligarGrupo(el) {
       return;
     }
     ind.style.opacity = '1';
+    animouEm = agora();
     for (const k of Object.keys(a)) {
       if (molasDoGrupo[k]) molasDoGrupo[k].redirecionar(a[k], null, 'segmento');
       else molasDoGrupo[k] = molaValor({ de: v[k], para: a[k], mola: 'segmento', repouso: 0.1, aoQuadro: (val) => { v[k] = val; pintar(); } });
@@ -801,7 +803,13 @@ function ligarGrupo(el) {
     ir(true);
   });
   observador.observe(el, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true });
-  const redimensionar = window.ResizeObserver ? new ResizeObserver(() => ir(false)) : null;
+  /*
+   * O ResizeObserver dispara ao observar e quando o grupo muda de largura, o que acontece na
+   * própria escolha (o ativo fica em negrito). Fixar ali matava a mola no primeiro quadro e o
+   * indicador pulava: durante a viagem ele só redireciona.
+   */
+  let animouEm = -Infinity;
+  const redimensionar = window.ResizeObserver ? new ResizeObserver(() => ir(agora() - animouEm < 700)) : null;
   redimensionar?.observe(el);
 
   grupos.set(el, {
@@ -839,9 +847,11 @@ function desligarGrupos() {
 // ========================================================== troca de tela
 
 /*
- * Navegação lateral não é espacial: a tela nova entra só por opacidade, na
- * mola `vista` (≈ 220 ms), sem deslizar. Troca de período na mesma tela não
- * esmaece: ali o que muda é número, e número não pisca.
+ * Navegação lateral não é espacial: a tela nova entra por opacidade e sobe 4 px, na
+ * mola `vista` (≈ 220 ms), sem deslizar de lado. Troca de período na mesma tela não
+ * esmaece: ali o que muda é número, e número não pisca. O transform sai ao fim: com
+ * ele de pé, todo `position: fixed` de dentro da tela (modal da Guia) passaria a ser
+ * relativo à tela.
  */
 let rotaAnterior = null;
 let trocaEm = 0;
@@ -859,9 +869,9 @@ function esmaecerTela(no) {
   // O esqueleto já entrou esmaecendo: o conteúdo que o substitui parte do meio.
   const deEsqueleto = ultimaEsmaecida && !ultimaEsmaecida.isConnected && ultimaEsmaecida.querySelector('.esqueleto');
   ultimaEsmaecida = no;
-  definir(no, { opacidade: deEsqueleto ? 0.5 : 0 });
-  if (movimentoReduzido()) esmaecer(no, 1, 150);
-  else mola(no, { opacidade: 1 }, 'vista');
+  if (movimentoReduzido()) { definir(no, { opacidade: deEsqueleto ? 0.5 : 0 }); esmaecer(no, 1, 150); return; }
+  definir(no, { opacidade: deEsqueleto ? 0.5 : 0, y: 4 });
+  mola(no, { opacidade: 1, y: 0 }, { mola: 'vista', aoFim: () => limparTransform(no) });
 }
 
 // ==================================================== entrada e login
@@ -1074,16 +1084,55 @@ export function abrirPaleta() {
       <kbd class="paleta-tecla">esc</kbd>
     </div>
     <div class="paleta-lista" id="paleta-lista" role="listbox" aria-label="Resultados"></div>`;
+  // Véu leve atrás da paleta: a página recua um passo enquanto a busca está aberta.
+  let veu = doc.createElement('div');
+  veu.className = 'mo-paleta-veu';
+  veu.setAttribute('aria-hidden', 'true');
+  doc.body.appendChild(veu);
+  definir(veu, { opacidade: 0 });
+  esmaecer(veu, 1, movimentoReduzido() ? 0 : 200);
   doc.body.appendChild(el);
   const campo = el.querySelector('.paleta-campo');
   const lista = el.querySelector('.paleta-lista');
   let achados = [];
   let marcado = 0;
 
-  const marcar = (i) => {
+  // Seleção que desliza: um fundo só, atrás dos itens, levado na mola `segmento` até o marcado.
+  let sel = null;
+  let selMolas = null;
+  const levarSelecao = (alvo, animar) => {
+    if (!alvo) { if (sel) sel.style.opacity = '0'; return; }
+    if (!sel || sel.parentNode !== lista) {
+      sel = doc.createElement('span');
+      sel.className = 'mo-paleta-sel';
+      sel.setAttribute('aria-hidden', 'true');
+      lista.prepend(sel);
+      lista.dataset.moSel = '';
+      selMolas = null;
+    }
+    const v = { y: alvo.offsetTop, h: alvo.offsetHeight };
+    sel.style.opacity = '1';
+    const pintar = (y, h) => { sel.style.transform = `translate3d(0, ${r3(y)}px, 0)`; sel.style.height = `${r3(h)}px`; };
+    if (!animar || !selMolas || movimentoReduzido()) {
+      selMolas?.y.fixar(v.y); selMolas?.h.fixar(v.h);
+      if (!selMolas) {
+        const atual = { y: v.y, h: v.h };
+        selMolas = {
+          y: molaValor({ de: v.y, para: v.y, mola: 'segmento', repouso: 0.1, aoQuadro: (x) => { atual.y = x; pintar(atual.y, atual.h); } }),
+          h: molaValor({ de: v.h, para: v.h, mola: 'segmento', repouso: 0.1, aoQuadro: (x) => { atual.h = x; pintar(atual.y, atual.h); } }),
+        };
+      }
+      pintar(v.y, v.h);
+      return;
+    }
+    selMolas.y.redirecionar(v.y, null, 'segmento');
+    selMolas.h.redirecionar(v.h, null, 'segmento');
+  };
+  const marcar = (i, animar = true) => {
     marcado = i;
     lista.querySelectorAll('.paleta-item').forEach((n, j) => n.setAttribute('aria-selected', String(j === i)));
     const alvo = lista.querySelector(`[data-i="${i}"]`);
+    levarSelecao(alvo, animar);
     if (alvo) {
       campo.setAttribute('aria-activedescendant', alvo.id);
       const topo = alvo.offsetTop, fim = topo + alvo.offsetHeight;
@@ -1108,7 +1157,14 @@ export function abrirPaleta() {
         ${ponto}<span class="paleta-rotulo">${escHtml(it.rotulo)}</span>
         ${it.detalhe ? `<span class="paleta-detalhe">${escHtml(it.detalhe)}</span>` : ''}</div>`;
     }).join('');
-    marcar(0);
+    marcar(0, false);
+    // Resultados novos entram em cascata curta (os primeiros oito; o resto já nasce no lugar).
+    if (!movimentoReduzido()) {
+      [...lista.querySelectorAll('.paleta-item, .paleta-grupo')].slice(0, 10).forEach((n, j) => {
+        n.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 220, delay: j * 18, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      });
+    }
   };
   const escolher = (i) => {
     const it = achados[i];
@@ -1121,6 +1177,7 @@ export function abrirPaleta() {
     paleta = null;
     doc.removeEventListener('pointerdown', fora, true);
     el.setAttribute('inert', '');
+    if (veu) { const v = veu; veu = null; esmaecer(v, 0, 160).then(() => v.remove()); }
     if (devolver && anterior?.isConnected) anterior.focus?.({ preventScroll: true });
     materializar(el, false, { mola: 'popoverSai', desfoque: 28 }).then(() => el.remove());
   };
