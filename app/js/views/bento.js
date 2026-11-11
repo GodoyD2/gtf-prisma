@@ -14,11 +14,11 @@ import { esc } from '../ui.js';
 import { graficoTempo } from '../charts.js';
 import { retornosPorCalendario, retornosPorRebalanceamento, retornosDaSeriePorJanela } from '../metrics.js';
 import { operacoesDeTrading } from '../engine.js';
-import { cabecalho } from '../auth.js';
 import { pegarAtivo } from '../ativo/comum.js';
 import { DA_CASA, papel, pegarHoje } from '../casca.js';
 import { contextoDe } from '../main.js';
 import { carregarSetores, alocacaoPorSetor, nomeDaPosicaoNaTela } from './resumo-v5.js';
+import { blocoAtencao } from './inicio.js';
 import * as mo from '../motion.js';
 
 // A folha entra junto com o módulo: a prévia não mexe no index.html nem na lista de folhas da casca.
@@ -124,25 +124,6 @@ function aneis(fatias) {
     <ul>${fatias.slice(0, 3).map((x, i) => `<li><i style="background:${TONS[i]}"></i><span>${esc(x.nome)}</span><b>${pct(x.peso, 0, false)}</b></li>`).join('')}</ul></div>`;
 }
 
-/** Brasil, Exterior (BDR) e Caixa: a mesma leitura de ticker que o Resumo usa para o setor "Exterior". */
-function classes(ctxs) {
-  const soma = { Brasil: 0, Exterior: 0, Caixa: 0 };
-  for (const ctx of ctxs) {
-    for (const p of ctx.consolidado.abertas) {
-      if (!(p.valorMercado > 0)) continue;
-      soma[p.ticker === 'CAIXA' ? 'Caixa' : /3[2-5]$/.test(p.ticker) ? 'Exterior' : 'Brasil'] += p.valorMercado;
-    }
-  }
-  const total = soma.Brasil + soma.Exterior + soma.Caixa;
-  if (!(total > 0)) return [];
-  return Object.entries(soma).map(([nome, valor]) => ({ nome, peso: valor / total })).filter((x) => x.peso > 0).sort((a, b) => b.peso - a.peso);
-}
-
-// ------------------------------------------------------------------- barras
-
-const barras = (itens) => `<ul class="bn-bat">${itens.map((x) => `<li><span>${esc(x.nome)}</span><b>${pct(x.peso, 0, false)}</b>
-  <span class="bn-trilho"><i style="width:${Math.max(2, Math.min(100, x.peso * 100)).toFixed(1)}%"></i></span></li>`).join('')}</ul>`;
-
 // --------------------------------------------------- meses contra o índice
 
 /*
@@ -183,7 +164,6 @@ function janelas(ctx) {
     ano: { rotulo: ano, v: compor(meses.filter((x) => x.mes.startsWith(ano))), cdi: cdiDoAno.length && cdiDoAno.every((x) => Number.isFinite(x.retorno)) ? compor(cdiDoAno) : null },
   };
 }
-const seloCdi = (j) => (j.cdi == null ? '' : `<span class="bn-selo${j.v > j.cdi ? ' on' : ''}">${j.v > j.cdi ? 'acima do CDI' : 'abaixo do CDI'}</span>`);
 
 // ----------------------------------------------------------- semana de proventos
 
@@ -209,19 +189,28 @@ function semanaIso(iso) {
   const jan4 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
   return 1 + Math.round(((d - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
 }
-function cartaoSemana(ctxs) {
+/**
+ * O calendário da semana. No Início ele também carrega o total de proventos do mês como subtítulo
+ * (`comTotal`), no lugar do contador separado.
+ */
+function cartaoSemana(ctxs, { comTotal = false } = {}) {
   const eventos = eventosDeProventos(ctxs);
   const hoje = hojeIso();
   const dow = (new Date(`${hoje}T00:00:00Z`).getUTCDay() + 6) % 7;
   const dias = [...Array(7)].map((_, i) => somaDias(hoje, i - dow));
   const naSemana = eventos.filter((e) => dias.includes(e.dia));
   const proximo = eventos.filter((e) => e.tipo === 'pg' && e.dia >= hoje).sort((a, b) => (a.dia < b.dia ? -1 : 1))[0];
-  if (!naSemana.length && !proximo) return '';
+  const total = comTotal ? proventosDoMes(ctxs) : 0;
+  if (!naSemana.length && !proximo && !(total > 0)) return '';
   const doDia = (dia, tipo) => [...new Set(naSemana.filter((e) => e.dia === dia && e.tipo === tipo).map((e) => e.ticker))];
   const pe = proximo
     ? `<span>Próximo pagamento</span><b>${esc(proximo.ticker)} · ${proximo.dia === hoje ? 'hoje' : diaMes(proximo.dia)}</b>`
     : `<span>${naSemana.length} ${naSemana.length === 1 ? 'evento' : 'eventos'} na semana</span>`;
-  return `${cabeca(maiuscula(nomeDoMes(hoje)), `Semana ${semanaIso(hoje)}`)}
+  const cab = comTotal ? cabeca('Esta semana', `Semana ${semanaIso(hoje)}`) : cabeca(maiuscula(nomeDoMes(hoje)), `Semana ${semanaIso(hoje)}`);
+  const sub = total > 0
+    ? `<p class="bn-semana-sub"><b class="bn-num" data-mo-num="bn:pv:${ctxs.map((c) => c.carteira.id).join('+')}">${moeda(total)}</b><span class="bn-rot">em proventos em ${esc(nomeDoMes(hoje))}</span></p>`
+    : '';
+  return `${cab}${sub}
     <div class="bn-semana">${dias.map((dia, i) => {
     const pg = doDia(dia, 'pg'); const com = doDia(dia, 'com');
     const dica = [pg.length ? `Pagamento: ${pg.join(', ')}` : '', com.length ? `Data com: ${com.join(', ')}` : ''].filter(Boolean).join(' · ');
@@ -299,56 +288,17 @@ function cartaoCarteira({ carteira, ctx }) {
   </a>`;
 }
 
-function blocoMercado(m) {
+/** Mercado num cartão só: quatro números pequenos em dois por dois. */
+function cartaoMercado(m) {
   if (!m) return '';
   const itens = [];
   if (m.ibovespa) itens.push(['Ibovespa', numero(m.ibovespa.valor, 0), m.ibovespa.semana ? `${pct(m.ibovespa.semana.variacao)} na semana` : 'pontos', m.ibovespa.semana ? sinal(m.ibovespa.semana.variacao) : '']);
   if (m.ptax) itens.push(['Dólar', `R$ ${numero(m.ptax.valor, 2)}`, m.ptax.mes ? `${pct(m.ptax.mes.variacao)} no mês` : 'PTAX', '']);
   if (m.selic) itens.push(['Selic', `${numero(m.selic.valor, 2)}%`, 'ao ano', '']);
-  if (m.real5) itens.push(['Juro real 5 anos', `${numero(m.real5.valor, 2)}%`, 'ao ano', '']);
+  if (m.real5) itens.push(['Juro real 5a', `${numero(m.real5.valor, 2)}%`, 'ao ano', '']);
   if (!itens.length) return '';
-  return `<div class="bn-sub bn-merc" data-bn="merc" data-n="${itens.length}">${itens.map(([rotulo, valor, nota, cor]) => `<section class="bn-c branco bn-azulejo"><span class="bn-rot">${rotulo}</span><b class="bn-num" data-mo-num="bn:merc:${esc(rotulo)}">${valor}</b><small class="${cor}">${esc(nota)}</small></section>`).join('')}</div>`;
-}
-
-function cartaoRetornos(prontas) {
-  const linhas = prontas.map((c) => ({ c, j: janelas(c.ctx) })).filter((x) => x.j);
-  if (!linhas.length) return '';
-  return `<div class="bn-seg" role="group" aria-label="Período dos retornos" data-bn-seg="ret">
-      <i aria-hidden="true"></i><button type="button" data-v="mes" aria-pressed="true">No mês</button><button type="button" data-v="ano" aria-pressed="false">No ano</button></div>
-    <ul class="bn-ret">${linhas.map(({ c, j }) => `<li data-mes="${esc(pct(j.mes.v))}" data-ano="${esc(pct(j.ano.v))}" data-mes-cdi="${j.mes.cdi == null ? '' : j.mes.v > j.mes.cdi ? '1' : '0'}" data-ano-cdi="${j.ano.cdi == null ? '' : j.ano.v > j.ano.cdi ? '1' : '0'}">
-      <span>${esc(c.carteira.nome)}</span><b class="bn-num">${pct(j.mes.v)}</b>${seloCdi(j.mes) || '<span class="bn-selo" hidden></span>'}</li>`).join('')}</ul>
-    <footer class="bn-rot" data-bn-ret-pe data-mes="${esc(linhas[0].j.mes.rotulo)}" data-ano="${esc(linhas[0].j.ano.rotulo)}">${esc(maiuscula(linhas[0].j.mes.rotulo))}, até agora</footer>`;
-}
-function ligarRetornos(raiz) {
-  const seg = raiz.querySelector('[data-bn-seg="ret"]');
-  if (!seg) return;
-  seg.addEventListener('click', (ev) => {
-    const botao = ev.target.closest('button[data-v]');
-    if (!botao || botao.getAttribute('aria-pressed') === 'true') return;
-    const v = botao.dataset.v;
-    for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === botao));
-    seg.dataset.em = v;
-    const cartaoRet = seg.closest('.bn-c');
-    for (const li of cartaoRet.querySelectorAll('.bn-ret li')) {
-      const num = li.querySelector('.bn-num');
-      mo.rolarPara(num, li.dataset[v], { de: num.textContent, dur: 0.45, stagger: 0.03 });
-      const selo = li.querySelector('.bn-selo');
-      const acima = li.dataset[`${v}Cdi`];
-      selo.hidden = acima === '';
-      selo.classList.toggle('on', acima === '1');
-      selo.textContent = acima === '1' ? 'acima do CDI' : 'abaixo do CDI';
-      mo.trocaSuave(selo);
-    }
-    const pe = cartaoRet.querySelector('[data-bn-ret-pe]');
-    pe.textContent = `${maiuscula(pe.dataset[v])}, até agora`;
-  });
-}
-
-function cartaoSequencias(prontas) {
-  const linhas = prontas.map((c) => ({ c, s: sequencia(c.ctx) })).filter((x) => x.s);
-  if (!linhas.length) return '';
-  return `${cabeca('Meses acima do índice', 'últimos 12')}
-    <ul class="bn-seqs">${linhas.map(({ c, s }) => `<li><span>${esc(c.carteira.nome)}<small>${esc(s.indice)}</small></span>${pontosDaSequencia(s)}<b class="bn-num">${s.n}<small>/${s.meses.length}</small></b></li>`).join('')}</ul>`;
+  return `${cabeca('Mercado')}
+    <ul class="bn-merc">${itens.map(([rotulo, valor, nota, cor]) => `<li><span class="bn-rot">${rotulo}</span><b class="bn-num" data-mo-num="bn:merc:${esc(rotulo)}">${valor}</b><small class="${cor}">${esc(nota)}</small></li>`).join('')}</ul>`;
 }
 
 async function pegarResearch() {
@@ -360,45 +310,11 @@ async function pegarResearch() {
 }
 function cartaoResearch(itens) {
   if (!itens.length) return '';
-  return `${cabeca('Research', '<a href="#/research">ver acervo</a>')}
+  return `${cabeca('Research novo', '<a href="#/research">ver acervo</a>')}
     <ul class="bn-pilha">${itens.map((r, i) => `<li><a class="bn-aviso" href="#/research">
       <span class="bn-aviso-ic${i === 0 ? ' on' : ''}">${ic(IC.doc, 15)}</span>
       <span class="bn-aviso-txt"><b>${esc(r.casa || 'Research')}</b><span>${esc(r.titulo || r.ticker || '')}</span></span>
       <time>${diaMes(r.data)}</time></a></li>`).join('')}</ul>`;
-}
-
-/** Guia de Ações: quantas empresas estão a definir, revisadas no rascunho e publicadas. */
-async function pegarGuia() {
-  if (!store.temAba('guia')) return null;
-  try {
-    const r = await fetch('/api/data?acao=guia', { headers: await cabecalho() });
-    if (!r.ok) return null;
-    const d = await r.json();
-    return Array.isArray(d?.linhas) && d.linhas.length ? d : null;
-  } catch { return null; }
-}
-function cartaoGuia(d) {
-  if (!d) return '';
-  const publicada = d.estado === 'publicada';
-  const revisada = (l) => !!(l.rec || l.conf);
-  const colunas = [
-    ['A definir', publicada ? [] : d.linhas.filter((l) => !revisada(l))],
-    ['Revisado', publicada ? [] : d.linhas.filter(revisada)],
-    ['Publicado', publicada ? d.linhas : []],
-  ];
-  return `${cabeca('Guia de Ações', esc(d.edicao?.mes || ''))}
-    <div class="bn-kanban">${colunas.map(([nome, lista]) => `<div><span class="bn-rot">${nome}</span><b class="bn-num" data-mo-num="bn:guia:${nome}">${lista.length}</b>
-      <span class="bn-fichas">${lista.slice(0, 2).map((l) => `<i>${esc(l.t)}</i>`).join('')}</span></div>`).join('')}</div>`;
-}
-
-function cartaoSetoresDaCasa(prontas, setoresPor) {
-  const opcoes = prontas.map((c, i) => ({ c, a: alocacaoPorSetor(c.ctx.consolidado.abertas, setoresPor[i]).setores.slice(0, 4) })).filter((x) => x.a.length > 1);
-  if (!opcoes.length) return { html: '', opcoes };
-  return {
-    opcoes,
-    html: `${cabeca('Setores', opcoes.length > 1 ? `<span class="bn-troca" role="group" aria-label="Carteira">${opcoes.map((o, i) => `<button type="button" data-bn-bat="${i}" aria-pressed="${i === 0}">${esc(o.c.carteira.nome)}</button>`).join('')}</span>` : esc(opcoes[0].c.carteira.nome))}
-      <div data-bn-bat-alvo>${barras(opcoes[0].a)}</div>`,
-  };
 }
 
 export const inicioBento = {
@@ -418,46 +334,42 @@ export const inicioBento = {
       titulo: `${h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}.`,
       voltar: '#/inicio',
     });
-    raiz.innerHTML = `<div class="bn">${topo}${esqueleto(8)}</div>`;
+    raiz.innerHTML = `<div class="bn bn-calma">${topo}${esqueleto(6)}</div>`;
     ligarTema(raiz);
 
-    const [carteiras, hoje, research, guia] = await Promise.all([
+    const [carteiras, hoje, research] = await Promise.all([
       Promise.all(escolhidas.map(async (carteira) => { try { return { carteira, ctx: await contextoDe(carteira.id) }; } catch { return { carteira, ctx: null }; } })),
       pegarHoje().catch(() => null),
       pegarResearch(),
-      pegarGuia(),
     ]);
+    if (!raiz.isConnected) return;
     const prontas = carteiras.filter((c) => c.ctx && c.ctx.pontos.length > 1);
     const ctxs = prontas.map((c) => c.ctx);
-    const setoresPor = await Promise.all(ctxs.map((ctx) => carregarSetores(posicoesDe(ctx).map((p) => p.ticker))));
-    if (!raiz.isConnected) return;
 
-    const fatias = classes(ctxs);
-    const setores = cartaoSetoresDaCasa(prontas, setoresPor);
+    // Três faixas e nada mais: carteiras da casa, depois mercado, semana e research lado a lado.
+    // O resto (classes, meses contra o índice, setores) mora no Resumo de cada carteira.
     const pecas = [
       prontas.length ? `<div class="bn-sub bn-carts" data-bn="carts" data-n="${prontas.length}">${prontas.map(cartaoCarteira).join('')}</div>` : '',
-      blocoMercado(hoje?.mercado),
-      cartao('pv', cartaoContador(ctxs), { tipo: 'bn-contador' }),
-      cartao('an', fatias.length > 1 ? `${cabeca(admin ? 'Casa por classe' : 'Por classe')}${aneis(fatias)}` : '', { tipo: 'escuro' }),
-      cartao('cal', cartaoSemana(ctxs), { tipo: 'branco' }),
-      cartao('ret', cartaoRetornos(prontas)),
-      cartao('seq', cartaoSequencias(prontas)),
-      cartao('bat', setores.html),
-      cartao('gk', cartaoGuia(guia), { href: '#/guia', rotulo: 'Guia de Ações' }),
+      cartao('merc', cartaoMercado(hoje?.mercado), { tipo: 'branco' }),
+      cartao('cal', cartaoSemana(ctxs, { comTotal: true }), { tipo: 'branco' }),
       cartao('res', cartaoResearch(research)),
     ];
     const completa = pecas.every(Boolean);
-    raiz.innerHTML = `<div class="bn">${topo}<div class="bn-grade${completa ? '' : ' solta'}" data-bn-grade="inicio">${pecas.join('')}</div></div>`;
+    // Pendências só para o dono, recolhidas numa pílula (a mesma da Início atual).
+    const atencao = admin ? blocoAtencao(hoje?.pendencias) : '';
+    raiz.innerHTML = `<div class="bn bn-calma">${topo}${atencao ? `<div class="bn-atencao">${atencao}</div>` : ''}<div class="bn-grade${completa ? '' : ' solta'}" data-bn-grade="inicio">${pecas.join('')}</div></div>`;
     ligarTema(raiz);
-    ligarRetornos(raiz);
-    raiz.querySelector('[data-bn="bat"]')?.addEventListener('click', (ev) => {
-      const botao = ev.target.closest('[data-bn-bat]');
-      if (!botao || botao.getAttribute('aria-pressed') === 'true') return;
-      for (const b of botao.parentElement.children) b.setAttribute('aria-pressed', String(b === botao));
-      const alvo = raiz.querySelector('[data-bn-bat-alvo]');
-      alvo.innerHTML = barras(setores.opcoes[Number(botao.dataset.bnBat)].a);
-      mo.trocaSuave(alvo);
-      mo.crescerBarras(alvo.querySelectorAll('.bn-trilho > i'));
+    raiz.querySelector('[data-ini-atencao]')?.addEventListener('click', (ev) => {
+      const pilula = ev.currentTarget;
+      const aberta = pilula.getAttribute('aria-expanded') !== 'true';
+      pilula.setAttribute('aria-expanded', String(aberta));
+      const corpo = pilula.parentElement.querySelector('.ini-atencao-corpo');
+      const alturaAntes = corpo?.getBoundingClientRect().height ?? 0;
+      pilula.parentElement.classList.toggle('aberta', aberta);
+      const miolo = corpo?.firstElementChild;
+      if (miolo) miolo.inert = !aberta;
+      mo.alturaNaMola(corpo, aberta, { de: alturaAntes });
+      if (aberta) mo.umAUm(corpo?.querySelectorAll('li'), { passo: 35, atraso: 60 });
     });
     chegar(raiz, 'bento:inicio');
   },

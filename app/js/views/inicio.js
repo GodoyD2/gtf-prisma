@@ -97,7 +97,7 @@ function fraseDoDia({ carteiras, mercado, quem }) {
 
 // ------------------------------------------------------------------ atenção
 
-function blocoAtencao(pendencias) {
+export function blocoAtencao(pendencias) {
   const itens = (pendencias || []).filter((p) => !p.area || store.temAba(p.area));
   if (!itens.length) return '';
   const falhas = itens.filter((p) => p.cor === 'erro').length;
