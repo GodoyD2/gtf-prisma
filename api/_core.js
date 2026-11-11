@@ -791,16 +791,20 @@ export async function lerBase({ token = null } = {}) {
 
   if (supabaseConfigurado()) {
     const url = `${process.env.SUPABASE_URL}/rest/v1/sx_base?id=eq.default&select=payload,atualizado_em`;
-    const resposta = await fetch(url, {
-      headers: {
-        apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-      },
-    });
+    // As duas linhas (compartilhada e privada) saem juntas: em fila, uma esperava a outra.
+    const [resposta, lidaPrivada] = await Promise.all([
+      fetch(url, {
+        headers: {
+          apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+      }),
+      lerLinhaPrivada(usuario).then((v) => ({ v }), (erro) => ({ erro })),
+    ]);
     if (!resposta.ok) return { status: 502, body: { erro: `Supabase HTTP ${resposta.status}` } };
     const linhas = await resposta.json();
-    let privada = null;
-    try { privada = await lerLinhaPrivada(usuario); } catch (erro) { return { status: 502, body: { erro: erro.message } }; }
+    if (lidaPrivada.erro) return { status: 502, body: { erro: lidaPrivada.erro.message } };
+    const privada = lidaPrivada.v;
     const compartilhada = recortarPorAcesso(await comTextosDoRepo(linhas?.[0]?.payload || BASE_VAZIA), acesso);
     const corpo = { ...juntarPrivadas(compartilhada, privada?.payload || null), atualizadoEmPrivada: privada?.atualizadoEm || null };
     // Carimbo de versão: volta na gravação para detectar aba desatualizada.
