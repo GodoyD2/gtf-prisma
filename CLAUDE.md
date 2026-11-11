@@ -2056,6 +2056,34 @@ NÃO a área de ações: login que só vê uma carteira ficava sem setor nenhum 
 grafite (era a causa do "cinza" na C1 vista pelo login do cliente). Todo setor leva cor, inclusive
 "Outros" e "Caixa"; a lista ao lado é por peso, as fatias seguem agrupadas por setor. Opção herda o setor do papel de origem e ETF sem setor vira "ETFs".
 
+## Agenda (cartão da Início e #/agenda, fontes oficiais desde 11/11/2026)
+
+`scripts/agenda.mjs` monta a agenda e `scripts/agenda-fontes.mjs` tem os leitores (puros, testados
+em `tests/agenda.test.mjs` com trechos salvos em `tests/fixtures/agenda/`). Roda na tarefa noturna;
+a BUSCA nas fontes é semanal (mais de 6 dias ou segunda-feira; `--forcar` busca agora), o pacote
+`api/_agenda-dados.js` (em `GERADOS`) é refeito toda noite com 6 semanas até a corrente e 4 à
+frente. Batimento `saude:agenda`, log em `~/Library/Logs/prisma-agenda.log`.
+
+- **Fontes:** IBGE (API do calendário, horário em UTC), BCB (os `.ics` oficiais de
+  `bcb.gov.br/acessoinformacao/calendariobc_ics`: reuniões e atas do Copom, Focus, IBC-Br), Fed (HTML
+  do fomccalendars; ata sem data publicada = decisão + 21 dias, marcada `estimado`), BEA (`.ics`),
+  Jackson Hole fixo. **O bls.gov recusa robô (403)** e aqui não se finge navegador: CPI, PPI e payroll
+  vêm do calendário de divulgações do FRED, em horário CENTRAL. Investing.com não entra (403 e termos).
+- **Balanços: Calendário de Eventos Corporativos da CVM** (dataset IPE, um PDF por companhia no
+  formulário do Empresas.NET, lido pelo `agenda-pdf.swift`). O calendário do ano costuma ser entregue
+  em DEZEMBRO do ano anterior (Itaú, Ambev, B3): sem o zip do ano anterior, 60 das 186 empresas
+  ficavam de fora. O PDFKit parte palavras ("Inform ações T rim estrais"): rótulo é procurado sem
+  espaço. É a data PROGRAMADA (às vezes o prazo); o horário vem do PDF do Research. Cobertura: ações e
+  units com liquidez de R$ 1 mi/dia e os papéis das carteiras da casa. Só documento novo é baixado
+  (`dados/agenda/fontes/cvm.json`). Nome de exibição pela tabela `NOME_DE` (o pregão da B3 é
+  "BRASIL", "TELEF BRASIL").
+- **PDF do Research é complemento:** junta sem repetir (indicador pela chave e dia; balanço pela
+  empresa na SEMANA, e o do PDF vence). Fonte que falha mantém a busca anterior; sem nenhuma, Copom,
+  FOMC e Focus têm reserva (tabela 2026-2027 e a regra de segunda às 8h25).
+- **Tela `#/agenda`** (`app/js/views/agenda.js`, `app/css/agenda.css`, prefixo `ag-`, tokens do
+  bento): semana em colunas, setas entre as semanas do pacote, hoje marcado. Item "Agenda" da área
+  Hoje; mesmo acesso da Início. `/api/data?acao=agenda&semana=AAAA-MM-DD|atual`.
+
 ## Guia de Ações (#/guia, em produção desde 10/11/2026)
 
 A cobertura mensal da casa: tabela montada do universo de ações (preço, consenso, indicadores) com

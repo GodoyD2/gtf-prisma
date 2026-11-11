@@ -501,6 +501,8 @@ async function contarAcessos() {
 const BATIMENTOS = {
   cotacoes: { nome: 'Tarefa noturna (cotações e deploy)', aviso: 1, erro: 2 },
   sellside: { nome: 'Sincronização do research (7h)', aviso: 1, erro: 2 },
+  // Roda dentro da tarefa noturna, só em noite com pregão novo; a busca nas fontes é semanal.
+  agenda: { nome: 'Agenda (calendários oficiais, semanal)', aviso: 2, erro: 4 },
 };
 
 /**

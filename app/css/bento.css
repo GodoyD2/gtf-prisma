@@ -464,3 +464,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   .bn-seg > i, a.bn-c, .bn-aviso { transition: none; }
 }
+
+/* O cartão da agenda leva à semana (#/agenda). */
+.bn-ag-ver { margin-left: 10px; color: var(--bn-acento-claro); font-weight: 560; white-space: nowrap; }
+a.bn-c[data-bn="ag"]:hover .bn-ag-ver { text-decoration: underline; text-underline-offset: 2px; }

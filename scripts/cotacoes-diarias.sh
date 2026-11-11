@@ -129,11 +129,25 @@ if [ -z "$SO_DEPLOY" ]; then
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"
 fi
 
-# Agenda da semana (cartão da Início): lê o Agenda_Semanal_GTF_*.pdf mais novo de ~/Downloads e
-# refaz api/_agenda-dados.js. Fonte provisória; sem PDF, ou PDF que não leu, segue com o pacote
-# anterior e nunca derruba a publicação.
-node scripts/agenda.mjs >>"$HOME/Library/Logs/prisma-agenda.log" 2>&1 \
-  && log "agenda: pacote refeito" || log "agenda: não refeita (sem PDF novo ou leitura falhou; segue a anterior, ver prisma-agenda.log)"
+# Agenda (cartão da Início e #/agenda): calendários oficiais (IBGE, BCB, Fed, BLS pelo FRED, BEA e
+# os Calendários de Eventos da CVM para balanços), buscados UMA vez por semana (mais de 6 dias desde
+# a última busca, ou segunda-feira), mais o Agenda_Semanal_GTF_*.pdf de ~/Downloads quando houver
+# um novo. Toda noite refaz api/_agenda-dados.js (a janela anda com a data). Nunca derruba a
+# publicação: falhou, segue o pacote anterior. Batimento próprio: saude:agenda.
+INICIO_AGENDA=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+SAIDA_AGENDA=$(node scripts/agenda.mjs 2>&1)
+codigo_agenda=$?
+{ echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; echo "$SAIDA_AGENDA"; } >>"$HOME/Library/Logs/prisma-agenda.log"
+resumo_agenda=$(echo "$SAIDA_AGENDA" | grep '^resumo:' | tail -1 | sed 's/^resumo: //')
+if [ "$codigo_agenda" -eq 0 ]; then
+  log "agenda: ${resumo_agenda:-pacote refeito}"
+  node scripts/saude.mjs agenda ok "$INICIO_AGENDA" "${resumo_agenda:-pacote refeito}"
+else
+  aviso "agenda não refeita (segue a anterior, ver prisma-agenda.log)"
+  node scripts/saude.mjs agenda falha "$INICIO_AGENDA" "$(echo "$SAIDA_AGENDA" | tail -3 | tr '\n' ' ')"
+fi
+# Fonte oficial que falhou na busca semanal não derruba a agenda (fica a busca anterior), mas avisa.
+case "$resumo_agenda" in *falharam:*) aviso "agenda: ${resumo_agenda}";; esac
 
 # ---- Cópia limpa para o deploy ---------------------------------------------------------------
 # Worktree destacado no commit do main: o main pode continuar aberto na pasta de trabalho, e o
