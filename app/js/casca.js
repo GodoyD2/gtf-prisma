@@ -55,7 +55,7 @@ const svg = (d, t = 20, traco = 1.75) => `<svg class="ic" width="${t}" height="$
 
 /** Área -> itens do menu. `rota` é sempre uma rota que existe no main.js. */
 export const AREAS = [
-  { id: 'hoje', nome: 'Hoje', itens: [{ rota: 'hoje', rotulo: 'Hoje' }] },
+  { id: 'hoje', nome: 'Hoje', itens: [{ rota: 'hoje', rotulo: 'Hoje' }, { rota: 'agenda', rotulo: 'Agenda' }] },
   {
     id: 'carteiras', nome: 'Carteiras', itens: [
       { rota: 'carteiras', rotulo: 'Todas as carteiras' },
@@ -441,8 +441,10 @@ function menuDeHoje() {
   const recentes = lerLista(CHAVE_RECENTES).filter((x) => !fixados.some((f) => f.h === x.h) && atalhoVisivel(x)).slice(0, 3);
   const fixar = (x) => `<button type="button" class="cs-mini" data-cs-fixar="${esc(x.h)}" aria-label="Fixar ${esc(x.r)}" title="Fixar">${svg(IC.fixar, 14, 2)}</button>`;
   const soltar = (x) => (x.fav ? '' : `<button type="button" class="cs-mini on" data-cs-soltar="${esc(x.h)}" aria-label="Soltar ${esc(x.r)}" title="Soltar">${svg(IC.fixar, 14, 2)}</button>`);
+  const naAgenda = atual.rota === 'agenda';
   return `
-    ${mostradas.length ? `<div class="cs-secao">${admin ? 'Carteiras da casa' : 'Carteiras que acompanho'}</div>${mostradas.map((c) => linhaDaCarteira(c)).join('')}` : ''}
+    <a href="#/agenda" class="${naAgenda ? 'on' : ''}"${naAgenda ? ' aria-current="page"' : ''}>Agenda da semana</a>
+    ${mostradas.length ? `<div class="cs-secao cs-seguinte">${admin ? 'Carteiras da casa' : 'Carteiras que acompanho'}</div>${mostradas.map((c) => linhaDaCarteira(c)).join('')}` : ''}
     ${outras.length ? `<div class="cs-secao cs-seguinte">Privadas e de cliente</div>${outras.map((c) => linhaDaCarteira(c)).join('')}` : ''}
     ${fixados.length ? `<div class="cs-secao cs-seguinte">Fixados</div>${fixados.map((x) => atalho(x, soltar(x))).join('')}` : ''}
     <div class="cs-secao cs-seguinte">Abertos por último</div>
@@ -647,7 +649,7 @@ const paraOCelular = {
 
 // ------------------------------------------------------ cabeçalho da tela
 
-const TITULO_DA_ROTA = { ativo: 'Mercado', acoes: 'Encontrar ações', setores: 'Encontrar ações', comparar: 'Comparar', research: 'Research', 'bw-regras': 'Regras do motor' };
+const TITULO_DA_ROTA = { agenda: 'Agenda', ativo: 'Mercado', acoes: 'Encontrar ações', setores: 'Encontrar ações', comparar: 'Comparar', research: 'Research', 'bw-regras': 'Regras do motor' };
 
 function ultimoGiro(carteiraId) {
   let ultimo = null;
@@ -692,7 +694,7 @@ export function vestirCabecalho({ rota, carteiraId, ticker, ctx = null }) {
   const carteira = carteiraId ? store.carteira(carteiraId) : null;
   const deCarteira = ROTAS_DE_CARTEIRA.has(rota) && !!carteira;
   const cliente = papel() === 'cliente';
-  cabeca.classList.toggle('cs-oculto', ENTRADA.has(rota) || rota === 'comparar' || rota === 'bw-visao' || (rota === 'ativo' && !!ticker));
+  cabeca.classList.toggle('cs-oculto', ENTRADA.has(rota) || rota === 'agenda' || rota === 'comparar' || rota === 'bw-visao' || (rota === 'ativo' && !!ticker));
   cabeca.classList.toggle('cs-de-carteira', deCarteira);
   acoes?.querySelector('[data-cs-relatorio]')?.remove();
   enxugarPeriodos(acoes, ctx);

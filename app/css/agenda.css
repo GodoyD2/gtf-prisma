@@ -1,0 +1,50 @@
+/* ==========================================================================
+   Agenda da semana (#/agenda, views/agenda.js). Prefixo ag-. Usa os tokens do
+   bento (--bn-*, app/css/bento.css) e a mesma régua do cartão "Agenda de hoje":
+   banco central em negrito com o filete índigo, balanços agrupados. Carregada
+   pelo próprio módulo.
+   ========================================================================== */
+
+.ag { max-width: 1320px; }
+.ag-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 4px 14px; }
+.ag-nav .bn-pilula[disabled] { opacity: 0.4; cursor: default; }
+.ag-legenda { display: inline-flex; align-items: center; gap: 6px; }
+.ag-bc-amostra { width: 3px; height: 12px; border-radius: 2px; background: var(--bn-acento); }
+.ag-espera { min-height: 320px; border-radius: 22px; background: var(--bn-bandeja); }
+
+.ag-grade { display: grid; grid-template-columns: repeat(var(--ag-dias, 5), minmax(0, 1fr)); gap: 10px; align-items: start; }
+.ag-dia { min-width: 0; padding: 12px 12px 8px; border-radius: 18px; background: var(--bn-cartao); box-shadow: var(--bn-sombra); }
+:root[data-tema="escuro"] .ag-dia { background: linear-gradient(180deg, rgba(169, 168, 255, 0.05), rgba(169, 168, 255, 0) 42%), var(--bn-cartao); }
+.ag-dia.passou { opacity: 0.72; }
+.ag-dia.hoje { box-shadow: var(--bn-sombra), 0 0 0 1.5px var(--bn-acento); }
+.ag-dia-cab { display: flex; align-items: baseline; gap: 6px; padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--bn-bandeja-2); }
+.ag-dia-cab b { font-size: 13px; font-weight: 640; }
+.ag-dia-cab span { color: var(--bn-mudo); font-size: 12px; }
+.ag-dia-cab i { margin-left: auto; padding: 1px 7px; border-radius: 999px; background: var(--bn-hoje); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.ag-dia ul { margin: 0; padding: 0; list-style: none; }
+
+.ag-i { position: relative; padding: 8px 0 8px; font-size: 12px; line-height: 1.32; }
+.ag-i + .ag-i { border-top: 1px solid var(--bn-bandeja-2); }
+.ag-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.ag-meta time { font-size: 11px; font-weight: 560; color: var(--bn-mudo); white-space: nowrap; }
+.ag-txt, .ag-emp { margin: 0; overflow-wrap: anywhere; }
+.ag-txt small { color: var(--bn-mudo-2); font-size: 10.5px; font-weight: 450; }
+.ag-tag { color: var(--bn-mudo); font-size: 11px; font-weight: 560; }
+.ag-emp { color: var(--bn-tinta); }
+.ag-emp span[title] { cursor: help; }
+/* Banco central (Copom, FOMC, Jackson Hole) e o dado da semana: negrito; banco central ganha o filete. */
+.ag-i:is(.bc, .forte) .ag-txt { font-weight: 650; }
+.ag-i.bc::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--bn-acento); }
+.ag-i.bc time { color: var(--bn-acento-claro); }
+.ag-vazio { margin: 10px 0 6px; color: var(--bn-mudo); font-size: 12px; }
+.ag-fonte { margin: 16px 4px 0; max-width: 820px; line-height: 1.45; }
+
+/* Janela estreita: dois dias por linha; celular: um embaixo do outro. */
+@container bn (max-width: 959px) {
+  .ag-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container bn (max-width: 599px) {
+  .ag-grade { grid-template-columns: minmax(0, 1fr); }
+  .ag-dia.passou { opacity: 0.6; }
+  .ag-legenda { width: 100%; }
+}

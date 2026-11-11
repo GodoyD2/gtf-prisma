@@ -1,0 +1,294 @@
+{
+ "origem": "Agenda_Semanal_GTF_02-06Nov_2026.pdf|1793986037855",
+ "eventos": [
+  {
+   "data": "2026-11-02",
+   "hora": "12:00",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "ISM industrial de outubro"
+  },
+  {
+   "data": "2026-11-02",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "Finados: B3 e bancos fechados, sem indicadores"
+  },
+  {
+   "data": "2026-11-02",
+   "hora": "após o fechamento",
+   "pais": "US",
+   "tipo": "balanco",
+   "titulo": "Palantir"
+  },
+  {
+   "data": "2026-11-03",
+   "hora": "12:00",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "JOLTS de setembro"
+  },
+  {
+   "data": "2026-11-03",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "Boletim Focus",
+   "fonte": "BCB",
+   "estimado": true
+  },
+  {
+   "data": "2026-11-03",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "banco-central",
+   "titulo": "1º dia do Copom"
+  },
+  {
+   "data": "2026-11-03",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "PMI industrial de outubro",
+   "fonte": "S&P Global",
+   "estimado": true
+  },
+  {
+   "data": "2026-11-03",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "Eleições de meio de mandato",
+   "fonte": "midterms"
+  },
+  {
+   "data": "2026-11-03",
+   "hora": null,
+   "pais": "US",
+   "tipo": "balanco",
+   "titulo": "AMD",
+   "estimado": true
+  },
+  {
+   "data": "2026-11-03",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Itaú"
+  },
+  {
+   "data": "2026-11-03",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "BB Seguridade"
+  },
+  {
+   "data": "2026-11-03",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "RD Saúde"
+  },
+  {
+   "data": "2026-11-03",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "ISA Energia"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": "10:15",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "ADP de outubro"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": "12:00",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "ISM de serviços de outubro"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": "18:00",
+   "pais": "BR",
+   "tipo": "banco-central",
+   "titulo": "Decisão do Copom",
+   "fonte": "BCB"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "balança comercial de outubro",
+   "fonte": "MDIC",
+   "estimado": true
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Prio"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Vibra"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Axia"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Totvs"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Smart Fit"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Minerva"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "C&A"
+  },
+  {
+   "data": "2026-11-04",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Mercado Livre"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "09:00",
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "Produção industrial de setembro",
+   "fonte": "IBGE"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "10:30",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "Pedidos semanais de auxílio-desemprego"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "PMI de serviços de outubro",
+   "fonte": "S&P Global",
+   "estimado": true
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Suzano"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Localiza"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Sabesp"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Assaí"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Renner"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Allos"
+  },
+  {
+   "data": "2026-11-05",
+   "hora": "manhã",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Porto"
+  },
+  {
+   "data": "2026-11-06",
+   "hora": "12:00",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "Michigan",
+   "estimado": true
+  },
+  {
+   "data": "2026-11-06",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "IGP-DI de outubro",
+   "fonte": "FGV",
+   "estimado": true
+  },
+  {
+   "data": "2026-11-06",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "Payroll de outubro (10h30)",
+   "destaque": true
+  },
+  {
+   "data": "2026-11-06",
+   "hora": "após o fechamento",
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Alpargatas"
+  }
+ ]
+}

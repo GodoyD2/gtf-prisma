@@ -1,0 +1,231 @@
+{
+ "origem": "Agenda_Semanal_GTF_26-30Out_2026.pdf|1792683567901",
+ "eventos": [
+  {
+   "data": "2026-10-26",
+   "hora": "08:25",
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "Boletim Focus",
+   "fonte": "BCB"
+  },
+  {
+   "data": "2026-10-26",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "primeiro pregão após o 2º turno"
+  },
+  {
+   "data": "2026-10-26",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "Agenda leve de indicadores"
+  },
+  {
+   "data": "2026-10-26",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Gerdau (GGBR4)"
+  },
+  {
+   "data": "2026-10-26",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Metalúrgica Gerdau (GOAU4)"
+  },
+  {
+   "data": "2026-10-26",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "após o QUA 28 Microsoft"
+  },
+  {
+   "data": "2026-10-26",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Alphabet"
+  },
+  {
+   "data": "2026-10-26",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "após o fechamento fechamento QUI 29 Amazon"
+  },
+  {
+   "data": "2026-10-26",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "após o fechamento"
+  },
+  {
+   "data": "2026-10-27",
+   "hora": "09:00",
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "Índice de Preços ao Produtor (IPP) de setembro",
+   "fonte": "IBGE"
+  },
+  {
+   "data": "2026-10-27",
+   "hora": "11:00",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "Confiança do consumidor do Conference Board",
+   "estimado": true
+  },
+  {
+   "data": "2026-10-27",
+   "hora": null,
+   "pais": "US",
+   "tipo": "banco-central",
+   "titulo": "começa a reunião do Fed"
+  },
+  {
+   "data": "2026-10-28",
+   "hora": "15:30",
+   "pais": "US",
+   "tipo": "banco-central",
+   "titulo": "Decisão do Fed (15h) e coletiva de Kevin Warsh"
+  },
+  {
+   "data": "2026-10-28",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "Balanços: Santander Brasil e Klabin antes da abertura; Motiva após o fechamento"
+  },
+  {
+   "data": "2026-10-28",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "Microsoft e Alphabet"
+  },
+  {
+   "data": "2026-10-28",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Santander Brasil (SANB11)"
+  },
+  {
+   "data": "2026-10-28",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Klabin (KLBN11)"
+  },
+  {
+   "data": "2026-10-28",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "antes da abertura; SEG 2/11 Apple fecha o ciclo das big techs Motiva (MOTV3)"
+  },
+  {
+   "data": "2026-10-28",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "após o fechamento; Intelbras (INTB3) Já saiu Meta divulgou em 21/10"
+  },
+  {
+   "data": "2026-10-29",
+   "hora": "08:00",
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "IGP-M de outubro",
+   "fonte": "FGV",
+   "estimado": true
+  },
+  {
+   "data": "2026-10-29",
+   "hora": "09:30",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "PIB do 3º trimestre, 1ª estimativa, e PCE de setembro"
+  },
+  {
+   "data": "2026-10-29",
+   "hora": "09:30",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "auxílio-desemprego"
+  },
+  {
+   "data": "2026-10-29",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "balanço da Vale após o fechamento"
+  },
+  {
+   "data": "2026-10-29",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Ambev (ABEV3)"
+  },
+  {
+   "data": "2026-10-29",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "antes da abertura*; Vale (VALE3)"
+  },
+  {
+   "data": "2026-10-29",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "após o fechamento; Multiplan"
+  },
+  {
+   "data": "2026-10-30",
+   "hora": "09:30",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "Índice de custo do emprego do 3º trimestre",
+   "estimado": true
+  },
+  {
+   "data": "2026-10-30",
+   "hora": "11:00",
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "sentimento de Michigan, final",
+   "estimado": true
+  },
+  {
+   "data": "2026-10-30",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "PNAD Contínua, trimestre até setembro (IBGE, 9h) Novo Caged de setembro (MTE) e estatísticas fiscais de setembro",
+   "fonte": "Tesouro e BCB",
+   "estimado": true
+  },
+  {
+   "data": "2026-10-30",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "Irani (RANI3)"
+  },
+  {
+   "data": "2026-10-30",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "balanco",
+   "titulo": "antes da abertura; Usiminas"
+  }
+ ]
+}

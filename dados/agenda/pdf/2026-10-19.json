@@ -1,0 +1,95 @@
+{
+ "origem": "Agenda_Semanal_GTF_19-23Out_2026.pdf|1792087480864",
+ "eventos": [
+  {
+   "data": "2026-10-19",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "8h IGP-10 de outubro",
+   "fonte": "FGV"
+  },
+  {
+   "data": "2026-10-19",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "8h25-8h30 Focus (BCB) 10h15 Monitor do PIB de agosto",
+   "fonte": "FGV"
+  },
+  {
+   "data": "2026-10-19",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "15h-15h30 Balança comercial semanal",
+   "fonte": "MDIC"
+  },
+  {
+   "data": "2026-10-19",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "11h Índice de confiança das construtoras NAHB de outubro Sinal das condições de demanda e vendas no mercado de moradias."
+  },
+  {
+   "data": "2026-10-20",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "Agenda doméstica mais leve no recorte selecionado Acompanhar novas confirmações e o calendário de pesquisas presidenciais."
+  },
+  {
+   "data": "2026-10-20",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "9h30 Novas construções e alvarás de setembro (Census) 11h Emprego e desemprego estaduais de setembro",
+   "fonte": "BLS"
+  },
+  {
+   "data": "2026-10-21",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "14h30 Fluxo cambial semanal (BCB)* Acompanhar a composição dos fluxos comercial e financeiro."
+  },
+  {
+   "data": "2026-10-21",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "11h Rendimentos semanais habituais, 3º trimestre (BLS) Agenda de menor impacto; acompanhar a dinâmica de renda do trabalho."
+  },
+  {
+   "data": "2026-10-22",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "Agenda doméstica mais leve no recorte selecionado Sem decisão de política monetária prevista para esta semana."
+  },
+  {
+   "data": "2026-10-22",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "9h30 Pedidos semanais de auxílio-desemprego (DOL) 11h Índice de indicadores antecedentes de setembro",
+   "fonte": "Conference Board"
+  },
+  {
+   "data": "2026-10-23",
+   "hora": null,
+   "pais": "BR",
+   "tipo": "macro",
+   "titulo": "9h IPCA-15 de outubro (IBGE)**: principal dado doméstico da semana 8h IPC-S, 3ª quadrissemana de outubro",
+   "fonte": "FGV"
+  },
+  {
+   "data": "2026-10-23",
+   "hora": null,
+   "pais": "US",
+   "tipo": "macro",
+   "titulo": "10h45 PMIs preliminares de outubro (S&P Global) 11h Confiança do consumidor de Michigan, leitura final de outubro"
+  }
+ ]
+}

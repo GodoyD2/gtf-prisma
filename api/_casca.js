@@ -4,8 +4,8 @@
 //                        fora desta máquina a saúde vem dos batimentos `saude:<job>` do sx_base.
 //   guia*                Guia de Ações (api/_guia.js). Vale em todo lugar: o rascunho e as
 //                        edições moram no sx_base, e o universo de ações vem do pacote.
-//   agenda               eventos do dia (macro BR/EUA e balanços) da agenda semanal do Research
-//                        (api/_agenda.js). Vale em todo lugar: na Vercel lê o pacote.
+//   agenda               eventos do dia ou, com `semana`, da semana inteira (macro BR/EUA, banco
+//                        central e balanços; api/_agenda.js). Vale em todo lugar: na Vercel lê o pacote.
 //   saude                só com PRISMA_RECURSOS_LOCAIS=1 (server.js liga): lê cache/ e
 //                        ~/Library/Logs, que na Vercel não existem, e a resposta é 404.
 
@@ -24,7 +24,7 @@ export async function executarCasca({ acao, method = 'GET', query = {}, body = n
   if (acao === 'agenda') {
     if (method !== 'GET') return { status: 405, body: { erro: 'Método não permitido' } };
     const { executarAgenda } = await import('./_agenda.js');
-    return executarAgenda({ token });
+    return executarAgenda({ token, query });
   }
   if (ACAO_DO_GUIA[acao]) {
     // Import com texto fixo de propósito: é o que faz o empacotador da Vercel levar o _guia.js

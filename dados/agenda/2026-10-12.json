@@ -1,0 +1,51 @@
+[
+ {
+  "data": "2026-10-13",
+  "hora": "08:30",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Boletim Focus",
+  "fonte": "BCB"
+ },
+ {
+  "data": "2026-10-14",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Volume de serviços (PMS) de agosto",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-10-14",
+  "hora": "09:30",
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "CPI de setembro",
+  "fonte": "BLS",
+  "destaque": true
+ },
+ {
+  "data": "2026-10-15",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Vendas no varejo (PMC) de agosto",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-10-15",
+  "hora": "09:30",
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "PPI de setembro",
+  "fonte": "BLS"
+ },
+ {
+  "data": "2026-10-16",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "IBC-Br de agosto",
+  "fonte": "BCB"
+ }
+]

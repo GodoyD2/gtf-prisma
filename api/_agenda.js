@@ -1,5 +1,10 @@
-// Agenda do dia para a Início (cartão "Agenda de hoje"): eventos macro do Brasil e dos EUA e
-// balanços, lidos da agenda semanal do Research por scripts/agenda.mjs.
+// Agenda para a Início (cartão "Agenda de hoje") e a tela #/agenda: eventos macro do Brasil e dos
+// EUA, banco central e balanços, montados por scripts/agenda.mjs a partir dos calendários oficiais
+// (IBGE, BCB, Fed, BLS, BEA, CVM) com o PDF semanal do Research como complemento.
+//
+//   GET ?acao=agenda                       o dia (hoje ou o próximo com evento)
+//   GET ?acao=agenda&semana=AAAA-MM-DD     a semana daquela segunda-feira (ou de qualquer dia
+//                                          dela); `semana=atual` é a de hoje
 //
 // Local lê dados/agenda/ (o que o script acabou de gravar); na Vercel, onde dados/ não sobe, lê o
 // pacote api/_agenda-dados.js, gerado pelo mesmo script. Dia sem evento (fim de semana, feriado,
@@ -42,14 +47,36 @@ export function agendaDoDia(porSemana, hoje) {
   return { dia, hoje: dia === hoje, itens };
 }
 
-export async function executarAgenda({ token = null, agora = new Date() } = {}) {
+/** Segunda-feira da semana de uma data ISO. */
+export function segundaDe(dataIso) {
+  const d = new Date(`${dataIso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/** Uma semana inteira, em ordem de dia e hora, com as vizinhas que existem. */
+export function agendaDaSemana(porSemana, pedida, hoje) {
+  const segundas = Object.keys(porSemana || {}).sort();
+  const semana = segundaDe(pedida && /^\d{4}-\d{2}-\d{2}$/.test(pedida) ? pedida : hoje);
+  const hora = (e) => (/^\d/.test(e.hora || '') ? e.hora : '99');
+  const eventos = [...(porSemana?.[semana] || [])]
+    .sort((a, b) => a.data.localeCompare(b.data) || (ORDEM_TIPO[a.tipo] ?? 9) - (ORDEM_TIPO[b.tipo] ?? 9) || hora(a).localeCompare(hora(b)) || String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'));
+  const i = segundas.indexOf(semana);
+  const antes = segundas.filter((s) => s < semana).at(-1) || null;
+  const depois = segundas.find((s) => s > semana) || null;
+  return { semana, hoje, eventos, anterior: antes, proxima: depois, existe: i >= 0, semanas: segundas };
+}
+
+export async function executarAgenda({ token = null, agora = new Date(), query = {} } = {}) {
   if (autenticacaoConfigurada()) {
     let usuario;
     try { usuario = await usuarioDoToken(token); } catch (e) { return { status: 502, body: { erro: e.message } }; }
     if (!usuario) return { status: 401, body: { erro: 'Faça login.', precisaLogin: true } };
   }
   const porSemana = semanas();
-  const corpo = agendaDoDia(porSemana, hojeEmBrasilia(agora));
+  const hoje = hojeEmBrasilia(agora);
+  if (query.semana) return { status: 200, body: agendaDaSemana(porSemana, query.semana === 'atual' ? hoje : String(query.semana), hoje) };
+  const corpo = agendaDoDia(porSemana, hoje);
   corpo.semanas = Object.keys(porSemana).sort();
   return { status: 200, body: corpo };
 }

@@ -1,0 +1,78 @@
+[
+ {
+  "data": "2026-12-07",
+  "hora": "08:30",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Boletim Focus",
+  "fonte": "BCB"
+ },
+ {
+  "data": "2026-12-08",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Vendas no varejo (PMC) de outubro",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-12-09",
+  "hora": "16:00",
+  "pais": "US",
+  "tipo": "banco-central",
+  "titulo": "Decisão do FOMC",
+  "fonte": "Fed",
+  "destaque": true
+ },
+ {
+  "data": "2026-12-09",
+  "hora": "18:30",
+  "pais": "BR",
+  "tipo": "banco-central",
+  "titulo": "Decisão do Copom",
+  "fonte": "BCB",
+  "destaque": true
+ },
+ {
+  "data": "2026-12-10",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Volume de serviços (PMS) de outubro",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-12-10",
+  "hora": "10:30",
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "CPI de novembro",
+  "fonte": "BLS",
+  "destaque": true
+ },
+ {
+  "data": "2026-12-11",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "IBC-Br de outubro",
+  "fonte": "BCB"
+ },
+ {
+  "data": "2026-12-11",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "INPC de novembro",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-12-11",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "IPCA de novembro",
+  "fonte": "IBGE",
+  "destaque": true
+ }
+]

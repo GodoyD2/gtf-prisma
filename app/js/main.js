@@ -105,11 +105,12 @@ let casca = null;
 let telasDoCliente = {};
 
 async function ligarCasca() {
-  const [modulo, cliente, hoje, bento, saude, guia, bwVisao, resumo, ativo, acoes, setores, comparar, acessos] = await Promise.all([
+  const [modulo, cliente, hoje, bento, saude, guia, bwVisao, resumo, ativo, acoes, setores, comparar, acessos, agenda] = await Promise.all([
     import('./casca.js'), import('./views/cliente.js'), import('./views/hoje.js'), import('./views/bento.js'),
     import('./views/saude.js'), import('./views/guia.js'), import('./views/bw-visao.js'),
     import('./views/resumo-v5.js'), import('./views/ativo-v5.js'), import('./views/acoes-v5.js'),
     import('./views/setores-v5.js'), import('./views/comparar-v5.js'), import('./views/acessos-v5.js'),
+    import('./views/agenda.js'),
   ]);
   casca = modulo;
   telasDoCliente = cliente.TELAS_DO_CLIENTE;
@@ -118,7 +119,9 @@ async function ligarCasca() {
     resumo: resumo.default, ativo: ativo.default, acoes: acoes.default, setores: setores.default,
     comparar: comparar.default, acessos: acessos.default,
   });
-  for (const r of ['hoje', 'inicio', 'bw-visao']) ROTAS_SEM_CARTEIRA.add(r);
+  // A semana da agenda (#/agenda), aberta pelo cartão da Início: mesmo acesso da Início.
+  Object.assign(TELAS, { agenda: agenda.default });
+  for (const r of ['hoje', 'inicio', 'bw-visao', 'agenda']) ROTAS_SEM_CARTEIRA.add(r);
   Object.assign(ABA_DA_ROTA, { 'bw-visao': 'bw' });
   ITEM_DO_MENU.inicio = 'hoje';
   // A Início é a grade em cartões (views/bento.js); a Início antiga (views/inicio.js) não tem mais rota.

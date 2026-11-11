@@ -1,7 +1,7 @@
 [
  {
   "data": "2026-11-09",
-  "hora": "08:25",
+  "hora": "08:30",
   "pais": "BR",
   "tipo": "macro",
   "titulo": "Boletim Focus",
@@ -16,31 +16,159 @@
  },
  {
   "data": "2026-11-09",
-  "hora": "após o fechamento",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Itaúsa"
+  "titulo": "Brava",
+  "ticker": "BRAV3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Caixa Seguridade",
+  "ticker": "CXSE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Copasa",
+  "ticker": "CSMG3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-09",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Magazine Luiza"
+  "titulo": "Direcional",
+  "ticker": "DIRR3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Ecorodovias",
+  "ticker": "ECOR3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Ferbasa",
+  "ticker": "FESA4",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Grupo SBF",
+  "ticker": "SBFG3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Hidrovias do Brasil",
+  "ticker": "HBSA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-09",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "TIM"
+  "titulo": "Itaúsa",
+  "ticker": "ITSA4",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "LOG Commercial Properties",
+  "ticker": "LOGG3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-09",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Direcional"
+  "titulo": "Magazine Luiza",
+  "ticker": "MGLU3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Mater Dei",
+  "ticker": "MATD3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "OceanPact",
+  "ticker": "OPCT3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Riachuelo",
+  "ticker": "RIAA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "São Martinho",
+  "ticker": "SMTO3",
+  "periodo": "2T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "TIM",
+  "ticker": "TIMS3",
+  "periodo": "3T26"
  },
  {
   "data": "2026-11-10",
@@ -61,45 +189,51 @@
  },
  {
   "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Armac",
+  "ticker": "ARML3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Auren",
+  "ticker": "AURE3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Blau",
+  "ticker": "BLAU3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Brisanet",
+  "ticker": "BRST3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
   "hora": "antes da abertura",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "BTG Pactual"
- },
- {
-  "data": "2026-11-10",
-  "hora": "após o fechamento",
-  "pais": "BR",
-  "tipo": "balanco",
-  "titulo": "Petrobras"
- },
- {
-  "data": "2026-11-10",
-  "hora": "após o fechamento",
-  "pais": "BR",
-  "tipo": "balanco",
-  "titulo": "Engie"
- },
- {
-  "data": "2026-11-10",
-  "hora": "após o fechamento",
-  "pais": "BR",
-  "tipo": "balanco",
-  "titulo": "Energisa"
- },
- {
-  "data": "2026-11-10",
-  "hora": "após o fechamento",
-  "pais": "BR",
-  "tipo": "balanco",
-  "titulo": "Auren"
- },
- {
-  "data": "2026-11-10",
-  "hora": "horário a confirmar",
-  "pais": "BR",
-  "tipo": "balanco",
-  "titulo": "Embraer"
+  "titulo": "BTG Pactual",
+  "ticker": "BPAC11",
+  "periodo": "3T26"
  },
  {
   "data": "2026-11-10",
@@ -109,12 +243,110 @@
   "titulo": "CoreWeave"
  },
  {
-  "data": "2026-11-11",
-  "hora": "09:00",
+  "data": "2026-11-10",
+  "hora": null,
   "pais": "BR",
-  "tipo": "macro",
-  "titulo": "Volume de serviços (PMS) de setembro",
-  "fonte": "IBGE"
+  "tipo": "balanco",
+  "titulo": "Cruzeiro Edu",
+  "ticker": "CSED3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Cury",
+  "ticker": "CURY3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "horário a confirmar",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Embraer",
+  "ticker": "EMBJ3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Energisa",
+  "ticker": "ENGI11",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Engie",
+  "ticker": "EGIE3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Iguatemi",
+  "ticker": "IGTI11",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Petrobras",
+  "ticker": "PETR4",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Taurus",
+  "ticker": "TASA4",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Viveo",
+  "ticker": "VVEO3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Vivo",
+  "ticker": "VIVT3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Vulcabras",
+  "ticker": "VULC3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-11",
@@ -126,6 +358,151 @@
  },
  {
   "data": "2026-11-11",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Volume de serviços (PMS) de setembro",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Americanas",
+  "ticker": "AMER3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Azzas 2154",
+  "ticker": "AZZA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Banco do Brasil",
+  "ticker": "BBAS3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Banco Pine",
+  "ticker": "PINE4",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Boa Safra",
+  "ticker": "SOJA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Casas Bahia",
+  "ticker": "BHIA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Cogna",
+  "ticker": "COGN3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "CSU Digital",
+  "ticker": "CSUD3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "CVC",
+  "ticker": "CVCB3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Desktop",
+  "ticker": "DESK3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Eneva",
+  "ticker": "ENEV3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Equatorial",
+  "ticker": "EQTL3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Espaçolaser",
+  "ticker": "ESPA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Eucatex",
+  "ticker": "EUCA4",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
   "hora": null,
   "pais": "US",
   "tipo": "macro",
@@ -134,52 +511,247 @@
  },
  {
   "data": "2026-11-11",
-  "hora": "após o fechamento",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Banco do Brasil"
+  "titulo": "Fras-le",
+  "ticker": "FRAS3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-11",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Rede D'Or"
+  "titulo": "Hapvida",
+  "ticker": "HAPV3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Helbor",
+  "ticker": "HBOR3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Kepler Weber",
+  "ticker": "KEPL3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Melnick",
+  "ticker": "MELK3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Metal Leve",
+  "ticker": "LEVE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Minerva",
+  "ticker": "BEEF3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "MRV",
+  "ticker": "MRVE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Multilaser",
+  "ticker": "MLAS3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Planoeplano",
+  "ticker": "PLPL3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Portobello",
+  "ticker": "PTBL3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Positivo",
+  "ticker": "POSI3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Qualicorp",
+  "ticker": "QUAL3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Raízen",
+  "ticker": "RAIZ4",
+  "periodo": "2T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-11",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Equatorial"
+  "titulo": "Rede D'Or",
+  "ticker": "RDOR3",
+  "periodo": "3T26"
  },
  {
   "data": "2026-11-11",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Eneva"
+  "titulo": "Rumo",
+  "ticker": "RAIL3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Ser Educa",
+  "ticker": "SEER3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "SLC Agrícola",
+  "ticker": "SLCE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Taesa",
+  "ticker": "TAEE11",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-11",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Hapvida"
+  "titulo": "Ultrapar",
+  "ticker": "UGPA3",
+  "periodo": "3T26"
  },
  {
   "data": "2026-11-11",
-  "hora": "após o fechamento",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Rumo"
+  "titulo": "Unifique",
+  "ticker": "FIQE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-11",
-  "hora": "após o fechamento",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Ultrapar"
+  "titulo": "Valid",
+  "ticker": "VLID3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Vitru",
+  "ticker": "VTRU3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Vittia",
+  "ticker": "VITT3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "INPC de outubro",
+  "fonte": "IBGE"
  },
  {
   "data": "2026-11-12",
@@ -206,45 +778,89 @@
  },
  {
   "data": "2026-11-12",
-  "hora": "antes da abertura",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Nubank"
+  "titulo": "3tentos",
+  "ticker": "TTEN3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Allied",
+  "ticker": "ALLD3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "US",
+  "tipo": "balanco",
+  "titulo": "Applied Materials"
  },
  {
   "data": "2026-11-12",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "B3"
+  "titulo": "B3",
+  "ticker": "B3SA3",
+  "periodo": "3T26"
  },
  {
   "data": "2026-11-12",
-  "hora": "após o fechamento",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Natura"
+  "titulo": "Banrisul",
+  "ticker": "BRSR6",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-12",
-  "hora": "após o fechamento",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Copel"
+  "titulo": "Bemobi",
+  "ticker": "BMOB3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-12",
-  "hora": "após o fechamento",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Cyrela"
+  "titulo": "Bradespar",
+  "ticker": "BRAP4",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-12",
-  "hora": "após o fechamento",
+  "hora": null,
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "MBRF"
+  "titulo": "Braskem",
+  "ticker": "BRKM5",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Cemig",
+  "ticker": "CMIG4",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-12",
@@ -256,9 +872,285 @@
  {
   "data": "2026-11-12",
   "hora": "após o fechamento",
-  "pais": "US",
+  "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Applied Materials"
+  "titulo": "Copel",
+  "ticker": "CPLE3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "CPFL",
+  "ticker": "CPFE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "CSN",
+  "ticker": "CSNA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "CSN Mineração",
+  "ticker": "CMIN3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Cyrela",
+  "ticker": "CYRE3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Even",
+  "ticker": "EVEN3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Gps",
+  "ticker": "GGPS3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Grupo Mateus",
+  "ticker": "GMAT3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "IRB(Re)",
+  "ticker": "IRBR3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Jalles Machado",
+  "ticker": "JALL3",
+  "periodo": "2T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "JHSF",
+  "ticker": "JHSF3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Light",
+  "ticker": "LIGT3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Locaweb",
+  "ticker": "LWSA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "M. Dias Branco",
+  "ticker": "MDIA3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "MBRF",
+  "ticker": "MBRF3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Natura",
+  "ticker": "NATU3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "antes da abertura",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Nubank"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Orizon",
+  "ticker": "ORVR3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Petz Cobasi",
+  "ticker": "AUAU3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Priner",
+  "ticker": "PRNR3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Profarma",
+  "ticker": "PFRM3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Randon Part",
+  "ticker": "RAPT4",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Sanepar",
+  "ticker": "SAPR11",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Schulz",
+  "ticker": "SHUL4",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Syn Prop Tec",
+  "ticker": "SYNE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Track & Field",
+  "ticker": "TFCO4",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Trisul",
+  "ticker": "TRIS3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Unipar",
+  "ticker": "UNIP6",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Yduqs",
+  "ticker": "YDUQ3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-13",
@@ -273,14 +1165,56 @@
   "hora": "10:30",
   "pais": "US",
   "tipo": "macro",
-  "titulo": "Inflação ao produtor (PPI) de outubro",
+  "titulo": "PPI de outubro",
   "fonte": "BLS"
+ },
+ {
+  "data": "2026-11-13",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Azt Energia",
+  "ticker": "AZTE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-13",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Celesc",
+  "ticker": "CLSC4",
+  "periodo": "3T26",
+  "fonte": "CVM"
  },
  {
   "data": "2026-11-13",
   "hora": "após o fechamento",
   "pais": "BR",
   "tipo": "balanco",
-  "titulo": "Cosan"
+  "titulo": "Cosan",
+  "ticker": "CSAN3",
+  "periodo": "3T26"
+ },
+ {
+  "data": "2026-11-13",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "OranjeBTC",
+  "ticker": "OBTC3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-13",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Paranapanema",
+  "ticker": "PMAM3",
+  "periodo": "3T26",
+  "fonte": "CVM"
  }
 ]

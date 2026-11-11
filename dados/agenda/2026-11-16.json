@@ -1,0 +1,57 @@
+[
+ {
+  "data": "2026-11-16",
+  "hora": "08:30",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Boletim Focus",
+  "fonte": "BCB"
+ },
+ {
+  "data": "2026-11-16",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "IBC-Br de setembro",
+  "fonte": "BCB"
+ },
+ {
+  "data": "2026-11-16",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Azevedo",
+  "ticker": "AZEV3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-16",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Mitre Realty",
+  "ticker": "MTRE3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-16",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Oncoclinicas",
+  "ticker": "ONCO3",
+  "periodo": "3T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-11-18",
+  "hora": "16:00",
+  "pais": "US",
+  "tipo": "banco-central",
+  "titulo": "Ata do FOMC",
+  "fonte": "Fed",
+  "estimado": true
+ }
+]

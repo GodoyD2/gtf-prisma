@@ -7,7 +7,8 @@
 // janelas da Rentabilidade (`retornosPorCalendario`/`retornosPorRebalanceamento` +
 // `retornosDaSeriePorJanela`), cada carteira contra o SEU benchmark principal. Destaques do dia
 // saem da cotação das posições (ao vivo ou o último pregão, dito na tela) e a agenda, de
-// /api/data?acao=agenda (agenda semanal do Research, scripts/agenda.mjs). Cartão sem dado some.
+// /api/data?acao=agenda (calendários oficiais e o PDF do Research, scripts/agenda.mjs); o cartão
+// leva à semana inteira (#/agenda). Cartão sem dado some.
 //
 // Cor: cada carteira usa a SUA cor do Prisma (`corDaCarteira`) em ponto, curva, selo e pontos
 // da sequência; o resto usa o índigo do Prisma. O azul da The Link fica para os documentos.
@@ -45,9 +46,10 @@ if (typeof document !== 'undefined' && !document.querySelector('link[data-bento-
  */
 const CHAVE_TEMA = 'prisma.bento.tema';
 let temaDeFora = null;
-const ehBento = () => /^#\/inicio(?:[/?]|$)/.test(location.hash);
+// A semana da agenda (#/agenda, views/agenda.js) usa o mesmo tema: sair da Início para ela não troca a cor.
+const ehBento = () => /^#\/(?:inicio|agenda)(?:[/?]|$)/.test(location.hash);
 const temaBento = () => { try { return localStorage.getItem(CHAVE_TEMA) === 'claro' ? 'claro' : 'escuro'; } catch { return 'escuro'; } };
-function vestirTema() {
+export function vestirTema() {
   const raiz = document.documentElement;
   if (temaDeFora === null) temaDeFora = raiz.dataset.tema || 'escuro';
   raiz.dataset.tema = temaBento();
@@ -252,7 +254,7 @@ function cartaoContador(ctxs) {
 
 // -------------------------------------------------------------------- telas
 
-function cabecalhoDaTela({ sobre, titulo }) {
+export function cabecalhoDaTela({ sobre, titulo }) {
   const escuro = document.documentElement.dataset.tema === 'escuro';
   return `<header class="bn-topo">
     <div><span class="bn-rot">${esc(sobre)}</span>${titulo ? `<h1>${esc(titulo)}</h1>` : ''}</div>
@@ -260,7 +262,7 @@ function cabecalhoDaTela({ sobre, titulo }) {
     <button type="button" class="bn-pilula bn-so-icone" data-bn-tema aria-label="Alternar tema claro e escuro" title="Alternar tema">${ic(escuro ? IC.sol : IC.lua, 16)}</button>
   </header>`;
 }
-function ligarTema(raiz) {
+export function ligarTema(raiz) {
   raiz.querySelector('[data-bn-tema]')?.addEventListener('click', (ev) => {
     const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
     try { localStorage.setItem(CHAVE_TEMA, novo); } catch { /* sem armazenamento, vale só nesta visita */ }
@@ -466,7 +468,8 @@ function cartaoAgenda(agenda) {
   const dica = (e) => (e.tipo === 'balanco' ? e.empresas.join(', ') : `${e.titulo}${e.fonte ? ` (${e.fonte})` : ''}`);
   const quando = `${NOME_DO_DIA(agenda.dia)}, ${diaMes(agenda.dia)}`;
   const resto = linhas.length - visiveis.length;
-  return `${cabeca(agenda.hoje ? 'Agenda de hoje' : 'Próxima agenda', esc(agenda.hoje ? quando : maiuscula(quando)))}
+  const nota = `${esc(agenda.hoje ? quando : maiuscula(quando))}<span class="bn-ag-ver">ver semana →</span>`;
+  return `${cabeca(agenda.hoje ? 'Agenda de hoje' : 'Próxima agenda', nota)}
     <ul class="bn-ag">${visiveis.map((e) => `<li class="bn-ag-i${e.tipo === 'banco-central' ? ' bc' : ''}${e.destaque ? ' forte' : ''}" title="${esc(dica(e))}">
       <time>${esc(hora(e))}</time><span class="bn-pais" data-pais="${esc(e.pais)}">${e.pais === 'US' ? 'EUA' : 'BR'}</span><span class="bn-ag-txt">${texto(e)}</span></li>`).join('')}</ul>
     ${resto > 0 ? `<footer class="bn-rot bn-ag-pe">e mais ${resto} ${resto === 1 ? 'evento' : 'eventos'}</footer>` : ''}`;
@@ -524,7 +527,7 @@ export const inicioBento = {
     const pecas = [
       prontas.length ? `<div class="bn-sub bn-carts" data-bn="carts" data-n="${prontas.length}">${prontas.map(cartaoCarteira).join('')}</div>` : '',
       cartao('merc', cartaoMercado(hoje?.mercado), { tipo: 'branco' }),
-      cartao('ag', cartaoAgenda(agenda), { tipo: 'branco' }),
+      cartao('ag', cartaoAgenda(agenda), { tipo: 'branco', href: '#/agenda', rotulo: 'Agenda da semana' }),
       cartao('res', cartaoResearch(research)),
       cartao('ret', cartaoRetornos(prontas), { tipo: 'branco' }),
       cartao('dest', cartaoDestaques(prontas), { tipo: 'branco' }),

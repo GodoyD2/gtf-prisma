@@ -1,0 +1,45 @@
+[
+ {
+  "data": "2026-10-05",
+  "hora": "08:30",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Boletim Focus",
+  "fonte": "BCB"
+ },
+ {
+  "data": "2026-10-07",
+  "hora": "15:00",
+  "pais": "US",
+  "tipo": "banco-central",
+  "titulo": "Ata do FOMC",
+  "fonte": "Fed"
+ },
+ {
+  "data": "2026-10-08",
+  "hora": null,
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Camil",
+  "ticker": "CAML3",
+  "periodo": "2T26",
+  "fonte": "CVM"
+ },
+ {
+  "data": "2026-10-09",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "INPC de setembro",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-10-09",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "IPCA de setembro",
+  "fonte": "IBGE",
+  "destaque": true
+ }
+]
