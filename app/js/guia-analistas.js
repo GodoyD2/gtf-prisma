@@ -1,4 +1,5 @@
-// Guia de Ações: qual analista cuida de cada setor (tabela da equipe, 11/11/2026).
+// Guia de Ações: qual analista cuida de cada setor (tabela da equipe, com a troca entre Arthur e Pedro
+// do texto de 10/11/2026).
 //
 // Vale pela faixa da linha, então serve também para as edições já publicadas.
 // Exceções por papel ficam em POR_PAPEL (açúcar e álcool está dentro de Agronegócio).
@@ -16,25 +17,25 @@ const POR_FAIXA = {
   'Agronegócio': 'Sandra',
   'Saúde': 'Sandra',
   'Educação': 'Sandra',
-  // Arthur: utilities, concessões, logística, aluguel de veículos e autopeças
+  // Arthur (texto de 10/11/2026, trocado com o Pedro em relação à tabela): utilities e construção
   'Saneamento': 'Arthur',
   'Telecomunicações': 'Arthur',
   'Energia elétrica': 'Arthur',
-  'Concessões': 'Arthur',
-  'Logística e transportes': 'Arthur',
-  'Aluguel de veículos': 'Arthur',
-  'Autopeças': 'Arthur',
+  'Construção civil': 'Arthur',
+  'Material de construção': 'Arthur',
   // Augusto: açúcar e álcool, mineração, siderurgia, petroquímico, óleo e gás, papel e celulose, petróleo
   'Mineração e siderurgia': 'Augusto',
   'Química': 'Augusto',
   'Petróleo, gás e combustíveis': 'Augusto',
   'Papel, celulose e madeira': 'Augusto',
-  // Pedro: bancos, seguradoras, serviços financeiros, material de construção e construção civil
+  // Pedro: financeiro, concessões, logística, aluguel de veículos e autopeças
   'Bancos': 'Pedro',
   'Seguradoras': 'Pedro',
   'Serviços financeiros': 'Pedro',
-  'Material de construção': 'Pedro',
-  'Construção civil': 'Pedro',
+  'Concessões': 'Pedro',
+  'Logística e transportes': 'Pedro',
+  'Aluguel de veículos': 'Pedro',
+  'Autopeças': 'Pedro',
 };
 
 /** Açúcar e álcool é do Augusto, mesmo dentro de Agronegócio. */
