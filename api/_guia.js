@@ -153,6 +153,8 @@ const SEGMENTOS_SUBSTITUIDOS = new Set(['Material Rodoviário', 'Automóveis e M
 const VALOR_MINIMO = 1e9;
 /** Abaixo do corte, mas mantidas pela equipe (10/11/2026). */
 const MANTIDAS_ABAIXO_DO_CORTE = new Set(['QUAL3', 'CASH3', 'CVCB3', 'JALL3', 'BHIA3', 'SOJA3', 'ANIM3']);
+/** Cobertura pedida pela equipe (11/11/2026): entram mesmo sem 2 casas com alvo em reais ou sem a liquidez mínima. */
+const INCLUIR_SEMPRE = new Set(['VALE3', 'BRAP4', 'RAIZ4', 'AURA33', 'KLBN11']);
 
 // ---------------------------------------------------------------- universo
 
@@ -198,8 +200,9 @@ function linhasDoUniverso(universo, config) {
   for (const e of empresas) {
     const research = e.research || {};
     if (FAIXA_FIXA[e.ticker] || (e.tickers || []).some((t) => FAIXA_FIXA[t])) continue;
-    if (e.tipo !== 'acao' || !(e.liquidez >= config.liquidezMinima) || !((research.comPrecoAlvo || 0) >= config.casasComAlvo)) continue;
-    if (!(e.valorDeMercado >= VALOR_MINIMO) && !MANTIDAS_ABAIXO_DO_CORTE.has(e.ticker)) continue;
+    const forcada = INCLUIR_SEMPRE.has(e.ticker) || (e.tickers || []).some((t) => INCLUIR_SEMPRE.has(t));
+    if (!forcada && (!['acao', 'unit'].includes(e.tipo) || !(e.liquidez >= config.liquidezMinima) || !((research.comPrecoAlvo || 0) >= config.casasComAlvo))) continue;
+    if (!forcada && !(e.valorDeMercado >= VALOR_MINIMO) && !MANTIDAS_ABAIXO_DO_CORTE.has(e.ticker)) continue;
     const faixa = faixaDe(e.ticker, e.segmento);
     if (FAIXAS_SUBSTITUIDAS.has(faixa) || SEGMENTOS_SUBSTITUIDOS.has(e.segmento)) continue;
     escolhidas.push({ e, faixa });
