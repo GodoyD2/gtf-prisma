@@ -38,7 +38,8 @@ cd "$RAIZ" || exit 1
 # (research de terceiros, PDFs dos relatórios) e só existem nesta pasta. Pacote novo gerado por
 # script entra AQUI, senão produção fica com a versão do último commit, ou sem ele.
 GERADOS="api/_dados-carteira.cjs api/_dados-simulador.cjs api/_ativo-dados.js api/_ativo-precos.js
-api/_ativo-fundamentos.js api/_ativo-universo.js api/_ativo-fichas.js api/_research-dados.js"
+api/_ativo-fundamentos.js api/_ativo-universo.js api/_ativo-fichas.js api/_research-dados.js
+api/_agenda-dados.js"
 GERADOS_PASTAS="api/_relatorios"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
@@ -127,6 +128,12 @@ if [ -z "$SO_DEPLOY" ]; then
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"
 fi
+
+# Agenda da semana (cartão da Início): lê o Agenda_Semanal_GTF_*.pdf mais novo de ~/Downloads e
+# refaz api/_agenda-dados.js. Fonte provisória; sem PDF, ou PDF que não leu, segue com o pacote
+# anterior e nunca derruba a publicação.
+node scripts/agenda.mjs >>"$HOME/Library/Logs/prisma-agenda.log" 2>&1 \
+  && log "agenda: pacote refeito" || log "agenda: não refeita (sem PDF novo ou leitura falhou; segue a anterior, ver prisma-agenda.log)"
 
 # ---- Cópia limpa para o deploy ---------------------------------------------------------------
 # Worktree destacado no commit do main: o main pode continuar aberto na pasta de trabalho, e o

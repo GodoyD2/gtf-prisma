@@ -18,6 +18,7 @@ import {
   campoDeBusca, nomeBonito,
 } from './comum.js';
 import { indicador } from './catalogo.js';
+import { trocaSuave } from '../motion.js';
 
 const fin = Number.isFinite;
 
@@ -638,6 +639,8 @@ async function montarUmaVez(raiz, estado, { forcar = false, tentarDeNovo }) {
       if (parteAlvo) rolarAte(parteNoPainel(parteAlvo));
       return;
     }
+    // Troca de aba esmaece o conteúdo novo; a primeira aba da página entra com a tela.
+    const trocaDeAba = abaAtual !== null;
     desmontarAba();
     abaAtual = aba.id;
     limpezasDaAba = [];
@@ -681,6 +684,7 @@ async function montarUmaVez(raiz, estado, { forcar = false, tentarDeNovo }) {
     });
     // No documento antes de montar: os gráficos medem a largura do próprio elemento.
     painel.replaceChildren(caixa);
+    if (trocaDeAba) trocaSuave(caixa);
     aba.partes.forEach((parte, i) => montarParte(parte, corpos[i], minha));
 
     /*

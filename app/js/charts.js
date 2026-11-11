@@ -5,6 +5,7 @@
 
 import { esc } from './ui.js';
 import { moeda, moedaCurta, numero, pct, data as fmtData, mesAno } from './fmt.js';
+import { seguidor, rolarPara } from './motion.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 let contadorId = 0;
@@ -276,6 +277,39 @@ export function graficoTempo(elemento, config) {
     captura.setAttribute('fill', 'transparent');
     svg.appendChild(captura);
 
+    /*
+     * A mira desliza (motion.seguidor): anda por índice fracionário, então a linha vertical,
+     * as bolinhas (interpoladas entre os dois pontos vizinhos) e a dica vão juntas, suaves.
+     * Os valores da dica rolam como odômetro curto. Com movimento reduzido, salta.
+     */
+    const noIndice = (s, fi) => {
+      const a = Math.floor(fi);
+      const b = Math.min(datas.length - 1, a + 1);
+      const va = s.valores[a];
+      const vb = s.valores[b];
+      if (!Number.isFinite(va)) return Number.isFinite(vb) && fi - a > 0.5 ? vb : NaN;
+      if (!Number.isFinite(vb)) return va;
+      return va + (vb - va) * (fi - a);
+    };
+    const pintarMira = (fi) => {
+      const x = px(fi);
+      vertical.setAttribute('x1', x);
+      vertical.setAttribute('x2', x);
+      visiveis.forEach((s, indice) => {
+        const v = noIndice(s, fi);
+        const bolinha = bolinhas[indice];
+        if (!Number.isFinite(v)) { bolinha.setAttribute('opacity', '0'); return; }
+        bolinha.setAttribute('opacity', '1');
+        bolinha.setAttribute('cx', x);
+        bolinha.setAttribute('cy', py(v));
+      });
+      const caixa = svg.getBoundingClientRect();
+      if (!caixa.width) return;
+      const larguraDica = dica.offsetWidth || 180;
+      dica.style.left = `${Math.max(4, Math.min(caixa.width - larguraDica - 4, x / (largura / caixa.width) + 14))}px`;
+    };
+    const mira = seguidor(pintarMira, { tau: 55 });
+
     const mover = (ev) => {
       const caixa = svg.getBoundingClientRect();
       const escala = largura / caixa.width;
@@ -283,30 +317,28 @@ export function graficoTempo(elemento, config) {
       const razao = (x - margem.esquerda) / larguraArea;
       const i = Math.max(0, Math.min(datas.length - 1, Math.round(razao * (datas.length - 1))));
 
+      const aparecendo = cursor.getAttribute('opacity') !== '1';
       cursor.setAttribute('opacity', '1');
-      vertical.setAttribute('x1', px(i));
-      vertical.setAttribute('x2', px(i));
 
-      let linhas = '';
+      // A dica nasce uma vez por série visível; depois só o texto de cada linha muda (e rola).
+      if (Number(dica.dataset.n) !== visiveis.length || !dica.querySelector('.dica-data')) {
+        dica.dataset.n = String(visiveis.length);
+        dica.innerHTML = `<div class="dica-data"></div>${visiveis.map((s) => `<div class="dica-linha">
+            <span class="dica-chave"><span class="dica-cor" style="background:${s.cor}"></span>${esc(s.nome)}</span>
+            <b></b>
+          </div>`).join('')}`;
+      }
+      dica.querySelector('.dica-data').textContent = fmtData(datas[i]);
+      const linhas = dica.querySelectorAll('.dica-linha');
       visiveis.forEach((s, indice) => {
         const v = s.valores[i];
-        const bolinha = bolinhas[indice];
-        if (!Number.isFinite(v)) { bolinha.setAttribute('opacity', '0'); return; }
-        bolinha.setAttribute('opacity', '1');
-        bolinha.setAttribute('cx', px(i));
-        bolinha.setAttribute('cy', py(v));
-        linhas += `<div class="dica-linha">
-            <span class="dica-chave"><span class="dica-cor" style="background:${s.cor}"></span>${esc(s.nome)}</span>
-            <b>${(s.formatar || formatar)(v)}</b>
-          </div>`;
+        const linha = linhas[indice];
+        linha.hidden = !Number.isFinite(v);
+        if (Number.isFinite(v)) rolarPara(linha.querySelector('b'), (s.formatar || formatar)(v));
       });
-
-      dica.innerHTML = `<div class="dica-data">${fmtData(datas[i])}</div>${linhas}`;
       dica.style.opacity = '1';
-      const larguraDica = dica.offsetWidth || 180;
-      const xTela = (px(i) / escala);
-      dica.style.left = `${Math.max(4, Math.min(caixa.width - larguraDica - 4, xTela + 14))}px`;
       dica.style.top = `${Math.max(4, (ev.clientY - caixa.top) - 20)}px`;
+      mira.ir(i, { pular: aparecendo });
       aoPassar?.(i, datas[i]);
     };
 
@@ -315,7 +347,7 @@ export function graficoTempo(elemento, config) {
     captura.style.touchAction = 'pan-y';
     captura.addEventListener('pointermove', mover);
     captura.addEventListener('pointerdown', mover);
-    captura.addEventListener('mouseleave', () => { cursor.setAttribute('opacity', '0'); dica.style.opacity = '0'; aoPassar?.(null); });
+    captura.addEventListener('mouseleave', () => { cursor.setAttribute('opacity', '0'); dica.style.opacity = '0'; mira.soltar(); aoPassar?.(null); });
     if (novo) {
       // Toque: o cursor aparece já no pointerdown (acima) e some quando o dedo sai.
       const soltar = (ev) => {

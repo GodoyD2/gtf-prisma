@@ -1,0 +1,286 @@
+[
+ {
+  "data": "2026-11-09",
+  "hora": "08:25",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Boletim Focus",
+  "fonte": "BCB"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": "12:00",
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "Estoques no atacado de setembro"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Itaúsa"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Magazine Luiza"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "TIM"
+ },
+ {
+  "data": "2026-11-09",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Direcional"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "08:00",
+  "pais": "BR",
+  "tipo": "banco-central",
+  "titulo": "Ata do Copom",
+  "fonte": "BCB"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "10:30",
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "CPI de outubro",
+  "fonte": "BLS",
+  "destaque": true
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "antes da abertura",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "BTG Pactual"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Petrobras"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Engie"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Energisa"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Auren"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "horário a confirmar",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Embraer"
+ },
+ {
+  "data": "2026-11-10",
+  "hora": "horário a confirmar",
+  "pais": "US",
+  "tipo": "balanco",
+  "titulo": "CoreWeave"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Volume de serviços (PMS) de setembro",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Produção industrial regional de setembro",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": null,
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "Feriado: Veterans Day: bolsas abertas, Treasuries fechados",
+  "estimado": true
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Banco do Brasil"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Rede D'Or"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Equatorial"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Eneva"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Hapvida"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Rumo"
+ },
+ {
+  "data": "2026-11-11",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Ultrapar"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "IPCA de outubro",
+  "fonte": "IBGE",
+  "destaque": true
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "10:30",
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "Pedidos semanais de auxílio-desemprego"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "12:00",
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "Vendas de imóveis usados de outubro"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "antes da abertura",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Nubank"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "B3"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Natura"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Copel"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Cyrela"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "MBRF"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "US",
+  "tipo": "balanco",
+  "titulo": "Cisco"
+ },
+ {
+  "data": "2026-11-12",
+  "hora": "após o fechamento",
+  "pais": "US",
+  "tipo": "balanco",
+  "titulo": "Applied Materials"
+ },
+ {
+  "data": "2026-11-13",
+  "hora": "09:00",
+  "pais": "BR",
+  "tipo": "macro",
+  "titulo": "Vendas no varejo (PMC) de setembro",
+  "fonte": "IBGE"
+ },
+ {
+  "data": "2026-11-13",
+  "hora": "10:30",
+  "pais": "US",
+  "tipo": "macro",
+  "titulo": "Inflação ao produtor (PPI) de outubro",
+  "fonte": "BLS"
+ },
+ {
+  "data": "2026-11-13",
+  "hora": "após o fechamento",
+  "pais": "BR",
+  "tipo": "balanco",
+  "titulo": "Cosan"
+ }
+]

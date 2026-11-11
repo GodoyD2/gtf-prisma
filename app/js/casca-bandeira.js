@@ -12,7 +12,7 @@
 
 export const CHAVE_CASCA = 'prisma.casca';
 /** Folhas da casca, na ordem em que entram (depois de todas as do index.html). */
-const FOLHAS = ['casca', 'inicio', 'guia', 'estudo', 'comparar', 'telas-v5'];
+const FOLHAS = ['casca', 'inicio', 'guia', 'estudo', 'comparar', 'telas-v5', 'motion'];
 
 const ler = (chave) => { try { return localStorage.getItem(chave); } catch { return null; } };
 const gravar = (chave, valor) => { try { if (valor == null) localStorage.removeItem(chave); else localStorage.setItem(chave, valor); } catch { /* vale até recarregar */ } };

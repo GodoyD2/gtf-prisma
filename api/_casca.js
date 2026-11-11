@@ -4,13 +4,15 @@
 //                        fora desta máquina a saúde vem dos batimentos `saude:<job>` do sx_base.
 //   guia*                Guia de Ações (api/_guia.js). Vale em todo lugar: o rascunho e as
 //                        edições moram no sx_base, e o universo de ações vem do pacote.
+//   agenda               eventos do dia (macro BR/EUA e balanços) da agenda semanal do Research
+//                        (api/_agenda.js). Vale em todo lugar: na Vercel lê o pacote.
 //   saude                só com PRISMA_RECURSOS_LOCAIS=1 (server.js liga): lê cache/ e
 //                        ~/Library/Logs, que na Vercel não existem, e a resposta é 404.
 
 import { recursosLocais } from './_core.js';
 import { executarHoje, executarSaude } from './_saude.js';
 
-export const ACOES_DA_CASCA = new Set(['hoje', 'saude', 'guia', 'guia-casas', 'guia-editar', 'guia-publicar']);
+export const ACOES_DA_CASCA = new Set(['hoje', 'agenda', 'saude', 'guia', 'guia-casas', 'guia-editar', 'guia-publicar']);
 const ACAO_DO_GUIA = { guia: 'ler', 'guia-casas': 'casas', 'guia-editar': 'editar', 'guia-publicar': 'publicar' };
 const NAO_HA = { status: 404, body: { erro: 'Não disponível neste servidor.' } };
 
@@ -18,6 +20,11 @@ export async function executarCasca({ acao, method = 'GET', query = {}, body = n
   if (acao === 'hoje') {
     if (method !== 'GET') return { status: 405, body: { erro: 'Método não permitido' } };
     return executarHoje({ token, local: recursosLocais() });
+  }
+  if (acao === 'agenda') {
+    if (method !== 'GET') return { status: 405, body: { erro: 'Método não permitido' } };
+    const { executarAgenda } = await import('./_agenda.js');
+    return executarAgenda({ token });
   }
   if (ACAO_DO_GUIA[acao]) {
     // Import com texto fixo de propósito: é o que faz o empacotador da Vercel levar o _guia.js

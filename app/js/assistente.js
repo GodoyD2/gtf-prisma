@@ -11,6 +11,7 @@ import { cabecalho } from './auth.js';
 import * as fmt from './fmt.js';
 import { bonecoSvg } from './bw-boneco.js';
 import { cascaLigada } from './casca-bandeira.js';
+import { painelEntra, painelSai, entrarMensagem, chegou } from './motion.js';
 
 let el = null;
 let tela = {};
@@ -138,12 +139,28 @@ export function iniciarAssistente() {
   const painel = el.querySelector('aside');
   const msgs = el.querySelector('.bwi-assist-msgs');
   const campo = el.querySelector('textarea');
+  /*
+   * Abre e fecha na mola (motion.js): encaixado na casca, a coluna inteira entra de lado;
+   * solto, o painel. Fechar espera a saída curta antes de esconder, e quem reabre no meio
+   * dela cancela o esconder.
+   */
+  let saida = 0;
+  let fechando = false;
   const abrir = (v, { foco = true } = {}) => {
+    const alvo = el.classList.contains('encaixado') ? el : painel;
     const mudou = painel.hidden === v;
-    painel.hidden = !v;
-    el.querySelector('.bwi-assist-abrir').hidden = v;
-    if (v) { humor('feliz', 900); if (foco) campo.focus(); }
-    if (mudou) for (const fn of ouvintesDeAbertura) { try { fn(v); } catch { /* ouvinte não derruba o painel */ } }
+    const aplicar = () => {
+      painel.hidden = !v;
+      el.querySelector('.bwi-assist-abrir').hidden = v;
+      if (v) { humor('feliz', 900); if (foco) campo.focus(); }
+      if (mudou) for (const fn of ouvintesDeAbertura) { try { fn(v); } catch { /* ouvinte não derruba o painel */ } }
+    };
+    const minha = ++saida;
+    const interrompeu = fechando;
+    fechando = false;
+    if (!v && mudou) { fechando = true; painelSai(alvo).then(() => { if (minha === saida) { fechando = false; aplicar(); } }); return; }
+    aplicar();
+    if (v && (mudou || interrompeu)) painelEntra(alvo);
   };
   abrirPainel = abrir;
   pintarVendo();
@@ -154,7 +171,8 @@ export function iniciarAssistente() {
   campo.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); el.querySelector('form').requestSubmit(); } });
   desenharExemplos();
 
-  const mensagem = (quem, html) => { const d = document.createElement('div'); d.className = `bwi-assist-msg ${quem}`; d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; };
+  // Mensagem nova sobe de baixo e as anteriores sobem junto (FLIP, motion.js).
+  const mensagem = (quem, html) => entrarMensagem(msgs, () => { const d = document.createElement('div'); d.className = `bwi-assist-msg ${quem}`; d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; });
 
   el.querySelector('form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -176,6 +194,7 @@ export function iniciarAssistente() {
         ${validas.length ? `<div class="bwi-assist-acoes">${validas.map((a, i) => `<label><input type="checkbox" data-i="${i}" checked> ${esc(a.descricao)}</label>`).join('')}<button class="btn btn-primario btn-p" type="button" data-aplicar>Aplicar ${validas.length === 1 ? 'a alteração' : `as ${validas.length} alterações`}</button></div>` : ''}
         ${recusadas.length ? `<small class="mudo-2">Não aplicável: ${recusadas.map((a) => esc(a.recusa)).join('; ')}.</small>` : ''}
         <small class="mudo-2 bwi-assist-custo">US$ ${fmt.numero(r.custo || 0, 3)}</small>`;
+      chegou(espera);
       msgs.scrollTop = msgs.scrollHeight;
       espera.querySelector('[data-aplicar]')?.addEventListener('click', async (e) => {
         const escolhidas = [...espera.querySelectorAll('input[data-i]:checked')].map((c) => validas[Number(c.dataset.i)]);

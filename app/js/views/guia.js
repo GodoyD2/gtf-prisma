@@ -31,6 +31,7 @@ import {
 } from '../guia-regras.js';
 import { paginasDoGuia, folhasHtml } from '../guia-pdf.js';
 import { abrirRelatorio } from '../ativo/relatorios.js';
+import * as movimento from '../motion.js';
 
 // ------------------------------------------------------------- utilidades
 
@@ -439,9 +440,17 @@ function montarGuia(raiz, estadoDaRota) {
     const hora = `${String(q.getHours()).padStart(2, '0')}h${String(q.getMinutes()).padStart(2, '0')}`;
     return mesmoDia ? `salvo às ${hora}` : `salvo em ${String(q.getDate()).padStart(2, '0')}/${String(q.getMonth() + 1).padStart(2, '0')} às ${hora}`;
   }
+  // Acabou de gravar (salvando foi a zero): o "salvo agora" ganha um visto que se desenha.
+  let salvandoAntes = 0;
   function pintarSub() {
     const sub = el('cabSub');
     if (sub && S.d) sub.innerHTML = `${S.linhas.length} empresas em ${S.grupos.length} setores <span>·</span> preços de ${dataBR(S.d.precosDe)} <span>·</span> ${textoDoSalvo()}`;
+    const acabou = salvandoAntes > 0 && S.salvando === 0 && S.salvoEm && !publicada();
+    salvandoAntes = S.salvando;
+    if (acabou && sub) {
+      sub.insertAdjacentHTML('beforeend', '<svg class="mo-visto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>');
+      movimento.vistoDesenhado(sub.lastElementChild);
+    }
   }
   function terceiroCartao() {
     const m = mudancas();
@@ -462,6 +471,9 @@ function montarGuia(raiz, estadoDaRota) {
     const tot = S.linhas.length;
     const leg = (k, cls, rot, n) => `<button type="button" data-frec="${k}" class="${S.rec === k ? 'gui-on' : ''}"><b>${n}</b><span><i class="gui-${cls}"></i>${rot}</span></button>`;
     const parte = (n, cor) => (n ? `<i class="gui-cor-${cor}" style="flex:${n}"></i>` : '');
+    // A barra de distribuição cresce do zero na primeira pintura e, depois, da proporção anterior.
+    const segAntes = [...el('estado').querySelectorAll('.gui-dist-barra > i')];
+    const flexAntes = new Map(segAntes.map((x) => [x.className, getComputedStyle(x).flexGrow]));
     el('estado').innerHTML = `
     <div>
       <div class="gui-rot">Recomendações da edição <em><b>${c.def}</b> de ${tot} definidas · ${tot ? n0.format((c.def / tot) * 100) : 0}%</em></div>
@@ -476,6 +488,8 @@ function montarGuia(raiz, estadoDaRota) {
       </div>
     </div>
     <div id="gui-estado3">${terceiroCartao()}</div>`;
+    const segs = [...el('estado').querySelectorAll('.gui-dist-barra > i')];
+    movimento.crescerFlex(segs, segAntes.length ? segs.map((x) => flexAntes.get(x.className) ?? 0) : null);
     el('ctFila').textContent = c.fila;
     el('ctAlt').textContent = S.log.length;
     pintarSub();
@@ -1051,8 +1065,20 @@ function montarGuia(raiz, estadoDaRota) {
       return `<div class="gui-rs-l" style="cursor:default"><span style="color:var(--txt-2)">${rot}</span><span class="gui-u ${cls}">${d.f(v)}</span></div>`;
     }).join('');
   }
+  // Direção da troca de empresa na fila (1 avança, -1 volta), posta por quem moveu o foco.
+  let dirFila = 0;
   function renderFila() {
     const pane = el('p-revisar');
+    // O que estava na tela, para a troca andar (motion.js): empresa, recomendação e progresso.
+    const focoAntes = pane.querySelector('.gui-rev-foco');
+    const antes = {
+      t: focoAntes?.dataset.moFoco || null,
+      rec: focoAntes?.querySelector('.gui-rec3 .gui-on')?.dataset.rec || null,
+      prog: pane.querySelector('.gui-prog i')?.style.width || null,
+      copia: focoAntes ? focoAntes.cloneNode(true) : null,
+      i: focoAntes ? listaFila().findIndex((x) => x.r.t === focoAntes.dataset.moFoco) : -1,
+    };
+    antes.copia?.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
     const c = contagens();
     const todos = filaToda();
     const lista = listaFila();
@@ -1081,7 +1107,7 @@ function montarGuia(raiz, estadoDaRota) {
       const f = flags(r);
       const i = lista.findIndex((x) => x.r.t === S.foco);
       const g = S.grupos.find((x) => x.nome === r.faixa);
-      foco = `<section class="gui-cartao gui-rev-foco">
+      foco = `<section class="gui-cartao gui-rev-foco" data-mo-foco="${r.t}">
         <div class="gui-rf-topo"><div><div class="gui-t2" role="heading" aria-level="2">${r.t}<span>${esc(r.nome)}</span></div><div class="gui-sub">${esc(r.faixa)} · vale ${fVm(r.vm)} · gira ${fLiq(r.liq)} por dia</div></div>
           <div class="gui-rf-pos">${i + 1} de ${lista.length}<button type="button" class="gui-bt-ic gui-p" data-rf="ant" title="Anterior">${ic('esquerda', 15)}</button><button type="button" class="gui-bt-ic gui-p" data-rf="prox" title="Próxima">${ic('direita', 15)}</button></div></div>
         <div class="gui-pend-cx">${motivosHtml(r, f)}</div>
@@ -1106,6 +1132,18 @@ function montarGuia(raiz, estadoDaRota) {
       </section></aside>`;
     } else foco = `<section class="gui-cartao gui-rev-vazia" style="grid-column:2/-1"><span class="gui-ico">${ic('ok', 22)}</span><b>Nada neste filtro</b>Escolha outro motivo na lista ao lado.</section>`;
     pane.innerHTML = `${topo}<div class="gui-rev"><aside class="gui-cartao gui-rev-lista"><div class="gui-rev-f">${fch('todas', 'Todas', todos.length)}${fch('rec', 'Sem recomendação', c.rec, 'gui-m-rec')}${fch('alto', 'Potencial alto', c.alto, 'gui-m-alto')}${fch('antigo', 'Alvo antigo', c.antigo, 'gui-m-antigo')}${fch('acima', 'Acima do alvo', c.acima, 'gui-m-acima')}</div><div class="gui-rev-itens">${itens}</div></aside>${foco}</div>`;
+    // Progresso na mola; empresa nova desliza (a velha sai para o lado oposto); C, N ou V
+    // escolhido na mesma empresa dá um estalo.
+    movimento.larguraNaMola(pane.querySelector('.gui-prog i'), antes.prog);
+    const focoNovo = pane.querySelector('.gui-rev-foco');
+    if (focoNovo && antes.t && antes.t !== S.foco) {
+      const iNovo = lista.findIndex((x) => x.r.t === S.foco);
+      movimento.deslizarTroca(focoNovo, antes.copia, dirFila || (iNovo < antes.i ? -1 : 1));
+    } else if (focoNovo && antes.t === S.foco) {
+      const on = focoNovo.querySelector('.gui-rec3 .gui-on');
+      if (on && on.dataset.rec !== antes.rec) movimento.estalo(on);
+    }
+    dirFila = 0;
     const li = pane.querySelector('.gui-rev-itens');
     if (li) {
       li.scrollTop = rolaL;
@@ -1113,7 +1151,7 @@ function montarGuia(raiz, estadoDaRota) {
       if (on) { const a = on.offsetTop - li.offsetTop; if (a < li.scrollTop || a > li.scrollTop + li.clientHeight - 60) li.scrollTop = Math.max(0, a - 80); }
     }
   }
-  function moverFoco(d) { const l = listaFila(); const i = l.findIndex((x) => x.r.t === S.foco); if (!l.length) return; S.foco = l[(i + d + l.length) % l.length].r.t; renderFila(); }
+  function moverFoco(d) { dirFila = d; const l = listaFila(); const i = l.findIndex((x) => x.r.t === S.foco); if (!l.length) return; S.foco = l[(i + d + l.length) % l.length].r.t; renderFila(); }
   function salvarFoco() {
     if (!podeEditar()) return toast('Seu acesso é de leitura.');
     const t = S.foco;
@@ -1131,7 +1169,7 @@ function montarGuia(raiz, estadoDaRota) {
     definirNota(t, d.nota, lote);
     definirConf(t, true, lote);
     gravar(lote);
-    S.feitas += 1; S.foco = prox; S.rv = null;
+    S.feitas += 1; S.foco = prox; S.rv = null; dirFila = 1;
     toast(`${t} conferida${d.rec ? `: <b>${REC[d.rec].r}</b>` : ', ainda sem recomendação'}`);
     atualizar();
     return undefined;
@@ -1187,7 +1225,16 @@ function montarGuia(raiz, estadoDaRota) {
 
   // ---------------------------------------------------------------- modais
 
-  function abrirModal(html, nome) { modal.innerHTML = html; modal.classList.add('gui-on'); S.modal = nome; veu.classList.add('gui-on'); }
+  function abrirModal(html, nome) {
+    modal.innerHTML = html; modal.classList.add('gui-on'); S.modal = nome; veu.classList.add('gui-on');
+    // A janela materializa; na de publicar, a conferência entra item a item e cada visto se desenha.
+    movimento.materializa(modal.querySelector('.gui-md') || modal.firstElementChild);
+    if (nome === 'publicar') {
+      const itens = [...modal.querySelectorAll('.gui-chk-l li')];
+      movimento.umAUm(itens, { passo: 70, atraso: 140 });
+      itens.forEach((li, i) => { const v = li.querySelector('.gui-ico.gui-ok svg'); if (v) movimento.vistoDesenhado(v, { atraso: 200 + i * 70 }); });
+    }
+  }
   function fecharModal() { if (!S.modal) return; modal.classList.remove('gui-on'); modal.innerHTML = ''; S.modal = null; veu.classList.toggle('gui-on', !!S.gaveta); }
 
   function abrirPublicar() {

@@ -18,6 +18,7 @@ import { pegarAtivo, linkEmpresa, lerRecentes, nomesJaCarregados, pegarNomesDosP
 import { DA_CASA, AREAS, papel, pegarHoje } from '../casca.js';
 import { contextoDe } from '../main.js';
 import { recursosLocais } from '../casca-bandeira.js';
+import { primeiraVez, animarNumeros, entradaEmCascata, desenharCurva, rolarPara, alturaNaMola, umAUm, chegou } from '../motion.js';
 
 // ------------------------------------------------------------------- peças
 
@@ -96,7 +97,7 @@ function fraseDoDia({ carteiras, mercado, quem }) {
 
 // ------------------------------------------------------------------ atenção
 
-function blocoAtencao(pendencias) {
+export function blocoAtencao(pendencias) {
   const itens = (pendencias || []).filter((p) => !p.area || store.temAba(p.area));
   if (!itens.length) return '';
   const falhas = itens.filter((p) => p.cor === 'erro').length;
@@ -172,12 +173,14 @@ function cartao({ carteira, ctx, erro }) {
   const dia = pts.length > 1 && Number.isFinite(ultimo.retorno) ? ultimo.retorno : null;
   const quando = ultimo && ultimo.dt >= hojeIso() ? 'hoje' : ultimo ? `em ${diaMes(ultimo.dt)}` : '';
   const ativos = posicoes(ctx).length;
+  // Chave do odômetro: o número só rola quando muda para esta carteira (motion.js).
+  const mo = (qual) => `data-mo-num="ini:${esc(carteira.id)}:${qual}"`;
   return `<a class="ini-cart" href="${link}" aria-label="${esc(carteira.nome)}: ${moeda(ctx.consolidado.patrimonio, true)}${retorno == null ? '' : `, ${pct(retorno)} desde o início`}">
     ${topo}
-    <span class="ini-cart-valor">${moeda(ctx.consolidado.patrimonio, true)}</span>
-    <span class="ini-cart-dia">${dia == null ? `${ativos} ${ativos === 1 ? 'ativo' : 'ativos'}` : `<b class="${classe(dia)}">${pct(dia)}</b> ${quando}`}</span>
+    <span class="ini-cart-valor" ${mo('valor')}>${moeda(ctx.consolidado.patrimonio, true)}</span>
+    <span class="ini-cart-dia">${dia == null ? `${ativos} ${ativos === 1 ? 'ativo' : 'ativos'}` : `<b class="${classe(dia)}" ${mo('dia')}>${pct(dia)}</b> ${quando}`}</span>
     ${curva(carteira, pts, cor)}
-    <span class="ini-cart-pe" data-ini-pe><span data-ini-pe-rotulo>desde o início</span>${retorno == null ? '' : `<b class="${classe(retorno)}" data-ini-pe-valor data-fixo="${esc(pct(retorno))}" data-classe="${classe(retorno)}">${pct(retorno)}</b>`}</span>
+    <span class="ini-cart-pe" data-ini-pe><span data-ini-pe-rotulo>desde o início</span>${retorno == null ? '' : `<b class="${classe(retorno)}" data-ini-pe-valor ${mo('desde')} data-fixo="${esc(pct(retorno))}" data-classe="${classe(retorno)}">${pct(retorno)}</b>`}</span>
   </a>`;
 }
 
@@ -199,7 +202,7 @@ function ligarCurvas(raiz) {
     const rotulo = cart.querySelector('[data-ini-pe-rotulo]');
     const valor = cart.querySelector('[data-ini-pe-valor]');
     if (rotulo) rotulo.textContent = 'desde o início';
-    if (valor) { valor.textContent = valor.dataset.fixo; valor.className = valor.dataset.classe; }
+    if (valor) { rolarPara(valor, valor.dataset.fixo, { de: valor.textContent }); valor.className = valor.dataset.classe; }
   };
   const mover = (ev) => {
     if (ev.pointerType && ev.pointerType !== 'mouse') return;
@@ -220,7 +223,8 @@ function ligarCurvas(raiz) {
     const rotulo = cart.querySelector('[data-ini-pe-rotulo]');
     const valor = cart.querySelector('[data-ini-pe-valor]');
     if (rotulo) rotulo.textContent = dataBr(ponto.dt);
-    if (valor) { valor.textContent = pct(ponto.v); valor.className = classe(ponto.v); }
+    // O retorno do dia apontado rola curto, como a dica do gráfico grande.
+    if (valor) { rolarPara(valor, pct(ponto.v), { de: valor.textContent }); valor.className = classe(ponto.v); }
   };
   const sair = (ev) => {
     const graf = ev.target.closest?.('[data-ini-graf]');
@@ -243,7 +247,7 @@ function blocoMercado(m) {
   const fechamento = m.ibovespa?.data || m.ptax?.data || null;
   return `<section class="ini-secao" aria-labelledby="ini-merc-t">
     <div class="ini-cab"><h2 id="ini-merc-t">Mercado</h2>${fechamento ? `<span class="ini-nota">fechamento de ${dataBr(fechamento)}</span>` : ''}</div>
-    <dl class="ini-mercado">${itens.map(([rotulo, valor, nota, cor]) => `<div><dt>${rotulo}</dt><dd><b>${valor}</b><small class="${cor}">${esc(nota)}</small></dd></div>`).join('')}</dl>
+    <dl class="ini-mercado">${itens.map(([rotulo, valor, nota, cor]) => `<div><dt>${rotulo}</dt><dd><b data-mo-num="ini:mercado:${esc(rotulo)}">${valor}</b><small class="${cor}">${esc(nota)}</small></dd></div>`).join('')}</dl>
   </section>`;
 }
 
@@ -368,6 +372,8 @@ export default {
     const haMais = todas.length > escolhidas.length;
     const ids = escolhidas.map((c) => c.id);
     curvas.clear();
+    // Cascata e curvas que se desenham só na primeira vez que a Início aparece nesta sessão.
+    const primeira = primeiraVez('inicio');
 
     raiz.innerHTML = `<div class="ini" data-papel="${quem}">
       <header class="ini-topo">
@@ -378,7 +384,7 @@ export default {
       </header>
       <div data-ini="carteiras">${escolhidas.length ? `<section class="ini-secao"><div class="ini-cab"><h2>${quem === 'admin' ? 'Carteiras da casa' : 'Carteiras que acompanho'}</h2></div>
         <div class="ini-carts">${escolhidas.map(() => '<span class="ini-cart ini-cart-espera esqueleto"></span>').join('')}</div></section>` : ''}</div>
-      <div data-ini="mercado"></div>
+      <div data-ini="mercado"><div class="mo-esq-mercado" aria-hidden="true">${'<i class="esqueleto"></i>'.repeat(4)}</div></div>
       <div class="ini-duo">
         <div data-ini="continuar">${blocoContinuar(ids)}</div>
         <div data-ini="atalhos">${blocoAtalhos(null)}</div>
@@ -399,8 +405,13 @@ export default {
       const aberta = pilula.getAttribute('aria-expanded') !== 'true';
       pilula.setAttribute('aria-expanded', String(aberta));
       const miolo = pilula.parentElement.querySelector('.ini-atencao-corpo > div');
+      const corpo = pilula.parentElement.querySelector('.ini-atencao-corpo');
+      const alturaAntes = corpo?.getBoundingClientRect().height ?? 0;
       pilula.parentElement.classList.toggle('aberta', aberta);
       if (miolo) miolo.inert = !aberta;
+      // Altura na mola e itens um a um ao abrir (motion.js); fechar é curto e suave.
+      alturaNaMola(corpo, aberta, { de: alturaAntes });
+      if (aberta) umAUm(corpo?.querySelectorAll('li'), { passo: 35, atraso: 60 });
     });
     ligarCurvas(raiz);
 
@@ -411,9 +422,22 @@ export default {
 
     doServidor.then((h) => {
       por('mercado', blocoMercado(h?.mercado));
+      const mercado = raiz.querySelector('[data-ini="mercado"]');
+      animarNumeros(mercado, { tique: true });
+      if (primeira) entradaEmCascata(mercado.querySelector('.ini-mercado'), mercado.querySelectorAll('.ini-mercado > div'));
+      else chegou(mercado);
       if (quem === 'admin') por('atencao', blocoAtencao(h?.pendencias));
     });
-    carteirasProntas.then((carteiras) => por('carteiras', blocoCarteiras({ carteiras, quem, haMais })));
+    carteirasProntas.then((carteiras) => {
+      por('carteiras', blocoCarteiras({ carteiras, quem, haMais }));
+      const secao = raiz.querySelector('[data-ini="carteiras"]');
+      if (!secao || !raiz.isConnected) return;
+      animarNumeros(secao, { tique: true });
+      if (!primeira) { chegou(secao); return; }
+      const cartoes = [...secao.querySelectorAll('.ini-cart')];
+      entradaEmCascata(secao.querySelector('.ini-carts'), cartoes);
+      cartoes.forEach((c, i) => desenharCurva(c.querySelector('.ini-graf'), { atraso: 120 + i * 60 }));
+    });
     researchNovo().then((research) => { if (research) { por('atalhos', blocoAtalhos(research)); acertarDuo(); } });
     // O nome da empresa ao lado do papel chega depois; a lista se redesenha uma vez.
     if (store.temAba('ativo') && !nomesJaCarregados()) {

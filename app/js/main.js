@@ -105,8 +105,8 @@ let casca = null;
 let telasDoCliente = {};
 
 async function ligarCasca() {
-  const [modulo, cliente, hoje, inicio, saude, guia, bwVisao, resumo, ativo, acoes, setores, comparar, acessos] = await Promise.all([
-    import('./casca.js'), import('./views/cliente.js'), import('./views/hoje.js'), import('./views/inicio.js'),
+  const [modulo, cliente, hoje, bento, saude, guia, bwVisao, resumo, ativo, acoes, setores, comparar, acessos] = await Promise.all([
+    import('./casca.js'), import('./views/cliente.js'), import('./views/hoje.js'), import('./views/bento.js'),
     import('./views/saude.js'), import('./views/guia.js'), import('./views/bw-visao.js'),
     import('./views/resumo-v5.js'), import('./views/ativo-v5.js'), import('./views/acoes-v5.js'),
     import('./views/setores-v5.js'), import('./views/comparar-v5.js'), import('./views/acessos-v5.js'),
@@ -114,13 +114,14 @@ async function ligarCasca() {
   casca = modulo;
   telasDoCliente = cliente.TELAS_DO_CLIENTE;
   Object.assign(TELAS, {
-    hoje: hoje.default, inicio: inicio.default, 'bw-visao': bwVisao.default,
+    hoje: hoje.default, inicio: bento.inicioBento, 'bw-visao': bwVisao.default,
     resumo: resumo.default, ativo: ativo.default, acoes: acoes.default, setores: setores.default,
     comparar: comparar.default, acessos: acessos.default,
   });
   for (const r of ['hoje', 'inicio', 'bw-visao']) ROTAS_SEM_CARTEIRA.add(r);
   Object.assign(ABA_DA_ROTA, { 'bw-visao': 'bw' });
   ITEM_DO_MENU.inicio = 'hoje';
+  // A Início é a grade em cartões (views/bento.js); a Início antiga (views/inicio.js) não tem mais rota.
   // O Guia vale em todo lugar (rascunho e edições no sx_base; o servidor barra pela área `guia`).
   Object.assign(TELAS, { guia: guia.default });
   ROTAS_SEM_CARTEIRA.add('guia');
@@ -453,6 +454,8 @@ async function desenhar({ forcarCotacoes = false } = {}) {
   if (casca) {
     // Casca nova: #/hoje virou #/inicio, e o cliente entra direto na carteira dele ("Ver como").
     if (rota === 'hoje') { location.hash = '#/inicio'; return; }
+    // A prévia #/inicio-bento virou a própria Início.
+    if (/^#\/inicio-bento\b/.test(location.hash)) { location.hash = '#/inicio'; return; }
     const desvio = casca.desvioDoPapel(rota);
     if (desvio && location.hash !== desvio) { location.hash = desvio; return; }
   }
@@ -573,9 +576,13 @@ delegar(document.body, 'click', '[data-acao]', async (ev, alvo) => {
 
   if (acao === 'tema') {
     const atual = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro';
-    document.documentElement.dataset.tema = atual;
-    store.pref('tema', atual);
-    desenhar();
+    // Claro e escuro trocam por esmaecimento da página inteira (motion.trocarTema), sem piscar.
+    const { trocarTema } = await import('./motion.js');
+    trocarTema(() => {
+      document.documentElement.dataset.tema = atual;
+      store.pref('tema', atual);
+      return desenhar();
+    });
   }
 });
 

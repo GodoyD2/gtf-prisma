@@ -16,6 +16,7 @@ import {
   pegarAtivo, campoDeBusca, recado, linkEmpresa, limparTicker, nomeSetor, nomeBonito, nomesCurtosDoSetor,
 } from '../ativo/comum.js';
 import { pedirBuscaAvancada, pedirEstrategia, ESTRATEGIAS } from './acoes-v5.js';
+import { primeiraVez, entradaEmCascata, chegou } from '../motion.js';
 
 const fin = Number.isFinite;
 
@@ -241,7 +242,12 @@ function researchHtml(hub) {
 // ===========================================================================
 
 async function montarHub(raiz) {
-  raiz.innerHTML = '<div class="es-cartao es-carregando">Carregando o mercado...</div>';
+  // Esqueleto com o desenho da tela (busca, três cartões, mapa) enquanto a base chega.
+  raiz.innerHTML = `<div class="es es-mercado mo-esq" aria-busy="true" aria-label="Carregando o mercado">
+    <div class="esqueleto" style="height:56px;border-radius:14px"></div>
+    <div class="es-linha">${'<div class="es-cartao esqueleto" style="min-height:260px;border-color:transparent"></div>'.repeat(3)}</div>
+    <div class="es-cartao esqueleto" style="min-height:190px;border-color:transparent"></div>
+  </div>`;
 
   let hub;
   try {
@@ -263,6 +269,7 @@ async function montarHub(raiz) {
   const subtitulo = document.querySelector('#topo-titulo [data-es-sub]');
   if (subtitulo && dataDoPregao) subtitulo.textContent = `pregão de ${fmt.data(dataDoPregao)}`;
 
+  const primeira = primeiraVez('mercado');
   raiz.innerHTML = `<div class="es es-mercado">
     ${avisoDeBase(hub.dataPreco)}
     <div class="es-busca" id="ac-hub-campo"></div>
@@ -271,7 +278,7 @@ async function montarHub(raiz) {
       ${rankingHtml('maioresAltasDia', mercado)}
       ${rankingHtml('maioresAltasAno', mercado)}
     </div>
-    <div id="ac-hub-mapa"><div class="es-cartao es-carregando es-mapa-espera"></div></div>
+    <div id="ac-hub-mapa"><div class="es-cartao es-carregando es-mapa-espera esqueleto" style="border-color:transparent"></div></div>
     <div class="es-linha">
       ${estrategiasHtml()}
       ${researchHtml(hub)}
@@ -287,6 +294,7 @@ async function montarHub(raiz) {
   });
   campo.entrada.title = tamanhoDoUniverso(hub.busca);
   raiz.querySelector('#ac-hub-campo').appendChild(campo.el);
+  chegou(raiz.firstElementChild);
   limpezas.push(campo.destruir);
 
   // "ver todas": a lista inteira do ranking, na mesma ordem e com o mesmo corte de liquidez.
@@ -325,6 +333,9 @@ async function montarHub(raiz) {
       const ladrilhos = caixa.querySelector('.es-setores');
       if (!ladrilhos) return;
       ajustarLadrilhos(ladrilhos);
+      // Primeira vez no Mercado nesta sessão: os ladrilhos crescem em cascata pela posição.
+      if (primeira) entradaEmCascata(ladrilhos, ladrilhos.querySelectorAll('.es-setor'), { escala: 0.9, atrasoMax: 170 });
+      else chegou(caixa);
       // A largura dos ladrilhos muda com a janela (e com o Carlos abrindo ao lado): o nome é escolhido de novo.
       if (typeof ResizeObserver === 'function') {
         const observador = new ResizeObserver(() => ajustarLadrilhos(ladrilhos));
