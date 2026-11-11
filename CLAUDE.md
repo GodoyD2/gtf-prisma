@@ -1686,6 +1686,21 @@ O valor está na coluna de leitura, que classifica o TIPO de divergência:
 A distinção importa: preço diferente nem sempre é rentabilidade diferente, e
 sem separar os três casos a conversa vira opinião.
 
+## Desempenho (11/11/2026)
+
+- **As funções rodam em `iad1` (Washington) de propósito** (`regions` no `vercel.json`). O Supabase
+  está nos EUA: de São Paulo (`gru1`) cada consulta custava ~250 ms de rede (o banco responde em
+  2 ms) e o `/api/data` passou de 0,6 s para 2 s. Não mude a região sem mudar o banco junto.
+- **Cotação: B3 primeiro, num pedido só; brapi só para o que a B3 não trouxe** (`cotacoes` em
+  `app/js/api.js`). A brapi do plano em uso aceita um papel por pedido e a Início fazia ~100 em fila.
+  Opção nunca vai à brapi (404 sempre). Pedido repetido à brapi na mesma sessão reaproveita a resposta.
+- **`modulepreload` no `index.html`**, gerado por `node scripts/modulepreload.mjs` (o teste
+  `tests/modulepreload.test.mjs` acusa quando um import novo deixa a lista velha). Sem ele os ~64
+  módulos chegavam em escadinha e a primeira chamada à API saía 1,2 s depois da página.
+- **Acervo e catálogo de research** (~4,5 MB cada no Supabase) são renovados por trás e só baixados
+  quando o `hashConteudo` muda (`api/_nuvem-renovavel.js`); antes a cada minuto alguém esperava o
+  download inteiro (a lista de relatórios da Início levava 4,8 s).
+
 ## Convenções de código
 
 - Tudo em pt-BR: interface, nomes de função, variáveis, comentários, commits.
