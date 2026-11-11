@@ -73,7 +73,7 @@ const SETOR_DOS_BDR = {
   JPMC34: 'Financeiro', BOAC34: 'Financeiro', WFCO34: 'Financeiro', GSGI34: 'Financeiro',
   MSBR34: 'Financeiro', BERK34: 'Financeiro', BLAK34: 'Financeiro', VISA34: 'Financeiro',
   MSCD34: 'Financeiro', PYPL34: 'Financeiro', PAGS34: 'Financeiro', STOC34: 'Financeiro',
-  ROXO34: 'Financeiro', XPBR31: 'Financeiro', INBR32: 'Financeiro', C2OI34: 'Financeiro',
+  ROXO34: 'Financeiro', XPBR31: 'Financeiro', INBR32: 'Financeiro', INBR34: 'Financeiro', C2OI34: 'Financeiro',
   N1TA34: 'Financeiro', S1PO34: 'Financeiro',
   // Petróleo, Gás e Biocombustíveis
   CHVX34: 'Petróleo. Gás e Biocombustíveis', EXXO34: 'Petróleo. Gás e Biocombustíveis',

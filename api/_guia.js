@@ -154,7 +154,7 @@ const VALOR_MINIMO = 1e9;
 /** Abaixo do corte, mas mantidas pela equipe (10/11/2026). */
 const MANTIDAS_ABAIXO_DO_CORTE = new Set(['QUAL3', 'CASH3', 'CVCB3', 'JALL3', 'BHIA3', 'SOJA3', 'ANIM3']);
 /** Cobertura pedida pela equipe (11/11/2026): entram mesmo sem 2 casas com alvo em reais ou sem a liquidez mínima. */
-const INCLUIR_SEMPRE = new Set(['VALE3', 'BRAP4', 'RAIZ4', 'AURA33', 'KLBN11']);
+const INCLUIR_SEMPRE = new Set(['VALE3', 'BRAP4', 'RAIZ4', 'AURA33', 'KLBN11', 'EMBJ3']);
 
 // ---------------------------------------------------------------- universo
 

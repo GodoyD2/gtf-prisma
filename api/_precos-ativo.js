@@ -68,7 +68,7 @@ const PREFIXO = /^[A-Z][A-Z0-9]{3}$/;
  */
 export const PAPEL_DA_EMPRESA = {
   NUFN: 'ROXO34',   // Nubank: os relatórios são da Nu Holdings, não da Nu Financeira
-  INTR: 'INBR32',   // Banco Inter
+  INTR: 'INBR34',   // Banco Inter (era INBR32 até 16/10/2026)
   BTGH: 'BPAC11',   // BTG Pactual, o acervo usa a holding
   MTPN: 'MULT3',    // Multiplan
   BRFS: 'MBRF3',    // BRF, incorporada pela Marfrig

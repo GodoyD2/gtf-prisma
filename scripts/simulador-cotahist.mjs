@@ -81,6 +81,7 @@ const SUCESSOES = {
   BHIA3: 'VIIA3',   // Via -> Casas Bahia, set/2023
   ALOS3: 'ALSO3',   // Aliansce Sonae -> Allos, out/2023
   SAUD3: 'ODPV3',   // Odontoprev -> Bradesco Saúde, mai/2026
+  INBR34: 'INBR32', // BDR do Inter trocou de código, 19/10/2026
 };
 
 const argumentos = process.argv.slice(2);
