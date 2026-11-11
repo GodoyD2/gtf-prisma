@@ -33,9 +33,10 @@ const ABAS_DA_CARTEIRA = [
   { rota: 'transacoes', rotulo: 'Transações' },
   { rota: 'relatorio', rotulo: 'Relatório' },
 ];
-const ROTAS_DE_CARTEIRA = new Set(ABAS_DA_CARTEIRA.map((a) => a.rota));
+// `resumo-bento` é a prévia do Resumo em cartões (views/bento.js): para a casca, é uma tela de carteira.
+const ROTAS_DE_CARTEIRA = new Set([...ABAS_DA_CARTEIRA.map((a) => a.rota), 'resumo-bento']);
 /** As duas páginas iniciais: a Hoje e a Início (prévia, #/inicio). Para a casca, valem como a mesma tela. */
-const ENTRADA = new Set(['hoje', 'inicio']);
+const ENTRADA = new Set(['hoje', 'inicio', 'inicio-bento']);
 /** O cliente não lança nem edita: a aba de transações não é dele. */
 const ABAS_DO_CLIENTE = new Set(['resumo', 'rentabilidade', 'proventos', 'operacoes', 'relatorio']);
 
@@ -720,6 +721,6 @@ export function vestirCabecalho({ rota, carteiraId, ticker, ctx = null }) {
   const lista = cliente ? ABAS_DA_CARTEIRA.filter((a) => ABAS_DO_CLIENTE.has(a.rota)) : ABAS_DA_CARTEIRA;
   // Para o cliente a aba Relatório é a dos documentos publicados (views/cliente.js).
   const rotuloDa = (a) => (cliente && a.rota === 'relatorio' ? 'Documentos' : a.rotulo);
-  abas.innerHTML = lista.map((a) => `<a href="#/${encodeURIComponent(carteira.id)}/${a.rota}"${a.rota === rota ? ' aria-current="page" class="on"' : ''}>${rotuloDa(a)}</a>`).join('');
+  abas.innerHTML = lista.map((a) => `<a href="#/${encodeURIComponent(carteira.id)}/${a.rota}"${a.rota === rota || (rota === 'resumo-bento' && a.rota === 'resumo') ? ' aria-current="page" class="on"' : ''}>${rotuloDa(a)}</a>`).join('');
   abas.hidden = false;
 }

@@ -361,6 +361,7 @@ export default {
         <div class="cartao-cabeca"><h3>Posições encerradas</h3><span class="rotulo">resultado já realizado</span></div>
         <div class="cartao-corpo sem-respiro"><div class="tabela-envolve">${tabelaEncerradas(consolidado.fechadas)}</div></div>
       </div>` : ''}
+      <p class="rs-nota rs-bento-link"><a class="rs-link" href="#/${encodeURIComponent(carteira.id)}/resumo-bento">Experimentar layout em cartões</a></p>
     </div>`;
 
     // ------------------------------------------------------------- movimento

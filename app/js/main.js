@@ -121,6 +121,11 @@ async function ligarCasca() {
   for (const r of ['hoje', 'inicio', 'bw-visao']) ROTAS_SEM_CARTEIRA.add(r);
   Object.assign(ABA_DA_ROTA, { 'bw-visao': 'bw' });
   ITEM_DO_MENU.inicio = 'hoje';
+  // Prévia do layout em cartões (bento): rotas novas ao lado das atuais, que seguem intactas.
+  const bento = await import('./views/bento.js');
+  Object.assign(TELAS, { 'inicio-bento': bento.inicioBento, 'resumo-bento': bento.resumoBento });
+  ROTAS_SEM_CARTEIRA.add('inicio-bento');
+  ITEM_DO_MENU['inicio-bento'] = 'hoje';
   // O Guia vale em todo lugar (rascunho e edições no sx_base; o servidor barra pela área `guia`).
   Object.assign(TELAS, { guia: guia.default });
   ROTAS_SEM_CARTEIRA.add('guia');
