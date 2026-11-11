@@ -28,6 +28,11 @@ const POR_FAIXA = {
   'Química': 'Augusto',
   'Petróleo, gás e combustíveis': 'Augusto',
   'Papel, celulose e madeira': 'Augusto',
+  // Setores sem dono na tabela, passados ao Augusto (11/11/2026)
+  'Shoppings e propriedades': 'Augusto',
+  'Tecnologia': 'Augusto',
+  'Serviços industriais': 'Augusto',
+  'Viagens e lazer': 'Augusto',
   // Pedro: financeiro, concessões, logística, aluguel de veículos e autopeças
   'Bancos': 'Pedro',
   'Seguradoras': 'Pedro',
