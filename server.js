@@ -23,7 +23,7 @@ import { executarGerador } from './api/_gerador.js';
 import { executarNoticias } from './api/_noticias.js';
 
 carregarEnv();
-// Telas que dependem do disco desta máquina (Guia, saúde lida dos logs): ligadas aqui, desligadas
+// Telas que dependem do disco desta máquina (saúde lida dos logs): ligadas aqui, desligadas
 // na Vercel. PRISMA_RECURSOS_LOCAIS=0 no .env.local simula a produção (ver api/_casca.js).
 if (process.env.PRISMA_RECURSOS_LOCAIS === undefined) process.env.PRISMA_RECURSOS_LOCAIS = '1';
 

@@ -1016,14 +1016,14 @@ export function estadoDoAmbiente() {
     login: autenticacaoConfigurada(),
     supabaseUrl: process.env.SUPABASE_URL || null,
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null,
-    // Telas que só funcionam nesta máquina (rascunho do Guia em data/, saúde lida dos logs).
+    // Telas que só funcionam nesta máquina (saúde lida dos logs).
     recursosLocais: recursosLocais(),
   };
 }
 
 /**
- * PRISMA_RECURSOS_LOCAIS=1 liga o que depende do disco desta máquina: o rascunho do Guia de
- * Ações (data/guia.json), as edições congeladas e a saúde dos dados lida de cache/ e dos logs.
+ * PRISMA_RECURSOS_LOCAIS=1 liga o que depende do disco desta máquina: a saúde dos dados lida de
+ * cache/ e dos logs. (O Guia de Ações saiu daqui: mora no sx_base, api/_guia.js.)
  * O server.js liga; na Vercel fica desligado, e as rotas respondem 404.
  */
 export function recursosLocais() {

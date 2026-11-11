@@ -69,8 +69,8 @@ export const AREAS = [
       // Vistas de Encontrar ações (mapa de setores, comparação da seleção): rotas vivas, fora do menu.
       { rota: 'setores', rotulo: 'Mapa de setores', aba: 'ativo', oculto: true, como: 'acoes' },
       { rota: 'comparar', rotulo: 'Comparar', aba: 'ativo', oculto: true, como: 'acoes' },
-      // `local`: só no servidor local (PRISMA_RECURSOS_LOCAIS); na Vercel o item some e a rota responde 404.
-      { rota: 'guia', rotulo: 'Guia de Ações', aba: 'ativo', local: true },
+      // Área própria (`guia`, fechada por padrão): quem edita ou publica também a recebe em `abas`.
+      { rota: 'guia', rotulo: 'Guia de Ações', aba: 'guia' },
       { rota: 'research', rotulo: 'Research', aba: 'ativo' },
       { rota: 'simulador', rotulo: 'Simulador', aba: 'simulador' },
       { rota: 'aprender', rotulo: 'Aprender', aba: 'ativo' },

@@ -5,9 +5,9 @@
 // Alterações (registro e comparação com a edição anterior) e PDF (o documento
 // A4 paisagem que sai do rascunho ou de uma edição publicada).
 //
-// Preço, consenso e indicadores vêm prontos de /api/guia (api/_guia.js). A
+// Preço, consenso e indicadores vêm prontos de /api/data?acao=guia (api/_guia.js). A
 // recomendação é sempre de uma pessoa: não há regra automática. Cada mudança
-// vai para /api/guia-editar e entra no registro; a tela pinta antes de o
+// vai para /api/data?acao=guia-editar e entra no registro; a tela pinta antes de o
 // servidor responder e relê tudo se ele recusar.
 //
 // O desenho é o aprovado em guia-previa.html, com as classes prefixadas por
@@ -37,6 +37,8 @@ import { abrirRelatorio } from '../ativo/relatorios.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const el = (id) => document.getElementById(`gui-${id}`);
+// Na Vercel o guia entra pela Function do /api/data (não há /api/guia); o server.js aceita os dois.
+const API = '/api/data?acao=';
 const I = {
   baixo: '<path d="m6 9 6 6 6-6"/>', direita: '<path d="m9 6 6 6-6 6"/>', esquerda: '<path d="m15 6-6 6 6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', alerta: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.1"/>',
@@ -134,7 +136,10 @@ function montarGuia(raiz, estadoDaRota) {
     const real = S.d?.papel || 'leitor';
     return S.papelVisto && NIVEL_DO_PAPEL[S.papelVisto] <= NIVEL_DO_PAPEL[real] ? S.papelVisto : real;
   };
-  const podeEditar = () => !publicada() && papel() !== 'leitor';
+  // `pode` vem do servidor (áreas guia, guiaEditar e guiaPublicar); quem publica sem editar não edita.
+  const podeEditar = () => !publicada() && papel() !== 'leitor' && S.d?.pode?.editar !== false;
+  /** Quem só tem a área `guia` vê as edições publicadas: o rascunho tem notas internas e o registro. */
+  const veRascunho = () => S.d?.pode?.rascunho !== false;
   const hoje = () => S.d.hoje;
   const dias = (r) => diasDoAlvo(r, hoje());
   const flags = (r) => (publicada() ? [] : sinais(r, hoje()));
@@ -166,12 +171,12 @@ function montarGuia(raiz, estadoDaRota) {
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
     const resposta = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(resposta.erro || `HTTP ${r.status}`), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(resposta.erro || `HTTP ${r.status}`), { status: r.status, corpo: resposta });
     return resposta;
   }
 
   async function carregar(edicao = null) {
-    const d = await pedir(edicao ? `/api/guia?edicao=${encodeURIComponent(edicao)}` : '/api/guia');
+    const d = await pedir(edicao ? `${API}guia&edicao=${encodeURIComponent(edicao)}` : `${API}guia`);
     if (!vivo) return false;
     receber(d);
     return true;
@@ -192,7 +197,7 @@ function montarGuia(raiz, estadoDaRota) {
     pintarSub();
     filaDeGravacao = filaDeGravacao.then(async () => {
       try {
-        const r = await pedir('/api/guia-editar', { ops });
+        const r = await pedir(`${API}guia-editar`, { ops });
         if (!vivo) return;
         for (const [t, e] of Object.entries(r.papeis || {})) if (S.por[t]) Object.assign(S.por[t], e);
         if (r.log?.length) S.log = [...r.log, ...S.log];
@@ -542,7 +547,7 @@ function montarGuia(raiz, estadoDaRota) {
   // ------------------------------------------------------- alvos das casas
 
   /*
-   * O alvo de cada casa (12 meses) vem de /api/guia-casas, pedido quando a
+   * O alvo de cada casa (12 meses) vem de ?acao=guia-casas, pedido quando a
    * empresa abre na fila ou na ficha e guardado enquanto a tela vive. Só alvo
    * em real e dentro da escala se escolhe; o resto aparece marcado.
    *
@@ -554,7 +559,7 @@ function montarGuia(raiz, estadoDaRota) {
   function casasDe(t) {
     if (S.casas[t]) return S.casas[t];
     S.casas[t] = { carregando: true };
-    pedir(`/api/guia-casas?ticker=${encodeURIComponent(t)}`)
+    pedir(`${API}guia-casas&ticker=${encodeURIComponent(t)}`)
       .then((d) => { S.casas[t] = { d }; })
       .catch((erro) => { S.casas[t] = { erro: erro.message }; })
       .finally(() => { if (vivo) aoChegarCasas(t); });
@@ -975,7 +980,7 @@ function montarGuia(raiz, estadoDaRota) {
     const idAtual = publicada() ? S.d.edicao.id : null;
     // Vendo uma edição publicada, o mês do rascunho não vem na resposta: basta dizer que ele existe.
     const linhaDoRascunho = `<button type="button" class="gui-it2${idAtual ? '' : ' gui-at'}" data-ed=""><i class="gui-pt gui-rasc"></i><span><b>${publicada() ? 'Rascunho' : esc(S.d.edicao.mes)}</b><small>${publicada() ? 'Segue vivo para a próxima edição' : `Rascunho, ${textoDoSalvo()}`}</small></span>${idAtual ? '' : `<span class="gui-mk">${ic('ok', 15)}</span>`}</button>`;
-    const no = abrirPop(el('btEdicao'), `<div class="gui-pop-t">Edições</div>${linhaDoRascunho}
+    const no = abrirPop(el('btEdicao'), `<div class="gui-pop-t">Edições</div>${veRascunho() ? linhaDoRascunho : ''}
       ${lista.map((e) => `<button type="button" class="gui-it2${idAtual === e.id ? ' gui-at' : ''}" data-ed="${e.id}"><i class="gui-pt"></i><span><b>${esc(e.mes)}</b><small>Publicada em ${dataBR(String(e.publicadaEm || '').slice(0, 10))}, imutável</small></span>${idAtual === e.id ? `<span class="gui-mk">${ic('ok', 15)}</span>` : ic('cadeado', 14)}</button>`).join('')}
       ${lista.length ? '' : '<div class="gui-pop-t" style="text-transform:none;letter-spacing:0;font-weight:400">Nenhuma edição publicada ainda.</div>'}
       <hr><button type="button" data-ed="comp"><span style="color:var(--txt-2)">Ver mudanças desde a edição anterior</span></button>`,
@@ -1173,7 +1178,7 @@ function montarGuia(raiz, estadoDaRota) {
       <div class="gui-alt-lado">
         <section class="gui-cartao"><div class="gui-h-rot">${m.primeira ? 'Edição anterior' : `Desde ${esc(S.d.anterior.mes)}`}<small>${m.primeira ? 'não há' : `${m.total} ${m.total === 1 ? 'mudança' : 'mudanças'}`}</small></div>${difHtml(m)}<div class="gui-dica" style="margin-top:12px">É o que sai na capa do PDF e o que o publicador confere antes de congelar a edição.</div></section>
         <section class="gui-cartao"><div class="gui-h-rot">Edições</div><ul class="gui-eds">
-          ${publicada() ? `<li data-ed="" style="cursor:pointer"><i class="gui-pt gui-rasc"></i><div><b>Rascunho</b><small>Segue vivo para a próxima edição</small></div><span class="gui-dir">abrir</span></li>` : `<li><i class="gui-pt gui-rasc"></i><div><b>${esc(S.d.edicao.mes)}</b><small>Rascunho, ${textoDoSalvo()}</small></div><span class="gui-dir">em edição</span></li>`}
+          ${!veRascunho() ? '' : publicada() ? `<li data-ed="" style="cursor:pointer"><i class="gui-pt gui-rasc"></i><div><b>Rascunho</b><small>Segue vivo para a próxima edição</small></div><span class="gui-dir">abrir</span></li>` : `<li><i class="gui-pt gui-rasc"></i><div><b>${esc(S.d.edicao.mes)}</b><small>Rascunho, ${textoDoSalvo()}</small></div><span class="gui-dir">em edição</span></li>`}
           ${pubs.map((e) => `<li data-ed="${e.id}" style="cursor:pointer"><i class="gui-pt"></i><div><b>${esc(e.mes)}</b><small>Publicada em ${dataBR(String(e.publicadaEm || '').slice(0, 10))}</small></div><span class="gui-dir">${ic('cadeado', 13)}imutável</span></li>`).join('')}
           ${pubs.length ? '' : '<li><i class="gui-pt"></i><div><b>Nenhuma edição publicada</b><small>A primeira nasce quando este rascunho for publicado</small></div></li>'}</ul></section>
       </div></div>`;
@@ -1214,7 +1219,7 @@ function montarGuia(raiz, estadoDaRota) {
     try {
       // Espera a fila de gravação: o que foi digitado por último precisa estar no rascunho que vai congelar.
       await filaDeGravacao;
-      const r = await pedir('/api/guia-publicar', { id: S.d.edicao.id });
+      const r = await pedir(`${API}guia-publicar`, { id: S.d.edicao.id });
       if (!vivo) return;
       fecharModal();
       await carregar();
@@ -1404,7 +1409,7 @@ function montarGuia(raiz, estadoDaRota) {
     lista.dataset.guiMenu = 'lista';
     lista.style.display = 'contents';
     lista.innerHTML = `<div class="cs-secao cs-seguinte">Edições do guia</div>
-      <a href="#/guia" class="gui-menu-ed"><i class="gui-pt gui-rasc"></i><span class="cs-nome">${publicada() ? 'Rascunho' : esc(S.d.edicao.mes)}</span><span class="gui-tag">${publicada() ? 'em edição' : 'rascunho'}</span></a>
+      ${veRascunho() ? `<a href="#/guia" class="gui-menu-ed"><i class="gui-pt gui-rasc"></i><span class="cs-nome">${publicada() ? 'Rascunho' : esc(S.d.edicao.mes)}</span><span class="gui-tag">${publicada() ? 'em edição' : 'rascunho'}</span></a>` : ''}
       ${pubs.map((e) => `<a href="#/guia/edicao/${e.id}" class="gui-menu-ed"${idAtual === e.id ? ' style="color:var(--txt)"' : ''}><i class="gui-pt"></i><span class="cs-nome">${esc(e.mes)}</span><span class="gui-tag">${dm(String(e.publicadaEm || '').slice(0, 10))}</span></a>`).join('')}
       ${pubs.length ? '' : '<div class="gui-menu-nota">Nenhuma edição publicada ainda.</div>'}`;
     const depois = menuDaCasca.querySelector('.cs-secao.cs-seguinte');
@@ -1442,7 +1447,7 @@ function montarGuia(raiz, estadoDaRota) {
         </div>
         <div class="gui-cab-dir">
           <button type="button" class="gui-papel" id="gui-btPapel" title="Seu acesso a esta tela.${S.d.papel !== 'leitor' ? ' Clique para ver como um acesso menor.' : ''}">${ic('escudo', 15, 1.75)}Acesso: <b id="gui-papelNome">${PAPEIS[papel()].r}</b></button>
-          ${pub ? `<button type="button" class="gui-bt" id="gui-btRascunho">${ic('voltar', 15, 1.75)}Voltar ao rascunho</button>` : `<button type="button" class="gui-bt gui-so-editor" id="gui-btColar">${ic('colar', 15, 1.75)}Colar da planilha</button>`}
+          ${pub && !veRascunho() ? '' : pub ? `<button type="button" class="gui-bt" id="gui-btRascunho">${ic('voltar', 15, 1.75)}Voltar ao rascunho</button>` : `<button type="button" class="gui-bt gui-so-editor" id="gui-btColar">${ic('colar', 15, 1.75)}Colar da planilha</button>`}
           <button type="button" class="gui-bt" id="gui-btGerar">${ic('doc', 15, 1.75)}Gerar PDF</button>
           ${pub ? '' : '<button type="button" class="gui-bt gui-prim" id="gui-btPublicar">Publicar edição</button>'}
         </div>
@@ -1629,7 +1634,9 @@ function montarGuia(raiz, estadoDaRota) {
       if (!(await carregar(edicao))) return;
     } catch (erro) {
       if (!vivo) return;
-      raiz.innerHTML = `<div class="gui-conteudo"><div class="gui-erro"><b>${erro.status === 404 ? 'Edição não encontrada' : 'O guia não abriu'}</b>${esc(erro.message)}${erro.status === 404 ? '<div style="margin-top:14px"><a href="#/guia">Abrir o rascunho</a></div>' : ''}</div></div>`;
+      const semEdicao = erro.status === 404 && erro.corpo?.semEdicao;
+      const titulo = semEdicao ? 'Guia de Ações' : erro.status === 404 ? 'Edição não encontrada' : erro.status === 403 ? 'Sem acesso ao guia' : 'O guia não abriu';
+      raiz.innerHTML = `<div class="gui-conteudo"><div class="gui-erro"><b>${titulo}</b>${esc(erro.message)}${erro.status === 404 && !semEdicao ? '<div style="margin-top:14px"><a href="#/guia">Abrir o guia</a></div>' : ''}</div></div>`;
       return;
     }
     desenharCasca();

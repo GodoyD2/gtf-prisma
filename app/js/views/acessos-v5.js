@@ -104,7 +104,10 @@ function lerFormulario(f, anterior) {
 }
 
 const ROTULO_PERFIL = { admin: 'Administrador', cliente: 'Cliente', equipe: 'Equipe', bloqueado: 'Bloqueado' };
-const AREA_CURTA = { carteiras: 'Carteiras', ativo: 'Ações', noticias: 'Notícias', gerador: 'Assessoria', simulador: 'Simulador', tradeIdeas: 'Trade Ideas', bw: 'Brazil Wealth' };
+const AREA_CURTA = {
+  carteiras: 'Carteiras', ativo: 'Ações', noticias: 'Notícias', gerador: 'Assessoria', simulador: 'Simulador', tradeIdeas: 'Trade Ideas', bw: 'Brazil Wealth',
+  guia: 'Guia de Ações', guiaEditar: 'Guia (edita)', guiaPublicar: 'Guia (publica)',
+};
 
 /*
  * Carteiras em palavras, sem nome de carteira de cliente: as da casa pelo número, a de
@@ -210,9 +213,10 @@ export default {
     const presetAtual = (p) => {
       if (p.bloqueado) return 'fechado';
       if (!p.editar && !p.criar) return 'leitura';
-      const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const ini = dados.padraoInicial;
-      return p.carteiras === ini.carteiras && p.editar === ini.editar && p.criar === ini.criar && igual(p.areas, ini.areas) ? 'hoje' : null;
+      // Área que nasceu depois de o padrão ser gravado não está nele, e o servidor a lê como a de fábrica.
+      const igual = Object.keys(ini.areas).every((a) => (typeof p.areas?.[a] === 'boolean' ? p.areas[a] : ini.areas[a]) === ini.areas[a]);
+      return p.carteiras === ini.carteiras && p.editar === ini.editar && p.criar === ini.criar && igual ? 'hoje' : null;
     };
 
     const desenhar = () => {

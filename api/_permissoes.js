@@ -30,7 +30,17 @@ export const AREAS = {
   simulador: 'Simulador',
   tradeIdeas: 'Trade Ideas',
   bw: 'Brazil Wealth (painel macro e Carta Macro)',
+  guia: 'Guia de Ações (ver as edições publicadas)',
+  guiaEditar: 'Guia de Ações (editar o rascunho)',
+  guiaPublicar: 'Guia de Ações (publicar a edição)',
 };
+
+/*
+ * Áreas que nascem FECHADAS. O padrão das outras é liberado para o deploy não trancar ninguém;
+ * estas são novas e restritas (o comitê da BW, o trabalho da equipe no Guia), e um padrão
+ * liberado as abriria para todo login que já existe.
+ */
+const FECHADAS = new Set(['bw', 'guia', 'guiaEditar', 'guiaPublicar']);
 
 export const PADRAO_INICIAL = {
   bloqueado: false,
@@ -41,9 +51,7 @@ export const PADRAO_INICIAL = {
   editar: true,
   // Cria carteira compartilhada nova.
   criar: true,
-  // Brazil Wealth nasce FECHADA: é material confidencial do comitê de outra casa, e o padrão
-  // liberado das outras áreas abriria a área para todo login que já existe.
-  areas: Object.fromEntries(Object.keys(AREAS).map((a) => [a, a !== 'bw'])),
+  areas: Object.fromEntries(Object.keys(AREAS).map((a) => [a, !FECHADAS.has(a)])),
 };
 
 /** Entradas que a tela Acessos pode fixar. Administrador não é perfil: é a chave `admin`. */
@@ -174,6 +182,8 @@ export function podeEditarCarteira(acesso, id) {
 export function abasDo(acesso) {
   const abas = {};
   for (const a of Object.keys(AREAS)) abas[a] = !acesso?.bloqueado && (!!acesso?.admin || !!acesso?.areas?.[a]);
+  // Quem edita ou publica o Guia também o vê (api/_guia.js decide igual): o item do menu é `guia`.
+  abas.guia = abas.guia || abas.guiaEditar || abas.guiaPublicar;
   abas.acessos = !!acesso?.admin;
   return abas;
 }

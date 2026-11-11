@@ -2027,7 +2027,8 @@ carteiras existentes dão exatamente os mesmos números. Primeira carteira: `ven
 
 `api/_permissoes.js`, linha `sx_base` de id `permissoes` (local: `data/permissoes.json`). Por
 e-mail: bloqueado, administrador, carteiras compartilhadas (`'todas'` ou lista de ids), editar,
-criar, e as áreas (`carteiras`, `ativo`, `noticias`, `gerador`, `simulador`, `tradeIdeas`). Quem
+criar, e as áreas (`carteiras`, `ativo`, `noticias`, `gerador`, `simulador`, `tradeIdeas`, e as
+fechadas por padrão `bw`, `guia`, `guiaEditar`, `guiaPublicar`). Quem
 não tem regra própria recebe o `padrao`, que começa liberado para o deploy não trancar ninguém.
 `asouza@brazilwealth.com.br` é administrador FIXO (`ADMINS_FIXOS`): a tela não o restringe, senão
 um clique errado trancaria a única pessoa capaz de destrancar. Tela: `#/acessos`, só admin;
@@ -2054,6 +2055,34 @@ parecido saíam com a mesma cor. O setor vem de `/api/ativo?setoresDe=T1,T2`, qu
 NÃO a área de ações: login que só vê uma carteira ficava sem setor nenhum e a rosca saía toda
 grafite (era a causa do "cinza" na C1 vista pelo login do cliente). Todo setor leva cor, inclusive
 "Outros" e "Caixa"; a lista ao lado é por peso, as fatias seguem agrupadas por setor. Opção herda o setor do papel de origem e ETF sem setor vira "ETFs".
+
+## Guia de Ações (#/guia, em produção desde 10/11/2026)
+
+A cobertura mensal da casa: tabela montada do universo de ações (preço, consenso, indicadores) com
+a parte manual da equipe por cima (recomendação, alvo próprio, nota interna, conferida). Servidor em
+`api/_guia.js`, entrando por `/api/data?acao=guia|guia-casas|guia-editar|guia-publicar` (mesma
+Function; o `server.js` aceita também `/api/guia*`). Tela `app/js/views/guia.js`, regras puras em
+`app/js/guia-regras.js`, PDF no navegador por `app/js/guia-pdf.js` + `imprimirPaginas` (A4 deitado).
+Testes: `tests/guia.test.mjs`.
+
+- **Onde mora:** `guia:rascunho` no sx_base, gravado condicionado ao carimbo lido (PATCH
+  `atualizado_em=eq.<lido>`; a primeira gravação é POST SEM merge, então criação concorrente leva
+  409). Se outra sessão gravou no meio, `editar` relê e reaplica as operações (até 3 vezes) antes de
+  devolver 409: cada operação é "passe a ser X", então ninguém desfaz o outro. Edição publicada é
+  `guia:edicao:<AAAA-MM>` (ou `-rN`, revisão da última, na sequência) e **só se insere**: POST sem
+  `merge-duplicates`, id repetido é 409 do banco, e não existe caminho de PATCH ou DELETE. Sem
+  Supabase (local), `data/guia.json` e `data/guia-edicoes/` (fora do git); na Vercel sem Supabase, 503.
+- **Universo em produção** vem do pacote `api/_ativo-universo.js` (o mesmo da área de ações, na lista
+  `GERADOS` do deploy); local, `cache/universo.json`. Alvos por casa (`guia-casas`) usam
+  `consultarAtivo`, que em produção lê o acervo `research:acervo` do Supabase.
+- **Três áreas, todas fechadas por padrão** (`api/_permissoes.js`): `guia` vê as edições publicadas
+  (sem nota interna, sem registro e sem e-mail de quem editou); `guiaEditar` lê e edita o rascunho;
+  `guiaPublicar` congela a edição (e lê o rascunho, sem editar se não tiver `guiaEditar`).
+  Administrador e o dono têm as três. `abas.guia` liga para quem tem qualquer uma. Quem só lê e abre
+  `#/guia` recebe a última edição publicada (404 `semEdicao` enquanto não houver nenhuma).
+- **`por` do registro e do alvo é o e-mail do token**, nunca o corpo do pedido.
+- `_casca.js` importa `./_guia.js` com texto fixo: é o que leva o módulo (e acervo, preços e universo)
+  para o bundle do `/api/data`. Import com nome em variável não é seguido pelo empacotador.
 
 ## Trade Ideas: acesso para usuários com login
 

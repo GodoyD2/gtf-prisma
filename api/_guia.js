@@ -1,28 +1,35 @@
-// Guia de Ações: a cobertura mensal da casa (prévia local).
+// Guia de Ações: a cobertura mensal da casa.
 //
 // A tabela é montada do universo de ações (cache/universo.json, o mesmo arquivo
-// da área Estudo): preço, consenso das casas e indicadores são automáticos. O
-// que a equipe decide é manual e mora num rascunho só, em data/guia.json:
-// recomendação (não há regra automática), alvo próprio, nota interna, a marca
-// de "conferida nesta edição" e os indicadores sobrepostos.
+// da área Estudo; na Vercel, o pacote api/_ativo-universo.js): preço, consenso
+// das casas e indicadores são automáticos. O que a equipe decide é manual e mora
+// num rascunho só: recomendação (não há regra automática), alvo próprio, nota
+// interna, a marca de "conferida nesta edição" e os indicadores sobrepostos.
 //
-//   GET  /api/guia                 linhas da cobertura já com o rascunho por cima
-//   GET  /api/guia?edicao=AAAA-MM  uma edição publicada, como foi congelada
-//   GET  /api/guia-casas?ticker=X  o alvo de cada casa (12 meses) e as estatísticas do consenso
-//   POST /api/guia-editar          { ops: [{ p, campo, valor, fonte? }] }, acrescenta ao registro
-//   POST /api/guia-publicar        congela data/guia-edicoes/<AAAA-MM>.json (409 se já existe)
+//   GET  ?acao=guia                 rascunho (quem edita ou publica) ou a última edição (quem só lê)
+//   GET  ?acao=guia&edicao=AAAA-MM  uma edição publicada, como foi congelada
+//   GET  ?acao=guia-casas&ticker=X  o alvo de cada casa (12 meses) e as estatísticas do consenso
+//   POST ?acao=guia-editar          { ops: [{ p, campo, valor, fonte? }] }, acrescenta ao registro
+//   POST ?acao=guia-publicar        congela a edição (409 se já existe)
+// (em produção por /api/data?acao=...; no server.js também por /api/<acao>)
+//
+// Onde mora (linhas do `sx_base`, como as permissões):
+//   guia:rascunho                    { versao, config, papeis, log, salvoEm }, gravado condicionado
+//                                    ao carimbo lido (PATCH atualizado_em=eq.<lido>): quem leu antes
+//                                    de outra gravação não a desfaz.
+//   guia:edicao:<AAAA-MM>[-rN]       a edição congelada. Só se INSERE (POST sem merge): id repetido
+//                                    é 409 do próprio banco, e não existe caminho que altere ou apague.
+// Sem Supabase configurado (servidor local), data/guia.json e data/guia-edicoes/<id>.json.
 //
 // Formato do rascunho:
 //   { versao, config, papeis: { TICKER: { rec, alvo: { v, em, por, fonte }, nota, conf, manual } },
 //     log: [{ em, por, p, campo, de, para }], salvoEm }
 //   `fonte` é a origem do alvo escolhido: { tipo: 'casa' | 'mediana' | 'media' | 'recente' |
 //   'proprio', casa, dt, n }, conferida no acervo antes de gravar (ver conferirFontes).
+//   `por` é sempre o e-mail do login conferido no token, nunca o que vem no corpo.
 //
-// Edição publicada não muda mais: o arquivo é criado com `wx` (falha se existir)
-// e somente leitura. O rascunho segue vivo para o mês seguinte.
-//
-// PRÉVIA: grava em arquivo local. Em produção `data/` não existe e o lugar disso
-// é uma linha do `sx_base`, como as permissões; fica para quando a tela sair da prévia.
+// Acesso (api/_permissoes.js, as três nascem fechadas): `guia` vê as edições publicadas,
+// `guiaEditar` lê e edita o rascunho, `guiaPublicar` congela a edição. Administrador tem as três.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,10 +44,11 @@ import { nomeDaEmpresa } from '../app/js/nomes.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UNIVERSO = path.join(RAIZ, 'cache', 'universo.json');
-// GUIA_DIR existe para o teste de publicação não congelar edição na pasta de verdade.
+// GUIA_DIR força o arquivo local (testes), para não gravar na pasta de verdade nem no Supabase.
 const pasta = () => process.env.GUIA_DIR || path.join(RAIZ, 'data');
 const arquivoDoRascunho = () => path.join(pasta(), 'guia.json');
 const pastaDasEdicoes = () => path.join(pasta(), 'guia-edicoes');
+const nuvem = () => !process.env.GUIA_DIR && !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 const FUSO = 'America/Sao_Paulo';
 const hojeEmBrasilia = () => new Intl.DateTimeFormat('sv-SE', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -150,16 +158,28 @@ const MANTIDAS_ABAIXO_DO_CORTE = new Set(['QUAL3', 'CASH3', 'CVCB3', 'JALL3', 'B
 
 let universoLido = null;
 let carimboDoUniverso = null;
-/** O universo é regravado com o servidor de pé (`npm run universo`): relê quando o arquivo muda. */
-function lerUniverso() {
+/*
+ * O universo é regravado com o servidor de pé (`npm run universo`): relê quando o arquivo muda.
+ * Na Vercel `cache/` não sobe, e o mesmo conteúdo vem do pacote da área de ações, que a
+ * tarefa noturna republica junto (ver "Produção não lê cache/" no CLAUDE.md).
+ */
+async function lerUniverso() {
   let st = null;
-  try { st = fs.statSync(UNIVERSO); } catch { return null; }
-  const carimbo = `${st.mtimeMs}|${st.size}`;
-  if (universoLido && carimbo === carimboDoUniverso) return universoLido;
+  try { st = fs.statSync(UNIVERSO); } catch { /* produção: sem cache/ */ }
+  if (st) {
+    const carimbo = `${st.mtimeMs}|${st.size}`;
+    if (universoLido && carimbo === carimboDoUniverso) return universoLido;
+    try {
+      universoLido = JSON.parse(fs.readFileSync(UNIVERSO, 'utf8'));
+      carimboDoUniverso = carimbo;
+      return universoLido;
+    } catch { if (universoLido) return universoLido; /* gravação pela metade: vale a leitura anterior */ }
+  }
+  if (universoLido && carimboDoUniverso === 'pacote') return universoLido;
   try {
-    universoLido = JSON.parse(fs.readFileSync(UNIVERSO, 'utf8'));
-    carimboDoUniverso = carimbo;
-  } catch { /* gravação pela metade: vale a leitura anterior */ }
+    universoLido = (await import('./_ativo-universo.js')).universo || null;
+    carimboDoUniverso = universoLido ? 'pacote' : null;
+  } catch { universoLido = null; }
   return universoLido;
 }
 
@@ -218,13 +238,35 @@ function linhasDoUniverso(universo, config) {
   return saida.sort((a, b) => a.t.localeCompare(b.t));
 }
 
+// ---------------------------------------------------------- armazenamento
+
+const ID_DO_RASCUNHO = 'guia:rascunho';
+const PREFIXO_DA_EDICAO = 'guia:edicao:';
+const TEMPO_DO_BANCO = 15000;
+const conflito = (mensagem) => Object.assign(new Error(mensagem), { status: 409 });
+const falhaDoBanco = (mensagem) => Object.assign(new Error(mensagem), { status: 502 });
+const cabecalhoDoBanco = (extra = {}) => ({
+  apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+  'Content-Type': 'application/json',
+  ...extra,
+});
+const noBanco = (consulta) => `${process.env.SUPABASE_URL}/rest/v1/sx_base?${consulta}`;
+const MSG_CONFLITO = 'O rascunho do guia foi alterado em outra sessão. Recarregue a página.';
+
+/** Na Vercel sem Supabase não há onde gravar: `data/` não sobe e o disco da Function some. */
+function semOndeGravar() {
+  return !nuvem() && !process.env.GUIA_DIR && !!process.env.VERCEL;
+}
+
+/** Carimbo novo, sempre depois do lido: dois relógios iguais não podem produzir o mesmo carimbo. */
+const carimboDepois = (lido) => new Date(Math.max(Date.now(), (Date.parse(lido || '') || 0) + 1)).toISOString();
+
 // ---------------------------------------------------------------- rascunho
 
 const rascunhoVazio = () => ({ versao: 1, config: { ...CONFIG_PADRAO }, papeis: {}, log: [], salvoEm: null });
 
-function lerRascunho() {
-  let dados = null;
-  try { dados = JSON.parse(fs.readFileSync(arquivoDoRascunho(), 'utf8')); } catch { dados = null; }
+function normalizarRascunho(dados) {
   const base = rascunhoVazio();
   if (!dados || typeof dados !== 'object') return base;
   return {
@@ -239,12 +281,57 @@ function lerRascunho() {
   };
 }
 
-/** Grava por renomeação: quem lê nunca pega o arquivo pela metade. */
-function gravarRascunho(rascunho) {
+/**
+ * O rascunho e o carimbo com que foi lido. Carimbo `null` = ainda não existe: a primeira
+ * gravação INSERE, e quem chegar junto leva 409 do banco em vez de sobrescrever.
+ */
+async function lerRascunho() {
+  if (nuvem()) {
+    const r = await fetch(noBanco(`id=eq.${encodeURIComponent(ID_DO_RASCUNHO)}&select=payload,atualizado_em`), {
+      headers: cabecalhoDoBanco(), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
+    });
+    if (!r.ok) throw falhaDoBanco(`Supabase HTTP ${r.status} ao ler o rascunho do guia.`);
+    const linha = (await r.json())?.[0] || null;
+    return { rascunho: normalizarRascunho(linha?.payload), carimbo: linha ? linha.atualizado_em : null };
+  }
+  let st = null;
+  try { st = fs.statSync(arquivoDoRascunho()); } catch { return { rascunho: rascunhoVazio(), carimbo: null }; }
+  let dados = null;
+  try { dados = JSON.parse(fs.readFileSync(arquivoDoRascunho(), 'utf8')); } catch { dados = null; }
+  return { rascunho: normalizarRascunho(dados), carimbo: `${st.mtimeMs}|${st.size}` };
+}
+
+/** Grava se ninguém gravou desde `carimbo`; senão lança 409. Devolve o carimbo novo. */
+async function gravarRascunho(rascunho, carimbo) {
+  if (nuvem()) {
+    const linha = { id: ID_DO_RASCUNHO, payload: rascunho, atualizado_em: carimboDepois(carimbo) };
+    const r = carimbo
+      ? await fetch(noBanco(`id=eq.${encodeURIComponent(ID_DO_RASCUNHO)}&atualizado_em=eq.${encodeURIComponent(carimbo)}`), {
+        method: 'PATCH', headers: cabecalhoDoBanco({ Prefer: 'return=representation' }), body: JSON.stringify(linha), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
+      })
+      // Sem `resolution=merge-duplicates`: se outra sessão criou a linha no intervalo, o banco recusa com 409.
+      : await fetch(noBanco(''), {
+        method: 'POST', headers: cabecalhoDoBanco({ Prefer: 'return=representation' }), body: JSON.stringify(linha), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
+      });
+    if (r.status === 409) throw conflito(MSG_CONFLITO);
+    if (!r.ok) throw falhaDoBanco(`Supabase HTTP ${r.status} ao gravar o rascunho do guia.`);
+    const gravadas = await r.json().catch(() => []);
+    // PATCH que não casou o carimbo devolve lista vazia: alguém gravou depois da nossa leitura.
+    if (!Array.isArray(gravadas) || !gravadas.length) throw conflito(MSG_CONFLITO);
+    return gravadas[0].atualizado_em || linha.atualizado_em;
+  }
+  if (semOndeGravar()) throw Object.assign(new Error('O banco do guia não está configurado neste servidor.'), { status: 503 });
+  // Local: a conferência e a gravação ficam no mesmo passo síncrono, sem espera entre elas.
+  let atual = null;
+  try { const st = fs.statSync(arquivoDoRascunho()); atual = `${st.mtimeMs}|${st.size}`; } catch { atual = null; }
+  if (atual !== carimbo) throw conflito(MSG_CONFLITO);
   fs.mkdirSync(pasta(), { recursive: true });
   const destino = arquivoDoRascunho();
+  // Grava por renomeação: quem lê nunca pega o arquivo pela metade.
   fs.writeFileSync(`${destino}.tmp`, JSON.stringify(rascunho, null, 2));
   fs.renameSync(`${destino}.tmp`, destino);
+  const st = fs.statSync(destino);
+  return `${st.mtimeMs}|${st.size}`;
 }
 
 const manualVazio = () => ({ rec: null, alvo: null, nota: '', conf: false, manual: {} });
@@ -269,32 +356,86 @@ function juntar(linha, e) {
 
 // ----------------------------------------------------------------- edições
 
-const ID_DE_EDICAO = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** AAAA-MM, ou AAAA-MM-rN (N de 2 em diante) para a revisão de uma edição já publicada. */
+const ID_DE_EDICAO = /^\d{4}-(0[1-9]|1[0-2])(-r([2-9]|[1-9]\d))?$/;
+const mesBase = (id) => String(id).slice(0, 7);
+const revisaoDe = (id) => Number(String(id).match(/-r(\d+)$/)?.[1] || 1);
+/** Ordem das edições: pelo mês e, no mesmo mês, pela revisão (r10 depois de r9, não antes de r2). */
+const compararEdicoes = (a, b) => (mesBase(a) < mesBase(b) ? -1 : mesBase(a) > mesBase(b) ? 1 : revisaoDe(a) - revisaoDe(b));
 
-function lerEdicao(id) {
+async function lerEdicao(id) {
   if (!ID_DE_EDICAO.test(String(id))) return null;
+  if (nuvem()) {
+    const r = await fetch(noBanco(`id=eq.${encodeURIComponent(PREFIXO_DA_EDICAO + id)}&select=payload`), {
+      headers: cabecalhoDoBanco(), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
+    });
+    if (!r.ok) throw falhaDoBanco(`Supabase HTTP ${r.status} ao ler a edição ${id} do guia.`);
+    return (await r.json())?.[0]?.payload || null;
+  }
   try { return JSON.parse(fs.readFileSync(path.join(pastaDasEdicoes(), `${id}.json`), 'utf8')); } catch { return null; }
 }
 
+const cabecalhoDaEdicao = (id, e) => ({
+  id, mes: mesDaEdicao(id), publicadaEm: e?.publicadaEm || null, por: e?.por || null,
+  companhias: e?.resumo?.companhias ?? e?.linhas?.length ?? 0, mudancas: e?.resumo?.mudancas ?? e?.diff?.total ?? null,
+});
+
 /** Edições publicadas, da mais antiga para a mais nova. Só o cabeçalho de cada uma. */
-function listarEdicoes() {
+async function listarEdicoes() {
+  if (nuvem()) {
+    // Só o cabeçalho: cada edição traz a tabela inteira e o registro do mês.
+    const campos = 'id,publicadaEm:payload->>publicadaEm,por:payload->>por,resumo:payload->resumo';
+    const r = await fetch(noBanco(`id=like.${encodeURIComponent(`${PREFIXO_DA_EDICAO}*`)}&select=${campos}&limit=1000`), {
+      headers: cabecalhoDoBanco(), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
+    });
+    if (!r.ok) throw falhaDoBanco(`Supabase HTTP ${r.status} ao listar as edições do guia.`);
+    return ((await r.json()) || [])
+      .map((l) => ({ ...l, id: String(l.id || '').slice(PREFIXO_DA_EDICAO.length) }))
+      .filter((l) => ID_DE_EDICAO.test(l.id))
+      .sort((a, b) => compararEdicoes(a.id, b.id))
+      .map((l) => cabecalhoDaEdicao(l.id, l));
+  }
   let nomes = [];
   try { nomes = fs.readdirSync(pastaDasEdicoes()); } catch { return []; }
   const lista = [];
-  for (const nome of nomes.sort()) {
+  for (const nome of nomes) {
     const id = nome.replace(/\.json$/, '');
     if (!nome.endsWith('.json') || !ID_DE_EDICAO.test(id)) continue;
-    const e = lerEdicao(id);
-    if (!e) continue;
-    lista.push({ id, mes: mesDaEdicao(id), publicadaEm: e.publicadaEm || null, por: e.por || null, companhias: e.linhas?.length || 0, mudancas: e.diff?.total ?? null });
+    const e = await lerEdicao(id);
+    if (e) lista.push(cabecalhoDaEdicao(id, e));
   }
-  return lista;
+  return lista.sort((a, b) => compararEdicoes(a.id, b.id));
+}
+
+/** Congela. Só insere: edição que já existe é 409, e não há caminho que a altere ou apague. */
+async function inserirEdicao(id, edicao) {
+  const repetida = () => conflito(`A edição ${mesDaEdicao(id)} já foi publicada e não muda mais.`);
+  if (nuvem()) {
+    const r = await fetch(noBanco(''), {
+      // Sem `resolution=merge-duplicates`: com ele o POST viraria upsert e reescreveria a edição.
+      method: 'POST', headers: cabecalhoDoBanco({ Prefer: 'return=minimal' }),
+      body: JSON.stringify({ id: PREFIXO_DA_EDICAO + id, payload: edicao, atualizado_em: edicao.publicadaEm }),
+      signal: AbortSignal.timeout(TEMPO_DO_BANCO),
+    });
+    if (r.status === 409) throw repetida();
+    if (!r.ok) throw falhaDoBanco(`Supabase HTTP ${r.status} ao publicar a edição ${id} do guia.`);
+    return;
+  }
+  if (semOndeGravar()) throw Object.assign(new Error('O banco do guia não está configurado neste servidor.'), { status: 503 });
+  fs.mkdirSync(pastaDasEdicoes(), { recursive: true });
+  try {
+    // `wx`: falha se o arquivo existir. Edição publicada não se sobrescreve, nem por corrida.
+    fs.writeFileSync(path.join(pastaDasEdicoes(), `${id}.json`), JSON.stringify(edicao, null, 2), { flag: 'wx', mode: 0o444 });
+  } catch (erro) {
+    if (erro.code === 'EEXIST') throw repetida();
+    throw erro;
+  }
 }
 
 /** O rascunho é sempre a edição seguinte à última publicada, nunca antes do mês corrente. */
 function idDoRascunho(publicadas, hoje) {
   const atual = hoje.slice(0, 7);
-  const ultima = publicadas.length ? publicadas[publicadas.length - 1].id : null;
+  const ultima = publicadas.length ? mesBase(publicadas[publicadas.length - 1].id) : null;
   return ultima && ultima >= atual ? mesSeguinte(ultima) : atual;
 }
 
@@ -309,39 +450,59 @@ function resumoDaAnterior(edicao) {
 // ------------------------------------------------------------------ acesso
 
 /*
- * A área é a mesma de Ações e research (`ativo`). Dentro dela, o papel na tela:
- * administrador publica; quem edita carteira edita o rascunho; o resto só lê.
- * Sem login configurado (servidor local) não há quem restringir, e quem grava
- * assina como "preview".
+ * Três áreas, todas fechadas por padrão (api/_permissoes.js): `guia` vê as edições
+ * publicadas; `guiaEditar` lê e edita o rascunho; `guiaPublicar` congela a edição. Quem
+ * edita ou publica também vê. Administrador (e o dono, `fixo`) tem as três. Sem login
+ * configurado (servidor local) não há quem restringir, e quem grava assina como "preview".
  */
+export function podeNoGuia(acesso) {
+  if (!acesso || acesso.bloqueado) return { ver: false, rascunho: false, editar: false, publicar: false };
+  const todas = !!(acesso.admin || acesso.fixo);
+  const a = acesso.areas || {};
+  const editar = todas || !!a.guiaEditar;
+  const publicar = todas || !!a.guiaPublicar;
+  return { ver: todas || !!a.guia || editar || publicar, rascunho: editar || publicar, editar, publicar };
+}
+
 async function quemPede(token) {
-  if (!autenticacaoConfigurada()) return { papel: 'publicador', por: 'preview', local: true };
+  if (!autenticacaoConfigurada()) {
+    return { papel: 'publicador', por: 'preview', local: true, pode: { ver: true, rascunho: true, editar: true, publicar: true } };
+  }
   const usuario = await usuarioDoToken(token);
   if (!usuario) return { erro: { status: 401, body: { erro: 'Faça login no Prisma.', precisaLogin: true } } };
   let acesso;
   try { acesso = await acessoDe(usuario); } catch (e) { return { erro: { status: 502, body: { erro: e.message } } }; }
   if (acesso.bloqueado) return { erro: { status: 403, body: { erro: 'Seu acesso ao Prisma está suspenso. Fale com o administrador.' } } };
-  if (!acesso.admin && !acesso.areas?.ativo) return { erro: { status: 403, body: { erro: 'Você não tem acesso a esta área do Prisma.', semAcesso: 'ativo' } } };
-  return { papel: acesso.admin ? 'publicador' : acesso.editar ? 'editor' : 'leitor', por: usuario.email || usuario.id, local: false };
+  const pode = podeNoGuia(acesso);
+  if (!pode.ver) return { erro: { status: 403, body: { erro: 'Você não tem acesso ao Guia de Ações.', semAcesso: 'guia' } } };
+  // O nome de quem grava sai do token conferido no Supabase Auth, nunca do corpo do pedido.
+  return { papel: pode.publicar ? 'publicador' : pode.editar ? 'editor' : 'leitor', por: usuario.email || usuario.id, local: false, pode };
 }
 
 // ------------------------------------------------------------------ leitura
 
-function montarRascunho() {
-  const universo = lerUniverso();
+async function montarRascunho() {
+  const universo = await lerUniverso();
   if (!universo) return null;
-  const rascunho = lerRascunho();
+  const [{ rascunho, carimbo }, publicadas] = await Promise.all([lerRascunho(), listarEdicoes()]);
   const hoje = hojeEmBrasilia();
   const linhas = linhasDoUniverso(universo, rascunho.config).map((l) => juntar(l, manualDe(rascunho, l.t)));
-  const publicadas = listarEdicoes();
   const id = idDoRascunho(publicadas, hoje);
-  const anterior = publicadas.length ? resumoDaAnterior(lerEdicao(publicadas[publicadas.length - 1].id)) : null;
-  return { universo, rascunho, hoje, linhas, publicadas, id, anterior };
+  const anterior = publicadas.length ? resumoDaAnterior(await lerEdicao(publicadas[publicadas.length - 1].id)) : null;
+  return { universo, rascunho, carimbo, hoje, linhas, publicadas, id, anterior };
 }
 
-function responderRascunho(quem) {
-  const m = montarRascunho();
-  if (!m) return { status: 503, body: { erro: 'O universo de ações não está nesta máquina. Rode `npm run universo`.' } };
+const SEM_UNIVERSO = { status: 503, body: { erro: 'O universo de ações não está neste servidor. Rode `npm run universo` e `npm run publicar:ativo`.' } };
+
+async function responderRascunho(quem) {
+  // Quem só lê vê o que foi publicado: o rascunho tem notas internas e o registro de quem mexeu.
+  if (!quem.pode.rascunho) {
+    const publicadas = await listarEdicoes();
+    if (!publicadas.length) return { status: 404, body: { erro: 'Nenhuma edição do guia foi publicada ainda.', semEdicao: true } };
+    return responderEdicao(publicadas[publicadas.length - 1].id, quem, publicadas);
+  }
+  const m = await montarRascunho();
+  if (!m) return SEM_UNIVERSO;
   return {
     status: 200,
     body: {
@@ -352,6 +513,7 @@ function responderRascunho(quem) {
       universoDe: m.universo.geradoEm || null,
       salvoEm: m.rascunho.salvoEm,
       papel: quem.papel,
+      pode: quem.pode,
       local: quem.local,
       config: m.rascunho.config,
       linhas: m.linhas,
@@ -362,9 +524,16 @@ function responderRascunho(quem) {
   };
 }
 
-function responderEdicao(id, quem) {
-  const e = lerEdicao(id);
+/** Para quem só lê: sem a nota interna e sem o e-mail de quem definiu cada alvo. */
+function linhaParaLeitor(r) {
+  const { nota, ...resto } = r;
+  return { ...resto, nota: '', alvoProprio: r.alvoProprio ? { ...r.alvoProprio, por: null } : r.alvoProprio };
+}
+
+async function responderEdicao(id, quem, publicadas = null) {
+  const e = await lerEdicao(id);
   if (!e) return { status: 404, body: { erro: `A edição ${id} não foi publicada.` } };
+  const interno = quem.pode.rascunho;
   return {
     status: 200,
     body: {
@@ -374,13 +543,14 @@ function responderEdicao(id, quem) {
       precosDe: e.precosDe,
       salvoEm: e.publicadaEm,
       papel: quem.papel,
+      pode: quem.pode,
       local: quem.local,
       config: e.config,
-      linhas: e.linhas,
-      log: e.log || [],
+      linhas: interno ? e.linhas : (e.linhas || []).map(linhaParaLeitor),
+      log: interno ? e.log || [] : [],
       anterior: e.anterior || null,
       diff: e.diff || null,
-      edicoes: listarEdicoes(),
+      edicoes: publicadas || await listarEdicoes(),
     },
   };
 }
@@ -456,9 +626,9 @@ async function casasDoPapel(ticker, preco, hoje) {
 async function responderCasas(query) {
   const ticker = String(query.ticker || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{4,8}$/.test(ticker)) return { status: 400, body: { erro: 'Informe o papel: /api/guia-casas?ticker=ITUB4.' } };
-  const universo = lerUniverso();
-  if (!universo) return { status: 503, body: { erro: 'O universo de ações não está nesta máquina. Rode `npm run universo`.' } };
-  const linha = linhasDoUniverso(universo, lerRascunho().config).find((l) => l.t === ticker);
+  const universo = await lerUniverso();
+  if (!universo) return SEM_UNIVERSO;
+  const linha = linhasDoUniverso(universo, (await lerRascunho()).rascunho.config).find((l) => l.t === ticker);
   if (!linha) return { status: 404, body: { erro: `${ticker}: fora da cobertura do guia.` } };
   const d = await casasDoPapel(ticker, linha.p, hojeEmBrasilia());
   // `consensoDaTabela` é o que a linha do guia usa (universo da noite): a tela avisa se o acervo já andou.
@@ -511,6 +681,7 @@ async function conferirFontes(ops, hoje) {
   return saida;
 }
 
+// ------------------------------------------------------------------ edição
 // ------------------------------------------------------------------ edição
 
 const textoDaRec = (v) => {
@@ -583,64 +754,85 @@ function aplicar(e, linha, op, quando, por) {
   throw new Error(`Campo "${campo}" não existe no guia.`);
 }
 
+
+/** Tentativas de gravar o rascunho quando outra sessão gravou no meio: as operações são reaplicadas sobre o novo. */
+const TENTATIVAS = 3;
+
 async function editar(body, quem) {
-  if (quem.papel === 'leitor') return { status: 403, body: { erro: 'Seu acesso ao guia é de leitura.' } };
+  if (!quem.pode.editar) return { status: 403, body: { erro: 'Seu acesso ao guia não inclui editar o rascunho.' } };
   const pedidas = Array.isArray(body?.ops) ? body.ops : null;
   if (!pedidas || !pedidas.length) return { status: 400, body: { erro: 'Envie { ops: [{ p, campo, valor }] }.' } };
   if (pedidas.length > 600) return { status: 400, body: { erro: 'Operações demais numa chamada só.' } };
 
-  const universo = lerUniverso();
-  if (!universo) return { status: 503, body: { erro: 'O universo de ações não está nesta máquina.' } };
-  // A única espera fica antes da leitura do rascunho: conferir no acervo a origem de cada alvo.
+  const universo = await lerUniverso();
+  if (!universo) return SEM_UNIVERSO;
+  // Conferir no acervo a origem de cada alvo vem antes de ler o rascunho: é a espera mais longa.
   let ops;
   try { ops = await conferirFontes(pedidas, hojeEmBrasilia()); } catch (erro) { return { status: 400, body: { erro: erro.message } }; }
-  // Lê, aplica e grava no mesmo passo síncrono: duas chamadas não se atropelam.
-  const rascunho = lerRascunho();
-  const cobertura = new Map(linhasDoUniverso(universo, rascunho.config).map((l) => [l.t, l]));
-  const quando = new Date().toISOString();
-  const tocados = new Map();
-  const novos = [];
-  let mudou = false;
-  try {
-    for (const op of ops) {
-      const ticker = String(op?.p || '').trim().toUpperCase();
-      const linha = cobertura.get(ticker);
-      if (!linha) throw new Error(`${ticker || '?'}: fora da cobertura do guia.`);
-      if (!tocados.has(ticker)) tocados.set(ticker, manualDe(rascunho, ticker));
-      const entrada = aplicar(tocados.get(ticker), linha, op, quando, quem.por);
-      if (entrada) mudou = true;
-      if (entrada && entrada !== SEM_REGISTRO) novos.push(entrada);
-    }
-  } catch (erro) {
-    return { status: 400, body: { erro: erro.message } };
-  }
 
-  const papeis = {};
-  for (const [ticker, e] of tocados) {
-    if (ehVazio(e)) delete rascunho.papeis[ticker]; else rascunho.papeis[ticker] = e;
-    papeis[ticker] = { rec: e.rec, alvoProprio: e.alvo, nota: e.nota, conf: e.conf, manual: e.manual };
-  }
-  if (mudou) {
+  /*
+   * Lê com carimbo, aplica e grava condicionado a ele. Se outra sessão gravou no intervalo,
+   * o banco recusa e as operações são reaplicadas sobre o rascunho novo: cada uma é um
+   * "passe a ser X", então a reaplicação não perde a gravação do outro, e o "de" do registro
+   * sai do que estava de fato gravado.
+   */
+  for (let tentativa = 1; ; tentativa++) {
+    const { rascunho, carimbo } = await lerRascunho();
+    const cobertura = new Map(linhasDoUniverso(universo, rascunho.config).map((l) => [l.t, l]));
+    const quando = new Date().toISOString();
+    const tocados = new Map();
+    const novos = [];
+    let mudou = false;
+    try {
+      for (const op of ops) {
+        const ticker = String(op?.p || '').trim().toUpperCase();
+        const linha = cobertura.get(ticker);
+        if (!linha) throw new Error(`${ticker || '?'}: fora da cobertura do guia.`);
+        if (!tocados.has(ticker)) tocados.set(ticker, manualDe(rascunho, ticker));
+        const entrada = aplicar(tocados.get(ticker), linha, op, quando, quem.por);
+        if (entrada) mudou = true;
+        if (entrada && entrada !== SEM_REGISTRO) novos.push(entrada);
+      }
+    } catch (erro) {
+      return { status: 400, body: { erro: erro.message } };
+    }
+
+    const papeis = {};
+    for (const [ticker, e] of tocados) {
+      if (ehVazio(e)) delete rascunho.papeis[ticker]; else rascunho.papeis[ticker] = e;
+      papeis[ticker] = { rec: e.rec, alvoProprio: e.alvo, nota: e.nota, conf: e.conf, manual: e.manual };
+    }
+    if (!mudou) return { status: 200, body: { ok: true, alteradas: 0, salvoEm: rascunho.salvoEm, papeis, log: [] } };
     // O registro guarda o mais recente primeiro, como a tela mostra.
     rascunho.log = [...novos.reverse(), ...rascunho.log].slice(0, MAX_LOG);
     rascunho.salvoEm = quando;
-    gravarRascunho(rascunho);
+    try {
+      await gravarRascunho(rascunho, carimbo);
+    } catch (erro) {
+      if (erro.status === 409 && tentativa < TENTATIVAS) continue;
+      return { status: erro.status || 500, body: { erro: erro.message } };
+    }
+    return { status: 200, body: { ok: true, alteradas: novos.length, salvoEm: rascunho.salvoEm, papeis, log: novos } };
   }
-  return { status: 200, body: { ok: true, alteradas: novos.length, salvoEm: rascunho.salvoEm, papeis, log: novos } };
 }
 
 // -------------------------------------------------------------- publicação
 
-function publicar(body, quem) {
-  if (quem.papel !== 'publicador') return { status: 403, body: { erro: 'Só quem tem acesso de publicador congela a edição.' } };
-  const m = montarRascunho();
-  if (!m) return { status: 503, body: { erro: 'O universo de ações não está nesta máquina.' } };
+async function publicar(body, quem) {
+  if (!quem.pode.publicar) return { status: 403, body: { erro: 'Só quem tem acesso de publicador congela a edição.' } };
+  const m = await montarRascunho();
+  if (!m) return SEM_UNIVERSO;
   const id = body?.id ? String(body.id) : m.id;
-  if (!ID_DE_EDICAO.test(id)) return { status: 400, body: { erro: 'A edição é identificada por AAAA-MM.' } };
+  if (!ID_DE_EDICAO.test(id)) return { status: 400, body: { erro: 'A edição é identificada por AAAA-MM (ou AAAA-MM-rN para revisar a última).' } };
   const ultima = m.publicadas.length ? m.publicadas[m.publicadas.length - 1].id : null;
-  if (ultima && id < ultima) return { status: 409, body: { erro: `Já existe uma edição mais nova (${mesDaEdicao(ultima)}): não dá para publicar ${mesDaEdicao(id)} depois dela.` } };
+  if (ultima && compararEdicoes(id, ultima) < 0) return { status: 409, body: { erro: `Já existe uma edição mais nova (${mesDaEdicao(ultima)}): não dá para publicar ${mesDaEdicao(id)} depois dela.` } };
+  // Revisão só da última edição e na sequência (r2 depois da original, r3 depois da r2).
+  if (revisaoDe(id) > 1 && !(ultima && mesBase(ultima) === mesBase(id) && revisaoDe(id) === revisaoDe(ultima) + 1)) {
+    return { status: 409, body: { erro: `A revisão ${id} não segue a última edição publicada${ultima ? ` (${ultima})` : ''}.` } };
+  }
 
   const quando = new Date().toISOString();
+  const diff = mudancas(m.linhas, m.anterior);
   const edicao = {
     versao: 1,
     id,
@@ -654,33 +846,47 @@ function publicar(body, quem) {
     faixas: agrupar(m.linhas).map((g) => ({ nome: g.nome, companhias: g.linhas.length })),
     contagens: contagens(m.linhas, m.hoje),
     anterior: m.anterior ? { id: m.anterior.id, mes: m.anterior.mes, publicadaEm: m.anterior.publicadaEm, papeis: m.anterior.papeis } : null,
-    diff: mudancas(m.linhas, m.anterior),
+    diff,
     log: m.rascunho.log,
+    // O que a lista de edições mostra, sem baixar a tabela inteira de cada uma.
+    resumo: { companhias: m.linhas.length, mudancas: diff.total },
   };
 
-  fs.mkdirSync(pastaDasEdicoes(), { recursive: true });
-  const destino = path.join(pastaDasEdicoes(), `${id}.json`);
   try {
-    // `wx`: falha se o arquivo existir. Edição publicada não se sobrescreve, nem por corrida.
-    fs.writeFileSync(destino, JSON.stringify(edicao, null, 2), { flag: 'wx', mode: 0o444 });
+    await inserirEdicao(id, edicao);
   } catch (erro) {
-    if (erro.code === 'EEXIST') return { status: 409, body: { erro: `A edição ${mesDaEdicao(id)} já foi publicada e não muda mais.`, edicao: id } };
-    throw erro;
+    return { status: erro.status || 500, body: { erro: erro.message, ...(erro.status === 409 ? { edicao: id } : {}) } };
   }
 
-  // O rascunho segue para o mês seguinte: recomendações, alvos e notas ficam;
-  // a marca de "conferida nesta edição" e o registro recomeçam.
-  const rascunho = m.rascunho;
-  for (const ticker of Object.keys(rascunho.papeis)) {
-    const e = manualDe(rascunho, ticker);
-    e.conf = false;
-    if (ehVazio(e)) delete rascunho.papeis[ticker]; else rascunho.papeis[ticker] = e;
+  /*
+   * O rascunho segue para o mês seguinte: recomendações, alvos e notas ficam; a marca de
+   * "conferida nesta edição" e o registro recomeçam. Se alguém gravou entre a leitura e
+   * aqui, o que ele gravou não entrou na edição e o registro dele fica para a próxima.
+   */
+  let aviso = null;
+  let { rascunho, carimbo } = m;
+  const congelados = edicao.log.length;
+  for (let tentativa = 1; ; tentativa++) {
+    if (tentativa > 1) ({ rascunho, carimbo } = await lerRascunho());
+    for (const ticker of Object.keys(rascunho.papeis)) {
+      const e = manualDe(rascunho, ticker);
+      e.conf = false;
+      if (ehVazio(e)) delete rascunho.papeis[ticker]; else rascunho.papeis[ticker] = e;
+    }
+    rascunho.log = tentativa > 1 ? rascunho.log.slice(0, Math.max(0, rascunho.log.length - congelados)) : [];
+    rascunho.salvoEm = quando;
+    try {
+      await gravarRascunho(rascunho, carimbo);
+      break;
+    } catch (erro) {
+      if (erro.status === 409 && tentativa < TENTATIVAS) continue;
+      // A edição já está congelada; o que falhou foi só limpar a marca de conferida.
+      aviso = `Edição publicada, mas o rascunho não foi reiniciado: ${erro.message}`;
+      break;
+    }
   }
-  rascunho.log = [];
-  rascunho.salvoEm = quando;
-  gravarRascunho(rascunho);
 
-  return { status: 200, body: { ok: true, edicao: { id, mes: edicao.mes, publicadaEm: quando, por: quem.por }, companhias: edicao.linhas.length, mudancas: edicao.diff.total, proxima: mesSeguinte(id) } };
+  return { status: 200, body: { ok: true, edicao: { id, mes: edicao.mes, publicadaEm: quando, por: quem.por }, companhias: edicao.linhas.length, mudancas: diff.total, proxima: mesSeguinte(mesBase(id)), ...(aviso ? { aviso } : {}) } };
 }
 
 // ------------------------------------------------------------------ entrada
@@ -691,9 +897,13 @@ export async function executarGuia({ acao, method = 'GET', query = {}, body = nu
   if (method !== esperado) return { status: 405, body: { erro: 'Método não permitido' } };
   const quem = await quemPede(token);
   if (quem.erro) return quem.erro;
-  if (acao === 'ler') return query.edicao ? responderEdicao(String(query.edicao), quem) : responderRascunho(quem);
-  if (acao === 'casas') return responderCasas(query);
-  if (acao === 'editar') return editar(body, quem);
-  if (acao === 'publicar') return publicar(body, quem);
+  try {
+    if (acao === 'ler') return query.edicao ? await responderEdicao(String(query.edicao), quem) : await responderRascunho(quem);
+    if (acao === 'casas') return await responderCasas(query);
+    if (acao === 'editar') return await editar(body, quem);
+    if (acao === 'publicar') return await publicar(body, quem);
+  } catch (erro) {
+    return { status: erro.status || 500, body: { erro: erro.message } };
+  }
   return { status: 404, body: { erro: 'Rota não encontrada' } };
 }
