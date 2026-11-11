@@ -1,7 +1,6 @@
-// Layout em cartões (prévia): a Início e o Resumo da carteira redesenhados como grade "bento".
-//
-// Duas rotas novas, ao lado das telas atuais (que seguem intactas): #/inicio-bento e
-// #/<carteira>/resumo-bento. Cada cartão responde UMA pergunta, com pouco texto e número grande.
+// Layout em cartões: a Início (#/inicio) como grade "bento". A prévia #/inicio-bento redireciona
+// para cá; o Resumo em cartões (`resumoBento`) fica no código, sem rota.
+// Cada cartão responde UMA pergunta, com pouco texto e número grande.
 //
 // Nenhuma conta nova: carteira vem do `contextoDe` (motor), mercado de /api/hoje, setores e
 // placar de operações das mesmas funções do Resumo, mês, ano e meses contra o índice das mesmas
@@ -46,7 +45,7 @@ if (typeof document !== 'undefined' && !document.querySelector('link[data-bento-
  */
 const CHAVE_TEMA = 'prisma.bento.tema';
 let temaDeFora = null;
-const ehBento = () => /^#\/(inicio-bento|[^/]+\/resumo-bento)\b/.test(location.hash);
+const ehBento = () => /^#\/inicio(?:[/?]|$)/.test(location.hash);
 const temaBento = () => { try { return localStorage.getItem(CHAVE_TEMA) === 'claro' ? 'claro' : 'escuro'; } catch { return 'escuro'; } };
 function vestirTema() {
   const raiz = document.documentElement;
@@ -253,12 +252,11 @@ function cartaoContador(ctxs) {
 
 // -------------------------------------------------------------------- telas
 
-function cabecalhoDaTela({ sobre, titulo, voltar }) {
+function cabecalhoDaTela({ sobre, titulo }) {
   const escuro = document.documentElement.dataset.tema === 'escuro';
   return `<header class="bn-topo">
     <div><span class="bn-rot">${esc(sobre)}</span>${titulo ? `<h1>${esc(titulo)}</h1>` : ''}</div>
     <span class="bn-cresce"></span>
-    <a class="bn-pilula" href="${esc(voltar)}">Voltar ao layout atual</a>
     <button type="button" class="bn-pilula bn-so-icone" data-bn-tema aria-label="Alternar tema claro e escuro" title="Alternar tema">${ic(escuro ? IC.sol : IC.lua, 16)}</button>
   </header>`;
 }
@@ -505,7 +503,6 @@ export const inicioBento = {
     const topo = cabecalhoDaTela({
       sobre: maiuscula(new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(agora)),
       titulo: `${h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}.`,
-      voltar: '#/inicio',
     });
     raiz.innerHTML = `<div class="bn bn-calma">${topo}${esqueleto(6)}</div>`;
     ligarTema(raiz);
@@ -570,7 +567,7 @@ export const resumoBento = {
     vestirTema();
     const { carteira, consolidado, pontos, taxaInterna, indicadores: ind } = ctx;
     const voltar = `#/${encodeURIComponent(carteira.id)}/resumo`;
-    const topo = cabecalhoDaTela({ sobre: 'Resumo em cartões', titulo: '', voltar });
+    const topo = cabecalhoDaTela({ sobre: 'Resumo em cartões', titulo: '' });
     if (!ctx.transacoes.length || pontos.length < 2) {
       raiz.innerHTML = `<div class="bn">${topo}<div class="bn-grade solta"><section class="bn-c"><p class="bn-rot">Carteira sem histórico suficiente para os cartões. O layout atual mostra o que já existe.</p></section></div></div>`;
       ligarTema(raiz);

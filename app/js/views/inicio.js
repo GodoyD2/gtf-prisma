@@ -353,8 +353,6 @@ function rodape({ carteiras, mercado, saude, quem }) {
     if (recursosLocais()) links.push(`<a href="#/saude">Saúde dos dados</a>`);
     links.push('<a href="#/acessos">Acessos</a>');
   }
-  // Prévia do layout em cartões (views/bento.js): a porta de entrada fica discreta, no rodapé.
-  links.unshift('<a href="#/inicio-bento">Experimentar layout em cartões</a>');
   return `<span class="ini-nota">${esc(carimbo)}</span><span class="ini-cresce"></span>${links.join('')}`;
 }
 
