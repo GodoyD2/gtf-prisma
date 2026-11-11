@@ -69,7 +69,9 @@ const COLS = {
   liq: { r: 'Volume médio', rc: 'Vol. médio', u: 'R$ mi', f: (v, c) => (c ? fMi(v, 1) : fLiq(v)), ag: 'soma' },
   l: { r: 'Lucro 12m', u: 'R$ mi', f: (v, c) => (c ? fMi(v, 0) : fVm(v)), ag: 'soma', sinal: true },
   roe: { r: 'ROE', f: (v) => fPct(v, false), ag: 'med', sinal: true },
-  lpa: { r: 'LPA', f: (v) => (ok(v) ? casas(2).format(v) : T), sinal: true },
+  // Endividamento (11/11/2026, no lugar do LPA): não existe para banco e seguradora.
+  dle: { r: 'Dív. líq./EBITDA', rc: 'DL/EBITDA', f: fX, ag: 'med' },
+  dbp: { r: 'Dív. bruta/PL', rc: 'DB/PL', f: fX2, ag: 'med' },
   pl: { r: 'P/L', f: fX, ag: 'med' }, pvp: { r: 'P/VPA', f: fX2, ag: 'med' }, ev: { r: 'EV/EBITDA', f: fX, ag: 'med' },
   dy: { r: 'DY', f: (v) => fPct(v, false), ag: 'med' },
   ytd: { r: 'No ano', f: (v) => fPct(v), ag: 'med', cor: true }, a1: { r: '12 meses', f: (v) => fPct(v), ag: 'med', cor: true },
@@ -83,11 +85,11 @@ const COLS = {
 const PRESETS = {
   // O alvo leva a origem ao lado ("BTG · 26/10", "mediana · 6 casas"): a coluna cresce e o potencial cede.
   essencial: { cols: ['preco', 'alvo', 'pot', 'rec', 'vm', 'pl', 'dy', 'ytd', 'a1'], w: { preco: 68, alvo: 178, pot: 118, rec: 116, vm: 106, pl: 62, dy: 62, ytd: 76, a1: 76 }, emp: 160 },
-  valuation: { cols: ['preco', 'alvo', 'pot', 'rec', 'pl', 'ev', 'pvp', 'roe', 'lpa', 'dy', 'vm'], w: { preco: 68, alvo: 84, pot: 78, rec: 116, pl: 64, ev: 88, pvp: 72, roe: 68, lpa: 62, dy: 62, vm: 112 }, emp: 160 },
-  completo: { cols: ['preco', 'alvo', 'pot', 'rec', 'vm', 'liq', 'l', 'roe', 'lpa', 'pl', 'pvp', 'ev', 'dy', 'ytd', 'a1'], w: { preco: 54, alvo: 62, pot: 66, rec: 88, vm: 76, liq: 66, l: 70, roe: 56, lpa: 50, pl: 52, pvp: 54, ev: 68, dy: 52, ytd: 60, a1: 62 }, emp: 140 },
+  valuation: { cols: ['preco', 'alvo', 'pot', 'rec', 'pl', 'ev', 'pvp', 'roe', 'dy', 'dle', 'dbp', 'vm'], w: { preco: 68, alvo: 84, pot: 78, rec: 116, pl: 64, ev: 88, pvp: 72, roe: 68, dy: 62, dle: 118, dbp: 100, vm: 112 }, emp: 160 },
+  completo: { cols: ['preco', 'alvo', 'pot', 'rec', 'vm', 'liq', 'l', 'roe', 'pl', 'pvp', 'ev', 'dy', 'dle', 'dbp', 'ytd', 'a1'], w: { preco: 54, alvo: 62, pot: 66, rec: 88, vm: 76, liq: 66, l: 70, roe: 56, pl: 52, pvp: 54, ev: 68, dy: 52, dle: 66, dbp: 54, ytd: 60, a1: 62 }, emp: 140 },
 };
 // campo, rótulo, origem, unidade, divisor para digitar, casas
-const INDS = [['vm', 'Valor de mercado', 'B3, fechamento', 'R$ mi', 1e6, 0], ['liq', 'Volume médio diário', 'B3, média de 2 meses', 'R$ mi', 1e6, 1], ['l', 'Lucro líquido 12m', 'CVM, 12 meses', 'R$ mi', 1e6, 0], ['roe', 'ROE', 'CVM, 12 meses', '%', 0.01, 1], ['lpa', 'LPA', 'CVM, 12 meses', 'R$', 1, 2], ['pl', 'P/L', 'preço sobre LPA', 'x', 1, 1], ['pvp', 'P/VPA', 'CVM', 'x', 1, 2], ['ev', 'EV/EBITDA', 'CVM, 12 meses', 'x', 1, 1], ['dy', 'Dividend yield', 'proventos de 12 meses', '%', 0.01, 1], ['ytd', 'No ano', 'B3', '%', 0.01, 1], ['a1', 'Em 12 meses', 'B3', '%', 0.01, 1]];
+const INDS = [['vm', 'Valor de mercado', 'B3, fechamento', 'R$ mi', 1e6, 0], ['liq', 'Volume médio diário', 'B3, média de 2 meses', 'R$ mi', 1e6, 1], ['l', 'Lucro líquido 12m', 'CVM, 12 meses', 'R$ mi', 1e6, 0], ['roe', 'ROE', 'CVM, 12 meses', '%', 0.01, 1], ['pl', 'P/L', 'preço sobre LPA', 'x', 1, 1], ['pvp', 'P/VPA', 'CVM', 'x', 1, 2], ['ev', 'EV/EBITDA', 'CVM, 12 meses', 'x', 1, 1], ['dle', 'Dív. líq./EBITDA', 'CVM, 12 meses', 'x', 1, 1], ['dbp', 'Dív. bruta/PL', 'CVM, último balanço', 'x', 1, 2], ['dy', 'Dividend yield', 'proventos de 12 meses', '%', 0.01, 1], ['ytd', 'No ano', 'B3', '%', 0.01, 1], ['a1', 'Em 12 meses', 'B3', '%', 0.01, 1]];
 
 /** Conforto que atravessa a troca de tela: o conjunto de colunas e os setores recolhidos. */
 const memoria = { preset: 'essencial', fechadas: new Set(), avisoFechado: false, analista: lerAnalista() };

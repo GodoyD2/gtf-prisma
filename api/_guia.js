@@ -232,6 +232,8 @@ function linhasDoUniverso(universo, config) {
       // LPA por papel cotado: com duas classes de preço diferente é ele que conversa com o P/L.
       lpa: num(ind.lpaPapel) ?? num(ind.lpa),
       pl: num(ind.pl),
+      dle: num(ind.divLiqEbitda),
+      dbp: num(ind.divBrutaPl),
       ev: num(ind.evEbitda),
       dy: num(ind.dy),
       ytd: num(ret.ytd),

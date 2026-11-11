@@ -347,7 +347,7 @@ export function proventosNaEscalaDeHoje(proventos, ajustes) {
 const CAMPOS = [
   'dy', 'pl', 'pvp', 'evEbitda', 'evEbit', 'pEbitda', 'pEbit', 'psr', 'pAtivo', 'pCapGiro', 'pAtivoCircLiq',
   'lpa', 'vpa', 'lpaPapel', 'vpaPapel', 'peg', 'ev',
-  'dividaLiquida', 'divLiqPl', 'divLiqEbitda', 'divLiqEbit', 'plAtivos', 'passivosAtivos', 'liquidezCorrente',
+  'dividaLiquida', 'divLiqPl', 'divBrutaPl', 'divLiqEbitda', 'divLiqEbit', 'plAtivos', 'passivosAtivos', 'liquidezCorrente',
   'margemBruta', 'margemEbitda', 'margemEbit', 'margemLiquida',
   'roe', 'roa', 'roic', 'giroAtivos',
   'cagrReceita5', 'cagrLucro5',
@@ -366,7 +366,7 @@ const CAMPOS = [
  */
 const SO_INDUSTRIAL = [
   'ev', 'evEbitda', 'evEbit', 'pEbitda', 'pEbit', 'margemBruta', 'margemEbitda', 'margemEbit', 'liquidezCorrente',
-  'dividaLiquida', 'divLiqPl', 'divLiqEbitda', 'divLiqEbit', 'pCapGiro', 'pAtivoCircLiq', 'roic', 'ebitda12m', 'ebit12m',
+  'dividaLiquida', 'divLiqPl', 'divBrutaPl', 'divLiqEbitda', 'divLiqEbit', 'pCapGiro', 'pAtivoCircLiq', 'roic', 'ebitda12m', 'ebit12m',
   'ebitOperacional12m',
 ];
 /*
@@ -659,6 +659,7 @@ export function indicadoresDaEmpresa({ fundamentos, mercado, proventos, hoje } =
     // Dívida e patrimônio no MESMO perímetro consolidado: a dívida é do grupo
     // inteiro, então aqui vale o PL total, com não controladores.
     multiplo('divLiqPl', valores.dividaLiquida, plTotal, 'dívida líquida', 'patrimônio líquido');
+    multiplo('divBrutaPl', divida.bruta, plTotal, 'dívida bruta', 'patrimônio líquido');
     multiplo('divLiqEbitda', valores.dividaLiquida, ebitda, 'dívida líquida', 'EBITDA');
     multiplo('divLiqEbit', valores.dividaLiquida, ebit, 'dívida líquida', 'EBIT');
     multiplo('liquidezCorrente', ac, pc, 'ativo circulante', 'passivo circulante');

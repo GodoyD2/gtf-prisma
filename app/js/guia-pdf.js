@@ -68,7 +68,8 @@ const simbolos = (p) => `<svg width="0" height="0" style="position:absolute" ari
 
 // ---------------------------------------------------------------- paginação
 
-const PDF_COLS = '163px 50px 48px 58px 54px 76px 78px 58px 70px 48px 46px 44px 46px 58px 46px 52px 52px';
+// Sem o LPA e com o bloco de endividamento (11/11/2026): a companhia e o tamanho cederam largura para caber em 1048 px.
+const PDF_COLS = '124px 50px 48px 58px 54px 72px 76px 52px 66px 46px 44px 46px 54px 44px 56px 46px 52px 52px';
 /** Altura da linha, da faixa de setor e da área útil da folha, em px. */
 const ALT_L = 16.5;
 const ALT_F = 23;
@@ -129,7 +130,7 @@ function linhaDaTabela(r) {
   const d2 = (v) => (ok(v) ? n2.format(v) : T);
   const v = (c) => valorDe(r, c);
   const rec = r.rec ? `<i class="gui-pc gui-${REC[r.rec].c}">${REC[r.rec].r}</i>` : '<i class="gui-tr" style="font-style:normal;padding-left:6px">–</i>';
-  return `<div class="gui-pl"><span class="gui-nm">${esc(r.nome)}</span><span class="gui-tk">${esc(r.t)}</span><span class="gui-n">${fPreco(r.p)}</span><span class="gui-n">${temProprio(r) ? `<i class="gui-dmd"></i>${letraDaFonte(r) ? `<i class="gui-dml">${letraDaFonte(r)}</i>` : ''}` : ''}${fPreco(alvoDe(r))}</span><span class="gui-n${cor(up)}">${fPct(up)}</span><span>${rec}</span><span class="gui-n">${mi0(v('vm'))}</span><span class="gui-n">${mi1(v('liq'))}</span><span class="gui-n${neg(v('l'))}">${mi0(v('l'))}</span><span class="gui-n${neg(v('roe'))}">${fPct(v('roe'), false)}</span><span class="gui-n${neg(v('lpa'))}">${d2(v('lpa'))}</span><span class="gui-n${neg(v('pl'))}">${d1(v('pl'))}</span><span class="gui-n${neg(v('pvp'))}">${d2(v('pvp'))}</span><span class="gui-n${neg(v('ev'))}">${d1(v('ev'))}</span><span class="gui-n${ok(v('dy')) ? '' : ' gui-tr'}">${fPct(v('dy'), false)}</span><span class="gui-n${cor(v('ytd'))}">${fPct(v('ytd'))}</span><span class="gui-n${cor(v('a1'))}">${fPct(v('a1'))}</span></div>`;
+  return `<div class="gui-pl"><span class="gui-nm">${esc(r.nome)}</span><span class="gui-tk">${esc(r.t)}</span><span class="gui-n">${fPreco(r.p)}</span><span class="gui-n">${temProprio(r) ? `<i class="gui-dmd"></i>${letraDaFonte(r) ? `<i class="gui-dml">${letraDaFonte(r)}</i>` : ''}` : ''}${fPreco(alvoDe(r))}</span><span class="gui-n${cor(up)}">${fPct(up)}</span><span>${rec}</span><span class="gui-n">${mi0(v('vm'))}</span><span class="gui-n">${mi1(v('liq'))}</span><span class="gui-n${neg(v('l'))}">${mi0(v('l'))}</span><span class="gui-n${neg(v('roe'))}">${fPct(v('roe'), false)}</span><span class="gui-n${neg(v('pl'))}">${d1(v('pl'))}</span><span class="gui-n${neg(v('pvp'))}">${d2(v('pvp'))}</span><span class="gui-n${neg(v('ev'))}">${d1(v('ev'))}</span><span class="gui-n${ok(v('dy')) ? '' : ' gui-tr'}">${fPct(v('dy'), false)}</span><span class="gui-n${ok(v('dle')) ? '' : ' gui-tr'}">${d1(v('dle'))}</span><span class="gui-n${ok(v('dbp')) ? '' : ' gui-tr'}">${d2(v('dbp'))}</span><span class="gui-n${cor(v('ytd'))}">${fPct(v('ytd'))}</span><span class="gui-n${cor(v('a1'))}">${fPct(v('a1'))}</span></div>`;
 }
 
 const GLOSSARIO = [
@@ -140,10 +141,11 @@ const GLOSSARIO = [
   ['Volume médio', 'Volume financeiro médio por dia nos últimos dois meses. Em milhões de reais.'],
   ['Lucro líquido', 'Lucro dos últimos quatro trimestres publicados na CVM. Em milhões de reais.'],
   ['ROE', 'Retorno sobre o patrimônio: lucro líquido de 12 meses dividido pelo patrimônio líquido.'],
-  ['LPA', 'Lucro líquido de 12 meses por ação, em reais.'],
   ['P/L', 'Preço dividido pelo lucro por ação de 12 meses. Não se calcula para empresa com prejuízo.'],
   ['P/VPA', 'Preço dividido pelo valor patrimonial por ação.'],
   ['EV/EBITDA', 'Valor da firma (valor de mercado mais dívida líquida) dividido pelo EBITDA de 12 meses. Não se aplica a bancos e seguradoras.'],
+  ['DL/EBITDA', 'Dívida líquida (empréstimos e financiamentos menos caixa e aplicações) dividida pelo EBITDA de 12 meses. Negativa quando há caixa líquido. Não se aplica a bancos e seguradoras.'],
+  ['DB/PL', 'Dívida bruta (empréstimos e financiamentos de curto e longo prazo) dividida pelo patrimônio líquido do último balanço. Não se aplica a bancos e seguradoras.'],
   ['Dividend yield (DY)', 'Proventos pagos por ação em 12 meses, divididos pelo preço.'],
   ['Desempenho', 'Variação do preço no ano e em 12 meses, ajustada por desdobramento e grupamento.'],
   ['Traço (–)', 'Indicador que não se aplica à companhia ou que não pôde ser calculado.'],
@@ -247,9 +249,9 @@ export function paginasDoGuia(dados) {
   const capa = capas ? CAPAS[tipo]() : '';
 
   // tabela
-  const faixasDeColunas = [[2, ''], [3, 'Preço e alvo, em R$'], [1, ''], [2, 'Tamanho, em R$ milhões'], [3, 'Resultado de 12 meses'], [4, 'Múltiplos'], [2, 'Desempenho']];
+  const faixasDeColunas = [[2, ''], [3, 'Preço e alvo, em R$'], [1, ''], [2, 'Tamanho, em R$ milhões'], [2, 'Resultado de 12 meses'], [4, 'Múltiplos'], [2, 'Endividamento'], [2, 'Desempenho']];
   const cabT = `<div class="gui-pt-g" style="--pc:${PDF_COLS}">${faixasDeColunas.map(([n, t]) => `<span style="grid-column:span ${n}"${t ? '' : ' class="gui-v"'}>${t}</span>`).join('')}</div>
-    <div class="gui-pt-c" style="--pc:${PDF_COLS}"><span>Companhia</span><span>Código</span><span class="gui-n">Preço</span><span class="gui-n">Preço-alvo</span><span class="gui-n">Potencial</span><span>Recomendação</span><span class="gui-n">Valor de mercado</span><span class="gui-n">Vol. médio</span><span class="gui-n">Lucro líquido</span><span class="gui-n">ROE</span><span class="gui-n">LPA</span><span class="gui-n">P/L</span><span class="gui-n">P/VPA</span><span class="gui-n">EV/EBITDA</span><span class="gui-n">DY</span><span class="gui-n">No ano</span><span class="gui-n">12 meses</span></div>`;
+    <div class="gui-pt-c" style="--pc:${PDF_COLS}"><span>Companhia</span><span>Código</span><span class="gui-n">Preço</span><span class="gui-n">Preço-alvo</span><span class="gui-n">Potencial</span><span>Recomendação</span><span class="gui-n">Valor de mercado</span><span class="gui-n">Vol. médio</span><span class="gui-n">Lucro líquido</span><span class="gui-n">ROE</span><span class="gui-n">P/L</span><span class="gui-n">P/VPA</span><span class="gui-n">EV/EBITDA</span><span class="gui-n">DY</span><span class="gui-n">DL/EBITDA</span><span class="gui-n">DB/PL</span><span class="gui-n">No ano</span><span class="gui-n">12 meses</span></div>`;
   const notaT = '<i class="gui-dmd"></i>alvo escolhido pela equipe (a letra diz a origem, ver glossário); os demais, mediana do consenso das casas. Indicadores de 12 meses a partir das demonstrações na CVM. DY com proventos de 12 meses. Volume médio de 2 meses.';
   const tabs = pags.map((pg, i) => `<div class="gui-pg gui-pg-int">${agua}${topo(d)}${cabT}<div class="gui-pg-corpo" style="--pc:${PDF_COLS}">${pg.map((b) => `<div class="gui-pf">${esc(b.g.nome)}${b.cont ? '<small>continuação</small>' : ''}<em>${b.g.linhas.length} ${b.g.linhas.length === 1 ? 'companhia' : 'companhias'}</em></div>${b.linhas.map(linhaDaTabela).join('')}`).join('')}</div>${pe(d, i + 1 + capas, total, notaT)}</div>`);
 

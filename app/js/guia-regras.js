@@ -33,7 +33,7 @@ export const MOTIVO = {
 };
 
 /** Indicadores que aceitam valor digitado por cima do automático. */
-export const CAMPOS_MANUAIS = ['vm', 'liq', 'l', 'roe', 'lpa', 'pl', 'pvp', 'ev', 'dy', 'ytd', 'a1'];
+export const CAMPOS_MANUAIS = ['vm', 'liq', 'l', 'roe', 'lpa', 'pl', 'pvp', 'ev', 'dle', 'dbp', 'dy', 'ytd', 'a1'];
 
 // `Number(null)` é 0 e passa em isFinite: só número de verdade conta.
 export const ok = (v) => typeof v === 'number' && Number.isFinite(v);
