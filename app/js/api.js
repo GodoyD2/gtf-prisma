@@ -28,9 +28,22 @@ async function pegarJson(url) {
   return corpo;
 }
 
+/*
+ * O mesmo pedido à brapi vale para a sessão inteira. A Início monta três carteiras ao mesmo tempo e
+ * cada uma pedia os mesmos papéis de novo (o INBR32 saía quatro vezes por carregamento). Papel que a
+ * brapi não conhece (404) também não é perguntado de novo; recusa por cota ou erro do servidor, sim.
+ */
+const pedidosBrapi = new Map();
+const VALIDADE_PEDIDO_BRAPI = 5 * 60 * 1000;
 function brapi(caminho, params = {}) {
   const busca = new URLSearchParams({ path: caminho, ...params });
-  return pegarJson(`/api/brapi?${busca}`);
+  const url = `/api/brapi?${busca}`;
+  const guardado = pedidosBrapi.get(url);
+  if (guardado && Date.now() - guardado.ts < VALIDADE_PEDIDO_BRAPI) return guardado.p;
+  const p = pegarJson(url);
+  pedidosBrapi.set(url, { ts: Date.now(), p });
+  p.catch((erro) => { if (erro?.status !== 404 && erro?.status !== 400) pedidosBrapi.delete(url); });
+  return p;
 }
 
 async function comLimite(itens, limite, tarefa) {
@@ -96,6 +109,8 @@ function normalizarCotacao(item) {
  * caixinha não é "preço atrasado".
  */
 export const FORA_DA_B3 = new Set(['CDI', 'BTC', 'CAIXA']);
+/** Código de opção da B3: quatro caracteres, a letra da série e o strike (MOTVK168, B3SAK188). */
+const OPCAO = /^[A-Z0-9]{4}[A-X]\d+$/;
 
 export async function cotacoes(tickers, { forcar = false } = {}) {
   const lista = [...new Set(tickers.map((t) => String(t).toUpperCase()).filter(Boolean))];
@@ -142,17 +157,27 @@ export async function cotacoes(tickers, { forcar = false } = {}) {
     cache[cotacao.ticker] = { ts: agora, dados: cotacao };
   };
 
-  let precisaIndividual = faltando;
+  /*
+   * Em dia de pregão a B3 responde tudo num pedido só, e é o preço oficial. A brapi do plano em uso
+   * aceita um papel por pedido: com as três carteiras da Início eram ~100 pedidos em fila, uns 5 s.
+   * Ela fica para o que a B3 não tem (fim de semana, papel sem negócio hoje).
+   */
+  const daB3Antes = await cotacoesPelaB3(faltando);
+  for (const cotacao of Object.values(daB3Antes)) guardar(cotacao);
+  const semB3 = faltando.filter((t) => !daB3Antes[t]);
+  if (!semB3.length) { gravarCacheCotacoes(cache); return { cotacoes: resultado, falhas: [], doCache }; }
 
-  if (faltando.length > 1) {
+  let precisaIndividual = semB3;
+
+  if (semB3.length > 1) {
     try {
-      const corpo = await brapi('v2/stocks/quote', { symbols: faltando.join(',') });
+      const corpo = await brapi('v2/stocks/quote', { symbols: semB3.join(',') });
       const achados = (corpo?.results || []).map(normalizarCotacao).filter(Boolean);
       achados.forEach(guardar);
       const obtidos = new Set(achados.map((c) => c.ticker));
-      precisaIndividual = faltando.filter((t) => !obtidos.has(t));
+      precisaIndividual = semB3.filter((t) => !obtidos.has(t));
     } catch {
-      precisaIndividual = faltando; // plano gratuito: 1 símbolo por requisição
+      precisaIndividual = semB3; // plano gratuito: 1 símbolo por requisição
     }
   }
 
@@ -169,20 +194,7 @@ export async function cotacoes(tickers, { forcar = false } = {}) {
     });
   }
 
-  /*
-   * O que a brapi não entregou vai para a cotação da própria B3.
-   *
-   * A brapi tem cota mensal por token; quando um token acaba, parte dos papéis
-   * volta com 429 e caía no fechamento da véspera com o pregão aberto. A B3 não
-   * pede token e só responde em dia útil com negócio no dia, então nunca troca
-   * um fechamento por um preço de outro pregão.
-   */
-  if (falhas.length) {
-    const daB3 = await cotacoesPelaB3(falhas.map((f) => f.ticker));
-    for (const cotacao of Object.values(daB3)) guardar(cotacao);
-    for (let i = falhas.length - 1; i >= 0; i--) if (daB3[falhas[i].ticker]) falhas.splice(i, 1);
-  }
-
+  // A B3 já foi consultada antes da brapi: o que falhou aqui também não tem negócio hoje na B3.
   gravarCacheCotacoes(cache);
   return { cotacoes: resultado, falhas, doCache };
 }
@@ -328,14 +340,19 @@ export async function historico(tickers, { completarComBrapi = true } = {}) {
 
   const series = { ...local };
   const ontem = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const quinzeDias = new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10);
 
   if (completarComBrapi) {
     // Só chama a brapi para o que está faltando ou desatualizado. Requisição é recurso escasso.
     const precisa = lista.filter((ticker) => {
       if (FORA_DA_B3.has(ticker)) return false;
+      // Opção (MOTVK168) a brapi não tem: eram 9 pedidos com 404 a cada carregamento da Início.
+      if (OPCAO.test(ticker)) return false;
       const serie = series[ticker];
       if (!serie?.d?.length) return true;
-      return serie.d[serie.d.length - 1] < ontem;
+      const fim = serie.d[serie.d.length - 1];
+      // Série parada há mais de duas semanas é papel que saiu de negociação (GUAR3, ONCO3): a brapi não acrescenta nada.
+      return fim < ontem && fim >= quinzeDias;
     });
 
     if (precisa.length) {

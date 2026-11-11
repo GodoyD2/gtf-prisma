@@ -1,5 +1,6 @@
 // Biblioteca de relatórios. O catálogo contém somente metadados; o original
 // continua no Drive e sua abertura passa pela autenticação do Prisma.
+import { linhaRenovavel } from './_nuvem-renovavel.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,26 +59,8 @@ export function compactarCatalogo(base) {
   };
 }
 
-let remoto = null, conferidoEm = 0, emConsulta = null;
-async function catalogoNuvem() {
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
-  if (Date.now() - conferidoEm < 60000) return remoto;
-  if (emConsulta) return emConsulta;
-  emConsulta = (async () => {
-    try {
-      const resposta = await fetch(`${process.env.SUPABASE_URL}/rest/v1/sx_base?id=eq.research:catalogo&select=payload`, {
-        headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!resposta.ok) throw new Error('Catálogo indisponível.');
-      const recebido = (await resposta.json())[0]?.payload;
-      if (Array.isArray(recebido?.itens) && recebido.itens.length) remoto = compactarCatalogo(recebido);
-    } catch { /* Uma falha transitória preserva a última leitura válida. */ }
-    finally { conferidoEm = Date.now(); emConsulta = null; }
-    return remoto;
-  })();
-  return emConsulta;
-}
+// Renovado por trás e só baixado quando o hash muda (ver `_nuvem-renovavel.js`).
+const catalogoNuvem = linhaRenovavel('research:catalogo', { transformar: compactarCatalogo });
 
 /** Leitura renovável: a base local nova também vence um fallback remoto antigo. */
 export function criarCarregadorCatalogo({

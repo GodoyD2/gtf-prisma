@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "regions": [
+    "gru1"
+  ],
   "functions": {
     "api/noticias.js": {
       "memory": 1024,
