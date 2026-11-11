@@ -169,6 +169,9 @@ function montarGuia(raiz, estadoDaRota) {
     S.pdfSujo = true;
     if (S.gaveta && !S.por[S.gaveta]) S.gaveta = null;
     if (S.setor && !S.grupos.some((g) => g.nome === S.setor)) S.setor = '';
+    // Analista guardado que não tem mais nenhum papel (ex.: "Sem analista" depois de distribuir os setores)
+    // filtraria tudo com o seletor mostrando "Todos": volta para todos.
+    if (S.analista && !d.linhas.some((r) => analistaDe(r) === S.analista)) { S.analista = ''; memoria.analista = ''; gravarAnalista(''); }
   }
 
   async function pedir(caminho, corpo) {
