@@ -3,7 +3,10 @@
    Prefixo bn-. Carregada pelo próprio módulo (views/bento.js).
 
    Fundo calmo, bandejas, cartões brancos de sombra dupla, alguns cartões
-   escuros e UM acento (o azul da The Link). Tokens próprios (--bn-*); as
+   escuros. Acento é o índigo do Prisma (--vivo do visual novo); cada
+   carteira usa a SUA cor (--bn-cor, de corDaCarteira) no ponto, na curva,
+   nos selos e na sequência. O azul da The Link fica só nos documentos
+   distribuídos. Tokens próprios (--bn-*); as
    rotas abrem no ESCURO (bento.js), que é o desenho principal, e o claro
    fica no botão. A prévia não depende das cores do tema.
    A grade mede o contêiner, não a janela: com o menu ou o Carlos abertos o
@@ -19,24 +22,25 @@
   --bn-tinta: #141416;
   --bn-mudo: #8B8B87;
   --bn-mudo-2: #B8B8B3;
-  --bn-acento: #1A9CD6;
-  --bn-acento-fundo: #0B667D;
-  --bn-acento-claro: #7FD0F4;
-  --bn-acento-veu: rgba(26, 156, 214, 0.12);
+  --bn-acento: #3441C8;
+  --bn-acento-fundo: #3441C8;
+  --bn-acento-claro: #5A63C9;
+  --bn-acento-veu: rgba(52, 65, 200, 0.10);
   --bn-anel-3: #F2F2EE;
-  --bn-queda: #B4533C;
+  --bn-queda: #C0283E;
+  --bn-alta: #0A7A52;
   --bn-sombra: 0 1px 2px rgba(20, 20, 30, 0.05), 0 8px 24px rgba(20, 20, 30, 0.05);
   --bn-sombra-2: 0 1px 2px rgba(20, 20, 30, 0.06), 0 4px 14px rgba(20, 20, 30, 0.05);
   --bn-mola: cubic-bezier(0.3, 1.35, 0.5, 1);
 }
-:root { --bn-ic-fundo: #0F0F12; --bn-escuro-fundo: #0F0F12; --bn-borda: transparent; --bn-realce: none; --bn-hoje: #1A9CD6; }
+:root { --bn-ic-fundo: #0F0F12; --bn-escuro-fundo: #0F0F12; --bn-borda: transparent; --bn-realce: none; --bn-hoje: #3441C8; }
 
 /* --------------------------------------------------------------- escuro
    O tema principal destas telas. Fundo quase preto, cartões ERGUIDOS (um
    degrau de luz no topo, filete de 1px e sombra funda) em vez de lajes
-   cinza chapadas; o azul da The Link é o único acento. Contraste conferido
-   contra o cartão (#15181D): texto 16:1, mudo 6,0:1, mudo-2 4,6:1,
-   acento claro 9,6:1, queda 6,9:1. */
+   cinza chapadas; o índigo do Prisma é o acento e cada carteira traz a sua
+   cor. Contraste contra o cartão (#15181D): texto 16:1, mudo 6,0:1, mudo-2
+   4,6:1, acento claro (#A9A8FF) 8,0:1, alta 8,3:1, queda 6,9:1. */
 :root[data-tema="escuro"] {
   --bn-fundo: #07080A;
   --bn-bandeja: #0F1115;
@@ -46,16 +50,17 @@
   --bn-tinta: #F1F3F5;
   --bn-mudo: #9AA1AB;
   --bn-mudo-2: #7D848E;
-  --bn-acento: #1A9CD6;
-  --bn-acento-claro: #7FD0F4;
-  --bn-acento-fundo: #7FD0F4;
-  --bn-acento-veu: rgba(26, 156, 214, 0.16);
+  --bn-acento: #7D7BFF;
+  --bn-acento-claro: #A9A8FF;
+  --bn-acento-fundo: #A9A8FF;
+  --bn-acento-veu: rgba(125, 123, 255, 0.16);
   --bn-anel-3: #D7E6EE;
-  --bn-queda: #F2977E;
+  --bn-queda: #FF7B86;
+  --bn-alta: #4CC38A;
   --bn-ic-fundo: #252A32;
   --bn-borda: rgba(255, 255, 255, 0.07);
   --bn-realce: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --bn-hoje: linear-gradient(180deg, #1A9CD6, #0B7FB0);
+  --bn-hoje: linear-gradient(180deg, #7D7BFF, #5B5CF0);
   --bn-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px rgba(0, 0, 0, 0.45);
   --bn-sombra-2: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.06), 0 4px 12px rgba(0, 0, 0, 0.35);
 }
@@ -86,7 +91,7 @@
 :where(.bn) :is(i, small) { font-style: normal; }
 .bn .bn-ic { flex: none; display: block; }
 .bn-cresce { flex: 1 1 0; }
-.bn .sobe { color: var(--bn-acento-fundo); }
+.bn .sobe { color: var(--bn-alta); }
 .bn .cai { color: var(--bn-queda); }
 
 /* ------------------------------------------------------------------ topo */
@@ -119,20 +124,19 @@
 :root[data-tema="escuro"] .bn-c { box-shadow: inset 0 0 0 1px var(--bn-borda); background: linear-gradient(180deg, rgba(255, 255, 255, 0.015), rgba(255, 255, 255, 0) 60%), var(--bn-bandeja); }
 :root[data-tema="escuro"] .bn-c.branco { background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%), var(--bn-cartao); box-shadow: var(--bn-sombra); }
 :root[data-tema="escuro"] .bn-c.escuro {
-  background: radial-gradient(120% 90% at 100% 0%, rgba(26, 156, 214, 0.22), rgba(26, 156, 214, 0) 60%), linear-gradient(180deg, #0E2230, #0A141B);
-  box-shadow: inset 0 1px 0 rgba(127, 208, 244, 0.12), 0 0 0 1px rgba(127, 208, 244, 0.12), 0 12px 32px rgba(0, 0, 0, 0.45);
+  background: radial-gradient(120% 90% at 100% 0%, rgba(125, 123, 255, 0.22), rgba(125, 123, 255, 0) 60%), linear-gradient(180deg, #171A3A, #0D0F22);
+  box-shadow: inset 0 1px 0 rgba(169, 168, 255, 0.12), 0 0 0 1px rgba(169, 168, 255, 0.12), 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 :root[data-tema="escuro"] .bn-c.escuro .bn-rot { color: rgba(215, 230, 238, 0.68); }
-:root[data-tema="escuro"] .bn-anel-trilho { stroke: rgba(127, 208, 244, 0.1); }
+:root[data-tema="escuro"] .bn-anel-trilho { stroke: rgba(169, 168, 255, 0.1); }
 :root[data-tema="escuro"] .bn-pilula { background: var(--bn-cartao); box-shadow: var(--bn-sombra-2); }
 :root[data-tema="escuro"] .bn-pilula:hover { background: #1C2026; }
 :root[data-tema="escuro"] .bn-g0 { stop-opacity: 0.28; }
-:root[data-tema="escuro"] .bn-graf path[fill="none"] { stroke: #3DB2E6; }
-:root[data-tema="escuro"] .bn .ini-ponta { background: var(--bn-acento-claro); box-shadow: 0 0 0 3px rgba(127, 208, 244, 0.2), 0 0 12px rgba(127, 208, 244, 0.55); }
+:root[data-tema="escuro"] .bn .ini-ponta { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 22%, transparent), 0 0 12px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 60%, transparent); }
 :root[data-tema="escuro"] .bn-seq i { background: #262B33; }
 /* Barra branca cheia no escuro grita mais que o número; fica um cinza-azulado e só a primeira é azul. */
 :root[data-tema="escuro"] .bn-trilho > i { background: #56606E; }
-:root[data-tema="escuro"] .bn-seq i.on { background: var(--bn-acento); box-shadow: 0 0 8px rgba(26, 156, 214, 0.35); }
+:root[data-tema="escuro"] .bn-seq i.on { background: var(--bn-cor, var(--bn-acento)); box-shadow: 0 0 8px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 40%, transparent); }
 a.bn-c { transition: transform 220ms var(--bn-mola), box-shadow 220ms; }
 a.bn-c:hover { transform: translateY(-2px); }
 .bn-espera { min-height: 150px; grid-column: span 2; }
@@ -150,10 +154,16 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-selo.on { background: var(--bn-acento-veu); color: var(--bn-acento-fundo); }
 .bn-selo.queda { color: var(--bn-queda); }
 .bn-c.escuro .bn-selo.on { background: var(--bn-acento); color: #fff; }
-:root[data-tema="escuro"] .bn-selo.on { background: rgba(26, 156, 214, 0.16); color: var(--bn-acento-claro); box-shadow: inset 0 0 0 1px rgba(127, 208, 244, 0.18); }
+:root[data-tema="escuro"] .bn-selo.on { background: rgba(125, 123, 255, 0.16); color: var(--bn-acento-claro); box-shadow: inset 0 0 0 1px rgba(169, 168, 255, 0.18); }
+/* Selo na cor da carteira ("acima do IDIV") e selos de alta e queda do dia. */
+.bn-selo.cor { background: color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 16%, transparent); color: color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 78%, var(--bn-tinta)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 30%, transparent); }
+.bn-selo.abaixo { background: transparent; color: var(--bn-mudo); box-shadow: inset 0 0 0 1px var(--bn-bandeja-2); }
+.bn-selo.sobe { background: color-mix(in srgb, var(--bn-alta) 14%, transparent); }
+.bn-selo.cai { background: color-mix(in srgb, var(--bn-queda) 14%, transparent); }
+.bn-ponto { flex: none; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--bn-cor, var(--bn-acento)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 18%, transparent); vertical-align: 1px; }
 .bn-par { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--bn-mudo); }
 .bn-par b { font-size: 13px; font-weight: 620; color: var(--bn-tinta); }
-.bn-par b.sobe { color: var(--bn-acento-fundo); }
+.bn-par b.sobe { color: var(--bn-alta); }
 .bn-par b.cai { color: var(--bn-queda); }
 .bn-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .bn-duo > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -165,20 +175,22 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-carts[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bn-cart { padding: 18px 18px 16px; }
 .bn-cart .bn-cab { margin-bottom: 8px; }
-.bn-cart .bn-cab h2 { font-weight: 520; color: var(--bn-mudo); }
+.bn-cart .bn-cab h2 { font-weight: 560; color: var(--bn-tinta); }
+.bn-cart { background-image: radial-gradient(90% 70% at 100% 100%, color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 10%, transparent), transparent 70%) !important; }
+:root[data-tema="escuro"] .bn-cart { background: radial-gradient(90% 70% at 100% 100%, color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 12%, transparent), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%), var(--bn-cartao) !important; }
 .bn-graf { position: relative; display: block; height: 66px; margin: 12px 4px 12px 0; }
 .bn-graf svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.bn-graf path[fill="none"] { stroke: var(--bn-acento); }
-.bn-g0 { stop-color: var(--bn-acento); stop-opacity: 0.2; }
-.bn-g1 { stop-color: var(--bn-acento); stop-opacity: 0; }
-.bn .ini-ponta { position: absolute; right: 0; width: 9px; height: 9px; margin: -4.5px -4.5px 0 0; border-radius: 50%; background: var(--bn-acento); box-shadow: 0 0 0 3px var(--bn-acento-veu); }
+.bn-graf path[fill="none"] { stroke: var(--bn-cor, var(--bn-acento)); }
+.bn-g0 { stop-color: var(--bn-cor, var(--bn-acento)); stop-opacity: 0.2; }
+.bn-g1 { stop-color: var(--bn-cor, var(--bn-acento)); stop-opacity: 0; }
+.bn .ini-ponta { position: absolute; right: 0; width: 9px; height: 9px; margin: -4.5px -4.5px 0 0; border-radius: 50%; background: var(--bn-cor, var(--bn-acento)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bn-cor, var(--bn-acento)) 18%, transparent); }
 
 /* ---------------------------------------------------------------- azulejos */
 .bn-kp { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .bn-azulejo { justify-content: space-between; gap: 8px; min-height: 92px; padding: 14px 16px; }
 .bn-azulejo .bn-num { font-size: 21px; }
 .bn-azulejo small { font-size: 10.5px; color: var(--bn-mudo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bn-azulejo small.sobe { color: var(--bn-acento-fundo); }
+.bn-azulejo small.sobe { color: var(--bn-alta); }
 .bn-azulejo small.cai { color: var(--bn-queda); }
 
 /* ---------------------------------------------------------------- contador */
@@ -214,7 +226,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-dia small { font-size: 9.5px; font-weight: 520; color: var(--bn-mudo); }
 .bn-dia b { font-size: 14px; font-weight: 600; }
 .bn-dia > span { display: flex; gap: 3px; height: 5px; margin-top: 3px; }
-.bn-dia.hoje { background: var(--bn-hoje); color: #fff; box-shadow: 0 4px 12px rgba(26, 156, 214, 0.35); }
+.bn-dia.hoje { background: var(--bn-hoje); color: #fff; box-shadow: 0 4px 12px rgba(125, 123, 255, 0.35); }
 .bn-dia.hoje small { color: rgba(255, 255, 255, 0.75); }
 .bn i.pg, .bn i.com { flex: none; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--bn-acento); }
 .bn i.com { background: none; box-shadow: inset 0 0 0 1.2px var(--bn-mudo); }
@@ -232,7 +244,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 /* ------------------------------------------------------------- sequências */
 .bn-seq { display: inline-flex; gap: 4px; }
 .bn-seq i { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--bn-bandeja-2); }
-.bn-seq i.on { background: var(--bn-acento); }
+.bn-seq i.on { background: var(--bn-cor, var(--bn-acento)); }
 .bn-seq-g { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
 .bn-seq-g .bn-seq { gap: 5px; }
 .bn-seq-g .bn-seq i { flex: 1 1 0; width: auto; max-width: 20px; height: auto; aspect-ratio: 1; border-radius: 6px; }
@@ -279,7 +291,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-merc li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .bn-merc .bn-num { font-size: 20px; }
 .bn-merc small { font-size: 10.5px; color: var(--bn-mudo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bn-merc small.sobe { color: var(--bn-acento-fundo); }
+.bn-merc small.sobe { color: var(--bn-alta); }
 .bn-merc small.cai { color: var(--bn-queda); }
 
 .bn-semana-sub { display: flex; align-items: baseline; gap: 8px; margin: -6px 0 14px; }
@@ -296,11 +308,16 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-seg[data-em="ano"] > i { transform: translateX(100%); }
 .bn-seg button { position: relative; padding: 0 10px; border: 0; background: none; color: var(--bn-mudo); font: inherit; font-size: 11.5px; font-weight: 560; cursor: pointer; transition: color 200ms; }
 .bn-seg button[aria-pressed="true"] { color: var(--bn-tinta); }
-.bn-ret { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px; }
-.bn-ret li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; }
-.bn-ret li > span:first-child { grid-column: 1 / -1; font-size: 11px; color: var(--bn-mudo); }
+.bn-ret { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 14px; }
+.bn-ret li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 12px; }
+.bn-ret-nome { display: flex; align-items: center; font-size: 11.5px; font-weight: 540; color: var(--bn-tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bn-ret .bn-num { font-size: 22px; }
-.bn-ret .bn-selo { align-self: center; }
+.bn-ret .bn-selo { justify-self: end; }
+.bn-ret-vs { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 6px; min-width: 0; font-size: 11px; color: var(--bn-mudo); text-align: right; }
+.bn-ret-vs > * { white-space: nowrap; }
+.bn-ret-vs b { font-weight: 620; color: var(--bn-tinta); }
+.bn-ret-vs b.sobe { color: var(--bn-alta); }
+.bn-ret-vs b.cai { color: var(--bn-queda); }
 .bn-ret-pe { margin-top: 12px; }
 .bn-seqs { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 14px; }
 .bn-seqs li { display: grid; grid-template-columns: minmax(0, 1fr) auto 38px; align-items: center; gap: 10px; }
@@ -310,9 +327,36 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-seqs .bn-seq i { width: 10px; height: 10px; border-radius: 3px; }
 .bn-seqs .bn-num { font-size: 16px; text-align: right; }
 .bn-seqs .bn-num small { font-size: 0.62em; }
-.bn-calma [data-bn="an"] .bn-aneis { flex-direction: row; align-items: center; gap: 18px; }
-.bn-calma [data-bn="an"] .bn-aneis svg { width: 148px; flex: none; }
-.bn-calma [data-bn="an"] .bn-aneis ul { flex: 1 1 0; min-width: 0; gap: 10px; }
+
+/* ---------------------------------------------------- destaques do dia */
+.bn-dest { flex: 1 1 auto; display: grid; grid-template-rows: 1fr 1fr; gap: 14px; }
+.bn-dest-i { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; }
+.bn-dest-i + .bn-dest-i { padding-top: 14px; border-top: 1px solid var(--bn-bandeja-2); }
+.bn-dest-num { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.bn-dest-tk { font-size: 18px; font-weight: 640; letter-spacing: -0.02em; }
+.bn-dest .bn-num { font-size: 22px; }
+.bn-dest-nome { font-size: 11.5px; color: var(--bn-mudo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bn-dest-onde { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; }
+.bn-dest-onde li { display: inline-flex; align-items: center; font-size: 11px; color: var(--bn-mudo); white-space: nowrap; }
+.bn-dest-onde .bn-ponto { width: 6px; height: 6px; margin-right: 5px; box-shadow: none; }
+.bn-dest-onde b { margin-left: 5px; font-weight: 600; color: var(--bn-tinta); }
+
+/* ------------------------------------------------------------ agenda do dia */
+.bn-ag { flex: 1 1 auto; display: flex; flex-direction: column; }
+.bn-ag-i { display: grid; grid-template-columns: 62px 30px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 34px; padding: 6px 0; font-size: 12px; }
+.bn-ag-i + .bn-ag-i { border-top: 1px solid var(--bn-bandeja-2); }
+.bn-ag-i time { font-size: 11px; font-weight: 560; color: var(--bn-mudo); white-space: nowrap; }
+.bn-pais { justify-self: start; padding: 1px 5px; border-radius: 5px; background: var(--bn-bandeja-2); color: var(--bn-mudo); font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; }
+.bn-pais[data-pais="US"] { background: color-mix(in srgb, var(--bn-queda) 14%, transparent); color: color-mix(in srgb, var(--bn-queda) 80%, var(--bn-tinta)); }
+.bn-pais[data-pais="BR"] { background: color-mix(in srgb, var(--bn-alta) 14%, transparent); color: color-mix(in srgb, var(--bn-alta) 80%, var(--bn-tinta)); }
+.bn-ag-txt { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+.bn-ag-tag { margin-right: 6px; color: var(--bn-mudo); font-weight: 540; }
+/* Banco central (Copom, FOMC, Jackson Hole) e o dado da semana: negrito e o filete índigo. */
+.bn-ag-i:is(.bc, .forte) .bn-ag-txt { font-weight: 650; }
+.bn-ag-i.bc { position: relative; }
+.bn-ag-i.bc::before { content: ""; position: absolute; left: -20px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--bn-acento); }
+.bn-ag-i.bc time { color: var(--bn-acento-claro); }
+.bn-ag-pe { margin-top: 10px; }
 
 /* -------------------------------------------------------- áreas da grade */
 .bn-grade > [data-bn="carts"] { grid-area: carts; }
@@ -328,12 +372,14 @@ a.bn-c:hover { transform: translateY(-2px); }
 .bn-grade > [data-bn="pos"] { grid-area: pos; }
 .bn-grade > [data-bn="ops"] { grid-area: ops; }
 .bn-grade > [data-bn="ret"] { grid-area: ret; }
+.bn-grade > [data-bn="ag"] { grid-area: ag; }
+.bn-grade > [data-bn="dest"] { grid-area: dest; }
 
 .bn-grade[data-bn-grade="inicio"] {
   grid-template-areas:
     "carts carts carts carts carts carts"
-    "merc  merc  cal   cal   res   res"
-    "ret   ret   an    an    seq   seq";
+    "merc  merc  ag    ag    res   res"
+    "ret   ret   dest  dest  seq   seq";
 }
 .bn-grade[data-bn-grade="resumo"] {
   grid-template-areas:
@@ -376,7 +422,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 @container bn (max-width: 959px) {
   .bn-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bn-grade[data-bn-grade="inicio"] {
-    grid-template-areas: "carts carts" "merc merc" "cal res" "ret an" "seq seq";
+    grid-template-areas: "carts carts" "merc ag" "res res" "ret dest" "seq seq";
   }
   .bn-grade[data-bn-grade="resumo"] {
     grid-template-areas: "heroi heroi" "kp kp" "evo evo" "an seq" "pos pos" "cal cal" "ops pv";
@@ -392,7 +438,7 @@ a.bn-c:hover { transform: translateY(-2px); }
 /* ------------------------------------------------------- celular: 1 coluna */
 @container bn (max-width: 599px) {
   .bn-grade { grid-template-columns: minmax(0, 1fr); }
-  .bn-grade[data-bn-grade="inicio"] { grid-template-areas: "carts" "merc" "cal" "res" "ret" "an" "seq"; }
+  .bn-grade[data-bn-grade="inicio"] { grid-template-areas: "carts" "ag" "merc" "ret" "dest" "seq" "res"; }
   .bn-grade[data-bn-grade="resumo"] { grid-template-areas: "heroi" "kp" "evo" "pos" "an" "seq" "cal" "ops" "pv"; }
   .bn-grade[data-bn-grade="resumo"][data-falta="cal"] { grid-template-areas: "heroi" "kp" "evo" "pos" "an" "seq" "ops" "pv"; }
   .bn-grade[data-bn-grade="resumo"][data-falta="cal,pv"] { grid-template-areas: "heroi" "kp" "evo" "pos" "an" "seq" "ops"; }

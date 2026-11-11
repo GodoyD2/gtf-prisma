@@ -35,11 +35,13 @@ export function corDoAtivo(indice) { return PALETA[indice % PALETA.length]; }
 // A escolha entre tabela e blocos é conforto de quem olha, não dado da carteira:
 // fica no navegador. `store.pref` gravaria na base compartilhada do servidor e
 // trocaria a tela de todo mundo.
-const CHAVE_MODO = 'prisma.resumo.posicoes';
+// ':v2' (11/11/2026): o dono pediu Tabela como padrão para todos, inclusive quem tinha escolhido
+// Blocos; a chave nova faz todo mundo recomeçar na tabela, e a escolha feita daqui em diante vale.
+const CHAVE_MODO = 'prisma.resumo.posicoes:v2';
 const MODOS = [['tabela', 'Tabela'], ['blocos', 'Blocos']];
 
 function lerModo() {
-  // A tabela é o padrão do quadro aprovado; quem escolheu blocos continua em blocos.
+  // A tabela é o padrão; quem escolher blocos (na chave nova) continua em blocos.
   try { return localStorage.getItem(CHAVE_MODO) === 'blocos' ? 'blocos' : 'tabela'; } catch { return 'tabela'; }
 }
 
@@ -361,7 +363,6 @@ export default {
         <div class="cartao-cabeca"><h3>Posições encerradas</h3><span class="rotulo">resultado já realizado</span></div>
         <div class="cartao-corpo sem-respiro"><div class="tabela-envolve">${tabelaEncerradas(consolidado.fechadas)}</div></div>
       </div>` : ''}
-      <p class="rs-nota rs-bento-link"><a class="rs-link" href="#/${encodeURIComponent(carteira.id)}/resumo-bento">Experimentar layout em cartões</a></p>
     </div>`;
 
     // ------------------------------------------------------------- movimento

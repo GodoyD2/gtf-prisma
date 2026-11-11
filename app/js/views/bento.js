@@ -4,17 +4,24 @@
 // #/<carteira>/resumo-bento. Cada cartão responde UMA pergunta, com pouco texto e número grande.
 //
 // Nenhuma conta nova: carteira vem do `contextoDe` (motor), mercado de /api/hoje, setores e
-// placar de operações das mesmas funções do Resumo, meses contra o índice das mesmas janelas da
-// Rentabilidade (`retornosPorCalendario` + `retornosDaSeriePorJanela`). Cartão sem dado some.
+// placar de operações das mesmas funções do Resumo, mês, ano e meses contra o índice das mesmas
+// janelas da Rentabilidade (`retornosPorCalendario`/`retornosPorRebalanceamento` +
+// `retornosDaSeriePorJanela`), cada carteira contra o SEU benchmark principal. Destaques do dia
+// saem da cotação das posições (ao vivo ou o último pregão, dito na tela) e a agenda, de
+// /api/data?acao=agenda (agenda semanal do Research, scripts/agenda.mjs). Cartão sem dado some.
+//
+// Cor: cada carteira usa a SUA cor do Prisma (`corDaCarteira`) em ponto, curva, selo e pontos
+// da sequência; o resto usa o índigo do Prisma. O azul da The Link fica para os documentos.
 // Movimento só na chegada e nas trocas (motion.js); nada fica girando sozinho.
 
 import * as store from '../store.js';
 import { moeda, pct, numero, hoje as hojeIso, somaDias } from '../fmt.js';
 import { esc } from '../ui.js';
-import { graficoTempo } from '../charts.js';
+import { graficoTempo, corDaCarteira } from '../charts.js';
 import { retornosPorCalendario, retornosPorRebalanceamento, retornosDaSeriePorJanela } from '../metrics.js';
 import { operacoesDeTrading } from '../engine.js';
-import { pegarAtivo } from '../ativo/comum.js';
+import { pegarAtivo, pegarNomesDosPapeis } from '../ativo/comum.js';
+import * as auth from '../auth.js';
 import { DA_CASA, papel, pegarHoje } from '../casca.js';
 import { contextoDe } from '../main.js';
 import { carregarSetores, alocacaoPorSetor, nomeDaPosicaoNaTela } from './resumo-v5.js';
@@ -125,20 +132,6 @@ function aneis(fatias) {
     <ul>${fatias.slice(0, 3).map((x, i) => `<li><i style="background:${TONS[i]}"></i><span>${esc(x.nome)}</span><b>${pct(x.peso, 0, false)}</b></li>`).join('')}</ul></div>`;
 }
 
-/** Brasil, Exterior (BDR) e Caixa: a mesma leitura de ticker que o Resumo usa para o setor "Exterior". */
-function classes(ctxs) {
-  const soma = { Brasil: 0, Exterior: 0, Caixa: 0 };
-  for (const ctx of ctxs) {
-    for (const p of ctx.consolidado.abertas) {
-      if (!(p.valorMercado > 0)) continue;
-      soma[p.ticker === 'CAIXA' ? 'Caixa' : /3[2-5]$/.test(p.ticker) ? 'Exterior' : 'Brasil'] += p.valorMercado;
-    }
-  }
-  const total = soma.Brasil + soma.Exterior + soma.Caixa;
-  if (!(total > 0)) return [];
-  return Object.entries(soma).map(([nome, valor]) => ({ nome, peso: valor / total })).filter((x) => x.peso > 0).sort((a, b) => b.peso - a.peso);
-}
-
 // --------------------------------------------------- meses contra o índice
 
 /*
@@ -152,6 +145,11 @@ function mensaisDe(ctx) {
   return retornosPorRebalanceamento(ctx.pontos, cortes);
 }
 
+/** O nome do índice como a mesa fala: IDIV, Ibovespa, S&P 500 em reais (a Rentabilidade usa o curto). */
+const NOME_DO_INDICE = { ibov: 'Ibovespa', sp500: 'S&P 500 em reais', sp500usd: 'S&P 500 em dólar', cdi: 'CDI' };
+const nomeDoIndice = (b) => NOME_DO_INDICE[b.id] || b.curto || b.nome;
+const corDe = (carteira) => corDaCarteira(carteira?.cor) || 'var(--bn-acento)';
+
 /** Últimos 12 meses fechados: a carteira rendeu mais que o índice principal? Janelas da Rentabilidade. */
 function sequencia(ctx) {
   const b = ctx.benchmarks?.[ctx.benchmarkPrincipal];
@@ -160,27 +158,36 @@ function sequencia(ctx) {
   const doIndice = retornosDaSeriePorJanela(b.serie, meses);
   const pares = meses.map((m, i) => ({ mes: m.mes, bateu: m.retorno > doIndice[i]?.retorno, ok: Number.isFinite(doIndice[i]?.retorno) })).filter((x) => x.ok).slice(-12);
   if (!pares.length) return null;
-  return { indice: b.curto || b.nome, meses: pares, n: pares.filter((x) => x.bateu).length };
+  return { indice: nomeDoIndice(b), meses: pares, n: pares.filter((x) => x.bateu).length };
 }
 const pontosDaSequencia = (s) => `<span class="bn-seq" role="img" aria-label="${s.n} de ${s.meses.length} meses acima do ${esc(s.indice)}">${s.meses.map((m) => `<i class="${m.bateu ? 'on' : ''}" title="${esc(maiuscula(nomeDoMes(m.mes)))} de ${m.mes.slice(0, 4)}: ${m.bateu ? 'acima' : 'abaixo'} do ${esc(s.indice)}"></i>`).join('')}</span>`;
 
-// ------------------------------------------------------- mês e ano contra o CDI
+// --------------------------------------------- mês e ano contra o benchmark
 
-function janelas(ctx) {
+/*
+ * O mês em curso e o ano até hoje, da carteira e de um benchmark, nas MESMAS janelas da
+ * Rentabilidade (giro nas três da casa, calendário nas demais). O ano é o composto das janelas
+ * que começam nele. `idBench` padrão é o principal da carteira (IDIV, Ibovespa, S&P 500 em reais).
+ */
+function janelas(ctx, idBench = ctx.benchmarkPrincipal) {
   const meses = mensaisDe(ctx);
   if (!meses.length) return null;
-  const cdi = ctx.benchmarks?.cdi ? retornosDaSeriePorJanela(ctx.benchmarks.cdi.serie, meses) : [];
+  const b = ctx.benchmarks?.[idBench] || null;
+  const doIndice = b ? retornosDaSeriePorJanela(b.serie, meses) : [];
   const ultimo = meses[meses.length - 1];
   const ano = ultimo.mes.slice(0, 4);
   const compor = (lista) => lista.reduce((fator, x) => fator * (1 + x.retorno), 1) - 1;
-  const cdiDoAno = cdi.filter((x) => x.mes.startsWith(ano));
+  const indiceDoAno = doIndice.filter((x) => x.mes.startsWith(ano));
+  const ultimoIndice = doIndice[doIndice.length - 1]?.retorno;
   return {
-    mes: { rotulo: nomeDoMes(ultimo.mes), v: ultimo.retorno, cdi: cdi[cdi.length - 1]?.retorno ?? null },
-    ano: { rotulo: ano, v: compor(meses.filter((x) => x.mes.startsWith(ano))), cdi: cdiDoAno.length && cdiDoAno.every((x) => Number.isFinite(x.retorno)) ? compor(cdiDoAno) : null },
+    indice: b ? nomeDoIndice(b) : '',
+    mes: { rotulo: nomeDoMes(ultimo.mes), v: ultimo.retorno, b: Number.isFinite(ultimoIndice) ? ultimoIndice : null },
+    ano: { rotulo: ano, v: compor(meses.filter((x) => x.mes.startsWith(ano))), b: indiceDoAno.length && indiceDoAno.every((x) => Number.isFinite(x.retorno)) ? compor(indiceDoAno) : null },
   };
 }
 
-const seloCdi = (j) => (j.cdi == null ? '' : `<span class="bn-selo${j.v > j.cdi ? ' on' : ''}">${j.v > j.cdi ? 'acima do CDI' : 'abaixo do CDI'}</span>`);
+/** Diferença em pontos percentuais: +0,94 p.p. */
+const pp = (d) => pct(d).replace('%', ' p.p.');
 
 // ----------------------------------------------------------- semana de proventos
 
@@ -206,28 +213,20 @@ function semanaIso(iso) {
   const jan4 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
   return 1 + Math.round(((d - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
 }
-/**
- * O calendário da semana. No Início ele também carrega o total de proventos do mês como subtítulo
- * (`comTotal`), no lugar do contador separado.
- */
-function cartaoSemana(ctxs, { comTotal = false } = {}) {
+/** O calendário de proventos da semana (Resumo em cartões). */
+function cartaoSemana(ctxs) {
   const eventos = eventosDeProventos(ctxs);
   const hoje = hojeIso();
   const dow = (new Date(`${hoje}T00:00:00Z`).getUTCDay() + 6) % 7;
   const dias = [...Array(7)].map((_, i) => somaDias(hoje, i - dow));
   const naSemana = eventos.filter((e) => dias.includes(e.dia));
   const proximo = eventos.filter((e) => e.tipo === 'pg' && e.dia >= hoje).sort((a, b) => (a.dia < b.dia ? -1 : 1))[0];
-  const total = comTotal ? proventosDoMes(ctxs) : 0;
-  if (!naSemana.length && !proximo && !(total > 0)) return '';
+  if (!naSemana.length && !proximo) return '';
   const doDia = (dia, tipo) => [...new Set(naSemana.filter((e) => e.dia === dia && e.tipo === tipo).map((e) => e.ticker))];
   const pe = proximo
     ? `<span>Próximo pagamento</span><b>${esc(proximo.ticker)} · ${proximo.dia === hoje ? 'hoje' : diaMes(proximo.dia)}</b>`
     : `<span>${naSemana.length} ${naSemana.length === 1 ? 'evento' : 'eventos'} na semana</span>`;
-  const cab = comTotal ? cabeca('Esta semana', `Semana ${semanaIso(hoje)}`) : cabeca(maiuscula(nomeDoMes(hoje)), `Semana ${semanaIso(hoje)}`);
-  const sub = total > 0
-    ? `<p class="bn-semana-sub"><b class="bn-num" data-mo-num="bn:pv:${ctxs.map((c) => c.carteira.id).join('+')}">${moeda(total)}</b><span class="bn-rot">em proventos em ${esc(nomeDoMes(hoje))}</span></p>`
-    : '';
-  return `${cab}${sub}
+  return `${cabeca(maiuscula(nomeDoMes(hoje)), `Semana ${semanaIso(hoje)}`)}
     <div class="bn-semana">${dias.map((dia, i) => {
     const pg = doDia(dia, 'pg'); const com = doDia(dia, 'com');
     const dica = [pg.length ? `Pagamento: ${pg.join(', ')}` : '', com.length ? `Data com: ${com.join(', ')}` : ''].filter(Boolean).join(' · ');
@@ -284,6 +283,7 @@ function chegar(raiz, chave) {
   mo.crescerBarras(grade.querySelectorAll('.bn-trilho > i'));
   for (const s of grade.querySelectorAll('.bn-seq')) mo.umAUm(s.children, { passo: 28, atraso: 300 });
   mo.umAUm(grade.querySelectorAll('.bn-aviso'), { passo: 70, atraso: 260 });
+  mo.umAUm(grade.querySelectorAll('.bn-ag-i'), { passo: 45, atraso: 240 });
   const grafico = grade.querySelector('#bn-evolucao');
   if (grafico) mo.animarGrafico(grafico);
 }
@@ -297,8 +297,8 @@ function cartaoCarteira({ carteira, ctx }) {
   const ultimo = pts[pts.length - 1];
   const dia = pts.length > 1 && Number.isFinite(ultimo.retorno) ? ultimo.retorno : null;
   const chave = (q) => `data-mo-num="bn:${esc(carteira.id)}:${q}"`;
-  return `<a class="bn-c branco bn-cart" href="#/${encodeURIComponent(carteira.id)}/resumo-bento" aria-label="${esc(carteira.nome)}: ${moeda(ctx.consolidado.patrimonio, true)}">
-    <header class="bn-cab"><h2>${esc(carteira.nome)}</h2>${dia == null ? '' : `<span class="bn-selo${dia > 0 ? ' on' : dia < 0 ? ' queda' : ''}">${pct(dia)} ${ultimo.dt >= hojeIso() ? 'hoje' : `em ${diaMes(ultimo.dt)}`}</span>`}</header>
+  return `<a class="bn-c branco bn-cart" style="--bn-cor:${esc(corDe(carteira))}" href="#/${encodeURIComponent(carteira.id)}/resumo" aria-label="${esc(carteira.nome)}: ${moeda(ctx.consolidado.patrimonio, true)}">
+    <header class="bn-cab"><h2><i class="bn-ponto" aria-hidden="true"></i>${esc(carteira.nome)}</h2>${dia == null ? '' : `<span class="bn-selo${dia > 0 ? ' sobe' : dia < 0 ? ' cai' : ''}">${pct(dia)} ${ultimo.dt >= hojeIso() ? 'hoje' : `em ${diaMes(ultimo.dt)}`}</span>`}</header>
     <b class="bn-num bn-g" ${chave('valor')}>${moeda(ctx.consolidado.patrimonio, true)}</b>
     ${faisca(pts)}
     <footer class="bn-par"><span>desde o início</span><b class="${sinal(ultimo.acumulado)}" ${chave('desde')}>${pct(ultimo.acumulado)}</b></footer>
@@ -318,14 +318,35 @@ function cartaoMercado(m) {
     <ul class="bn-merc">${itens.map(([rotulo, valor, nota, cor]) => `<li><span class="bn-rot">${rotulo}</span><b class="bn-num" data-mo-num="bn:merc:${esc(rotulo)}">${valor}</b><small class="${cor}">${esc(nota)}</small></li>`).join('')}</ul>`;
 }
 
-/** Desempenho das carteiras no mês ou no ano, cada uma contra o CDI das mesmas janelas. */
+/*
+ * Desempenho: cada carteira contra o SEU benchmark (o principal da carteira, o mesmo da
+ * Rentabilidade e do relatório), no mês em curso ou no ano. Linha: retorno, retorno do índice e a
+ * diferença em pontos percentuais, com o selo "acima do IDIV" / "abaixo do Ibovespa".
+ */
+function periodoDaLinha(j, v) {
+  const x = j[v];
+  const temIndice = x.b != null;
+  return {
+    num: pct(x.v), sinal: sinal(x.v),
+    vs: temIndice ? `vs ${j.indice} ${pct(x.b)}` : '',
+    dif: temIndice ? pp(x.v - x.b) : '', difSinal: temIndice ? sinal(x.v - x.b) : '',
+    selo: temIndice ? `${x.v > x.b ? 'acima' : 'abaixo'} do ${j.indice}` : '', acima: temIndice ? (x.v > x.b ? '1' : '0') : '',
+  };
+}
 function cartaoRetornos(prontas) {
   const linhas = prontas.map((c) => ({ c, j: janelas(c.ctx) })).filter((x) => x.j);
   if (!linhas.length) return '';
   return `<header class="bn-cab bn-cab-seg"><h2>Desempenho</h2><div class="bn-seg" role="group" aria-label="Período dos retornos" data-bn-seg="ret">
       <i aria-hidden="true"></i><button type="button" data-v="mes" aria-pressed="true">No mês</button><button type="button" data-v="ano" aria-pressed="false">No ano</button></div></header>
-    <ul class="bn-ret">${linhas.map(({ c, j }) => `<li data-mes="${esc(pct(j.mes.v))}" data-ano="${esc(pct(j.ano.v))}" data-mes-sinal="${sinal(j.mes.v)}" data-ano-sinal="${sinal(j.ano.v)}" data-mes-cdi="${j.mes.cdi == null ? '' : j.mes.v > j.mes.cdi ? '1' : '0'}" data-ano-cdi="${j.ano.cdi == null ? '' : j.ano.v > j.ano.cdi ? '1' : '0'}">
-      <span>${esc(c.carteira.nome)}</span><b class="bn-num ${sinal(j.mes.v)}">${pct(j.mes.v)}</b>${seloCdi(j.mes) || '<span class="bn-selo" hidden></span>'}</li>`).join('')}</ul>
+    <ul class="bn-ret">${linhas.map(({ c, j }) => {
+    const m = periodoDaLinha(j, 'mes');
+    const dados = ['mes', 'ano'].map((v) => `data-${v}="${esc(JSON.stringify(periodoDaLinha(j, v)))}"`).join(' ');
+    return `<li style="--bn-cor:${esc(corDe(c.carteira))}" ${dados}>
+      <span class="bn-ret-nome"><i class="bn-ponto" aria-hidden="true"></i>${esc(c.carteira.nome)}</span>
+      <span class="bn-selo${m.acima === '1' ? ' cor' : m.acima === '0' ? ' abaixo' : ''}"${m.selo ? '' : ' hidden'}>${esc(m.selo)}</span>
+      <b class="bn-num ${m.sinal}">${m.num}</b>
+      <span class="bn-ret-vs"><span data-vs>${esc(m.vs)}</span>${m.dif ? '<span aria-hidden="true">·</span>' : ''}<b class="${m.difSinal}" data-dif>${esc(m.dif)}</b></span></li>`;
+  }).join('')}</ul>
     <footer class="bn-rot bn-ret-pe" data-bn-ret-pe data-mes="${esc(linhas[0].j.mes.rotulo)}" data-ano="${esc(linhas[0].j.ano.rotulo)}">${esc(maiuscula(linhas[0].j.mes.rotulo))}, até agora</footer>`;
 }
 function ligarRetornos(raiz) {
@@ -339,28 +360,118 @@ function ligarRetornos(raiz) {
     seg.dataset.em = v;
     const cartaoRet = seg.closest('.bn-c');
     for (const li of cartaoRet.querySelectorAll('.bn-ret li')) {
+      const d = JSON.parse(li.dataset[v]);
       const num = li.querySelector('.bn-num');
       num.classList.remove('sobe', 'cai');
-      if (li.dataset[`${v}Sinal`]) num.classList.add(li.dataset[`${v}Sinal`]);
-      mo.rolarPara(num, li.dataset[v], { de: num.textContent, dur: 0.45, stagger: 0.03 });
+      if (d.sinal) num.classList.add(d.sinal);
+      mo.rolarPara(num, d.num, { de: num.textContent, dur: 0.45, stagger: 0.03 });
       const selo = li.querySelector('.bn-selo');
-      const acima = li.dataset[`${v}Cdi`];
-      selo.hidden = acima === '';
-      selo.classList.toggle('on', acima === '1');
-      selo.textContent = acima === '1' ? 'acima do CDI' : 'abaixo do CDI';
+      selo.hidden = !d.selo;
+      selo.classList.toggle('cor', d.acima === '1');
+      selo.classList.toggle('abaixo', d.acima === '0');
+      selo.textContent = d.selo;
       mo.trocaSuave(selo);
+      const vs = li.querySelector('.bn-ret-vs');
+      vs.querySelector('[data-vs]').textContent = d.vs;
+      const dif = vs.querySelector('[data-dif]');
+      dif.textContent = d.dif;
+      dif.className = d.difSinal;
+      mo.trocaSuave(vs);
     }
     const pe = cartaoRet.querySelector('[data-bn-ret-pe]');
-    pe.textContent = `${maiuscula(pe.dataset[v])}, até agora`;
+    pe.textContent = v === 'ano' ? `${pe.dataset.ano}, até agora` : `${maiuscula(pe.dataset.mes)}, até agora`;
   });
 }
 
-/** Meses acima do índice, as três carteiras em linhas compactas. */
+/** Meses acima do índice, as três carteiras em linhas compactas, na cor de cada uma. */
 function cartaoSequencias(prontas) {
   const linhas = prontas.map((c) => ({ c, s: sequencia(c.ctx) })).filter((x) => x.s);
   if (!linhas.length) return '';
   return `${cabeca('Meses acima do índice', 'últimos 12')}
-    <ul class="bn-seqs">${linhas.map(({ c, s }) => `<li><span>${esc(c.carteira.nome)}<small>${esc(s.indice)}</small></span>${pontosDaSequencia(s)}<b class="bn-num">${s.n}<small>/${s.meses.length}</small></b></li>`).join('')}</ul>`;
+    <ul class="bn-seqs">${linhas.map(({ c, s }) => `<li style="--bn-cor:${esc(corDe(c.carteira))}"><span>${esc(c.carteira.nome)}<small>${esc(s.indice)}</small></span>${pontosDaSequencia(s)}<b class="bn-num">${s.n}<small>/${s.meses.length}</small></b></li>`).join('')}</ul>`;
+}
+
+// ------------------------------------------------------------ destaques do dia
+
+const FORA_DA_BOLSA = new Set(['CAIXA', 'CDI', 'BTC']);
+
+/*
+ * Maior alta e maior queda do dia entre as posições das carteiras da casa. A variação é a da
+ * cotação ao vivo quando há; sem ela, a do último pregão (fechamento contra o anterior), e o
+ * cartão diz qual. Papel em mais de uma carteira aparece uma vez, com o peso em cada uma.
+ */
+function destaquesDoDia(prontas) {
+  const porTicker = new Map();
+  for (const { carteira, ctx } of prontas) {
+    for (const p of posicoesDe(ctx)) {
+      if (FORA_DA_BOLSA.has(p.ticker) || !Number.isFinite(p.variacaoDia) || !p.temPreco) continue;
+      const item = porTicker.get(p.ticker) || { ticker: p.ticker, variacao: p.variacaoDia, nome: nomeDaPosicaoNaTela(p, carteira.id) || '', ao: p.atualizadoEm, fechamento: p.fechamento, onde: [] };
+      item.onde.push({ carteira, peso: p.peso || 0 });
+      porTicker.set(p.ticker, item);
+    }
+  }
+  const lista = [...porTicker.values()].sort((a, b) => b.variacao - a.variacao);
+  if (lista.length < 2) return null;
+  const alta = lista[0]; const queda = lista[lista.length - 1];
+  const ao = lista.reduce((m, x) => (x.ao && x.ao > m ? x.ao : m), '');
+  const aoVivo = ao >= hojeIso() && lista.some((x) => !x.fechamento);
+  return { alta, queda, quando: aoVivo ? 'hoje' : ao ? `pregão de ${diaMes(ao)}` : 'último pregão' };
+}
+function cartaoDestaques(prontas) {
+  const d = destaquesDoDia(prontas);
+  if (!d) return '';
+  const bloco = (x, rotulo, classe) => `<div class="bn-dest-i">
+    <span class="bn-rot">${rotulo}</span>
+    <div class="bn-dest-num"><b class="bn-dest-tk">${esc(x.ticker)}</b><b class="bn-num ${classe}" data-mo-num="bn:dest:${esc(rotulo)}">${pct(x.variacao)}</b></div>
+    <span class="bn-dest-nome">${esc(x.nome)}</span>
+    <ul class="bn-dest-onde">${x.onde.map((o) => `<li style="--bn-cor:${esc(corDe(o.carteira))}"><i class="bn-ponto" aria-hidden="true"></i>${esc(o.carteira.nome)}<b>${pct(o.peso, 1, false)}</b></li>`).join('')}</ul>
+  </div>`;
+  return `${cabeca('Destaques do dia', esc(d.quando))}
+    <div class="bn-dest">${bloco(d.alta, 'Maior alta', sinal(d.alta.variacao))}${bloco(d.queda, 'Maior queda', sinal(d.queda.variacao))}</div>`;
+}
+
+// --------------------------------------------------------------- agenda de hoje
+
+async function pegarAgenda() {
+  try {
+    const r = await fetch('/api/data?acao=agenda', { headers: await auth.cabecalho() });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+const HORA_CURTA = { 'após o fechamento': 'após fech.', 'antes da abertura': 'antes abert.', 'horário a confirmar': 'a confirmar', 'durante o pregão': 'no pregão' };
+const NOME_DO_DIA = (iso) => new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`)).replace('-feira', '');
+
+/*
+ * Agenda do dia: decisões e atas de banco central em negrito, depois os indicadores, e os balanços
+ * juntos numa linha por país e horário (são muitos e a tela pede pouca coisa por bloco).
+ * Sem nada hoje, mostra o próximo dia com a data escrita.
+ */
+function cartaoAgenda(agenda) {
+  if (!agenda?.dia || !agenda.itens?.length) return '';
+  const linhas = [];
+  const balancos = new Map();
+  for (const e of agenda.itens) {
+    if (e.tipo !== 'balanco') { linhas.push(e); continue; }
+    const k = `${e.pais}|${e.hora || ''}`;
+    if (!balancos.has(k)) { const g = { tipo: 'balanco', pais: e.pais, hora: e.hora, empresas: [] }; balancos.set(k, g); linhas.push(g); }
+    balancos.get(k).empresas.push(e.titulo);
+  }
+  const MAX = 6;
+  const visiveis = linhas.slice(0, MAX);
+  const hora = (e) => (e.titulo?.startsWith('Feriado') ? 'feriado' : HORA_CURTA[e.hora] || e.hora || 'a confirmar');
+  const texto = (e) => {
+    if (e.tipo !== 'balanco') return esc(e.titulo.replace(/^Feriado:\s*/, ''));
+    const n = e.empresas.length;
+    const nomes = n > 3 ? `${e.empresas.slice(0, 3).join(', ')} e mais ${n - 3}` : e.empresas.join(', ').replace(/, ([^,]*)$/, ' e $1');
+    return `<span class="bn-ag-tag">${n === 1 ? 'Balanço' : 'Balanços'}</span>${esc(nomes)}`;
+  };
+  const dica = (e) => (e.tipo === 'balanco' ? e.empresas.join(', ') : `${e.titulo}${e.fonte ? ` (${e.fonte})` : ''}`);
+  const quando = `${NOME_DO_DIA(agenda.dia)}, ${diaMes(agenda.dia)}`;
+  const resto = linhas.length - visiveis.length;
+  return `${cabeca(agenda.hoje ? 'Agenda de hoje' : 'Próxima agenda', esc(agenda.hoje ? quando : maiuscula(quando)))}
+    <ul class="bn-ag">${visiveis.map((e) => `<li class="bn-ag-i${e.tipo === 'banco-central' ? ' bc' : ''}${e.destaque ? ' forte' : ''}" title="${esc(dica(e))}">
+      <time>${esc(hora(e))}</time><span class="bn-pais" data-pais="${esc(e.pais)}">${e.pais === 'US' ? 'EUA' : 'BR'}</span><span class="bn-ag-txt">${texto(e)}</span></li>`).join('')}</ul>
+    ${resto > 0 ? `<footer class="bn-rot bn-ag-pe">e mais ${resto} ${resto === 1 ? 'evento' : 'eventos'}</footer>` : ''}`;
 }
 
 async function pegarResearch() {
@@ -399,26 +510,27 @@ export const inicioBento = {
     raiz.innerHTML = `<div class="bn bn-calma">${topo}${esqueleto(6)}</div>`;
     ligarTema(raiz);
 
-    const [carteiras, hoje, research] = await Promise.all([
+    const [carteiras, hoje, research, agenda] = await Promise.all([
       Promise.all(escolhidas.map(async (carteira) => { try { return { carteira, ctx: await contextoDe(carteira.id) }; } catch { return { carteira, ctx: null }; } })),
       pegarHoje().catch(() => null),
       pegarResearch(),
+      pegarAgenda(),
+      // Nomes das empresas para os destaques do dia (sem a área de ações fica o nome da casa ou o ticker).
+      store.temAba('ativo') ? pegarNomesDosPapeis().catch(() => null) : null,
     ]);
     if (!raiz.isConnected) return;
     const prontas = carteiras.filter((c) => c.ctx && c.ctx.pontos.length > 1);
-    const ctxs = prontas.map((c) => c.ctx);
 
-    // Quatro faixas, no meio-termo entre a primeira versão (informação demais) e a de três
-    // (de menos): carteiras; mercado, semana e research; desempenho, classes e meses contra o
-    // índice. Setores e Guia ficam fora: moram no Resumo e na tela da Guia.
-    const fatias = classes(ctxs);
+    // Quatro faixas: carteiras; mercado, agenda do dia e research; desempenho contra o índice de
+    // cada carteira, destaques do dia e meses acima do índice. Setores e Guia ficam fora: moram
+    // no Resumo e na tela da Guia.
     const pecas = [
       prontas.length ? `<div class="bn-sub bn-carts" data-bn="carts" data-n="${prontas.length}">${prontas.map(cartaoCarteira).join('')}</div>` : '',
       cartao('merc', cartaoMercado(hoje?.mercado), { tipo: 'branco' }),
-      cartao('cal', cartaoSemana(ctxs, { comTotal: true }), { tipo: 'branco' }),
+      cartao('ag', cartaoAgenda(agenda), { tipo: 'branco' }),
       cartao('res', cartaoResearch(research)),
       cartao('ret', cartaoRetornos(prontas), { tipo: 'branco' }),
-      cartao('an', fatias.length > 1 ? `${cabeca(admin ? 'Casa por classe' : 'Por classe')}${aneis(fatias)}` : '', { tipo: 'escuro' }),
+      cartao('dest', cartaoDestaques(prontas), { tipo: 'branco' }),
       cartao('seq', cartaoSequencias(prontas)),
     ];
     const completa = pecas.every(Boolean);
