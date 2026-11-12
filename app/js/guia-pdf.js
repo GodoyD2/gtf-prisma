@@ -7,7 +7,7 @@
 
 import {
   REC, ok, T, n0, n1, n2, dataBR, fPreco, fPct, valorDe, temProprio, alvoDe, potencialDe, contagens, agrupar,
-  letraDaFonte, rotuloDeFonte,
+  rotuloDeFonte,
 } from './guia-regras.js';
 
 /* MARCA. Nome e assinatura num lugar só: num rebranding, muda aqui e no bloco de marca do guia.css. */
@@ -130,7 +130,7 @@ function linhaDaTabela(r) {
   const d2 = (v) => (ok(v) ? n2.format(v) : T);
   const v = (c) => valorDe(r, c);
   const rec = r.rec ? `<i class="gui-pc gui-${REC[r.rec].c}">${REC[r.rec].r}</i>` : '<i class="gui-tr" style="font-style:normal;padding-left:6px">–</i>';
-  return `<div class="gui-pl"><span class="gui-nm">${esc(r.nome)}</span><span class="gui-tk">${esc(r.t)}</span><span class="gui-n">${fPreco(r.p)}</span><span class="gui-n">${temProprio(r) ? `<i class="gui-dmd"></i>${letraDaFonte(r) ? `<i class="gui-dml">${letraDaFonte(r)}</i>` : ''}` : ''}${fPreco(alvoDe(r))}</span><span class="gui-n${cor(up)}">${fPct(up)}</span><span>${rec}</span><span class="gui-n">${mi0(v('vm'))}</span><span class="gui-n">${mi1(v('liq'))}</span><span class="gui-n${neg(v('l'))}">${mi0(v('l'))}</span><span class="gui-n${neg(v('roe'))}">${fPct(v('roe'), false)}</span><span class="gui-n${neg(v('pl'))}">${d1(v('pl'))}</span><span class="gui-n${neg(v('pvp'))}">${d2(v('pvp'))}</span><span class="gui-n${neg(v('ev'))}">${d1(v('ev'))}</span><span class="gui-n${ok(v('dy')) ? '' : ' gui-tr'}">${fPct(v('dy'), false)}</span><span class="gui-n${ok(v('dle')) ? '' : ' gui-tr'}">${d1(v('dle'))}</span><span class="gui-n${ok(v('dbp')) ? '' : ' gui-tr'}">${d2(v('dbp'))}</span><span class="gui-n${cor(v('ytd'))}">${fPct(v('ytd'))}</span><span class="gui-n${cor(v('a1'))}">${fPct(v('a1'))}</span></div>`;
+  return `<div class="gui-pl"><span class="gui-nm">${esc(r.nome)}</span><span class="gui-tk">${esc(r.t)}</span><span class="gui-n">${fPreco(r.p)}</span><span class="gui-n">${fPreco(alvoDe(r))}</span><span class="gui-n${cor(up)}">${fPct(up)}</span><span>${rec}</span><span class="gui-n">${mi0(v('vm'))}</span><span class="gui-n">${mi1(v('liq'))}</span><span class="gui-n${neg(v('l'))}">${mi0(v('l'))}</span><span class="gui-n${neg(v('roe'))}">${fPct(v('roe'), false)}</span><span class="gui-n${neg(v('pl'))}">${d1(v('pl'))}</span><span class="gui-n${neg(v('pvp'))}">${d2(v('pvp'))}</span><span class="gui-n${neg(v('ev'))}">${d1(v('ev'))}</span><span class="gui-n${ok(v('dy')) ? '' : ' gui-tr'}">${fPct(v('dy'), false)}</span><span class="gui-n${ok(v('dle')) ? '' : ' gui-tr'}">${d1(v('dle'))}</span><span class="gui-n${ok(v('dbp')) ? '' : ' gui-tr'}">${d2(v('dbp'))}</span><span class="gui-n${cor(v('ytd'))}">${fPct(v('ytd'))}</span><span class="gui-n${cor(v('a1'))}">${fPct(v('a1'))}</span></div>`;
 }
 
 const GLOSSARIO = [
@@ -252,7 +252,7 @@ export function paginasDoGuia(dados) {
   const faixasDeColunas = [[2, ''], [3, 'Preço e alvo, em R$'], [1, ''], [2, 'Tamanho, em R$ milhões'], [2, 'Resultado de 12 meses'], [4, 'Múltiplos'], [2, 'Endividamento'], [2, 'Desempenho']];
   const cabT = `<div class="gui-pt-g" style="--pc:${PDF_COLS}">${faixasDeColunas.map(([n, t]) => `<span style="grid-column:span ${n}"${t ? '' : ' class="gui-v"'}>${t}</span>`).join('')}</div>
     <div class="gui-pt-c" style="--pc:${PDF_COLS}"><span>Companhia</span><span>Código</span><span class="gui-n">Preço</span><span class="gui-n">Preço-alvo</span><span class="gui-n">Potencial</span><span>Recomendação</span><span class="gui-n">Valor de mercado</span><span class="gui-n">Vol. médio</span><span class="gui-n">Lucro líquido</span><span class="gui-n">ROE</span><span class="gui-n">P/L</span><span class="gui-n">P/VPA</span><span class="gui-n">EV/EBITDA</span><span class="gui-n">DY</span><span class="gui-n">DL/EBITDA</span><span class="gui-n">DB/PL</span><span class="gui-n">No ano</span><span class="gui-n">12 meses</span></div>`;
-  const notaT = '<i class="gui-dmd"></i>alvo escolhido pela equipe (a letra diz a origem, ver glossário); os demais, mediana do consenso das casas. Indicadores de 12 meses a partir das demonstrações na CVM. DY com proventos de 12 meses. Volume médio de 2 meses.';
+  const notaT = 'Preço-alvo: mediana do consenso das casas ou alvo escolhido pela equipe (ver glossário). Indicadores de 12 meses a partir das demonstrações na CVM. DY com proventos de 12 meses. Volume médio de 2 meses.';
   const tabs = pags.map((pg, i) => `<div class="gui-pg gui-pg-int">${agua}${topo(d)}${cabT}<div class="gui-pg-corpo" style="--pc:${PDF_COLS}">${pg.map((b) => `<div class="gui-pf">${esc(b.g.nome)}${b.cont ? '<small>continuação</small>' : ''}<em>${b.g.linhas.length} ${b.g.linhas.length === 1 ? 'companhia' : 'companhias'}</em></div>${b.linhas.map(linhaDaTabela).join('')}`).join('')}</div>${pe(d, i + 1 + capas, total, notaT)}</div>`);
 
   // glossário
@@ -263,7 +263,7 @@ export function paginasDoGuia(dados) {
       <div class="gui-gl-r"><span><i class="gui-pc gui-neutro">Neutro</i></span><span>Sem vantagem clara em comprar ou vender ao preço atual.</span></div>
       <div class="gui-gl-r"><span><i class="gui-pc gui-venda">Venda</i></span><span>Relação desfavorável entre risco e retorno ao preço atual.</span></div>
       <div class="gui-gl-r"><span style="padding-left:5px;color:#b3bcc4">–</span><span>Companhia coberta, ainda sem recomendação nesta edição.</span></div>
-      <div class="gui-t4">Preço-alvo</div><div class="gui-par">Valor estimado por ação para os próximos 12 meses. O guia mostra a <b>mediana dos alvos em reais das casas de análise com cobertura</b> (consenso). Casa sem relatório há mais de um ano sai da conta.</div><div class="gui-par" style="margin:0"><i class="gui-dmd"></i>Quando a equipe <b>escolhe o alvo</b>, ele substitui o consenso e vem com esta marca. A letra ao lado diz a origem: <b>c</b> alvo de uma casa específica, <b>m</b> média das casas, <b>r</b> revisão mais recente, <b>d</b> mediana fixada numa data. Sem letra, alvo próprio da equipe. A casa e a data do relatório ficam registradas na edição.</div>
+      <div class="gui-t4">Preço-alvo</div><div class="gui-par">Valor estimado por ação para os próximos 12 meses. O guia mostra a <b>mediana dos alvos em reais das casas de análise com cobertura</b> (consenso). Casa sem relatório há mais de um ano sai da conta.</div><div class="gui-par" style="margin:0">Quando a equipe <b>escolhe o alvo</b> (o de uma casa específica, a média das casas, a revisão mais recente, a mediana fixada numa data ou um alvo próprio), ele substitui o consenso. A casa e a data do relatório ficam registradas na edição.</div>
       <div class="gui-t4">Fontes</div><div class="gui-par" style="margin:0">Preços, volume e proventos: B3. Demonstrações financeiras: CVM. Consenso: acervo de relatórios das casas de análise.</div>
     </div><div class="gui-gl-cols">${GLOSSARIO.map(([t, tx]) => `<div class="gui-gl"><b>${t}</b><div class="gui-par">${tx}</div></div>`).join('')}</div></div>
     ${pe(d, total - 1, total, 'As companhias estão agrupadas por setor para permitir a comparação entre pares.')}</div>`;
