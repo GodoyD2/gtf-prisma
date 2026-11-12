@@ -22,6 +22,7 @@ let cdi = null;
 let eventos = null;
 let fundos = null;
 let setores = null;
+let indices = null;
 
 /*
  * Em produção `cache/` não sobe, e a base vem do bundle.
@@ -57,7 +58,9 @@ function base() {
   // Ausente é ausente: papel sem ficha vira "não classificado" na tela, e não
   // um balde inventado que some com o buraco.
   if (!setores) setores = lerJson('simulador-setores.json', { porTicker: {} }, 'setores');
-  return { precos, proventos, cdi, eventos, fundos, setores };
+  // Carteira teórica do dia dos índices de referência (npm run indices:simulador).
+  if (!indices) indices = lerJson('simulador-indices.json', { indices: {} }, 'indices');
+  return { precos, proventos, cdi, eventos, fundos, setores, indices };
 }
 
 /**
@@ -112,6 +115,9 @@ export function catalogo() {
       // desde 2020 está olhando Eletrobras na maior parte do período.
       herdouDe: precos.herdados?.[ticker] || null,
       setor: setores.porTicker?.[ticker] || null,
+      // Subsetor e segmento são do emissor; o porTicker só guarda o primeiro nível.
+      subsetor: fichaDoEmissor(setores, ticker)?.subsetor || null,
+      segmento: fichaDoEmissor(setores, ticker)?.segmento || null,
     };
   });
 
@@ -128,6 +134,42 @@ export function catalogo() {
   }
 
   return acoes.sort((a, b) => a.ticker.localeCompare(b.ticker));
+}
+
+function fichaDoEmissor(setores, ticker) {
+  const m = String(ticker).match(/^([A-Z0-9]{3}[A-Z])\d/);
+  return m ? setores.setores?.[m[1]] || null : null;
+}
+
+/**
+ * Carteira teórica dos índices de referência, com o setor da B3 em cada papel.
+ *
+ * O setor é resolvido aqui, e não no coletor, porque as duas bases envelhecem em ritmos
+ * diferentes: o índice muda todo dia, o setor uma vez por semana. Papel do índice fora da base de
+ * preços (há BDR do BDRX nessa situação) ainda tem setor pelo emissor; BDR sem ficha fica sem
+ * setor e a tela o mostra como não classificado.
+ */
+export function indicesDeReferencia() {
+  const { setores, indices: arquivo } = base();
+  const saida = {};
+  for (const [codigo, ind] of Object.entries(arquivo.indices || {})) {
+    saida[codigo] = {
+      codigo,
+      nome: ind.nome,
+      data: ind.data,
+      papeis: (ind.papeis || []).map((p) => {
+        const ficha = fichaDoEmissor(setores, p.ticker);
+        return {
+          ticker: p.ticker,
+          nome: p.nome,
+          peso: p.peso,
+          setor: setores.porTicker?.[p.ticker] || ficha?.setor || null,
+          subsetor: ficha?.subsetor || null,
+        };
+      }),
+    };
+  }
+  return saida;
 }
 
 export function calendario() {

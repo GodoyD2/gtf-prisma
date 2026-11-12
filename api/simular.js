@@ -8,7 +8,7 @@
 
 import { carregarEnv, tokenDoCabecalho, usuarioDoToken, autenticacaoConfigurada, barrarArea } from './_core.js';
 import {
-  baseDisponivel, calendario, catalogo, catalogoDeFundos, curvaCdi, curvaDeFundo, simular,
+  baseDisponivel, calendario, catalogo, catalogoDeFundos, curvaCdi, curvaDeFundo, indicesDeReferencia, simular,
 } from './_simulador.js';
 
 carregarEnv();
@@ -50,6 +50,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ativos: catalogo(),
       fundos: catalogoDeFundos(),
+      indices: indicesDeReferencia(),
       primeiro: datasDaBase[0],
       ultimo: datasDaBase[datasDaBase.length - 1],
     });

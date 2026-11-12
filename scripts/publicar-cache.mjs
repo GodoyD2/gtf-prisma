@@ -58,6 +58,8 @@ const simulador = {
   eventos: ler('simulador-eventos.json'),
   fundos: ler('simulador-fundos.json'),
   setores: ler('simulador-setores.json'),
+  // Carteira teórica dos índices (npm run indices:simulador): comparação contra o benchmark.
+  indices: ler('simulador-indices.json'),
 };
 
 console.log('');

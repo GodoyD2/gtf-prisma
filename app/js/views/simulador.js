@@ -12,7 +12,8 @@ import * as auth from '../auth.js';
 import { graficoTempo, barras, rosca } from '../charts.js';
 import { anualizar, desvio, retornosMensais, drawdown } from '../metrics.js';
 import { esc, icone, toast, confirmar, $, estadoVazio, abrirModal, fecharModal } from '../ui.js';
-import { pct, moeda, numero, classeSinal } from '../fmt.js';
+import { pct, moeda, numero, classeSinal, data as dataBR } from '../fmt.js';
+import { abrirEtfs, compararComIndice, indicePadrao, pesoExecutavel } from '../simulador-benchmark.js';
 import { corDoTema, visualNovo } from '../ativo/graficos.js';
 
 const CORES = ['#5c6bf5', '#35d6a4', '#e3b341', '#c86bf5', '#ff6b7a', '#4ea8f5', '#a3e635', '#f2724b'];
@@ -147,6 +148,11 @@ let rascunho = null;
 let catalogo = [];
 let fundos = [];
 let limites = { primeiro: '', ultimo: '' };
+// Carteira teórica do dia dos índices de referência, vinda com o catálogo.
+let indices = {};
+
+// A ordem é a do menu: o primeiro é o benchmark da Agressiva, e o padrão de quem não diz o nome.
+const ORDEM_DOS_INDICES = ['IBOV', 'IDIV', 'SMLL', 'IBXX', 'BDRX'];
 
 function estadoInicial() {
   const salvas = carteirasSalvas();
@@ -166,8 +172,15 @@ function estadoInicial() {
     carregando: false,
     erro: null,
     otimizacao: otimizacaoInicial(),
+    benchmark: benchmarkInicial(),
   };
 }
+
+/*
+ * `indice` nulo segue o nome da carteira ("Dividendos" compara com o IDIV); escolher no seletor
+ * fixa. `setor` filtra a tabela de empresas pelo setor clicado.
+ */
+const benchmarkInicial = () => ({ indice: null, filtro: 'diferencas', setor: null });
 
 const otimizacaoInicial = () => ({
   objetivo: 'sharpe',
@@ -820,6 +833,169 @@ function resultadoDaOtimizacao(r) {
     </div>`;
 }
 
+/* ------------------------------------------------------------------ contra o benchmark */
+
+const indiceEscolhido = () => {
+  const pedido = rascunho.benchmark.indice || indicePadrao(rascunho.nome);
+  return indices[pedido] ? pedido : ORDEM_DOS_INDICES.find((c) => indices[c]) || null;
+};
+
+/**
+ * Setor de um papel da carteira que o índice não traz: catálogo da base e a renda fixa sintética.
+ * Terminação 11 sem setor da B3 é ETF ou fundo imobiliário (unit tem setor, porque o emissor é
+ * companhia): ficam num balde próprio em vez de engordar o "não classificado".
+ */
+function setorDoCatalogo(ticker) {
+  const ficha = catalogo.find((a) => a.ticker === ticker);
+  if (ficha?.setor) return ficha.setor;
+  if (ficha?.sintetico) return 'Renda fixa';
+  return /11$/.test(ticker) ? 'ETFs e fundos' : null;
+}
+
+const pp = (v) => (Math.abs(v) < 0.05 ? '0,0' : `${v > 0 ? '+' : ''}${numero(v, 1)}`);
+const peso1 = (v) => (v > 0 ? `${numero(v, 1)}%` : '–');
+
+/**
+ * Barra divergente: acima do índice cresce para a direita, abaixo para a esquerda, a partir do
+ * mesmo eixo. O comprimento é relativo à maior diferença da tabela, para o olho comparar linhas.
+ */
+function barraDeDiferenca(dif, escala) {
+  const largura = escala > 0 ? Math.min(100, (Math.abs(dif) / escala) * 100) : 0;
+  const lado = dif > 0.05 ? 'acima' : dif < -0.05 ? 'abaixo' : 'neutro';
+  return `<div class="sb-dif ${lado}">
+    <span class="sb-barra"><span class="sb-meia esq">${lado === 'abaixo' ? `<i style="width:${largura}%"></i>` : ''}</span><span class="sb-meia dir">${lado === 'acima' ? `<i style="width:${largura}%"></i>` : ''}</span></span>
+    <b>${pp(dif)}</b>
+  </div>`;
+}
+
+/** Do que o peso de cada lado é feito, só quando há o que dizer (mais de um papel ou papéis diferentes). */
+function papeisDoGrupo(g) {
+  const c = g.papeisCarteira.map((x) => x.ticker);
+  const i = g.papeisIndice.map((x) => x.ticker);
+  const iguais = c.length === i.length && c.every((t) => i.includes(t));
+  if (iguais && c.length <= 1) return `<span class="mono">${esc(c[0] || i[0] || g.chave)}</span>`;
+  if (!c.length) return g.papeisIndice.map((x) => `<span class="mono">${esc(x.ticker)}</span> ${numero(x.peso, 1)}`).join(' · ');
+  const lado = (lista) => lista.map((x) => `<span class="mono">${esc(x.ticker)}</span> ${numero(x.peso, 1)}`).join(' + ');
+  return `carteira ${lado(g.papeisCarteira)}${i.length ? ` · índice ${lado(g.papeisIndice)}` : ''}`;
+}
+
+const FILTROS_DE_EMPRESA = [
+  ['diferencas', 'Maiores diferenças'],
+  ['carteira', 'Na carteira'],
+  ['fora', 'Fora da carteira'],
+  ['todas', 'Todas'],
+];
+
+function linhasDeEmpresa(comparacao) {
+  const { filtro, setor } = rascunho.benchmark;
+  let grupos = comparacao.grupos;
+  if (setor) return grupos.filter((g) => g.setor === setor);
+  if (filtro === 'carteira') return grupos.filter((g) => g.carteira > 0);
+  if (filtro === 'fora') return grupos.filter((g) => g.carteira === 0).sort((a, b) => b.indice - a.indice);
+  if (filtro === 'todas') return grupos;
+  // As oito maiores de cada lado: é o retrato da aposta, e cabe na tela sem rolar.
+  const acima = grupos.filter((g) => g.diferenca > 0.05).slice(0, 8);
+  const abaixo = grupos.filter((g) => g.diferenca < -0.05).slice(-8);
+  return [...acima, ...(acima.length && abaixo.length ? [null] : []), ...abaixo];
+}
+
+function painelBenchmark() {
+  const codigo = indiceEscolhido();
+  if (!codigo) {
+    return `<div class="cartao"><div class="cartao-cabeca"><h3>Contra o benchmark</h3></div>
+      <div class="cartao-corpo"><p class="rotulo">Sem a carteira teórica dos índices na base. Rode npm run indices:simulador.</p></div></div>`;
+  }
+  const indice = indices[codigo];
+  const pesos = pesosValidos();
+  const { carteira: aberta, abertos } = abrirEtfs(pesos, indices);
+  const cmp = compararComIndice({ carteira: aberta, indice, setorDe: setorDoCatalogo });
+  const vazia = !pesos.length;
+  const b = rascunho.benchmark;
+
+  const kpi = (rotulo, valor, nota) => `<div class="kpi"><span class="kpi-rotulo">${rotulo}</span>
+    <span class="kpi-valor">${valor}</span><span class="kpi-nota">${esc(nota)}</span></div>`;
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+  const escalaSetor = Math.max(...cmp.setores.map((x) => Math.abs(x.diferenca)), 0.1);
+  const linhas = linhasDeEmpresa(cmp);
+  const escalaEmpresa = Math.max(...linhas.filter(Boolean).map((g) => Math.abs(g.diferenca)), 0.1);
+  const semSetor = cmp.setores.find((x) => x.setor === 'Não classificado');
+  const agrupados = cmp.grupos.filter((g) => cmp.agrupados.includes(g.chave) && (g.carteira > 0 || g.indice > 0));
+
+  return `<div class="cartao sb" id="sim-cartao-benchmark">
+    <div class="cartao-cabeca">
+      <span style="display:flex;align-items:baseline;gap:10px;min-width:0;flex-wrap:wrap">
+        <h3>Contra o benchmark</h3>
+        <span class="rotulo">carteira teórica da B3 de ${dataBR(indice.data)}</span>
+      </span>
+      <select class="entrada sb-indice" id="sb-indice" aria-label="Índice de referência">
+        ${ORDEM_DOS_INDICES.filter((c) => indices[c]).map((c) => `<option value="${c}"${c === codigo ? ' selected' : ''}>${esc(indices[c].nome)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="cartao-corpo">
+      ${vazia ? `<p class="sb-nota" style="margin:0 0 12px">${esc(indice.nome)}: ${indice.papeis.length} papéis em ${cmp.grupos.length} empresas.
+        Monte a carteira ao lado para ver onde ela fica acima e abaixo do índice.</p>` : `
+      <div class="faixa-kpi sb-kpis">
+        ${kpi('Active share', `${numero(cmp.activeShare, 1)}%`, 'quanto da carteira difere do índice')}
+        ${kpi('Em comum', `${numero(cmp.emComum, 1)}%`, 'peso que coincide com o índice')}
+        ${kpi('Fora do índice', `${numero(cmp.foraDoIndice, 1)}%`, plural(cmp.gruposForaDoIndice, 'empresa que o índice não tem', 'empresas que o índice não tem'))}
+        ${kpi('Índice sem posição', `${numero(cmp.indiceDescoberto, 1)}%`, plural(cmp.gruposDescobertos, 'empresa do índice fora da carteira', 'empresas do índice fora da carteira'))}
+      </div>`}
+
+      <div class="sb-bloco">
+        <div class="sb-titulo"><h4>Por setor</h4><span class="rotulo">classificação da B3 · clique para ver as empresas</span></div>
+        <table class="tabela sb-tabela sem-cartoes">
+          <thead><tr><th>Setor</th><th class="num">Carteira</th><th class="num">Índice</th><th class="sb-col-dif">Diferença (pp)</th></tr></thead>
+          <tbody>${cmp.setores.map((x) => `<tr data-sb-setor="${esc(x.setor)}" class="${b.setor === x.setor ? 'sel' : ''}" title="Ver as empresas de ${esc(x.setor)}">
+            <td>${esc(x.setor)} <span class="rotulo">${x.grupos}</span></td>
+            <td class="num">${peso1(x.carteira)}</td>
+            <td class="num rotulo">${peso1(x.indice)}</td>
+            <td>${vazia ? '' : barraDeDiferenca(x.diferenca, escalaSetor)}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+
+      <div class="sb-bloco">
+        <div class="sb-titulo">
+          <h4>Por empresa</h4>
+          ${b.setor ? `<button class="btn btn-fantasma btn-p" data-sb-limpar title="Voltar a todas as empresas">${esc(b.setor)} ${icone('fechar')}</button>`
+            : `<div class="segmento sb-filtro">${FILTROS_DE_EMPRESA.map(([v, r]) => `<button class="${b.filtro === v ? 'ativo' : ''}" data-sb-filtro="${v}">${r}</button>`).join('')}</div>`}
+        </div>
+        <table class="tabela sb-tabela sb-empresas sem-cartoes">
+          <thead><tr><th>Empresa</th><th class="num">Carteira</th><th class="num">Índice</th><th class="sb-col-dif">Diferença (pp)</th><th></th></tr></thead>
+          <tbody>${linhas.length ? linhas.map((g) => (g === null ? '<tr class="sb-corte"><td colspan="5"></td></tr>' : `<tr>
+            <td><b>${esc(g.nome)}</b> <span class="rotulo">${esc(g.setor)}</span><div class="sb-papeis">${papeisDoGrupo(g)}</div></td>
+            <td class="num">${peso1(g.carteira)}</td>
+            <td class="num rotulo">${peso1(g.indice)}</td>
+            <td>${vazia ? '' : barraDeDiferenca(g.diferenca, escalaEmpresa)}</td>
+            <td class="sb-acao">${g.carteira === 0 && g.papeisIndice[0] ? botaoAdicionar(g) : ''}</td>
+          </tr>`)).join('') : '<tr><td colspan="5" class="rotulo">Nada neste recorte.</td></tr>'}</tbody>
+        </table>
+      </div>
+
+      <p class="sb-nota">
+        Classes da mesma empresa (ON, PN, unit) e holdings de mesma exposição (Itaúsa no Itaú, Metalúrgica
+        Gerdau na Gerdau, Bradespar na Vale) contam como uma empresa só.${agrupados.length ? ` Agrupadas aqui:
+        ${agrupados.map((g) => `${esc(g.nome)} (${[...new Set([...g.papeisIndice, ...g.papeisCarteira].map((x) => x.ticker))].join(', ')})`).join('; ')}.` : ''}
+        ${abertos.length ? ` ${abertos.map((a) => `${esc(a.ticker)} (${numero(a.peso, 1)}%) foi aberto pela carteira teórica do ${esc(indices[a.indice]?.nome || a.indice)}`).join('; ')}: ETF de índice é o próprio índice, não uma aposta.` : ''}
+        ${!vazia && Math.abs(cmp.somaCarteira - 100) >= 0.05 ? ` A carteira soma ${numero(cmp.somaCarteira, 1)}% e foi reescalada para 100% na comparação.` : ''}
+        ${semSetor && semSetor.indice > 0.05 ? ` ${numero(semSetor.indice, 1)}% do índice está em papéis sem setor da B3 (BDR sem ficha), mostrados como não classificado.` : ''}
+        ${codigo === 'BDRX' ? ' A carteira de BDRs da casa compara com o S&P 500, cuja composição a B3 não publica; o BDRX é o índice de BDRs da própria B3.' : ''}
+        A carteira teórica é a do dia: comparar com uma data passada exigiria a carteira daquele dia.
+      </p>
+    </div>
+  </div>`;
+}
+
+/** "+" ao lado da empresa que o índice tem e a carteira não: entra com o peso do índice. */
+function botaoAdicionar(g) {
+  const papel = g.papeisIndice[0].ticker;
+  const naBase = catalogo.some((a) => a.ticker === papel);
+  const peso = pesoExecutavel(g.indice);
+  return `<button class="btn btn-fantasma btn-icone" data-sb-adicionar="${esc(papel)}" data-sb-peso="${peso}"${naBase ? '' : ' disabled'}
+    title="${naBase ? `Adicionar ${esc(papel)} à carteira com ${numero(peso, 1)}% (o peso do índice)` : `${esc(papel)} não tem histórico na base do simulador`}">${icone('mais')}</button>`;
+}
+
 function painelResultado() {
   if (rascunho.erro) {
     return `<div class="cartao"><div class="cartao-corpo"><p class="alerta">${esc(rascunho.erro)}</p></div></div>`;
@@ -1007,6 +1183,7 @@ export default {
         if (!resposta.ok) throw new Error(corpo.erro || `HTTP ${resposta.status}`);
         catalogo = corpo.ativos || [];
         fundos = rotular(corpo.fundos || []);
+        indices = corpo.indices || {};
         limites = { primeiro: corpo.primeiro, ultimo: corpo.ultimo };
       } catch (erro) {
         raiz.innerHTML = `<div class="cartao"><div class="cartao-corpo">${estadoVazio({
@@ -1032,13 +1209,17 @@ export default {
      */
     raiz.innerHTML = `<div class="grade g-principal alinha-topo">
       <div class="grade" id="sim-lateral"></div>
-      <div class="grade" id="sim-resultado"></div>
+      <div class="grade">
+        <div class="grade" id="sim-benchmark"></div>
+        <div class="grade" id="sim-resultado"></div>
+      </div>
     </div>`;
 
     const desenharMontagem = () => {
       $('#sim-lateral', raiz).innerHTML = painelMontagem();
       ligarEventos();
       atualizarSetores();
+      atualizarBenchmark();
     };
 
     const desenharResultado = () => {
@@ -1222,6 +1403,49 @@ export default {
         </span>`).join('');
     }
 
+    /*
+     * Contra o benchmark, redesenhado no lugar a cada tecla, como a rosca de setores. Mora na coluna
+     * da direita, onde não há campo de digitação para perder o foco, e não espera a simulação: a
+     * composição é conta de peso, não de backtest.
+     */
+    function atualizarBenchmark() {
+      const alvo = $('#sim-benchmark', raiz);
+      if (!alvo) return;
+      alvo.innerHTML = painelBenchmark();
+
+      $('#sb-indice', alvo)?.addEventListener('change', (e) => {
+        rascunho.benchmark.indice = e.target.value;
+        rascunho.benchmark.setor = null;
+        atualizarBenchmark();
+      });
+      alvo.querySelectorAll('[data-sb-filtro]').forEach((botao) => botao.addEventListener('click', () => {
+        rascunho.benchmark.filtro = botao.dataset.sbFiltro;
+        atualizarBenchmark();
+      }));
+      alvo.querySelectorAll('[data-sb-setor]').forEach((linha) => linha.addEventListener('click', () => {
+        const setor = linha.dataset.sbSetor;
+        rascunho.benchmark.setor = rascunho.benchmark.setor === setor ? null : setor;
+        atualizarBenchmark();
+      }));
+      alvo.querySelector('[data-sb-limpar]')?.addEventListener('click', () => {
+        rascunho.benchmark.setor = null;
+        atualizarBenchmark();
+      });
+      alvo.querySelectorAll('[data-sb-adicionar]').forEach((botao) => botao.addEventListener('click', () => {
+        const ticker = botao.dataset.sbAdicionar;
+        if (rascunho.linhas.some((l) => l.ticker.trim().toUpperCase() === ticker)) return;
+        // Linha vazia no fim é reaproveitada: é o que sobra de quem clicou em "Ativo" e não digitou.
+        const vazia = rascunho.linhas.findIndex((l) => !l.ticker.trim() && !String(l.peso).trim());
+        const linha = { ticker, peso: String(numero(Number(botao.dataset.sbPeso), 1)) };
+        if (vazia >= 0) rascunho.linhas[vazia] = linha;
+        else rascunho.linhas.push(linha);
+        ordenarPorPeso();
+        desenharMontagem();
+        simularEmBreve();
+        toast(`${ticker} entrou com ${linha.peso}%. A carteira agora soma ${numero(pesosValidos().reduce((t, p) => t + p.peso, 0), 1)}%.`, 'ok');
+      }));
+    }
+
     function atualizarNota() {
       const alvo = $('.sim-nota-sintetico', raiz);
       if (!alvo) return;
@@ -1298,7 +1522,11 @@ export default {
     }
 
     function ligarEventos() {
-      $('#sim-nome', raiz)?.addEventListener('input', (e) => { rascunho.nome = e.target.value; });
+      $('#sim-nome', raiz)?.addEventListener('input', (e) => {
+        rascunho.nome = e.target.value;
+        // O índice padrão sai do nome ("Dividendos" → IDIV) enquanto ninguém escolheu outro.
+        if (!rascunho.benchmark.indice) atualizarBenchmark();
+      });
 
       raiz.querySelectorAll('.sim-linha').forEach((linha) => {
         const i = Number(linha.dataset.i);
@@ -1311,6 +1539,7 @@ export default {
             atualizarSalvar();
             atualizarNota();
             atualizarSetores();
+            atualizarBenchmark();
             atualizarSalvar();
             marcarInvalido(campo);
             simularEmBreve();

@@ -106,6 +106,10 @@ if [ -z "$SO_DEPLOY" ]; then
   # pacote do simulador, então roda antes do publicar:cache. Desde 10/11/2026; antes a base ficou
   # parada em 07/08 porque só rodava à mão.
   npm run --silent fundos:simulador >/dev/null 2>&1 || aviso "fundos da CVM não atualizaram (segue com a base anterior)"
+  # Carteira teórica do dia dos índices (IBOV, IDIV, SMLL, IBXX, BDRX) para a comparação contra o
+  # benchmark no simulador. Uma consulta por índice, cinco ao todo: não entra no rodízio dos
+  # coletores por emissor. Índice que falha mantém a carteira anterior, com a data dela.
+  npm run --silent indices:simulador >/dev/null 2>&1 || aviso "carteira teórica dos índices não atualizou (segue com a anterior)"
 
   # Os coletores que consultam a B3 um emissor por vez rodam UM por noite, o mais velho, e só se tiver
   # mais de 6 dias. A B3 corta o IP depois de algumas centenas de consultas (erro de rede, não 429), e

@@ -1766,6 +1766,7 @@ ordem, que é a de dependência:
 
 ```bash
 npm run cotahist:simulador && npm run eventos:simulador && npm run proventos && npm run cdi && npm run fundos:simulador
+npm run indices:simulador   # carteira teórica do dia dos índices (independente das outras)
 ```
 
 Por que base separada do `cache/cotahist.json`: aquele arquivo guarda data como
@@ -1881,6 +1882,54 @@ setorial do simulador. Três armadilhas:
 Cobertura atual: 366 dos 646 papéis (57%), e **100% dos papéis das três
 carteiras da casa**. Papel sem ficha aparece como "não classificado" na tela,
 nunca redistribuído em silêncio.
+
+### Contra o benchmark (desde 12/11/2026)
+
+Uso real da equipe: o simulador MONTA as carteiras recomendadas do mês, e montar é comparar com o
+benchmark (Agressiva contra o Ibovespa, Dividendos contra o IDIV). O cartão "Contra o benchmark",
+no topo da coluna da direita, responde de relance onde a carteira está acima e abaixo do índice,
+por setor e por empresa agrupada. Não espera o backtest: é conta de peso, redesenhada a cada tecla
+como a rosca de setores.
+
+- **Fonte: carteira teórica do dia da B3** (`GetPortfolioDay`, a mesma do P/L do Ibovespa da BW).
+  `scripts/simulador-indices.mjs` (`npm run indices:simulador`) grava `cache/simulador-indices.json`
+  com IBOV, IDIV, SMLL, IBXX e BDRX; roda na tarefa noturna antes do `publicar:cache` e vai no
+  `_dados-simulador.cjs` (chave `indices`). Índice que falha mantém a carteira anterior com a data
+  dela, e carteira que não soma 100% ou vem com poucos papéis é recusada. **É a carteira de HOJE**:
+  a B3 não serve a de data passada por esse caminho, e a tela carimba a data.
+- **O setor é resolvido no servidor** (`indicesDeReferencia` no `_simulador.js`): `porTicker` e,
+  na falta, o emissor (`setores[prefixo]`). IBOV, IDIV, SMLL e IBXX têm setor em 100% dos papéis;
+  no BDRX 53 BDR (~10% do índice) não têm, porque `SETOR_DOS_BDR` só cobre os da base, e aparecem
+  como não classificado com o peso dito na nota.
+- **Agrupamento por empresa** (`app/js/simulador-benchmark.js`, módulo puro, testado em
+  `tests/simulador-benchmark.test.mjs`): mesmo prefixo é a mesma empresa (ON, PN, unit, GOGL34 e
+  GOGL35), e `MESMA_EXPOSICAO`, escrita à mão como a `SUCESSOES`, junta holding que é a mesma
+  exposição: ITSA no Itaú, GOAU na Gerdau, BRAP na Vale (mais ELET→AXIA e TRPL→ISAE, nomes
+  antigos). Ficam de fora de propósito Cosan, Simpar, BB Seguridade e CSN Mineração: juntar
+  holding diversificada ou controlada com negócio próprio esconderia uma aposta. **Tudo é medido
+  no grupo**, inclusive o setor (o da empresa que dá nome ao grupo) e o active share: por papel,
+  ITUB4 na carteira contra ITUB4 + ITSA4 no índice apareceria como aposta sem haver nenhuma.
+- **ETF de índice é aberto** (`abrirEtfs`, `ETF_DO_INDICE`): BOVA11, BOVV11, BOVB11, BOVX11 pelo
+  IBOV, DIVO11 pelo IDIV, SMAL11 pelo SMLL, BRAX11 pelo IBXX. 10% de BOVA11 é 10% de índice, e
+  contado como "empresa fora do índice" viraria aposta. Outro ETF ou FII (terminação 11 sem setor
+  da B3) cai em "ETFs e fundos", não em não classificado: na Agressiva de nov/2026 o IVVB11 era 12,5%.
+- **Medidas**: active share (metade da soma das diferenças absolutas por grupo), em comum (= 100 −
+  active share), fora do índice e índice sem posição. A carteira é reescalada para 100% antes de
+  comparar; peso negativo (venda) não entra, como no resto do simulador.
+- **Tela**: setores do maior sobrepeso ao maior subpeso com barra divergente (acima em acento,
+  abaixo em neutro: sobrepeso não é bom nem ruim, então nada de verde e vermelho); clique no setor
+  filtra as empresas. Empresas em "Maiores diferenças" (8 de cada lado, com corte tracejado), "Na
+  carteira", "Fora da carteira" (por peso no índice) e "Todas"; cada linha diz do que o peso é
+  feito ("carteira ITUB4 10,0 · índice ITUB4 9,3 + ITSA4 3,4"). O "+" põe a empresa do índice na
+  carteira com o peso do índice em múltiplo de 0,5. O índice padrão sai do nome da carteira
+  (`indicePadrao`: "Dividendos" → IDIV, "BDR" → BDRX), e o seletor fixa outro.
+- **BDR**: o benchmark da carteira de BDRs é o S&P 500, cuja composição a B3 não publica. O BDRX é
+  o mais perto que há de fonte oficial, e a nota diz isso.
+- Medido em 12/11/2026 com as composições de 03/11: Agressiva contra o IBOV com active share de
+  58,1% (Financeiro −5,3 pp, Vale −10,1 pp, IVVB11 +12,5 pp); Dividendos contra o IDIV com 42,5%
+  (Financeiro −8,9 pp, Utilidade Pública +4,8 pp).
+- O catálogo do `GET /api/simular` passou a trazer `subsetor` e `segmento` do emissor: a janela da
+  rosca de setores pedia `ficha.subsetor` e nunca recebia.
 
 ### Duas lacunas conhecidas da base do simulador
 

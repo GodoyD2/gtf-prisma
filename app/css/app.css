@@ -1360,3 +1360,42 @@ select.entrada {
 .acs-cor { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
 .acs-sel { font-size: 11.5px; padding: 2px 8px; border-radius: 5px; background: var(--brand-fraco); color: var(--txt); }
 .acs-sel.baixa { background: var(--baixa-fraca); color: var(--baixa); }
+
+/* ------------------------------------------------------------------
+ * Simulador · contra o benchmark (prefixo sb-). Barra divergente a partir de um eixo único:
+ * acima do índice cresce para a direita na cor de acento, abaixo para a esquerda em neutro.
+ * Acima e abaixo não são bom e ruim, por isso não usam verde e vermelho.
+ * ------------------------------------------------------------------ */
+.sb .cartao-cabeca { gap: 10px; flex-wrap: wrap; }
+.sb-indice { width: auto; max-width: 230px; margin: 0; padding-top: 5px; padding-bottom: 5px; }
+.sb-kpis { margin-bottom: 14px; }
+.sb-bloco { margin-top: 14px; overflow-x: auto; }
+.sb-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.sb-titulo h4 { margin: 0; font-size: 13px; }
+.sb-filtro button { font-size: 12px; padding: 5px 10px; }
+.sb-tabela tbody td { padding: 7px 10px; }
+.sb-tabela thead th { padding: 8px 10px 7px; }
+.sb-tabela tbody td:first-child { font-family: var(--fonte); white-space: normal; min-width: 150px; }
+.sb-tabela .sb-col-dif { text-align: center; width: 42%; }
+.sb-tabela tbody tr[data-sb-setor] { cursor: pointer; }
+.sb-tabela tbody tr.sel { background: var(--brand-fraco); }
+.sb-papeis { font-size: 11px; color: var(--txt-3); margin-top: 2px; }
+.sb-papeis .mono { font-family: var(--mono); color: var(--txt-2); }
+.sb-corte td { padding: 0 !important; height: 6px; border-bottom: 1px dashed var(--linha) !important; }
+.sb-acao { width: 34px; }
+.sb-acao .btn-icone { width: 26px; height: 26px; }
+.sb-dif { display: grid; grid-template-columns: minmax(0, 1fr) 46px; align-items: center; gap: 8px; }
+.sb-dif b { font-family: var(--mono); font-weight: 600; text-align: right; font-size: 12px; }
+.sb-dif.acima b { color: var(--acento); }
+.sb-dif.neutro b { color: var(--txt-3); font-weight: 400; }
+.sb-barra { display: grid; grid-template-columns: 1fr 1fr; height: 10px; }
+.sb-meia { display: flex; height: 100%; }
+.sb-meia.esq { justify-content: flex-end; border-right: 1px solid var(--linha-forte); }
+.sb-meia i { display: block; height: 100%; border-radius: 2px; }
+.sb-meia.dir i { background: var(--acento); }
+.sb-meia.esq i { background: var(--neutro); }
+.sb-nota { display: block; line-height: 1.6; margin: 12px 0 0; font-size: 12px; color: var(--txt-3); }
+@media (max-width: 600px) {
+  .sb-tabela .sb-col-dif { width: auto; min-width: 140px; }
+  .sb-tabela tbody td:first-child { min-width: 120px; }
+}
