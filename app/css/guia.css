@@ -24,15 +24,15 @@
   --marca-profundo:#202456;
   /* documento (PDF), papel claro */
   --doc-papel:#ffffff;
-  --doc-tinta:#1d1d1b;
+  --doc-tinta:#0b0d12;
   --doc-tinta-2:#4f5a64;
   --doc-tinta-3:#8a959e;
   --doc-linha:#e3e9ee;
-  --doc-faixa:#eef7fc;
-  --doc-acento:#1a9cd6;            /* plano da frente do símbolo: fios, marcas, texto grande */
-  --doc-acento-txt:#0f7cae;        /* o mesmo azul um passo abaixo, para texto pequeno no papel */
-  --doc-profundo:#1d1d1b;          /* a tinta das letras da marca */
-  --doc-noite:#0b1422;             /* fundo escuro (caixas e capa) */
+  --doc-faixa:#eef2fe;
+  --doc-acento:#2450f0;            /* cobalto da barra do Múltiplo: fios, marcas, texto grande */
+  --doc-acento-txt:#1d3fc4;        /* o mesmo cobalto um passo abaixo, para texto pequeno no papel */
+  --doc-profundo:#0b0d12;          /* a tinta das letras da marca */
+  --doc-noite:#0b0d12;             /* fundo escuro (caixas e capa) */
 }
 /* Tokens do painel (os do visual novo). Declarados aqui para a tela não depender do tema escolhido. */
 .gui-raiz{
@@ -615,7 +615,7 @@ html[data-gui-papel="leitor"] .gui-rec3 button,html[data-gui-papel="leitor"] .gu
 /* páginas internas */
 .gui-pg-int{display:flex;flex-direction:column;padding:28px 37px 20px}
 .gui-pg-topo{flex:none;display:flex;align-items:center;gap:10px;height:46px;padding-bottom:11px;margin-bottom:8px;border-bottom:1.5px solid var(--doc-profundo)}
-.gui-logo-topo{flex:none;display:block;height:30px;width:auto;margin-right:8px;padding-right:14px;border-right:1px solid var(--doc-linha);box-sizing:content-box}
+.gui-logo-topo{flex:none;display:block;height:22px;width:auto;margin-right:8px;padding-right:14px;border-right:1px solid var(--doc-linha);box-sizing:content-box}
 .gui-pg-topo .gui-mc{padding-right:14px;margin-right:4px;border-right:1px solid var(--doc-linha);line-height:1.15}
 .gui-pg-topo .gui-mc b{display:block;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--doc-profundo)}
 .gui-pg-topo .gui-mc span{display:block;font-size:7px;letter-spacing:.24em;text-transform:uppercase;color:var(--doc-tinta-3)}
