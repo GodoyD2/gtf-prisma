@@ -881,8 +881,6 @@ function papeisDoGrupo(g) {
 
 const FILTROS_DE_EMPRESA = [
   ['diferencas', 'Maiores diferenças'],
-  ['carteira', 'Na carteira'],
-  ['fora', 'Fora da carteira'],
   ['todas', 'Todas'],
 ];
 
@@ -893,9 +891,9 @@ function linhasDeEmpresa(comparacao) {
   if (filtro === 'carteira') return grupos.filter((g) => g.carteira > 0);
   if (filtro === 'fora') return grupos.filter((g) => g.carteira === 0).sort((a, b) => b.indice - a.indice);
   if (filtro === 'todas') return grupos;
-  // As oito maiores de cada lado: é o retrato da aposta, e cabe na tela sem rolar.
-  const acima = grupos.filter((g) => g.diferenca > 0.05).slice(0, 8);
-  const abaixo = grupos.filter((g) => g.diferenca < -0.05).slice(-8);
+  // As cinco maiores de cada lado: é o retrato da aposta, e cabe na tela sem rolar.
+  const acima = grupos.filter((g) => g.diferenca > 0.05).slice(0, 5);
+  const abaixo = grupos.filter((g) => g.diferenca < -0.05).slice(-5);
   return [...acima, ...(acima.length && abaixo.length ? [null] : []), ...abaixo];
 }
 
@@ -917,6 +915,12 @@ function painelBenchmark() {
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
   const escalaSetor = Math.max(...cmp.setores.map((x) => Math.abs(x.diferenca)), 0.1);
+  // Setor que a carteira tem, ou com peso relevante no índice, ou com diferença relevante; o resto vira uma linha só.
+  const relevante = (x) => x.carteira > 0.05 || x.indice >= 3 || Math.abs(x.diferenca) >= 2 || b.setor === x.setor;
+  const setoresVisiveis = cmp.setores.filter(relevante);
+  const resto = cmp.setores.filter((x) => !relevante(x));
+  const outros = resto.length > 1 ? { n: resto.length, carteira: resto.reduce((a, x) => a + x.carteira, 0), indice: resto.reduce((a, x) => a + x.indice, 0) } : null;
+  if (resto.length === 1) setoresVisiveis.push(resto[0]);
   const linhas = linhasDeEmpresa(cmp);
   const escalaEmpresa = Math.max(...linhas.filter(Boolean).map((g) => Math.abs(g.diferenca)), 0.1);
   const semSetor = cmp.setores.find((x) => x.setor === 'Não classificado');
@@ -926,7 +930,6 @@ function painelBenchmark() {
     <div class="cartao-cabeca">
       <span style="display:flex;align-items:baseline;gap:10px;min-width:0;flex-wrap:wrap">
         <h3>Contra o benchmark</h3>
-        <span class="rotulo">carteira teórica da B3 de ${dataBR(indice.data)}</span>
       </span>
       <select class="entrada sb-indice" id="sb-indice" aria-label="Índice de referência">
         ${ORDEM_DOS_INDICES.filter((c) => indices[c]).map((c) => `<option value="${c}"${c === codigo ? ' selected' : ''}>${esc(indices[c].nome)}</option>`).join('')}
@@ -935,23 +938,19 @@ function painelBenchmark() {
     <div class="cartao-corpo">
       ${vazia ? `<p class="sb-nota" style="margin:0 0 12px">${esc(indice.nome)}: ${indice.papeis.length} papéis em ${cmp.grupos.length} empresas.
         Monte a carteira ao lado para ver onde ela fica acima e abaixo do índice.</p>` : `
-      <div class="faixa-kpi sb-kpis">
-        ${kpi('Active share', `${numero(cmp.activeShare, 1)}%`, 'quanto da carteira difere do índice')}
-        ${kpi('Em comum', `${numero(cmp.emComum, 1)}%`, 'peso que coincide com o índice')}
-        ${kpi('Fora do índice', `${numero(cmp.foraDoIndice, 1)}%`, plural(cmp.gruposForaDoIndice, 'empresa que o índice não tem', 'empresas que o índice não tem'))}
-        ${kpi('Índice sem posição', `${numero(cmp.indiceDescoberto, 1)}%`, plural(cmp.gruposDescobertos, 'empresa do índice fora da carteira', 'empresas do índice fora da carteira'))}
-      </div>`}
+      <p class="sb-resumo"><b>${numero(cmp.activeShare, 0)}%</b> da carteira difere do ${esc(indice.nome)}
+        <span>· ${numero(cmp.foraDoIndice, 0)}% em empresas fora do índice</span></p>`}
 
       <div class="sb-bloco">
-        <div class="sb-titulo"><h4>Por setor</h4><span class="rotulo">classificação da B3 · clique para ver as empresas</span></div>
+        <div class="sb-titulo"><h4>Por setor</h4><span class="rotulo">clique para ver as empresas</span></div>
         <table class="tabela sb-tabela sem-cartoes">
           <thead><tr><th>Setor</th><th class="num">Carteira</th><th class="num">Índice</th><th class="sb-col-dif">Diferença (pp)</th></tr></thead>
-          <tbody>${cmp.setores.map((x) => `<tr data-sb-setor="${esc(x.setor)}" class="${b.setor === x.setor ? 'sel' : ''}" title="Ver as empresas de ${esc(x.setor)}">
-            <td>${esc(x.setor)} <span class="rotulo">${x.grupos}</span></td>
+          <tbody>${setoresVisiveis.map((x) => `<tr data-sb-setor="${esc(x.setor)}" class="${b.setor === x.setor ? 'sel' : ''}" title="Ver as empresas de ${esc(x.setor)}">
+            <td>${esc(x.setor)}</td>
             <td class="num">${peso1(x.carteira)}</td>
             <td class="num rotulo">${peso1(x.indice)}</td>
             <td>${vazia ? '' : barraDeDiferenca(x.diferenca, escalaSetor)}</td>
-          </tr>`).join('')}</tbody>
+          </tr>`).join('')}${outros ? `<tr class="sb-outros"><td>Outros ${outros.n} setores</td><td class="num">${peso1(outros.carteira)}</td><td class="num rotulo">${peso1(outros.indice)}</td><td>${vazia ? '' : barraDeDiferenca(outros.carteira - outros.indice, escalaSetor)}</td></tr>` : ''}</tbody>
         </table>
       </div>
 
@@ -964,7 +963,7 @@ function painelBenchmark() {
         <table class="tabela sb-tabela sb-empresas sem-cartoes">
           <thead><tr><th>Empresa</th><th class="num">Carteira</th><th class="num">Índice</th><th class="sb-col-dif">Diferença (pp)</th><th></th></tr></thead>
           <tbody>${linhas.length ? linhas.map((g) => (g === null ? '<tr class="sb-corte"><td colspan="5"></td></tr>' : `<tr>
-            <td><b>${esc(g.nome)}</b> <span class="rotulo">${esc(g.setor)}</span><div class="sb-papeis">${papeisDoGrupo(g)}</div></td>
+            <td title="${esc(papeisDoGrupo(g).replace(/<[^>]+>/g, ''))}"><b>${esc(g.nome)}</b>${g.papeisCarteira.length + g.papeisIndice.length > 2 || cmp.agrupados.includes(g.chave) ? ' <span class="sb-grupo">grupo</span>' : ''}</td>
             <td class="num">${peso1(g.carteira)}</td>
             <td class="num rotulo">${peso1(g.indice)}</td>
             <td>${vazia ? '' : barraDeDiferenca(g.diferenca, escalaEmpresa)}</td>
@@ -973,8 +972,8 @@ function painelBenchmark() {
         </table>
       </div>
 
-      <p class="sb-nota">
-        Classes da mesma empresa (ON, PN, unit) e holdings de mesma exposição (Itaúsa no Itaú, Metalúrgica
+      <details class="sb-nota"><summary>Como a comparação é feita</summary><p>
+        Carteira teórica da B3 de ${dataBR(indice.data)}. Classes da mesma empresa (ON, PN, unit) e holdings de mesma exposição (Itaúsa no Itaú, Metalúrgica
         Gerdau na Gerdau, Bradespar na Vale) contam como uma empresa só.${agrupados.length ? ` Agrupadas aqui:
         ${agrupados.map((g) => `${esc(g.nome)} (${[...new Set([...g.papeisIndice, ...g.papeisCarteira].map((x) => x.ticker))].join(', ')})`).join('; ')}.` : ''}
         ${abertos.length ? ` ${abertos.map((a) => `${esc(a.ticker)} (${numero(a.peso, 1)}%) foi aberto pela carteira teórica do ${esc(indices[a.indice]?.nome || a.indice)}`).join('; ')}: ETF de índice é o próprio índice, não uma aposta.` : ''}
@@ -982,7 +981,7 @@ function painelBenchmark() {
         ${semSetor && semSetor.indice > 0.05 ? ` ${numero(semSetor.indice, 1)}% do índice está em papéis sem setor da B3 (BDR sem ficha), mostrados como não classificado.` : ''}
         ${codigo === 'BDRX' ? ' A carteira de BDRs da casa compara com o S&P 500, cuja composição a B3 não publica; o BDRX é o índice de BDRs da própria B3.' : ''}
         A carteira teórica é a do dia: comparar com uma data passada exigiria a carteira daquele dia.
-      </p>
+      </p></details>
     </div>
   </div>`;
 }

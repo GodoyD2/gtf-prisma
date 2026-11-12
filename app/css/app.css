@@ -1369,6 +1369,13 @@ select.entrada {
 .sb .cartao-cabeca { gap: 10px; flex-wrap: wrap; }
 .sb-indice { width: auto; max-width: 230px; margin: 0; padding-top: 5px; padding-bottom: 5px; }
 .sb-kpis { margin-bottom: 14px; }
+.sb-resumo { margin: 0 0 4px; font-size: 13px; color: var(--txt-2); }
+.sb-resumo b { font-size: 20px; font-weight: 600; color: var(--txt); margin-right: 2px; }
+.sb-resumo span { color: var(--txt-3); }
+.sb-grupo { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--txt-3); border: 1px solid var(--linha); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.sb-outros td { color: var(--txt-3); }
+details.sb-nota summary { cursor: pointer; color: var(--txt-2); }
+details.sb-nota p { margin: 8px 0 0; }
 .sb-bloco { margin-top: 14px; overflow-x: auto; }
 .sb-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .sb-titulo h4 { margin: 0; font-size: 13px; }
