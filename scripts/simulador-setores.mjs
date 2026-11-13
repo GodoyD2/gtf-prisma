@@ -35,9 +35,10 @@ const PROXY = 'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/Com
  * Setor dos BDR, escrito à mão.
  *
  * A B3 classifica quem ela lista, e o emissor de um BDR é uma empresa
- * estrangeira: dos 105 BDR da base, o proxy devolve setor para exatamente um
- * (AURA33, cuja emissora é brasileira). Sem esta tabela a carteira de BDR
- * aparece inteira como "não classificado", que é pior do que não ter o gráfico.
+ * estrangeira: dos 109 BDR da base, o proxy dá setor a três, de emissora com
+ * raiz aqui (AURA33, INBR34, JBSS32), e "Não Classificados" à XP e à Eve. Sem
+ * esta tabela a carteira de BDR aparece inteira como "não classificado", que é
+ * pior do que não ter o gráfico.
  *
  * Os nomes seguem a taxonomia da própria B3, e não a GICS, para que uma carteira
  * misturando ação e BDR some no mesmo balde em vez de mostrar "Tecnologia" e
@@ -61,7 +62,7 @@ const BDR_POR_SETOR = {
     RGTI34: 'Rigetti', C2RW34: 'CrowdStrike', P2LT34: 'Palantir', S1NP34: 'Synopsys',
     C1DN34: 'Cadence', A1PP34: 'AppLovin', S2NW34: 'Snowflake', N1OW34: 'ServiceNow',
     D1DG34: 'Datadog', N2ET34: 'Cloudflare', S2HO34: 'Shopify', M2ST34: 'Strategy',
-    A1PL34: 'Applied Digital',
+    A1PL34: 'Applied Digital', SSFO34: 'Salesforce', P2AN34: 'Palo Alto Networks', F1TN34: 'Fortinet',
   },
   'Comunicações': {
     GOGL34: 'Alphabet', GOGL35: 'Alphabet', M1TA34: 'Meta', BIDU34: 'Baidu', NFLX34: 'Netflix',
@@ -78,7 +79,7 @@ const BDR_POR_SETOR = {
   },
   'Saúde': {
     JNJB34: 'Johnson & Johnson', LILY34: 'Eli Lilly', PFIZ34: 'Pfizer', MRCK34: 'Merck',
-    N1VO34: 'Novo Nordisk', UNHH34: 'UnitedHealth',
+    N1VO34: 'Novo Nordisk', M1RN34: 'Moderna', UNHH34: 'UnitedHealth',
   },
   'Financeiro': {
     JPMC34: 'JPMorgan', BOAC34: 'Bank of America', WFCO34: 'Wells Fargo', CTGP34: 'Citigroup',
@@ -91,10 +92,14 @@ const BDR_POR_SETOR = {
   },
   'Materiais Básicos': {
     RIOT34: 'Rio Tinto', FCXO34: 'Freeport-McMoRan', N1EM34: 'Newmont', S1BS34: 'Sibanye-Stillwater',
-    S2GM34: 'Sigma Lithium', M2PM34: 'MP Materials',
+    S2GM34: 'Sigma Lithium', M2PM34: 'MP Materials', MOSC34: 'Mosaic',
   },
   'Bens Industriais': {
-    CATP34: 'Caterpillar', DEEC34: 'Deere', V1RT34: 'Vertiv', U1BE34: 'Uber', Q2SC34: 'QuantumScape',
+    CATP34: 'Caterpillar', DEEC34: 'Deere', V1RT34: 'Vertiv', G2EV34: 'GE Vernova', U1BE34: 'Uber',
+    Q2SC34: 'QuantumScape', EVEB31: 'Eve (Embraer)',
+  },
+  'Utilidade Pública': {
+    V1ST34: 'Vistra',
   },
 };
 
@@ -201,8 +206,11 @@ async function principal() {
   const porTicker = {};
   for (const t of tickers) {
     const f = setores[t.replace(/\d+$/, '').toUpperCase()];
-    // A tabela dos BDR complementa; a B3 tem prioridade onde ela responde.
-    porTicker[t] = f?.setor || SETOR_DOS_BDR[t] || undefined;
+    // A tabela dos BDR complementa; a B3 tem prioridade onde ela responde com um
+    // setor. "Não Classificados" é resposta, não setor: a XP e a Eve ficavam nele
+    // mesmo estando na tabela.
+    const daB3 = f?.setor === 'Não Classificados' && SETOR_DOS_BDR[t] ? undefined : f?.setor;
+    porTicker[t] = daB3 || SETOR_DOS_BDR[t] || undefined;
     if (!porTicker[t]) delete porTicker[t];
   }
 

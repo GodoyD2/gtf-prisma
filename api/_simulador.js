@@ -116,8 +116,7 @@ export function catalogo() {
       herdouDe: precos.herdados?.[ticker] || null,
       setor: setores.porTicker?.[ticker] || null,
       // Subsetor e segmento são do emissor; o porTicker só guarda o primeiro nível.
-      subsetor: fichaDoEmissor(setores, ticker)?.subsetor || null,
-      segmento: fichaDoEmissor(setores, ticker)?.segmento || null,
+      ...niveisDoEmissor(setores, ticker, setores.porTicker?.[ticker]),
     };
   });
 
@@ -142,6 +141,17 @@ function fichaDoEmissor(setores, ticker) {
 }
 
 /**
+ * Subsetor e segmento da ficha da B3 só quando o setor do papel é o dela. A XP é "Não
+ * Classificados" na B3 e Financeiro pela tabela dos BDR: juntar os dois daria Financeiro com
+ * subsetor "Não Classificado".
+ */
+function niveisDoEmissor(setores, ticker, setor) {
+  const ficha = fichaDoEmissor(setores, ticker);
+  const vale = ficha && (!setor || ficha.setor === setor);
+  return { subsetor: vale ? ficha.subsetor || null : null, segmento: vale ? ficha.segmento || null : null };
+}
+
+/**
  * Carteira teórica dos índices de referência, com o setor da B3 em cada papel.
  *
  * O setor é resolvido aqui, e não no coletor, porque as duas bases envelhecem em ritmos
@@ -158,13 +168,13 @@ export function indicesDeReferencia() {
       nome: ind.nome,
       data: ind.data,
       papeis: (ind.papeis || []).map((p) => {
-        const ficha = fichaDoEmissor(setores, p.ticker);
+        const setor = setores.porTicker?.[p.ticker] || fichaDoEmissor(setores, p.ticker)?.setor || null;
         return {
           ticker: p.ticker,
           nome: p.nome,
           peso: p.peso,
-          setor: setores.porTicker?.[p.ticker] || ficha?.setor || null,
-          subsetor: ficha?.subsetor || null,
+          setor,
+          subsetor: niveisDoEmissor(setores, p.ticker, setor).subsetor,
         };
       }),
     };

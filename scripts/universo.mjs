@@ -558,6 +558,10 @@ async function principal() {
     // ---- Identificação.
     const cat = doCatalogo.get(chave);
     const setorB3 = baseSetores.setores?.[chave] || null;
+    const doTicker = ordenados.length ? baseSetores.porTicker?.[principalTicker] : null;
+    // "Não Classificados" é resposta da B3, não setor: a XP e a Eve ficavam nele com setor na
+    // tabela dos BDR, que o porTicker já traz. Subsetor e segmento só da B3 quando o setor é dela.
+    const daB3 = setorB3?.setor && !(setorB3.setor === 'Não Classificados' && doTicker && doTicker !== setorB3.setor);
     const nome = cat?.pregao || em.coberto?.nome || papeis[principalTicker]?.nome
       || ativo?.documentos?.[0]?.alvo || '';
 
@@ -568,9 +572,9 @@ async function principal() {
       nome,
       razao: cat?.razao || fundamentos?.razao || null,
       cnpj: cat?.cnpj || fundamentos?.cnpj || null,
-      setor: setorB3?.setor || (ordenados.length ? baseSetores.porTicker?.[principalTicker] : null) || null,
-      subsetor: setorB3?.subsetor || null,
-      segmento: setorB3?.segmento || null,
+      setor: (daB3 ? setorB3.setor : doTicker) || null,
+      subsetor: daB3 ? setorB3.subsetor || null : null,
+      segmento: daB3 ? setorB3.segmento || null : null,
       tipo,
       financeira,
       // Sem demonstração não há plano de contas: o 'industrial' do cálculo é só o padrão.
