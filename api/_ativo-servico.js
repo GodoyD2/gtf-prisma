@@ -322,6 +322,7 @@ function lerParametros(query) {
   }
 
   if (ligado(q.universo)) return { modo: 'universo' };
+  if (ligado(q.valor)) return { modo: 'valor' };
   if (ligado(q.setores)) return { modo: 'setores' };
   return { modo: 'inicial' };
 }
@@ -614,6 +615,31 @@ async function respostaDoUniverso() {
   }, 6);
 }
 
+/*
+ * Valor contra a própria história (tela #/valor): toda empresa com demonstrações da CVM, com o
+ * bloco `valor` do universo (api/_valor.js) e os indicadores que as regras usam. As regras
+ * (corte, régua, exclusões, liquidez mínima) são aplicadas na tela por app/js/valor-regras.js.
+ */
+async function respostaDoValor() {
+  const u = await universo();
+  const empresas = [];
+  for (const l of Object.values(u.empresas || {})) {
+    if (l.sucedidaPor || !l.temFundamentos || !(l.tipo === 'acao' || l.tipo === 'unit')) continue;
+    const i = l.indicadores || {};
+    empresas.push({
+      prefixo: l.prefixo, ticker: l.ticker, nome: l.nome, tipo: l.tipo,
+      setor: l.setor, subsetor: l.subsetor, segmento: l.segmento, financeira: !!l.financeira,
+      preco: l.preco, liquidez: l.liquidez, valorDeMercado: l.valorDeMercado,
+      pl: i.pl ?? null, pvp: i.pvp ?? null, evEbitda: i.evEbitda ?? null, roe: i.roe ?? null,
+      lucro12m: i.lucro12m ?? null, divLiqEbitda: i.divLiqEbitda ?? null,
+      distorcaoLucro: l.distorcoes?.lucro ?? null,
+      casas: l.research?.casas ?? 0, upside: l.research?.upside ?? null,
+      historia: l.valor?.historia || [], proj: l.valor?.proj || [],
+    });
+  }
+  return enxugar({ dataPreco: u.dataPreco || null, geradoEm: u.geradoEm || null, empresas }, 6);
+}
+
 async function respostaDosSetores() {
   const u = await universo();
   const empresas = {};
@@ -727,6 +753,7 @@ export async function responderAtivo(query) {
   if (q.modo === 'ticker') return { status: 200, body: await respostaDoTicker(q.ticker) };
   if (q.modo === 'comparar') return { status: 200, body: await respostaDaComparacao(q.tickers) };
   if (q.modo === 'universo') return { status: 200, body: await respostaDoUniverso() };
+  if (q.modo === 'valor') return { status: 200, body: await respostaDoValor() };
   if (q.modo === 'setores') return { status: 200, body: await respostaDosSetores() };
   return { status: 200, body: await respostaInicial() };
 }

@@ -1095,6 +1095,48 @@ EBIT tiram quem tem um trimestre respondendo pelo campo; os critérios vão no p
 (`mercado.criterios`). Concessionária sai da Fórmula Mágica (o ativo de concessão não é
 imobilizado e o ROIC passa de 1.000%).
 
+## Mais baratas contra a própria história (#/valor, desde 13/11/2026)
+
+Fase 1 do sistema de valor: o estudo "As 34 ações e BDRs mais baratas contra a própria história"
+(GTF Research, 12/11/2026) feito para a bolsa inteira, todo dia. Menu Estudo · Mais baratas, área
+`ativo`. Fases seguintes combinadas: cenários A/B/C com DI e dólar ao vivo e a sensibilidade de cada
+ação a juros e câmbio; revisões semanais de lucro das casas e "o que mudou"; atualização semanal em PDF.
+
+- **Números em `api/_valor.js` (puro), chamados pelo `scripts/universo.mjs`** e guardados em
+  `linha.valor` ({ historia, proj }). Servidos por `/api/ativo?valor=1` (`respostaDoValor` no
+  `_ativo-servico.js`): toda ação e unit com demonstração da CVM; BDR fica fora nesta fase.
+- **História = múltiplo de FIM de exercício** (P/L, P/VP e EV/EBITDA dos cinco últimos exercícios):
+  valor de mercado no último pregão do exercício (o de hoje vezes a razão do preço ajustado por
+  evento, mesma conta do `multiplosNoTempo`) sobre o lucro, o patrimônio ou o EBITDA DAQUELE
+  exercício (DFP). É a régua do estudo. O `multiplosNoTempo` não serve aqui: antes de 2024 a base só
+  tem DFP, e o P/L de dezembro sai vazio (só março a junho têm base "fresca").
+- **Projeção = LPA mediano das casas** (`projecoesDoAtivo`, última palavra de cada casa em 12 meses,
+  só real, trava de base). P/L projetado = preço do dia / LPA, feito na tela.
+- **Conferido contra o estudo (12/11):** mediana 2021-25 CURY3 10,2 contra 10,0; RENT3 27,5 contra
+  28,0; TOTS3 26,1 contra 26,4; PNVL3 17,5 contra 17,1. Ficam ACIMA onde o estudo usou preço
+  ajustado por dividendo (Dados de Mercado): DIRR3 11,7 contra 9,0, LREN3 13,9 contra 10,2. Aqui o
+  preço é o da época (só evento societário), que é o múltiplo que o papel de fato teve.
+- **Regras em `app/js/valor-regras.js` (puro, compartilhado tela, servidor e testes):** grupos pela
+  classificação da B3 (o primeiro que casa vence) com régua (P/L; P/VP para bancos; EV/EBITDA para
+  commodities) e corte no lucro do ano SEGUINTE (P/L com corte = P/L ÷ (1 − corte)); regra por papel
+  (corte, veredito, mediana manual) e exclusão manual com motivo. Os 30 papéis do estudo entram com o
+  corte e o veredito dele (`PAPEIS_DO_ESTUDO`, origem "estudo de 12/11/2026"), TEND3 com a mediana
+  manual de 9,5x (BTG), e o slide "Fora da lista" vira `FORA_DO_ESTUDO` (AZZA3, BEEF3, RAIL3, YDUQ3,
+  ALPA4, VBBR3).
+- **"Lucro de hoje muito acima do da história" é AVISO, não exclusão.** Medido contra o estudo, o
+  sinal (lucro de 12 meses acima de 2,5x a mediana do lucro dos exercícios) tirava DIRR3, MDNE3,
+  RIAA3 e MOTV3, que cresceram de verdade e o estudo manteve, e deixava passar RAIL3, YDUQ3, ALPA4 e
+  BEEF3, que ele tirou. Ano de prejuízo na janela também é aviso (o estudo manteve MOVI3 e RIAA3).
+  Exclusão automática só por falta de dado: sem lucro projetado, menos de 3 exercícios válidos
+  (múltiplo positivo abaixo de 80x), prejuízo em 12 meses, sem o múltiplo de hoje.
+- **Regras gravadas em `valor:regras` no sx_base** (`api/_valor-regras.js`, `/api/data?acao=valor-regras`
+  GET e POST, condicionado ao carimbo lido como o rascunho do Guia), com histórico de quem mudou o
+  quê. Sem nada gravado valem as padrão. Ver é a área `ativo`; editar é de quem edita o Guia
+  (`guiaEditar`) ou administrador. Na edição, o ranking já mostra as regras novas antes de salvar.
+- **RIAA3 era GUAR3 até 04/02/2026** (conferido no COTAHIST): `SUCESSOES` do simulador ganhou a linha,
+  e a Riachuelo passou a ter os cinco anos de história.
+- Testes: `tests/valor.test.mjs`.
+
 ## Aprender (#/aprender, desde 04/11/2026)
 
 Item próprio da seção Estudo do menu (nasceu como aba de Ações e saiu dela no mesmo dia), com 40 tópicos em 10 módulos (demonstrativos, margens, rentabilidade,

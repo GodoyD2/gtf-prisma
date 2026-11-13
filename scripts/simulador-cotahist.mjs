@@ -82,6 +82,7 @@ const SUCESSOES = {
   ALOS3: 'ALSO3',   // Aliansce Sonae -> Allos, out/2023
   SAUD3: 'ODPV3',   // Odontoprev -> Bradesco Saúde, mai/2026
   INBR34: 'INBR32', // BDR do Inter trocou de código, 19/10/2026
+  RIAA3: 'GUAR3',   // Guararapes -> Riachuelo, 05/02/2026 (GUAR3 negociou até 04/02)
 };
 
 const argumentos = process.argv.slice(2);

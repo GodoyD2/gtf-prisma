@@ -165,7 +165,7 @@ const servidor = http.createServer(async (req, res) => {
     // Casca nova (prévia v5): Hoje, saúde dos dados e Guia de Ações (api/_casca.js). Na Vercel
     // entram por /api/data?acao=...; aqui valem os dois caminhos.
     const acaoDaCasca = rota === '/api/data' ? url.searchParams.get('acao') : rota.startsWith('/api/') ? rota.slice(5) : null;
-    if (acaoDaCasca && ['hoje', 'agenda', 'saude', 'guia', 'guia-casas', 'guia-editar', 'guia-publicar'].includes(acaoDaCasca)) {
+    if (acaoDaCasca && ['hoje', 'agenda', 'saude', 'guia', 'guia-casas', 'guia-editar', 'guia-publicar', 'valor-regras'].includes(acaoDaCasca)) {
       const { executarCasca } = await import('./api/_casca.js');
       const r = await executarCasca({ acao: acaoDaCasca, method: req.method, query: Object.fromEntries(url.searchParams), body: req.method === 'POST' ? (await lerCorpo(req)) || {} : null, token: tokenDoCabecalho(req.headers) });
       return responderJson(res, r.status, r.body);

@@ -1,0 +1,60 @@
+/* Mais baratas contra a própria história (#/valor). Prefixo vl-. */
+
+.vl { display: flex; flex-direction: column; gap: 16px; }
+.vl-fonte { margin: 0; line-height: 1.5; }
+
+.vl-resumo { margin: 0; }
+
+.vl-cabeca { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.vl-cabeca .segmento { max-width: 100%; overflow-x: auto; }
+.vl-cabeca .segmento button { white-space: nowrap; }
+.vl-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.vl-sel { width: auto; max-width: 230px; margin: 0; padding-top: 5px; padding-bottom: 5px; }
+
+.vl-tabela { width: 100%; }
+.vl-tabela tbody td { padding: 8px 10px; vertical-align: middle; }
+.vl-tabela thead th { padding: 9px 10px 8px; white-space: nowrap; }
+.vl-tabela th.vl-base, .vl-tabela td.vl-base { background: color-mix(in srgb, var(--acento) 7%, transparent); }
+
+.vl-tabela td.vl-emp, .vl-tabela th.vl-col-emp { text-align: left; }
+.vl-emp { white-space: nowrap; min-width: 150px; }
+.vl-emp a { color: var(--txt); text-decoration: none; }
+.vl-emp a:hover b { text-decoration: underline; }
+.vl-emp .rotulo { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; text-transform: none; letter-spacing: 0; }
+.vl-aviso { display: inline-flex; vertical-align: -2px; margin-left: 4px; color: var(--ouro); cursor: help; }
+.vl-aviso svg { width: 13px; height: 13px; }
+
+.vl-corte { display: block; font-size: 10px; color: var(--txt-3); }
+.vl-desc b { font-weight: 600; }
+.vl-barata { color: var(--acento); }
+.vl-tabela td[title] { cursor: help; }
+
+.vl-v { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: help; }
+.vl-v-compra { color: var(--alta); background: color-mix(in srgb, var(--alta) 14%, transparent); }
+.vl-v-cenarioA { color: var(--acento); background: color-mix(in srgb, var(--acento) 14%, transparent); }
+.vl-v-armadilha { color: var(--baixa); background: color-mix(in srgb, var(--baixa) 14%, transparent); }
+
+.vl-fora .vl-sub td { padding-top: 16px; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--txt-3); }
+.vl-motivo { color: var(--txt-2); max-width: 640px; white-space: normal; }
+
+/* regras */
+.vl-regras > summary { list-style: none; cursor: pointer; }
+.vl-regras > summary::-webkit-details-marker { display: none; }
+.vl-regras-corpo { display: flex; flex-direction: column; gap: 10px; }
+.vl-regras-corpo h4 { margin: 12px 0 0; font-size: 13px; }
+.vl-texto { margin: 0; color: var(--txt-2); max-width: 900px; line-height: 1.55; }
+.vl-quem { white-space: normal; max-width: 520px; font-size: 12px; }
+.vl-pct { width: 64px; display: inline-block; margin: 0 2px 0 0; padding: 4px 6px; }
+.vl-num { width: 72px; margin: 0; padding: 4px 6px; }
+.vl-par { width: 96px; display: inline-block; margin: 0 2px; padding: 3px 6px; }
+.vl-ticker { width: 120px; display: inline-block; margin: 0 6px 0 0; }
+.vl-motivo-in { min-width: 280px; display: inline-block; margin: 0 6px 0 0; }
+.vl-pars { margin: 0; padding-left: 18px; color: var(--txt-2); line-height: 2; }
+.vl-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.vl-hist { margin: 0; padding-left: 18px; color: var(--txt-2); font-size: 12px; line-height: 1.6; }
+.vl-hist li + li { margin-top: 6px; }
+
+@media (max-width: 720px) {
+  .vl-sel { max-width: 100%; }
+  .vl-motivo-in { min-width: 0; width: 100%; }
+}

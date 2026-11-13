@@ -32,6 +32,7 @@ import telaAjustes from './views/ajustes.js';
 import telaAcessos from './views/acessos.js';
 import telaOperacoes from './views/operacoes.js';
 import telaAprender from './views/aprender.js';
+import telaValor from './views/valor.js';
 import telaBwMacro from './views/bw-macro.js';
 import telaBwCarta from './views/bw-carta.js';
 import telaBwPropostas from './views/bw-propostas.js';
@@ -57,6 +58,7 @@ const TELAS = {
   ajustes: telaAjustes,
   acessos: telaAcessos,
   aprender: telaAprender,
+  valor: telaValor,
   bw: telaBwMacro,
   'bw-carta': telaBwCarta,
   'bw-propostas': telaBwPropostas,
@@ -70,13 +72,13 @@ const TELAS = {
  * `ir()` conhecia o simulador e o href da lateral não, então o link virava
  * `#/<carteiraId>/simulador` e só funcionava por acidente do roteador.
  */
-const ROTAS_SEM_CARTEIRA = new Set(['carteiras', 'ajustes', 'simulador', 'gerador', 'noticias', 'trade-ideas', 'ativo', 'acoes', 'setores', 'comparar', 'research', 'acessos', 'aprender', 'bw', 'bw-carta', 'bw-propostas', 'bw-regras']);
+const ROTAS_SEM_CARTEIRA = new Set(['carteiras', 'ajustes', 'simulador', 'gerador', 'noticias', 'trade-ideas', 'ativo', 'acoes', 'setores', 'comparar', 'research', 'acessos', 'aprender', 'valor', 'bw', 'bw-carta', 'bw-propostas', 'bw-regras']);
 
 /** Rotas que dependem de uma área restrita liberada para o usuário logado. */
 // Rota -> área de permissão (api/_permissoes.js). O servidor barra de novo em cada endpoint.
 const ABA_DA_ROTA = {
   'trade-ideas': 'tradeIdeas', noticias: 'noticias', gerador: 'gerador', simulador: 'simulador',
-  ativo: 'ativo', acoes: 'ativo', setores: 'ativo', comparar: 'ativo', research: 'ativo', aprender: 'ativo', bw: 'bw', 'bw-carta': 'bw', 'bw-propostas': 'bw', 'bw-regras': 'bw', acessos: 'acessos',
+  ativo: 'ativo', acoes: 'ativo', setores: 'ativo', comparar: 'ativo', research: 'ativo', aprender: 'ativo', valor: 'ativo', bw: 'bw', 'bw-carta': 'bw', 'bw-propostas': 'bw', 'bw-regras': 'bw', acessos: 'acessos',
 };
 
 /*

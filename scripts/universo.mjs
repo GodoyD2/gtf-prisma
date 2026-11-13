@@ -28,6 +28,7 @@ import { serieDoAtivo, precoDaClasse, emissorNegociado } from '../api/_precos-at
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { multiplosDoAtivo } from '../api/_multiplos.js';
 import { listarCobertos, consultarAtivo } from '../api/_sellside.js';
+import { valorDaEmpresa } from '../api/_valor.js';
 import { ajustarEventos } from '../api/_simulador.js';
 import {
   indicadoresDaEmpresa, historicoDeIndicadores, multiplosNoTempo, desempenho, piotroski, altmanZ,
@@ -522,6 +523,15 @@ async function principal() {
       documentos: ativo.cobertura?.documentos || 0,
     } : null;
 
+    // ---- Valor contra a própria história (tela "Mais baratas", api/_valor.js): múltiplo de fim
+    // dos últimos exercícios e o lucro por ação das casas. As regras ficam na tela.
+    const valor = temFundamentos
+      ? valorDaEmpresa({
+        anuais: fundamentos.anuais, ajustada, valorDeMercado: mercado.valorDeMercado, precoEm: mercado.precoEm,
+        financeira, projecoes: ativo?.encontrado ? ativo.projecoes : null,
+      })
+      : null;
+
     // ---- Identificação.
     const cat = doCatalogo.get(chave);
     const setorB3 = baseSetores.setores?.[chave] || null;
@@ -579,6 +589,7 @@ async function principal() {
       percentisMercado: {},
       grupoSetorial: null,
       research,
+      valor,
       avisos: [
         ...(ind?.avisos || []),
         ...(desemp.avisos || []),

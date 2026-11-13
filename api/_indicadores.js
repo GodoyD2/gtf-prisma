@@ -205,7 +205,7 @@ function controladoresConfiavel(p) {
   return Math.abs(p.lucroControladores + minoritarios - p.lucroLiquido) <= Math.max(0.005 * Math.abs(p.lucroLiquido), 1e4);
 }
 
-const lucroDoAcionista = (p) => (controladoresConfiavel(p) ? p.lucroControladores : p.lucroLiquido);
+export const lucroDoAcionista = (p) => (controladoresConfiavel(p) ? p.lucroControladores : p.lucroLiquido);
 
 /*
  * Lucro dos CONTROLADORES quando todos os períodos da base o têm, e confiável.
@@ -220,7 +220,7 @@ function campoDoLucro(periodos) {
 }
 
 /** Patrimônio de quem tem a ação: o consolidado menos a participação dos não controladores. */
-function patrimonioDosControladores(b) {
+export function patrimonioDosControladores(b) {
   if (!b || !fin(b.patrimonioLiquido)) return null;
   return fin(b.naoControladores) ? b.patrimonioLiquido - b.naoControladores : b.patrimonioLiquido;
 }
@@ -230,7 +230,7 @@ function patrimonioDosControladores(b) {
  * do endividamento: sem isso "dívida zero" seria invenção. Caixa ausente
  * conta como zero, como em `_multiplos.js`.
  */
-function dividaDe(b) {
+export function dividaDe(b) {
   if (!b) return { bruta: null, caixa: null, liquida: null };
   const temBloco = fin(b.dividaCurto) || fin(b.dividaLongo);
   const bruta = temBloco ? (b.dividaCurto || 0) + (b.dividaLongo || 0) : null;
