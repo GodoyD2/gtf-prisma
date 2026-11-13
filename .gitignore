@@ -48,6 +48,8 @@ dados/backups/integracao-gerador-*/
 
 # Última data de cotação publicada pela tarefa diária (scripts/cotacoes-diarias.sh).
 cache/.cotacoes-publicadas
+# Assinatura da cópia de deploy que está no ar (a rodada do pregão só publica por cima dela).
+cache/.deploy-no-ar
 
 # Espelho do acervo de research (texto extraído de relatórios de terceiros) e
 # cópias locais da base: ficam na máquina, não no repositório.

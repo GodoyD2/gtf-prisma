@@ -1,0 +1,20 @@
+#!/bin/bash
+# Site público (research/) com a cotação do dia da B3, na abertura e no fechamento do pregão.
+#
+#   Agendado por ~/Library/LaunchAgents/com.gtf.prisma-site.plist: 10h20 e 18h20, seg a sex.
+#   Rodar à mão:   bash scripts/site-agendado.sh   (o modo sai do relógio, como na tarefa)
+#   Ensaio:        DRY_RUN=1 bash scripts/site-agendado.sh
+#   Log:           ~/Library/Logs/prisma-site.log
+#
+# Quem faz o trabalho é o cotacoes-diarias.sh com SO_SITE: gera research/dados.js com o último
+# negócio da B3 (site-dados.mjs --ao-vivo) e publica só ele, por cima da cópia que está no ar.
+#
+# O modo sai da hora, e não de cada horário do plist, porque o launchd roda a tarefa perdida quando
+# o Mac acorda. Até 18h20 é abertura: preço do pregão em andamento, textos do último fechamento. Depois
+# é fechamento: o pregão já fechou (18h no horário de inverno americano, 17h no de verão, e a cotação
+# vem com 15 minutos de atraso) e os textos passam a ser os do dia. Fim de semana, feriado ou base
+# sem o pregão anterior terminam sem publicar.
+
+agora=$(( 10#$(date +%H) * 60 + 10#$(date +%M) ))
+if [ "$agora" -ge $(( 18 * 60 + 20 )) ]; then modo=fechamento; else modo=abertura; fi
+SO_SITE=$modo exec /bin/bash "$HOME/gtf-prisma/scripts/cotacoes-diarias.sh"

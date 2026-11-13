@@ -110,6 +110,12 @@
   const pre5Ser = (M.diario?.pre5 || []).filter(fin);
   const pre5 = pre5Ser[pre5Ser.length - 1];
   const pre5D = pre5Ser.length > 1 ? pre5 - pre5Ser[pre5Ser.length - 2] : null;
+  // Nas rodadas do pregão (site-dados --ao-vivo, 10h20 e 18h20) o preço é o último negócio da B3 de
+  // hoje; fora delas, o fechamento do COTAHIST. Indicadores e carteiras seguem em `P.dataPreco`.
+  const PREGAO = P.dataPregao || P.dataPreco;
+  const ROTULO_PRECO = !P.aoVivo ? `Fechamento de ${dataBr(P.dataPreco)}`
+    : P.aoVivo.modo === 'fechamento' ? `Fechamento de ${dataBr(P.aoVivo.dia)}`
+      : `Cotação de ${dataBr(P.aoVivo.dia)} às ${P.aoVivo.em.replace(':', 'h')}, com atraso de 15 min`;
   const POSTS = Object.fromEntries(P.posts.map((p) => [p.id, p]));
   const FECH = P.posts.find((p) => p.tipo === 'Fechamento');
   const ABER = P.posts.find((p) => p.tipo === 'Abertura');
@@ -168,7 +174,7 @@
     // Abertura: o que mexe hoje
     const macro = post.agenda.filter((e) => e.tipo !== 'balanco');
     const bal = post.agenda.filter((e) => e.tipo === 'balanco' && e.ticker && LOGOS.has(e.ticker));
-    const ontem = P.agenda.filter((e) => e.data === P.dataPreco && e.tipo === 'balanco' && /após/.test(e.hora || '') && e.ticker && LOGOS.has(e.ticker));
+    const ontem = P.agenda.filter((e) => e.data === PREGAO && e.tipo === 'balanco' && /após/.test(e.hora || '') && e.ticker && LOGOS.has(e.ticker));
     return `${base}${cabecalhoCapa('ABERTURA', post.data)}
       <text x="64" y="196" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="76" letter-spacing="-2.5" fill="#fff">O que mexe</text>
       <text x="64" y="276" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="76" letter-spacing="-2.5" fill="#fff">hoje</text>
@@ -314,10 +320,10 @@
         </div>
 
         <section class="secao">
-          <div class="secao-cab"><div><p class="sobre">Todo dia, antes e depois do pregão</p><h2 class="titulo-secao">Abertura e fechamento</h2><p class="sub-secao">Montados todo dia a partir dos números do pregão, com a imagem pronta para compartilhar.</p></div><a class="mais" href="#/noticias">Todas as notícias ${IC.seta}</a></div>
+          <div class="secao-cab"><div><p class="sobre">O mercado, todo dia</p><h2 class="titulo-secao">Notícias</h2><p class="sub-secao">A abertura e o fechamento do pregão, montados a partir dos números do dia, e as manchetes da imprensa sobre as maiores empresas da bolsa.</p></div><a class="mais" href="#/noticias">Todas as notícias ${IC.seta}</a></div>
           <div class="grade g-3" id="posts">
             ${cardPost(ABER)}${cardPost(FECH)}
-            <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Agenda</h3><p class="card-sub">Indicadores, bancos centrais e balanços</p></div><a class="mais" href="#/noticias">Semana ${IC.seta}</a></div>${agendaHtml(P.agenda, { limite: 7 })}</div>
+            <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">O que saiu sobre as maiores empresas da bolsa, com o link para a fonte</p></div></div><div style="margin-top:8px">${imprensaHtml(P.imprensa, 7)}</div></div>
           </div>
         </section>
 
@@ -342,7 +348,7 @@
 
         <section class="secao grade g-2">
           <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Fatos relevantes, comunicados e avisos aos acionistas, direto da CVM</p></div><span class="chip">até ${dataDM(P.cvmAte)}</span></div><div style="margin-top:8px">${cvmHtml(P.cvm, 7)}</div></div>
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">O que saiu sobre as maiores empresas da bolsa, com o link para a fonte</p></div></div><div style="margin-top:8px">${imprensaHtml(P.imprensa, 7)}</div></div>
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Agenda</h3><p class="card-sub">Indicadores, bancos centrais e balanços</p></div><a class="mais" href="#/noticias">Semana ${IC.seta}</a></div>${agendaHtml(P.agenda, { limite: 7 })}</div>
         </section>
 
         <section class="secao">
@@ -473,7 +479,7 @@
           <div class="acao-sub"><span>${esc(e.razao || '')}</span><span class="mudo">${esc(e.sg || e.ss || '')}</span>${(e.indices || []).slice(0, 3).map((x) => `<span class="chip">${esc(x.nome)} ${num(x.peso, 2)}%</span>`).join('')}</div>
         </div>
         <div class="acao-dir">
-          <div class="acao-preco"><div class="preco-g">${brl(e.preco)}</div><div class="preco-var">${deltaS(e.ret?.d1, 2)} <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta">Fechamento de ${dataBr(P.dataPreco)}</div></div>
+          <div class="acao-preco"><div class="preco-g">${brl(e.preco)}</div><div class="preco-var">${deltaS(e.ret?.d1, 2)} <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta">${ROTULO_PRECO}</div></div>
           <div class="acao-acoes"><button class="btn" type="button">${IC.estrela}Seguir</button><button class="btn" type="button">${IC.sino}Alerta</button><a class="btn" href="#/acoes">${IC.comparar}Comparar</a></div>
         </div>
       </div>
@@ -746,7 +752,7 @@
         <div class="grade g-2" id="posts">${cardPost(ABER, { grande: true })}${cardPost(FECH, { grande: true })}</div>
         <section class="secao grade g-84">
           <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Base aberta da CVM, atualizada até ${dataBr(P.cvmAte)}</p></div><div class="seg" id="f-cat">${[['', 'Todos'], ['Fato relevante', 'Fatos relevantes'], ['Aviso aos acionistas', 'Avisos'], ['Comunicado', 'Comunicados']].map(([k, n]) => `<button type="button" data-c="${k}"${k === Noticias.estado.cat ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div><div style="margin-top:8px" id="lista-cvm"></div></div>
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Agenda da semana</h3><p class="card-sub">Fontes oficiais: IBGE, BCB, Fed, BLS e CVM</p></div></div>${agendaHtml(P.agenda, { desde: P.dataPreco })}</div>
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Agenda da semana</h3><p class="card-sub">Fontes oficiais: IBGE, BCB, Fed, BLS e CVM</p></div></div>${agendaHtml(P.agenda, { desde: PREGAO })}</div>
         </section>
         <section class="secao card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">Manchetes sobre as 45 ações mais negociadas desde 10/11, com o link para o veículo</p></div></div><div style="margin-top:8px;columns:2;column-gap:0">${imprensaHtml(P.imprensa, 24)}</div></section>
       </div>`;

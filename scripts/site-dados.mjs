@@ -1,6 +1,8 @@
 // Prisma by The Link Research (research/, o site público): o pacote de dados do dia.
 //
 //   npm run site:dados        grava research/dados.js (gerado, fora do git, vai no deploy pela lista GERADOS)
+//   node scripts/site-dados.mjs --ao-vivo=abertura|fechamento
+//                             o mesmo com o último negócio da B3 de hoje (rodadas do pregão, site-agendado.sh)
 //
 // Regra do site público, decidida em 13/11/2026: nada de relatório, recomendação ou alvo de outra
 // casa. Entram os dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor, a recomendação e
@@ -49,6 +51,15 @@ const somaDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCD
 function proximoDiaUtil(iso) { let d = somaDias(iso, 1); while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = somaDias(d, 1); return d; }
 const HOJE = hojeBR() > DATA ? hojeBR() : DATA;
 const PROXIMO = proximoDiaUtil(DATA);
+
+// Rodadas do pregão (scripts/site-agendado.sh, 10h20 e 18h20 em dia útil): `--ao-vivo=abertura` ou
+// `--ao-vivo=fechamento` põe no pacote o último negócio da B3 de hoje. Sem pregão hoje, ou com a
+// base local sem o pregão anterior, sai com código 3 sem gravar nada, e a rodada não publica.
+const MODO = (process.argv.find((a) => a.startsWith('--ao-vivo=')) || '').slice('--ao-vivo='.length) || null;
+if (MODO && !['abertura', 'fechamento'].includes(MODO)) { console.error(`--ao-vivo=${MODO}: use abertura ou fechamento`); process.exit(2); }
+// O pregão que os textos e o preço descrevem: o do COTAHIST, ou hoje no fechamento ao vivo.
+let DIA = DATA;
+let PROX = PROXIMO;
 
 // ------------------------------------------------------------------ Supabase (só leitura)
 async function linhaDoBanco(id) {
@@ -119,6 +130,80 @@ function alinhada(t) {
   return out.some((v) => v != null) ? out : null;
 }
 const d1De = (t) => { const s = serieAjustada(t); if (!s || s.c.length < 2 || s.d[s.c.length - 1] !== DATA) return null; return rd(s.c[s.c.length - 1] / s.c[s.c.length - 2] - 1, 5); };
+
+// ------------------------------------------------------------------ cotação do dia (--ao-vivo)
+// O COTAHIST do dia só sai por volta das 20h50, e o site passava o pregão inteiro com o fechamento
+// da véspera. Aqui entra o último negócio da B3 (o endpoint do cotahist-hoje.mjs, com atraso de 15
+// min): preço, variação e retornos das ações, Ibovespa e DI de jan/31, mais a PTAX do dia no SGS 1
+// (sai por volta das 13h). Indicadores, Sistema de valor e carteiras ficam no fechamento oficial:
+// a rodada da noite refaz tudo pelo COTAHIST.
+const BENCH = { BOVA11: 'Ibovespa', DIVO11: 'IDIV', IVVB11: 'S&P 500', SMAL11: 'Small caps' };
+const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit') && (l.liquidez || 0) >= 1e6;
+async function negocioDeHoje(ticker) {
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    try {
+      const r = await fetch(`https://cotacao.b3.com.br/mds/api/v1/instrumentQuotation/${encodeURIComponent(ticker)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) prisma-gtf/0.1', Accept: 'application/json' },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!r.ok) return null;
+      const j = await r.json();
+      const n = j?.Trad?.[0];
+      const q = n?.scty?.SctyQtn;
+      const em = String(j?.Msg?.dtTm || '');
+      // Sem negócio no dia, `curPrc` é o último preço de outro pregão.
+      if (!fin(q?.curPrc) || q.curPrc <= 0 || !fin(q.prcFlcn) || !(n?.ttlQty > 0) || !em.startsWith(hojeBR())) return null;
+      return { preco: q.curPrc, d1: q.prcFlcn / 100, em: em.slice(11, 16) };
+    } catch { /* rede: tenta mais uma vez */ }
+  }
+  return null;
+}
+async function ptaxDeHoje() {
+  try {
+    const r = await fetch('https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/1?formato=json', { signal: AbortSignal.timeout(20000) });
+    const [x] = r.ok ? await r.json() : [];
+    const [d, m, a] = String(x?.data || '').split('/');
+    const valor = Number(x?.valor);
+    return `${a}-${m}-${d}` === hojeBR() && valor > 0 ? valor : null;
+  } catch { return null; }
+}
+async function cotacaoDoDia() {
+  const relogio = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const parte = (tipo) => relogio.find((p) => p.type === tipo)?.value;
+  if (['Sat', 'Sun'].includes(parte('weekday')) || Number(parte('hour')) < 10) return { motivo: 'fora do horário de pregão' };
+  if (HOJE <= DATA) return { motivo: `a base local já tem o pregão de ${DATA}` };
+  const liquidas = Object.values(uni.empresas).filter(doSite).map((l) => l.ticker);
+  const ibov = (indices.indices?.IBOV?.papeis || []).map((p) => p.ticker);
+  const lista = [...new Set([...liquidas, ...ibov, ...Object.keys(BENCH), 'IBOV', 'DI1F31'])];
+  const q = new Map();
+  let i = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (i < lista.length) { const t = lista[i++]; const x = await negocioDeHoje(t); if (x) q.set(t, x); }
+  }));
+  /*
+   * A referência da B3 (preço / (1 + variação)) tem de ser o nosso último fechamento: é o que prova
+   * que a base está no pregão anterior e que houve pregão hoje. Em feriado a B3 devolve o pregão
+   * anterior com a hora de hoje, e aí o preço é o do nosso último fechamento.
+   */
+  let comCotacao = 0; let batem = 0; let parados = 0;
+  for (const t of liquidas) {
+    const x = q.get(t); const b = serieBruta(t);
+    if (!x || !b?.c?.length || b.d[b.d.length - 1] !== DATA) continue;
+    comCotacao += 1;
+    const ultimo = b.c[b.c.length - 1];
+    if (Math.abs(x.preco / (1 + x.d1) / ultimo - 1) < 0.001) batem += 1;
+    if (Math.abs(x.preco / ultimo - 1) < 1e-9 && Math.abs(x.d1) > 0.0005) parados += 1;
+  }
+  if (!q.has('IBOV') || comCotacao < liquidas.length * 0.6) return { motivo: `a B3 cotou ${comCotacao} de ${liquidas.length} ações hoje` };
+  if (parados > comCotacao / 2) return { motivo: 'a B3 devolveu o pregão anterior (feriado?)' };
+  if (batem < comCotacao * 0.7) return { motivo: `a referência da B3 bate com o fechamento de ${DATA} em só ${batem} de ${comCotacao} ações (falta pregão na base?)` };
+  const di = q.get('DI1F31');
+  q.delete('DI1F31');
+  const em = [...q.values()].map((x) => x.em).sort().pop();
+  return { q, di31: di ? di.preco : null, ptax: await ptaxDeHoje(), em, papeis: comCotacao };
+}
+const vivo = MODO ? await cotacaoDoDia() : null;
+if (vivo && !vivo.q) { console.log(`sem cotação do dia (${MODO}): ${vivo.motivo}; nada gravado`); process.exit(3); }
 
 // ------------------------------------------------------------------ nomes e textos
 const nf = (c) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -290,7 +375,6 @@ for (const l of Object.values(uni.empresas)) {
 }
 
 // ------------------------------------------------------------------ benchmarks e mercado
-const BENCH = { BOVA11: 'Ibovespa', DIVO11: 'IDIV', IVVB11: 'S&P 500', SMAL11: 'Small caps' };
 const benchmarks = {};
 for (const t of Object.keys(BENCH)) { const s = alinhada(t); if (s) benchmarks[t] = { nome: BENCH[t], c: s }; }
 {
@@ -311,14 +395,15 @@ const diario = vmerc.diario || {};
 const nd = (diario.datas || []).length;
 const deD = Math.max(0, nd - 260);
 const ibovSerie = macro.bolsa?.serie || [];
-const ibovNivel = macro.bolsa?.ibovespa?.valor ?? null;
-const ibovD1 = ibovNivel && ibovSerie.length > 1 ? ibovNivel / ibovSerie[ibovSerie.length - 2].valor - 1 : null;
+// `let`: a cotação do dia (aplicarCotacaoDoDia) troca estes pelos de hoje.
+let ibovNivel = macro.bolsa?.ibovespa?.valor ?? null;
+let ibovD1 = ibovNivel && ibovSerie.length > 1 ? ibovNivel / ibovSerie[ibovSerie.length - 2].valor - 1 : null;
 const diSerie = (agora?.diSerie || []).map((x) => ({ data: x.data, f31: x.contratos?.DI1F31 ?? null }));
-const di31 = agora?.di?.DI1F31 ?? null;
-const di31D = fin(di31) && diSerie.length > 1 && fin(diSerie[diSerie.length - 2].f31) ? di31 - diSerie[diSerie.length - 2].f31 : null;
+let di31 = agora?.di?.DI1F31 ?? null;
+let di31D = fin(di31) && diSerie.length > 1 && fin(diSerie[diSerie.length - 2].f31) ? di31 - diSerie[diSerie.length - 2].f31 : null;
 const usdSer = (diario.usd || []).filter(fin);
-const usd = usdSer[usdSer.length - 1] ?? vigente?.usd;
-const usdD1 = usdSer.length > 1 ? usd / usdSer[usdSer.length - 2] - 1 : null;
+let usd = usdSer[usdSer.length - 1] ?? vigente?.usd;
+let usdD1 = usdSer.length > 1 ? usd / usdSer[usdSer.length - 2] - 1 : null;
 const mercado = {
   data: DATA, selic: macro.juros?.selic?.valor ?? null, ipca12: macro.inflacao?.ipca12?.valor ?? null,
   // O IPCA do mês vem com a data de referência: a tela escreve o nome do mês a partir dela.
@@ -333,6 +418,72 @@ const mercado = {
   gatilhoA: fin(regras.cenarios?.A?.di) ? regras.cenarios.A.di : null,
   historiaDe: ANO - 5, historiaAte: ANO - 1,
 };
+
+/**
+ * Põe a cotação do dia (`vivo`) no que o site mostra: preço, variação e retornos das ações (os de
+ * prazo compostos com o dia), valor de mercado e potencial do alvo; mapa do Ibovespa, setores,
+ * amplitude, Ibovespa, DI e PTAX; e um ponto de hoje em todas as séries alinhadas a `datas`.
+ */
+function aplicarCotacaoDoDia() {
+  const daB3 = (t) => vivo.q.get(t) || null;
+  for (const e of Object.values(empresas)) {
+    const x = daB3(e.t);
+    if (!x) continue;
+    const fator = 1 + x.d1;
+    e.preco = x.preco;
+    // `ret` e `retT` são os objetos do universo: troca por cópias em vez de mexer neles.
+    if (e.ret) e.ret = Object.fromEntries(Object.entries(e.ret).map(([k, v]) => [k, k === 'd1' ? x.d1 : fin(v) ? (1 + v) * fator - 1 : v]));
+    if (e.retT) e.retT = Object.fromEntries(Object.entries(e.retT).map(([k, v]) => [k, fin(v) ? (1 + v) * fator - 1 : v]));
+    if (fin(e.vm)) e.vm = Math.round(e.vm * fator);
+    if (e.guia && fin(e.guia.alvo)) e.guia.potencial = rd(e.guia.alvo / e.preco - 1, 4);
+  }
+  if (datas[datas.length - 1] < HOJE) {
+    datas.push(HOJE);
+    for (const [t, s] of Object.entries(seriesPorTicker)) { const x = daB3(t); const ult = s[s.length - 1]; s.push(ult == null ? null : rd(x ? ult * (1 + x.d1) : ult, 2)); }
+    for (const [t, b] of Object.entries(benchmarks)) {
+      const ult = b.c[b.c.length - 1];
+      if (t === 'CDI') { b.c.push(rd(ult * (1 + (cdi.t[cdi.t.length - 1] || 0)), 4)); continue; }
+      const x = daB3(t);
+      b.c.push(rd(x ? ult * (1 + x.d1) : ult, 2));
+    }
+  }
+  for (const m of mapaIbov) { const x = daB3(m.t); m.d1 = x ? rd(x.d1, 5) : null; }
+  // Setores e amplitude refeitos com a variação de hoje, entre as mesmas líquidas de antes.
+  const soma = new Map();
+  for (const l of Object.values(uni.empresas)) {
+    if (l.sucedidaPor || !(l.tipo === 'acao' || l.tipo === 'unit') || !l.setor || !fin(l.valorDeMercado) || !((l.liquidez || 0) >= 1e6)) continue;
+    const a = soma.get(limpoSetor(l.setor)) || { vm: 0, d1: 0 };
+    a.vm += l.valorDeMercado; a.d1 += l.valorDeMercado * (daB3(l.ticker)?.d1 || 0);
+    soma.set(limpoSetor(l.setor), a);
+  }
+  for (const s of listaSetores) { const a = soma.get(s.setor); if (a?.vm) s.d1 = rd(a.d1 / a.vm, 5); }
+  const noPregao = Object.values(empresas).map((e) => daB3(e.t)).filter(Boolean);
+  mercado.amplitude = {
+    data: HOJE, papeis: noPregao.length, altas: noPregao.filter((x) => x.d1 > 0).length, baixas: noPregao.filter((x) => x.d1 < 0).length,
+    estaveis: noPregao.filter((x) => x.d1 === 0).length, acimaMm200Pct: uni.mercado?.amplitude?.acimaMm200Pct ?? null,
+  };
+  const ib = daB3('IBOV');
+  // Contra o nosso último nível quando a referência da B3 é ele: a variação do índice lá vem com duas casas.
+  const variacao = fin(ibovNivel) && Math.abs(ib.preco / (1 + ib.d1) / ibovNivel - 1) < 0.001 ? ib.preco / ibovNivel - 1 : ib.d1;
+  ibovNivel = ib.preco; ibovD1 = variacao;
+  mercado.ibovNivel = ibovNivel; mercado.ibovD1 = rd(ibovD1, 5);
+  if (mercado.ibovSerie.length && mercado.ibovSerie[mercado.ibovSerie.length - 1][0] < HOJE) mercado.ibovSerie.push([HOJE, ibovNivel]);
+  if (fin(vivo.di31)) {
+    // O painel da BW também guarda o último negócio do DI: pontos-base contra o dia anterior dele.
+    const antes = [...diSerie].reverse().find((x) => x.data < HOJE && fin(x.f31));
+    di31 = vivo.di31; di31D = antes ? di31 - antes.f31 : null;
+    if (!diSerie.length || diSerie[diSerie.length - 1].data < HOJE) diSerie.push({ data: HOJE, f31: di31 });
+    mercado.di31 = di31; mercado.di31D = di31D;
+  }
+  if (fin(vivo.ptax)) { usdD1 = fin(usd) ? vivo.ptax / usd - 1 : null; usd = vivo.ptax; mercado.usd = usd; mercado.usdD1 = usdD1; }
+}
+if (vivo && MODO === 'fechamento') {
+  aplicarCotacaoDoDia();
+  // Sem o DI ou a PTAX de hoje, o fechamento não pode contar a variação de ontem como a de hoje.
+  if (!fin(vivo.di31)) { di31D = null; mercado.di31D = null; }
+  if (!fin(vivo.ptax)) { usdD1 = null; mercado.usdD1 = null; }
+  DIA = HOJE; PROX = proximoDiaUtil(HOJE); mercado.data = HOJE;
+}
 
 // ------------------------------------------------------------------ carteiras da casa
 const cdiTaxa = new Map(cdi.d.map((d, i) => [d, cdi.t[i]]));
@@ -370,11 +521,11 @@ const liquidas = Object.values(empresas).filter((e) => fin(e.ret?.d1) && (e.liq 
 const altas = [...liquidas].sort((a, b) => b.ret.d1 - a.ret.d1).slice(0, 5);
 const baixas = [...liquidas].sort((a, b) => a.ret.d1 - b.ret.d1).slice(0, 5);
 const setoresDia = listaSetores.filter((s) => fin(s.d1)).sort((a, b) => b.d1 - a.d1);
-const amp = uni.mercado?.amplitude || {};
+const amp = mercado.amplitude || {};
 const doDia = (d) => agenda.filter((e) => e.data === d);
-const balancosDia = doDia(DATA).filter((e) => e.tipo === 'balanco' && e.pais === 'BR');
+const balancosDia = doDia(DIA).filter((e) => e.tipo === 'balanco' && e.pais === 'BR');
 const aposFechamento = balancosDia.filter((e) => /após/.test(e.hora || ''));
-const agendaProx = doDia(PROXIMO);
+const agendaProx = doDia(PROX);
 const minusculo = (t) => (/^\p{Lu}\p{Ll}/u.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
 // Nome curto de indicador para o título ("Varejo, PPI americano e Cosan no radar").
 function noTitulo(e) {
@@ -414,7 +565,7 @@ function fraseSetores() {
 }
 // O IPCA divulgado no dia, se o mês do título bater com o dado do Banco Central.
 function frasePrecos() {
-  const ipca = doDia(DATA).find((e) => /^IPCA de/i.test(e.titulo));
+  const ipca = doDia(DIA).find((e) => /^IPCA de/i.test(e.titulo));
   const m = ipca && MESES.indexOf(ipca.titulo.replace(/^IPCA de\s+/i, '').toLowerCase());
   if (!ipca || m < 0 || !mercado.ipcaMesRef || !fin(mercado.ipcaMes) || Number(mercado.ipcaMesRef.slice(5, 7)) !== m + 1) return '';
   return ` Pela manhã, o IBGE divulgou o IPCA de ${MESES[m]}: ${nf(2).format(mercado.ipcaMes)}% no mês e ${nf(2).format(mercado.ipca12)}% em 12 meses.`;
@@ -425,9 +576,10 @@ const balProx = porTamanho(agendaProx.filter((e) => e.tipo === 'balanco' && e.pa
 const durante = porTamanho(balancosDia.filter((e) => !/após/.test(e.hora || '')));
 const depois = porTamanho(aposFechamento);
 const fechamento = {
-  id: `fechamento-${DATA}`, tipo: 'Fechamento', data: DATA, hora: '18:30',
+  id: `fechamento-${DIA}`, tipo: 'Fechamento', data: DIA, hora: '18:30',
   titulo: `Ibovespa ${sobeOuCai(ibovD1, 'avança', 'recua')} ${pctT(ibovD1, 1)}${fin(di31D) && Math.abs(di31D) >= 0.1 ? (di31D > 0 ? ' com juros em alta' : ' com juros em queda') : ''}; ${lider.n} ${lider.ret.d1 >= 0.08 ? 'dispara' : 'sobe'} ${pctT(lider.ret.d1, 0)}`,
-  linhaFina: `O índice fechou aos ${numT(ibovNivel)} pontos.${fin(di31D) ? ` O DI de janeiro de 2031 ${sobeOuCai(di31D, 'subiu', 'caiu')} ${numT(Math.abs(di31D) * 100)} pontos-base, para ${nf(2).format(di31)}%,` : ''} e o dólar ${sobeOuCai(usdD1, 'avançou', 'recuou')} ${pctT(usdD1, 2)}, a ${brlT(usd, 2)}.`,
+  // A PTAX do dia sai por volta das 13h; sem ela (fechamento ao vivo com o BCB fora), o dólar fica de fora.
+  linhaFina: `O índice fechou aos ${numT(ibovNivel)} pontos.${fin(di31D) ? ` O DI de janeiro de 2031 ${sobeOuCai(di31D, 'subiu', 'caiu')} ${numT(Math.abs(di31D) * 100)} pontos-base, para ${nf(2).format(di31)}%${fin(usdD1) ? ',' : '.'}` : ''}${fin(usdD1) ? `${fin(di31D) ? ' e o dólar' : ' O dólar'} ${sobeOuCai(usdD1, 'avançou', 'recuou')} ${pctT(usdD1, 2)}, a ${brlT(usd, 2)}.` : ''}`,
   corpo: [
     `${amp.baixas > amp.altas * 1.5 ? 'A bolsa teve um dia de queda espalhada' : amp.altas > amp.baixas * 1.5 ? 'A bolsa teve um dia de alta espalhada' : 'A bolsa teve um dia dividido'}: ${amp.altas} ações subiram e ${amp.baixas} caíram, entre as ${amp.papeis} com liquidez acima de R$ 1 milhão por dia. ${fraseSetores()}`,
     `${fin(di31D) ? `Nos juros, o DI de janeiro de 2031 fechou em ${nf(2).format(di31)}%, ${numT(Math.abs(di31D) * 100)} pontos ${di31D >= 0 ? 'acima' : 'abaixo'} da véspera.` : ''}${frasePrecos()} A Selic segue em ${nf(2).format(mercado.selic)}%.`.trim(),
@@ -442,7 +594,7 @@ const destaqueProx = [...macroProx.filter((e) => e.destaque), ...macroProx.filte
 const balDestaque = balProx.find((e) => /após/.test(e.hora || '')) || balProx[0];
 const noRadar = [...destaqueProx, ...(balDestaque ? [balDestaque.titulo] : [])];
 const abertura = {
-  id: `abertura-${PROXIMO}`, tipo: 'Abertura', data: PROXIMO, hora: '08:30',
+  id: `abertura-${PROX}`, tipo: 'Abertura', data: PROX, hora: '08:30',
   titulo: `${noRadar.length ? `${listaE(noRadar)} no radar` : 'O que mexe com a bolsa hoje'}${depois.length ? `; mercado digere resultados de ${listaE(depois.slice(0, 3).map((e) => e.titulo))}` : ''}`,
   linhaFina: `O Ibovespa vem de ${sobeOuCai(ibovD1, 'alta', 'queda')} de ${pctT(ibovD1, 1)}, aos ${numT(ibovNivel)} pontos, com o DI longo em ${nf(2).format(di31)}% e o dólar a ${brlT(usd, 2)}.`,
   corpo: [
@@ -453,6 +605,8 @@ const abertura = {
   ].filter(Boolean),
   agenda: agendaProx,
 };
+// Na abertura os textos continuam os do último fechamento; só o que o site mostra como "hoje" muda.
+if (vivo && MODO === 'abertura') aplicarCotacaoDoDia();
 
 // ------------------------------------------------------------------ proventos, CVM, saída
 const proventosAVista = [];
@@ -463,8 +617,10 @@ for (const e of Object.values(empresas)) for (const x of e.cvm) cvm.push({ t: e.
 cvm.sort((a, b) => b.dt.localeCompare(a.dt) || a.t.localeCompare(b.t));
 
 const saida = {
-  geradoEm: new Date().toISOString(), dataPreco: DATA, hoje: HOJE, proximoPregao: PROXIMO, datas, mercado, empresas, series: seriesPorTicker, benchmarks, carteiras,
-  agenda: agenda.filter((e) => e.data >= DATA && e.data <= somaDias(DATA, 8)).map((e) => ({ ...e, temPagina: !!(e.ticker && empresas[e.ticker]) })),
+  geradoEm: new Date().toISOString(), dataPreco: DATA, dataPregao: DIA, hoje: HOJE, proximoPregao: PROX, datas, mercado, empresas, series: seriesPorTicker, benchmarks, carteiras,
+  // Rodada do pregão: de quando é o preço que o site mostra (indicadores e carteiras seguem em `dataPreco`).
+  aoVivo: vivo ? { modo: MODO, dia: HOJE, em: vivo.em, papeis: vivo.papeis } : null,
+  agenda: agenda.filter((e) => e.data >= DIA && e.data <= somaDias(DIA, 8)).map((e) => ({ ...e, temPagina: !!(e.ticker && empresas[e.ticker]) })),
   proventos: proventosAVista, cvm: cvm.slice(0, 80), cvmAte,
   imprensa: (imprensa.itens || []).filter((x) => empresas[x.t]).sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 60),
   posts: [abertura, fechamento],
@@ -475,4 +631,4 @@ const saida = {
 const js = `/* Prisma by The Link Research · pacote do dia, gerado por scripts/site-dados.mjs em ${saida.geradoEm}. */\nwindow.PRISMA = ${JSON.stringify(saida)};\n`;
 fs.writeFileSync(path.join(RAIZ, 'research/dados.js'), js);
 const comGuia = Object.values(empresas).filter((e) => e.guia);
-console.log(`research/dados.js ${(js.length / 1e6).toFixed(2)} MB · pregão ${DATA} · ${Object.keys(empresas).length} empresas · guia ${comGuia.length} (alvo ${comGuia.filter((e) => fin(e.guia.alvo)).length}) · carteiras ${carteiras.length} · cvm ${cvm.length} (até ${cvmAte || '—'}) · imprensa ${saida.imprensa.length}${avisos.length ? ` · avisos: ${avisos.length}` : ''}`);
+console.log(`research/dados.js ${(js.length / 1e6).toFixed(2)} MB · pregão ${DATA}${vivo ? ` · ${MODO} ao vivo: B3 às ${vivo.em}, ${vivo.papeis} ações${fin(vivo.di31) ? '' : ', sem DI'}${fin(vivo.ptax) ? ', PTAX de hoje' : ''}` : ''} · ${Object.keys(empresas).length} empresas · guia ${comGuia.length} (alvo ${comGuia.filter((e) => fin(e.guia.alvo)).length}) · carteiras ${carteiras.length} · cvm ${cvm.length} (até ${cvmAte || '—'}) · imprensa ${saida.imprensa.length}${avisos.length ? ` · avisos: ${avisos.length}` : ''}`);

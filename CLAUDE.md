@@ -1746,6 +1746,23 @@ Modos: `DRY_RUN=1` faz tudo menos o `vercel` e a marca em `cache/.cotacoes-publi
 `SO_DEPLOY=1` pula coleta e pacotes e sobe o que já está gerado (republicar depois de um commit);
 `DRY_RUN=1 SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh` monta a cópia e para antes de subir.
 
+**Rodadas do pregão do site público (desde 13/11/2026).** `scripts/site-agendado.sh`, agendado por
+`~/Library/LaunchAgents/com.gtf.prisma-site.plist` às 10h20 e 18h20 de segunda a sexta, chama este
+script com `SO_SITE=abertura|fechamento` (o modo sai do relógio: a partir das 18h20 é fechamento,
+porque o launchd roda ao acordar a tarefa perdida com o Mac dormindo). Só refaz `research/dados.js`
+com `site-dados.mjs --ao-vivo` e sobe **por cima da cópia que está no ar**: sem coleta, sem agenda,
+sem pacote, sem `reset` para o main. Commit e pacote regerado de dia continuam esperando a noite.
+- A prova de que a cópia é a do ar é `cache/.deploy-no-ar` (fora do git): hash do commit e dos
+  `GERADOS` da cópia, gravado depois de todo deploy bem-sucedido. Não bateu (um `DRY_RUN` ou
+  `SO_DEPLOY` que montou a cópia sem subir, deploy que falhou), a rodada não publica e o site
+  espera a noite. Batimento próprio, `saude:site`; log em `~/Library/Logs/prisma-site.log`.
+- Não grava `cache/.cotacoes-publicadas`: os pacotes no ar continuam os da última noite, e gravar
+  faria a noite seguinte achar que já publicou o pregão.
+- Sem cotação do dia (fim de semana, antes das 10h, feriado, base local sem o pregão anterior), o
+  `site-dados.mjs` sai com código 3 sem gravar nada e a rodada termina sem deploy.
+- Ensaio: `DRY_RUN=1 bash scripts/site-agendado.sh` gera o pacote, confere a marca e para antes de
+  subir, sem tocar na cópia. Desligar: `launchctl bootout gui/$(id -u)/com.gtf.prisma-site`.
+
 **Batimento no Supabase** (desde 10/11/2026): no fim de toda rodada, inclusive sem pregão novo,
 bloqueada ou com erro, `scripts/saude.mjs` grava a linha `saude:cotacoes` do `sx_base` com
 `{job, ok, inicio, fim, msg}` (o resumo e os avisos da noite). A rodada das 7h grava
@@ -2329,6 +2346,20 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
 - **Abertura e fechamento são automáticos** e a página diz isso ("texto automático"). Os números são
   do pacote; a agenda é a oficial (`dados/agenda/`). A abertura é a do pregão seguinte ao último
   fechamento: na noite de sexta já é a de segunda.
+- **Na home eles são notícias** (pedido do dono, 13/11/2026): a seção se chama "Notícias" e põe a
+  abertura e o fechamento ao lado das manchetes da imprensa; a Agenda fica ao lado dos comunicados
+  da CVM. Não voltar a chamar a seção de "Abertura e fechamento".
+- **Preço do dia (`--ao-vivo`, rodadas das 10h20 e 18h20, ver "Tarefa automática")**: o último
+  negócio da B3 (cotacao.b3.com.br, 15 min de atraso) entra no preço, na variação e nos retornos
+  (os de prazo compostos com o dia), no valor de mercado, no potencial do alvo, no mapa do Ibovespa,
+  nos setores, na amplitude, no Ibovespa e no DI de jan/31 (contra o último negócio do painel da BW,
+  que é a mesma medida), mais a PTAX do dia do SGS 1 (sai por volta das 13h) e um ponto de hoje
+  em todas as séries. Indicadores, Sistema de valor e carteiras ficam no COTAHIST (`dataPreco`).
+  Na abertura os textos continuam os do último fechamento; no fechamento passam a ser os do dia
+  (`dataPregao`) e a abertura vira a do pregão seguinte. A tela carimba o preço com `aoVivo`
+  ("Cotação de 16/11 às 10h20, com atraso de 15 min" ou "Fechamento de 13/11"). A trava contra
+  feriado e base atrasada é a referência da B3 (preço / (1 + variação)): tem de bater com o nosso
+  último fechamento em 70% das ações, e se metade delas vier com o preço de ontem é feriado.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As

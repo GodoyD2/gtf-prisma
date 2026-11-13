@@ -8,6 +8,9 @@
 #                  de publicado)
 #   Só publicar:   SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh (pula coleta e pacotes; sobe o que
 #                  já está gerado. Junto com DRY_RUN=1 confere o deploy sem subir nada)
+#   Só o site:     SO_SITE=abertura|fechamento bash scripts/cotacoes-diarias.sh (as rodadas do
+#                  pregão, ver scripts/site-agendado.sh: research/dados.js com a cotação do dia da
+#                  B3, publicado por cima do que já está no ar)
 #   Log:           ~/Library/Logs/prisma-cotacoes.log
 #
 # Regras, nenhuma é enfeite:
@@ -42,6 +45,22 @@ api/_ativo-fundamentos.js api/_ativo-universo.js api/_ativo-fichas.js api/_resea
 api/_agenda-dados.js research/dados.js"
 GERADOS_PASTAS="api/_relatorios"
 
+# Rodadas do pregão (10h20 e 18h20): só o pacote do site, sobre a cópia que está no ar. Não coletam,
+# não refazem pacote e não levam o main novo: o que as sessões commitam ou regeram de dia continua
+# esperando a rodada da noite, como antes.
+JOB=cotacoes
+if [ -n "$SO_SITE" ]; then
+  case "$SO_SITE" in abertura|fechamento) ;; *) echo "SO_SITE=$SO_SITE: use abertura ou fechamento"; exit 2;; esac
+  SO_DEPLOY=1
+  JOB=site
+fi
+# Commit e conteúdo dos gerados da cópia de deploy. Gravada depois de cada publicação: é o que prova,
+# na rodada do pregão, que a cópia é a que está no ar (um DRY_RUN ou deploy que falhou a deixa diferente).
+MARCA_NO_AR="$RAIZ/cache/.deploy-no-ar"
+assinatura() {
+  ( cd "$DEPLOY" && git rev-parse HEAD && shasum $GERADOS && find $GERADOS_PASTAS -type f -print0 | sort -z | xargs -0 shasum ) 2>/dev/null | shasum | cut -d' ' -f1
+}
+
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 INICIO=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 RESUMO=""
@@ -57,7 +76,8 @@ terminar() {
   [ "$codigo" -ne 0 ] && estado=falha
   local msg="${RESUMO:-código $codigo}${AVISOS:+ · avisos: $AVISOS}"
   [ -n "$DRY_RUN" ] && msg="DRY_RUN, sem deploy · $msg"
-  node "$RAIZ/scripts/saude.mjs" cotacoes "$estado" "$INICIO" "$msg"
+  # A rodada do pregão tem batimento próprio (saude:site) para não esconder o da noite.
+  node "$RAIZ/scripts/saude.mjs" "$JOB" "$estado" "$INICIO" "$msg"
 }
 trap 'terminar $?' EXIT
 # O Mac não dorme no meio da rodada (despertar escuro deixa a rede parada e o deploy morre).
@@ -147,35 +167,46 @@ fi
 # os Calendários de Eventos da CVM para balanços), buscados UMA vez por semana (mais de 6 dias desde
 # a última busca, ou segunda-feira), mais o Agenda_Semanal_GTF_*.pdf de ~/Downloads quando houver
 # um novo. Toda noite refaz api/_agenda-dados.js (a janela anda com a data). Nunca derruba a
-# publicação: falhou, segue o pacote anterior. Batimento próprio: saude:agenda.
-INICIO_AGENDA=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-SAIDA_AGENDA=$(node scripts/agenda.mjs 2>&1)
-codigo_agenda=$?
-{ echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; echo "$SAIDA_AGENDA"; } >>"$HOME/Library/Logs/prisma-agenda.log"
-resumo_agenda=$(echo "$SAIDA_AGENDA" | grep '^resumo:' | tail -1 | sed 's/^resumo: //')
-if [ "$codigo_agenda" -eq 0 ]; then
-  log "agenda: ${resumo_agenda:-pacote refeito}"
-  node scripts/saude.mjs agenda ok "$INICIO_AGENDA" "${resumo_agenda:-pacote refeito}"
-else
-  aviso "agenda não refeita (segue a anterior, ver prisma-agenda.log)"
-  node scripts/saude.mjs agenda falha "$INICIO_AGENDA" "$(echo "$SAIDA_AGENDA" | tail -3 | tr '\n' ' ')"
+# publicação: falhou, segue o pacote anterior. Batimento próprio: saude:agenda. A rodada do pregão
+# não refaz: o pacote dela não sobe (só o do site), e o site lê a agenda já gravada.
+if [ -z "$SO_SITE" ]; then
+  INICIO_AGENDA=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  SAIDA_AGENDA=$(node scripts/agenda.mjs 2>&1)
+  codigo_agenda=$?
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; echo "$SAIDA_AGENDA"; } >>"$HOME/Library/Logs/prisma-agenda.log"
+  resumo_agenda=$(echo "$SAIDA_AGENDA" | grep '^resumo:' | tail -1 | sed 's/^resumo: //')
+  if [ "$codigo_agenda" -eq 0 ]; then
+    log "agenda: ${resumo_agenda:-pacote refeito}"
+    node scripts/saude.mjs agenda ok "$INICIO_AGENDA" "${resumo_agenda:-pacote refeito}"
+  else
+    aviso "agenda não refeita (segue a anterior, ver prisma-agenda.log)"
+    node scripts/saude.mjs agenda falha "$INICIO_AGENDA" "$(echo "$SAIDA_AGENDA" | tail -3 | tr '\n' ' ')"
+  fi
+  # Fonte oficial que falhou na busca semanal não derruba a agenda (fica a busca anterior), mas avisa.
+  case "$resumo_agenda" in *falharam:*) aviso "agenda: ${resumo_agenda}";; esac
 fi
-# Fonte oficial que falhou na busca semanal não derruba a agenda (fica a busca anterior), mas avisa.
-case "$resumo_agenda" in *falharam:*) aviso "agenda: ${resumo_agenda}";; esac
 
 # Site público Prisma by The Link Research (research/, desde 13/11/2026): o pacote do dia em
 # research/dados.js, depois do universo, das leituras do Sistema de valor e da agenda, que ele lê.
 # Lê do Supabase o Guia de Ações (só recomendação, alvo da equipe e faixa), as regras do Sistema de
 # valor e as três carteiras da casa; baixa a base de comunicados da CVM (semanal) e as manchetes.
-# Nunca derruba a publicação: falhou, sobe o pacote anterior.
-if [ -z "$SO_DEPLOY" ]; then
-  SAIDA_SITE=$(node scripts/site-dados.mjs 2>&1)
+# Nunca derruba a publicação: falhou, sobe o pacote anterior. Na rodada do pregão o pacote é a
+# publicação inteira: sem cotação do dia (código 3: feriado, B3 fora, base sem o pregão anterior) a
+# rodada termina sem deploy.
+if [ -z "$SO_DEPLOY" ] || [ -n "$SO_SITE" ]; then
+  SAIDA_SITE=$(node scripts/site-dados.mjs ${SO_SITE:+--ao-vivo=$SO_SITE} 2>&1)
   codigo_site=$?
-  { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; echo "$SAIDA_SITE"; } >>"$HOME/Library/Logs/prisma-site.log"
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S')${SO_SITE:+ ($SO_SITE)}"; echo "$SAIDA_SITE"; } >>"$HOME/Library/Logs/prisma-site.log"
   if [ "$codigo_site" -eq 0 ]; then
     log "site: $(echo "$SAIDA_SITE" | grep '^research/dados.js' | tail -1)"
     avisos_site=$(echo "$SAIDA_SITE" | grep -c '^aviso:' || true)
     [ "$avisos_site" -eq 0 ] || aviso "site: $avisos_site avisos (ver prisma-site.log)"
+  elif [ -n "$SO_SITE" ] && [ "$codigo_site" -eq 3 ]; then
+    RESUMO="$SO_SITE sem publicar: $(echo "$SAIDA_SITE" | tail -1)"
+    log "$RESUMO"
+    exit 0
+  elif [ -n "$SO_SITE" ]; then
+    erro "site público não refeito na rodada $SO_SITE (ver prisma-site.log)"
   else
     aviso "site público não refeito (segue o pacote anterior, ver prisma-site.log)"
   fi
@@ -184,27 +215,40 @@ fi
 # ---- Cópia limpa para o deploy ---------------------------------------------------------------
 # Worktree destacado no commit do main: o main pode continuar aberto na pasta de trabalho, e o
 # reset + clean a cada rodada garante que nada além do commit e dos GERADOS sobe.
-if [ ! -e "$DEPLOY/.git" ]; then
-  [ -e "$DEPLOY" ] && erro "$DEPLOY existe e não é worktree deste repositório; não mexo nele"
-  git -C "$RAIZ" worktree add --detach "$DEPLOY" main >/dev/null 2>&1 || erro "não consegui criar o worktree $DEPLOY"
-  log "worktree de deploy criado em $DEPLOY"
-fi
-comum=$(cd "$DEPLOY" && git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-[ "$comum" = "$RAIZ/.git" ] || erro "$DEPLOY não é worktree de $RAIZ ($comum)"
-[ "$(cd "$DEPLOY" && pwd -P)" != "$(cd "$RAIZ" && pwd -P)" ] || erro "a pasta de deploy é a própria pasta de trabalho"
-git -C "$DEPLOY" checkout -q --detach -f main && git -C "$DEPLOY" reset -q --hard main \
-  && git -C "$DEPLOY" clean -q -fdx -e /.vercel || erro "não consegui limpar $DEPLOY"
+if [ -n "$SO_SITE" ]; then
+  # Rodada do pregão: a cópia fica como a última publicação deixou e só o pacote do site é trocado.
+  # Se ela não for a que está no ar (DRY_RUN, deploy que falhou), o site espera a rodada da noite.
+  [ -e "$DEPLOY/.git" ] || erro "sem a cópia de deploy em $DEPLOY; o site fica para a rodada da noite"
+  [ -s "$MARCA_NO_AR" ] && [ "$(assinatura)" = "$(cat "$MARCA_NO_AR")" ] \
+    || erro "a cópia de deploy não é a que está no ar; o site fica para a rodada da noite"
+  if [ -n "$DRY_RUN" ]; then
+    log "DRY_RUN: subiria research/dados.js sobre a cópia no ar (main $(git -C "$DEPLOY" rev-parse --short HEAD))"
+  else
+    cp -p "$RAIZ/research/dados.js" "$DEPLOY/research/dados.js" || erro "não copiei research/dados.js"
+  fi
+else
+  if [ ! -e "$DEPLOY/.git" ]; then
+    [ -e "$DEPLOY" ] && erro "$DEPLOY existe e não é worktree deste repositório; não mexo nele"
+    git -C "$RAIZ" worktree add --detach "$DEPLOY" main >/dev/null 2>&1 || erro "não consegui criar o worktree $DEPLOY"
+    log "worktree de deploy criado em $DEPLOY"
+  fi
+  comum=$(cd "$DEPLOY" && git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  [ "$comum" = "$RAIZ/.git" ] || erro "$DEPLOY não é worktree de $RAIZ ($comum)"
+  [ "$(cd "$DEPLOY" && pwd -P)" != "$(cd "$RAIZ" && pwd -P)" ] || erro "a pasta de deploy é a própria pasta de trabalho"
+  git -C "$DEPLOY" checkout -q --detach -f main && git -C "$DEPLOY" reset -q --hard main \
+    && git -C "$DEPLOY" clean -q -fdx -e /.vercel || erro "não consegui limpar $DEPLOY"
 
-for f in $GERADOS; do
-  [ -s "$RAIZ/$f" ] || erro "falta $f na pasta de trabalho; não publico sem ele"
-  cp -p "$RAIZ/$f" "$DEPLOY/$f" || erro "não copiei $f"
-done
-for d in $GERADOS_PASTAS; do
-  [ -d "$RAIZ/$d" ] || erro "falta a pasta $d na pasta de trabalho; não publico sem ela"
-  rm -rf "${DEPLOY:?}/$d" && cp -Rp "$RAIZ/$d" "$DEPLOY/$d" || erro "não copiei $d"
-done
-mkdir -p "$DEPLOY/.vercel" && cp -p "$RAIZ/.vercel/project.json" "$DEPLOY/.vercel/project.json" \
-  || erro "não copiei o vínculo .vercel/project.json"
+  for f in $GERADOS; do
+    [ -s "$RAIZ/$f" ] || erro "falta $f na pasta de trabalho; não publico sem ele"
+    cp -p "$RAIZ/$f" "$DEPLOY/$f" || erro "não copiei $f"
+  done
+  for d in $GERADOS_PASTAS; do
+    [ -d "$RAIZ/$d" ] || erro "falta a pasta $d na pasta de trabalho; não publico sem ela"
+    rm -rf "${DEPLOY:?}/$d" && cp -Rp "$RAIZ/$d" "$DEPLOY/$d" || erro "não copiei $d"
+  done
+  mkdir -p "$DEPLOY/.vercel" && cp -p "$RAIZ/.vercel/project.json" "$DEPLOY/.vercel/project.json" \
+    || erro "não copiei o vínculo .vercel/project.json"
+fi
 
 # Conferência: na cópia, a única diferença para o commit pode ser algum dos GERADOS.
 estranhos=$(git -C "$DEPLOY" status --porcelain --untracked-files=all | awk '{print $NF}' \
@@ -242,8 +286,15 @@ for tentativa in 1 2 3; do
   fi
 done
 if [ -n "$publicou" ]; then
-  echo "$depois" > "$PUBLICADA_ARQ"
-  RESUMO="publicado em produção (main $commit) com cotações até $depois"
+  assinatura > "$MARCA_NO_AR"
+  if [ -n "$SO_SITE" ]; then
+    # Só o site subiu: os pacotes no ar são os da última rodada da noite, e a marca do pregão
+    # publicado fica com ela (gravar aqui faria a noite achar que já publicou).
+    RESUMO="site publicado ($SO_SITE, cotação do dia) sobre a cópia no ar (main $commit)"
+  else
+    echo "$depois" > "$PUBLICADA_ARQ"
+    RESUMO="publicado em produção (main $commit) com cotações até $depois"
+  fi
   log "$RESUMO"
 else
   erro "no deploy, desisti depois de três tentativas"
