@@ -41,54 +41,71 @@ const PROXY = 'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/Com
  *
  * Os nomes seguem a taxonomia da própria B3, e não a GICS, para que uma carteira
  * misturando ação e BDR some no mesmo balde em vez de mostrar "Tecnologia" e
- * "Tecnologia da Informação" como setores diferentes.
+ * "Tecnologia da Informação" como setores diferentes. Por isso também o ponto
+ * em "Petróleo. Gás": é como o proxy grafa o setor da PETR4.
+ *
+ * Conferida papel a papel em 13/11/2026 (havia Cloudflare em Materiais Básicos e
+ * Costco em Petróleo): emissor pelo nome no COTAHIST, setor pela atividade
+ * principal, no balde em que a B3 põe a brasileira do mesmo ramo (Uber em
+ * transporte como a JSL, QuantumScape em autopeça como a Tupy); sem par
+ * brasileiro, o setor GICS traduzido. O setor é o bloco e o nome fica ao lado do
+ * ticker, para que papel fora do lugar salte à vista.
  */
-const SETOR_DOS_BDR = {
-  // Tecnologia da Informação
-  AAPL34: 'Tecnologia da Informação', MSFT34: 'Tecnologia da Informação', NVDC34: 'Tecnologia da Informação',
-  ORCL34: 'Tecnologia da Informação', ADBE34: 'Tecnologia da Informação', CSCO34: 'Tecnologia da Informação',
-  IBMB34: 'Tecnologia da Informação', ITLC34: 'Tecnologia da Informação', A1MD34: 'Tecnologia da Informação',
-  ASML34: 'Tecnologia da Informação', TSMC34: 'Tecnologia da Informação', MUTC34: 'Tecnologia da Informação',
-  QCOM34: 'Tecnologia da Informação', AVGO34: 'Tecnologia da Informação', A1NE34: 'Tecnologia da Informação',
-  C2RW34: 'Tecnologia da Informação', P2LT34: 'Tecnologia da Informação', D1EL34: 'Tecnologia da Informação',
-  S1NP34: 'Tecnologia da Informação', W1DC34: 'Tecnologia da Informação', RGTI34: 'Tecnologia da Informação',
-  A1PP34: 'Tecnologia da Informação', S2NW34: 'Tecnologia da Informação', C1DN34: 'Tecnologia da Informação',
-  M2ST34: 'Tecnologia da Informação', S1TX34: 'Tecnologia da Informação',
-  // Comunicações
-  GOGL34: 'Comunicações', GOGL35: 'Comunicações', M1TA34: 'Comunicações', NFLX34: 'Comunicações',
-  DISB34: 'Comunicações', VERZ34: 'Comunicações', T1TW34: 'Comunicações', C2OI34: 'Comunicações',
-  // Consumo Cíclico
-  AMZO34: 'Consumo Cíclico', TSLA34: 'Consumo Cíclico', MCDC34: 'Consumo Cíclico', NIKE34: 'Consumo Cíclico',
-  BKNG34: 'Consumo Cíclico', AIRB34: 'Consumo Cíclico', S2HO34: 'Consumo Cíclico', MELI34: 'Consumo Cíclico',
-  BABA34: 'Consumo Cíclico', BIDU34: 'Consumo Cíclico', L1RC34: 'Consumo Cíclico', S2GM34: 'Consumo Cíclico',
-  U1BE34: 'Consumo Cíclico', D1DG34: 'Consumo Cíclico',
-  // Consumo não Cíclico
-  COCA34: 'Consumo não Cíclico', PEPB34: 'Consumo não Cíclico', PGCO34: 'Consumo não Cíclico',
-  WALM34: 'Consumo não Cíclico', COPH34: 'Consumo não Cíclico', P1DD34: 'Consumo não Cíclico',
-  M2RV34: 'Consumo não Cíclico', S1BS34: 'Consumo não Cíclico', K1LA34: 'Consumo não Cíclico',
-  // Saúde
-  JNJB34: 'Saúde', LILY34: 'Saúde', PFIZ34: 'Saúde', MRCK34: 'Saúde', UNHH34: 'Saúde',
-  N1VO34: 'Saúde', A1MT34: 'Saúde', M2PM34: 'Saúde', S2EA34: 'Saúde', V1RT34: 'Saúde',
-  // Financeiro
-  JPMC34: 'Financeiro', BOAC34: 'Financeiro', WFCO34: 'Financeiro', GSGI34: 'Financeiro',
-  MSBR34: 'Financeiro', BERK34: 'Financeiro', BLAK34: 'Financeiro', VISA34: 'Financeiro',
-  MSCD34: 'Financeiro', PYPL34: 'Financeiro', PAGS34: 'Financeiro', STOC34: 'Financeiro',
-  ROXO34: 'Financeiro', XPBR31: 'Financeiro', INBR32: 'Financeiro', INBR34: 'Financeiro', C2OI34: 'Financeiro',
-  N1TA34: 'Financeiro', S1PO34: 'Financeiro',
-  // Petróleo, Gás e Biocombustíveis
-  CHVX34: 'Petróleo. Gás e Biocombustíveis', EXXO34: 'Petróleo. Gás e Biocombustíveis',
-  OXYP34: 'Petróleo. Gás e Biocombustíveis', COWC34: 'Petróleo. Gás e Biocombustíveis',
-  // Materiais Básicos
-  RIOT34: 'Materiais Básicos', FCXO34: 'Materiais Básicos', N2ET34: 'Materiais Básicos',
-  DEEC34: 'Materiais Básicos', S1BS34: 'Consumo não Cíclico',
-  // Bens Industriais
-  CATP34: 'Bens Industriais', G1LW34: 'Bens Industriais', N1EM34: 'Bens Industriais',
-  R2BL34: 'Bens Industriais', CTGP34: 'Financeiro', Q2SC34: 'Bens Industriais',
-  // Consumo / alimentos brasileiros com BDR
-  JBSS32: 'Consumo não Cíclico',
-  // Utilidade Pública
-  N1OW34: 'Utilidade Pública', A1PL34: 'Utilidade Pública',
+const BDR_POR_SETOR = {
+  'Tecnologia da Informação': {
+    AAPL34: 'Apple', MSFT34: 'Microsoft', NVDC34: 'Nvidia', ORCL34: 'Oracle', ADBE34: 'Adobe',
+    CSCO34: 'Cisco', IBMB34: 'IBM', ITLC34: 'Intel', A1MD34: 'AMD', ASML34: 'ASML', TSMC34: 'TSMC',
+    MUTC34: 'Micron', QCOM34: 'Qualcomm', AVGO34: 'Broadcom', A1NE34: 'Arista Networks',
+    A1MT34: 'Applied Materials', K1LA34: 'KLA', L1RC34: 'Lam Research', M2RV34: 'Marvell',
+    D1EL34: 'Dell', W1DC34: 'Western Digital', S1TX34: 'Seagate', N1TA34: 'NetApp', G1LW34: 'Corning',
+    RGTI34: 'Rigetti', C2RW34: 'CrowdStrike', P2LT34: 'Palantir', S1NP34: 'Synopsys',
+    C1DN34: 'Cadence', A1PP34: 'AppLovin', S2NW34: 'Snowflake', N1OW34: 'ServiceNow',
+    D1DG34: 'Datadog', N2ET34: 'Cloudflare', S2HO34: 'Shopify', M2ST34: 'Strategy',
+    A1PL34: 'Applied Digital',
+  },
+  'Comunicações': {
+    GOGL34: 'Alphabet', GOGL35: 'Alphabet', M1TA34: 'Meta', BIDU34: 'Baidu', NFLX34: 'Netflix',
+    DISB34: 'Disney', S1PO34: 'Spotify', T1TW34: 'Take-Two', R2BL34: 'Roblox', VERZ34: 'Verizon',
+  },
+  'Consumo Cíclico': {
+    AMZO34: 'Amazon', MELI34: 'Mercado Livre', BABA34: 'Alibaba', P1DD34: 'PDD (Temu)',
+    S2EA34: 'Sea (Shopee)', TSLA34: 'Tesla', NIKE34: 'Nike', MCDC34: "McDonald's",
+    BKNG34: 'Booking', AIRB34: 'Airbnb',
+  },
+  'Consumo não Cíclico': {
+    COCA34: 'Coca-Cola', PEPB34: 'PepsiCo', PGCO34: 'Procter & Gamble', WALM34: 'Walmart',
+    COWC34: 'Costco', JBSS32: 'JBS',
+  },
+  'Saúde': {
+    JNJB34: 'Johnson & Johnson', LILY34: 'Eli Lilly', PFIZ34: 'Pfizer', MRCK34: 'Merck',
+    N1VO34: 'Novo Nordisk', UNHH34: 'UnitedHealth',
+  },
+  'Financeiro': {
+    JPMC34: 'JPMorgan', BOAC34: 'Bank of America', WFCO34: 'Wells Fargo', CTGP34: 'Citigroup',
+    GSGI34: 'Goldman Sachs', MSBR34: 'Morgan Stanley', BLAK34: 'BlackRock', BERK34: 'Berkshire Hathaway',
+    VISA34: 'Visa', MSCD34: 'Mastercard', PYPL34: 'PayPal', PAGS34: 'PagSeguro', STOC34: 'StoneCo',
+    ROXO34: 'Nubank', XPBR31: 'XP', INBR32: 'Inter', INBR34: 'Inter', C2OI34: 'Coinbase',
+  },
+  'Petróleo. Gás e Biocombustíveis': {
+    EXXO34: 'ExxonMobil', CHVX34: 'Chevron', COPH34: 'ConocoPhillips', OXYP34: 'Occidental',
+  },
+  'Materiais Básicos': {
+    RIOT34: 'Rio Tinto', FCXO34: 'Freeport-McMoRan', N1EM34: 'Newmont', S1BS34: 'Sibanye-Stillwater',
+    S2GM34: 'Sigma Lithium', M2PM34: 'MP Materials',
+  },
+  'Bens Industriais': {
+    CATP34: 'Caterpillar', DEEC34: 'Deere', V1RT34: 'Vertiv', U1BE34: 'Uber', Q2SC34: 'QuantumScape',
+  },
 };
+
+const SETOR_DOS_BDR = {};
+for (const [setor, papeis] of Object.entries(BDR_POR_SETOR)) {
+  for (const ticker of Object.keys(papeis)) {
+    // Na tabela antiga o C2OI34 estava em dois setores e o último vencia calado.
+    if (SETOR_DOS_BDR[ticker]) throw new Error(`${ticker} aparece em ${SETOR_DOS_BDR[ticker]} e em ${setor}.`);
+    SETOR_DOS_BDR[ticker] = setor;
+  }
+}
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64');
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
