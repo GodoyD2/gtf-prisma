@@ -38,7 +38,9 @@ const PROXY = 'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/Com
  * estrangeira: dos 109 BDR da base, o proxy dá setor a três, de emissora com
  * raiz aqui (AURA33, INBR34, JBSS32), e "Não Classificados" à XP e à Eve. Sem
  * esta tabela a carteira de BDR aparece inteira como "não classificado", que é
- * pior do que não ter o gráfico.
+ * pior do que não ter o gráfico. Cobre também os BDR do BDRX que não estão na
+ * base de preços: não entram no simulador, mas pesam no cartão Contra o
+ * benchmark.
  *
  * Os nomes seguem a taxonomia da própria B3, e não a GICS, para que uma carteira
  * misturando ação e BDR some no mesmo balde em vez de mostrar "Tecnologia" e
@@ -63,43 +65,57 @@ const BDR_POR_SETOR = {
     C1DN34: 'Cadence', A1PP34: 'AppLovin', S2NW34: 'Snowflake', N1OW34: 'ServiceNow',
     D1DG34: 'Datadog', N2ET34: 'Cloudflare', S2HO34: 'Shopify', M2ST34: 'Strategy',
     A1PL34: 'Applied Digital', SSFO34: 'Salesforce', P2AN34: 'Palo Alto Networks', F1TN34: 'Fortinet',
+    HPQB34: 'HP', U2ST34: 'Unity', T2TD34: 'The Trade Desk', B2HI34: 'BILL', K2CG34: 'Kingsoft Cloud',
   },
   'Comunicações': {
     GOGL34: 'Alphabet', GOGL35: 'Alphabet', M1TA34: 'Meta', BIDU34: 'Baidu', NFLX34: 'Netflix',
     DISB34: 'Disney', S1PO34: 'Spotify', T1TW34: 'Take-Two', R2BL34: 'Roblox', VERZ34: 'Verizon',
+    ATTB34: 'AT&T', V1OD34: 'Vodafone', L1MN34: 'Lumen', B1IL34: 'Bilibili',
   },
   'Consumo Cíclico': {
     AMZO34: 'Amazon', MELI34: 'Mercado Livre', BABA34: 'Alibaba', P1DD34: 'PDD (Temu)',
     S2EA34: 'Sea (Shopee)', TSLA34: 'Tesla', NIKE34: 'Nike', MCDC34: "McDonald's",
-    BKNG34: 'Booking', AIRB34: 'Airbnb',
+    BKNG34: 'Booking', AIRB34: 'Airbnb', HOME34: 'Home Depot', A1AP34: 'Advance Auto Parts',
+    TMCO34: 'Toyota', GMCO34: 'General Motors', FDMO34: 'Ford', JDCO34: 'JD.com', T1AL34: 'TAL Education',
   },
   'Consumo não Cíclico': {
     COCA34: 'Coca-Cola', PEPB34: 'PepsiCo', PGCO34: 'Procter & Gamble', WALM34: 'Walmart',
-    COWC34: 'Costco', JBSS32: 'JBS',
+    COWC34: 'Costco', JBSS32: 'JBS', COLG34: 'Colgate-Palmolive', KHCB34: 'Kraft Heinz',
+    DEOP34: 'Diageo', B1TI34: 'British American Tobacco',
   },
   'Saúde': {
     JNJB34: 'Johnson & Johnson', LILY34: 'Eli Lilly', PFIZ34: 'Pfizer', MRCK34: 'Merck',
-    N1VO34: 'Novo Nordisk', M1RN34: 'Moderna', UNHH34: 'UnitedHealth',
+    N1VO34: 'Novo Nordisk', M1RN34: 'Moderna', UNHH34: 'UnitedHealth', ABBV34: 'AbbVie',
+    A1ZN34: 'AstraZeneca', B1NT34: 'BioNTech',
   },
   'Financeiro': {
     JPMC34: 'JPMorgan', BOAC34: 'Bank of America', WFCO34: 'Wells Fargo', CTGP34: 'Citigroup',
     GSGI34: 'Goldman Sachs', MSBR34: 'Morgan Stanley', BLAK34: 'BlackRock', BERK34: 'Berkshire Hathaway',
     VISA34: 'Visa', MSCD34: 'Mastercard', PYPL34: 'PayPal', PAGS34: 'PagSeguro', STOC34: 'StoneCo',
     ROXO34: 'Nubank', XPBR31: 'XP', INBR32: 'Inter', INBR34: 'Inter', C2OI34: 'Coinbase',
+    H1SB34: 'HSBC', BCSA34: 'Santander', L1YG34: 'Lloyds', C2OL34: 'Cibest (Bancolombia)',
+    AXPB34: 'American Express', N1DA34: 'Nasdaq', U2PS34: 'Upstart',
+    // REIT fica aqui, como Multiplan e LOG na B3 (Exploração de Imóveis), inclusive o de
+    // data center e o de torre.
+    P1LD34: 'Prologis', S2TA34: 'STAG Industrial', SIMN34: 'Simon Property', R1IN34: 'Realty Income',
+    M2PT34: 'Medical Properties Trust', EQIX34: 'Equinix', T1OW34: 'American Tower',
   },
   'Petróleo. Gás e Biocombustíveis': {
     EXXO34: 'ExxonMobil', CHVX34: 'Chevron', COPH34: 'ConocoPhillips', OXYP34: 'Occidental',
+    B1PP34: 'BP', E1QN34: 'Equinor', E1CO34: 'Ecopetrol', RIGG34: 'Transocean',
   },
   'Materiais Básicos': {
     RIOT34: 'Rio Tinto', FCXO34: 'Freeport-McMoRan', N1EM34: 'Newmont', S1BS34: 'Sibanye-Stillwater',
-    S2GM34: 'Sigma Lithium', M2PM34: 'MP Materials', MOSC34: 'Mosaic',
+    S2GM34: 'Sigma Lithium', M2PM34: 'MP Materials', MOSC34: 'Mosaic', ARMT34: 'ArcelorMittal',
+    F2NV34: 'Franco-Nevada', G1FI34: 'Gold Fields', A1LB34: 'Albemarle',
   },
   'Bens Industriais': {
     CATP34: 'Caterpillar', DEEC34: 'Deere', V1RT34: 'Vertiv', G2EV34: 'GE Vernova', U1BE34: 'Uber',
-    Q2SC34: 'QuantumScape', EVEB31: 'Eve (Embraer)',
+    Q2SC34: 'QuantumScape', EVEB31: 'Eve (Embraer)', GEOO34: 'GE Aerospace', MMMC34: '3M',
+    AALL34: 'American Airlines', S2ED34: 'SolarEdge',
   },
   'Utilidade Pública': {
-    V1ST34: 'Vistra',
+    V1ST34: 'Vistra', NEXT34: 'NextEra Energy',
   },
 };
 
@@ -202,9 +218,11 @@ async function principal() {
     process.exit(1);
   }
 
-  // Expande de prefixo para ticker, que é como o app consulta.
+  // Expande de prefixo para ticker, que é como o app consulta. Os BDR da tabela
+  // fora da base entram também: o BDRX tem dezenas, e o cartão Contra o benchmark
+  // os mostrava como não classificados.
   const porTicker = {};
-  for (const t of tickers) {
+  for (const t of new Set([...tickers, ...Object.keys(SETOR_DOS_BDR)])) {
     const f = setores[t.replace(/\d+$/, '').toUpperCase()];
     // A tabela dos BDR complementa; a B3 tem prioridade onde ela responde com um
     // setor. "Não Classificados" é resposta, não setor: a XP e a Eve ficavam nele
@@ -222,10 +240,11 @@ async function principal() {
     porTicker,
   }, null, 0));
 
-  const cobertura = Object.keys(porTicker).length;
-  console.log(`\n  ${Object.keys(setores).length} empresas classificadas · ${cobertura} dos ${tickers.length} papéis cobertos (${(cobertura / tickers.length * 100).toFixed(0)}%)`);
+  const cobertura = tickers.filter((t) => porTicker[t]).length;
+  const foraDaBase = Object.keys(porTicker).length - cobertura;
+  console.log(`\n  ${Object.keys(setores).length} empresas classificadas · ${cobertura} dos ${tickers.length} papéis cobertos (${(cobertura / tickers.length * 100).toFixed(0)}%) · mais ${foraDaBase} BDR fora da base, pela tabela`);
   const contagem = {};
-  for (const s of Object.values(porTicker)) contagem[s] = (contagem[s] || 0) + 1;
+  for (const t of tickers) if (porTicker[t]) contagem[porTicker[t]] = (contagem[porTicker[t]] || 0) + 1;
   console.log('\n  setores encontrados:');
   for (const [s, n] of Object.entries(contagem).sort((a, b) => b[1] - a[1])) console.log(`   ${String(n).padStart(4)}  ${s}`);
   console.log(`\n  gravado em ${path.relative(RAIZ, SAIDA)}\n`);

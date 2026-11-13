@@ -1967,14 +1967,20 @@ setorial do simulador. Três armadilhas:
    e zero empresas.
 2. **`GetDetail` só aceita `codeCVM`.** O prefixo do ticker não serve, então o
    catálogo tem de ser montado antes para traduzir `PETR` em `9512`.
-3. **A B3 não classifica BDR**, porque o emissor é empresa estrangeira: dos 105
-   BDR da base, o proxy devolve setor para exatamente um (AURA33, de emissora
-   brasileira). A tabela `SETOR_DOS_BDR` no próprio script cobre isso à mão,
-   usando os nomes da taxonomia da B3 e não da GICS, para que carteira com ação
-   e BDR some no mesmo balde em vez de exibir "Tecnologia" e "Tecnologia da
-   Informação" como setores distintos.
+3. **A B3 não classifica BDR**, porque o emissor é empresa estrangeira: dos 109
+   BDR da base, o proxy dá setor a três, de emissora com raiz aqui (AURA33,
+   INBR34, JBSS32), e "Não Classificados" à XP e à Eve. A tabela `SETOR_DOS_BDR`
+   no próprio script cobre isso à mão, usando os nomes da taxonomia da B3 e não
+   da GICS, para que carteira com ação e BDR some no mesmo balde em vez de exibir
+   "Tecnologia" e "Tecnologia da Informação" como setores distintos ("Petróleo.
+   Gás" leva ponto porque é a grafia do proxy). A tabela vence o "Não
+   Classificados" da B3, que é resposta e não setor.
 
-Cobertura atual: 366 dos 646 papéis (57%), e **100% dos papéis das três
+**A tabela foi conferida papel a papel em 13/11/2026** e tinha 25 BDR em setor trocado (Cloudflare
+em Materiais Básicos, Costco em Petróleo, ServiceNow em Utilidade Pública). Papel novo vai no bloco
+do setor em `BDR_POR_SETOR`, com o nome da empresa ao lado; ticker em dois setores derruba o script.
+
+Cobertura atual: 376 dos 662 papéis (57%), com os 109 BDR da base, e **100% dos papéis das três
 carteiras da casa**. Papel sem ficha aparece como "não classificado" na tela,
 nunca redistribuído em silêncio.
 
@@ -1993,9 +1999,10 @@ como a rosca de setores.
   dela, e carteira que não soma 100% ou vem com poucos papéis é recusada. **É a carteira de HOJE**:
   a B3 não serve a de data passada por esse caminho, e a tela carimba a data.
 - **O setor é resolvido no servidor** (`indicesDeReferencia` no `_simulador.js`): `porTicker` e,
-  na falta, o emissor (`setores[prefixo]`). IBOV, IDIV, SMLL e IBXX têm setor em 100% dos papéis;
-  no BDRX 53 BDR (~10% do índice) não têm, porque `SETOR_DOS_BDR` só cobre os da base, e aparecem
-  como não classificado com o peso dito na nota.
+  na falta, o emissor (`setores[prefixo]`). Os cinco índices têm setor em 100% dos papéis desde
+  13/11/2026: o `porTicker` leva também os BDR da `SETOR_DOS_BDR` fora da base de preços (50 do
+  BDRX, 8,8% do índice). BDR que entrar no BDRX depois aparece como não classificado, com o peso
+  dito na nota, até ir para a tabela.
 - **Agrupamento por empresa** (`app/js/simulador-benchmark.js`, módulo puro, testado em
   `tests/simulador-benchmark.test.mjs`): mesmo prefixo é a mesma empresa (ON, PN, unit, GOGL34 e
   GOGL35), e `MESMA_EXPOSICAO`, escrita à mão como a `SUCESSOES`, junta holding que é a mesma
@@ -2024,7 +2031,8 @@ como a rosca de setores.
   58,1% (Financeiro −5,3 pp, Vale −10,1 pp, IVVB11 +12,5 pp); Dividendos contra o IDIV com 42,5%
   (Financeiro −8,9 pp, Utilidade Pública +4,8 pp).
 - O catálogo do `GET /api/simular` passou a trazer `subsetor` e `segmento` do emissor: a janela da
-  rosca de setores pedia `ficha.subsetor` e nunca recebia.
+  rosca de setores pedia `ficha.subsetor` e nunca recebia. Só quando o setor do papel é o da ficha
+  (`niveisDoEmissor`): a XP é Financeiro pela tabela e "Não Classificados" na B3.
 
 ### Duas lacunas conhecidas da base do simulador
 
