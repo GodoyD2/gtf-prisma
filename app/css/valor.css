@@ -58,3 +58,83 @@
   .vl-sel { max-width: 100%; }
   .vl-motivo-in { min-width: 0; width: 100%; }
 }
+
+/* ---------------------------------------------------------------- sistema de valor (13/11/2026) */
+
+.vl-cenario .cartao-corpo { display: flex; flex-direction: column; gap: 14px; }
+.vl-mercado { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.vl-cen-frase { margin: 0; color: var(--txt-2); line-height: 1.5; }
+.vl-cen-frase b { color: var(--txt); }
+.vl-cens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.vl-cen { border: 1px solid var(--linha-suave); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.vl-cen-ativo { border-color: color-mix(in srgb, var(--acento) 55%, transparent); background: color-mix(in srgb, var(--acento) 6%, transparent); }
+.vl-cen-topo { display: flex; align-items: center; gap: 8px; }
+.vl-cen-letra { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-family: var(--mono); font-size: 12px; font-weight: 600; background: var(--superficie-3); color: var(--txt); }
+.vl-cen-ativo .vl-cen-letra { background: var(--acento); color: #fff; }
+.vl-cen-selo { margin-left: auto; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--acento); }
+.vl-cen p { margin: 0; line-height: 1.45; }
+.vl-cen-gatilho { font-family: var(--mono); font-size: 12px; color: var(--txt); }
+.vl-cen-desc { font-size: 12px; color: var(--txt-2); }
+.vl-cen-faz { font-size: 12px; color: var(--txt); font-weight: 500; }
+
+.vl-nota { margin: 0; padding: 0 20px 10px; font-size: 12px; color: var(--txt-3); line-height: 1.5; }
+.vl-busca { width: 150px; }
+
+.vl-linha { cursor: pointer; }
+.vl-linha:hover td, .vl-linha:focus-visible td { background: color-mix(in srgb, var(--acento) 5%, transparent); }
+.vl-linha:focus-visible { outline: 1px solid var(--acento); outline-offset: -1px; }
+.vl-sub2 { display: block; font-size: 10.5px; color: var(--txt-3); font-family: var(--mono); white-space: nowrap; margin-top: 1px; }
+.vl-ver { white-space: nowrap; }
+.vl-autor { display: block; font-size: 10px; color: var(--txt-3); margin-top: 2px; letter-spacing: 0.03em; }
+.vl-div { display: block; font-size: 10.5px; color: var(--ouro); margin-top: 1px; white-space: nowrap; }
+.vl-v-semDesconto, .vl-v-neutro { color: var(--txt-2); background: color-mix(in srgb, var(--txt-3) 16%, transparent); }
+.vl-l-cai { color: var(--baixa); }
+.vl-l-atencao { color: var(--ouro); }
+.vl-l-sobe { color: var(--alta); }
+.vl-l-estavel { color: var(--txt-3); }
+.vl-sens { color: var(--ouro); }
+.vl-bom { color: var(--alta); }
+.vl-ruim { color: var(--baixa); }
+
+/* ficha */
+/* A ficha precisa de duas colunas: passa por cima do teto de 880px do .modal.largo (inclusive o do visual novo). */
+.modal-fundo .modal.largo.vl-modal,
+:root[data-visual] .modal-fundo:not(.modal-folha) .modal.largo.vl-modal { width: min(1180px, 96vw); max-width: 96vw; }
+.vl-modal .modal-corpo { max-height: 82vh; }
+.vl-ficha { display: flex; flex-direction: column; gap: 14px; }
+.vl-f-topo { margin: 0; color: var(--txt-2); font-size: 12.5px; }
+.vl-f-topo a { color: var(--acento); }
+.vl-f-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.vl-f-grade > div { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.vl-f-bloco { border: 1px solid var(--linha-suave); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.vl-f-bloco h4 { margin: 0; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--txt-2); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vl-f-bloco p { margin: 0; line-height: 1.55; font-size: 13px; }
+.vl-f-nota { font-size: 11.5px !important; color: var(--txt-3); }
+.vl-f-sub { font-size: 11px !important; letter-spacing: 0.04em; text-transform: uppercase; color: var(--txt-3); margin-top: 4px !important; }
+.vl-f-veredito { gap: 10px; }
+.vl-f-ver { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--txt-2); }
+.vl-f-ver .vl-div { display: inline; }
+.vl-f-editar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 6px; border-top: 1px solid var(--linha-suave); }
+.vl-lista { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.5; }
+.vl-lista .vl-sub2 { white-space: normal; }
+.vl-mini { width: 100%; }
+.vl-mini td, .vl-mini th { padding: 5px 8px; font-size: 12px; }
+.vl-total td { border-top: 1px solid var(--linha-forte); }
+.vl-doc { background: none; border: 1px solid var(--linha-suave); border-radius: 6px; padding: 1px 7px; margin: 2px 2px 0 0; color: var(--acento); font: inherit; font-size: 11.5px; cursor: pointer; }
+.vl-doc:hover { border-color: var(--acento); }
+.vl-tese { font-size: 14px !important; color: var(--txt); font-weight: 500; }
+.vl-fontes { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.vl-fontes blockquote { margin: 0; padding: 6px 10px; border-left: 2px solid var(--linha-forte); font-size: 12px; color: var(--txt-2); font-style: italic; line-height: 1.5; }
+.vl-fontes cite { display: block; font-style: normal; font-size: 11px; color: var(--txt-3); margin-top: 2px; }
+
+@media (max-width: 1100px) {
+  .vl-f-grade { grid-template-columns: 1fr; }
+}
+@media (max-width: 960px) {
+  .vl-mercado { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vl-cens { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .vl-mercado { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vl-busca { width: 100%; }
+}

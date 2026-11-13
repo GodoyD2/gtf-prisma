@@ -21,6 +21,8 @@
     "empresas": "node scripts/empresas-b3.mjs",
     "fundamentos": "node scripts/fundamentos.mjs",
     "universo": "node scripts/universo.mjs",
+    "valor:mercado": "node scripts/valor-mercado.mjs",
+    "valor:analises": "node scripts/valor-analises.mjs",
     "publicar:ativo": "node scripts/publicar-ativo.mjs",
     "publicar:research": "node scripts/publicar-research.mjs",
     "acoes": "node scripts/acoes-b3.mjs",

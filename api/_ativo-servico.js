@@ -633,11 +633,19 @@ async function respostaDoValor() {
       pl: i.pl ?? null, pvp: i.pvp ?? null, evEbitda: i.evEbitda ?? null, roe: i.roe ?? null,
       lucro12m: i.lucro12m ?? null, divLiqEbitda: i.divLiqEbitda ?? null,
       distorcaoLucro: l.distorcoes?.lucro ?? null,
+      dy: i.dy ?? null, margemLiquida: i.margemLiquida ?? null,
       casas: l.research?.casas ?? 0, upside: l.research?.upside ?? null,
       historia: l.valor?.historia || [], proj: l.valor?.proj || [],
+      // Sistema de valor: sinais das casas, trimestre, sensibilidade e a leitura dos relatórios.
+      sinais: l.valor?.casas || null, trimestre: l.valor?.trimestre || null,
+      sensibilidade: l.valor?.sensibilidade || null, analise: l.valor?.analise || null,
+      retornos: l.retornos ? { m1: l.retornos.m1 ?? null, m3: l.retornos.m3 ?? null, a1: l.retornos.a1 ?? null } : null,
     });
   }
-  return enxugar({ dataPreco: u.dataPreco || null, geradoEm: u.geradoEm || null, empresas }, 6);
+  return enxugar({
+    dataPreco: u.dataPreco || null, geradoEm: u.geradoEm || null,
+    mercado: u.valorMercado || null, analises: u.valorAnalises || null, empresas,
+  }, 6);
 }
 
 async function respostaDosSetores() {

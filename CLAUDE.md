@@ -1095,47 +1095,100 @@ EBIT tiram quem tem um trimestre respondendo pelo campo; os critérios vão no p
 (`mercado.criterios`). Concessionária sai da Fórmula Mágica (o ativo de concessão não é
 imobilizado e o ROIC passa de 1.000%).
 
-## Mais baratas contra a própria história (#/valor, desde 13/11/2026)
+## Sistema de valor (#/valor, desde 13/11/2026)
 
-Fase 1 do sistema de valor: o estudo "As 34 ações e BDRs mais baratas contra a própria história"
-(GTF Research, 12/11/2026) feito para a bolsa inteira, todo dia. Menu Estudo · Mais baratas, área
-`ativo`. Fases seguintes combinadas: cenários A/B/C com DI e dólar ao vivo e a sensibilidade de cada
-ação a juros e câmbio; revisões semanais de lucro das casas e "o que mudou"; atualização semanal em PDF.
+Menu Estudo · Sistema de valor, área `ativo`. A bolsa inteira (ação e unit líquidas com demonstração
+da CVM) separada em **Compra, Cenário A, Armadilha e Sem desconto**, no cenário de juros e dólar do
+dia. Nasceu do estudo "As 34 ações e BDRs mais baratas contra a própria história" (GTF Research,
+12/11/2026) e do método dele em duas frases: **"armadilha é lucro"** (o desconto está certo porque o
+lucro cai) e **"cenário A é juro"** (o lucro se sustenta, mas a reprecificação depende de a curva
+devolver). A primeira versão (fase 1, mesma data) era só o ranking de P/L contra a história, e o
+dono rejeitou: "tem ação que nem se compara dessa forma". Por isso a régua é por tipo de empresa e o
+veredito sai de lucro, juros e da leitura dos relatórios.
 
-- **Números em `api/_valor.js` (puro), chamados pelo `scripts/universo.mjs`** e guardados em
-  `linha.valor` ({ historia, proj }). Servidos por `/api/ativo?valor=1` (`respostaDoValor` no
-  `_ativo-servico.js`): toda ação e unit com demonstração da CVM; BDR fica fora nesta fase.
-- **História = múltiplo de FIM de exercício** (P/L, P/VP e EV/EBITDA dos cinco últimos exercícios):
-  valor de mercado no último pregão do exercício (o de hoje vezes a razão do preço ajustado por
-  evento, mesma conta do `multiplosNoTempo`) sobre o lucro, o patrimônio ou o EBITDA DAQUELE
-  exercício (DFP). É a régua do estudo. O `multiplosNoTempo` não serve aqui: antes de 2024 a base só
-  tem DFP, e o P/L de dezembro sai vazio (só março a junho têm base "fresca").
-- **Projeção = LPA mediano das casas** (`projecoesDoAtivo`, última palavra de cada casa em 12 meses,
-  só real, trava de base). P/L projetado = preço do dia / LPA, feito na tela.
-- **Conferido contra o estudo (12/11):** mediana 2021-25 CURY3 10,2 contra 10,0; RENT3 27,5 contra
-  28,0; TOTS3 26,1 contra 26,4; PNVL3 17,5 contra 17,1. Ficam ACIMA onde o estudo usou preço
-  ajustado por dividendo (Dados de Mercado): DIRR3 11,7 contra 9,0, LREN3 13,9 contra 10,2. Aqui o
-  preço é o da época (só evento societário), que é o múltiplo que o papel de fato teve.
-- **Regras em `app/js/valor-regras.js` (puro, compartilhado tela, servidor e testes):** grupos pela
-  classificação da B3 (o primeiro que casa vence) com régua (P/L; P/VP para bancos; EV/EBITDA para
-  commodities) e corte no lucro do ano SEGUINTE (P/L com corte = P/L ÷ (1 − corte)); regra por papel
-  (corte, veredito, mediana manual) e exclusão manual com motivo. Os 30 papéis do estudo entram com o
-  corte e o veredito dele (`PAPEIS_DO_ESTUDO`, origem "estudo de 12/11/2026"), TEND3 com a mediana
-  manual de 9,5x (BTG), e o slide "Fora da lista" vira `FORA_DO_ESTUDO` (AZZA3, BEEF3, RAIL3, YDUQ3,
-  ALPA4, VBBR3).
-- **"Lucro de hoje muito acima do da história" é AVISO, não exclusão.** Medido contra o estudo, o
-  sinal (lucro de 12 meses acima de 2,5x a mediana do lucro dos exercícios) tirava DIRR3, MDNE3,
-  RIAA3 e MOTV3, que cresceram de verdade e o estudo manteve, e deixava passar RAIL3, YDUQ3, ALPA4 e
-  BEEF3, que ele tirou. Ano de prejuízo na janela também é aviso (o estudo manteve MOVI3 e RIAA3).
-  Exclusão automática só por falta de dado: sem lucro projetado, menos de 3 exercícios válidos
-  (múltiplo positivo abaixo de 80x), prejuízo em 12 meses, sem o múltiplo de hoje.
-- **Regras gravadas em `valor:regras` no sx_base** (`api/_valor-regras.js`, `/api/data?acao=valor-regras`
-  GET e POST, condicionado ao carimbo lido como o rascunho do Guia), com histórico de quem mudou o
-  quê. Sem nada gravado valem as padrão. Ver é a área `ativo`; editar é de quem edita o Guia
-  (`guiaEditar`) ou administrador. Na edição, o ranking já mostra as regras novas antes de salvar.
-- **RIAA3 era GUAR3 até 04/02/2026** (conferido no COTAHIST): `SUCESSOES` do simulador ganhou a linha,
-  e a Riachuelo passou a ter os cinco anos de história.
-- Testes: `tests/valor.test.mjs`.
+**Camadas, cada uma num arquivo:**
+
+| arquivo | faz |
+| --- | --- |
+| `scripts/valor-mercado.mjs` (`npm run valor:mercado`) | `cache/valor-mercado.json`: prefixado de 5 anos e IPCA+ de 10 anos interpolados do Tesouro Transparente e PTAX do SGS 1, dia a dia desde 2021; a foto de hoje (DI futuro por vencimento, Selic e dólar) vem do painel da BW (`cache/bw-macro.json`) |
+| `api/_valor.js` | múltiplo de FIM de exercício (P/L, P/VP, EV/EBITDA de 5 anos) e o LPA mediano das casas |
+| `api/_valor-sinais.js` | `sinaisDasCasas` (consenso, revisão de alvo e de lucro do ano e do seguinte em 90 dias, mudanças de recomendação, últimos documentos), `trimestreRecente` (CVM, contra o mesmo trimestre do ano anterior) e `sensibilidade` (regressão semanal) |
+| `scripts/valor-analises.mjs` (`npm run valor:analises`) + `api/_valor-leitura.js` | leitura dos relatórios pelo Claude, com a conferência dos números; grava `cache/valor-analises.json` |
+| `scripts/universo.mjs` | junta tudo em `linha.valor` ({ historia, proj, casas, trimestre, sensibilidade, analise }) e a foto do mercado em `universo.valorMercado` |
+| `app/js/valor-regras.js` | PURO, tela + servidor + testes: desconto composto, sinais de lucro, cenários, veredito sugerido |
+| `api/_valor-regras.js` | regras gravadas em `valor:regras` no sx_base (GET/POST `?acao=valor-regras`, condicionado ao carimbo, com histórico) |
+| `app/js/views/valor.js` + `app/css/valor.css` | tela: painel de cenário, abas por veredito, ficha completa da empresa, edição das regras |
+
+**As contas que decidem, e por que são assim:**
+- **Desconto composto, não P/L sozinho.** Média ponderada dos descontos das réguas do grupo contra a
+  própria história (P/L projetado, P/VP, EV/EBITDA de fim de exercício) e do alvo mediano das casas,
+  que entra como desconto equivalente (potencial de 50% vale −33%). Pesos por grupo, editáveis: P/L
+  60/EV 15/alvo 25 no padrão; bancos P/VP 50/P/L 25/alvo 25; commodities EV/EBITDA 60/P/L 15/alvo 25;
+  utilidade pública P/L 45/EV 30/alvo 25. A régua principal do grupo precisa existir. Abaixo de 15% de
+  desconto: "sem desconto".
+- **Lucro de outro patamar.** Quando o lucro de 12 meses passa de 2,5 vezes o lucro mediano dos
+  exercícios, a mediana só vale com exercícios de lucro comparável (pelo menos 40% do de hoje).
+  Nenhum comparável: sai da régua (a SAUD3, Odontoprev até a fusão com a Bradesco Saúde, aparecia em
+  1º com P/L de 10x contra uma "história" de 59x, que era o valor de mercado de hoje sobre o lucro da
+  empresa antiga). Alguns mas menos de 3: fica a mediana inteira, com aviso (DIRR3, MDNE3, RIAA3 e
+  MOTV3, que cresceram de verdade e o estudo manteve). Com 5 exercícios, quem dispara o aviso nunca
+  tem 3 comparáveis; o ramo "mediana só dos comparáveis" vale quando a equipe baixa `anosMinimos`.
+- **Revisão é por CASA**: a palavra de hoje contra a que a mesma casa sustentava no começo da janela
+  de 90 dias (até 15 meses antes). A mediana de hoje contra a de 90 dias atrás mistura revisão com
+  entrada e saída de cobertura. Lucro quando as duas palavras têm, senão LPA; mesma trava de base do
+  `projecoesDoAtivo` (LPA vezes o P/E da própria casa contra o preço da data); variação acima de 80%
+  é troca de base e fica fora, contada. Consenso pela última RECOMENDAÇÃO de cada casa em 12 meses:
+  uma nota sem recomendação (prévia, comentário) não apaga a de três semanas antes.
+- **Sinais de lucro** (contra/a favor): revisão do lucro do ano seguinte (−5%, forte −10% com 2 casas
+  ou mais; +3% a favor), trimestre da CVM (−20%, forte −35%, prejuízo novo é forte; +10% a +100% a
+  favor, acima disso é base fraca), alvo cortado em 10%, saldo de rebaixamentos e a leitura dos
+  relatórios (armadilha com confiança alta é forte). **Armadilha**: um forte, ou dois contra que
+  superam os a favor, ou a leitura apontando armadilha (confiança média ou alta) sem nada a favor.
+- **Sensibilidade**: regressão do retorno SEMANAL do papel sobre a variação do prefixado de 5 anos (pp)
+  e o retorno do dólar, juntos, 156 semanas; semana com retorno acima de 40% é evento não explicado e
+  sai. Medido em 13/11/2026 nas 185 líquidas: mediana de −5,8% por ponto de juros, 138 com t abaixo
+  de −2; NENHUMA ganha com dólar com significância (no estresse a bolsa toda cai). "Depende do A":
+  cai mais de 6% por ponto, com t abaixo de −2. O impacto em cada cenário é a reação aplicada ao
+  choque (DI do cenário menos o de hoje, ln do dólar): reação típica, não preço-alvo.
+- **Veredito sugerido**: sem desconto → armadilha → (depende do A e a leitura diz cenário A, ou o
+  lucro não confirma) cenário A → compra. O **veredito da equipe** (`papeis`, os 30 do estudo de 12/11
+  entram assim) vence o sugerido, e a divergência fica marcada na linha e no filtro "Onde o sistema
+  discorda". Na ficha, quem edita o Guia grava o veredito e a nota direto.
+- **Cenários** (`regras.cenarios`, editáveis): A com o DI jan/31 a 14,44% ou menos; C com DI acima de
+  17% E dólar acima de R$ 6; B no resto. A equipe pode fixar o vigente. O DI é o da B3 pelo painel da
+  BW (último negócio), só desde 04/11/2026; por isso a SENSIBILIDADE usa o prefixado do Tesouro, que
+  tem história, e o choque do cenário é aplicado 1 para 1.
+
+**Leitura dos relatórios (Claude, pago, decisão do dono em 13/11/2026):**
+- Para cada ação líquida com research: a última palavra de até 4 casas dos últimos 150 dias, lida do
+  texto sincronizado do Drive (`cache/sellside-sync/SellSide-Texto`), recortada em ~11 mil caracteres
+  (começo do relatório e os parágrafos de resultado, guidance, risco, dívida, juros), mais o bloco de
+  DADOS desta tela. Sonnet 5.5 em esforço baixo, saída em JSON (veredito, confiança, tese, por que
+  está barata, o que o trimestre mostrou, o que as casas dizem, juros e dólar, riscos, sinais de
+  armadilha, gatilhos, fontes literais).
+- **Todo número do texto é conferido** contra os relatórios, o bloco de dados e o próprio sistema
+  (mercado do dia e gatilhos): frase com número que não está nas fontes sai do texto e fica em
+  `conferencia.removidas`; citação que não está no relatório, letra por letra (sem acento e
+  pontuação), é recusada. A resposta crua fica em `bruta`, para refazer a conferência sem pagar.
+  Primeira rodada: 164 empresas, 4.618 números, todos conferidos depois de incluir o texto do
+  sistema nas fontes (a primeira conferência barrou 62 frases que citavam o DI de hoje e o gatilho do
+  A, que vinham do prompt).
+- **Custo medido**: ~US$ 0,045 por empresa; primeira rodada US$ 7,17 (teto de US$ 20 aprovado). Depois,
+  **US$ 5 por semana**, conferido antes de cada chamada; a primeira rodada (`--primeira`) não conta na
+  semana. Só relê quem tem relatório novo, trimestre novo na CVM ou leitura com mais de 45 dias.
+  `--previa` mostra a fila e o custo sem chamar a API. Roda na tarefa noturna (log em
+  `~/Library/Logs/prisma-valor.log`), entre dois `universo`.
+- **O acervo atrasa e o trimestre da CVM também.** Em 13/11 o acervo ia até 03/11 (quem alimenta a
+  Consolidação SellSide parou) e só 69 das 186 líquidas tinham o 3T26 na CVM. O prompt diz até onde
+  vai o acervo; a ficha diz de quando é cada coisa. Divergência entre o sistema e a equipe nos papéis
+  do estudo vem quase toda daí: o estudo leu os releases de 04 a 12/11.
+
+- Conferido contra o estudo (fase 1): mediana 2021-25 CURY3 10,2 contra 10,0; RENT3 27,5 contra 28,0;
+  TOTS3 26,1 contra 26,4; PNVL3 17,5 contra 17,1. Fica ACIMA onde o estudo usou preço ajustado por
+  dividendo: DIRR3 11,7 contra 9,0, LREN3 13,9 contra 10,2.
+- **RIAA3 era GUAR3 até 04/02/2026** (conferido no COTAHIST): `SUCESSOES` do simulador ganhou a linha.
+- Testes: `tests/valor.test.mjs` (réguas, desconto composto, sinais, cenários, regras) e
+  `tests/valor-sinais.test.mjs` (revisão por casa, trimestre, regressão, conferência dos números).
 
 ## Aprender (#/aprender, desde 04/11/2026)
 

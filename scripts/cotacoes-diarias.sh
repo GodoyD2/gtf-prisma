@@ -127,7 +127,17 @@ if [ -z "$SO_DEPLOY" ]; then
       || aviso "$velho não atualizou (a B3 pode ter cortado o IP; tenta de novo amanhã)"
   fi
 
+  # Sistema de valor (#/valor, desde 13/11/2026): juros e dólar do dia (Tesouro, PTAX e o DI do painel
+  # da BW, que roda antes), o universo, a leitura dos relatórios novos pela API da Anthropic (só quem
+  # tem relatório ou trimestre novo, teto de US$ 5 por semana conferido pelo próprio script) e o
+  # universo de novo para levar a leitura. Nenhum passo derruba a publicação.
+  npm run --silent valor:mercado >/dev/null 2>&1 || aviso "mercado do sistema de valor não atualizou (segue com o anterior)"
   npm run --silent universo >/dev/null 2>&1 || aviso "universo não foi refeito (publica o anterior)"
+  if npm run --silent valor:analises >>"$HOME/Library/Logs/prisma-valor.log" 2>&1; then
+    npm run --silent universo >/dev/null 2>&1 || aviso "universo não foi refeito depois da leitura dos relatórios"
+  else
+    aviso "leitura dos relatórios do sistema de valor falhou (segue com a anterior; ver prisma-valor.log)"
+  fi
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

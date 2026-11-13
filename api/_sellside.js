@@ -394,6 +394,16 @@ export function projecoesDoAtivo(lista, { meses = 12 } = {}) {
     .sort((a, b) => a.ano - b.ano);
 }
 
+/**
+ * Todos os registros de uma empresa, o mais recente primeiro, anotados contra o fechamento da B3
+ * (`precoNaData`, `foraDeEscala`). É a matéria-prima das revisões do sistema de valor
+ * (api/_valor-sinais.js), que precisa da palavra ANTERIOR de cada casa, não só da última.
+ */
+export async function listaDaEmpresa(alvo, { serie = null } = {}) {
+  const mapa = await indexar();
+  return anotarContraOPreco(mapa.get(prefixoDe(alvo)) || [], serie);
+}
+
 /** Empresas com cobertura, para a busca. */
 export async function listarCobertos() {
   const mapa = await indexar();

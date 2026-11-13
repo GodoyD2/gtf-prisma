@@ -71,7 +71,7 @@ export const AREAS = [
       { rota: 'comparar', rotulo: 'Comparar', aba: 'ativo', oculto: true, como: 'acoes' },
       // Área própria (`guia`, fechada por padrão): quem edita ou publica também a recebe em `abas`.
       { rota: 'guia', rotulo: 'Guia de Ações', aba: 'guia' },
-      { rota: 'valor', rotulo: 'Mais baratas', aba: 'ativo' },
+      { rota: 'valor', rotulo: 'Sistema de valor', aba: 'ativo' },
       { rota: 'research', rotulo: 'Research', aba: 'ativo' },
       { rota: 'simulador', rotulo: 'Simulador', aba: 'simulador' },
       { rota: 'aprender', rotulo: 'Aprender', aba: 'ativo' },
@@ -650,7 +650,7 @@ const paraOCelular = {
 
 // ------------------------------------------------------ cabeçalho da tela
 
-const TITULO_DA_ROTA = { agenda: 'Agenda', ativo: 'Mercado', acoes: 'Encontrar ações', setores: 'Encontrar ações', comparar: 'Comparar', research: 'Research', valor: 'Mais baratas', 'bw-regras': 'Regras do motor' };
+const TITULO_DA_ROTA = { agenda: 'Agenda', ativo: 'Mercado', acoes: 'Encontrar ações', setores: 'Encontrar ações', comparar: 'Comparar', research: 'Research', valor: 'Sistema de valor', 'bw-regras': 'Regras do motor' };
 
 function ultimoGiro(carteiraId) {
   let ultimo = null;

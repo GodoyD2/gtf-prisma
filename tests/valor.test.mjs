@@ -123,14 +123,28 @@ test('P/L acima do teto e prejuízo saem da mediana; pouca história tira da ré
   assert.ok(b.avisos.some((x) => /Prejuízo em 2021/.test(x)));
 });
 
-test('lucro de hoje muito acima do da história é aviso; exclusão é decisão da equipe', () => {
+test('lucro de outro patamar: mediana dos anos comparáveis, aviso com poucos, fora sem nenhum', () => {
   const r = regrasPadrao();
+  // Lucro de hoje 10 vezes o da história e nenhum exercício com 40% dele: a empresa mudou (o caso SAUD3).
   const a = avaliar(linha({ lucro12m: 1000 }), r, { anoCorrente: 2026 });
-  assert.equal(a.fora.length, 0);
-  assert.ok(a.avisos.some((x) => /10,0 vezes/.test(x)));
+  assert.equal(a.fora[0].chave, 'semHistoria');
+  assert.ok(/10,0 vezes/.test(a.fora[0].texto));
+  // Dois comparáveis (2024 e 2025) com o mínimo de 3 anos: fica a mediana inteira, com o aviso para
+  // conferir (DIRR3, MDNE3 no estudo). Com 5 exercícios, quem dispara o aviso nunca tem 3 comparáveis.
+  const hist2 = [10, 12, 14, 18, 20].map((pl, i) => ({ ano: 2021 + i, pl, lucro: [50, 60, 70, 450, 500][i] }));
+  const c = avaliar(linha({ lucro12m: 1000, historia: hist2 }), r, { anoCorrente: 2026 });
+  assert.equal(c.fora.length, 0);
+  perto(c.mediana, 14);
+  assert.ok(c.avisos.some((x) => /Confira/.test(x)));
+  // Com o mínimo de 2 anos, os comparáveis bastam e a mediana é só deles.
+  const r2 = regrasPadrao();
+  r2.parametros.anosMinimos = 2;
+  const b = avaliar(linha({ lucro12m: 1000, historia: hist2 }), r2, { anoCorrente: 2026 });
+  perto(b.mediana, 19);
+  assert.ok(b.avisos.some((x) => /usa só 2024, 2025/.test(x)));
   r.fora.TEST3 = { motivo: 'Fusão' };
-  const b = avaliar(linha(), r, { anoCorrente: 2026 });
-  assert.equal(b.fora[0].chave, 'manual');
+  const d = avaliar(linha(), r, { anoCorrente: 2026 });
+  assert.equal(d.fora[0].chave, 'manual');
 });
 
 test('sem lucro projetado sai com o motivo; banco usa P/VP e commodity EV/EBITDA', () => {
@@ -183,4 +197,121 @@ test('regras padrão trazem os 30 papéis e as exclusões do estudo de 12/11', (
   assert.equal(r.papeis.CURY3.corte, 0.03);
   assert.equal(r.papeis.TEND3.mediana, 9.5);
   assert.ok(r.fora.AZZA3 && r.fora.RAIL3 && r.fora.YDUQ3);
+});
+
+// ------------------------------------------------------------------ sistema de valor (13/11/2026)
+
+import { cenarioVigente, choques, impacto, sinaisDeLucro } from '../app/js/valor-regras.js';
+
+const mercadoHoje = { di: { DI1F31: 15.1 }, usd: 5.6, selic: 13.75, diData: '2026-11-12', usdData: '2026-11-12' };
+const sinaisVazios = (extra = {}) => ({
+  consenso: { casas: 4, compra: 3, neutro: 1, venda: 0, alvoMediano: 15, alvoCasas: 4, upside: 0.5, porCasa: [] },
+  alvo: { variacao: null, casas: 0, sobe: 0, desce: 0, porCasa: [] },
+  lucroAno: { ano: 2026, variacao: null, casas: 0, sobe: 0, desce: 0, porCasa: [] },
+  lucroSeguinte: { ano: 2027, variacao: null, casas: 0, sobe: 0, desce: 0, porCasa: [] },
+  mudancas: [], documentos: [], ...extra,
+});
+
+test('desconto composto: média ponderada das réguas do grupo e do alvo das casas', () => {
+  const r = regrasPadrao();
+  const a = avaliar(linha({ sinais: sinaisVazios() }), r, { anoCorrente: 2026 });
+  // Consumo: P/L 60% (5 contra 14), EV/EBITDA 15% (5 contra 8), alvo 25% (potencial de 50% = -33,3%).
+  const esperado = (0.6 * (5 / 14 - 1) + 0.15 * (5 / 8 - 1) + 0.25 * (1 / 1.5 - 1)) / 1.0;
+  perto(a.barateza, esperado);
+  assert.deepEqual(a.medidas.map((m) => m.id), ['pl', 'evEbitda', 'alvo']);
+  // Banco: P/VP é a principal e pesa 50%.
+  const banco = avaliar(linha({ setor: 'Financeiro', subsetor: 'Intermediários Financeiros', segmento: 'Bancos', pvp: 1, sinais: sinaisVazios() }), r, { anoCorrente: 2026 });
+  assert.equal(banco.medidas.find((m) => m.principal).id, 'pvp');
+  // Sem a régua principal não há desconto composto (vai para fora com o motivo).
+  const semProj = avaliar(linha({ proj: [] }), r, { anoCorrente: 2026 });
+  assert.equal(semProj.barateza, null);
+});
+
+test('armadilha é lucro: revisão forte de duas casas ou dois sinais contra; compra quando o lucro confirma', () => {
+  const r = regrasPadrao();
+  const sens = { semanas: 156, juros: { beta: -0.03, t: -3 }, dolar: { beta: -0.3, t: -1 }, r2: 0.2 };
+  const corte = sinaisVazios({ lucroSeguinte: { ano: 2027, variacao: -0.12, casas: 2, sobe: 0, desce: 2, porCasa: [] } });
+  const a = avaliar(linha({ sinais: corte, sensibilidade: sens }), r, { anoCorrente: 2026 });
+  assert.equal(a.sugerido, 'armadilha');
+  assert.ok(a.sinais.some((x) => x.chave === 'revisao' && x.forte));
+  // Uma casa só não faz revisão forte.
+  const umaCasa = sinaisVazios({ lucroSeguinte: { ano: 2027, variacao: -0.12, casas: 1, sobe: 0, desce: 1, porCasa: [] } });
+  assert.notEqual(avaliar(linha({ sinais: umaCasa, sensibilidade: sens }), r, { anoCorrente: 2026 }).sugerido, 'armadilha');
+  // Trimestre forte contra (lucro -40%) basta.
+  const tri = { periodo: '3T26', fim: '2026-09-30', lucroVar: -0.4, diasDesdeOFim: 43 };
+  assert.equal(avaliar(linha({ sinais: sinaisVazios(), trimestre: tri, sensibilidade: sens }), r, { anoCorrente: 2026 }).sugerido, 'armadilha');
+  // Lucro confirmando (revisão para cima e trimestre +20%): compra.
+  const sobe = sinaisVazios({ lucroSeguinte: { ano: 2027, variacao: 0.05, casas: 3, sobe: 3, desce: 0, porCasa: [] } });
+  const b = avaliar(linha({ sinais: sobe, trimestre: { ...tri, lucroVar: 0.2 }, sensibilidade: sens }), r, { anoCorrente: 2026 });
+  assert.equal(b.sugerido, 'compra');
+  // Lucro que mais que dobrou sobre base fraca não confirma.
+  const base = avaliar(linha({ sinais: sinaisVazios(), trimestre: { ...tri, lucroVar: 3 }, sensibilidade: sens }), r, { anoCorrente: 2026 });
+  assert.ok(!base.sinais.some((x) => x.chave === 'trimestre'));
+});
+
+test('cenário A é juro: barata, sem armadilha, sem confirmação e muito sensível a juros', () => {
+  const r = regrasPadrao();
+  const sensivel = { semanas: 156, juros: { beta: Math.log(1 - 0.09), t: -4.5 }, dolar: { beta: -1, t: -2 }, r2: 0.3 };
+  const a = avaliar(linha({ sinais: sinaisVazios(), sensibilidade: sensivel }), r, { anoCorrente: 2026, mercado: mercadoHoje });
+  assert.equal(a.sensivel, true);
+  assert.equal(a.sugerido, 'cenarioA');
+  // Impacto: DI de 15,10 a 14,44 (−0,66 ponto) com −9% por ponto = +6,4%.
+  perto(a.cenarios.A, (1 - 0.09) ** -0.66 - 1, 1e-9);
+  // No C (DI 17, dólar 6): juros +1,9 ponto e dólar ln(6/5,6).
+  perto(a.cenarios.C, Math.exp(Math.log(0.91) * 1.9 - Math.log(6 / 5.6)) - 1, 1e-9);
+  assert.equal(a.caiNoC, true);
+  // A mesma ação com lucro confirmando vira compra: o lucro carrega mesmo sem o A.
+  const sobe = sinaisVazios({ lucroSeguinte: { ano: 2027, variacao: 0.05, casas: 3, sobe: 3, desce: 0, porCasa: [] } });
+  assert.equal(avaliar(linha({ sinais: sobe, sensibilidade: sensivel }), r, { anoCorrente: 2026, mercado: mercadoHoje }).sugerido, 'compra');
+});
+
+test('sem desconto abaixo do mínimo; veredito da equipe vence e a divergência fica marcada', () => {
+  const r = regrasPadrao();
+  const cara = avaliar(linha({ preco: 30, sinais: sinaisVazios({ consenso: { ...sinaisVazios().consenso, upside: 0 } }) }), r, { anoCorrente: 2026 });
+  assert.equal(cara.sugerido, 'semDesconto');
+  r.papeis.TEST3 = { veredito: 'compra', em: '2026-11-12', origem: 'teste' };
+  const a = avaliar(linha({ preco: 30, sinais: sinaisVazios() }), r, { anoCorrente: 2026 });
+  assert.equal(a.veredito, 'compra');
+  assert.equal(a.equipe, 'compra');
+  assert.equal(a.divergente, true);
+});
+
+test('cenário vigente pelos gatilhos, fixado pela equipe, e choques contra hoje', () => {
+  const r = regrasPadrao();
+  assert.equal(cenarioVigente(mercadoHoje, r.cenarios).atual, 'B');
+  perto(cenarioVigente(mercadoHoje, r.cenarios).paraA, 15.1 - 14.44);
+  assert.equal(cenarioVigente({ di: { DI1F31: 14.3 }, usd: 5.5 }, r.cenarios).atual, 'A');
+  assert.equal(cenarioVigente({ di: { DI1F31: 17.2 }, usd: 6.1 }, r.cenarios).atual, 'C');
+  // DI acima de 17 com dólar abaixo de 6 não é o C do estudo (os dois juntos).
+  assert.equal(cenarioVigente({ di: { DI1F31: 17.2 }, usd: 5.9 }, r.cenarios).atual, 'B');
+  assert.equal(cenarioVigente(mercadoHoje, { ...r.cenarios, atual: 'C' }).atual, 'C');
+  const ch = choques(mercadoHoje, r.cenarios);
+  perto(ch.A.juros, 14.44 - 15.1);
+  assert.equal(ch.A.dolar, 0);
+  assert.equal(ch.B.juros, 0);
+  assert.equal(impacto(null, ch.A), null);
+});
+
+test('regras da versão 1 ganham cenários e pesos; cenário inválido é recusado; mudança vira frase', () => {
+  const v1 = { versao: 1, parametros: { tetoPl: 80 }, grupos: [{ id: 'consumo', nome: 'Consumo', regua: 'pl', corte: 0.15, casa: { setor: ['Consumo Cíclico'] } }], papeis: {}, fora: {} };
+  const n = normalizarRegras(v1);
+  assert.equal(n.versao, 2);
+  assert.equal(n.cenarios.A.di, 14.44);
+  assert.deepEqual(Object.keys(n.grupos[0].pesos).sort(), ['alvo', 'evEbitda', 'pl', 'pvp']);
+  assert.equal(n.parametros.descontoMinimo, 0.15);
+  const r = regrasPadrao();
+  assert.ok(errosDasRegras({ ...r, cenarios: { ...r.cenarios, A: { ...r.cenarios.A, di: 18 } } }).some((x) => /abaixo do DI do cenário C/.test(x)));
+  assert.ok(errosDasRegras({ ...r, cenarios: { ...r.cenarios, C: { ...r.cenarios.C, dolar: 50 } } }).some((x) => /dólar de R\$ 2 a R\$ 15/.test(x)));
+  const depois = normalizarRegras(JSON.parse(JSON.stringify(r)));
+  depois.cenarios.A.di = 14.2;
+  depois.cenarios.atual = 'A';
+  depois.grupos.find((g) => g.id === 'bancos').pesos.alvo = 0.4;
+  const d = diferencasDeRegras(r, depois);
+  assert.ok(d.includes('cenário A: DI 14,44% → 14,2%'));
+  assert.ok(d.includes('cenário vigente: automático → A'));
+  assert.ok(d.some((x) => x.startsWith('Bancos: peso de Alvo mediano das casas')));
+  // A leitura de baixa confiança sozinha não faz armadilha.
+  const s = sinaisDeLucro({ analise: { veredito: 'armadilha', confianca: 'baixa' } }, r.parametros);
+  assert.equal(s.length, 1);
+  assert.equal(s[0].forte, false);
 });

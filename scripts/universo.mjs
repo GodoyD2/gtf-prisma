@@ -27,8 +27,9 @@ import { fileURLToPath } from 'node:url';
 import { serieDoAtivo, precoDaClasse, emissorNegociado } from '../api/_precos-ativo.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { multiplosDoAtivo } from '../api/_multiplos.js';
-import { listarCobertos, consultarAtivo } from '../api/_sellside.js';
+import { listarCobertos, consultarAtivo, listaDaEmpresa } from '../api/_sellside.js';
 import { valorDaEmpresa } from '../api/_valor.js';
+import { sinaisDasCasas, trimestreRecente, sensibilidade } from '../api/_valor-sinais.js';
 import { ajustarEventos } from '../api/_simulador.js';
 import {
   indicadoresDaEmpresa, historicoDeIndicadores, multiplosNoTempo, desempenho, piotroski, altmanZ,
@@ -289,6 +290,10 @@ async function principal() {
   const catalogo = ler('empresas-b3.json', { empresas: [] });
   const acoesB3 = ler('acoes.json', { emissores: {} });
   const anterior = ler('universo.json', null);
+  // Sistema de valor (#/valor): juros e dólar desde 2021 (npm run valor:mercado) e a leitura dos
+  // relatórios de cada empresa (npm run valor:analises). Sem eles a tela funciona sem a coluna.
+  const valorMercado = ler('valor-mercado.json', null);
+  const valorAnalises = ler('valor-analises.json', { empresas: {} });
 
   const dataPreco = precos.datas[precos.datas.length - 1];
   const avisos = [];
@@ -525,12 +530,30 @@ async function principal() {
 
     // ---- Valor contra a própria história (tela "Mais baratas", api/_valor.js): múltiplo de fim
     // dos últimos exercícios e o lucro por ação das casas. As regras ficam na tela.
-    const valor = temFundamentos
+    const valorBase = temFundamentos
       ? valorDaEmpresa({
         anuais: fundamentos.anuais, ajustada, valorDeMercado: mercado.valorDeMercado, precoEm: mercado.precoEm,
         financeira, projecoes: ativo?.encontrado ? ativo.projecoes : null,
       })
       : null;
+    // Sinais (api/_valor-sinais.js): o que as casas mudaram em 90 dias, o último trimestre da CVM e
+    // a reação a juros e dólar. Só ação e unit com demonstração: é o universo da tela.
+    let valor = valorBase;
+    if (temFundamentos && TIPOS_DE_EMPRESA.has(tipo)) {
+      const casas = ativo?.encontrado
+        ? sinaisDasCasas(await listaDaEmpresa(chave, { serie: bruta.d.length ? bruta : null }), { hoje: dataPreco, preco })
+        : null;
+      const trimestre = trimestreRecente(fundamentos.trimestrais, { hoje: dataPreco });
+      const sens = valorMercado && ajustada.d.length ? sensibilidade(ajustada, valorMercado) : null;
+      const lida = valorAnalises.empresas?.[chave] || null;
+      if (valorBase || casas || trimestre || sens || lida) {
+        valor = {
+          historia: valorBase?.historia || [], proj: valorBase?.proj || [],
+          casas, trimestre, sensibilidade: sens,
+          analise: lida?.analise ? { ...lida.analise, em: lida.em, modelo: lida.modelo, conferencia: lida.conferencia || null, documentos: lida.base?.documentos || [] } : null,
+        };
+      }
+    }
 
     // ---- Identificação.
     const cat = doCatalogo.get(chave);
@@ -893,6 +916,9 @@ async function principal() {
     empresas: linhas,
     setores: { arvore: nosDaArvore, semSetor },
     mercado: { rankings, amplitude, criterios },
+    // Foto do mercado para os cenários do sistema de valor (DI futuro, Selic, dólar, pre5, real10).
+    valorMercado: valorMercado ? { geradoEm: valorMercado.geradoEm, fontes: valorMercado.fontes, agora: valorMercado.agora, desde: valorMercado.diario?.datas?.[0] || null } : null,
+    valorAnalises: valorAnalises?.atualizadoEm ? { atualizadoEm: valorAnalises.atualizadoEm, empresas: Object.keys(valorAnalises.empresas || {}).length, acervoAte: valorAnalises.acervoAte || null } : null,
     papeis,
     avisos,
   };
