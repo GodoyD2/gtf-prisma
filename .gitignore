@@ -66,3 +66,7 @@ data/bw.json
 data/guia.json
 data/guia.json.tmp
 data/guia-edicoes/
+
+# Protótipo da nova cara (prévia local): traz leitura de relatórios de terceiros e as carteiras
+# da casa no arquivo de dados. Fica na máquina, fora do repositório e do deploy.
+prototipo/

@@ -22,3 +22,6 @@ cache/
 tests/
 dev-*.html
 dev-*.json
+
+# Protótipo da nova cara: só local (ver .gitignore).
+prototipo/
