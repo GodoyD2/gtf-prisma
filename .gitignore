@@ -70,3 +70,10 @@ data/guia-edicoes/
 # Protótipo da nova cara (prévia local): traz leitura de relatórios de terceiros e as carteiras
 # da casa no arquivo de dados. Fica na máquina, fora do repositório e do deploy.
 prototipo/
+
+# Site público (research/): o pacote do dia é gerado toda noite por scripts/site-dados.mjs e vai no
+# deploy pela lista GERADOS do cotacoes-diarias.sh. As cópias de cache/site-*.json são o que fica
+# quando o Supabase, a CVM ou a imprensa não respondem.
+research/dados.js
+cache/site-*.json
+cache/cvm_ipe_*.zip

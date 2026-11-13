@@ -1,0 +1,423 @@
+/* Gráficos da prévia: SVG à mão, sem biblioteca, como o resto do Prisma.
+ * Linha (com cursor e dica), barras, mapa (treemap) e miniaturas. */
+(function () {
+  'use strict';
+  const G = (window.Graficos = {});
+  const fin = (x) => typeof x === 'number' && Number.isFinite(x);
+  const css = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+
+  function passoBonito(bruto) {
+    const p = Math.pow(10, Math.floor(Math.log10(bruto)));
+    const f = bruto / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+  }
+  G.ticks = function (min, max, n = 4) {
+    if (!fin(min) || !fin(max)) return [];
+    if (min === max) { min -= 1; max += 1; }
+    const passo = passoBonito((max - min) / n);
+    const ini = Math.floor(min / passo) * passo;
+    const out = [];
+    for (let v = ini; v <= max + passo * 0.5; v += passo) out.push(Number(v.toFixed(10)));
+    return out;
+  };
+
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  function rotuloData(iso, longo) {
+    const m = Number(iso.slice(5, 7)) - 1;
+    return longo ? `${MESES[m]}/${iso.slice(2, 4)}` : `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  }
+
+  /* ---------------------------------------------------------------- linha */
+  /**
+   * opts = { datas, series: [{nome, cor, valores, area, tracejada, largura}], altura,
+   *          fmtY(v), fmtDica(v, serie), linhaRef: {valor, rotulo, cor}, faixa: {de, ate} }
+   */
+  G.linha = function (el, opts) {
+    const desenhar = () => {
+      const W = Math.max(280, el.clientWidth);
+      const H = opts.altura || 280;
+      const m = { t: 12, r: 56, b: 26, l: 8 };
+      const iw = W - m.l - m.r;
+      const ih = H - m.t - m.b;
+      const n = opts.datas.length;
+      let min = Infinity; let max = -Infinity;
+      for (const s of opts.series) for (const v of s.valores) if (fin(v)) { if (v < min) min = v; if (v > max) max = v; }
+      if (opts.linhaRef && fin(opts.linhaRef.valor)) { min = Math.min(min, opts.linhaRef.valor); max = Math.max(max, opts.linhaRef.valor); }
+      if (!fin(min)) { el.innerHTML = '<p class="mudo">Sem dados.</p>'; return; }
+      const folga = (max - min) * 0.08 || Math.abs(max) * 0.05 || 1;
+      min -= folga; max += folga;
+      const tk = G.ticks(min, max, 4).filter((v) => v >= min && v <= max);
+      const x = (i) => m.l + (n <= 1 ? iw / 2 : (i / (n - 1)) * iw);
+      const y = (v) => m.t + ih - ((v - min) / (max - min)) * ih;
+      const fmtY = opts.fmtY || ((v) => v.toFixed(2));
+      const grade = css('--grade');
+      const eixo = css('--eixo');
+      let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">`;
+      for (const v of tk) {
+        s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${grade}" stroke-width="1"/>`;
+        s += `<text x="${W - m.r + 8}" y="${(y(v) + 4).toFixed(1)}" font-size="11" fill="${eixo}" font-family="Inter, sans-serif">${fmtY(v)}</text>`;
+      }
+      // rótulos do eixo X: ~5 marcas; mês/ano quando a série passa de ~5 meses
+      const longo = (Date.parse(opts.datas[n - 1]) - Date.parse(opts.datas[0])) / 864e5 > 150;
+      const marcas = 5;
+      for (let k = 0; k <= marcas; k++) {
+        const i = Math.round((k / marcas) * (n - 1));
+        const anc = k === 0 ? 'start' : k === marcas ? 'end' : 'middle';
+        s += `<text x="${x(i).toFixed(1)}" y="${H - 6}" font-size="11" fill="${eixo}" text-anchor="${anc}" font-family="Inter, sans-serif">${rotuloData(opts.datas[i], longo)}</text>`;
+      }
+      if (opts.linhaRef && fin(opts.linhaRef.valor)) {
+        const yy = y(opts.linhaRef.valor).toFixed(1);
+        const cor = opts.linhaRef.cor || eixo;
+        s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${yy}" y2="${yy}" stroke="${cor}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+        if (opts.linhaRef.rotulo) s += `<text x="${m.l + 6}" y="${(Number(yy) - 6).toFixed(1)}" font-size="11" font-weight="600" fill="${cor}" font-family="Inter, sans-serif">${opts.linhaRef.rotulo}</text>`;
+      }
+      opts.series.forEach((se, k) => {
+        let d = '';
+        let inicio = -1; let fim = -1;
+        se.valores.forEach((v, i) => {
+          if (!fin(v)) return;
+          d += `${inicio < 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+          if (inicio < 0) inicio = i;
+          fim = i;
+        });
+        if (!d) return;
+        if (se.area) {
+          const id = `gr${Math.random().toString(36).slice(2, 8)}`;
+          s += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${se.cor}" stop-opacity="0.20"/><stop offset="1" stop-color="${se.cor}" stop-opacity="0"/></linearGradient></defs>`;
+          s += `<path d="${d}L${x(fim).toFixed(1)},${m.t + ih}L${x(inicio).toFixed(1)},${m.t + ih}Z" fill="url(#${id})"/>`;
+        }
+        s += `<path d="${d}" fill="none" stroke="${se.cor}" stroke-width="${se.largura || (k === 0 ? 2 : 1.5)}" stroke-linejoin="round" stroke-linecap="round"${se.tracejada ? ' stroke-dasharray="4 4"' : ''}/>`;
+        if (k === 0 && fim >= 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${css('--surface')}" stroke-width="2"/>`;
+      });
+      s += `<line class="cursor" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="${eixo}" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>`;
+      s += opts.series.map((se, k) => `<circle class="ponto p${k}" r="4" fill="${se.cor}" stroke="${css('--surface')}" stroke-width="2" style="display:none"/>`).join('');
+      s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" class="captura"/>`;
+      s += '</svg><div class="dica"></div>';
+      el.innerHTML = s;
+      const svg = el.querySelector('svg');
+      const dica = el.querySelector('.dica');
+      const cursor = svg.querySelector('.cursor');
+      const pontos = [...svg.querySelectorAll('.ponto')];
+      const cap = svg.querySelector('.captura');
+      const mover = (ev) => {
+        const r = svg.getBoundingClientRect();
+        const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+        const i = Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / iw) * (n - 1))));
+        const xx = x(i);
+        cursor.setAttribute('x1', xx); cursor.setAttribute('x2', xx); cursor.style.display = '';
+        let topo = Infinity;
+        const linhas = [];
+        opts.series.forEach((se, k) => {
+          const v = se.valores[i];
+          if (!fin(v)) { pontos[k].style.display = 'none'; return; }
+          pontos[k].setAttribute('cx', xx); pontos[k].setAttribute('cy', y(v)); pontos[k].style.display = '';
+          topo = Math.min(topo, y(v));
+          linhas.push(`<span style="color:${se.cor}">●</span> ${se.nome ? se.nome + ' ' : ''}<b>${(opts.fmtDica || fmtY)(v, se)}</b>`);
+        });
+        dica.innerHTML = `<div style="opacity:.7;margin-bottom:2px">${opts.datas[i].split('-').reverse().join('/')}</div>${linhas.join('<br>')}`;
+        dica.style.display = 'block';
+        dica.style.left = `${Math.min(Math.max(xx, 70), W - 70)}px`;
+        dica.style.top = `${Math.max(topo, 40)}px`;
+      };
+      const sair = () => { cursor.style.display = 'none'; pontos.forEach((p) => (p.style.display = 'none')); dica.style.display = 'none'; };
+      cap.addEventListener('mousemove', mover);
+      cap.addEventListener('touchmove', mover, { passive: true });
+      cap.addEventListener('mouseleave', sair);
+      cap.addEventListener('touchend', sair);
+    };
+    desenhar();
+    return observar(el, desenhar);
+  };
+
+  /* ---------------------------------------------------------------- barras */
+  /** opts = { categorias, valores, cor, corUltima, altura, fmt(v), fmtEixo(v), destaque: indice } */
+  G.barras = function (el, opts) {
+    const desenhar = () => {
+      const W = Math.max(240, el.clientWidth);
+      const H = opts.altura || 200;
+      const m = { t: 22, r: 8, b: 24, l: 8 };
+      const iw = W - m.l - m.r;
+      const ih = H - m.t - m.b;
+      const n = opts.valores.length;
+      const vals = opts.valores.map((v) => (fin(v) ? v : 0));
+      const max = Math.max(0, ...vals);
+      const min0 = Math.min(0, ...vals);
+      // Barra negativa leva o rótulo embaixo: reserva espaço para ele não encostar no eixo.
+      const min = min0 < 0 ? min0 - (max - min0) * 0.16 : 0;
+      const y = (v) => m.t + ih - ((v - min) / ((max - min) || 1)) * ih;
+      const bw = Math.min(46, (iw / n) * 0.62);
+      const fmt = opts.fmt || ((v) => v.toFixed(1));
+      const eixo = css('--eixo');
+      const tinta = css('--ink-2');
+      let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+      s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(0)}" y2="${y(0)}" stroke="${css('--line')}"/>`;
+      opts.valores.forEach((v, i) => {
+        const cx = m.l + (i + 0.5) * (iw / n);
+        const destaque = i === (opts.destaque ?? n - 1);
+        const cor = !fin(v) ? 'transparent' : v < 0 ? css('--down') : destaque ? (opts.corUltima || opts.cor) : opts.cor;
+        const y0 = y(Math.max(0, fin(v) ? v : 0));
+        const y1 = y(Math.min(0, fin(v) ? v : 0));
+        const h = Math.max(1.5, y1 - y0);
+        s += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${cor}" opacity="${destaque ? 1 : 0.55}"/>`;
+        if (fin(v)) s += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y0 - 6 : y1 + 13).toFixed(1)}" font-size="11" font-weight="${destaque ? 650 : 500}" fill="${destaque ? css('--ink') : tinta}" text-anchor="middle" font-family="Inter, sans-serif">${fmt(v)}</text>`;
+        s += `<text x="${cx.toFixed(1)}" y="${H - 6}" font-size="11" fill="${eixo}" text-anchor="middle" font-family="Inter, sans-serif">${opts.categorias[i]}</text>`;
+      });
+      s += '</svg>';
+      el.innerHTML = s;
+    };
+    desenhar();
+    return observar(el, desenhar);
+  };
+
+  /* ---------------------------------------------------------------- mapa (treemap em dois níveis) */
+  function pior(linha, lado) {
+    const soma = linha.reduce((a, r) => a + r.area, 0);
+    let mx = -Infinity; let mn = Infinity;
+    for (const r of linha) { mx = Math.max(mx, r.area); mn = Math.min(mn, r.area); }
+    const s2 = soma * soma; const l2 = lado * lado;
+    return Math.max((l2 * mx) / s2, s2 / (l2 * mn));
+  }
+  function quadricular(itens, x, y, w, h) {
+    const total = itens.reduce((a, r) => a + r.valor, 0) || 1;
+    let resto = itens.map((r) => ({ ...r, area: (r.valor / total) * w * h })).sort((a, b) => b.area - a.area);
+    const out = [];
+    while (resto.length) {
+      const lado = Math.min(w, h);
+      let linha = [resto[0]];
+      let p = pior(linha, lado);
+      let i = 1;
+      while (i < resto.length) {
+        const nova = linha.concat(resto[i]);
+        const np = pior(nova, lado);
+        if (np <= p) { linha = nova; p = np; i++; } else break;
+      }
+      const soma = linha.reduce((a, r) => a + r.area, 0);
+      if (w >= h) {
+        const lw = soma / h; let yy = y;
+        for (const r of linha) { const rh = r.area / lw; out.push({ ...r, x, y: yy, w: lw, h: rh }); yy += rh; }
+        x += lw; w -= lw;
+      } else {
+        const lh = soma / w; let xx = x;
+        for (const r of linha) { const rw = r.area / lh; out.push({ ...r, x: xx, y, w: rw, h: lh }); xx += rw; }
+        y += lh; h -= lh;
+      }
+      resto = resto.slice(linha.length);
+    }
+    return out;
+  }
+  // Escala em degraus, como a dos mapas de mercado: cinza-grafite no zero, vermelho e verde
+  // ganhando saturação até ±3%. Interpolar direto do neutro azulado dava tons arroxeados.
+  const ESCALA = [
+    [-0.03, [207, 52, 67]], [-0.02, [176, 62, 74]], [-0.01, [134, 66, 76]], [0, [74, 78, 92]],
+    [0.01, [44, 108, 80]], [0.02, [34, 140, 90]], [0.03, [24, 166, 98]],
+  ];
+  G.corVariacao = function (v) {
+    if (!fin(v)) return 'rgb(74,78,92)';
+    const x = Math.max(-0.03, Math.min(0.03, v));
+    for (let i = 0; i < ESCALA.length - 1; i++) {
+      const [a, ca] = ESCALA[i];
+      const [b, cb] = ESCALA[i + 1];
+      if (x >= a && x <= b) {
+        const k = (x - a) / (b - a);
+        return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * k)).join(',')})`;
+      }
+    }
+    return 'rgb(74,78,92)';
+  };
+  /** grupos = [{nome, itens: [{id, valor, cor, rotulo, sub, href, titulo}]}] */
+  G.mapa = function (el, grupos) {
+    const desenhar = () => {
+      const W = el.clientWidth;
+      const H = el.clientHeight || 380;
+      const blocos = quadricular(grupos.map((g) => ({ ...g, valor: g.itens.reduce((a, r) => a + r.valor, 0) })), 0, 0, W, H);
+      let html = '';
+      for (const b of blocos) {
+        const cab = b.w > 90 && b.h > 60 ? 15 : 0;
+        const filhos = quadricular(b.itens, b.x, b.y + cab, b.w, b.h - cab);
+        if (cab) html += `<div style="position:absolute;left:${b.x + 6}px;top:${b.y + 1}px;width:${b.w - 12}px;font-size:10px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:14px">${b.nome}</div>`;
+        for (const f of filhos) {
+          const area = f.w * f.h;
+          const cls = area > 14000 ? 'g' : area < 1600 ? 'p' : '';
+          const mostra = f.w > 34 && f.h > 18;
+          const comLogo = f.logo && f.w > 74 && f.h > 74;
+          html += `<a class="tm-no ${cls}" href="${f.href || '#'}" title="${f.titulo || ''}" style="left:${f.x.toFixed(1)}px;top:${f.y.toFixed(1)}px;width:${f.w.toFixed(1)}px;height:${f.h.toFixed(1)}px;background:${f.cor}">${comLogo ? `<img src="${f.logo}" alt="" loading="lazy">` : ''}${mostra ? `<b>${f.rotulo}</b><span>${f.sub || ''}</span>` : ''}</a>`;
+        }
+      }
+      el.innerHTML = html;
+    };
+    desenhar();
+    return observar(el, desenhar);
+  };
+
+  /* ---------------------------------------------------------------- miniaturas (string SVG) */
+  G.spark = function (valores, { w = 96, h = 28, cor = null, area = true } = {}) {
+    const v = valores.filter(fin);
+    if (v.length < 2) return '';
+    const min = Math.min(...v); const max = Math.max(...v);
+    const c = cor || (v[v.length - 1] >= v[0] ? css('--up') : css('--down'));
+    const pts = v.map((y, i) => `${((i / (v.length - 1)) * (w - 2) + 1).toFixed(1)},${(h - 2 - ((y - min) / ((max - min) || 1)) * (h - 4)).toFixed(1)}`);
+    const id = `sp${Math.random().toString(36).slice(2, 8)}`;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${area ? `<defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs><path d="M${pts.join('L')}L${w - 1},${h}L1,${h}Z" fill="url(#${id})"/>` : ''}<path d="M${pts.join('L')}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  };
+
+  /** partes = [{valor, cor}] */
+  G.rosca = function (partes, { tam = 132, esp = 14, centro = '' } = {}) {
+    const total = partes.reduce((a, p) => a + p.valor, 0) || 1;
+    const r = (tam - esp) / 2; const cx = tam / 2; const cy = tam / 2;
+    const circ = 2 * Math.PI * r;
+    let acum = 0;
+    let s = `<svg width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${css('--surface-3')}" stroke-width="${esp}"/>`;
+    for (const p of partes) {
+      if (!p.valor) continue;
+      const len = (p.valor / total) * circ;
+      s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${p.cor}" stroke-width="${esp}" stroke-dasharray="${Math.max(0, len - 2).toFixed(2)} ${(circ - len + 2).toFixed(2)}" stroke-dashoffset="${(-acum).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"/>`;
+      acum += len;
+    }
+    s += '</svg>';
+    return `<div style="position:relative;width:${tam}px;height:${tam}px">${s}<div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center">${centro}</div></div>`;
+  };
+
+  /* redesenha quando o contêiner muda de largura */
+  function observar(el, fn) {
+    if (!('ResizeObserver' in window)) return () => {};
+    let largura = el.clientWidth;
+    let fila = null;
+    const ro = new ResizeObserver(() => {
+      if (Math.abs(el.clientWidth - largura) < 2) return;
+      largura = el.clientWidth;
+      cancelAnimationFrame(fila);
+      fila = requestAnimationFrame(fn);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }
+
+  /* ================================================================ peças ilustradas (v2) */
+  const ESPECTRO = ['#7A5AF0', '#2450F0', '#1E9BF0', '#12A89D', '#E8A23A', '#EF6B4D'];
+  G.ESPECTRO = ESPECTRO;
+
+  /** Medidor em semicírculo: zonas coloridas, ponteiro no valor. */
+  G.medidor = function (valor, { min = 0, max = 4, zonas = [], tam = 168, centro = '', sub = '' } = {}) {
+    const cx = tam / 2; const cy = tam * 0.6; const r = tam * 0.4; const esp = tam * 0.075;
+    const ang = (v) => 180 - ((Math.max(min, Math.min(max, v)) - min) / (max - min)) * 180;
+    const pt = (a, rr = r) => [cx + rr * Math.cos((a * Math.PI) / 180), cy - rr * Math.sin((a * Math.PI) / 180)];
+    const arco = (a1, a2, cor) => { const [x1, y1] = pt(a1); const [x2, y2] = pt(a2); return `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}" stroke="${cor}" stroke-width="${esp}" fill="none" stroke-linecap="butt"/>`; };
+    let s = `<svg width="${tam}" height="${(tam * 0.74).toFixed(0)}" viewBox="0 0 ${tam} ${(tam * 0.74).toFixed(0)}" aria-hidden="true">`;
+    s += arco(180, 0, css('--fundo-2'));
+    let de = min;
+    for (const z of zonas) { s += arco(ang(de), ang(z.ate), z.cor); de = z.ate; }
+    if (fin(valor)) {
+      const a = ang(valor);
+      const [px, py] = pt(a, r - esp * 0.2);
+      s += `<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${css('--tinta')}" stroke-width="2.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="${css('--tinta')}"/>`;
+    }
+    s += `<text x="${cx}" y="${(cy + tam * 0.12).toFixed(1)}" text-anchor="middle" font-family="Archivo, Inter, sans-serif" font-weight="700" font-size="${(tam * 0.12).toFixed(0)}" fill="${css('--tinta')}">${centro}</text>`;
+    if (sub) s += `<text x="${cx}" y="${(cy + tam * 0.21).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${(tam * 0.068).toFixed(0)}" fill="${css('--tinta-3')}">${sub}</text>`;
+    return `${s}</svg>`;
+  };
+
+  /** Régua de um múltiplo: faixa mínimo-máximo de 5 anos, mediana e o valor de hoje. HTML. */
+  G.regua = function ({ min, max, mediana, atual, fmt = (v) => v.toFixed(1) }) {
+    if (![min, max, atual].every(fin) || max <= min) return '';
+    const lo = Math.min(min, atual); const hi = Math.max(max, atual);
+    const x = (v) => `${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%`;
+    return `<div class="regua">
+      <div class="regua-trilho"></div>
+      ${fin(mediana) ? `<div class="regua-mediana" style="left:${x(mediana)}"><span>mediana ${fmt(mediana)}</span></div>` : ''}
+      <div class="regua-atual" style="left:${x(atual)}"><b>${fmt(atual)}</b></div>
+      <div class="regua-pontas"><span>${fmt(lo)}</span><span>${fmt(hi)}</span></div>
+    </div>`;
+  };
+
+  /** Minibarras (SVG): o último em destaque, rótulo só nele. */
+  G.miniBarras = function (valores, { w = 230, h = 74, cor = null, rotulos = [], fmt = (v) => v.toFixed(1) } = {}) {
+    const vals = valores.map((v) => (fin(v) ? v : 0));
+    if (!vals.length) return '';
+    const mx = Math.max(0, ...vals); const mn = Math.min(0, ...vals);
+    const topo = 16; const pe = rotulos.length ? 14 : 2;
+    const ih = h - topo - pe;
+    const y = (v) => topo + ih - ((v - mn) / ((mx - mn) || 1)) * ih;
+    const n = vals.length; const passo = w / n; const bw = Math.min(22, passo * 0.62);
+    const c = cor || css('--cobalto');
+    let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">`;
+    vals.forEach((v, i) => {
+      const cx = passo * (i + 0.5); const ult = i === n - 1;
+      const y0 = y(Math.max(0, v)); const y1 = y(Math.min(0, v));
+      const fill = v < 0 ? css('--baixa') : c;
+      s += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, y1 - y0).toFixed(1)}" rx="3" fill="${fill}" opacity="${ult ? 1 : 0.32}"/>`;
+      if (ult && fin(valores[i])) s += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y0 - 5 : y1 + 12).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="650" fill="${css('--tinta')}">${fmt(valores[i])}</text>`;
+      if (rotulos[i]) s += `<text x="${cx.toFixed(1)}" y="${h - 2}" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="${css('--tinta-4')}">${rotulos[i]}</text>`;
+    });
+    return `${s}</svg>`;
+  };
+
+  /** Anel de progresso (SVG). */
+  G.anel = function (frac, { tam = 76, esp = 9, cor = null, centro = '' } = {}) {
+    const r = (tam - esp) / 2; const c = 2 * Math.PI * r; const f = Math.max(0, Math.min(1, frac || 0));
+    return `<svg width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}" aria-hidden="true"><circle cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="${css('--fundo-2')}" stroke-width="${esp}"/><circle cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="${cor || css('--cobalto')}" stroke-width="${esp}" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${tam / 2} ${tam / 2})"/><text x="${tam / 2}" y="${tam / 2 + 5}" text-anchor="middle" font-family="Archivo, Inter, sans-serif" font-weight="700" font-size="${(tam * 0.22).toFixed(0)}" fill="${css('--tinta')}">${centro}</text></svg>`;
+  };
+
+  /** A luz que entra no prisma e sai decomposta: um feixe branco, o prisma e um raio por item. */
+  function prismaSvg(x, y, k = 1, id = 'pz') {
+    return `<defs>
+      <linearGradient id="${id}-e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5468ff"/><stop offset="1" stop-color="#1c2585"/></linearGradient>
+      <linearGradient id="${id}-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93a6ff"/><stop offset="1" stop-color="#3048d6"/></linearGradient>
+      <linearGradient id="${id}-b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#161a4a"/><stop offset="1" stop-color="#27318a"/></linearGradient>
+    </defs><g transform="translate(${x} ${y}) scale(${k})">
+      <path d="M0 -46 L-40 30 L-6 8 Z" fill="url(#${id}-e)"/><path d="M-40 30 L-6 8 L14 30 Z" fill="url(#${id}-b)"/><path d="M0 -46 L40 30 L14 30 L-6 8 Z" fill="url(#${id}-d)"/>
+      <path d="M0 -46 L-6 8" stroke="#fff" stroke-opacity=".8" stroke-width="1"/><path d="M-6 8 L14 30" stroke="#fff" stroke-opacity=".25" stroke-width=".8"/>
+    </g>`;
+  }
+  G.prismaSvg = prismaSvg;
+
+  /** Prisma da ação: seis fatores em raios do espectro; comprimento = percentil. Fundo escuro. */
+  G.leque = function (itens, { w = 380, h = 270 } = {}) {
+    const px = 92; const py = h / 2 + 6; const n = itens.length;
+    const id = `lq${Math.random().toString(36).slice(2, 7)}`;
+    let s = `<svg width="100%" viewBox="0 0 ${w} ${h}" role="img" aria-label="Fatores da ação">`;
+    s += `<defs><linearGradient id="${id}-f" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient>`;
+    itens.forEach((it, i) => { s += `<linearGradient id="${id}-r${i}" x1="0" x2="1"><stop offset="0" stop-color="${it.cor}" stop-opacity="1"/><stop offset="1" stop-color="${it.cor}" stop-opacity=".25"/></linearGradient>`; });
+    s += '</defs>';
+    s += `<path d="M0 ${py - 1} L${px - 12} ${py - 1.6} L${px - 12} ${py + 1.6} L0 ${py + 1} Z" fill="url(#${id}-f)"/>`;
+    const sx = px + 14; const sy = py + 4;
+    itens.forEach((it, i) => {
+      const a = ((-36 + (72 * i) / Math.max(1, n - 1)) * Math.PI) / 180;
+      const v = Math.max(0, Math.min(100, fin(it.valor) ? it.valor : 0));
+      const L = 56 + (v / 100) * (w - sx - 150);
+      const ex = sx + L * Math.cos(a); const ey = sy + L * Math.sin(a);
+      const nx = -Math.sin(a); const ny = Math.cos(a);
+      const w0 = 1.2; const w1 = 7;
+      s += `<path class="raio" style="--i:${i}" d="M${(sx + nx * w0).toFixed(1)},${(sy + ny * w0).toFixed(1)} L${(ex + nx * w1).toFixed(1)},${(ey + ny * w1).toFixed(1)} L${(ex - nx * w1).toFixed(1)},${(ey - ny * w1).toFixed(1)} L${(sx - nx * w0).toFixed(1)},${(sy - ny * w0).toFixed(1)} Z" fill="url(#${id}-r${i})"/>`;
+      s += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.2" fill="${it.cor}"/>`;
+      s += `<text x="${(ex + 9).toFixed(1)}" y="${(ey - 1).toFixed(1)}" font-family="Inter, sans-serif" font-size="11" fill="#aab1c8">${it.nome}</text>`;
+      s += `<text x="${(ex + 9).toFixed(1)}" y="${(ey + 13).toFixed(1)}" font-family="Archivo, Inter, sans-serif" font-weight="700" font-size="13" fill="#fff">${fin(it.valor) ? Math.round(it.valor) : '—'}</text>`;
+    });
+    s += prismaSvg(px, py, 0.62, id);
+    return `${s}</svg>`;
+  };
+
+  /** O dia decomposto: o feixe entra no prisma e sai em um raio por setor, com a variação. */
+  G.diaDecomposto = function (setores, { w = 600, h = 400 } = {}) {
+    const px = 170; const py = h / 2 + 8; const n = setores.length;
+    const id = `dd${Math.random().toString(36).slice(2, 7)}`;
+    let s = `<svg width="100%" viewBox="0 0 ${w} ${h}" role="img" aria-label="Variação dos setores no dia">`;
+    s += `<defs><linearGradient id="${id}-f" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>`;
+    setores.forEach((x, i) => { const c = ESPECTRO[i % ESPECTRO.length]; s += `<linearGradient id="${id}-r${i}" x1="0" x2="1"><stop offset="0" stop-color="${c}" stop-opacity=".95"/><stop offset="1" stop-color="${c}" stop-opacity=".12"/></linearGradient>`; });
+    s += '</defs>';
+    s += `<path class="feixe" d="M0 ${py - 1.5} L${px - 22} ${py - 2.5} L${px - 22} ${py + 2.5} L0 ${py + 1.5} Z" fill="url(#${id}-f)"/>`;
+    const sx = px + 18; const sy = py + 4; const fimX = w - 168;
+    setores.forEach((x, i) => {
+      const t = n > 1 ? i / (n - 1) : 0.5;
+      const ey = 26 + t * (h - 52);
+      const larg = 2 + Math.sqrt(x.peso || 0.05) * 22;
+      s += `<path class="raio" style="--i:${i}" d="M${sx},${sy - 1} L${fimX},${(ey - larg / 2).toFixed(1)} L${fimX},${(ey + larg / 2).toFixed(1)} L${sx},${sy + 1} Z" fill="url(#${id}-r${i})"/>`;
+      const cor = x.d1 > 0.0005 ? '#4fd49c' : x.d1 < -0.0005 ? '#ff8589' : '#c3c8da';
+      s += `<text class="rot" style="--i:${i}" x="${fimX + 12}" y="${(ey + 4).toFixed(1)}" font-family="Inter, sans-serif" font-size="12.5" fill="#cdd2e3">${x.nome}</text>`;
+      s += `<text class="rot" style="--i:${i}" x="${w - 4}" y="${(ey + 4).toFixed(1)}" text-anchor="end" font-family="Archivo, Inter, sans-serif" font-weight="700" font-size="13" fill="${cor}">${x.txt}</text>`;
+    });
+    s += prismaSvg(px, py, 1.05, id);
+    return `${s}</svg>`;
+  };
+
+  G.redesenharTudo = () => window.dispatchEvent(new Event('prisma:tema'));
+})();

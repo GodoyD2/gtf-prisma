@@ -39,7 +39,7 @@ cd "$RAIZ" || exit 1
 # script entra AQUI, senão produção fica com a versão do último commit, ou sem ele.
 GERADOS="api/_dados-carteira.cjs api/_dados-simulador.cjs api/_ativo-dados.js api/_ativo-precos.js
 api/_ativo-fundamentos.js api/_ativo-universo.js api/_ativo-fichas.js api/_research-dados.js
-api/_agenda-dados.js"
+api/_agenda-dados.js research/dados.js"
 GERADOS_PASTAS="api/_relatorios"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
@@ -162,6 +162,24 @@ else
 fi
 # Fonte oficial que falhou na busca semanal não derruba a agenda (fica a busca anterior), mas avisa.
 case "$resumo_agenda" in *falharam:*) aviso "agenda: ${resumo_agenda}";; esac
+
+# Site público Prisma by The Link Research (research/, desde 13/11/2026): o pacote do dia em
+# research/dados.js, depois do universo, das leituras do Sistema de valor e da agenda, que ele lê.
+# Lê do Supabase o Guia de Ações (só recomendação, alvo da equipe e faixa), as regras do Sistema de
+# valor e as três carteiras da casa; baixa a base de comunicados da CVM (semanal) e as manchetes.
+# Nunca derruba a publicação: falhou, sobe o pacote anterior.
+if [ -z "$SO_DEPLOY" ]; then
+  SAIDA_SITE=$(node scripts/site-dados.mjs 2>&1)
+  codigo_site=$?
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; echo "$SAIDA_SITE"; } >>"$HOME/Library/Logs/prisma-site.log"
+  if [ "$codigo_site" -eq 0 ]; then
+    log "site: $(echo "$SAIDA_SITE" | grep '^research/dados.js' | tail -1)"
+    avisos_site=$(echo "$SAIDA_SITE" | grep -c '^aviso:' || true)
+    [ "$avisos_site" -eq 0 ] || aviso "site: $avisos_site avisos (ver prisma-site.log)"
+  else
+    aviso "site público não refeito (segue o pacote anterior, ver prisma-site.log)"
+  fi
+fi
 
 # ---- Cópia limpa para o deploy ---------------------------------------------------------------
 # Worktree destacado no commit do main: o main pode continuar aberto na pasta de trabalho, e o

@@ -128,9 +128,10 @@ async function ligarCasca() {
   ITEM_DO_MENU.inicio = 'hoje';
   // A Início é a grade em cartões (views/bento.js); a Início antiga (views/inicio.js) não tem mais rota.
   // O Guia vale em todo lugar (rascunho e edições no sx_base; o servidor barra pela área `guia`).
-  Object.assign(TELAS, { guia: guia.default });
+  Object.assign(TELAS, { guia: guia.default, 'guia-bdrs': guia.guiaBdrs });
   ROTAS_SEM_CARTEIRA.add('guia');
-  Object.assign(ABA_DA_ROTA, { guia: 'guia' });
+  ROTAS_SEM_CARTEIRA.add('guia-bdrs');
+  Object.assign(ABA_DA_ROTA, { guia: 'guia', 'guia-bdrs': 'guia' });
   // Saúde lê os logs do Mac: só no servidor local.
   if (recursosLocais()) {
     Object.assign(TELAS, { saude: saude.default });

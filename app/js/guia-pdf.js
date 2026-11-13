@@ -1,4 +1,5 @@
-// Guia de Ações: as páginas do documento (A4 paisagem), como HTML.
+// Guia de Ações e Guia de BDRs: as páginas do documento (A4 paisagem), como HTML.
+// O que muda entre os dois (título, colunas, glossário, nota da tabela) está em DOC, por `livro`.
 //
 // Sem DOM e sem estado: recebe as linhas da edição e devolve as folhas. A aba
 // PDF da tela mostra essas folhas, e "Gerar PDF" imprime as mesmas (a cópia vai
@@ -114,10 +115,10 @@ export function paginar(grupos) {
 // ------------------------------------------------------------------ peças
 
 function topo(d) {
-  return `<header class="gui-pg-topo">${logoSvg("gui-logo-topo", MARCA.logoCor)}<div class="gui-tt">Guia de Ações<span>${esc(d.edicao.mes)}</span></div><div class="gui-dt"><b>Relatório elaborado em ${dataBR(d.hoje)}</b>Preços de fechamento de ${dataBR(d.precosDe)}</div></header>`;
+  return `<header class="gui-pg-topo">${logoSvg("gui-logo-topo", MARCA.logoCor)}<div class="gui-tt">${docDe(d).titulo}<span>${esc(d.edicao.mes)}</span></div><div class="gui-dt"><b>Relatório elaborado em ${dataBR(d.hoje)}</b>Preços de fechamento de ${dataBR(d.precosDe)}</div></header>`;
 }
 function pe(d, n, tot, nota) {
-  return `<footer class="gui-pg-pe"><span>${nota}</span><span>${MARCA.produto} ${MARCA.selo} · Guia de Ações · ${esc(d.edicao.mes)} · <b>${n}</b> de ${tot}</span></footer>`;
+  return `<footer class="gui-pg-pe"><span>${nota}</span><span>${MARCA.produto} ${MARCA.selo} · ${docDe(d).titulo} · ${esc(d.edicao.mes)} · <b>${n}</b> de ${tot}</span></footer>`;
 }
 
 function linhaDaTabela(r) {
@@ -150,6 +151,56 @@ const GLOSSARIO = [
   ['Desempenho', 'Variação do preço no ano e em 12 meses, ajustada por desdobramento e grupamento.'],
   ['Traço (–)', 'Indicador que não se aplica à companhia ou que não pôde ser calculado.'],
 ];
+
+// ------------------------------------------------------------ Guia de BDRs
+
+const PDF_COLS_BDRS = '170px 62px 62px 70px 74px 72px 92px 80px 64px 66px 70px 76px 74px';
+
+function linhaDeBdr(r) {
+  const up = potencialDe(r);
+  const cor = (v) => (!ok(v) ? ' gui-tr' : v < 0 ? ' gui-ng' : v > 0 ? ' gui-ps' : '');
+  const tr = (v) => (ok(v) ? '' : ' gui-tr');
+  const mi1 = (v) => (ok(v) ? n1.format(v / 1e6) : T);
+  const rec = r.rec ? `<i class="gui-pc gui-${REC[r.rec].c}">${REC[r.rec].r}</i>` : '<i class="gui-tr" style="font-style:normal;padding-left:6px">–</i>';
+  return `<div class="gui-pl"><span class="gui-nm">${esc(r.nome)}</span><span class="gui-tk">${esc(r.t)}</span><span>${esc(r.us || T)}</span><span class="gui-n">${fPreco(r.p)}</span><span class="gui-n">${fPreco(alvoDe(r))}</span><span class="gui-n${cor(up)}">${fPct(up)}</span><span>${rec}</span><span class="gui-n${tr(r.liq)}">${mi1(r.liq)}</span><span class="gui-n${cor(r.m1)}">${fPct(r.m1)}</span><span class="gui-n${cor(r.ytd)}">${fPct(r.ytd)}</span><span class="gui-n${cor(r.a1)}">${fPct(r.a1)}</span><span class="gui-n${tr(r.vol)}">${fPct(r.vol, false)}</span><span class="gui-n${tr(r.dmax)}">${fPct(r.dmax)}</span></div>`;
+}
+
+const GLOSSARIO_BDRS = [
+  ['BDR', 'Brazilian Depositary Receipt: certificado negociado na B3 que representa ação de empresa listada fora do Brasil. Cada programa tem a sua proporção entre BDR e ação lá fora.'],
+  ['Código e lá fora', 'Código do BDR na B3 e o da ação na bolsa de origem.'],
+  ['Preço', 'Fechamento do BDR na B3, em reais, no pregão indicado no cabeçalho. Carrega o preço da ação lá fora e o câmbio.'],
+  ['Potencial', 'Preço-alvo dividido pelo preço, menos um. Depende de projeções, que mudam com o cenário, com o câmbio e com as premissas de cada companhia.'],
+  ['Volume médio', 'Volume financeiro médio por dia do BDR na B3 nos últimos dois meses. Em milhões de reais.'],
+  ['Desempenho', 'Variação do preço do BDR em 1 mês, no ano e em 12 meses, em reais: soma o movimento da ação lá fora e o do dólar. Ajustada por desdobramento e grupamento.'],
+  ['Volatilidade', 'Desvio padrão dos retornos diários do BDR em 12 meses, anualizado.'],
+  ['Da máxima', 'Distância do preço até o maior fechamento das últimas 52 semanas.'],
+  ['Traço (–)', 'Indicador que não se aplica ao papel ou que não pôde ser calculado.'],
+];
+
+/*
+ * O que muda entre os documentos. Para BDR não há valor de mercado nem múltiplo (a B3 descreve o
+ * programa de BDR, não a companhia lá fora): a tabela é preço, alvo, recomendação, liquidez,
+ * desempenho e risco.
+ */
+const DOC = {
+  acoes: {
+    titulo: 'Guia de Ações', cols: PDF_COLS, linha: (r) => linhaDaTabela(r), glossario: GLOSSARIO,
+    grupos: [[2, ''], [3, 'Preço e alvo, em R$'], [1, ''], [2, 'Tamanho, em R$ milhões'], [2, 'Resultado de 12 meses'], [4, 'Múltiplos'], [2, 'Endividamento'], [2, 'Desempenho']],
+    cabecalho: ['Companhia', 'Código', '#Preço', '#Preço-alvo', '#Potencial', 'Recomendação', '#Valor de mercado', '#Vol. médio', '#Lucro líquido', '#ROE', '#P/L', '#P/VPA', '#EV/EBITDA', '#DY', '#DL/EBITDA', '#DB/PL', '#No ano', '#12 meses'],
+    nota: 'Preço-alvo: mediana do consenso das casas ou alvo escolhido pela equipe (ver glossário). Indicadores de 12 meses a partir das demonstrações na CVM. DY com proventos de 12 meses. Volume médio de 2 meses.',
+    alvo: 'Valor estimado por ação para os próximos 12 meses. O guia mostra a <b>mediana dos alvos em reais das casas de análise com cobertura</b> (consenso). Casa sem relatório há mais de um ano sai da conta.',
+    fontes: 'Preços, volume e proventos: B3. Demonstrações financeiras: CVM. Consenso: acervo de relatórios das casas de análise.',
+  },
+  bdrs: {
+    titulo: 'Guia de BDRs', cols: PDF_COLS_BDRS, linha: linhaDeBdr, glossario: GLOSSARIO_BDRS,
+    grupos: [[3, ''], [3, 'Preço e alvo, em R$'], [1, ''], [1, 'Liquidez'], [3, 'Desempenho, em R$'], [2, 'Risco']],
+    cabecalho: ['Companhia', 'Código', 'Lá fora', '#Preço', '#Preço-alvo', '#Potencial', 'Recomendação', '#Vol. médio', '#1 mês', '#No ano', '#12 meses', '#Volatilidade', '#Da máxima'],
+    nota: 'Preço e alvo por BDR, em reais. Desempenho em reais, com o câmbio dentro. Volume médio de 2 meses, em R$ milhões. Volatilidade de 12 meses, anualizada.',
+    alvo: 'Valor estimado por BDR para os próximos 12 meses, em reais. Quando há casas de análise com alvo em reais para o papel, o guia mostra a <b>mediana delas</b> até a equipe escolher outro.',
+    fontes: 'Preços e volume: B3. Consenso, quando existe: acervo de relatórios das casas de análise.',
+  },
+};
+const docDe = (d) => DOC[d?.livro] || DOC.acoes;
 
 /*
  * O texto é o `disclaimerCompleto` dos relatórios do Prisma (app/js/relatorio.js),
@@ -207,8 +258,9 @@ export function paginasDoGuia(dados) {
   const tipo = qualCapa(d.capa);
   const aguaC = (zona = '') => (d.rascunho ? `<div class="gui-agua${zona && ` gui-agua-${zona}`}">RASCUNHO</div>` : '');
   const prisma = `<svg class="gui-capa-prisma" viewBox="${MARCA.caixa.simbolo}" aria-hidden="true">${MARCA.simbolo}</svg>`;
+  const doc = docDe(d);
   const kicker = '<div class="gui-capa-kicker">Guia mensal de cobertura</div>';
-  const titulo = `<div class="gui-t1" role="heading" aria-level="1">Guia de Ações</div><div class="gui-capa-mes">${esc(d.edicao.mes)}</div>`;
+  const titulo = `<div class="gui-t1" role="heading" aria-level="1">${doc.titulo}</div><div class="gui-capa-mes">${esc(d.edicao.mes)}</div>`;
   const meta = `<div class="gui-capa-meta"><div>Relatório elaborado em<b>${dataBR(d.hoje)}</b></div><div>Preços de fechamento de<b>${dataBR(d.precosDe)}</b></div><div>Cobertura<b>${tot} companhias</b></div></div>`;
   const dist = `<section class="gui-capa-dist"><div class="gui-t3">Distribuição das recomendações</div>
           <div class="gui-cd-barra">${c.COMPRA ? `<i class="gui-d-compra" style="flex:${c.COMPRA}"></i>` : ''}${c.NEUTRO ? `<i class="gui-d-neutro" style="flex:${c.NEUTRO}"></i>` : ''}${c.VENDA ? `<i class="gui-d-venda" style="flex:${c.VENDA}"></i>` : ''}${c.vazio ? `<i class="gui-d-vazio" style="flex:${c.vazio}"></i>` : ''}</div>
@@ -249,11 +301,10 @@ export function paginasDoGuia(dados) {
   const capa = capas ? CAPAS[tipo]() : '';
 
   // tabela
-  const faixasDeColunas = [[2, ''], [3, 'Preço e alvo, em R$'], [1, ''], [2, 'Tamanho, em R$ milhões'], [2, 'Resultado de 12 meses'], [4, 'Múltiplos'], [2, 'Endividamento'], [2, 'Desempenho']];
-  const cabT = `<div class="gui-pt-g" style="--pc:${PDF_COLS}">${faixasDeColunas.map(([n, t]) => `<span style="grid-column:span ${n}"${t ? '' : ' class="gui-v"'}>${t}</span>`).join('')}</div>
-    <div class="gui-pt-c" style="--pc:${PDF_COLS}"><span>Companhia</span><span>Código</span><span class="gui-n">Preço</span><span class="gui-n">Preço-alvo</span><span class="gui-n">Potencial</span><span>Recomendação</span><span class="gui-n">Valor de mercado</span><span class="gui-n">Vol. médio</span><span class="gui-n">Lucro líquido</span><span class="gui-n">ROE</span><span class="gui-n">P/L</span><span class="gui-n">P/VPA</span><span class="gui-n">EV/EBITDA</span><span class="gui-n">DY</span><span class="gui-n">DL/EBITDA</span><span class="gui-n">DB/PL</span><span class="gui-n">No ano</span><span class="gui-n">12 meses</span></div>`;
-  const notaT = 'Preço-alvo: mediana do consenso das casas ou alvo escolhido pela equipe (ver glossário). Indicadores de 12 meses a partir das demonstrações na CVM. DY com proventos de 12 meses. Volume médio de 2 meses.';
-  const tabs = pags.map((pg, i) => `<div class="gui-pg gui-pg-int">${agua}${topo(d)}${cabT}<div class="gui-pg-corpo" style="--pc:${PDF_COLS}">${pg.map((b) => `<div class="gui-pf">${esc(b.g.nome)}${b.cont ? '<small>continuação</small>' : ''}<em>${b.g.linhas.length} ${b.g.linhas.length === 1 ? 'companhia' : 'companhias'}</em></div>${b.linhas.map(linhaDaTabela).join('')}`).join('')}</div>${pe(d, i + 1 + capas, total, notaT)}</div>`);
+  // Cabeçalho: rótulo com # na frente é coluna numérica (alinhada à direita).
+  const cabT = `<div class="gui-pt-g" style="--pc:${doc.cols}">${doc.grupos.map(([n, t]) => `<span style="grid-column:span ${n}"${t ? '' : ' class="gui-v"'}>${t}</span>`).join('')}</div>
+    <div class="gui-pt-c" style="--pc:${doc.cols}">${doc.cabecalho.map((c) => (c.startsWith('#') ? `<span class="gui-n">${c.slice(1)}</span>` : `<span>${c}</span>`)).join('')}</div>`;
+  const tabs = pags.map((pg, i) => `<div class="gui-pg gui-pg-int">${agua}${topo(d)}${cabT}<div class="gui-pg-corpo" style="--pc:${doc.cols}">${pg.map((b) => `<div class="gui-pf">${esc(b.g.nome)}${b.cont ? '<small>continuação</small>' : ''}<em>${b.g.linhas.length} ${b.g.linhas.length === 1 ? 'companhia' : 'companhias'}</em></div>${b.linhas.map(doc.linha).join('')}`).join('')}</div>${pe(d, i + 1 + capas, total, doc.nota)}</div>`);
 
   // glossário
   const gloss = `<div class="gui-pg gui-pg-int">${agua}${topo(d)}<div class="gui-pg-h2" role="heading" aria-level="2">Glossário e metodologia<small>Como ler cada coluna da tabela e de onde vem cada número.</small></div>
@@ -263,9 +314,9 @@ export function paginasDoGuia(dados) {
       <div class="gui-gl-r"><span><i class="gui-pc gui-neutro">Neutro</i></span><span>Sem vantagem clara em comprar ou vender ao preço atual.</span></div>
       <div class="gui-gl-r"><span><i class="gui-pc gui-venda">Venda</i></span><span>Relação desfavorável entre risco e retorno ao preço atual.</span></div>
       <div class="gui-gl-r"><span style="padding-left:5px;color:#b3bcc4">–</span><span>Companhia coberta, ainda sem recomendação nesta edição.</span></div>
-      <div class="gui-t4">Preço-alvo</div><div class="gui-par">Valor estimado por ação para os próximos 12 meses. O guia mostra a <b>mediana dos alvos em reais das casas de análise com cobertura</b> (consenso). Casa sem relatório há mais de um ano sai da conta.</div><div class="gui-par" style="margin:0">Quando a equipe <b>escolhe o alvo</b> (o de uma casa específica, a média das casas, a revisão mais recente, a mediana fixada numa data ou um alvo próprio), ele substitui o consenso. A casa e a data do relatório ficam registradas na edição.</div>
-      <div class="gui-t4">Fontes</div><div class="gui-par" style="margin:0">Preços, volume e proventos: B3. Demonstrações financeiras: CVM. Consenso: acervo de relatórios das casas de análise.</div>
-    </div><div class="gui-gl-cols">${GLOSSARIO.map(([t, tx]) => `<div class="gui-gl"><b>${t}</b><div class="gui-par">${tx}</div></div>`).join('')}</div></div>
+      <div class="gui-t4">Preço-alvo</div><div class="gui-par">${doc.alvo}</div><div class="gui-par" style="margin:0">Quando a equipe <b>escolhe o alvo</b> (o de uma casa específica, a média das casas, a revisão mais recente, a mediana fixada numa data ou um alvo próprio), ele substitui o consenso. A casa e a data do relatório ficam registradas na edição.</div>
+      <div class="gui-t4">Fontes</div><div class="gui-par" style="margin:0">${doc.fontes}</div>
+    </div><div class="gui-gl-cols">${doc.glossario.map(([t, tx]) => `<div class="gui-gl"><b>${t}</b><div class="gui-par">${tx}</div></div>`).join('')}</div></div>
     ${pe(d, total - 1, total, 'As companhias estão agrupadas por setor para permitir a comparação entre pares.')}</div>`;
 
   // disclaimer

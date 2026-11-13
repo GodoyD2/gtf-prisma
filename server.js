@@ -165,7 +165,8 @@ const servidor = http.createServer(async (req, res) => {
     // Casca nova (prévia v5): Hoje, saúde dos dados e Guia de Ações (api/_casca.js). Na Vercel
     // entram por /api/data?acao=...; aqui valem os dois caminhos.
     const acaoDaCasca = rota === '/api/data' ? url.searchParams.get('acao') : rota.startsWith('/api/') ? rota.slice(5) : null;
-    if (acaoDaCasca && ['hoje', 'agenda', 'saude', 'guia', 'guia-casas', 'guia-editar', 'guia-publicar', 'valor-regras'].includes(acaoDaCasca)) {
+    if (acaoDaCasca && ['hoje', 'agenda', 'saude', 'guia', 'guia-casas', 'guia-editar', 'guia-publicar',
+      'guia-bdrs', 'guia-bdrs-casas', 'guia-bdrs-editar', 'guia-bdrs-publicar', 'valor-regras'].includes(acaoDaCasca)) {
       const { executarCasca } = await import('./api/_casca.js');
       const r = await executarCasca({ acao: acaoDaCasca, method: req.method, query: Object.fromEntries(url.searchParams), body: req.method === 'POST' ? (await lerCorpo(req)) || {} : null, token: tokenDoCabecalho(req.headers) });
       return responderJson(res, r.status, r.body);
@@ -259,8 +260,12 @@ const servidor = http.createServer(async (req, res) => {
     }
     if (relativo === '/' || relativo === '') relativo = '/index.html';
 
-    const arquivo = path.join(RAIZ, relativo);
+    let arquivo = path.join(RAIZ, relativo);
     if (!arquivo.startsWith(RAIZ)) { res.writeHead(403); return res.end('Proibido'); }
+    // Pasta com index.html próprio (o site público em research/) abre a página dela, como na Vercel.
+    if (fs.existsSync(arquivo) && fs.statSync(arquivo).isDirectory() && fs.existsSync(path.join(arquivo, 'index.html'))) {
+      arquivo = path.join(arquivo, 'index.html');
+    }
 
     if (!fs.existsSync(arquivo) || fs.statSync(arquivo).isDirectory()) {
       // SPA: qualquer rota desconhecida volta pro index e o router do app resolve.

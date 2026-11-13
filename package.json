@@ -28,6 +28,7 @@
     "acoes": "node scripts/acoes-b3.mjs",
     "publicar:cache": "node scripts/publicar-cache.mjs",
     "publicar:relatorios": "node scripts/publicar-relatorios.mjs",
+    "site:dados": "node scripts/site-dados.mjs",
     "cripto": "node scripts/cripto.mjs",
     "externas": "node scripts/series-externas.mjs"
   },

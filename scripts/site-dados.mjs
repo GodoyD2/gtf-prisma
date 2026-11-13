@@ -1,0 +1,478 @@
+// Prisma by The Link Research (research/, o site público): o pacote de dados do dia.
+//
+//   npm run site:dados        grava research/dados.js (gerado, fora do git, vai no deploy pela lista GERADOS)
+//
+// Regra do site público, decidida em 13/11/2026: nada de relatório, recomendação ou alvo de outra
+// casa. Entram os dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor, a recomendação e
+// os alvos que a equipe colocou no Guia de Ações (qualquer origem: quem decidiu foi a equipe), os
+// textos de abertura e fechamento (montados aqui a partir dos números) e manchetes da imprensa só com
+// título, veículo e link. Carteira de cliente nunca entra: só as três da casa.
+//
+// Fontes que dependem de rede (Supabase, CVM, imprensa) falham sem derrubar nada: fica a cópia
+// anterior em cache/site-*.json e o aviso sai no log.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { carregarEnv } from '../api/_core.js';
+import { responderAtivo, ajustesDoPapel, aplicarAjustes } from '../api/_ativo-servico.js';
+import { ranking, regrasPadrao, normalizarRegras, cenarioVigente } from '../app/js/valor-regras.js';
+import { posicoesAtuais, serieDiaria } from '../app/js/engine.js';
+import { criarColetor } from '../api/_noticias-fontes.js';
+import { coberturaPublica } from '../api/_guia.js';
+
+carregarEnv();
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ler = (f) => JSON.parse(fs.readFileSync(path.join(RAIZ, f), 'utf8'));
+const lerOu = (f, padrao) => { try { return ler(f); } catch { return padrao; } };
+const gravar = (f, obj) => fs.writeFileSync(path.join(RAIZ, f), JSON.stringify(obj));
+const fin = (x) => typeof x === 'number' && Number.isFinite(x);
+const rd = (x, c = 2) => (fin(x) ? Number(x.toFixed(c)) : null);
+const avisos = [];
+const avisar = (m) => { avisos.push(m); console.log(`aviso: ${m}`); };
+const DA_CASA = ['gtf-dividendos', 'gtf-agressiva', 'gtf-bdrs'];
+
+const uni = ler('cache/universo.json');
+const fichas = ler('cache/fichas.json');
+const precos = ler('cache/simulador-precos.json');
+const eventos = ler('cache/simulador-eventos.json');
+const cdi = ler('cache/simulador-cdi.json');
+const indices = ler('cache/simulador-indices.json');
+const macro = ler('cache/bw-macro.json');
+const cotahist = ler('cache/cotahist.json');
+const vmerc = ler('cache/valor-mercado.json');
+
+const DATA = uni.dataPreco;
+const ANO = Number(DATA.slice(0, 4));
+const hojeBR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const somaDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function proximoDiaUtil(iso) { let d = somaDias(iso, 1); while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = somaDias(d, 1); return d; }
+const HOJE = hojeBR() > DATA ? hojeBR() : DATA;
+const PROXIMO = proximoDiaUtil(DATA);
+
+// ------------------------------------------------------------------ Supabase (só leitura)
+async function linhaDoBanco(id) {
+  const url = process.env.SUPABASE_URL; const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !chave) throw new Error('sem credencial do Supabase no ambiente');
+  const r = await fetch(`${url}/rest/v1/sx_base?id=eq.${encodeURIComponent(id)}&select=payload,atualizado_em`, {
+    headers: { apikey: chave, Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(20000),
+  });
+  if (!r.ok) throw new Error(`Supabase HTTP ${r.status} ao ler ${id}`);
+  return (await r.json())?.[0] || null;
+}
+/** `opcional`: a linha pode não existir (regras que a equipe nunca editou) e aí não é aviso. */
+async function daNuvem(id, cache, extrair, { opcional = false } = {}) {
+  try {
+    const linha = await linhaDoBanco(id);
+    if (!linha?.payload && opcional) return null;
+    if (!linha?.payload) throw new Error(`linha ${id} vazia`);
+    const valor = extrair(linha.payload, linha.atualizado_em);
+    gravar(cache, valor);
+    return valor;
+  } catch (e) {
+    avisar(`${id}: ${e.message}; uso a cópia anterior`);
+    return lerOu(cache, null);
+  }
+}
+
+// Guia de Ações pelo módulo do próprio Prisma (api/_guia.js): a última edição publicada ou, enquanto
+// não houver nenhuma, o rascunho. Vem só recomendação, alvo que a equipe escolheu (de qualquer
+// origem: quem decidiu foi a equipe) e faixa; nunca a nota interna nem o consenso automático.
+const REC = { COMPRA: 'compra', NEUTRO: 'neutro', VENDA: 'venda' };
+let guia;
+try {
+  guia = await coberturaPublica('acoes');
+  if (!guia.linhas?.length) throw new Error('cobertura vazia');
+  gravar('cache/site-guia.json', guia);
+} catch (e) {
+  avisar(`Guia de Ações: ${e.message}; uso a cópia anterior`);
+  guia = lerOu('cache/site-guia.json', { linhas: [] });
+}
+const guiaPor = new Map((guia.linhas || []).filter((x) => x.rec || fin(x.alvo)).map((x) => [x.t, x]));
+// Regras do Sistema de valor como a equipe deixou (vereditos e pesos editados na tela).
+const regrasNuvem = await daNuvem('valor:regras', 'cache/site-valor-regras.json', (p) => p.regras || null, { opcional: true });
+const regras = regrasNuvem ? normalizarRegras(regrasNuvem) : regrasPadrao();
+// As três carteiras da casa, da base de produção; nunca as de cliente.
+const casa = await daNuvem('default', 'cache/site-carteiras.json', (p) => ({
+  carteiras: (p.carteiras || []).filter((c) => DA_CASA.includes(c.id)),
+  transacoes: (p.transacoes || []).filter((t) => DA_CASA.includes(t.carteiraId)),
+})) || (() => { const db = lerOu('data/db.json', { carteiras: [], transacoes: [] }); return { carteiras: db.carteiras.filter((c) => DA_CASA.includes(c.id)), transacoes: db.transacoes.filter((t) => DA_CASA.includes(t.carteiraId)) }; })();
+
+// ------------------------------------------------------------------ séries de preço
+const DIAS = 760;
+const datasTodas = precos.datas;
+const fimIdx = datasTodas.lastIndexOf(DATA) >= 0 ? datasTodas.lastIndexOf(DATA) : datasTodas.length - 1;
+const datas = datasTodas.slice(Math.max(0, fimIdx - DIAS + 1), fimIdx + 1);
+function serieBruta(t) {
+  const s = precos.series[t];
+  if (s?.c?.length) return { d: datasTodas.slice(s.i, s.i + s.c.length), c: s.c };
+  const h = cotahist.series[t];
+  return h?.c?.length ? { d: h.d, c: h.c } : null;
+}
+const serieAjustada = (t) => { const b = serieBruta(t); return b ? aplicarAjustes(b, ajustesDoPapel(eventos.series[t])) : null; };
+function alinhada(t) {
+  const s = serieAjustada(t);
+  if (!s) return null;
+  const mapa = new Map(s.d.map((d, i) => [d, s.c[i]]));
+  let ult = null;
+  const out = datas.map((d) => { const v = mapa.get(d); if (fin(v)) ult = v; return ult == null ? null : rd(ult, 2); });
+  return out.some((v) => v != null) ? out : null;
+}
+const d1De = (t) => { const s = serieAjustada(t); if (!s || s.c.length < 2 || s.d[s.c.length - 1] !== DATA) return null; return rd(s.c[s.c.length - 1] / s.c[s.c.length - 2] - 1, 5); };
+
+// ------------------------------------------------------------------ nomes e textos
+const nf = (c) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const pctT = (v, c = 1) => `${nf(c).format(Math.abs(v) * 100)}%`;
+const pctS = (v, c = 1) => `${v > 0.00005 ? '+' : v < -0.00005 ? '−' : ''}${nf(c).format(Math.abs(v) * 100)}%`;
+const numT = (v, c = 0) => nf(c).format(v);
+const brlT = (v, c = 2) => `R$ ${nf(c).format(v)}`;
+const listaE = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+// A B3 escreve o nome de pregão em caixa alta e abreviado.
+const NOMES = Object.fromEntries(`ABCB4:ABC Brasil|ABEV3:Ambev|AGRO3:BrasilAgro|ALPA4:Alpargatas|ALUP11:Alupar|ANIM3:Ânima|B3SA3:B3|BBAS3:Banco do Brasil|BBDC4:Bradesco|BBSE3:BB Seguridade|BEEF3:Minerva|BMEB4:Mercantil do Brasil|BMGB4:Banco BMG|BPAC11:BTG Pactual|BRAP4:Bradespar|BRKM5:Braskem|BRSR6:Banrisul|CAML3:Camil|CEAB3:C&A|CLSC4:Celesc|CMIG4:Cemig|COGN3:Cogna|CPFE3:CPFL Energia|CPLE3:Copel|CSAN3:Cosan|CSMG3:Copasa|CSNA3:CSN|CVCB3:CVC|CYRE3:Cyrela|DASA3:Dasa|DIRR3:Direcional|ECOR3:EcoRodovias|EGIE3:Engie Brasil|ENEV3:Eneva|ENGI11:Energisa|EQTL3:Equatorial|EUCA4:Eucatex|EVEN3:Even|EZTC3:EZTec|FESA4:Ferbasa|FLRY3:Fleury|FRAS3:Fras-le|GFSA3:Gafisa|GGBR4:Gerdau|GOAU4:Metalúrgica Gerdau|GRND3:Grendene|HAPV3:Hapvida|HBOR3:Helbor|HYPE3:Hypera|IRBR3:IRB(Re)|ITSA4:Itaúsa|ITUB4:Itaú Unibanco|JHSF3:JHSF|JSLG3:JSL|KEPL3:Kepler Weber|KLBN11:Klabin|LEVE3:Mahle Metal Leve|LIGT3:Light|LOGG3:LOG|LREN3:Lojas Renner|MDIA3:M. Dias Branco|MGLU3:Magazine Luiza|MILS3:Mills|MOVI3:Movida|MRVE3:MRV|MULT3:Multiplan|MYPK3:Iochpe-Maxion|PETR4:Petrobras|PFRM3:Profarma|PINE4:Pine|PMAM3:Paranapanema|POMO4:Marcopolo|POSI3:Positivo|PRIO3:PRIO|PSSA3:Porto Seguro|PTBL3:Portobello|QUAL3:Qualicorp|RADL3:Raia Drogasil|RAIL3:Rumo|RANI3:Irani|RAPT4:Randoncorp|RCSL4:Recrusul|RENT3:Localiza|ROMI3:Romi|SANB11:Santander Brasil|SAPR11:Sanepar|SBSP3:Sabesp|SEER3:Ser Educacional|SHUL4:Schulz|SLCE3:SLC Agrícola|SMTO3:São Martinho|SUZB3:Suzano|TAEE11:Taesa|TASA4:Taurus|TEND3:Tenda|TGMA3:Tegma|TOTS3:Totvs|TRIS3:Trisul|TUPY3:Tupy|UGPA3:Ultrapar|UNIP6:Unipar|USIM5:Usiminas|VALE3:Vale|VIVA3:Vivara|VIVT3:Vivo|VLID3:Valid|VULC3:Vulcabras|WEGE3:WEG|YDUQ3:Yduqs|AZEV3:Azevedo & Travassos|PNVL3:Panvel|PCAR3:GPA|MTRE3:Mitre Realty|LWSA3:Locaweb|MDNE3:Moura Dubeux|PRNR3:Priner|LJQQ3:Quero-Quero|LAVV3:Lavvi|PGMN3:Pague Menos|CURY3:Cury|PLPL3:Plano&Plano|SIMH3:Simpar|HBSA3:Hidrovias do Brasil|MELK3:Melnick|GMAT3:Grupo Mateus|TIMS3:TIM|TFCO4:Track & Field|CASH3:Méliuz|ENJU3:Enjoei|RDOR3:Rede D'Or|HBRE3:HBR Realty|BMOB3:Bemobi|CSED3:Cruzeiro do Sul Educacional|VAMO3:Vamos|ESPA3:Espaçolaser|INTB3:Intelbras|JALL3:Jalles Machado|OPCT3:OceanPact|ORVR3:Orizon|CMIN3:CSN Mineração|ASAI3:Assaí|ALLD3:Allied|SBFG3:Grupo SBF|MATD3:Mater Dei|BLAU3:Blau Farmacêutica|GGPS3:GPS|CXSE3:Caixa Seguridade|RECV3:PetroReconcavo|SOJA3:Boa Safra|DEXP3:Dexxos|BRBI11:BR Partners|AMER3:Americanas|ARML3:Armac|CBAV3:CBA|DESK3:Desktop|DXCO3:Dexco|FIQE3:Unifique|IGTI11:Iguatemi|MLAS3:Multilaser|ONCO3:Oncoclínicas|RAIZ4:Raízen|SMFT3:Smart Fit|SYNE3:SYN|VITT3:Vittia|VBBR3:Vibra|VVEO3:Viveo|TTEN3:3tentos|AURE3:Auren|CSUD3:CSU Digital|WIZC3:Wiz Co|BHIA3:Casas Bahia|ALOS3:Allos|VTRU3:Vitru|AZZA3:Azzas 2154|BRAV3:Brava|ISAE4:ISA Energia|BRST3:Brisanet|AMOB3:Automob|MOTV3:Motiva|NATU3:Natura|MBRF3:MBRF|OBTC3:OranjeBTC|EMBJ3:Embraer|AXIA3:Axia Energia|AUAU3:PetzCobasi|SAUD3:Bradsaúde|RIAA3:Riachuelo`.split('|').map((x) => x.split(':')));
+const tituloDe = (s) => String(s || '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ S\/a$| S\.a\.?$/i, '');
+const limpoSetor = (s) => (s ? String(s).replace(/\s*\.\s+/g, ', ') : s);
+// Qualquer frase que cite casa, consenso ou alvo de terceiro fica fora do site público.
+const deTerceiro = (s) => /\bcasas?\b|consenso|pre[çc]o-alvo|alvo mediano|relat[óo]rio|BTG|Ita[úu] BBA|XP\b|Safra|UBS|Santander|BBI|Goldman|JPMorgan|Morgan|leitura/i.test(String(s || ''));
+
+// ------------------------------------------------------------------ Sistema de valor
+const resp = await responderAtivo({ valor: '1' });
+const dv = resp.body;
+const agora = dv.mercado?.agora || null;
+const rk = ranking(dv.empresas, regras, { anoCorrente: ANO, base: 'A', mercado: agora });
+const vigente = cenarioVigente(agora, regras.cenarios);
+const avaliadas = new Map(rk.todas.map((a) => [a.ticker, a]));
+const NOME_REGUA = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' };
+function explicacao(a) {
+  if (!a) return null;
+  const mult = (v) => `${nf(1).format(v)}x`;
+  const medida = (a.medidas || []).find((m) => m.principal) || (a.medidas || []).find((m) => m.id === a.regua);
+  const rot = String(a.rotuloAtual || NOME_REGUA[a.regua] || '').replace(/(\d{4})E/, 'projetado para $1');
+  const base = medida && fin(medida.atual) && fin(medida.mediana) ? `${rot} de ${mult(medida.atual)} contra ${mult(medida.mediana)} de mediana entre ${ANO - 5} e ${ANO - 1}` : null;
+  const t = a.trimestre;
+  const tri = t && fin(t.lucroVar) ? `o lucro do ${t.periodo} ${t.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pctT(t.lucroVar, 0)} sobre um ano antes` : t?.sinal === 'prejuizo' ? `o ${t.periodo} teve prejuízo` : null;
+  const juros = fin(a.juros) ? `${pctS(a.juros, 1)} a cada ponto a mais no juro de 5 anos` : null;
+  if (a.fora?.length) return { titulo: 'Fora da régua', texto: 'Sem base comparável na própria história para medir desconto. Os números da empresa seguem abaixo.' };
+  switch (a.veredito) {
+    case 'compra': return { titulo: 'Barata, e o lucro confirma', texto: `${[base, tri].filter(Boolean).join('; ')}.` };
+    case 'cenarioA': return { titulo: 'Barata, mas depende do juro cair', texto: `${[base, juros ? `a ação reage ${juros}` : tri].filter(Boolean).join('; ')}.` };
+    case 'armadilha': return { titulo: 'Parece barata, mas o lucro piora', texto: `${[base, tri].filter(Boolean).join('; ')}.` };
+    default: return { titulo: 'Sem desconto', texto: `${base || 'Negocia perto da própria história'}.` };
+  }
+}
+
+// ------------------------------------------------------------------ agenda, CVM, imprensa
+const agenda = [];
+for (const f of fs.readdirSync(path.join(RAIZ, 'dados/agenda')).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort()) {
+  if (f.slice(0, 10) < somaDias(DATA, -7) || f.slice(0, 10) > somaDias(DATA, 10)) continue;
+  try { agenda.push(...JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados/agenda', f), 'utf8'))); } catch { /* semana ilegível */ }
+}
+const balancoDe = new Map(agenda.filter((e) => e.tipo === 'balanco' && e.ticker && e.data >= DATA).sort((a, b) => a.data.localeCompare(b.data)).map((e) => [e.ticker, e]).reverse());
+
+// CVM (base aberta IPE do ano): baixada de novo quando passa de 6 dias. Fatos relevantes,
+// comunicados e avisos aos acionistas, dos últimos 25 dias.
+const CATS = { 'Fato Relevante': 'Fato relevante', 'Comunicado ao Mercado': 'Comunicado', 'Aviso aos Acionistas': 'Aviso aos acionistas' };
+const zipCvm = path.join(RAIZ, `cache/cvm_ipe_${ANO}.zip`);
+try {
+  const idade = fs.existsSync(zipCvm) ? (Date.now() - fs.statSync(zipCvm).mtimeMs) / 864e5 : 99;
+  if (idade > 6) {
+    const r = await fetch(`https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/IPE/DADOS/ipe_cia_aberta_${ANO}.zip`, { signal: AbortSignal.timeout(60000) });
+    if (!r.ok) throw new Error(`CVM HTTP ${r.status}`);
+    fs.writeFileSync(zipCvm, Buffer.from(await r.arrayBuffer()));
+  }
+} catch (e) { avisar(`base de comunicados da CVM não baixou (${e.message})`); }
+const cvmPorCnpj = new Map();
+let cvmAte = null;
+try {
+  const bruto = execFileSync('unzip', ['-p', zipCvm, `ipe_cia_aberta_${ANO}.csv`], { maxBuffer: 80 * 1024 * 1024 }).toString('latin1');
+  const linhas = bruto.split(/\r?\n/);
+  const cab = linhas[0].split(';');
+  const [iC, iCat, iA, iE, iL] = ['CNPJ_Companhia', 'Categoria', 'Assunto', 'Data_Entrega', 'Link_Download'].map((n) => cab.indexOf(n));
+  const desde = somaDias(DATA, -25);
+  for (const ln of linhas.slice(1)) {
+    const c = ln.split(';');
+    if (!CATS[c[iCat]] || !c[iE] || c[iE] < desde) continue;
+    if (!cvmAte || c[iE] > cvmAte) cvmAte = c[iE];
+    const cnpj = String(c[iC]).replace(/\D/g, '');
+    if (!cvmPorCnpj.has(cnpj)) cvmPorCnpj.set(cnpj, []);
+    cvmPorCnpj.get(cnpj).push({ dt: c[iE], cat: CATS[c[iCat]], assunto: String(c[iA] || '').trim(), link: /^https:\/\/www\.rad\.cvm\.gov\.br\//.test(c[iL]) ? c[iL] : null });
+  }
+} catch (e) { avisar(`comunicados da CVM fora (${e.message.split('\n')[0]})`); }
+
+// Imprensa: o coletor do Prisma, nas 45 ações mais negociadas, desde dois dias úteis antes. Leva até
+// 3 minutos; SITE_SEM_IMPRENSA=1 pula a coleta e usa a anterior (para conferir a tela sem esperar).
+let imprensa = lerOu('cache/site-imprensa.json', { itens: [] });
+const SEM_IMPRENSA = process.env.SITE_SEM_IMPRENSA === '1';
+if (!SEM_IMPRENSA) try {
+  const ativos = Object.values(uni.empresas).filter((l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit') && (l.liquidez || 0) >= 5e7)
+    .sort((a, b) => (b.liquidez || 0) - (a.liquidez || 0)).slice(0, 45).map((l) => ({ ticker: l.ticker, nome: l.nome }));
+  const coletor = criarColetor({ agora: new Date() });
+  const bruto = await Promise.race([coletor.coletar(ativos, new Date(`${somaDias(DATA, -3)}T00:00:00-03:00`)), new Promise((_, rej) => setTimeout(() => rej(new Error('tempo esgotado')), 180000))]);
+  const vistos = new Set();
+  const itens = (Array.isArray(bruto) ? bruto : []).map((x) => ({ t: x.ticker || x.ativo?.ticker, titulo: String(x.titulo || x.title || '').replace(/\s+/g, ' ').trim(), url: x.url || x.link || '', fonte: x.fonte || '', em: (() => { const d = new Date(x.data || x.dt || ''); return Number.isNaN(d.getTime()) ? null : d.toISOString(); })() }))
+    .filter((x) => x.t && x.titulo && /^https:\/\//.test(x.url) && x.em && !vistos.has(x.url.split('?')[0]) && vistos.add(x.url.split('?')[0]));
+  if (itens.length) { imprensa = { coletadoEm: new Date().toISOString(), itens }; gravar('cache/site-imprensa.json', imprensa); }
+  else avisar('imprensa: nenhuma manchete nova; fica a coleta anterior');
+} catch (e) { avisar(`imprensa não coletada (${e.message}); fica a anterior`); }
+const imprensaPor = new Map();
+for (const x of imprensa.itens || []) { if (!imprensaPor.has(x.t)) imprensaPor.set(x.t, []); imprensaPor.get(x.t).push(x); }
+
+// ------------------------------------------------------------------ empresas
+const IDX = { IBOV: 'Ibovespa', IDIV: 'IDIV', SMLL: 'Small Caps', IBXX: 'IBrX 100' };
+const pesoEm = {};
+for (const id of Object.keys(IDX)) for (const p of indices.indices?.[id]?.papeis || []) (pesoEm[p.ticker] ||= []).push({ id, nome: IDX[id], peso: rd(p.peso, 3) });
+const trimestres = (f) => (f?.historico?.trimestral || []).filter((q) => q.mesesDoFluxo === 3).slice(-8).map((q) => ({ fim: q.fim, receita: q.receita ?? null, lucro: q.lucroControladores ?? q.lucroLiquido ?? null, mEbitda: rd(q.margemEbitda, 4), mLiq: rd(q.margemLiquida, 4) }));
+const anuais = (f) => (f?.historico?.anual || []).slice(-6).map((a) => ({
+  ano: Number(String(a.fim).slice(0, 4)), receita: a.receita ?? null, lucro: a.lucroControladores ?? a.lucroLiquido ?? null,
+  roe: rd(a.roe, 4), mLiq: rd(a.margemLiquida, 4), dle: rd(a.divLiqEbitda, 2), dividaLiquida: a.dividaLiquida ?? null, patrimonio: a.patrimonioLiquido ?? null,
+}));
+function multiplosNoTempo(f) {
+  const m = f?.multiplosNoTempo;
+  if (!m?.datas?.length) return null;
+  const de = Math.max(0, m.datas.length - 60);
+  return { d: m.datas.slice(de), pl: (m.pl || []).slice(de).map((x) => rd(x, 1)), pvp: (m.pvp || []).slice(de).map((x) => rd(x, 2)), evEbitda: (m.evEbitda || []).slice(de).map((x) => rd(x, 1)) };
+}
+function proventos(f, ticker) {
+  const todos = (f?.proventos || []).filter((p) => p.ticker === ticker);
+  return {
+    hist: todos.filter((p) => p.dataCom >= `${ANO - 2}-01-01`).slice(-12).reverse().map((p) => ({ dataCom: p.dataCom, pagamento: p.pagamento || null, valor: rd(p.valorAjustado ?? p.valor, 4), tipo: p.tipo })),
+    fut: todos.filter((p) => p.dataCom >= somaDias(DATA, -7) || (p.pagamento && p.pagamento >= HOJE)).map((p) => ({ dataCom: p.dataCom, pagamento: p.pagamento || null, valor: rd(p.valor, 4), tipo: p.tipo })),
+  };
+}
+
+const empresas = {};
+const seriesPorTicker = {};
+for (const l of Object.values(uni.empresas)) {
+  if (l.sucedidaPor || !(l.tipo === 'acao' || l.tipo === 'unit') || !((l.liquidez || 0) >= 1e6)) continue;
+  const f = fichas[l.prefixo];
+  const i = l.indicadores || {};
+  const a = avaliadas.get(l.ticker);
+  const g = guiaPor.get(l.ticker) || null;
+  const prov = proventos(f, l.ticker);
+  const medida = a ? (a.medidas || []).find((m) => m.principal) || (a.medidas || []).find((m) => m.id === a.regua) : null;
+  const balanco = balancoDe.get(l.ticker);
+  const rk2 = l.risco || {};
+  empresas[l.ticker] = {
+    t: l.ticker, p: l.prefixo, n: NOMES[l.ticker] || tituloDe(l.nome), pregao: l.nome, razao: l.razao, cnpj: l.cnpj,
+    s: limpoSetor(l.setor), ss: limpoSetor(l.subsetor), sg: limpoSetor(l.segmento), fin: !!l.financeira,
+    preco: l.preco, vm: l.valorDeMercado, liq: l.liquidez, acoes: l.acoes, ret: l.retornos || null, retT: l.retornosTotais || null,
+    ind: {
+      pl: rd(i.pl, 2), pvp: rd(i.pvp, 2), evEbitda: rd(i.evEbitda, 2), dy: rd(i.dy, 4), roe: rd(i.roe, 4), roic: rd(i.roic, 4),
+      mLiq: rd(i.margemLiquida, 4), mEbitda: rd(i.margemEbitda, 4), mBruta: rd(i.margemBruta, 4), dle: rd(i.divLiqEbitda, 2), divLiqPl: rd(i.divLiqPl, 2),
+      cagrL5: rd(i.cagrLucro5, 4), cagrR5: rd(i.cagrReceita5, 4), payout: rd(i.payout, 4), lpa: rd(i.lpa, 2), vpa: rd(i.vpa, 2), liqCorrente: rd(i.liquidezCorrente, 2),
+      receita12m: i.receita12m ?? null, lucro12m: i.lucro12m ?? null, ebitda12m: i.ebitda12m ?? null, dividaLiquida: i.dividaLiquida ?? null, proventos12m: rd(i.proventos12m, 4),
+    },
+    base: l.baseIndicadores || null,
+    risco: l.risco ? { vol1a: rd(rk2.vol1a, 4), beta1a: rd(rk2.beta1a, 2), min52: rk2.min52, max52: rk2.max52, dd: rd(rk2.drawdownAtual, 4), ddMax: rd(rk2.drawdownMax5a, 4), mm200: rk2.mm200, acimaMm200: rk2.acimaMm200 } : null,
+    fat: l.fatores || null,
+    sc: l.scores ? { piotroski: l.scores.piotroski, piotroskiMax: l.scores.piotroskiMax, altman: rd(l.scores.altman, 2), altmanZona: l.scores.altmanZona } : null,
+    pctSetor: l.percentisSetor || null,
+    v: a ? {
+      veredito: a.fora?.length ? null : a.veredito, sugerido: a.sugerido, equipe: a.equipe, regua: a.regua, rotulo: String(a.rotuloAtual || '').replace(/(\d{4})E/, '$1 projetado'),
+      atual: rd(medida?.atual ?? a.atual, 2), mediana: rd(medida?.mediana ?? a.mediana, 2), desconto: rd(medida?.desconto ?? a.desconto, 4),
+      historia: a.historia, trimestre: a.trimestre, lucro: a.lucro, juros: rd(a.juros, 4), dolar: rd(a.dolar, 4), sensivel: a.sensivel, cenarios: a.cenarios,
+      fora: !!a.fora?.length, explicacao: explicacao(a),
+    } : null,
+    guia: g ? { rec: REC[g.rec] || null, alvo: g.alvo, alvoEm: g.alvoEm, faixa: g.faixa, potencial: fin(g.alvo) && l.preco > 0 ? rd(g.alvo / l.preco - 1, 4) : null } : null,
+    tri: trimestres(f), anual: anuais(f), mt: multiplosNoTempo(f),
+    dyAno: (f?.dyPorAno || []).slice(-6).map((x) => ({ ano: x.ano, dy: rd(x.dy, 4), valor: rd(x.valor, 4), parcial: !!x.parcial })),
+    prov: prov.hist, provFut: prov.fut,
+    raioX: (f?.raioX || []).filter((x) => !deTerceiro(x.texto)).slice(0, 7),
+    piotroski: f?.piotroski?.criterios ? f.piotroski.criterios.map((c) => ({ rotulo: c.rotulo, ok: !!c.ok })) : null,
+    indices: pesoEm[l.ticker] || [],
+    cvm: (cvmPorCnpj.get(String(l.cnpj || '').replace(/\D/g, '')) || []).filter((x) => x.link).sort((x, y) => y.dt.localeCompare(x.dt)).slice(0, 8)
+      .map((x) => ({ ...x, nome: l.razao || l.nome })),
+    imprensa: (imprensaPor.get(l.ticker) || []).sort((x, y) => String(y.em).localeCompare(String(x.em))).slice(0, 6),
+    proximoBalanco: balanco ? { data: balanco.data, hora: balanco.hora || null, periodo: balanco.periodo || null } : null,
+  };
+  const s = alinhada(l.ticker);
+  if (s) seriesPorTicker[l.ticker] = s;
+}
+
+// ------------------------------------------------------------------ benchmarks e mercado
+const BENCH = { BOVA11: 'Ibovespa', DIVO11: 'IDIV', IVVB11: 'S&P 500', SMAL11: 'Small caps' };
+const benchmarks = {};
+for (const t of Object.keys(BENCH)) { const s = alinhada(t); if (s) benchmarks[t] = { nome: BENCH[t], c: s }; }
+{
+  const taxa = new Map(cdi.d.map((d, i) => [d, cdi.t[i]]));
+  let idx = 1;
+  benchmarks.CDI = { nome: 'CDI', c: datas.map((d, k) => { if (k > 0) idx *= 1 + (taxa.get(d) || 0); return rd(idx * 100, 4); }) };
+}
+const mapaIbov = (indices.indices?.IBOV?.papeis || []).map((x) => ({ t: x.ticker, n: NOMES[x.ticker] || tituloDe(uni.empresas[x.ticker.slice(0, 4)]?.nome || x.nome), peso: x.peso, d1: d1De(x.ticker), s: limpoSetor(uni.empresas[x.ticker.slice(0, 4)]?.setor || null) }));
+const setores = {};
+for (const l of Object.values(uni.empresas)) {
+  if (l.sucedidaPor || !(l.tipo === 'acao' || l.tipo === 'unit') || !l.setor || !fin(l.valorDeMercado) || !((l.liquidez || 0) >= 1e6)) continue;
+  const s = (setores[l.setor] ||= { setor: limpoSetor(l.setor), vm: 0, d1: 0, m1: 0, a1: 0, n: 0 });
+  const w = l.valorDeMercado;
+  s.vm += w; s.n += 1; s.d1 += w * (l.retornos?.d1 || 0); s.m1 += w * (l.retornos?.m1 || 0); s.a1 += w * (l.retornos?.a1 || 0);
+}
+const listaSetores = Object.values(setores).map((s) => ({ setor: s.setor, n: s.n, vm: s.vm, d1: rd(s.d1 / s.vm, 5), m1: rd(s.m1 / s.vm, 4), a1: rd(s.a1 / s.vm, 4) })).sort((a, b) => b.vm - a.vm);
+const diario = vmerc.diario || {};
+const nd = (diario.datas || []).length;
+const deD = Math.max(0, nd - 260);
+const ibovSerie = macro.bolsa?.serie || [];
+const ibovNivel = macro.bolsa?.ibovespa?.valor ?? null;
+const ibovD1 = ibovNivel && ibovSerie.length > 1 ? ibovNivel / ibovSerie[ibovSerie.length - 2].valor - 1 : null;
+const diSerie = (agora?.diSerie || []).map((x) => ({ data: x.data, f31: x.contratos?.DI1F31 ?? null }));
+const di31 = agora?.di?.DI1F31 ?? null;
+const di31D = fin(di31) && diSerie.length > 1 && fin(diSerie[diSerie.length - 2].f31) ? di31 - diSerie[diSerie.length - 2].f31 : null;
+const usdSer = (diario.usd || []).filter(fin);
+const usd = usdSer[usdSer.length - 1] ?? vigente?.usd;
+const usdD1 = usdSer.length > 1 ? usd / usdSer[usdSer.length - 2] - 1 : null;
+const mercado = {
+  data: DATA, selic: macro.juros?.selic?.valor ?? null, ipca12: macro.inflacao?.ipca12?.valor ?? null,
+  // O IPCA do mês vem com a data de referência: a tela escreve o nome do mês a partir dela.
+  ipcaMes: macro.inflacao?.ipcaMes?.valor ?? null, ipcaMesRef: macro.inflacao?.ipcaMes?.data || null,
+  focus: macro.focus || null, pib: macro.atividade?.pib || null, curva: macro.juros?.curvaAtual || null,
+  di: agora?.di || null, di31, di31D, diSerie, usd, usdD1,
+  diario: nd ? { d: diario.datas.slice(deD), pre5: (diario.pre5 || []).slice(deD).map((x) => rd(x, 3)), usd: (diario.usd || []).slice(deD).map((x) => rd(x, 4)) } : null,
+  ibovNivel, ibovD1: rd(ibovD1, 5), ibovSerie: ibovSerie.map((x) => [x.data, x.valor]), ibovMaxima: macro.bolsa?.maxima || null,
+  amplitude: uni.mercado?.amplitude || null, ibov: mapaIbov, setores: listaSetores, resumoValor: rk.resumo,
+  cenario: vigente,
+  // Gatilho do cenário A (DI de jan/2031) e a janela da história da régua, para os textos da tela.
+  gatilhoA: fin(regras.cenarios?.A?.di) ? regras.cenarios.A.di : null,
+  historiaDe: ANO - 5, historiaAte: ANO - 1,
+};
+
+// ------------------------------------------------------------------ carteiras da casa
+const cdiTaxa = new Map(cdi.d.map((d, i) => [d, cdi.t[i]]));
+const carteiras = [];
+for (const c of casa.carteiras) {
+  const tx = casa.transacoes.filter((t) => t.carteiraId === c.id);
+  const series = {}; const cot = {};
+  for (const t of new Set(tx.map((x) => x.ticker).filter(Boolean))) { const h = cotahist.series[t] || serieBruta(t); if (!h) continue; series[t] = { d: h.d, c: h.c }; cot[t] = { ticker: t, preco: h.c[h.c.length - 1] }; }
+  const { pontos } = serieDiaria(tx, series, { ate: DATA, precosAtuais: Object.fromEntries(Object.entries(cot).map(([t, x]) => [t, x.preco])) });
+  const pos = posicoesAtuais(tx, cot);
+  const pts = pontos.filter((p) => p.dt <= DATA).map((p) => ({ d: p.dt, a: rd(p.acumulado, 5), v: rd(p.patrimonio, 2) }));
+  if (!pts.length) continue;
+  const mensais = []; let base = 0; let mes = null; let ultimo = 0;
+  for (const p of pts) { const m = p.d.slice(0, 7); if (mes && m !== mes) { mensais.push({ mes, r: rd((1 + ultimo) / (1 + base) - 1, 5) }); base = ultimo; } mes = m; ultimo = p.a; }
+  if (mes) mensais.push({ mes, r: rd((1 + ultimo) / (1 + base) - 1, 5), parcial: true });
+  const bench = {};
+  for (const b of c.benchmarks || []) {
+    if (b === 'cdi') { let idx = 1; const out = []; for (const p of pts) { if (out.length) idx *= 1 + (cdiTaxa.get(p.d) || 0); out.push(rd(idx - 1, 5)); } bench.cdi = { nome: 'CDI', a: out }; continue; }
+    const etf = { ibov: 'BOVA11', idiv: 'DIVO11', sp500: 'IVVB11' }[b];
+    const s = etf && serieAjustada(etf); if (!s) continue;
+    const m = new Map(s.d.map((d, i) => [d, s.c[i]])); let b0 = null; let ult = null;
+    bench[b] = { nome: { ibov: 'Ibovespa', idiv: 'IDIV', sp500: 'S&P 500' }[b], a: pts.map((p) => { const v = m.get(p.d); if (fin(v)) ult = v; if (b0 == null && ult != null) b0 = ult; return b0 ? rd(ult / b0 - 1, 5) : 0; }) };
+  }
+  carteiras.push({
+    id: c.id, nome: c.nome, cor: c.cor, criadaEm: c.criadaEm, desde: pts[0].d, patrimonio: rd(pts[pts.length - 1].v, 2), acumulado: pts[pts.length - 1].a,
+    pontos: pts.map((p) => [p.d, p.a]), bench, mensais,
+    composicao: (pos.abertas || []).filter((p) => p.qtd > 1e-9 && p.ticker !== 'CAIXA').map((p) => ({ t: p.ticker, peso: rd(p.peso, 4), resultado: rd(p.retornoTotalPct, 4) })).sort((a, b) => b.peso - a.peso),
+    proventos12m: rd(tx.filter((t) => t.tipo === 'provento' && t.dt > somaDias(DATA, -365)).reduce((s, t) => s + (fin(t.valor) ? t.valor : (t.qtd || 0) * (t.preco || 0)), 0), 2),
+    ultimoRebalanceamento: tx.filter((t) => t.tipo === 'compra' || t.tipo === 'venda').map((t) => t.dt).sort().pop() || null,
+  });
+}
+
+// ------------------------------------------------------------------ abertura e fechamento (automáticos)
+const liquidas = Object.values(empresas).filter((e) => fin(e.ret?.d1) && (e.liq || 0) >= 5e6 && e.preco >= 1);
+const altas = [...liquidas].sort((a, b) => b.ret.d1 - a.ret.d1).slice(0, 5);
+const baixas = [...liquidas].sort((a, b) => a.ret.d1 - b.ret.d1).slice(0, 5);
+const setoresDia = listaSetores.filter((s) => fin(s.d1)).sort((a, b) => b.d1 - a.d1);
+const amp = uni.mercado?.amplitude || {};
+const doDia = (d) => agenda.filter((e) => e.data === d);
+const balancosDia = doDia(DATA).filter((e) => e.tipo === 'balanco' && e.pais === 'BR');
+const aposFechamento = balancosDia.filter((e) => /após/.test(e.hora || ''));
+const agendaProx = doDia(PROXIMO);
+const minusculo = (t) => (/^\p{Lu}\p{Ll}/u.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+// Nome curto de indicador para o título ("Varejo, PPI americano e Cosan no radar").
+function noTitulo(e) {
+  const t = e.titulo;
+  if (/Ata do Copom/i.test(t)) return 'Ata do Copom';
+  if (/Copom/i.test(t)) return 'Copom';
+  if (/FOMC|\bFed\b/i.test(t)) return /Ata/i.test(t) ? 'Ata do Fed' : 'Fed';
+  if (/varejo/i.test(t)) return 'Varejo';
+  if (/PPI/.test(t)) return 'PPI americano';
+  if (/CPI/.test(t)) return 'CPI americano';
+  if (/payroll/i.test(t) || (/emprego/i.test(t) && e.pais === 'US')) return 'Payroll';
+  if (/IPCA-15/.test(t)) return 'IPCA-15';
+  if (/IPCA/.test(t)) return 'IPCA';
+  if (/Focus/i.test(t)) return 'Focus';
+  if (/IBC-Br/i.test(t)) return 'IBC-Br';
+  if (/PIB|GDP/i.test(t)) return e.pais === 'US' ? 'PIB americano' : 'PIB';
+  return t.replace(/ de (janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)( de \d{4})?$/i, '');
+}
+/** "09:00" vira "9h", "10:30" vira "10h30"; horário que não é de relógio fica de fora. */
+const hora = (h) => (/^\d{1,2}:\d{2}$/.test(h || '') ? `${Number(h.slice(0, 2))}h${h.slice(3) === '00' ? '' : h.slice(3)}` : null);
+const ondeE = (e) => (e.pais === 'US' ? 'EUA' : e.fonte || 'Brasil');
+// Balanço da maior empresa primeiro: é por ela que o leitor procura.
+const vmDe = (e) => (e.ticker && empresas[e.ticker]?.vm) || 0;
+const porTamanho = (lista) => [...lista].sort((a, b) => vmDe(b) - vmDe(a));
+const sobeOuCai = (v, sobe, cai) => (v >= 0 ? sobe : cai);
+function fraseSetores() {
+  const sobe = setoresDia.filter((x) => x.d1 > 0.0005);
+  const piores = setoresDia.filter((x) => x.d1 < -0.0005).slice(-2).reverse();
+  const cai = piores.length ? `${listaE(piores.map((x) => `${x.setor} (${pctS(x.d1, 1)})`))} ${piores.length > 1 ? 'foram os que mais caíram' : 'foi o que mais caiu'}` : '';
+  if (!sobe.length) return `Nenhum setor fechou no positivo${cai ? `; ${cai}` : ''}.`;
+  if (sobe.length === 1) {
+    const doSetor = Object.values(empresas).filter((e) => e.s === sobe[0].setor && fin(e.ret?.d1));
+    const lider = doSetor.sort((a, b) => (b.vm || 0) * b.ret.d1 - (a.vm || 0) * a.ret.d1)[0];
+    return `Só ${sobe[0].setor} fechou no positivo (${pctS(sobe[0].d1, 1)})${lider ? `, puxado por ${lider.n} (${pctS(lider.ret.d1, 1)})` : ''}${cai ? `; ${cai}` : ''}.`;
+  }
+  return `${listaE(sobe.slice(0, 2).map((x) => `${x.setor} (${pctS(x.d1, 1)})`))} foram os setores que mais subiram${cai ? `; ${cai}` : ''}.`;
+}
+// O IPCA divulgado no dia, se o mês do título bater com o dado do Banco Central.
+function frasePrecos() {
+  const ipca = doDia(DATA).find((e) => /^IPCA de/i.test(e.titulo));
+  const m = ipca && MESES.indexOf(ipca.titulo.replace(/^IPCA de\s+/i, '').toLowerCase());
+  if (!ipca || m < 0 || !mercado.ipcaMesRef || !fin(mercado.ipcaMes) || Number(mercado.ipcaMesRef.slice(5, 7)) !== m + 1) return '';
+  return ` Pela manhã, o IBGE divulgou o IPCA de ${MESES[m]}: ${nf(2).format(mercado.ipcaMes)}% no mês e ${nf(2).format(mercado.ipca12)}% em 12 meses.`;
+}
+const lider = altas[0];
+const macroProx = agendaProx.filter((e) => e.tipo !== 'balanco');
+const balProx = porTamanho(agendaProx.filter((e) => e.tipo === 'balanco' && e.pais === 'BR'));
+const durante = porTamanho(balancosDia.filter((e) => !/após/.test(e.hora || '')));
+const depois = porTamanho(aposFechamento);
+const fechamento = {
+  id: `fechamento-${DATA}`, tipo: 'Fechamento', data: DATA, hora: '18:30',
+  titulo: `Ibovespa ${sobeOuCai(ibovD1, 'avança', 'recua')} ${pctT(ibovD1, 1)}${fin(di31D) && Math.abs(di31D) >= 0.1 ? (di31D > 0 ? ' com juros em alta' : ' com juros em queda') : ''}; ${lider.n} ${lider.ret.d1 >= 0.08 ? 'dispara' : 'sobe'} ${pctT(lider.ret.d1, 0)}`,
+  linhaFina: `O índice fechou aos ${numT(ibovNivel)} pontos.${fin(di31D) ? ` O DI de janeiro de 2031 ${sobeOuCai(di31D, 'subiu', 'caiu')} ${numT(Math.abs(di31D) * 100)} pontos-base, para ${nf(2).format(di31)}%,` : ''} e o dólar ${sobeOuCai(usdD1, 'avançou', 'recuou')} ${pctT(usdD1, 2)}, a ${brlT(usd, 2)}.`,
+  corpo: [
+    `${amp.baixas > amp.altas * 1.5 ? 'A bolsa teve um dia de queda espalhada' : amp.altas > amp.baixas * 1.5 ? 'A bolsa teve um dia de alta espalhada' : 'A bolsa teve um dia dividido'}: ${amp.altas} ações subiram e ${amp.baixas} caíram, entre as ${amp.papeis} com liquidez acima de R$ 1 milhão por dia. ${fraseSetores()}`,
+    `${fin(di31D) ? `Nos juros, o DI de janeiro de 2031 fechou em ${nf(2).format(di31)}%, ${numT(Math.abs(di31D) * 100)} pontos ${di31D >= 0 ? 'acima' : 'abaixo'} da véspera.` : ''}${frasePrecos()} A Selic segue em ${nf(2).format(mercado.selic)}%.`.trim(),
+    `Entre as maiores altas do dia, ${listaE(altas.slice(0, 3).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))}. Do outro lado, ${listaE(baixas.slice(0, 3).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))}.`,
+    balancosDia.length ? `${balancosDia.length} ${balancosDia.length === 1 ? 'empresa brasileira tinha' : 'empresas brasileiras tinham'} resultado na agenda do dia${durante.length ? `, entre elas ${listaE(durante.slice(0, 5).map((e) => e.titulo))}` : ''}.${depois.length ? ` Depois do fechamento saem os números de ${listaE(depois.slice(0, 6).map((e) => e.titulo))}.` : ''}` : null,
+    agendaProx.length ? `No próximo pregão, a agenda traz ${listaE(macroProx.map((e) => `${minusculo(e.titulo)} (${[hora(e.hora), ondeE(e)].filter(Boolean).join(', ')})`)) || 'poucos indicadores'}${balProx.length ? `, além dos balanços de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}` : ''}.` : null,
+  ].filter(Boolean),
+  altas: altas.map((e) => ({ t: e.t, n: e.n, d1: e.ret.d1, preco: e.preco })),
+  baixas: baixas.map((e) => ({ t: e.t, n: e.n, d1: e.ret.d1, preco: e.preco })),
+};
+const destaqueProx = [...macroProx.filter((e) => e.destaque), ...macroProx.filter((e) => !e.destaque)].slice(0, 2).map(noTitulo);
+const balDestaque = balProx.find((e) => /após/.test(e.hora || '')) || balProx[0];
+const noRadar = [...destaqueProx, ...(balDestaque ? [balDestaque.titulo] : [])];
+const abertura = {
+  id: `abertura-${PROXIMO}`, tipo: 'Abertura', data: PROXIMO, hora: '08:30',
+  titulo: `${noRadar.length ? `${listaE(noRadar)} no radar` : 'O que mexe com a bolsa hoje'}${depois.length ? `; mercado digere resultados de ${listaE(depois.slice(0, 3).map((e) => e.titulo))}` : ''}`,
+  linhaFina: `O Ibovespa vem de ${sobeOuCai(ibovD1, 'alta', 'queda')} de ${pctT(ibovD1, 1)}, aos ${numT(ibovNivel)} pontos, com o DI longo em ${nf(2).format(di31)}% e o dólar a ${brlT(usd, 2)}.`,
+  corpo: [
+    depois.length ? `O pregão começa sob efeito dos balanços divulgados depois do fechamento anterior: ${listaE(depois.map((e) => `${e.titulo}${e.ticker ? ` (${e.ticker})` : ''}`))}.${balProx.length ? ` Ao longo do dia saem os números de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}.` : ''}` : balProx.length ? `Saem hoje os números de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}.` : null,
+    macroProx.length ? `Na agenda: ${macroProx.map((e) => `${minusculo(e.titulo)}${hora(e.hora) ? `, às ${hora(e.hora)}` : ''} (${ondeE(e)})`).join('; ')}.` : 'A agenda de indicadores do dia está vazia.',
+    fin(di31) ? `Nos juros, o DI de janeiro de 2031 fechou em ${nf(2).format(di31)}%${fin(di31D) ? `, ${sobeOuCai(di31D, 'alta', 'queda')} de ${numT(Math.abs(di31D) * 100)} pontos-base no dia` : ''}.${vigente && fin(vigente.paraA) && vigente.atual === 'B' ? ` O Sistema de valor segue no cenário base: faltam ${numT(vigente.paraA * 100)} pontos-base de queda no DI longo para as ações sensíveis a juro passarem a valer como compra.` : ''}` : null,
+    `No pregão anterior, ${listaE(altas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))} lideraram as altas, e ${listaE(baixas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))} as quedas.`,
+  ].filter(Boolean),
+  agenda: agendaProx,
+};
+
+// ------------------------------------------------------------------ proventos, CVM, saída
+const proventosAVista = [];
+for (const e of Object.values(empresas)) for (const p of e.provFut) proventosAVista.push({ t: e.t, ...p, dy: e.preco > 0 && fin(p.valor) ? rd(p.valor / e.preco, 4) : null });
+proventosAVista.sort((a, b) => String(a.pagamento || a.dataCom).localeCompare(String(b.pagamento || b.dataCom)));
+const cvm = [];
+for (const e of Object.values(empresas)) for (const x of e.cvm) cvm.push({ t: e.t, ...x });
+cvm.sort((a, b) => b.dt.localeCompare(a.dt) || a.t.localeCompare(b.t));
+
+const saida = {
+  geradoEm: new Date().toISOString(), dataPreco: DATA, hoje: HOJE, proximoPregao: PROXIMO, datas, mercado, empresas, series: seriesPorTicker, benchmarks, carteiras,
+  agenda: agenda.filter((e) => e.data >= DATA && e.data <= somaDias(DATA, 8)).map((e) => ({ ...e, temPagina: !!(e.ticker && empresas[e.ticker]) })),
+  proventos: proventosAVista, cvm: cvm.slice(0, 80), cvmAte,
+  imprensa: (imprensa.itens || []).filter((x) => empresas[x.t]).sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 60),
+  posts: [abertura, fechamento],
+  // De onde vêm as recomendações: a edição publicada do Guia ou, enquanto não houver, o rascunho.
+  guia: { fonte: guia.fonte || null, mes: guia.mes || null, em: guia.em || null, cobertas: guiaPor.size },
+  busca: Object.values(uni.empresas).filter((l) => !l.sucedidaPor && l.ticker && empresas[l.ticker]).map((l) => ({ t: l.ticker, n: empresas[l.ticker].n, s: empresas[l.ticker].s })),
+};
+const js = `/* Prisma by The Link Research · pacote do dia, gerado por scripts/site-dados.mjs em ${saida.geradoEm}. */\nwindow.PRISMA = ${JSON.stringify(saida)};\n`;
+fs.writeFileSync(path.join(RAIZ, 'research/dados.js'), js);
+const comGuia = Object.values(empresas).filter((e) => e.guia);
+console.log(`research/dados.js ${(js.length / 1e6).toFixed(2)} MB · pregão ${DATA} · ${Object.keys(empresas).length} empresas · guia ${comGuia.length} (alvo ${comGuia.filter((e) => fin(e.guia.alvo)).length}) · carteiras ${carteiras.length} · cvm ${cvm.length} (até ${cvmAte || '—'}) · imprensa ${saida.imprensa.length}${avisos.length ? ` · avisos: ${avisos.length}` : ''}`);

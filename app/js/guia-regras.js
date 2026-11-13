@@ -34,6 +34,11 @@ export const MOTIVO = {
 
 /** Indicadores que aceitam valor digitado por cima do automático. */
 export const CAMPOS_MANUAIS = ['vm', 'liq', 'l', 'roe', 'lpa', 'pl', 'pvp', 'ev', 'dle', 'dbp', 'dy', 'ytd', 'a1'];
+/**
+ * No Guia de BDRs nada se sobrepõe: as colunas são preço, volume e desempenho da B3, que não têm o
+ * que corrigir à mão, e múltiplo da empresa lá fora digitado sem fonte envelheceria calado.
+ */
+export const CAMPOS_MANUAIS_BDRS = [];
 
 // `Number(null)` é 0 e passa em isFinite: só número de verdade conta.
 export const ok = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -136,7 +141,7 @@ function pesoNaFila(r, f) {
 /** A fila, do caso mais suspeito para o menos. */
 export function fila(linhas, hoje) {
   return linhas.map((r) => ({ r, f: sinais(r, hoje) })).filter((x) => x.f.length)
-    .sort((a, b) => pesoNaFila(b.r, b.f) - pesoNaFila(a.r, a.f) || (b.r.vm || 0) - (a.r.vm || 0));
+    .sort((a, b) => pesoNaFila(b.r, b.f) - pesoNaFila(a.r, a.f) || porTamanho(a.r, b.r));
 }
 
 export function contagens(linhas, hoje) {
@@ -184,12 +189,20 @@ export function mudancas(linhas, anterior) {
   return m;
 }
 
+/**
+ * Da maior empresa para a menor. BDR não tem valor de mercado (a B3 descreve o programa, não a
+ * companhia lá fora), e aí quem ordena é o volume negociado.
+ */
+function porTamanho(a, b) {
+  return (b.vm || 0) - (a.vm || 0) || (b.liq || 0) - (a.liq || 0);
+}
+
 /** Linhas agrupadas nas faixas de leitura, cada faixa da maior empresa para a menor. */
 export function agrupar(linhas) {
   const por = new Map();
   for (const r of linhas) { if (!por.has(r.faixa)) por.set(r.faixa, []); por.get(r.faixa).push(r); }
   return [...por.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR'))
-    .map((nome) => ({ nome, linhas: por.get(nome).sort((a, b) => (b.vm || 0) - (a.vm || 0)) }));
+    .map((nome) => ({ nome, linhas: por.get(nome).sort(porTamanho) }));
 }
 
 // ------------------------------------------------------------------ formatos

@@ -1,4 +1,4 @@
-// Guia de Ações: a cobertura mensal da casa.
+// Guia de Ações e Guia de BDRs: a cobertura mensal da casa.
 //
 // A tabela é montada do universo de ações (cache/universo.json, o mesmo arquivo
 // da área Estudo; na Vercel, o pacote api/_ativo-universo.js): preço, consenso
@@ -6,11 +6,16 @@
 // num rascunho só: recomendação (não há regra automática), alvo próprio, nota
 // interna, a marca de "conferida nesta edição" e os indicadores sobrepostos.
 //
+// São dois livros com o mesmo funcionamento (LIVROS, abaixo): o de ações e o de BDRs
+// (desde 13/11/2026). Cada um tem o seu rascunho e as suas edições; o que muda entre
+// eles é quem entra na cobertura e quais colunas cada linha traz.
+//
 //   GET  ?acao=guia                 rascunho (quem edita ou publica) ou a última edição (quem só lê)
 //   GET  ?acao=guia&edicao=AAAA-MM  uma edição publicada, como foi congelada
 //   GET  ?acao=guia-casas&ticker=X  o alvo de cada casa (12 meses) e as estatísticas do consenso
 //   POST ?acao=guia-editar          { ops: [{ p, campo, valor, fonte? }] }, acrescenta ao registro
 //   POST ?acao=guia-publicar        congela a edição (409 se já existe)
+//   (o Guia de BDRs pelas mesmas ações com o prefixo guia-bdrs: guia-bdrs, guia-bdrs-casas, ...)
 // (em produção por /api/data?acao=...; no server.js também por /api/<acao>)
 //
 // Onde mora (linhas do `sx_base`, como as permissões):
@@ -19,7 +24,9 @@
 //                                    de outra gravação não a desfaz.
 //   guia:edicao:<AAAA-MM>[-rN]       a edição congelada. Só se INSERE (POST sem merge): id repetido
 //                                    é 409 do próprio banco, e não existe caminho que altere ou apague.
-// Sem Supabase configurado (servidor local), data/guia.json e data/guia-edicoes/<id>.json.
+//   guia-bdrs:rascunho, guia-bdrs:edicao:<AAAA-MM>[-rN]   o mesmo, para o Guia de BDRs.
+// Sem Supabase configurado (servidor local), data/guia.json e data/guia-edicoes/<id>.json
+// (data/guia-bdrs.json e data/guia-bdrs-edicoes/ no de BDRs).
 //
 // Formato do rascunho:
 //   { versao, config, papeis: { TICKER: { rec, alvo: { v, em, por, fonte }, nota, conf, manual } },
@@ -39,15 +46,15 @@ import { acessoDe } from './_permissoes.js';
 import { consultarAtivo } from './_sellside.js';
 import { serieDoAtivo } from './_precos-ativo.js';
 import { diasEntre, mediana, fonteLimpa, mesmaFonte, fPreco } from '../app/js/guia-regras.js';
-import { RECS, CAMPOS_MANUAIS, ok, contagens, mudancas, agrupar, mesDaEdicao, mesSeguinte } from '../app/js/guia-regras.js';
+import { RECS, CAMPOS_MANUAIS, CAMPOS_MANUAIS_BDRS, ok, contagens, mudancas, agrupar, mesDaEdicao, mesSeguinte } from '../app/js/guia-regras.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UNIVERSO = path.join(RAIZ, 'cache', 'universo.json');
 // GUIA_DIR força o arquivo local (testes), para não gravar na pasta de verdade nem no Supabase.
 const pasta = () => process.env.GUIA_DIR || path.join(RAIZ, 'data');
-const arquivoDoRascunho = () => path.join(pasta(), 'guia.json');
-const pastaDasEdicoes = () => path.join(pasta(), 'guia-edicoes');
+const arquivoDoRascunho = (L) => path.join(pasta(), L.arquivo);
+const pastaDasEdicoes = (L) => path.join(pasta(), L.pastaEdicoes);
 const nuvem = () => !process.env.GUIA_DIR && !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 const FUSO = 'America/Sao_Paulo';
@@ -243,10 +250,103 @@ function linhasDoUniverso(universo, config) {
   return saida.sort((a, b) => a.t.localeCompare(b.t));
 }
 
+// ------------------------------------------------------------ Guia de BDRs
+
+/*
+ * Os 50 BDRs mais negociados da B3 em 12/11/2026, pelo volume médio de 2 meses (pedido da equipe em
+ * 13/11/2026: "50 BDRs mais líquidos da bolsa, por agora").
+ *
+ * Lista fixa de propósito: o corte por liquidez troca o 50º papel quase todo dia (GSGI34 a R$ 2,5 mi
+ * e L1RC34 a R$ 2,4 mi), e a cobertura não pode mudar no meio do mês com recomendação já dada.
+ * Ficam de fora os BDRs que o Guia de Ações já cobre (XPBR31, ROXO34, AURA33 e INBR34), para a mesma
+ * empresa não ter duas recomendações; o 51º ao 54º da lista entraram no lugar deles.
+ *
+ * As faixas são escritas aqui porque a B3 não classifica BDR, e o setor que o universo traz para
+ * eles é de outra empresa em vários casos (Cloudflare em Materiais Básicos, ServiceNow em Utilidade
+ * Pública, Applied Materials em Saúde). O segundo campo é o código da ação lá fora.
+ */
+const COBERTURA_BDRS = {
+  'Semicondutores': [['NVDC34', 'NVDA'], ['TSMC34', 'TSM'], ['AVGO34', 'AVGO'], ['MUTC34', 'MU'], ['A1MD34', 'AMD'], ['ASML34', 'ASML'],
+    ['ITLC34', 'INTC'], ['QCOM34', 'QCOM'], ['A1MT34', 'AMAT'], ['L1RC34', 'LRCX'], ['M2RV34', 'MRVL']],
+  'Software e segurança digital': [['MSFT34', 'MSFT'], ['ORCL34', 'ORCL'], ['P2LT34', 'PLTR'], ['C2RW34', 'CRWD'], ['P2AN34', 'PANW'],
+    ['N2ET34', 'NET'], ['F1TN34', 'FTNT'], ['D1DG34', 'DDOG']],
+  'Hardware e armazenamento': [['AAPL34', 'AAPL'], ['D1EL34', 'DELL'], ['W1DC34', 'WDC'], ['S1TX34', 'STX']],
+  'Internet e mídia': [['GOGL34', 'GOOGL'], ['M1TA34', 'META'], ['NFLX34', 'NFLX']],
+  'Comércio eletrônico': [['AMZO34', 'AMZN'], ['MELI34', 'MELI'], ['BABA34', 'BABA']],
+  'Consumo e mobilidade': [['TSLA34', 'TSLA'], ['U1BE34', 'UBER'], ['BKNG34', 'BKNG'], ['NIKE34', 'NKE']],
+  'Alimentos e bebidas': [['JBSS32', 'JBS'], ['COCA34', 'KO']],
+  'Bancos': [['JPMC34', 'JPM'], ['BOAC34', 'BAC'], ['CTGP34', 'C'], ['GSGI34', 'GS']],
+  'Serviços financeiros': [['BERK34', 'BRK.B'], ['VISA34', 'V'], ['STOC34', 'STNE'], ['PAGS34', 'PAGS']],
+  'Cripto': [['M2ST34', 'MSTR'], ['C2OI34', 'COIN']],
+  'Saúde': [['LILY34', 'LLY'], ['M1RN34', 'MRNA']],
+  'Petróleo e mineração': [['EXXO34', 'XOM'], ['CHVX34', 'CVX'], ['FCXO34', 'FCX']],
+};
+
+/*
+ * Linha do BDR: preço, volume e desempenho da B3, em reais (o desempenho inclui o câmbio). Sem
+ * valor de mercado, lucro e múltiplos: o suplemento da B3 descreve o programa de BDR, não a
+ * companhia lá fora (ver "BDR não tem valor de mercado a partir da B3" no CLAUDE.md).
+ */
+function linhasDeBdrs(universo) {
+  const porTicker = new Map();
+  for (const e of Object.values(universo?.empresas || {})) for (const t of [e.ticker, ...(e.tickers || [])]) porTicker.set(t, e);
+  const saida = [];
+  for (const [faixa, papeis] of Object.entries(COBERTURA_BDRS)) {
+    for (const [t, us] of papeis) {
+      const e = porTicker.get(t);
+      if (!e) continue;
+      const research = e.research || {};
+      const ret = e.retornos || {};
+      const risco = e.risco || {};
+      saida.push({
+        t,
+        n: e.nome,
+        nome: nomeDaEmpresa(t, e.nome) || t,
+        s: faixa,
+        ss: '',
+        seg: '',
+        faixa,
+        us,
+        p: num(e.preco),
+        dp: e.dataPreco || null,
+        a: num(research.alvoMediano),
+        nc: research.comPrecoAlvo || 0,
+        ult: research.ultimo || null,
+        vm: null,
+        liq: num(e.liquidez),
+        m1: num(ret.m1),
+        ytd: num(ret.ytd),
+        a1: num(ret.a1),
+        vol: num(risco.vol1a),
+        dmax: num(risco.distMax52),
+      });
+    }
+  }
+  return saida.sort((a, b) => a.t.localeCompare(b.t));
+}
+
+// ------------------------------------------------------------------ livros
+
+/*
+ * O que separa um guia do outro. Tudo o mais (rascunho condicionado ao carimbo, registro,
+ * edição que só se insere, fila de revisão, alvos das casas) é o mesmo código para os dois.
+ */
+const LIVROS = {
+  acoes: {
+    id: 'acoes', nome: 'Guia de Ações', rascunho: 'guia:rascunho', edicao: 'guia:edicao:',
+    arquivo: 'guia.json', pastaEdicoes: 'guia-edicoes', campos: CAMPOS_MANUAIS,
+    linhas: (universo, config) => linhasDoUniverso(universo, config),
+  },
+  bdrs: {
+    id: 'bdrs', nome: 'Guia de BDRs', rascunho: 'guia-bdrs:rascunho', edicao: 'guia-bdrs:edicao:',
+    arquivo: 'guia-bdrs.json', pastaEdicoes: 'guia-bdrs-edicoes', campos: CAMPOS_MANUAIS_BDRS,
+    linhas: (universo) => linhasDeBdrs(universo),
+  },
+};
+const livroDe = (id) => LIVROS[id] || LIVROS.acoes;
+
 // ---------------------------------------------------------- armazenamento
 
-const ID_DO_RASCUNHO = 'guia:rascunho';
-const PREFIXO_DA_EDICAO = 'guia:edicao:';
 const TEMPO_DO_BANCO = 15000;
 const conflito = (mensagem) => Object.assign(new Error(mensagem), { status: 409 });
 const falhaDoBanco = (mensagem) => Object.assign(new Error(mensagem), { status: 502 });
@@ -290,9 +390,9 @@ function normalizarRascunho(dados) {
  * O rascunho e o carimbo com que foi lido. Carimbo `null` = ainda não existe: a primeira
  * gravação INSERE, e quem chegar junto leva 409 do banco em vez de sobrescrever.
  */
-async function lerRascunho() {
+async function lerRascunho(L) {
   if (nuvem()) {
-    const r = await fetch(noBanco(`id=eq.${encodeURIComponent(ID_DO_RASCUNHO)}&select=payload,atualizado_em`), {
+    const r = await fetch(noBanco(`id=eq.${encodeURIComponent(L.rascunho)}&select=payload,atualizado_em`), {
       headers: cabecalhoDoBanco(), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
     });
     if (!r.ok) throw falhaDoBanco(`Supabase HTTP ${r.status} ao ler o rascunho do guia.`);
@@ -300,18 +400,18 @@ async function lerRascunho() {
     return { rascunho: normalizarRascunho(linha?.payload), carimbo: linha ? linha.atualizado_em : null };
   }
   let st = null;
-  try { st = fs.statSync(arquivoDoRascunho()); } catch { return { rascunho: rascunhoVazio(), carimbo: null }; }
+  try { st = fs.statSync(arquivoDoRascunho(L)); } catch { return { rascunho: rascunhoVazio(), carimbo: null }; }
   let dados = null;
-  try { dados = JSON.parse(fs.readFileSync(arquivoDoRascunho(), 'utf8')); } catch { dados = null; }
+  try { dados = JSON.parse(fs.readFileSync(arquivoDoRascunho(L), 'utf8')); } catch { dados = null; }
   return { rascunho: normalizarRascunho(dados), carimbo: `${st.mtimeMs}|${st.size}` };
 }
 
 /** Grava se ninguém gravou desde `carimbo`; senão lança 409. Devolve o carimbo novo. */
-async function gravarRascunho(rascunho, carimbo) {
+async function gravarRascunho(L, rascunho, carimbo) {
   if (nuvem()) {
-    const linha = { id: ID_DO_RASCUNHO, payload: rascunho, atualizado_em: carimboDepois(carimbo) };
+    const linha = { id: L.rascunho, payload: rascunho, atualizado_em: carimboDepois(carimbo) };
     const r = carimbo
-      ? await fetch(noBanco(`id=eq.${encodeURIComponent(ID_DO_RASCUNHO)}&atualizado_em=eq.${encodeURIComponent(carimbo)}`), {
+      ? await fetch(noBanco(`id=eq.${encodeURIComponent(L.rascunho)}&atualizado_em=eq.${encodeURIComponent(carimbo)}`), {
         method: 'PATCH', headers: cabecalhoDoBanco({ Prefer: 'return=representation' }), body: JSON.stringify(linha), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
       })
       // Sem `resolution=merge-duplicates`: se outra sessão criou a linha no intervalo, o banco recusa com 409.
@@ -328,10 +428,10 @@ async function gravarRascunho(rascunho, carimbo) {
   if (semOndeGravar()) throw Object.assign(new Error('O banco do guia não está configurado neste servidor.'), { status: 503 });
   // Local: a conferência e a gravação ficam no mesmo passo síncrono, sem espera entre elas.
   let atual = null;
-  try { const st = fs.statSync(arquivoDoRascunho()); atual = `${st.mtimeMs}|${st.size}`; } catch { atual = null; }
+  try { const st = fs.statSync(arquivoDoRascunho(L)); atual = `${st.mtimeMs}|${st.size}`; } catch { atual = null; }
   if (atual !== carimbo) throw conflito(MSG_CONFLITO);
   fs.mkdirSync(pasta(), { recursive: true });
-  const destino = arquivoDoRascunho();
+  const destino = arquivoDoRascunho(L);
   // Grava por renomeação: quem lê nunca pega o arquivo pela metade.
   fs.writeFileSync(`${destino}.tmp`, JSON.stringify(rascunho, null, 2));
   fs.renameSync(`${destino}.tmp`, destino);
@@ -340,7 +440,7 @@ async function gravarRascunho(rascunho, carimbo) {
 }
 
 const manualVazio = () => ({ rec: null, alvo: null, nota: '', conf: false, manual: {} });
-function manualDe(rascunho, ticker) {
+function manualDe(rascunho, ticker, L) {
   const e = rascunho.papeis[ticker];
   if (!e || typeof e !== 'object') return manualVazio();
   return {
@@ -349,7 +449,7 @@ function manualDe(rascunho, ticker) {
     alvo: ok(e.alvo?.v) && e.alvo.v > 0 ? { v: e.alvo.v, em: e.alvo.em || null, por: e.alvo.por || null, fonte: fonteLimpa(e.alvo.fonte) || { tipo: 'proprio' } } : null,
     nota: typeof e.nota === 'string' ? e.nota : '',
     conf: e.conf === true,
-    manual: Object.fromEntries(Object.entries(e.manual || {}).filter(([c, v]) => CAMPOS_MANUAIS.includes(c) && ok(v))),
+    manual: Object.fromEntries(Object.entries(e.manual || {}).filter(([c, v]) => L.campos.includes(c) && ok(v))),
   };
 }
 const ehVazio = (e) => !e.rec && !e.alvo && !e.nota && !e.conf && !Object.keys(e.manual).length;
@@ -368,16 +468,16 @@ const revisaoDe = (id) => Number(String(id).match(/-r(\d+)$/)?.[1] || 1);
 /** Ordem das edições: pelo mês e, no mesmo mês, pela revisão (r10 depois de r9, não antes de r2). */
 const compararEdicoes = (a, b) => (mesBase(a) < mesBase(b) ? -1 : mesBase(a) > mesBase(b) ? 1 : revisaoDe(a) - revisaoDe(b));
 
-async function lerEdicao(id) {
+async function lerEdicao(L, id) {
   if (!ID_DE_EDICAO.test(String(id))) return null;
   if (nuvem()) {
-    const r = await fetch(noBanco(`id=eq.${encodeURIComponent(PREFIXO_DA_EDICAO + id)}&select=payload`), {
+    const r = await fetch(noBanco(`id=eq.${encodeURIComponent(L.edicao + id)}&select=payload`), {
       headers: cabecalhoDoBanco(), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
     });
     if (!r.ok) throw falhaDoBanco(`Supabase HTTP ${r.status} ao ler a edição ${id} do guia.`);
     return (await r.json())?.[0]?.payload || null;
   }
-  try { return JSON.parse(fs.readFileSync(path.join(pastaDasEdicoes(), `${id}.json`), 'utf8')); } catch { return null; }
+  try { return JSON.parse(fs.readFileSync(path.join(pastaDasEdicoes(L), `${id}.json`), 'utf8')); } catch { return null; }
 }
 
 const cabecalhoDaEdicao = (id, e) => ({
@@ -386,40 +486,40 @@ const cabecalhoDaEdicao = (id, e) => ({
 });
 
 /** Edições publicadas, da mais antiga para a mais nova. Só o cabeçalho de cada uma. */
-async function listarEdicoes() {
+async function listarEdicoes(L) {
   if (nuvem()) {
     // Só o cabeçalho: cada edição traz a tabela inteira e o registro do mês.
     const campos = 'id,publicadaEm:payload->>publicadaEm,por:payload->>por,resumo:payload->resumo';
-    const r = await fetch(noBanco(`id=like.${encodeURIComponent(`${PREFIXO_DA_EDICAO}*`)}&select=${campos}&limit=1000`), {
+    const r = await fetch(noBanco(`id=like.${encodeURIComponent(`${L.edicao}*`)}&select=${campos}&limit=1000`), {
       headers: cabecalhoDoBanco(), signal: AbortSignal.timeout(TEMPO_DO_BANCO),
     });
     if (!r.ok) throw falhaDoBanco(`Supabase HTTP ${r.status} ao listar as edições do guia.`);
     return ((await r.json()) || [])
-      .map((l) => ({ ...l, id: String(l.id || '').slice(PREFIXO_DA_EDICAO.length) }))
+      .map((l) => ({ ...l, id: String(l.id || '').slice(L.edicao.length) }))
       .filter((l) => ID_DE_EDICAO.test(l.id))
       .sort((a, b) => compararEdicoes(a.id, b.id))
       .map((l) => cabecalhoDaEdicao(l.id, l));
   }
   let nomes = [];
-  try { nomes = fs.readdirSync(pastaDasEdicoes()); } catch { return []; }
+  try { nomes = fs.readdirSync(pastaDasEdicoes(L)); } catch { return []; }
   const lista = [];
   for (const nome of nomes) {
     const id = nome.replace(/\.json$/, '');
     if (!nome.endsWith('.json') || !ID_DE_EDICAO.test(id)) continue;
-    const e = await lerEdicao(id);
+    const e = await lerEdicao(L, id);
     if (e) lista.push(cabecalhoDaEdicao(id, e));
   }
   return lista.sort((a, b) => compararEdicoes(a.id, b.id));
 }
 
 /** Congela. Só insere: edição que já existe é 409, e não há caminho que a altere ou apague. */
-async function inserirEdicao(id, edicao) {
+async function inserirEdicao(L, id, edicao) {
   const repetida = () => conflito(`A edição ${mesDaEdicao(id)} já foi publicada e não muda mais.`);
   if (nuvem()) {
     const r = await fetch(noBanco(''), {
       // Sem `resolution=merge-duplicates`: com ele o POST viraria upsert e reescreveria a edição.
       method: 'POST', headers: cabecalhoDoBanco({ Prefer: 'return=minimal' }),
-      body: JSON.stringify({ id: PREFIXO_DA_EDICAO + id, payload: edicao, atualizado_em: edicao.publicadaEm }),
+      body: JSON.stringify({ id: L.edicao + id, payload: edicao, atualizado_em: edicao.publicadaEm }),
       signal: AbortSignal.timeout(TEMPO_DO_BANCO),
     });
     if (r.status === 409) throw repetida();
@@ -427,10 +527,10 @@ async function inserirEdicao(id, edicao) {
     return;
   }
   if (semOndeGravar()) throw Object.assign(new Error('O banco do guia não está configurado neste servidor.'), { status: 503 });
-  fs.mkdirSync(pastaDasEdicoes(), { recursive: true });
+  fs.mkdirSync(pastaDasEdicoes(L), { recursive: true });
   try {
     // `wx`: falha se o arquivo existir. Edição publicada não se sobrescreve, nem por corrida.
-    fs.writeFileSync(path.join(pastaDasEdicoes(), `${id}.json`), JSON.stringify(edicao, null, 2), { flag: 'wx', mode: 0o444 });
+    fs.writeFileSync(path.join(pastaDasEdicoes(L), `${id}.json`), JSON.stringify(edicao, null, 2), { flag: 'wx', mode: 0o444 });
   } catch (erro) {
     if (erro.code === 'EEXIST') throw repetida();
     throw erro;
@@ -469,7 +569,7 @@ export function podeNoGuia(acesso) {
   return { ver: todas || !!a.guia || editar || publicar, rascunho: editar || publicar, editar, publicar };
 }
 
-async function quemPede(token) {
+async function quemPede(token, L) {
   if (!autenticacaoConfigurada()) {
     return { papel: 'publicador', por: 'preview', local: true, pode: { ver: true, rascunho: true, editar: true, publicar: true } };
   }
@@ -478,39 +578,41 @@ async function quemPede(token) {
   let acesso;
   try { acesso = await acessoDe(usuario); } catch (e) { return { erro: { status: 502, body: { erro: e.message } } }; }
   if (acesso.bloqueado) return { erro: { status: 403, body: { erro: 'Seu acesso ao Prisma está suspenso. Fale com o administrador.' } } };
+  // As mesmas três áreas valem para os dois guias: quem cuida do de ações cuida do de BDRs.
   const pode = podeNoGuia(acesso);
-  if (!pode.ver) return { erro: { status: 403, body: { erro: 'Você não tem acesso ao Guia de Ações.', semAcesso: 'guia' } } };
+  if (!pode.ver) return { erro: { status: 403, body: { erro: `Você não tem acesso ao ${L.nome}.`, semAcesso: 'guia' } } };
   // O nome de quem grava sai do token conferido no Supabase Auth, nunca do corpo do pedido.
   return { papel: pode.publicar ? 'publicador' : pode.editar ? 'editor' : 'leitor', por: usuario.email || usuario.id, local: false, pode };
 }
 
 // ------------------------------------------------------------------ leitura
 
-async function montarRascunho() {
+async function montarRascunho(L) {
   const universo = await lerUniverso();
   if (!universo) return null;
-  const [{ rascunho, carimbo }, publicadas] = await Promise.all([lerRascunho(), listarEdicoes()]);
+  const [{ rascunho, carimbo }, publicadas] = await Promise.all([lerRascunho(L), listarEdicoes(L)]);
   const hoje = hojeEmBrasilia();
-  const linhas = linhasDoUniverso(universo, rascunho.config).map((l) => juntar(l, manualDe(rascunho, l.t)));
+  const linhas = L.linhas(universo, rascunho.config).map((l) => juntar(l, manualDe(rascunho, l.t, L)));
   const id = idDoRascunho(publicadas, hoje);
-  const anterior = publicadas.length ? resumoDaAnterior(await lerEdicao(publicadas[publicadas.length - 1].id)) : null;
+  const anterior = publicadas.length ? resumoDaAnterior(await lerEdicao(L, publicadas[publicadas.length - 1].id)) : null;
   return { universo, rascunho, carimbo, hoje, linhas, publicadas, id, anterior };
 }
 
 const SEM_UNIVERSO = { status: 503, body: { erro: 'O universo de ações não está neste servidor. Rode `npm run universo` e `npm run publicar:ativo`.' } };
 
-async function responderRascunho(quem) {
+async function responderRascunho(L, quem) {
   // Quem só lê vê o que foi publicado: o rascunho tem notas internas e o registro de quem mexeu.
   if (!quem.pode.rascunho) {
-    const publicadas = await listarEdicoes();
+    const publicadas = await listarEdicoes(L);
     if (!publicadas.length) return { status: 404, body: { erro: 'Nenhuma edição do guia foi publicada ainda.', semEdicao: true } };
-    return responderEdicao(publicadas[publicadas.length - 1].id, quem, publicadas);
+    return responderEdicao(L, publicadas[publicadas.length - 1].id, quem, publicadas);
   }
-  const m = await montarRascunho();
+  const m = await montarRascunho(L);
   if (!m) return SEM_UNIVERSO;
   return {
     status: 200,
     body: {
+      livro: L.id,
       estado: 'rascunho',
       edicao: { id: m.id, mes: mesDaEdicao(m.id) },
       hoje: m.hoje,
@@ -535,13 +637,14 @@ function linhaParaLeitor(r) {
   return { ...resto, nota: '', alvoProprio: r.alvoProprio ? { ...r.alvoProprio, por: null } : r.alvoProprio };
 }
 
-async function responderEdicao(id, quem, publicadas = null) {
-  const e = await lerEdicao(id);
+async function responderEdicao(L, id, quem, publicadas = null) {
+  const e = await lerEdicao(L, id);
   if (!e) return { status: 404, body: { erro: `A edição ${id} não foi publicada.` } };
   const interno = quem.pode.rascunho;
   return {
     status: 200,
     body: {
+      livro: L.id,
       estado: 'publicada',
       edicao: { id: e.id, mes: mesDaEdicao(e.id), publicadaEm: e.publicadaEm, por: e.por },
       hoje: e.elaboradoEm,
@@ -555,7 +658,7 @@ async function responderEdicao(id, quem, publicadas = null) {
       log: interno ? e.log || [] : [],
       anterior: e.anterior || null,
       diff: e.diff || null,
-      edicoes: publicadas || await listarEdicoes(),
+      edicoes: publicadas || await listarEdicoes(L),
     },
   };
 }
@@ -628,12 +731,12 @@ async function casasDoPapel(ticker, preco, hoje) {
   };
 }
 
-async function responderCasas(query) {
+async function responderCasas(L, query) {
   const ticker = String(query.ticker || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{4,8}$/.test(ticker)) return { status: 400, body: { erro: 'Informe o papel: /api/guia-casas?ticker=ITUB4.' } };
   const universo = await lerUniverso();
   if (!universo) return SEM_UNIVERSO;
-  const linha = linhasDoUniverso(universo, (await lerRascunho()).rascunho.config).find((l) => l.t === ticker);
+  const linha = L.linhas(universo, (await lerRascunho(L)).rascunho.config).find((l) => l.t === ticker);
   if (!linha) return { status: 404, body: { erro: `${ticker}: fora da cobertura do guia.` } };
   const d = await casasDoPapel(ticker, linha.p, hojeEmBrasilia());
   // `consensoDaTabela` é o que a linha do guia usa (universo da noite): a tela avisa se o acervo já andou.
@@ -702,7 +805,7 @@ const SEM_REGISTRO = Symbol('mudou sem registro');
  * quando mudou algo que não se registra, `null` quando nada mudou, ou lança com
  * a mensagem do que está errado.
  */
-function aplicar(e, linha, op, quando, por) {
+function aplicar(e, linha, op, quando, por, L) {
   const campo = String(op.campo || '');
   const entrada = (de, para, extra = {}) => ({ em: quando, por, p: linha.t, campo, de, para, ...extra });
 
@@ -747,7 +850,7 @@ function aplicar(e, linha, op, quando, por) {
 
   if (campo.startsWith('manual.')) {
     const c = campo.slice(7);
-    if (!CAMPOS_MANUAIS.includes(c)) throw new Error(`${linha.t}: o indicador "${c}" não aceita valor digitado.`);
+    if (!L.campos.includes(c)) throw new Error(`${linha.t}: o indicador "${c}" não aceita valor digitado.`);
     const para = op.valor === null || op.valor === '' || op.valor === undefined ? null : Number(op.valor);
     if (para !== null && !ok(para)) throw new Error(`${linha.t}: valor inválido para ${c}.`);
     const de = c in e.manual ? e.manual[c] : null;
@@ -763,7 +866,7 @@ function aplicar(e, linha, op, quando, por) {
 /** Tentativas de gravar o rascunho quando outra sessão gravou no meio: as operações são reaplicadas sobre o novo. */
 const TENTATIVAS = 3;
 
-async function editar(body, quem) {
+async function editar(L, body, quem) {
   if (!quem.pode.editar) return { status: 403, body: { erro: 'Seu acesso ao guia não inclui editar o rascunho.' } };
   const pedidas = Array.isArray(body?.ops) ? body.ops : null;
   if (!pedidas || !pedidas.length) return { status: 400, body: { erro: 'Envie { ops: [{ p, campo, valor }] }.' } };
@@ -782,8 +885,8 @@ async function editar(body, quem) {
    * sai do que estava de fato gravado.
    */
   for (let tentativa = 1; ; tentativa++) {
-    const { rascunho, carimbo } = await lerRascunho();
-    const cobertura = new Map(linhasDoUniverso(universo, rascunho.config).map((l) => [l.t, l]));
+    const { rascunho, carimbo } = await lerRascunho(L);
+    const cobertura = new Map(L.linhas(universo, rascunho.config).map((l) => [l.t, l]));
     const quando = new Date().toISOString();
     const tocados = new Map();
     const novos = [];
@@ -793,8 +896,8 @@ async function editar(body, quem) {
         const ticker = String(op?.p || '').trim().toUpperCase();
         const linha = cobertura.get(ticker);
         if (!linha) throw new Error(`${ticker || '?'}: fora da cobertura do guia.`);
-        if (!tocados.has(ticker)) tocados.set(ticker, manualDe(rascunho, ticker));
-        const entrada = aplicar(tocados.get(ticker), linha, op, quando, quem.por);
+        if (!tocados.has(ticker)) tocados.set(ticker, manualDe(rascunho, ticker, L));
+        const entrada = aplicar(tocados.get(ticker), linha, op, quando, quem.por, L);
         if (entrada) mudou = true;
         if (entrada && entrada !== SEM_REGISTRO) novos.push(entrada);
       }
@@ -812,7 +915,7 @@ async function editar(body, quem) {
     rascunho.log = [...novos.reverse(), ...rascunho.log].slice(0, MAX_LOG);
     rascunho.salvoEm = quando;
     try {
-      await gravarRascunho(rascunho, carimbo);
+      await gravarRascunho(L, rascunho, carimbo);
     } catch (erro) {
       if (erro.status === 409 && tentativa < TENTATIVAS) continue;
       return { status: erro.status || 500, body: { erro: erro.message } };
@@ -823,9 +926,9 @@ async function editar(body, quem) {
 
 // -------------------------------------------------------------- publicação
 
-async function publicar(body, quem) {
+async function publicar(L, body, quem) {
   if (!quem.pode.publicar) return { status: 403, body: { erro: 'Só quem tem acesso de publicador congela a edição.' } };
-  const m = await montarRascunho();
+  const m = await montarRascunho(L);
   if (!m) return SEM_UNIVERSO;
   const id = body?.id ? String(body.id) : m.id;
   if (!ID_DE_EDICAO.test(id)) return { status: 400, body: { erro: 'A edição é identificada por AAAA-MM (ou AAAA-MM-rN para revisar a última).' } };
@@ -840,6 +943,7 @@ async function publicar(body, quem) {
   const diff = mudancas(m.linhas, m.anterior);
   const edicao = {
     versao: 1,
+    livro: L.id,
     id,
     mes: mesDaEdicao(id),
     publicadaEm: quando,
@@ -858,7 +962,7 @@ async function publicar(body, quem) {
   };
 
   try {
-    await inserirEdicao(id, edicao);
+    await inserirEdicao(L, id, edicao);
   } catch (erro) {
     return { status: erro.status || 500, body: { erro: erro.message, ...(erro.status === 409 ? { edicao: id } : {}) } };
   }
@@ -872,16 +976,16 @@ async function publicar(body, quem) {
   let { rascunho, carimbo } = m;
   const congelados = edicao.log.length;
   for (let tentativa = 1; ; tentativa++) {
-    if (tentativa > 1) ({ rascunho, carimbo } = await lerRascunho());
+    if (tentativa > 1) ({ rascunho, carimbo } = await lerRascunho(L));
     for (const ticker of Object.keys(rascunho.papeis)) {
-      const e = manualDe(rascunho, ticker);
+      const e = manualDe(rascunho, ticker, L);
       e.conf = false;
       if (ehVazio(e)) delete rascunho.papeis[ticker]; else rascunho.papeis[ticker] = e;
     }
     rascunho.log = tentativa > 1 ? rascunho.log.slice(0, Math.max(0, rascunho.log.length - congelados)) : [];
     rascunho.salvoEm = quando;
     try {
-      await gravarRascunho(rascunho, carimbo);
+      await gravarRascunho(L, rascunho, carimbo);
       break;
     } catch (erro) {
       if (erro.status === 409 && tentativa < TENTATIVAS) continue;
@@ -896,19 +1000,50 @@ async function publicar(body, quem) {
 
 // ------------------------------------------------------------------ entrada
 
-/** `acao`: 'ler' | 'casas' | 'editar' | 'publicar'. Devolve { status, body }, como os outros módulos. */
-export async function executarGuia({ acao, method = 'GET', query = {}, body = null, token = null }) {
+/**
+ * `acao`: 'ler' | 'casas' | 'editar' | 'publicar'; `livro`: 'acoes' (padrão) | 'bdrs'.
+ * Devolve { status, body }, como os outros módulos.
+ */
+export async function executarGuia({ acao, livro = 'acoes', method = 'GET', query = {}, body = null, token = null }) {
+  const L = livroDe(livro);
   const esperado = acao === 'ler' || acao === 'casas' ? 'GET' : 'POST';
   if (method !== esperado) return { status: 405, body: { erro: 'Método não permitido' } };
-  const quem = await quemPede(token);
+  const quem = await quemPede(token, L);
   if (quem.erro) return quem.erro;
   try {
-    if (acao === 'ler') return query.edicao ? await responderEdicao(String(query.edicao), quem) : await responderRascunho(quem);
-    if (acao === 'casas') return await responderCasas(query);
-    if (acao === 'editar') return await editar(body, quem);
-    if (acao === 'publicar') return await publicar(body, quem);
+    if (acao === 'ler') return query.edicao ? await responderEdicao(L, String(query.edicao), quem) : await responderRascunho(L, quem);
+    if (acao === 'casas') return await responderCasas(L, query);
+    if (acao === 'editar') return await editar(L, body, quem);
+    if (acao === 'publicar') return await publicar(L, body, quem);
   } catch (erro) {
     return { status: erro.status || 500, body: { erro: erro.message } };
   }
   return { status: 404, body: { erro: 'Rota não encontrada' } };
+}
+
+/*
+ * O que o site público (research/, scripts/site-dados.mjs) pode mostrar de um guia: a recomendação,
+ * o alvo que a equipe escolheu (de qualquer origem: quem decidiu foi a equipe) e a faixa. Nunca a
+ * nota interna, o registro, quem editou, nem o consenso automático das casas.
+ *
+ * Vale a última edição PUBLICADA; enquanto não existir nenhuma, o rascunho (e `fonte` diz qual).
+ * Script do servidor, sem token: quem chama já está na máquina que tem a chave do banco.
+ */
+export async function coberturaPublica(livro = 'acoes') {
+  const L = livroDe(livro);
+  const publico = (r) => ({
+    t: r.t, faixa: r.faixa || null, rec: RECS.includes(r.rec) ? r.rec : null,
+    alvo: ok(r.alvoProprio?.v) && r.alvoProprio.v > 0 ? r.alvoProprio.v : null,
+    alvoEm: r.alvoProprio?.v && r.alvoProprio?.em ? String(r.alvoProprio.em).slice(0, 10) : null,
+  });
+  const publicadas = await listarEdicoes(L);
+  if (publicadas.length) {
+    const e = await lerEdicao(L, publicadas[publicadas.length - 1].id);
+    if (e) return { livro: L.id, fonte: 'edicao', id: e.id, mes: mesDaEdicao(e.id), em: e.publicadaEm || null, linhas: (e.linhas || []).map(publico) };
+  }
+  const universo = await lerUniverso();
+  const { rascunho } = await lerRascunho(L);
+  const id = idDoRascunho(publicadas, hojeEmBrasilia());
+  const linhas = universo ? L.linhas(universo, rascunho.config).map((l) => juntar(l, manualDe(rascunho, l.t, L))) : [];
+  return { livro: L.id, fonte: 'rascunho', id, mes: mesDaEdicao(id), em: rascunho.salvoEm || null, linhas: linhas.map(publico) };
 }

@@ -1,4 +1,6 @@
 // Guia de Ações (prévia): a cobertura mensal da casa, numa tela só.
+// A mesma tela serve o Guia de BDRs (#/guia-bdrs, desde 13/11/2026): o que muda entre os dois
+// está em LIVROS (colunas, indicadores, rota e ação da API); todo o resto é o mesmo código.
 //
 // Quatro abas sobre o mesmo rascunho: Cobertura (tabela por setor, três
 // conjuntos de colunas), A revisar (fila com foco numa empresa por vez),
@@ -27,7 +29,7 @@ import { imprimirPaginas } from '../impressao.js';
 import {
   REC, RECS, REC_DA_TECLA, MOTIVO, ok, T, n0, casas, dataBR, fPreco, fPct, fVm, fLiq, fMi, fX, fX2, mediana, soma, lerNumero,
   valorDe, temProprio, alvoDe, potencialDe, diasDoAlvo, sinais, fila as filaDe, contagens as contar, mudancas as comparar, agrupar,
-  LIMITES, fonteDe, fonteLimpa, mesmaFonte, rotuloDeFonte, rotuloDaFonte, fontePorExtenso,
+  LIMITES, fonteDe, fonteLimpa, mesmaFonte, rotuloDeFonte, rotuloDaFonte, fontePorExtenso, CAMPOS_MANUAIS, CAMPOS_MANUAIS_BDRS,
 } from '../guia-regras.js';
 import { paginasDoGuia, folhasHtml } from '../guia-pdf.js';
 import { ANALISTAS, SEM_ANALISTA, analistaDe } from '../guia-analistas.js';
@@ -62,8 +64,9 @@ const PAPEIS = {
 };
 const NIVEL_DO_PAPEL = { leitor: 0, editor: 1, publicador: 2 };
 
+const COLS_COMUNS = { preco: { r: 'Preço' }, alvo: { r: 'Preço-alvo', rc: 'Alvo' }, pot: { r: 'Potencial' }, rec: { r: 'Recomendação', esq: true } };
 const COLS = {
-  preco: { r: 'Preço' }, alvo: { r: 'Preço-alvo', rc: 'Alvo' }, pot: { r: 'Potencial' }, rec: { r: 'Recomendação', esq: true },
+  ...COLS_COMUNS,
   // no conjunto Completo as três grandezas saem em R$ milhões, como no PDF
   vm: { r: 'Valor de mercado', rc: 'Valor merc.', u: 'R$ mi', f: (v, c) => (c ? fMi(v, 0) : fVm(v)), ag: 'soma' },
   liq: { r: 'Volume médio', rc: 'Vol. médio', u: 'R$ mi', f: (v, c) => (c ? fMi(v, 1) : fLiq(v)), ag: 'soma' },
@@ -84,22 +87,75 @@ const COLS = {
  */
 const PRESETS = {
   // O alvo leva a origem ao lado ("BTG · 26/10", "mediana · 6 casas"): a coluna cresce e o potencial cede.
-  essencial: { cols: ['preco', 'alvo', 'pot', 'rec', 'vm', 'pl', 'dy', 'ytd', 'a1'], w: { preco: 68, alvo: 178, pot: 118, rec: 116, vm: 106, pl: 62, dy: 62, ytd: 76, a1: 76 }, emp: 160 },
-  valuation: { cols: ['preco', 'alvo', 'pot', 'rec', 'pl', 'ev', 'pvp', 'roe', 'dy', 'dle', 'dbp', 'vm'], w: { preco: 68, alvo: 84, pot: 78, rec: 116, pl: 64, ev: 88, pvp: 72, roe: 68, dy: 62, dle: 118, dbp: 100, vm: 112 }, emp: 160 },
-  completo: { cols: ['preco', 'alvo', 'pot', 'rec', 'vm', 'liq', 'l', 'roe', 'pl', 'pvp', 'ev', 'dy', 'dle', 'dbp', 'ytd', 'a1'], w: { preco: 54, alvo: 62, pot: 66, rec: 88, vm: 76, liq: 66, l: 70, roe: 56, pl: 52, pvp: 54, ev: 68, dy: 52, dle: 66, dbp: 54, ytd: 60, a1: 62 }, emp: 140 },
+  essencial: { rot: 'Essencial', cols: ['preco', 'alvo', 'pot', 'rec', 'vm', 'pl', 'dy', 'ytd', 'a1'], w: { preco: 68, alvo: 178, pot: 118, rec: 116, vm: 106, pl: 62, dy: 62, ytd: 76, a1: 76 }, emp: 160 },
+  valuation: { rot: 'Valuation', cols: ['preco', 'alvo', 'pot', 'rec', 'pl', 'ev', 'pvp', 'roe', 'dy', 'dle', 'dbp', 'vm'], w: { preco: 68, alvo: 84, pot: 78, rec: 116, pl: 64, ev: 88, pvp: 72, roe: 68, dy: 62, dle: 118, dbp: 100, vm: 112 }, emp: 160 },
+  completo: { rot: 'Completo', dica: 'As mesmas colunas do PDF', cols: ['preco', 'alvo', 'pot', 'rec', 'vm', 'liq', 'l', 'roe', 'pl', 'pvp', 'ev', 'dy', 'dle', 'dbp', 'ytd', 'a1'], w: { preco: 54, alvo: 62, pot: 66, rec: 88, vm: 76, liq: 66, l: 70, roe: 56, pl: 52, pvp: 54, ev: 68, dy: 52, dle: 66, dbp: 54, ytd: 60, a1: 62 }, emp: 140 },
 };
 // campo, rótulo, origem, unidade, divisor para digitar, casas
 const INDS = [['vm', 'Valor de mercado', 'B3, fechamento', 'R$ mi', 1e6, 0], ['liq', 'Volume médio diário', 'B3, média de 2 meses', 'R$ mi', 1e6, 1], ['l', 'Lucro líquido 12m', 'CVM, 12 meses', 'R$ mi', 1e6, 0], ['roe', 'ROE', 'CVM, 12 meses', '%', 0.01, 1], ['pl', 'P/L', 'preço sobre LPA', 'x', 1, 1], ['pvp', 'P/VPA', 'CVM', 'x', 1, 2], ['ev', 'EV/EBITDA', 'CVM, 12 meses', 'x', 1, 1], ['dle', 'Dív. líq./EBITDA', 'CVM, 12 meses', 'x', 1, 1], ['dbp', 'Dív. bruta/PL', 'CVM, último balanço', 'x', 1, 2], ['dy', 'Dividend yield', 'proventos de 12 meses', '%', 0.01, 1], ['ytd', 'No ano', 'B3', '%', 0.01, 1], ['a1', 'Em 12 meses', 'B3', '%', 0.01, 1]];
 
-/** Conforto que atravessa a troca de tela: o conjunto de colunas e os setores recolhidos. */
-const memoria = { preset: 'essencial', fechadas: new Set(), avisoFechado: false, analista: lerAnalista() };
+/*
+ * Guia de BDRs (desde 13/11/2026): preço, volume e desempenho da B3, em reais (o desempenho
+ * carrega o câmbio). Não há valor de mercado nem múltiplo: para BDR a B3 descreve o programa,
+ * não a companhia lá fora. Nenhum indicador aceita valor digitado (CAMPOS_MANUAIS_BDRS).
+ */
+const COLS_BDRS = {
+  ...COLS_COMUNS,
+  liq: COLS.liq,
+  m1: { r: '1 mês', f: (v) => fPct(v), ag: 'med', cor: true },
+  ytd: COLS.ytd,
+  a1: COLS.a1,
+  vol: { r: 'Volatilidade', rc: 'Volat.', f: (v) => fPct(v, false), ag: 'med' },
+  dmax: { r: 'Da máxima', rc: 'Da máx.', f: (v) => fPct(v), ag: 'med' },
+};
+const PRESETS_BDRS = {
+  essencial: { rot: 'Essencial', cols: ['preco', 'alvo', 'pot', 'rec', 'liq', 'ytd', 'a1'], w: { preco: 68, alvo: 178, pot: 118, rec: 116, liq: 106, ytd: 76, a1: 76 }, emp: 190 },
+  desempenho: { rot: 'Desempenho', cols: ['preco', 'alvo', 'pot', 'rec', 'm1', 'ytd', 'a1', 'vol', 'dmax'], w: { preco: 68, alvo: 84, pot: 78, rec: 116, m1: 70, ytd: 76, a1: 76, vol: 92, dmax: 92 }, emp: 190 },
+  completo: { rot: 'Completo', dica: 'As mesmas colunas do PDF', cols: ['preco', 'alvo', 'pot', 'rec', 'liq', 'm1', 'ytd', 'a1', 'vol', 'dmax'], w: { preco: 58, alvo: 64, pot: 68, rec: 92, liq: 70, m1: 60, ytd: 64, a1: 64, vol: 64, dmax: 64 }, emp: 170 },
+};
+const INDS_BDRS = [['liq', 'Volume médio diário', 'B3, média de 2 meses', 'R$ mi', 1e6, 1], ['m1', 'Em 1 mês', 'B3, em reais', '%', 0.01, 1], ['ytd', 'No ano', 'B3, em reais', '%', 0.01, 1], ['a1', 'Em 12 meses', 'B3, em reais', '%', 0.01, 1], ['vol', 'Volatilidade', 'B3, 12 meses, anualizada', '%', 0.01, 1], ['dmax', 'Da máxima de 52 semanas', 'B3', '%', 0.01, 1]];
+
+/*
+ * O que muda entre os dois guias na tela. Rota e ação da API andam juntas (#/guia-bdrs fala com
+ * /api/data?acao=guia-bdrs...); o resto é o mesmo código.
+ */
+const LIVROS = {
+  acoes: {
+    id: 'acoes', nome: 'Guia de Ações', rota: 'guia', api: 'guia', cols: COLS, presets: PRESETS, inds: INDS, campos: CAMPOS_MANUAIS, analistas: true,
+    // Indicadores ao lado da empresa em foco na fila de revisão, e o pé do quadro "No setor".
+    met: [['pl', 'P/L'], ['ev', 'EV/EBITDA'], ['pvp', 'P/VPA'], ['roe', 'ROE'], ['dy', 'Dividend yield'], ['l', 'Lucro 12 meses'], ['ytd', 'No ano'], ['a1', 'Em 12 meses']],
+    peSetor: (g) => `P/L mediano <b>${fX(mediana(g.linhas.map((x) => valorDe(x, 'pl'))))}</b> · DY mediano <b>${fPct(mediana(g.linhas.map((x) => valorDe(x, 'dy'))), false)}</b>`,
+    subGaveta: (r) => [r.faixa, r.s, String(r.seg || '').replace(/\s*\.\s*/g, ', ').replace(/,\s*$/, '')].filter(Boolean).join(' · '),
+    subFila: (r) => `${r.faixa} · vale ${fVm(r.vm)} · gira ${fLiq(r.liq)} por dia`,
+    notaTabela: 'Na faixa do setor: potencial, múltiplos e desempenho são medianas; valor de mercado, volume e lucro são somas.',
+    exemplo: 'ITUB4\tCOMPRA\t52,00\nBBDC4\tNEUTRO\t\nWEGE3\tCOMPRA\t\nVALE3\tCOMPRA\t70,00\nBHIA3\t\t1,20\nTUPY3\tVENDA\t15,00',
+  },
+  bdrs: {
+    id: 'bdrs', nome: 'Guia de BDRs', rota: 'guia-bdrs', api: 'guia-bdrs', cols: COLS_BDRS, presets: PRESETS_BDRS, inds: INDS_BDRS, campos: CAMPOS_MANUAIS_BDRS, analistas: false,
+    met: [['liq', 'Volume médio'], ['m1', 'Em 1 mês'], ['ytd', 'No ano'], ['a1', 'Em 12 meses'], ['vol', 'Volatilidade'], ['dmax', 'Da máxima de 52 semanas']],
+    peSetor: (g) => `No ano mediano <b>${fPct(mediana(g.linhas.map((x) => x.ytd)))}</b> · 12 meses mediano <b>${fPct(mediana(g.linhas.map((x) => x.a1)))}</b>`,
+    subGaveta: (r) => `${r.faixa}${r.us ? ` · BDR de ${r.us}` : ''}`,
+    subFila: (r) => `${r.faixa}${r.us ? ` · BDR de ${r.us}` : ''} · gira ${fLiq(r.liq)} por dia`,
+    notaTabela: 'Na faixa do setor: potencial e desempenho são medianas; volume é soma. Preço e desempenho em reais, com o câmbio dentro.',
+    exemplo: 'NVDC34\tCOMPRA\t\nAAPL34\tNEUTRO\t\nMSFT34\tCOMPRA\t\nTSLA34\tVENDA\t',
+  },
+};
+
+/** Conforto que atravessa a troca de tela, um por guia: o conjunto de colunas e os setores recolhidos. */
+const MEMORIAS = {};
+const memoriaDe = (id) => (MEMORIAS[id] ||= { preset: 'essencial', fechadas: new Set(), avisoFechado: false, analista: id === 'acoes' ? lerAnalista() : '' });
 /** O analista escolhido fica no navegador: cada um abre o guia já nos seus setores. */
 function lerAnalista() { try { return localStorage.getItem('prisma.guia.analista') || ''; } catch { return ''; } }
 function gravarAnalista(v) { try { localStorage.setItem('prisma.guia.analista', v); } catch { /* sem armazenamento */ } }
 
 // ------------------------------------------------------------------ a tela
 
-function montarGuia(raiz, estadoDaRota) {
+function montarGuia(raiz, estadoDaRota, L = LIVROS.acoes) {
+  const memoria = memoriaDe(L.id);
+  const COLS = L.cols;
+  const PRESETS = L.presets;
+  const INDS = L.inds;
+  if (!PRESETS[memoria.preset]) memoria.preset = 'essencial';
   let vivo = true;
   const limpezas = [];
   const ouvir = (alvo, tipo, fn, opcoes) => { alvo.addEventListener(tipo, fn, opcoes); limpezas.push(() => alvo.removeEventListener(tipo, fn, opcoes)); };
@@ -150,8 +206,8 @@ function montarGuia(raiz, estadoDaRota) {
   const hoje = () => S.d.hoje;
   const dias = (r) => diasDoAlvo(r, hoje());
   const flags = (r) => (publicada() ? [] : sinais(r, hoje()));
-  /** Linhas do analista escolhido (todas quando nenhum). */
-  const doAnalista = (linhas) => (S.analista ? linhas.filter((r) => analistaDe(r) === S.analista) : linhas);
+  /** Linhas do analista escolhido (todas quando nenhum). O Guia de BDRs não tem divisão por analista. */
+  const doAnalista = (linhas) => (L.analistas && S.analista ? linhas.filter((r) => analistaDe(r) === S.analista) : linhas);
   const filaToda = () => (publicada() ? [] : filaDe(doAnalista(S.linhas), hoje()));
   const contagens = () => {
     const c = contar(S.linhas, hoje());
@@ -173,7 +229,7 @@ function montarGuia(raiz, estadoDaRota) {
     if (S.setor && !S.grupos.some((g) => g.nome === S.setor)) S.setor = '';
     // Analista guardado que não tem mais nenhum papel (ex.: "Sem analista" depois de distribuir os setores)
     // filtraria tudo com o seletor mostrando "Todos": volta para todos.
-    if (S.analista && !d.linhas.some((r) => analistaDe(r) === S.analista)) { S.analista = ''; memoria.analista = ''; gravarAnalista(''); }
+    if (L.analistas && S.analista && !d.linhas.some((r) => analistaDe(r) === S.analista)) { S.analista = ''; memoria.analista = ''; gravarAnalista(''); }
   }
 
   async function pedir(caminho, corpo) {
@@ -188,7 +244,7 @@ function montarGuia(raiz, estadoDaRota) {
   }
 
   async function carregar(edicao = null) {
-    const d = await pedir(edicao ? `${API}guia&edicao=${encodeURIComponent(edicao)}` : `${API}guia`);
+    const d = await pedir(edicao ? `${API}${L.api}&edicao=${encodeURIComponent(edicao)}` : `${API}${L.api}`);
     if (!vivo) return false;
     receber(d);
     return true;
@@ -209,7 +265,7 @@ function montarGuia(raiz, estadoDaRota) {
     pintarSub();
     filaDeGravacao = filaDeGravacao.then(async () => {
       try {
-        const r = await pedir(`${API}guia-editar`, { ops });
+        const r = await pedir(`${API}${L.api}-editar`, { ops });
         if (!vivo) return;
         for (const [t, e] of Object.entries(r.papeis || {})) if (S.por[t]) Object.assign(S.por[t], e);
         if (r.log?.length) S.log = [...r.log, ...S.log];
@@ -346,7 +402,8 @@ function montarGuia(raiz, estadoDaRota) {
       const tag = podeEditar() ? 'button' : 'span';
       const v = `<${tag} class="gui-ed"${tag === 'button' ? ' type="button" data-gui-acao="alvo" tabindex="-1"' : ''} title="${esc(dica)}">${prop ? '<i class="gui-dm"></i>' : ''}${fPreco(alvoDe(r))}</${tag}>`;
       if (modo !== 'essencial') return `<div class="gui-c gui-num gui-c-alvo">${v}</div>`;
-      const cap = !prop && !ok(r.a) ? 'sem consenso' : velho ? `mediana · há ${d} dias` : rotuloDaFonte(r);
+      // No Guia de BDRs quase nenhum papel tem casa com alvo em reais: o vazio é "sem alvo", não falta de consenso.
+      const cap = !prop && !ok(r.a) ? (L.id === 'bdrs' ? 'sem alvo' : 'sem consenso') : velho ? `mediana · há ${d} dias` : rotuloDaFonte(r);
       return `<div class="gui-c gui-num gui-c-alvo">${v}<span class="gui-cap${prop ? ' gui-prop' : velho ? ' gui-velho' : ''}" title="${esc(dica)}">${esc(cap)}</span></div>`;
     }
     if (c === 'pot') {
@@ -592,7 +649,7 @@ function montarGuia(raiz, estadoDaRota) {
   function casasDe(t) {
     if (S.casas[t]) return S.casas[t];
     S.casas[t] = { carregando: true };
-    pedir(`${API}guia-casas&ticker=${encodeURIComponent(t)}`)
+    pedir(`${API}${L.api}-casas&ticker=${encodeURIComponent(t)}`)
       .then((d) => { S.casas[t] = { d }; })
       .catch((erro) => { S.casas[t] = { erro: erro.message }; })
       .finally(() => { if (vivo) aoChegarCasas(t); });
@@ -754,12 +811,11 @@ function montarGuia(raiz, estadoDaRota) {
     const prop = temProprio(r);
     const d = dias(r);
     const rola = gaveta.querySelector('.gui-gv-corpo')?.scrollTop || 0;
-    const segmento = String(r.seg || '').replace(/\s*\.\s*/g, ', ').replace(/,\s*$/, '');
     gaveta.innerHTML = `
     <header class="gui-gv-topo">
       <div class="gui-gv-l1"><b>${t}</b><span>${esc(r.nome)}</span>
         <div class="gui-gv-nav"><button type="button" data-gv="ant" title="Anterior">${ic('esquerda', 16)}</button><button type="button" data-gv="prox" title="Próxima">${ic('direita', 16)}</button><button type="button" data-gv="fechar" title="Fechar (Esc)">${ic('x', 16)}</button></div></div>
-      <div class="gui-gv-sub">${esc(r.faixa)} · ${esc(r.s)} · ${esc(segmento)}</div>
+      <div class="gui-gv-sub">${esc(L.subGaveta(r))}</div>
     </header>
     <div class="gui-gv-corpo">
       <section class="gui-gv-s">
@@ -777,7 +833,7 @@ function montarGuia(raiz, estadoDaRota) {
         ${r.rec ? '<div class="gui-dica gui-so-editor"><a role="button" tabindex="0" data-gv="rec" data-rec="">Deixar a definir</a></div>' : ''}
       </section>
       <section class="gui-gv-s">
-        <div class="gui-t3">Preço-alvo <small>último relatório em ${dataBR(r.ult)}, há ${d} dias</small></div>
+        <div class="gui-t3">Preço-alvo <small>${r.ult ? `último relatório em ${dataBR(r.ult)}, há ${d} dias` : 'nenhuma casa com alvo em reais: o alvo é o da equipe'}</small></div>
         <div id="gui-gvAlvoOpc">${opcoesDaGaveta(r)}</div>
       </section>
       ${publicada() ? '' : `<section class="gui-gv-s">
@@ -792,9 +848,12 @@ function montarGuia(raiz, estadoDaRota) {
           const dd = COLS[c];
           let cls = '';
           if (ok(v) && dd.cor) cls = v < 0 ? 'gui-neg' : 'gui-pos'; else if (ok(v) && dd.sinal && v < 0) cls = 'gui-neg';
-          return `<div class="gui-ind" data-campo="${c}" title="${man ? `Valor digitado. Automático: ${dd.f(r[c])}` : `Automático: ${origem}`}"><span class="gui-r">${rot}</span><span class="gui-v ${cls}">${man ? '<i class="gui-dm"></i>' : ''}${dd.f(v)}</span>${man ? `<button type="button" class="gui-vt gui-so-editor" data-gv="ind-auto" title="Voltar ao automático">${ic('voltar', 13)}</button>` : `<button type="button" class="gui-lp gui-so-editor" data-gv="ind-ed" title="Sobrepor o valor automático">${ic('lapis', 13)}</button>`}</div>`;
+          // Só sobrepõe quem o livro deixa (o Guia de BDRs não deixa nenhum); o digitado antigo ainda volta ao automático.
+          const botao = man ? `<button type="button" class="gui-vt gui-so-editor" data-gv="ind-auto" title="Voltar ao automático">${ic('voltar', 13)}</button>`
+            : L.campos.includes(c) ? `<button type="button" class="gui-lp gui-so-editor" data-gv="ind-ed" title="Sobrepor o valor automático">${ic('lapis', 13)}</button>` : '';
+          return `<div class="gui-ind" data-campo="${c}" title="${man ? `Valor digitado. Automático: ${dd.f(r[c])}` : `Automático: ${origem}`}"><span class="gui-r">${rot}</span><span class="gui-v ${cls}">${man ? '<i class="gui-dm"></i>' : ''}${dd.f(v)}</span>${botao}</div>`;
         }).join('')}</div>
-        <div class="gui-dica">Passe o mouse num indicador para sobrepor. Valor digitado fica marcado com <i class="gui-dm" style="display:inline-block;margin:0 2px"></i> e volta ao automático com um clique.</div>
+        ${L.campos.length ? '<div class="gui-dica">Passe o mouse num indicador para sobrepor. Valor digitado fica marcado com <i class="gui-dm" style="display:inline-block;margin:0 2px"></i> e volta ao automático com um clique.</div>' : '<div class="gui-dica">Preço e desempenho em reais, com o câmbio dentro. Sem valor de mercado e múltiplos: para BDR a B3 descreve o programa, não a companhia lá fora.</div>'}
       </section>
       <section class="gui-gv-s">
         <div class="gui-t3">Nota interna <small>não sai no PDF</small></div>
@@ -930,7 +989,7 @@ function montarGuia(raiz, estadoDaRota) {
   const prefixoDoHash = () => (publicada() ? `edicao/${S.d.edicao.id}/` : '');
   function marcarHash(sub) {
     const caminho = `${prefixoDoHash()}${sub || ''}`.replace(/\/$/, '');
-    try { history.replaceState(null, '', `#/guia${caminho ? `/${caminho}` : ''}`); } catch { /* sem histórico */ }
+    try { history.replaceState(null, '', `#/${L.rota}${caminho ? `/${caminho}` : ''}`); } catch { /* sem histórico */ }
   }
   function rolarAte(no, folga = 0) {
     if (!no || !rolagem) return;
@@ -956,7 +1015,7 @@ function montarGuia(raiz, estadoDaRota) {
     const [a, b] = partes;
     if (!a) return irAba('cobertura');
     if (a === 'gaveta' && b) { irAba('cobertura'); abrirGaveta(b.toUpperCase()); rolarAte(raiz.querySelector(`.gui-ln[data-t="${S.gaveta}"]`), 330); return undefined; }
-    if (['essencial', 'valuation', 'completo'].includes(a)) { S.preset = a; memoria.preset = a; sincPreset(); renderTabela(); irAba('cobertura'); rolarAte(el('tb'), 70); return undefined; }
+    if (Object.hasOwn(PRESETS, a)) { S.preset = a; memoria.preset = a; sincPreset(); renderTabela(); irAba('cobertura'); rolarAte(el('tb'), 70); return undefined; }
     if (a === 'revisar') { if (b) S.foco = b.toUpperCase(); return irAba('revisar'); }
     if (a === 'alteracoes') return irAba('alteracoes');
     if (a === 'pdf' || a === 'imprimir') {
@@ -1075,8 +1134,7 @@ function montarGuia(raiz, estadoDaRota) {
     const sub = el('rfCasasSub'); if (sub) sub.textContent = subDasCasas(r.t);
   }
   function metHtml(r) {
-    const m = [['pl', 'P/L'], ['ev', 'EV/EBITDA'], ['pvp', 'P/VPA'], ['roe', 'ROE'], ['dy', 'Dividend yield'], ['l', 'Lucro 12 meses'], ['ytd', 'No ano'], ['a1', 'Em 12 meses']];
-    return m.map(([c, rot]) => {
+    return L.met.map(([c, rot]) => {
       const v = valorDe(r, c);
       const d = COLS[c];
       let cls = '';
@@ -1127,7 +1185,7 @@ function montarGuia(raiz, estadoDaRota) {
       const i = lista.findIndex((x) => x.r.t === S.foco);
       const g = S.grupos.find((x) => x.nome === r.faixa);
       foco = `<section class="gui-cartao gui-rev-foco" data-mo-foco="${r.t}">
-        <div class="gui-rf-topo"><div><div class="gui-t2" role="heading" aria-level="2">${r.t}<span>${esc(r.nome)}</span></div><div class="gui-sub">${esc(r.faixa)} · vale ${fVm(r.vm)} · gira ${fLiq(r.liq)} por dia</div></div>
+        <div class="gui-rf-topo"><div><div class="gui-t2" role="heading" aria-level="2">${r.t}<span>${esc(r.nome)}</span></div><div class="gui-sub">${esc(L.subFila(r))}</div></div>
           <div class="gui-rf-pos">${i + 1} de ${lista.length}<button type="button" class="gui-bt-ic gui-p" data-rf="ant" title="Anterior">${ic('esquerda', 15)}</button><button type="button" class="gui-bt-ic gui-p" data-rf="prox" title="Próxima">${ic('direita', 15)}</button></div></div>
         <div class="gui-pend-cx">${motivosHtml(r, f)}</div>
         <div class="gui-rf-casas">
@@ -1147,7 +1205,7 @@ function montarGuia(raiz, estadoDaRota) {
       <aside class="gui-rev-lado"><section class="gui-cartao gui-rev-setor gui-rev-ind"><div class="gui-h-rot">Indicadores <small>base de ${dataBR(S.d.precosDe).slice(0, 5)}</small></div>${metHtml(r)}</section>
       <section class="gui-cartao gui-rev-setor"><div class="gui-h-rot">No setor <small>${g.linhas.length} ${g.linhas.length === 1 ? 'empresa' : 'empresas'}</small></div><div class="gui-rs-nome">${esc(g.nome)}</div>
         ${g.linhas.map((x) => { const u = potencialDe(x); return `<button type="button" class="gui-rs-l${x.t === r.t ? ' gui-eu' : ''}" data-par="${x.t}" title="${esc(x.nome)}"><b>${x.t}</b>${chipP(x.rec)}<span class="gui-u ${u < 0 ? 'gui-neg' : 'gui-pos'}">${fPct(u)}</span></button>`; }).join('')}
-        <div class="gui-rs-pe">Potencial mediano <b>${fPct(mediana(g.linhas.map(potencialDe)))}</b><br>P/L mediano <b>${fX(mediana(g.linhas.map((x) => valorDe(x, 'pl'))))}</b> · DY mediano <b>${fPct(mediana(g.linhas.map((x) => valorDe(x, 'dy'))), false)}</b></div>
+        <div class="gui-rs-pe">Potencial mediano <b>${fPct(mediana(g.linhas.map(potencialDe)))}</b><br>${L.peSetor(g)}</div>
       </section></aside>`;
     } else foco = `<section class="gui-cartao gui-rev-vazia" style="grid-column:2/-1"><span class="gui-ico">${ic('ok', 22)}</span><b>Nada neste filtro</b>Escolha outro motivo na lista ao lado.</section>`;
     pane.innerHTML = `${topo}<div class="gui-rev"><aside class="gui-cartao gui-rev-lista"><div class="gui-rev-f">${fch('todas', 'Todas', todos.length)}${fch('rec', 'Sem recomendação', c.rec, 'gui-m-rec')}${fch('alto', 'Potencial alto', c.alto, 'gui-m-alto')}${fch('antigo', 'Alvo antigo', c.antigo, 'gui-m-antigo')}${fch('acima', 'Acima do alvo', c.acima, 'gui-m-acima')}</div><div class="gui-rev-itens">${itens}</div></aside>${foco}</div>`;
@@ -1285,7 +1343,7 @@ function montarGuia(raiz, estadoDaRota) {
     try {
       // Espera a fila de gravação: o que foi digitado por último precisa estar no rascunho que vai congelar.
       await filaDeGravacao;
-      const r = await pedir(`${API}guia-publicar`, { id: S.d.edicao.id });
+      const r = await pedir(`${API}${L.api}-publicar`, { id: S.d.edicao.id });
       if (!vivo) return;
       fecharModal();
       await carregar();
@@ -1302,7 +1360,7 @@ function montarGuia(raiz, estadoDaRota) {
     }
   }
 
-  const EX_COLAR = 'ITUB4\tCOMPRA\t52,00\nBBDC4\tNEUTRO\t\nWEGE3\tCOMPRA\t\nVALE3\tCOMPRA\t70,00\nBHIA3\t\t1,20\nTUPY3\tVENDA\t15,00';
+  const EX_COLAR = L.exemplo;
   function lerColagem(txt) {
     return txt.split(/\n/).map((l) => l.replace(/\r/g, '')).filter((l) => l.trim()).map((l) => {
       const p = l.includes('\t') ? l.split('\t') : l.includes(';') ? l.split(';') : l.trim().split(/\s{1,}/);
@@ -1340,7 +1398,7 @@ function montarGuia(raiz, estadoDaRota) {
     if (publicada()) return;
     abrirModal(`<div class="gui-md"><div class="gui-md-cab"><div><div class="gui-t2" role="heading" aria-level="2">Colar da planilha</div><div class="gui-par">Copie do Excel as colunas de código, recomendação e preço-alvo e cole aqui. Nada muda antes de você conferir.</div></div><button type="button" class="gui-fechar" data-md="fechar" aria-label="Fechar">${ic('x', 16)}</button></div>
       <div class="gui-md-corpo">
-        <div><div class="gui-h-rot">Colado <small><a role="button" tabindex="0" data-md="exemplo">usar um exemplo</a></small></div><textarea class="gui-colar-ta" id="gui-colarTa" spellcheck="false" placeholder="ITUB4&#9;COMPRA&#9;52,00&#10;BBDC4&#9;NEUTRO&#10;WEGE3&#9;&#9;61,00">${comExemplo ? EX_COLAR : ''}</textarea></div>
+        <div><div class="gui-h-rot">Colado <small><a role="button" tabindex="0" data-md="exemplo">usar um exemplo</a></small></div><textarea class="gui-colar-ta" id="gui-colarTa" spellcheck="false" placeholder="${esc(EX_COLAR.split('\n').slice(0, 3).join('\n')).replace(/\t/g, '&#9;').replace(/\n/g, '&#10;')}">${comExemplo ? EX_COLAR : ''}</textarea></div>
         <div><div class="gui-h-rot">O que vai mudar</div><div id="gui-colarPrev"></div></div>
       </div>
       <div class="gui-md-pe"><div class="gui-txt" id="gui-colarRes"></div><button type="button" class="gui-bt" data-md="fechar">Cancelar</button><button type="button" class="gui-bt gui-prim" id="gui-colarAplicar" data-md="aplicar">Aplicar</button></div></div>`, 'colar');
@@ -1379,7 +1437,7 @@ function montarGuia(raiz, estadoDaRota) {
   // ------------------------------------------------------------------- PDF
 
   function dadosDoPdf() {
-    return { linhas: S.linhas, edicao: S.d.edicao, hoje: hoje(), precosDe: S.d.precosDe, anterior: S.d.anterior, mudancas: mudancas(), rascunho: !publicada() };
+    return { livro: L.id, linhas: S.linhas, edicao: S.d.edicao, hoje: hoje(), precosDe: S.d.precosDe, anterior: S.d.anterior, mudancas: mudancas(), rascunho: !publicada() };
   }
   function ajustarZoom() {
     const mesa = raiz.querySelector('#gui-p-pdf .gui-pdf-mesa');
@@ -1400,7 +1458,7 @@ function montarGuia(raiz, estadoDaRota) {
     if (!S.pdfSujo && pane.firstChild) { ajustarZoom(); conferirPdf(); return; }
     const { paginas, total, comCapa } = paginasDoGuia(dadosDoPdf());
     const mes = esc(S.d.edicao.mes);
-    pane.innerHTML = `<div class="gui-pdf-barra"><div class="gui-tt"><b>Guia de Ações · ${mes}</b><span>A4 paisagem, ${total} páginas, ${publicada() ? 'edição publicada' : 'gerado do rascunho atual'}</span></div>
+    pane.innerHTML = `<div class="gui-pdf-barra"><div class="gui-tt"><b>${L.nome} · ${mes}</b><span>A4 paisagem, ${total} páginas, ${publicada() ? 'edição publicada' : 'gerado do rascunho atual'}</span></div>
         <div class="gui-pdf-saltos">${[...(comCapa ? [['Capa', 1]] : []), ['Tabela', comCapa ? 2 : 1], ['Glossário', total - 1], ['Disclaimer', total]].map(([r, n]) => `<button type="button" data-pg="${n}">${r}</button>`).join('')}</div>
         <button type="button" class="gui-bt" id="gui-btImprimir">${ic('imprimir', 15)}Imprimir ou salvar em PDF</button></div>
       <div class="gui-pdf-nota">${publicada()
@@ -1415,7 +1473,7 @@ function montarGuia(raiz, estadoDaRota) {
   const PESOS = [400, 500, 600, 700, 800];
   /** A Inter só é baixada quando alguma folha aparece: pede antes, para a impressão não sair na fonte de reserva. */
   const fontesProntas = () => Promise.all(PESOS.map((p) => document.fonts?.load(`${p} 9px Inter`).catch(() => null))).then(() => document.fonts?.ready).catch(() => null);
-  const tituloDoArquivo = () => `Guia de Ações - ${S.d.edicao.mes}${publicada() ? '' : ' (rascunho)'}`;
+  const tituloDoArquivo = () => `${L.nome} - ${S.d.edicao.mes}${publicada() ? '' : ' (rascunho)'}`;
   // Ids próprios do símbolo: a aba PDF pode estar montada ao mesmo tempo (ver guia-pdf.js).
   const folhasParaImprimir = () => `<div class="gui-raiz">${folhasHtml(paginasDoGuia({ ...dadosDoPdf(), ids: 'guip' }).paginas, 'guip')}</div>`;
   async function imprimir() {
@@ -1474,9 +1532,9 @@ function montarGuia(raiz, estadoDaRota) {
     const lista = document.createElement('div');
     lista.dataset.guiMenu = 'lista';
     lista.style.display = 'contents';
-    lista.innerHTML = `<div class="cs-secao cs-seguinte">Edições do guia</div>
-      ${veRascunho() ? `<a href="#/guia" class="gui-menu-ed"><i class="gui-pt gui-rasc"></i><span class="cs-nome">${publicada() ? 'Rascunho' : esc(S.d.edicao.mes)}</span><span class="gui-tag">${publicada() ? 'em edição' : 'rascunho'}</span></a>` : ''}
-      ${pubs.map((e) => `<a href="#/guia/edicao/${e.id}" class="gui-menu-ed"${idAtual === e.id ? ' style="color:var(--txt)"' : ''}><i class="gui-pt"></i><span class="cs-nome">${esc(e.mes)}</span><span class="gui-tag">${dm(String(e.publicadaEm || '').slice(0, 10))}</span></a>`).join('')}
+    lista.innerHTML = `<div class="cs-secao cs-seguinte">Edições do ${L.id === 'bdrs' ? 'guia de BDRs' : 'guia'}</div>
+      ${veRascunho() ? `<a href="#/${L.rota}" class="gui-menu-ed"><i class="gui-pt gui-rasc"></i><span class="cs-nome">${publicada() ? 'Rascunho' : esc(S.d.edicao.mes)}</span><span class="gui-tag">${publicada() ? 'em edição' : 'rascunho'}</span></a>` : ''}
+      ${pubs.map((e) => `<a href="#/${L.rota}/edicao/${e.id}" class="gui-menu-ed"${idAtual === e.id ? ' style="color:var(--txt)"' : ''}><i class="gui-pt"></i><span class="cs-nome">${esc(e.mes)}</span><span class="gui-tag">${dm(String(e.publicadaEm || '').slice(0, 10))}</span></a>`).join('')}
       ${pubs.length ? '' : '<div class="gui-menu-nota">Nenhuma edição publicada ainda.</div>'}`;
     const depois = menuDaCasca.querySelector('.cs-secao.cs-seguinte');
     if (depois) menuDaCasca.insertBefore(lista, depois); else menuDaCasca.appendChild(lista);
@@ -1505,7 +1563,7 @@ function montarGuia(raiz, estadoDaRota) {
       <div class="gui-cab">
         <div class="gui-cab-esq">
           <div class="gui-cab-tit">
-            <div class="gui-t1" role="heading" aria-level="1">Guia de Ações</div>
+            <div class="gui-t1" role="heading" aria-level="1">${L.nome}</div>
             <button type="button" class="gui-ed-sel" id="gui-btEdicao" aria-haspopup="true"><span>${esc(S.d.edicao.mes)}</span>${ic('baixo', 14, 2.2)}</button>
             ${pub ? '<span class="gui-st gui-pub"><i></i>Publicada</span>' : '<span class="gui-st gui-rasc"><i></i>Rascunho</span>'}
           </div>
@@ -1531,14 +1589,12 @@ function montarGuia(raiz, estadoDaRota) {
         <div class="gui-estado" id="gui-estado"></div>
         <div class="gui-filtros">
           <label class="gui-campo-b">${ic('lupa', 15, 2)}<input id="gui-busca" type="text" placeholder="Buscar empresa ou código" autocomplete="off" value="${esc(S.busca)}"><kbd>/</kbd></label>
-          <select class="gui-sel" id="gui-selAnalista" aria-label="Analista">${opcoesDeAnalista()}</select>
+          ${L.analistas ? `<select class="gui-sel" id="gui-selAnalista" aria-label="Analista">${opcoesDeAnalista()}</select>` : ''}
           <select class="gui-sel" id="gui-selSetor" aria-label="Setor">${opcoesDeSetor()}</select>
           <div class="gui-seg" id="gui-segRec" role="group" aria-label="Recomendação"></div>
           <span class="gui-cresce"></span>
           <div class="gui-seg" id="gui-segCols" role="group" aria-label="Colunas">
-            <button type="button" data-preset="essencial">Essencial</button>
-            <button type="button" data-preset="valuation">Valuation</button>
-            <button type="button" data-preset="completo" title="As mesmas colunas do PDF">Completo</button>
+            ${Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}"${p.dica ? ` title="${esc(p.dica)}"` : ''}>${esc(p.rot)}</button>`).join('')}
           </div>
           <button type="button" class="gui-bt-ic" id="gui-btRecolher" title="Recolher ou abrir todos os setores">${ic('recolher', 16, 1.75)}</button>
         </div>
@@ -1546,7 +1602,7 @@ function montarGuia(raiz, estadoDaRota) {
         <div class="gui-tb-pe">
           <span><i class="gui-dm"></i>escolhido pela equipe: alvo de uma casa, média, mais recente, próprio ou indicador digitado</span>
           <span><i style="width:6px;height:6px;border-radius:50%;background:var(--aviso)"></i>está na fila de revisão</span>
-          <span>Na faixa do setor: potencial, múltiplos e desempenho são medianas; valor de mercado, volume e lucro são somas.</span>
+          <span>${esc(L.notaTabela)}</span>
         </div>
       </section>
 
@@ -1713,8 +1769,8 @@ function montarGuia(raiz, estadoDaRota) {
     } catch (erro) {
       if (!vivo) return;
       const semEdicao = erro.status === 404 && erro.corpo?.semEdicao;
-      const titulo = semEdicao ? 'Guia de Ações' : erro.status === 404 ? 'Edição não encontrada' : erro.status === 403 ? 'Sem acesso ao guia' : 'O guia não abriu';
-      raiz.innerHTML = `<div class="gui-conteudo"><div class="gui-erro"><b>${titulo}</b>${esc(erro.message)}${erro.status === 404 && !semEdicao ? '<div style="margin-top:14px"><a href="#/guia">Abrir o guia</a></div>' : ''}</div></div>`;
+      const titulo = semEdicao ? L.nome : erro.status === 404 ? 'Edição não encontrada' : erro.status === 403 ? 'Sem acesso ao guia' : 'O guia não abriu';
+      raiz.innerHTML = `<div class="gui-conteudo"><div class="gui-erro"><b>${titulo}</b>${esc(erro.message)}${erro.status === 404 && !semEdicao ? `<div style="margin-top:14px"><a href="#/${L.rota}">Abrir o guia</a></div>` : ''}</div></div>`;
       return;
     }
     desenharCasca();
@@ -1739,6 +1795,16 @@ export default {
   acoes: () => '',
   montar(raiz, ctx, estado) {
     // Volta a limpeza na hora, sem esperar a rede: sair da tela no meio da carga não deixa nada pendurado.
-    return montarGuia(raiz, estado);
+    return montarGuia(raiz, estado, LIVROS.acoes);
+  },
+};
+
+/** #/guia-bdrs: a mesma tela, com o livro de BDRs. */
+export const guiaBdrs = {
+  precisaCarteira: false,
+  titulo: () => '<h1>Guia de BDRs</h1>',
+  acoes: () => '',
+  montar(raiz, ctx, estado) {
+    return montarGuia(raiz, estado, LIVROS.bdrs);
   },
 };

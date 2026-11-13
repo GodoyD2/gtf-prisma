@@ -1,0 +1,956 @@
+/* Prisma by The Link Research · site público (gtf-prisma.vercel.app/research/), com os dados do dia de dados.js
+   (gerado toda noite por scripts/site-dados.mjs).
+ * Nada de relatório ou alvo de outra casa: as recomendações e os alvos são os da equipe (Guia
+ * de Ações), o veredito é do Sistema de valor e o resto vem de fonte oficial. */
+(function () {
+  'use strict';
+  const P = window.PRISMA;
+  const G = window.Graficos;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const fin = (x) => typeof x === 'number' && Number.isFinite(x);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
+
+  /* ------------------------------------------------------------ formatos */
+  const NF = {};
+  const nf = (c) => (NF[c] ||= new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }));
+  const num = (v, c = 2) => (fin(v) ? nf(c).format(v) : '—');
+  const brl = (v, c = 2) => (fin(v) ? `R$ ${nf(c).format(v)}` : '—');
+  const pct = (v, c = 1, sinal = false) => (fin(v) ? `${sinal && v > 0.00005 ? '+' : ''}${nf(c).format(v * 100)}%` : '—');
+  const bp = (d) => (fin(d) ? `${d > 0.0005 ? '+' : ''}${nf(0).format(d * 100)} bp` : '—');
+  const mult = (v, c = 1) => (fin(v) ? `${nf(c).format(v)}x` : '—');
+  const grande = (v) => {
+    if (!fin(v)) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e12) return `R$ ${nf(2).format(v / 1e12)} tri`;
+    if (a >= 1e9) return `R$ ${nf(1).format(v / 1e9)} bi`;
+    if (a >= 1e6) return `R$ ${nf(1).format(v / 1e6)} mi`;
+    return `R$ ${nf(0).format(v)}`;
+  };
+  const dataBr = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—');
+  const dataDM = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—');
+  const SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const SEM_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const SEM_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const MES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const dia = (iso) => new Date(`${iso}T12:00:00`);
+  const extenso = (iso) => { const d = dia(iso); return `${SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`; };
+  const cap = (s) => String(s).replace(/^\p{L}/u, (c) => c.toUpperCase());
+  const cls = (v) => (!fin(v) || Math.abs(v) < 0.00005 ? 'neutra' : v > 0 ? 'alta' : 'baixa');
+  const delta = (v, c = 1) => `<span class="${cls(v)}">${fin(v) ? (v > 0.00005 ? '▲ ' : v < -0.00005 ? '▼ ' : '') : ''}${pct(Math.abs(v ?? NaN), c)}</span>`;
+  const deltaS = (v, c = 1) => `<span class="${cls(v)}">${pct(v, c, true)}</span>`;
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const trim = (iso) => `${Math.ceil(Number(iso.slice(5, 7)) / 3)}T${iso.slice(2, 4)}`;
+  const haQuanto = (iso) => {
+    const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (min < 60) return `há ${Math.max(1, min)} min`;
+    if (min < 60 * 24) return `há ${Math.round(min / 60)} h`;
+    const d = Math.round(min / 1440);
+    return d === 1 ? 'ontem' : `há ${d} dias`;
+  };
+  const limpo = (s) => (s ? String(s).replace(/\s*\.\s+/g, ', ') : s);
+
+  /* ------------------------------------------------------------ ícones */
+  const IC = {
+    seta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    ext: '<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+    estrela: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
+    sino: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+    comparar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M7 17l-3-3M7 17l3-3M17 20V7M17 7l-3 3M17 7l3 3"/></svg>',
+    cadeado: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+    baixar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+    zap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.3 1.6 1.9 3.6 3.6 4.3l1.1-1.1 2 1-.6 1.6c-2.7.3-6.5-3.3-6.6-6.1l1.5-.8 1 2z"/></svg>',
+    // lentes
+    valor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9-9 9z" opacity=".25"/><path d="M4 17h16M6 17V9M10 17V6M14 17v-5M18 17v-3"/></svg>',
+    lucro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
+    dividendos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6.5" rx="7" ry="2.8"/><path d="M5 6.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"/><path d="M5 11.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"/></svg>',
+    divida: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 8h14M5 8l-2.5 6a2.5 2.5 0 0 0 5 0zM19 8l-2.5 6a2.5 2.5 0 0 0 5 0z"/></svg>',
+    qualidade: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg>',
+    juros: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>',
+  };
+
+  /* ------------------------------------------------------------ empresas e marcas */
+  for (const e of Object.values(P.empresas)) { e.s = limpo(e.s); e.ss = limpo(e.ss); e.sg = limpo(e.sg); }
+  for (const x of P.mercado.ibov || []) x.s = limpo(x.s);
+  const EMP = P.empresas;
+  const LISTA = Object.values(EMP);
+  // Quantas ações têm recomendação da equipe no Guia (edição publicada ou, sem nenhuma, o rascunho).
+  const COM_REC = LISTA.filter((e) => e.guia?.rec).length;
+  /** "Novembro 2026" vira " de novembro de 2026", para "Guia de Ações de novembro de 2026". */
+  const MES_DO_GUIA = P.guia?.mes ? ` de ${P.guia.mes.toLowerCase().replace(/ (\d{4})$/, ' de $1')}` : '';
+  const M = P.mercado;
+  const linkAcao = (t) => `#/acao/${encodeURIComponent(t)}`;
+  const LOGOS = new Set([...LISTA.map((e) => e.t), ...(M.ibov || []).map((x) => x.t), 'BOVA11', 'IVVB11', 'DIVO11', 'SMAL11', ...P.carteiras.flatMap((c) => c.composicao.map((p) => p.t))]);
+  const logoSrc = (t) => `/research/logos/${encodeURIComponent(t)}.svg`;
+  const logo = (t, tam = '') => `<span class="logo ${tam}">${LOGOS.has(t) ? `<img src="${logoSrc(t)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mono>${esc(String(t).slice(0, 4))}</span>'">` : `<span class="mono">${esc(String(t).slice(0, 4))}</span>`}</span>`;
+  const empCel = (e, tam = 's') => `<span class="emp">${logo(e.t, tam)}<span class="emp-txt"><span class="emp-t">${esc(e.t)}</span><span class="emp-n">${esc(e.n)}</span></span></span>`;
+  const empLink = (t, tam = 's') => { const e = EMP[t]; return e ? `<a class="emp" href="${linkAcao(t)}">${logo(t, tam)}<span class="emp-txt"><span class="emp-t">${esc(t)}</span><span class="emp-n">${esc(e.n)}</span></span></a>` : `<span class="emp">${logo(t, tam)}<span class="emp-txt"><span class="emp-t">${esc(t)}</span></span></span>`; };
+  const VER = { compra: 'Compra', cenarioA: 'Cenário A', armadilha: 'Armadilha', semDesconto: 'Sem desconto' };
+  const chipV = (v, g) => (v ? `<span class="chip-v v-${v}${g ? ' g' : ''}">${VER[v]}</span>` : '');
+  const REC = { compra: 'Compra', neutro: 'Neutro', venda: 'Venda' };
+  const recChip = (r, g) => (r ? `<span class="rec rec-${r}${g ? ' g' : ''}">${REC[r]}</span>` : '');
+  const trava = (titulo, texto) => `<div class="pro-trava"><div class="pro-caixa"><span class="pill-pro">${IC.cadeado} Assinantes</span><h4>${esc(titulo)}</h4><p>${esc(texto)}</p><a class="btn btn-cobalto" href="#/planos">Ver planos</a></div></div>`;
+  const pro = (html, titulo, texto = 'Disponível nos planos Investidor e Pro.') => `<div data-pro><div class="pro-conteudo">${html}</div>${trava(titulo, texto)}</div>`;
+  const serieDe = (t) => P.series[t] || null;
+  const ultimos = (arr, n) => arr.slice(Math.max(0, arr.length - n));
+  const variacaoDe = (arr, k0) => { const a = arr.slice(k0).filter(fin); return a.length > 1 ? a[a.length - 1] / a[0] - 1 : null; };
+  const normalizar = (arr) => { const b = arr.find(fin); return arr.map((x) => (fin(x) && b ? x / b - 1 : null)); };
+  const COR_SETOR = { Financeiro: '#2450f0', 'Petróleo, Gás e Biocombustíveis': '#b7791f', 'Materiais Básicos': '#8d5a3b', 'Bens Industriais': '#2f6f9f', 'Consumo não Cíclico': '#2e8b57', 'Consumo Cíclico': '#d9480f', Saúde: '#c2255c', 'Utilidade Pública': '#12a89d', Comunicações: '#7a5af0', 'Tecnologia da Informação': '#1e9bf0' };
+  const SETOR_CURTO = { 'Petróleo, Gás e Biocombustíveis': 'Petróleo e gás', 'Tecnologia da Informação': 'Tecnologia', 'Consumo não Cíclico': 'Consumo não cíclico', 'Consumo Cíclico': 'Consumo cíclico', 'Materiais Básicos': 'Materiais básicos', 'Bens Industriais': 'Bens industriais', 'Utilidade Pública': 'Utilidade pública' };
+  const SETOR_RAIO = { 'Petróleo, Gás e Biocombustíveis': 'Petróleo e gás', 'Tecnologia da Informação': 'Tecnologia', 'Consumo não Cíclico': 'Não cíclico', 'Consumo Cíclico': 'Cíclico', 'Materiais Básicos': 'Materiais', 'Bens Industriais': 'Industriais', 'Utilidade Pública': 'Utilidades' };
+  const nomeSetor = (s) => SETOR_CURTO[s] || s;
+
+  /* ------------------------------------------------------------ mercado do dia */
+  const ivvb = P.benchmarks.IVVB11?.c || [];
+  const ivvbD1 = variacaoDe(ivvb, ivvb.length - 2);
+  const pre5Ser = (M.diario?.pre5 || []).filter(fin);
+  const pre5 = pre5Ser[pre5Ser.length - 1];
+  const pre5D = pre5Ser.length > 1 ? pre5 - pre5Ser[pre5Ser.length - 2] : null;
+  const POSTS = Object.fromEntries(P.posts.map((p) => [p.id, p]));
+  const FECH = P.posts.find((p) => p.tipo === 'Fechamento');
+  const ABER = P.posts.find((p) => p.tipo === 'Abertura');
+
+  function desenharFita() {
+    const it = (rot, val, d, img) => `<span class="fita-item">${img ? `<img src="${logoSrc(img)}" alt="">` : ''}${rot} <b>${val}</b>${d || ''}</span>`;
+    const destaques = [...LISTA].filter((e) => fin(e.ret?.d1) && (e.liq || 0) > 2e8).sort((a, b) => Math.abs(b.ret.d1) - Math.abs(a.ret.d1)).slice(0, 4);
+    $('#fita').innerHTML = [
+      it('Ibovespa', num(M.ibovNivel, 0), ` ${delta(M.ibovD1, 2)}`),
+      it('DI jan/31', `${num(M.di31, 2)}%`, ` <span class="${cls(-M.di31D)}">${bp(M.di31D)}</span>`),
+      it('Juro 5 anos', `${num(pre5, 2)}%`, ` <span class="${cls(-pre5D)}">${bp(pre5D)}</span>`),
+      it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`),
+      it('Selic', `${num(M.selic, 2)}%`),
+      it('IPCA 12m', `${num(M.ipca12, 2)}%`),
+      it('S&amp;P 500', '', `${delta(ivvbD1, 2)}`),
+      ...destaques.map((e) => it(e.t, brl(e.preco), ` ${delta(e.ret.d1, 2)}`, e.t)),
+    ].join('<span class="fita-sep"></span>');
+  }
+
+  /* ------------------------------------------------------------ capas geradas (imagens prontas) */
+  let nCapa = 0;
+  function cabecalhoCapa(rotulo, data) {
+    const d = dia(data);
+    return `<g transform="translate(64 50)"><svg x="0" y="-4" width="40" height="40" viewBox="0 0 32 32"><use href="#i-prisma-novo"/></svg>
+      <svg x="52" y="5" width="112" height="21" viewBox="0 0 131.3 24" style="color:#fff"><use href="#i-prisma-palavra"/></svg>
+      <text x="178" y="23" font-family="Inter, sans-serif" font-size="14" fill="#8d94aa">by The Link Research</text></g>
+      <g transform="translate(1136 50)"><text x="0" y="23" text-anchor="end" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="#a9b0c4" letter-spacing="1.5">${d.getDate()} ${MES_C[d.getMonth()].toUpperCase()} ${d.getFullYear()}</text>
+      <rect x="${-152 - rotulo.length * 11.4}" y="-1" width="${rotulo.length * 11.4 + 26}" height="34" rx="6" fill="#2450F0"/>
+      <text x="${-139 - rotulo.length * 11.4}" y="23" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="16" fill="#fff" letter-spacing="2.2">${rotulo}</text></g>`;
+  }
+  const imgLogo = (t, x, y, tam, id) => `<g transform="translate(${x} ${y})"><clipPath id="${id}"><rect width="${tam}" height="${tam}" rx="${tam * 0.24}"/></clipPath><image href="${logoSrc(t)}" width="${tam}" height="${tam}" clip-path="url(#${id})"/></g>`;
+  function capa(post) {
+    const k = `cp${++nCapa}`;
+    const base = `<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(post.tipo)} de ${dataBr(post.data)}"><rect width="1200" height="630" fill="#0B0D12"/>
+      <path d="M1046 0 L1200 0 L1200 630 L739 630 Z" fill="#12151d"/><path d="M1040 0 L1046 0 L739 630 L733 630 Z" fill="#2450F0" opacity=".9"/>
+      <rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/><defs><linearGradient id="${k}-esp" x1="0" x2="1"><stop offset="0" stop-color="#7A5AF0"/><stop offset=".22" stop-color="#2450F0"/><stop offset=".42" stop-color="#1E9BF0"/><stop offset=".62" stop-color="#12A89D"/><stop offset=".82" stop-color="#E8A23A"/><stop offset="1" stop-color="#EF6B4D"/></linearGradient>
+      <linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
+    if (post.tipo === 'Fechamento') {
+      const serie = ultimos(M.ibovSerie.map((x) => x[1]), 50);
+      const mn = Math.min(...serie); const mx = Math.max(...serie);
+      const X = (i) => 64 + i * (560 / (serie.length - 1)); const Y = (v) => 548 - ((v - mn) / (mx - mn || 1)) * 150;
+      const linha = serie.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+      const corV = M.ibovD1 < 0 ? '#ff6b70' : '#34c48b';
+      const mov = (lista, y0, titulo) => `<text x="770" y="${y0}" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#747c94" letter-spacing="2">${titulo}</text>${lista.slice(0, 3).map((x, i) => {
+        const y = y0 + 22 + i * 62;
+        return `${imgLogo(x.t, 770, y, 44, `${k}-l${titulo[0]}${i}`)}<text x="830" y="${y + 20}" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="21" fill="#fff">${x.t}</text><text x="830" y="${y + 40}" font-family="Inter, sans-serif" font-size="13.5" fill="#8d94aa">${esc(x.n)}</text><text x="1136" y="${y + 30}" text-anchor="end" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="24" fill="${x.d1 >= 0 ? '#34c48b' : '#ff6b70'}">${pct(x.d1, 1, true)}</text>`;
+      }).join('')}`;
+      return `${base}${cabecalhoCapa('FECHAMENTO', post.data)}
+        <text x="64" y="180" font-family="Inter, sans-serif" font-size="26" fill="#a9b0c4">Ibovespa</text>
+        <text x="60" y="300" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="128" letter-spacing="-5" fill="${corV}">${pct(M.ibovD1, 2, true).replace('-', '−')}</text>
+        <text x="64" y="352" font-family="Inter, sans-serif" font-size="28" font-weight="600" fill="#fff">${num(M.ibovNivel, 0)} pontos</text>
+        <path d="${linha}L${X(serie.length - 1)},560 L64,560 Z" fill="url(#${k}-area)"/><path d="${linha}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="${X(serie.length - 1)}" cy="${Y(serie[serie.length - 1])}" r="6" fill="${corV}" stroke="#0B0D12" stroke-width="3"/>
+        ${mov(post.altas, 150, 'MAIORES ALTAS')}${mov(post.baixas, 390, 'MAIORES BAIXAS')}
+        <text x="64" y="600" font-family="Inter, sans-serif" font-size="15" fill="#8d94aa">DI jan/31 ${num(M.di31, 2)}% (${bp(M.di31D)})  ·  Dólar ${brl(M.usd, 2)} (${pct(M.usdD1, 2, true)})  ·  Selic ${num(M.selic, 2)}%</text></svg>`;
+    }
+    // Abertura: o que mexe hoje
+    const macro = post.agenda.filter((e) => e.tipo !== 'balanco');
+    const bal = post.agenda.filter((e) => e.tipo === 'balanco' && e.ticker && LOGOS.has(e.ticker));
+    const ontem = P.agenda.filter((e) => e.data === P.dataPreco && e.tipo === 'balanco' && /após/.test(e.hora || '') && e.ticker && LOGOS.has(e.ticker));
+    return `${base}${cabecalhoCapa('ABERTURA', post.data)}
+      <text x="64" y="196" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="76" letter-spacing="-2.5" fill="#fff">O que mexe</text>
+      <text x="64" y="276" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="76" letter-spacing="-2.5" fill="#fff">hoje</text>
+      <rect x="0" y="0" width="16" height="44" fill="#2450F0" transform="translate(262 232) skewX(-26)"/>
+      ${macro.slice(0, 3).map((e, i) => { const y = 340 + i * 58; return `<rect x="64" y="${y - 26}" width="78" height="36" rx="8" fill="#1a1e29"/><text x="103" y="${y - 2}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="17" fill="#fff">${esc(e.hora || '')}</text><text x="158" y="${y - 2}" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="${e.pais === 'US' ? '#7C97FF' : '#a9b0c4'}" letter-spacing="1">${e.pais === 'US' ? 'EUA' : 'BR'}</text><text x="198" y="${y - 2}" font-family="Inter, sans-serif" font-size="21" fill="#e5e8f1">${esc(e.titulo)}</text>`; }).join('')}
+      <text x="790" y="170" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#747c94" letter-spacing="2">BALANÇOS DE HOJE</text>
+      ${bal.slice(0, 4).map((e, i) => { const y = 192 + i * 60; return `${imgLogo(e.ticker, 790, y, 42, `${k}-b${i}`)}<text x="848" y="${y + 19}" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="20" fill="#fff">${esc(e.titulo)}</text><text x="848" y="${y + 38}" font-family="Inter, sans-serif" font-size="13.5" fill="#8d94aa">${e.ticker} · ${esc(e.periodo || '')}${/após/.test(e.hora || '') ? ' · após o fechamento' : ''}</text>`; }).join('')}
+      <text x="790" y="458" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#747c94" letter-spacing="2">SAÍRAM ONTEM À NOITE</text>
+      ${ontem.slice(0, 5).map((e, i) => imgLogo(e.ticker, 790 + i * 58, 478, 46, `${k}-o${i}`)).join('')}
+      <text x="64" y="600" font-family="Inter, sans-serif" font-size="15" fill="#8d94aa">Ontem: Ibovespa ${pct(M.ibovD1, 2, true)} aos ${num(M.ibovNivel, 0)} pontos  ·  DI jan/31 ${num(M.di31, 2)}%  ·  Dólar ${brl(M.usd, 2)}</text></svg>`;
+  }
+  function baixarCapa(post) {
+    const svg = capa(post).replace('<svg ', '<svg xmlns:xlink="http://www.w3.org/1999/xlink" ');
+    const simbolos = $('svg[aria-hidden] defs')?.innerHTML || '';
+    const completo = svg.replace('</svg>', `<defs>${simbolos}</defs></svg>`);
+    const url = URL.createObjectURL(new Blob([completo], { type: 'image/svg+xml' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `prisma-${post.id}.svg` });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  const textoWhats = (post) => `*${post.tipo} · ${dataBr(post.data)}*\n${post.titulo}\n\n${post.linhaFina}\n\nPrisma by The Link Research`;
+
+  /* ------------------------------------------------------------ roteador */
+  const conteudo = $('#conteudo');
+  let limpezas = [];
+  const aoSair = (f) => { if (typeof f === 'function') limpezas.push(f); };
+  let VIEWS = {};
+  let rolar = true;
+  function rotear() {
+    limpezas.forEach((f) => { try { f(); } catch (e) { /* nada */ } });
+    limpezas = [];
+    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    const [rota = '', arg, extra] = h.split('/');
+    const V = VIEWS[rota] || VIEWS[''];
+    conteudo.innerHTML = V.html(arg, extra);
+    if (V.montar) V.montar(arg, extra);
+    const ativa = rota === 'acao' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
+    $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
+    document.title = `${V.titulo ? `${V.titulo(arg)} · ` : ''}Prisma by The Link Research`;
+    if (rolar) window.scrollTo(0, 0);
+    rolar = true;
+  }
+
+  /* ------------------------------------------------------------ peças reutilizadas */
+  function cardPost(p, { grande = false } = {}) {
+    return `<article class="card post-card">
+      <a class="post-capa" href="#/post/${p.id}" aria-label="${esc(p.titulo)}">${capa(p)}</a>
+      <div class="post-corpo">
+        <div class="post-meta"><span class="tag tag-post">${p.tipo}</span><span>${cap(extenso(p.data))} · ${p.hora}</span></div>
+        <a href="#/post/${p.id}"><h3 class="post-titulo" style="${grande ? 'font-size:23px' : ''}">${esc(p.titulo)}</h3></a>
+        <p class="post-dek">${esc(p.linhaFina)}</p>
+        <div class="post-acoes"><button class="btn" type="button" data-baixar="${p.id}">${IC.baixar}Baixar imagem</button><button class="btn" type="button" data-whats="${p.id}">${IC.zap}Copiar para o WhatsApp</button></div>
+      </div>
+    </article>`;
+  }
+  function ligarPosts(raiz) {
+    raiz.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-baixar]');
+      if (b) { baixarCapa(POSTS[b.dataset.baixar]); return; }
+      const w = ev.target.closest('[data-whats]');
+      if (w) {
+        const t = textoWhats(POSTS[w.dataset.whats]);
+        try { await navigator.clipboard.writeText(t); w.innerHTML = `${IC.check}Texto copiado`; } catch (e) { w.textContent = 'Copie o texto abaixo do título'; }
+      }
+    });
+  }
+  function agendaHtml(eventos, { limite = 99, desde = P.hoje } = {}) {
+    const dias = [...new Set(eventos.filter((e) => e.data >= desde).map((e) => e.data))].sort();
+    let n = 0;
+    return dias.map((d) => {
+      const evs = eventos.filter((e) => e.data === d).sort((a, b) => String(a.hora || '99').localeCompare(String(b.hora || '99')));
+      const macros = evs.filter((e) => e.tipo !== 'balanco');
+      const bal = evs.filter((e) => e.tipo === 'balanco' && e.pais === 'BR');
+      if (n >= limite) return '';
+      n += macros.length + (bal.length ? 1 : 0);
+      const dd = dia(d);
+      return `<div class="agenda-dia"><h4><span class="${d === P.hoje ? 'hoje' : ''}">${d === P.hoje ? 'Hoje' : cap(SEM_CURTA[dd.getDay()])}, ${dataDM(d)}</span></h4>
+        ${macros.map((e) => `<div class="ag-item"><span class="ag-hora">${esc(e.hora || '—')}</span><span class="ag-pais ${e.pais === 'US' ? 'us' : ''}">${e.pais === 'US' ? 'EUA' : 'BR'}</span><span class="ag-tit">${e.destaque ? '<span class="estrela">★</span>' : ''}<span>${esc(e.titulo)}</span></span></div>`).join('')}
+        ${bal.length ? `<div class="ag-item"><span class="ag-hora">Balanços</span><span class="ag-pais">3T26</span><span class="ag-tit" style="flex-wrap:wrap;gap:6px">${bal.slice(0, 8).map((e) => (e.ticker && LOGOS.has(e.ticker) ? `<a href="${EMP[e.ticker] ? linkAcao(e.ticker) : '#/acoes'}" title="${esc(e.titulo)}${/após/.test(e.hora || '') ? ' · após o fechamento' : ''}">${logo(e.ticker, 's')}</a>` : `<span class="chip">${esc(e.titulo)}</span>`)).join('')}${bal.length > 8 ? `<span class="chip">+${bal.length - 8}</span>` : ''}</span></div>` : ''}
+      </div>`;
+    }).join('');
+  }
+  function cvmHtml(lista, n = 8) {
+    const CAT = { 'Fato relevante': 'tag-fr', Comunicado: 'tag-cm', 'Aviso aos acionistas': 'tag-aa' };
+    return `<ul class="noticias">${lista.slice(0, n).map((x) => `<li><a class="noticia" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${logo(x.t, 's')}<span><span class="n-tit">${esc(x.assunto || x.cat)}</span><span class="n-meta"><span class="tag ${CAT[x.cat] || 'tag-cm'}">${x.cat}</span><b>${esc(x.t)}</b><span>${dataBr(x.dt)}</span></span></span><span class="n-dir">${IC.ext}</span></a></li>`).join('')}</ul>`;
+  }
+  function imprensaHtml(lista, n = 8) {
+    return `<ul class="noticias">${lista.slice(0, n).map((x) => `<li><a class="noticia" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${logo(x.t, 's')}<span><span class="n-tit">${esc(x.titulo)}</span><span class="n-meta"><b>${esc(x.fonte || 'Imprensa')}</b><span>${haQuanto(x.em)}</span><span>· ${esc(x.t)}</span></span></span><span class="n-dir">${IC.ext}</span></a></li>`).join('')}</ul>`;
+  }
+  function alvoBarra(preco, alvo) {
+    if (!fin(preco) || !fin(alvo)) return '';
+    const lo = Math.min(preco, alvo) * 0.9; const hi = Math.max(preco, alvo) * 1.06;
+    const x = (v) => `${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%`;
+    return `<div class="alvo-barra"><span class="tr"></span><span class="fx" style="left:${x(Math.min(preco, alvo))};width:calc(${x(Math.max(preco, alvo))} - ${x(Math.min(preco, alvo))})${alvo < preco ? ';background:linear-gradient(90deg,var(--baixa-viva),var(--tinta-4))' : ''}"></span><span class="pt" style="left:${x(preco)}" title="Hoje ${brl(preco)}"></span><span class="pt alvo" style="left:${x(alvo)}" title="Alvo ${brl(alvo)}"></span></div>`;
+  }
+  function cardIdeia(e) {
+    const g = e.guia;
+    return `<a class="card ideia" href="${linkAcao(e.t)}">
+      <div class="ideia-topo">${empCel(e, '')}${recChip(g.rec)}</div>
+      <div class="ideia-alvo"><span class="rotulo">Nosso preço-alvo</span><span class="rotulo" style="text-align:right">Potencial</span>
+        <span class="valor">${brl(g.alvo)}</span><span class="pot ${g.potencial < 0 ? 'baixa' : ''}">${pct(g.potencial, 0, true)}</span>
+        ${alvoBarra(e.preco, g.alvo)}</div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--tinta-3);margin-top:-6px"><span>Hoje ${brl(e.preco)}</span><span>Alvo de ${dataDM(g.alvoEm)}</span></div>
+      <div class="ideia-sis">${e.v?.veredito ? chipV(e.v.veredito) : '<span class="chip">Sistema: fora da régua</span>'}<span>${esc(e.v?.explicacao?.titulo || '')}</span></div>
+    </a>`;
+  }
+  const idEscolhidas = () => LISTA.filter((e) => e.guia?.rec === 'compra' && fin(e.guia?.potencial) && e.guia.potencial > 0.1 && e.guia.potencial < 0.9)
+    .sort((a, b) => (b.v?.veredito === 'compra') - (a.v?.veredito === 'compra') || b.guia.potencial - a.guia.potencial);
+
+  /* ============================================================ MERCADO (início) */
+  const Mercado = {
+    titulo: () => 'Mercado',
+    html() {
+      const setores = [...M.setores].filter((s) => fin(s.d1)).sort((a, b) => b.d1 - a.d1);
+      const totVm = setores.reduce((s, x) => s + x.vm, 0);
+      const raios = setores.slice(0, 10).map((s) => ({ nome: SETOR_RAIO[s.setor] || s.setor, d1: s.d1, txt: pct(s.d1, 1, true), peso: s.vm / totVm }));
+      const kpi = (rot, val, pe, spark) => `<div class="pulso-item"><span class="pulso-rot">${rot}</span><span class="pulso-val">${val}</span><div class="pulso-pe"><span>${pe}</span>${spark || ''}</div></div>`;
+      const ibovSer = M.ibovSerie.map((x) => x[1]);
+      const diSer = (M.diSerie || []).map((x) => x.f31).filter(fin);
+      const usdSer = (M.diario?.usd || []).filter(fin);
+      const altas = FECH.altas.slice(0, 4); const baixas = FECH.baixas.slice(0, 4);
+      const linhaMov = (x) => `<li><a class="noticia" style="grid-template-columns:minmax(0,1fr) auto" href="${linkAcao(x.t)}">${empCel(EMP[x.t] || x)}<span class="n-dir" style="text-align:right"><b style="color:var(--tinta);font-size:13px">${brl(x.preco)}</b><br>${deltaS(x.d1, 2)}</span></a></li>`;
+      const ideias = idEscolhidas().slice(0, 4);
+      const provs = P.proventos.filter((p) => p.pagamento && p.pagamento >= P.hoje && EMP[p.t]).slice(0, 12);
+      return `
+      <section class="hero"><div class="wrap hero-grade">
+        <div>
+          <div class="hero-eyebrow"><span class="tag tag-post">Fechamento</span><span>${cap(extenso(FECH.data))} · ${FECH.hora} · por The Link Research</span></div>
+          <h1 class="hero-titulo">${esc(FECH.titulo)}</h1>
+          <p class="hero-dek">${esc(FECH.linhaFina)}</p>
+          <div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/post/${FECH.id}">Ler o fechamento ${IC.seta}</a><a class="btn btn-fantasma-claro btn-g" href="#/post/${ABER.id}">${ABER.data === P.hoje ? 'Abertura de hoje' : `Abertura de ${SEM_LONGA[new Date(`${ABER.data}T12:00:00`).getDay()]}`}, 8h30</a></div>
+        </div>
+        <div class="hero-arte">${G.diaDecomposto(raios, { w: 620, h: 410 })}<div class="hero-legenda">O dia decomposto: cada raio é um setor da bolsa; a espessura é o peso no mercado.</div></div>
+      </div></section>
+
+      <div class="wrap">
+        <div class="pulso">
+          ${kpi('Ibovespa', num(M.ibovNivel, 0), `${delta(M.ibovD1, 2)} no dia`, G.spark(ultimos(ibovSer, 60), { w: 84, h: 28 }))}
+          ${kpi('DI jan/31', `${num(M.di31, 2)}<small>%</small>`, `<span class="${cls(-M.di31D)}">${bp(M.di31D)}</span> no dia`, G.spark(diSer, { w: 84, h: 28, cor: css('--e1') }))}
+          ${kpi('Dólar (PTAX)', brl(M.usd, 4), `${delta(M.usdD1, 2)} no dia`, G.spark(ultimos(usdSer, 60), { w: 84, h: 28, cor: css('--e4') }))}
+          ${kpi('Selic', `${num(M.selic, 2)}<small>%</small>`, 'meta do Copom', '')}
+          ${kpi('IPCA 12 meses', `${num(M.ipca12, 2)}<small>%</small>`, `${M.ipcaMesRef ? MESES[Number(M.ipcaMesRef.slice(5, 7)) - 1] : 'no mês'}: ${num(M.ipcaMes, 2)}% no mês`, '')}
+        </div>
+
+        <section class="secao">
+          <div class="secao-cab"><div><p class="sobre">Todo dia, antes e depois do pregão</p><h2 class="titulo-secao">Abertura e fechamento</h2><p class="sub-secao">Montados todo dia a partir dos números do pregão, com a imagem pronta para compartilhar.</p></div><a class="mais" href="#/noticias">Todas as notícias ${IC.seta}</a></div>
+          <div class="grade g-3" id="posts">
+            ${cardPost(ABER)}${cardPost(FECH)}
+            <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Agenda</h3><p class="card-sub">Indicadores, bancos centrais e balanços</p></div><a class="mais" href="#/noticias">Semana ${IC.seta}</a></div>${agendaHtml(P.agenda, { limite: 7 })}</div>
+          </div>
+        </section>
+
+        <section class="secao grade g-84">
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Tamanho pelo peso no índice, cor pela variação do dia</p></div>
+            <div class="legenda-cor"><span>−3%</span>${[-0.03, -0.015, 0, 0.015, 0.03].map((v) => `<i style="background:${G.corVariacao(v)}"></i>`).join('')}<span>+3%</span></div></div>
+            <div class="card-corpo"><div class="treemap" id="mapa"></div></div></div>
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Destaques do pregão</h3><p class="card-sub">Ações com liquidez acima de R$ 5 milhões por dia</p></div></div>
+            <div style="padding:12px 0 4px"><div class="agenda-dia" style="padding-bottom:0"><h4>Maiores altas</h4></div><ul class="noticias">${altas.map(linhaMov).join('')}</ul>
+            <div class="agenda-dia" style="padding-bottom:0"><h4>Maiores baixas</h4></div><ul class="noticias">${baixas.map(linhaMov).join('')}</ul></div></div>
+        </section>
+
+        <section class="secao">
+          <div class="secao-cab"><div><p class="sobre">Recomendações da equipe</p><h2 class="titulo-secao">Ideias da The Link Research</h2><p class="sub-secao">Ações com recomendação de compra e preço-alvo da equipe, ao lado do que o Sistema de valor diz de cada uma.</p></div><a class="mais" href="#/ideias">Todas as recomendações ${IC.seta}</a></div>
+          ${pro(`<div class="grade g-4">${ideias.map(cardIdeia).join('')}</div>`, 'Recomendações e preços-alvo', 'As recomendações e os alvos da equipe ficam com os assinantes.')}
+        </section>
+
+        <section class="secao">
+          <div class="secao-cab"><div><p class="sobre">Proventos à vista</p><h2 class="titulo-secao">Quem paga nos próximos dias</h2><p class="sub-secao">Dividendos e juros sobre capital já declarados, com a data de pagamento e o valor por ação.</p></div></div>
+          <div class="prov-trilho">${provs.map((p) => `<a class="card prov-card" href="${linkAcao(p.t)}"><div class="prov-topo">${empCel(EMP[p.t], 's')}<span class="chip">${/JRS|JCP/.test(p.tipo) ? 'JCP' : 'Dividendo'}</span></div><div class="prov-valor">${brl(p.valor, 4)}<small>por ação</small></div><div class="prov-dy">${fin(p.dy) ? `${pct(p.dy, 2)} do preço de hoje` : ''}</div><div class="prov-datas"><span>Data com<b>${dataBr(p.dataCom)}</b></span><span>Pagamento<b>${dataBr(p.pagamento)}</b></span></div></a>`).join('')}</div>
+        </section>
+
+        <section class="secao grade g-2">
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Fatos relevantes, comunicados e avisos aos acionistas, direto da CVM</p></div><span class="chip">até ${dataDM(P.cvmAte)}</span></div><div style="margin-top:8px">${cvmHtml(P.cvm, 7)}</div></div>
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">O que saiu sobre as maiores empresas da bolsa, com o link para a fonte</p></div></div><div style="margin-top:8px">${imprensaHtml(P.imprensa, 7)}</div></div>
+        </section>
+
+        <section class="secao">
+          <div class="secao-cab"><div><p class="sobre">Carteiras recomendadas</p><h2 class="titulo-secao">Carteiras da casa</h2><p class="sub-secao">Retorno total desde a criação, com proventos, contra o índice de referência. A composição é dos assinantes.</p></div><a class="mais" href="#/carteiras">Ver carteiras ${IC.seta}</a></div>
+          <div class="grade g-3">${P.carteiras.map((c) => { const b = Object.values(c.bench)[0]; return `<a class="card cart-card" href="#/carteira/${c.id}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cart-nome"><i style="background:${c.cor}"></i>${esc(c.nome)}</span><span class="chip">desde ${dataBr(c.desde)}</span></div><div class="cart-ret ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</div><div class="cart-vs">${b ? `${esc(b.nome)} no período: <b class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 1, true)}</b>` : ''}</div>${G.spark(c.pontos.map((p) => p[1]), { w: 380, h: 64, cor: c.cor })}</a>`; }).join('')}</div>
+        </section>
+
+        <section class="secao">
+          <div class="cta"><div><p class="sobre" style="color:#9fb3ff">Prisma by The Link Research</p><h2>O research da The Link, todo dia, num lugar só</h2><p>Recomendações e preços-alvo da equipe, o Sistema de valor para a bolsa inteira, abertura e fechamento do mercado e as carteiras da casa.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ 29,90</a><a class="btn btn-fantasma-claro btn-g" href="#/ideias">Ver as ideias</a></div></div>
+            <ul class="cta-lista">${[`Recomendação e preço-alvo da equipe para ${COM_REC} ações`, 'Sistema de valor: compra, cenário A ou armadilha', 'Abertura e fechamento todo dia, com imagem pronta', 'Carteiras da casa com composição e rebalanceamento', 'Alertas quando a recomendação ou o veredito mudar'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div>
+        </section>
+      </div>`;
+    },
+    montar() {
+      const porSetor = new Map();
+      for (const x of M.ibov || []) {
+        if (!fin(x.peso)) continue;
+        const s = nomeSetor(x.s || 'Outros');
+        if (!porSetor.has(s)) porSetor.set(s, []);
+        porSetor.get(s).push({ id: x.t, valor: x.peso, cor: G.corVariacao(x.d1), rotulo: x.t, sub: pct(x.d1, 1, true), href: EMP[x.t] ? linkAcao(x.t) : '#/acoes', titulo: `${x.n} · ${pct(x.d1, 2, true)} · peso ${num(x.peso, 2)}%`, logo: LOGOS.has(x.t) ? logoSrc(x.t) : null });
+      }
+      aoSair(G.mapa($('#mapa'), [...porSetor.entries()].map(([nome, itens]) => ({ nome, itens }))));
+      ligarPosts($('#posts'));
+    },
+  };
+
+  /* ============================================================ PÁGINA DA AÇÃO */
+  function lentesDe(e) {
+    const v = e.v || {};
+    const ind = e.ind || {};
+    const out = [];
+    // Valor: régua do múltiplo nos últimos 5 anos
+    const reg = { pl: 'pl', pvp: 'pvp', evEbitda: 'evEbitda' }[v.regua] || 'pl';
+    const serie = (e.mt?.[reg] || []).filter((x) => fin(x) && x > 0 && x < 200);
+    const atualR = { pl: ind.pl, pvp: ind.pvp, evEbitda: ind.evEbitda }[reg];
+    const medR = serie.length ? [...serie].sort((a, b) => a - b)[Math.floor(serie.length / 2)] : null;
+    const descR = fin(atualR) && fin(medR) && atualR > 0 ? atualR / medR - 1 : null;
+    out.push({
+      id: 'valor', titulo: 'Valor', ic: IC.valor,
+      estado: !fin(descR) ? ['Sem base', 'e-meio'] : descR <= -0.15 ? ['Barata', 'e-bom'] : descR <= 0.1 ? ['Justa', 'e-meio'] : ['Cara', 'e-ruim'],
+      vis: serie.length ? G.regua({ min: Math.min(...serie), max: Math.max(...serie), mediana: medR, atual: atualR, fmt: (x) => `${nf(x >= 10 ? 0 : 1).format(x)}x` }) : '',
+      num: fin(descR) ? pct(descR, 0, true) : '—', numSub: 'contra a mediana de 5 anos',
+      txt: fin(atualR) ? `${{ pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[reg]} de ${mult(atualR)} hoje; mediana de ${mult(medR)} desde ${e.mt?.d?.[0]?.slice(0, 4) || ''}.` : 'Sem múltiplo comparável.',
+    });
+    // Lucro: oito trimestres
+    const tri = e.tri || [];
+    const t3 = v.trimestre;
+    const lucroVar = t3?.lucroVar;
+    out.push({
+      id: 'lucro', titulo: 'Lucro', ic: IC.lucro,
+      estado: t3?.sinal === 'prejuizo' ? ['Prejuízo', 'e-ruim'] : !fin(lucroVar) ? ['Sem comparação', 'e-meio'] : lucroVar >= 0.05 ? ['Crescendo', 'e-bom'] : lucroVar <= -0.05 ? ['Caindo', 'e-ruim'] : ['Estável', 'e-meio'],
+      vis: tri.some((q) => fin(q.lucro)) ? G.miniBarras(tri.map((q) => (fin(q.lucro) ? q.lucro / 1e6 : null)), { cor: css('--e4'), rotulos: tri.map((q) => trim(q.fim)), fmt: (x) => (Math.abs(x) >= 1000 ? `${nf(1).format(x / 1000)} bi` : `${nf(0).format(x)} mi`) }) : '',
+      num: fin(lucroVar) ? pct(lucroVar, 0, true) : t3?.sinal === 'virouLucro' ? 'virou' : '—', numSub: t3 ? `no ${t3.periodo}, sobre um ano antes` : '',
+      txt: fin(ind.lucro12m) ? `Lucro de ${grande(ind.lucro12m)} em 12 meses; margem líquida de ${pct(ind.mLiq)}.` : 'Sem demonstração recente.',
+    });
+    // Dividendos
+    const dy = ind.dy; const anos = e.dyAno || [];
+    const prox = (e.provFut || []).filter((p) => p.pagamento && p.pagamento >= P.hoje).sort((a, b) => a.pagamento.localeCompare(b.pagamento))[0];
+    out.push({
+      id: 'dividendos', titulo: 'Dividendos', ic: IC.dividendos,
+      estado: !fin(dy) ? ['Sem dado', 'e-meio'] : dy >= 0.08 ? ['Alto', 'e-bom'] : dy >= 0.05 ? ['Bom', 'e-bom'] : dy >= 0.02 ? ['Moderado', 'e-meio'] : ['Baixo', 'e-meio'],
+      vis: anos.length ? G.miniBarras(anos.map((x) => (fin(x.dy) ? x.dy * 100 : null)), { cor: css('--v-compra'), rotulos: anos.map((x) => String(x.ano).slice(2)), fmt: (x) => `${nf(1).format(x)}%` }) : '',
+      num: pct(dy, 1), numSub: 'nos últimos 12 meses',
+      txt: prox ? `Próximo pagamento: ${brl(prox.valor, 4)} por ação em ${dataBr(prox.pagamento)}.` : fin(ind.payout) ? `Distribui ${pct(ind.payout, 0)} do lucro (payout).` : 'Sem pagamento anunciado.',
+    });
+    // Endividamento
+    const dle = ind.dle;
+    out.push({
+      id: 'divida', titulo: 'Endividamento', ic: IC.divida,
+      estado: e.fin ? ['Banco', 'e-meio'] : !fin(dle) ? ['Sem dado', 'e-meio'] : dle <= 1.5 ? ['Confortável', 'e-bom'] : dle <= 3 ? ['Atenção', 'e-ambar'] : ['Alto', 'e-ruim'],
+      vis: e.fin || !fin(dle) ? `<p class="mudo" style="font-size:12.5px;text-align:center">${e.fin ? 'Em banco, a dívida é matéria-prima: o indicador não se aplica.' : 'Sem dado de dívida.'}</p>` : G.medidor(dle, { min: -1, max: 5, zonas: [{ ate: 1.5, cor: css('--v-compra') }, { ate: 3, cor: css('--ambar') }, { ate: 5, cor: css('--v-arm') }], tam: 168, centro: `${nf(1).format(dle)}x`, sub: 'dív. líquida / EBITDA' }),
+      num: fin(dle) && !e.fin ? `${nf(2).format(dle)}x` : '—', numSub: 'dívida líquida sobre EBITDA',
+      txt: fin(ind.dividaLiquida) && !e.fin ? (ind.dividaLiquida < 0 ? `Caixa líquido de ${grande(-ind.dividaLiquida)}.` : `Dívida líquida de ${grande(ind.dividaLiquida)}.`) : '',
+    });
+    // Rentabilidade
+    const roe = ind.roe; const pio = e.piotroski || [];
+    out.push({
+      id: 'qualidade', titulo: 'Rentabilidade', ic: IC.qualidade,
+      estado: !fin(roe) ? ['Sem dado', 'e-meio'] : roe >= 0.2 ? ['Alta', 'e-bom'] : roe >= 0.1 ? ['Média', 'e-meio'] : ['Baixa', 'e-ruim'],
+      vis: `<div style="display:flex;align-items:center;gap:16px">${G.anel(fin(roe) ? Math.min(1, Math.max(0, roe / 0.4)) : 0, { tam: 84, esp: 10, cor: css('--cobalto'), centro: fin(roe) ? `${nf(0).format(roe * 100)}%` : '—' })}<div><div style="font-size:11.5px;color:var(--tinta-3);margin-bottom:6px">Piotroski ${e.sc?.piotroski ?? '—'} de ${e.sc?.piotroskiMax ?? 9}</div><div class="pontos">${pio.map((c) => `<i class="${c.ok ? 'ok' : ''}" title="${esc(c.rotulo)}"></i>`).join('')}</div></div></div>`,
+      num: pct(roe, 1), numSub: 'retorno sobre o patrimônio',
+      txt: `Margem líquida de ${pct(ind.mLiq)}; ROIC de ${pct(ind.roic)}.`,
+    });
+    // Juros
+    const j = v.juros;
+    const posJ = fin(j) ? Math.max(0, Math.min(100, 50 + (j / 0.12) * 50)) : 50;
+    out.push({
+      id: 'juros', titulo: 'Sensibilidade a juros', ic: IC.juros,
+      estado: !fin(j) ? ['Sem medida', 'e-meio'] : v.sensivel || j <= -0.04 ? ['Sensível', 'e-a'] : j >= 0.02 ? ['Defensiva', 'e-bom'] : ['Neutra', 'e-meio'],
+      vis: `<div class="sens"><span class="tr"></span><span class="zero"></span><span class="mk" style="left:${posJ}%"><i></i></span><div class="pontas"><span>cai com juro alto</span><span>sobe com juro alto</span></div></div>`,
+      num: fin(j) ? pct(j, 1, true) : '—', numSub: 'por +1 ponto no juro de 5 anos',
+      txt: fin(v.cenarios?.A) ? `Se o DI longo cair abaixo de ${num(M.gatilhoA, 2)}%, o Sistema estima ${pct(v.cenarios.A, 1, true)} na ação.` : 'Medido em 156 semanas de juro prefixado.',
+    });
+    return out;
+  }
+
+  const Acao = {
+    titulo: (t) => String(t || '').toUpperCase(),
+    estado: { faixa: '1A', ibov: false, cdi: false },
+    html(tk) {
+      const t = String(tk || '').toUpperCase();
+      const e = EMP[t];
+      if (!e) return `<div class="wrap"><div class="card" style="padding:44px;text-align:center;margin-top:40px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">O Prisma cobre as ${LISTA.length} ações com liquidez acima de R$ 1 milhão por dia.</p><a class="btn" href="#/acoes">Ver todas as ações</a></div></div>`;
+      const v = e.v || {};
+      const g = e.guia;
+      const r = e.risco || {};
+      const ind = e.ind || {};
+      const pares = LISTA.filter((x) => x.t !== t && x.ss === e.ss).sort((a, b) => (b.vm || 0) - (a.vm || 0)).slice(0, 6);
+      const paresUsar = pares.length >= 3 ? pares : LISTA.filter((x) => x.t !== t && x.s === e.s).sort((a, b) => (b.vm || 0) - (a.vm || 0)).slice(0, 6);
+      const lentes = lentesDe(e);
+      const fat = e.fat || {};
+      const leque = G.leque([
+        { nome: 'Valor', valor: fat.valor, cor: G.ESPECTRO[0] }, { nome: 'Qualidade', valor: fat.qualidade, cor: G.ESPECTRO[1] }, { nome: 'Crescimento', valor: fat.crescimento, cor: G.ESPECTRO[2] },
+        { nome: 'Dividendos', valor: fat.dividendos, cor: G.ESPECTRO[3] }, { nome: 'Momento', valor: fat.momento, cor: G.ESPECTRO[4] }, { nome: 'Risco baixo', valor: fat.risco, cor: G.ESPECTRO[5] },
+      ], { w: 380, h: 270 });
+      const posts = P.posts.filter((p) => [...p.corpo, p.titulo, p.linhaFina].join(' ').includes(t) || (p.altas || []).concat(p.baixas || []).some((x) => x.t === t));
+      const anual = e.anual || [];
+      const reg = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[v.regua] || 'P/L';
+      const medianaDe = (arr) => { const s = (arr || []).filter((x) => fin(x) && x > 0 && x < 200).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+      const linhasMult = [['P/L', ind.pl, medianaDe(e.mt?.pl)], ['P/VP', ind.pvp, medianaDe(e.mt?.pvp)], ['EV/EBITDA', ind.evEbitda, medianaDe(e.mt?.evEbitda)]];
+      const recTxt = g?.rec ? { compra: 'A equipe recomenda compra', neutro: 'A equipe está neutra', venda: 'A equipe recomenda venda' }[g.rec] : null;
+      return `<div class="wrap">
+      <nav class="migalhas"><a href="#/acoes">Ações</a><span class="barra">/</span><a href="#/acoes" data-setor="${esc(e.s)}">${esc(e.s)}</a><span class="barra">/</span><span>${esc(e.ss && e.ss !== e.s ? e.ss : e.sg || '')}</span></nav>
+      <div class="acao-topo" id="acao-topo">
+        ${logo(t, 'xl')}
+        <div>
+          <div class="acao-nome"><h1>${esc(e.n)}</h1><span class="ticker">${esc(t)}</span></div>
+          <div class="acao-sub"><span>${esc(e.razao || '')}</span><span class="mudo">${esc(e.sg || e.ss || '')}</span>${(e.indices || []).slice(0, 3).map((x) => `<span class="chip">${esc(x.nome)} ${num(x.peso, 2)}%</span>`).join('')}</div>
+        </div>
+        <div class="acao-dir">
+          <div class="acao-preco"><div class="preco-g">${brl(e.preco)}</div><div class="preco-var">${deltaS(e.ret?.d1, 2)} <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta">Fechamento de ${dataBr(P.dataPreco)}</div></div>
+          <div class="acao-acoes"><button class="btn" type="button">${IC.estrela}Seguir</button><button class="btn" type="button">${IC.sino}Alerta</button><a class="btn" href="#/acoes">${IC.comparar}Comparar</a></div>
+        </div>
+      </div>
+
+      <div class="subnav-envolve" id="subnav-envolve"><nav class="subnav" id="subnav">
+        <a href="#s-cotacao" class="on">Cotação</a><a href="#s-visao">Nossa visão</a><a href="#s-raiox">Raio-X</a><a href="#s-valuation">Valuation</a><a href="#s-resultados">Resultados</a><a href="#s-proventos">Proventos</a><a href="#s-noticias">Notícias</a><a href="#s-empresa">Empresa</a>
+        <span class="mini">${logo(t, 's')}<b>${esc(t)}</b><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(g?.rec)}</span>
+      </nav></div>
+
+      <section id="s-cotacao" class="card">
+        <div class="cot-cab"><div class="cot-ret">${[['1 mês', e.ret?.m1], ['6 meses', e.ret?.m6], ['No ano', e.ret?.ytd], ['12 meses', e.ret?.a1], ['5 anos', e.ret?.a5]].map(([k, x]) => `<span>${k}<b class="${cls(x)}">${pct(x, 1, true)}</b></span>`).join('')}</div>
+          <div class="ctl"><button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="faixas">${['1M', '6M', '1A', '3A'].map((f) => `<button type="button" data-f="${f}"${f === Acao.estado.faixa ? ' class="on"' : ''}>${f}</button>`).join('')}</div></div></div>
+        <div class="card-corpo" style="padding-top:10px"><p class="mudo" id="ret-periodo" style="margin:0 0 8px;font-size:13px"></p><div class="grafico" id="g-preco"></div></div>
+        <div class="faixa-mini"><div>Mínima de 52 semanas<b>${brl(r.min52)}</b></div><div>Máxima de 52 semanas<b>${brl(r.max52)}</b></div><div>Valor de mercado<b>${grande(e.vm)}</b></div><div>Liquidez média diária<b>${grande(e.liq)}</b></div></div>
+      </section>
+
+      <section id="s-visao" class="secao" style="margin-top:28px">
+        <div class="secao-cab"><div><p class="sobre">Nossa visão</p><h2 class="titulo-secao">O que a The Link Research diz de ${esc(e.n)}</h2></div></div>
+        <div class="visao">
+          ${pro(`<div class="card painel" style="height:100%">
+            <div class="painel-rot"><span>Recomendação da equipe</span><img src="/research/marca/the-link-research_assinatura_${document.documentElement.dataset.tema === 'escuro' ? 'negativo' : 'cor'}.svg" alt="The Link Research"></div>
+            ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
+            ${fin(g?.alvo) ? `<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>${brl(g.alvo)}</b><span class="${cls(g.potencial)}">${pct(g.potencial, 0, true)}</span></div>${alvoBarra(e.preco, g.alvo)}<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--tinta-3)"><span>Hoje ${brl(e.preco)}</span><span>Alvo ${brl(g.alvo)}</span></div></div>` : g?.rec ? '<p class="mudo">Sem preço-alvo publicado nesta edição.</p>' : ''}
+            <div class="painel-pe">${g ? `Guia de Ações${esc(MES_DO_GUIA)} · ${esc(g.faixa || '')}${g.alvoEm ? ` · alvo de ${dataBr(g.alvoEm)}` : ''}` : `Cobertura da equipe: ${COM_REC} ações`}</div>
+          </div>`, 'Recomendação e preço-alvo', 'A recomendação e o alvo da equipe ficam com os assinantes.')}
+          ${pro(`<div class="card painel" style="height:100%">
+            <div class="painel-rot"><span>Sistema de valor</span><span class="chip">quantitativo</span></div>
+            ${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
+            <h3>${esc(v.explicacao?.titulo || 'Sem avaliação')}</h3>
+            <p>${esc(v.explicacao?.texto || '')}</p>
+            <div class="painel-pe">Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.</div>
+          </div>`, 'Veredito do Sistema de valor', 'O veredito e a explicação ficam com os assinantes.')}
+          <div class="card painel prisma-card">
+            <div class="painel-rot"><span>Prisma da ação</span><span style="color:var(--escuro-tinta-3)">percentil no mercado</span></div>
+            <div class="leque">${leque}</div>
+            <p>Seis fatores, cada um de 0 a 100 contra as ${LISTA.length} ações líquidas. Quanto mais longo o raio, melhor a ação naquele fator.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="s-raiox" class="secao" style="margin-top:36px">
+        <div class="secao-cab"><div><p class="sobre">Raio-X</p><h2 class="titulo-secao">Seis perguntas, seis respostas</h2><p class="sub-secao">Cada bloco responde uma coisa só, com o número que importa e o desenho que mostra onde ele está.</p></div></div>
+        <div class="lentes">${lentes.map((l) => `<div class="card lente"><div class="lente-cab"><span class="lente-ic">${l.ic}</span><h4>${l.titulo}</h4><span class="estado ${l.estado[1]}">${l.estado[0]}</span></div><div class="lente-vis">${l.vis}</div><div class="lente-num"><b>${l.num}</b><span>${l.numSub}</span></div><p class="lente-txt">${l.txt}</p></div>`).join('')}</div>
+      </section>
+
+      <section id="s-valuation" class="secao grade g-75" style="margin-top:36px">
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">${reg} nos últimos 5 anos</h3><p class="card-sub">Mês a mês, com a mediana do período</p></div></div><div class="card-corpo"><div class="grafico" id="g-multiplo"></div></div></div>
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Múltiplos e indicadores</h3><p class="card-sub">12 meses até ${dataBr(e.base?.fim)}</p></div></div>
+          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Múltiplo</th><th class="num">Hoje</th><th class="num">Mediana 5 anos</th><th class="num">Diferença</th></tr></thead><tbody>${linhasMult.map(([k, a, m]) => `<tr><td><b>${k}</b></td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td><td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && fin(m) && a > 0 ? m - a : null)}">${fin(a) && fin(m) && a > 0 ? pct(a / m - 1, 0, true) : '—'}</td></tr>`).join('')}</tbody></table></div>
+          <div class="card-corpo"><dl class="dl">${[['Dividend yield 12m', pct(ind.dy)], ['ROE', pct(ind.roe)], ['ROIC', pct(ind.roic)], ['Margem bruta', pct(ind.mBruta)], ['Margem EBITDA', pct(ind.mEbitda)], ['Margem líquida', pct(ind.mLiq)], ['Liquidez corrente', num(ind.liqCorrente, 2)], ['CAGR receita 5 anos', pct(ind.cagrR5)], ['CAGR lucro 5 anos', pct(ind.cagrL5)], ['Beta 1 ano', num(r.beta1a, 2)], ['Volatilidade 1 ano', pct(r.vol1a, 0)]].map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('')}</dl></div></div>
+      </section>
+
+      <section id="s-resultados" class="secao" style="margin-top:36px">
+        <div class="secao-cab"><div><p class="sobre">Resultados</p><h2 class="titulo-secao">Trimestre a trimestre</h2><p class="sub-secao">Demonstrações entregues à CVM, trimestre isolado${v.trimestre ? `. No ${v.trimestre.periodo}, receita ${pct(v.trimestre.receitaVar, 0, true)} e lucro ${fin(v.trimestre.lucroVar) ? pct(v.trimestre.lucroVar, 0, true) : 'sem comparação'} sobre um ano antes` : ''}.</p></div>${e.proximoBalanco ? `<span class="chip">Próximo balanço: ${dataBr(e.proximoBalanco.data)}${e.proximoBalanco.hora ? ` · ${esc(e.proximoBalanco.hora)}` : ''}</span>` : ''}</div>
+        <div class="grade g-2">
+          <div class="card"><div class="card-cab"><h3 class="card-titulo">Receita líquida</h3></div><div class="card-corpo"><div class="grafico" id="g-receita"></div></div></div>
+          <div class="card"><div class="card-cab"><h3 class="card-titulo">Lucro líquido dos controladores</h3></div><div class="card-corpo"><div class="grafico" id="g-lucro"></div></div></div>
+        </div>
+        ${anual.length ? `<div class="card" style="margin-top:18px"><div class="card-cab"><div><h3 class="card-titulo">Histórico anual</h3><p class="card-sub">Exercícios encerrados, demonstração consolidada</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Exercício</th>${anual.map((a) => `<th class="num">${a.ano}</th>`).join('')}</tr></thead><tbody>
+          <tr><td>Receita</td>${anual.map((a) => `<td class="num">${grande(a.receita)}</td>`).join('')}</tr>
+          <tr><td>Lucro</td>${anual.map((a) => `<td class="num ${a.lucro < 0 ? 'baixa' : ''}">${grande(a.lucro)}</td>`).join('')}</tr>
+          <tr><td>Margem líquida</td>${anual.map((a) => `<td class="num">${pct(a.mLiq)}</td>`).join('')}</tr>
+          <tr><td>ROE</td>${anual.map((a) => `<td class="num">${pct(a.roe)}</td>`).join('')}</tr>
+          <tr><td>Dív. líquida/EBITDA</td>${anual.map((a) => `<td class="num">${e.fin ? '—' : mult(a.dle, 2)}</td>`).join('')}</tr>
+        </tbody></table></div></div>` : ''}
+      </section>
+
+      <section id="s-proventos" class="secao grade g-57" style="margin-top:36px">
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Dividend yield por ano</h3><p class="card-sub">Na escala de ações de hoje; o ano corrente vai até ${dataDM(P.dataPreco)}</p></div></div><div class="card-corpo"><div class="grafico" id="g-dy"></div></div></div>
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Proventos declarados</h3><p class="card-sub">Os próximos pagamentos e os últimos dois anos</p></div></div>
+          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Data com</th><th>Tipo</th><th class="num">Valor por ação</th><th class="num">Pagamento</th></tr></thead><tbody>
+          ${[...(e.provFut || []).filter((p) => p.pagamento && p.pagamento >= P.hoje), ...(e.prov || [])].slice(0, 9).map((p) => `<tr><td>${dataBr(p.dataCom)}</td><td class="mudo">${/JRS|JCP/.test(p.tipo) ? 'JCP' : 'Dividendo'}</td><td class="num">${brl(p.valor, 4)}</td><td class="num ${p.pagamento && p.pagamento >= P.hoje ? 'alta' : 'mudo'}">${p.pagamento ? dataBr(p.pagamento) : 'a definir'}</td></tr>`).join('') || '<tr><td colspan="4" class="mudo">Sem proventos nos últimos dois anos.</td></tr>'}
+          </tbody></table></div></div>
+      </section>
+
+      <section id="s-noticias" class="secao" style="margin-top:36px">
+        <div class="secao-cab"><div><p class="sobre">Notícias</p><h2 class="titulo-secao">O que saiu sobre ${esc(e.n)}</h2></div></div>
+        <div class="grade g-3">
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Da The Link Research</h3><p class="card-sub">Abertura e fechamento que citaram a ação</p></div></div><div class="card-corpo">${posts.length ? posts.map((p) => `<a href="#/post/${p.id}" style="display:block;margin-bottom:14px"><div class="post-capa" style="border-radius:10px;overflow:hidden">${capa(p)}</div><div class="post-meta" style="margin-top:8px"><span class="tag tag-post">${p.tipo}</span><span>${dataDM(p.data)}</span></div><div style="font-weight:650;margin-top:4px">${esc(p.titulo)}</div></a>`).join('') : '<p class="mudo" style="margin:0">Nenhuma publicação recente citou a ação.</p>'}</div></div>
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Fatos relevantes, comunicados e avisos</p></div></div><div style="margin-top:8px">${e.cvm?.length ? cvmHtml(e.cvm.map((x) => ({ ...x, t })), 6) : '<p class="mudo" style="padding:12px 22px;margin:0">Nada entregue desde 20/10.</p>'}</div></div>
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">Desde 10/11, com o link para a fonte</p></div></div><div style="margin-top:8px">${e.imprensa?.length ? imprensaHtml(e.imprensa.map((x) => ({ ...x, t })), 6) : '<p class="mudo" style="padding:12px 22px;margin:0">Sem manchete nos veículos acompanhados.</p>'}</div></div>
+        </div>
+      </section>
+
+      <section id="s-empresa" class="secao grade g-57" style="margin-top:36px">
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">A empresa</h3><p class="card-sub">Cadastro na B3 e na CVM</p></div></div><div class="card-corpo">
+          <dl class="dl">${[['Razão social', esc(e.razao || '—')], ['CNPJ', String(e.cnpj || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') || '—'], ['Setor', esc(e.s || '—')], ['Subsetor', esc(e.ss || '—')], ['Segmento', esc(e.sg || '—')], ['Ações emitidas', fin(e.acoes) ? nf(0).format(e.acoes) : '—'], ['Valor de mercado', grande(e.vm)]].map(([k, x]) => `<dt>${k}</dt><dd style="font-weight:600">${x}</dd>`).join('')}</dl>
+          ${e.indices?.length ? `<div class="mudo" style="font-size:12px;margin:16px 0 8px">Nos índices da B3</div><div class="indices">${e.indices.map((x) => `<div class="indice"><span>${esc(x.nome)}</span><b>${num(x.peso, 2)}%</b></div>`).join('')}</div>` : ''}
+          ${e.raioX?.length ? `<div class="mudo" style="font-size:12px;margin:18px 0 6px">Em frases curtas</div><ul class="noticias">${e.raioX.slice(0, 5).map((x) => `<li style="display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--linha-2);font-size:13px;color:var(--tinta-2)"><i style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:${x.tom === 'positivo' ? 'var(--alta-viva)' : x.tom === 'negativo' ? 'var(--baixa-viva)' : 'var(--tinta-4)'}"></i><span>${esc(x.texto)}</span></li>`).join('')}</ul>` : ''}
+        </div></div>
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Pares</h3><p class="card-sub">${esc(pares.length >= 3 ? e.ss : e.s)}</p></div></div>
+          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Empresa</th><th>Equipe</th><th>Sistema</th><th class="num">P/L</th><th class="num">DY</th><th class="num">12 meses</th></tr></thead><tbody>
+          ${paresUsar.map((x) => `<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td><td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${mult(x.ind?.pl)}</td><td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
+          </tbody></table></div></div>
+      </section>
+      </div>`;
+    },
+    montar(tk) {
+      const t = String(tk || '').toUpperCase();
+      const e = EMP[t];
+      if (!e) return;
+      const v = e.v || {};
+      const est = Acao.estado;
+      const desenharPreco = () => {
+        const s = serieDe(t);
+        if (!s) return;
+        const n = { '1M': 22, '6M': 127, '1A': 253, '3A': s.length }[est.faixa];
+        const k0 = Math.max(0, s.length - n);
+        const vs = s.slice(k0); const base = vs.find(fin);
+        const comp = est.ibov || est.cdi;
+        $('#ret-periodo').innerHTML = `<b class="${cls(vs[vs.length - 1] / base - 1)}">${pct(vs[vs.length - 1] / base - 1, 1, true)}</b> em ${{ '1M': '1 mês', '6M': '6 meses', '1A': '1 ano', '3A': '3 anos' }[est.faixa]}${est.ibov ? ` · Ibovespa ${pct(variacaoDe(P.benchmarks.BOVA11.c, k0), 1, true)}` : ''}${est.cdi ? ` · CDI ${pct(variacaoDe(P.benchmarks.CDI.c, k0), 1, true)}` : ''}`;
+        const series = comp ? [{ nome: t, cor: css('--cobalto'), valores: normalizar(vs), area: true }] : [{ nome: t, cor: css('--cobalto'), valores: vs, area: true }];
+        if (est.ibov) series.push({ nome: 'Ibovespa', cor: css('--tinta-4'), valores: normalizar(P.benchmarks.BOVA11.c.slice(k0)) });
+        if (est.cdi) series.push({ nome: 'CDI', cor: css('--e4'), valores: normalizar(P.benchmarks.CDI.c.slice(k0)), tracejada: true });
+        aoSair(G.linha($('#g-preco'), { datas: P.datas.slice(k0), series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x) }));
+      };
+      desenharPreco();
+      $('#faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; est.faixa = b.dataset.f; $$('#faixas button').forEach((x) => x.classList.toggle('on', x === b)); desenharPreco(); });
+      $$('.comp').forEach((b) => { b.classList.toggle('on', !!est[b.dataset.comp]); b.addEventListener('click', () => { est[b.dataset.comp] = !est[b.dataset.comp]; b.classList.toggle('on', est[b.dataset.comp]); desenharPreco(); }); });
+      const reg = { pl: 'pl', pvp: 'pvp', evEbitda: 'evEbitda' }[v.regua] || 'pl';
+      const ser = e.mt?.[reg];
+      if (ser?.some(fin)) {
+        const val = ser.map((x) => (fin(x) && x > 0 && x < 200 ? x : null));
+        const ord = val.filter(fin).sort((a, b) => a - b);
+        const med = ord[Math.floor(ord.length / 2)];
+        aoSair(G.linha($('#g-multiplo'), { datas: e.mt.d, series: [{ nome: '', cor: css('--e1'), valores: val, area: true }], altura: 260, fmtY: (x) => mult(x, x >= 10 ? 0 : 1), fmtDica: (x) => mult(x), linhaRef: fin(med) ? { valor: med, rotulo: `mediana ${mult(med)}`, cor: css('--tinta-3') } : null }));
+      } else $('#g-multiplo').innerHTML = '<p class="mudo">Sem histórico do múltiplo.</p>';
+      const tri = e.tri || [];
+      const cats = tri.map((q) => trim(q.fim));
+      const unid = (arr) => { const mx = Math.max(0, ...arr.filter(fin).map(Math.abs)); return mx >= 1e9 ? [1e9, 'bi', 1] : [1e6, 'mi', 0]; };
+      const barras = (sel, arr, cor) => {
+        if (!arr.some(fin)) { $(sel).innerHTML = '<p class="mudo">Não se aplica a este plano de contas.</p>'; return; }
+        const [d, u, c] = unid(arr);
+        aoSair(G.barras($(sel), { categorias: cats, valores: arr.map((x) => (fin(x) ? x / d : null)), cor, altura: 210, fmt: (x) => `${nf(Math.abs(x) < 1 && u === 'bi' ? 2 : c).format(x)}${x === arr[arr.length - 1] / d ? ` ${u}` : ''}` }));
+      };
+      barras('#g-receita', tri.map((q) => q.receita), css('--cobalto'));
+      barras('#g-lucro', tri.map((q) => q.lucro), css('--e4'));
+      const dy = e.dyAno || [];
+      if (dy.length) aoSair(G.barras($('#g-dy'), { categorias: dy.map((x) => `${x.ano}${x.parcial ? '*' : ''}`), valores: dy.map((x) => (fin(x.dy) ? x.dy * 100 : null)), cor: css('--v-compra'), altura: 210, fmt: (x) => `${nf(1).format(x)}%` }));
+      conteudo.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
+      // subnav: seção visível e miniatura presa
+      const links = $$('#subnav a');
+      links.forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); const alvo = $(a.getAttribute('href')); if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); }));
+      const secoes = links.map((a) => $(a.getAttribute('href'))).filter(Boolean);
+      const marcar = () => { let atual = secoes[0]; for (const s of secoes) if (s.getBoundingClientRect().top < 190) atual = s; links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === `#${atual.id}`)); };
+      window.addEventListener('scroll', marcar, { passive: true }); marcar();
+      const io = { disconnect: () => window.removeEventListener('scroll', marcar) };
+      const io2 = new IntersectionObserver(([en]) => $('#subnav-envolve').classList.toggle('preso', !en.isIntersecting), { rootMargin: '-120px 0px 0px 0px' });
+      io2.observe($('#acao-topo'));
+      aoSair(() => { io.disconnect(); io2.disconnect(); });
+    },
+  };
+
+  /* ============================================================ IDEIAS */
+  const ABAS_SIS = [
+    { id: 'compra', nome: 'Compra', cor: 'var(--v-compra)', explica: '<b>Barata contra a própria história</b>, sem sinal de armadilha e com o lucro confirmando. Não depende de o juro cair.' },
+    { id: 'cenarioA', nome: 'Cenário A', cor: 'var(--v-a)', explica: '<b>Barata, mas depende do juro.</b> A ação reage forte ao juro de 5 anos. Vira compra se o DI de janeiro de 2031 cair abaixo de ' + num(M.gatilhoA, 2) + '%.' },
+    { id: 'armadilha', nome: 'Armadilha', cor: 'var(--v-arm)', explica: '<b>Parece barata, mas o lucro está piorando</b>: trimestre fraco ou lucro em queda.' },
+    { id: 'semDesconto', nome: 'Sem desconto', cor: 'var(--v-sem)', explica: '<b>Negocia perto ou acima da própria história.</b> Pode ser boa empresa, mas não é ideia de valor hoje.' },
+  ];
+  const Ideias = {
+    titulo: () => 'Ideias',
+    estado: { aba: 'equipe', rec: 'compra', faixa: '', sis: 'compra' },
+    html(aba) {
+      if (aba === 'sistema') Ideias.estado.aba = 'sistema'; else if (aba === 'equipe') Ideias.estado.aba = 'equipe';
+      const st = Ideias.estado;
+      const comG = LISTA.filter((e) => e.guia?.rec);
+      const cont = { compra: comG.filter((e) => e.guia.rec === 'compra').length, neutro: comG.filter((e) => e.guia.rec === 'neutro').length, venda: comG.filter((e) => e.guia.rec === 'venda').length };
+      const rv = M.resumoValor?.vereditos || {};
+      const destaques = idEscolhidas().slice(0, 4);
+      return `<div class="wrap">
+        <div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Ideias</h1><p class="pag-sub">As recomendações e os preços-alvo da equipe da The Link Research, ao lado do Sistema de valor, que lê a bolsa inteira todo dia.</p></div>
+          <div class="card" style="padding:14px 18px;display:flex;gap:22px;align-items:center"><div><div class="mudo" style="font-size:12px">Compra</div><b style="font:800 24px var(--f-display)" class="alta">${cont.compra}</b></div><div><div class="mudo" style="font-size:12px">Neutro</div><b style="font:800 24px var(--f-display)">${cont.neutro}</b></div><div><div class="mudo" style="font-size:12px">Venda</div><b style="font:800 24px var(--f-display)" class="baixa">${cont.venda}</b></div><div style="border-left:1px solid var(--linha);padding-left:18px"><div class="mudo" style="font-size:12px">Edição</div><b style="font-size:14px">${esc(MES_DO_GUIA.replace(/^ de /, '').replace(/^./, (c) => c.toUpperCase()) || 'Rascunho')}</b></div></div></div>
+        <div class="abas card" style="border-radius:14px 14px 0 0;border-bottom:1px solid var(--linha)" id="abas"><button class="aba${st.aba === 'equipe' ? ' on' : ''}" data-a="equipe" type="button">Recomendações da equipe <span class="cont">${comG.length}</span></button><button class="aba${st.aba === 'sistema' ? ' on' : ''}" data-a="sistema" type="button">Sistema de valor <span class="cont">${(rv.compra || 0) + (rv.cenarioA || 0) + (rv.armadilha || 0) + (rv.semDesconto || 0)}</span></button></div>
+        <div id="ideias-corpo"></div>
+        ${st.aba === 'equipe' ? `<section class="secao"><div class="secao-cab"><div><p class="sobre">Destaques</p><h2 class="titulo-secao">Compras com mais espaço até o alvo</h2></div></div>${pro(`<div class="grade g-4">${destaques.map(cardIdeia).join('')}</div>`, 'Destaques da equipe')}</section>` : ''}
+      </div>`;
+    },
+    montar() {
+      const st = Ideias.estado;
+      const corpo = $('#ideias-corpo');
+      const desenhar = () => {
+        if (st.aba === 'equipe') {
+          const faixas = [...new Set(LISTA.filter((e) => e.guia?.rec).map((e) => e.guia.faixa).filter(Boolean))].sort();
+          // Primeiro onde a equipe e o Sistema concordam; dentro de cada grupo, o maior potencial até o alvo.
+          const ORDEM = st.rec === 'venda' ? { armadilha: 0, semDesconto: 1, cenarioA: 2, compra: 3 } : { compra: 0, cenarioA: 1, semDesconto: 2, armadilha: 3 };
+          const grupo = (e) => (e.v?.veredito in ORDEM ? ORDEM[e.v.veredito] : 4);
+          const linhas = LISTA.filter((e) => e.guia?.rec && (!st.rec || e.guia.rec === st.rec) && (!st.faixa || e.guia.faixa === st.faixa))
+            .sort((a, b) => grupo(a) - grupo(b) || (fin(b.guia.potencial) ? b.guia.potencial : -9) - (fin(a.guia.potencial) ? a.guia.potencial : -9));
+          corpo.innerHTML = `<div class="card" style="border-radius:0 0 18px 18px;border-top:0">
+            <div class="filtros"><div class="seg" id="f-rec">${[['compra', 'Compra'], ['neutro', 'Neutro'], ['venda', 'Venda'], ['', 'Todas']].map(([k, n]) => `<button type="button" data-r="${k}"${st.rec === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
+              <select class="campo" id="f-faixa"><option value="">Todos os setores</option>${faixas.map((f) => `<option${f === st.faixa ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select><span class="mudo" style="margin-left:auto;font-size:12.5px">${linhas.length} ações</span></div>
+            ${pro(`<div class="tabela-envolve"><table class="tabela"><thead><tr><th>Empresa</th><th>Recomendação</th><th class="num">Preço</th><th class="num">Nosso alvo</th><th>Potencial</th><th>Sistema de valor</th><th>Setor</th><th class="num">12 meses</th></tr></thead><tbody>
+            ${linhas.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td><td>${recChip(e.guia.rec)}</td><td class="num">${brl(e.preco)}</td><td class="num"><b>${fin(e.guia.alvo) ? brl(e.guia.alvo) : '<span class="mudo">—</span>'}</b></td><td>${fin(e.guia.potencial) ? `<span style="display:inline-flex;align-items:center;gap:8px"><i style="display:block;height:6px;border-radius:3px;width:${Math.min(80, Math.abs(e.guia.potencial) * 80)}px;background:${e.guia.potencial >= 0 ? 'var(--alta-viva)' : 'var(--baixa-viva)'}"></i><b class="${cls(e.guia.potencial)}">${pct(e.guia.potencial, 0, true)}</b></span>` : '<span class="mudo">sem alvo</span>'}</td><td>${chipV(e.v?.veredito) || '<span class="mudo">fora da régua</span>'}</td><td class="mudo">${esc(e.guia.faixa || '')}</td><td class="num">${deltaS(e.ret?.a1, 0)}</td></tr>`).join('')}
+            </tbody></table></div>`, 'Recomendações da equipe', 'A tabela completa, com os alvos, fica com os assinantes.')}</div>`;
+          $('#f-rec').addEventListener('click', (ev) => { const b = ev.target.closest('[data-r]'); if (!b) return; st.rec = b.dataset.r; desenhar(); });
+          $('#f-faixa').addEventListener('change', (ev) => { st.faixa = ev.target.value; desenhar(); });
+        } else {
+          const aba = ABAS_SIS.find((a) => a.id === st.sis);
+          const rv = M.resumoValor?.vereditos || {};
+          const linhas = LISTA.filter((e) => e.v?.veredito === st.sis).sort((a, b) => (a.v.desconto ?? 0) - (b.v.desconto ?? 0));
+          const L = { sobe: ['▲ sobe', 'alta'], cai: ['▼ cai', 'baixa'], estavel: ['estável', 'neutra'], atencao: ['atenção', 'baixa'] };
+          corpo.innerHTML = `<div class="card" style="border-radius:0 0 18px 18px;border-top:0">
+            <div class="filtros"><div class="seg" id="f-sis">${ABAS_SIS.map((a) => `<button type="button" data-s="${a.id}"${a.id === st.sis ? ' class="on"' : ''}>${a.nome} · ${rv[a.id] ?? 0}</button>`).join('')}</div><span class="mudo" style="margin-left:auto;font-size:12.5px">Cenário vigente: ${esc(M.cenario?.atual || 'B')} · DI jan/31 ${num(M.di31, 2)}%</span></div>
+            <div class="explica">${aba.explica}</div>
+            ${pro(`<div class="tabela-envolve"><table class="tabela"><thead><tr><th class="pos">#</th><th>Empresa</th><th>Veredito</th><th class="num">Contra a história</th><th>Régua</th><th>Lucro</th><th class="num">Juros (+1 pp)</th><th>Equipe</th><th class="num">12 meses</th></tr></thead><tbody>
+            ${linhas.map((e, i) => { const lz = L[e.v.lucro] || ['—', 'neutra']; return `<tr class="link" data-t="${e.t}"><td class="pos">${i + 1}</td><td>${empCel(e)}</td><td>${chipV(e.v.veredito)}</td><td class="num"><span style="display:inline-flex;align-items:center;gap:8px;justify-content:flex-end"><i style="display:block;height:6px;border-radius:3px;width:${Math.min(70, Math.abs(e.v.desconto || 0) * 90)}px;background:${(e.v.desconto || 0) < 0 ? 'var(--alta-viva)' : 'var(--baixa-viva)'}"></i><b>${pct(e.v.desconto, 0, true)}</b></span></td><td class="mudo">${esc(e.v.rotulo || '')} ${mult(e.v.atual)} / ${mult(e.v.mediana)}</td><td class="${lz[1]}">${lz[0]}</td><td class="num ${cls(e.v.juros)}">${pct(e.v.juros, 1, true)}</td><td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td class="num">${deltaS(e.ret?.a1, 0)}</td></tr>`; }).join('')}
+            </tbody></table></div>`, 'Sistema de valor completo')}</div>`;
+          $('#f-sis').addEventListener('click', (ev) => { const b = ev.target.closest('[data-s]'); if (!b) return; st.sis = b.dataset.s; desenhar(); });
+        }
+      };
+      desenhar();
+      $('#abas').addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (!b) return; st.aba = b.dataset.a; rolar = false; location.hash = `#/ideias/${st.aba}`; });
+      corpo.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
+      conteudo.addEventListener('click', (ev) => { const tr = ev.target.closest('.grade tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
+    },
+  };
+
+  /* ============================================================ AÇÕES (busca avançada) */
+  const COLS = [
+    { id: 'emp', rot: 'Empresa' },
+    { id: 'preco', rot: 'Preço', v: (e) => e.preco, f: (e) => brl(e.preco) },
+    { id: 'd1', rot: 'Dia', v: (e) => e.ret?.d1, f: (e) => deltaS(e.ret?.d1, 2) },
+    { id: 'a1', rot: '12 meses', v: (e) => e.ret?.a1, f: (e) => deltaS(e.ret?.a1, 0) },
+    { id: 'pl', rot: 'P/L', v: (e) => (e.ind?.pl > 0 ? e.ind.pl : null), f: (e) => mult(e.ind?.pl) },
+    { id: 'pvp', rot: 'P/VP', v: (e) => e.ind?.pvp, f: (e) => mult(e.ind?.pvp, 2) },
+    { id: 'dy', rot: 'DY', v: (e) => e.ind?.dy, f: (e) => pct(e.ind?.dy) },
+    { id: 'roe', rot: 'ROE', v: (e) => e.ind?.roe, f: (e) => pct(e.ind?.roe) },
+    { id: 'vm', rot: 'Valor de mercado', v: (e) => e.vm, f: (e) => grande(e.vm) },
+    { id: 'rec', rot: 'Equipe' },
+    { id: 'ver', rot: 'Sistema' },
+  ];
+  const Acoes = {
+    titulo: () => 'Ações',
+    estado: { setor: '', busca: '', ord: 'vm', dir: -1 },
+    html() {
+      const setores = [...new Set(LISTA.map((e) => e.s).filter(Boolean))].sort();
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} empresas com liquidez acima de R$ 1 milhão por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div></div>
+        <div class="card"><div class="filtros"><input class="campo" style="width:240px" id="a-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Acoes.estado.busca)}">
+          <div style="display:flex;gap:6px;flex-wrap:wrap" id="a-setores"><button class="chip-f${!Acoes.estado.setor ? ' on' : ''}" data-s="" type="button">Todos</button>${setores.map((s) => `<button class="chip-f${s === Acoes.estado.setor ? ' on' : ''}" data-s="${esc(s)}" type="button">${esc(nomeSetor(s))}</button>`).join('')}</div></div>
+          <div class="tabela-envolve" id="t-acoes"></div></div></div>`;
+    },
+    montar() {
+      const st = Acoes.estado;
+      const desenhar = () => {
+        const q = norm(st.busca);
+        const col = COLS.find((c) => c.id === st.ord);
+        const rows = LISTA.filter((e) => !st.setor || e.s === st.setor).filter((e) => !q || norm(e.t).includes(q) || norm(e.n).includes(q) || norm(e.sg).includes(q) || norm(e.ss).includes(q))
+          .sort((a, b) => { const x = col?.v ? col.v(a) : 0; const y = col?.v ? col.v(b) : 0; if (!fin(x)) return 1; if (!fin(y)) return -1; return (x - y) * st.dir; });
+        $('#t-acoes').innerHTML = `<table class="tabela"><thead><tr>${COLS.map((c) => `<th class="${c.v ? 'ord num' : ''}${c.id === st.ord ? ' on' : ''}" data-c="${c.id}">${c.rot}${c.id === st.ord ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
+          ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${COLS.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e.v?.veredito) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
+      };
+      desenhar();
+      $('#a-busca').addEventListener('input', (ev) => { st.busca = ev.target.value; desenhar(); });
+      $('#a-setores').addEventListener('click', (ev) => { const b = ev.target.closest('[data-s]'); if (!b) return; st.setor = b.dataset.s; $$('#a-setores .chip-f').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
+      $('#t-acoes').addEventListener('click', (ev) => {
+        const th = ev.target.closest('th.ord');
+        if (th) { if (st.ord === th.dataset.c) st.dir *= -1; else { st.ord = th.dataset.c; st.dir = -1; } desenhar(); return; }
+        const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t);
+      });
+    },
+  };
+
+  /* ============================================================ NOTÍCIAS e POST */
+  const Noticias = {
+    titulo: () => 'Notícias',
+    estado: { cat: '' },
+    html() {
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Notícias</p><h1 class="pag-titulo">O mercado, todo dia</h1><p class="pag-sub">A abertura e o fechamento montados a partir dos números do dia, os comunicados oficiais das empresas à CVM, o que saiu na imprensa e a agenda da semana.</p></div></div>
+        <div class="grade g-2" id="posts">${cardPost(ABER, { grande: true })}${cardPost(FECH, { grande: true })}</div>
+        <section class="secao grade g-84">
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Base aberta da CVM, atualizada até ${dataBr(P.cvmAte)}</p></div><div class="seg" id="f-cat">${[['', 'Todos'], ['Fato relevante', 'Fatos relevantes'], ['Aviso aos acionistas', 'Avisos'], ['Comunicado', 'Comunicados']].map(([k, n]) => `<button type="button" data-c="${k}"${k === Noticias.estado.cat ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div><div style="margin-top:8px" id="lista-cvm"></div></div>
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Agenda da semana</h3><p class="card-sub">Fontes oficiais: IBGE, BCB, Fed, BLS e CVM</p></div></div>${agendaHtml(P.agenda, { desde: P.dataPreco })}</div>
+        </section>
+        <section class="secao card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">Manchetes sobre as 45 ações mais negociadas desde 10/11, com o link para o veículo</p></div></div><div style="margin-top:8px;columns:2;column-gap:0">${imprensaHtml(P.imprensa, 24)}</div></section>
+      </div>`;
+    },
+    montar() {
+      const desenhar = () => { const c = Noticias.estado.cat; $('#lista-cvm').innerHTML = cvmHtml(P.cvm.filter((x) => !c || x.cat === c), 14); };
+      desenhar();
+      $('#f-cat').addEventListener('click', (ev) => { const b = ev.target.closest('[data-c]'); if (!b) return; Noticias.estado.cat = b.dataset.c; $$('#f-cat button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
+      ligarPosts($('#posts'));
+    },
+  };
+  const Post = {
+    titulo: (id) => POSTS[id]?.tipo || 'Notícia',
+    html(id) {
+      const p = POSTS[id] || FECH;
+      const outro = p === FECH ? ABER : FECH;
+      const tickers = [...new Set([...(p.altas || []), ...(p.baixas || [])].map((x) => x.t))];
+      return `<div class="wrap"><article class="artigo">
+        <div class="artigo-cab"><div class="post-meta"><span class="tag tag-post">${p.tipo}</span><span>${cap(extenso(p.data))} · ${p.hora}</span></div><h1>${esc(p.titulo)}</h1><p class="artigo-dek">${esc(p.linhaFina)}</p>
+          <div class="artigo-autor"><span class="av"><img src="/research/marca/the-link-research_simbolo_negativo.svg" alt=""></span><span><b style="color:var(--tinta)">The Link Research</b><br>Equipe de análise · texto automático, montado a partir dos números do dia</span></div></div>
+        <div class="artigo-capa" id="capa">${capa(p)}</div>
+        <div class="compartilhar" id="posts" style="margin-top:14px"><button class="btn" type="button" data-baixar="${p.id}">${IC.baixar}Baixar imagem</button><button class="btn" type="button" data-whats="${p.id}">${IC.zap}Copiar para o WhatsApp</button></div>
+        <div class="artigo-grade">
+          <div class="artigo-corpo">${p.corpo.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
+          <aside style="display:flex;flex-direction:column;gap:18px">
+            ${p.tipo === 'Fechamento' ? `<div class="card"><div class="card-cab"><h3 class="card-titulo">Ibovespa, 60 pregões</h3></div><div class="card-corpo"><div class="grafico" id="g-ibov"></div></div></div>
+            <div class="card"><div class="card-cab"><h3 class="card-titulo">Citadas no texto</h3></div><ul class="noticias" style="margin-top:8px">${tickers.filter((t) => EMP[t]).map((t) => `<li><a class="noticia" style="grid-template-columns:minmax(0,1fr) auto" href="${linkAcao(t)}">${empCel(EMP[t])}<span class="n-dir">${deltaS(EMP[t].ret?.d1, 1)}</span></a></li>`).join('')}</ul></div>` : `<div class="card"><div class="card-cab"><h3 class="card-titulo">Agenda de hoje</h3></div>${agendaHtml(P.agenda.filter((e) => e.data === P.hoje))}</div>`}
+            <a class="card" href="#/post/${outro.id}" style="overflow:hidden"><div class="post-capa">${capa(outro)}</div><div style="padding:14px 16px"><span class="tag tag-post">${outro.tipo}</span><div style="font-weight:650;margin-top:8px">${esc(outro.titulo)}</div></div></a>
+          </aside>
+        </div>
+      </article></div>`;
+    },
+    montar(id) {
+      const p = POSTS[id] || FECH;
+      ligarPosts($('#posts'));
+      if (p.tipo === 'Fechamento') {
+        const s = ultimos(M.ibovSerie, 60);
+        aoSair(G.linha($('#g-ibov'), { datas: s.map((x) => x[0]), series: [{ nome: 'Ibovespa', cor: css('--cobalto'), valores: s.map((x) => x[1]), area: true }], altura: 200, fmtY: (x) => nf(0).format(x / 1000) + ' mil', fmtDica: (x) => `${nf(0).format(x)} pts` }));
+      }
+    },
+  };
+
+  /* ============================================================ CARTEIRAS */
+  const COR_BENCH = { Ibovespa: '--tinta-4', IDIV: '--e1', 'S&P 500': '--e5', CDI: '--e4' };
+  const Carteiras = {
+    titulo: () => 'Carteiras',
+    html() {
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Carteiras recomendadas</p><h1 class="pag-titulo">Carteiras da casa</h1><p class="pag-sub">Três carteiras com regra escrita e rebalanceamento registrado. O retorno é total, com proventos, calculado do razão de operações, e cada papel mostra o que a equipe e o Sistema de valor dizem dele.</p></div></div>
+        <div class="grade g-3">${P.carteiras.map((c) => { const bs = Object.values(c.bench); return `<a class="card cart-card" href="#/carteira/${c.id}" style="padding:24px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cart-nome"><i style="background:${c.cor}"></i>${esc(c.nome)}</span><span class="chip">${c.composicao.length} papéis</span></div><div class="mudo" style="font-size:12px;margin-top:12px">Desde ${dataBr(c.desde)}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:42px">${pct(c.acumulado, 1, true)}</div><div style="display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--tinta-3)">${bs.map((b) => `<span>${esc(b.nome)}<br><b class="${cls(b.a[b.a.length - 1])}" style="font-size:14px">${pct(b.a[b.a.length - 1], 1, true)}</b></span>`).join('')}</div>${G.spark(c.pontos.map((p) => p[1]), { w: 380, h: 76, cor: c.cor })}<div style="display:flex;gap:6px;align-items:center">${c.composicao.slice(0, 6).map((p) => logo(p.t, 's')).join('')}<span class="mudo" style="font-size:12px;margin-left:4px">e mais ${Math.max(0, c.composicao.length - 6)}</span></div></a>`; }).join('')}</div></div>`;
+    },
+  };
+  const Carteira = {
+    titulo: (id) => P.carteiras.find((c) => c.id === id)?.nome || 'Carteira',
+    html(id) {
+      const c = P.carteiras.find((x) => x.id === id) || P.carteiras[0];
+      const bs = Object.values(c.bench);
+      const porAno = {};
+      for (const m of c.mensais) { const [a, mm] = m.mes.split('-'); (porAno[a] ||= {})[Number(mm)] = m.r; }
+      const corM = (r) => (!fin(r) ? 'var(--papel-2)' : `color-mix(in srgb, ${r >= 0 ? 'var(--alta-viva)' : 'var(--baixa-viva)'} ${Math.round(12 + Math.min(1, Math.abs(r) / 0.06) * 55)}%, var(--papel))`);
+      const mensais = `<div class="mensais"><span></span>${MES_C.map((m, i) => `<span class="cab${i >= 6 ? ' c2' : ''}">${m}</span>`).join('')}<span class="cab totc">Ano</span>${Object.keys(porAno).sort().map((a) => { const ms = porAno[a]; const tot = Object.values(ms).reduce((x, r) => x * (1 + r), 1) - 1; return `<span class="ano">${a}</span>${Array.from({ length: 12 }, (_, i) => { const r = ms[i + 1]; return `<span class="cel${fin(r) ? '' : ' vazia'}${i >= 6 ? ' c2' : ''}" style="background:${corM(r)}">${fin(r) ? pct(r, 1) : ''}</span>`; }).join('')}<span class="tot ${cls(tot)}">${pct(tot, 1, true)}</span>`; }).join('')}</div>`;
+      const linhas = c.composicao.map((p, i) => { const e = EMP[p.t]; return `<tr class="${e ? 'link' : ''}" data-t="${e ? p.t : ''}"><td class="pos">${i + 1}</td><td>${e ? empCel(e) : `<span class="emp">${logo(p.t, 's')}<span class="emp-txt"><span class="emp-t">${esc(p.t)}</span><span class="emp-n">BDR</span></span></span>`}</td><td><span style="display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:70px;height:6px;border-radius:3px;background:var(--fundo-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, (p.peso / c.composicao[0].peso) * 100)}%;background:${c.cor}"></i></span><b class="tn" style="width:44px;text-align:right">${pct(p.peso, 1)}</b></span></td><td class="num ${cls(p.resultado)}">${pct(p.resultado, 1, true)}</td><td>${recChip(e?.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e?.v?.veredito) || '<span class="mudo" style="font-size:12px">—</span>'}</td><td class="num">${e ? pct(e.ind?.dy) : '—'}</td></tr>`; }).join('');
+      return `<div class="wrap"><nav class="migalhas"><a href="#/carteiras">Carteiras</a><span class="barra">/</span><span>${esc(c.nome)}</span></nav>
+        <div class="pag-cab" style="padding-top:18px"><div><p class="sobre" style="color:${c.cor}">Carteira da casa</p><h1 class="pag-titulo">${esc(c.nome)}</h1><p class="pag-sub">Carteira recomendada da The Link Research, rebalanceada pela equipe. Criada em ${dataBr(c.criadaEm)} com patrimônio simulado de R$ 100 mil; último rebalanceamento em ${dataBr(c.ultimoRebalanceamento)}.</p></div><div style="display:flex;gap:8px"><button class="btn" type="button">${IC.sino}Avisar no rebalanceamento</button><button class="btn btn-cobalto" type="button">${IC.estrela}Seguir carteira</button></div></div>
+        <div class="card" style="padding:24px 24px 10px"><div style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-end"><div><div class="mudo" style="font-size:12px">Retorno total desde ${dataBr(c.desde)}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:52px;margin-top:6px">${pct(c.acumulado, 2, true)}</div></div>${bs.map((b) => `<div><div class="mudo" style="font-size:12px">${esc(b.nome)} no período</div><b style="font:750 20px var(--f-display)" class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 2, true)}</b></div>`).join('')}<div><div class="mudo" style="font-size:12px">R$ 100 mil viraram</div><b style="font:750 20px var(--f-display)">${brl(c.patrimonio, 0)}</b></div><div><div class="mudo" style="font-size:12px">Proventos em 12 meses</div><b style="font:750 20px var(--f-display)">${brl(c.proventos12m, 0)}</b></div></div>
+          <div class="grafico" id="g-cart" style="margin-top:18px"></div><div class="legenda" style="padding:6px 0 12px"><span><i style="background:${c.cor}"></i>${esc(c.nome)}</span>${bs.map((b) => `<span><i style="background:var(${COR_BENCH[b.nome] || '--tinta-4'})"></i>${esc(b.nome)}</span>`).join('')}</div></div>
+        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e o veredito do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`, 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com os assinantes.')}</section>
+        <section class="secao card" style="margin-top:22px"><div class="card-cab"><div><h3 class="card-titulo">Retorno mês a mês</h3><p class="card-sub">Retorno total, com proventos; o mês corrente vai até ${dataBr(P.dataPreco)}</p></div></div><div class="card-corpo">${mensais}</div></section>
+      </div>`;
+    },
+    montar(id) {
+      const c = P.carteiras.find((x) => x.id === id) || P.carteiras[0];
+      const series = [{ nome: c.nome, cor: c.cor, valores: c.pontos.map((p) => p[1]), area: true }, ...Object.values(c.bench).map((b) => ({ nome: b.nome, cor: css(COR_BENCH[b.nome] || '--tinta-4'), valores: b.a, tracejada: b.nome === 'CDI' }))];
+      aoSair(G.linha($('#g-cart'), { datas: c.pontos.map((p) => p[0]), series, altura: 300, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 2, true) }));
+      conteudo.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-t]'); if (tr && tr.dataset.t) location.hash = linkAcao(tr.dataset.t); });
+    },
+  };
+
+  /* ============================================================ PLANOS */
+  const Planos = {
+    titulo: () => 'Planos',
+    html() {
+      const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
+      return `<div class="wrap">
+        <div class="pag-cab" style="justify-content:center;text-align:center"><div style="margin:0 auto"><p class="sobre" style="justify-content:center">Planos</p><h1 class="pag-titulo" style="font-size:44px">O research da The Link, todo dia</h1><p class="pag-sub" style="margin:12px auto 0">Recomendações e alvos da equipe, o Sistema de valor para a bolsa inteira, abertura e fechamento do mercado e as carteiras da casa. Cancele quando quiser.</p></div></div>
+        <div class="planos">
+          <div class="card plano"><span class="plano-nome" style="color:var(--tinta-3)">Essencial</span><div class="plano-preco">Grátis</div><p>Para acompanhar o mercado e estudar qualquer empresa da bolsa.</p><ul>${item('Página de todas as empresas, com cotação, indicadores e resultados')}${item('Abertura e fechamento do mercado todo dia')}${item('Comunicados à CVM, agenda e proventos')}${item('Raio-X ilustrado e o Prisma de cada ação')}</ul><a class="btn btn-g" href="#/">Começar grátis</a></div>
+          <div class="card plano destaque"><span class="selo pill-pro">Mais escolhido</span><span class="plano-nome">Investidor</span><div class="plano-preco">R$ 29,90 <small>/mês no anual</small></div><p>Para quem decide sozinho e quer o porquê de cada ideia.</p><ul>${item('Tudo do Essencial')}${item(`Recomendação e preço-alvo da equipe para ${COM_REC} ações`)}${item('Sistema de valor: compra, cenário A ou armadilha')}${item('Carteiras da casa com composição e rebalanceamento')}${item('Alerta quando a recomendação ou o veredito mudar')}</ul><a class="btn btn-cobalto btn-g" href="#/planos" data-assinar>Assinar o Investidor</a></div>
+          <div class="card plano"><span class="plano-nome">Pro</span><div class="plano-preco">R$ 79,90 <small>/mês no anual</small></div><p>Para quem vive de mercado e quer tudo, sem limite.</p><ul>${item('Tudo do Investidor')}${item('Cenários de juros e dólar ação por ação')}${item('Pergunte ao Prisma sem limite')}${item('Exportar para Excel e PDF')}${item('Imagens da abertura e do fechamento com a sua marca')}</ul><a class="btn btn-g" href="#/planos" data-assinar>Assinar o Pro</a></div>
+        </div>
+        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>O Prisma com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
+        <p class="mudo" style="text-align:center;font-size:12px;margin-top:18px">Valores de referência. As assinaturas abrem em breve; por enquanto, todo o conteúdo está liberado.</p>
+      </div>`;
+    },
+  };
+
+  VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos };
+
+  /* ============================================================ BUSCA ⌘K */
+  const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
+  let sel = 0; let itens = [];
+  const PAGINAS = [['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  function buscar(q) {
+    const n = norm(q).trim();
+    const emp = n ? LISTA.map((e) => { const t = norm(e.t); const nome = norm(e.n); const sc = t === n ? 100 : t.startsWith(n) ? 80 : nome.startsWith(n) ? 60 : nome.includes(n) ? 40 : norm(e.ss).includes(n) || norm(e.s).includes(n) ? 20 : 0; return { e, sc, peso: Math.log10(e.vm || 1) }; }).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc || b.peso - a.peso).slice(0, 7).map((x) => x.e) : ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'PRIO3'].map((t) => EMP[t]).filter(Boolean);
+    const cars = P.carteiras.filter((c) => !n || norm(c.nome).includes(n));
+    const pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
+    itens = [...emp.map((e) => ({ href: linkAcao(e.t) })), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
+    sel = Math.min(sel, Math.max(0, itens.length - 1));
+    let k = 0;
+    const it = (html) => `<div class="busca-item${k === sel ? ' on' : ''}" data-k="${k++}">${html}</div>`;
+    res.innerHTML = `${emp.length ? `<div class="busca-grupo">${n ? 'Ações' : 'Mais buscadas'}</div>${emp.map((e) => it(`${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(e.guia?.rec)}</span>`)).join('')}` : ''}
+      ${cars.length ? `<div class="busca-grupo">Carteiras da casa</div>${cars.map((c) => it(`<span class="emp"><span class="logo s" style="background:${c.cor}"></span><span class="emp-txt"><span class="emp-t">${esc(c.nome)}</span><span class="emp-n">desde ${dataBr(c.desde)}</span></span></span><span class="dir ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</span>`)).join('')}` : ''}
+      ${pags.length ? `<div class="busca-grupo">Páginas</div>${pags.map((p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`)).join('')}` : ''}
+      ${!itens.length ? '<div class="busca-grupo" style="text-transform:none;letter-spacing:0">Nada encontrado.</div>' : ''}`;
+  }
+  function abrirBusca() { veu.classList.add('aberto'); caixa.classList.add('aberta'); campo.value = ''; sel = 0; buscar(''); setTimeout(() => campo.focus(), 20); }
+  function fecharTudo() { veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
+  campo.addEventListener('input', () => { sel = 0; buscar(campo.value); });
+  campo.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown') { sel = Math.min(itens.length - 1, sel + 1); buscar(campo.value); ev.preventDefault(); }
+    if (ev.key === 'ArrowUp') { sel = Math.max(0, sel - 1); buscar(campo.value); ev.preventDefault(); }
+    if (ev.key === 'Enter' && itens[sel]) { location.hash = itens[sel].href; fecharTudo(); }
+  });
+  res.addEventListener('click', (ev) => { const d = ev.target.closest('[data-k]'); if (d) { location.hash = itens[Number(d.dataset.k)].href; fecharTudo(); } });
+  $('#abrir-busca').addEventListener('click', abrirBusca);
+  veu.addEventListener('click', fecharTudo);
+  document.addEventListener('keydown', (ev) => {
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); abrirBusca(); }
+    else if (ev.key === '/' && !['input', 'textarea', 'select'].includes(tag)) { ev.preventDefault(); abrirBusca(); }
+    else if (ev.key === 'Escape') fecharTudo();
+  });
+
+  /* ============================================================ PERGUNTE AO PRISMA */
+  const corpoIA = $('#ia-corpo');
+  const tickerDaTela = () => { const m = location.hash.match(/^#\/acao\/([^/]+)/); return m ? decodeURIComponent(m[1]).toUpperCase() : null; };
+  function sugestoes() {
+    const t = tickerDaTela(); const e = t && EMP[t];
+    const lista = e ? [`O que a equipe recomenda para ${t}?`, `${t} está barata?`, `Como foi o último trimestre de ${t}?`] : ['Quais são as compras da equipe com mais potencial?', 'Como fechou o mercado ontem?', 'Quem paga dividendos nos próximos dias?'];
+    corpoIA.innerHTML = `<div class="msg-ia"><p>Pergunte sobre qualquer ação, carteira ou o mercado do dia. A resposta vem dos números do Prisma, com a fonte de cada um.</p></div>${lista.map((q) => `<button class="sugestao" type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}`;
+  }
+  function responder(q) {
+    const t = (q.toUpperCase().match(/\b[A-Z]{4}\d{1,2}\b/) || [])[0]; const e = t && EMP[t];
+    let r;
+    if (e && /recomenda|equipe|alvo/i.test(q)) r = e.guia?.rec ? `<p><b>${REC[e.guia.rec]}</b>, pela equipe da The Link Research no Guia de Ações${esc(MES_DO_GUIA)}${fin(e.guia.alvo) ? `, com preço-alvo de <b>${brl(e.guia.alvo)}</b> (${pct(e.guia.potencial, 0, true)} sobre o fechamento de ${brl(e.preco)})` : ''}.</p><p><a class="mais" href="${linkAcao(t)}">Abrir ${t} ${IC.seta}</a></p>` : `<p>${t} ainda não tem recomendação da equipe. O Sistema de valor diz: <b>${VER[e.v?.veredito] || 'fora da régua'}</b>.</p>`;
+    else if (e && /barata|caro|valor/i.test(q)) r = `<p><b>${VER[e.v?.veredito] || 'Fora da régua'}.</b> ${esc(e.v?.explicacao?.texto || '')}</p><p class="mudo" style="font-size:12px">Fonte: demonstrações da CVM e preços da B3; mediana de ${M.historiaDe} a ${M.historiaAte}.</p>`;
+    else if (e && /trimestre|resultado|lucro/i.test(q)) { const t3 = e.v?.trimestre; r = t3 ? `<p>No <b>${t3.periodo}</b>, a receita ${t3.receitaVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.receitaVar), 0)} e o lucro ${fin(t3.lucroVar) ? `${t3.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.lucroVar), 0)}` : 'não tem comparação'} sobre um ano antes. A margem EBITDA foi de ${pct(t3.margemEbitda)}, contra ${pct(t3.margemEbitdaAnt)}.</p><p class="mudo" style="font-size:12px">Fonte: ITR entregue à CVM.</p>` : '<p>Sem trimestre comparável na CVM.</p>'; }
+    else if (/compra|potencial|ideia/i.test(q)) r = `<p>As compras da equipe com mais espaço até o alvo:</p><p>${idEscolhidas().slice(0, 6).map((x) => `<a href="${linkAcao(x.t)}" style="font-weight:650;color:var(--cobalto-texto)">${x.t}</a> ${pct(x.guia.potencial, 0, true)}`).join(' · ')}</p>`;
+    else if (/fechou|fechamento|mercado/i.test(q)) r = `<p><b>${esc(FECH.titulo)}.</b> ${esc(FECH.linhaFina)}</p><p><a class="mais" href="#/post/${FECH.id}">Ler o fechamento ${IC.seta}</a></p>`;
+    else if (/dividend|provent|paga/i.test(q)) r = `<p>Pagamentos nos próximos dias:</p><p>${P.proventos.filter((p) => p.pagamento >= P.hoje && EMP[p.t]).slice(0, 6).map((p) => `<a href="${linkAcao(p.t)}" style="font-weight:650;color:var(--cobalto-texto)">${p.t}</a> ${brl(p.valor, 4)} em ${dataDM(p.pagamento)}`).join(' · ')}</p>`;
+    else r = '<p>Por enquanto o assistente responde às perguntas sugeridas. Em breve, qualquer pergunta, com os números do Prisma e a fonte de cada um.</p>';
+    corpoIA.insertAdjacentHTML('beforeend', `<div class="msg-usuario">${esc(q)}</div><div class="msg-ia">${r}</div>`);
+    corpoIA.scrollTop = corpoIA.scrollHeight;
+  }
+  $('#abrir-ia').addEventListener('click', () => { sugestoes(); $('#gaveta').classList.add('aberta'); veu.classList.add('aberto'); });
+  $('#fechar-ia').addEventListener('click', fecharTudo);
+  corpoIA.addEventListener('click', (ev) => { const b = ev.target.closest('[data-q]'); if (b) responder(b.dataset.q); if (ev.target.closest('a')) fecharTudo(); });
+  const enviar = () => { const q = $('#ia-campo').value.trim(); if (q) { responder(q); $('#ia-campo').value = ''; } };
+  $('#ia-enviar').addEventListener('click', enviar);
+  $('#ia-campo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') enviar(); });
+
+  /* ============================================================ tema e "ver como" */
+  $('#tema').addEventListener('click', () => {
+    const escuro = document.documentElement.dataset.tema !== 'escuro';
+    if (escuro) document.documentElement.dataset.tema = 'escuro'; else delete document.documentElement.dataset.tema;
+    guardar('prisma.site.tema', escuro ? 'escuro' : 'claro');
+    rolar = false; const y = window.scrollY; rotear(); window.scrollTo(0, y);
+  });
+  const verComo = (modo, lembrar) => {
+    document.body.classList.toggle('gratuito', modo === 'gratuito');
+    document.body.classList.toggle('assinante', modo !== 'gratuito');
+    $$('#ver-como button').forEach((x) => x.classList.toggle('on', x.dataset.v === modo));
+    if (lembrar) guardar('prisma.site.ver', modo);
+  };
+  $('#ver-como').addEventListener('click', (ev) => { const b = ev.target.closest('[data-v]'); if (b) verComo(b.dataset.v, true); });
+
+  /* ============================================================ assinatura (ainda não abriu) */
+  let relogioDoAviso = null;
+  const avisar = (texto) => {
+    let no = $('#aviso');
+    if (!no) { no = document.createElement('div'); no.id = 'aviso'; no.className = 'aviso'; no.setAttribute('role', 'status'); document.body.appendChild(no); }
+    no.textContent = texto;
+    no.classList.add('on');
+    clearTimeout(relogioDoAviso);
+    relogioDoAviso = setTimeout(() => no.classList.toggle('on', false), 4200);
+  };
+  const AVISO_DO_BOTAO = {
+    entrar: 'O login abre junto com as assinaturas. Por enquanto o acesso está liberado.',
+    contato: 'O atendimento para assessorias abre junto com as assinaturas. Por enquanto o acesso está liberado.',
+  };
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest('[data-assinar]');
+    if (!a) return;
+    ev.preventDefault();
+    avisar(AVISO_DO_BOTAO[a.dataset.assinar] || 'As assinaturas abrem em breve. Por enquanto o acesso está liberado.');
+  });
+  conteudo.addEventListener('click', (ev) => { const a = ev.target.closest('a[data-setor]'); if (a) Acoes.estado.setor = a.dataset.setor; });
+
+  const verLembrado = (() => { try { return localStorage.getItem('prisma.site.ver'); } catch (e) { return null; } })();
+  verComo(/ver=gratuito/.test(location.search) ? 'gratuito' : /ver=pro/.test(location.search) ? 'pro' : verLembrado === 'gratuito' ? 'gratuito' : 'pro');
+  desenharFita();
+  window.addEventListener('hashchange', rotear);
+  rotear();
+  // Link direto para uma seção: ?rolar=<id> desce até ela.
+  const rolarPara = (/[?&]rolar=([\w-]+)/.exec(location.search) || [])[1];
+  if (rolarPara) setTimeout(() => { const el = document.getElementById(rolarPara); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 110); }, 300);
+})();

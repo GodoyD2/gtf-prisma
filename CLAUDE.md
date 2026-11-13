@@ -2271,6 +2271,62 @@ Testes: `tests/guia.test.mjs`.
 - `_casca.js` importa `./_guia.js` com texto fixo: é o que leva o módulo (e acervo, preços e universo)
   para o bundle do `/api/data`. Import com nome em variável não é seguido pelo empacotador.
 
+### Guia de BDRs (#/guia-bdrs, desde 13/11/2026)
+
+Item "Guia de BDRs" logo abaixo do Guia de Ações no menu Estudo. É o MESMO código com outro livro
+(`LIVROS` em `api/_guia.js`, na tela `app/js/views/guia.js` e `DOC` no `guia-pdf.js`): rascunho
+`guia-bdrs:rascunho`, edições `guia-bdrs:edicao:<AAAA-MM>` (local: `data/guia-bdrs.json` e
+`data/guia-bdrs-edicoes/`), ações `guia-bdrs`, `guia-bdrs-casas`, `guia-bdrs-editar` e
+`guia-bdrs-publicar` pelo `/api/data`. As permissões são as três áreas do Guia de Ações: quem cuida
+de um cuida do outro. Testes no fim de `tests/guia.test.mjs`.
+
+- **Cobertura: lista fixa (`COBERTURA_BDRS`)**, os 50 BDRs mais negociados em 12/11/2026 pelo volume
+  de 2 meses, pedido da equipe ("por agora"). Fixa porque o 50º troca quase todo dia e a cobertura
+  não pode mudar no meio do mês com recomendação dada. Fora os que o Guia de Ações já cobre (XPBR31,
+  ROXO34, AURA33, INBR34): a mesma empresa não tem duas recomendações. Trocar a lista é mexer ali.
+- **Faixas escritas à mão** junto da lista, com o código lá fora (`us`). O setor que o universo traz
+  para BDR está errado em vários papéis (Cloudflare em Materiais Básicos, ServiceNow em Utilidade
+  Pública, Applied Materials em Saúde): a B3 não classifica BDR e a reserva de lá erra.
+- **Colunas: preço, volume, 1 mês, no ano, 12 meses, volatilidade e distância da máxima**, todas da
+  B3 e em reais (o desempenho carrega o câmbio). Sem valor de mercado, lucro e múltiplos: para BDR a
+  B3 descreve o programa, não a companhia lá fora. Nenhum indicador aceita valor digitado
+  (`CAMPOS_MANUAIS_BDRS` vazio): múltiplo da empresa lá fora digitado sem fonte envelheceria calado.
+- Alvo é por BDR, em reais. Quase nenhum tem casa com alvo em reais no acervo (a JBSS32 tem): o
+  normal é o alvo próprio da equipe.
+
+## Site público: Prisma by The Link Research (/research/, desde 13/11/2026)
+
+`gtf-prisma.vercel.app/research/`: o research da casa para o público, com a cara de TradeMap,
+Status Invest e Investidor10 e a marca The Link Research. Mora na pasta `research/` (HTML, CSS e JS
+puros, sem build, como o resto) e não toca no Prisma interno. Liberado por enquanto (pedido do dono):
+não há login nem cobrança, e o controle "Ver como: Assinante | Visitante" mostra os dois lados
+(`?ver=gratuito` no link; a escolha fica no navegador em `prisma.site.ver`). A trava de assinante é
+só visual: tudo que está em `research/dados.js` é público. `noindex` até o dono decidir.
+
+- **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
+  a recomendação e o alvo que a equipe pôs no Guia de Ações (qualquer origem do alvo: quem decidiu
+  foi a equipe), abertura e fechamento montados dos números do dia, manchetes só com título,
+  veículo e link, e as três carteiras da casa. **Nunca** relatório, recomendação ou alvo de outra
+  casa, consenso automático, nota interna do Guia, ou carteira de cliente. Frase do raio-X que cite
+  casa ou consenso é cortada (`deTerceiro`).
+- **O Guia entra pelo próprio módulo** (`coberturaPublica` em `api/_guia.js`): vale a última edição
+  PUBLICADA e, enquanto não houver nenhuma, o rascunho. Devolve só recomendação, alvo e faixa.
+- **`scripts/site-dados.mjs` (`npm run site:dados`)** grava `research/dados.js` (fora do git, na
+  lista `GERADOS` do deploy). Roda na tarefa noturna depois da agenda; falhou, sobe o pacote
+  anterior (log em `~/Library/Logs/prisma-site.log`). Lê do Supabase o Guia, `valor:regras` e as
+  carteiras da casa (linha `default`, filtrada às três `gtf-*`); baixa a base IPE da CVM uma vez
+  por semana (`cache/cvm_ipe_<ano>.zip`) e as manchetes pelo coletor do Prisma (até 3 min;
+  `SITE_SEM_IMPRENSA=1` pula). O que vem de rede tem cópia em `cache/site-*.json` para a noite em
+  que falhar.
+- **Abertura e fechamento são automáticos** e a página diz isso ("texto automático"). Os números são
+  do pacote; a agenda é a oficial (`dados/agenda/`). A abertura é a do pregão seguinte ao último
+  fechamento: na noite de sexta já é a de segunda.
+- Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
+  e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
+- O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As
+  demais rotas desconhecidas continuam caindo no app.
+- Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).
+
 ## Trade Ideas: acesso para usuários com login
 
 Tela `trade-ideas`, fora do fluxo de carteira. Monta o documento de operação

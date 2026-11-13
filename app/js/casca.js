@@ -71,6 +71,8 @@ export const AREAS = [
       { rota: 'comparar', rotulo: 'Comparar', aba: 'ativo', oculto: true, como: 'acoes' },
       // Área própria (`guia`, fechada por padrão): quem edita ou publica também a recebe em `abas`.
       { rota: 'guia', rotulo: 'Guia de Ações', aba: 'guia' },
+      // Mesma área do Guia de Ações (desde 13/11/2026): quem cuida de um cuida do outro.
+      { rota: 'guia-bdrs', rotulo: 'Guia de BDRs', aba: 'guia' },
       { rota: 'valor', rotulo: 'Sistema de valor', aba: 'ativo' },
       { rota: 'research', rotulo: 'Research', aba: 'ativo' },
       { rota: 'simulador', rotulo: 'Simulador', aba: 'simulador' },

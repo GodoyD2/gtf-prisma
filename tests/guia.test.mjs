@@ -1,11 +1,11 @@
-// Guia de Ações em produção: rascunho e edições no sx_base, com as três áreas de acesso.
+// Guia de Ações e Guia de BDRs em produção: rascunho e edições no sx_base, com as três áreas de acesso.
 // Supabase e Auth simulados por fetch; nada sai desta máquina.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { executarGuia, podeNoGuia } from '../api/_guia.js';
+import { executarGuia, podeNoGuia, coberturaPublica } from '../api/_guia.js';
 import { esquecerPermissoes, abasDo, PADRAO_INICIAL } from '../api/_permissoes.js';
 
 const URL_BASE = 'https://guia.example.test';
@@ -339,4 +339,64 @@ test('sem Supabase (servidor local) grava em arquivo, com as mesmas travas', asy
     for (const [c, v] of Object.entries(salvos)) process.env[c] = v;
     fs.rmSync(pasta, { recursive: true, force: true });
   }
+});
+
+// ------------------------------------------------------------ Guia de BDRs (13/11/2026)
+
+const lerB = (token, query = {}) => executarGuia({ acao: 'ler', livro: 'bdrs', method: 'GET', query, token });
+const editarB = (token, ops) => executarGuia({ acao: 'editar', livro: 'bdrs', method: 'POST', body: { ops }, token });
+const publicarB = (token, body = {}) => executarGuia({ acao: 'publicar', livro: 'bdrs', method: 'POST', body, token });
+
+test('Guia de BDRs: os 50 da lista, as mesmas áreas e linhas próprias no sx_base', async () => {
+  const r = await lerB('tok-adm');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.livro, 'bdrs');
+  assert.equal(r.body.linhas.length, 50);
+  const tickers = new Set(r.body.linhas.map((l) => l.t));
+  // Os BDRs que o Guia de Ações já cobre ficam lá, para a mesma empresa não ter duas recomendações.
+  for (const t of ['ROXO34', 'INBR34', 'XPBR31', 'AURA33']) assert.equal(tickers.has(t), false, t);
+  assert.ok(r.body.linhas.every((l) => l.us && l.faixa && l.vm === null), 'código lá fora e faixa em toda linha, sem valor de mercado');
+
+  // Mesmas áreas do Guia de Ações.
+  assert.equal((await lerB('tok-sem')).status, 403);
+  assert.equal((await editarB('tok-leitor', [{ p: 'NVDC34', campo: 'rec', valor: 'COMPRA' }])).status, 403);
+  assert.equal((await publicarB('tok-editor')).status, 403);
+
+  // O rascunho é outro: editar o de BDRs não cria nem toca o de ações.
+  assert.equal((await editarB('tok-editor', [{ p: 'NVDC34', campo: 'rec', valor: 'COMPRA' }, { p: 'NVDC34', campo: 'alvo', valor: 130 }, { p: 'NVDC34', campo: 'nota', valor: 'só da equipe' }])).status, 200);
+  assert.equal(linhas.get('guia-bdrs:rascunho').payload.papeis.NVDC34.rec, 'COMPRA');
+  assert.equal(linhas.has('guia:rascunho'), false);
+
+  // Papel de um guia é fora da cobertura do outro; BDR não aceita indicador digitado.
+  assert.equal((await editarB('tok-editor', [{ p: 'ITUB4', campo: 'rec', valor: 'COMPRA' }])).status, 400);
+  assert.equal((await editar('tok-editor', [{ p: 'NVDC34', campo: 'rec', valor: 'COMPRA' }])).status, 400);
+  assert.equal((await editarB('tok-editor', [{ p: 'NVDC34', campo: 'manual.liq', valor: 1e6 }])).status, 400);
+
+  // O site público recebe recomendação, alvo e faixa; nunca a nota nem quem editou.
+  const doRascunho = await coberturaPublica('bdrs');
+  assert.equal(doRascunho.fonte, 'rascunho');
+  const nv = doRascunho.linhas.find((l) => l.t === 'NVDC34');
+  assert.deepEqual(Object.keys(nv).sort(), ['alvo', 'alvoEm', 'faixa', 'rec', 't']);
+  assert.equal(nv.alvo, 130);
+
+  // Publicar congela em guia-bdrs:edicao:<id>; o Guia de Ações continua sem edição.
+  const p = await publicarB('tok-adm');
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.ok(linhas.has(`guia-bdrs:edicao:${p.body.edicao.id}`));
+  assert.equal(linhas.has(`guia:edicao:${p.body.edicao.id}`), false);
+  assert.equal((await ler('tok-leitor')).status, 404, 'o Guia de Ações segue sem edição publicada');
+  assert.equal((await lerB('tok-leitor')).body.edicao.id, p.body.edicao.id);
+  assert.equal((await coberturaPublica('bdrs')).fonte, 'edicao', 'com edição publicada, o site mostra a edição');
+});
+
+test('PDF do Guia de BDRs: colunas próprias, sem múltiplos', async () => {
+  const { paginasDoGuia } = await import('../app/js/guia-pdf.js');
+  const r = await lerB('tok-adm');
+  const d = { livro: 'bdrs', linhas: r.body.linhas, edicao: r.body.edicao, hoje: r.body.hoje, precosDe: r.body.precosDe, anterior: null, mudancas: { primeira: true, sobe: [], desce: [], nova: [], alvo: [], entra: [], sai: [], total: 0 }, rascunho: true };
+  const { paginas } = paginasDoGuia(d);
+  const html = paginas.map((p) => p.html).join('');
+  assert.match(html, /Guia de BDRs/);
+  assert.match(html, /Lá fora/);
+  assert.doesNotMatch(html, /EV\/EBITDA|P\/VPA|Guia de Ações/);
+  assert.equal((html.match(/class="gui-pl"/g) || []).length, 50);
 });
