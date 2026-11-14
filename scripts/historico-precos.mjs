@@ -124,6 +124,45 @@ const documentoPerto = (documentos, data) => (documentos || []).find((x) => x.da
 // (Renner, maio de 2005: conversão de ações com grupamento). Absorve o movimento de um dia.
 const tres = (r) => Number(r.toPrecision(3));
 
+/**
+ * Desdobramentos, grupamentos e bonificações do Formulário de Referência (CVM, dados abertos desde
+ * 2010; cada formulário traz os três exercícios anteriores, então cobre desde ~2007), com a
+ * quantidade de ações antes e depois por classe: o fator exato que a lista da B3 não tem para quase
+ * nada antes de 2020 (o Bradesco bonificou em 2010, 2013, 2015, 2016, 2017, 2018 e 2019, e a lista
+ * não traz nenhuma). O mesmo evento aparece em vários formulários: vale o último lido.
+ */
+function eventosDaFre() {
+  const porChave = new Map();
+  for (const arquivo of fs.readdirSync(CACHE).filter((f) => /^cvm_fre_\d{4}\.zip$/.test(f)).sort()) {
+    const ano = arquivo.match(/\d{4}/)[0];
+    let texto;
+    try { texto = execFileSync('unzip', ['-p', path.join(CACHE, arquivo), `fre_cia_aberta_capital_social_desdobramento_${ano}.csv`], { maxBuffer: 64 * 1024 * 1024 }).toString('latin1'); } catch { continue; }
+    const linhas = texto.split(/\r?\n/);
+    const cab = linhas[0].split(';');
+    const i = Object.fromEntries(cab.map((n, k) => [n, k]));
+    for (const l of linhas.slice(1)) {
+      const c = l.split(';');
+      if (c.length < cab.length) continue;
+      const q = (n) => Number(String(c[i[n]] || '').replace(',', '.')) || 0;
+      const fator = (a, d) => (q(a) > 0 && q(d) > 0 ? q(a) / q(d) : null);
+      const aprovacao = c[i.Data_Aprovacao];
+      const total = fator('Quantidade_Total_Acoes_Antes_Aprovacao', 'Quantidade_Total_Acoes_Depois_Aprovacao');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(aprovacao) || !total) continue;
+      const cnpj = c[i.CNPJ_Companhia].replace(/\D/g, '').padStart(14, '0');
+      porChave.set(`${cnpj}|${aprovacao}|${c[i.Tipo_Evento]}`, {
+        cnpj, aprovacao, tipo: c[i.Tipo_Evento], total,
+        on: fator('Quantidade_Acoes_Ordinarias_Antes_Aprovacao', 'Quantidade_Acoes_Ordinarias_Depois_Aprovacao'),
+        pn: fator('Quantidade_Acoes_Preferenciais_Antes_Aprovacao', 'Quantidade_Acoes_Preferenciais_Depois_Aprovacao'),
+      });
+    }
+  }
+  const porCnpj = new Map();
+  for (const ev of porChave.values()) (porCnpj.get(ev.cnpj) || porCnpj.set(ev.cnpj, []).get(ev.cnpj)).push(ev);
+  return porCnpj;
+}
+/** Classe do papel para o fator do formulário: ON, PN ou o total (unit). BDR não tem formulário. */
+const classeDe = (t) => (/11$/.test(t) ? 'total' : /3$/.test(t) ? 'on' : /[4-8]$/.test(t) ? 'pn' : null);
+
 /** Comunicados à CVM sobre bonificação, desdobramento ou grupamento, por CNPJ (só dígitos). */
 function documentosDaCvm() {
   const porCnpj = new Map();
@@ -145,7 +184,7 @@ function documentosDaCvm() {
 }
 const redondo = (r, lista, tol) => [...lista, ...lista.map((x) => 1 / x)].find((x) => Math.abs(Math.log(r / x)) < tol);
 const dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
-function reconciliar(ds, c, eventosDoPapel, mercado, documentos) {
+function reconciliar(ds, c, eventosDoPapel, mercado, documentos, fre, classe) {
   const decisoes = [];
   const porData = new Map();
   for (const a of ajustesDoPapel(eventosDoPapel)) {
@@ -184,12 +223,62 @@ function reconciliar(ds, c, eventosDoPapel, mercado, documentos) {
         ...(doc ? { documento: `${doc.data} · ${doc.assunto}` } : {}) });
     }
   }
+  // Formulário de Referência: fator exato da CVM. A data ex é o pregão até 180 dias depois da
+  // aprovação em que a variação, descontado o mercado, mais se aproxima do fator (o desdobramento do
+  // Itaú de 2018 foi aprovado em 27/07 e ficou ex em 19/11); sem pregão claro, fica a aprovação (os
+  // pregões até a data ex saem com o fator a mais, e a janela não recebe inferência, para não ajustar
+  // duas vezes). Unit fica de fora: o fator é por ação, e a composição da unit muda junto (o
+  // grupamento 55:1 do Santander em 2014 não mexeu no preço da SANB11).
+  const JANELA_FRE = 180;
+  const janelasFre = [];
+  // Como na lista da B3, uma operação pode vir em duas linhas (CPFL 2011: desdobramento 20:1 e
+  // grupamento 10:1): o que se usa é o fator da data de aprovação.
+  const freDoDia = new Map();
+  for (const ev of (classe && classe !== 'total' ? fre || [] : [])) {
+    const F = ev[classe] ?? ev.total;
+    if (!fin(F)) continue;
+    const g = freDoDia.get(ev.aprovacao) || { aprovacao: ev.aprovacao, F: 1, tipos: [] };
+    g.F *= F; g.tipos.push(ev.tipo);
+    freDoDia.set(ev.aprovacao, g);
+  }
+  for (const g of freDoDia.values()) {
+    const ev = { aprovacao: g.aprovacao, tipo: g.tipos.join(' + ') };
+    const F = g.F;
+    if (Math.abs(Math.log(F)) < 0.005) continue;
+    const pequeno = Math.abs(Math.log(F)) < Math.log(1.7);
+    const dup = validos.find((v) => v.ate >= somaDias(ev.aprovacao, -10) && v.ate <= somaDias(ev.aprovacao, JANELA_FRE) && Math.abs(Math.log(v.fator / F)) < 0.03);
+    if (dup) { decisoes.push({ data: ev.aprovacao, evento: `formulário de referência: ${ev.tipo}`, fator: tres(F), decisao: `já na lista da B3 (${dup.ate})` }); continue; }
+    if (ev.aprovacao < ds[0] || ev.aprovacao > ds[ds.length - 1]) continue;
+    let melhor = null;
+    for (let k = 1; k < ds.length; k++) {
+      if (ds[k] <= ev.aprovacao) continue;
+      if (ds[k] > somaDias(ev.aprovacao, JANELA_FRE)) break;
+      if (dias(ds[k - 1], ds[k]) > 10) continue;
+      const m = mercado.get(ds[k]);
+      const erro = Math.abs(Math.log(c[k] / c[k - 1] / (fin(m) ? m : 1) / F));
+      if (!melhor || erro < melhor.erro) melhor = { k, erro };
+    }
+    const nome = `formulário de referência: ${ev.tipo} (${rotulo(F)})`;
+    if (melhor && melhor.erro < (pequeno ? 0.04 : 0.12)) {
+      validos.push({ ate: ds[melhor.k - 1], fator: F, descricao: nome });
+      decisoes.push({ data: ev.aprovacao, evento: nome, fator: tres(F), decisao: `aplicado, data ex ${ds[melhor.k]} pelo preço` });
+    } else if (!pequeno) {
+      // Desdobramento ou grupamento de verdade aparece no preço; se não aparece (aprovado antes da
+      // estreia, como o da Hapvida em 2018), não é para esta série.
+      decisoes.push({ data: ev.aprovacao, evento: nome, fator: tres(F), decisao: 'fora: o preço não mostra em 180 dias' });
+    } else {
+      validos.push({ ate: ev.aprovacao, fator: F, descricao: nome });
+      janelasFre.push([ev.aprovacao, somaDias(ev.aprovacao, JANELA_FRE)]);
+      decisoes.push({ data: ev.aprovacao, evento: nome, fator: tres(F), decisao: 'aplicado na data da aprovação (data ex não achada no preço)' });
+    }
+  }
   // Inferidos sobre a série já ajustada pelos válidos.
   const adj = aplicarAjustes({ d: ds, c }, validos).c;
   const inferidos = [];
   for (let k = 1; k < ds.length; k++) {
     const r = adj[k] / adj[k - 1];
     if (!fin(r) || Math.abs(Math.log(r)) < Math.log(1.45)) continue;
+    if (janelasFre.some(([a, b]) => ds[k] > a && ds[k] <= b)) continue;
     const grande = Math.abs(Math.log(r)) >= Math.log(4);
     if (dias(ds[k - 1], ds[k]) > (grande ? 10 : 5)) continue;
     const m = mercado.get(ds[k]);
@@ -317,6 +406,8 @@ async function principal() {
   const cnpjDe = {};
   for (const e of Object.values(uni.empresas)) for (const t of e.tickers || [e.ticker]) if (e.cnpj) cnpjDe[t] = String(e.cnpj).replace(/\D/g, '').padStart(14, '0');
   const documentos = documentosDaCvm();
+  const fre = eventosDaFre();
+  console.log(`  eventos do formulário de referência: ${[...fre.values()].reduce((s, v) => s + v.length, 0)} de ${fre.size} empresas`);
   console.log(`  comunicados de evento na CVM: ${[...documentos.values()].reduce((s, v) => s + v.length, 0)} de ${documentos.size} empresas`);
   const mercado = new Map([...porDia].filter(([, v]) => v.length >= 8).map(([d, v]) => { v.sort((a, b) => a - b); return [d, v[Math.floor(v.length / 2)]]; }));
 
@@ -360,7 +451,7 @@ async function principal() {
     }
     const ds = [...mapa.keys()].sort();
     const bruta = { d: ds, c: ds.map((d) => mapa.get(d)[0]) };
-    const { ajustes, decisoes } = reconciliar(ds, bruta.c, eventos.series?.[t], mercado, documentos.get(cnpjDe[t]));
+    const { ajustes, decisoes } = reconciliar(ds, bruta.c, eventos.series?.[t], mercado, documentos.get(cnpjDe[t]), fre.get(cnpjDe[t]), classeDe(t));
     const ajustada = aplicarAjustes(bruta, ajustes);
     if (decisoes.length) relatorio.eventos.push({ t, decisoes });
 
@@ -428,6 +519,8 @@ async function principal() {
   const dec = relatorio.eventos.flatMap((x) => x.decisoes.map((d) => d.decisao.split(':')[0].split(' (')[0]));
   const contar = (p) => dec.filter((d) => d.startsWith(p)).length;
   console.log(`  eventos da B3: ${contar('aplicado em')} com a data corrigida, ${contar('descartado')} descartados, ${contar('aplicado, duvidoso')} duvidosos · inferidos do preço: ${contar('inferido')}`);
+  const fr = relatorio.eventos.flatMap((x) => x.decisoes).filter((d) => String(d.evento).startsWith('formulário'));
+  console.log(`  formulário de referência: ${fr.filter((d) => d.decisao.startsWith('aplicado, data ex')).length} com data ex pelo preço, ${fr.filter((d) => d.decisao.startsWith('aplicado na data')).length} na data da aprovação, ${fr.filter((d) => d.decisao.startsWith('já na lista')).length} que a B3 já tinha`);
   console.log(`  emendas antigas: ${relatorio.emendas.map((e) => `${e.t}<-${e.velho} ${e.razaoNaEmenda}`).join(' · ')}`);
   console.log(`  saltos acima de 50% que sobraram: ${relatorio.saltos.length} (${relatorio.saltos.filter((x) => x.dias <= 10).length} entre pregões seguidos) · sem ISIN: ${relatorio.semIsin.length}`);
   console.log(`  começam depois de ${DESDE}: ${relatorio.semPassado.length} (${relatorio.semPassado.filter((x) => x.candidatos.length).length} com candidato a antecessor)`);

@@ -1798,19 +1798,27 @@ Armadilhas, todas tratadas no script e explicadas nele:
   razão de preço na emenda. O relatório lista os candidatos que ainda faltam (`semPassado`).
 - **A lista de eventos da B3 é incompleta e tem erro**: operação em duas linhas na mesma data
   (desdobramento 20:1 + grupamento 10:1), evento que o preço não mostra (ITUB4 "100:1" em 2011, que
-  criava salto falso de 100 vezes) e, sobretudo, evento que falta (o 4:1 da Petrobras em 2005, os
-  8:1 da Magazine Luiza, os grupamentos junto da cotação por ação). `reconciliar()` confere cada
-  data contra o preço, corrige ou descarta, e infere o que falta: fator de 4 vezes ou mais pelo
-  preço; fator pequeno (2:1, 3:1, bonificação de 50%) só com comunicado da empresa à CVM (base
-  IPE, `cache/cvm_ipe_<ano>.zip`, desde 2003) e mercado calmo no dia, porque tombo de verdade se
-  parece com bonificação (ENEV3 na recuperação judicial, HAPV3 em 2023, AXIA3 +49% na privatização).
+  criava salto falso de 100 vezes) e, sobretudo, evento que falta: antes de 2020 quase nada (o
+  Bradesco bonificou em 2010, 2013, 2015 a 2021 e a lista não traz nenhuma), o 4:1 da Petrobras em
+  2005, os 8:1 da Magazine Luiza, os grupamentos junto da cotação por ação. `reconciliar()`, nesta
+  ordem: confere cada data da lista contra o preço (corrige a data ou descarta); acrescenta o
+  **Formulário de Referência** da CVM (`cache/cvm_fre_<ano>.zip`, desde 2010, cobre desde ~2007:
+  ações antes e depois por classe, o fator exato), com a data ex achada no preço até 180 dias
+  depois da aprovação e sem repetir o que a lista já tem (unit fica de fora: o fator é por ação);
+  e infere o resto pelo preço: fator de 4 vezes ou mais direto; fator pequeno (2:1, 3:1,
+  bonificação de 50%) só com comunicado da empresa à CVM (base IPE, `cache/cvm_ipe_<ano>.zip`,
+  desde 2003) e mercado calmo no dia, porque tombo de verdade se parece com bonificação (ENEV3 na
+  recuperação judicial, HAPV3 em 2023, AXIA3 +49% na privatização). Bonificação pequena de antes
+  de 2007 (fora do formulário) não dá para separar de um dia de mercado e fica sem ajuste.
 - **26/10/2026 não é erro**: o COTAHIST da B3 mostra o BOVA11 caindo 14,5% e as domésticas de 34%
   a 60% no pregão depois do segundo turno. Nada a corrigir.
 
 Conferência de 14/11/2026: na sobreposição com a base do simulador (2020 em diante) os 876.996
 preços são iguais; entre as 80 ações mais líquidas sobram 13 saltos acima de 50% entre pregões
 seguidos, todos explicados (crises de 1998, 2014, 2020 e 2023, a distribuição de ações da Vale pela
-Bradespar em 2021, e quatro de antes de 2003 sem base para conferir).
+Bradespar em 2021, e quatro de antes de 2003 sem base para conferir). Preço ajustado, sem
+provento: PETR4 34,5 vezes desde 1995, VALE3 22,2, ITUB4 110 (com a ITAU4), BBDC4 12,1 (era 3,9
+antes do formulário de referência). O Ibovespa foi de ~4.300 para ~172 mil pontos no período.
 
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 
