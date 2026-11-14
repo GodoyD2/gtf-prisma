@@ -68,10 +68,11 @@
 // escala antiga) seja igual ou posterior à data com, a mesma conta que
 // `ajustarEventos` faz com o preço.
 //
-// Em 28/09/2026 o `proventosAlinhados` do api/_simulador.js ainda NÃO faz essa
-// conta: a quantidade sai do preço ajustado e o provento entra bruto. VIVT3 de
-// 2021 a set/2026 credita R$ 15,90 por ação onde o certo é R$ 9,41 (+69%); a
-// BBAS3, +62%. São 80 papéis com provento anterior a evento desde 2020.
+// O `proventosAlinhados` do api/_simulador.js faz essa conta desde 14/11/2026.
+// Antes a quantidade saía do preço ajustado e o provento entrava bruto: VIVT3 de
+// 2021 a set/2026 creditava R$ 15,90 por ação onde o certo é R$ 9,41 (+69%); a
+// BBAS3, +62%. Com a base de eventos completa, a CMIG4 de 2020 a 2026 passaria a
+// creditar R$ 160 mil de dividendos onde o certo é R$ 111 mil.
 
 import fs from "node:fs";
 import path from "node:path";

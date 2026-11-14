@@ -1054,8 +1054,10 @@ EV/EBITDA é HARMÔNICA: aritmética de uma série com um mês a 3.000x virava p
 
 **Provento do Fundamentus NÃO é ajustado por desdobramento.** Valor na escala de ações da data
 com (VIVT3, EGIE3, BBAS3 conferidos). DY histórico, Bazin e retorno total multiplicam pelas
-razões de `simulador-eventos.json` posteriores à data com (`proventosNaEscalaDeHoje`).
-Subscrição (CEBR3, AMER3) sai de tudo.
+razões de `simulador-eventos.json` posteriores à data com (`proventosNaEscalaDeHoje`), e o
+simulador também, desde 14/11/2026 (`proventosAlinhados`): antes ele creditava o provento bruto
+sobre a quantidade na escala de hoje, e com a base de eventos completa a CMIG4 de 2020 a 2026
+receberia R$ 160 mil de dividendos onde o certo é R$ 111 mil. Subscrição (CEBR3, AMER3) sai de tudo.
 
 **Múltiplos no tempo** usam o valor de mercado de hoje vezes a razão de preço ajustado (quantidade
 de ações de hoje, declarado) e só demonstrações já PUBLICÁVEIS em cada mês: fim + 45 dias no
@@ -1801,17 +1803,25 @@ troca no fim. As telas só baixam esses arquivos quando alguém escolhe uma jane
   janela começa no último pregão até N meses antes, a régua do servidor: o 5A do gráfico dá o mesmo
   número do "5 anos" do topo.
 - Prisma interno: 10A e Máx no cartão de preço da Visão geral (`aba-visao.js`, `serieLonga`), com
-  emenda no começo da janela de 5A, não no da base (2020): antes disso vale o arquivo longo, que tem
-  as bonificações e os desdobramentos de BDR que a lista da B3 não traz em 2020 e 2021 (com emenda
-  em 2020, a NVDC34 caía 92% num dia). "Com proventos" fica desligado nas longas.
+  emenda no começo da janela de 5A, não no da base (2020): antes disso vale o arquivo longo, que
+  tinha as bonificações e os desdobramentos de BDR que faltaram na base até 14/11/2026 (com emenda
+  em 2020, a NVDC34 caía 92% num dia; hoje as duas ajustam igual, e a emenda pode ficar onde está).
+  "Com proventos" fica desligado nas longas.
 - Sem o arquivo (404, deploy sem a pasta), a janela longa desenha os três anos e diz "desde".
 
-**A base de 2020+ tem eventos a menos que o histórico.** `divergenciasComABase`, no relatório,
-lista os papéis em que a base do app (`simulador-eventos.json`, a lista da B3 sem conferência) e o
-histórico ajustam diferente: bonificações que só o formulário de referência traz (BBDC3/4 em 2020 e
-2021, ITSA3/4, CMIG3/4, GGBR, LREN3, UNIP, SLCE3, ROMI3...), desdobramentos de BDR de 2020 (NVDC34,
-TSLA34, AMZO34...) e grupamentos inferidos de micro caps. Esses saltos falsos estão na base, nos
-retornos e no gráfico curto; completar a base é tarefa à parte, e mexe em rentabilidade.
+**A base de 2020+ e o histórico ajustam igual desde 14/11/2026.** `divergenciasComABase`, no
+relatório, lista os papéis em que a base do app (`simulador-eventos.json`) e o histórico ajustam
+diferente: eram 41 e são zero. O que a lista da B3 não traz entra na base pela tabela conferida
+`scripts/_eventos-conferidos.mjs` (ver "Evento societário vem da B3, não de palpite", no
+simulador), e a mesma tabela diz onde o salto é mercado e o histórico não infere evento
+(`NAO_SAO_EVENTOS`: o rali da Gafisa em jan/2023, o pedido de proteção da Oi em 02/02/2023, o
+colapso da Ambipar em out/2025, o dividendo de R$ 57,92 da CEB, oscilação de centavo) e onde o
+formulário de referência não vale (`FRE_DESCARTADOS`: AURA33, BDR). Divergência nova é pauta:
+evento que falta na base, inferência falsa aqui ou a B3 mudando a lista. A conferência achou
+também data ex errada na escolha do melhor pregão em 180 dias do formulário, quase sempre com
+dividendo no mesmo dia (Cemig, Romi, SLC, Raia, Odontoprev; Localiza em 28/05/2020, cinco meses
+depois do ex de 23/12/2019): com o evento na base, o formulário é pulado ("já na lista") e vale a
+data conferida.
 
 Armadilhas, todas tratadas no script e explicadas nele:
 - **Fator de cotação** (FATCOT): em 1995, 50 mil das 57 mil cotações eram por lote de mil ações, e
@@ -1988,6 +1998,33 @@ A lista de verdade está no proxy de empresas listadas da B3, de graça, e é o 
 
 O que a B3 não explica vira **aviso, nunca correção**: 373 dos 646 papéis não
 têm ficha no proxy, e adivinhar neles foi o que produziu os 213 inventados.
+
+**Mas a lista da B3 é incompleta e anda** (conferência de 14/11/2026 contra o histórico longo).
+Para a maioria das empresas ela só traz os eventos de 2025 em diante e alguns antigos soltos:
+faltavam as bonificações do Bradesco de 2020 e 2021, as da Itaúsa de 2021 a 2024, a de 10% do Itaú
+em 18/03/2025, Cemig, Klabin, Marcopolo, Alupar, a troca de paridade dos BDRs de 22/10/2020, Apple
+e Tesla em 31/08/2020 e grupamentos de micro caps. E ela é uma janela que anda: evento antigo some
+da resposta quando a empresa ganha evento novo (de agosto a novembro de 2026 a coleta perdeu assim
+sete que a própria B3 tinha listado, como o 3:1 do BSOX39 de 2024 quando entrou o de 2026). Daí:
+- **`scripts/_eventos-conferidos.mjs`**, escrita à mão como a `SUCESSOES`. Critério para entrar:
+  salto no pregão seguinte à data com (descontado o mercado e o provento do mesmo dia) e documento
+  (fato relevante, aviso, ata, formulário de referência) ou, no BDR, o evento da empresa lá fora.
+  Fator e data vêm do documento; o preço só confirma a data ex. Onde o formulário mistura
+  cancelamento de tesouraria (Bradesco 2021, Itaúsa 2022, Odontoprev 2022), vale a proporção
+  anunciada. Entra no fim de toda coleta marcado `fonte: 'conferido'` e cede à B3 se ela passar a
+  listar o evento (até 10 dias). `DESCARTADOS` tira da lista o que o preço não mostra (BTAG11,
+  grupamento 7:1 em 07/02/2025: o Fiagro nunca saltou 7 vezes, e a base fabricava queda de 86%).
+- **A coleta mantém o que a B3 já listou e tirou da resposta** (`manterDaRodadaAnterior`), salvo o
+  mesmo evento numa data nova (até 30 dias) ou o que a tabela descarta.
+- `node scripts/simulador-eventos.mjs --so-conferidos` refunde a tabela sem consultar a B3 e sem
+  mexer na data do arquivo, que é o relógio do rodízio dos coletores na tarefa da noite.
+
+Impacto medido em 14/11/2026 (79 eventos em 54 papéis): retorno de 5 anos da ITSA4 de +36% para
++73%, ITUB4 de +89% para +108%, CMIG4 de +3% para +34%, KEPL3 de −57% para +28%; o K1LA34 aparecia
+com −86% em 12 meses e é +35%. As carteiras não mudam: a quantidade vem só das transações, e nenhum
+evento novo cai nas janelas dos relatórios. Candidato sem documento fica de fora até alguém
+conferir (BDIV11 −66% em 28/10/2024, M1RN34 +171% em 19/08/2026), e número redondo não basta: a
+DASA3 caiu 50,0% em 07/04/2021 no follow-on a R$ 58, sem desdobramento nenhum.
 
 **O piso de preço é testado no preço bruto, não no ajustado.** O grupamento
 200:1 do PDGR3 multiplica os R$ 0,01 por 200 e some com o sintoma, mas o erro de

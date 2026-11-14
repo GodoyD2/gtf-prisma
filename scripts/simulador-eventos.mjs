@@ -8,12 +8,19 @@
 // A B3 publica a lista de verdade, de graça, no mesmo proxy que serve a página
 // de empresas listadas. Cada evento vem com data-limite, rótulo e fator exato.
 //
+// A lista da B3 não é completa: para a maioria das empresas ela só traz os eventos de 2025 em
+// diante e alguns antigos soltos. O que falta (e o que ela traz errado) está conferido um a um em
+// scripts/_eventos-conferidos.mjs, que entra na base no fim de toda rodada, marcado com
+// `fonte: 'conferido'`.
+//
 // Uso: node scripts/simulador-eventos.mjs
+//      node scripts/simulador-eventos.mjs --so-conferidos   (refunde a tabela, sem consultar a B3)
 // Saída: cache/simulador-eventos.json
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { aplicarConferidos, manterDaRodadaAnterior } from './_eventos-conferidos.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CACHE = path.join(RAIZ, 'cache');
@@ -199,7 +206,31 @@ function descrever(label, fator) {
   return `bonificação ${enxuto(fator)}%`;
 }
 
+/** Funde a tabela de eventos conferidos e diz o que fez. */
+function fundirConferidos(series) {
+  const { series: saida, aplicados, jaNaLista, descartados } = aplicarConferidos(series);
+  console.log(`Eventos conferidos: ${aplicados.length} na base${descartados.length ? `, ${descartados.length} da lista da B3 descartados (${descartados.join('; ')})` : ''}.`);
+  // A B3 passou a listar evento da tabela: vale o dela, e a linha da tabela pode sair.
+  if (jaNaLista.length) console.log(`  a B3 já traz (a linha da tabela pode sair): ${jaNaLista.join('; ')}`);
+  return saida;
+}
+
 async function principal() {
+  if (process.argv.includes('--so-conferidos')) {
+    if (!fs.existsSync(SAIDA)) {
+      console.error(`${SAIDA} não existe: rode a coleta inteira (npm run eventos:simulador).`);
+      process.exit(1);
+    }
+    // A data do arquivo é o relógio do rodízio dos coletores da B3 em cotacoes-diarias.sh (roda o
+    // mais velho, com mais de 6 dias): refundir a tabela não é coletar, então ela fica como estava.
+    const { atime, mtime } = fs.statSync(SAIDA);
+    const atual = JSON.parse(fs.readFileSync(SAIDA, 'utf8'));
+    atual.series = fundirConferidos(atual.series);
+    fs.writeFileSync(SAIDA, JSON.stringify(atual));
+    fs.utimesSync(SAIDA, atime, mtime);
+    console.log(`${SAIDA} (${(fs.statSync(SAIDA).size / 1024).toFixed(0)} KB)`);
+    return;
+  }
   if (!fs.existsSync(ENTRADA)) {
     console.error(`Base de preços não encontrada em ${ENTRADA}. Rode npm run cotahist:simulador antes.`);
     process.exit(1);
@@ -315,11 +346,19 @@ async function principal() {
     }
   }
 
+  // Evento que a B3 já listou e tirou da resposta (a lista dela é uma janela que anda) fica.
+  const { series: comAnteriores, mantidos } = manterDaRodadaAnterior(series, anterior.series, new Set(tickers));
+  Object.assign(series, comAnteriores);
+  if (mantidos.length) console.log(`${mantidos.length} eventos da rodada anterior que a B3 deixou de listar ficaram: ${mantidos.slice(0, 8).join('; ')}${mantidos.length > 8 ? '...' : ''}`);
+
   console.log(`\n${comEventos} empresas com evento, ${Object.keys(series).length} papéis cobertos.`);
   if (herdadas) console.log(`${herdadas} empresas falharam agora e foram herdadas da rodada anterior.`);
 
   // Gravar sempre: o arquivo é a união do que veio agora com o que já se sabia,
-  // então nunca piora. Rodar de novo converge em vez de recomeçar.
+  // então nunca piora. Rodar de novo converge em vez de recomeçar. A tabela de
+  // conferidos entra por último (o que a rodada herdou de uma anterior com a marca
+  // sai antes, então não duplica).
+  const comConferidos = fundirConferidos(series);
   fs.writeFileSync(
     SAIDA,
     JSON.stringify({
@@ -328,7 +367,7 @@ async function principal() {
       empresas: empresas.length,
       completa: semResposta.length === 0,
       consultadas: [...consultadas].sort(),
-      series,
+      series: comConferidos,
       // Restituição de capital, cisão e resgate: não mexem na escala do preço,
       // mas devolvem valor e explicam queda que senão viraria salto sem causa.
       distribuicoes: distribuidos,

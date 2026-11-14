@@ -43,6 +43,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { ajustesDoPapel, aplicarAjustes } from '../api/_ativo-servico.js';
 import { SUCESSOES, SUCESSOES_LONGAS } from './_sucessoes.mjs';
+import { NAO_SAO_EVENTOS, FRE_DESCARTADOS } from './_eventos-conferidos.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
@@ -198,7 +199,7 @@ const freConfirma = (fre, classe, g) => !!classe && classe !== 'total' && (fre |
 });
 const redondo = (r, lista, tol) => [...lista, ...lista.map((x) => 1 / x)].find((x) => Math.abs(Math.log(r / x)) < tol);
 const dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
-function reconciliar(ds, c, eventosDoPapel, mercado, documentos, fre, classe) {
+function reconciliar(ds, c, eventosDoPapel, mercado, documentos, fre, classe, { naoSao = [], freFora = [] } = {}) {
   const decisoes = [];
   const porData = new Map();
   for (const a of ajustesDoPapel(eventosDoPapel)) {
@@ -260,6 +261,9 @@ function reconciliar(ds, c, eventosDoPapel, mercado, documentos, fre, classe) {
   for (const ev of (classe && classe !== 'total' ? fre || [] : [])) {
     const F = ev[classe] ?? ev.total;
     if (!fin(F)) continue;
+    // Conferido à mão como evento que não é deste papel (scripts/_eventos-conferidos.mjs).
+    const fora = freFora.find((x) => x.aprovacao === ev.aprovacao);
+    if (fora) { decisoes.push({ data: ev.aprovacao, evento: `formulário de referência: ${ev.tipo}`, fator: tres(F), decisao: `fora: conferido (${fora.motivo})` }); continue; }
     const g = freDoDia.get(ev.aprovacao) || { aprovacao: ev.aprovacao, F: 1, tipos: [] };
     g.F *= F; g.tipos.push(ev.tipo);
     freDoDia.set(ev.aprovacao, g);
@@ -302,6 +306,9 @@ function reconciliar(ds, c, eventosDoPapel, mercado, documentos, fre, classe) {
     const r = adj[k] / adj[k - 1];
     if (!fin(r) || Math.abs(Math.log(r)) < Math.log(1.45)) continue;
     if (janelasFre.some(([a, b]) => ds[k] > a && ds[k] <= b)) continue;
+    // Salto conferido à mão como mercado (scripts/_eventos-conferidos.mjs): não vira evento.
+    const mercadoDeVerdade = naoSao.find((x) => x.data === ds[k - 1]);
+    if (mercadoDeVerdade) { decisoes.push({ data: ds[k - 1], evento: 'salto conferido', razaoBruta: Number(r.toFixed(4)), decisao: `não ajustado: conferido, é mercado (${mercadoDeVerdade.motivo})` }); continue; }
     const grande = Math.abs(Math.log(r)) >= Math.log(4);
     if (dias(ds[k - 1], ds[k]) > (grande ? 10 : 5)) continue;
     const m = mercado.get(ds[k]);
@@ -564,7 +571,8 @@ async function principal() {
     }
     const ds = [...mapa.keys()].sort();
     const bruta = { d: ds, c: ds.map((d) => mapa.get(d)[0]) };
-    const { ajustes, decisoes } = reconciliar(ds, bruta.c, eventos.series?.[t], mercado, documentos.get(cnpjDe[t]), fre.get(cnpjDe[t]), classeDe(t));
+    const { ajustes, decisoes } = reconciliar(ds, bruta.c, eventos.series?.[t], mercado, documentos.get(cnpjDe[t]), fre.get(cnpjDe[t]), classeDe(t),
+      { naoSao: NAO_SAO_EVENTOS[t] || [], freFora: FRE_DESCARTADOS[t] || [] });
     const ajustada = aplicarAjustes(bruta, ajustes);
     if (decisoes.length) relatorio.eventos.push({ t, decisoes });
 

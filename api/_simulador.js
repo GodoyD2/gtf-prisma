@@ -237,17 +237,30 @@ function serieAlinhada(ticker) {
   return saida;
 }
 
-/** Provento por ação em cada índice do calendário, pela data com. */
+/**
+ * Provento por ação em cada índice do calendário, pela data com, na escala de hoje.
+ *
+ * O Fundamentus guarda o provento na escala de ações da data com, e a quantidade
+ * da simulação sai do preço ajustado, que está na escala de hoje. Sem o fator,
+ * todo provento anterior a um evento entrava multiplicado por ele: com a base de
+ * eventos completa (14/11/2026), a CMIG4 de 2020 a 2026 creditava R$ 160 mil de
+ * dividendos onde o certo é R$ 111 mil. A conta é a do `naEscalaDeHoje` do
+ * `_ativo-servico.js`: as razões dos eventos com data igual ou posterior à data com.
+ */
 function proventosAlinhados(ticker) {
-  const { precos, proventos } = base();
+  const { precos, proventos, eventos } = base();
   const saida = new Array(precos.datas.length).fill(0);
   const s = proventos.series[String(ticker).toUpperCase()];
   if (!s) return saida;
 
+  const lista = eventos.series?.[String(ticker).toUpperCase()] || [];
   const indice = new Map(precos.datas.map((d, i) => [d, i]));
   for (let k = 0; k < s.d.length; k++) {
     const i = indice.get(s.d[k]);
-    if (i != null) saida[i] += s.v[k];
+    if (i == null) continue;
+    let fator = 1;
+    for (const e of lista) if (s.d[k] <= e.dt) fator *= e.razao;
+    saida[i] += s.v[k] * fator;
   }
   return saida;
 }
