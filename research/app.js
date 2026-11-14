@@ -659,14 +659,26 @@
         if (!s) return;
         const n = { '1M': 22, '6M': 127, '1A': 253, '3A': s.length }[est.faixa];
         const k0 = Math.max(0, s.length - n);
-        const vs = s.slice(k0); const base = vs.find(fin);
+        const vs = s.slice(k0);
+        // Ação com menos história que a janela (listada há pouco): Ibovespa e CDI saem do mesmo pregão
+        // em que ela começa a ter preço. Antes o índice era medido desde o começo da janela, e a
+        // comparação punha períodos diferentes lado a lado.
+        const i0 = Math.max(0, vs.findIndex(fin)); const base = vs[i0];
+        const kc = k0 + i0;
+        const mesmoInicio = (c) => c.slice(k0).map((x, i) => (i < i0 ? null : x));
         const comp = est.ibov || est.cdi;
-        $('#ret-periodo').innerHTML = `<b class="${cls(vs[vs.length - 1] / base - 1)}">${pct(vs[vs.length - 1] / base - 1, 1, true)}</b> em ${{ '1M': '1 mês', '6M': '6 meses', '1A': '1 ano', '3A': '3 anos' }[est.faixa]}${est.ibov ? ` · Ibovespa ${pct(variacaoDe(P.benchmarks.BOVA11.c, k0), 1, true)}` : ''}${est.cdi ? ` · CDI ${pct(variacaoDe(P.benchmarks.CDI.c, k0), 1, true)}` : ''}`;
+        const periodo = i0 > 0 ? `desde ${dataBr(P.datas[kc])}` : `em ${{ '1M': '1 mês', '6M': '6 meses', '1A': '1 ano', '3A': '3 anos' }[est.faixa]}`;
+        $('#ret-periodo').innerHTML = `<b class="${cls(vs[vs.length - 1] / base - 1)}">${pct(vs[vs.length - 1] / base - 1, 1, true)}</b> ${periodo}${est.ibov ? ` · Ibovespa ${pct(variacaoDe(P.benchmarks.BOVA11.c, kc), 1, true)}` : ''}${est.cdi ? ` · CDI ${pct(variacaoDe(P.benchmarks.CDI.c, kc), 1, true)}` : ''}`;
         const series = comp ? [{ nome: t, cor: css('--cobalto'), valores: normalizar(vs), area: true }] : [{ nome: t, cor: css('--cobalto'), valores: vs, area: true }];
-        if (est.ibov) series.push({ nome: 'Ibovespa', cor: css('--tinta-4'), valores: normalizar(P.benchmarks.BOVA11.c.slice(k0)) });
-        if (est.cdi) series.push({ nome: 'CDI', cor: css('--e4'), valores: normalizar(P.benchmarks.CDI.c.slice(k0)), tracejada: true });
-        aoSair(G.linha($('#g-preco'), { datas: P.datas.slice(k0), series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x) }));
+        if (est.ibov) series.push({ nome: 'Ibovespa', cor: css('--tinta-4'), valores: normalizar(mesmoInicio(P.benchmarks.BOVA11.c)) });
+        if (est.cdi) series.push({ nome: 'CDI', cor: css('--e4'), valores: normalizar(mesmoInicio(P.benchmarks.CDI.c)), tracejada: true });
+        // Um observador de tamanho por vez: cada clique criava outro, e os velhos redesenhavam a série
+        // antiga quando a janela mudava de largura.
+        pararPreco?.();
+        pararPreco = G.linha($('#g-preco'), { datas: P.datas.slice(k0), series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x) });
       };
+      let pararPreco = null;
+      aoSair(() => pararPreco?.());
       desenharPreco();
       $('#faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; est.faixa = b.dataset.f; $$('#faixas button').forEach((x) => x.classList.toggle('on', x === b)); desenharPreco(); });
       $$('.comp').forEach((b) => { b.classList.toggle('on', !!est[b.dataset.comp]); b.addEventListener('click', () => { est[b.dataset.comp] = !est[b.dataset.comp]; b.classList.toggle('on', est[b.dataset.comp]); desenharPreco(); }); });
