@@ -98,7 +98,43 @@
   const serieDe = (t) => P.series[t] || null;
   const ultimos = (arr, n) => arr.slice(Math.max(0, arr.length - n));
   const variacaoDe = (arr, k0) => { const a = arr.slice(k0).filter(fin); return a.length > 1 ? a[a.length - 1] / a[0] - 1 : null; };
+  /*
+   * Primeiro índice de P.datas na janela dos gráficos: 1, 6 ou 12 meses de calendário antes do último
+   * pregão; 3A é a série toda. Contar 253 pregões levava o "1 ano" a uma semana antes, e o gráfico
+   * da PETR4 dava +46% onde os 12 meses da tabela davam +39%.
+   */
+  const inicioDaJanela = (faixa) => {
+    const meses = { '1M': 1, '6M': 6, '1A': 12 }[faixa];
+    if (!meses) return 0;
+    const d = new Date(`${P.datas[P.datas.length - 1]}T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - meses);
+    const i = P.datas.findIndex((x) => x >= d.toISOString().slice(0, 10));
+    return i < 0 ? 0 : i;
+  };
   const normalizar = (arr) => { const b = arr.find(fin); return arr.map((x) => (fin(x) && b ? x / b - 1 : null)); };
+  /** Ações que batem com a busca: ticker igual, ticker que começa, nome que começa, nome que contém, segmento ou setor; no empate, as maiores. */
+  function acharEmpresas(q, n = 7, fora = []) {
+    const b = norm(q).trim();
+    if (!b) return [];
+    const longe = new Set(fora);
+    return LISTA.filter((e) => !longe.has(e.t)).map((e) => {
+      const t = norm(e.t); const nome = norm(e.n);
+      const sc = t === b ? 100 : t.startsWith(b) ? 80 : nome.startsWith(b) ? 60 : nome.includes(b) ? 40 : norm(e.ss).includes(b) || norm(e.s).includes(b) ? 20 : 0;
+      return { e, sc, peso: Math.log10(e.vm || 1) };
+    }).filter((x) => x.sc > 0).sort((x, y) => y.sc - x.sc || y.peso - x.peso).slice(0, n).map((x) => x.e);
+  }
+  const MAX_CMP = 4;
+  /** "petr4,PRIO3,XXXX,PETR4" vira ['PETR4', 'PRIO3']: só ação que o site tem, sem repetir, até quatro. */
+  const listaComparar = (arg) => [...new Set(String(arg || '').toUpperCase().split(',').map((x) => x.trim()).filter((t) => EMP[t]))].slice(0, MAX_CMP);
+  const linkComparar = (lista) => `#/comparar/${lista.map(encodeURIComponent).join(',')}`;
+  /** Para comparar com `e`: o subsetor primeiro, depois o resto do setor, as maiores antes. */
+  function paresDe(e, n, fora = []) {
+    const longe = new Set([e.t, ...fora]);
+    const porVm = (a, b) => (b.vm || 0) - (a.vm || 0);
+    const sub = LISTA.filter((x) => !longe.has(x.t) && x.p !== e.p && x.ss === e.ss).sort(porVm);
+    const setor = LISTA.filter((x) => !longe.has(x.t) && x.p !== e.p && x.s === e.s && x.ss !== e.ss).sort(porVm);
+    return [...sub, ...setor].slice(0, n).map((x) => x.t);
+  }
   const COR_SETOR = { Financeiro: '#2450f0', 'Petróleo, Gás e Biocombustíveis': '#b7791f', 'Materiais Básicos': '#8d5a3b', 'Bens Industriais': '#2f6f9f', 'Consumo não Cíclico': '#2e8b57', 'Consumo Cíclico': '#d9480f', Saúde: '#c2255c', 'Utilidade Pública': '#12a89d', Comunicações: '#7a5af0', 'Tecnologia da Informação': '#1e9bf0' };
   const SETOR_CURTO = { 'Petróleo, Gás e Biocombustíveis': 'Petróleo e gás', 'Tecnologia da Informação': 'Tecnologia', 'Consumo não Cíclico': 'Consumo não cíclico', 'Consumo Cíclico': 'Consumo cíclico', 'Materiais Básicos': 'Materiais básicos', 'Bens Industriais': 'Bens industriais', 'Utilidade Pública': 'Utilidade pública' };
   const SETOR_RAIO = { 'Petróleo, Gás e Biocombustíveis': 'Petróleo e gás', 'Tecnologia da Informação': 'Tecnologia', 'Consumo não Cíclico': 'Não cíclico', 'Consumo Cíclico': 'Cíclico', 'Materiais Básicos': 'Materiais', 'Bens Industriais': 'Industriais', 'Utilidade Pública': 'Utilidades' };
@@ -211,7 +247,7 @@
     const V = VIEWS[rota] || VIEWS[''];
     conteudo.innerHTML = V.html(arg, extra);
     if (V.montar) V.montar(arg, extra);
-    const ativa = rota === 'acao' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
+    const ativa = rota === 'acao' || rota === 'comparar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     document.title = `${V.titulo ? `${V.titulo(arg)} · ` : ''}Prisma by The Link Research`;
     if (rolar) window.scrollTo(0, 0);
@@ -555,7 +591,7 @@
         </div>
         <div class="acao-dir">
           <div class="acao-preco"><div class="preco-g">${brl(e.preco)}</div><div class="preco-var">${deltaS(e.ret?.d1, 2)} <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta">${ROTULO_PRECO}</div></div>
-          <div class="acao-acoes"><button class="btn" type="button">${IC.estrela}Seguir</button><button class="btn" type="button">${IC.sino}Alerta</button><a class="btn" href="#/acoes">${IC.comparar}Comparar</a></div>
+          <div class="acao-acoes"><button class="btn" type="button">${IC.estrela}Seguir</button><button class="btn" type="button">${IC.sino}Alerta</button><a class="btn" href="${linkComparar([t, ...paresDe(e, 2)])}">${IC.comparar}Comparar</a></div>
         </div>
       </div>
 
@@ -641,7 +677,7 @@
           ${e.indices?.length ? `<div class="mudo" style="font-size:12px;margin:16px 0 8px">Nos índices da B3</div><div class="indices">${e.indices.map((x) => `<div class="indice"><span>${esc(x.nome)}</span><b>${num(x.peso, 2)}%</b></div>`).join('')}</div>` : ''}
           ${e.raioX?.length ? `<div class="mudo" style="font-size:12px;margin:18px 0 6px">Em frases curtas</div><ul class="noticias">${e.raioX.slice(0, 5).map((x) => `<li style="display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--linha-2);font-size:13px;color:var(--tinta-2)"><i style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:${x.tom === 'positivo' ? 'var(--alta-viva)' : x.tom === 'negativo' ? 'var(--baixa-viva)' : 'var(--tinta-4)'}"></i><span>${esc(x.texto)}</span></li>`).join('')}</ul>` : ''}
         </div></div>
-        <div class="card encaixe" id="acao-pares"><div class="card-cab"><div><h3 class="card-titulo">Pares</h3><p class="card-sub">${esc(pares.length >= 3 ? e.ss : e.s)}</p></div></div>
+        <div class="card encaixe" id="acao-pares"><div class="card-cab"><div><h3 class="card-titulo">Pares</h3><p class="card-sub">${esc(pares.length >= 3 ? e.ss : e.s)}</p></div>${paresUsar.length ? `<a class="mais" href="${linkComparar([t, ...paresUsar.slice(0, 3).map((x) => x.t)])}">Comparar ${IC.seta}</a>` : ''}</div>
           <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Empresa</th><th>Equipe</th><th>Sistema</th><th class="num">P/L</th><th class="num">DY</th><th class="num">12 meses</th></tr></thead><tbody>
           ${paresUsar.map((x, i) => `${pares.length && i === pares.length ? `<tr class="sep"><td colspan="6">Outras de ${esc(e.s)}</td></tr>` : ''}<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td><td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${mult(x.ind?.pl)}</td><td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
           </tbody></table></div></div>
@@ -657,8 +693,7 @@
       const desenharPreco = () => {
         const s = serieDe(t);
         if (!s) return;
-        const n = { '1M': 22, '6M': 127, '1A': 253, '3A': s.length }[est.faixa];
-        const k0 = Math.max(0, s.length - n);
+        const k0 = inicioDaJanela(est.faixa);
         const vs = s.slice(k0);
         // Ação com menos história que a janela (listada há pouco): Ibovespa e CDI saem do mesmo pregão
         // em que ela começa a ter preço. Antes o índice era medido desde o começo da janela, e a
@@ -806,7 +841,7 @@
     estado: { setor: '', busca: '', ord: 'vm', dir: -1 },
     html() {
       const setores = [...new Set(LISTA.map((e) => e.s).filter(Boolean))].sort();
-      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} empresas com liquidez acima de R$ 1 milhão por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div></div>
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} empresas com liquidez acima de R$ 1 milhão por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div>
         <div class="card"><div class="filtros"><input class="campo" style="width:240px" id="a-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Acoes.estado.busca)}">
           <div style="display:flex;gap:6px;flex-wrap:wrap" id="a-setores"><button class="chip-f${!Acoes.estado.setor ? ' on' : ''}" data-s="" type="button">Todos</button>${setores.map((s) => `<button class="chip-f${s === Acoes.estado.setor ? ' on' : ''}" data-s="${esc(s)}" type="button">${esc(nomeSetor(s))}</button>`).join('')}</div></div>
           <div class="tabela-envolve" id="t-acoes"></div></div></div>`;
@@ -937,15 +972,189 @@
     },
   };
 
-  VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos };
+  /* ============================================================ COMPARAR */
+  /*
+   * #/comparar/PETR4,PRIO3,VALE3: até quatro ações lado a lado, com o que o pacote do site tem de cada
+   * uma. Valem as regras do site: nada de consenso ou alvo de outra casa, e recomendação, alvo e
+   * veredito do Sistema de valor ficam com os assinantes (a trava é visual, como no resto). A lista
+   * mora no endereço para o link ser compartilhável; mexer nela redesenha sem voltar ao topo.
+   */
+  const COR_CMP = ['--cobalto', '--e6', '--e4', '--e5'];
+  const SUGESTOES_CMP = [['Bancos', ['ITUB4', 'BBDC4', 'BBAS3', 'SANB11']], ['Petróleo', ['PETR4', 'PRIO3', 'BRAV3']], ['Mineração e siderurgia', ['VALE3', 'GGBR4', 'CSNA3']], ['Elétricas', ['TAEE11', 'EGIE3', 'CPLE3', 'ISAE4']]];
+  const FATORES_CMP = [['valor', 'Valor'], ['qualidade', 'Qualidade'], ['crescimento', 'Crescimento'], ['dividendos', 'Dividendos'], ['momento', 'Momento'], ['risco', 'Risco baixo']];
+  // dir: 1 maior é melhor, -1 menor é melhor, sem dir não há melhor. pos: só valor positivo conta
+  // (P/L de prejuízo não é o "menor"). naFin: não se aplica a banco e seguradora.
+  const GRUPOS_CMP = [
+    { nome: 'Cotação', linhas: [
+      { rot: 'Preço', v: (e) => e.preco, f: (x) => brl(x) },
+      { rot: 'No dia', v: (e) => e.ret?.d1, f: (x) => deltaS(x, 2) },
+      { rot: 'No ano', dir: 1, v: (e) => e.ret?.ytd, f: (x) => deltaS(x) },
+      { rot: '12 meses', dir: 1, v: (e) => e.ret?.a1, f: (x) => deltaS(x) },
+      { rot: '12 meses com proventos', dir: 1, v: (e) => e.retT?.a1, f: (x) => deltaS(x) },
+      { rot: 'Valor de mercado', v: (e) => e.vm, f: grande },
+      { rot: 'Liquidez diária', v: (e) => e.liq, f: grande },
+    ] },
+    { nome: 'Recomendação da equipe', pro: true, linhas: [
+      // Há ação com alvo da equipe e sem recomendação no Guia (bancos em nov/2026): não é "sem cobertura".
+      { rot: 'Recomendação', html: (e) => recChip(e.guia?.rec) || `<span class="cmp-na">${fin(e.guia?.alvo) ? 'sem recomendação' : 'sem cobertura'}</span>` },
+      { rot: 'Preço-alvo', v: (e) => e.guia?.alvo, f: (x) => brl(x) },
+      { rot: 'Potencial até o alvo', dir: 1, v: (e) => e.guia?.potencial, f: (x) => deltaS(x, 0) },
+    ] },
+    { nome: 'Sistema de valor', pro: true, linhas: [
+      { rot: 'Veredito', html: (e) => chipV(e.v?.veredito) || '<span class="cmp-na">fora da régua</span>' },
+      { rot: 'Régua', html: (e) => (e.v?.rotulo && fin(e.v.atual) ? `${esc(e.v.rotulo)} ${mult(e.v.atual, e.v.regua === 'pvp' ? 2 : 1)}` : '—') },
+      // Sem verde e vermelho: abaixo da própria mediana é mais barato, o que não é bom nem ruim sozinho.
+      { rot: 'Contra a mediana de 5 anos', dir: -1, v: (e) => (fin(e.v?.atual) && fin(e.v?.mediana) && e.v.mediana > 0 ? e.v.atual / e.v.mediana - 1 : null), f: (x) => pct(x, 0, true) },
+    ] },
+    { nome: 'Múltiplos', linhas: [
+      { rot: 'P/L', dir: -1, pos: true, v: (e) => e.ind?.pl, f: (x) => mult(x) },
+      { rot: 'P/VP', dir: -1, pos: true, v: (e) => e.ind?.pvp, f: (x) => mult(x, 2) },
+      { rot: 'EV/EBITDA', dir: -1, pos: true, naFin: true, v: (e) => e.ind?.evEbitda, f: (x) => mult(x) },
+      { rot: 'Dividend yield 12 meses', dir: 1, v: (e) => e.ind?.dy, f: (x) => pct(x) },
+    ] },
+    { nome: 'Rentabilidade', linhas: [
+      { rot: 'ROE', dir: 1, v: (e) => e.ind?.roe, f: (x) => pct(x) },
+      { rot: 'ROIC', dir: 1, naFin: true, v: (e) => e.ind?.roic, f: (x) => pct(x) },
+      { rot: 'Margem EBITDA', dir: 1, naFin: true, v: (e) => e.ind?.mEbitda, f: (x) => pct(x) },
+      { rot: 'Margem líquida', dir: 1, v: (e) => e.ind?.mLiq, f: (x) => pct(x) },
+    ] },
+    { nome: 'Dívida e crescimento', linhas: [
+      { rot: 'Dívida líquida/EBITDA', dir: -1, naFin: true, v: (e) => e.ind?.dle, f: (x) => mult(x, 2) },
+      { rot: 'Liquidez corrente', dir: 1, naFin: true, v: (e) => e.ind?.liqCorrente, f: (x) => num(x, 2) },
+      { rot: 'Receita: crescimento ao ano em 5 anos', dir: 1, v: (e) => e.ind?.cagrR5, f: (x) => pct(x) },
+      { rot: 'Lucro: crescimento ao ano em 5 anos', dir: 1, v: (e) => e.ind?.cagrL5, f: (x) => pct(x) },
+    ] },
+    { nome: 'Risco', linhas: [
+      { rot: 'Volatilidade 1 ano', dir: -1, v: (e) => e.risco?.vol1a, f: (x) => pct(x, 0) },
+      { rot: 'Beta 1 ano', v: (e) => e.risco?.beta1a, f: (x) => num(x, 2) },
+    ] },
+    { nome: 'Prisma, percentil no mercado', linhas: FATORES_CMP.map(([k, rot]) => ({ rot, dir: 1, v: (e) => e.fat?.[k], f: (x) => num(x, 0) })) },
+  ];
+  /** Quem tem o melhor valor da linha: precisa de dois valores; empate destaca todos, tudo igual não destaca. */
+  function melhoresDaLinha(l, emps) {
+    if (!l.dir) return new Set();
+    const vals = emps.map((e) => [e.t, l.naFin && e.fin ? null : l.v(e)]).filter(([, x]) => fin(x) && (!l.pos || x > 0));
+    if (vals.length < 2) return new Set();
+    const alvo = (l.dir > 0 ? Math.max : Math.min)(...vals.map(([, x]) => x));
+    const ganham = vals.filter(([, x]) => Math.abs(x - alvo) < 1e-9).map(([t]) => t);
+    return ganham.length === vals.length ? new Set() : new Set(ganham);
+  }
+  const Comparar = {
+    titulo: () => 'Comparar',
+    estado: { faixa: '1A', ibov: false },
+    focar: false,
+    html(arg) {
+      const lista = listaComparar(arg);
+      const emps = lista.map((t) => EMP[t]);
+      const chips = emps.map((e, i) => `<span class="cmp-chip"><i style="background:var(${COR_CMP[i]})"></i>${empLink(e.t)}<button type="button" class="cmp-tirar" data-tirar="${esc(e.t)}" title="Tirar ${esc(e.t)} da comparação" aria-label="Tirar ${esc(e.t)} da comparação">×</button></span>`).join('');
+      const campo = lista.length < MAX_CMP
+        ? `<div class="cmp-add"><input class="campo" id="cmp-campo" placeholder="${lista.length ? 'Adicionar ação' : 'Ticker ou nome da empresa'}" autocomplete="off" spellcheck="false" aria-label="Adicionar ação à comparação"><div class="cmp-lista" id="cmp-lista"></div></div>`
+        : `<span class="mudo" style="font-size:12.5px">Até ${MAX_CMP} ações por vez: tire uma para trocar.</span>`;
+      const cab = `<div class="pag-cab"><div><p class="sobre">Comparar</p><h1 class="pag-titulo">Ações lado a lado</h1><p class="pag-sub">Até quatro empresas com preço, recomendação da equipe, Sistema de valor e indicadores, com o melhor de cada linha em destaque.</p></div></div>`;
+      const escolha = `<div class="card"><div class="cmp-escolha">${chips}${campo}</div>${lista.length < 2 ? Comparar.sugestoes(emps) : ''}</div>`;
+      if (lista.length < 2) return `<div class="wrap">${cab}${escolha}</div>`;
+      const st = Comparar.estado;
+      return `<div class="wrap">${cab}${escolha}
+        <section class="secao card"><div class="card-cab"><div><h3 class="card-titulo">Desempenho</h3><p class="card-sub" id="cmp-desde"></p></div>
+          <div class="ctl"><div class="seg" id="cmp-faixas">${['1M', '6M', '1A', '3A'].map((f) => `<button type="button" data-f="${f}" class="${f === st.faixa ? 'on' : ''}">${f}</button>`).join('')}</div><button class="comp${st.ibov ? ' on' : ''}" id="cmp-ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button></div></div>
+          <div class="card-corpo"><div class="legenda" id="cmp-legenda"></div><div class="grafico" id="cmp-grafico" style="margin-top:12px"></div></div></section>
+        <section class="secao card"><div class="card-cab"><div><h3 class="card-titulo">Lado a lado</h3><p class="card-sub">Em destaque, o melhor de cada linha (a seta diz se maior ou menor é melhor). Indicadores dos 12 meses até a última demonstração entregue à CVM; preço de ${dataBr(P.aoVivo?.dia || P.dataPreco)}.</p></div></div>
+          <div style="margin-top:10px">${Comparar.tabela(emps)}</div></section>
+      </div>`;
+    },
+    sugestoes(emps) {
+      if (emps.length === 1) {
+        const pares = paresDe(emps[0], 6);
+        return pares.length ? `<div class="cmp-sug"><span class="mudo">Comparar ${esc(emps[0].n)} com:</span>${pares.map((t) => `<button type="button" class="chip-f" data-por="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+      }
+      const grupos = SUGESTOES_CMP.map(([nome, ts]) => [nome, ts.filter((t) => EMP[t])]).filter(([, ts]) => ts.length >= 2);
+      return `<div class="cmp-sug"><span class="mudo">Comece por:</span>${grupos.map(([nome, ts]) => `<a class="chip-f" href="${linkComparar(ts)}">${esc(nome)}: ${ts.join(', ')}</a>`).join('')}</div>`;
+    },
+    tabela(emps) {
+      const n = emps.length + 1;
+      const seta = (l) => (l.dir ? `<span class="cmp-dir" title="${l.dir > 0 ? 'Maior é melhor' : 'Menor é melhor'}">${l.dir > 0 ? '↑' : '↓'}</span>` : '');
+      const celula = (l, e, melhores) => {
+        if (l.naFin && e.fin) return '<td class="num"><span class="cmp-na" title="Não se aplica a banco e seguradora">n/a</span></td>';
+        if (l.html) return `<td class="num">${l.html(e)}</td>`;
+        const x = l.v(e);
+        return `<td class="num${melhores.has(e.t) ? ' melhor' : ''}">${fin(x) ? l.f(x) : '—'}</td>`;
+      };
+      const corpo = GRUPOS_CMP.map((g) => `<tr class="sep"><td colspan="${n}">${esc(g.nome)}${g.pro ? `<a class="pill-pro cmp-trava" href="#/planos">${IC.cadeado} Assinantes</a>` : ''}</td></tr>${g.linhas.map((l) => {
+        const melhores = melhoresDaLinha(l, emps);
+        return `<tr${g.pro ? ' class="so-pro"' : ''}><td>${esc(l.rot)}${seta(l)}</td>${emps.map((e) => celula(l, e, melhores)).join('')}</tr>`;
+      }).join('')}`).join('');
+      return `<div class="tabela-envolve"><table class="tabela comparar"><colgroup><col class="cmp-rot">${emps.map(() => '<col>').join('')}</colgroup>
+        <thead><tr><th></th>${emps.map((e, i) => `<th class="num"><span class="cmp-cab"><i style="background:var(${COR_CMP[i]})"></i>${empLink(e.t)}</span></th>`).join('')}</tr></thead>
+        <tbody>${corpo}</tbody></table></div>`;
+    },
+    montar(arg) {
+      const lista = listaComparar(arg);
+      const emps = lista.map((t) => EMP[t]);
+      const st = Comparar.estado;
+      // Regrava o endereço sem disparar o roteador e redesenha no mesmo lugar da página.
+      const ir = (nova) => { history.replaceState(null, '', linkComparar(nova)); rolar = false; const y = window.scrollY; rotear(); window.scrollTo(0, y); };
+      // Ticker que o site não tem ou repetido sai também do endereço, que é o que se compartilha.
+      if (lista.length && decodeURIComponent(location.hash) !== decodeURIComponent(linkComparar(lista))) history.replaceState(null, '', linkComparar(lista));
+      $('.cmp-escolha').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tirar]'); if (b) ir(lista.filter((t) => t !== b.dataset.tirar)); });
+      $('.cmp-sug')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-por]'); if (b) ir([...lista, b.dataset.por]); });
+      const campo = $('#cmp-campo'); const caixa = $('#cmp-lista');
+      if (campo) {
+        let achados = [];
+        const mostrar = () => {
+          const q = campo.value.trim();
+          achados = q ? acharEmpresas(q, 7, lista) : (emps.length ? paresDe(emps[0], 6, lista) : ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'PRIO3', 'BBAS3']).map((t) => EMP[t]).filter((e) => e && !lista.includes(e.t));
+          const titulo = q ? 'Ações' : emps.length ? `Comparar com ${esc(emps[0].n)}` : 'Mais buscadas';
+          caixa.innerHTML = achados.length ? `<div class="busca-grupo">${titulo}</div>${achados.map((e, k) => `<div class="busca-item${k === 0 ? ' on' : ''}" data-por="${esc(e.t)}">${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}</span></div>`).join('')}` : '<div class="busca-grupo" style="text-transform:none;letter-spacing:0">Nada encontrado.</div>';
+          caixa.classList.add('aberta');
+        };
+        const pegar = (t) => { Comparar.focar = true; ir([...lista, t]); };
+        campo.addEventListener('focus', mostrar);
+        campo.addEventListener('input', mostrar);
+        campo.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' && achados[0]) { ev.preventDefault(); pegar(achados[0].t); }
+          if (ev.key === 'Escape') { caixa.classList.remove('aberta'); campo.blur(); }
+        });
+        // mousedown: o clique em item não pode deixar o campo perder o foco antes de escolher.
+        caixa.addEventListener('mousedown', (ev) => { const it = ev.target.closest('[data-por]'); if (it) { ev.preventDefault(); pegar(it.dataset.por); } });
+        const fora = (ev) => { if (!ev.target.closest('.cmp-add')) caixa.classList.remove('aberta'); };
+        document.addEventListener('click', fora);
+        aoSair(() => document.removeEventListener('click', fora));
+        // Quem acabou de pôr uma ação na lista continua no campo, para pôr a próxima.
+        if (Comparar.focar) { Comparar.focar = false; campo.focus(); }
+      }
+      if (emps.length < 2) return;
+      let parar = null;
+      aoSair(() => parar?.());
+      const desenhar = () => {
+        parar?.(); parar = null;
+        const k0 = inicioDaJanela(st.faixa);
+        // Todas a partir do primeiro pregão em que todas têm preço na janela: ação listada há pouco
+        // não pode ser posta ao lado de outra medida desde antes dela existir.
+        const primeiros = emps.map((e) => (serieDe(e.t) || []).slice(k0).findIndex(fin));
+        if (primeiros.some((i) => i < 0)) { $('#cmp-grafico').innerHTML = '<p class="mudo">Sem preço de todas nesta janela.</p>'; $('#cmp-legenda').innerHTML = ''; return; }
+        const i0 = Math.max(...primeiros); const kc = k0 + i0;
+        const desde = (c) => c.slice(k0).map((x, i) => (i < i0 ? null : x));
+        const series = emps.map((e, i) => ({ nome: e.t, cor: css(COR_CMP[i]), valores: normalizar(desde(serieDe(e.t))) }));
+        if (st.ibov) series.push({ nome: 'Ibovespa', cor: css('--tinta-4'), valores: normalizar(desde(P.benchmarks.BOVA11.c)), tracejada: true });
+        $('#cmp-desde').textContent = `Variação do preço, sem proventos, desde ${dataBr(P.datas[kc])}${i0 > 0 ? ', o primeiro pregão com preço de todas' : ''}`;
+        $('#cmp-legenda').innerHTML = [...emps.map((e, i) => `<span><i style="background:var(${COR_CMP[i]})"></i><b>${esc(e.t)}</b> ${deltaS(variacaoDe(serieDe(e.t), kc))}</span>`), st.ibov ? `<span><i style="background:var(--tinta-4)"></i><b>Ibovespa</b> ${deltaS(variacaoDe(P.benchmarks.BOVA11.c, kc))}</span>` : ''].join('');
+        parar = G.linha($('#cmp-grafico'), { datas: P.datas.slice(k0), series, altura: 320, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 1, true) });
+      };
+      desenhar();
+      $('#cmp-faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.faixa = b.dataset.f; $$('#cmp-faixas button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
+      $('#cmp-ibov').addEventListener('click', (ev) => { st.ibov = !st.ibov; ev.currentTarget.classList.toggle('on', st.ibov); desenhar(); });
+    },
+  };
+
+  VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, comparar: Comparar, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos };
 
   /* ============================================================ BUSCA ⌘K */
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
-  const PAGINAS = [['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  const PAGINAS = [['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
   function buscar(q) {
     const n = norm(q).trim();
-    const emp = n ? LISTA.map((e) => { const t = norm(e.t); const nome = norm(e.n); const sc = t === n ? 100 : t.startsWith(n) ? 80 : nome.startsWith(n) ? 60 : nome.includes(n) ? 40 : norm(e.ss).includes(n) || norm(e.s).includes(n) ? 20 : 0; return { e, sc, peso: Math.log10(e.vm || 1) }; }).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc || b.peso - a.peso).slice(0, 7).map((x) => x.e) : ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'PRIO3'].map((t) => EMP[t]).filter(Boolean);
+    const emp = n ? acharEmpresas(q, 7) : ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'PRIO3'].map((t) => EMP[t]).filter(Boolean);
     const cars = P.carteiras.filter((c) => !n || norm(c.nome).includes(n));
     const pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
     itens = [...emp.map((e) => ({ href: linkAcao(e.t) })), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];

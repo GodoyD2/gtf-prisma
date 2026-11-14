@@ -2358,6 +2358,17 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   que ficaria sem desenho sai e o vizinho ocupa a linha (`semCartao`). Botões dos posts no pé;
   notícias da ação numa lista só, em duas colunas. Conferir medindo, em 1440 px, a distância do
   último conteúdo ao pé de cada `.card` nas páginas todas, inclusive as 187 de ação.
+- **Comparar (`#/comparar/A,B,C`, desde 14/11/2026)**: até quatro ações do site lado a lado, com a
+  lista no endereço (ticker que o site não tem ou repetido sai, e o endereço é regravado). Chegam
+  pelo botão Comparar da ação (ela e dois pares), pelo link do cartão Pares (ela e três), pelo
+  cabeçalho da página Ações e pela busca. Gráfico de desempenho com todas a partir do primeiro
+  pregão em que todas têm preço (ação recente não é posta ao lado de outra medida desde antes) e
+  tabela única com o melhor de cada linha em destaque (`GRUPOS_CMP`: `dir` diz se maior ou menor é
+  melhor, `pos` tira P/L de prejuízo, `naFin` marca n/a em banco e seguradora). Recomendação, alvo e
+  Sistema de valor são de assinante: linhas `tr.so-pro`, borradas para visitante, como o resto do
+  site. Nada de consenso ou alvo de outra casa. Mexer na lista redesenha sem voltar ao topo
+  (`history.replaceState` + `rotear()`). As janelas 1M, 6M e 1A dos gráficos (comparar e página da
+  ação) são de calendário (`inicioDaJanela`): contar 253 pregões levava o "1 ano" a uma semana antes.
 - **Preço do dia (`--ao-vivo`, rodadas das 10h20 e 18h20, ver "Tarefa automática")**: o último
   negócio da B3 (cotacao.b3.com.br, 15 min de atraso) entra no preço, na variação e nos retornos
   (os de prazo compostos com o dia), no valor de mercado, no potencial do alvo, no mapa do Ibovespa,
