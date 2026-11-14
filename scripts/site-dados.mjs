@@ -158,15 +158,16 @@ async function negocioDeHoje(ticker) {
   }
   return null;
 }
-async function ptaxDeHoje() {
+/** PTAX de venda observada nos últimos pregões (SGS 1), por data ISO. Vazio se o BCB falhar. */
+async function ptaxRecentes() {
   try {
-    const r = await fetch('https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/1?formato=json', { signal: AbortSignal.timeout(20000) });
-    const [x] = r.ok ? await r.json() : [];
-    const [d, m, a] = String(x?.data || '').split('/');
-    const valor = Number(x?.valor);
-    return `${a}-${m}-${d}` === hojeBR() && valor > 0 ? valor : null;
-  } catch { return null; }
+    const r = await fetch('https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/10?formato=json', { signal: AbortSignal.timeout(20000) });
+    const lista = r.ok ? await r.json() : [];
+    return new Map(lista.map((x) => { const [d, m, a] = String(x?.data || '').split('/'); return [`${a}-${m}-${d}`, Number(x?.valor)]; })
+      .filter(([d, v]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && v > 0));
+  } catch { return new Map(); }
 }
+const ptaxDeHoje = async () => (await ptaxRecentes()).get(hojeBR()) ?? null;
 async function cotacaoDoDia() {
   const relogio = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
   const parte = (tipo) => relogio.find((p) => p.type === tipo)?.value;
@@ -402,8 +403,21 @@ const diSerie = (agora?.diSerie || []).map((x) => ({ data: x.data, f31: x.contra
 let di31 = agora?.di?.DI1F31 ?? null;
 let di31D = fin(di31) && diSerie.length > 1 && fin(diSerie[diSerie.length - 2].f31) ? di31 - diSerie[diSerie.length - 2].f31 : null;
 const usdSer = (diario.usd || []).filter(fin);
-let usd = usdSer[usdSer.length - 1] ?? vigente?.usd;
-let usdD1 = usdSer.length > 1 ? usd / usdSer[usdSer.length - 2] - 1 : null;
+/*
+ * Dólar do pregão DATA, só de PTAX observada. A série diária do Sistema de valor anda com o arquivo
+ * do Tesouro: costuma terminar um dia antes e repete o valor anterior em dia sem PTAX. Por ela, o
+ * fechamento de 13/11/2026 saiu com a PTAX e a variação de 12/11 ("avançou 0,97%, a R$ 5,61"; foi
+ * 0,67% a R$ 5,65). Fonte: as últimas PTAX do SGS 1; com o BCB fora, a do painel da BW, e a anterior
+ * da série (repetir o valor ali não atrapalha: é a última PTAX antes do pregão). Sem PTAX do
+ * pregão, o texto não dá variação do dólar.
+ */
+const ptax = await ptaxRecentes();
+if (!ptax.has(DATA) && macro.cambio?.ptax?.data === DATA && fin(macro.cambio.ptax.valor)) ptax.set(DATA, macro.cambio.ptax.valor);
+const usdDoDia = ptax.get(DATA) ?? null;
+const usdAntes = [...ptax.keys()].filter((d) => d < DATA).sort().map((d) => ptax.get(d)).pop()
+  ?? (diario.datas || []).map((d, i) => [d, diario.usd?.[i]]).filter(([d, v]) => d < DATA && fin(v)).pop()?.[1] ?? null;
+let usd = usdDoDia ?? usdSer[usdSer.length - 1] ?? vigente?.usd;
+let usdD1 = fin(usdDoDia) && fin(usdAntes) ? usdDoDia / usdAntes - 1 : null;
 const mercado = {
   data: DATA, selic: macro.juros?.selic?.valor ?? null, ipca12: macro.inflacao?.ipca12?.valor ?? null,
   // O IPCA do mês vem com a data de referência: a tela escreve o nome do mês a partir dela.
