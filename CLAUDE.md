@@ -1774,6 +1774,44 @@ aviso. Depois de trocar de máquina ou de node, olhe o log. Log em `~/Library/Lo
 ligado; se estava dormindo, roda ao acordar. Desligar:
 `launchctl bootout gui/$(id -u)/com.gtf.prisma-cotacoes`.
 
+## Histórico longo de preço, desde 1995 (`npm run historico:precos`, desde 14/11/2026)
+
+Etapa 1 do histórico longo (pedido do dono: "os dados mais antigos, assertivos e diretos
+possíveis"). `scripts/historico-precos.mjs` lê o COTAHIST anual de 1995 até hoje (os zips de 1995 a
+2019 ficam em `cache/`, 705 MB com os recentes; o ano corrente é do coletor da noite) e grava
+`cache/historico-precos.json` (por papel da base: `b` preço por ação como negociado, `c` ajustado
+por desdobramento, grupamento e bonificação, no calendário de 7.895 pregões) e
+`cache/historico-precos-relatorio.json`. Roda em ~10 s com ~1 GB de memória. Ainda NÃO alimenta
+tela nem produção: o passo seguinte é gerar um arquivo por empresa e ligar as janelas longas.
+Antes de 1995 o preço está em moeda velha; balanço estruturado na CVM só existe desde 2010 (DFP) e
+2011 (ITR), e é a etapa 2.
+
+Armadilhas, todas tratadas no script e explicadas nele:
+- **Fator de cotação** (FATCOT): em 1995, 50 mil das 57 mil cotações eram por lote de mil ações, e
+  a troca para cotação por ação se concentra em 2003 a 2008. Preço por ação = PREULT / FATCOT. Os
+  coletores de 2020 em diante ignoram o fator, e lá ele é sempre 1 (conferido).
+- **Código mudou de formato**: "PET 4" e "VAL 3" até 1998. A série segue o ISIN; linha com código
+  antigo da B3 no lugar do ISIN ("PETRACPN") herda o ISIN que o mesmo código usou no ano.
+- **Sucessões**: a tabela da noite saiu para `scripts/_sucessoes.mjs` (os dois scripts usam a
+  mesma) e ganhou `SUCESSOES_LONGAS`, de antes de 2020, com data de corte e relação de troca
+  (ABEV3 herda a AMBV4 a 0,2; WEGE3 a WEGE4 até a conversão de 2007), cada uma conferida pela
+  razão de preço na emenda. O relatório lista os candidatos que ainda faltam (`semPassado`).
+- **A lista de eventos da B3 é incompleta e tem erro**: operação em duas linhas na mesma data
+  (desdobramento 20:1 + grupamento 10:1), evento que o preço não mostra (ITUB4 "100:1" em 2011, que
+  criava salto falso de 100 vezes) e, sobretudo, evento que falta (o 4:1 da Petrobras em 2005, os
+  8:1 da Magazine Luiza, os grupamentos junto da cotação por ação). `reconciliar()` confere cada
+  data contra o preço, corrige ou descarta, e infere o que falta: fator de 4 vezes ou mais pelo
+  preço; fator pequeno (2:1, 3:1, bonificação de 50%) só com comunicado da empresa à CVM (base
+  IPE, `cache/cvm_ipe_<ano>.zip`, desde 2003) e mercado calmo no dia, porque tombo de verdade se
+  parece com bonificação (ENEV3 na recuperação judicial, HAPV3 em 2023, AXIA3 +49% na privatização).
+- **26/10/2026 não é erro**: o COTAHIST da B3 mostra o BOVA11 caindo 14,5% e as domésticas de 34%
+  a 60% no pregão depois do segundo turno. Nada a corrigir.
+
+Conferência de 14/11/2026: na sobreposição com a base do simulador (2020 em diante) os 876.996
+preços são iguais; entre as 80 ações mais líquidas sobram 13 saltos acima de 50% entre pregões
+seguidos, todos explicados (crises de 1998, 2014, 2020 e 2023, a distribuição de ações da Vale pela
+Bradespar em 2021, e quatro de antes de 2003 sem base para conferir).
+
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 
 ```bash

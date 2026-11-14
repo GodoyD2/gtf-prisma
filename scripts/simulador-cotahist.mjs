@@ -22,6 +22,7 @@ import readline from "node:readline";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
+import { SUCESSOES } from "./_sucessoes.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = path.join(RAIZ, "cache");
@@ -39,51 +40,7 @@ const BENCHMARKS = [
   "XFIX11", // IFIX
 ];
 
-/**
- * Ticker que herda o histórico de outro.
- *
- * Empresa que troca de nome ganha ticker novo e a série recomeça do zero: a
- * AXIA3 tinha 184 pregões porque a Eletrobras virou Axia em novembro de 2025.
- * Sem emendar, qualquer estudo de prazo longo perde a empresa inteira.
- *
- * A tabela é escrita à mão de propósito. Detectar automaticamente (ticker some
- * num dia, outro estreia no seguinte) foi testado e devolveu mais de cem pares,
- * quase todos FII coincidindo por acaso: BCFF11 casou com quatro sucessores
- * diferentes. Não existe chave para isso no COTAHIST — o ISIN muda junto
- * (BRELETACNOR6 vira BRAXIAACNOR0) e a B3 apaga o ticker velho do cadastro.
- *
- * Critério para entrar aqui: negociação emendada no pregão seguinte, preço
- * contínuo na junção e sucessão de uma empresa só. Em incorporação, o histórico
- * é o da incorporadora, não o da soma: MBRF3 herda a Marfrig, que incorporou a
- * BRF, e não a BRF.
- *
- * Para conferir uma candidata nova, a razão na emenda tem que ficar perto de 1:
- *   VIIA3 -> BHIA3  1,000    ELET3 -> AXIA3  1,014    EMBR3 -> EMBJ3  1,003
- *   ALSO3 -> ALOS3  0,992    TRPL4 -> ISAE4  0,995    CCRO3 -> MOTV3  1,039
- *   ODPV3 -> SAUD3  1,061
- *
- * Coincidência de data não basta: a NEOE3 também parou de negociar em
- * 04/05/2026, no mesmo dia da ODPV3, e casaria com a SAUD3 pela adjacência. A
- * razão de 0,471 denuncia que não é a mesma ação.
- */
-const SUCESSOES = {
-  AXIA3: 'ELET3',   // Eletrobras -> Axia Energia, nov/2025
-  AXIA6: 'ELET6',
-  EMBJ3: 'EMBR3',   // Embraer, nov/2025
-  NATU3: 'NTCO3',   // Natura &Co -> Natura, jul/2025
-  MOTV3: 'CCRO3',   // CCR -> Motiva, mai/2025
-  ISAE4: 'TRPL4',   // ISA CTEEP -> ISA Energia, nov/2024
-  ISAE3: 'TRPL3',
-  MBRF3: 'MRFG3',   // Marfrig incorporou a BRF, set/2025
-  AZZA3: 'ARZZ3',   // Arezzo incorporou o Grupo Soma, ago/2024
-  BRAV3: 'RRRP3',   // 3R Petroleum incorporou a Enauta, set/2024
-  AUAU3: 'PETZ3',   // Petz e Cobasi, jan/2026
-  BHIA3: 'VIIA3',   // Via -> Casas Bahia, set/2023
-  ALOS3: 'ALSO3',   // Aliansce Sonae -> Allos, out/2023
-  SAUD3: 'ODPV3',   // Odontoprev -> Bradesco Saúde, mai/2026
-  INBR34: 'INBR32', // BDR do Inter trocou de código, 19/10/2026
-  RIAA3: 'GUAR3',   // Guararapes -> Riachuelo, 05/02/2026 (GUAR3 negociou até 04/02)
-};
+// Ticker que herda o histórico de outro: a tabela e o critério estão em scripts/_sucessoes.mjs.
 
 const argumentos = process.argv.slice(2);
 const anos = argumentos.filter((a) => /^\d{4}$/.test(a)).map(Number).sort();

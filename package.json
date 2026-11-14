@@ -8,6 +8,7 @@
     "dev": "node server.js",
     "cotahist": "node scripts/cotahist.mjs",
     "cotahist:simulador": "node scripts/simulador-cotahist.mjs 2020 2026",
+    "historico:precos": "node --max-old-space-size=8192 scripts/historico-precos.mjs",
     "eventos:simulador": "node scripts/simulador-eventos.mjs",
     "fundos:simulador": "node scripts/simulador-fundos.mjs",
     "proventos": "node scripts/simulador-proventos.mjs",

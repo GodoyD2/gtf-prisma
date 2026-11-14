@@ -1,0 +1,437 @@
+// Histórico longo de preço (desde 1995) das ações da base, com a conferência junto.
+//
+//   node scripts/historico-precos.mjs              1995 até o ano corrente (baixa o ano que faltar)
+//   node scripts/historico-precos.mjs --desde=2000
+//
+// Grava cache/historico-precos.json (por papel: preço por ação bruto e ajustado por evento, no
+// calendário de pregões da B3) e cache/historico-precos-relatorio.json (o que a conferência
+// achou). Não mexe na base do simulador nem no que vai para produção: é a etapa 1 do histórico
+// longo, conferida antes de qualquer tela usar.
+//
+// Fonte: COTAHIST anual da B3 (desde 1986; em real desde julho de 1994, por isso 1995). Quatro
+// coisas que a série de 2020 em diante não mostrava e que viram erro no passado:
+//
+//   1. Fator de cotação (FATCOT, posições 211-217). Em 1995, 50 mil das 57 mil cotações à vista
+//      eram por LOTE DE MIL ações, e a PETR4 aparece dos dois jeitos no mesmo ano de 2000. Preço
+//      por ação = PREULT / 100 / FATCOT. Os coletores de 2020 em diante ignoram o fator.
+//   2. Código de negociação mudou de formato: a Petrobras PN era "PET 4" até 1998 e a Vale ON
+//      "VAL 3". O que liga as duas pontas é o ISIN (BRPETRACNPR6, BRVALEACNOR0): a série de cada
+//      papel segue o ISIN dele, e no dia em que dois códigos negociam o mesmo ISIN vale o de
+//      maior volume. Até 1997 parte das linhas traz o código antigo da B3 no lugar do ISIN
+//      ("PETRACPN"); esse vira o ISIN que o mesmo código usou no mesmo ano.
+//   3. Troca de empresa ou de ISIN (ELET3 para AXIA3, ITAU4 para ITUB4) não tem chave no
+//      arquivo: vale a tabela de sucessões escrita à mão (scripts/_sucessoes.mjs), e o relatório
+//      lista os papéis cuja série começa depois de 1995 com o candidato a antecessor e a razão de
+//      preço na emenda, para a tabela crescer só com caso conferido.
+//   4. Evento societário: o mesmo ajuste do app (aplicarAjustes), com a lista de eventos da B3
+//      (cache/simulador-eventos.json) conferida contra o preço e completada pelo preço, com os
+//      comunicados das empresas à CVM (base IPE, desde 2003) como prova para fator pequeno. As regras
+//      estão em reconciliar(); cada decisão vai para o relatório.
+//
+// O relatório também confere a sobreposição com a base do simulador (2020 em diante): preço por
+// preço, os dois têm de ser iguais onde o fator de cotação é 1.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import readline from 'node:readline';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { ajustesDoPapel, aplicarAjustes } from '../api/_ativo-servico.js';
+import { SUCESSOES, SUCESSOES_LONGAS } from './_sucessoes.mjs';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CACHE = path.join(RAIZ, 'cache');
+const SAIDA = path.join(CACHE, 'historico-precos.json');
+const RELATORIO = path.join(CACHE, 'historico-precos-relatorio.json');
+const ANO_ATUAL = new Date().getFullYear();
+const DESDE = Number((process.argv.find((a) => a.startsWith('--desde=')) || '').split('=')[1]) || 1995;
+const fin = (x) => typeof x === 'number' && Number.isFinite(x);
+
+async function baixarAno(ano) {
+  const destino = path.join(CACHE, `COTAHIST_A${ano}.ZIP`);
+  // O ano corrente é do coletor da noite (scripts/simulador-cotahist.mjs): aqui só se lê.
+  if (fs.existsSync(destino)) return destino;
+  if (ano === ANO_ATUAL) return null;
+  process.stdout.write(`  baixando ${ano}... `);
+  const r = await fetch(`https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A${ano}.ZIP`, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) prisma/0.1', Accept: '*/*' }, signal: AbortSignal.timeout(15 * 60 * 1000),
+  });
+  if (!r.ok) { console.log(`HTTP ${r.status}`); return null; }
+  await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(`${destino}.parcial`));
+  fs.renameSync(`${destino}.parcial`, destino);
+  console.log('ok');
+  return destino;
+}
+
+/** O ZIP da B3 tem uma entrada só: cabeçalho local e o resto no inflateRaw, em streaming. */
+function abrirZip(arquivo) {
+  const fd = fs.openSync(arquivo, 'r');
+  const cab = Buffer.alloc(30);
+  fs.readSync(fd, cab, 0, 30, 0);
+  fs.closeSync(fd);
+  if (cab.readUInt32LE(0) !== 0x04034b50) throw new Error(`${arquivo} não parece ZIP`);
+  const inicio = 30 + cab.readUInt16LE(26) + cab.readUInt16LE(28);
+  const bruto = fs.createReadStream(arquivo, { start: inicio });
+  return cab.readUInt16LE(8) === 0 ? bruto : bruto.pipe(zlib.createInflateRaw());
+}
+
+const base = JSON.parse(fs.readFileSync(path.join(CACHE, 'simulador-precos.json'), 'utf8'));
+const eventos = JSON.parse(fs.readFileSync(path.join(CACHE, 'simulador-eventos.json'), 'utf8'));
+const ALVOS = Object.keys(base.series);
+// Emissor (as quatro letras) de cada papel da base e dos antecessores da tabela: só as linhas
+// desses emissores são guardadas inteiras; das outras fica o índice leve, para o relatório.
+const EMISSORES = new Set([...ALVOS, ...Object.values(SUCESSOES), ...Object.values(SUCESSOES_LONGAS).map((s) => s.velho)].map((t) => t.slice(0, 4)));
+
+/*
+ * Evento societário conferido contra o preço, e o que falta na lista inferido do preço.
+ *
+ * A lista da B3 tem três defeitos que o histórico longo mostrou:
+ *   - uma operação vem em duas linhas na mesma data ("desdobramento 20:1" e "grupamento 10:1" são
+ *     um desdobramento de 2:1), então o que se confere é o fator do dia;
+ *   - evento que o preço não mostra (ITUB4 "grupamento 100:1" em 31/10/2011, com o preço parado):
+ *     aplicar cria um salto falso de 100 vezes. Procura-se o mesmo salto até 10 pregões ao redor
+ *     (data trocada); não achando, fica de fora;
+ *   - evento que falta: quando a B3 passou a cotar por ação (2003 a 2008), várias empresas agruparam
+ *     junto (LIGT3 1000:1 em 2007, BBDC4 10.000:1 em 2004, ELET3 ~500:1 em 2007) e quase nenhuma
+ *     está na lista. Infere-se só salto de 4 vezes ou mais, entre pregões seguidos (até 10 dias
+ *     corridos), perto de um fator redondo (5%) e que não volta nos dias seguintes. Movimento de
+ *     mercado de 4 vezes num dia não existe nesta base; a ressalva é o papel que fica meses sem
+ *     negociar, e por isso a exigência de pregões seguidos.
+ * Cada decisão vai para o relatório.
+ */
+// Fatores de grupamento e desdobramento que aparecem na B3. O 125 é o da Vale em abril de 1996 (a
+// lista diz 10:1; a PN passa de R$ 0,146 a R$ 18,25, exatamente 125 vezes).
+const REDONDOS = [4, 5, 6, 8, 10, 12.5, 15, 16, 20, 25, 30, 40, 50, 60, 80, 100, 125, 150, 200, 250, 300, 400, 500, 1000, 1250, 2000, 2500, 4000, 5000, 10000, 20000, 25000, 50000, 100000];
+// Fatores pequenos (desdobramento 2:1 e 3:1, bonificação de 50%) se confundem com tombo de verdade:
+// a ENEV3 caiu 34% no pedido de recuperação judicial (09/12/2014) e a AXIA3 subiu 49% no anúncio da
+// privatização (21/08/2017), as duas perto de 1,5. Por isso, além da razão a 3% e do mercado calmo
+// no dia (26/10/2026 o BOVA11 caiu 14,5%), pedem documento: comunicado da empresa à CVM (base IPE,
+// desde 2003) sobre bonificação, desdobramento ou grupamento de 120 dias antes a 30 depois. Antes de
+// 2003 não há base: valem só 2:1 e 3:1, e a bonificação de 50% fica sem ajuste, anotada.
+const PEQUENOS = [1.5, 2, 3];
+const IPE_DESDE = '2003-01-01';
+const rotulo = (q) => {
+  if (q >= 1) return `grupamento ${String(Number(q.toFixed(2))).replace('.', ',')}:1`;
+  const n = 1 / q;
+  return Math.abs(n - Math.round(n)) < 0.01 ? `desdobramento ${Math.round(n)}:1` : `bonificação de ${Math.round((n - 1) * 100)}%`;
+};
+const somaDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const documentoPerto = (documentos, data) => (documentos || []).find((x) => x.data >= somaDias(data, -120) && x.data <= somaDias(data, 30)) || null;
+// Fator pelo preço, com três algarismos: para evento documentado de razão que não é redonda
+// (Renner, maio de 2005: conversão de ações com grupamento). Absorve o movimento de um dia.
+const tres = (r) => Number(r.toPrecision(3));
+
+/** Comunicados à CVM sobre bonificação, desdobramento ou grupamento, por CNPJ (só dígitos). */
+function documentosDaCvm() {
+  const porCnpj = new Map();
+  for (const arquivo of fs.readdirSync(CACHE).filter((f) => /^cvm_ipe_\d{4}\.zip$/.test(f))) {
+    let texto;
+    try { texto = execFileSync('unzip', ['-p', path.join(CACHE, arquivo)], { maxBuffer: 400 * 1024 * 1024 }).toString('latin1'); } catch { continue; }
+    for (const linha of texto.split(/\r?\n/)) {
+      if (!/bonifica|desdobra|grupament|agrupament|split/i.test(linha)) continue;
+      const c = linha.split(';');
+      if (c.length < 13) continue;
+      const assunto = c.slice(7, c.length - 5).join(';');
+      if (!/bonifica|desdobra|grupament|agrupament|split/i.test(`${c[5]} ${c[6]} ${assunto}`)) continue;
+      const cnpj = c[0].replace(/\D/g, '').padStart(14, '0');
+      const data = /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : c[c.length - 5];
+      (porCnpj.get(cnpj) || porCnpj.set(cnpj, []).get(cnpj)).push({ data, assunto: assunto.replace(/\s+/g, ' ').slice(0, 140) });
+    }
+  }
+  return porCnpj;
+}
+const redondo = (r, lista, tol) => [...lista, ...lista.map((x) => 1 / x)].find((x) => Math.abs(Math.log(r / x)) < tol);
+const dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
+function reconciliar(ds, c, eventosDoPapel, mercado, documentos) {
+  const decisoes = [];
+  const porData = new Map();
+  for (const a of ajustesDoPapel(eventosDoPapel)) {
+    const g = porData.get(a.ate) || { ate: a.ate, fator: 1, descricao: [] };
+    g.fator *= a.fator; g.descricao.push(a.descricao);
+    porData.set(a.ate, g);
+  }
+  const validos = [];
+  const razao = (j) => c[j] / c[j - 1];
+  for (const g of porData.values()) {
+    const desc = g.descricao.join(' + ');
+    if (Math.abs(Math.log(g.fator)) < 0.01) { decisoes.push({ data: g.ate, evento: desc, decisao: 'neutro (linhas se anulam)' }); continue; }
+    const k = ds.findIndex((d) => d > g.ate);
+    if (k <= 0) continue; // antes do começo ou depois do fim da série
+    const r = razao(k);
+    if (Math.abs(Math.log(r / g.fator)) < 0.2) { validos.push({ ate: g.ate, fator: g.fator, descricao: desc }); continue; }
+    let melhor = null;
+    for (let j = Math.max(1, k - 10); j <= Math.min(ds.length - 1, k + 10); j++) {
+      const rj = razao(j);
+      if (Math.abs(Math.log(rj / g.fator)) < 0.15 && Math.abs(Math.log(rj)) > 0.15 && (!melhor || Math.abs(j - k) < Math.abs(melhor - k))) melhor = j;
+    }
+    if (melhor) {
+      validos.push({ ate: ds[melhor - 1], fator: g.fator, descricao: desc });
+      decisoes.push({ data: g.ate, evento: desc, fator: Number(g.fator.toFixed(6)), decisao: `aplicado em ${ds[melhor - 1]} (data da lista sem o salto)` });
+    } else if (Math.abs(Math.log(r)) < 0.2) {
+      decisoes.push({ data: g.ate, evento: desc, fator: Number(g.fator.toFixed(6)), razaoBruta: Number(r.toFixed(4)), decisao: 'descartado: o preço não mostra' });
+    } else {
+      // O preço mexe, mas não no fator da lista: com salto grande perto de um fator redondo, vale o
+      // do preço (VALE3 1996: lista 10:1, preço 125:1); senão, o da lista, marcado.
+      const doc = documentoPerto(documentos, g.ate);
+      const q = Math.abs(Math.log(r)) >= Math.log(4) ? redondo(r, REDONDOS, doc ? 0.12 : 0.05) : null;
+      const fator = q || (doc ? tres(r) : g.fator);
+      validos.push({ ate: g.ate, fator, descricao: desc });
+      decisoes.push({ data: g.ate, evento: desc, fator: Number(g.fator.toFixed(6)), razaoBruta: Number(r.toFixed(4)),
+        decisao: q ? `fator corrigido pelo preço: ${rotulo(q)}` : doc ? `fator pelo preço (${fator}), com documento na CVM` : 'aplicado, duvidoso: o preço mexe, mas não no fator',
+        ...(doc ? { documento: `${doc.data} · ${doc.assunto}` } : {}) });
+    }
+  }
+  // Inferidos sobre a série já ajustada pelos válidos.
+  const adj = aplicarAjustes({ d: ds, c }, validos).c;
+  const inferidos = [];
+  for (let k = 1; k < ds.length; k++) {
+    const r = adj[k] / adj[k - 1];
+    if (!fin(r) || Math.abs(Math.log(r)) < Math.log(1.45)) continue;
+    const grande = Math.abs(Math.log(r)) >= Math.log(4);
+    if (dias(ds[k - 1], ds[k]) > (grande ? 10 : 5)) continue;
+    const m = mercado.get(ds[k]);
+    const docGrande = grande ? documentoPerto(documentos, ds[k]) : null;
+    const calmo = fin(m) && Math.abs(Math.log(m)) < 0.04;
+    let q = grande ? redondo(fin(m) ? r / m : r, REDONDOS, docGrande ? 0.12 : 0.08) : (calmo ? redondo(r / m, PEQUENOS, 0.03) : null);
+    if (!q && docGrande) q = tres(r);
+    // Salto pequeno de razão que não é redonda (Cemig, 26/04/2007: bonificação com grupamento; a
+    // Localiza no mesmo mês, 3:1 a 5%): vale a razão do preço se a empresa entregou documento de
+    // evento à CVM até 10 dias do salto e o mercado estava calmo.
+    const docColado = !grande && calmo && !q ? (documentos || []).find((x) => Math.abs(dias(x.data, ds[k])) <= 10) : null;
+    let pelaRazao = false;
+    if (docColado) { q = redondo(r / m, PEQUENOS, 0.06); if (!q) { q = tres(r); pelaRazao = true; } }
+    if (docGrande && !redondo(fin(m) ? r / m : r, REDONDOS, 0.12)) pelaRazao = true;
+    if (!q) continue;
+    // Fator pequeno: documento na CVM depois de 2003; antes, só 2:1 e 3:1.
+    let prova = docGrande || docColado;
+    if (!grande && !docColado) {
+      if (ds[k] >= IPE_DESDE) {
+        prova = documentoPerto(documentos, ds[k]);
+        if (!prova) { decisoes.push({ data: ds[k - 1], evento: 'salto sem documento', razaoBruta: Number(r.toFixed(4)), decisao: `não ajustado: parece ${rotulo(q)}, mas não há comunicado à CVM` }); continue; }
+      } else if (Math.abs(Math.log(q)) < Math.log(1.9)) {
+        decisoes.push({ data: ds[k - 1], evento: 'salto antes de 2003', razaoBruta: Number(r.toFixed(4)), decisao: `não ajustado: parece ${rotulo(q)}, sem base de comunicados para conferir` });
+        continue;
+      }
+    }
+    const depois = adj.slice(k, k + 6).filter(fin).sort((a, b) => a - b);
+    const mediana = depois[Math.floor(depois.length / 2)];
+    if (!(mediana / adj[k] > 0.7 && mediana / adj[k] < 1.43)) continue;
+    const nome = pelaRazao ? `fator ${String(q).replace('.', ',')} pelo preço` : rotulo(q);
+    inferidos.push({ ate: ds[k - 1], fator: q, descricao: `inferido do preço (${nome})` });
+    decisoes.push({ data: ds[k - 1], evento: 'fora da lista da B3', fator: q, razaoBruta: Number(r.toFixed(4)), decisao: `inferido: ${nome}`, ...(prova ? { documento: `${prova.data} · ${prova.assunto}` } : {}) });
+  }
+  return { ajustes: [...validos, ...inferidos], decisoes };
+}
+
+/**
+ * Uma passada por todos os anos. `porIsin`: linhas dos emissores de interesse, por ISIN já
+ * resolvido. `indice`: todo código à vista com primeira e última data, ISIN, nome e preço por
+ * ação na ponta, para achar antecessor.
+ */
+async function lerAnos() {
+  const brutas = [];        // [data, codigo, isinBruto, preco, volume, fator] dos emissores de interesse
+  const isinDoCodigo = {};  // ano -> codigo -> ISIN "BR..." visto no ano
+  const indice = {};        // codigo -> { de, ate, isin, nome, primeiro, ultimo, n }
+  const calendario = new Set();
+  for (let ano = DESDE; ano <= ANO_ATUAL; ano++) {
+    const arquivo = await baixarAno(ano);
+    if (!arquivo) continue;
+    process.stdout.write(`  lendo ${ano}... `);
+    const doAno = (isinDoCodigo[ano] = {});
+    let n = 0;
+    for await (const linha of readline.createInterface({ input: abrirZip(arquivo), crlfDelay: Infinity })) {
+      // TIPREG "01" e TPMERC "010" (à vista): fora opção, termo e fracionário.
+      if (linha.charCodeAt(0) !== 48 || linha.charCodeAt(1) !== 49) continue;
+      if (linha.charCodeAt(24) !== 48 || linha.charCodeAt(25) !== 49 || linha.charCodeAt(26) !== 48) continue;
+      if (linha.slice(52, 56).trim() !== 'R$') continue;
+      const codigo = linha.slice(12, 24).trim();
+      const d = linha.slice(2, 10);
+      const data = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+      const fator = Number(linha.slice(210, 217)) || 1;
+      const preco = Number(linha.slice(108, 121)) / 100 / fator;
+      if (!(preco > 0)) continue;
+      const volume = Number(linha.slice(170, 188)) / 100;
+      const isinBruto = linha.slice(230, 242).trim();
+      calendario.add(data);
+      if (isinBruto.startsWith('BR')) doAno[codigo] = isinBruto;
+      const ix = (indice[codigo] ||= { de: data, ate: data, isin: null, nome: linha.slice(27, 39).trim(), primeiro: preco, ultimo: preco, n: 0 });
+      if (data < ix.de) { ix.de = data; ix.primeiro = preco; }
+      if (data >= ix.ate) { ix.ate = data; ix.ultimo = preco; ix.nome = linha.slice(27, 39).trim(); if (isinBruto.startsWith('BR')) ix.isin = isinBruto; }
+      ix.n += 1;
+      const emissor = isinBruto.startsWith('BR') ? isinBruto.slice(2, 6) : isinBruto.slice(0, 4);
+      if (EMISSORES.has(emissor) || EMISSORES.has(codigo.slice(0, 4))) { brutas.push([data, codigo, isinBruto, preco, volume, fator, ano]); n += 1; }
+    }
+    console.log(`${n.toLocaleString('pt-BR')} linhas dos emissores da base`);
+  }
+  return { brutas, isinDoCodigo, indice, datas: [...calendario].sort() };
+}
+
+/** ISIN de cada linha: o dela, ou o que o mesmo código usou no ano (ou no vizinho), ou o código. */
+function resolverIsin(linha, isinDoCodigo) {
+  const [, codigo, isinBruto, , , , ano] = linha;
+  if (isinBruto.startsWith('BR')) return isinBruto;
+  return isinDoCodigo[ano]?.[codigo] || isinDoCodigo[ano + 1]?.[codigo] || isinDoCodigo[ano - 1]?.[codigo] || `COD:${codigo}`;
+}
+
+async function principal() {
+  console.log(`\n  Histórico de preço desde ${DESDE} · ${ALVOS.length} papéis da base\n`);
+  const { brutas, isinDoCodigo, indice, datas } = await lerAnos();
+  const pos = new Map(datas.map((d, i) => [d, i]));
+
+  // Por ISIN e data, a linha de maior volume (dois códigos para o mesmo ISIN na troca de formato).
+  const porIsin = new Map();
+  for (const l of brutas) {
+    const isin = resolverIsin(l, isinDoCodigo);
+    let m = porIsin.get(isin);
+    if (!m) porIsin.set(isin, (m = new Map()));
+    const atual = m.get(l[0]);
+    if (!atual || l[4] > atual[4]) m.set(l[0], l);
+  }
+
+  const series = {};
+  const relatorio = { geradoEm: new Date().toISOString(), desde: DESDE, papeis: ALVOS.length, sobreposicao: null, fatorDeCotacao: [], codigos: [], emendas: [], eventos: [], saltos: [], semPassado: [], semIsin: [] };
+  const serieDoIsin = (isin) => {
+    const m = porIsin.get(isin);
+    if (!m) return null;
+    const pontos = [...m.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    return { d: pontos.map((p) => p[0]), c: pontos.map((p) => p[3]), cod: pontos.map((p) => p[1]), fat: pontos.map((p) => p[5]) };
+  };
+
+  // Mercado do dia (mediana da variação bruta entre pregões seguidos dos papéis da base): é o que
+  // separa desdobramento de dia de pânico na inferência de fator pequeno.
+  const porDia = new Map();
+  for (const t of ALVOS) {
+    const s = indice[t]?.isin && serieDoIsin(indice[t].isin);
+    if (!s) continue;
+    for (let k = 1; k < s.d.length; k++) {
+      if (dias(s.d[k - 1], s.d[k]) > 5) continue;
+      const r = s.c[k] / s.c[k - 1];
+      if (fin(r) && r > 0) (porDia.get(s.d[k]) || porDia.set(s.d[k], []).get(s.d[k])).push(r);
+    }
+  }
+  // CNPJ de cada papel (o da empresa no universo) e os comunicados de evento à CVM de cada CNPJ.
+  const uni = JSON.parse(fs.readFileSync(path.join(CACHE, 'universo.json'), 'utf8'));
+  const cnpjDe = {};
+  for (const e of Object.values(uni.empresas)) for (const t of e.tickers || [e.ticker]) if (e.cnpj) cnpjDe[t] = String(e.cnpj).replace(/\D/g, '').padStart(14, '0');
+  const documentos = documentosDaCvm();
+  console.log(`  comunicados de evento na CVM: ${[...documentos.values()].reduce((s, v) => s + v.length, 0)} de ${documentos.size} empresas`);
+  const mercado = new Map([...porDia].filter(([, v]) => v.length >= 8).map(([d, v]) => { v.sort((a, b) => a - b); return [d, v[Math.floor(v.length / 2)]]; }));
+
+  for (const t of ALVOS) {
+    const isin = indice[t]?.isin;
+    if (!isin) { relatorio.semIsin.push(t); continue; }
+    const propria = serieDoIsin(isin);
+    if (!propria) { relatorio.semIsin.push(t); continue; }
+    // Sucessões da tabela: o antecessor (e o dele) preenchem as datas em que o papel não tem preço.
+    // Preencher só o que falta, e não "antes da estreia", resolve a NATU3, que foi NATU3 até 2019,
+    // NTCO3 até 2025 e NATU3 de novo.
+    const mapa = new Map(propria.d.map((d, i) => [d, [propria.c[i], propria.cod[i], propria.fat[i]]]));
+    const herdou = [];
+    let velho = SUCESSOES[t];
+    const vistos = new Set([t]);
+    while (velho && !vistos.has(velho)) {
+      vistos.add(velho);
+      const s = indice[velho]?.isin && serieDoIsin(indice[velho].isin);
+      if (s) {
+        let n = 0;
+        s.d.forEach((d, i) => { if (!mapa.has(d)) { mapa.set(d, [s.c[i], s.cod[i], s.fat[i]]); n += 1; } });
+        if (n) herdou.push(`${velho} (${n} pregões)`);
+      }
+      velho = SUCESSOES[velho];
+    }
+    // Sucessão antiga com data de corte: até `ate` vale o antecessor (preço vezes a relação de troca).
+    const longa = SUCESSOES_LONGAS[t];
+    if (longa) {
+      const s = indice[longa.velho]?.isin && serieDoIsin(indice[longa.velho].isin);
+      if (s) {
+        const ate = longa.ate || indice[longa.velho].ate;
+        for (const d of [...mapa.keys()]) if (d <= ate) mapa.delete(d);
+        let n = 0;
+        s.d.forEach((d, i) => { if (d <= ate) { mapa.set(d, [s.c[i] * longa.fator, s.cod[i], s.fat[i]]); n += 1; } });
+        const depois = [...mapa.keys()].filter((d) => d > ate).sort()[0];
+        const ultimo = s.d.filter((d) => d <= ate).pop();
+        const emenda = depois && ultimo ? mapa.get(depois)[0] / mapa.get(ultimo)[0] : null;
+        herdou.push(`${longa.velho} até ${ate} (${n} pregões, troca ${longa.fator}, razão na emenda ${emenda == null ? '—' : emenda.toFixed(3)})`);
+        relatorio.emendas.push({ t, velho: longa.velho, ate, fator: longa.fator, pregoes: n, razaoNaEmenda: emenda == null ? null : Number(emenda.toFixed(4)) });
+      }
+    }
+    const ds = [...mapa.keys()].sort();
+    const bruta = { d: ds, c: ds.map((d) => mapa.get(d)[0]) };
+    const { ajustes, decisoes } = reconciliar(ds, bruta.c, eventos.series?.[t], mercado, documentos.get(cnpjDe[t]));
+    const ajustada = aplicarAjustes(bruta, ajustes);
+    if (decisoes.length) relatorio.eventos.push({ t, decisoes });
+
+    // Fator de cotação e troca de código ao longo da série.
+    const fatores = ds.map((d) => mapa.get(d)[2]);
+    const lote = fatores.filter((f) => f !== 1).length;
+    if (lote) relatorio.fatorDeCotacao.push({ t, pregoesPorLote: lote, ultimoPorLote: ds[fatores.lastIndexOf(fatores.find((f) => f !== 1))] });
+    const codigos = [...new Set(ds.map((d) => mapa.get(d)[1]))];
+    if (codigos.length > 1) relatorio.codigos.push({ t, codigos });
+
+    // Salto de pregão para pregão que sobrou na série ajustada: 50% para cima ou 33% para baixo.
+    for (let k = 1; k < ds.length; k++) {
+      const r = ajustada.c[k] / ajustada.c[k - 1];
+      if (fin(r) && Math.abs(Math.log(r)) > Math.log(1.5)) relatorio.saltos.push({ t, data: ds[k], antes: ds[k - 1], dias: dias(ds[k - 1], ds[k]), razao: Number(r.toFixed(3)), codigo: mapa.get(ds[k])[1] });
+    }
+    // Começa depois do início do calendário: candidato a antecessor pelo índice (parou de negociar
+    // até 15 pregões antes da estreia, mesmo nome ou mesmo emissor), com a razão na emenda.
+    const estreia = ds[0];
+    if (pos.get(estreia) > 20) {
+      const k0 = pos.get(estreia);
+      const nome = indice[t]?.nome?.split(/\s+/)[0];
+      const candidatos = Object.entries(indice)
+        .filter(([c, x]) => c !== t && !vistos.has(c) && pos.has(x.ate) && pos.get(x.ate) < k0 && k0 - pos.get(x.ate) <= 15 && x.n > 20
+          && (x.nome.split(/\s+/)[0] === nome || c.slice(0, 4) === t.slice(0, 4)))
+        .map(([c, x]) => ({ codigo: c, nome: x.nome, ate: x.ate, razaoNaEmenda: Number((bruta.c[0] / x.ultimo).toFixed(4)) }));
+      relatorio.semPassado.push({ t, nome: indice[t]?.nome, estreia, liquidez: base.liquidez?.[t]?.mediana12m ?? null, candidatos });
+    }
+
+    // Sobreposição com a base do simulador (bruta, sem fator de cotação) a partir de 2020.
+    const s0 = base.series[t];
+    if (s0) {
+      (relatorio.sobreposicao ||= { comparados: 0, iguais: 0, diferentes: [] });
+      s0.c.forEach((v, j) => {
+        const d = base.datas[s0.i + j];
+        if (v == null || !mapa.has(d)) return;
+        relatorio.sobreposicao.comparados += 1;
+        const meu = mapa.get(d);
+        // A base do simulador guarda PREULT sem o fator: compara na mesma escala.
+        if (Math.abs(meu[0] * meu[2] - v) < 0.0051) relatorio.sobreposicao.iguais += 1;
+        else if (relatorio.sobreposicao.diferentes.length < 40) relatorio.sobreposicao.diferentes.push({ t, data: d, base: v, aqui: Number((meu[0] * meu[2]).toFixed(4)), codigo: meu[1] });
+      });
+    }
+
+    const i0 = pos.get(ds[0]);
+    const denso = (arr) => { const out = new Array(pos.get(ds[ds.length - 1]) - i0 + 1).fill(null); ds.forEach((d, k) => { out[pos.get(d) - i0] = arr[k] == null ? null : Number(arr[k].toFixed(6)); }); return out; };
+    series[t] = { i: i0, b: denso(bruta.c), c: denso(ajustada.c), herdou };
+  }
+
+  relatorio.saltos.sort((a, b) => Math.abs(Math.log(b.razao)) - Math.abs(Math.log(a.razao)));
+  relatorio.semPassado.sort((a, b) => (b.liquidez || 0) - (a.liquidez || 0));
+  fs.writeFileSync(SAIDA, JSON.stringify({
+    geradoEm: relatorio.geradoEm,
+    fonte: 'B3 · COTAHIST anual (preço por ação = PREULT / FATCOT), eventos societários da B3',
+    aviso: 'b: preço por ação como negociado; c: ajustado por desdobramento, grupamento e bonificação (não por provento).',
+    desde: DESDE, datas, series,
+  }));
+  fs.writeFileSync(RELATORIO, JSON.stringify(relatorio, null, 1));
+
+  const sp = relatorio.sobreposicao;
+  const comHist = Object.values(series);
+  console.log(`\n  ${comHist.length} papéis · ${datas.length} pregões (${datas[0]} a ${datas[datas.length - 1]}) · ${(fs.statSync(SAIDA).size / 1e6).toFixed(1)} MB`);
+  console.log(`  desde ${DESDE}: ${comHist.filter((s) => s.i === 0).length} papéis com o calendário inteiro`);
+  console.log(`  sobreposição com a base de 2020+: ${sp?.iguais} de ${sp?.comparados} preços iguais`);
+  console.log(`  fator de cotação: ${relatorio.fatorDeCotacao.length} papéis com período por lote · códigos emendados pelo ISIN: ${relatorio.codigos.length}`);
+  const dec = relatorio.eventos.flatMap((x) => x.decisoes.map((d) => d.decisao.split(':')[0].split(' (')[0]));
+  const contar = (p) => dec.filter((d) => d.startsWith(p)).length;
+  console.log(`  eventos da B3: ${contar('aplicado em')} com a data corrigida, ${contar('descartado')} descartados, ${contar('aplicado, duvidoso')} duvidosos · inferidos do preço: ${contar('inferido')}`);
+  console.log(`  emendas antigas: ${relatorio.emendas.map((e) => `${e.t}<-${e.velho} ${e.razaoNaEmenda}`).join(' · ')}`);
+  console.log(`  saltos acima de 50% que sobraram: ${relatorio.saltos.length} (${relatorio.saltos.filter((x) => x.dias <= 10).length} entre pregões seguidos) · sem ISIN: ${relatorio.semIsin.length}`);
+  console.log(`  começam depois de ${DESDE}: ${relatorio.semPassado.length} (${relatorio.semPassado.filter((x) => x.candidatos.length).length} com candidato a antecessor)`);
+  console.log(`  relatório em ${path.relative(RAIZ, RELATORIO)}\n`);
+}
+
+principal().catch((e) => { console.error('\n  Falhou:', e.stack || e.message, '\n'); process.exit(1); });
