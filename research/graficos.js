@@ -35,7 +35,8 @@
   G.linha = function (el, opts) {
     const desenhar = () => {
       const W = Math.max(280, el.clientWidth);
-      const H = opts.altura || 280;
+      // 'encher': a altura que o cartão deixou (classe .encher no cartão), com piso.
+      const H = opts.altura === 'encher' ? Math.max(opts.alturaMin || 220, el.clientHeight) : opts.altura || 280;
       const m = { t: 12, r: 56, b: 26, l: 8 };
       const iw = W - m.l - m.r;
       const ih = H - m.t - m.b;
@@ -134,7 +135,7 @@
   G.barras = function (el, opts) {
     const desenhar = () => {
       const W = Math.max(240, el.clientWidth);
-      const H = opts.altura || 200;
+      const H = opts.altura === 'encher' ? Math.max(opts.alturaMin || 180, el.clientHeight) : opts.altura || 200;
       const m = { t: 22, r: 8, b: 24, l: 8 };
       const iw = W - m.l - m.r;
       const ih = H - m.t - m.b;
@@ -277,14 +278,18 @@
     return `<div style="position:relative;width:${tam}px;height:${tam}px">${s}<div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center">${centro}</div></div>`;
   };
 
-  /* redesenha quando o contêiner muda de largura */
+  /* Redesenha quando o contêiner muda de largura ou de altura. A altura só muda sozinha no mapa e no
+     gráfico de `altura: 'encher'`, que ocupam a altura da linha da grade (o desenho fica fora do fluxo,
+     então redesenhar não mexe na altura de novo). */
   function observar(el, fn) {
     if (!('ResizeObserver' in window)) return () => {};
     let largura = el.clientWidth;
+    let altura = el.clientHeight;
     let fila = null;
     const ro = new ResizeObserver(() => {
-      if (Math.abs(el.clientWidth - largura) < 2) return;
+      if (Math.abs(el.clientWidth - largura) < 2 && Math.abs(el.clientHeight - altura) < 2) return;
       largura = el.clientWidth;
+      altura = el.clientHeight;
       cancelAnimationFrame(fila);
       fila = requestAnimationFrame(fn);
     });

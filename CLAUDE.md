@@ -2349,6 +2349,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
 - **Na home eles são notícias** (pedido do dono, 13/11/2026): a seção se chama "Notícias" e põe a
   abertura e o fechamento ao lado das manchetes da imprensa; a Agenda fica ao lado dos comunicados
   da CVM. Não voltar a chamar a seção de "Abertura e fechamento".
+- **Sem branco dentro de cartão** (pedido do dono, 13/11/2026). Numa linha da grade todos os cartões
+  esticam até o mais alto, e o de altura fixa sobrava em branco embaixo. Mapa e gráfico ao lado de
+  tabela ou lista usam `.card.encher` (desenho na altura do contêiner: `altura: 'encher'` no
+  `G.linha`/`G.barras`, redesenho quando a altura muda). Lista ao lado de cartão de altura própria
+  usa `.card.encaixe` + `encaixar()` no `app.js`: mostra só os itens que cabem (só listas na linha,
+  manda a mais curta inteira), e a que não enche nem inteira vira `.curto` e não estica. Cartão
+  que ficaria sem desenho sai e o vizinho ocupa a linha (`semCartao`). Botões dos posts no pé;
+  notícias da ação numa lista só, em duas colunas. Conferir medindo, em 1440 px, a distância do
+  último conteúdo ao pé de cada `.card` nas páginas todas, inclusive as 187 de ação.
 - **Preço do dia (`--ao-vivo`, rodadas das 10h20 e 18h20, ver "Tarefa automática")**: o último
   negócio da B3 (cotacao.b3.com.br, 15 min de atraso) entra no preço, na variação e nos retornos
   (os de prazo compostos com o dia), no valor de mercado, no potencial do alvo, no mapa do Ibovespa,

@@ -261,8 +261,77 @@
     const CAT = { 'Fato relevante': 'tag-fr', Comunicado: 'tag-cm', 'Aviso aos acionistas': 'tag-aa' };
     return `<ul class="noticias">${lista.slice(0, n).map((x) => `<li><a class="noticia" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${logo(x.t, 's')}<span><span class="n-tit">${esc(x.assunto || x.cat)}</span><span class="n-meta"><span class="tag ${CAT[x.cat] || 'tag-cm'}">${x.cat}</span><b>${esc(x.t)}</b><span>${dataBr(x.dt)}</span></span></span><span class="n-dir">${IC.ext}</span></a></li>`).join('')}</ul>`;
   }
+  // Tudo o que saiu sobre a empresa numa lista só, em duas colunas que se equilibram. Em três cartões
+  // lado a lado (posts, CVM e imprensa) o mais curto sobrava em branco, e quase sempre era o de posts.
+  function noticiasDaAcao(e, t, posts) {
+    const CAT = { 'Fato relevante': 'tag-fr', Comunicado: 'tag-cm', 'Aviso aos acionistas': 'tag-aa' };
+    const itens = [
+      ...posts.map((p) => ({ quando: p.data, tag: `<span class="tag tag-post">${p.tipo}</span>`, fonte: 'The Link Research', titulo: p.titulo, href: `#/post/${p.id}`, fora: false })),
+      ...(e.cvm || []).map((x) => ({ quando: x.dt, tag: `<span class="tag ${CAT[x.cat] || 'tag-cm'}">${x.cat}</span>`, fonte: 'CVM', titulo: x.assunto || x.cat, href: x.link, fora: true })),
+      ...(e.imprensa || []).map((x) => ({ quando: x.em, tag: '', fonte: x.fonte || 'Imprensa', titulo: x.titulo, href: x.url, fora: true, relativo: true })),
+    ].filter((x) => x.href && x.titulo).sort((a, b) => String(b.quando).localeCompare(String(a.quando))).slice(0, 12);
+    if (!itens.length) return '<p class="mudo" style="padding:18px 22px;margin:0">Nada publicado sobre a empresa nas últimas semanas.</p>';
+    return `<ul class="noticias noticias-2">${itens.map((x) => `<li><a class="noticia" href="${esc(x.href)}"${x.fora ? ' target="_blank" rel="noopener noreferrer"' : ''}>${logo(t, 's')}<span><span class="n-tit">${esc(x.titulo)}</span><span class="n-meta">${x.tag}<b>${esc(x.fonte)}</b><span>${x.relativo ? haQuanto(x.quando) : dataBr(x.quando)}</span></span></span><span class="n-dir">${x.fora ? IC.ext : IC.seta}</span></a></li>`).join('')}</ul>`;
+  }
   function imprensaHtml(lista, n = 8) {
     return `<ul class="noticias">${lista.slice(0, n).map((x) => `<li><a class="noticia" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${logo(x.t, 's')}<span><span class="n-tit">${esc(x.titulo)}</span><span class="n-meta"><b>${esc(x.fonte || 'Imprensa')}</b><span>${haQuanto(x.em)}</span><span>· ${esc(x.t)}</span></span></span><span class="n-dir">${IC.ext}</span></a></li>`).join('')}</ul>`;
+  }
+  /*
+   * Listas numa linha da grade, que estica todos os cartões até o mais alto: cada lista fica só com
+   * os itens que cabem, para nenhum cartão sobrar em branco embaixo. Com vizinho de altura própria
+   * (post, mapa, tabela) a altura é a dele; só listas na linha, a da mais curta inteira. Refeito do
+   * zero quando a largura muda (o texto quebra diferente) e depois das fontes; numa coluna só
+   * (celular) vai tudo. Dia da agenda que fica sem item some junto.
+   */
+  function encaixar(cards, { seletor = 'li', minimo = 3 } = {}) {
+    cards = cards.filter(Boolean);
+    if (!cards.length) return () => {};
+    const grade = cards[0].parentElement;
+    const listas = cards.map((card) => ({ card, itens: [...card.querySelectorAll(seletor)] }));
+    const comVizinho = [...grade.children].some((c) => !cards.includes(c));
+    const mostrar = (l, n) => {
+      l.itens.forEach((x, i) => { x.hidden = i >= n; });
+      const ultimo = l.itens[Math.min(n, l.itens.length) - 1];
+      if (ultimo?.classList.contains('sep')) ultimo.hidden = true;
+      for (const d of l.card.querySelectorAll('.agenda-dia')) d.hidden = ![...d.querySelectorAll(seletor)].some((x) => !x.hidden);
+    };
+    const altura = (card) => card.getBoundingClientRect().height;
+    const ajustar = () => {
+      listas.forEach((l) => { l.card.classList.remove('curto'); mostrar(l, l.itens.length); });
+      if (getComputedStyle(grade).gridTemplateColumns.split(' ').length < 2) return;
+      listas.forEach((l) => mostrar(l, 0));
+      let alvo = altura(cards[0]);
+      if (!comVizinho) {
+        alvo = Infinity;
+        for (const l of listas) { mostrar(l, l.itens.length); alvo = Math.min(alvo, altura(l.card)); mostrar(l, 0); }
+      }
+      for (const l of listas) {
+        let n = 0;
+        while (n < l.itens.length) {
+          mostrar(l, n + 1);
+          if (n + 1 > minimo && altura(l.card) > alvo + 1) { mostrar(l, n); break; }
+          n += 1;
+        }
+        // Lista que não enche nem inteira (setor de poucas empresas): o cartão fica na altura dela em
+        // vez de esticar com branco dentro. Lista cortada continua esticada: sobra menos de um item.
+        if (n < l.itens.length) continue;
+        l.card.classList.add('curto');
+        l.card.classList.toggle('curto', altura(l.card) < alvo - 60);
+      }
+    };
+    ajustar();
+    document.fonts?.ready?.then(() => requestAnimationFrame(ajustar));
+    if (!('ResizeObserver' in window)) return () => {};
+    let largura = grade.clientWidth;
+    let fila = null;
+    const ro = new ResizeObserver(() => {
+      if (Math.abs(grade.clientWidth - largura) < 2) return;
+      largura = grade.clientWidth;
+      cancelAnimationFrame(fila);
+      fila = requestAnimationFrame(ajustar);
+    });
+    ro.observe(grade);
+    return () => { ro.disconnect(); cancelAnimationFrame(fila); };
   }
   function alvoBarra(preco, alvo) {
     if (!fin(preco) || !fin(alvo)) return '';
@@ -323,12 +392,12 @@
           <div class="secao-cab"><div><p class="sobre">O mercado, todo dia</p><h2 class="titulo-secao">Notícias</h2><p class="sub-secao">A abertura e o fechamento do pregão, montados a partir dos números do dia, e as manchetes da imprensa sobre as maiores empresas da bolsa.</p></div><a class="mais" href="#/noticias">Todas as notícias ${IC.seta}</a></div>
           <div class="grade g-3" id="posts">
             ${cardPost(ABER)}${cardPost(FECH)}
-            <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">O que saiu sobre as maiores empresas da bolsa, com o link para a fonte</p></div></div><div style="margin-top:8px">${imprensaHtml(P.imprensa, 7)}</div></div>
+            <div class="card encaixe" id="home-imprensa"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">O que saiu sobre as maiores empresas da bolsa, com o link para a fonte</p></div></div><div style="margin-top:8px">${imprensaHtml(P.imprensa, 14)}</div><a class="mais encaixe-pe" href="#/noticias">Mais notícias ${IC.seta}</a></div>
           </div>
         </section>
 
         <section class="secao grade g-84">
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Tamanho pelo peso no índice, cor pela variação do dia</p></div>
+          <div class="card encher"><div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Tamanho pelo peso no índice, cor pela variação do dia</p></div>
             <div class="legenda-cor"><span>−3%</span>${[-0.03, -0.015, 0, 0.015, 0.03].map((v) => `<i style="background:${G.corVariacao(v)}"></i>`).join('')}<span>+3%</span></div></div>
             <div class="card-corpo"><div class="treemap" id="mapa"></div></div></div>
           <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Destaques do pregão</h3><p class="card-sub">Ações com liquidez acima de R$ 5 milhões por dia</p></div></div>
@@ -347,8 +416,8 @@
         </section>
 
         <section class="secao grade g-2">
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Fatos relevantes, comunicados e avisos aos acionistas, direto da CVM</p></div><span class="chip">até ${dataDM(P.cvmAte)}</span></div><div style="margin-top:8px">${cvmHtml(P.cvm, 7)}</div></div>
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Agenda</h3><p class="card-sub">Indicadores, bancos centrais e balanços</p></div><a class="mais" href="#/noticias">Semana ${IC.seta}</a></div>${agendaHtml(P.agenda, { limite: 7 })}</div>
+          <div class="card encaixe" id="home-cvm"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Fatos relevantes, comunicados e avisos aos acionistas, direto da CVM</p></div><span class="chip">até ${dataDM(P.cvmAte)}</span></div><div style="margin-top:8px">${cvmHtml(P.cvm, 12)}</div></div>
+          <div class="card encaixe" id="home-agenda"><div class="card-cab"><div><h3 class="card-titulo">Agenda</h3><p class="card-sub">Indicadores, bancos centrais e balanços</p></div><a class="mais" href="#/noticias">Semana ${IC.seta}</a></div>${agendaHtml(P.agenda, { limite: 16 })}</div>
         </section>
 
         <section class="secao">
@@ -372,6 +441,8 @@
       }
       aoSair(G.mapa($('#mapa'), [...porSetor.entries()].map(([nome, itens]) => ({ nome, itens }))));
       ligarPosts($('#posts'));
+      aoSair(encaixar([$('#home-imprensa')]));
+      aoSair(encaixar([$('#home-cvm'), $('#home-agenda')], { seletor: 'li, .ag-item', minimo: 4 }));
     },
   };
 
@@ -456,8 +527,12 @@
       const g = e.guia;
       const r = e.risco || {};
       const ind = e.ind || {};
-      const pares = LISTA.filter((x) => x.t !== t && x.ss === e.ss).sort((a, b) => (b.vm || 0) - (a.vm || 0)).slice(0, 6);
-      const paresUsar = pares.length >= 3 ? pares : LISTA.filter((x) => x.t !== t && x.s === e.s).sort((a, b) => (b.vm || 0) - (a.vm || 0)).slice(0, 6);
+      const porVm = (a, b) => (b.vm || 0) - (a.vm || 0);
+      const doSub = LISTA.filter((x) => x.t !== t && x.ss === e.ss).sort(porVm);
+      const pares = doSub.length >= 3 ? doSub : [];
+      // O resto do setor completa a tabela até a altura do cartão ao lado (encaixar corta o que sobra):
+      // subsetor de três ou quatro empresas deixava metade do cartão em branco.
+      const paresUsar = [...pares, ...LISTA.filter((x) => x.t !== t && x.s === e.s && !pares.includes(x)).sort(porVm)].slice(0, 16);
       const lentes = lentesDe(e);
       const fat = e.fat || {};
       const leque = G.leque([
@@ -526,7 +601,7 @@
       </section>
 
       <section id="s-valuation" class="secao grade g-75" style="margin-top:36px">
-        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">${reg} nos últimos 5 anos</h3><p class="card-sub">Mês a mês, com a mediana do período</p></div></div><div class="card-corpo"><div class="grafico" id="g-multiplo"></div></div></div>
+        <div class="card encher" style="--grafico-min:260px"><div class="card-cab"><div><h3 class="card-titulo">${reg} nos últimos 5 anos</h3><p class="card-sub">Mês a mês, com a mediana do período</p></div></div><div class="card-corpo"><div class="grafico" id="g-multiplo"></div></div></div>
         <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Múltiplos e indicadores</h3><p class="card-sub">12 meses até ${dataBr(e.base?.fim)}</p></div></div>
           <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Múltiplo</th><th class="num">Hoje</th><th class="num">Mediana 5 anos</th><th class="num">Diferença</th></tr></thead><tbody>${linhasMult.map(([k, a, m]) => `<tr><td><b>${k}</b></td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td><td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && fin(m) && a > 0 ? m - a : null)}">${fin(a) && fin(m) && a > 0 ? pct(a / m - 1, 0, true) : '—'}</td></tr>`).join('')}</tbody></table></div>
           <div class="card-corpo"><dl class="dl">${[['Dividend yield 12m', pct(ind.dy)], ['ROE', pct(ind.roe)], ['ROIC', pct(ind.roic)], ['Margem bruta', pct(ind.mBruta)], ['Margem EBITDA', pct(ind.mEbitda)], ['Margem líquida', pct(ind.mLiq)], ['Liquidez corrente', num(ind.liqCorrente, 2)], ['CAGR receita 5 anos', pct(ind.cagrR5)], ['CAGR lucro 5 anos', pct(ind.cagrL5)], ['Beta 1 ano', num(r.beta1a, 2)], ['Volatilidade 1 ano', pct(r.vol1a, 0)]].map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('')}</dl></div></div>
@@ -548,20 +623,16 @@
       </section>
 
       <section id="s-proventos" class="secao grade g-57" style="margin-top:36px">
-        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Dividend yield por ano</h3><p class="card-sub">Na escala de ações de hoje; o ano corrente vai até ${dataDM(P.dataPreco)}</p></div></div><div class="card-corpo"><div class="grafico" id="g-dy"></div></div></div>
-        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Proventos declarados</h3><p class="card-sub">Os próximos pagamentos e os últimos dois anos</p></div></div>
+        <div class="card encher" style="--grafico-min:160px"><div class="card-cab"><div><h3 class="card-titulo">Dividend yield por ano</h3><p class="card-sub">Na escala de ações de hoje; o ano corrente vai até ${dataDM(P.dataPreco)}</p></div></div><div class="card-corpo"><div class="grafico" id="g-dy"></div></div></div>
+        <div class="card encaixe" id="acao-proventos"><div class="card-cab"><div><h3 class="card-titulo">Proventos declarados</h3><p class="card-sub">Os próximos pagamentos e os últimos dois anos</p></div></div>
           <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Data com</th><th>Tipo</th><th class="num">Valor por ação</th><th class="num">Pagamento</th></tr></thead><tbody>
           ${[...(e.provFut || []).filter((p) => p.pagamento && p.pagamento >= P.hoje), ...(e.prov || [])].slice(0, 9).map((p) => `<tr><td>${dataBr(p.dataCom)}</td><td class="mudo">${/JRS|JCP/.test(p.tipo) ? 'JCP' : 'Dividendo'}</td><td class="num">${brl(p.valor, 4)}</td><td class="num ${p.pagamento && p.pagamento >= P.hoje ? 'alta' : 'mudo'}">${p.pagamento ? dataBr(p.pagamento) : 'a definir'}</td></tr>`).join('') || '<tr><td colspan="4" class="mudo">Sem proventos nos últimos dois anos.</td></tr>'}
           </tbody></table></div></div>
       </section>
 
       <section id="s-noticias" class="secao" style="margin-top:36px">
-        <div class="secao-cab"><div><p class="sobre">Notícias</p><h2 class="titulo-secao">O que saiu sobre ${esc(e.n)}</h2></div></div>
-        <div class="grade g-3">
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Da The Link Research</h3><p class="card-sub">Abertura e fechamento que citaram a ação</p></div></div><div class="card-corpo">${posts.length ? posts.map((p) => `<a href="#/post/${p.id}" style="display:block;margin-bottom:14px"><div class="post-capa" style="border-radius:10px;overflow:hidden">${capa(p)}</div><div class="post-meta" style="margin-top:8px"><span class="tag tag-post">${p.tipo}</span><span>${dataDM(p.data)}</span></div><div style="font-weight:650;margin-top:4px">${esc(p.titulo)}</div></a>`).join('') : '<p class="mudo" style="margin:0">Nenhuma publicação recente citou a ação.</p>'}</div></div>
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Fatos relevantes, comunicados e avisos</p></div></div><div style="margin-top:8px">${e.cvm?.length ? cvmHtml(e.cvm.map((x) => ({ ...x, t })), 6) : '<p class="mudo" style="padding:12px 22px;margin:0">Nada entregue desde 20/10.</p>'}</div></div>
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">Desde 10/11, com o link para a fonte</p></div></div><div style="margin-top:8px">${e.imprensa?.length ? imprensaHtml(e.imprensa.map((x) => ({ ...x, t })), 6) : '<p class="mudo" style="padding:12px 22px;margin:0">Sem manchete nos veículos acompanhados.</p>'}</div></div>
-        </div>
+        <div class="secao-cab"><div><p class="sobre">Notícias</p><h2 class="titulo-secao">O que saiu sobre ${esc(e.n)}</h2><p class="sub-secao">Abertura e fechamento da The Link Research que citaram a ação, comunicados à CVM e manchetes da imprensa, do mais recente para o mais antigo.</p></div></div>
+        <div class="card">${noticiasDaAcao(e, t, posts)}</div>
       </section>
 
       <section id="s-empresa" class="secao grade g-57" style="margin-top:36px">
@@ -570,9 +641,9 @@
           ${e.indices?.length ? `<div class="mudo" style="font-size:12px;margin:16px 0 8px">Nos índices da B3</div><div class="indices">${e.indices.map((x) => `<div class="indice"><span>${esc(x.nome)}</span><b>${num(x.peso, 2)}%</b></div>`).join('')}</div>` : ''}
           ${e.raioX?.length ? `<div class="mudo" style="font-size:12px;margin:18px 0 6px">Em frases curtas</div><ul class="noticias">${e.raioX.slice(0, 5).map((x) => `<li style="display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--linha-2);font-size:13px;color:var(--tinta-2)"><i style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:${x.tom === 'positivo' ? 'var(--alta-viva)' : x.tom === 'negativo' ? 'var(--baixa-viva)' : 'var(--tinta-4)'}"></i><span>${esc(x.texto)}</span></li>`).join('')}</ul>` : ''}
         </div></div>
-        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Pares</h3><p class="card-sub">${esc(pares.length >= 3 ? e.ss : e.s)}</p></div></div>
+        <div class="card encaixe" id="acao-pares"><div class="card-cab"><div><h3 class="card-titulo">Pares</h3><p class="card-sub">${esc(pares.length >= 3 ? e.ss : e.s)}</p></div></div>
           <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Empresa</th><th>Equipe</th><th>Sistema</th><th class="num">P/L</th><th class="num">DY</th><th class="num">12 meses</th></tr></thead><tbody>
-          ${paresUsar.map((x) => `<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td><td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${mult(x.ind?.pl)}</td><td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
+          ${paresUsar.map((x, i) => `${pares.length && i === pares.length ? `<tr class="sep"><td colspan="6">Outras de ${esc(e.s)}</td></tr>` : ''}<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td><td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${mult(x.ind?.pl)}</td><td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
           </tbody></table></div></div>
       </section>
       </div>`;
@@ -601,25 +672,31 @@
       $$('.comp').forEach((b) => { b.classList.toggle('on', !!est[b.dataset.comp]); b.addEventListener('click', () => { est[b.dataset.comp] = !est[b.dataset.comp]; b.classList.toggle('on', est[b.dataset.comp]); desenharPreco(); }); });
       const reg = { pl: 'pl', pvp: 'pvp', evEbitda: 'evEbitda' }[v.regua] || 'pl';
       const ser = e.mt?.[reg];
-      if (ser?.some(fin)) {
-        const val = ser.map((x) => (fin(x) && x > 0 && x < 200 ? x : null));
+      const val = (ser || []).map((x) => (fin(x) && x > 0 && x < 200 ? x : null));
+      // Cartão sem desenho (sem histórico do múltiplo, receita que não se aplica, sem proventos) sai da
+      // linha e o vizinho fica com a largura toda: vazio ao lado de uma tabela era só branco.
+      const semCartao = (sel) => { const c = $(sel)?.closest('.card'); if (!c) return; c.parentElement.classList.remove('grade', 'g-2', 'g-75', 'g-57'); c.remove(); };
+      if (val.some(fin)) {
         const ord = val.filter(fin).sort((a, b) => a - b);
         const med = ord[Math.floor(ord.length / 2)];
-        aoSair(G.linha($('#g-multiplo'), { datas: e.mt.d, series: [{ nome: '', cor: css('--e1'), valores: val, area: true }], altura: 260, fmtY: (x) => mult(x, x >= 10 ? 0 : 1), fmtDica: (x) => mult(x), linhaRef: fin(med) ? { valor: med, rotulo: `mediana ${mult(med)}`, cor: css('--tinta-3') } : null }));
-      } else $('#g-multiplo').innerHTML = '<p class="mudo">Sem histórico do múltiplo.</p>';
+        aoSair(G.linha($('#g-multiplo'), { datas: e.mt.d, series: [{ nome: '', cor: css('--e1'), valores: val, area: true }], altura: 'encher', alturaMin: 260, fmtY: (x) => mult(x, x >= 10 ? 0 : 1), fmtDica: (x) => mult(x), linhaRef: fin(med) ? { valor: med, rotulo: `mediana ${mult(med)}`, cor: css('--tinta-3') } : null }));
+      } else semCartao('#g-multiplo');
       const tri = e.tri || [];
       const cats = tri.map((q) => trim(q.fim));
       const unid = (arr) => { const mx = Math.max(0, ...arr.filter(fin).map(Math.abs)); return mx >= 1e9 ? [1e9, 'bi', 1] : [1e6, 'mi', 0]; };
       const barras = (sel, arr, cor) => {
-        if (!arr.some(fin)) { $(sel).innerHTML = '<p class="mudo">Não se aplica a este plano de contas.</p>'; return; }
+        if (!arr.some(fin)) { semCartao(sel); return; }
         const [d, u, c] = unid(arr);
         aoSair(G.barras($(sel), { categorias: cats, valores: arr.map((x) => (fin(x) ? x / d : null)), cor, altura: 210, fmt: (x) => `${nf(Math.abs(x) < 1 && u === 'bi' ? 2 : c).format(x)}${x === arr[arr.length - 1] / d ? ` ${u}` : ''}` }));
       };
       barras('#g-receita', tri.map((q) => q.receita), css('--cobalto'));
       barras('#g-lucro', tri.map((q) => q.lucro), css('--e4'));
       const dy = e.dyAno || [];
-      if (dy.length) aoSair(G.barras($('#g-dy'), { categorias: dy.map((x) => `${x.ano}${x.parcial ? '*' : ''}`), valores: dy.map((x) => (fin(x.dy) ? x.dy * 100 : null)), cor: css('--v-compra'), altura: 210, fmt: (x) => `${nf(1).format(x)}%` }));
+      if (!dy.length) semCartao('#g-dy');
+      else aoSair(G.barras($('#g-dy'), { categorias: dy.map((x) => `${x.ano}${x.parcial ? '*' : ''}`), valores: dy.map((x) => (fin(x.dy) ? x.dy * 100 : null)), cor: css('--v-compra'), altura: 'encher', alturaMin: 160, fmt: (x) => `${nf(1).format(x)}%` }));
       conteudo.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
+      aoSair(encaixar([$('#acao-pares')], { seletor: 'tbody tr', minimo: 5 }));
+      aoSair(encaixar([$('#acao-proventos')], { seletor: 'tbody tr', minimo: 99 }));
       // subnav: seção visível e miniatura presa
       const links = $$('#subnav a');
       links.forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); const alvo = $(a.getAttribute('href')); if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); }));
@@ -752,7 +829,7 @@
         <div class="grade g-2" id="posts">${cardPost(ABER, { grande: true })}${cardPost(FECH, { grande: true })}</div>
         <section class="secao grade g-84">
           <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">Base aberta da CVM, atualizada até ${dataBr(P.cvmAte)}</p></div><div class="seg" id="f-cat">${[['', 'Todos'], ['Fato relevante', 'Fatos relevantes'], ['Aviso aos acionistas', 'Avisos'], ['Comunicado', 'Comunicados']].map(([k, n]) => `<button type="button" data-c="${k}"${k === Noticias.estado.cat ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div><div style="margin-top:8px" id="lista-cvm"></div></div>
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Agenda da semana</h3><p class="card-sub">Fontes oficiais: IBGE, BCB, Fed, BLS e CVM</p></div></div>${agendaHtml(P.agenda, { desde: PREGAO })}</div>
+          <div class="card acompanha"><div class="card-cab"><div><h3 class="card-titulo">Agenda da semana</h3><p class="card-sub">Fontes oficiais: IBGE, BCB, Fed, BLS e CVM</p></div></div>${agendaHtml(P.agenda, { desde: PREGAO })}</div>
         </section>
         <section class="secao card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">Manchetes sobre as 45 ações mais negociadas desde 10/11, com o link para o veículo</p></div></div><div style="margin-top:8px;columns:2;column-gap:0">${imprensaHtml(P.imprensa, 24)}</div></section>
       </div>`;
