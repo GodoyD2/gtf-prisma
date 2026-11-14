@@ -1031,11 +1031,23 @@ export async function executarGuia({ acao, livro = 'acoes', method = 'GET', quer
  */
 export async function coberturaPublica(livro = 'acoes') {
   const L = livroDe(livro);
-  const publico = (r) => ({
-    t: r.t, faixa: r.faixa || null, rec: RECS.includes(r.rec) ? r.rec : null,
-    alvo: ok(r.alvoProprio?.v) && r.alvoProprio.v > 0 ? r.alvoProprio.v : null,
-    alvoEm: r.alvoProprio?.v && r.alvoProprio?.em ? String(r.alvoProprio.em).slice(0, 10) : null,
-  });
+  /*
+   * O alvo é o que o Guia mostra e o PDF imprime: o que a equipe gravou ou, sem isso, a mediana das
+   * casas que o Guia exibe na coluna e a equipe deixou valer (pedido do dono, 14/11/2026: "se a
+   * gente colocou um alvo, o alvo é nosso"). Antes só ia o gravado, e 58 das 107 ações com
+   * recomendação saíam no site sem alvo. A mediana só conta com recomendação: sem ela a equipe não
+   * se posicionou. A data é a do alvo gravado ou a do relatório mais recente da mediana.
+   */
+  const publico = (r) => {
+    const rec = RECS.includes(r.rec) ? r.rec : null;
+    const gravado = ok(r.alvoProprio?.v) && r.alvoProprio.v > 0 ? r.alvoProprio.v : null;
+    const daMediana = !gravado && rec && ok(r.a) && r.a > 0 ? r.a : null;
+    return {
+      t: r.t, faixa: r.faixa || null, rec,
+      alvo: gravado ?? daMediana,
+      alvoEm: gravado ? (r.alvoProprio.em ? String(r.alvoProprio.em).slice(0, 10) : null) : daMediana && r.ult ? String(r.ult).slice(0, 10) : null,
+    };
+  };
   const publicadas = await listarEdicoes(L);
   if (publicadas.length) {
     const e = await lerEdicao(L, publicadas[publicadas.length - 1].id);

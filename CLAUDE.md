@@ -2367,13 +2367,18 @@ não há login nem cobrança, e o controle "Ver como: Assinante | Visitante" mos
 só visual: tudo que está em `research/dados.js` é público. `noindex` até o dono decidir.
 
 - **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
-  a recomendação e o alvo que a equipe pôs no Guia de Ações (qualquer origem do alvo: quem decidiu
-  foi a equipe), abertura e fechamento montados dos números do dia, manchetes só com título,
-  veículo e link, e as três carteiras da casa. **Nunca** relatório, recomendação ou alvo de outra
-  casa, consenso automático, nota interna do Guia, ou carteira de cliente. Frase do raio-X que cite
-  casa ou consenso é cortada (`deTerceiro`).
+  a recomendação e o alvo do Guia de Ações (qualquer origem do alvo: quem decidiu foi a equipe),
+  abertura e fechamento montados dos números do dia, manchetes só com título, veículo e link, e as
+  três carteiras da casa. **Nunca** relatório ou recomendação de outra casa, alvo de casa fora do
+  Guia, nota interna do Guia, ou carteira de cliente. Frase do raio-X que cite casa ou consenso é
+  cortada (`deTerceiro`).
 - **O Guia entra pelo próprio módulo** (`coberturaPublica` em `api/_guia.js`): vale a última edição
-  PUBLICADA e, enquanto não houver nenhuma, o rascunho. Devolve só recomendação, alvo e faixa.
+  PUBLICADA e, enquanto não houver nenhuma, o rascunho. Devolve só recomendação, alvo e faixa. **O
+  alvo é o que o Guia mostra e o PDF imprime** (decisão do dono, 14/11/2026: "se a gente colocou um
+  alvo, o alvo é nosso"): o gravado pela equipe ou, sem ele e com recomendação, a mediana das casas
+  que o Guia exibe na coluna (`a`), com a data do relatório mais recente. Antes só ia o gravado, e
+  58 das 107 ações com recomendação saíam sem alvo no site. Mediana defasada (potencial acima de
+  80%, preço acima do alvo) aparece no site como no Guia: quem corrige é a fila "A revisar".
 - **`scripts/site-dados.mjs` (`npm run site:dados`)** grava `research/dados.js` (fora do git, na
   lista `GERADOS` do deploy). Roda na tarefa noturna depois da agenda; falhou, sobe o pacote
   anterior (log em `~/Library/Logs/prisma-site.log`). Lê do Supabase o Guia, `valor:regras` e as
@@ -2404,7 +2409,7 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   tabela única com o melhor de cada linha em destaque (`GRUPOS_CMP`: `dir` diz se maior ou menor é
   melhor, `pos` tira P/L de prejuízo, `naFin` marca n/a em banco e seguradora). Recomendação, alvo e
   Sistema de valor são de assinante: linhas `tr.so-pro`, borradas para visitante, como o resto do
-  site. Nada de consenso ou alvo de outra casa. Mexer na lista redesenha sem voltar ao topo
+  site. Alvo só o do Guia, como no resto do site. Mexer na lista redesenha sem voltar ao topo
   (`history.replaceState` + `rotear()`). As janelas 1M, 6M e 1A dos gráficos (comparar e página da
   ação) são de calendário (`inicioDaJanela`): contar 253 pregões levava o "1 ano" a uma semana antes.
 - **Preço do dia (`--ao-vivo`, rodadas das 10h20 e 18h20, ver "Tarefa automática")**: o último

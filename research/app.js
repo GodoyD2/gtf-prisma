@@ -975,7 +975,7 @@
   /* ============================================================ COMPARAR */
   /*
    * #/comparar/PETR4,PRIO3,VALE3: até quatro ações lado a lado, com o que o pacote do site tem de cada
-   * uma. Valem as regras do site: nada de consenso ou alvo de outra casa, e recomendação, alvo e
+   * uma. Valem as regras do site: alvo só o do Guia (sem consenso ou alvo de casa fora dele), e recomendação, alvo e
    * veredito do Sistema de valor ficam com os assinantes (a trava é visual, como no resto). A lista
    * mora no endereço para o link ser compartilhável; mexer nela redesenha sem voltar ao topo.
    */
