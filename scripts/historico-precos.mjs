@@ -4,9 +4,11 @@
 //   node scripts/historico-precos.mjs --desde=2000
 //
 // Grava cache/historico-precos.json (por papel: preço por ação bruto e ajustado por evento, no
-// calendário de pregões da B3) e cache/historico-precos-relatorio.json (o que a conferência
-// achou). Não mexe na base do simulador nem no que vai para produção: é a etapa 1 do histórico
-// longo, conferida antes de qualquer tela usar.
+// calendário de pregões da B3), cache/historico-precos-relatorio.json (o que a conferência achou)
+// e os arquivos públicos das telas, historico/precos/<TICKER>.json mais datas.json, IBOV.json e
+// CDI.json, que o site e o Prisma carregam quando alguém escolhe 5 anos, 10 anos ou o máximo (o
+// deploy leva a pasta pela lista GERADOS_PASTAS do cotacoes-diarias.sh). Não mexe na base do
+// simulador; o relatório lista onde ela e esta série discordam (divergenciasComABase).
 //
 // Fonte: COTAHIST anual da B3 (desde 1986; em real desde julho de 1994, por isso 1995). Quatro
 // coisas que a série de 2020 em diante não mostrava e que viram erro no passado:
@@ -45,6 +47,10 @@ import { SUCESSOES, SUCESSOES_LONGAS } from './_sucessoes.mjs';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
 const SAIDA = path.join(CACHE, 'historico-precos.json');
+// Arquivos públicos, um por papel, que as telas carregam só quando alguém pede 5 anos, 10 anos ou o
+// máximo (fora do git, na lista GERADOS_PASTAS do deploy). Preço de bolsa e índice oficial, nada
+// privado.
+const PUBLICO = path.join(RAIZ, 'historico', 'precos');
 const RELATORIO = path.join(CACHE, 'historico-precos-relatorio.json');
 const ANO_ATUAL = new Date().getFullYear();
 const DESDE = Number((process.argv.find((a) => a.startsWith('--desde=')) || '').split('=')[1]) || 1995;
@@ -136,7 +142,8 @@ function eventosDaFre() {
   for (const arquivo of fs.readdirSync(CACHE).filter((f) => /^cvm_fre_\d{4}\.zip$/.test(f)).sort()) {
     const ano = arquivo.match(/\d{4}/)[0];
     let texto;
-    try { texto = execFileSync('unzip', ['-p', path.join(CACHE, arquivo), `fre_cia_aberta_capital_social_desdobramento_${ano}.csv`], { maxBuffer: 64 * 1024 * 1024 }).toString('latin1'); } catch { continue; }
+    // De 2024 em diante o formulário da CVM não traz mais a tabela de desdobramento: o ano fica de fora.
+    try { texto = execFileSync('unzip', ['-p', path.join(CACHE, arquivo), `fre_cia_aberta_capital_social_desdobramento_${ano}.csv`], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).toString('latin1'); } catch { continue; }
     const linhas = texto.split(/\r?\n/);
     const cab = linhas[0].split(';');
     const i = Object.fromEntries(cab.map((n, k) => [n, k]));
@@ -182,6 +189,13 @@ function documentosDaCvm() {
   }
   return porCnpj;
 }
+// Desde quando a lista de eventos da B3 é a da base do app (cache/simulador-eventos.json, 2020 em diante).
+const LISTA_OFICIAL_DESDE = '2020-01-01';
+/** O formulário de referência traz o mesmo fator da lista da B3, aprovado até 200 dias antes da data. */
+const freConfirma = (fre, classe, g) => !!classe && classe !== 'total' && (fre || []).some((ev) => {
+  const F = ev[classe] ?? ev.total;
+  return fin(F) && Math.abs(Math.log(F / g.fator)) < 0.03 && ev.aprovacao >= somaDias(g.ate, -200) && ev.aprovacao <= somaDias(g.ate, 10);
+});
 const redondo = (r, lista, tol) => [...lista, ...lista.map((x) => 1 / x)].find((x) => Math.abs(Math.log(r / x)) < tol);
 const dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
 function reconciliar(ds, c, eventosDoPapel, mercado, documentos, fre, classe) {
@@ -196,7 +210,8 @@ function reconciliar(ds, c, eventosDoPapel, mercado, documentos, fre, classe) {
   const razao = (j) => c[j] / c[j - 1];
   for (const g of porData.values()) {
     const desc = g.descricao.join(' + ');
-    if (Math.abs(Math.log(g.fator)) < 0.01) { decisoes.push({ data: g.ate, evento: desc, decisao: 'neutro (linhas se anulam)' }); continue; }
+    // Linhas que se anulam dão 1 até o arredondamento; 0,01 levava junto a bonificação de 1% da Klabin.
+    if (Math.abs(Math.log(g.fator)) < 0.0005) { decisoes.push({ data: g.ate, evento: desc, decisao: 'neutro (linhas se anulam)' }); continue; }
     const k = ds.findIndex((d) => d > g.ate);
     if (k <= 0) continue; // antes do começo ou depois do fim da série
     const r = razao(k);
@@ -211,6 +226,14 @@ function reconciliar(ds, c, eventosDoPapel, mercado, documentos, fre, classe) {
       decisoes.push({ data: g.ate, evento: desc, fator: Number(g.fator.toFixed(6)), decisao: `aplicado em ${ds[melhor - 1]} (data da lista sem o salto)` });
     } else if (Math.abs(Math.log(r)) < 0.2) {
       decisoes.push({ data: g.ate, evento: desc, fator: Number(g.fator.toFixed(6)), razaoBruta: Number(r.toFixed(4)), decisao: 'descartado: o preço não mostra' });
+    } else if (g.ate >= LISTA_OFICIAL_DESDE || freConfirma(fre, classe, g)) {
+      // De 2020 em diante a lista da B3 é a da base do app, e o fator dela é o oficial; antes, quando o
+      // formulário de referência da CVM traz o mesmo fator. O preço que mexe além do fator é o mercado
+      // do dia: IRB 30:1 em 24/01/2023 (o preço fez 23,7 vezes, a ação caiu 21% na estreia agrupada),
+      // Panvel 30:1 em 20/03/2020, Americanas 100:1 em 26/08/2024. Corrigir pelo preço apagava a queda.
+      validos.push({ ate: g.ate, fator: g.fator, descricao: desc });
+      decisoes.push({ data: g.ate, evento: desc, fator: Number(g.fator.toFixed(6)), razaoBruta: Number(r.toFixed(4)),
+        decisao: g.ate >= LISTA_OFICIAL_DESDE ? 'aplicado: fator oficial da B3, o preço do dia mexeu além dele' : 'aplicado: fator da B3 confirmado pelo formulário de referência, o preço do dia mexeu além dele' });
     } else {
       // O preço mexe, mas não no fator da lista: com salto grande perto de um fator redondo, vale o
       // do preço (VALE3 1996: lista 10:1, preço 125:1); senão, o da lista, marcado.
@@ -365,6 +388,92 @@ function resolverIsin(linha, isinDoCodigo) {
   return isinDoCodigo[ano]?.[codigo] || isinDoCodigo[ano + 1]?.[codigo] || isinDoCodigo[ano - 1]?.[codigo] || `COD:${codigo}`;
 }
 
+/**
+ * Ibovespa diário oficial da B3 (o endpoint de estatística do índice que o painel da BW usa), ano a
+ * ano. A série do Banco Central (SGS 7) para em setembro de 2019. Antes de 03/03/1997 o índice está
+ * na escala velha (a B3 dividiu por 10): a emenda confere e corrige.
+ */
+// Anos fechados do Ibovespa já baixados: a rodada da noite só pede à B3 o ano corrente (e o anterior,
+// que pode ter fechado depois da última busca), não os 30 e tantos de uma vez.
+const IBOV_GUARDADO = path.join(CACHE, 'historico-ibov.json');
+async function ibovespaDesde(ano) {
+  const pontos = [];
+  let guardado = {};
+  try { guardado = JSON.parse(fs.readFileSync(IBOV_GUARDADO, 'utf8')); } catch { /* primeira vez */ }
+  for (let a = ano; a <= ANO_ATUAL; a++) {
+    if (a < ANO_ATUAL - 1 && guardado[a]?.length > 200) { pontos.push(...guardado[a]); continue; }
+    const doAno = [];
+    const pedido = Buffer.from(JSON.stringify({ index: 'IBOV', language: 'pt-br', year: String(a) })).toString('base64');
+    try {
+      const r = await fetch(`https://sistemaswebb3-listados.b3.com.br/indexStatisticsProxy/IndexCall/GetDownloadPortfolioDay/${pedido}`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) prisma/0.1' }, signal: AbortSignal.timeout(30000) });
+      const texto = Buffer.from((await r.text()).replace(/"/g, ''), 'base64').toString('latin1');
+      for (const l of texto.split(/\r?\n/)) {
+        const c = l.split(';');
+        const dia = Number(c[0]);
+        if (!Number.isInteger(dia) || dia < 1 || dia > 31) continue;
+        for (let m = 1; m <= 12; m++) {
+          const v = Number(String(c[m] || '').replace(/\./g, '').replace(',', '.'));
+          if (v > 0) doAno.push([`${a}-${String(m).padStart(2, '0')}-${String(dia).padStart(2, '0')}`, v]);
+        }
+      }
+    } catch { /* ano que falhou fica de fora; a emenda abaixo acusa buraco grande */ }
+    // Falhou agora e havia cópia: fica a cópia.
+    if (!doAno.length && guardado[a]?.length) doAno.push(...guardado[a]);
+    if (doAno.length) guardado[a] = doAno;
+    pontos.push(...doAno);
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  fs.writeFileSync(IBOV_GUARDADO, JSON.stringify(guardado));
+  pontos.sort((x, y) => (x[0] < y[0] ? -1 : 1));
+  // Escala velha: um salto de ~10 vezes entre dois pregões seguidos antes de 1998.
+  for (let k = 1; k < pontos.length; k++) {
+    const r = pontos[k][1] / pontos[k - 1][1];
+    if (pontos[k][0] < '1998-01-01' && r < 0.12 && r > 0.08) { for (let j = 0; j < k; j++) pontos[j][1] /= 10; break; }
+  }
+  return pontos;
+}
+
+/** CDI diário do Banco Central (SGS 12, % ao dia), em blocos de 10 anos (o limite da API). */
+async function cdiDesde(ano) {
+  const taxas = [];
+  for (let a = ano; a <= ANO_ATUAL; a += 10) {
+    const fim = Math.min(a + 9, ANO_ATUAL);
+    try {
+      const r = await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=01/01/${a}&dataFinal=31/12/${fim}`, { signal: AbortSignal.timeout(60000) });
+      for (const x of await r.json()) { const [d, m, y] = x.data.split('/'); taxas.push([`${y}-${m}-${d}`, Number(x.valor) / 100]); }
+    } catch { /* bloco que falhou: o arquivo do CDI não é gravado */ return null; }
+  }
+  return taxas.sort((x, y) => (x[0] < y[0] ? -1 : 1));
+}
+
+/**
+ * Um arquivo por papel: índice do primeiro pregão no calendário, o preço ajustado (6 algarismos) e,
+ * quando houver, de que papel vem o trecho herdado. Grava numa pasta ao lado e troca no fim: carga
+ * que cai no meio deixa a pasta da noite anterior inteira, não metade dos arquivos.
+ */
+function gravarPublico(datas, series, extras) {
+  const nova = `${PUBLICO}.nova`;
+  fs.rmSync(nova, { recursive: true, force: true });
+  fs.mkdirSync(nova, { recursive: true });
+  const enxuto = (v) => (v == null ? null : Number(v.toPrecision(6)));
+  fs.writeFileSync(path.join(nova, 'datas.json'), JSON.stringify({ desde: datas[0], ate: datas[datas.length - 1], datas }));
+  let bytes = 0;
+  for (const [t, s] of [...Object.entries(series), ...Object.entries(extras)]) {
+    // Corta o fim sem preço (papel que parou de negociar continua até o último pregão dele).
+    let fim = s.c.length - 1;
+    while (fim >= 0 && s.c[fim] == null) fim -= 1;
+    const corpo = JSON.stringify({ t, i: s.i, c: s.c.slice(0, fim + 1).map(enxuto), ...(s.h?.length ? { h: s.h } : {}) });
+    fs.writeFileSync(path.join(nova, `${t}.json`), corpo);
+    bytes += corpo.length;
+  }
+  const velha = `${PUBLICO}.velha`;
+  fs.rmSync(velha, { recursive: true, force: true });
+  if (fs.existsSync(PUBLICO)) fs.renameSync(PUBLICO, velha);
+  fs.renameSync(nova, PUBLICO);
+  fs.rmSync(velha, { recursive: true, force: true });
+  return bytes;
+}
+
 async function principal() {
   console.log(`\n  Histórico de preço desde ${DESDE} · ${ALVOS.length} papéis da base\n`);
   const { brutas, isinDoCodigo, indice, datas } = await lerAnos();
@@ -381,7 +490,7 @@ async function principal() {
   }
 
   const series = {};
-  const relatorio = { geradoEm: new Date().toISOString(), desde: DESDE, papeis: ALVOS.length, sobreposicao: null, fatorDeCotacao: [], codigos: [], emendas: [], eventos: [], saltos: [], semPassado: [], semIsin: [] };
+  const relatorio = { geradoEm: new Date().toISOString(), desde: DESDE, papeis: ALVOS.length, sobreposicao: null, fatorDeCotacao: [], codigos: [], emendas: [], eventos: [], divergenciasComABase: [], saltos: [], semPassado: [], semIsin: [] };
   const serieDoIsin = (isin) => {
     const m = porIsin.get(isin);
     if (!m) return null;
@@ -421,15 +530,18 @@ async function principal() {
     // NTCO3 até 2025 e NATU3 de novo.
     const mapa = new Map(propria.d.map((d, i) => [d, [propria.c[i], propria.cod[i], propria.fat[i]]]));
     const herdou = [];
+    // Para as telas: de que papel vem cada trecho herdado ({t, de, ate}), para dizer embaixo do
+    // gráfico que a ITUB4 de 1995 é a ITAU4.
+    const antecessores = [];
     let velho = SUCESSOES[t];
     const vistos = new Set([t]);
     while (velho && !vistos.has(velho)) {
       vistos.add(velho);
       const s = indice[velho]?.isin && serieDoIsin(indice[velho].isin);
       if (s) {
-        let n = 0;
-        s.d.forEach((d, i) => { if (!mapa.has(d)) { mapa.set(d, [s.c[i], s.cod[i], s.fat[i]]); n += 1; } });
-        if (n) herdou.push(`${velho} (${n} pregões)`);
+        let n = 0; let de = null; let ate = null;
+        s.d.forEach((d, i) => { if (!mapa.has(d)) { mapa.set(d, [s.c[i], s.cod[i], s.fat[i]]); n += 1; if (!de || d < de) de = d; if (!ate || d > ate) ate = d; } });
+        if (n) { herdou.push(`${velho} (${n} pregões)`); antecessores.push({ t: velho, de, ate }); }
       }
       velho = SUCESSOES[velho];
     }
@@ -447,6 +559,7 @@ async function principal() {
         const emenda = depois && ultimo ? mapa.get(depois)[0] / mapa.get(ultimo)[0] : null;
         herdou.push(`${longa.velho} até ${ate} (${n} pregões, troca ${longa.fator}, razão na emenda ${emenda == null ? '—' : emenda.toFixed(3)})`);
         relatorio.emendas.push({ t, velho: longa.velho, ate, fator: longa.fator, pregoes: n, razaoNaEmenda: emenda == null ? null : Number(emenda.toFixed(4)) });
+        if (n) antecessores.push({ t: longa.velho, de: s.d.find((d) => d <= ate), ate: ultimo });
       }
     }
     const ds = [...mapa.keys()].sort();
@@ -454,6 +567,26 @@ async function principal() {
     const { ajustes, decisoes } = reconciliar(ds, bruta.c, eventos.series?.[t], mercado, documentos.get(cnpjDe[t]), fre.get(cnpjDe[t]), classeDe(t));
     const ajustada = aplicarAjustes(bruta, ajustes);
     if (decisoes.length) relatorio.eventos.push({ t, decisoes });
+
+    /*
+     * Onde esta série e a base do app (2020 em diante: o simulador com a lista da B3 pelo mesmo
+     * aplicarAjustes, o que o site e o Prisma desenham) discordam: a razão entre as duas no primeiro
+     * pregão em comum. É o evento que a lista da B3 não tem e a reconciliação acrescentou (as
+     * bonificações de Bradesco, Itaúsa e Cemig que só o formulário de referência traz, desdobramento
+     * de BDR) ou o da lista que o preço não mostra. As telas usam este arquivo só antes do trecho que
+     * já desenham com a base, emendado pela mesma razão; a lista é a pauta para completar a base.
+     */
+    const s0 = base.series[t];
+    const final = ajustada.c;
+    if (s0?.c?.length) {
+      const daBase = aplicarAjustes({ d: base.datas.slice(s0.i, s0.i + s0.c.length), c: s0.c }, ajustesDoPapel(eventos.series?.[t]));
+      const mb = new Map(daBase.d.map((d, k) => [d, daBase.c[k]]));
+      const kJ = ds.findIndex((d, k) => d >= daBase.d[0] && fin(mb.get(d)) && fin(final[k]) && final[k] > 0);
+      if (kJ >= 0) {
+        const f = mb.get(ds[kJ]) / final[kJ];
+        if (Math.abs(Math.log(f)) > 0.005) relatorio.divergenciasComABase.push({ t, emenda: ds[kJ], razao: Number(f.toFixed(4)) });
+      }
+    }
 
     // Fator de cotação e troca de código ao longo da série.
     const fatores = ds.map((d) => mapa.get(d)[2]);
@@ -464,7 +597,7 @@ async function principal() {
 
     // Salto de pregão para pregão que sobrou na série ajustada: 50% para cima ou 33% para baixo.
     for (let k = 1; k < ds.length; k++) {
-      const r = ajustada.c[k] / ajustada.c[k - 1];
+      const r = final[k] / final[k - 1];
       if (fin(r) && Math.abs(Math.log(r)) > Math.log(1.5)) relatorio.saltos.push({ t, data: ds[k], antes: ds[k - 1], dias: dias(ds[k - 1], ds[k]), razao: Number(r.toFixed(3)), codigo: mapa.get(ds[k])[1] });
     }
     // Começa depois do início do calendário: candidato a antecessor pelo índice (parou de negociar
@@ -481,7 +614,6 @@ async function principal() {
     }
 
     // Sobreposição com a base do simulador (bruta, sem fator de cotação) a partir de 2020.
-    const s0 = base.series[t];
     if (s0) {
       (relatorio.sobreposicao ||= { comparados: 0, iguais: 0, diferentes: [] });
       s0.c.forEach((v, j) => {
@@ -497,7 +629,7 @@ async function principal() {
 
     const i0 = pos.get(ds[0]);
     const denso = (arr) => { const out = new Array(pos.get(ds[ds.length - 1]) - i0 + 1).fill(null); ds.forEach((d, k) => { out[pos.get(d) - i0] = arr[k] == null ? null : Number(arr[k].toFixed(6)); }); return out; };
-    series[t] = { i: i0, b: denso(bruta.c), c: denso(ajustada.c), herdou };
+    series[t] = { i: i0, b: denso(bruta.c), c: denso(final), herdou, h: antecessores };
   }
 
   relatorio.saltos.sort((a, b) => Math.abs(Math.log(b.razao)) - Math.abs(Math.log(a.razao)));
@@ -505,10 +637,32 @@ async function principal() {
   fs.writeFileSync(SAIDA, JSON.stringify({
     geradoEm: relatorio.geradoEm,
     fonte: 'B3 · COTAHIST anual (preço por ação = PREULT / FATCOT), eventos societários da B3',
-    aviso: 'b: preço por ação como negociado; c: ajustado por desdobramento, grupamento e bonificação (não por provento).',
+    aviso: 'b: preço por ação como negociado; c: ajustado por desdobramento, grupamento e bonificação (não por provento); h: de que papel vem o trecho herdado.',
     desde: DESDE, datas, series,
   }));
   fs.writeFileSync(RELATORIO, JSON.stringify(relatorio, null, 1));
+
+  // Ibovespa e CDI no mesmo calendário, para comparar nas janelas longas (o BOVA11 só existe desde
+  // 2008). O CDI vira índice (100 no primeiro pregão), composto com a taxa de cada dia.
+  const extras = {};
+  const ibov = await ibovespaDesde(DESDE);
+  if (ibov.length > 5000) {
+    const m = new Map(ibov);
+    const c = datas.map((d) => m.get(d) ?? null);
+    extras.IBOV = { i: 0, c };
+    relatorio.ibov = { pontos: ibov.length, de: ibov[0][0], ate: ibov[ibov.length - 1][0], semPregao: datas.filter((d) => !m.has(d)).length };
+  } else relatorio.ibov = { erro: `só ${ibov.length} pontos da B3` };
+  const cdi = await cdiDesde(DESDE);
+  if (cdi?.length > 5000) {
+    const taxa = new Map(cdi);
+    let nivel = 100;
+    const c = datas.map((d, k) => { if (k > 0) nivel *= 1 + (taxa.get(d) ?? 0); return nivel; });
+    extras.CDI = { i: 0, c };
+    relatorio.cdi = { pontos: cdi.length, de: cdi[0][0], ate: cdi[cdi.length - 1][0] };
+  } else relatorio.cdi = { erro: 'o Banco Central não respondeu' };
+  fs.writeFileSync(RELATORIO, JSON.stringify(relatorio, null, 1));
+  const bytes = gravarPublico(datas, series, extras);
+  console.log(`  arquivos públicos: ${Object.keys(series).length + Object.keys(extras).length} em historico/precos (${(bytes / 1e6).toFixed(1)} MB) · Ibovespa ${relatorio.ibov.de || relatorio.ibov.erro} a ${relatorio.ibov.ate || ''} · CDI ${relatorio.cdi.de || relatorio.cdi.erro}`);
 
   const sp = relatorio.sobreposicao;
   const comHist = Object.values(series);
@@ -521,6 +675,7 @@ async function principal() {
   console.log(`  eventos da B3: ${contar('aplicado em')} com a data corrigida, ${contar('descartado')} descartados, ${contar('aplicado, duvidoso')} duvidosos · inferidos do preço: ${contar('inferido')}`);
   const fr = relatorio.eventos.flatMap((x) => x.decisoes).filter((d) => String(d.evento).startsWith('formulário'));
   console.log(`  formulário de referência: ${fr.filter((d) => d.decisao.startsWith('aplicado, data ex')).length} com data ex pelo preço, ${fr.filter((d) => d.decisao.startsWith('aplicado na data')).length} na data da aprovação, ${fr.filter((d) => d.decisao.startsWith('já na lista')).length} que a B3 já tinha`);
+  console.log(`  base de 2020+ com evento diferente deste histórico: ${relatorio.divergenciasComABase.length} (${relatorio.divergenciasComABase.map((x) => `${x.t} ${x.razao}`).join(' · ')})`);
   console.log(`  emendas antigas: ${relatorio.emendas.map((e) => `${e.t}<-${e.velho} ${e.razaoNaEmenda}`).join(' · ')}`);
   console.log(`  saltos acima de 50% que sobraram: ${relatorio.saltos.length} (${relatorio.saltos.filter((x) => x.dias <= 10).length} entre pregões seguidos) · sem ISIN: ${relatorio.semIsin.length}`);
   console.log(`  começam depois de ${DESDE}: ${relatorio.semPassado.length} (${relatorio.semPassado.filter((x) => x.candidatos.length).length} com candidato a antecessor)`);

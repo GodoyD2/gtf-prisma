@@ -685,7 +685,7 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
    Notícias, alargavam a tela para 475 px e deixavam branco à direita. */
 @media (max-width: 640px) {
   .card-cab { flex-wrap: wrap; }
-  .card-cab .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .card-cab .seg, .cot-cab .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 }
 
 /* ------------------------------------------------------------------ comparar (#/comparar) */

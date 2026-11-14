@@ -43,7 +43,9 @@ cd "$RAIZ" || exit 1
 GERADOS="api/_dados-carteira.cjs api/_dados-simulador.cjs api/_ativo-dados.js api/_ativo-precos.js
 api/_ativo-fundamentos.js api/_ativo-universo.js api/_ativo-fichas.js api/_research-dados.js
 api/_agenda-dados.js research/dados.js"
-GERADOS_PASTAS="api/_relatorios"
+# historico: o preço desde 1995, um arquivo por papel (scripts/historico-precos.mjs), que o site e o
+# Prisma baixam nas janelas 5A, 10A e Máx.
+GERADOS_PASTAS="api/_relatorios historico"
 
 # Rodadas do pregão (10h20 e 18h20): só o pacote do site, sobre a cópia que está no ar. Não coletam,
 # não refazem pacote e não levam o main novo: o que as sessões commitam ou regeram de dia continua
@@ -158,6 +160,12 @@ if [ -z "$SO_DEPLOY" ]; then
   else
     aviso "leitura dos relatórios do sistema de valor falhou (segue com a anterior; ver prisma-valor.log)"
   fi
+
+  # Histórico longo de preço desde 1995 (historico/precos/, as janelas 5A, 10A e Máx do site e do
+  # Prisma): depois do COTAHIST do ano, dos eventos e do universo, que ele lê; uns 20 segundos. Nunca
+  # derruba a publicação: o script só troca a pasta no fim, e falhou, sobe a da noite anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; npm run --silent historico:precos 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "histórico longo não refeito (segue o da noite anterior; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

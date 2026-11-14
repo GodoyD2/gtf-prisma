@@ -139,13 +139,26 @@ export function marcaDeDistorcao(linha, chave) {
  * pregão do ano anterior, como o servidor faz no ytd.
  */
 const MESES_DO_PERIODO = { m1: 1, m3: 3, m6: 6, a1: 12, a2: 24, a5: 60 };
-const PERIODOS_GRAFICO = PERIODOS_RETORNO.map((p) => ({ id: p.rotulo, chave: p.chave, meses: MESES_DO_PERIODO[p.chave] ?? null }));
+/*
+ * 10A e Máx saem do histórico longo (historico/precos/, regerado toda noite por
+ * scripts/historico-precos.mjs, desde 1995): a base do servidor começa em 2020. Os
+ * arquivos só são baixados quando alguém escolhe uma dessas janelas.
+ */
+const PERIODOS_LONGOS = [
+  { id: '10A', chave: 'a10', meses: 120, longo: true },
+  { id: 'Máx', chave: 'max', meses: null, longo: true },
+];
+const PERIODOS_GRAFICO = [
+  ...PERIODOS_RETORNO.map((p) => ({ id: p.rotulo, chave: p.chave, meses: MESES_DO_PERIODO[p.chave] ?? null })),
+  ...PERIODOS_LONGOS,
+];
 const PADRAO_PERIODO = '12M';
 // Preferência gravada antes da troca de rótulo.
 const PERIODO_ANTIGO = { '1A': '12M' };
 
 /** Data de corte do período: meses para trás, ou o fim do ano anterior no "No ano". */
 function corteDoPeriodo(fim, p) {
+  if (p.chave === 'max') return '0000-01-01';
   if (p.chave === 'ytd') return `${Number(fim.slice(0, 4)) - 1}-12-31`;
   return menosMeses(fim, p.meses);
 }
@@ -180,6 +193,8 @@ function seriesExtras(d) {
 /** Período que o histórico cobre: "5A" num papel listado há dois anos fica desligado. */
 function periodoCabe(datas, p) {
   if (!datas?.length) return false;
+  // O alcance do histórico longo só se sabe com o arquivo; sem ele, a janela diz desde quando desenha.
+  if (p.longo) return datas.length > 1;
   const fim = datas[datas.length - 1];
   return datas[0] <= somarDias(corteDoPeriodo(fim, p), FOLGA_INICIO_DIAS);
 }
@@ -193,6 +208,98 @@ function casasDaMarca(v) {
 const eixoPreco = (v) => (Math.abs(v) >= 1e4 ? fmt.moedaCurta(v) : `R$ ${fmt.numero(v, casasDaMarca(v))}`);
 const eixoBase = (v) => fmt.numero(v, casasDaMarca(v));
 const dicaBase = (v) => `${fmt.numero(v, 1)} <span class="mudo-2">${fmt.pct(v / 100 - 1, 1)}</span>`;
+
+// ---- Histórico longo
+
+const longos = new Map();
+/** Arquivo de historico/precos/. Só o "não existe" (404) fica guardado; falha de rede tenta de novo. */
+function baixarLongo(nome) {
+  if (!longos.has(nome)) {
+    longos.set(nome, fetch(`/historico/precos/${encodeURIComponent(nome)}.json`)
+      .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) longos.delete(nome); return null; })
+      .catch(() => { longos.delete(nome); return null; }));
+  }
+  return longos.get(nome);
+}
+let calendarioLongo = null;
+async function calendario() {
+  if (calendarioLongo) return calendarioLongo;
+  const arq = await baixarLongo('datas');
+  if (!arq?.datas?.length) return null;
+  calendarioLongo = { datas: arq.datas, pos: new Map(arq.datas.map((x, k) => [x, k])) };
+  return calendarioLongo;
+}
+
+/*
+ * Série das janelas longas: da emenda (índice j da série da base) em diante, a própria base;
+ * antes, o histórico longo multiplicado pela razão entre os dois no primeiro pregão em comum, com o
+ * último preço repetido nos dias sem negócio (o papel ilíquido dos anos 90 viraria tracejado).
+ * Sem o arquivo, só a base, e a janela começa nela.
+ */
+function emendaLonga(cal, arq, datas, valores, j) {
+  let nAntes = cal.datas.findIndex((x) => x >= datas[j]);
+  if (nAntes < 0) nAntes = cal.datas.length;
+  const doArquivo = (k) => { const v = arq ? arq.c[k - arq.i] : null; return fin(v) && v > 0 ? v : null; };
+  let f = null;
+  for (let k = j; k < datas.length && f == null; k++) {
+    const p = cal.pos.get(datas[k]);
+    const v = p == null ? null : doArquivo(p);
+    if (valores[k] > 0 && v) f = valores[k] / v;
+  }
+  const antes = [];
+  let ultimo = null;
+  for (let k = 0; k < nAntes; k++) { const v = f == null ? null : doArquivo(k); if (v != null) ultimo = v * f; antes.push(ultimo); }
+  return { datas: [...cal.datas.slice(0, nAntes), ...datas.slice(j)], valores: [...antes, ...valores.slice(j)] };
+}
+
+/*
+ * Ibovespa das janelas longas: o índice da B3 até o último pregão do arquivo e, depois dele, a
+ * variação do BOVA11 da base. Emendar no começo, como no preço, trocaria anos do índice pelo ETF.
+ */
+function indiceLongo(cal, arq, datasLongas, datas, curta, j) {
+  if (!arq) return emendaLonga(cal, null, datas, curta, j).valores;
+  const out = datasLongas.map((x) => { const p = cal.pos.get(x); const v = p == null ? null : arq.c[p - arq.i]; return fin(v) && v > 0 ? v : null; });
+  let k = out.length - 1;
+  while (k >= 0 && out[k] == null) k -= 1;
+  const curtaPor = new Map(datas.map((x, i) => [x, curta[i]]));
+  const base = k >= 0 ? curtaPor.get(datasLongas[k]) : null;
+  if (base > 0) for (let i = k + 1; i < out.length; i++) { const v = curtaPor.get(datasLongas[i]); out[i] = v > 0 ? (out[k] * v) / base : null; }
+  return out;
+}
+
+/*
+ * Emenda no começo da janela de 5A (ou no da base, se ela é mais curta): de 1M a 5A o gráfico
+ * desenha a base, e o 10A e o Máx mostram o mesmo trecho igual. Antes disso vale o histórico longo,
+ * que tem o que a lista de eventos da B3 não traz em 2020 e 2021 (as bonificações do Bradesco, os
+ * desdobramentos de BDR); emendar no começo da base mostraria esses saltos falsos.
+ */
+async function serieLonga(pa, extras, ligados) {
+  const datas = pa.d;
+  const j = Math.max(0, indiceAte(datas, menosMeses(datas[datas.length - 1], 60)));
+  const [cal, arq, ibov, cdi] = await Promise.all([
+    calendario(),
+    baixarLongo(pa.ticker),
+    ligados.has('ibov') && extras.ibov ? baixarLongo('IBOV') : null,
+    ligados.has('cdi') && extras.cdi ? baixarLongo('CDI') : null,
+  ]);
+  if (!cal) return null;
+  const preco = emendaLonga(cal, arq, datas, pa.c, j);
+  return {
+    datas: preco.datas,
+    c: preco.valores,
+    arq,
+    emenda: datas[j],
+    extras: {
+      total: null,
+      ibov: extras.ibov ? indiceLongo(cal, ibov, preco.datas, datas, extras.ibov, j) : null,
+      cdi: extras.cdi ? emendaLonga(cal, cdi, datas, extras.cdi, j).valores : null,
+    },
+  };
+}
+
+/** Trecho herdado de outro papel dentro da janela: a ITUB4 de 1995 é a ITAU4. */
+const herdados = (arq, desde) => (arq?.h || []).filter((x) => x.ate >= desde)
+  .map((x) => (x.de <= desde ? `até ${fmt.data(x.ate)}, cotação da ${x.t}` : `de ${fmt.data(x.de)} a ${fmt.data(x.ate)}, cotação da ${x.t}`));
 
 function cartaoPreco(d, ctx) {
   const datas = d.precoAjustado?.d || [];
@@ -549,14 +656,32 @@ export default {
       const campoNota = raiz.querySelector('[data-ac-vg-var-nota]');
       const campoBase = raiz.querySelector('[data-ac-vg-base]');
 
-      const desenhar = () => {
-        const fim = datas.length - 1;
+      const recadoCurto = campoBase?.innerHTML || '';
+      // Cada desenho tem a sua vez: o 10A que ainda baixa não desenha por cima do 1M clicado depois.
+      let vez = 0;
+      const desenhar = async () => {
+        const minha = ++vez;
+        const longo = !!periodo?.longo;
+        let fonte = { datas, c: pa.c, extras, arq: null, emenda: null };
+        if (longo) {
+          if (campoNota) campoNota.textContent = 'carregando o histórico…';
+          const longa = await serieLonga(pa, extras, ligados);
+          if (minha !== vez || !lugar.isConnected) return;
+          if (longa) fonte = longa;
+        }
+        const D = fonte.datas;
+        const C = fonte.c;
+        const fim = D.length - 1;
         // O início é o mesmo pregão que o servidor usa para o retorno da janela.
         let i0 = 0;
-        if (periodo) i0 = Math.max(0, indiceAte(datas, corteDoPeriodo(datas[fim], periodo)));
-        const janela = datas.slice(i0);
+        if (periodo) i0 = Math.max(0, indiceAte(D, corteDoPeriodo(D[fim], periodo)));
+        // Na janela longa o papel pode estrear depois do corte: começa no primeiro pregão com preço.
+        if (longo) while (i0 < fim && !(C[i0] > 0)) i0 += 1;
+        const janela = D.slice(i0);
         const recorte = (v) => v.slice(i0);
-        const base100 = ligados.size > 0;
+        // "Com proventos" é da base (2020 em diante): fora das janelas longas.
+        const ativos = extrasDoVisual().filter((x) => ligados.has(x.id) && fonte.extras[x.id]);
+        const base100 = ativos.length > 0;
         const rebase = (v) => {
           const primeiro = v.find((x) => x > 0);
           return primeiro ? v.map((x) => (x > 0 ? (x / primeiro) * 100 : null)) : v.map(() => null);
@@ -565,18 +690,17 @@ export default {
         const series = [{
           nome: ctx.papel,
           cor: corDoTema('--brand-vivo', '#5c6bf5'),
-          valores: base100 ? rebase(recorte(pa.c)) : recorte(pa.c),
+          valores: base100 ? rebase(recorte(C)) : recorte(C),
           largura: 2,
           // Visual novo: a série em foco ganha a área do preview (degradê da tinta a zero).
           area: visualNovo(),
           formatar: base100 ? dicaBase : (v) => fmt.moeda(v),
         }];
-        for (const x of extrasDoVisual()) {
-          if (!ligados.has(x.id)) continue;
+        for (const x of ativos) {
           series.push({
-            nome: x.id === 'total' ? `${ctx.papel} com proventos` : x.id === 'ibov' ? 'Ibovespa (BOVA11)' : 'CDI',
+            nome: x.id === 'total' ? `${ctx.papel} com proventos` : x.id === 'ibov' ? (longo ? 'Ibovespa' : 'Ibovespa (BOVA11)') : 'CDI',
             cor: corDoTema(x.variavel),
-            valores: rebase(recorte(extras[x.id])),
+            valores: rebase(recorte(fonte.extras[x.id])),
             tracejada: x.tracejada ?? x.id === 'cdi',
             formatar: dicaBase,
           });
@@ -589,32 +713,45 @@ export default {
           altura: 300,
           formatar: base100 ? dicaBase : (v) => fmt.moeda(v),
           formatarEixo: base100 ? eixoBase : eixoPreco,
-          // Em meses curtos o eixo repetiria "set/26": vai a data.
-          formatarData: periodo && periodo.meses != null && periodo.meses <= 3 ? fmt.dataCurta : fmt.mesAno,
+          // Em meses curtos o eixo repetiria "set/26": vai a data; em dez anos ou mais, só o ano.
+          formatarData: longo ? (iso) => String(iso).slice(0, 4) : periodo && periodo.meses != null && periodo.meses <= 3 ? fmt.dataCurta : fmt.mesAno,
         });
 
         // Número herói: a variação do papel no período desenhado.
-        const a = pa.c[i0];
-        const b = pa.c[fim];
+        const a = C[i0];
+        const b = C[fim];
         const variacao = a > 0 && b > 0 ? b / a - 1 : null;
         if (campoVar) {
           campoVar.textContent = fin(variacao) ? fmt.pct(variacao, 2) : '–';
           campoVar.className = `ac-vg-heroi-valor num ${fin(variacao) ? fmt.classeSinal(variacao) : 'mudo-2'}`;
         }
         if (campoNota) {
+          // Janela longa que o histórico não alcança (estreia depois do corte, ou arquivo que não veio): diz desde quando.
+          const corte = periodo ? corteDoPeriodo(D[fim], periodo) : null;
+          const desde = longo && (periodo.chave === 'max' || D[i0] > somarDias(corte, FOLGA_INICIO_DIAS));
+          const notas = longo ? herdados(fonte.arq, D[i0]) : [];
           campoNota.textContent = fin(variacao)
-            ? `${periodo ? `em ${periodo.id}` : 'no histórico'} · ${fmt.moeda(a)} em ${fmt.data(datas[i0])}`
+            ? [`${desde ? `desde ${fmt.data(D[i0])}` : periodo ? `em ${periodo.id}` : 'no histórico'} · ${fmt.moeda(a)} em ${fmt.data(D[i0])}`, ...notas].join(' · ')
             : '';
         }
-        if (campoBase) campoBase.hidden = !base100;
+        if (campoBase) {
+          campoBase.hidden = !base100;
+          campoBase.innerHTML = longo && fonte.emenda
+            ? recado(`Base 100 no primeiro pregão do período. Antes de ${fmt.data(fonte.emenda)}, preço do histórico desde 1995 (COTAHIST da B3), na escala da base. Ibovespa pelo índice da B3. Sem a série com proventos, que começa em 2020.`)
+            : recadoCurto;
+        }
 
         for (const botao of raiz.querySelectorAll('[data-ac-vg-periodo]')) {
           botao.classList.toggle('ativo', !!periodo && botao.dataset.acVgPeriodo === periodo.id);
         }
         for (const botao of raiz.querySelectorAll('[data-ac-vg-extra]')) {
-          const ligado = ligados.has(botao.dataset.acVgExtra);
+          const id = botao.dataset.acVgExtra;
+          const ligado = ligados.has(id) && !!fonte.extras[id];
           botao.classList.toggle('ativa', ligado);
           botao.setAttribute('aria-pressed', String(ligado));
+          const fora = longo && id === 'total';
+          botao.disabled = fora;
+          botao.title = fora ? 'A série com proventos começa em 2020: fica de fora no 10A e no Máx' : '';
         }
       };
 
@@ -627,7 +764,7 @@ export default {
           return;
         }
         const x = ev.target.closest('[data-ac-vg-extra]');
-        if (x) {
+        if (x && !x.disabled) {
           const id = x.dataset.acVgExtra;
           if (ligados.has(id)) ligados.delete(id); else ligados.add(id);
           gravarPreferencia('visao.extras', [...ligados]);

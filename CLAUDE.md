@@ -1781,10 +1781,37 @@ possíveis"). `scripts/historico-precos.mjs` lê o COTAHIST anual de 1995 até h
 2019 ficam em `cache/`, 705 MB com os recentes; o ano corrente é do coletor da noite) e grava
 `cache/historico-precos.json` (por papel da base: `b` preço por ação como negociado, `c` ajustado
 por desdobramento, grupamento e bonificação, no calendário de 7.895 pregões) e
-`cache/historico-precos-relatorio.json`. Roda em ~10 s com ~1 GB de memória. Ainda NÃO alimenta
-tela nem produção: o passo seguinte é gerar um arquivo por empresa e ligar as janelas longas.
-Antes de 1995 o preço está em moeda velha; balanço estruturado na CVM só existe desde 2010 (DFP) e
-2011 (ITR), e é a etapa 2.
+`cache/historico-precos-relatorio.json`. Roda em ~20 s com ~1,4 GB de memória, toda noite no
+`cotacoes-diarias.sh` (depois do universo; falhou, fica a pasta da noite anterior, log em
+`~/Library/Logs/prisma-historico.log`). Antes de 1995 o preço está em moeda velha; balanço
+estruturado na CVM só existe desde 2010 (DFP) e 2011 (ITR), e é a etapa 2.
+
+**Nas telas (desde 14/11/2026).** O script também grava `historico/precos/` (gitignored, ~10 MB,
+665 arquivos, no deploy pela lista `GERADOS_PASTAS`): `datas.json` (o calendário), um
+`<TICKER>.json` por papel da base (`{t, i, c, h}`: índice do primeiro pregão no calendário, preço
+ajustado com 6 algarismos e, se houver, de que papel vem o trecho herdado, `{t, de, ate}`),
+`IBOV.json` (o índice da B3 por ano, `indexStatisticsProxy`; anos fechados guardados em
+`cache/historico-ibov.json`) e `CDI.json` (SGS 12, índice 100 em 1995). Grava numa pasta ao lado e
+troca no fim. As telas só baixam esses arquivos quando alguém escolhe uma janela longa:
+- Site: 5A, 10A e Máx no gráfico da página da ação e no comparador (`research/app.js`,
+  `emendar`). Até 3A o gráfico usa o pacote do dia; nas longas, do primeiro pregão de `P.datas` em
+  diante continua a série curta (com o preço do dia) e antes vem o arquivo, multiplicado pela razão
+  entre os dois no primeiro pregão em comum. O Ibovespa das longas é o índice até o último pregão do
+  arquivo (emendar o BOVA11 três anos antes punha o "desde 1995" 1,5 ponto acima do índice). A
+  janela começa no último pregão até N meses antes, a régua do servidor: o 5A do gráfico dá o mesmo
+  número do "5 anos" do topo.
+- Prisma interno: 10A e Máx no cartão de preço da Visão geral (`aba-visao.js`, `serieLonga`), com
+  emenda no começo da janela de 5A, não no da base (2020): antes disso vale o arquivo longo, que tem
+  as bonificações e os desdobramentos de BDR que a lista da B3 não traz em 2020 e 2021 (com emenda
+  em 2020, a NVDC34 caía 92% num dia). "Com proventos" fica desligado nas longas.
+- Sem o arquivo (404, deploy sem a pasta), a janela longa desenha os três anos e diz "desde".
+
+**A base de 2020+ tem eventos a menos que o histórico.** `divergenciasComABase`, no relatório,
+lista os papéis em que a base do app (`simulador-eventos.json`, a lista da B3 sem conferência) e o
+histórico ajustam diferente: bonificações que só o formulário de referência traz (BBDC3/4 em 2020 e
+2021, ITSA3/4, CMIG3/4, GGBR, LREN3, UNIP, SLCE3, ROMI3...), desdobramentos de BDR de 2020 (NVDC34,
+TSLA34, AMZO34...) e grupamentos inferidos de micro caps. Esses saltos falsos estão na base, nos
+retornos e no gráfico curto; completar a base é tarefa à parte, e mexe em rentabilidade.
 
 Armadilhas, todas tratadas no script e explicadas nele:
 - **Fator de cotação** (FATCOT): em 1995, 50 mil das 57 mil cotações eram por lote de mil ações, e
@@ -1810,6 +1837,13 @@ Armadilhas, todas tratadas no script e explicadas nele:
   desde 2003) e mercado calmo no dia, porque tombo de verdade se parece com bonificação (ENEV3 na
   recuperação judicial, HAPV3 em 2023, AXIA3 +49% na privatização). Bonificação pequena de antes
   de 2007 (fora do formulário) não dá para separar de um dia de mercado e fica sem ajuste.
+- **Fator oficial não se corrige pelo preço** de 2020 em diante, nem antes quando o formulário de
+  referência traz o mesmo fator: o preço que mexe além dele no dia é o mercado (IRB 30:1 em
+  24/01/2023 caiu 21% na estreia agrupada; Panvel 30:1 em 20/03/2020; Americanas 100:1 a R$ 0,05,
+  onde um centavo é 20%). A correção pelo preço ficou para a lista velha sem formulário (VALE3
+  1996: lista 10:1, preço 125:1). Linhas que se anulam têm limiar de 0,05%, não 1% (a bonificação de
+  1% da Klabin em 2025 saía como neutra). De 2024 em diante o formulário da CVM não traz mais a
+  tabela de desdobramento.
 - **26/10/2026 não é erro**: o COTAHIST da B3 mostra o BOVA11 caindo 14,5% e as domésticas de 34%
   a 60% no pregão depois do segundo turno. Nada a corrigir.
 

@@ -24,6 +24,7 @@
   const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   function rotuloData(iso, longo) {
     const m = Number(iso.slice(5, 7)) - 1;
+    if (longo === 'anos') return iso.slice(0, 4);
     return longo ? `${MESES[m]}/${iso.slice(2, 4)}` : `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   }
 
@@ -58,8 +59,9 @@
         s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${grade}" stroke-width="1"/>`;
         s += `<text x="${W - m.r + 8}" y="${(y(v) + 4).toFixed(1)}" font-size="11" fill="${eixo}" font-family="Inter, sans-serif">${fmtY(v)}</text>`;
       }
-      // rótulos do eixo X: ~5 marcas; mês/ano quando a série passa de ~5 meses
-      const longo = (Date.parse(opts.datas[n - 1]) - Date.parse(opts.datas[0])) / 864e5 > 150;
+      // rótulos do eixo X: ~5 marcas; mês/ano quando a série passa de ~5 meses, só o ano depois de 6 anos
+      const vao = (Date.parse(opts.datas[n - 1]) - Date.parse(opts.datas[0])) / 864e5;
+      const longo = vao > 6 * 365 ? 'anos' : vao > 150;
       const marcas = 5;
       for (let k = 0; k <= marcas; k++) {
         const i = Math.round((k / marcas) * (n - 1));

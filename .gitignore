@@ -50,6 +50,11 @@ dados/backups/integracao-gerador-*/
 cache/.cotacoes-publicadas
 # Assinatura da cópia de deploy que está no ar (a rodada do pregão só publica por cima dela).
 cache/.deploy-no-ar
+# Histórico longo de preço, um arquivo por papel (scripts/historico-precos.mjs): gerado toda noite e
+# levado ao deploy pela lista GERADOS_PASTAS, como o research/dados.js. Os caches dele (a série
+# inteira, 20 MB, o relatório da conferência e os anos fechados do Ibovespa) se refazem em 20 segundos.
+historico/
+cache/historico-*.json
 
 # Espelho do acervo de research (texto extraído de relatórios de terceiros) e
 # cópias locais da base: ficam na máquina, não no repositório.
