@@ -10,7 +10,7 @@
 
 import * as fmt from '../fmt.js';
 import { esc } from '../ui.js';
-import { traco, recado, nomeSetor } from './comum.js';
+import { traco, recado, nomeSetor, baixarHistoricoLongo } from './comum.js';
 import { indicador, formatarIndicador } from './catalogo.js';
 import { campoDeFutebol, linhasMultiplas } from './graficos.js';
 
@@ -326,6 +326,8 @@ function estadoDa(ctx, d) {
   const dono = ctx?.estado || reserva;
   if (!dono.acValuation) dono.acValuation = { premissas: {}, multiplo: 'pl' };
   const e = dono.acValuation;
+  // "Contra a própria história": os 5 anos da ficha ou, com o histórico longo, desde 2011.
+  if (!e.historia) e.historia = '5a';
   const chave = d?.linha?.prefixo || d?.linha?.ticker || '?';
   /*
    * As premissas editadas valem por empresa e só na memória: são exploração,
@@ -448,6 +450,43 @@ function cartaoPremissasHtml(calc, base, atuais, padrao) {
 
 const MULTIPLOS = ['pl', 'pvp', 'evEbitda', 'dy'];
 
+/*
+ * Série longa (historico/balancos/<PREFIXO>.json, scripts/historico-balancos.mjs): os mesmos múltiplos
+ * do mês, pela mesma conta da ficha, desde 2011, com média, banda e percentil da série inteira. A base
+ * da ficha só tem ITR desde 2023, e os meses de antes saíam nulos (21 dos 60 na ALLD3); a longa tem
+ * todos. Sem DY: os proventos da base começam em 2020.
+ */
+const longoDe = new WeakMap();
+function noTempoLongo(d) {
+  const m = longoDe.get(d);
+  if (!m?.d?.length) return null;
+  return {
+    datas: m.d, pl: m.pl, pvp: m.pvp, evEbitda: m.evEbitda, dy: m.d.map(() => null), basePl: m.basePl,
+    estatisticas: { ...m.estatisticas, dy: null }, premissa: d?.ficha?.multiplosNoTempo?.premissa || '', acoes: m.acoes || null, longo: true,
+  };
+}
+/** A série do cartão: a longa quando escolhida e baixada; senão, a de 5 anos da ficha. */
+function noTempoDe(d, est) {
+  return (est?.historia === 'tudo' && noTempoLongo(d)) || d?.ficha?.multiplosNoTempo || null;
+}
+
+/*
+ * A conta usa a quantidade de ações de hoje no passado inteiro. Quando a empresa emitiu ou recomprou
+ * mais de 10% no período (Vale com 1,26 vez as ações de hoje até 2020, Localiza com 0,65 antes da
+ * Unidas), o cartão diz de quanto foi a diferença.
+ */
+function avisoDeAcoes(noTempo) {
+  const pontos = noTempo?.acoes;
+  if (!pontos?.length || !noTempo.datas?.length) return '';
+  const de = noTempo.datas[0];
+  const vigente = (data) => { let r = null; for (const [d, x] of pontos) { if (d <= data) r = x; else break; } return r; };
+  const valores = [vigente(de), ...pontos.filter(([d]) => d > de).map(([, x]) => x)].filter(fin);
+  const pior = valores.reduce((m, x) => (Math.abs(Math.log(x)) > Math.abs(Math.log(m)) ? x : m), 1);
+  if (Math.abs(Math.log(pior)) < Math.log(1.1)) return '';
+  const quando = pontos.filter(([d, x]) => x === pior).map(([d]) => d)[0] || de;
+  return recado(`Em ${fmt.mesAnoLongo(quando < de ? de : quando)} a empresa tinha ${fmt.numero(pior, 2)} vez as ações de hoje (emissão, recompra ou fusão). O múltiplo do passado usa a quantidade de hoje, então ali ele sai ${pior > 1 ? 'abaixo' : 'acima'} do que era.`);
+}
+
 function seriesDoMultiplo(noTempo, chave) {
   const valores = (noTempo?.[chave] || []).map((v) => (fin(v) ? v : null));
   if (chave !== 'pl') return { mesma: valores, outra: null };
@@ -507,42 +546,53 @@ function leituraHtml(noTempo, chave) {
   </div>`;
 }
 
-function motivoSemMultiplo(d, chave) {
+function motivoSemMultiplo(d, chave, noTempo = null) {
   if (chave === 'evEbitda' && d?.linha?.financeira) return 'não se aplica a financeira';
+  if (chave === 'dy' && noTempo?.longo) return 'os proventos da base começam em 2020: o DY fica nos 5 anos';
   return 'sem meses com o múltiplo calculado';
 }
 
-function bandasCorpoHtml(d, chave) {
-  const noTempo = d?.ficha?.multiplosNoTempo;
+function bandasCorpoHtml(d, chave, est) {
+  const noTempo = noTempoDe(d, est);
   const { outra } = seriesDoMultiplo(noTempo, chave);
   const notas = [];
   if (outra) notas.push('Meses com P/L sobre outra base de lucro (consolidado contra controladores) aparecem apagados e ficam fora da média, da banda e do percentil.');
   return `${leituraHtml(noTempo, chave)}
     <div class="ac-val-bandas-grafico"></div>
     ${notas.map((n) => recado(n)).join('')}
+    ${noTempo?.longo ? avisoDeAcoes(noTempo) : ''}
     ${noTempo?.premissa ? `<details class="ac-val-serie"><summary>Como a série é montada</summary><p>${esc(noTempo.premissa)}</p></details>` : ''}`;
 }
 
 function cartaoBandasHtml(d, est) {
-  const noTempo = d?.ficha?.multiplosNoTempo;
+  const noTempo = noTempoDe(d, est);
   if (!noTempo?.datas?.length || !MULTIPLOS.some((k) => multiploDisponivel(noTempo, k))) return '';
   if (!multiploDisponivel(noTempo, est.multiplo)) est.multiplo = MULTIPLOS.find((k) => multiploDisponivel(noTempo, k));
   const abas = MULTIPLOS.map((k) => {
     const ok = multiploDisponivel(noTempo, k);
-    return `<button type="button" class="${k === est.multiplo ? 'ativa' : ''}" data-ac-val-multiplo="${k}"${ok ? '' : ` disabled title="${esc(motivoSemMultiplo(d, k))}"`}>${esc(indicador(k).rotulo)}</button>`;
+    return `<button type="button" class="${k === est.multiplo ? 'ativa' : ''}" data-ac-val-multiplo="${k}"${ok ? '' : ` disabled title="${esc(motivoSemMultiplo(d, k, noTempo))}"`}>${esc(indicador(k).rotulo)}</button>`;
   }).join('');
+  // A escolha da janela só aparece quando o histórico longo chegou e tem mais que os 5 anos.
+  const longo = noTempoLongo(d);
+  const primeiroComNumero = (m) => String(m?.datas?.find((_, k) => ['pl', 'pvp', 'evEbitda'].some((c) => fin(m[c]?.[k]))) || '9999').slice(0, 4);
+  const desde = longo ? primeiroComNumero(longo) : null;
+  // Comparado onde há múltiplo, não onde a série começa: a ficha de 5 anos tinha meses nulos no começo.
+  const janela = longo && desde < primeiroComNumero(d?.ficha?.multiplosNoTempo)
+    ? `<div class="ati-abas ac-val-abas" role="group"><button type="button" class="${est.historia !== 'tudo' ? 'ativa' : ''}" data-ac-val-historia="5a">5 anos</button><button type="button" class="${est.historia === 'tudo' ? 'ativa' : ''}" data-ac-val-historia="tudo">Desde ${esc(desde)}</button></div>`
+    : '';
   return `<div class="cartao ac-val-bandas">
     <div class="cartao-cabeca">
-      <div><h3>Contra a própria história</h3><span class="rotulo">mensal, 5 anos · tracejado: média · faixa: ±1 desvio</span></div>
+      <div><h3>Contra a própria história</h3><span class="rotulo">mensal, ${noTempo.longo ? `desde ${esc(desde)}` : '5 anos'} · tracejado: média · faixa: ±1 desvio</span></div>
+      ${janela}
       <div class="ati-abas ac-val-abas" role="group">${abas}</div>
     </div>
-    <div class="cartao-corpo ac-val-bandas-corpo">${bandasCorpoHtml(d, est.multiplo)}</div>
+    <div class="cartao-corpo ac-val-bandas-corpo">${bandasCorpoHtml(d, est.multiplo, est)}</div>
   </div>`;
 }
 
-function desenharBandas(caixa, d, chave) {
+function desenharBandas(caixa, d, chave, est) {
   const el = caixa.querySelector('.ac-val-bandas-grafico');
-  const noTempo = d?.ficha?.multiplosNoTempo;
+  const noTempo = noTempoDe(d, est);
   if (!el || !noTempo?.datas?.length) return () => {};
   const e = noTempo.estatisticas?.[chave] || {};
   const { mesma, outra } = seriesDoMultiplo(noTempo, chave);
@@ -670,20 +720,48 @@ function montar(raiz, d, ctx) {
     for (const b of caixa.querySelectorAll('[data-ac-val-multiplo]')) b.classList.toggle('ativa', b.dataset.acValMultiplo === k);
     const corpo = caixa.querySelector('.ac-val-bandas-corpo');
     limparBandas();
-    if (corpo) corpo.innerHTML = bandasCorpoHtml(d, k);
-    limparBandas = desenharBandas(caixa, d, k);
+    if (corpo) corpo.innerHTML = bandasCorpoHtml(d, k, e);
+    limparBandas = desenharBandas(caixa, d, k, e);
+  };
+
+  // O cartão inteiro de novo: a janela muda as abas (sem DY no longo), o rótulo e a leitura.
+  const redesenharBandas = () => {
+    const velho = caixa.querySelector('.ac-val-bandas');
+    if (!velho) return;
+    limparBandas();
+    const novo = document.createElement('div');
+    novo.innerHTML = cartaoBandasHtml(d, e);
+    if (!novo.firstElementChild) return;
+    velho.replaceWith(novo.firstElementChild);
+    limparBandas = desenharBandas(caixa, d, e.multiplo, e);
   };
 
   desenharCampo(calcularValuation(base, atuais()));
-  if (caixa.querySelector('.ac-val-bandas')) limparBandas = desenharBandas(caixa, d, e.multiplo);
+  if (caixa.querySelector('.ac-val-bandas')) limparBandas = desenharBandas(caixa, d, e.multiplo, e);
+
+  // O histórico longo chega depois da primeira pintura e traz a escolha "Desde 2011".
+  let viva = true;
+  if (!longoDe.has(d)) {
+    baixarHistoricoLongo(d?.linha?.prefixo).then((longo) => {
+      if (!viva || !longo?.multiplos?.d?.length) return;
+      longoDe.set(d, longo.multiplos);
+      redesenharBandas();
+    });
+  }
 
   const desligar = [
     ouvir(caixa, 'input', '[data-ac-val-premissa]', aoDigitar),
     ouvir(caixa, 'click', '[data-ac-val-restaurar]', restaurar),
     ouvir(caixa, 'click', '[data-ac-val-multiplo]', (ev, el) => { if (!el.disabled) trocarMultiplo(el.dataset.acValMultiplo); }),
+    ouvir(caixa, 'click', '[data-ac-val-historia]', (ev, el) => {
+      if (el.dataset.acValHistoria === e.historia) return;
+      e.historia = el.dataset.acValHistoria;
+      redesenharBandas();
+    }),
   ];
 
   return () => {
+    viva = false;
     clearTimeout(espera);
     limparCampo();
     limparBandas();

@@ -1,7 +1,7 @@
 // Demonstrações financeiras oficiais das companhias abertas, da CVM.
 // Grava cache/fundamentos.json.
 //
-//   npm run fundamentos                  -> DFP dos últimos 6 exercícios + o corrente, ITR dos últimos 3 + o corrente
+//   npm run fundamentos                  -> DFP e ITR dos últimos 6 exercícios + o corrente
 //   node scripts/fundamentos.mjs 2022 2026   -> DFP e ITR de 2022 a 2026
 //   node scripts/fundamentos.mjs 2010 2026 --saida=cache/historico-balancos.json
 //                                        -> o histórico longo (`npm run historico:balancos`), em outro arquivo:
@@ -44,14 +44,18 @@ const ANO_FIM = anos[1] || anos[0] || ANO_CORRENTE;
  * primeiro tem de ser 2020. Por isso a DFP começa em ANO_FIM - 6 (o arquivo
  * do ano corrente só traz quem fecha o exercício fora de dezembro).
  *
- * O trimestral serve aos doze meses e à série de trimestres da tela, que
- * mostra nove; três anos atrás mais o corrente sobram. Cada ano de ITR são
- * 30 MB de zip e mais de um milhão de linhas lidas, que não viram nada.
+ * O trimestral começa no mesmo ano. Ele serve aos doze meses e à série de
+ * trimestres da tela, mas também aos múltiplos no tempo (`multiplosNoTempo`),
+ * que olham cinco anos para trás e precisam do lucro de doze meses de cada
+ * mês: com ITR só de três anos, os meses de antes ficavam sem base fresca e o
+ * P/L de 5 anos saía com 21 dos 60 meses nulos (ALLD3, PETR4, ITUB4, WEGE3,
+ * VALE3 em novembro de 2026). Cada ano de ITR são 30 MB de zip e um milhão de
+ * linhas lidas, que o histórico longo (scripts/historico-balancos.mjs) já lê.
  *
  * Anos passados na linha de comando valem para os dois.
  */
 const DFP_DESDE = anos.length >= 2 ? anos[0] : ANO_FIM - 6;
-const ITR_DESDE = anos.length >= 2 ? anos[0] : ANO_FIM - 3;
+const ITR_DESDE = anos.length >= 2 ? anos[0] : ANO_FIM - 6;
 
 /*
  * As contas são casadas pela DESCRIÇÃO, não pelo código.

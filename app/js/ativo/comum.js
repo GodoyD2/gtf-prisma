@@ -545,6 +545,22 @@ export function ligarAjudas(raiz) {
 }
 
 /** "2025-12-31" -> "2025" no anual, "4T25" no trimestral. */
+/*
+ * Histórico longo de uma empresa (historico/balancos/<PREFIXO>.json, scripts/historico-balancos.mjs):
+ * resultados e balanço desde 2010 e múltiplos mês a mês desde 2011. Baixado uma vez por empresa,
+ * quando uma aba pede. Só o "não existe" (404) fica guardado; falha de rede tenta de novo depois.
+ */
+const historicosLongos = new Map();
+export function baixarHistoricoLongo(prefixo) {
+  if (!prefixo) return Promise.resolve(null);
+  if (!historicosLongos.has(prefixo)) {
+    historicosLongos.set(prefixo, fetch(`/historico/balancos/${encodeURIComponent(prefixo)}.json`)
+      .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) historicosLongos.delete(prefixo); return null; })
+      .catch(() => { historicosLongos.delete(prefixo); return null; }));
+  }
+  return historicosLongos.get(prefixo);
+}
+
 export function rotuloPeriodo(fim, modo = 'anual') {
   const iso = String(fim ?? '');
   if (!/^\d{4}-\d{2}/.test(iso)) return '–';

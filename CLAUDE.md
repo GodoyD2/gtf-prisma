@@ -1908,6 +1908,39 @@ produzir em 2014, a Ambev S.A. casca em 2012, aumento de capital da Ecorodovias 
 98 são de empresas sem liquidez e não foram conferidos um a um. Há trimestres faltando no meio (o 4T
 de bancos médios até 2021): a tela compara por data, nunca por posição.
 
+**Múltiplos mês a mês desde 2011 (etapa 3, 15/11/2026).** Cada arquivo traz `multiplos` (null sem
+preço ou sem valor de mercado; 215 das 226): `d` (último pregão do mês, desde o primeiro com
+demonstração publicável, em geral mar/2011), `pl`, `pvp`, `evEbitda`, `basePl`, `distorcaoPl` e
+`estatisticas` (média harmônica, banda e percentil da série inteira, pela mesma `estatisticas`).
+A conta é o `multiplosNoTempo` do app sobre o balanço longo e o preço longo do papel principal,
+com `comDistorcao` (opção que só o histórico pede): em cada mês, o trimestre que sequestra o lucro de
+12 meses do P/L (`[fim, fatia]`, a regra de `trimestreDominante`, acima de 60% ou abaixo de −20%). A
+ALLD3 vai de 8,8x em out/25 a 2,2x em nov/25 com o 3T25 a 74% do lucro, e o gráfico avisa. Sem DY:
+os proventos da base começam em 2020.
+- **Premissa que continua a do app: quantidade de ações de hoje no passado inteiro.** Desdobramento
+  e bonificação entram certos pelo preço ajustado; emissão, recompra e fusão não. Medido: das 186
+  empresas líquidas, 80 mudaram a quantidade em mais de 10% só desde 2020 (Vale com 1,26 vez as ações
+  de hoje até 2020, Localiza com 0,65 antes da Unidas, Hapvida com 0,49 antes da NotreDame, Cosan com
+  0,39). `multiplos.acoes` (`[[data, ações na data / ações de hoje]]`, degrau) serve ao aviso da tela:
+  composição do capital da CVM de 2020 em diante (total menos tesouraria; o arquivo só existe nos
+  zips de 2020+) e, antes, o capital integralizado do formulário de referência pela data de aprovação,
+  com a data ex do preço quando a mudança é desdobramento (o BB aprovou em abr/2023 e desdobrou em
+  abr/2024), escala resolvida contra a B3 e dois filtros de ruído (ponto isolado e salto que é fator
+  de evento). O formulário bate com a composição em 90,6% das datas em comum; o resto é calendário
+  (aprovação antes do efeito, em fusão). Trocar a premissa (corrigir o valor de mercado do passado
+  pela quantidade da época) mexe no cartão de 5 anos, na Valuation e no Sistema de valor: decisão
+  do dono, tarefa à parte.
+- **O app passou a ler ITR desde o mesmo ano da DFP** (`fundamentos.mjs`, `ITR_DESDE = ANO_FIM - 6`,
+  era −3). O `multiplosNoTempo` olha cinco anos e precisa dos doze meses de cada mês: com ITR só de
+  três anos, 21 dos 60 meses do P/L de 5 anos saíam nulos (ALLD3, PETR4, ITUB4, WEGE3, VALE3). Com
+  a janela nova os 5 anos da ficha batem com a série longa em 99,74% dos números; o
+  `cache/fundamentos.json` vai de ~18 para ~25 MB.
+- Telas: no Prisma, o cartão "Contra a própria história" da Valuation ganhou "5 anos | Desde 2011"
+  (aparece quando o longo começa antes da ficha; o DY fica nos 5 anos; o preço justo pelo P/L médio
+  continua com as estatísticas de 5 anos da ficha). No site, o desenho do `#g-multiplo` é da sessão
+  do site público (linha que quebra onde não há múltiplo, aviso do trimestre e das ações). O
+  carregador é um só (`baixarHistoricoLongo` no `comum.js`) para Resultados e Valuation.
+
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 
 ```bash

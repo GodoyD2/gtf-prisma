@@ -10,7 +10,7 @@
 
 import * as fmt from '../fmt.js';
 import { esc } from '../ui.js';
-import { traco, recado, rotuloPeriodo } from './comum.js';
+import { traco, recado, rotuloPeriodo, baixarHistoricoLongo } from './comum.js';
 import { LINHAS_DEMONSTRACAO, rotuloDaReceita, indicador, indicadorHtml, formatarIndicador } from './catalogo.js';
 import { barrasAgrupadas, linhasMultiplas } from './graficos.js';
 
@@ -84,18 +84,7 @@ const mesIndice = (iso) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)
  * ANTES do primeiro período da ficha: do primeiro em diante vale a ficha que a página já tem, então o
  * trecho recente é sempre o mesmo número das outras abas.
  */
-const longos = new Map();
 const longoDe = new WeakMap();
-function baixarLongo(prefixo) {
-  if (!prefixo) return Promise.resolve(null);
-  if (!longos.has(prefixo)) {
-    // Só o "não existe" (404) fica guardado; falha de rede tenta de novo na próxima abertura.
-    longos.set(prefixo, fetch(`/historico/balancos/${encodeURIComponent(prefixo)}.json`)
-      .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) longos.delete(prefixo); return null; })
-      .catch(() => { longos.delete(prefixo); return null; }));
-  }
-  return longos.get(prefixo);
-}
 
 function periodosDe(d, modo) {
   const daFicha = Array.isArray(d?.ficha?.historico?.[modo]) ? d.ficha.historico[modo].filter((p) => p?.fim) : [];
@@ -707,7 +696,7 @@ function montar(raiz, d, ctx) {
   // O histórico longo chega depois da primeira pintura: a aba abre com a ficha e ganha os anos antigos.
   let viva = true;
   if (!longoDe.has(d)) {
-    baixarLongo(d?.linha?.prefixo).then((longo) => {
+    baixarHistoricoLongo(d?.linha?.prefixo).then((longo) => {
       if (!viva || !longo || (!longo.anual?.length && !longo.trimestral?.length)) return;
       longoDe.set(d, { anual: longo.anual || [], trimestral: longo.trimestral || [] });
       redesenharTudo();

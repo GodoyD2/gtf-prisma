@@ -987,10 +987,16 @@ export const PREMISSA_MULTIPLOS_NO_TEMPO =
  * antes (a maioria) e evita que o múltiplo de julho enxergue o balanço de
  * junho, que ninguém tinha em julho.
  */
-export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, proventos, anos = 5 } = {}) {
+export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, proventos, anos = 5, comDistorcao = false } = {}) {
   const d = precoAjustado?.d || [];
   const c = precoAjustado?.c || [];
   const saida = { datas: [], pl: [], pvp: [], evEbitda: [], dy: [], basePl: [], estatisticas: null, premissa: PREMISSA_MULTIPLOS_NO_TEMPO };
+  /*
+   * `comDistorcao`: em cada mês, o trimestre que sequestra o lucro de 12 meses do P/L ([fim, fatia],
+   * a regra de `trimestreDominante`), para o gráfico avisar no trecho. Só o histórico longo
+   * (scripts/historico-balancos.mjs) pede; a ficha fica como era.
+   */
+  if (comDistorcao) saida.distorcaoPl = [];
   /*
    * O P/L de cada mês usa o lucro dos controladores quando TODA a janela o tem,
    * senão o consolidado (`campoDoLucro`), e a base troca no meio da série sem
@@ -1064,6 +1070,7 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
     let pvp = null;
     let evEbitda = null;
     let basePl = null;
+    let distorcao = null;
     if (vm != null) {
       const plc = patrimonioDosControladores(balanco);
       if (positivo(plc)) pvp = vm / plc;
@@ -1072,6 +1079,10 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
       const campo = campoDoLucro(base.periodos);
       const lucro = somaEstrita(base.periodos, campo);
       if (positivo(lucro)) { pl = vm / lucro; basePl = campo === 'lucroControladores' ? 'controladores' : 'consolidado'; }
+      if (comDistorcao && pl != null && base.tipo === '12 meses') {
+        const dom = trimestreDominante(base.periodos, campo);
+        if (dom) distorcao = [dom.fim, arred(dom.fatia, 3)];
+      }
       if (!financeira && balanco) {
         const ebitda = somaEstrita(base.periodos, ebitdaDe);
         const dl = dividaDe(balanco).liquida;
@@ -1086,6 +1097,7 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
     saida.pvp.push(arred(pvp, 4));
     saida.evEbitda.push(arred(evEbitda, 4));
     saida.dy.push(arred(dy, 6));
+    if (comDistorcao) saida.distorcaoPl.push(distorcao);
   }
   return fechar();
 }
