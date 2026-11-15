@@ -3,6 +3,9 @@
 //
 //   npm run fundamentos                  -> DFP dos últimos 6 exercícios + o corrente, ITR dos últimos 3 + o corrente
 //   node scripts/fundamentos.mjs 2022 2026   -> DFP e ITR de 2022 a 2026
+//   node scripts/fundamentos.mjs 2010 2026 --saida=cache/historico-balancos.json
+//                                        -> o histórico longo (`npm run historico:balancos`), em outro arquivo:
+//                                           o cache/fundamentos.json do app fica como está
 //
 // Por que a CVM e não uma API pronta: é a fonte primária, auditada, gratuita e
 // sem token, e é a mesma que a corretora usa. Traz DFP (anual) e ITR
@@ -23,7 +26,11 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
-const SAIDA = path.join(CACHE, 'fundamentos.json');
+// `--saida=` grava em outro arquivo, com as mesmas regras: é o que o histórico longo usa.
+const SAIDA = (() => {
+  const a = process.argv.find((x) => x.startsWith('--saida='));
+  return a ? path.resolve(RAIZ, a.slice('--saida='.length)) : path.join(CACHE, 'fundamentos.json');
+})();
 const CATALOGO = path.join(CACHE, 'empresas-b3.json');
 
 const anos = process.argv.slice(2).filter((a) => /^\d{4}$/.test(a)).map(Number).sort();

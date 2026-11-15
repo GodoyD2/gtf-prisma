@@ -459,7 +459,8 @@ async function cdiDesde(ano) {
  * que cai no meio deixa a pasta da noite anterior inteira, não metade dos arquivos.
  */
 function gravarPublico(datas, series, extras) {
-  const nova = `${PUBLICO}.nova`;
+  // Pastas de troca em cache/, fora de historico/: carga que cai no meio não pode ir no deploy.
+  const nova = path.join(RAIZ, 'cache', '.historico-precos-nova');
   fs.rmSync(nova, { recursive: true, force: true });
   fs.mkdirSync(nova, { recursive: true });
   const enxuto = (v) => (v == null ? null : Number(v.toPrecision(6)));
@@ -473,7 +474,7 @@ function gravarPublico(datas, series, extras) {
     fs.writeFileSync(path.join(nova, `${t}.json`), corpo);
     bytes += corpo.length;
   }
-  const velha = `${PUBLICO}.velha`;
+  const velha = path.join(RAIZ, 'cache', '.historico-precos-velha');
   fs.rmSync(velha, { recursive: true, force: true });
   if (fs.existsSync(PUBLICO)) fs.renameSync(PUBLICO, velha);
   fs.renameSync(nova, PUBLICO);

@@ -55,6 +55,8 @@ cache/.deploy-no-ar
 # inteira, 20 MB, o relatório da conferência e os anos fechados do Ibovespa) se refazem em 20 segundos.
 historico/
 cache/historico-*.json
+# Pastas de troca dos dois scripts (só existem se uma carga caiu no meio).
+cache/.historico-*/
 
 # Espelho do acervo de research (texto extraído de relatórios de terceiros) e
 # cópias locais da base: ficam na máquina, não no repositório.

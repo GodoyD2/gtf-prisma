@@ -469,8 +469,12 @@ function anularZerado(periodo) {
   return periodo;
 }
 
-export async function consultarFundamentos(alvo) {
-  const b = await carregar();
+/*
+ * `base` troca o arquivo lido: o histórico longo (scripts/historico-balancos.mjs) passa o
+ * cache/historico-balancos.json, de 2010 em diante, pelas mesmas regras de trimestre e 4T.
+ */
+export async function consultarFundamentos(alvo, { base: outraBase = null } = {}) {
+  const b = outraBase || await carregar();
   const prefixo = chaveDaEmpresa(b.empresas, alvo);
   const e = b.empresas?.[prefixo];
   if (!e) return { prefixo, encontrado: false, geradoEm: b.geradoEm || null };

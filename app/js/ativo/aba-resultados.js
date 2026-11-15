@@ -66,6 +66,8 @@ function estadoDa(ctx) {
    */
   // Abre sem variação: valor e variação em cada uma das 200 células viravam duas tabelas numa.
   if (!e.variacao) e.variacao = { anual: 'anterior', trimestral: 'nenhuma' };
+  // "Desde 2010": todos os períodos do histórico longo, em vez da janela de 10 exercícios ou 12 trimestres.
+  if (!e.tudo) e.tudo = { anual: false, trimestral: false };
   return e;
 }
 
@@ -75,9 +77,38 @@ function estadoDa(ctx) {
 
 const mesIndice = (iso) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 
+/*
+ * Balanços desde 2010 (DFP) e 2011 (ITR): historico/balancos/<PREFIXO>.json, gerado toda noite por
+ * scripts/historico-balancos.mjs com as mesmas funções da ficha (consultarFundamentos e
+ * historicoDeIndicadores) sobre a CVM desde 2010. Baixado quando a aba abre. Daqui só entra o que vem
+ * ANTES do primeiro período da ficha: do primeiro em diante vale a ficha que a página já tem, então o
+ * trecho recente é sempre o mesmo número das outras abas.
+ */
+const longos = new Map();
+const longoDe = new WeakMap();
+function baixarLongo(prefixo) {
+  if (!prefixo) return Promise.resolve(null);
+  if (!longos.has(prefixo)) {
+    // Só o "não existe" (404) fica guardado; falha de rede tenta de novo na próxima abertura.
+    longos.set(prefixo, fetch(`/historico/balancos/${encodeURIComponent(prefixo)}.json`)
+      .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) longos.delete(prefixo); return null; })
+      .catch(() => { longos.delete(prefixo); return null; }));
+  }
+  return longos.get(prefixo);
+}
+
 function periodosDe(d, modo) {
-  const lista = d?.ficha?.historico?.[modo];
-  return Array.isArray(lista) ? lista.filter((p) => p?.fim).sort((a, b) => (a.fim < b.fim ? -1 : a.fim > b.fim ? 1 : 0)).map(semZeroAusente).map(semQuartoContaminado) : [];
+  const daFicha = Array.isArray(d?.ficha?.historico?.[modo]) ? d.ficha.historico[modo].filter((p) => p?.fim) : [];
+  const primeiro = daFicha.reduce((m, p) => (!m || p.fim < m ? p.fim : m), null);
+  const antes = (longoDe.get(d)?.[modo] || []).filter((p) => p?.fim && (!primeiro || p.fim < primeiro));
+  const lista = [...antes, ...daFicha];
+  return lista.sort((a, b) => (a.fim < b.fim ? -1 : a.fim > b.fim ? 1 : 0)).map(semZeroAusente).map(semQuartoContaminado);
+}
+
+/** Os períodos da tela: a janela (10 exercícios, 12 trimestres) ou, com "Desde 2010", todos. */
+function janelaDe(d, modo, est) {
+  const todos = periodosDe(d, modo);
+  return est?.tudo?.[modo] ? todos : todos.slice(-JANELA[modo]);
 }
 
 /*
@@ -292,6 +323,8 @@ function cabecalhoDoPeriodo(p, modo) {
   if (p.consolidado === false) marcas.push(['ind.', 'A companhia não publica demonstração consolidada: esta é a individual.']);
   if (p.perimetroMisto) marcas.push(['*', p.notaPerimetro || 'Perímetro misto: o trimestre mistura operação reapresentada e original.']);
   if (modo === 'anual' && fin(p.mesesDoFluxo) && p.mesesDoFluxo !== 12) marcas.push([`${p.mesesDoFluxo}m`, `Exercício de ${p.mesesDoFluxo} meses.`]);
+  // Quem só publicou o acumulado (semestre, nove meses) não tem o trimestre isolado: a coluna diz quantos meses ela soma.
+  if (modo === 'trimestral' && fin(p.mesesDoFluxo) && p.mesesDoFluxo !== 3) marcas.push([`${p.mesesDoFluxo}m`, `Fluxo de ${p.mesesDoFluxo} meses: a companhia não publicou o trimestre isolado.`]);
   const titulo = `${modo === 'anual' ? 'Exercício' : 'Trimestre'} encerrado em ${fmt.data(p.fim)}${p.tipo ? ` (${p.tipo})` : ''}`;
   return `<th title="${esc(titulo)}">${esc(rotuloDo(p, modo))}${marcas.map(([m, t]) => `<span class="ac-res-marca" title="${esc(t)}">${esc(m)}</span>`).join('')}</th>`;
 }
@@ -333,7 +366,7 @@ function tabelaHtml(d, est) {
   const modo = modoEfetivo(d, est.modo);
   const todos = periodosDe(d, modo);
   if (!todos.length) return '';
-  const vistos = todos.slice(-JANELA[modo]);
+  const vistos = janelaDe(d, modo, est);
   const ultimo = vistos[vistos.length - 1];
   const plano = ultimo.plano || 'industrial';
   const financeira = !!d?.linha?.financeira;
@@ -473,8 +506,8 @@ function resumoHtml(d) {
 
 // ---------------------------------------------------------------- gráficos
 
-function janelaDosGraficos(d, modo) {
-  return periodosDe(d, modo).slice(-JANELA[modo]);
+function janelaDosGraficos(d, modo, est) {
+  return janelaDe(d, modo, est);
 }
 
 const valoresDe = (lista, campo) => lista.map((p) => (fin(p?.[campo]) ? p[campo] : null));
@@ -485,8 +518,8 @@ const temAlgum = (valores) => valores.some(fin);
  * EBITDA; e o fluxo de caixa livre de banco mistura captação e crédito no
  * operacional, então o gráfico sairia com cara de geração de caixa sem ser.
  */
-function graficosDa(d, modo) {
-  const lista = janelaDosGraficos(d, modo);
+function graficosDa(d, modo, est = null) {
+  const lista = janelaDosGraficos(d, modo, est);
   if (!lista.length) return [];
   const financeira = !!d?.linha?.financeira;
   const plano = lista[lista.length - 1].plano || 'industrial';
@@ -545,7 +578,7 @@ function graficosDa(d, modo) {
 
 function graficosHtml(d, est) {
   const modo = modoEfetivo(d, est.modo);
-  const graficos = graficosDa(d, modo);
+  const graficos = graficosDa(d, modo, est);
   if (!graficos.length) return '';
   // Um gráfico só ocupa a largura toda; metade da tela vazia ao lado parece que falta algo.
   return `<div class="grade ${graficos.length > 1 ? 'g-2 ' : ''}ac-res-graficos">${graficos.map((g) => `<div class="cartao">
@@ -557,7 +590,7 @@ function graficosHtml(d, est) {
 function desenharGraficos(caixa, d, est) {
   const modo = modoEfetivo(d, est.modo);
   const limpezas = [];
-  for (const g of graficosDa(d, modo)) {
+  for (const g of graficosDa(d, modo, est)) {
     const el = caixa.querySelector(`[data-ac-res-grafico="${g.id}"]`);
     if (!el) continue;
     if (g.tipo === 'barras') {
@@ -592,8 +625,20 @@ function barraHtml(d, est) {
         ...(semAnual ? { anual: 'sem demonstração anual para esta companhia' } : {}),
       },
     })}
+    ${janelaHtml(d, est, modo)}
     <span class="ac-res-fonte">${modo === 'anual' ? 'Exercícios (DFP)' : 'Trimestres isolados (ITR; o 4º é o anual menos os três primeiros)'}</span>
   </div>`;
+}
+
+/** "10 anos | Desde 2010": só aparece quando o histórico longo tem mais que a janela. */
+function janelaHtml(d, est, modo) {
+  const todos = periodosDe(d, modo);
+  if (todos.length <= JANELA[modo]) return '';
+  const desde = rotuloDo(todos[0], modo);
+  return abasHtml([
+    { id: 'janela', rotulo: modo === 'anual' ? `${JANELA.anual} anos` : `${JANELA.trimestral} trimestres` },
+    { id: 'tudo', rotulo: `Desde ${desde}` },
+  ], est.tudo[modo] ? 'tudo' : 'janela', 'ac-res-janela');
 }
 
 function html(d, ctx) {
@@ -644,9 +689,8 @@ function montar(raiz, d, ctx) {
    * recarregar a aba inteira jogaria fora a posição de rolagem por causa de
    * uma escolha de exibição.
    */
-  const trocarModo = (modo) => {
-    if (modo === est.modo) return;
-    est.modo = modo;
+  // Barra, gráficos e tabela, sem recarregar a aba (a rolagem da página fica onde estava).
+  const redesenharTudo = () => {
     limparGraficos();
     caixa.querySelector('.ac-res-modo-lugar').innerHTML = barraHtml(d, est);
     caixa.querySelector('.ac-res-graficos-lugar').innerHTML = graficosHtml(d, est);
@@ -654,8 +698,31 @@ function montar(raiz, d, ctx) {
     redesenharTabela();
   };
 
+  const trocarModo = (modo) => {
+    if (modo === est.modo) return;
+    est.modo = modo;
+    redesenharTudo();
+  };
+
+  // O histórico longo chega depois da primeira pintura: a aba abre com a ficha e ganha os anos antigos.
+  let viva = true;
+  if (!longoDe.has(d)) {
+    baixarLongo(d?.linha?.prefixo).then((longo) => {
+      if (!viva || !longo || (!longo.anual?.length && !longo.trimestral?.length)) return;
+      longoDe.set(d, { anual: longo.anual || [], trimestral: longo.trimestral || [] });
+      redesenharTudo();
+    });
+  }
+
   const desligar = [
     ouvir(caixa, 'click', '[data-ac-res-modo]', (ev, el) => { if (!el.disabled) trocarModo(el.dataset.acResModo); }),
+    ouvir(caixa, 'click', '[data-ac-res-janela]', (ev, el) => {
+      const modo = modoEfetivo(d, est.modo);
+      const tudo = el.dataset.acResJanela === 'tudo';
+      if (est.tudo[modo] === tudo) return;
+      est.tudo[modo] = tudo;
+      redesenharTudo();
+    }),
     ouvir(caixa, 'click', '[data-ac-res-dem]', (ev, el) => {
       if (el.dataset.acResDem === est.dem) return;
       est.dem = el.dataset.acResDem;
@@ -670,6 +737,7 @@ function montar(raiz, d, ctx) {
   ];
 
   return () => {
+    viva = false;
     limparGraficos();
     desligar.forEach((f) => f());
   };

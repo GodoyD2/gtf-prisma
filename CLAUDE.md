@@ -1864,6 +1864,50 @@ Bradespar em 2021, e quatro de antes de 2003 sem base para conferir). Preço aju
 provento: PETR4 34,5 vezes desde 1995, VALE3 22,2, ITUB4 110 (com a ITAU4), BBDC4 12,1 (era 3,9
 antes do formulário de referência). O Ibovespa foi de ~4.300 para ~172 mil pontos no período.
 
+**O gráfico começa no primeiro pregão com preço da janela** (15/11/2026): papel que estreou depois
+do começo dela (VBBR3 no 10A) não deixa os anos de antes em branco à esquerda, e no comparador vale
+o primeiro pregão com preço de todas. Parte dos papéis "novos" é sucessão que falta na tabela
+(VBBR3 era BRDT3, DXCO3 era DTEX3, SYNE3 era SSBR3, IGTI11 era IGTA3): `semPassado`, no relatório.
+
+## Histórico longo de balanços, desde 2010 (`npm run historico:balancos`, desde 15/11/2026)
+
+Etapa 2 do histórico longo: resultados e balanço desde 2010 (DFP) e 2011 (ITR), que é o começo dos
+dados abertos estruturados da CVM. Duas peças:
+- **Bruto**: `node scripts/fundamentos.mjs 2010 <ano> --saida=cache/historico-balancos.json`, o
+  MESMO coletor do app com as mesmas regras (conta por descrição, plano de banco e seguradora,
+  escala conferida, consolidado ou individual, comparativo reapresentado). `--saida` existe para isso:
+  o `cache/fundamentos.json` do app fica com os anos dele (DFP 2020+, ITR 2023+) e não muda. São
+  ~47 MB, 648 empresas e 28 mil períodos, com os zips da CVM de 2010 a 2019 em `cache/` (~430 MB).
+- **Por empresa**: `scripts/historico-balancos.mjs` passa cada empresa da ficha pelo mesmo
+  `consultarFundamentos` (com `{ base }`, que troca o arquivo lido) e pelo mesmo
+  `historicoDeIndicadores`, e grava `historico/balancos/<PREFIXO>.json` (`{ geradoEm, prefixo,
+  periodo, emenda, financeira, anual, trimestral }`, os campos de `ficha.historico`) e `indice.json`.
+  **Emenda**: do primeiro período da ficha em diante vale a própria ficha (`cache/fichas.json`); o
+  longo só completa o passado. Na sobreposição os dois concordam em 99,85% dos números; o que difere
+  é o lucro do controlador preenchido pela DRE individual em 40 empresas de 2020 em diante
+  (`controladorPelaIndividual` exige que o histórico INTEIRO prove a igualdade, e com dezesseis anos
+  uma prova velha falha). Antes de 2020 só um balanço consolidado ficou sem o lucro do controlador.
+  O `geradoEm` só muda quando os números da empresa mudam: o deploy não sobe 226 arquivos à toa.
+
+Rotina: toda noite, depois do universo (~1 s); o bruto só é relido com mais de 6 dias (exercício
+fechado não muda e o recente vem da ficha), e CVM fora do ar mantém o bruto anterior. Log em
+`~/Library/Logs/prisma-historico.log`. As pastas de troca dos dois scripts ficam em
+`cache/.historico-*`, fora de `historico/`, para carga que cai no meio não ir no deploy.
+
+Telas: a aba Resultados do Prisma baixa o arquivo ao abrir; a janela padrão continua a que a aba
+previa (10 exercícios, que agora existem, e 12 trimestres) e "Desde 2010"/"Desde 1T11" mostra
+tudo. Trimestre que não tem três meses (26 de 11 mil: quem só publicou o semestre) sai marcado com
+os meses. O site lê os mesmos arquivos (seção de balanços da sessão do site público).
+
+Conferência de 15/11/2026: Petrobras 2010 com receita de R$ 213,3 bi e lucro do controlador de
+R$ 35,19 bi, 2015 com prejuízo de R$ 34,8 bi; Vale 2010 R$ 30,07 bi e 2015 −R$ 44,2 bi; WEG 2010
+R$ 4,39 bi de receita e R$ 0,52 bi de lucro; Renner 2010 R$ 0,31 bi. Itaú 2010 sai R$ 11,7 bi
+porque é o consolidado IFRS (o BRGAAP divulgado foi R$ 13,3 bi), a mesma régua do app para banco.
+Saltos de escala entre exercícios: 106, e os 8 em empresa com liquidez são fatos (PRIO começando a
+produzir em 2014, a Ambev S.A. casca em 2012, aumento de capital da Ecorodovias em 2021); os outros
+98 são de empresas sem liquidez e não foram conferidos um a um. Há trimestres faltando no meio (o 4T
+de bancos médios até 2021): a tela compara por data, nunca por posição.
+
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 
 ```bash

@@ -167,6 +167,14 @@ if [ -z "$SO_DEPLOY" ]; then
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; npm run --silent historico:precos 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "histórico longo não refeito (segue o da noite anterior; ver prisma-historico.log)"
 
+  # Balanços desde 2010 (historico/balancos/: a aba Resultados do Prisma e a seção de balanços do site),
+  # por empresa, emendados na ficha do universo desta noite; ~1 s. O bruto da CVM desde 2010
+  # (cache/historico-balancos.json, ~1 minuto) só é relido quando tem mais de 6 dias: exercício
+  # fechado não muda, e o trecho recente vem da ficha. Nunca derruba a publicação.
+  idade_balancos=$(( ( $(date +%s) - $(stat -f %m cache/historico-balancos.json 2>/dev/null || echo 0) ) / 86400 ))
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') balanços"; npm run --silent historico:balancos -- $([ "$idade_balancos" -gt 6 ] && echo --coletar) 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "balanços longos não refeitos (segue a pasta anterior; ver prisma-historico.log)"
+
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"
 fi
