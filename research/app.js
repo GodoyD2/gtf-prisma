@@ -783,24 +783,24 @@
           if (cal) { arq = doPapel; datas = cal.datas; s = emendar(cal, doPapel, curta); ibov = indiceAteOFim(cal, doIbov, ibov); cdi = emendar(cal, doCdi, cdi); }
         }
         const k0 = inicioDaJanela(est.faixa, datas);
-        const vs = s.slice(k0);
-        // Ação com menos história que a janela (listada há pouco): Ibovespa e CDI saem do mesmo pregão
-        // em que ela começa a ter preço. Antes o índice era medido desde o começo da janela, e a
-        // comparação punha períodos diferentes lado a lado.
-        const i0 = Math.max(0, vs.findIndex(fin)); const base = vs[i0];
+        // Ação com menos história que a janela (estreou em 2021 e alguém pediu 10A): o desenho começa no
+        // primeiro pregão com preço, e não deixa os anos de antes em branco à esquerda. Ibovespa e CDI
+        // saem do mesmo pregão; antes o índice era medido desde o começo da janela, e a comparação punha
+        // períodos diferentes lado a lado.
+        const i0 = Math.max(0, s.slice(k0).findIndex(fin));
         const kc = k0 + i0;
-        const mesmoInicio = (c) => c.slice(k0).map((x, i) => (i < i0 ? null : x));
+        const vs = s.slice(kc); const base = vs[0];
         const comp = est.ibov || est.cdi;
         const periodo = i0 > 0 || est.faixa === 'MAX' || (LONGAS.has(est.faixa) && datas === P.datas) ? `desde ${dataBr(datas[kc])}` : `em ${NOME_DA_FAIXA[est.faixa]}`;
         const notas = herdados(arq, datas[kc]);
         $('#ret-periodo').innerHTML = `<b class="${cls(vs[vs.length - 1] / base - 1)}">${pct(vs[vs.length - 1] / base - 1, 1, true)}</b> ${periodo}${est.ibov ? ` · Ibovespa ${pct(variacaoDe(ibov, kc), 1, true)}` : ''}${est.cdi ? ` · CDI ${pct(variacaoDe(cdi, kc), 1, true)}` : ''}${notas.length ? ` · ${notas.join(' · ')}` : ''}`;
         const series = comp ? [{ nome: t, cor: css('--cobalto'), valores: normalizar(vs), area: true }] : [{ nome: t, cor: css('--cobalto'), valores: vs, area: true }];
-        if (est.ibov) series.push({ nome: 'Ibovespa', cor: css('--tinta-4'), valores: normalizar(mesmoInicio(ibov)) });
-        if (est.cdi) series.push({ nome: 'CDI', cor: css('--e4'), valores: normalizar(mesmoInicio(cdi)), tracejada: true });
+        if (est.ibov) series.push({ nome: 'Ibovespa', cor: css('--tinta-4'), valores: normalizar(ibov.slice(kc)) });
+        if (est.cdi) series.push({ nome: 'CDI', cor: css('--e4'), valores: normalizar(cdi.slice(kc)), tracejada: true });
         // Um observador de tamanho por vez: cada clique criava outro, e os velhos redesenhavam a série
         // antiga quando a janela mudava de largura.
         pararPreco?.();
-        pararPreco = G.linha($('#g-preco'), { datas: datas.slice(k0), series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x) });
+        pararPreco = G.linha($('#g-preco'), { datas: datas.slice(kc), series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x) });
       };
       let pararPreco = null;
       aoSair(() => { vivo = false; pararPreco?.(); });
@@ -1234,15 +1234,16 @@
         // não pode ser posta ao lado de outra medida desde antes dela existir.
         const primeiros = curvas.map((c) => c.slice(k0).findIndex(fin));
         if (primeiros.some((i) => i < 0)) { $('#cmp-grafico').innerHTML = '<p class="mudo">Sem preço de todas nesta janela.</p>'; $('#cmp-legenda').innerHTML = ''; return; }
+        // O desenho começa nesse pregão: sem os anos em branco de quem estreou depois do começo da janela.
         const i0 = Math.max(...primeiros); const kc = k0 + i0;
-        const desde = (c) => c.slice(k0).map((x, i) => (i < i0 ? null : x));
+        const desde = (c) => c.slice(kc);
         const series = emps.map((e, i) => ({ nome: e.t, cor: css(COR_CMP[i]), valores: normalizar(desde(curvas[i])) }));
         if (st.ibov) series.push({ nome: 'Ibovespa', cor: css('--tinta-4'), valores: normalizar(desde(ibov)), tracejada: true });
         // Quem herdou o histórico de outro papel dentro da janela (ITUB4 da ITAU4) é dito junto.
         const notas = emps.flatMap((e, i) => herdados(arqs[i], datas[kc]).map((x) => `${esc(e.t)}: ${x}`));
         $('#cmp-desde').innerHTML = `Variação do preço, sem proventos, desde ${dataBr(datas[kc])}${i0 > 0 ? ', o primeiro pregão com preço de todas' : ''}${notas.length ? `. ${notas.join('; ')}` : ''}`;
         $('#cmp-legenda').innerHTML = [...emps.map((e, i) => `<span><i style="background:var(${COR_CMP[i]})"></i><b>${esc(e.t)}</b> ${deltaS(variacaoDe(curvas[i], kc))}</span>`), st.ibov ? `<span><i style="background:var(--tinta-4)"></i><b>Ibovespa</b> ${deltaS(variacaoDe(ibov, kc))}</span>` : ''].join('');
-        parar = G.linha($('#cmp-grafico'), { datas: datas.slice(k0), series, altura: 320, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 1, true) });
+        parar = G.linha($('#cmp-grafico'), { datas: datas.slice(kc), series, altura: 320, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 1, true) });
       };
       desenhar();
       $('#cmp-faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.faixa = b.dataset.f; $$('#cmp-faixas button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
