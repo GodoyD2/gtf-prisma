@@ -629,9 +629,229 @@
     return out;
   }
 
+  /* ============================================================ BALANÇOS (demonstrações completas) */
+  /*
+   * historico/balancos/<PREFIXO>.json: o mesmo arquivo que o Prisma interno lê, regerado toda noite por
+   * scripts/historico-balancos.mjs. DRE, balanço, fluxo de caixa e indicadores de todos os exercícios
+   * desde 2010 e de todos os trimestres desde 2011 que a companhia entregou à CVM, no formato do
+   * ficha.historico do Prisma. Baixado quando a página da ação abre; sem ele (404), a seção desenha o
+   * resumo do pacote do dia.
+   */
+  const balancos = new Map();
+  const baixarBalancos = (prefixo) => {
+    if (!balancos.has(prefixo)) {
+      // Só o "não existe" (404) fica guardado; falha de rede tenta de novo na próxima visita à página.
+      balancos.set(prefixo, fetch(`/historico/balancos/${encodeURIComponent(prefixo)}.json`)
+        .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) balancos.delete(prefixo); return null; })
+        .catch(() => { balancos.delete(prefixo); return null; }));
+    }
+    return balancos.get(prefixo);
+  };
+  /** O resumo do pacote do dia (8 trimestres e 6 exercícios), no mesmo formato, para quando o arquivo não vem. */
+  const resumoDoPacote = (e) => ({
+    resumo: true,
+    anual: (e.anual || []).map((a) => ({ fim: `${a.ano}-12-31`, receita: a.receita, lucroControladores: a.lucro, margemLiquida: a.mLiq, roe: a.roe, divLiqEbitda: a.dle, dividaLiquida: a.dividaLiquida, patrimonioLiquido: a.patrimonio })),
+    trimestral: (e.tri || []).map((q) => ({ fim: q.fim, mesesDoFluxo: 3, receita: q.receita, lucroControladores: q.lucro, margemEbitda: q.mEbitda, margemLiquida: q.mLiq })),
+  });
+  /** Quanto do histórico o visitante vê; o resto da tabela é de assinante. */
+  const RES_VISIVEL = { anual: 5, trimestral: 8 };
+
+  /*
+   * Linhas de cada demonstração: [campo, rótulo, formato ('v' reais, '%' razão, 'x' vezes), opções].
+   * `forte` destaca a linha, `sinal` pinta o negativo (resultado, não custo), `so` limita a anual ou a
+   * trimestral, `nao` tira a linha de um plano de contas, `dica` explica a conta. Linha sem número em nenhum período não aparece: banco não tem
+   * lucro bruto nem estoque, e a tabela não fica com fileiras de traço.
+   */
+  const RECEITA_DO_PLANO = { financeiro: 'Resultado bruto da intermediação', seguros: 'Receitas de seguros e resseguros' };
+  const DEMONSTRACOES = {
+    dre: { nome: 'Resultado', linhas: [
+      ['receitaBruta', 'Receitas da intermediação financeira', 'v'],
+      ['receita', 'Receita líquida', 'v', { forte: true }],
+      ['custo', 'Custo dos produtos e serviços', 'v'],
+      ['lucroBruto', 'Lucro bruto', 'v', { forte: true, sinal: true }],
+      ['despesasVendas', 'Despesas com vendas', 'v'],
+      ['despesasGerais', 'Despesas gerais e administrativas', 'v'],
+      ['ebit', 'EBIT', 'v', { forte: true, sinal: true, dica: 'Resultado antes do resultado financeiro (conta 3.05 da CVM): inclui outras receitas e despesas operacionais e a equivalência patrimonial.' }],
+      ['depreciacaoAmortizacao', 'Depreciação e amortização', 'v'],
+      ['ebitda', 'EBITDA', 'v', { forte: true, sinal: true, dica: 'EBIT mais depreciação e amortização (da DVA).' }],
+      ['resultadoFinanceiro', 'Resultado financeiro', 'v', { sinal: true }],
+      ['lucroAntesIr', 'Lucro antes do IR', 'v', { sinal: true }],
+      ['irCsll', 'IR e CSLL', 'v'],
+      ['resultadoDescontinuado', 'Operações descontinuadas', 'v', { sinal: true }],
+      ['lucroLiquido', 'Lucro líquido', 'v', { forte: true, sinal: true }],
+      ['lucroControladores', 'Lucro dos controladores', 'v', { sinal: true }],
+    ] },
+    balanco: { nome: 'Balanço', linhas: [
+      ['ativoTotal', 'Ativo total', 'v', { forte: true }],
+      ['ativoCirculante', 'Ativo circulante', 'v'],
+      ['caixa', 'Caixa e equivalentes', 'v'],
+      ['aplicacoesCurto', 'Aplicações financeiras', 'v'],
+      ['contasReceber', 'Contas a receber', 'v'],
+      ['estoques', 'Estoques', 'v'],
+      ['ativoNaoCirculante', 'Ativo não circulante', 'v'],
+      ['investimentos', 'Investimentos', 'v'],
+      ['imobilizado', 'Imobilizado', 'v'],
+      ['intangivel', 'Intangível', 'v'],
+      ['passivoCirculante', 'Passivo circulante', 'v', { forte: true }],
+      ['fornecedores', 'Fornecedores', 'v'],
+      ['dividaCurto', 'Empréstimos de curto prazo', 'v'],
+      ['passivoNaoCirculante', 'Passivo não circulante', 'v', { forte: true }],
+      ['dividaLongo', 'Empréstimos de longo prazo', 'v'],
+      ['patrimonioLiquido', 'Patrimônio líquido', 'v', { forte: true, sinal: true }],
+      ['naoControladores', 'Participação de não controladores', 'v'],
+      ['dividaBruta', 'Dívida bruta', 'v', { dica: 'Empréstimos e financiamentos de curto e de longo prazo.' }],
+      ['dividaLiquida', 'Dívida líquida', 'v', { dica: 'Dívida bruta menos caixa e aplicações. Negativa quando há caixa líquido.' }],
+    ] },
+    caixa: { nome: 'Fluxo de caixa', linhas: [
+      ['caixaOperacional', 'Caixa das operações', 'v', { forte: true, sinal: true }],
+      ['caixaInvestimento', 'Caixa de investimentos', 'v'],
+      ['capex', 'Capex', 'v', { dica: 'Compra de imobilizado e intangível.' }],
+      ['fcf', 'Fluxo de caixa livre', 'v', { forte: true, sinal: true, nao: ['financeiro', 'seguros'], dica: 'Caixa das operações mais o capex.' }],
+      ['caixaFinanciamento', 'Caixa de financiamentos', 'v'],
+      ['dividendosPagos', 'Dividendos e JCP pagos', 'v'],
+    ] },
+    indicadores: { nome: 'Indicadores', linhas: [
+      ['margemBruta', 'Margem bruta', '%'],
+      ['margemEbitda', 'Margem EBITDA', '%'],
+      ['margemOperacional', 'Margem EBIT', '%'],
+      ['margemLiquida', 'Margem líquida', '%', { sinal: true }],
+      ['roe', 'ROE', '%', { sinal: true, so: 'anual', dica: 'Lucro líquido sobre o patrimônio líquido.' }],
+      ['roa', 'ROA', '%', { sinal: true, so: 'anual', dica: 'Lucro líquido sobre o ativo total.' }],
+      ['roic', 'ROIC', '%', { sinal: true, so: 'anual' }],
+      ['divLiqEbitda', 'Dívida líquida / EBITDA', 'x'],
+      ['divLiqPl', 'Dívida líquida / patrimônio', 'x'],
+      ['liquidezCorrente', 'Liquidez corrente', 'x'],
+      ['payout', 'Payout', '%', { so: 'anual', dica: 'Proventos declarados sobre o lucro do exercício.' }],
+    ] },
+  };
+  // Fluxo se soma no tempo; foto (balanço) é o saldo do último trimestre. É o que monta a coluna de 12 meses.
+  const FLUXOS_RES = ['receita', 'receitaBruta', 'custo', 'lucroBruto', 'despesasVendas', 'despesasGerais', 'ebit', 'depreciacaoAmortizacao', 'ebitda',
+    'resultadoFinanceiro', 'lucroAntesIr', 'irCsll', 'resultadoDescontinuado', 'lucroLiquido', 'lucroControladores',
+    'caixaOperacional', 'caixaInvestimento', 'capex', 'fcf', 'caixaFinanciamento', 'dividendosPagos'];
+  const FOTOS_RES = ['ativoTotal', 'ativoCirculante', 'caixa', 'aplicacoesCurto', 'contasReceber', 'estoques', 'ativoNaoCirculante', 'investimentos',
+    'imobilizado', 'intangivel', 'passivoCirculante', 'fornecedores', 'dividaCurto', 'passivoNaoCirculante', 'dividaLongo', 'patrimonioLiquido',
+    'naoControladores', 'dividaBruta', 'dividaLiquida'];
+  const mesesDe = (iso) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
+  const fimDoMes = (m) => {
+    const ano = Math.floor((m - 1) / 12); const mes = m - ano * 12;
+    return `${ano}-${String(mes).padStart(2, '0')}-${String(new Date(Date.UTC(ano, mes, 0)).getUTCDate()).padStart(2, '0')}`;
+  };
+  const planoDe = (d) => d.anual?.at(-1)?.plano || d.trimestral?.at(-1)?.plano || 'industrial';
+
+  /** Os últimos doze meses: os quatro trimestres mais recentes somados, com o balanço do último. Só se há trimestre depois do último exercício. */
+  function ultimos12(dados) {
+    const tri = (dados.trimestral || []).filter((p) => p.mesesDoFluxo === 3).sort((a, b) => a.fim.localeCompare(b.fim));
+    const ultAnual = (dados.anual || []).map((a) => a.fim).sort().pop();
+    const q = tri.slice(-4);
+    if (q.length < 4 || !ultAnual || q[3].fim <= ultAnual) return null;
+    // Os quatro têm de ser seguidos: buraco no meio somaria três trimestres com cara de quatro.
+    for (let i = 1; i < 4; i++) if (mesesDe(q[i].fim) - mesesDe(q[i - 1].fim) !== 3) return null;
+    const p = { fim: q[3].fim, plano: q[3].plano, consolidado: q.every((x) => x.consolidado !== false) };
+    for (const c of FLUXOS_RES) { const vs = q.map((x) => x[c]); p[c] = vs.every(fin) ? vs.reduce((a, x) => a + x, 0) : null; }
+    for (const c of FOTOS_RES) p[c] = fin(q[3][c]) ? q[3][c] : null;
+    const r = (a, b) => (fin(a) && fin(b) && b !== 0 ? a / b : null);
+    const receita = fin(p.receita) && p.receita > 0 ? p.receita : null;
+    Object.assign(p, {
+      margemBruta: r(p.lucroBruto, receita), margemEbitda: r(p.ebitda, receita), margemOperacional: r(p.ebit, receita), margemLiquida: r(p.lucroLiquido, receita),
+      roe: r(p.lucroLiquido, p.patrimonioLiquido), roa: r(p.lucroLiquido, p.ativoTotal), roic: null, payout: null,
+      divLiqEbitda: fin(p.ebitda) && p.ebitda > 0 ? r(p.dividaLiquida, p.ebitda) : null, divLiqPl: r(p.dividaLiquida, p.patrimonioLiquido),
+      liquidezCorrente: r(p.ativoCirculante, p.passivoCirculante),
+      estimados: [...new Set(q.flatMap((x) => x.estimados || []))],
+    });
+    return { p, rot: '12 meses', dica: `Soma dos quatro trimestres até o ${trim(q[3].fim)}, com o balanço de ${dataBr(q[3].fim)}`, doze: true };
+  }
+
+  /**
+   * As colunas da tabela, do período mais novo para o mais velho. A grade é contínua (de 3 em 3 ou de 12
+   * em 12 meses, a partir do último período): trimestre que a companhia não entregou vira coluna vazia, em
+   * vez de o 3T sair colado no 1T do ano seguinte. Período fora da grade (troca de exercício social) entra
+   * mesmo assim. Trimestre que não deu para isolar (`mesesDoFluxo` diferente de 3) fica de fora.
+   */
+  function colunasRes(dados, per) {
+    const anual = per === 'anual';
+    const lista = anual ? (dados.anual || []) : (dados.trimestral || []).filter((x) => x.mesesDoFluxo === 3);
+    if (!lista.length) return [];
+    const porMes = new Map(lista.map((x) => [mesesDe(x.fim), x]));
+    const meses = new Set(porMes.keys());
+    const passo = anual ? 12 : 3;
+    const ult = Math.max(...meses); const pri = Math.min(...meses);
+    for (let m = ult; m >= pri; m -= passo) meses.add(m);
+    const cols = [...meses].sort((a, b) => b - a).map((m) => {
+      const x = porMes.get(m) || { fim: fimDoMes(m), falta: true };
+      return { p: x, rot: anual ? x.fim.slice(0, 4) : trim(x.fim) };
+    });
+    if (anual) { const doze = ultimos12(dados); if (doze) cols.unshift(doze); }
+    return cols;
+  }
+  const linhasRes = (dem, per, cols, plano) => DEMONSTRACOES[dem].linhas.filter(([campo, , , op = {}]) => (!op.so || op.so === per) && !(op.nao || []).includes(plano)
+    && cols.some((c) => fin(c.p[campo]) && c.p[campo] !== 0));
+  const rotuloRes = (campo, rotulo, plano) => (campo === 'receita' && RECEITA_DO_PLANO[plano] ? RECEITA_DO_PLANO[plano] : rotulo);
+  const valorRes = (v, fmt) => {
+    if (!fin(v)) return '–';
+    if (fmt === '%') return `${nf(1).format(v * 100)}%`;
+    if (fmt === 'x') return `${nf(2).format(v)}x`;
+    const mi = v / 1e6;
+    return nf(Math.abs(mi) < 100 ? 1 : 0).format(mi);
+  };
+
+  /** A tabela da demonstração. Da coluna `corte` em diante é de assinante: desfocada para o visitante. */
+  function tabelaRes(dados, dem, per, cols, corte) {
+    const plano = planoDe(dados);
+    const linhas = linhasRes(dem, per, cols, plano);
+    if (!linhas.length) return '<div class="res-vazio">A companhia não tem números desta demonstração na base.</div>';
+    const th = cols.map((c, i) => {
+      const marcas = `${c.p.derivado ? '<sup>*</sup>' : ''}${c.p.consolidado === false ? '<sup>i</sup>' : ''}`;
+      const dica = c.dica || (c.p.falta ? 'A companhia não entregou este período à CVM' : c.p.derivado ? 'Derivado: o exercício menos os três primeiros trimestres' : '');
+      return `<th class="num${i >= corte ? ' res-pro' : ''}${c.doze ? ' res-doze' : ''}"${dica ? ` title="${esc(dica)}"` : ''}>${c.rot}${marcas}</th>`;
+    }).join('');
+    const tr = linhas.map(([campo, rotulo, fmt, op = {}]) => {
+      const tds = cols.map((c, i) => {
+        const v = c.p[campo];
+        const fora = c.p.motivosDescarte?.[campo];
+        const est = fin(v) && (c.p.estimados || []).includes(campo);
+        const k = ['num'];
+        if (i >= corte) k.push('res-pro');
+        if (c.doze) k.push('res-doze');
+        if (op.sinal && fin(v) && v < 0) k.push('baixa');
+        if (est) k.push('res-est');
+        const dica = fora ? `Fora da conta: ${fora}` : est ? 'Estimado pelo Prisma: soma de linhas do fluxo de caixa' : '';
+        return `<td class="${k.join(' ')}"${dica ? ` title="${esc(dica)}"` : ''}>${valorRes(v, fmt)}</td>`;
+      }).join('');
+      return `<tr${op.forte ? ' class="res-forte"' : ''}><td class="res-rot"${op.dica ? ` title="${esc(op.dica)}"` : ''}>${esc(rotuloRes(campo, rotulo, plano))}</td>${tds}</tr>`;
+    }).join('');
+    return `<table class="tabela res-tab"><thead><tr><th class="res-rot">${dem === 'indicadores' ? '' : 'R$ milhões'}</th>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+  }
+  function notaRes(dem, per, cols) {
+    const t = [];
+    if (per === 'trimestral') t.push('Trimestre isolado. <sup>*</sup> 4º trimestre derivado: o exercício menos os três primeiros, porque a CVM não recebe ITR do 4º trimestre.');
+    if (cols.some((c) => c.doze)) t.push('12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
+    if (dem === 'caixa' || dem === 'indicadores') t.push('Capex, dividendos pagos e fluxo de caixa livre (sublinhados) são somas de linhas do fluxo de caixa feitas pelo Prisma.');
+    if (cols.some((c) => c.p.consolidado === false)) t.push('<sup>i</sup> Demonstração individual: a companhia não publicou consolidado no período.');
+    t.push('– a companhia não entregou o período ou a linha não se aplica. Fonte: DFP e ITR entregues à CVM, demonstração consolidada.');
+    return t.join(' ');
+  }
+  /** A demonstração inteira em CSV para o Excel (separador ponto e vírgula, vírgula decimal, valores em R$ mil). */
+  function planilhaRes(t, dados, dem, per, cols) {
+    const plano = planoDe(dados);
+    const linhas = linhasRes(dem, per, cols, plano);
+    const n = (v, fmt) => (!fin(v) ? '' : String(fmt === 'v' ? Math.round(v / 1e3) : Number((fmt === '%' ? v * 100 : v).toFixed(4))).replace('.', ','));
+    const unidade = (fmt) => (fmt === 'v' ? ' (R$ mil)' : fmt === '%' ? ' (%)' : ' (vezes)');
+    const corpo = [['', ...cols.map((c) => c.rot)], ...linhas.map(([campo, rotulo, fmt]) => [`${rotuloRes(campo, rotulo, plano)}${unidade(fmt)}`, ...cols.map((c) => n(c.p[campo], fmt))])];
+    corpo.push([], [`Fonte: DFP e ITR entregues à CVM. Prisma by The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
+    const celula = (x) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
+    const csv = `﻿${corpo.map((l) => l.map((x) => celula(String(x))).join(';')).join('\r\n')}\r\n`;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `${t} - ${DEMONSTRACOES[dem].nome} ${per === 'anual' ? 'anual' : 'trimestral'}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  /** A frase do último trimestre contra um ano antes, do Sistema de valor. */
+  const fraseDoTrimestre = (v) => (v.trimestre ? `. No ${v.trimestre.periodo}, receita ${pct(v.trimestre.receitaVar, 0, true)} e lucro ${fin(v.trimestre.lucroVar) ? pct(v.trimestre.lucroVar, 0, true) : 'sem comparação'} sobre um ano antes` : '');
+
   const Acao = {
     titulo: (t) => String(t || '').toUpperCase(),
-    estado: { faixa: '1A', ibov: false, cdi: false },
+    estado: { faixa: '1A', ibov: false, cdi: false, dem: 'dre', per: 'anual' },
     html(tk) {
       const t = String(tk || '').toUpperCase();
       const e = EMP[t];
@@ -653,7 +873,6 @@
         { nome: 'Dividendos', valor: fat.dividendos, cor: G.ESPECTRO[3] }, { nome: 'Momento', valor: fat.momento, cor: G.ESPECTRO[4] }, { nome: 'Risco baixo', valor: fat.risco, cor: G.ESPECTRO[5] },
       ], { w: 380, h: 270 });
       const posts = P.posts.filter((p) => [...p.corpo, p.titulo, p.linhaFina].join(' ').includes(t) || (p.altas || []).concat(p.baixas || []).some((x) => x.t === t));
-      const anual = e.anual || [];
       const reg = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[v.regua] || 'P/L';
       const medianaDe = (arr) => { const s = (arr || []).filter((x) => fin(x) && x > 0 && x < 200).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
       const linhasMult = [['P/L', ind.pl, medianaDe(e.mt?.pl)], ['P/VP', ind.pvp, medianaDe(e.mt?.pvp)], ['EV/EBITDA', ind.evEbitda, medianaDe(e.mt?.evEbitda)]];
@@ -721,18 +940,22 @@
       </section>
 
       <section id="s-resultados" class="secao" style="margin-top:36px">
-        <div class="secao-cab"><div><p class="sobre">Resultados</p><h2 class="titulo-secao">Trimestre a trimestre</h2><p class="sub-secao">Demonstrações entregues à CVM, trimestre isolado${v.trimestre ? `. No ${v.trimestre.periodo}, receita ${pct(v.trimestre.receitaVar, 0, true)} e lucro ${fin(v.trimestre.lucroVar) ? pct(v.trimestre.lucroVar, 0, true) : 'sem comparação'} sobre um ano antes` : ''}.</p></div>${e.proximoBalanco ? `<span class="chip">Próximo balanço: ${dataBr(e.proximoBalanco.data)}${e.proximoBalanco.hora ? ` · ${esc(e.proximoBalanco.hora)}` : ''}</span>` : ''}</div>
+        <div class="secao-cab"><div><p class="sobre">Resultados</p><h2 class="titulo-secao">Demonstrações financeiras</h2><p class="sub-secao" id="res-sub">Demonstrações entregues à CVM${fraseDoTrimestre(v)}.</p></div>${e.proximoBalanco ? `<span class="chip">Próximo balanço: ${dataBr(e.proximoBalanco.data)}${e.proximoBalanco.hora ? ` · ${esc(e.proximoBalanco.hora)}` : ''}</span>` : ''}</div>
+        <div class="res-ctl">
+          <div class="seg" id="res-dem" role="group" aria-label="Demonstração">${Object.entries(DEMONSTRACOES).map(([k, d]) => `<button type="button" data-dem="${k}"${k === Acao.estado.dem ? ' class="on"' : ''}>${d.nome}</button>`).join('')}</div>
+          <div class="seg" id="res-per" role="group" aria-label="Período">${[['anual', 'Anual'], ['trimestral', 'Trimestral']].map(([k, r]) => `<button type="button" data-per="${k}"${k === Acao.estado.per ? ' class="on"' : ''}>${r}</button>`).join('')}</div>
+          <span class="res-un" id="res-un"></span>
+          <button type="button" class="btn res-csv" id="res-csv">${IC.baixar}Baixar planilha</button>
+        </div>
         <div class="grade g-2">
-          <div class="card"><div class="card-cab"><h3 class="card-titulo">Receita líquida</h3></div><div class="card-corpo"><div class="grafico" id="g-receita"></div></div></div>
+          <div class="card"><div class="card-cab"><h3 class="card-titulo" id="res-t-receita">Receita líquida</h3></div><div class="card-corpo"><div class="grafico" id="g-receita"></div></div></div>
           <div class="card"><div class="card-cab"><h3 class="card-titulo">Lucro líquido dos controladores</h3></div><div class="card-corpo"><div class="grafico" id="g-lucro"></div></div></div>
         </div>
-        ${anual.length ? `<div class="card" style="margin-top:18px"><div class="card-cab"><div><h3 class="card-titulo">Histórico anual</h3><p class="card-sub">Exercícios encerrados, demonstração consolidada</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Exercício</th>${anual.map((a) => `<th class="num">${a.ano}</th>`).join('')}</tr></thead><tbody>
-          <tr><td>Receita</td>${anual.map((a) => `<td class="num">${grande(a.receita)}</td>`).join('')}</tr>
-          <tr><td>Lucro</td>${anual.map((a) => `<td class="num ${a.lucro < 0 ? 'baixa' : ''}">${grande(a.lucro)}</td>`).join('')}</tr>
-          <tr><td>Margem líquida</td>${anual.map((a) => `<td class="num">${pct(a.mLiq)}</td>`).join('')}</tr>
-          <tr><td>ROE</td>${anual.map((a) => `<td class="num">${pct(a.roe)}</td>`).join('')}</tr>
-          <tr><td>Dív. líquida/EBITDA</td>${anual.map((a) => `<td class="num">${e.fin ? '—' : mult(a.dle, 2)}</td>`).join('')}</tr>
-        </tbody></table></div></div>` : ''}
+        <div class="card res-card" style="margin-top:18px">
+          <div class="res-trava" id="res-trava">${IC.cadeado}<p>Visitante vê os últimos ${RES_VISIVEL.anual} exercícios e ${RES_VISIVEL.trimestral} trimestres. O histórico completo, ano a ano e trimestre a trimestre, e a planilha são dos assinantes.</p><a class="btn btn-cobalto" href="#/planos">Ver planos</a></div>
+          <div class="tabela-envolve res-envolve" id="res-tabela"><div class="res-vazio">Carregando as demonstrações…</div></div>
+          <p class="res-pe" id="res-pe"></p>
+        </div>
       </section>
 
       <section id="s-proventos" class="secao grade g-57" style="margin-top:36px">
@@ -818,16 +1041,44 @@
         const med = ord[Math.floor(ord.length / 2)];
         aoSair(G.linha($('#g-multiplo'), { datas: e.mt.d, series: [{ nome: '', cor: css('--e1'), valores: val, area: true }], altura: 'encher', alturaMin: 260, fmtY: (x) => mult(x, x >= 10 ? 0 : 1), fmtDica: (x) => mult(x), linhaRef: fin(med) ? { valor: med, rotulo: `mediana ${mult(med)}`, cor: css('--tinta-3') } : null }));
       } else semCartao('#g-multiplo');
-      const tri = e.tri || [];
-      const cats = tri.map((q) => trim(q.fim));
-      const unid = (arr) => { const mx = Math.max(0, ...arr.filter(fin).map(Math.abs)); return mx >= 1e9 ? [1e9, 'bi', 1] : [1e6, 'mi', 0]; };
-      const barras = (sel, arr, cor) => {
-        if (!arr.some(fin)) { semCartao(sel); return; }
-        const [d, u, c] = unid(arr);
-        aoSair(G.barras($(sel), { categorias: cats, valores: arr.map((x) => (fin(x) ? x / d : null)), cor, altura: 210, fmt: (x) => `${nf(Math.abs(x) < 1 && u === 'bi' ? 2 : c).format(x)}${x === arr[arr.length - 1] / d ? ` ${u}` : ''}` }));
+      // Resultados: as demonstrações completas do arquivo de balanços; até ele chegar (ou sem ele), o resumo do pacote.
+      let dadosRes = resumoDoPacote(e);
+      let pararRes = [];
+      const desenharRes = () => {
+        pararRes.forEach((f) => f?.()); pararRes = [];
+        const { dem, per } = est;
+        const cols = colunasRes(dadosRes, per);
+        const corte = RES_VISIVEL[per] + (cols[0]?.doze ? 1 : 0);
+        $('#res-tabela').innerHTML = cols.length ? tabelaRes(dadosRes, dem, per, cols, corte) : '<div class="res-vazio">A companhia não tem demonstrações na base.</div>';
+        $('#res-pe').innerHTML = cols.length ? notaRes(dem, per, cols) : '';
+        $('#res-un').textContent = dem === 'indicadores' ? '' : 'Valores em R$ milhões';
+        // Sem nada além do que o visitante já vê, não há o que destravar.
+        $('#res-trava').classList.toggle('sem', cols.length <= corte);
+        const a = dadosRes.periodo?.anual; const q = dadosRes.periodo?.trimestral;
+        $('#res-sub').innerHTML = `Demonstrações entregues à CVM${a?.de && q?.de ? `: exercícios de ${a.de.slice(0, 4)} a ${a.ate.slice(0, 4)} e trimestres do ${trim(q.de)} ao ${trim(q.ate)}` : ''}${fraseDoTrimestre(v)}.`;
+        // Gráficos: do período mais velho para o mais novo, sem a coluna de 12 meses.
+        const serie = cols.filter((c) => !c.doze).reverse();
+        const cats = serie.map((c) => c.rot);
+        $('#res-t-receita').textContent = RECEITA_DO_PLANO[planoDe(dadosRes)] || 'Receita líquida';
+        const barras = (sel, arr, cor) => {
+          const el = $(sel);
+          if (!arr.some(fin)) { el.innerHTML = '<div class="res-vazio">Sem números no período.</div>'; return; }
+          const mx = Math.max(0, ...arr.filter(fin).map(Math.abs));
+          const [d, u, c] = mx >= 1e9 ? [1e9, 'bi', 1] : [1e6, 'mi', 0];
+          pararRes.push(G.barras(el, { categorias: cats, valores: arr.map((x) => (fin(x) ? x / d : null)), cor, altura: 210, passoMultiplo: per === 'trimestral' ? 4 : 1, fmt: (x) => `${nf(Math.abs(x) < 1 && u === 'bi' ? 2 : c).format(x)} ${u}` }));
+        };
+        barras('#g-receita', serie.map((c) => c.p.receita), css('--cobalto'));
+        barras('#g-lucro', serie.map((c) => (fin(c.p.lucroControladores) ? c.p.lucroControladores : c.p.lucroLiquido)), css('--e4'));
       };
-      barras('#g-receita', tri.map((q) => q.receita), css('--cobalto'));
-      barras('#g-lucro', tri.map((q) => q.lucro), css('--e4'));
+      aoSair(() => pararRes.forEach((f) => f?.()));
+      desenharRes();
+      baixarBalancos(e.p).then((d) => { if (vivo && d?.anual?.length) { dadosRes = d; desenharRes(); } });
+      $('#res-dem').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-dem]'); if (!b) return; est.dem = b.dataset.dem; $$('#res-dem button').forEach((x) => x.classList.toggle('on', x === b)); desenharRes(); });
+      $('#res-per').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-per]'); if (!b) return; est.per = b.dataset.per; $$('#res-per button').forEach((x) => x.classList.toggle('on', x === b)); desenharRes(); });
+      $('#res-csv').addEventListener('click', () => {
+        if (document.body.classList.contains('gratuito')) { avisar('A planilha com o histórico completo é dos assinantes.'); return; }
+        planilhaRes(t, dadosRes, est.dem, est.per, colunasRes(dadosRes, est.per));
+      });
       const dy = e.dyAno || [];
       if (!dy.length) semCartao('#g-dy');
       else aoSair(G.barras($('#g-dy'), { categorias: dy.map((x) => `${x.ano}${x.parcial ? '*' : ''}`), valores: dy.map((x) => (fin(x.dy) ? x.dy * 100 : null)), cor: css('--v-compra'), altura: 'encher', alturaMin: 160, fmt: (x) => `${nf(1).format(x)}%` }));

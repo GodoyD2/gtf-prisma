@@ -2546,6 +2546,21 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   ("Cotação de 16/11 às 10h20, com atraso de 15 min" ou "Fechamento de 13/11"). A trava contra
   feriado e base atrasada é a referência da B3 (preço / (1 + variação)): tem de bater com o nosso
   último fechamento em 70% das ações, e se metade delas vier com o preço de ontem é feriado.
+- **Resultados completos na página da ação (desde 15/11/2026, pedido do dono: "os dados devem ser
+  completos")**: DRE, balanço, fluxo de caixa e indicadores, anual e trimestral, de todos os períodos
+  que a companhia entregou à CVM (desde 2010 e 2011). A página baixa `historico/balancos/<PREFIXO>.json`
+  (etapa 2 do histórico longo, o mesmo arquivo do Prisma interno; ver a seção dela) e, sem ele, desenha
+  o resumo do `dados.js`. Colunas do mais novo para o mais velho numa grade contínua: trimestre que a
+  companhia não entregou vira coluna vazia ("não entregou"), em vez de o 3T sair colado no 1T seguinte;
+  trimestre com `mesesDoFluxo` diferente de 3 fica de fora. No anual, a primeira coluna é a de 12
+  meses (os quatro últimos trimestres seguidos somados, com o balanço do último). Linha sem número
+  diferente de zero em período nenhum some (banco sem lucro bruto, empresa sem operação
+  descontinuada), e caixa livre não aparece para banco e seguradora (`nao`). Visitante vê os 5
+  últimos exercícios e os 8 últimos trimestres (`RES_VISIVEL`; o resto desfocado, `.res-pro`) e não
+  baixa a planilha; assinante baixa CSV para o Excel (ponto e vírgula, vírgula decimal, R$ mil, fonte
+  na última linha). Linhas e rótulos em `DEMONSTRACOES` no `research/app.js`. O `G.barras` deixa o
+  número só na barra destacada quando não cabe (a dica de cada barra tem o valor) e, no trimestral,
+  rotula o eixo em múltiplo de 4 (sempre o mesmo trimestre de cada ano).
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As

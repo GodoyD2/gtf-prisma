@@ -719,3 +719,34 @@ body.gratuito .tabela.comparar tr.so-pro td:not(:first-child) { filter: blur(6px
 
 .visao > [data-pro] > .pro-conteudo { height: 100%; }
 .visao > [data-pro] { min-width: 0; }
+
+/* Resultados: as demonstrações completas (DRE, balanço, fluxo de caixa e indicadores), anual e trimestral,
+   do arquivo historico/balancos/<PREFIXO>.json. A primeira coluna fica presa na rolagem lateral. */
+.res-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 2px 0 18px; }
+.res-un { margin-left: auto; font-size: 12.5px; color: var(--tinta-3); }
+.res-csv svg { width: 16px; height: 16px; }
+.res-card { overflow: hidden; }
+.res-tab { font-size: 12.5px; }
+.res-tab th, .res-tab td { padding-top: 8px; padding-bottom: 8px; }
+.res-tab .res-rot { position: sticky; left: 0; z-index: 2; background: var(--papel); text-align: left; min-width: 270px; max-width: 300px; white-space: normal; box-shadow: 1px 0 0 var(--linha); }
+.res-tab thead .res-rot { z-index: 3; font-weight: 600; }
+.res-tab tr.res-forte td { font-weight: 650; color: var(--tinta); background: var(--papel-2); }
+.res-tab .res-doze { background: color-mix(in srgb, var(--cobalto) 6%, var(--papel)); }
+.res-tab tr.res-forte td.res-doze { background: color-mix(in srgb, var(--cobalto) 9%, var(--papel-2)); }
+.res-tab td.res-est { text-decoration: underline dotted; text-decoration-color: var(--tinta-4); text-underline-offset: 3px; }
+.res-tab sup { font-size: 9px; margin-left: 2px; color: var(--tinta-3); font-weight: 600; }
+.res-pe { margin: 0; padding: 12px 22px 16px; font-size: 12px; line-height: 1.55; color: var(--tinta-3); border-top: 1px solid var(--linha); }
+.res-pe sup { font-size: 9px; }
+.res-vazio { padding: 28px 22px; color: var(--tinta-3); font-size: 13px; }
+.res-trava { display: none; align-items: center; gap: 12px; padding: 12px 22px; border-bottom: 1px solid var(--linha); background: color-mix(in srgb, var(--cobalto) 6%, var(--papel)); font-size: 13px; color: var(--tinta-2); }
+.res-trava p { margin: 0; flex: 1; }
+.res-trava > svg { width: 18px; height: 18px; flex: none; color: var(--cobalto-texto); }
+.res-trava .btn { height: 34px; flex: none; }
+body.gratuito .res-trava { display: flex; }
+body.gratuito .res-trava.sem { display: none; }
+body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
+@media (max-width: 640px) {
+  .res-un { margin-left: 0; width: 100%; }
+  .res-tab .res-rot { min-width: 150px; }
+  .res-trava { flex-wrap: wrap; }
+}

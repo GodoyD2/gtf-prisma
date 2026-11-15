@@ -150,6 +150,11 @@
       const y = (v) => m.t + ih - ((v - min) / ((max - min) || 1)) * ih;
       const bw = Math.min(46, (iw / n) * 0.62);
       const fmt = opts.fmt || ((v) => v.toFixed(1));
+      // Cabe o número em cima de toda barra até ~44 px por barra; abaixo disso, só na destacada.
+      const comNumero = (iw / n) >= 44;
+      // Rótulo do eixo a cada `passo` barras, contado do fim: a última sempre tem o seu.
+      const passoMin = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(iw / (opts.larguraRotulo || 40)))));
+      const passo = opts.passoMultiplo && passoMin > 1 ? Math.ceil(passoMin / opts.passoMultiplo) * opts.passoMultiplo : passoMin;
       const eixo = css('--eixo');
       const tinta = css('--ink-2');
       let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
@@ -161,9 +166,10 @@
         const y0 = y(Math.max(0, fin(v) ? v : 0));
         const y1 = y(Math.min(0, fin(v) ? v : 0));
         const h = Math.max(1.5, y1 - y0);
-        s += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${cor}" opacity="${destaque ? 1 : 0.55}"/>`;
-        if (fin(v)) s += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y0 - 6 : y1 + 13).toFixed(1)}" font-size="11" font-weight="${destaque ? 650 : 500}" fill="${destaque ? css('--ink') : tinta}" text-anchor="middle" font-family="Inter, sans-serif">${fmt(v)}</text>`;
-        s += `<text x="${cx.toFixed(1)}" y="${H - 6}" font-size="11" fill="${eixo}" text-anchor="middle" font-family="Inter, sans-serif">${opts.categorias[i]}</text>`;
+        const rx = Math.min(4, bw / 3);
+        s += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${cor}" opacity="${destaque ? 1 : 0.55}"><title>${opts.categorias[i]}: ${fin(v) ? fmt(v) : 'sem dado'}</title></rect>`;
+        if (fin(v) && (comNumero || destaque)) s += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y0 - 6 : y1 + 13).toFixed(1)}" font-size="11" font-weight="${destaque ? 650 : 500}" fill="${destaque ? css('--ink') : tinta}" text-anchor="middle" font-family="Inter, sans-serif">${fmt(v)}</text>`;
+        if ((n - 1 - i) % passo === 0) s += `<text x="${cx.toFixed(1)}" y="${H - 6}" font-size="11" fill="${eixo}" text-anchor="middle" font-family="Inter, sans-serif">${opts.categorias[i]}</text>`;
       });
       s += '</svg>';
       el.innerHTML = s;
