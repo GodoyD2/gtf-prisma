@@ -154,6 +154,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # tem relatório ou trimestre novo, teto de US$ 5 por semana conferido pelo próprio script) e o
   # universo de novo para levar a leitura. Nenhum passo derruba a publicação.
   npm run --silent valor:mercado >/dev/null 2>&1 || aviso "mercado do sistema de valor não atualizou (segue com o anterior)"
+  # Balanços dos BDRs (cache/bdrs-sec.json, scripts/bdrs-sec.mjs): SEC, CVM para Inter, Aura e JBS, paridade
+  # e consenso de lá; o universo lê no passo 8b. Companyfacts, cotação lá fora e consenso ficam guardados por
+  # 6 dias, e a noite só busca a carteira do BDRX e a PTAX. Falhou, fica o da noite anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; npm run --silent bdrs:sec 2>&1; } >>"$HOME/Library/Logs/prisma-bdrs.log" \
+    || aviso "balanços dos BDRs não atualizaram (segue o anterior; ver prisma-bdrs.log)"
   npm run --silent universo >/dev/null 2>&1 || aviso "universo não foi refeito (publica o anterior)"
   if npm run --silent valor:analises >>"$HOME/Library/Logs/prisma-valor.log" 2>&1; then
     npm run --silent universo >/dev/null 2>&1 || aviso "universo não foi refeito depois da leitura dos relatórios"

@@ -283,9 +283,10 @@ const COBERTURA_BDRS = {
 };
 
 /*
- * Linha do BDR: preço, volume e desempenho da B3, em reais (o desempenho inclui o câmbio). Sem
- * valor de mercado, lucro e múltiplos: o suplemento da B3 descreve o programa de BDR, não a
- * companhia lá fora (ver "BDR não tem valor de mercado a partir da B3" no CLAUDE.md).
+ * Linha do BDR: preço, volume e desempenho da B3, em reais (o desempenho inclui o câmbio). Valor de
+ * mercado, lucro e múltiplos são os da companhia lá fora (desde 15/11/2026): balanço da SEC, ou da
+ * CVM para Inter, Aura e JBS N.V., com o preço do BDR e a paridade (scripts/bdrs-sec.mjs e o passo
+ * 8b do universo). `plf` é o P/L dos próximos 12 meses pelo consenso de lá (Zacks, pela Nasdaq).
  */
 function linhasDeBdrs(universo) {
   const porTicker = new Map();
@@ -312,8 +313,15 @@ function linhasDeBdrs(universo) {
         a: num(research.alvoMediano),
         nc: research.comPrecoAlvo || 0,
         ult: research.ultimo || null,
-        vm: null,
+        vm: num(e.valorDeMercado),
         liq: num(e.liquidez),
+        l: num(e.indicadores?.lucro12m),
+        roe: num(e.indicadores?.roe),
+        pvp: num(e.indicadores?.pvp),
+        pl: num(e.indicadores?.pl),
+        plf: num(e.projecaoLaFora?.ntm?.pl),
+        ev: num(e.indicadores?.evEbitda),
+        dy: num(e.indicadores?.dy),
         m1: num(ret.m1),
         ytd: num(ret.ytd),
         a1: num(ret.a1),

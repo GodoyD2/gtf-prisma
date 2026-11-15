@@ -423,7 +423,8 @@ function faixaDoTopo(d, ctx) {
   const multiplo = (chave, extra = '') => {
     const e = indicador(chave);
     const v = valorDaLinha(linha, chave);
-    if (!temNumeros && !fin(v)) return;
+    // BDR sem balanço recente (Nubank, XP) ainda mostra o cartão quando tem o P/L projetado de lá.
+    if (!temNumeros && !fin(v) && !extra) return;
     cartoes.push(cartaoFaixa({
       rotulo: e.rotulo,
       ajuda: e.explicacao,
@@ -435,9 +436,25 @@ function faixaDoTopo(d, ctx) {
   const ano = Number(String(dataPreco || hoje || new Date().toISOString()).slice(0, 4));
   // Ano corrente e o seguinte, cada um só quando as casas publicaram o lucro por ação daquele ano.
   const projs = [ano, ano + 1].map((x) => plProjetadoDoAno(d, preco, x)).filter(Boolean);
+  /*
+   * BDR sem projeção das casas daqui: o consenso de lá fora (Zacks, publicado pela Nasdaq) com o preço
+   * do BDR de hoje. Doze meses à frente (NTM, o "forward" mais usado lá fora) e os dois anos fiscais
+   * seguintes, rotulados pelo ano em que fecham (o da Nvidia fecha em janeiro).
+   */
+  const lf = !projs.length ? linha?.projecaoLaFora : null;
+  const comoChega = lf && fin(preco) && linha?.paridade && lf.dolar
+    ? `Preço do BDR hoje, ${fmt.moeda(preco)}, vezes ${fmt.numero(linha.paridade, 0)} BDR${linha.paridade === 1 ? '' : 's'} por ação lá fora e dividido pela PTAX de ${fmt.data(lf.dolar.data)} (${fmt.numero(lf.dolar.valor, 4)}): US$ ${fmt.numero(lf.precoLaFora, 2)} por ação. `
+    : '';
+  const fonteLf = lf ? ` Fonte: ${lf.fonte}, consulta de ${fmt.data(lf.em)}.` : '';
+  const projsLaFora = lf ? [
+    ...(lf.ntm?.pl > 0 ? [{ rotulo: '12m', pl: lf.ntm.pl, titulo: 'P/L dos próximos 12 meses', texto: `${comoChega}Sobre US$ ${fmt.numero(lf.ntm.eps, 2)} de lucro por ação que o consenso projeta para os quatro trimestres até ${fmt.mesAno(`${lf.ntm.ate}-01`)}${lf.ntm.estimativas ? ` (${lf.ntm.estimativas} estimativas)` : ''}: o P/L "forward" mais usado lá fora.${fonteLf}` }] : []),
+    ...(lf.anos || []).filter((x) => x.pl > 0).slice(0, 2).map((x) => ({ rotulo: x.fim.slice(0, 4), pl: x.pl, titulo: `P/L ${x.fim.slice(0, 4)} projetado`, texto: `${comoChega}Sobre US$ ${fmt.numero(x.eps, 2)} de lucro por ação que o consenso projeta para o ano fiscal que fecha em ${fmt.mesAno(`${x.fim}-01`)}${x.estimativas ? ` (${x.estimativas} estimativas)` : ''}.${fonteLf}` })),
+  ] : [];
   const extraPl = projs.length
     ? `<span class="ac-vg-fx-projs">${projs.map((proj) => `<span class="ac-vg-fx-proj"><span class="num">${proj.ano}: ${formatarIndicador('pl', proj.pl, { casas: 2 })}</span>${ajudaHtml(textoDaProjecao(proj, preco), `P/L ${proj.ano} projetado`)}</span>`).join('')}</span>`
-    : '';
+    : projsLaFora.length
+      ? `<span class="ac-vg-fx-projs">${projsLaFora.map((x) => `<span class="ac-vg-fx-proj"><span class="num">${x.rotulo}: ${formatarIndicador('pl', x.pl, { casas: 2 })}</span>${ajudaHtml(x.texto, x.titulo)}</span>`).join('')}</span>`
+      : '';
   multiplo('pl', extraPl);
   multiplo('pvp');
   multiplo('dy');

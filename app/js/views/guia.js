@@ -96,11 +96,19 @@ const INDS = [['vm', 'Valor de mercado', 'B3, fechamento', 'R$ mi', 1e6, 0], ['l
 
 /*
  * Guia de BDRs (desde 13/11/2026): preço, volume e desempenho da B3, em reais (o desempenho
- * carrega o câmbio). Não há valor de mercado nem múltiplo: para BDR a B3 descreve o programa,
- * não a companhia lá fora. Nenhum indicador aceita valor digitado (CAMPOS_MANUAIS_BDRS).
+ * carrega o câmbio). Desde 15/11/2026, valor de mercado e múltiplos da companhia lá fora (balanço
+ * da SEC; Inter, Aura e JBS pela CVM), com o preço do BDR e a paridade, e o P/L dos próximos 12
+ * meses pelo consenso de lá. Nenhum indicador aceita valor digitado (CAMPOS_MANUAIS_BDRS).
  */
 const COLS_BDRS = {
   ...COLS_COMUNS,
+  vm: COLS.vm,
+  pl: COLS.pl,
+  plf: { r: 'P/L 12m à frente', rc: 'P/L proj.', f: fX, ag: 'med' },
+  pvp: COLS.pvp,
+  ev: COLS.ev,
+  roe: COLS.roe,
+  dy: COLS.dy,
   liq: COLS.liq,
   m1: { r: '1 mês', f: (v) => fPct(v), ag: 'med', cor: true },
   ytd: COLS.ytd,
@@ -111,9 +119,10 @@ const COLS_BDRS = {
 const PRESETS_BDRS = {
   essencial: { rot: 'Essencial', cols: ['preco', 'alvo', 'pot', 'rec', 'liq', 'ytd', 'a1'], w: { preco: 68, alvo: 178, pot: 118, rec: 116, liq: 106, ytd: 76, a1: 76 }, emp: 190 },
   desempenho: { rot: 'Desempenho', cols: ['preco', 'alvo', 'pot', 'rec', 'm1', 'ytd', 'a1', 'vol', 'dmax'], w: { preco: 68, alvo: 84, pot: 78, rec: 116, m1: 70, ytd: 76, a1: 76, vol: 92, dmax: 92 }, emp: 190 },
+  valuation: { rot: 'Valuation', cols: ['preco', 'alvo', 'pot', 'rec', 'pl', 'plf', 'ev', 'pvp', 'roe', 'dy', 'vm'], w: { preco: 68, alvo: 84, pot: 78, rec: 116, pl: 64, plf: 84, ev: 88, pvp: 72, roe: 68, dy: 62, vm: 112 }, emp: 170 },
   completo: { rot: 'Completo', dica: 'As mesmas colunas do PDF', cols: ['preco', 'alvo', 'pot', 'rec', 'liq', 'm1', 'ytd', 'a1', 'vol', 'dmax'], w: { preco: 58, alvo: 64, pot: 68, rec: 92, liq: 70, m1: 60, ytd: 64, a1: 64, vol: 64, dmax: 64 }, emp: 170 },
 };
-const INDS_BDRS = [['liq', 'Volume médio diário', 'B3, média de 2 meses', 'R$ mi', 1e6, 1], ['m1', 'Em 1 mês', 'B3, em reais', '%', 0.01, 1], ['ytd', 'No ano', 'B3, em reais', '%', 0.01, 1], ['a1', 'Em 12 meses', 'B3, em reais', '%', 0.01, 1], ['vol', 'Volatilidade', 'B3, 12 meses, anualizada', '%', 0.01, 1], ['dmax', 'Da máxima de 52 semanas', 'B3', '%', 0.01, 1]];
+const INDS_BDRS = [['vm', 'Valor de mercado', 'preço do BDR x paridade x ações (SEC)', 'R$ mi', 1e6, 0], ['pl', 'P/L', 'balanço da SEC, 12 meses', 'x', 1, 1], ['plf', 'P/L 12m à frente', 'consenso Zacks (Nasdaq)', 'x', 1, 1], ['pvp', 'P/VPA', 'balanço da SEC', 'x', 1, 2], ['ev', 'EV/EBITDA', 'balanço da SEC, 12 meses', 'x', 1, 1], ['roe', 'ROE', 'balanço da SEC, 12 meses', '%', 0.01, 1], ['dy', 'Dividend yield', 'dividendos pagos pela companhia, 12 meses', '%', 0.01, 1], ['liq', 'Volume médio diário', 'B3, média de 2 meses', 'R$ mi', 1e6, 1], ['m1', 'Em 1 mês', 'B3, em reais', '%', 0.01, 1], ['ytd', 'No ano', 'B3, em reais', '%', 0.01, 1], ['a1', 'Em 12 meses', 'B3, em reais', '%', 0.01, 1], ['vol', 'Volatilidade', 'B3, 12 meses, anualizada', '%', 0.01, 1], ['dmax', 'Da máxima de 52 semanas', 'B3', '%', 0.01, 1]];
 
 /*
  * O que muda entre os dois guias na tela. Rota e ação da API andam juntas (#/guia-bdrs fala com
@@ -132,11 +141,11 @@ const LIVROS = {
   },
   bdrs: {
     id: 'bdrs', nome: 'Guia de BDRs', rota: 'guia-bdrs', api: 'guia-bdrs', cols: COLS_BDRS, presets: PRESETS_BDRS, inds: INDS_BDRS, campos: CAMPOS_MANUAIS_BDRS, analistas: false,
-    met: [['liq', 'Volume médio'], ['m1', 'Em 1 mês'], ['ytd', 'No ano'], ['a1', 'Em 12 meses'], ['vol', 'Volatilidade'], ['dmax', 'Da máxima de 52 semanas']],
-    peSetor: (g) => `No ano mediano <b>${fPct(mediana(g.linhas.map((x) => x.ytd)))}</b> · 12 meses mediano <b>${fPct(mediana(g.linhas.map((x) => x.a1)))}</b>`,
+    met: [['pl', 'P/L'], ['plf', 'P/L 12m à frente'], ['ev', 'EV/EBITDA'], ['roe', 'ROE'], ['liq', 'Volume médio'], ['ytd', 'No ano'], ['a1', 'Em 12 meses'], ['dmax', 'Da máxima de 52 semanas']],
+    peSetor: (g) => `P/L mediano <b>${fX(mediana(g.linhas.map((x) => x.pl)))}</b> · 12 meses mediano <b>${fPct(mediana(g.linhas.map((x) => x.a1)))}</b>`,
     subGaveta: (r) => `${r.faixa}${r.us ? ` · BDR de ${r.us}` : ''}`,
     subFila: (r) => `${r.faixa}${r.us ? ` · BDR de ${r.us}` : ''} · gira ${fLiq(r.liq)} por dia`,
-    notaTabela: 'Na faixa do setor: potencial e desempenho são medianas; volume é soma. Preço e desempenho em reais, com o câmbio dentro.',
+    notaTabela: 'Na faixa do setor: potencial, múltiplos e desempenho são medianas; valor de mercado e volume são somas. Preço e desempenho em reais, com o câmbio dentro; múltiplos da companhia lá fora (balanço da SEC).',
     exemplo: 'NVDC34\tCOMPRA\t\nAAPL34\tNEUTRO\t\nMSFT34\tCOMPRA\t\nTSLA34\tVENDA\t',
   },
 };
@@ -853,7 +862,7 @@ function montarGuia(raiz, estadoDaRota, L = LIVROS.acoes) {
             : L.campos.includes(c) ? `<button type="button" class="gui-lp gui-so-editor" data-gv="ind-ed" title="Sobrepor o valor automático">${ic('lapis', 13)}</button>` : '';
           return `<div class="gui-ind" data-campo="${c}" title="${man ? `Valor digitado. Automático: ${dd.f(r[c])}` : `Automático: ${origem}`}"><span class="gui-r">${rot}</span><span class="gui-v ${cls}">${man ? '<i class="gui-dm"></i>' : ''}${dd.f(v)}</span>${botao}</div>`;
         }).join('')}</div>
-        ${L.campos.length ? '<div class="gui-dica">Passe o mouse num indicador para sobrepor. Valor digitado fica marcado com <i class="gui-dm" style="display:inline-block;margin:0 2px"></i> e volta ao automático com um clique.</div>' : '<div class="gui-dica">Preço e desempenho em reais, com o câmbio dentro. Sem valor de mercado e múltiplos: para BDR a B3 descreve o programa, não a companhia lá fora.</div>'}
+        ${L.campos.length ? '<div class="gui-dica">Passe o mouse num indicador para sobrepor. Valor digitado fica marcado com <i class="gui-dm" style="display:inline-block;margin:0 2px"></i> e volta ao automático com um clique.</div>' : '<div class="gui-dica">Preço e desempenho em reais, com o câmbio dentro. Valor de mercado e múltiplos da companhia lá fora: balanço da SEC (Inter, Aura e JBS pela CVM) com o preço do BDR e a paridade; o P/L 12m à frente é o consenso Zacks publicado pela Nasdaq.</div>'}
       </section>
       <section class="gui-gv-s">
         <div class="gui-t3">Nota interna <small>não sai no PDF</small></div>

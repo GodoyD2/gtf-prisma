@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 import { serieDoAtivo, precoDaClasse, emissorNegociado } from '../api/_precos-ativo.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
+import { indicadoresDoBdr, projecaoComPreco } from './bdrs-sec.mjs';
 import { multiplosDoAtivo } from '../api/_multiplos.js';
 import { listarCobertos, consultarAtivo, listaDaEmpresa } from '../api/_sellside.js';
 import { valorDaEmpresa } from '../api/_valor.js';
@@ -828,6 +829,64 @@ async function principal() {
     const paraRaioX = l.research ? { ...l, research: { ...l.research, casas: l.research.comPrecoAlvo } } : l;
     fichas[p].raioX = raioX({ linha: paraRaioX, setor, historico: hist, multiplos: noTempo });
   }
+
+  /*
+   * ---- 8b. BDR com o balanço da companhia lá fora (cache/bdrs-sec.json, scripts/bdrs-sec.mjs, desde
+   * 15/11/2026). Entra depois dos percentis e dos fatores, e os rankings são só de ação e unit: o BDR
+   * ganha P/L e os outros indicadores sem mexer na régua das ações daqui (com as americanas no meio,
+   * o percentil de ROE e de margem de toda ação brasileira mudaria).
+   *
+   * SEC: a demonstração vem na moeda da companhia, e o valor de mercado é o preço do BDR de hoje x
+   * paridade x ações / câmbio do BCB; os múltiplos não dependem da moeda e os valores (lucro, dívida,
+   * valor de mercado) vão em reais pela PTAX. Inter, Aura e JBS N.V. entregam ITR à CVM, em real, e
+   * passam pela mesma conta das ações daqui (`indicadoresDaEmpresa`). O P/L projetado é o do consenso
+   * de lá (Zacks, publicado pela Nasdaq), com o preço do BDR de hoje.
+   */
+  const bdrsSec = ler('bdrs-sec.json');
+  let bdrsComBalanco = 0;
+  for (const [chave, l] of Object.entries(linhas)) {
+    const b = l.tipo === 'bdr' ? bdrsSec?.bdrs?.[l.ticker] : null;
+    if (!b || !fin(l.preco)) continue;
+    l.paridade = b.paridade?.valor ?? null;
+    l.projecaoLaFora = projecaoComPreco(b, l.preco);
+    const vazio = Object.fromEntries(Object.keys(l.indicadores || {}).map((k) => [k, null]));
+    if (b.fonte === 'SEC' && b.doze && !b.defasado && b.cambio && l.paridade && fin(b.acoes?.valor)) {
+      const v = indicadoresDoBdr(b, { precoBdr: l.preco, cambio: b.cambio.valor });
+      l.indicadores = { ...vazio, ...v };
+      l.valorDeMercado = v.valorDeMercado;
+      l.acoes = b.acoes.valor * l.paridade;
+      l.baseIndicadores = { tipo: b.doze.base === '4 trimestres' ? '12 meses' : 'exercício', fim: b.doze.fim };
+      l.baseDoLucro = 'controladores';
+      l.financeira = !!b.financeira;
+      l.temFundamentos = true;
+      l.fonteBalanco = { fonte: 'SEC', moeda: b.moeda, cambio: b.cambio, cik: b.cik, tickerLaFora: b.tickerEua, nome: b.nome };
+      fichas[chave] = { ...(fichas[chave] || {}), historicoLaFora: { moeda: b.moeda, anual: b.anual, trimestral: b.trimestral } };
+      bdrsComBalanco += 1;
+    } else if (b.fonte === 'CVM' && b.prefixoCvm && l.paridade && fin(b.acoes?.valor)) {
+      const fundamentos = await consultarFundamentos(b.prefixoCvm);
+      if (fundamentos?.encontrado) {
+        const mercado = {
+          valorDeMercado: l.preco * l.paridade * b.acoes.valor, acoes: b.acoes.valor * l.paridade, financeira: !!b.financeira,
+          preco: l.preco, precoEm: l.dataPreco, mercadoAproximado: false, motivoSemMercado: null, tipo: 'bdr',
+          metodoDoMercado: 'preço do BDR x paridade x ações em circulação (composição do capital no ITR)',
+        };
+        const ind = indicadoresDaEmpresa({ fundamentos, mercado, proventos: null, hoje: dataPreco });
+        l.indicadores = { ...vazio, ...ind.valores };
+        l.valorDeMercado = mercado.valorDeMercado;
+        l.acoes = mercado.acoes;
+        l.baseIndicadores = ind.base || null;
+        l.baseDoLucro = ind.base ? (ind.componentes.lucroBase === 'lucroControladores' ? 'controladores' : 'consolidado') : null;
+        l.distorcoes = ind.componentes?.distorcoes || l.distorcoes;
+        l.financeira = !!b.financeira;
+        l.plano = ind.componentes?.plano || null;
+        l.temFundamentos = true;
+        l.fonteBalanco = { fonte: 'CVM', moeda: 'BRL', tickerLaFora: b.tickerEua };
+        bdrsComBalanco += 1;
+      }
+    }
+    for (const a of b.avisos || []) l.avisos.push(`BDR: ${a}`);
+  }
+  if (bdrsSec?.bdrs) console.log(`  BDRs: ${bdrsComBalanco} com balanço (SEC ou CVM), ${Object.values(linhas).filter((l) => l.projecaoLaFora?.ntm?.pl > 0).length} com P/L projetado`);
 
   // ---- 9. Rankings e amplitude.
   const RANKINGS = {

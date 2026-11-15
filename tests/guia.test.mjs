@@ -355,7 +355,9 @@ test('Guia de BDRs: os 50 da lista, as mesmas áreas e linhas próprias no sx_ba
   const tickers = new Set(r.body.linhas.map((l) => l.t));
   // Os BDRs que o Guia de Ações já cobre ficam lá, para a mesma empresa não ter duas recomendações.
   for (const t of ['ROXO34', 'INBR34', 'XPBR31', 'AURA33']) assert.equal(tickers.has(t), false, t);
-  assert.ok(r.body.linhas.every((l) => l.us && l.faixa && l.vm === null), 'código lá fora e faixa em toda linha, sem valor de mercado');
+  // Desde 15/11/2026 o valor de mercado é o da companhia lá fora (balanço da SEC, preço do BDR x
+  // paridade): vazio quando não há balanço, nunca o do programa de BDR da B3.
+  assert.ok(r.body.linhas.every((l) => l.us && l.faixa && (l.vm === null || l.vm > 0)), 'código lá fora e faixa em toda linha, valor de mercado vazio ou da companhia');
 
   // Mesmas áreas do Guia de Ações.
   assert.equal((await lerB('tok-sem')).status, 403);

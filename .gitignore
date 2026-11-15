@@ -55,6 +55,10 @@ cache/.deploy-no-ar
 # inteira, 20 MB, o relatório da conferência e os anos fechados do Ibovespa) se refazem em 20 segundos.
 historico/
 cache/historico-*.json
+# Balanços dos BDRs (scripts/bdrs-sec.mjs): o companyfacts de cada companhia da SEC (~330 MB), a cotação
+# e o consenso de lá guardados por 6 dias, e o resultado que o universo lê. Tudo se refaz.
+cache/sec/
+cache/bdrs-sec.json
 # Pastas de troca dos dois scripts (só existem se uma carga caiu no meio).
 cache/.historico-*/
 

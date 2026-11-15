@@ -950,9 +950,58 @@ pelo preço do BDR produz um valor de mercado plausível e errado.
 O sintoma apareceu no cruzamento entre corrente e projetado: o JBSS32 saía a 6,7
 vezes lucro corrente contra 17,2 projetado, que é exatamente o que se espera de
 uma base de ações contada a menos. Terminação 31 a 35 perde valor de mercado,
-P/L e EV/EBITDA; preço, gráfico, consenso e fundamentos da CVM continuam valendo.
-A unit (terminação 11) não entra nessa regra, que é papel comum de companhia
-brasileira.
+P/L e EV/EBITDA pelo caminho das ações daqui; desde 15/11/2026 eles vêm da seção
+abaixo. A unit (terminação 11) não entra nessa regra, que é papel comum de
+companhia brasileira.
+
+### BDR: balanço da companhia lá fora (desde 15/11/2026)
+
+`scripts/bdrs-sec.mjs` (`npm run bdrs:sec`, toda noite antes do universo) grava
+`cache/bdrs-sec.json` (gitignored), e o universo põe os números na linha do BDR
+no **passo 8b**, depois dos percentis e dos fatores (com as americanas no meio,
+o percentil de ROE e de margem de toda ação brasileira mudaria; os rankings são
+só de ação e unit). Pedido do dono: "BDRs como Nvidia, e seus dados... pra
+calcularmos também quantas x lucro".
+
+- **Balanço**: SEC, `data.sec.gov` (companyfacts, o XBRL do 10-K, do 10-Q e do
+  20-F), aceita nome de cliente genérico no User-Agent. O `www.sec.gov` exige
+  e-mail de contato e não é usado. A tabela `TICKER_LA_FORA` liga BDR a ticker,
+  escrita à mão (o nome do pregão vem abreviado, "TAIWANSMFAC"); o CIK vem da
+  busca da EDGAR (`efts.sec.gov`) e é conferido pela lista de tickers do próprio
+  CIK. Conceito por campo em ordem de preferência, us-gaap e ifrs-full;
+  trimestre isolado pela diferença dos acumulados (o 10-Q traz o fluxo de caixa
+  só acumulado); trimestre de até 125 dias (o quarto da Pepsi tem 16 semanas);
+  período de um ano dentro do 10-Q é doze meses corridos (Amazon), não exercício.
+  A ExxonMobil virou holding em 2026: o histórico vem junto do CIK antigo.
+- **Inter, Aura e JBS N.V.** entregam ITR à CVM, em real: passam pela mesma
+  conta das ações daqui (`indicadoresDaEmpresa`), com as ações da composição do
+  capital no ITR, sem tesouraria.
+- **Paridade** (BDRs por ação lá fora): fechamento atrasado da CBOE
+  (`cdn-api.cboe.com`, JSON público, só para isso) x PTAX / fechamento do BDR no
+  mesmo pregão, arredondada para o número limpo. A carteira do BDRX da B3 confere:
+  a quantidade teórica é ações x paridade / 100 (NVDC34: 24,2 bilhões x 48 / 100).
+  Perto da cotação (4%), vale a do BDRX, que erra menos (AVGO34 70); longe, a B3
+  contou outra base e a coincidência engana (Meta: com as duas classes dá 24
+  redondo, e a B3 conta só a classe A, paridade 28). A carteira do BDRX ficou com
+  a paridade velha em DISB34, JNJB34, PEPB34 e MSBR34 depois do ajuste de julho
+  de 2026. ROXO34 vale 1/6 de ação. FTNT dá 11,5, no meio de 11 e 12: fica sem.
+- **Indicadores**: valor de mercado = preço do BDR x paridade x ações / câmbio
+  (PTAX do BCB, Olinda: USD, EUR, DKK, CAD); os múltiplos não dependem da moeda e
+  os valores vão em reais. Banco, corretora e seguradora sem EV e dívida/EBITDA.
+  DY é o dividendo pago pela companhia sobre o valor de mercado (antes do IR
+  retido lá fora). Doze meses de até 16 meses atrás valem, com a data na tela
+  (quem só entrega o 20-F anual, e a Citi, com os trimestres de 2026 fora da API).
+- **P/L projetado**: consenso Zacks publicado pela Nasdaq
+  (`api.nasdaq.com/api/analyst/<T>/earnings-forecast`), em dólar por ação listada
+  lá fora. O forward mais usado lá fora é o dos próximos 12 meses (NTM, soma dos
+  quatro próximos trimestres); vão junto os dois anos fiscais seguintes. Na página
+  do Ativo aparece quando as casas daqui não projetam (Inter fica com as daqui).
+- **Sem P/L histórico**: Nubank, XP, Stone e PagSeguro (a SEC só tem o 20-F de
+  2024 estruturado e os trimestres saem em 6-K sem XBRL; têm o projetado), Visa e
+  Berkshire (ações só por classe, fora da API), TSMC, Alibaba, Baidu, PDD e
+  Sibanye (moeda sem PTAX no BCB), e quem teve prejuízo em 12 meses.
+- O Guia de BDRs ganhou valor de mercado e múltiplos (conjunto Valuation); o
+  Completo continua igual ao PDF.
 
 ### Biblioteca de relatórios (desde 16/10/2026)
 
