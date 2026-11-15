@@ -823,7 +823,8 @@
   }
   function notaRes(dem, per, cols) {
     const t = [];
-    if (per === 'trimestral') t.push('Trimestre isolado. <sup>*</sup> 4º trimestre derivado: o exercício menos os três primeiros, porque a CVM não recebe ITR do 4º trimestre.');
+    // "Último trimestre do exercício", não "4º trimestre": em quem fecha o ano em março (São Martinho, Camil) o derivado é o 1T.
+    if (per === 'trimestral') t.push('Trimestre isolado. <sup>*</sup> Trimestre derivado: o exercício menos os três trimestres anteriores, porque a CVM não recebe ITR do último trimestre do exercício.');
     if (cols.some((c) => c.doze)) t.push('12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
     if (dem === 'caixa' || dem === 'indicadores') t.push('Capex, dividendos pagos e fluxo de caixa livre (sublinhados) são somas de linhas do fluxo de caixa feitas pelo Prisma.');
     if (cols.some((c) => c.p.consolidado === false)) t.push('<sup>i</sup> Demonstração individual: a companhia não publicou consolidado no período.');
