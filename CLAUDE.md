@@ -2599,6 +2599,17 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   ALLD3 de jul/22 a fev/23 no "P/L nos últimos 5 anos". Cada trecho tem a sua linha e a sua área, e
   ponto solto entre dois vazios vira pontinho. Série de preço não tem vazio no meio (o pacote repete o
   último preço), então os gráficos de cotação seguem inteiros.
+- **Múltiplo mês a mês na página da ação (15/11/2026)**: o cartão do múltiplo da régua (P/L, P/VP ou
+  EV/EBITDA) tem janelas 5A, 10A e Máx e lê `multiplos` do arquivo de balanços (etapa 3 do histórico
+  longo: `{d, pl, pvp, evEbitda, basePl, distorcaoPl, acoes}`, desde 2011), que não tem os buracos do
+  `e.mt` do pacote (ITR antes de 2023). Sem o arquivo, fica o `e.mt` e só o 5A. Quando ele chega, a
+  tabela "Múltiplos e indicadores" e a lente "Valor" passam à mesma série de 5 anos do gráfico, para os
+  três números da página baterem (`janelaDoMt`, `multLinhasHtml`, `lenteDeValor`). No P/L, os meses de
+  `distorcaoPl` (um trimestre acima de 60% do lucro dos quatro, ou um resultado negativo abaixo de
+  -20%, a regra do app) ficam sombreados em âmbar (`faixas` do `G.linha`), com a nota de qual
+  trimestre e quanto. E quando, na janela, a quantidade de ações (`acoes`, degrau) se afasta mais de
+  10% da de hoje, a nota diz o ano e o lado: o múltiplo do passado usa a quantidade de hoje (Vale com
+  1,26 vez em 2011 sai menor do que foi; Localiza com 0,65 a 0,70 antes da Unidas sai maior).
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As

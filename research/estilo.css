@@ -750,3 +750,9 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
   .res-tab .res-rot { min-width: 150px; }
   .res-trava { flex-wrap: wrap; }
 }
+
+/* Múltiplo mês a mês: janelas 5A, 10A e Máx (série longa do arquivo de balanços) e a nota do gráfico. */
+.mult-nota { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--tinta-3); }
+.mult-nota:empty { display: none; }
+.mult-faixa { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; background: var(--ambar); opacity: 0.45; }
+#mult-faixas button:disabled { opacity: 0.4; cursor: default; }

@@ -560,23 +560,54 @@
   };
 
   /* ============================================================ PÁGINA DA AÇÃO */
+  /*
+   * Lente "Valor": o múltiplo da régua contra a mediana dos últimos 5 anos. `mt` é a série mês a mês: a do
+   * pacote do dia e, quando o arquivo de balanços chega, a longa (sem os buracos do pacote), a mesma do
+   * gráfico e da tabela de múltiplos, para os três números da página baterem.
+   */
+  function lenteDeValor(e, mt) {
+    const v = e.v || {};
+    const ind = e.ind || {};
+    const reg = { pl: 'pl', pvp: 'pvp', evEbitda: 'evEbitda' }[v.regua] || 'pl';
+    const serie = (mt?.[reg] || []).filter((x) => fin(x) && x > 0 && x < 200);
+    const atualR = { pl: ind.pl, pvp: ind.pvp, evEbitda: ind.evEbitda }[reg];
+    const medR = serie.length ? [...serie].sort((a, b) => a - b)[Math.floor(serie.length / 2)] : null;
+    const descR = fin(atualR) && fin(medR) && atualR > 0 ? atualR / medR - 1 : null;
+    return {
+      id: 'valor', titulo: 'Valor', ic: IC.valor,
+      estado: !fin(descR) ? ['Sem base', 'e-meio'] : descR <= -0.15 ? ['Barata', 'e-bom'] : descR <= 0.1 ? ['Justa', 'e-meio'] : ['Cara', 'e-ruim'],
+      vis: serie.length ? G.regua({ min: Math.min(...serie), max: Math.max(...serie), mediana: medR, atual: atualR, fmt: (x) => `${nf(x >= 10 ? 0 : 1).format(x)}x` }) : '',
+      num: fin(descR) ? pct(descR, 0, true) : '—', numSub: 'contra a mediana de 5 anos',
+      txt: fin(atualR) ? `${{ pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[reg]} de ${mult(atualR)} hoje; mediana de ${mult(medR)} desde ${mt?.d?.[0]?.slice(0, 4) || ''}.` : 'Sem múltiplo comparável.',
+    };
+  }
+  const lenteHtml = (l) => `<div class="card lente" data-lente="${l.id}"><div class="lente-cab"><span class="lente-ic">${l.ic}</span><h4>${l.titulo}</h4><span class="estado ${l.estado[1]}">${l.estado[0]}</span></div><div class="lente-vis">${l.vis}</div><div class="lente-num"><b>${l.num}</b><span>${l.numSub}</span></div><p class="lente-txt">${l.txt}</p></div>`;
+  /** As linhas da tabela "Múltiplos e indicadores": hoje, mediana de 5 anos (da série `mt`) e a diferença. */
+  function multLinhasHtml(e, mt) {
+    const ind = e.ind || {};
+    const medianaDe = (arr) => { const s = (arr || []).filter((x) => fin(x) && x > 0 && x < 200).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+    return [['P/L', ind.pl, medianaDe(mt?.pl)], ['P/VP', ind.pvp, medianaDe(mt?.pvp)], ['EV/EBITDA', ind.evEbitda, medianaDe(mt?.evEbitda)]]
+      .map(([k, a, m]) => `<tr><td><b>${k}</b></td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td><td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && fin(m) && a > 0 ? m - a : null)}">${fin(a) && fin(m) && a > 0 ? pct(a / m - 1, 0, true) : '—'}</td></tr>`).join('');
+  }
+  /** Os últimos `anos` anos de uma série mês a mês ({ d, pl, pvp, evEbitda, ... }): do primeiro mês depois do corte. */
+  function janelaDoMt(mt, anos) {
+    const ult = mt.d[mt.d.length - 1];
+    const corte = `${Number(ult.slice(0, 4)) - anos}${ult.slice(4)}`;
+    const i0 = Math.max(0, mt.d.findIndex((x) => x > corte));
+    const out = { i0 };
+    for (const [k, arr] of Object.entries(mt)) if (Array.isArray(arr)) out[k] = arr.slice(i0);
+    return out;
+  }
+  const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const mesAno = (iso) => `${MESES_CURTOS[Number(iso.slice(5, 7)) - 1]}/${iso.slice(2, 4)}`;
+  const juntarE = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join('; ')} e ${xs[xs.length - 1]}`);
+
   function lentesDe(e) {
     const v = e.v || {};
     const ind = e.ind || {};
     const out = [];
     // Valor: régua do múltiplo nos últimos 5 anos
-    const reg = { pl: 'pl', pvp: 'pvp', evEbitda: 'evEbitda' }[v.regua] || 'pl';
-    const serie = (e.mt?.[reg] || []).filter((x) => fin(x) && x > 0 && x < 200);
-    const atualR = { pl: ind.pl, pvp: ind.pvp, evEbitda: ind.evEbitda }[reg];
-    const medR = serie.length ? [...serie].sort((a, b) => a - b)[Math.floor(serie.length / 2)] : null;
-    const descR = fin(atualR) && fin(medR) && atualR > 0 ? atualR / medR - 1 : null;
-    out.push({
-      id: 'valor', titulo: 'Valor', ic: IC.valor,
-      estado: !fin(descR) ? ['Sem base', 'e-meio'] : descR <= -0.15 ? ['Barata', 'e-bom'] : descR <= 0.1 ? ['Justa', 'e-meio'] : ['Cara', 'e-ruim'],
-      vis: serie.length ? G.regua({ min: Math.min(...serie), max: Math.max(...serie), mediana: medR, atual: atualR, fmt: (x) => `${nf(x >= 10 ? 0 : 1).format(x)}x` }) : '',
-      num: fin(descR) ? pct(descR, 0, true) : '—', numSub: 'contra a mediana de 5 anos',
-      txt: fin(atualR) ? `${{ pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[reg]} de ${mult(atualR)} hoje; mediana de ${mult(medR)} desde ${e.mt?.d?.[0]?.slice(0, 4) || ''}.` : 'Sem múltiplo comparável.',
-    });
+    out.push(lenteDeValor(e, e.mt));
     // Lucro: oito trimestres
     const tri = e.tri || [];
     const t3 = v.trimestre;
@@ -852,7 +883,7 @@
 
   const Acao = {
     titulo: (t) => String(t || '').toUpperCase(),
-    estado: { faixa: '1A', ibov: false, cdi: false, dem: 'dre', per: 'anual' },
+    estado: { faixa: '1A', ibov: false, cdi: false, dem: 'dre', per: 'anual', mult: '5A' },
     html(tk) {
       const t = String(tk || '').toUpperCase();
       const e = EMP[t];
@@ -875,8 +906,6 @@
       ], { w: 380, h: 270 });
       const posts = P.posts.filter((p) => [...p.corpo, p.titulo, p.linhaFina].join(' ').includes(t) || (p.altas || []).concat(p.baixas || []).some((x) => x.t === t));
       const reg = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[v.regua] || 'P/L';
-      const medianaDe = (arr) => { const s = (arr || []).filter((x) => fin(x) && x > 0 && x < 200).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
-      const linhasMult = [['P/L', ind.pl, medianaDe(e.mt?.pl)], ['P/VP', ind.pvp, medianaDe(e.mt?.pvp)], ['EV/EBITDA', ind.evEbitda, medianaDe(e.mt?.evEbitda)]];
       const recTxt = g?.rec ? { compra: 'A equipe recomenda compra', neutro: 'A equipe está neutra', venda: 'A equipe recomenda venda' }[g.rec] : null;
       return `<div class="wrap">
       <nav class="migalhas"><a href="#/acoes">Ações</a><span class="barra">/</span><a href="#/acoes" data-setor="${esc(e.s)}">${esc(e.s)}</a><span class="barra">/</span><span>${esc(e.ss && e.ss !== e.s ? e.ss : e.sg || '')}</span></nav>
@@ -930,13 +959,13 @@
 
       <section id="s-raiox" class="secao" style="margin-top:36px">
         <div class="secao-cab"><div><p class="sobre">Raio-X</p><h2 class="titulo-secao">Seis perguntas, seis respostas</h2><p class="sub-secao">Cada bloco responde uma coisa só, com o número que importa e o desenho que mostra onde ele está.</p></div></div>
-        <div class="lentes">${lentes.map((l) => `<div class="card lente"><div class="lente-cab"><span class="lente-ic">${l.ic}</span><h4>${l.titulo}</h4><span class="estado ${l.estado[1]}">${l.estado[0]}</span></div><div class="lente-vis">${l.vis}</div><div class="lente-num"><b>${l.num}</b><span>${l.numSub}</span></div><p class="lente-txt">${l.txt}</p></div>`).join('')}</div>
+        <div class="lentes">${lentes.map(lenteHtml).join('')}</div>
       </section>
 
       <section id="s-valuation" class="secao grade g-75" style="margin-top:36px">
-        <div class="card encher" style="--grafico-min:260px"><div class="card-cab"><div><h3 class="card-titulo">${reg} nos últimos 5 anos</h3><p class="card-sub">Mês a mês, com a mediana do período</p></div></div><div class="card-corpo"><div class="grafico" id="g-multiplo"></div></div></div>
+        <div class="card encher" style="--grafico-min:260px"><div class="card-cab"><div><h3 class="card-titulo">${reg} mês a mês</h3><p class="card-sub" id="mult-sub">Com a mediana do período</p></div><div class="seg" id="mult-faixas" role="group" aria-label="Janela">${[['5A', '5A'], ['10A', '10A'], ['MAX', 'Máx']].map(([k, r]) => `<button type="button" data-f="${k}"${k === Acao.estado.mult ? ' class="on"' : ''}>${r}</button>`).join('')}</div></div><div class="card-corpo"><div class="grafico" id="g-multiplo"></div><p class="mult-nota" id="mult-nota"></p></div></div>
         <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Múltiplos e indicadores</h3><p class="card-sub">12 meses até ${dataBr(e.base?.fim)}</p></div></div>
-          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Múltiplo</th><th class="num">Hoje</th><th class="num">Mediana 5 anos</th><th class="num">Diferença</th></tr></thead><tbody>${linhasMult.map(([k, a, m]) => `<tr><td><b>${k}</b></td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td><td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && fin(m) && a > 0 ? m - a : null)}">${fin(a) && fin(m) && a > 0 ? pct(a / m - 1, 0, true) : '—'}</td></tr>`).join('')}</tbody></table></div>
+          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Múltiplo</th><th class="num">Hoje</th><th class="num">Mediana 5 anos</th><th class="num">Diferença</th></tr></thead><tbody id="mult-tbody">${multLinhasHtml(e, e.mt)}</tbody></table></div>
           <div class="card-corpo"><dl class="dl">${[['Dividend yield 12m', pct(ind.dy)], ['ROE', pct(ind.roe)], ['ROIC', pct(ind.roic)], ['Margem bruta', pct(ind.mBruta)], ['Margem EBITDA', pct(ind.mEbitda)], ['Margem líquida', pct(ind.mLiq)], ['Liquidez corrente', num(ind.liqCorrente, 2)], ['CAGR receita 5 anos', pct(ind.cagrR5)], ['CAGR lucro 5 anos', pct(ind.cagrL5)], ['Beta 1 ano', num(r.beta1a, 2)], ['Volatilidade 1 ano', pct(r.vol1a, 0)]].map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('')}</dl></div></div>
       </section>
 
@@ -1032,15 +1061,83 @@
       $('#faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; est.faixa = b.dataset.f; $$('#faixas button').forEach((x) => x.classList.toggle('on', x === b)); desenharPreco(); });
       $$('.comp').forEach((b) => { b.classList.toggle('on', !!est[b.dataset.comp]); b.addEventListener('click', () => { est[b.dataset.comp] = !est[b.dataset.comp]; b.classList.toggle('on', est[b.dataset.comp]); desenharPreco(); }); });
       const reg = { pl: 'pl', pvp: 'pvp', evEbitda: 'evEbitda' }[v.regua] || 'pl';
-      const ser = e.mt?.[reg];
-      const val = (ser || []).map((x) => (fin(x) && x > 0 && x < 200 ? x : null));
       // Cartão sem desenho (sem histórico do múltiplo, receita que não se aplica, sem proventos) sai da
       // linha e o vizinho fica com a largura toda: vazio ao lado de uma tabela era só branco.
       const semCartao = (sel) => { const c = $(sel)?.closest('.card'); if (!c) return; c.parentElement.classList.remove('grade', 'g-2', 'g-75', 'g-57'); c.remove(); };
-      if (val.some(fin)) {
+      /*
+       * Múltiplo mês a mês (pedido do dono, 15/11/2026). A série longa do arquivo de balanços (desde 2011,
+       * sem os buracos do pacote, que não tinha ITR antes de 2023) vale em todas as janelas; sem o arquivo,
+       * a do pacote, só 5 anos. No P/L, sombreia os meses em que um trimestre sequestra o lucro de 12 meses
+       * (`distorcaoPl`, a mesma regra do app) e avisa quando a quantidade de ações do passado se afasta da
+       * de hoje, que é a premissa da conta.
+       */
+      let mtLongo = null;
+      let pararMult = null;
+      const temMultiplo = (mt) => (mt?.[reg] || []).some((x) => fin(x) && x > 0 && x < 200);
+      const desenharMult = () => {
+        pararMult?.(); pararMult = null;
+        const fonte = mtLongo || (e.mt?.d?.length ? e.mt : null);
+        if (!fonte) return;
+        $$('#mult-faixas button').forEach((b) => { b.classList.toggle('on', b.dataset.f === est.mult); b.disabled = !mtLongo && b.dataset.f !== '5A'; });
+        const j = janelaDoMt(fonte, { '5A': 5, '10A': 10 }[mtLongo ? est.mult : '5A'] || 99);
+        const val = j[reg].map((x) => (fin(x) && x > 0 && x < 200 ? x : null));
+        const nota = [];
+        const faixas = [];
+        if (reg === 'pl' && j.distorcaoPl) {
+          let atual = null;
+          j.distorcaoPl.forEach((x, i) => {
+            if (!x) { atual = null; return; }
+            if (atual && atual.tri === x[0]) { atual.ate = i; atual.fatia = Math.abs(x[1]) > Math.abs(atual.fatia) ? x[1] : atual.fatia; return; }
+            atual = { tri: x[0], de: i, ate: i, fatia: x[1] };
+            faixas.push(atual);
+          });
+          if (faixas.length) {
+            const quando = (f) => (f.de === f.ate ? `em ${mesAno(j.d[f.de])}` : `de ${mesAno(j.d[f.de])} a ${mesAno(j.d[f.ate])}`);
+            // A regra do app vale para os dois lados: trimestre acima de 60% do lucro dos quatro, ou um resultado negativo abaixo de -20%.
+            const peso = (f) => (f.fatia >= 0 ? `${pct(f.fatia, 0)} do lucro dos quatro trimestres` : `resultado negativo de ${pct(-f.fatia, 0)} do lucro dos quatro trimestres`);
+            const lista = faixas.slice(-3).reverse().map((f) => `o ${trim(f.tri)} (${peso(f)}) ${quando(f)}`);
+            nota.push(`<i class="mult-faixa"></i>Sombreado: um único trimestre distorce o lucro de 12 meses, e o P/L desses meses reflete ele, não a empresa: ${juntarE(lista)}${faixas.length > 3 ? `, e mais ${faixas.length - 3} ${faixas.length - 3 === 1 ? 'trecho' : 'trechos'} antes` : ''}.`);
+          }
+        }
+        // Quantidade de ações: degrau, vale o último ponto até a data. Acima de 10% de diferença, avisa.
+        const acoes = [...(mtLongo?.acoes || [])].sort((x, y) => x[0].localeCompare(y[0]));
+        if (acoes.length) {
+          let pior = null;
+          for (const d of j.d) {
+            let f = 1;
+            for (const [quando, fator] of acoes) if (quando <= d) f = fator; else break;
+            if (Math.abs(f - 1) > 0.1 && (!pior || Math.abs(f - 1) > Math.abs(pior.f - 1))) pior = { d, f };
+          }
+          if (pior) nota.push(`Em ${pior.d.slice(0, 4)} a empresa tinha ${nf(2).format(pior.f)} vez a quantidade de ações de hoje, e o múltiplo do passado é calculado com a de hoje: naquele trecho ele sai ${pior.f > 1 ? 'menor' : 'maior'} do que foi.`);
+        }
+        $('#mult-nota').innerHTML = nota.join(' ');
+        $('#mult-sub').textContent = `Com a mediana do período${j.d.length ? `, desde ${mesAno(j.d[0])}` : ''}`;
+        if (!val.some(fin)) { $('#g-multiplo').innerHTML = '<div class="res-vazio">Sem múltiplo no período.</div>'; return; }
         const ord = val.filter(fin).sort((a, b) => a - b);
         const med = ord[Math.floor(ord.length / 2)];
-        aoSair(G.linha($('#g-multiplo'), { datas: e.mt.d, series: [{ nome: '', cor: css('--e1'), valores: val, area: true }], altura: 'encher', alturaMin: 260, fmtY: (x) => mult(x, x >= 10 ? 0 : 1), fmtDica: (x) => mult(x), linhaRef: fin(med) ? { valor: med, rotulo: `mediana ${mult(med)}`, cor: css('--tinta-3') } : null }));
+        const ambar = css('--ambar');
+        pararMult = G.linha($('#g-multiplo'), {
+          datas: j.d, series: [{ nome: '', cor: css('--e1'), valores: val, area: true }], altura: 'encher', alturaMin: 260,
+          fmtY: (x) => mult(x, x >= 10 ? 0 : 1), fmtDica: (x) => mult(x),
+          linhaRef: fin(med) ? { valor: med, rotulo: `mediana ${mult(med)}`, cor: css('--tinta-3') } : null,
+          faixas: faixas.map((f) => ({ de: f.de, ate: f.ate, cor: ambar, dica: `${trim(f.tri)}: ${nf(0).format(f.fatia * 100)}% do lucro de 12 meses` })),
+        });
+      };
+      if (temMultiplo(e.mt) || e.p) {
+        if (temMultiplo(e.mt)) desenharMult(); else $('#g-multiplo').innerHTML = '<div class="res-vazio">Carregando o histórico do múltiplo…</div>';
+        aoSair(() => pararMult?.());
+        $('#mult-faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b || b.disabled) return; est.mult = b.dataset.f; desenharMult(); });
+        baixarBalancos(e.p).then((d) => {
+          if (!vivo) return;
+          if (d?.multiplos?.d?.length && temMultiplo(d.multiplos)) {
+            mtLongo = d.multiplos;
+            desenharMult();
+            // Tabela de múltiplos e lente "Valor" com a mesma série de 5 anos do gráfico.
+            const mt5 = janelaDoMt(mtLongo, 5);
+            const tb = $('#mult-tbody'); if (tb) tb.innerHTML = multLinhasHtml(e, mt5);
+            const lente = document.querySelector('[data-lente="valor"]'); if (lente) lente.outerHTML = lenteHtml(lenteDeValor(e, mt5));
+          } else if (!temMultiplo(e.mt)) semCartao('#g-multiplo');
+        });
       } else semCartao('#g-multiplo');
       // Resultados: as demonstrações completas do arquivo de balanços; até ele chegar (ou sem ele), o resumo do pacote.
       let dadosRes = resumoDoPacote(e);

@@ -68,6 +68,14 @@
         const anc = k === 0 ? 'start' : k === marcas ? 'end' : 'middle';
         s += `<text x="${x(i).toFixed(1)}" y="${H - 6}" font-size="11" fill="${eixo}" text-anchor="${anc}" font-family="Inter, sans-serif">${rotuloData(opts.datas[i], longo)}</text>`;
       }
+      // Trechos marcados atrás das séries (`faixas: [{ de, ate, cor, dica }]`, índices de `datas`): o P/L dos
+      // meses em que um trimestre sequestra o lucro de 12 meses.
+      const meio = n > 1 ? iw / (n - 1) / 2 : iw / 2;
+      for (const f of opts.faixas || []) {
+        const x0 = Math.max(m.l, x(f.de) - meio);
+        const x1 = Math.min(m.l + iw, x(f.ate) + meio);
+        s += `<rect x="${x0.toFixed(1)}" y="${m.t}" width="${Math.max(1, x1 - x0).toFixed(1)}" height="${ih}" fill="${f.cor}" opacity="${f.opacidade ?? 0.18}">${f.dica ? `<title>${f.dica}</title>` : ''}</rect>`;
+      }
       if (opts.linhaRef && fin(opts.linhaRef.valor)) {
         const yy = y(opts.linhaRef.valor).toFixed(1);
         const cor = opts.linhaRef.cor || eixo;
