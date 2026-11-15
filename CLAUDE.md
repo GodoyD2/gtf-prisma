@@ -2561,6 +2561,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   na última linha). Linhas e rótulos em `DEMONSTRACOES` no `research/app.js`. O `G.barras` deixa o
   número só na barra destacada quando não cabe (a dica de cada barra tem o valor) e, no trimestral,
   rotula o eixo em múltiplo de 4 (sempre o mesmo trimestre de cada ano).
+- **O `G.linha` do site quebra a linha onde o valor é vazio** (pedido do dono, 15/11/2026): mês sem
+  múltiplo (prejuízo, lucro de 12 meses que não fecha) não vira reta ligando os dois lados, como a
+  ALLD3 de jul/22 a fev/23 no "P/L nos últimos 5 anos". Cada trecho tem a sua linha e a sua área, e
+  ponto solto entre dois vazios vira pontinho. Série de preço não tem vazio no meio (o pacote repete o
+  último preço), então os gráficos de cotação seguem inteiros.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As

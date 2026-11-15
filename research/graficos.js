@@ -75,22 +75,31 @@
         if (opts.linhaRef.rotulo) s += `<text x="${m.l + 6}" y="${(Number(yy) - 6).toFixed(1)}" font-size="11" font-weight="600" fill="${cor}" font-family="Inter, sans-serif">${opts.linhaRef.rotulo}</text>`;
       }
       opts.series.forEach((se, k) => {
-        let d = '';
-        let inicio = -1; let fim = -1;
+        /*
+         * Valor vazio QUEBRA a linha (pedido do dono, 15/11/2026): mês sem múltiplo (prejuízo, lucro de
+         * 12 meses que não fecha) não pode virar uma reta ligando os dois lados, como a ALLD3 de jul/22
+         * a fev/23. Cada trecho tem a sua linha e a sua área; ponto solto entre dois vazios vira pontinho.
+         */
+        const trechos = [];
+        let atual = null;
         se.valores.forEach((v, i) => {
-          if (!fin(v)) return;
-          d += `${inicio < 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
-          if (inicio < 0) inicio = i;
-          fim = i;
+          if (!fin(v)) { atual = null; return; }
+          if (!atual) { atual = []; trechos.push(atual); }
+          atual.push(i);
         });
-        if (!d) return;
+        if (!trechos.length) return;
+        const fim = trechos[trechos.length - 1][trechos[trechos.length - 1].length - 1];
+        const caminho = (t) => t.map((i, j) => `${j ? 'L' : 'M'}${x(i).toFixed(1)},${y(se.valores[i]).toFixed(1)}`).join('');
         if (se.area) {
           const id = `gr${Math.random().toString(36).slice(2, 8)}`;
           s += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${se.cor}" stop-opacity="0.20"/><stop offset="1" stop-color="${se.cor}" stop-opacity="0"/></linearGradient></defs>`;
-          s += `<path d="${d}L${x(fim).toFixed(1)},${m.t + ih}L${x(inicio).toFixed(1)},${m.t + ih}Z" fill="url(#${id})"/>`;
+          for (const t of trechos) if (t.length > 1) s += `<path d="${caminho(t)}L${x(t[t.length - 1]).toFixed(1)},${m.t + ih}L${x(t[0]).toFixed(1)},${m.t + ih}Z" fill="url(#${id})"/>`;
         }
-        s += `<path d="${d}" fill="none" stroke="${se.cor}" stroke-width="${se.largura || (k === 0 ? 2 : 1.5)}" stroke-linejoin="round" stroke-linecap="round"${se.tracejada ? ' stroke-dasharray="4 4"' : ''}/>`;
-        if (k === 0 && fim >= 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${css('--surface')}" stroke-width="2"/>`;
+        const largura = se.largura || (k === 0 ? 2 : 1.5);
+        const linhas = trechos.filter((t) => t.length > 1).map(caminho).join('');
+        if (linhas) s += `<path d="${linhas}" fill="none" stroke="${se.cor}" stroke-width="${largura}" stroke-linejoin="round" stroke-linecap="round"${se.tracejada ? ' stroke-dasharray="4 4"' : ''}/>`;
+        for (const t of trechos) if (t.length === 1 && t[0] !== fim) s += `<circle cx="${x(t[0]).toFixed(1)}" cy="${y(se.valores[t[0]]).toFixed(1)}" r="${largura}" fill="${se.cor}"/>`;
+        if (k === 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${css('--surface')}" stroke-width="2"/>`;
       });
       s += `<line class="cursor" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="${eixo}" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>`;
       s += opts.series.map((se, k) => `<circle class="ponto p${k}" r="4" fill="${se.cor}" stroke="${css('--surface')}" stroke-width="2" style="display:none"/>`).join('');
