@@ -115,6 +115,30 @@
   }
   const vazia = () => ({ v: VERSAO, n: 0, lancamentos: [] });
 
+  /*
+   * Conta (login pelo Google no projeto Supabase SEPARADO do da casa, a configuração em /api/meu-prisma-config).
+   * Volta do login (fluxo PKCE): o Supabase devolve ?code=... na raiz do site. O código fica guardado para a tela
+   * trocar pela sessão, e o endereço vai para o Meu Prisma antes de o app.js escolher a rota (este arquivo carrega
+   * antes dele). Só age se o pedido de login saiu deste navegador (o verificador na sessionStorage).
+   */
+  const CHAVE_SESSAO = `${CHAVE}.sessao`;
+  const CHAVE_PKCE = `${CHAVE}.pkce`;
+  const CHAVE_CODIGO = `${CHAVE}.codigo`;
+  const CHAVE_ERRO_LOGIN = `${CHAVE}.erro-login`;
+  (() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      const codigo = q.get('code');
+      const erro = q.get('error_description') || q.get('error');
+      if (!(codigo || erro) || !sessionStorage.getItem(CHAVE_PKCE)) return;
+      if (codigo) sessionStorage.setItem(CHAVE_CODIGO, codigo);
+      if (erro) sessionStorage.setItem(CHAVE_ERRO_LOGIN, erro);
+      history.replaceState(null, '', `${location.pathname}?beta=1#/meu-prisma`);
+    } catch (e) { /* segue sem login */ }
+  })();
+  /** Quem quer saber de cada gravação bem-sucedida (a sincronização com a conta). */
+  let aoGravar = null;
+
   let problema = null; // 'sem-armazenamento' | 'ilegivel'
   function ler(hoje) {
     let bruto;
@@ -142,6 +166,7 @@
       localStorage.setItem(CHAVE, txt);
       if (localStorage.getItem(CHAVE) !== txt) throw new Error('não leu de volta');
       if (problema === 'sem-armazenamento') problema = null;
+      try { aoGravar?.(c); } catch (e) { /* a nuvem não derruba a gravação local */ }
       return true;
     } catch (e) { problema = 'sem-armazenamento'; return false; }
   }
@@ -731,10 +756,110 @@
         </ul></div>
         ${copiaHtml()}`;
     }
-    const copiaHtml = () => `<div class="mp-copia">
-        <p>A carteira fica guardada neste navegador. O login, para ver no celular e no computador, vem com as assinaturas; até lá, guarde uma cópia.</p>
+    const copiaHtml = () => `<div id="mp-conta-caixa">${contaHtml()}</div><div class="mp-copia">
+        <p>${conta.sessao ? 'A carteira fica neste navegador e na sua conta. A cópia em arquivo continua valendo como reserva.' : conta.cfg ? 'Sem entrar na conta, a carteira fica só neste navegador: guarde uma cópia.' : 'A carteira fica guardada neste navegador. O login, para ver no celular e no computador, vem com as assinaturas; até lá, guarde uma cópia.'}</p>
         <div class="mp-copia-bts"><button class="btn" type="button" data-baixar-copia>Baixar cópia</button><button class="btn" type="button" data-restaurar-copia>Restaurar cópia</button><input type="file" id="mp-arquivo" accept="application/json,.json" hidden></div>
       </div>`;
+
+    /* ------------------------------------------------------------ conta: login pelo Google e a carteira na nuvem */
+    const conta = { cfg: undefined, sessao: null, sinc: null, erro: null };
+    const lerSessao = () => { try { return JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null'); } catch (e) { return null; } };
+    const gravarSessao = (s) => { try { if (s) localStorage.setItem(CHAVE_SESSAO, JSON.stringify(s)); else localStorage.removeItem(CHAVE_SESSAO); } catch (e) { /* fica só na memória */ } conta.sessao = s; };
+    async function configConta() {
+      if (conta.cfg !== undefined) return conta.cfg;
+      try { const r = await fetch('/api/meu-prisma-config'); const j = r.ok ? await r.json() : {}; conta.cfg = j.url && j.anon ? j : null; } catch (e) { conta.cfg = null; }
+      return conta.cfg;
+    }
+    const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    async function entrar() {
+      const cfg = await configConta();
+      if (!cfg) return;
+      const verificador = b64url(crypto.getRandomValues(new Uint8Array(32)));
+      const desafio = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verificador)));
+      sessionStorage.setItem(CHAVE_PKCE, verificador);
+      const volta = `${location.origin}${location.pathname}`;
+      location.href = `${cfg.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(volta)}&code_challenge=${encodeURIComponent(desafio)}&code_challenge_method=s256`;
+    }
+    const sessaoDe = (j) => (j?.access_token ? { access_token: j.access_token, refresh_token: j.refresh_token, expira: Date.now() + (Number(j.expires_in) || 3600) * 1000, usuario: { id: j.user?.id, email: j.user?.email } } : null);
+    async function trocarCodigo() {
+      const erroLogin = sessionStorage.getItem(CHAVE_ERRO_LOGIN);
+      if (erroLogin) { conta.erro = `O login não foi concluído: ${erroLogin}.`; sessionStorage.removeItem(CHAVE_ERRO_LOGIN); sessionStorage.removeItem(CHAVE_PKCE); }
+      const codigo = sessionStorage.getItem(CHAVE_CODIGO);
+      const verificador = sessionStorage.getItem(CHAVE_PKCE);
+      if (!codigo || !verificador) return;
+      sessionStorage.removeItem(CHAVE_CODIGO); sessionStorage.removeItem(CHAVE_PKCE);
+      const cfg = conta.cfg;
+      try {
+        const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=pkce`, { method: 'POST', headers: { apikey: cfg.anon, 'Content-Type': 'application/json' }, body: JSON.stringify({ auth_code: codigo, code_verifier: verificador }) });
+        const s = r.ok ? sessaoDe(await r.json().catch(() => null)) : null;
+        if (s?.usuario?.id) gravarSessao(s); else conta.erro = 'O login não foi concluído. Tente de novo.';
+      } catch (e) { conta.erro = 'O login não foi concluído (sem resposta). Tente de novo.'; }
+    }
+    async function sessaoValida() {
+      const s = conta.sessao; const cfg = conta.cfg;
+      if (!s || !cfg) return null;
+      if (Date.now() < s.expira - 60000) return s;
+      try {
+        const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: cfg.anon, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+        const nova = r.ok ? sessaoDe(await r.json().catch(() => null)) : null;
+        if (nova) { if (!nova.usuario?.id) nova.usuario = s.usuario; gravarSessao(nova); return nova; }
+      } catch (e) { return s; }
+      gravarSessao(null);
+      aoGravar = null;
+      conta.erro = 'A sessão expirou. Entre de novo para sincronizar.';
+      return null;
+    }
+    const cabecalhos = (cfg, s, extra = {}) => ({ apikey: cfg.anon, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json', ...extra });
+    /** A linha da pessoa na tabela (o RLS só deixa ver a própria); undefined sem sessão, null sem linha. */
+    async function baixarDaConta() {
+      const s = await sessaoValida();
+      if (!s) return undefined;
+      const cfg = conta.cfg;
+      const r = await fetch(`${cfg.url}/rest/v1/meu_prisma_carteiras?select=dados,atualizado_em&user_id=eq.${encodeURIComponent(s.usuario.id)}`, { headers: cabecalhos(cfg, s) });
+      if (!r.ok) throw new Error(`conta ${r.status}`);
+      return (await r.json())[0] || null;
+    }
+    async function subirParaConta(c) {
+      const s = await sessaoValida();
+      if (!s) return false;
+      const cfg = conta.cfg;
+      try {
+        const r = await fetch(`${cfg.url}/rest/v1/meu_prisma_carteiras?on_conflict=user_id`, { method: 'POST', headers: cabecalhos(cfg, s, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify([{ user_id: s.usuario.id, dados: c, atualizado_em: new Date().toISOString() }]) });
+        if (!r.ok) throw new Error(`conta ${r.status}`);
+        conta.sinc = new Date(); conta.erro = null;
+        return true;
+      } catch (e) { conta.erro = 'Não deu para guardar na sua conta agora; a carteira segue neste navegador.'; return false; }
+    }
+    let subida = null;
+    const agendarSubida = (c) => { clearTimeout(subida); subida = setTimeout(() => { subirParaConta(c).then(pintarConta); }, 800); };
+    function gravarSemSubir(c) { const f = aoGravar; aoGravar = null; gravar(c); aoGravar = f; }
+    /** Ao entrar: conta vazia recebe a deste navegador; navegador vazio recebe a da conta; as duas diferentes, a pessoa escolhe. */
+    async function sincronizar() {
+      try {
+        const nuvem = await baixarDaConta();
+        if (nuvem === undefined) { pintarConta(); return; }
+        const naConta = nuvem?.dados ? carteiraValida(nuvem.dados, hojeIso()) : null;
+        const igual = naConta && JSON.stringify(naConta.lancamentos) === JSON.stringify(cart.lancamentos) && (naConta.nome || '') === (cart.nome || '');
+        if (!naConta) { if (cart.lancamentos.length) await subirParaConta(cart); else conta.sinc = new Date(); }
+        else if (igual) conta.sinc = new Date();
+        else if (!cart.lancamentos.length || window.confirm(`A carteira da sua conta (${naConta.lancamentos.length} lançamentos, guardada em ${new Date(nuvem.atualizado_em).toLocaleString('pt-BR')}) é diferente da deste navegador (${cart.lancamentos.length} lançamentos).\n\nOK: usar a da conta neste navegador.\nCancelar: guardar a deste navegador na conta.`)) {
+          gravarSemSubir(naConta); cart = naConta; conta.sinc = new Date(); atualizar();
+        } else await subirParaConta(cart);
+      } catch (e) { conta.erro = 'A sua conta não respondeu; a carteira segue neste navegador.'; }
+      pintarConta();
+    }
+    function sair() { gravarSessao(null); conta.sinc = null; conta.erro = null; aoGravar = null; pintarConta(); avisar('Você saiu da conta. A carteira continua neste navegador.'); }
+    function contaHtml() {
+      if (!conta.cfg) return '';
+      const s = conta.sessao;
+      return `<div class="mp-conta">${s ? `<span>Conectado como <b>${esc(s.usuario?.email || 'sua conta')}</b>${conta.sinc ? ` · sincronizado às ${conta.sinc.toTimeString().slice(0, 5)}` : ''}</span><button type="button" class="btn" data-sair>Sair</button>` : '<span>Entre com o Google para guardar a carteira na sua conta e ver no celular e no computador.</span><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button>'}${conta.erro ? `<span class="mp-conta-erro">${esc(conta.erro)}</span>` : ''}</div>`;
+    }
+    function pintarConta() {
+      const el = raiz && $('#mp-conta-caixa', raiz);
+      if (el) el.innerHTML = contaHtml();
+      const p = raiz && $('.mp-copia p', raiz);
+      if (p) p.textContent = conta.sessao ? 'A carteira fica neste navegador e na sua conta. A cópia em arquivo continua valendo como reserva.' : conta.cfg ? 'Sem entrar na conta, a carteira fica só neste navegador: guarde uma cópia.' : p.textContent;
+    }
 
     /* ------------------------------------------------------------ desenho */
     function corpoHtml() {
@@ -1027,6 +1152,13 @@
       desenhar();
       // A lista dos papéis de fora do pacote vem junto: a busca da janela de lançamento usa.
       carregarOutros();
+      // Conta: só existe com a configuração do projeto Supabase na Vercel; sem ela, nada muda na tela.
+      conta.sessao = lerSessao();
+      configConta().then(async (cfg) => {
+        if (!cfg) { if (conta.sessao) gravarSessao(null); return; }
+        await trocarCodigo();
+        if (conta.sessao) { aoGravar = agendarSubida; await sincronizar(); } else pintarConta();
+      });
       carregarMotor().then((m) => { motor = m; atualizar(); }).catch((e) => { console.error('Meu Prisma: motor', e); erroMotor = e; desenhar(); });
 
       const cab = raiz.closest('.mp')?.querySelector('.pag-cab');
@@ -1041,9 +1173,11 @@
       });
 
       raiz.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos]');
+        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair]');
         if (!b) return;
         const d = b.dataset;
+        if ('entrar' in d) { entrar(); return; }
+        if ('sair' in d) { sair(); return; }
         if (d.aba) { aba = d.aba; desenhar(); window.scrollTo({ top: Math.min(window.scrollY, (raiz.getBoundingClientRect().top + window.scrollY) - 90), behavior: 'auto' }); }
         else if (d.periodo) { periodo = d.periodo; desenhar(); }
         else if (d.bench) { if (benchLigado.has(d.bench)) benchLigado.delete(d.bench); else benchLigado.add(d.bench); desenhar(); }
