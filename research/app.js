@@ -2440,7 +2440,7 @@
       const tickers = [...new Set([...(p.altas || []), ...(p.baixas || [])].map((x) => x.t))];
       return `<div class="wrap"><article class="artigo">
         <div class="artigo-cab"><div class="post-meta"><span class="tag tag-post">${p.tipo}</span><span>${cap(extenso(p.data))} · ${p.hora}</span></div><h1>${esc(p.titulo)}</h1><p class="artigo-dek">${esc(p.linhaFina)}</p>
-          <div class="artigo-autor"><span class="av"><img src="/research/marca/the-link-research_simbolo_negativo.svg" alt=""></span><span><b style="color:var(--tinta)">The Link Research</b><br>Equipe de análise · texto automático, montado a partir dos números do dia</span></div></div>
+          <div class="artigo-autor"><span class="av"><img src="/research/marca/the-link-research_simbolo_negativo.svg" alt=""></span><span><b style="color:var(--tinta)">The Link Research</b><br>Equipe de análise · ${p.redacao === 'claude' ? 'redigido com inteligência artificial a partir dos fatos do dia, com os números conferidos' : 'texto automático, montado a partir dos números do dia'}</span></div></div>
         <div class="artigo-capa" id="capa">${capa(p)}</div>
         <div class="compartilhar" id="posts" style="margin-top:14px"><button class="btn" type="button" data-baixar="${p.id}">${IC.baixar}Baixar imagem</button><button class="btn" type="button" data-whats="${p.id}">${IC.zap}Copiar para o WhatsApp</button></div>
         <div class="artigo-grade">
