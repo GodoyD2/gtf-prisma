@@ -304,6 +304,21 @@
   const curtoArte = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ''));
   const FONTE_D = 'font-family="Archivo, Inter, sans-serif" font-weight="800"';
   const FONTE_T = 'font-family="Inter, sans-serif"';
+  /*
+   * Selo das capas (ABERTURA, FECHAMENTO...): a largura do retângulo é estimada pelo número de letras
+   * e depois acertada pelo texto medido na tela, com a mesma folga dos dois lados. O espaçamento de
+   * letra entra depois da última letra também, por isso sai da conta.
+   */
+  function ajustarSelos(raiz) {
+    raiz.querySelectorAll('.selo-t').forEach((t) => {
+      let w = 0;
+      try { w = t.getComputedTextLength(); } catch { return; }
+      if (!w) return;
+      const larg = w - (parseFloat(t.getAttribute('letter-spacing')) || 0) + 38;
+      t.parentNode.querySelector('.selo-r')?.setAttribute('width', larg.toFixed(1));
+      t.parentNode.querySelector('.selo-q')?.setAttribute('x', (64 + larg + 20).toFixed(1));
+    });
+  }
   function moldura(k, { rotulo, data, cor = '#2450F0', txt = '#fff', marca = false }) {
     const d = dia(data);
     const quando = `${SEM_CURTA[d.getDay()].toUpperCase()} · ${d.getDate()} ${MES_C[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
@@ -314,7 +329,7 @@
     return {
       defs: `<linearGradient id="${k}-esp" x1="0" x2="1">${ESP_STOPS}</linearGradient><radialGradient id="${k}-luz" cx=".06" cy=".05" r=".8"><stop offset="0" stop-color="${cor}" stop-opacity=".24"/><stop offset="1" stop-color="${cor}" stop-opacity="0"/></radialGradient><linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`,
       fundo: `<rect width="1200" height="630" fill="#0B0D12"/><rect width="1200" height="630" fill="url(#${k}-luz)"/><rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>`,
-      topo: `<g class="an" style="--d:0ms"><rect x="64" y="50" width="${larg.toFixed(1)}" height="44" rx="8" fill="${cor}"/><text x="83" y="80" ${FONTE_D} font-size="21" fill="${txt}" letter-spacing="2.4">${rotulo}</text><text x="${(64 + larg + 20).toFixed(1)}" y="80" ${FONTE_T} font-size="21" font-weight="600" fill="#a9b0c4" letter-spacing="1.6">${quando}</text></g>${assinatura}`,
+      topo: `<g class="an" style="--d:0ms"><rect class="selo-r" x="64" y="50" width="${larg.toFixed(1)}" height="44" rx="8" fill="${cor}"/><text class="selo-t" x="83" y="80" ${FONTE_D} font-size="21" fill="${txt}" letter-spacing="2.4">${rotulo}</text><text class="selo-q" x="${(64 + larg + 20).toFixed(1)}" y="80" ${FONTE_T} font-size="21" font-weight="600" fill="#a9b0c4" letter-spacing="1.6">${quando}</text></g>${assinatura}`,
       painel: `<rect class="an" style="--d:60ms" x="640" y="134" width="496" height="432" rx="28" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>`,
       area: `url(#${k}-area)`,
     };
@@ -484,6 +499,8 @@
     const [rota = '', arg, extra] = h.split('/');
     const V = VIEWS[rota] || VIEWS[''];
     conteudo.innerHTML = V.html(arg, extra);
+    ajustarSelos(conteudo);
+    document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
     const ativa = rota === 'acao' || rota === 'comparar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));

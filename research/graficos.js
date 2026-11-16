@@ -260,6 +260,13 @@
    * de vão e canto arredondado; `dica` é o HTML do balão que acompanha o ponteiro (o `title` nativo
    * demorava a aparecer e não mostrava logo nem cor).
    */
+  /** Degraus do mapa: área mínima, ticker (t) e variação (s) em px, e o logo do degrau. */
+  const DEGRAUS_MAPA = [
+    { c: 'g', area: 16000, t: 17, s: 13.5, logo: 34 },
+    { c: 'm', area: 6000, t: 14, s: 12, logo: 28 },
+    { c: '', area: 0, t: 12, s: 11, logo: 22 },
+    { c: 'p', area: 0, t: 9.5, s: 9, logo: 0 },
+  ];
   G.mapa = function (el, grupos) {
     let itens = [];
     const desenhar = () => {
@@ -276,14 +283,26 @@
         for (const f of quadricular(b.itens, gx, gy + cab, gw, gh - cab)) {
           const x = f.x + 1; const y = f.y + 1; const w = f.w - 2; const h = f.h - 2;
           if (w < 2 || h < 2) continue;
+          // Tipografia que cabe: o maior degrau em que o ticker cabe na largura e o texto na altura.
+          // Ticker que não cabe nem no menor some (fica na dica), em vez de aparecer cortado.
           const area = w * h;
-          const tam = area > 18000 ? 'g' : area > 6500 ? 'm' : area > 1800 ? '' : 'p';
-          const rotulo = w > 34 && h > 20;
-          const sub = rotulo && w > 46 && h > 40;
-          // Logo também nos blocos menores (pedido do dono, 16/11/2026), menor neles: 18 px cabe com o
-          // ticker e a variação a partir de ~60 px de altura.
-          const comLogo = f.logo && w > 44 && h > (tam === 'g' ? 104 : tam === 'm' ? 78 : 60);
-          html += `<a class="tm-no ${tam}" data-k="${itens.length}" href="${f.href || '#'}" aria-label="${f.titulo || f.rotulo || ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;background:${f.cor}">${comLogo ? `<img src="${f.logo}" alt="" loading="lazy">` : ''}${rotulo ? `<b>${f.rotulo}</b>` : ''}${sub ? `<span>${f.sub || ''}</span>` : ''}</a>`;
+          const rot = String(f.rotulo || '');
+          // Primeiro o degrau em que cabem o ticker e a variação; sem nenhum, o que cabe só o ticker.
+          const cabeTicker = (d) => area >= d.area && rot.length * d.t * 0.68 + 8 <= w && d.t * 1.2 + 4 <= h;
+          const deg = DEGRAUS_MAPA.find((d) => cabeTicker(d) && f.sub && d.s && h >= d.t * 1.2 + d.s * 1.2 + 10) || DEGRAUS_MAPA.find(cabeTicker);
+          const tam = deg ? deg.c : 'p';
+          const rotulo = !!deg;
+          const altTexto = deg ? deg.t * 1.2 : 0;
+          const sub = !!(deg && deg.s && f.sub && h >= altTexto + deg.s * 1.2 + 10);
+          const altTotal = altTexto + (sub ? deg.s * 1.2 + 2 : 0);
+          // Logo em dois tamanhos só, e só com folga em volta: o do degrau, ou o menor quando o bloco é
+          // largo e baixo (B3SA3 ao lado de ITSA4). Pedido do dono (16/11/2026): logo também nos blocos menores.
+          const lado = !f.logo || !deg ? 0 : [deg.logo, deg.logo && 22].find((l) => l && h >= altTotal + l + 18 && w >= l + 20) || 0;
+          // Sem altura para o logo em cima, mas com largura: logo ao lado do texto.
+          const largTexto = deg ? Math.max(rot.length * deg.t * 0.68, sub ? String(f.sub).length * deg.s * 0.62 : 0) : 0;
+          const lin = !lado && f.logo && deg?.logo && h >= Math.max(22, altTotal) + 10 && w >= largTexto + 22 + 7 + 14;
+          const ladoFinal = lado || (lin ? 22 : 0);
+          html += `<a class="tm-no ${tam}${lin ? ' lin' : ''}" data-k="${itens.length}" href="${f.href || '#'}" aria-label="${f.titulo || f.rotulo || ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;background:${f.cor}">${ladoFinal ? `<img src="${f.logo}" alt="" loading="lazy" style="width:${ladoFinal}px;height:${ladoFinal}px;border-radius:${Math.round(ladoFinal * 0.26)}px">` : ''}${rotulo ? `<div class="tm-txt"><b>${f.rotulo}</b>${sub ? `<span>${f.sub}</span>` : ''}</div>` : ''}</a>`;
           itens.push(f);
         }
       }
