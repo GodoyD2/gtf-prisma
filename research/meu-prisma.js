@@ -230,9 +230,13 @@
       }
       const cons = E.consolidar([...custo, ...prov], cotacoes);
       const txSerie = [...serie, ...prov];
-      const pontos = lan.length && ultimoDia ? E.serieDiaria(txSerie, series, { ate: ultimoDia, precosAtuais }).pontos : [];
+      // Lançamento com a data de hoje antes da primeira rodada (ou no fim de semana) fica depois do último
+      // pregão do pacote: a série vai até ele, senão o motor põe as datas fora de ordem ou deixa a compra de fora.
+      const ultimoLanc = lan.length ? lan[lan.length - 1].dt : null;
+      const ate = ultimoLanc && ultimoDia && ultimoLanc > ultimoDia ? ultimoLanc : ultimoDia;
+      const pontos = lan.length && ate ? E.serieDiaria(txSerie, series, { ate, precosAtuais }).pontos : [];
       let tir = null;
-      try { tir = pontos.length > 20 ? M.xirr(M.fluxosParaXirr(txSerie, cons.patrimonio, ultimoDia)) : null; } catch (e) { tir = null; }
+      try { tir = pontos.length > 20 ? M.xirr(M.fluxosParaXirr(txSerie, cons.patrimonio, ate)) : null; } catch (e) { tir = null; }
       return {
         hoje, lan, tickers, series, custo, serie, prov, cons, pontos, tir,
         proventos: E.proventosDetalhados(prov),
