@@ -22,6 +22,7 @@ import { ranking, regrasPadrao, normalizarRegras, cenarioVigente } from '../app/
 import { posicoesAtuais, serieDiaria } from '../app/js/engine.js';
 import { criarColetor } from '../api/_noticias-fontes.js';
 import { coberturaPublica } from '../api/_guia.js';
+import { nomeDaEmpresa } from '../app/js/nomes.js';
 
 carregarEnv();
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -99,7 +100,21 @@ try {
   avisar(`Guia de Ações: ${e.message}; uso a cópia anterior`);
   guia = lerOu('cache/site-guia.json', { linhas: [] });
 }
-const guiaPor = new Map((guia.linhas || []).filter((x) => x.rec || fin(x.alvo)).map((x) => [x.t, x]));
+// Guia de BDRs (desde 16/11/2026 os BDRs estão no site como as ações, pedido do dono): a mesma regra.
+// Os BDRs que o Guia de Ações cobre (ROXO34, INBR34, XPBR31, AURA33) não estão no de BDRs, então
+// cada papel tem uma recomendação só.
+let guiaBdrs;
+try {
+  guiaBdrs = await coberturaPublica('bdrs');
+  gravar('cache/site-guia-bdrs.json', guiaBdrs);
+} catch (e) {
+  avisar(`Guia de BDRs: ${e.message}; uso a cópia anterior`);
+  guiaBdrs = lerOu('cache/site-guia-bdrs.json', { linhas: [] });
+}
+const guiaPor = new Map([...(guia.linhas || []).map((x) => ({ ...x, livro: 'acoes' })), ...(guiaBdrs.linhas || []).map((x) => ({ ...x, livro: 'bdrs' }))]
+  .filter((x) => x.rec || fin(x.alvo)).map((x) => [x.t, x]));
+// BDR: o código da ação lá fora e o balanço da companhia (SEC), do passo 8b do universo (scripts/bdrs-sec.mjs).
+const bdrsSec = lerOu('cache/bdrs-sec.json', { bdrs: {} }).bdrs || {};
 // Regras do Sistema de valor como a equipe deixou (vereditos e pesos editados na tela).
 const regrasNuvem = await daNuvem('valor:regras', 'cache/site-valor-regras.json', (p) => p.regras || null, { opcional: true });
 const regras = regrasNuvem ? normalizarRegras(regrasNuvem) : regrasPadrao();
@@ -138,7 +153,8 @@ const d1De = (t) => { const s = serieAjustada(t); if (!s || s.c.length < 2 || s.
 // (sai por volta das 13h). Indicadores, Sistema de valor e carteiras ficam no fechamento oficial:
 // a rodada da noite refaz tudo pelo COTAHIST.
 const BENCH = { BOVA11: 'Ibovespa', DIVO11: 'IDIV', IVVB11: 'S&P 500', SMAL11: 'Small caps' };
-const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit') && (l.liquidez || 0) >= 1e6;
+// Quem tem página no site: ação, unit e BDR (desde 16/11/2026) com giro de R$ 1 milhão por dia.
+const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit' || l.tipo === 'bdr') && (l.liquidez || 0) >= 1e6;
 async function negocioDeHoje(ticker) {
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     try {
@@ -329,8 +345,16 @@ function proventos(f, ticker) {
 const empresas = {};
 const seriesPorTicker = {};
 for (const l of Object.values(uni.empresas)) {
-  if (l.sucedidaPor || !(l.tipo === 'acao' || l.tipo === 'unit') || !((l.liquidez || 0) >= 1e6)) continue;
+  if (!doSite(l)) continue;
   const f = fichas[l.prefixo];
+  const bdr = l.tipo === 'bdr';
+  const sec = bdr ? bdrsSec[l.ticker] : null;
+  // Balanço da companhia lá fora (SEC, na moeda dela), o resumo que a ficha guarda para o BDR.
+  const laFora = bdr && f?.historicoLaFora ? {
+    moeda: f.historicoLaFora.moeda || 'USD',
+    anual: (f.historicoLaFora.anual || []).map((x) => ({ fim: x.fim, receita: x.receita ?? null, lucro: x.lucro ?? null, ebit: x.ebit ?? null, patrimonio: x.patrimonio ?? null, margemLiquida: rd(x.margemLiquida, 4), roe: rd(x.roe, 4) })),
+    trimestral: (f.historicoLaFora.trimestral || []).map((x) => ({ fim: x.fim, receita: x.receita ?? null, lucro: x.lucro ?? null })),
+  } : null;
   const i = l.indicadores || {};
   const a = avaliadas.get(l.ticker);
   const g = guiaPor.get(l.ticker) || null;
@@ -339,7 +363,8 @@ for (const l of Object.values(uni.empresas)) {
   const balanco = balancoDe.get(l.ticker);
   const rk2 = l.risco || {};
   empresas[l.ticker] = {
-    t: l.ticker, p: l.prefixo, n: NOMES[l.ticker] || tituloDe(l.nome), pregao: l.nome, razao: l.razao, cnpj: l.cnpj,
+    t: l.ticker, p: l.prefixo, n: (bdr ? nomeDaEmpresa(l.ticker, l.nome) : NOMES[l.ticker]) || tituloDe(l.nome), pregao: l.nome, razao: l.razao, cnpj: l.cnpj,
+    tipo: l.tipo, ...(bdr ? { us: sec?.tickerEua || null, laFora } : {}),
     s: limpoSetor(l.setor), ss: limpoSetor(l.subsetor), sg: limpoSetor(l.segmento), fin: !!l.financeira,
     preco: l.preco, vm: l.valorDeMercado, liq: l.liquidez, acoes: l.acoes, ret: l.retornos || null, retT: l.retornosTotais || null,
     ind: {
@@ -359,7 +384,7 @@ for (const l of Object.values(uni.empresas)) {
       historia: a.historia, trimestre: a.trimestre, lucro: a.lucro, juros: rd(a.juros, 4), dolar: rd(a.dolar, 4), sensivel: a.sensivel, cenarios: a.cenarios,
       fora: !!a.fora?.length, explicacao: explicacao(a),
     } : null,
-    guia: g ? { rec: REC[g.rec] || null, alvo: g.alvo, alvoEm: g.alvoEm, faixa: g.faixa, potencial: fin(g.alvo) && l.preco > 0 ? rd(g.alvo / l.preco - 1, 4) : null } : null,
+    guia: g ? { livro: g.livro, rec: REC[g.rec] || null, alvo: g.alvo, alvoEm: g.alvoEm, faixa: g.faixa, potencial: fin(g.alvo) && l.preco > 0 ? rd(g.alvo / l.preco - 1, 4) : null } : null,
     tri: trimestres(f), anual: anuais(f), mt: multiplosNoTempo(f),
     dyAno: (f?.dyPorAno || []).slice(-6).map((x) => ({ ano: x.ano, dy: rd(x.dy, 4), valor: rd(x.valor, 4), parcial: !!x.parcial })),
     prov: prov.hist, provFut: prov.fut,
@@ -471,7 +496,8 @@ function aplicarCotacaoDoDia() {
     soma.set(limpoSetor(l.setor), a);
   }
   for (const s of listaSetores) { const a = soma.get(s.setor); if (a?.vm) s.d1 = rd(a.d1 / a.vm, 5); }
-  const noPregao = Object.values(empresas).map((e) => daB3(e.t)).filter(Boolean);
+  // Amplitude é da bolsa brasileira: as mesmas ações e units de antes, sem BDR.
+  const noPregao = Object.values(empresas).filter((e) => e.tipo !== 'bdr').map((e) => daB3(e.t)).filter(Boolean);
   mercado.amplitude = {
     data: HOJE, papeis: noPregao.length, altas: noPregao.filter((x) => x.d1 > 0).length, baixas: noPregao.filter((x) => x.d1 < 0).length,
     estaveis: noPregao.filter((x) => x.d1 === 0).length, acimaMm200Pct: uni.mercado?.amplitude?.acimaMm200Pct ?? null,
@@ -531,7 +557,8 @@ for (const c of casa.carteiras) {
 }
 
 // ------------------------------------------------------------------ abertura e fechamento (automáticos)
-const liquidas = Object.values(empresas).filter((e) => fin(e.ret?.d1) && (e.liq || 0) >= 5e6 && e.preco >= 1);
+// O fechamento fala da bolsa brasileira: BDR fica fora das maiores altas e baixas do dia.
+const liquidas = Object.values(empresas).filter((e) => e.tipo !== 'bdr' && fin(e.ret?.d1) && (e.liq || 0) >= 5e6 && e.preco >= 1);
 const altas = [...liquidas].sort((a, b) => b.ret.d1 - a.ret.d1).slice(0, 5);
 const baixas = [...liquidas].sort((a, b) => a.ret.d1 - b.ret.d1).slice(0, 5);
 const setoresDia = listaSetores.filter((s) => fin(s.d1)).sort((a, b) => b.d1 - a.d1);
@@ -571,7 +598,8 @@ function fraseSetores() {
   const cai = piores.length ? `${listaE(piores.map((x) => `${x.setor} (${pctS(x.d1, 1)})`))} ${piores.length > 1 ? 'foram os que mais caíram' : 'foi o que mais caiu'}` : '';
   if (!sobe.length) return `Nenhum setor fechou no positivo${cai ? `; ${cai}` : ''}.`;
   if (sobe.length === 1) {
-    const doSetor = Object.values(empresas).filter((e) => e.s === sobe[0].setor && fin(e.ret?.d1));
+    // BDR usa a mesma classificação da B3, mas não puxa setor da bolsa brasileira.
+    const doSetor = Object.values(empresas).filter((e) => e.tipo !== 'bdr' && e.s === sobe[0].setor && fin(e.ret?.d1));
     const lider = doSetor.sort((a, b) => (b.vm || 0) * b.ret.d1 - (a.vm || 0) * a.ret.d1)[0];
     return `Só ${sobe[0].setor} fechou no positivo (${pctS(sobe[0].d1, 1)})${lider ? `, puxado por ${lider.n} (${pctS(lider.ret.d1, 1)})` : ''}${cai ? `; ${cai}` : ''}.`;
   }
@@ -639,7 +667,8 @@ const saida = {
   imprensa: (imprensa.itens || []).filter((x) => empresas[x.t]).sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 60),
   posts: [abertura, fechamento],
   // De onde vêm as recomendações: a edição publicada do Guia ou, enquanto não houver, o rascunho.
-  guia: { fonte: guia.fonte || null, mes: guia.mes || null, em: guia.em || null, cobertas: guiaPor.size },
+  guia: { fonte: guia.fonte || null, mes: guia.mes || null, em: guia.em || null, cobertas: [...guiaPor.values()].filter((x) => x.livro === 'acoes').length },
+  guiaBdrs: { fonte: guiaBdrs.fonte || null, mes: guiaBdrs.mes || null, em: guiaBdrs.em || null, cobertas: [...guiaPor.values()].filter((x) => x.livro === 'bdrs').length },
   busca: Object.values(uni.empresas).filter((l) => !l.sucedidaPor && l.ticker && empresas[l.ticker]).map((l) => ({ t: l.ticker, n: empresas[l.ticker].n, s: empresas[l.ticker].s })),
 };
 const js = `/* Prisma by The Link Research · pacote do dia, gerado por scripts/site-dados.mjs em ${saida.geradoEm}. */\nwindow.PRISMA = ${JSON.stringify(saida)};\n`;
