@@ -36,6 +36,19 @@
 
   const CHAVE = 'prisma.site.meu-prisma';
   const VERSAO = 2;
+  /*
+   * Compliance: a coluna Equipe (recomendação e alvo do Guia ao lado da posição de cada pessoa) depende do
+   * aval do compliance da casa. `false` tira a coluna e o alvo da tela, sem mexer no resto.
+   */
+  const MOSTRAR_EQUIPE = true;
+  /*
+   * IR retido na fonte sobre o JCP: 15% até 2025 e 17,5% desde 1º/01/2026 (Lei Complementar 224/2025, art. 8º,
+   * que deu nova redação ao § 2º do art. 9º da Lei 9.249/1995; conferido no Planalto em 16/11/2026). A lei
+   * retém na data do pagamento ou do crédito; o crédito costuma ser na deliberação, perto da data-com, que é
+   * a data usada aqui. É estimativa: os 10% sobre dividendos acima de R$ 50 mil por mês de uma mesma empresa
+   * (desde 2026) dependem de cada pessoa e não entram; no BDR, o imposto de lá já vem descontado.
+   */
+  const aliquotaJcp = (dataCom) => (dataCom >= '2026-01-01' ? 0.175 : 0.15);
   const TIPOS_LANC = { inicial: 'Posição inicial', compra: 'Compra', venda: 'Venda' };
   const ORDEM_TIPO = { inicial: 0, compra: 1, venda: 2 };
 
@@ -220,7 +233,9 @@
           if (!ultimoDia || dc > ultimoDia) continue;
           const q = mov.filter((x) => x.dt <= dc).reduce((s, x) => s + (x.tipo === 'venda' ? -x.qtd : x.qtd), 0);
           if (q <= 1e-6) continue;
-          prov.push({ dt: dc, tipo: 'provento', ticker: t, qtd: q, preco: v, provTipo: nat || 'dividendo', pagamento: pag || null, aReceber: !pag || pag > hoje });
+          // Líquido do IR do JCP: o que cai na conta, e o que entra na rentabilidade.
+          const ir = nat === 'jcp' ? aliquotaJcp(dc) : 0;
+          prov.push({ dt: dc, tipo: 'provento', ticker: t, qtd: q, preco: v * (1 - ir), bruto: v, ir, provTipo: nat || 'dividendo', pagamento: pag || null, aReceber: !pag || pag > hoje });
         }
       }
       const cotacoes = {}; const precosAtuais = {};
@@ -365,13 +380,14 @@
           <td class="num mp-c-cot">${p.temPreco ? `<span class="mp-duas"><span data-vp="${p.ticker}">${brl(p.preco)}</span><small data-vds="${p.ticker}">${deltaS(p.variacaoDia, 2)}</small></span>` : '<span class="mudo">sem cotação</span>'}</td>
           <td class="num mp-c-valor"><b>${brl(p.valorMercado)}</b></td>
           <td class="num mp-c-res"><span class="mp-res">${deltaS(p.naoRealizadoPct, 1)}<small>${brlS(p.naoRealizado)}</small></span></td>
-          <td class="mp-c-eq">${equipe}</td>
+          ${MOSTRAR_EQUIPE ? `<td class="mp-c-eq">${equipe}</td>` : ''}
           <td class="mp-c-sis">${sistema}</td>
           <td class="mp-acoes"><button class="mp-mini-bt" type="button" data-novo="compra" data-t="${p.ticker}" title="Lançar compra de ${p.ticker}" aria-label="Lançar compra de ${p.ticker}">+</button><button class="mp-mini-bt" type="button" data-novo="venda" data-t="${p.ticker}" title="Lançar venda de ${p.ticker}" aria-label="Lançar venda de ${p.ticker}">−</button></td>
         </tr>`;
       }).join('');
-      return `<section class="card mp-card mp-pos-card"><div class="card-cab"><div><h3 class="card-titulo">Posições</h3><p class="card-sub">${ab.length} ${ab.length === 1 ? 'papel' : 'papéis'}, a mercado. A recomendação e o alvo são da equipe da The Link Research; o Sistema de valor lê só os números.</p></div></div>
-        <div class="tabela-envolve"><table class="tabela mp-tabela mp-pos"><thead><tr><th>Ativo</th><th>Peso</th><th class="num">Quantidade</th><th class="num">Cotação</th><th class="num">Valor</th><th class="num">Resultado</th><th>Equipe</th><th>Sistema de valor</th><th></th></tr></thead><tbody id="mp-linhas">${linhas}</tbody></table></div></section>`;
+      return `<section class="card mp-card mp-pos-card"><div class="card-cab"><div><h3 class="card-titulo">Posições</h3><p class="card-sub">${ab.length} ${ab.length === 1 ? 'papel' : 'papéis'}, a mercado.${MOSTRAR_EQUIPE ? ' A recomendação e o alvo são da equipe da The Link Research;' : ''} o Sistema de valor lê só os números.</p></div></div>
+        <div class="tabela-envolve"><table class="tabela mp-tabela mp-pos"><thead><tr><th>Ativo</th><th>Peso</th><th class="num">Quantidade</th><th class="num">Cotação</th><th class="num">Valor</th><th class="num">Resultado</th>${MOSTRAR_EQUIPE ? '<th>Equipe</th>' : ''}<th>Sistema de valor</th><th></th></tr></thead><tbody id="mp-linhas">${linhas}</tbody></table></div>
+        <p class="mp-aviso-legal">${MOSTRAR_EQUIPE ? 'A recomendação e o alvo são os que a equipe publica para todos no Guia de Ações, não uma recomendação para a sua carteira. ' : ''}Conteúdo informativo, preparado pela equipe de análise. Não constitui oferta nem recomendação individual de investimento; rentabilidade passada não garante resultado futuro.</p></section>`;
     }
     function alocacaoHtml() {
       const ab = ctx.cons.abertas.filter((p) => p.valorMercado > 0);
@@ -575,6 +591,14 @@
     }
 
     /* ------------------------------------------------------------ proventos */
+    /** "57% JCP · 43% dividendos": as naturezas que pesam, da maior para a menor (rendimento de FII entra junto). */
+    function composicaoProventos(pd) {
+      const tot = pd.total || 0;
+      if (!tot) return '—';
+      const nomes = { dividendo: 'dividendos', jcp: 'JCP', rendimento: 'rendimentos', restituicao: 'restituição' };
+      return Object.entries(pd.porTipo).filter(([, v]) => v / tot >= 0.005).sort((a, b) => b[1] - a[1]).slice(0, 3)
+        .map(([k, v]) => `<span class="mp-comp">${pct(v / tot, 0)} ${nomes[k] || k}</span>`).join(' · ');
+    }
     function proventosHtml() {
       const pd = ctx.proventos;
       if (!ctx.prov.length) return card('Proventos', '', vazioTxt('Nenhum provento no período da carteira. Eles entram sozinhos, pela quantidade que você tinha em cada data-com.'));
@@ -587,18 +611,18 @@
         ${kpi('Últimos 12 meses', brl(p12), c.custoDasAbertas > 0 ? `${pct(p12 / c.custoDasAbertas, 2)} do custo` : '')}
         ${kpi('Média mensal', brl(pd.mediaMensal), 'nos meses com provento, até 24')}
         ${kpi('A receber', brl(totRec), aRec.length ? `${aRec.length} ${aRec.length === 1 ? 'pagamento' : 'pagamentos'} já declarados` : 'nada declarado')}
-        ${kpi('Dividendos x JCP', `${pct((pd.porTipo.dividendo || 0) / (pd.total || 1), 0)} / ${pct((pd.porTipo.jcp || 0) / (pd.total || 1), 0)}`, 'do total recebido')}
+        ${kpi('Composição', composicaoProventos(pd), 'do total, por natureza')}
       </div>`;
       const porAtivo = `<div class="tabela-envolve"><table class="tabela mp-tabela-simples"><thead><tr><th>Ativo</th><th class="num">Proventos</th><th class="num">% do total</th><th class="num">Sobre o custo</th></tr></thead><tbody>${pd.ativos.map((a) => { const pos = c.abertas.find((p) => p.ticker === a.ticker); return `<tr><td>${ativoCel(a.ticker)}</td><td class="num"><b>${brl(a.valor)}</b></td><td class="num">${pct(a.valor / (pd.total || 1), 1)}</td><td class="num">${pos && pos.custoTotal > 0 ? pct(pos.proventos / pos.custoTotal, 1) : '<span class="mudo">encerrada</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
-      const linhaCred = (x) => `<tr><td class="num">${dataBr(x.dt)}</td><td class="num">${x.pagamento ? dataBr(x.pagamento) : '<span class="mudo">a definir</span>'}</td><td>${NATUREZA[x.provTipo] || 'Provento'}</td><td>${ativoCel(x.ticker)}</td><td class="num">${qtdTxt(x.qtd)}</td><td class="num">${num(x.preco, 4)}</td><td class="num"><b>${brl(x.qtd * x.preco)}</b></td></tr>`;
-      const cabCred = '<thead><tr><th class="num">Data-com</th><th class="num">Pagamento</th><th>Natureza</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Por ação</th><th class="num">Total</th></tr></thead>';
+      const linhaCred = (x) => `<tr><td class="num">${dataBr(x.dt)}</td><td class="num">${x.pagamento ? dataBr(x.pagamento) : '<span class="mudo">a definir</span>'}</td><td>${NATUREZA[x.provTipo] || 'Provento'}</td><td>${ativoCel(x.ticker)}</td><td class="num">${qtdTxt(x.qtd)}</td><td class="num"><span class="mp-duas">${num(x.preco, 4)}${x.ir ? `<small>bruto ${num(x.bruto, 4)}, IR de ${pct(x.ir, 1)}</small>` : ''}</span></td><td class="num"><b>${brl(x.qtd * x.preco)}</b></td></tr>`;
+      const cabCred = '<thead><tr><th class="num">Data-com</th><th class="num">Pagamento</th><th>Natureza</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Por ação, líquido</th><th class="num">Total</th></tr></thead>';
       const pagos = pd.lista.filter((x) => !x.aReceber);
       const mostrar = creditosTodos ? pagos : pagos.slice(0, 15);
       return `${kpis}
         ${card('Proventos por mês', 'pela data-com, últimos 36 meses', '<div class="grafico" id="mp-g-prov"></div>')}
         ${aRec.length ? card('A receber', 'já declarados, na quantidade que você tinha na data-com', `<div class="tabela-envolve"><table class="tabela mp-tabela-simples">${cabCred}<tbody>${aRec.sort((a, b) => String(a.pagamento || '9').localeCompare(String(b.pagamento || '9'))).map(linhaCred).join('')}</tbody></table></div>`) : ''}
         <div class="mp-grade-2">${card('Por ativo', 'declarados desde o início, pagos ou a receber', porAtivo)}${card('Créditos', `${pagos.length} recebidos`, `<div class="tabela-envolve"><table class="tabela mp-tabela-simples">${cabCred}<tbody>${mostrar.map(linhaCred).join('')}</tbody></table></div>${pagos.length > 15 ? `<button type="button" class="btn mp-ver-todos" data-creditos>${creditosTodos ? 'Mostrar menos' : `Ver os ${pagos.length}`}</button>` : ''}`)}</div>
-        <p class="mp-nota">Valores brutos, por ação na escala de hoje (o JCP tem 15% de IR na fonte). A quantidade é a do fim da data-com: quem compra nela recebe, quem vende nela não.</p>`;
+        <p class="mp-nota">Valores por ação na escala de hoje. O JCP aparece líquido do IR retido na fonte (15% até 2025 e 17,5% desde 2026, pela Lei Complementar 224/2025), em estimativa pela data-com; a retenção de 10% sobre dividendos acima de R$ 50 mil por mês de uma mesma empresa depende de cada pessoa e não entra, e no BDR o imposto de lá já vem descontado. A quantidade é a do fim da data-com: quem compra nela recebe, quem vende nela não.</p>`;
     }
     function montarProventos() {
       const pd = ctx.proventos;

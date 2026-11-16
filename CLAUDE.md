@@ -2852,7 +2852,9 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     a posição inicial com a data de hoje; (3) proventos saem do `pv`
     ([data-com, valor na escala de hoje, pagamento, natureza]), pela quantidade no FIM da data-com (regra
     da B3; a casa usa o começo do dia porque rebalanceia no fechamento), lançados na data-com como a casa, e
-    o que não foi pago aparece como a receber; valor bruto (JCP com IR na fonte); (4) datas a partir de
+    o que não foi pago aparece como a receber; JCP LÍQUIDO do IR na fonte, 15% até 2025 e 17,5% desde
+    1º/01/2026 (LC 224/2025, art. 8º; estimado pela data-com), também na rentabilidade, então a paridade com a
+    casa (que lança bruto) é a da conta com JCP bruto; (4) datas a partir de
     `P.datas[0]`; (5) o livro inteiro é conferido (`conferirLivro`) ao lançar, editar, excluir e restaurar:
     posição inicial antes de tudo e nenhuma venda além do que a carteira tinha. O `prov` da tela não serve:
     guarda os 12 últimos, um ano num pagador mensal. Com menos de 20 pregões de histórico, o lugar do gráfico
@@ -2862,8 +2864,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     uma página v1 em cache pôs de lado na chave `.ilegivel` volta sozinha. Cópia em arquivo. Login virá num
     projeto Supabase SEPARADO do da casa (conta Google), para nenhuma conta do público chegar perto de
     carteira de cliente.
-  - **Antes de liberar:** FIIs e ETFs (fora do pacote: só as 254 ações, units e BDRs), o compliance sobre a
-    recomendação da equipe ao lado da posição de cada um e o login.
+  - **Compliance:** `MOSTRAR_EQUIPE` no topo do `meu-prisma.js` tira a coluna Equipe (recomendação e alvo
+    do Guia ao lado da posição de cada pessoa) se o compliance não aprovar; o aviso legal das posições é o
+    do rodapé do site.
+  - **Antes de liberar:** FIIs e ETFs (fora do pacote: só as 254 ações, units e BDRs), o aval do compliance
+    e o login.
 - **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
   a recomendação e o alvo do Guia de Ações (qualquer origem do alvo: quem decidiu foi a equipe),
   abertura e fechamento montados dos números do dia, manchetes só com título, veículo e link, e as
