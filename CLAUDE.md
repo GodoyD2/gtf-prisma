@@ -2765,6 +2765,16 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   `redirects`, `headers`, `cleanUrls` nem `trailingSlash`**: a Vercel recusa o deploy inteiro (e a
   rotina da noite para). Precisou de cabeçalho ou redirecionamento, escreva como mais uma entrada de
   `routes`.
+- **O Sistema de valor no site é leitura, não recomendação** (16/11/2026, pedido do dono: "diz que é
+  compra, e no mesmo lugar diz que é armadilha.. o cliente vai endoidar"). A única recomendação do
+  site é a do Guia (Compra, Neutro, Venda, no selo cheio `.rec`). O Sistema aparece como fato, num
+  selo de contorno com ponto de cor (`.chip-v`): Desconto confirmado, Depende do juro, Lucro piorando
+  (âmbar, não o vermelho da venda) e Sem desconto (`VER` no `app.js`). E o site mostra o CÁLCULO do
+  Sistema (`sugerido`), não o veredito que a equipe grava por cima na tela `#/valor`: o do estudo de
+  12/11 dizia armadilha em ações que o Guia recomenda comprar (LREN3, MDNE3, LAVV3, RIAA3), e o
+  título "lucro piorando" saía ao lado de "o lucro subiu 28%". Contagem das abas pelo mesmo
+  `sugerido` (`resumoPublico` no `site-dados.mjs`). Armadilha sem trimestre ruim (revisão, leitura
+  dos relatórios) diz "a expectativa para o lucro à frente piorou", sem citar casa.
 - **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
   a recomendação e o alvo do Guia de Ações (qualquer origem do alvo: quem decidiu foi a equipe),
   abertura e fechamento montados dos números do dia, manchetes só com título, veículo e link, e as

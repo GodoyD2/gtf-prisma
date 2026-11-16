@@ -97,7 +97,10 @@
   const logo = (t, tam = '') => `<span class="logo ${tam}">${LOGOS.has(t) ? `<img src="${logoSrc(t)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mono>${esc(String(t).slice(0, 4))}</span>'">` : `<span class="mono">${esc(String(t).slice(0, 4))}</span>`}</span>`;
   const empCel = (e, tam = 's') => `<span class="emp">${logo(e.t, tam)}<span class="emp-txt"><span class="emp-t">${esc(e.t)}</span><span class="emp-n">${esc(e.n)}</span></span></span>`;
   const empLink = (t, tam = 's') => { const e = EMP[t]; return e ? `<a class="emp" href="${linkAcao(t)}">${logo(t, tam)}<span class="emp-txt"><span class="emp-t">${esc(t)}</span><span class="emp-n">${esc(e.n)}</span></span></a>` : `<span class="emp">${logo(t, tam)}<span class="emp-txt"><span class="emp-t">${esc(t)}</span></span></span>`; };
-  const VER = { compra: 'Compra', cenarioA: 'Cenário A', armadilha: 'Armadilha', semDesconto: 'Sem desconto' };
+  // A leitura do Sistema de valor diz o que os números mostram, nunca compra ou venda: no site, a
+  // única recomendação é a da equipe (pedido do dono, 16/11/2026: "diz que é compra, e no mesmo lugar
+  // diz que é armadilha"). O selo também é outro, de contorno (.chip-v no estilo.css).
+  const VER = { compra: 'Desconto confirmado', cenarioA: 'Depende do juro', armadilha: 'Lucro piorando', semDesconto: 'Sem desconto' };
   const chipV = (v, g) => (v ? `<span class="chip-v v-${v}${g ? ' g' : ''}">${VER[v]}</span>` : '');
   const REC = { compra: 'Compra', neutro: 'Neutro', venda: 'Venda' };
   const recChip = (r, g) => (r ? `<span class="rec rec-${r}${g ? ' g' : ''}">${REC[r]}</span>` : '');
@@ -2035,8 +2038,8 @@
             ${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
             <h3>${esc(v.explicacao?.titulo || 'Sem avaliação')}</h3>
             <p>${esc(v.explicacao?.texto || '')}</p>
-            <div class="painel-pe">${e.tipo === 'bdr' ? 'O Sistema de valor cobre as ações brasileiras com balanço na CVM: o BDR fica de fora.' : `Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.`}</div>
-          </div>`, 'Veredito do Sistema de valor', 'O veredito e a explicação ficam com os assinantes.')}
+            <div class="painel-pe">${e.tipo === 'bdr' ? 'O Sistema de valor cobre as ações brasileiras com balanço na CVM: o BDR fica de fora.' : `${g?.rec ? 'Lê só os números; a recomendação da casa é a da equipe. ' : ''}Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.`}</div>
+          </div>`, 'Leitura do Sistema de valor', 'A leitura e a explicação ficam com os assinantes.')}
           <div class="card painel prisma-card">
             <div class="painel-rot"><span>Prisma da ${bdr ? 'companhia' : 'ação'}</span><span style="color:var(--escuro-tinta-3)">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
             <div class="leque">${leque}</div>
@@ -2433,10 +2436,10 @@
 
   /* ============================================================ IDEIAS */
   const ABAS_SIS = [
-    { id: 'compra', nome: 'Compra', cor: 'var(--v-compra)', explica: '<b>Barata contra a própria história</b>, sem sinal de armadilha e com o lucro confirmando. Não depende de o juro cair.' },
-    { id: 'cenarioA', nome: 'Cenário A', cor: 'var(--v-a)', explica: '<b>Barata, mas depende do juro.</b> A ação reage forte ao juro de 5 anos. Vira compra se o DI de janeiro de 2031 cair abaixo de ' + num(M.gatilhoA, 2) + '%.' },
-    { id: 'armadilha', nome: 'Armadilha', cor: 'var(--v-arm)', explica: '<b>Parece barata, mas o lucro está piorando</b>: trimestre fraco ou lucro em queda.' },
-    { id: 'semDesconto', nome: 'Sem desconto', cor: 'var(--v-sem)', explica: '<b>Negocia perto ou acima da própria história.</b> Pode ser boa empresa, mas não é ideia de valor hoje.' },
+    { id: 'compra', nome: VER.compra, cor: 'var(--v-compra)', explica: '<b>Barata contra a própria história, e o lucro confirma.</b> Não depende de o juro cair.' },
+    { id: 'cenarioA', nome: VER.cenarioA, cor: 'var(--v-a)', explica: '<b>Barata, mas depende do juro.</b> A ação reage forte ao juro de 5 anos, e o desconto depende de ele cair. O cenário A do Sistema é o DI de janeiro de 2031 abaixo de ' + num(M.gatilhoA, 2) + '%.' },
+    { id: 'armadilha', nome: VER.armadilha, cor: 'var(--ambar)', explica: '<b>Barata contra a própria história, mas o lucro está piorando</b>: trimestre fraco ou expectativa de lucro em queda. O desconto pode estar certo.' },
+    { id: 'semDesconto', nome: VER.semDesconto, cor: 'var(--v-sem)', explica: '<b>Negocia perto ou acima da própria história.</b> Pode ser boa empresa, mas não está barata hoje.' },
   ];
   const Ideias = {
     titulo: () => 'Ideias',
@@ -2449,7 +2452,7 @@
       const rv = M.resumoValor?.vereditos || {};
       const destaques = idEscolhidas().slice(0, 4);
       return `<div class="wrap">
-        <div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Ideias</h1><p class="pag-sub">As recomendações e os preços-alvo da equipe da The Link Research, ao lado do Sistema de valor, que lê a bolsa inteira todo dia.</p></div>
+        <div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Ideias</h1><p class="pag-sub">A recomendação e o preço-alvo são da equipe da The Link Research. O Sistema de valor lê só os números da bolsa inteira todo dia: desconto contra a própria história, lucro e juro.</p></div>
           <div class="card" style="padding:14px 18px;display:flex;gap:22px;align-items:center"><div><div class="mudo" style="font-size:12px">Compra</div><b style="font:800 24px var(--f-display)" class="alta">${cont.compra}</b></div><div><div class="mudo" style="font-size:12px">Neutro</div><b style="font:800 24px var(--f-display)">${cont.neutro}</b></div><div><div class="mudo" style="font-size:12px">Venda</div><b style="font:800 24px var(--f-display)" class="baixa">${cont.venda}</b></div><div style="border-left:1px solid var(--linha);padding-left:18px"><div class="mudo" style="font-size:12px">Edição</div><b style="font-size:14px">${esc(MES_DO_GUIA.replace(/^ de /, '').replace(/^./, (c) => c.toUpperCase()) || 'Rascunho')}</b></div></div></div>
         <div class="abas card" style="border-radius:14px 14px 0 0;border-bottom:1px solid var(--linha)" id="abas"><button class="aba${st.aba === 'equipe' ? ' on' : ''}" data-a="equipe" type="button">Recomendações da equipe <span class="cont">${comG.length}</span></button><button class="aba${st.aba === 'sistema' ? ' on' : ''}" data-a="sistema" type="button">Sistema de valor <span class="cont">${(rv.compra || 0) + (rv.cenarioA || 0) + (rv.armadilha || 0) + (rv.semDesconto || 0)}</span></button></div>
         <div id="ideias-corpo"></div>
@@ -2482,8 +2485,8 @@
           const L = { sobe: ['▲ sobe', 'alta'], cai: ['▼ cai', 'baixa'], estavel: ['estável', 'neutra'], atencao: ['atenção', 'baixa'] };
           corpo.innerHTML = `<div class="card" style="border-radius:0 0 18px 18px;border-top:0">
             <div class="filtros"><div class="seg" id="f-sis">${ABAS_SIS.map((a) => `<button type="button" data-s="${a.id}"${a.id === st.sis ? ' class="on"' : ''}>${a.nome} · ${rv[a.id] ?? 0}</button>`).join('')}</div><span class="mudo" style="margin-left:auto;font-size:12.5px">Cenário vigente: ${esc(M.cenario?.atual || 'B')} · DI jan/31 ${num(M.di31, 2)}%</span></div>
-            <div class="explica">${aba.explica}</div>
-            ${pro(`<div class="tabela-envolve"><table class="tabela"><thead><tr><th class="pos">#</th><th>Empresa</th><th>Veredito</th><th class="num">Contra a história</th><th>Régua</th><th>Lucro</th><th class="num">Juros (+1 pp)</th><th>Equipe</th><th class="num">12 meses</th></tr></thead><tbody>
+            <div class="explica">${aba.explica} <span class="mudo">O Sistema lê só os números; a recomendação é a da equipe.</span></div>
+            ${pro(`<div class="tabela-envolve"><table class="tabela"><thead><tr><th class="pos">#</th><th>Empresa</th><th>Leitura</th><th class="num">Contra a história</th><th>Régua</th><th>Lucro</th><th class="num">Juros (+1 pp)</th><th>Equipe</th><th class="num">12 meses</th></tr></thead><tbody>
             ${linhas.map((e, i) => { const lz = L[e.v.lucro] || ['—', 'neutra']; return `<tr class="link" data-t="${e.t}"><td class="pos">${i + 1}</td><td>${empCel(e)}</td><td>${chipV(e.v.veredito)}</td><td class="num"><span style="display:inline-flex;align-items:center;gap:8px;justify-content:flex-end"><i style="display:block;height:6px;border-radius:3px;width:${Math.min(70, Math.abs(e.v.desconto || 0) * 90)}px;background:${(e.v.desconto || 0) < 0 ? 'var(--alta-viva)' : 'var(--baixa-viva)'}"></i><b>${pct(e.v.desconto, 0, true)}</b></span></td><td class="mudo">${esc(e.v.rotulo || '')} ${mult(e.v.atual)} / ${mult(e.v.mediana)}</td><td class="${lz[1]}">${lz[0]}</td><td class="num ${cls(e.v.juros)}">${pct(e.v.juros, 1, true)}</td><td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td class="num">${deltaS(e.ret?.a1, 0)}</td></tr>`; }).join('')}
             </tbody></table></div>`, 'Sistema de valor completo')}</div>`;
           $('#f-sis').addEventListener('click', (ev) => { const b = ev.target.closest('[data-s]'); if (!b) return; st.sis = b.dataset.s; desenhar(); });
@@ -2622,7 +2625,7 @@
         <div class="pag-cab" style="padding-top:18px"><div><p class="sobre" style="color:${c.cor}">Carteira da casa</p><h1 class="pag-titulo">${esc(c.nome)}</h1><p class="pag-sub">Carteira recomendada da The Link Research, rebalanceada pela equipe. Criada em ${dataBr(c.criadaEm)} com patrimônio simulado de R$ 100 mil; último rebalanceamento em ${dataBr(c.ultimoRebalanceamento)}.</p></div><div style="display:flex;gap:8px"><button class="btn" type="button" data-assinar="rebalanceamento">${IC.sino}Avisar no rebalanceamento</button>${botaoSeguir(SEGUINDO_CART, c.id, 'Seguir carteira').replace('class="btn', 'class="btn btn-cobalto')}</div></div>
         <div class="card" style="padding:24px 24px 10px"><div style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-end"><div><div class="mudo" style="font-size:12px">Retorno total desde ${dataBr(c.desde)}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:52px;margin-top:6px">${pct(c.acumulado, 2, true)}</div></div>${bs.map((b) => `<div><div class="mudo" style="font-size:12px">${esc(b.nome)} no período</div><b style="font:750 20px var(--f-display)" class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 2, true)}</b></div>`).join('')}<div><div class="mudo" style="font-size:12px">R$ 100 mil viraram</div><b style="font:750 20px var(--f-display)">${brl(c.patrimonio, 0)}</b></div><div><div class="mudo" style="font-size:12px">Proventos em 12 meses</div><b style="font:750 20px var(--f-display)">${brl(c.proventos12m, 0)}</b></div></div>
           <div class="grafico" id="g-cart" style="margin-top:18px"></div><div class="legenda" style="padding:6px 0 12px"><span><i style="background:${c.cor}"></i>${esc(c.nome)}</span>${bs.map((b) => `<span><i style="background:var(${COR_BENCH[b.nome] || '--tinta-4'})"></i>${esc(b.nome)}</span>`).join('')}</div></div>
-        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e o veredito do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`, 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com os assinantes.')}</section>
+        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`, 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com os assinantes.')}</section>
         <section class="secao card" style="margin-top:22px"><div class="card-cab"><div><h3 class="card-titulo">Retorno mês a mês</h3><p class="card-sub">Retorno total, com proventos; o mês corrente vai até ${dataBr(P.dataPreco)}</p></div></div><div class="card-corpo">${mensais}</div></section>
       </div>`;
     },
@@ -2643,7 +2646,7 @@
         <div class="pag-cab" style="justify-content:center;text-align:center"><div style="margin:0 auto"><p class="sobre" style="justify-content:center">Planos</p><h1 class="pag-titulo" style="font-size:44px">O research da The Link, todo dia</h1><p class="pag-sub" style="margin:12px auto 0">Recomendações e alvos da equipe, o Sistema de valor para a bolsa inteira, abertura e fechamento do mercado e as carteiras da casa. Cancele quando quiser.</p></div></div>
         <div class="planos">
           <div class="card plano"><span class="plano-nome" style="color:var(--tinta-3)">Essencial</span><div class="plano-preco">Grátis</div><p>Para acompanhar o mercado e estudar qualquer empresa da bolsa.</p><ul>${item('Página de todas as empresas, com cotação, indicadores e resultados')}${item('Abertura e fechamento do mercado todo dia')}${item('Comunicados à CVM, agenda e proventos')}${item('Raio-X ilustrado e o Prisma de cada ação')}</ul><a class="btn btn-g" href="#/">Começar grátis</a></div>
-          <div class="card plano destaque"><span class="selo pill-pro">Mais escolhido</span><span class="plano-nome">Investidor</span><div class="plano-preco">R$ 29,90 <small>/mês no anual</small></div><p>Para quem decide sozinho e quer o porquê de cada ideia.</p><ul>${item('Tudo do Essencial')}${item(`Recomendação e preço-alvo da equipe para ${COM_REC} ações`)}${item('Sistema de valor: compra, cenário A ou armadilha')}${item('Carteiras da casa com composição e rebalanceamento')}${item('Alerta quando a recomendação ou o veredito mudar')}</ul><a class="btn btn-cobalto btn-g" href="#/planos" data-assinar>Assinar o Investidor</a></div>
+          <div class="card plano destaque"><span class="selo pill-pro">Mais escolhido</span><span class="plano-nome">Investidor</span><div class="plano-preco">R$ 29,90 <small>/mês no anual</small></div><p>Para quem decide sozinho e quer o porquê de cada ideia.</p><ul>${item('Tudo do Essencial')}${item(`Recomendação e preço-alvo da equipe para ${COM_REC} ações`)}${item('Sistema de valor: desconto, lucro e juro de cada ação')}${item('Carteiras da casa com composição e rebalanceamento')}${item('Alerta quando a recomendação ou o veredito mudar')}</ul><a class="btn btn-cobalto btn-g" href="#/planos" data-assinar>Assinar o Investidor</a></div>
           <div class="card plano"><span class="plano-nome">Pro</span><div class="plano-preco">R$ 79,90 <small>/mês no anual</small></div><p>Para quem vive de mercado e quer tudo, sem limite.</p><ul>${item('Tudo do Investidor')}${item('Cenários de juros e dólar ação por ação')}${item('Pergunte ao Prisma sem limite')}${item('Exportar para Excel e PDF')}${item('Imagens da abertura e do fechamento com a sua marca')}</ul><a class="btn btn-g" href="#/planos" data-assinar>Assinar o Pro</a></div>
         </div>
         <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>O Prisma com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
@@ -2681,7 +2684,7 @@
       { rot: 'Potencial até o alvo', dir: 1, v: (e) => e.guia?.potencial, f: (x) => deltaS(x, 0) },
     ] },
     { nome: 'Sistema de valor', pro: true, linhas: [
-      { rot: 'Veredito', html: (e) => chipV(e.v?.veredito) || '<span class="cmp-na">fora da régua</span>' },
+      { rot: 'Leitura', html: (e) => chipV(e.v?.veredito) || '<span class="cmp-na">fora da régua</span>' },
       { rot: 'Régua', html: (e) => (e.v?.rotulo && fin(e.v.atual) ? `${esc(e.v.rotulo)} ${mult(e.v.atual, e.v.regua === 'pvp' ? 2 : 1)}` : '—') },
       // Sem verde e vermelho: abaixo da própria mediana é mais barato, o que não é bom nem ruim sozinho.
       { rot: 'Contra a mediana de 5 anos', dir: -1, v: (e) => (fin(e.v?.atual) && fin(e.v?.mediana) && e.v.mediana > 0 ? e.v.atual / e.v.mediana - 1 : null), f: (x) => pct(x, 0, true) },
@@ -2935,7 +2938,7 @@
   };
   const AVISO_DO_BOTAO = {
     entrar: 'O login abre junto com as assinaturas. Por enquanto o acesso está liberado.',
-    alerta: 'O alerta por e-mail (preço, recomendação e veredito) chega com as assinaturas. Enquanto isso, siga a ação: ela fica no topo da home.',
+    alerta: 'O alerta por e-mail (preço, recomendação e leitura do Sistema) chega com as assinaturas. Enquanto isso, siga a ação: ela fica no topo da home.',
     rebalanceamento: 'O aviso de rebalanceamento por e-mail chega com as assinaturas. Enquanto isso, siga a carteira para guardá-la aqui.',
     contato: 'O atendimento para assessorias abre junto com as assinaturas. Por enquanto o acesso está liberado.',
   };

@@ -350,6 +350,12 @@ const agora = dv.mercado?.agora || null;
 const rk = ranking(dv.empresas, regras, { anoCorrente: ANO, base: 'A', mercado: agora });
 const vigente = cenarioVigente(agora, regras.cenarios);
 const avaliadas = new Map(rk.todas.map((a) => [a.ticker, a]));
+// Contagem por leitura do jeito que o site mostra (o sugerido), para as abas baterem com as listas.
+const resumoPublico = (() => {
+  const { daEquipe, divergentes, descontoMedianoPorVeredito, ...resto } = rk.resumo;
+  const naRegua = rk.todas.filter((a) => !a.fora.length && a.barateza != null);
+  return { ...resto, vereditos: Object.fromEntries(Object.keys(rk.resumo.vereditos).map((k) => [k, naRegua.filter((a) => (a.sugerido || 'semDesconto') === k).length])) };
+})();
 const NOME_REGUA = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' };
 function explicacao(a) {
   if (!a) return null;
@@ -358,13 +364,17 @@ function explicacao(a) {
   const rot = String(a.rotuloAtual || NOME_REGUA[a.regua] || '').replace(/(\d{4})E/, 'projetado para $1');
   const base = medida && fin(medida.atual) && fin(medida.mediana) ? `${rot} de ${mult(medida.atual)} contra ${mult(medida.mediana)} de mediana entre ${ANO - 5} e ${ANO - 1}` : null;
   const t = a.trimestre;
-  const tri = t && fin(t.lucroVar) ? `o lucro do ${t.periodo} ${t.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pctT(t.lucroVar, 0)} sobre um ano antes` : t?.sinal === 'prejuizo' ? `o ${t.periodo} teve prejuízo` : null;
+  const tri = t && fin(t.lucroVar) ? `o lucro do ${t.periodo} ${t.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pctT(t.lucroVar, 0)} sobre um ano antes`
+    : t?.sinal === 'prejuizo' ? `o ${t.periodo} teve prejuízo` : t?.sinal === 'prejuizoDeNovo' ? `o ${t.periodo} teve prejuízo de novo` : t?.sinal === 'virouLucro' ? `o ${t.periodo} voltou ao lucro` : null;
   const juros = fin(a.juros) ? `${pctS(a.juros, 1)} a cada ponto a mais no juro de 5 anos` : null;
+  // Lucro piorando sem trimestre ruim: quem pesou foi a expectativa (revisões e a leitura dos
+  // relatórios). O texto diz isso sem citar casa, e não fica só o trimestre bom contra o título.
+  const triCaiu = t && ((fin(t.lucroVar) && t.lucroVar < 0) || t.sinal === 'prejuizo' || t.sinal === 'prejuizoDeNovo');
   if (a.fora?.length) return { titulo: 'Fora da régua', texto: 'Sem base comparável na própria história para medir desconto. Os números da empresa seguem abaixo.' };
-  switch (a.veredito) {
+  switch (a.sugerido) {
     case 'compra': return { titulo: 'Barata, e o lucro confirma', texto: `${[base, tri].filter(Boolean).join('; ')}.` };
     case 'cenarioA': return { titulo: 'Barata, mas depende do juro cair', texto: `${[base, juros ? `a ação reage ${juros}` : tri].filter(Boolean).join('; ')}.` };
-    case 'armadilha': return { titulo: 'Parece barata, mas o lucro piora', texto: `${[base, tri].filter(Boolean).join('; ')}.` };
+    case 'armadilha': return { titulo: 'Barata, mas o lucro está piorando', texto: `${[base, triCaiu ? tri : `${tri ? `${tri}, mas ` : ''}a expectativa para o lucro à frente piorou`].filter(Boolean).join('; ')}.` };
     default: return { titulo: 'Sem desconto', texto: `${base || 'Negocia perto da própria história'}.` };
   }
 }
@@ -524,7 +534,10 @@ for (const l of Object.values(uni.empresas)) {
     sc: l.scores ? { piotroski: l.scores.piotroski, piotroskiMax: l.scores.piotroskiMax, altman: rd(l.scores.altman, 2), altmanZona: l.scores.altmanZona } : null,
     pctSetor: l.percentisSetor || null,
     v: a ? {
-      veredito: a.fora?.length ? null : a.veredito, sugerido: a.sugerido, equipe: a.equipe, regua: a.regua, rotulo: String(a.rotuloAtual || '').replace(/(\d{4})E/, '$1 projetado'),
+      // O site mostra o cálculo do Sistema (o sugerido), sem o veredito que a equipe grava por cima
+      // na tela do Sistema: no público a palavra da equipe é a recomendação do Guia, e as duas
+      // juntas davam "compra" e "armadilha" da mesma casa para a mesma ação (16/11/2026).
+      veredito: a.fora?.length ? null : a.sugerido, regua: a.regua, rotulo: String(a.rotuloAtual || '').replace(/(\d{4})E/, '$1 projetado'),
       atual: rd(medida?.atual ?? a.atual, 2), mediana: rd(medida?.mediana ?? a.mediana, 2), desconto: rd(medida?.desconto ?? a.desconto, 4),
       historia: a.historia, trimestre: a.trimestre, lucro: a.lucro, juros: rd(a.juros, 4), dolar: rd(a.dolar, 4), sensivel: a.sensivel, cenarios: a.cenarios,
       fora: !!a.fora?.length, explicacao: explicacao(a),
@@ -631,7 +644,7 @@ const mercado = {
   sp500: spx ? { valor: rd(spx.valor, 2), d1: rd(spx.d1, 5), data: spx.data } : null,
   diario: nd ? { d: diario.datas.slice(deD), pre5: (diario.pre5 || []).slice(deD).map((x) => rd(x, 3)), usd: (diario.usd || []).slice(deD).map((x) => rd(x, 4)) } : null,
   ibovNivel, ibovD1: rd(ibovD1, 5), ibovSerie: ibovSerie.map((x) => [x.data, x.valor]), ibovMaxima: macro.bolsa?.maxima || null,
-  amplitude: uni.mercado?.amplitude || null, ibov: mapaIbov, setores: listaSetores, resumoValor: rk.resumo,
+  amplitude: uni.mercado?.amplitude || null, ibov: mapaIbov, setores: listaSetores, resumoValor: resumoPublico,
   cenario: vigente,
   // Gatilho do cenário A (DI de jan/2031) e a janela da história da régua, para os textos da tela.
   gatilhoA: fin(regras.cenarios?.A?.di) ? regras.cenarios.A.di : null,
