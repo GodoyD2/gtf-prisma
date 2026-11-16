@@ -519,15 +519,19 @@ function multiplosNoTempo(f) {
   return { d: m.datas.slice(de), pl: (m.pl || []).slice(de).map((x) => rd(x, 1)), pvp: (m.pvp || []).slice(de).map((x) => rd(x, 2)), evEbitda: (m.evEbitda || []).slice(de).map((x) => rd(x, 1)) };
 }
 /*
- * Proventos da janela das séries (de datas[0] em diante), [data-com, valor por ação na escala de hoje]:
- * o retorno com proventos da carteira do visitante no Meu Prisma (research/meu-prisma.js). O `prov` da
- * tela guarda só os 12 últimos, e num pagador mensal (ITUB4) isso cobre um ano. BDR: os da B3, já na
- * unidade de hoje e sem o imposto de lá; sem eles, os da ficha, como no `prov`.
+ * Proventos da janela das séries (de datas[0] em diante), [data-com, valor por ação na escala de hoje,
+ * pagamento ou null, natureza]: o retorno com proventos e os créditos da carteira do visitante no Meu
+ * Prisma (research/meu-prisma.js). O `prov` da tela guarda só os 12 últimos, e num pagador mensal (ITUB4)
+ * isso cobre um ano. BDR: os da B3, já na unidade de hoje e sem o imposto de lá; sem eles, os da ficha,
+ * como no `prov`. Natureza na chave do engine.js (TIPOS_PROVENTO); subscrição não é dinheiro e fica fora.
+ * As duas primeiras posições não mudam de lugar: a página publicada lê [0] e [1].
  */
+const NATUREZA_PV = { DIVIDENDO: 'dividendo', JCP: 'jcp', 'REST CAP DIN': 'restituicao' };
 function proventosDaJanela(f, ticker, daB3) {
-  const b3 = (daB3 || []).filter((x) => x.dataCom >= datas[0] && fin(x.valor) && x.valor > 0).map((x) => [x.dataCom, rd(x.valor, 6)]);
-  const ficha = (f?.proventos || []).filter((x) => x.ticker === ticker && x.dataCom >= datas[0])
-    .map((x) => [x.dataCom, rd(x.valorAjustado ?? x.valor, 6)]).filter(([, v]) => fin(v) && v > 0);
+  const linha = (x, valor) => [x.dataCom, rd(valor, 6), x.pagamento || null, NATUREZA_PV[x.tipo]];
+  const b3 = (daB3 || []).filter((x) => x.dataCom >= datas[0] && fin(x.valor) && x.valor > 0 && NATUREZA_PV[x.tipo]).map((x) => linha(x, x.valor));
+  const ficha = (f?.proventos || []).filter((x) => x.ticker === ticker && x.dataCom >= datas[0] && NATUREZA_PV[x.tipo])
+    .map((x) => linha(x, x.valorAjustado ?? x.valor)).filter((x) => fin(x[1]) && x[1] > 0);
   return (b3.length ? b3 : ficha).sort((a, b) => a[0].localeCompare(b[0]));
 }
 function proventos(f, ticker) {
@@ -594,6 +598,10 @@ for (const l of Object.values(uni.empresas)) {
     // BDR: os proventos da B3; a AURA33 tinha os da ficha e fica com eles se a B3 não trouxer nada.
     prov: bdr && (xb.prov.length || !prov.hist.length) ? xb.prov : prov.hist, provFut: bdr && (xb.provFut.length || !prov.fut.length) ? xb.provFut : prov.fut,
     pv: proventosDaJanela(f, l.ticker, bdr ? sec?.proventosB3 : null),
+    // Desdobramento, grupamento e bonificação da janela, [data-limite, fator, descrição], na regra do
+    // aplicarAjustes: até a data-limite o preço vezes o fator está na escala de hoje (e a quantidade
+    // dividida por ele). O Meu Prisma leva a compra antiga para a escala da série com isso.
+    ev: ajustesDoPapel(eventos.series[l.ticker]).filter((a) => a.ate >= datas[0]).map((a) => [a.ate, a.fator, a.descricao || null]),
     raioX: (f?.raioX || []).filter((x) => !deTerceiro(x.texto)).slice(0, 7),
     piotroski: f?.piotroski?.criterios ? f.piotroski.criterios.map((c) => ({ rotulo: c.rotulo, ok: !!c.ok })) : null,
     indices: pesoEm[l.ticker] || [],
