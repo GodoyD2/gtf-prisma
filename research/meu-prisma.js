@@ -65,8 +65,11 @@
       movimentos.push(m);
     }
     const n = Math.max(0, ...movimentos.map((m) => m.n));
-    return { v: VERSAO, n, movimentos };
+    const nome = limparNome(c.nome);
+    return { v: VERSAO, n, movimentos, ...(nome ? { nome } : {}) };
   }
+  /** Nome que a pessoa deu à carteira: uma linha, até 40 letras. */
+  const limparNome = (s) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, 40) : '');
   const vazia = () => ({ v: VERSAO, n: 0, movimentos: [] });
 
   /*
@@ -122,6 +125,11 @@
 
     let cart = vazia();
     let editando = null; // ticker da linha aberta para edição
+
+    // Nome da carteira (pedido do dono, 16/11/2026: "é possível trocar o nome da sua carteira?"): quem
+    // não escolhe fica com o padrão; vai no título, no gráfico e na cópia em arquivo.
+    const NOME_PADRAO = 'Sua carteira';
+    const nomeDaCarteira = () => cart.nome || NOME_PADRAO;
 
     /*
      * Gráfico "Sua carteira contra os índices" (pedido do dono, 16/11/2026: "não tem gráfico? da sua carteira,
@@ -208,7 +216,7 @@
     }
 
     const graficoHtml = () => `<div class="card mp-graf-card">
-        <div class="card-cab"><div><h3 class="card-titulo">Sua carteira contra os índices</h3><p class="card-sub">As quantidades de hoje desde o começo do período, com os proventos reinvestidos. A rentabilidade das suas compras depende de quando você comprou.</p></div>
+        <div class="card-cab"><div><h3 class="card-titulo">${esc(nomeDaCarteira())} contra os índices</h3><p class="card-sub">As quantidades de hoje desde o começo do período, com os proventos reinvestidos. A rentabilidade das suas compras depende de quando você comprou.</p></div>
           <div class="seg" id="mp-faixas" role="group" aria-label="Período">${FAIXAS_MP.map((f) => `<button type="button" data-faixa="${f}" class="${f === faixa ? 'on' : ''}">${f}</button>`).join('')}</div></div>
         <div class="card-corpo">
           <div class="mp-bench" role="group" aria-label="Índices no gráfico">${BENCH_MP.filter(([k]) => P.benchmarks?.[k]).map(([k, cor]) => `<button type="button" class="mp-bench-bt${benchLigado.has(k) ? ' on' : ''}" data-bench="${k}" aria-pressed="${benchLigado.has(k)}"><i style="background:var(${cor})"></i>${esc(P.benchmarks[k].nome)}</button>`).join('')}</div>
@@ -239,7 +247,7 @@
         if (nota) nota.textContent = '';
         return;
       }
-      const series = [{ nome: 'Sua carteira', cor: css('--cobalto'), valores, area: true }];
+      const series = [{ nome: nomeDaCarteira(), cor: css('--cobalto'), valores, area: true }];
       for (const [k, cor] of BENCH_MP) {
         const c = P.benchmarks?.[k]?.c;
         if (!benchLigado.has(k) || !c || !fin(c[k0])) continue;
@@ -330,7 +338,7 @@
     }
 
     const html = () => `<div class="wrap mp">
-      <div class="pag-cab"><div><p class="sobre">Meu Prisma <span class="mp-beta">beta</span></p><h1 class="pag-titulo">Sua carteira</h1><p class="pag-sub">A quantidade e o preço médio de cada ação, com a cotação do dia. A recomendação da equipe e a leitura do Sistema de valor entram em cada papel na próxima etapa.</p></div></div>
+      <div class="pag-cab"><div><p class="sobre">Meu Prisma <span class="mp-beta">beta</span></p><h1 class="pag-titulo mp-titulo" id="mp-titulo">${esc(NOME_PADRAO)}</h1><p class="pag-sub">A quantidade e o preço médio de cada ação, com a cotação do dia. A recomendação da equipe e a leitura do Sistema de valor entram em cada papel na próxima etapa.</p></div></div>
       ${pro('<div id="mp-raiz"></div>', 'Meu Prisma é dos assinantes', 'Cadastre a sua carteira e acompanhe com o research da The Link nos planos Investidor e Pro.')}
     </div>`;
 
@@ -340,7 +348,31 @@
       if (!raiz) return;
       pararGrafico?.(); pararGrafico = null;
       raiz.innerHTML = corpoHtml();
+      pintarNome();
       desenharGrafico();
+    }
+
+    /* O título da página é o nome da carteira, com o lápis para trocar (fora do #mp-raiz, no cabeçalho). */
+    function pintarNome() {
+      const t = document.getElementById('mp-titulo');
+      if (!t) return;
+      t.innerHTML = `<span class="mp-nome">${esc(nomeDaCarteira())}</span><button class="mp-icone mp-renomear" type="button" data-renomear aria-label="Trocar o nome da carteira" title="Trocar o nome">✎</button>`;
+    }
+    function abrirNome() {
+      const t = document.getElementById('mp-titulo');
+      if (!t) return;
+      t.innerHTML = `<input class="mp-entrada mp-nome-campo" id="mp-nome-campo" maxlength="40" value="${esc(cart.nome || '')}" placeholder="${esc(NOME_PADRAO)}" aria-label="Nome da carteira" autocomplete="off"><span class="mp-nome-bts"><button class="btn btn-cobalto mp-btn-p" type="button" data-nome-salvar>Salvar</button><button class="btn mp-btn-p" type="button" data-nome-cancelar>Cancelar</button></span>`;
+      const c = document.getElementById('mp-nome-campo');
+      c?.focus(); c?.select();
+    }
+    function salvarNome() {
+      const v = limparNome(document.getElementById('mp-nome-campo')?.value);
+      const novo = { ...cart };
+      if (v && v !== NOME_PADRAO) novo.nome = v; else delete novo.nome;
+      const ok = gravar(novo);
+      cart = novo;
+      desenhar();
+      avisar(!ok ? 'Não deu para guardar neste navegador: baixe uma cópia antes de sair.' : novo.nome ? `A carteira agora se chama ${novo.nome}.` : 'A carteira voltou ao nome padrão.');
     }
     /** Cotação nova do pregão: refaz o resumo e as linhas, sem mexer no formulário nem na linha aberta. */
     function aoPreco() {
@@ -442,7 +474,7 @@
     }
 
     function baixarCopia() {
-      const txt = JSON.stringify({ app: 'Prisma by The Link Research', tipo: 'meu-prisma', v: VERSAO, exportadoEm: new Date().toISOString(), movimentos: cart.movimentos }, null, 1);
+      const txt = JSON.stringify({ app: 'Prisma by The Link Research', tipo: 'meu-prisma', v: VERSAO, exportadoEm: new Date().toISOString(), ...(cart.nome ? { nome: cart.nome } : {}), movimentos: cart.movimentos }, null, 1);
       const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
       const a = Object.assign(document.createElement('a'), { href: url, download: `meu-prisma-${hoje()}.json` });
       document.body.appendChild(a); a.click(); a.remove();
@@ -465,6 +497,19 @@
       cart = ler();
       editando = null;
       desenhar();
+
+      // O cabeçalho, com o nome da carteira, fica fora do #mp-raiz; nasce de novo a cada visita, com os ouvintes.
+      const cab = raiz.closest('.mp')?.querySelector('.pag-cab');
+      cab?.addEventListener('click', (ev) => {
+        if (ev.target.closest('[data-renomear]')) abrirNome();
+        else if (ev.target.closest('[data-nome-salvar]')) salvarNome();
+        else if (ev.target.closest('[data-nome-cancelar]')) pintarNome();
+      });
+      cab?.addEventListener('keydown', (ev) => {
+        if (ev.target.id !== 'mp-nome-campo') return;
+        if (ev.key === 'Enter') { ev.preventDefault(); salvarNome(); }
+        else if (ev.key === 'Escape') pintarNome();
+      });
 
       raiz.addEventListener('submit', (ev) => { if (ev.target.id === 'mp-form') { ev.preventDefault(); enviar(); } });
       raiz.addEventListener('input', (ev) => {

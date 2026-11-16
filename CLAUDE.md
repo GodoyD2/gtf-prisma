@@ -2832,8 +2832,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   `#/meu-prisma`. **Escondido até o dono liberar:** só existe com `?beta=1` (fica no navegador em
   `prisma.site.beta`; `?beta=0` desliga). Sem a chave não há menu, rota nem entrada na busca, e o site
   segue igual se o arquivo não vier. Não ligue a chave para todo mundo nem ponha no menu sem ordem dele.
-  Guarda lançamentos (`saldo`, `compra`, `venda`) no `localStorage` (`prisma.site.meu-prisma`), com
-  cópia em arquivo; a posição sai deles na convenção do `engine.js` (média ponderada, venda não mexe no
+  Guarda lançamentos (`saldo`, `compra`, `venda`) e o `nome` que a pessoa der à carteira (até 40
+  letras; sem ele, "Sua carteira") no `localStorage` (`prisma.site.meu-prisma`), com cópia em arquivo; a posição sai deles na convenção do `engine.js` (média ponderada, venda não mexe no
   preço médio). A cotação do pregão chega pelo evento `prisma:precos`, que o `pintarAoVivo` dispara.
   O gráfico "Sua carteira contra os índices" é a carteira de HOJE no passado (as mesmas quantidades
   desde o começo do período), com os proventos reinvestidos ação por ação: o `pv` de cada empresa no
