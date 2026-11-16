@@ -1069,8 +1069,11 @@ calcularmos também quantas x lucro".
   praticamente sem dados algum"). Campos do pacote em `extrasDoBdr` (site-dados): cadastro da SEC
   (`data.sec.gov/submissions`: sede, atividade, bolsas, fim do exercício), paridade e ações lá fora,
   `triLaFora` (o trimestre de lá contra um ano antes, ou o exercício), `lucroAnos` (exercícios em reais
-  ao câmbio do dia; os três da CVM pela DFP, porque os ITR deles chegam com o período ambíguo),
-  `projLaFora`, `retLaFora` (12 meses do BDR = ação lá fora x dólar), `provB3` (a B3 achou o emissor).
+  ao câmbio do dia), e nos três da CVM (Inter, Aura, JBS N.V.) os trimestres isolados do
+  `consultarFundamentos` (`mesesDoFluxo` 3, o 4T pela DFP), num campo só por companhia, o da base do
+  lucro do universo: misturar controladores e consolidado entre trimestres tirava a JBS de 9,17 para
+  8,68 bi. Entram só se os quatro últimos somarem o lucro de 12 meses da tela (0,5%); fora isso,
+  `projLaFora`, `retLaFora` (12 meses do BDR = ação lá fora x dólar) e `provB3` (a B3 achou o emissor).
   Na tela: o consenso lá fora no lugar do Sistema de valor (quem espera prejuízo mostra o lucro por
   ação, não P/L); sem recomendação da equipe o cartão dela sai (`.visao-2`); lente "Dólar no retorno"
   no lugar da sensibilidade a juros; Valor sem a série de 5 anos mostra o P/L de hoje contra o

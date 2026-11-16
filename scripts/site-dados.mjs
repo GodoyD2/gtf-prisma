@@ -23,6 +23,7 @@ import { posicoesAtuais, serieDiaria } from '../app/js/engine.js';
 import { criarColetor } from '../api/_noticias-fontes.js';
 import { aplicarTextos } from './site-textos.mjs';
 import { coberturaPublica } from '../api/_guia.js';
+import { consultarFundamentos } from '../api/_fundamentos.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
 
 carregarEnv();
@@ -117,6 +118,32 @@ const guiaPor = new Map([...(guia.linhas || []).map((x) => ({ ...x, livro: 'acoe
 // BDR: o código da ação lá fora e o balanço da companhia (SEC), do passo 8b do universo (scripts/bdrs-sec.mjs).
 const cacheBdrs = lerOu('cache/bdrs-sec.json', { bdrs: {} });
 const bdrsSec = cacheBdrs.bdrs || {};
+/*
+ * BDR com balanço na CVM (Inter, Aura, JBS N.V.): os trimestres isolados do módulo de fundamentos
+ * (mesesDoFluxo 3; o 4T é a DFP menos os três ITR), num campo só por companhia, o da base do lucro do
+ * universo (controladores no Inter, consolidado na Aura e na JBS). Misturar os dois campos entre
+ * trimestres tirava a JBS de 9,17 para 8,68 bi. Só entram se os quatro últimos somarem o lucro de 12
+ * meses da tela (até 0,5%) e terminarem na mesma data; senão ficam os exercícios.
+ */
+const triCvm = new Map();
+for (const l of Object.values(uni.empresas)) {
+  const b = l.tipo === 'bdr' ? bdrsSec[l.ticker] : null;
+  if (b?.fonte !== 'CVM' || !b.prefixoCvm) continue;
+  try {
+    const fu = await consultarFundamentos(b.prefixoCvm);
+    const campo = l.baseDoLucro === 'consolidado' ? 'lucroLiquido' : 'lucroControladores';
+    const tq = (fu?.trimestrais || []).filter((q) => q.mesesDoFluxo === 3).sort((x, y) => x.fim.localeCompare(y.fim));
+    const u4 = tq.slice(-4);
+    const soma = u4.length === 4 && u4.every((q) => fin(q[campo])) ? u4.reduce((t, q) => t + q[campo], 0) : null;
+    const l12 = l.indicadores?.lucro12m;
+    if (fin(soma) && fin(l12) && Math.abs(soma - l12) <= 0.005 * Math.abs(l12) && tq[tq.length - 1].fim === l.baseIndicadores?.fim) {
+      // Oito trimestres, a partir do primeiro depois do último sem o lucro (o 4T24 do Inter não tem o dos controladores).
+      const oito = tq.slice(-8);
+      const buraco = oito.map((q) => fin(q[campo])).lastIndexOf(false);
+      triCvm.set(l.ticker, oito.slice(buraco + 1).map((q) => ({ fim: q.fim, receita: q.receita ?? q.receitaIntermediacao ?? null, lucro: q[campo] })));
+    } else avisar(`${l.ticker}: os trimestres da CVM não fecham com o lucro de 12 meses; ficam os exercícios`);
+  } catch (e) { avisar(`${l.ticker}: fundamentos da CVM (${e.message})`); }
+}
 // Segmento do BDR em português: a faixa do Guia de BDRs ("Semicondutores", "Hardware e armazenamento").
 const faixaGuiaBdr = new Map((guiaBdrs.linhas || []).filter((x) => x.t && x.faixa).map((x) => [x.t, x.faixa]));
 /*
@@ -134,32 +161,33 @@ function mtDoBdr(sec) {
   return { d: m.d.slice(de), pl: m.pl.slice(de).map((x) => rd(x, 1)), pvp: m.pvp.slice(de).map((x) => rd(x, 2)), evEbitda: m.evEbitda.slice(de).map((x) => rd(x, 1)), fonte: 'SEC' };
 }
 /*
- * BDR com balanço na CVM (Inter, Aura, JBS N.V.): os exercícios fechados da DFP. Os ITR desses três
- * chegam com o período ambíguo (o da Inter é o trimestre, rotulado desde janeiro), e trimestre não sai.
+ * BDR com balanço na CVM (Inter, Aura, JBS N.V.): os exercícios fechados da DFP, no campo da base do lucro
+ * (o mesmo dos trimestres de `triCvm`). Barras anuais só na falta dos trimestres.
  */
 const fundCvm = ler('cache/fundamentos.json');
-function anosNaCvm(prefixo) {
-  return ((prefixo && fundCvm?.empresas?.[prefixo]?.periodos) || []).filter((p) => p.tipo === 'DFP' && fin(p.lucroControladores ?? p.lucroLiquido))
-    .slice(-6).map((p) => ({ fim: p.fim, lucro: p.lucroControladores ?? p.lucroLiquido, receita: p.receita ?? null }));
+function anosNaCvm(prefixo, campo = 'lucroControladores') {
+  return ((prefixo && fundCvm?.empresas?.[prefixo]?.periodos) || []).filter((p) => p.tipo === 'DFP' && fin(p[campo]))
+    .slice(-6).map((p) => ({ fim: p.fim, lucro: p[campo], receita: p.receita ?? null }));
 }
-function extrasDoBdr(l, sec, laFora) {
+function extrasDoBdr(l, sec, laFora, cvmTri = null) {
   const fx = sec?.cambio?.valor ?? (sec?.moeda === 'BRL' ? 1 : null);
   const emReais = (v) => (fin(v) && fin(fx) ? Math.round(v * fx) : null);
-  const t = laFora?.trimestral || [];
-  const tri = t.slice(-8).map((q) => ({ fim: q.fim, receita: emReais(q.receita), lucro: emReais(q.lucro) }));
+  // Os da CVM já vêm em reais (`triCvm`); os da SEC, na moeda da companhia, ao câmbio do dia.
+  const t = cvmTri || laFora?.trimestral || [];
+  const tri = cvmTri ? cvmTri.slice(-8) : t.slice(-8).map((q) => ({ fim: q.fim, receita: emReais(q.receita), lucro: emReais(q.lucro) }));
   const umAnoEntre = (a, b) => { const d = (Date.parse(b) - Date.parse(a)) / 864e5; return d > 340 && d < 390; };
   let triLaFora = null;
   const ult = t[t.length - 1]; const ant = t[t.length - 5];
   if (ult && ant && umAnoEntre(ant.fim, ult.fim) && fin(ult.lucro) && fin(ant.lucro)) {
     triLaFora = { fim: ult.fim, base: 'trimestre', lucroVar: ant.lucro > 0 && ult.lucro >= 0 ? rd(ult.lucro / ant.lucro - 1, 4) : null, sinal: ult.lucro < 0 ? 'prejuizo' : ant.lucro <= 0 ? 'virouLucro' : null };
   } else {
-    const a = laFora?.anual?.length ? laFora.anual : anosNaCvm(sec?.fonte === 'CVM' ? sec.prefixoCvm : null);
+    const a = laFora?.anual?.length ? laFora.anual : anosNaCvm(sec?.fonte === 'CVM' ? sec.prefixoCvm : null, l.baseDoLucro === 'consolidado' ? 'lucroLiquido' : 'lucroControladores');
     const ua = a[a.length - 1]; const aa = a[a.length - 2];
     if (ua && aa && fin(ua.lucro) && fin(aa.lucro)) triLaFora = { fim: ua.fim, base: 'exercício', lucroVar: aa.lucro > 0 && ua.lucro >= 0 ? rd(ua.lucro / aa.lucro - 1, 4) : null, sinal: ua.lucro < 0 ? 'prejuizo' : aa.lucro <= 0 ? 'virouLucro' : null };
   }
   // Lucro dos últimos exercícios em reais (câmbio do dia, como os trimestres): a lente de lucro de quem só tem o anual (20-F).
   const lucroAnos = laFora?.anual?.length ? laFora.anual.filter((a) => fin(a.lucro)).slice(-6).map((a) => ({ fim: a.fim, lucro: emReais(a.lucro) }))
-    : anosNaCvm(sec?.fonte === 'CVM' ? sec.prefixoCvm : null).map((a) => ({ fim: a.fim, lucro: Math.round(a.lucro) }));
+    : anosNaCvm(sec?.fonte === 'CVM' ? sec.prefixoCvm : null, l.baseDoLucro === 'consolidado' ? 'lucroLiquido' : 'lucroControladores').map((a) => ({ fim: a.fim, lucro: Math.round(a.lucro) }));
   const pb = sec?.proventosB3 || null;
   // `aj`: valor da B3 levado à unidade de hoje do BDR (data-com antes de desdobramento ou grupamento).
   const item = (p) => ({ dataCom: p.dataCom, pagamento: p.pagamento || null, valor: rd(p.valor, 6), tipo: p.tipo, ...(p.fator ? { aj: 1 } : {}) });
@@ -431,7 +459,7 @@ for (const l of Object.values(uni.empresas)) {
   const a = avaliadas.get(l.ticker);
   const g = guiaPor.get(l.ticker) || null;
   const prov = proventos(f, l.ticker);
-  const xb = bdr ? extrasDoBdr(l, sec, laFora) : null;
+  const xb = bdr ? extrasDoBdr(l, sec, laFora, triCvm.get(l.ticker) || null) : null;
   const medida = a ? (a.medidas || []).find((m) => m.principal) || (a.medidas || []).find((m) => m.id === a.regua) : null;
   const balanco = balancoDe.get(l.ticker);
   const rk2 = l.risco || {};
@@ -786,6 +814,7 @@ const saida = {
   busca: Object.values(uni.empresas).filter((l) => !l.sucedidaPor && l.ticker && empresas[l.ticker]).map((l) => ({ t: l.ticker, n: empresas[l.ticker].n, s: empresas[l.ticker].s })),
 };
 const js = `/* Prisma by The Link Research · pacote do dia, gerado por scripts/site-dados.mjs em ${saida.geradoEm}. */\nwindow.PRISMA = ${JSON.stringify(saida)};\n`;
-fs.writeFileSync(path.join(RAIZ, 'research/dados.js'), js);
+// SITE_SAIDA: ensaio num arquivo à parte (o research/dados.js da pasta de trabalho é o que as rodadas e o SO_DEPLOY sobem).
+fs.writeFileSync(process.env.SITE_SAIDA ? path.resolve(process.env.SITE_SAIDA) : path.join(RAIZ, 'research/dados.js'), js);
 const comGuia = Object.values(empresas).filter((e) => e.guia);
 console.log(`research/dados.js ${(js.length / 1e6).toFixed(2)} MB · pregão ${DATA}${vivo ? ` · ${MODO} ao vivo: B3 às ${vivo.em}, ${vivo.papeis} ações${fin(vivo.di31) ? '' : ', sem DI'}${fin(vivo.ptax) ? ', PTAX de hoje' : ''}` : ''} · ${Object.keys(empresas).length} empresas · guia ${comGuia.length} (alvo ${comGuia.filter((e) => fin(e.guia.alvo)).length}) · carteiras ${carteiras.length} · cvm ${cvm.length} (até ${cvmAte || '—'}) · imprensa ${saida.imprensa.length}${avisos.length ? ` · avisos: ${avisos.length}` : ''}`);
