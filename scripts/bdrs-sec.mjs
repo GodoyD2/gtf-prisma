@@ -727,8 +727,31 @@ function multiplosNoTempoSec(r, f, { serie, datas, ptax, fxMapa = null, hoje, pr
 const numNasdaq = (s) => { if (s == null || s === '' || s === '--') return null; const n = Number(String(s).replace(/[$,]/g, '')); return Number.isFinite(n) ? n : null; };
 const isoNasdaq = (s) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null; };
 async function nasdaqJson(url) {
+  // BDRS_SEM_NASDAQ=1: ensaio da rodada com a Nasdaq fora do ar.
+  if (process.env.BDRS_SEM_NASDAQ === '1') return null;
   const r = await fetch(url, { headers: { 'User-Agent': UA['User-Agent'], Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
   return r.ok ? r.json() : null;
+}
+/*
+ * A contagem de ações e os exercícios da Nasdaq ficam guardados (cache/sec/nasdaq-guardado.json) e valem
+ * quando a consulta falha: sem isso, uma noite com a Nasdaq fora do ar devolvia a TSMC à contagem da SEC
+ * em ações comuns (R$ 58 trilhões de valor de mercado), e a conferência do histórico não pega, porque os
+ * dois lados usam a mesma contagem; e a reserva do 20-F (Nu, XP, TSMC) caía para o balanço velho.
+ */
+let guardadoNq = null;
+const arqGuardadoNq = () => path.join(PASTA, 'nasdaq-guardado.json');
+const guardado = () => { if (!guardadoNq) { try { guardadoNq = JSON.parse(fs.readFileSync(arqGuardadoNq(), 'utf8')); } catch { guardadoNq = { acoes: {}, anos: {} }; } } return guardadoNq; };
+async function acoesNasdaqGuardadas(ticker, hoje) {
+  const n = await acoesNasdaq(ticker).catch(() => null);
+  if (n?.valor) { guardado().acoes[ticker] = { ...n, buscadoEm: hoje }; return n; }
+  const g = guardado().acoes[ticker];
+  return g?.valor && dias(g.buscadoEm, hoje) <= 30 ? { valor: g.valor, em: g.em, fonte: `${g.fonte} (consulta de ${g.buscadoEm})`, guardada: true } : null;
+}
+async function exerciciosNasdaqGuardados(ticker, hoje) {
+  const anos = await exerciciosNasdaq(ticker).catch(() => []);
+  if (anos.length) { guardado().anos[ticker] = { buscadoEm: hoje, anos }; return anos; }
+  const g = guardado().anos[ticker];
+  return g?.anos?.length && dias(g.buscadoEm, hoje) <= 30 ? g.anos : [];
 }
 /*
  * Quem entrega o 20-F em IFRS parou de aparecer na API estruturada da SEC (companyfacts) depois do
@@ -856,7 +879,7 @@ async function porDolarEm(moeda, data) {
   return fin(usd) && fin(x) && x > 0 ? usd / x : null;
 }
 async function reservaNasdaq(r, hoje) {
-  const anos = await exerciciosNasdaq(r.tickerEua);
+  const anos = await exerciciosNasdaqGuardados(r.tickerEua, hoje);
   if (!anos.length) return { erro: 'a Nasdaq não tem os exercícios' };
   const convertidos = [];
   for (const a of anos) {
@@ -1224,6 +1247,12 @@ async function principal() {
           r.avisos.push(`paridade ${par.valor} pela mediana de ${ests.length} pregões (${med.toFixed(2)}); o último pregão dava ${fin(est) ? est.toFixed(2) : 'nada'}`);
         }
       }
+      // Sem a mediana (a Nasdaq fora do ar): a paridade da coleta anterior, que só muda em evento do BDR.
+      const ant = anterior?.bdrs?.[bdr]?.paridade;
+      if (!par && ant?.valor && !(eventosBase[bdr] || []).some((e) => e.dt > (ant.data || ''))) {
+        r.paridade = { ...ant, desempate: 'da coleta anterior' };
+        r.avisos.push(`paridade ${ant.valor} da coleta anterior (${ant.data}): o último pregão dava ${fin(est) ? est.toFixed(2) : 'nada'} e sem a mediana dos pregões`);
+      }
     }
 
     const cs = cons[bdr];
@@ -1270,7 +1299,11 @@ async function principal() {
     // conversíveis, dava 17% a mais de valor de mercado; a da Strategy, 10%.
     const soDiluida = /média diluída/.test(r.acoes?.fonte || '');
     if (r.moeda !== 'USD' || !r.acoes?.valor || soDiluida) {
-      const n = await acoesNasdaq(t).catch(() => null);
+      const n = await acoesNasdaqGuardadas(t, hoje);
+      if (n?.guardada) r.avisos.push(`ações pela Nasdaq guardadas: a consulta de hoje falhou (${n.fonte})`);
+      // Fora do dólar, sem a contagem da Nasdaq (nem a guardada): a da SEC pode estar em ações comuns, e o
+      // ADR é outra unidade. Sem contagem, sem indicador: número de mercado errado não sai.
+      if (!n?.valor && r.moeda !== 'USD') { r.acoes = null; r.avisos.push('sem a contagem em ADR da Nasdaq (nem guardada): fica sem indicadores'); }
       const razao = n?.valor && r.acoes?.valor ? r.acoes.valor / n.valor : null;
       if (n?.valor && razao && Math.abs(razao - 1) > 0.03 && r.moeda !== 'USD') {
         const k = Math.round(razao);
@@ -1325,7 +1358,7 @@ async function principal() {
         }
         r.defasado = false;
         defasado = false;
-        if (!r.acoes?.valor) r.acoes = await acoesNasdaq(r.tickerEua);
+        if (!r.acoes?.valor) r.acoes = await acoesNasdaqGuardadas(r.tickerEua, hoje);
         r.avisos.push(`exercício de ${n.fim.slice(0, 4)} pela Nasdaq: a SEC não estruturou o 20-F (conferido contra a SEC em ${res.conferido.fim.slice(0, 4)}: lucro ${(res.conferido.lucro * 100).toFixed(2)}%, patrimônio ${(res.conferido.patrimonio * 100).toFixed(2)}%)`);
         relatorio.pelaNasdaq.push(`${bdr} (${n.fim})`);
       } else r.avisos.push(`reserva da Nasdaq: ${res.erro}`);
@@ -1433,7 +1466,7 @@ async function principal() {
      * da SEC; o EBIT dela só para quem não tem o operacional.
      */
     if (!defasado && r.fonte === 'SEC' && r.soAnual && !r.financeira && r.tickerEua && r.balanco) {
-      const anosNq = await exerciciosNasdaq(r.tickerEua).catch(() => []);
+      const anosNq = await exerciciosNasdaqGuardados(r.tickerEua, hoje);
       await espera(300);
       const ref0 = anosNq.find((a) => Math.abs(dias(a.fim, r.balanco.em)) <= 7);
       const fxRef = ref0 ? await porDolarEm(r.moeda, ref0.fim).catch(() => null) : null;
@@ -1494,6 +1527,7 @@ async function principal() {
   }
 
   fs.writeFileSync(arqTriNasdaq, JSON.stringify(triNasdaq));
+  if (process.env.BDRS_SEM_NASDAQ !== '1') fs.writeFileSync(arqGuardadoNq(), JSON.stringify(guardado()));
   const saida = {
     geradoEm: new Date().toISOString(),
     fonte: 'SEC (data.sec.gov, XBRL do 10-K, 10-Q e 20-F); CVM para quem entrega ITR aqui (Inter, Aura, JBS N.V.); paridade pela cotação de fechamento lá fora (CBOE) e a PTAX do BCB, conferida pela carteira do BDRX da B3',
