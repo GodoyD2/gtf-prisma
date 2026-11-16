@@ -2167,9 +2167,11 @@ os proventos da base começam em 2020.
     na B3. Escolher cada ponto contra a contagem de hoje falha em quem diluiu mais de 30 vezes: a
     Azevedo & Travassos saía mil vezes acima de 2020 a 2023, e um filtro de faixa (0,05 a 20) jogava
     fora a Americanas de 2021 a 2024, com 0,045 das ações de hoje. Não ponha faixa estreita de volta.
-  - **A B3 a mais de 10% do último ponto da CVM é capital que mudou depois do último ITR** (Paranapanema
-    e Viveo em outubro de 2026, 11 e 4 vezes) e vira o último degrau; até 10% é definição (tesouraria).
-    Formulário aprovado depois da última composição também entra (Gafisa, 30/09/2026).
+  - **A B3 a mais de 10% do último ponto da CVM é capital que mudou depois do último ITR** e vira o
+    último degrau (em 15/11/2026, a contagem da B3 era 11 vezes a do ITR de setembro na Paranapanema e 4
+    vezes na Viveo); até 10% é definição (tesouraria). O passado sai certo de um jeito ou de outro, porque
+    é preço vezes contagem da CVM: só o ponto de hoje depende da B3. Formulário aprovado depois da última
+    composição também entra (Gafisa, 30/09/2026).
   - **Formulário com a data velha e a contagem nova**: a Odontoprev repete a aprovação de 2010 com as
     ações do desdobramento de 2012 (a série dava 2,4 em vez de 0,2 até 2019). A data ex vale quando a
     mudança é o fator de um evento do preço (a regra antiga) ou quando ela faz a contagem bater com o
@@ -2177,7 +2179,11 @@ os proventos da base começam em 2020.
     grupamento de 4 para 1 de 2016.
   - **Bonificação na contagem antes da data ex** (Bradesco em todo 31 de março, 10% acima; Romi em
     2022, 2023 e 2024): pico de 3% ou mais que se desfaz no trimestre seguinte e bate com o fator de um
-    evento sai.
+    evento sai. Patamar de dois ou três trimestres que se desfaz também sai, só na composição: a Automob
+    digitou as ações de jun e set/2025 cem vezes acima, fora da escala de unidade e milhar. No formulário
+    não, porque lá o vizinho é que pode estar errado (a Marfrig de 2012 tem a contagem de anos depois).
+  - **Antes de 2020 o formulário conta o total, com tesouraria**, e a composição de 2020 em diante conta
+    sem ela: o histórico longo de antes de 2020 sai acima pela fatia em tesouraria (em geral de 0% a 5%).
   - **Sucessão que troca de CNPJ** (`ANTECESSOR_COM_OUTRO_CNPJ`, escrita à mão como a `SUCESSOES`): a
     NATU3 de 2019 a 2025 era a Natura Cosméticos, subsidiária integral da holding (P/L histórico 32%
     abaixo, artificial), a AUAU3 antes da fusão era um veículo e não a Petz, a TIMS3 dava 17,8 vezes

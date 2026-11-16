@@ -230,7 +230,7 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
      * data de antes, e o aumento de capital de 4,5 vezes de 2016 no meio. Fica o ponto seguinte.
      */
     if (p.formulario && melhor.dist > Math.log(10)) continue;
-    pontos.unshift({ data: melhor.data, aj: melhor.aj, dataOriginal: p.data });
+    pontos.unshift({ data: melhor.data, aj: melhor.aj, dataOriginal: p.data, formulario: !!p.formulario });
     alvo = melhor.aj;
   }
   const ordem = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
@@ -239,10 +239,11 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
   for (let k = pontos.length - 2; k >= 0; k--) if (pontos[k].data === pontos[k + 1].data) pontos.splice(k, 1);
   if (!pontos.length) return null;
   /*
-   * A B3 de hoje a mais de 10% do último ponto da CVM: o capital mudou depois dele (a Paranapanema e a
-   * Viveo em outubro de 2026, com 11 e 4 vezes as ações do ITR de setembro), e hoje vira o último degrau.
-   * Até 10% é diferença de definição (tesouraria, classe), e a razão fica contra o último ponto da CVM,
-   * que é a mesma régua do passado.
+   * A B3 de hoje a mais de 10% do último ponto da CVM é capital que mudou depois dele, e hoje vira o
+   * último degrau (em 15/11/2026 a contagem da B3 era 11 vezes a do ITR de setembro na Paranapanema e 4
+   * vezes na Viveo). O passado sai certo de um jeito ou de outro, porque é preço vezes contagem da CVM;
+   * só o ponto de hoje depende da B3. Até 10% é diferença de definição (tesouraria, classe), e a razão
+   * fica contra o último ponto da CVM, que é a mesma régua do passado.
    */
   const ultimoAj = pontos[pontos.length - 1].aj;
   const hojeAj = acoesHoje / fRef;
@@ -253,6 +254,25 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
 
   const fora = new Set();
   const lnr = (x, y) => Math.log(x / y);
+  /*
+   * Patamar de dois ou três trimestres que se desfaz: a Automob digitou as ações de jun e set/2025 cem
+   * vezes acima (3.788.605.704 contra 37.886.057), fora da escala de unidade e milhar, e a série ficava
+   * dez vezes abaixo por seis meses. Os pontos de antes e de depois concordam (2%), e o patamar todo se
+   * afasta deles mais de 15% para o mesmo lado: emissão que se desfaz meses depois não existe. Só na
+   * composição do capital: no formulário, o vizinho é que pode estar errado (a Marfrig aparece com a
+   * aprovação de 2012 e a contagem de anos depois, e o ponto certo de 2013 virava o "patamar").
+   */
+  for (const largura of [2, 3]) {
+    for (let k = 1; k + largura < pontos.length; k++) {
+      const ant = pontos[k - 1];
+      const prox = pontos[k + largura];
+      const meio = pontos.slice(k, k + largura);
+      if ([ant, prox, ...meio].some((p) => p.formulario)) continue;
+      if (Math.abs(lnr(prox.r, ant.r)) >= 0.02) continue;
+      const desvios = meio.map((p) => lnr(p.r, ant.r));
+      if (desvios.every((x) => x > Math.log(1.15)) || desvios.every((x) => x < -Math.log(1.15))) for (const p of meio) fora.add(p);
+    }
+  }
   const eventoPerto = (data, salto, tol) => eventos.some((e) => Math.abs((Date.parse(e.ex) - Date.parse(data)) / 864e5) <= 400
     && (Math.abs(Math.log(e.q) - salto) < tol || Math.abs(Math.log(e.q) + salto) < tol));
   for (let k = 0; k < pontos.length - 1; k++) {

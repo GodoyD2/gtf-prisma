@@ -95,6 +95,21 @@ test('bonificação na contagem antes da data ex sai (Bradesco em 31 de março)'
   assert.ok(s.every(([, r]) => Math.abs(r - 1) < 0.005), JSON.stringify(s));
 });
 
+test('patamar de trimestres digitado fora da escala sai (Automob: cem vezes acima em jun e set/2025)', () => {
+  const s = acoesNoTempo({
+    cnpj: 'A', preco: preco({ de: '2024-12-16', eventos: [{ ex: '2025-05-29', q: 0.02 }] }), acoesHoje: 37886057, ref: REF,
+    cvm: cvm({ A: [['2024-12-31', 1894302852], ['2025-03-31', 1894302852], ['2025-06-30', 3788605704], ['2025-09-30', 3788605704], ['2025-12-31', 37886057], ['2026-09-30', 37886057]] }),
+  });
+  perto(razaoDeAcoes(s, '2025-08-29'), 1);
+  assert.ok(s.every(([, r]) => Math.abs(r - 1) < 0.005), JSON.stringify(s));
+  // Mudança de verdade que fica (não volta ao nível de antes) continua na série.
+  const real = acoesNoTempo({
+    cnpj: 'B', preco: preco(), acoesHoje: 2e9, ref: REF,
+    cvm: cvm({ B: [['2024-12-31', 1e9], ['2025-03-31', 1e9], ['2025-06-30', 2e9], ['2025-09-30', 2e9], ['2026-09-30', 2e9]] }),
+  });
+  perto(razaoDeAcoes(real, '2025-03-31'), 0.5);
+});
+
 test('formulário com a data de aprovação velha e a contagem nova vai para a data ex (Odontoprev)', () => {
   // A aprovação de 2010 aparece com as ações dos desdobramentos de 2010 (4:1) e de 2012 (3:1).
   const s = acoesNoTempo({
