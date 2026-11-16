@@ -989,12 +989,27 @@ calcularmos também quantas x lucro".
   pela Nasdaq (`quote/<T>/historical`) e a PTAX de cada dia (FTNT: 12,03, paridade 12).
 - **Indicadores**: valor de mercado = preço do BDR x paridade x ações / câmbio
   (PTAX do BCB, Olinda: USD, EUR, DKK, CAD); os múltiplos não dependem da moeda e
-  os valores vão em reais. Banco, corretora e seguradora sem EV e dívida/EBITDA.
+  os valores vão em reais. Banco, corretora, seguradora e, desde 16/11/2026, as credenciadoras com
+  banco (StoneCo e PagSeguro: a despesa financeira é o custo de antecipar recebíveis, e somada de volta
+  dava EV/EBITDA de 3) sem EV e dívida/EBITDA; no site, a alavancagem (ativo sobre patrimônio) no lugar.
   Doze meses de até 16 meses atrás valem, com a data na tela
   (quem só entrega o 20-F anual, e a Citi, com os trimestres de 2026 fora da API).
-- **Ações**: a contagem da capa (dei) da SEC. Sem ela (Visa e Berkshire publicam por classe), ou só
-  com a média diluída do período, divergindo mais de 3%, vale a da Nasdaq (valor de mercado / último
-  preço, as classes somadas): a média diluída da Coinbase dava 17% a mais. Quem reporta fora do
+- **Doze meses do mesmo período** (16/11/2026): cada campo tem de terminar no fim do lucro. Conceito
+  que a companhia deixou de usar ficava com o último valor, de anos atrás, e a conta misturava épocas:
+  margem bruta da Amazon de 0,7% (lucro bruto de 2009), EV/EBITDA da KLA de 200 (operacional de 2015),
+  payout da Qualcomm com os dividendos de 2013. Vale o primeiro conceito da lista com os doze meses do
+  lucro; senão, exercício + acumulado do ano - acumulado do ano anterior (Disney); nenhum, o campo fica
+  vazio (`velhos` nos avisos). Dividendos pagos também em `PaymentsOfOrdinaryDividends` (Alphabet,
+  Qualcomm, ASML, Occidental, desde 2024). Sem o operacional: lucro antes do imposto + despesa de juros,
+  o "EBIT" da Nasdaq (bate ao centavo na Chevron, J&J e KLA), menos em banco. Sem o lucro bruto: receita
+  - custo das vendas, só a 2 pontos da margem bruta da Nasdaq (`lucroBrutoDe`: a da UnitedHealth dava
+  88%, com o custo só de produtos, contra 31,5%; Chevron e ConocoPhillips também ficam sem).
+- **Ações**: a contagem da capa (dei) da SEC. Sem ela, ou só com a média diluída do período,
+  divergindo mais de 3%, vale a da Nasdaq (valor de mercado / último preço, as classes somadas): a média
+  diluída da Coinbase dava 17% a mais. A Visa, que publica só por classe, sai pelos dividendos pagos
+  sobre o dividendo por ação (`acoesPeloDividendo`): 1,93 bilhão de ações equivalentes à classe A, a base
+  do lucro por ação dela, contra 1,80 da Nasdaq, que soma as classes sem a conversão (o P/L subiu de 32,8
+  para 34,6). A Berkshire continua pela Nasdaq. Quem reporta fora do
   dólar negocia ADR lá fora, e a contagem tem de ser em ADR (TSMC 1 ADR = 5 ações; sem isso, R$ 58
   trilhões de valor de mercado). Varredura de 16/11/2026: o valor de mercado implícito de todos os
   BDRs fica a menos de 7% do MarketCap da Nasdaq (a diferença é o preço de segunda de manhã).
@@ -1016,7 +1031,13 @@ calcularmos também quantas x lucro".
   do EV/EBITDA. Nasdaq um trimestre atrás da SEC (Exxon em 16/11/2026): a composição é escolhida no
   último trimestre das duas, conferido pelo lucro, e vale no novo pelo nome (`composicoesEm`). As
   escolhas ficam no cache (`escolhas`) e valem quando a SEC tem trimestre novo antes da Nasdaq; o que a
-  Nasdaq dava sozinha fica de fora até ela publicar o trimestre.
+  Nasdaq dava sozinha fica de fora até ela publicar o trimestre. Sem a padrão, mais duas (16/11/2026):
+  o saldo dos títulos (`instrumentos`, DebtInstrumentCarryingAmount: Western Digital, 0,79 bi) e as
+  peças por instrumento (`pecas`, `pecasDeDivida`: conversíveis, empréstimos de banco, notas, em curto e
+  longo), conferidas pelo longo prazo da Nasdaq (15%) com o curto não acima do dela, que leva o que se
+  deve a lojistas e clientes. Linha que some do balanço zera: a entrega que traz a linha numa data e o
+  balanço da data seguinte sem ela (a PDD quitou os conversíveis, a Rigetti o empréstimo). Sea: 1,8 bi
+  (conversíveis, banco e dívida garantida); PDD e Rigetti, dívida zero.
 - **Quem entrega 20-F e está em dia na SEC** (Alibaba, Spotify, Sea, PDD): a tabela anual da Nasdaq do
   mesmo exercício (`frequency=1`), na moeda da companhia pelo dólar do fim do exercício, conferida pelo
   lucro ou pelo patrimônio (2%), com as regras do trimestre. A dívida só pela Nasdaq também tem de
@@ -1025,15 +1046,19 @@ calcularmos também quantas x lucro".
   exercício novo só vale se, no ano em comum, o da Nasdaq bater com o da SEC a 15% (TSMC: 4,8%, com
   depreciação e amortização do IFRS somadas por `depreciacaoDoAnoIfrs`); StoneCo e PagSeguro não têm
   o operacional na SEC e ficam sem.
-- **Depreciação** (EBITDA): o mesmo, com uma diferença. A linha da Nasdaq bate com a da SEC na maioria,
-  mas soma outras amortizações (o conteúdo da Netflix, 17,9 contra 0,3 bi; custos de contrato da
-  Salesforce e da Cisco; incentivos da Mastercard): ela só escolhe entre as alternativas da SEC
-  (`DEPRECIACAO_ALTERNATIVAS`: McDonald's em DepreciationAndAmortization, Intel em Depreciation +
-  AmortizationOfIntangibleAssets) e só vale sozinha para quem não tem depreciação na SEC (Microsoft,
-  Alphabet, Oracle, Broadcom). Nenhuma alternativa perto: **sem EBITDA** (18 em 16/11/2026, entre eles
-  Tesla, Netflix, Mastercard, Cisco, PepsiCo), em vez de número errado. O "EBIT" da Nasdaq é lucro
-  antes de juros e impostos (8% a 16% acima do operacional): só entra no EBITDA de quem não tem o
-  operacional na SEC (petroleiras e farmacêuticas).
+- **Depreciação** (EBITDA, `escolherDepreciacao`, 16/11/2026): a Nasdaq confere, mas soma outras
+  amortizações, e a escolha é entre as da SEC, nesta ordem: a padrão perto da Nasdaq (15%); a
+  alternativa mais perto (`DEPRECIACAO_ALTERNATIVAS`, também sem a padrão: Microsoft, Alphabet, Oracle,
+  Broadcom ganharam o histórico do EV/EBITDA assim); a diferença explicada por linhas que a SEC marca à
+  parte e a Nasdaq soma (`DEPRECIACAO_EXTRAS`, a 5%: custo de contratos na Fortinet, Cloudflare, Cisco e
+  Salesforce, arrendamento operacional na PepsiCo e na PDD, baixa contábil na Novo Nordisk); a linha
+  inteira da SEC, não menor que a depreciação do imobilizado nem que a amortização de intangíveis
+  (Netflix, sem o conteúdo, 0,4 contra 17,9; Mastercard; Uber; Freeport); a da Nasdaq quando a SEC só
+  tem a depreciação do imobilizado e ela fica até 1,5 vez acima (Tesla, que marca a linha do fluxo num
+  conceito próprio), ou quando a SEC não tem nenhuma e ela é pequena perto do operacional (até 10%:
+  Spotify, Airbnb). Senão, sem EBITDA: CrowdStrike (a Nasdaq soma 0,45 bi de contratos a uma depreciação
+  que a SEC não dá), Merck e Rigetti. O IFRS ganhou AdjustmentsForDepreciationAndAmortisationExpense (Rio
+  Tinto: 6,6 bi; o conceito com a baixa contábil, que ela usa para outra coisa, dava 0,6).
 - **DY do BDR** (`dyDoBdr`): o que a B3 pagou ao BDR nos 12 meses até o preço (data-com na janela)
   sobre o preço do BDR, já sem o imposto retido lá fora: fica em 0,6 a 0,7 do yield bruto da SEC
   nas americanas. A conta da SEC (dividendos pagos / valor de mercado) pegava só as preferenciais do
@@ -1077,10 +1102,17 @@ calcularmos também quantas x lucro".
   entrega do relatório (ou fim + 120 dias), sem EV/EBITDA, com o câmbio da moeda dela dia a dia
   (`fxLongo`: PTAX do euro e da coroa; dólar de Taiwan, yuan e rand pelo FRED cruzado com a PTAX).
   Contagem de hoje vinda da Nasdaq: a série da SEC vai para a escala de hoje só com escala
-  explicável (perto de 1, ou razão de ADR redonda) e com o lucro por ação implícito sobre o
-  publicado constante entre exercícios (6%), o teste que não depende da escala. Ficam sem: Alibaba
-  (escala 1,30), Berkshire, Visa, Coinbase (o lucro por ação implícito varia de 1,05 a 1,18), Nike e
-  Mastercard (não fecham com hoje) e quem teve prejuízo em 12 meses. 89 BDRs com a série em 16/11/2026.
+  explicável (perto de 1, ou razão de ADR redonda a 5%) e com o lucro por ação implícito sobre o
+  publicado constante entre exercícios (6%), na mesma base da série (básica ou diluída), o teste que
+  não depende da escala. A série (`acoesNoTempoSec`, 16/11/2026): a capa atual (a da Tesla conta as
+  ações restritas do plano do Musk, e é ela que dá o valor de hoje), sem o último ponto que despenca sem
+  a média acompanhar (a da Alibaba de 2026 veio dez vezes menor); capa velha não vale (a do Mastercard
+  parou em 2010, a da Nike em 2015, só a classe B); sem capa, a média ponderada na base de hoje (diluída
+  para quem tem a contagem pela média diluída, senão a básica, que na Coinbase não pula com as
+  conversíveis), do trimestre, do exercício, do IFRS (PagSeguro, XP, Nu); por último, pelo dividendo
+  (Visa). Erro de escala da SEC volta para a escala da entrega mais nova (a PDD deu as ações em milhares
+  no 20-F de 2024; a PagSeguro, mil vezes a mais até 2024). 100 BDRs com a série em 16/11/2026; ficam
+  sem a Berkshire (nenhuma contagem na SEC desde 2015) e a StoneCo (a recompra de 2025 não está na SEC).
 - O Guia de BDRs ganhou valor de mercado e múltiplos (conjunto Valuation); o
   Completo continua igual ao PDF.
 - **Página do BDR no site público** (`research/#/acao/<BDR>`, 16/11/2026, pedido do dono: "os BDRs tão
@@ -1097,12 +1129,19 @@ calcularmos também quantas x lucro".
   no lugar da sensibilidade a juros; Valor sem a série de 5 anos mostra o P/L de hoje contra o
   projetado; BDR em prejuízo usa a régua do P/VP; Endividamento sem EBITDA mostra o caixa ou a
   dívida líquida; "Voltou ao lucro" quando o exercício foi prejuízo e os 12 meses mais novos, lucro
-  (só em quem não tem trimestre). **Notícias**: os comunicados à SEC dos últimos 90 dias (`comunicadosSec`, o mesmo arquivo do
+  (só em quem não tem trimestre). No lugar do traço, o motivo (`semMultiplo`, 16/11/2026): "prejuízo"
+  no P/L, "EBITDA negativo", "PL negativo" no P/VP e no ROE (McDonald's, Booking, Dell: a lente de
+  rentabilidade mostra o ROA), "sem histórico" na mediana de 5 anos (que exige 12 meses na série); a
+  lente de lucro sem a variação mostra o resultado do último trimestre; a financeira, a alavancagem; e a
+  linha de par sem número nenhum (a Raízen) sai da tabela. **Notícias**: os comunicados à SEC dos últimos 90 dias (`comunicadosSec`, o mesmo arquivo do
   cadastro baixado uma vez por dia: 8-K pelo assunto do item, os três 6-K mais novos e os balanços
   entregues, com o link do documento) e a imprensa pelo coletor do projeto (`api/_noticias-fontes.js`),
   num passe à parte com cache próprio (`cache/site-imprensa-bdrs.json`, a cada 3 horas, 2 minutos no
   máximo), só para a página do BDR (nem home, nem #/noticias): só veículo brasileiro, só com o nome no
-  título, sem Visa e Moderna (palavra comum) e sem os bancos (aparecem quase só como casa de análise).
+  título. Nome que é palavra comum (Visa, Moderna, Stone, Inter) só com contexto de empresa no título
+  (`REGRAS_BDR`; "Arte Moderna" e o Inter do futebol ficam de fora); banco lá fora e a XP só com notícia
+  deles e sem verbo de recomendação ou de projeção (`CASAS_DE_ANALISE`: "JPMorgan mantém Embraer entre
+  preferidas" fica de fora). Até 16/11/2026, Visa, Moderna e os bancos ficavam sem.
   O prisma compara valor, qualidade, crescimento e dividendos entre os BDRs com balanço
   (`fatoresEntre: 'bdrs'` no universo). Varredura das 67 páginas em 16/11/2026: 206 traços (eram
   3.315 no ar), nenhuma frase quebrada, nenhum cartão em branco, nenhum erro de JavaScript.
