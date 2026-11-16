@@ -645,6 +645,8 @@
     const itens = [
       ...posts.map((p) => ({ quando: p.data, tag: `<span class="tag tag-post">${p.tipo}</span>`, fonte: 'The Link Research', titulo: p.titulo, href: `#/post/${p.id}`, fora: false })),
       ...(e.cvm || []).map((x) => ({ quando: x.dt, tag: `<span class="tag ${CAT[x.cat] || 'tag-cm'}">${x.cat}</span>`, fonte: 'CVM', titulo: x.assunto || x.cat, href: x.link, fora: true })),
+      // BDR: os comunicados da empresa à SEC (8-K pelo assunto, 6-K, balanços entregues), como os da CVM daqui.
+      ...(e.secDocs || []).map((x) => ({ quando: x.dt, tag: `<span class="tag ${x.form === '8-K' && /Resultado/.test(x.titulo) ? 'tag-fr' : 'tag-cm'}">${esc(x.form)}</span>`, fonte: 'SEC', titulo: x.titulo, href: x.link, fora: true })),
       ...(e.imprensa || []).map((x) => ({ quando: x.em, tag: '', fonte: x.fonte || 'Imprensa', titulo: x.titulo, href: x.url, fora: true, relativo: true })),
     ].filter((x) => x.href && x.titulo).sort((a, b) => String(b.quando).localeCompare(String(a.quando))).slice(0, 12);
     if (!itens.length) return '<p class="mudo" style="padding:18px 22px;margin:0">Nada publicado sobre a empresa nas últimas semanas.</p>';
@@ -2016,7 +2018,7 @@
       </section>`}
 
       <section id="s-noticias" class="secao" style="margin-top:36px">
-        <div class="secao-cab"><div><p class="sobre">Notícias</p><h2 class="titulo-secao">O que saiu sobre ${esc(e.n)}</h2><p class="sub-secao">Abertura e fechamento da The Link Research que citaram a ação, comunicados à CVM e manchetes da imprensa, do mais recente para o mais antigo.</p></div></div>
+        <div class="secao-cab"><div><p class="sobre">Notícias</p><h2 class="titulo-secao">O que saiu sobre ${esc(e.n)}</h2><p class="sub-secao">${bdr ? 'Abertura e fechamento da The Link Research que citaram o BDR, comunicados da empresa à SEC e manchetes da imprensa brasileira com o nome dela, do mais recente para o mais antigo.' : 'Abertura e fechamento da The Link Research que citaram a ação, comunicados à CVM e manchetes da imprensa, do mais recente para o mais antigo.'}</p></div></div>
         <div class="card">${noticiasDaAcao(e, t, posts)}</div>
       </section>
 

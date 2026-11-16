@@ -21,6 +21,7 @@ import { responderAtivo, ajustesDoPapel, aplicarAjustes } from '../api/_ativo-se
 import { ranking, regrasPadrao, normalizarRegras, cenarioVigente } from '../app/js/valor-regras.js';
 import { posicoesAtuais, serieDiaria } from '../app/js/engine.js';
 import { criarColetor } from '../api/_noticias-fontes.js';
+import { NOMES_BDR, mencionaMetaEmpresa } from '../api/_noticias-bdrs.js';
 import { aplicarTextos } from './site-textos.mjs';
 import { coberturaPublica } from '../api/_guia.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
@@ -210,6 +211,8 @@ function extrasDoBdr(l, sec, laFora, cvmTri = null) {
       cadastro: c ? { nome: c.nome, atividade: c.atividade, sic: c.sic, bolsas: c.bolsas, fimExercicio: c.fimExercicio, constituida: c.constituida, sede: c.sede } : null,
       fonteBalanco: sec?.fonte ? { fonte: sec.fonte, exercicioNasdaq: sec.nasdaq?.exercicio || null } : null,
       triLaFora, lucroAnos, projLaFora, retLaFora, provB3: !!sec?.proventosB3Ok && Array.isArray(pb), fatEntre: l.fatoresEntre || null,
+      // Comunicados à SEC dos últimos 90 dias (8-K pelo assunto, 6-K, balanços entregues), como os da CVM.
+      secDocs: (sec?.comunicadosSec || []).slice(0, 8).map((x) => ({ dt: x.dt, form: x.form, titulo: x.titulo, link: x.link })),
     },
     ss: faixaGuiaBdr.get(l.ticker) || null,
     tri, prov, provFut,
@@ -418,6 +421,44 @@ if (!SEM_IMPRENSA) try {
 } catch (e) { avisar(`imprensa não coletada (${e.message}); fica a anterior`); }
 const imprensaPor = new Map();
 for (const x of imprensa.itens || []) { if (!imprensaPor.has(x.t)) imprensaPor.set(x.t, []); imprensaPor.get(x.t).push(x); }
+/*
+ * Imprensa dos BDRs (16/11/2026): o mesmo coletor, que trata BDR pelo nome da empresa, num passe à parte
+ * com tempo e cache próprios (cache/site-imprensa-bdrs.json, refeito a cada 3 horas): um estouro aqui não
+ * derruba as manchetes das ações, e as do BDR vão só para a página dele (nem home, nem #/noticias). Fica
+ * só veículo brasileiro (o feed da Nasdaq vem em inglês) e só manchete com o nome da empresa no título:
+ * "Produtos proibidos pela Anvisa seguem disponíveis em sites de compras" não é do Mercado Livre. Nome
+ * que é palavra comum em português (Visa, Moderna) fica sem; "Meta" só com contexto de empresa.
+ */
+const AMBIGUOS_BDR = new Set(['visa', 'moderna', 'arista', 'sea', 'block', 'target', 'strategy', 'snap']);
+const semAcentoS = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function nomeNoTitulo(titulo, termo) {
+  const t = semAcentoS(termo).trim();
+  if (t.length < 3) return false;
+  if (t.toLowerCase() === 'meta') return mencionaMetaEmpresa(titulo);
+  const texto = semAcentoS(titulo);
+  const borda = (x, flags) => new RegExp(`(?<![\\p{L}\\p{N}])${escRe(x)}(?![\\p{L}\\p{N}])`, flags).test(texto);
+  // Uma palavra só: como o nome se escreve, ou em maiúsculas ("NVIDIA"); nome composto, sem distinção.
+  return /\s/.test(t) ? borda(t, 'iu') : borda(t, 'u') || borda(t.toUpperCase(), 'u');
+}
+const termosDoBdr = (l) => [...new Set([nomeDaEmpresa(l.ticker, l.nome), ...(NOMES_BDR[l.ticker] || [])].filter(Boolean))]
+  .filter((x) => !AMBIGUOS_BDR.has(semAcentoS(x).toLowerCase()));
+let imprensaBdr = lerOu('cache/site-imprensa-bdrs.json', { itens: [] });
+// Banco lá fora (JPMorgan, Goldman, Citi...) fica de fora: na imprensa daqui ele aparece quase só como casa de
+// análise ("JPMorgan mantém Embraer entre preferidas"), e a página dele já tem os comunicados à SEC.
+const bdrsDoSite = Object.values(uni.empresas).filter((l) => l.tipo === 'bdr' && doSite(l) && !l.financeira && termosDoBdr(l).length);
+if (!SEM_IMPRENSA && (!imprensaBdr.coletadoEm || Date.now() - Date.parse(imprensaBdr.coletadoEm) > 3 * 3600e3)) try {
+  const termosPor = new Map(bdrsDoSite.map((l) => [l.ticker, termosDoBdr(l)]));
+  const ativos = bdrsDoSite.map((l) => ({ ticker: l.ticker, nome: termosPor.get(l.ticker)[0], aliases: termosPor.get(l.ticker) }));
+  const bruto = await Promise.race([criarColetor({ agora: new Date() }).coletar(ativos, new Date(`${somaDias(DATA, -10)}T00:00:00-03:00`)), new Promise((_, rej) => setTimeout(() => rej(new Error('tempo esgotado')), 120000))]);
+  const vistos = new Set();
+  const itens = (Array.isArray(bruto) ? bruto : []).map((x) => ({ t: x.ticker || x.ativo?.ticker, titulo: String(x.titulo || x.title || '').replace(/\s+/g, ' ').trim(), url: x.url || x.link || '', fonte: x.fonte || '', em: (() => { const d = new Date(x.data || x.dt || ''); return Number.isNaN(d.getTime()) ? null : d.toISOString(); })() }))
+    .filter((x) => x.t && x.titulo && /^https:\/\//.test(x.url) && x.em && x.fonte && !/^nasdaq$/i.test(x.fonte) && (termosPor.get(x.t) || []).some((tm) => nomeNoTitulo(x.titulo, tm))
+      && !vistos.has(x.url.split('?')[0]) && vistos.add(x.url.split('?')[0]));
+  imprensaBdr = { coletadoEm: new Date().toISOString(), itens };
+  gravar('cache/site-imprensa-bdrs.json', imprensaBdr);
+} catch (e) { avisar(`imprensa dos BDRs não coletada (${e.message}); fica a anterior`); }
+for (const x of imprensaBdr.itens || []) { if (!imprensaPor.has(x.t)) imprensaPor.set(x.t, []); imprensaPor.get(x.t).push(x); }
 
 // ------------------------------------------------------------------ empresas
 const IDX = { IBOV: 'Ibovespa', IDIV: 'IDIV', SMLL: 'Small Caps', IBXX: 'IBrX 100' };

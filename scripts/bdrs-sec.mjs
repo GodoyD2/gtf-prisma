@@ -480,6 +480,50 @@ async function cadastroSec(cik) {
   return j;
 }
 /*
+ * Comunicados à SEC dos últimos 90 dias, o equivalente lá fora dos comunicados à CVM: o mesmo arquivo do
+ * cadastro (data.sec.gov/submissions), baixado uma vez por dia. 8-K com o assunto pelo item (o mais
+ * importante quando vêm vários), 6-K de quem entrega 20-F, e os balanços entregues. O link é a página do
+ * documento no www.sec.gov, aberta por quem clica (o script não a busca).
+ */
+const ITENS_8K = [
+  ['2.02', 'Resultado do trimestre divulgado'], ['1.01', 'Acordo relevante assinado'], ['2.01', 'Compra ou venda de ativos concluída'],
+  ['5.01', 'Mudança de controle'], ['4.02', 'Demonstrações anteriores deixam de valer'], ['2.05', 'Plano de reestruturação'],
+  ['2.06', 'Baixa contábil relevante'], ['2.03', 'Nova dívida ou obrigação'], ['1.02', 'Acordo relevante encerrado'],
+  ['5.02', 'Mudança na diretoria ou no conselho'], ['3.03', 'Mudança nos direitos dos acionistas'], ['5.03', 'Mudança no estatuto'],
+  ['4.01', 'Troca de auditor'], ['3.01', 'Aviso sobre a listagem'], ['3.02', 'Venda de ações sem registro'],
+  ['5.07', 'Resultado de votação dos acionistas'], ['8.01', 'Outro evento relevante'], ['7.01', 'Comunicado ao mercado'],
+];
+const FORMAS_COMUNICADO = { '10-Q': 'Balanço do trimestre entregue à SEC', '10-K': 'Balanço anual entregue à SEC', '20-F': 'Relatório anual entregue à SEC', '40-F': 'Relatório anual entregue à SEC', '6-K': 'Comunicado ao mercado' };
+async function comunicadosSec(cik, hoje) {
+  const arq = path.join(PASTA, `com-CIK${String(cik).padStart(10, '0')}.json`);
+  const idade = fs.existsSync(arq) ? dias(new Date(fs.statSync(arq).mtimeMs).toISOString(), new Date().toISOString()) : Infinity;
+  if (idade < 0.8) return JSON.parse(fs.readFileSync(arq, 'utf8'));
+  try {
+    const bruto = await pegarJson(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`);
+    await espera(150);
+    const rc = bruto?.filings?.recent;
+    if (!rc?.form) throw new Error('sem filings');
+    const desde = new Date(Date.parse(`${hoje}T12:00:00Z`) - 90 * 864e5).toISOString().slice(0, 10);
+    const lista = [];
+    for (let k = 0; k < rc.form.length && lista.length < 12; k++) {
+      const form = rc.form[k]; const dt = rc.filingDate[k];
+      if (!dt || dt < desde) continue;
+      let titulo = null;
+      if (form === '8-K') {
+        const itens = String(rc.items?.[k] || '').split(',').map((x) => x.trim());
+        titulo = ITENS_8K.find(([c]) => itens.includes(c))?.[1] || null;
+      } else titulo = FORMAS_COMUNICADO[form] || null;
+      if (!titulo || !rc.primaryDocument?.[k]) continue;
+      lista.push({ dt, form, titulo, link: `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${String(rc.accessionNumber[k]).replace(/-/g, '')}/${rc.primaryDocument[k]}` });
+    }
+    // 6-K vem às dezenas (receita do mês, aviso de assembleia): ficam os três mais novos.
+    let seisK = 0;
+    const out = lista.filter((x) => x.form !== '6-K' || ++seisK <= 3);
+    fs.writeFileSync(arq, JSON.stringify(out));
+    return out;
+  } catch { return fs.existsSync(arq) ? JSON.parse(fs.readFileSync(arq, 'utf8')) : null; }
+}
+/*
  * Proventos pagos ao BDR, em reais por BDR, como a B3 os publica (complemento do emissor, mesmo proxy
  * das ações daqui). A B3 só mostra o último ano: cada rodada SOMA ao que já estava guardado
  * (cache/bdrs-proventos.json), e o histórico cresce a partir daqui. É o que o investidor do BDR recebe,
@@ -1032,9 +1076,11 @@ async function principal() {
   const dolarAno = ateA(usdAno, umAno);
 
   const cadastros = {};
+  const comunicados = {};
   for (const bdr of Object.keys(TICKER_LA_FORA)) {
     const cik = ciks[bdr]?.cik;
     if (cik) cadastros[bdr] = await cadastroSec(cik).catch(() => null);
+    if (cik && linhaDe.get(bdr)) comunicados[bdr] = await comunicadosSec(cik, hoje).catch(() => null);
   }
   // Proventos na B3, só dos BDRs do site (giro acima de R$ 1 milhão) e no máximo a cada 3 dias por BDR:
   // a B3 corta o IP depois de algumas centenas de consultas ao proxy.
@@ -1081,6 +1127,7 @@ async function principal() {
     const linha = linhaDe.get(bdr);
     const r = { t: bdr, tickerEua: t, nome: ciks[bdr]?.nome || null, cik: ciks[bdr]?.cik || null, financeira: FINANCEIRAS.has(bdr), avisos: [] };
     r.cadastro = cadastros[bdr] || null;
+    r.comunicadosSec = comunicados[bdr] || null;
     /*
      * A B3 publica o provento na unidade do BDR da data-com, e muitos BDRs foram desdobrados em 2026
      * (Seagate 55:1, Dell 25:1, Booking 25:1, KLA 10:1 e 5:1; a Nike teve grupamento 5:1): sem ajuste,
@@ -1411,6 +1458,7 @@ async function principal() {
   if (relatorio.semEbitda.length) console.log(`  sem EBITDA (depreciação da SEC e da Nasdaq não batem): ${relatorio.semEbitda.join(' ')}`);
   if (relatorio.semMoeda.length) console.log(`  sem moeda ou câmbio: ${relatorio.semMoeda.join(' ')}`);
   console.log(`  múltiplo no tempo: ${Object.values(bdrs).filter((b) => b.multiplosNoTempo).length} BDRs${relatorio.semHistorico.length ? `; não fecham com hoje: ${relatorio.semHistorico.join(' · ')}` : ''}`);
+  console.log(`  comunicados à SEC em 90 dias: ${Object.values(bdrs).filter((b) => b.comunicadosSec?.length).length} BDRs, ${Object.values(bdrs).reduce((t, b) => t + (b.comunicadosSec?.length || 0), 0)} documentos`);
   console.log(`  cadastro na SEC: ${Object.values(bdrs).filter((b) => b.cadastro).length} · proventos na B3: ${Object.values(bdrs).filter((b) => b.proventosB3?.length).length} com pagamento (${consultasB3} consultas hoje)`);
   console.log(`  ${com.length} com P/L ou balanço da CVM · gravado em ${path.relative(RAIZ, SAIDA)}\n`);
 }
