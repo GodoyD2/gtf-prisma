@@ -290,16 +290,33 @@ a.emp:hover .emp-t, tr.link:hover .emp-t, a:hover > .emp .emp-t { color: var(--c
 
 /* mapa */
 .treemap { position: relative; width: 100%; height: 470px; border-radius: 12px; overflow: hidden; }
-.tm-no { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; color: #fff; overflow: hidden; border: 1px solid var(--papel); line-height: 1.15; transition: filter 0.12s; }
-.tm-no:hover { filter: brightness(1.14); z-index: 2; }
-.tm-no img { width: 26px; height: 26px; border-radius: 7px; margin-bottom: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.treemap { background: var(--papel); }
+.tm-no { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; color: #fff; overflow: hidden; border-radius: 6px; line-height: 1.15; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28); transition: filter 0.15s, box-shadow 0.15s; }
+.tm-no:hover { filter: brightness(1.12) saturate(1.06); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75); z-index: 2; }
+.tm-no img { width: 26px; height: 26px; border-radius: 7px; margin-bottom: 5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3), 0 4px 10px -4px rgba(0, 0, 0, 0.5); }
 .tm-no b { font-size: 12px; font-weight: 750; letter-spacing: 0.02em; }
-.tm-no span { font-size: 11px; font-weight: 550; opacity: 0.92; font-variant-numeric: tabular-nums; }
-.tm-no.g b { font-size: 15px; }
-.tm-no.g span { font-size: 12.5px; }
-.tm-no.g img { width: 34px; height: 34px; border-radius: 9px; }
+.tm-no span { font-size: 11px; font-weight: 600; opacity: 0.95; font-variant-numeric: tabular-nums; }
+.tm-no.m b { font-size: 14px; }
+.tm-no.m span { font-size: 12px; }
+.tm-no.m img { width: 30px; height: 30px; border-radius: 8px; }
+.tm-no.g b { font-size: 17px; }
+.tm-no.g span { font-size: 13.5px; }
+.tm-no.g img { width: 40px; height: 40px; border-radius: 11px; margin-bottom: 7px; }
+.tm-no.p { border-radius: 3px; }
 .tm-no.p b { font-size: 9.5px; }
-.tm-no.p span { display: none; }
+.tm-cab { position: absolute; display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tinta-3); white-space: nowrap; overflow: hidden; }
+.tm-cab > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tm-cab > span:last-child { letter-spacing: 0; flex: none; }
+.tm-dica { position: absolute; z-index: 5; display: none; pointer-events: none; min-width: 210px; padding: 11px 13px 10px; border-radius: 12px; background: #0b0d12; color: #fff; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.55); font-size: 12.5px; line-height: 1.35; }
+.tmd-cab { display: flex; align-items: center; gap: 9px; padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.09); }
+.tmd-cab img { width: 28px; height: 28px; border-radius: 8px; }
+.tmd-cab span { display: flex; flex-direction: column; }
+.tmd-cab b { font-size: 13.5px; }
+.tmd-cab small { font-size: 11.5px; color: rgba(255, 255, 255, 0.6); }
+.tmd-lin { display: flex; justify-content: space-between; gap: 18px; padding: 2px 0; color: rgba(255, 255, 255, 0.65); }
+.tmd-lin > :last-child { color: #fff; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tm-dica .alta { color: #4fd49c !important; }
+.tm-dica .baixa { color: #ff8a8e !important; }
 .legenda-cor { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--tinta-3); }
 .legenda-cor i { width: 20px; height: 9px; border-radius: 2px; display: block; }
 
@@ -778,12 +795,15 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
   --grade: rgba(255, 255, 255, 0.06); --eixo: rgba(226, 231, 245, 0.42); --surface: #121620;
   position: relative; isolation: isolate; overflow: hidden; color: var(--escuro-tinta);
   padding-block: 26px 34px;
-  background:
-    var(--espectro) left bottom / 100% 2px no-repeat,
-    radial-gradient(640px 360px at 92% -12%, rgba(36, 80, 240, 0.34), transparent 70%),
-    radial-gradient(560px 320px at -4% 112%, rgba(122, 90, 240, 0.2), transparent 70%),
-    #0b0d12;
+  background: var(--espectro) left bottom / 100% 2px no-repeat, #0b0d12;
 }
+/* A luz da marca anda devagar (22 s, ida e volta): a faixa parece viva sem nada pedir atenção. */
+.home-faixa::after {
+  content: ''; position: absolute; inset: -30% -12%; z-index: -2; pointer-events: none;
+  background: radial-gradient(640px 360px at 88% 12%, rgba(36, 80, 240, 0.36), transparent 70%), radial-gradient(560px 320px at 8% 88%, rgba(122, 90, 240, 0.22), transparent 70%);
+  animation: hf-luz 22s ease-in-out infinite alternate;
+}
+@keyframes hf-luz { from { transform: translate3d(-3%, -2%, 0) scale(1); } to { transform: translate3d(3%, 3%, 0) scale(1.08); } }
 /* A grade fina some nas bordas: dá profundidade sem virar textura. */
 .home-faixa::before {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -826,9 +846,22 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hn-slide { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; opacity: 0; visibility: hidden; transition: opacity 0.55s ease, visibility 0s linear 0.55s; }
 .hn-slide.on { opacity: 1; visibility: visible; transition: opacity 0.55s ease; }
 .hn-arte { display: block; aspect-ratio: 1200 / 630; overflow: hidden; background: #0b0d12; border-bottom: 1px solid rgba(255, 255, 255, 0.07); -webkit-user-drag: none; }
-.hn-arte svg { width: 100%; height: 100%; transform-origin: 62% 46%; }
-.hn-slide.on .hn-arte svg { animation: hn-zoom 9s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
-@keyframes hn-zoom { from { transform: scale(1.035); } to { transform: none; } }
+.hn-arte svg { width: 100%; height: 100%; }
+.hn-arte svg { transition: filter 0.25s ease; }
+.hn-arte:hover svg { filter: brightness(1.07); }
+/* A ilustração se monta quando a notícia abre: texto e linhas sobem em sequência, o gráfico se desenha
+   da esquerda para a direita, a área aparece depois e o ponto do último pregão acende no fim. Antes era
+   um zoom na imagem inteira, que mexia o logo e parecia defeito (dono, 15/11/2026). */
+.hn-slide.on .hn-arte .an { animation: an-surge 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) both; animation-delay: var(--d, 0ms); }
+.hn-slide.on .hn-arte .an-logo { transform-box: fill-box; transform-origin: center; animation: an-logo 0.65s cubic-bezier(0.2, 0.8, 0.2, 1.1) both; animation-delay: var(--d, 0ms); }
+.hn-slide.on .hn-arte .an-traco { stroke-dasharray: 1; animation: an-traco 1.3s cubic-bezier(0.45, 0.05, 0.2, 1) both; animation-delay: var(--d, 250ms); }
+.hn-slide.on .hn-arte .an-area { animation: an-fade 0.9s ease both; animation-delay: var(--d, 900ms); }
+.hn-slide.on .hn-arte .an-ponto { transform-box: fill-box; transform-origin: center; animation: an-ponto 0.55s cubic-bezier(0.2, 0.8, 0.2, 1.4) both; animation-delay: var(--d, 1400ms); }
+@keyframes an-surge { from { opacity: 0; transform: translateY(14px); } }
+@keyframes an-logo { from { opacity: 0; transform: scale(0.8); } }
+@keyframes an-traco { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes an-fade { from { opacity: 0; } }
+@keyframes an-ponto { from { opacity: 0; transform: scale(0); } }
 .hn-txt { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 18px 24px 20px; min-width: 0; }
 .hn-txt > * { opacity: 0; transform: translateY(8px); transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.1, 1); }
 .hn-slide.on .hn-txt > * { opacity: 1; transform: none; }
@@ -837,6 +870,8 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hn-slide.on .hn-txt > :nth-child(4) { transition-delay: 0.18s; }
 .hn-meta { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12.5px; color: var(--escuro-tinta-2); }
 .hn-meta > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hn-fonte { font-weight: 700; color: #fff; }
+.hn-fonte + span::before { content: '·'; margin-right: 10px; color: var(--escuro-tinta-3); }
 .hn-tit { margin: 0; font: 750 23px/1.22 var(--f-display); font-stretch: 104%; letter-spacing: -0.015em; color: #fff; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hn-tit a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .hn-dek { margin: 0; font: 400 15px/1.5 var(--f-texto); color: var(--escuro-tinta-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -884,6 +919,13 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hf-ibov .grafico { position: relative; flex: 1; min-height: 200px; }
 .hf-ibov .grafico > svg { position: absolute; left: 0; top: 0; }
 .hf-ibov .grafico path[fill='none'] { filter: drop-shadow(0 0 8px rgba(120, 150, 255, 0.55)); }
+.g-traco { stroke-dasharray: 1; animation: an-traco 1.4s cubic-bezier(0.45, 0.05, 0.2, 1) both; }
+.g-area { animation: an-fade 0.9s ease 0.7s both; }
+.g-ponto { transform-box: fill-box; transform-origin: center; animation: an-ponto 0.55s cubic-bezier(0.2, 0.8, 0.2, 1.4) 1.3s both; }
+.hi-amp-barra i { transform-origin: left center; animation: hi-cresce 0.9s cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+.hi-amp-barra i:nth-child(2) { animation-delay: 0.08s; }
+.hi-amp-barra i:nth-child(3) { animation-delay: 0.16s; }
+@keyframes hi-cresce { from { transform: scaleX(0); } }
 .hi-amp { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .hi-amp-barra { display: flex; gap: 2px; height: 8px; }
 .hi-amp-barra i { min-width: 3px; border-radius: 2px; }
@@ -908,10 +950,19 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .pil.neutra { background: var(--fundo-2); color: var(--tinta-3); }
 
 .home-pregao { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 22px; align-items: stretch; }
-.home-mapa.card.encher .treemap { min-height: 380px; }
-.home-setores { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.home-setor { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 7px; background: var(--fundo-2); font-size: 12px; color: var(--tinta-2); }
-.home-setor span { font-weight: 650; font-variant-numeric: tabular-nums; }
+.home-mapa.card.encher .treemap { min-height: 400px; }
+.home-mapa .card-corpo { padding-top: 12px; }
+.home-mapa-pe { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: 12.5px; color: var(--tinta-3); }
+.home-mapa-ibov { font-weight: 600; color: var(--tinta-2); }
+.home-mapa-ibov span { font-weight: 700; }
+/* Quem puxou o índice: barra divergente a partir do meio, verde para a direita e vermelha para a esquerda. */
+.home-puxa { grid-template-columns: minmax(0, 1fr) 96px auto; }
+.hp-div { position: relative; height: 8px; border-radius: 4px; background: var(--fundo-2); }
+.hp-div::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--linha); }
+.hp-div i { position: absolute; top: 0; bottom: 0; }
+.hp-div i.pos { background: var(--alta-viva); border-radius: 0 4px 4px 0; }
+.hp-div i.neg { background: var(--baixa-viva); border-radius: 4px 0 0 4px; }
+.home-puxa .home-mov-num small { font-size: 11.5px; color: var(--tinta-3); white-space: nowrap; }
 .home-movers { display: flex; flex-direction: column; }
 .home-mov-abas { margin: 14px 22px 6px; align-self: flex-start; }
 .home-mov-lista { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 0 22px; }
@@ -972,7 +1023,8 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .hn-slide, .hn-slide.on, .hn-txt > * { transition: none; }
-  .hn-slide.on .hn-arte svg { animation: none; }
+  .hn-slide.on .hn-arte .an, .hn-slide.on .hn-arte .an-logo, .hn-slide.on .hn-arte .an-traco, .hn-slide.on .hn-arte .an-area, .hn-slide.on .hn-arte .an-ponto { animation: none; }
+  .home-faixa::after, .g-traco, .g-area, .g-ponto, .hi-amp-barra i { animation: none; }
   .hn-prog button.on i { animation: none; width: 100%; }
 }
 @media (max-width: 1020px) {
@@ -1011,6 +1063,8 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
   .home-pe { padding-left: 16px; padding-right: 16px; }
   .home-mov { grid-template-columns: minmax(0, 1fr) auto; }
   .home-mov-spark { display: none; }
+  .home-puxa { grid-template-columns: minmax(0, 1fr) 52px auto; }
+  .home-mapa-pe { font-size: 12px; }
   .home-mapa.card.encher .treemap { min-height: 320px; }
   .home-cta { padding: 24px 20px; }
   /* As seis listas num trilho de deslizar para o lado: empilhadas davam 2.000 px de rolagem. */

@@ -289,60 +289,132 @@
   }
 
   /* ------------------------------------------------------------ capas geradas (imagens prontas) */
+  /*
+   * Ilustrações da abertura, do fechamento, da manchete e do fato relevante, numa família só (pedido do
+   * dono, 15/11/2026: a capa antiga da abertura "está muito feia"): fundo da marca com uma luz na cor do
+   * tipo, etiqueta e data no alto, a informação principal à esquerda, um painel de vidro à direita e o
+   * espectro no pé. Nada cruza texto (a diagonal da capa antiga passava por cima dos balanços).
+   * Com `marca` (a imagem que se baixa e a página do texto) leva a assinatura do Prisma no alto; no quadro
+   * da home, a barra de 64°, porque o cabeçalho do site já assina.
+   * As classes `an*` são a entrada animada no quadro da home (estilo.css); fora dele não fazem nada, e a
+   * imagem baixada é o estado final.
+   */
   let nCapa = 0;
-  function cabecalhoCapa(rotulo, data) {
+  const imgLogo = (t, x, y, tam, id, d) => `<g class="an-logo" style="--d:${d || 0}ms"><clipPath id="${id}"><rect x="${x}" y="${y}" width="${tam}" height="${tam}" rx="${tam * 0.26}"/></clipPath><rect x="${x}" y="${y}" width="${tam}" height="${tam}" rx="${tam * 0.26}" fill="#1a1e29"/>${LOGOS.has(t) ? `<image href="${logoSrc(t)}" x="${x}" y="${y}" width="${tam}" height="${tam}" clip-path="url(#${id})"/>` : `<text x="${x + tam / 2}" y="${y + tam * 0.6}" text-anchor="middle" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="${tam * 0.26}" fill="#a9b0c4">${esc(String(t).slice(0, 4))}</text>`}<rect x="${x + 0.5}" y="${y + 0.5}" width="${tam - 1}" height="${tam - 1}" rx="${tam * 0.26 - 0.5}" fill="none" stroke="rgba(255,255,255,0.12)"/></g>`;
+  const ESP_STOPS = '<stop offset="0" stop-color="#7A5AF0"/><stop offset=".22" stop-color="#2450F0"/><stop offset=".42" stop-color="#1E9BF0"/><stop offset=".62" stop-color="#12A89D"/><stop offset=".82" stop-color="#E8A23A"/><stop offset="1" stop-color="#EF6B4D"/>';
+  const corArte = (v) => (!fin(v) || Math.abs(v) < 0.00005 ? '#a9b0c4' : v > 0 ? '#34c48b' : '#ff6b70');
+  const pctArte = (v, c = 2) => pct(v, c, true).replace('-', '−');
+  const curtoArte = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ''));
+  const FONTE_D = 'font-family="Archivo, Inter, sans-serif" font-weight="800"';
+  const FONTE_T = 'font-family="Inter, sans-serif"';
+  function moldura(k, { rotulo, data, cor = '#2450F0', txt = '#fff', marca = false }) {
     const d = dia(data);
-    return `<g transform="translate(64 50)"><svg x="0" y="-4" width="40" height="40" viewBox="0 0 32 32"><use href="#i-prisma-novo"/></svg>
-      <svg x="52" y="5" width="112" height="21" viewBox="0 0 131.3 24" style="color:#fff"><use href="#i-prisma-palavra"/></svg>
-      <text x="178" y="23" font-family="Inter, sans-serif" font-size="14" fill="#8d94aa">by The Link Research</text></g>
-      <g transform="translate(1136 50)"><text x="0" y="23" text-anchor="end" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="#a9b0c4" letter-spacing="1.5">${d.getDate()} ${MES_C[d.getMonth()].toUpperCase()} ${d.getFullYear()}</text>
-      <rect x="${-152 - rotulo.length * 11.4}" y="-1" width="${rotulo.length * 11.4 + 26}" height="34" rx="6" fill="#2450F0"/>
-      <text x="${-139 - rotulo.length * 11.4}" y="23" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="16" fill="#fff" letter-spacing="2.2">${rotulo}</text></g>`;
+    const quando = `${SEM_CURTA[d.getDay()].toUpperCase()} · ${d.getDate()} ${MES_C[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
+    const larg = rotulo.length * 16.4 + 38;
+    const assinatura = marca
+      ? `<g transform="translate(818 52)"><svg x="0" y="0" width="38" height="38" viewBox="0 0 32 32"><use href="#i-prisma-novo"/></svg><svg x="48" y="9" width="112" height="21" viewBox="0 0 131.3 24" style="color:#fff"><use href="#i-prisma-palavra"/></svg><text x="172" y="27" ${FONTE_T} font-size="15" fill="#8d94aa">by The Link Research</text></g>`
+      : `<path d="M1108 50 H1136 L1116 94 H1088 Z" fill="${cor}"/>`;
+    return {
+      defs: `<linearGradient id="${k}-esp" x1="0" x2="1">${ESP_STOPS}</linearGradient><radialGradient id="${k}-luz" cx=".06" cy=".05" r=".8"><stop offset="0" stop-color="${cor}" stop-opacity=".24"/><stop offset="1" stop-color="${cor}" stop-opacity="0"/></radialGradient><linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`,
+      fundo: `<rect width="1200" height="630" fill="#0B0D12"/><rect width="1200" height="630" fill="url(#${k}-luz)"/><rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>`,
+      topo: `<g class="an" style="--d:0ms"><rect x="64" y="50" width="${larg.toFixed(1)}" height="44" rx="8" fill="${cor}"/><text x="83" y="80" ${FONTE_D} font-size="21" fill="${txt}" letter-spacing="2.4">${rotulo}</text><text x="${(64 + larg + 20).toFixed(1)}" y="80" ${FONTE_T} font-size="21" font-weight="600" fill="#a9b0c4" letter-spacing="1.6">${quando}</text></g>${assinatura}`,
+      painel: `<rect class="an" style="--d:60ms" x="640" y="134" width="496" height="432" rx="28" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>`,
+      area: `url(#${k}-area)`,
+    };
   }
-  const imgLogo = (t, x, y, tam, id) => `<g transform="translate(${x} ${y})"><clipPath id="${id}"><rect width="${tam}" height="${tam}" rx="${tam * 0.24}"/></clipPath><image href="${logoSrc(t)}" width="${tam}" height="${tam}" clip-path="url(#${id})"/></g>`;
-  function capa(post) {
+  const svgArte = (m, rotulo, corpo) => `<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(rotulo)}"><defs>${m.defs}</defs>${m.fundo}${m.topo}${corpo}</svg>`;
+  // Número com rótulo em cima e variação embaixo, os três blocos do pé da abertura e do fechamento.
+  const statArte = (x, rot, val, varTxt, varCor, d) => `<g class="an" style="--d:${d}ms"><text x="${x}" y="516" ${FONTE_T} font-size="17" fill="#8d94aa">${rot}</text><text x="${x}" y="553" ${FONTE_D} font-size="31" fill="#fff">${val}</text>${varTxt ? `<text x="${x}" y="583" ${FONTE_T} font-weight="700" font-size="18" fill="${varCor}">${varTxt}</text>` : ''}</g>`;
+  const kickerArte = (x, y, txt, d) => `<text class="an" style="--d:${d}ms" x="${x}" y="${y}" ${FONTE_T} font-size="16" font-weight="700" fill="#8d94aa" letter-spacing="2.4">${txt}</text>`;
+  // "ontem", ou o dia da semana quando o último pregão não foi na véspera (abertura de segunda: "na sexta").
+  function diaDoPregao(iso, referencia) {
+    if (!iso) return '';
+    if (diasDepois(iso, 1) === referencia) return 'ontem';
+    const nome = SEMANA[dia(iso).getDay()].replace('-feira', '');
+    return `${/^(sábado|domingo)$/.test(nome) ? 'no' : 'na'} ${nome}`;
+  }
+  function capa(post, { marca = true } = {}) {
     const k = `cp${++nCapa}`;
-    const base = `<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(post.tipo)} de ${dataBr(post.data)}"><rect width="1200" height="630" fill="#0B0D12"/>
-      <path d="M1046 0 L1200 0 L1200 630 L739 630 Z" fill="#12151d"/><path d="M1040 0 L1046 0 L739 630 L733 630 Z" fill="#2450F0" opacity=".9"/>
-      <rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/><defs><linearGradient id="${k}-esp" x1="0" x2="1"><stop offset="0" stop-color="#7A5AF0"/><stop offset=".22" stop-color="#2450F0"/><stop offset=".42" stop-color="#1E9BF0"/><stop offset=".62" stop-color="#12A89D"/><stop offset=".82" stop-color="#E8A23A"/><stop offset="1" stop-color="#EF6B4D"/></linearGradient>
-      <linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
-    if (post.tipo === 'Fechamento') {
+    const abertura = post.tipo !== 'Fechamento';
+    const m = moldura(k, { rotulo: abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, marca });
+    const rotulo = `${post.tipo} de ${dataBr(post.data)}`;
+    const quandoPregao = diaDoPregao(PREGAO, post.data);
+    if (!abertura) {
       const serie = ultimos(M.ibovSerie.map((x) => x[1]), 50);
       const mn = Math.min(...serie); const mx = Math.max(...serie);
-      const X = (i) => 64 + i * (560 / (serie.length - 1)); const Y = (v) => 548 - ((v - mn) / (mx - mn || 1)) * 150;
+      const X = (i) => 64 + i * (536 / (serie.length - 1)); const Y = (v) => 462 - ((v - mn) / (mx - mn || 1)) * 104;
       const linha = serie.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
-      const corV = M.ibovD1 < 0 ? '#ff6b70' : '#34c48b';
-      const mov = (lista, y0, titulo) => `<text x="770" y="${y0}" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#747c94" letter-spacing="2">${titulo}</text>${lista.slice(0, 3).map((x, i) => {
-        const y = y0 + 22 + i * 62;
-        return `${imgLogo(x.t, 770, y, 44, `${k}-l${titulo[0]}${i}`)}<text x="830" y="${y + 20}" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="21" fill="#fff">${x.t}</text><text x="830" y="${y + 40}" font-family="Inter, sans-serif" font-size="13.5" fill="#8d94aa">${esc(x.n)}</text><text x="1136" y="${y + 30}" text-anchor="end" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="24" fill="${x.d1 >= 0 ? '#34c48b' : '#ff6b70'}">${pct(x.d1, 1, true)}</text>`;
+      const corV = corArte(M.ibovD1);
+      const amp = M.amplitude || {};
+      const mov = (lista, y0, titulo, base) => `${kickerArte(680, y0, titulo, base)}${lista.slice(0, 3).map((x, i) => {
+        const y = y0 + 22 + i * 54; const d = base + 60 + i * 70;
+        return `${imgLogo(x.t, 680, y, 40, `${k}-${titulo[8]}${i}`, d)}<g class="an" style="--d:${d}ms"><text x="736" y="${y + 18}" ${FONTE_D} font-size="21" fill="#fff">${esc(x.t)}</text><text x="736" y="${y + 37}" ${FONTE_T} font-size="15" fill="#8d94aa">${esc(curtoArte(x.n, 22))}</text><text x="1096" y="${y + 28}" text-anchor="end" ${FONTE_D} font-size="24" fill="${corArte(x.d1)}">${pctArte(x.d1, 1)}</text></g>`;
       }).join('')}`;
-      return `${base}${cabecalhoCapa('FECHAMENTO', post.data)}
-        <text x="64" y="180" font-family="Inter, sans-serif" font-size="26" fill="#a9b0c4">Ibovespa</text>
-        <text x="60" y="300" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="128" letter-spacing="-5" fill="${corV}">${pct(M.ibovD1, 2, true).replace('-', '−')}</text>
-        <text x="64" y="352" font-family="Inter, sans-serif" font-size="28" font-weight="600" fill="#fff">${num(M.ibovNivel, 0)} pontos</text>
-        <path d="${linha}L${X(serie.length - 1)},560 L64,560 Z" fill="url(#${k}-area)"/><path d="${linha}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="${X(serie.length - 1)}" cy="${Y(serie[serie.length - 1])}" r="6" fill="${corV}" stroke="#0B0D12" stroke-width="3"/>
-        ${mov(post.altas, 150, 'MAIORES ALTAS')}${mov(post.baixas, 390, 'MAIORES BAIXAS')}
-        <text x="64" y="600" font-family="Inter, sans-serif" font-size="15" fill="#8d94aa">DI jan/31 ${num(M.di31, 2)}% (${bp(M.di31D)})  ·  Dólar ${brl(M.usd, 2)} (${pct(M.usdD1, 2, true)})  ·  Selic ${num(M.selic, 2)}%</text></svg>`;
+      return svgArte(m, rotulo, `${m.painel}
+        ${kickerArte(64, 168, 'IBOVESPA', 80)}
+        <text class="an" style="--d:140ms" x="58" y="280" ${FONTE_D} font-size="116" letter-spacing="-4" fill="${corV}">${pctArte(M.ibovD1, 2)}</text>
+        <text class="an" style="--d:200ms" x="64" y="324" ${FONTE_T} font-size="28" font-weight="600" fill="#fff">${num(M.ibovNivel, 0)} pontos</text>
+        <path class="an-area" style="--d:950ms" d="${linha}L${X(serie.length - 1).toFixed(1)},474 L64,474 Z" fill="${m.area}"/>
+        <path class="an-traco" style="--d:260ms" pathLength="1" d="${linha}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle class="an-ponto" style="--d:1450ms" cx="${X(serie.length - 1).toFixed(1)}" cy="${Y(serie[serie.length - 1]).toFixed(1)}" r="7" fill="${corV}" stroke="#0B0D12" stroke-width="3"/>
+        ${amp.altas || amp.baixas ? `<g class="an" style="--d:320ms"><text x="64" y="516" ${FONTE_T} font-size="17" fill="#8d94aa">Ações do dia</text><text x="64" y="553" ${FONTE_D} font-size="31"><tspan fill="#34c48b">${amp.altas}</tspan><tspan fill="#5d6480"> / </tspan><tspan fill="#ff6b70">${amp.baixas}</tspan></text><text x="64" y="583" ${FONTE_T} font-weight="700" font-size="18" fill="#a9b0c4">subiram / caíram</text></g>` : ''}
+        ${statArte(244, 'DI jan/31', `${num(M.di31, 2)}%`, bp(M.di31D).replace('-', '−'), corArte(-M.di31D), 380)}
+        ${statArte(424, 'Dólar', brl(M.usd, 2), pctArte(M.usdD1, 2), corArte(M.usdD1), 440)}
+        ${mov(post.altas || [], 182, 'MAIORES ALTAS', 200)}${mov(post.baixas || [], 384, 'MAIORES BAIXAS', 420)}`);
     }
-    // Abertura: o que mexe hoje
-    const macro = post.agenda.filter((e) => e.tipo !== 'balanco');
-    const bal = post.agenda.filter((e) => e.tipo === 'balanco' && e.ticker && LOGOS.has(e.ticker));
-    const ontem = P.agenda.filter((e) => e.data === PREGAO && e.tipo === 'balanco' && /após/.test(e.hora || '') && e.ticker && LOGOS.has(e.ticker));
-    return `${base}${cabecalhoCapa('ABERTURA', post.data)}
-      <text x="64" y="196" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="76" letter-spacing="-2.5" fill="#fff">O que mexe</text>
-      <text x="64" y="276" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="76" letter-spacing="-2.5" fill="#fff">hoje</text>
-      <rect x="0" y="0" width="16" height="44" fill="#2450F0" transform="translate(262 232) skewX(-26)"/>
-      ${macro.slice(0, 3).map((e, i) => { const y = 340 + i * 58; return `<rect x="64" y="${y - 26}" width="78" height="36" rx="8" fill="#1a1e29"/><text x="103" y="${y - 2}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="17" fill="#fff">${esc(e.hora || '')}</text><text x="158" y="${y - 2}" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="${e.pais === 'US' ? '#7C97FF' : '#a9b0c4'}" letter-spacing="1">${e.pais === 'US' ? 'EUA' : 'BR'}</text><text x="198" y="${y - 2}" font-family="Inter, sans-serif" font-size="21" fill="#e5e8f1">${esc(e.titulo)}</text>`; }).join('')}
-      <text x="790" y="170" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#747c94" letter-spacing="2">BALANÇOS DE HOJE</text>
-      ${bal.slice(0, 4).map((e, i) => { const y = 192 + i * 60; return `${imgLogo(e.ticker, 790, y, 42, `${k}-b${i}`)}<text x="848" y="${y + 19}" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="20" fill="#fff">${esc(e.titulo)}</text><text x="848" y="${y + 38}" font-family="Inter, sans-serif" font-size="13.5" fill="#8d94aa">${e.ticker} · ${esc(e.periodo || '')}${/após/.test(e.hora || '') ? ' · após o fechamento' : ''}</text>`; }).join('')}
-      <text x="790" y="458" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#747c94" letter-spacing="2">SAÍRAM ONTEM À NOITE</text>
-      ${ontem.slice(0, 5).map((e, i) => imgLogo(e.ticker, 790 + i * 58, 478, 46, `${k}-o${i}`)).join('')}
-      <text x="64" y="600" font-family="Inter, sans-serif" font-size="15" fill="#8d94aa">Ontem: Ibovespa ${pct(M.ibovD1, 2, true)} aos ${num(M.ibovNivel, 0)} pontos  ·  DI jan/31 ${num(M.di31, 2)}%  ·  Dólar ${brl(M.usd, 2)}</text></svg>`;
+    // Abertura: a agenda do dia em linha do tempo à esquerda (e o resto da semana, se sobra lugar), os
+    // balanços no painel e o último pregão no pé.
+    const macroHoje = post.agenda.filter((e) => e.tipo !== 'balanco');
+    const resto = P.agenda.filter((e) => e.data > post.data && e.data <= diasDepois(post.data, 6) && e.tipo !== 'balanco')
+      .sort((a, b) => a.data.localeCompare(b.data) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
+    const hoje = macroHoje.slice(0, 4);
+    const semana = resto.slice(0, hoje.length >= 3 ? 0 : 3 - hoje.length);
+    let y = 262;
+    let d = 120;
+    const linhaAg = (e, hojeE) => {
+      const us = e.pais === 'US';
+      const rotuloHora = hojeE ? (e.hora || '—') : `${SEM_CURTA[dia(e.data).getDay()].toUpperCase()} ${e.data.slice(8, 10)}`;
+      const out = `<g class="an" style="--d:${d}ms"><rect x="64" y="${y - 29}" width="98" height="42" rx="10" fill="${hojeE ? '#1d2230' : '#141822'}" stroke="rgba(255,255,255,0.06)"/><text x="113" y="${y - 1}" text-anchor="middle" ${FONTE_T} font-weight="700" font-size="${hojeE ? 19 : 16}" fill="${hojeE ? '#fff' : '#a9b0c4'}">${rotuloHora}</text><text x="182" y="${y - 2}" ${FONTE_T} font-weight="800" font-size="15" letter-spacing="1" fill="${us ? '#8ea6ff' : '#a9b0c4'}">${us ? 'EUA' : 'BR'}</text><text x="232" y="${y - 1}" ${FONTE_T} font-size="24" font-weight="${hojeE ? 600 : 500}" fill="${hojeE ? '#eef0f6' : '#a9b0c4'}">${esc(curtoArte(e.titulo, 28))}</text></g>`;
+      y += 60; d += 70;
+      return out;
+    };
+    let agenda = hoje.map((e) => linhaAg(e, true)).join('');
+    if (semana.length) { y += hoje.length ? 8 : 0; agenda += kickerArte(64, y - 26, 'NO RESTO DA SEMANA', d); y += 18; agenda += semana.map((e) => linhaAg(e, false)).join(''); }
+    if (!hoje.length && !semana.length) agenda = `<text class="an" style="--d:120ms" x="64" y="262" ${FONTE_T} font-size="22" fill="#a9b0c4">Sem indicadores na agenda de hoje.</text>`;
+    // Painel: balanços de hoje e os que saíram depois do último pregão; sem nenhum, os da semana.
+    const balHoje = post.agenda.filter((e) => e.tipo === 'balanco' && e.ticker);
+    const balOntem = P.agenda.filter((e) => e.data === PREGAO && e.data < post.data && e.tipo === 'balanco' && e.ticker && /após/.test(e.hora || ''));
+    const balSemana = P.agenda.filter((e) => e.data > post.data && e.data <= diasDepois(post.data, 6) && e.tipo === 'balanco' && e.ticker && e.pais === 'BR');
+    let py = 182; let pd = 220; let vagas = 5; let nb = 0;
+    const blocoBal = (titulo, lista, comDia) => {
+      if (!lista.length || vagas < 1) return '';
+      const n = Math.min(lista.length, vagas, titulo === 'BALANÇOS DE HOJE' ? 4 : vagas);
+      let out = kickerArte(680, py, titulo, pd);
+      py += 22;
+      out += lista.slice(0, n).map((e, i) => {
+        const yy = py + i * 64; const dd = pd + 60 + i * 70;
+        const sub = `${e.ticker}${e.periodo ? ` · ${e.periodo}` : ''}${comDia ? ` · ${SEM_CURTA[dia(e.data).getDay()]} ${e.data.slice(8, 10)}/${e.data.slice(5, 7)}` : /após/.test(e.hora || '') && !comDia && titulo === 'BALANÇOS DE HOJE' ? ' · após o fechamento' : ''}`;
+        return `${imgLogo(e.ticker, 680, yy, 46, `${k}-b${nb++}`, dd)}<g class="an" style="--d:${dd}ms"><text x="744" y="${yy + 21}" ${FONTE_T} font-weight="700" font-size="23" fill="#fff">${esc(curtoArte(e.titulo, 22))}</text><text x="744" y="${yy + 42}" ${FONTE_T} font-size="16" fill="#8d94aa">${esc(sub)}</text></g>`;
+      }).join('');
+      py += n * 64 + 26; pd += 60 + n * 70; vagas -= n;
+      return out;
+    };
+    let painel = blocoBal('BALANÇOS DE HOJE', balHoje, false);
+    painel += blocoBal(`SAÍRAM ${quandoPregao.toUpperCase()} À NOITE`, balOntem, false);
+    if (!balHoje.length && !balOntem.length) painel += blocoBal('BALANÇOS DA SEMANA', balSemana, true);
+    if (!painel) painel = `${kickerArte(680, 182, 'BALANÇOS', 220)}<text class="an" style="--d:280ms" x="680" y="226" ${FONTE_T} font-size="20" fill="#a9b0c4">Nenhum balanço previsto para a semana.</text>`;
+    const rotIbov = quandoPregao ? `Ibovespa ${quandoPregao}` : 'Ibovespa';
+    return svgArte(m, rotulo, `${m.painel}
+      <text class="an" style="--d:60ms" x="62" y="190" ${FONTE_D} font-size="60" letter-spacing="-2" fill="#fff">O que mexe hoje</text>
+      ${agenda}
+      ${statArte(64, rotIbov, num(M.ibovNivel, 0), pctArte(M.ibovD1, 2), corArte(M.ibovD1), 420)}
+      ${statArte(244, 'DI jan/31', `${num(M.di31, 2)}%`, bp(M.di31D).replace('-', '−'), corArte(-M.di31D), 480)}
+      ${statArte(424, 'Dólar', brl(M.usd, 2), pctArte(M.usdD1, 2), corArte(M.usdD1), 540)}
+      ${painel}`);
   }
   /*
-   * Ilustração da manchete e do fato relevante no carrossel da home, na mesma família das capas: a
-   * empresa citada, o preço do último pregão e os 3 meses de preço com a data da notícia marcada, para
-   * a pessoa ver como a ação andou em volta dela antes de abrir.
+   * Ilustração da manchete e do fato relevante no quadro da home: a empresa citada, o preço do pregão e
+   * os 3 meses de preço com o dia da notícia marcado, para a pessoa ver como a ação andou em volta dela.
    */
   function capaNoticia(n) {
     const k = `cn${++nCapa}`;
@@ -352,64 +424,44 @@
     const vals = todas.slice(i0);
     const datas = P.datas.slice(i0);
     const idx = vals.map((v, i) => (fin(v) ? i : -1)).filter((i) => i >= 0);
-    const corTag = n.cvm ? '#E8A23A' : '#2450F0';
-    const txtTag = n.cvm ? '#0B0D12' : '#fff';
+    const cor = n.cvm ? '#E8A23A' : '#2450F0';
+    const txt = n.cvm ? '#0B0D12' : '#fff';
+    const m = moldura(k, { rotulo: n.rotulo, data: n.data, cor, txt });
     const d1 = e.ret?.d1;
-    const corD1 = !fin(d1) || Math.abs(d1) < 0.00005 ? '#a9b0c4' : d1 > 0 ? '#34c48b' : '#ff6b70';
-    const dd = dia(n.data);
-    const quando = `${dd.getDate()} ${MES_C[dd.getMonth()].toUpperCase()} ${dd.getFullYear()}`;
-    const largTag = n.rotulo.length * 15.6 + 34;
-    const nome = String(e.n || '').length > 30 ? `${String(e.n).slice(0, 29)}…` : e.n || '';
-    const varTxt = fin(d1) ? pct(d1, 2, true).replace('-', '−') : '—';
+    const corD1 = corArte(d1);
+    const varTxt = fin(d1) ? pctArte(d1, 2) : '—';
     const largVar = varTxt.length * 13 + 30;
-    const logoArte = LOGOS.has(n.t)
-      ? `<clipPath id="${k}-lg"><rect x="64" y="146" width="124" height="124" rx="30"/></clipPath><rect x="64" y="146" width="124" height="124" rx="30" fill="#1a1e29"/><image href="${logoSrc(n.t)}" x="64" y="146" width="124" height="124" clip-path="url(#${k}-lg)"/><rect x="64.5" y="146.5" width="123" height="123" rx="29.5" fill="none" stroke="rgba(255,255,255,0.12)"/>`
-      : `<rect x="64" y="146" width="124" height="124" rx="30" fill="#1a1e29"/><text x="126" y="218" text-anchor="middle" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="30" fill="#a9b0c4">${esc(String(n.t).slice(0, 4))}</text>`;
     let grafico = '';
     if (idx.length > 2) {
       const vv = idx.map((i) => vals[i]);
       const mn = Math.min(...vv); const mx = Math.max(...vv);
-      const X0 = 668; const X1 = 1096; const Y0 = 240; const Y1 = 456;
+      const X0 = 680; const X1 = 1096; const Y0 = 246; const Y1 = 456;
       const X = (i) => X0 + ((i - idx[0]) / (idx[idx.length - 1] - idx[0])) * (X1 - X0);
       const Y = (v) => Y1 - ((v - mn) / (mx - mn || 1)) * (Y1 - Y0);
       const linha = idx.map((i, j) => `${j ? 'L' : 'M'}${X(i).toFixed(1)},${Y(vals[i]).toFixed(1)}`).join('');
       const ult = idx[idx.length - 1];
       const v3 = vals[ult] / vals[idx[0]] - 1;
       // Notícia de fim de semana cai no último pregão; a de antes da janela, no primeiro.
-      let im = datas.findIndex((d) => d >= n.data);
+      let im = datas.findIndex((dd) => dd >= n.data);
       if (im < 0 || !fin(vals[im])) im = ult;
       const xm = X(Math.max(im, idx[0]));
       const rot = n.cvm ? 'Fato relevante' : 'Notícia';
       const larg = rot.length * 11 + 34;
       const xr = Math.min(Math.max(xm - larg / 2, X0 - 6), X1 + 6 - larg);
-      grafico = `<rect x="628" y="134" width="508" height="424" rx="28" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>
-        <text x="668" y="190" font-family="Inter, sans-serif" font-size="18" font-weight="700" fill="#8d94aa" letter-spacing="2.4">3 MESES</text>
-        <text x="1096" y="194" text-anchor="end" font-family="Archivo, Inter, sans-serif" font-size="34" font-weight="800" fill="${v3 >= 0 ? '#34c48b' : '#ff6b70'}">${pct(v3, 1, true).replace('-', '−')}</text>
-        <path d="${linha}L${X(ult).toFixed(1)},${Y1 + 34} L${X(idx[0]).toFixed(1)},${Y1 + 34} Z" fill="url(#${k}-area)"/>
-        <line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Y0 - 10}" y2="${Y1 + 22}" stroke="${corTag}" stroke-width="2" stroke-dasharray="5 6"/>
-        <path d="${linha}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-        <circle cx="${X(ult).toFixed(1)}" cy="${Y(vals[ult]).toFixed(1)}" r="7" fill="${corD1}" stroke="#11141c" stroke-width="3"/>
-        <rect x="${xr.toFixed(1)}" y="${Y1 + 26}" width="${larg.toFixed(1)}" height="38" rx="10" fill="${corTag}"/>
-        <text x="${(xr + larg / 2).toFixed(1)}" y="${Y1 + 52}" text-anchor="middle" font-family="Inter, sans-serif" font-size="19" font-weight="700" fill="${txtTag}">${rot}</text>`;
+      grafico = `${kickerArte(680, 188, '3 MESES', 140)}
+        <text class="an" style="--d:180ms" x="1096" y="192" text-anchor="end" ${FONTE_D} font-size="34" fill="${corArte(v3)}">${pctArte(v3, 1)}</text>
+        <path class="an-area" style="--d:1000ms" d="${linha}L${X(ult).toFixed(1)},${Y1 + 34} L${X(idx[0]).toFixed(1)},${Y1 + 34} Z" fill="${m.area}"/>
+        <g class="an" style="--d:1200ms"><line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Y0 - 10}" y2="${Y1 + 26}" stroke="${cor}" stroke-width="2" stroke-dasharray="5 6"/><rect x="${xr.toFixed(1)}" y="${Y1 + 26}" width="${larg.toFixed(1)}" height="38" rx="10" fill="${cor}"/><text x="${(xr + larg / 2).toFixed(1)}" y="${Y1 + 52}" text-anchor="middle" ${FONTE_T} font-size="19" font-weight="700" fill="${txt}">${rot}</text></g>
+        <path class="an-traco" style="--d:300ms" pathLength="1" d="${linha}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle class="an-ponto" style="--d:1500ms" cx="${X(ult).toFixed(1)}" cy="${Y(vals[ult]).toFixed(1)}" r="7" fill="${corD1}" stroke="#11141c" stroke-width="3"/>`;
     }
-    return `<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(n.t)}: preço dos últimos 3 meses">
-      <defs><linearGradient id="${k}-esp" x1="0" x2="1"><stop offset="0" stop-color="#7A5AF0"/><stop offset=".22" stop-color="#2450F0"/><stop offset=".42" stop-color="#1E9BF0"/><stop offset=".62" stop-color="#12A89D"/><stop offset=".82" stop-color="#E8A23A"/><stop offset="1" stop-color="#EF6B4D"/></linearGradient>
-        <linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-        <radialGradient id="${k}-luz" cx=".08" cy=".1" r=".7"><stop offset="0" stop-color="${corTag}" stop-opacity=".2"/><stop offset="1" stop-color="${corTag}" stop-opacity="0"/></radialGradient></defs>
-      <rect width="1200" height="630" fill="#0B0D12"/><rect width="1200" height="630" fill="url(#${k}-luz)"/>
-      <rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>
-      <rect x="64" y="50" width="${largTag.toFixed(1)}" height="44" rx="8" fill="${corTag}"/>
-      <text x="81" y="80" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="21" fill="${txtTag}" letter-spacing="2.4">${n.rotulo}</text>
-      <text x="${(64 + largTag + 20).toFixed(1)}" y="80" font-family="Inter, sans-serif" font-size="21" font-weight="600" fill="#a9b0c4" letter-spacing="1.6">${quando}</text>
-      <path d="M1108 50 H1136 L1116 94 H1088 Z" fill="${corTag}"/>
-      ${logoArte}
-      <text x="62" y="346" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="74" letter-spacing="-2" fill="#fff">${esc(n.t)}</text>
-      <text x="64" y="392" font-family="Inter, sans-serif" font-size="28" fill="#a9b0c4">${esc(nome)}</text>
-      <text x="62" y="482" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="50" letter-spacing="-1.5" fill="#fff">${brl(e.preco)}</text>
-      <rect x="64" y="506" width="${largVar.toFixed(1)}" height="42" rx="10" fill="${corD1}" fill-opacity=".16"/>
-      <text x="${(64 + largVar / 2).toFixed(1)}" y="535" text-anchor="middle" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="${corD1}">${varTxt}</text>
-      <text x="${(64 + largVar + 16).toFixed(1)}" y="535" font-family="Inter, sans-serif" font-size="20" fill="#8d94aa">no pregão de ${dataDM(PREGAO)}</text>
-      ${grafico}</svg>`;
+    return svgArte(m, `${n.t}: preço dos últimos 3 meses`, `${m.painel}
+      ${imgLogo(n.t, 64, 146, 124, `${k}-lg`, 80)}
+      <text class="an" style="--d:140ms" x="62" y="346" ${FONTE_D} font-size="74" letter-spacing="-2" fill="#fff">${esc(n.t)}</text>
+      <text class="an" style="--d:190ms" x="64" y="392" ${FONTE_T} font-size="28" fill="#a9b0c4">${esc(curtoArte(e.n, 30))}</text>
+      <text class="an" style="--d:240ms" x="62" y="482" ${FONTE_D} font-size="50" letter-spacing="-1.5" fill="#fff">${brl(e.preco)}</text>
+      <g class="an" style="--d:290ms"><rect x="64" y="506" width="${largVar.toFixed(1)}" height="42" rx="10" fill="${corD1}" fill-opacity=".16"/><text x="${(64 + largVar / 2).toFixed(1)}" y="535" text-anchor="middle" ${FONTE_T} font-size="22" font-weight="700" fill="${corD1}">${varTxt}</text><text x="${(64 + largVar + 16).toFixed(1)}" y="535" ${FONTE_T} font-size="20" fill="#8d94aa">no pregão de ${dataDM(PREGAO)}</text></g>
+      ${grafico}`);
   }
   function baixarCapa(post) {
     const svg = capa(post).replace('<svg ', '<svg xmlns:xlink="http://www.w3.org/1999/xlink" ');
@@ -611,13 +663,18 @@
   const diasDepois = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
   // Pela máxima de 52 semanas: o `risco.dd` é a queda desde a máxima da série inteira (a AMER3 dava -100%).
   const daMaxima52 = (e) => (e.risco?.max52 > 0 && fin(e.preco) ? e.preco / e.risco.max52 - 1 : null);
+  // BDR entra no pacote desde 15/11/2026 (`tipo: 'bdr'`), mas listas e destaques da home são da bolsa daqui,
+  // como o fechamento e a amplitude: a ROXO34 aparecia entre as maiores altas do pregão.
+  const daBolsa = (e) => e.tipo !== 'bdr';
   const pilula = (v, c = 2) => `<span class="pil ${cls(v)}">${pct(v, c, true)}</span>`;
-  // Altas e baixas entre as que giram mais de R$ 5 milhões por dia, a régua do fechamento.
+  // Altas e baixas entre as que giram mais de R$ 5 milhões por dia, a régua do fechamento; a terceira aba
+  // é a contribuição de cada empresa para o Ibovespa no dia, em pontos.
   const MOVERS = {
-    altas: { rot: 'Altas', lista: () => LISTA.filter((e) => fin(e.ret?.d1) && e.liq >= 5e6).sort((a, b) => b.ret.d1 - a.ret.d1), ord: 'd1', dir: -1 },
-    baixas: { rot: 'Baixas', lista: () => LISTA.filter((e) => fin(e.ret?.d1) && e.liq >= 5e6).sort((a, b) => a.ret.d1 - b.ret.d1), ord: 'd1', dir: 1 },
-    maiores: { rot: 'Maiores do Ibovespa', lista: () => [...(M.ibov || [])].filter((x) => fin(x.peso) && EMP[x.t]).sort((a, b) => b.peso - a.peso).map((x) => EMP[x.t]), ord: 'vm', dir: -1 },
+    altas: { rot: 'Altas', linhas: () => LISTA.filter((e) => daBolsa(e) && fin(e.ret?.d1) && e.liq >= 5e6).sort((a, b) => b.ret.d1 - a.ret.d1).slice(0, 8).map(linhaMov).join(''), ord: 'd1', dir: -1 },
+    baixas: { rot: 'Baixas', linhas: () => LISTA.filter((e) => daBolsa(e) && fin(e.ret?.d1) && e.liq >= 5e6).sort((a, b) => a.ret.d1 - b.ret.d1).slice(0, 8).map(linhaMov).join(''), ord: 'd1', dir: 1 },
+    puxou: { rot: 'Quem puxou o índice', linhas: () => linhasPuxou(), ord: 'vm', dir: -1 },
   };
+
   const ICL = {
     historia: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 8v4.2l2.8 1.8"/></svg>',
     etiqueta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.6V4.5a1 1 0 0 1 1-1h7.1l8.9 8.9-8.1 8.1z"/><circle cx="8" cy="8" r="1.6"/></svg>',
@@ -633,18 +690,18 @@
    */
   const LISTAS_HOME = [
     { titulo: 'Maiores dividend yields', sub: 'Proventos de 12 meses sobre o preço', ord: 'dy', ic: IC.dividendos, cor: '--e4',
-      lista: () => LISTA.filter((e) => e.ind?.dy > 0).sort((a, b) => b.ind.dy - a.ind.dy), valor: (e) => `<b>${pct(e.ind.dy, 1)}</b>`, barra: (e) => e.ind.dy },
+      lista: () => LISTA.filter((e) => daBolsa(e) && e.ind?.dy > 0).sort((a, b) => b.ind.dy - a.ind.dy), valor: (e) => `<b>${pct(e.ind.dy, 1)}</b>`, barra: (e) => e.ind.dy },
     { titulo: 'Abaixo da própria história', sub: 'Múltiplo de hoje contra a mediana de 5 anos', destino: '#/ideias', pe: 'Ver no Sistema de valor', ic: ICL.historia, cor: '--e1',
-      lista: () => LISTA.filter((e) => fin(e.v?.desconto) && e.v.desconto < 0 && ROTULO_REGUA[e.v.regua] && !(e.v.regua === 'pl' && lucroDistorcido(e))).sort((a, b) => a.v.desconto - b.v.desconto),
+      lista: () => LISTA.filter((e) => daBolsa(e) && fin(e.v?.desconto) && e.v.desconto < 0 && ROTULO_REGUA[e.v.regua] && !(e.v.regua === 'pl' && lucroDistorcido(e))).sort((a, b) => a.v.desconto - b.v.desconto),
       valor: (e) => `<b class="alta">${pct(e.v.desconto, 0, true)}</b><small>no ${ROTULO_REGUA[e.v.regua]}</small>`, barra: (e) => -e.v.desconto },
     { titulo: 'Menores P/L', sub: 'Sem trimestre fora da curva no lucro', ord: 'pl', dir: 1, ic: ICL.etiqueta, cor: '--e2',
-      lista: () => LISTA.filter((e) => e.ind?.pl > 0 && !lucroDistorcido(e)).sort((a, b) => a.ind.pl - b.ind.pl), valor: (e) => `<b>${mult(e.ind.pl)}</b>`, barra: (e) => e.ind.pl },
+      lista: () => LISTA.filter((e) => daBolsa(e) && e.ind?.pl > 0 && !lucroDistorcido(e)).sort((a, b) => a.ind.pl - b.ind.pl), valor: (e) => `<b>${mult(e.ind.pl)}</b>`, barra: (e) => e.ind.pl },
     { titulo: 'Maiores altas em 12 meses', sub: 'Variação do preço, sem proventos', ord: 'a1', ic: IC.lucro, cor: '--alta-viva',
-      lista: () => LISTA.filter((e) => fin(e.ret?.a1)).sort((a, b) => b.ret.a1 - a.ret.a1), valor: (e) => `<b>${deltaS(e.ret.a1, 0)}</b>`, barra: (e) => e.ret.a1 },
+      lista: () => LISTA.filter((e) => daBolsa(e) && fin(e.ret?.a1)).sort((a, b) => b.ret.a1 - a.ret.a1), valor: (e) => `<b>${deltaS(e.ret.a1, 0)}</b>`, barra: (e) => e.ret.a1 },
     { titulo: 'Mais longe da máxima', sub: 'Preço de hoje contra a máxima de 52 semanas', ord: 'dmax', dir: 1, ic: ICL.queda, cor: '--baixa-viva',
-      lista: () => LISTA.filter((e) => daMaxima52(e) < 0).sort((a, b) => daMaxima52(a) - daMaxima52(b)), valor: (e) => `<b>${deltaS(daMaxima52(e), 0)}</b>`, barra: (e) => -daMaxima52(e) },
+      lista: () => LISTA.filter((e) => daBolsa(e) && daMaxima52(e) < 0).sort((a, b) => daMaxima52(a) - daMaxima52(b)), valor: (e) => `<b>${deltaS(daMaxima52(e), 0)}</b>`, barra: (e) => -daMaxima52(e) },
     { titulo: 'Compra com mais potencial', sub: 'Recomendação e preço-alvo da equipe', destino: '#/ideias', pe: 'Todas as recomendações', pro: true, ic: ICL.alvo, cor: '--e5',
-      lista: () => idEscolhidas().sort((a, b) => b.guia.potencial - a.guia.potencial), valor: (e) => `<b class="alta">${pct(e.guia.potencial, 0, true)}</b><small>até o alvo</small>`, barra: (e) => e.guia.potencial },
+      lista: () => idEscolhidas().filter(daBolsa).sort((a, b) => b.guia.potencial - a.guia.potencial), valor: (e) => `<b class="alta">${pct(e.guia.potencial, 0, true)}</b><small>até o alvo</small>`, barra: (e) => e.guia.potencial },
   ];
   const linhaMov = (e) => `<a class="home-mov" href="${linkAcao(e.t)}">${empCel(e, 's')}<span class="home-mov-spark">${G.spark(ultimos(serieDe(e.t) || [], 22), { w: 72, h: 26, cor: css(e.ret?.d1 < 0 ? '--baixa-viva' : '--alta-viva') })}</span><span class="home-mov-num"><b>${brl(e.preco)}</b>${pilula(e.ret?.d1)}</span></a>`;
   const JANELAS_IBOV = { '1M': 1, '6M': 6, '1A': 12 };
@@ -685,6 +742,7 @@
       .filter((c) => c.cat === 'Fato relevante' && c.assunto && c.link && c.dt >= corte && EMP[c.t] && !usadas.has(c.t)).slice(0, 2);
     return [...posts.map((p) => ({ tipo: 'post', p })), ...imprensa.map((x) => ({ tipo: 'imprensa', x })), ...cvm.map((x) => ({ tipo: 'cvm', x }))];
   }
+  const semQuebra = (s) => s.replace(/R\$ /g, 'R$\u00a0').replace(/ (pontos|pts|bp)\b/g, '\u00a0$1');
   const quandoCurto = (iso, hora) => { const d = dia(iso); return `${cap(SEM_CURTA[d.getDay()])}, ${d.getDate()} ${MES_C[d.getMonth()]}${hora ? ` · ${hora}` : ''}`; };
   const dadosChips = (e) => [
     fin(e.ret?.a1) ? `<span class="hn-dado"><small>12 meses</small>${deltaS(e.ret.a1, 0)}</span>` : '',
@@ -698,10 +756,10 @@
     if (s.tipo === 'post') {
       const p = s.p;
       href = `#/post/${p.id}`;
-      arte = capa(p);
-      meta = `<span class="tag tag-post">${p.tipo}</span><span>${quandoCurto(p.data, p.hora)}</span>`;
+      arte = capa(p, { marca: false });
+      meta = `<span class="hn-fonte">The Link Research</span><span>${quandoCurto(p.data, p.hora)}</span>`;
       titulo = p.titulo;
-      corpo = `<p class="hn-dek">${esc(p.linhaFina)}</p>`;
+      corpo = `<p class="hn-dek">${semQuebra(esc(p.linhaFina))}</p>`;
       pe = `<a class="hn-cta" href="${href}">Ler ${p.tipo === 'Abertura' ? 'a abertura' : 'o fechamento'} ${IC.seta}</a>`;
     } else {
       const x = s.x;
@@ -710,14 +768,14 @@
       href = cvm ? x.link : x.url;
       alvo = fora;
       arte = capaNoticia({ t: x.t, data: quando, rotulo: cvm ? 'FATO RELEVANTE' : 'NA IMPRENSA', cvm });
-      meta = cvm ? `<span class="tag tag-fr">Fato relevante</span><span>Comunicado à CVM · ${quandoCurto(x.dt)}</span>` : `<span class="tag tag-imp">Na imprensa</span><span>${esc(x.fonte || 'Imprensa')} · ${haQuanto(x.em)}</span>`;
+      meta = cvm ? `<span class="hn-fonte">Comunicado à CVM</span><span>${quandoCurto(x.dt)}</span>` : `<span class="hn-fonte">${esc(x.fonte || 'Imprensa')}</span><span>${haQuanto(x.em)}</span>`;
       titulo = cvm ? x.assunto : x.titulo;
       corpo = `<div class="hn-dados">${dadosChips(EMP[x.t])}</div>`;
       pe = `<a class="hn-cta" href="${esc(href)}"${fora}>${cvm ? 'Ver o documento' : 'Ler a matéria'} ${IC.ext}</a><a class="hn-cta2" href="${linkAcao(x.t)}">Ver ${esc(x.t)} ${IC.seta}</a>`;
     }
     return `<article class="hn-slide${i ? '' : ' on'}" role="group" aria-roledescription="slide" aria-label="${i + 1} de ${n}"${i ? ' aria-hidden="true" inert' : ''}>
       <a class="hn-arte" href="${esc(href)}"${alvo} tabindex="-1" aria-hidden="true">${arte}</a>
-      <div class="hn-txt"><div class="hn-meta">${meta}</div><h3 class="hn-tit"><a href="${esc(href)}"${alvo}>${esc(titulo)}</a></h3>${corpo}<div class="hn-pe">${pe}</div></div>
+      <div class="hn-txt"><div class="hn-meta">${meta}</div><h3 class="hn-tit"><a href="${esc(href)}"${alvo}>${semQuebra(esc(titulo))}</a></h3>${corpo}<div class="hn-pe">${pe}</div></div>
     </article>`;
   }
   function carrosselHtml(slides) {
@@ -801,6 +859,105 @@
   }
 
   /*
+   * Mapa do Ibovespa: uma empresa por bloco. As classes do mesmo emissor (PETR3 e PETR4, BBDC3 e BBDC4)
+   * somam o peso e o bloco leva o papel de maior peso, com a variação dele, que é a mesma do resto do
+   * site; o balão mostra as duas classes. Duas Petrobras lado a lado gastavam 13% do mapa contando a
+   * mesma empresa duas vezes.
+   */
+  function empresasDoIbov() {
+    const m = new Map();
+    for (const x of M.ibov || []) {
+      if (!fin(x.peso)) continue;
+      const k = x.t.slice(0, 4);
+      const g = m.get(k) || { classes: [], peso: 0 };
+      g.classes.push(x);
+      g.peso += x.peso;
+      m.set(k, g);
+    }
+    return [...m.values()].map((g) => { g.classes.sort((a, b) => b.peso - a.peso); const r = g.classes[0]; return { ...g, t: r.t, n: r.n, s: r.s }; });
+  }
+  // A cor de cada período tem o seu limite: ±3% num dia é muito, num ano é nada.
+  const PERIODOS_MAPA = {
+    d1: { rot: 'Dia', nome: 'no dia', lim: 0.03 },
+    s1: { rot: 'Semana', nome: 'em 5 pregões', lim: 0.06 },
+    m1: { rot: 'Mês', nome: 'em 1 mês', lim: 0.1 },
+    ytd: { rot: 'Ano', nome: 'no ano', lim: 0.3 },
+  };
+  function retornoNoPeriodo(t, p, d1) {
+    if (p === 'd1') return fin(d1) ? d1 : EMP[t]?.ret?.d1 ?? null;
+    if (p === 's1') { const s = serieDe(t) || []; const n = s.length; return n > 5 && fin(s[n - 1]) && s[n - 6] > 0 ? s[n - 1] / s[n - 6] - 1 : null; }
+    const v = EMP[t]?.ret?.[p];
+    return fin(v) ? v : null;
+  }
+  // A mesma régua do servidor: o mês começa no último pregão até um mês antes; o ano, no último de dezembro.
+  function ibovNoPeriodo(p) {
+    if (p === 'd1') return M.ibovD1;
+    const s = M.ibovSerie || [];
+    const n = s.length;
+    if (n < 6) return null;
+    const fim = s[n - 1];
+    let ini = null;
+    if (p === 's1') ini = s[n - 6];
+    else if (p === 'm1') { const d = new Date(`${fim[0]}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); const c = d.toISOString().slice(0, 10); ini = [...s].reverse().find((x) => x[0] <= c); }
+    else ini = [...s].reverse().find((x) => x[0] < `${fim[0].slice(0, 4)}-01-01`);
+    return ini && ini[1] > 0 ? fim[1] / ini[1] - 1 : null;
+  }
+  // Contribuição em pontos: peso no índice vezes a variação do papel vezes o fechamento anterior do
+  // índice. Somada, bate com a variação do Ibovespa (13/11/2026: 1.133,6 contra 1.134,2 pontos).
+  const nivelAnterior = () => (fin(M.ibovNivel) && fin(M.ibovD1) ? M.ibovNivel / (1 + M.ibovD1) : null);
+  const pontosDe = (g, ant) => g.classes.reduce((a, x) => a + (fin(x.d1) ? (x.peso / 100) * x.d1 * ant : 0), 0);
+  const pontos = (v) => `${v > 0.5 ? '+' : v < -0.5 ? '-' : ''}${num(Math.abs(v), 0)} pts`;
+  function quemPuxou() {
+    const ant = nivelAnterior();
+    if (!fin(ant)) return [];
+    const cs = empresasDoIbov().map((g) => ({ ...g, pts: pontosDe(g, ant), d1: g.classes[0].d1 })).filter((c) => fin(c.pts)).sort((a, b) => b.pts - a.pts);
+    const pos = cs.filter((c) => c.pts > 0);
+    const neg = cs.filter((c) => c.pts < 0).reverse();
+    let np = Math.min(4, pos.length); let nn = Math.min(4, neg.length);
+    while (np + nn < 8 && (np < pos.length || nn < neg.length)) { if (np < pos.length) np += 1; else nn += 1; }
+    return [...pos.slice(0, np), ...neg.slice(0, nn).reverse()];
+  }
+  function linhasPuxou() {
+    const cs = quemPuxou();
+    const max = Math.max(...cs.map((c) => Math.abs(c.pts)), 1);
+    return cs.map((c) => {
+      const w = (Math.abs(c.pts) / max) * 50;
+      const outras = c.classes.length > 1 ? ` title="${c.classes.map((x) => `${x.t} ${pct(x.d1, 2, true)}`).join(', ')}"` : '';
+      return `<a class="home-mov home-puxa" href="${linkAcao(c.t)}"${outras}>${empCel(EMP[c.t] || { t: c.t, n: c.n }, 's')}<span class="hp-div" aria-hidden="true"><i class="${c.pts < 0 ? 'neg' : 'pos'}" style="${c.pts < 0 ? 'right' : 'left'}:50%;width:${w.toFixed(1)}%"></i></span><span class="home-mov-num"><b class="${cls(c.pts)}">${pontos(c.pts)}</b><small>${pct(c.d1, 2, true)} · peso ${num(c.peso, 1)}%</small></span></a>`;
+    }).join('');
+  }
+  const dicaMapa = (g, v, p, pts) => {
+    const e = EMP[g.t];
+    return `<div class="tmd-cab">${LOGOS.has(g.t) ? `<img src="${logoSrc(g.t)}" alt="">` : ''}<span><b>${esc(g.t)}</b><small>${esc(e?.n || g.n || '')}</small></span></div>
+      <div class="tmd-lin"><span>Variação ${PERIODOS_MAPA[p].nome}</span>${deltaS(v, 2)}</div>
+      ${p === 'd1' && g.classes.length > 1 ? g.classes.slice(1).map((x) => `<div class="tmd-lin"><span>${esc(x.t)} no dia</span>${deltaS(x.d1, 2)}</div>`).join('') : ''}
+      ${fin(pts) ? `<div class="tmd-lin"><span>No Ibovespa</span><b class="${cls(pts)}">${pontos(pts)}</b></div>` : ''}
+      <div class="tmd-lin"><span>Peso no índice</span><b>${num(g.peso, 2)}%</b></div>
+      ${fin(e?.preco) ? `<div class="tmd-lin"><span>Preço</span><b>${brl(e.preco)}</b></div>` : ''}`;
+  };
+  function gruposDoMapa(p) {
+    const lim = PERIODOS_MAPA[p].lim;
+    const ant = nivelAnterior();
+    const setores = new Map();
+    for (const g of empresasDoIbov()) {
+      const v = retornoNoPeriodo(g.t, p, g.classes[0].d1);
+      const pts = p === 'd1' && fin(ant) ? pontosDe(g, ant) : null;
+      const nome = nomeSetor(g.s || 'Outros');
+      const st = setores.get(nome) || { itens: [], soma: 0, peso: 0 };
+      st.itens.push({ id: g.t, valor: g.peso, cor: G.corVariacao(v, lim), rotulo: g.t, sub: fin(v) ? pct(v, 1, true) : '', href: EMP[g.t] ? linkAcao(g.t) : '#/acoes', titulo: `${g.n} ${pct(v, 2, true)} ${PERIODOS_MAPA[p].nome}`, logo: LOGOS.has(g.t) ? logoSrc(g.t) : null, dica: dicaMapa(g, v, p, pts) });
+      // Variação do setor ponderada pelo peso no índice; no dia, classe a classe.
+      if (p === 'd1') for (const x of g.classes) { if (fin(x.d1)) { st.soma += x.d1 * x.peso; st.peso += x.peso; } }
+      else if (fin(v)) { st.soma += v * g.peso; st.peso += g.peso; }
+      setores.set(nome, st);
+    }
+    return [...setores.entries()].map(([nome, st]) => ({ nome, itens: st.itens, sub: st.peso ? deltaS(st.soma / st.peso, 1) : '' }));
+  }
+  const legendaMapa = (p) => {
+    const l = PERIODOS_MAPA[p].lim;
+    return `<span>${pct(-l, 0)}</span>${[-1, -2 / 3, -1 / 3, 0, 1 / 3, 2 / 3, 1].map((k) => `<i style="background:${G.corVariacao(k * l, l)}"></i>`).join('')}<span>+${pct(l, 0)}</span>`;
+  };
+
+  /*
    * Calendário da home: proventos a pagar e agenda na mesma linha de lista, em ordem de data e com o dia
    * em destaque na primeira linha de cada data. As duas listas têm a mesma altura de linha, então o
    * encaixe as deixa do mesmo tamanho sem vão: com a agenda em blocos por dia, uma semana de poucos
@@ -841,15 +998,15 @@
 
   const Mercado = {
     titulo: () => 'Mercado',
-    estado: { ibov: '6M', mov: 'altas' },
+    estado: { ibov: '6M', mov: 'altas', mapa: 'd1' },
     html() {
       const st = Mercado.estado;
+      if (!MOVERS[st.mov]) st.mov = 'altas';
       const vistos = lerVistos();
       const slides = slidesDaHome();
       const amp = M.amplitude || {};
       const total = (amp.altas || 0) + (amp.baixas || 0) + (amp.estaveis || 0);
       const daMaxima = M.ibovMaxima?.valor ? M.ibovNivel / M.ibovMaxima.valor - 1 : null;
-      const setores = [...M.setores].filter((s) => fin(s.d1)).sort((a, b) => b.d1 - a.d1);
       const ate = diasDepois(P.hoje, 14);
       const provs = proventosAPagar(ate);
       const agenda = agendaDaHome(ate);
@@ -885,15 +1042,15 @@
         <div class="wrap home">
           <section class="home-pregao">
             <div class="card home-mapa encher">
-              <div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Tamanho pelo peso no índice, cor pela variação do dia</p></div>
-                <div class="legenda-cor"><span>−3%</span>${[-0.03, -0.015, 0, 0.015, 0.03].map((v) => `<i style="background:${G.corVariacao(v)}"></i>`).join('')}<span>+3%</span></div></div>
+              <div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Uma empresa por bloco, do tamanho do peso dela no índice</p></div>
+                <div class="seg" id="mapa-per">${Object.entries(PERIODOS_MAPA).map(([k, x]) => `<button type="button" data-p="${k}"${k === st.mapa ? ' class="on"' : ''}>${x.rot}</button>`).join('')}</div></div>
               <div class="card-corpo"><div class="treemap" id="mapa"></div>
-                <div class="home-setores">${setores.map((s) => `<span class="home-setor">${esc(nomeSetor(s.setor))}${deltaS(s.d1, 1)}</span>`).join('')}</div></div>
+                <div class="home-mapa-pe"><div class="legenda-cor" id="mapa-leg"></div><span class="home-mapa-ibov" id="mapa-ibov"></span></div></div>
             </div>
             <div class="card home-movers">
               <div class="card-cab"><div><h3 class="card-titulo">Destaques do pregão</h3><p class="card-sub">Ações que giram mais de R$ 5 milhões por dia</p></div></div>
               <div class="seg home-mov-abas" id="home-mov-abas">${Object.entries(MOVERS).map(([k, m]) => `<button type="button" data-m="${k}"${k === st.mov ? ' class="on"' : ''}>${m.rot}</button>`).join('')}</div>
-              ${Object.entries(MOVERS).map(([k, m]) => `<div class="home-mov-lista" data-lista="${k}"${k === st.mov ? '' : ' hidden'}>${m.lista().slice(0, 8).map(linhaMov).join('')}</div>`).join('')}
+              ${Object.entries(MOVERS).map(([k, m]) => `<div class="home-mov-lista" data-lista="${k}"${k === st.mov ? '' : ' hidden'}>${m.linhas()}</div>`).join('')}
               <a class="mais home-pe" href="#/acoes" id="home-mov-mais">Todas as ações ${IC.seta}</a>
             </div>
           </section>
@@ -942,7 +1099,7 @@
         const vari = j.length > 1 ? j[j.length - 1][1] / j[0][1] - 1 : null;
         $('#home-ibov-ctx').innerHTML = fin(vari) ? `${deltaS(vari, 1)} em ${NOME_JANELA[st.ibov]}` : '';
         pararIbov?.();
-        pararIbov = G.linha(gIbov, { datas: j.map((x) => x[0]), series: [{ nome: 'Ibovespa', cor: corIbov, valores: j.map((x) => x[1]), area: true, areaOpacidade: 0.32, largura: 2.2 }], altura: 'encher', alturaMin: 200, fmtY: (x) => `${num(x / 1000, 0)} mil`, fmtDica: (x) => num(x, 0) });
+        pararIbov = G.linha(gIbov, { datas: j.map((x) => x[0]), series: [{ nome: 'Ibovespa', cor: corIbov, valores: j.map((x) => x[1]), area: true, areaOpacidade: 0.32, largura: 2.2 }], altura: 'encher', alturaMin: 200, animar: true, fmtY: (x) => `${num(x / 1000, 0)} mil`, fmtDica: (x) => num(x, 0) });
       };
       desenharIbov();
       $('#home-ibov-jan').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.ibov = b.dataset.f; $$('#home-ibov-jan button').forEach((x) => x.classList.toggle('on', x === b)); desenharIbov(); });
@@ -962,14 +1119,18 @@
         const a = ev.target.closest('a[data-ord]'); if (!a) return;
         Object.assign(Acoes.estado, { ord: a.dataset.ord, dir: Number(a.dataset.dir) || -1, setor: '', busca: '' });
       });
-      const porSetor = new Map();
-      for (const x of M.ibov || []) {
-        if (!fin(x.peso)) continue;
-        const s = nomeSetor(x.s || 'Outros');
-        if (!porSetor.has(s)) porSetor.set(s, []);
-        porSetor.get(s).push({ id: x.t, valor: x.peso, cor: G.corVariacao(x.d1), rotulo: x.t, sub: pct(x.d1, 1, true), href: EMP[x.t] ? linkAcao(x.t) : '#/acoes', titulo: `${x.n} · ${pct(x.d1, 2, true)} · peso ${num(x.peso, 2)}%`, logo: LOGOS.has(x.t) ? logoSrc(x.t) : null });
-      }
-      aoSair(G.mapa($('#mapa'), [...porSetor.entries()].map(([nome, itens]) => ({ nome, itens }))));
+      // Mapa no período escolhido: refeito do zero, com a legenda e a variação do índice no mesmo período.
+      let pararMapa = null;
+      aoSair(() => pararMapa?.());
+      const pintarMapa = () => {
+        pararMapa?.();
+        pararMapa = G.mapa($('#mapa'), gruposDoMapa(st.mapa));
+        $('#mapa-leg').innerHTML = legendaMapa(st.mapa);
+        const vi = ibovNoPeriodo(st.mapa);
+        $('#mapa-ibov').innerHTML = fin(vi) ? `Ibovespa ${deltaS(vi, 2)} ${PERIODOS_MAPA[st.mapa].nome}` : '';
+      };
+      pintarMapa();
+      $('#mapa-per').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-p]'); if (!b) return; st.mapa = b.dataset.p; $$('#mapa-per button').forEach((x) => x.classList.toggle('on', x === b)); pintarMapa(); });
       // Proventos e agenda na mesma altura: cada um mostra os itens que cabem na altura do mais curto.
       aoSair(encaixar([$('#home-prov'), $('#home-agenda')], { seletor: 'li', minimo: 4 }));
     },

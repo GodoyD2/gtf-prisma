@@ -2644,15 +2644,44 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     coleta é larga ("Inteligência climática..." vinha com CPLE3; a manchete da Magazine Luiza, com
     BBAS3) e a ilustração é da empresa. Toda notícia tem ilustração: abertura e fechamento usam a
     `capa`; manchete e fato relevante, a `capaNoticia` (logo, preço do pregão, variação e 3 meses
-    de preço com o dia da notícia marcado). Embaixo, P/L, DY, 12 meses e valor de mercado da
-    empresa e o link para ela. Troca sozinha a cada 8 s: quem marca o tempo é a animação da barra
+    de preço com o dia da notícia marcado). Embaixo, a fonte e a hora (a etiqueta do tipo já está
+    na ilustração), P/L, DY, 12 meses e valor de mercado da empresa e o link para ela.
+  - **Capas numa família só** (`moldura` no `app.js`, terceira versão no mesmo dia: a capa antiga
+    da abertura "está muito feia", e a diagonal dela cortava os balanços): etiqueta e data no alto,
+    a informação principal à esquerda, painel de vidro à direita, três números no pé e o espectro.
+    Abertura: a agenda do dia em linha do tempo (e o resto da semana se sobra lugar), balanços de
+    hoje e os que saíram depois do último pregão ("na sexta" numa segunda), e o último pregão
+    (Ibovespa, DI, dólar). Fechamento: a variação grande, 50 pregões, ações que subiram e caíram,
+    DI, dólar e as maiores altas e baixas. Com `marca` (padrão: a imagem de baixar, a página do
+    texto e Notícias) leva a assinatura do Prisma; no quadro da home, `marca: false` e a barra de
+    64°, porque o cabeçalho do site já assina. Cor do dólar e do DI segue a faixa de cotações:
+    dólar subindo em verde, juro caindo em verde.
+  - **Movimento**: nada de zoom na imagem (o dono achou o logo "dando zoom" estranho). Quando a
+    notícia abre, a ilustração se monta: classes `an` (sobe e aparece em sequência, `--d` é o
+    atraso), `an-logo`, `an-traco` (a linha se desenha, `pathLength="1"`), `an-area` e `an-ponto`
+    (o último pregão acende no fim). Fora do quadro as classes não fazem nada e a imagem baixada é o
+    estado final. O gráfico do Ibovespa se desenha do mesmo jeito (`animar` no `G.linha`), a barra
+    de amplitude enche, e a luz da faixa anda devagar (22 s). Tudo para com menos movimento. Troca sozinha a cada 8 s: quem marca o tempo é a animação da barra
     de progresso da notícia aberta (`animationend`), então pausar a animação pausa o quadro; pausa
     com o ponteiro em cima, com foco dentro, com a aba escondida e com o quadro fora da tela;
     desliza com o dedo e anda pelas setas do teclado; quem pede menos movimento troca só pelos
     botões. Notícia fora da tela leva `inert`. No celular as barras ficam embaixo da ilustração
     (`52.5cqw`), porque a capa pequena tinha o logo dela embaixo das barras.
-  - Abaixo da faixa: o mapa do Ibovespa ao lado dos Destaques do pregão (altas, baixas e maiores do
-    índice, entre as que giram mais de R$ 5 mi/dia); seis listas com ícone e uma barra por linha
+  - **Mapa do Ibovespa: uma empresa por bloco** (`empresasDoIbov`; pedido do dono: "não gostei de ter
+    duas Petrobras"): as classes do mesmo emissor somam o peso e o bloco leva o papel de maior peso,
+    com a variação dele, que é a do resto do site; o balão mostra a outra classe. Período Dia,
+    Semana (5 pregões), Mês e Ano, cada um com o seu limite de cor (±3%, ±6%, ±10%, ±30%:
+    `G.corVariacao(v, lim)`); cabeçalho de setor com a variação ponderada pelo peso no índice; balão
+    próprio (`dica` no `G.mapa`) com variação, outra classe, contribuição, peso e preço; no pé, a
+    legenda e o Ibovespa no período. Blocos com 2 px de vão e canto arredondado.
+  - **Quem puxou o índice** (aba dos Destaques): peso x variação x fechamento anterior do índice, em
+    pontos, somando as classes. Conferido em 13/11/2026: a soma dá 1.133,6 pontos contra 1.134,2 da
+    variação do Ibovespa. Quatro que mais puxaram para cima e quatro para baixo.
+  - **BDR fica fora das listas e dos destaques da home** (`daBolsa`): o pacote traz os BDRs desde
+    15/11/2026, mas fechamento, amplitude e setores são da bolsa daqui, e a ROXO34 aparecia entre as
+    maiores altas do pregão.
+  - Abaixo da faixa: o mapa do Ibovespa ao lado dos Destaques do pregão (altas, baixas e quem puxou
+    o índice, as duas primeiras entre as que giram mais de R$ 5 mi/dia); seis listas com ícone e uma barra por linha
     (maiores dividend yields, abaixo da própria história, menores P/L, maiores altas em 12 meses,
     mais longe da máxima de 52 semanas e a compra da equipe com mais potencial, esta só para
     assinante); proventos a pagar e agenda; carteiras; faixa de assinatura.

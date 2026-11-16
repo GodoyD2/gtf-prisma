@@ -104,13 +104,13 @@
         if (se.area) {
           const id = `gr${Math.random().toString(36).slice(2, 8)}`;
           s += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${se.cor}" stop-opacity="${se.areaOpacidade ?? 0.2}"/><stop offset="1" stop-color="${se.cor}" stop-opacity="0"/></linearGradient></defs>`;
-          for (const t of trechos) if (t.length > 1) s += `<path d="${caminho(t)}L${x(t[t.length - 1]).toFixed(1)},${m.t + ih}L${x(t[0]).toFixed(1)},${m.t + ih}Z" fill="url(#${id})"/>`;
+          for (const t of trechos) if (t.length > 1) s += `<path d="${caminho(t)}L${x(t[t.length - 1]).toFixed(1)},${m.t + ih}L${x(t[0]).toFixed(1)},${m.t + ih}Z" fill="url(#${id})"${opts.animar ? ' class="g-area"' : ''}/>`;
         }
         const largura = se.largura || (k === 0 ? 2 : 1.5);
         const linhas = trechos.filter((t) => t.length > 1).map(caminho).join('');
-        if (linhas) s += `<path d="${linhas}" fill="none" stroke="${se.cor}" stroke-width="${largura}" stroke-linejoin="round" stroke-linecap="round"${se.tracejada ? ' stroke-dasharray="4 4"' : ''}/>`;
+        if (linhas) s += `<path d="${linhas}" fill="none" stroke="${se.cor}" stroke-width="${largura}" stroke-linejoin="round" stroke-linecap="round"${se.tracejada ? ' stroke-dasharray="4 4"' : ''}${opts.animar && k === 0 && !se.tracejada ? ' pathLength="1" class="g-traco"' : ''}/>`;
         for (const t of trechos) if (t.length === 1 && t[0] !== fim) s += `<circle cx="${x(t[0]).toFixed(1)}" cy="${y(se.valores[t[0]]).toFixed(1)}" r="${largura}" fill="${se.cor}"/>`;
-        if (k === 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${fundo}" stroke-width="2"/>`;
+        if (k === 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${fundo}" stroke-width="2"${opts.animar ? ' class="g-ponto"' : ''}/>`;
       });
       s += `<line class="cursor" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="${eixo}" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>`;
       s += opts.series.map((se, k) => `<circle class="ponto p${k}" r="4" fill="${se.cor}" stroke="${fundo}" stroke-width="2" style="display:none"/>`).join('');
@@ -234,15 +234,16 @@
     }
     return out;
   }
-  // Escala em degraus, como a dos mapas de mercado: cinza-grafite no zero, vermelho e verde
-  // ganhando saturação até ±3%. Interpolar direto do neutro azulado dava tons arroxeados.
+  // Escala em degraus, como a dos mapas de mercado: grafite no zero, vermelho e verde ganhando
+  // saturação até o limite (±3% no dia; o mapa da home passa ±6%, ±10% e ±30% na semana, no mês e no
+  // ano). As pontas são as cores vivas do site; interpolar direto do neutro dava tons arroxeados.
   const ESCALA = [
-    [-0.03, [207, 52, 67]], [-0.02, [176, 62, 74]], [-0.01, [134, 66, 76]], [0, [74, 78, 92]],
-    [0.01, [44, 108, 80]], [0.02, [34, 140, 90]], [0.03, [24, 166, 98]],
+    [-1, [224, 71, 79]], [-2 / 3, [176, 62, 74]], [-1 / 3, [127, 63, 75]], [0, [66, 71, 87]],
+    [1 / 3, [30, 107, 85]], [2 / 3, [19, 143, 102]], [1, [18, 181, 126]],
   ];
-  G.corVariacao = function (v) {
-    if (!fin(v)) return 'rgb(74,78,92)';
-    const x = Math.max(-0.03, Math.min(0.03, v));
+  G.corVariacao = function (v, lim = 0.03) {
+    if (!fin(v)) return 'rgb(66,71,87)';
+    const x = Math.max(-1, Math.min(1, v / lim));
     for (let i = 0; i < ESCALA.length - 1; i++) {
       const [a, ca] = ESCALA[i];
       const [b, cb] = ESCALA[i + 1];
@@ -251,31 +252,63 @@
         return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * k)).join(',')})`;
       }
     }
-    return 'rgb(74,78,92)';
+    return 'rgb(66,71,87)';
   };
-  /** grupos = [{nome, itens: [{id, valor, cor, rotulo, sub, href, titulo}]}] */
+  /**
+   * grupos = [{nome, sub, itens: [{id, valor, cor, rotulo, sub, href, titulo, logo, dica}]}]
+   * Cada grupo é um setor, com cabeçalho (nome e `sub`, a variação dele) quando cabe. Os blocos têm 2 px
+   * de vão e canto arredondado; `dica` é o HTML do balão que acompanha o ponteiro (o `title` nativo
+   * demorava a aparecer e não mostrava logo nem cor).
+   */
   G.mapa = function (el, grupos) {
+    let itens = [];
     const desenhar = () => {
       const W = el.clientWidth;
       const H = el.clientHeight || 380;
       const blocos = quadricular(grupos.map((g) => ({ ...g, valor: g.itens.reduce((a, r) => a + r.valor, 0) })), 0, 0, W, H);
       let html = '';
+      itens = [];
       for (const b of blocos) {
-        const cab = b.w > 90 && b.h > 60 ? 15 : 0;
-        const filhos = quadricular(b.itens, b.x, b.y + cab, b.w, b.h - cab);
-        if (cab) html += `<div style="position:absolute;left:${b.x + 6}px;top:${b.y + 1}px;width:${b.w - 12}px;font-size:10px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:14px">${b.nome}</div>`;
-        for (const f of filhos) {
-          const area = f.w * f.h;
-          const cls = area > 14000 ? 'g' : area < 1600 ? 'p' : '';
-          const mostra = f.w > 34 && f.h > 18;
-          const comLogo = f.logo && f.w > 74 && f.h > 74;
-          html += `<a class="tm-no ${cls}" href="${f.href || '#'}" title="${f.titulo || ''}" style="left:${f.x.toFixed(1)}px;top:${f.y.toFixed(1)}px;width:${f.w.toFixed(1)}px;height:${f.h.toFixed(1)}px;background:${f.cor}">${comLogo ? `<img src="${f.logo}" alt="" loading="lazy">` : ''}${mostra ? `<b>${f.rotulo}</b><span>${f.sub || ''}</span>` : ''}</a>`;
+        const gx = b.x + 3; const gy = b.y + 3; const gw = b.w - 6; const gh = b.h - 6;
+        if (gw < 4 || gh < 4) continue;
+        const cab = gw > 92 && gh > 74 ? 22 : 0;
+        if (cab) html += `<div class="tm-cab" style="left:${gx.toFixed(1)}px;top:${gy.toFixed(1)}px;width:${gw.toFixed(1)}px"><span>${b.nome}</span>${b.sub || ''}</div>`;
+        for (const f of quadricular(b.itens, gx, gy + cab, gw, gh - cab)) {
+          const x = f.x + 1; const y = f.y + 1; const w = f.w - 2; const h = f.h - 2;
+          if (w < 2 || h < 2) continue;
+          const area = w * h;
+          const tam = area > 18000 ? 'g' : area > 6500 ? 'm' : area > 1800 ? '' : 'p';
+          const rotulo = w > 34 && h > 20;
+          const sub = rotulo && w > 46 && h > 40;
+          const comLogo = f.logo && w > 66 && h > (tam === 'g' ? 104 : 86);
+          html += `<a class="tm-no ${tam}" data-k="${itens.length}" href="${f.href || '#'}" aria-label="${f.titulo || f.rotulo || ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;background:${f.cor}">${comLogo ? `<img src="${f.logo}" alt="" loading="lazy">` : ''}${rotulo ? `<b>${f.rotulo}</b>` : ''}${sub ? `<span>${f.sub || ''}</span>` : ''}</a>`;
+          itens.push(f);
         }
       }
-      el.innerHTML = html;
+      el.innerHTML = `${html}<div class="tm-dica" role="tooltip"></div>`;
     };
+    const mover = (ev) => {
+      const dica = el.querySelector('.tm-dica');
+      const a = ev.target.closest ? ev.target.closest('.tm-no') : null;
+      const f = a ? itens[Number(a.dataset.k)] : null;
+      if (!dica) return;
+      if (!f || !f.dica) { dica.style.display = 'none'; return; }
+      if (dica.dataset.k !== a.dataset.k) { dica.innerHTML = f.dica; dica.dataset.k = a.dataset.k; }
+      dica.style.display = 'block';
+      const r = el.getBoundingClientRect();
+      const dw = dica.offsetWidth; const dh = dica.offsetHeight;
+      let x = ev.clientX - r.left + 16; let y = ev.clientY - r.top + 16;
+      if (x + dw > r.width - 6) x = ev.clientX - r.left - dw - 16;
+      if (y + dh > r.height - 6) y = ev.clientY - r.top - dh - 16;
+      dica.style.left = `${Math.max(6, x)}px`;
+      dica.style.top = `${Math.max(6, y)}px`;
+    };
+    const sair = () => { const d = el.querySelector('.tm-dica'); if (d) d.style.display = 'none'; };
+    el.addEventListener('mousemove', mover);
+    el.addEventListener('mouseleave', sair);
     desenhar();
-    return observar(el, desenhar);
+    const parar = observar(el, desenhar);
+    return () => { parar(); el.removeEventListener('mousemove', mover); el.removeEventListener('mouseleave', sair); };
   };
 
   /* ---------------------------------------------------------------- miniaturas (string SVG) */
