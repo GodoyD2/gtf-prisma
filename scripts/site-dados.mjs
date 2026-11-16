@@ -132,6 +132,15 @@ function mtDoBdr(sec) {
   const de = Math.max(0, m.d.length - 61);
   return { d: m.d.slice(de), pl: m.pl.slice(de).map((x) => rd(x, 1)), pvp: m.pvp.slice(de).map((x) => rd(x, 2)), evEbitda: m.evEbitda.slice(de).map((x) => rd(x, 1)), fonte: 'SEC' };
 }
+/*
+ * BDR com balanço na CVM (Inter, Aura, JBS N.V.): os exercícios fechados da DFP. Os ITR desses três
+ * chegam com o período ambíguo (o da Inter é o trimestre, rotulado desde janeiro), e trimestre não sai.
+ */
+const fundCvm = ler('cache/fundamentos.json');
+function anosNaCvm(prefixo) {
+  return ((prefixo && fundCvm?.empresas?.[prefixo]?.periodos) || []).filter((p) => p.tipo === 'DFP' && fin(p.lucroControladores ?? p.lucroLiquido))
+    .slice(-6).map((p) => ({ fim: p.fim, lucro: p.lucroControladores ?? p.lucroLiquido, receita: p.receita ?? null }));
+}
 function extrasDoBdr(l, sec, laFora) {
   const fx = sec?.cambio?.valor ?? (sec?.moeda === 'BRL' ? 1 : null);
   const emReais = (v) => (fin(v) && fin(fx) ? Math.round(v * fx) : null);
@@ -143,13 +152,18 @@ function extrasDoBdr(l, sec, laFora) {
   if (ult && ant && umAnoEntre(ant.fim, ult.fim) && fin(ult.lucro) && fin(ant.lucro)) {
     triLaFora = { fim: ult.fim, base: 'trimestre', lucroVar: ant.lucro > 0 && ult.lucro >= 0 ? rd(ult.lucro / ant.lucro - 1, 4) : null, sinal: ult.lucro < 0 ? 'prejuizo' : ant.lucro <= 0 ? 'virouLucro' : null };
   } else {
-    const a = laFora?.anual || [];
+    const a = laFora?.anual?.length ? laFora.anual : anosNaCvm(sec?.fonte === 'CVM' ? sec.prefixoCvm : null);
     const ua = a[a.length - 1]; const aa = a[a.length - 2];
     if (ua && aa && fin(ua.lucro) && fin(aa.lucro)) triLaFora = { fim: ua.fim, base: 'exercício', lucroVar: aa.lucro > 0 && ua.lucro >= 0 ? rd(ua.lucro / aa.lucro - 1, 4) : null, sinal: ua.lucro < 0 ? 'prejuizo' : aa.lucro <= 0 ? 'virouLucro' : null };
   }
+  // Lucro dos últimos exercícios em reais (câmbio do dia, como os trimestres): a lente de lucro de quem só tem o anual (20-F).
+  const lucroAnos = laFora?.anual?.length ? laFora.anual.filter((a) => fin(a.lucro)).slice(-6).map((a) => ({ fim: a.fim, lucro: emReais(a.lucro) }))
+    : anosNaCvm(sec?.fonte === 'CVM' ? sec.prefixoCvm : null).map((a) => ({ fim: a.fim, lucro: Math.round(a.lucro) }));
   const pb = sec?.proventosB3 || null;
-  const prov = (pb || []).filter((p) => p.dataCom >= `${ANO - 2}-01-01`).slice(0, 12).map((p) => ({ dataCom: p.dataCom, pagamento: p.pagamento || null, valor: rd(p.valor, 6), tipo: p.tipo }));
-  const provFut = (pb || []).filter((p) => p.dataCom >= somaDias(DATA, -7) || (p.pagamento && p.pagamento >= HOJE)).map((p) => ({ dataCom: p.dataCom, pagamento: p.pagamento || null, valor: rd(p.valor, 6), tipo: p.tipo }));
+  // `aj`: valor da B3 levado à unidade de hoje do BDR (data-com antes de desdobramento ou grupamento).
+  const item = (p) => ({ dataCom: p.dataCom, pagamento: p.pagamento || null, valor: rd(p.valor, 6), tipo: p.tipo, ...(p.fator ? { aj: 1 } : {}) });
+  const prov = (pb || []).filter((p) => p.dataCom >= `${ANO - 2}-01-01`).slice(0, 12).map(item);
+  const provFut = (pb || []).filter((p) => p.dataCom >= somaDias(DATA, -7) || (p.pagamento && p.pagamento >= HOJE)).map(item);
   const pj = l.projecaoLaFora;
   const projLaFora = pj?.ntm || pj?.anos?.length ? {
     fonte: pj.fonte, em: pj.em, preco: rd(pj.precoLaFora, 2),
@@ -166,7 +180,7 @@ function extrasDoBdr(l, sec, laFora) {
       acoesLaFora: sec?.acoes?.valor ?? null, paridade: sec?.paridade?.valor ?? l.paridade ?? null, acoesFonte: sec?.acoes?.fonte || null,
       cadastro: c ? { nome: c.nome, atividade: c.atividade, sic: c.sic, bolsas: c.bolsas, fimExercicio: c.fimExercicio, constituida: c.constituida, sede: c.sede } : null,
       fonteBalanco: sec?.fonte ? { fonte: sec.fonte, exercicioNasdaq: sec.nasdaq?.exercicio || null } : null,
-      triLaFora, projLaFora, retLaFora, provB3: Array.isArray(pb), fatEntre: l.fatoresEntre || null,
+      triLaFora, lucroAnos, projLaFora, retLaFora, provB3: !!sec?.proventosB3Ok && Array.isArray(pb), fatEntre: l.fatoresEntre || null,
     },
     ss: faixaGuiaBdr.get(l.ticker) || null,
     tri, prov, provFut,

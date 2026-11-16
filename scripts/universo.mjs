@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 import { serieDoAtivo, precoDaClasse, emissorNegociado } from '../api/_precos-ativo.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
-import { indicadoresDoBdr, projecaoComPreco } from './bdrs-sec.mjs';
+import { indicadoresDoBdr, projecaoComPreco, dyDoBdr } from './bdrs-sec.mjs';
 import { multiplosDoAtivo } from '../api/_multiplos.js';
 import { listarCobertos, consultarAtivo, listaDaEmpresa } from '../api/_sellside.js';
 import { valorDaEmpresa } from '../api/_valor.js';
@@ -871,7 +871,7 @@ async function principal() {
     // 'SEC e Nasdaq': o exercício seguinte pela tabela anual da Nasdaq quando a SEC parou de estruturar o
     // 20-F (Nu, XP, Stone, PagSeguro), conferido contra a SEC no ano em comum (reservaNasdaq).
     if ((b.fonte === 'SEC' || b.fonte === 'SEC e Nasdaq') && b.doze && !b.defasado && b.cambio && l.paridade && fin(b.acoes?.valor)) {
-      const v = indicadoresDoBdr(b, { precoBdr: l.preco, cambio: b.cambio.valor });
+      const v = indicadoresDoBdr(b, { precoBdr: l.preco, cambio: b.cambio.valor, dataPreco: l.dataPreco });
       l.indicadores = { ...vazio, ...v };
       l.valorDeMercado = v.valorDeMercado;
       l.acoes = b.acoes.valor * l.paridade;
@@ -891,7 +891,8 @@ async function principal() {
           metodoDoMercado: 'preço do BDR x paridade x ações em circulação (composição do capital no ITR)',
         };
         const ind = indicadoresDaEmpresa({ fundamentos, mercado, proventos: null, hoje: dataPreco });
-        l.indicadores = { ...vazio, ...ind.valores };
+        // Proventos do BDR pela B3 (Inter, Aura, JBS N.V.), como nos da SEC: o que chegou ao BDR em 12 meses.
+        l.indicadores = { ...vazio, ...ind.valores, dy: dyDoBdr(b, { precoBdr: l.preco, dataPreco: l.dataPreco }) ?? ind.valores?.dy ?? null };
         l.valorDeMercado = mercado.valorDeMercado;
         l.acoes = mercado.acoes;
         l.baseIndicadores = ind.base || null;

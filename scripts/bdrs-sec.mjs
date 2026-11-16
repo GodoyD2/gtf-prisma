@@ -146,6 +146,55 @@ const SALDOS = {
   dividaCurto: [g('ShortTermBorrowings'), g('CommercialPaper'), ifrs('ShorttermBorrowings')],
 };
 
+/*
+ * Dívida bruta numa data, dos saldos de cada campo (Map fim -> fato, com a prioridade do conceito). A
+ * total, quando a companhia a dá: LongTermDebt (o longo prazo com a parcela corrente) leva o curto prazo
+ * somado; a que já é a dívida inteira (DebtLongtermAndShorttermCombinedAmount, Borrowings do IFRS) vai
+ * sozinha. Sem a total, só com o longo prazo presente: somar o que aparecesse enganava (a Chevron marca
+ * na SEC só o curto prazo, 0,7 bilhão de dólares contra 33,5, e saía com caixa líquido).
+ */
+function dividaBrutaEm(fim, d) {
+  const total = d.total.get(fim);
+  if (total) return total.prio === 0 ? total.valor + (d.curto.get(fim)?.valor || 0) : total.valor;
+  const longo = d.longo.get(fim)?.valor;
+  if (!fin(longo)) return null;
+  return longo + (d.longoC.get(fim)?.valor || 0) + (d.curto.get(fim)?.valor || 0);
+}
+function saldosDeDivida(f, moeda) {
+  const m = (lista) => new Map(fatosDoCampo(f, lista, moeda, { instante: true }).map((x) => [x.fim, x]));
+  return {
+    total: m(SALDOS.dividaTotal), curto: m(SALDOS.dividaCurto), longo: m(SALDOS.dividaLongo), longoC: m(SALDOS.dividaLongoCorrente),
+    inteira: m([g('DebtLongtermAndShorttermCombinedAmount'), ifrs('Borrowings')]), ltd: m([g('LongTermDebt')]), circulante: m([g('DebtCurrent')]),
+  };
+}
+/*
+ * Cada companhia marca a dívida de um jeito: a Qualcomm chama de LongTermDebt só o não circulante, o
+ * "combinado" do Walmart deixa fora os 10,5 bilhões de curto prazo, P&G, Cisco e Adobe dão o curto prazo
+ * inteiro (papel comercial e parcela corrente) em DebtCurrent. Estas são as composições que a SEC permite
+ * numa data; fora a padrão (dividaBrutaEm), só valem escolhidas pela Nasdaq do mesmo trimestre, e a
+ * escolhida vale também para o histórico do EV/EBITDA.
+ */
+const COMPOSICOES_DE_DIVIDA = {
+  padrao: (d, fim) => dividaBrutaEm(fim, d),
+  inteira: (d, fim) => d.inteira.get(fim)?.valor ?? null,
+  inteiraMaisCurto: (d, fim) => (fin(d.inteira.get(fim)?.valor) && fin(d.curto.get(fim)?.valor) ? d.inteira.get(fim).valor + d.curto.get(fim).valor : null),
+  ltdMaisCorrente: (d, fim) => (fin(d.ltd.get(fim)?.valor) && fin(d.longoC.get(fim)?.valor) ? d.ltd.get(fim).valor + d.longoC.get(fim).valor + (d.curto.get(fim)?.valor || 0) : null),
+  ltdMaisCirculante: (d, fim) => (fin(d.ltd.get(fim)?.valor) && fin(d.circulante.get(fim)?.valor) ? d.ltd.get(fim).valor + d.circulante.get(fim).valor : null),
+  longoMaisCirculante: (d, fim) => (fin(d.longo.get(fim)?.valor) && fin(d.circulante.get(fim)?.valor) ? d.longo.get(fim).valor + d.circulante.get(fim).valor : null),
+  longoMaisCurto: (d, fim) => (fin(d.longo.get(fim)?.valor) && fin(d.curto.get(fim)?.valor) ? d.longo.get(fim).valor + d.curto.get(fim).valor : null),
+};
+const dividaPorComposicao = (d, fim, como) => (COMPOSICOES_DE_DIVIDA[como] || COMPOSICOES_DE_DIVIDA.padrao)(d, fim);
+/*
+ * Depreciação e amortização: o mesmo problema. O McDonald's marca em DepreciationDepletionAndAmortization
+ * só uma parte (0,46 contra 2,2 bilhões do DepreciationAndAmortization), a Intel e a AMD separam a
+ * depreciação da amortização de intangíveis. Alternativas, escolhidas pela Nasdaq do mesmo período.
+ */
+const DEPRECIACAO_ALTERNATIVAS = [
+  ['DepreciationDepletionAndAmortization'], ['DepreciationAndAmortization'], ['DepreciationAmortizationAndAccretionNet'], ['Depreciation'], ['OtherDepreciationAndAmortization'],
+  ['Depreciation', 'AmortizationOfIntangibleAssets'], ['DepreciationDepletionAndAmortization', 'AmortizationOfIntangibleAssets'],
+  ['DepreciationAndAmortization', 'AmortizationOfIntangibleAssets'], ['OtherDepreciationAndAmortization', 'AmortizationOfIntangibleAssets'],
+];
+
 /** Moeda da companhia: a unidade com mais fatos de receita e lucro (USD, BRL, EUR, TWD...). */
 function moedaDe(f) {
   const conta = new Map();
@@ -358,6 +407,12 @@ function paridadePeloPreco(est, q) {
   return { valor: perto[0].x, erro: perto[0].erro, desempate: null };
 }
 
+/** Fechamentos dos últimos ~60 pregões lá fora (Nasdaq), por data, para a paridade por mediana. */
+async function fechamentosNasdaq(ticker, de, ate) {
+  const d = (await nasdaqJson(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker.replace('-', '.'))}/historical?assetclass=stocks&fromdate=${de}&todate=${ate}&limit=80`))?.data;
+  return new Map((d?.tradesTable?.rows || []).map((x) => [isoNasdaq(x.date), numNasdaq(x.close)]).filter(([k, v]) => k && fin(v) && v > 0));
+}
+
 /** PTAX de venda do BCB (Olinda) dos últimos dias, por data: USD, EUR, DKK, CAD e as outras do boletim. */
 /*
  * Moeda que a PTAX do BCB não cota (dólar de Taiwan, yuan, rand): a cotação contra o dólar do Fed (H.10,
@@ -436,7 +491,9 @@ async function proventosB3(codigo) {
   const iso = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
   const lista = (x?.cashDividends || []).map((p) => ({ isin: p.isinCode || p.assetIssued || null, dataCom: iso(p.lastDatePrior), pagamento: iso(p.paymentDate), valor: Number(String(p.rate || '').replace(/\./g, '').replace(',', '.')), tipo: String(p.label || '').trim(), relativo: p.relatedTo || null }))
     .filter((p) => p.dataCom && Number.isFinite(p.valor) && p.valor > 0);
-  return { lista, isins: [...new Set(lista.map((p) => p.isin).filter(Boolean))] };
+  // Código que a B3 não conhece volta no mesmo formato, sem provento e com codeCVM "0": sem isso, um
+  // código errado passaria por BDR que não paga.
+  return { lista, isins: [...new Set(lista.map((p) => p.isin).filter(Boolean))], achou: Number(x?.codeCVM) > 0 };
 }
 
 // ---------------------------------------------------------------- múltiplos no tempo
@@ -490,16 +547,20 @@ function acoesNoTempoSec(f) {
  * Só para quem reporta em dólar e tem os trimestres na SEC. Quem não fecha com o P/L de hoje (a 2%)
  * fica sem a série: número de mercado errado não sai.
  */
-function multiplosNoTempoSec(r, f, { serie, datas, ptax, hoje, precoHoje, eventos = [] }) {
+function multiplosNoTempoSec(r, f, { serie, datas, ptax, hoje, precoHoje, eventos = [], comoDivida = 'padrao', comoDepreciacao = 'padrao' }) {
   if (r.moeda !== 'USD' || !r.paridade?.valor || !serie || !ptax) return null;
   const moeda = 'USD';
   const trimestral = (lista) => new Map(trimestresDe(fatosDoCampo(f, lista, moeda)).map((v) => [v.fim, v.valor]));
   const lucroQ = trimestral(FLUXOS.lucro);
   const ebitQ = trimestral(FLUXOS.ebit);
-  const deprQ = trimestral(FLUXOS.depreciacao);
+  // A depreciação na composição de hoje; sem composição da SEC (veio da Nasdaq, ou não bateu), o histórico fica sem EV/EBITDA.
+  const deprQ = comoDepreciacao === 'padrao' ? trimestral(FLUXOS.depreciacao) : !comoDepreciacao ? new Map() : (() => {
+    const partes = comoDepreciacao.split(' + ').map((n) => trimestral([g(n)]));
+    return new Map([...partes[0].keys()].filter((k) => partes.every((m) => fin(m.get(k)))).map((k) => [k, partes.reduce((t, m) => t + Math.abs(m.get(k)), 0)]));
+  })();
   const saldo = (lista) => new Map(fatosDoCampo(f, lista, moeda, { instante: true }).map((x) => [x.fim, x.valor]));
   const pat = saldo(SALDOS.patrimonio); const caixa = saldo(SALDOS.caixa); const aplic = saldo(SALDOS.aplicacoes);
-  const dTotal = saldo(SALDOS.dividaTotal); const dCurto = saldo(SALDOS.dividaCurto); const dLongo = saldo(SALDOS.dividaLongo); const dLongoC = saldo(SALDOS.dividaLongoCorrente);
+  const div = saldosDeDivida(f, moeda);
   const fins = [...lucroQ.keys()].sort();
   // Publicado: o fim do trimestre + 45 dias ou a data da entrega, o que vier antes (o último trimestre
   // já entregue vale hoje, mesmo antes dos 45 dias, como na conta do P/L da tela).
@@ -511,7 +572,7 @@ function multiplosNoTempoSec(r, f, { serie, datas, ptax, hoje, precoHoje, evento
     if (dias(q[0], q[3]) < 250 || dias(q[0], q[3]) > 300) continue;
     const soma = (m) => (q.every((x) => fin(m.get(x))) ? q.reduce((t, x) => t + m.get(x), 0) : null);
     const fim = q[3];
-    const bruta = fin(dTotal.get(fim)) ? dTotal.get(fim) + (dCurto.get(fim) || 0) : [dLongo.get(fim), dLongoC.get(fim), dCurto.get(fim)].some(fin) ? (dLongo.get(fim) || 0) + (dLongoC.get(fim) || 0) + (dCurto.get(fim) || 0) : null;
+    const bruta = dividaPorComposicao(div, fim, comoDivida);
     const ebit = soma(ebitQ); const depr = soma(deprQ);
     const prazo = new Date(Date.parse(`${fim}T12:00:00Z`) + 45 * 864e5).toISOString().slice(0, 10);
     pontos.push({ fim, pub: entregue.has(fim) && entregue.get(fim) < prazo ? entregue.get(fim) : prazo, lucro: soma(lucroQ), patrimonio: pat.get(fim) ?? null,
@@ -605,6 +666,52 @@ async function acoesNasdaq(ticker) {
   const m = /([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(String(i?.data?.primaryData?.lastTradeTimestamp || ''));
   return { valor: Math.round(mcap / preco), em: m ? `${m[3]}-${MES[m[1]]}-${m[2].padStart(2, '0')}` : null, fonte: 'Nasdaq: valor de mercado dividido pelo último preço (as classes somadas)' };
 }
+/*
+ * Os quatro últimos trimestres pela Nasdaq (`financials?frequency=2`, em milhares de dólares, cada coluna
+ * um trimestre isolado). Conferem e completam o balanço da SEC de quem reporta em dólar: a dívida que a
+ * companhia só marca por segmento (Caterpillar) ou em conceito que a lista não cobre (Oracle, Coca-Cola,
+ * Exxon), e a depreciação de quem a separa da amortização (Microsoft, Alphabet). A dívida da Nasdaq leva
+ * o arrendamento financeiro (a da Chevron é a LongTermDebtAndCapitalLeaseObligations), não o operacional.
+ * O "Earnings Before Interest and Tax" dela é lucro antes de juros e impostos, não o operacional: fica de
+ * 8% a 16% acima do OperatingIncomeLoss (Microsoft, Oracle, Caterpillar) e só entra no EBITDA de quem não
+ * tem o operacional na SEC (petroleiras e farmacêuticas).
+ */
+async function trimestresNasdaq(ticker) {
+  const d = (await nasdaqJson(`https://api.nasdaq.com/api/company/${encodeURIComponent(ticker.replace('-', '.'))}/financials?frequency=2`))?.data;
+  const inc = d?.incomeStatementTable; const bal = d?.balanceSheetTable; const cx = d?.cashFlowTable;
+  if (!inc?.headers || !Array.isArray(inc.rows) || !Array.isArray(bal?.rows)) return null;
+  const linha = (tab, rotulo, col) => { const n = numNasdaq((tab?.rows || []).find((x) => x.value1 === rotulo)?.[col]); return n === null ? null : n * 1000; };
+  return Object.entries(inc.headers).filter(([col]) => col !== 'value1').map(([col, rot]) => {
+    const fim = isoNasdaq(rot);
+    if (!fim) return null;
+    return {
+      fim, lucro: linha(inc, 'Net Income', col), ebit: linha(inc, 'Earnings Before Interest and Tax', col),
+      patrimonio: linha(bal, 'Total Equity', col), passivo: linha(bal, 'Total Liabilities', col),
+      curto: linha(bal, 'Short-Term Debt / Current Portion of Long-Term Debt', col), longo: linha(bal, 'Long-Term Debt', col),
+      depreciacao: linha(cx, 'Depreciation', col),
+    };
+  }).filter((x) => x && fin(x.lucro)).sort((a, b) => a.fim.localeCompare(b.fim));
+}
+/*
+ * O trimestre da Nasdaq vale se for o mesmo do último balanço da SEC e o lucro dele bater com o da SEC
+ * (até 2%), ou o patrimônio. Devolve a dívida bruta do fim do trimestre e as somas de 12 meses.
+ */
+function complementoNasdaq(r, linhas) {
+  if (!linhas?.length) return { erro: 'a Nasdaq não tem os trimestres' };
+  const ult = linhas[linhas.length - 1];
+  if (!r.balanco?.em || Math.abs(dias(ult.fim, r.balanco.em)) > 7) return { erro: `o último trimestre na Nasdaq é de ${ult.fim}, o balanço da SEC de ${r.balanco?.em}` };
+  const tq = (r.trimestral || []).find((x) => Math.abs(dias(x.fim, ult.fim)) <= 7);
+  const dl = fin(tq?.lucro) && tq.lucro !== 0 ? ult.lucro / tq.lucro - 1 : null;
+  const dp = fin(ult.patrimonio) && r.balanco.patrimonio > 0 ? ult.patrimonio / r.balanco.patrimonio - 1 : null;
+  const p1 = (x) => (fin(x) ? `${(x * 100).toFixed(1)}%` : 'sem');
+  if (!((fin(dl) && Math.abs(dl) <= 0.02) || (fin(dp) && Math.abs(dp) <= 0.02))) return { erro: `a Nasdaq não bate com a SEC em ${ult.fim} (lucro ${p1(dl)}, patrimônio ${p1(dp)})` };
+  const quatro = linhas.slice(-4);
+  const seguidos = quatro.length === 4 && quatro.every((x, k) => k === 0 || (dias(quatro[k - 1].fim, x.fim) >= 80 && dias(quatro[k - 1].fim, x.fim) <= 125));
+  const soma = (campo) => (seguidos && quatro.every((x) => fin(x[campo])) ? quatro.reduce((t, x) => t + x[campo], 0) : null);
+  // "--" nas duas linhas de dívida de um balanço que veio (passivo presente) é dívida nenhuma: Arista, Palantir.
+  const dividaBruta = fin(ult.curto) || fin(ult.longo) ? (ult.curto || 0) + (ult.longo || 0) : fin(ult.passivo) ? 0 : null;
+  return { fim: ult.fim, conferido: { lucro: dl, patrimonio: dp }, dividaBruta, depreciacao: soma('depreciacao'), ebit: soma('ebit') };
+}
 /** O exercício mais novo que o da SEC, na moeda da companhia, se o ano em comum bater com a SEC. */
 /** Unidades da moeda da companhia por dólar numa data: PTAX (real e as moedas que ela cota) ou FRED. */
 async function porDolarEm(moeda, data) {
@@ -681,22 +788,26 @@ function montarBalanco(f, hoje) {
   }
   const fimBal = saldos.patrimonio?.fim || saldos.ativoTotal?.fim || null;
   const noFim = (campo) => (fimBal ? saldosPor[campo].get(fimBal) ?? null : null);
-  const dividaBruta = (() => {
-    const total = noFim('dividaTotal');
-    const curto = noFim('dividaCurto') || 0;
-    if (fin(total)) return total + curto;
-    const partes = [noFim('dividaLongo'), noFim('dividaLongoCorrente'), noFim('dividaCurto')].filter(fin);
-    return partes.length ? partes.reduce((a, b) => a + b, 0) : null;
-  })();
+  const div = saldosDeDivida(f, moeda);
+  const dividaBruta = fimBal ? dividaBrutaEm(fimBal, div) : null;
+  const composicoes = fimBal ? Object.keys(COMPOSICOES_DE_DIVIDA).map((como) => ({ como, valor: dividaPorComposicao(div, fimBal, como) })).filter((c) => fin(c.valor) && c.valor > 0) : [];
   const balanco = {
     em: fimBal, patrimonio: noFim('patrimonio'), ativoTotal: noFim('ativoTotal'), ativoCirculante: noFim('ativoCirculante'),
     passivoCirculante: noFim('passivoCirculante'), caixa: noFim('caixa'), aplicacoes: noFim('aplicacoes'), dividaBruta,
   };
+  Object.defineProperty(balanco, 'composicoes', { value: composicoes, enumerable: false });
   balanco.dividaLiquida = fin(dividaBruta) ? dividaBruta - (balanco.caixa || 0) - (balanco.aplicacoes || 0) : null;
   const doze = Object.fromEntries(Object.entries(fluxo).map(([k, v]) => [k, v?.valor ?? null]));
   doze.fim = fluxo.lucro?.fim || fluxo.receita?.fim || null;
   doze.base = fluxo.lucro?.base || fluxo.receita?.base || null;
   doze.ebitda = fin(doze.ebit) && fin(doze.depreciacao) ? doze.ebit + Math.abs(doze.depreciacao) : null;
+  const dozeDe = new Map();
+  const dozeDoConceito = (nome) => {
+    if (!dozeDe.has(nome)) { const v = doze.fim ? dozeMeses(fatosDoCampo(f, [g(nome)], moeda)) : null; dozeDe.set(nome, v && Math.abs(dias(v.fim, doze.fim)) <= 7 ? Math.abs(v.valor) : null); }
+    return dozeDe.get(nome);
+  };
+  const depreciacoes = DEPRECIACAO_ALTERNATIVAS.map((nomes) => { const vs = nomes.map(dozeDoConceito); return vs.every(fin) ? { como: nomes.join(' + '), valor: vs.reduce((a, b) => a + b, 0) } : null; }).filter((c) => c && c.valor > 0);
+  Object.defineProperty(doze, 'depreciacoes', { value: depreciacoes, enumerable: false });
   // Exercícios: os dez últimos, com margem e ROE do ano.
   const anos = [...anuaisPor.receita.keys(), ...anuaisPor.lucro.keys()].filter((x, i, a) => a.indexOf(x) === i).sort().slice(-10);
   const anual = anos.map((fim) => {
@@ -723,8 +834,23 @@ function montarBalanco(f, hoje) {
   return { moeda, doze, balanco, anual, trimestral, cagrReceita5: cagr('receita'), cagrLucro5: cagr('lucro'), defasado: velho, soAnual };
 }
 
+/*
+ * Dividend yield do BDR: o que a B3 pagou ao BDR nos 12 meses até o preço (data-com dentro da janela,
+ * na unidade de hoje), sobre o preço do BDR. É o que chega a quem tem o BDR, sem o imposto retido lá
+ * fora (30% na americana: fica em 0,6 a 0,7 do yield bruto da SEC em 27 das 39 que têm os dois; nada na
+ * das Ilhas Cayman). A da SEC (dividendos pagos sobre o valor de mercado) pegava só os dividendos das
+ * preferenciais do Bank of America (0,4% contra 2%) e saía zero para quem entrega 20-F em IFRS. Sem a
+ * consulta da B3, ou com as duas classes da Alphabet misturadas, vale a da SEC. Zero é "não pagou".
+ */
+export function dyDoBdr(b, { precoBdr, dataPreco }) {
+  if (!b?.proventosB3Ok || !Array.isArray(b.proventosB3) || !(precoBdr > 0) || !dataPreco) return null;
+  const ini = new Date(Date.parse(`${dataPreco}T12:00:00Z`) - 365 * 864e5).toISOString().slice(0, 10);
+  const soma = b.proventosB3.filter((p) => p.dataCom > ini && p.dataCom <= dataPreco && fin(p.valor) && !/RESTITUI|AMORTIZ/i.test(p.tipo || '')).reduce((t, p) => t + p.valor, 0);
+  return soma / precoBdr;
+}
+
 /** Indicadores do BDR com o preço da B3 e o câmbio do dia (moeda da companhia em reais). */
-export function indicadoresDoBdr(b, { precoBdr, cambio }) {
+export function indicadoresDoBdr(b, { precoBdr, cambio, dataPreco = b?.preco?.data }) {
   const { doze, balanco } = b;
   const fin2 = (num, den) => (fin(num) && fin(den) && den > 0 ? num / den : null);
   const acoes = b.acoes?.valor; const par = b.paridade?.valor;
@@ -744,7 +870,7 @@ export function indicadoresDoBdr(b, { precoBdr, cambio }) {
     // Por BDR, em reais: o lucro e o patrimônio da companhia divididos pelos BDRs que ela equivaleria.
     lpaPapel: fin(acoes) && fin(par) ? emReais(doze.lucro) / (acoes * par) : null,
     vpaPapel: fin(acoes) && fin(par) ? emReais(balanco.patrimonio) / (acoes * par) : null,
-    dy: fin(doze.dividendosPagos) && fin(vmMoeda) && vmMoeda > 0 ? Math.abs(doze.dividendosPagos) / vmMoeda : null,
+    dy: dyDoBdr(b, { precoBdr, dataPreco }) ?? (fin(doze.dividendosPagos) && fin(vmMoeda) && vmMoeda > 0 ? Math.abs(doze.dividendosPagos) / vmMoeda : null),
     payout: fin(doze.dividendosPagos) && doze.lucro > 0 ? Math.abs(doze.dividendosPagos) / doze.lucro : null,
     margemBruta: fina ? null : fin2(doze.lucroBruto, doze.receita),
     margemEbitda: fina ? null : fin2(doze.ebitda, doze.receita),
@@ -878,14 +1004,14 @@ async function principal() {
     const l = linhaDe.get(bdr);
     if (!l || !((l.liquidez || 0) >= 1e6)) continue;
     const g = provs[bdr] || { itens: [] };
-    if (g.buscadoEm && dias(g.buscadoEm, hoje) < 3) continue;
+    if (g.buscadoEm && dias(g.buscadoEm, hoje) < 3 && 'achou' in g) continue;
     try {
-      const { lista, isins } = await proventosB3(bdr.slice(0, 4));
+      const { lista, isins, achou } = await proventosB3(bdr.slice(0, 4));
       consultasB3 += 1;
-      if (isins.length > 1) { provs[bdr] = { ...g, buscadoEm: hoje, misturado: isins }; await espera(600); continue; }
+      if (isins.length > 1) { provs[bdr] = { ...g, buscadoEm: hoje, achou, misturado: isins }; await espera(600); continue; }
       const chave = (p) => `${p.dataCom}|${p.pagamento}|${p.valor}`;
       const juntos = new Map([...(g.itens || []), ...lista].map((p) => [chave(p), p]));
-      provs[bdr] = { buscadoEm: hoje, isin: isins[0] || g.isin || null, itens: [...juntos.values()].sort((a, b) => b.dataCom.localeCompare(a.dataCom)).slice(0, 60) };
+      provs[bdr] = { buscadoEm: hoje, achou, isin: isins[0] || g.isin || null, itens: [...juntos.values()].sort((a, b) => b.dataCom.localeCompare(a.dataCom)).slice(0, 60) };
     } catch (e) { provs[bdr] = { ...g, erro: e.message }; }
     await espera(600);
   }
@@ -894,21 +1020,55 @@ async function principal() {
   const cnpjsCvm = new Map([['INBR34', 'INBR'], ['AURA33', 'AURA'], ['JBSS32', 'JBSS']].map(([b, p]) => [b, String(fund.empresas[p]?.cnpj || '').replace(/\D/g, '')]));
   const acoesCvm = await acoesNaCvm(new Set([...cnpjsCvm.values()].filter(Boolean)));
 
+  // Trimestres da Nasdaq: guardados por 6 dias, ou até a SEC ter um trimestre mais novo que o guardado.
+  const arqTriNasdaq = path.join(PASTA, 'nasdaq-trimestres.json');
+  const triNasdaq = lerJson(arqTriNasdaq, {});
   const bdrs = {};
-  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], semHistorico: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [] };
+  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], semHistorico: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [], trimestreNasdaq: [], nasdaqNaoBate: [], dividaDiverge: [], semEbitda: [] };
   for (const [bdr, t] of Object.entries(TICKER_LA_FORA)) {
     const linha = linhaDe.get(bdr);
     const r = { t: bdr, tickerEua: t, nome: ciks[bdr]?.nome || null, cik: ciks[bdr]?.cik || null, financeira: FINANCEIRAS.has(bdr), avisos: [] };
     r.cadastro = cadastros[bdr] || null;
-    r.proventosB3 = provs[bdr]?.misturado ? null : provs[bdr]?.itens || null;
+    /*
+     * A B3 publica o provento na unidade do BDR da data-com, e muitos BDRs foram desdobrados em 2026
+     * (Seagate 55:1, Dell 25:1, Booking 25:1, KLA 10:1 e 5:1; a Nike teve grupamento 5:1): sem ajuste,
+     * o pagamento de junho da Seagate saía 55 vezes o de setembro. Data-com antes do evento leva a razão
+     * dele (a mesma do preço, cache/simulador-eventos.json); o publicado fica em `valorPublicado`.
+     */
+    const pv = provs[bdr];
+    r.proventosB3Ok = !!pv?.achou && !pv.erro && !pv.misturado && Array.isArray(pv.itens);
+    r.proventosB3 = pv?.misturado ? null : (pv?.itens || null)?.map((p) => {
+      const fator = (eventosBase[bdr] || []).reduce((f, e) => (e.dt > p.dataCom && fin(e.razao) && e.razao > 0 ? f * e.razao : f), 1);
+      return Math.abs(fator - 1) < 1e-9 ? p : { ...p, valor: Number((p.valor * fator).toFixed(8)), valorPublicado: p.valor, fator: Number(fator.toPrecision(8)) };
+    }) ?? null;
     // Paridade: fechamento lá fora x PTAX do dia / fechamento do BDR no mesmo pregão.
     const c = cot[bdr];
     const dolar = c ? ateA(usd, c.data) : null;
     const pBdr = c ? fechamentoBdr(bdr, c.data) : null;
     const q = bdrx.qtd.get(bdr);
     const est = c && dolar && pBdr ? (c.preco * dolar[1]) / pBdr : null;
-    const par = paridadePeloPreco(est, q);
+    let par = paridadePeloPreco(est, q);
     r.paridade = par ? { valor: par.valor, pelaCotacao: Number(est.toFixed(3)), data: c.data, desempate: par.desempate } : null;
+    /*
+     * Um pregão só pode cair entre duas paridades: em 13/11/2026 a Fortinet dava 11,50 (o BDR subiu 4% no
+     * dia), e 11 e 12 ficam a 4,4% e 4,3%. Aí vale a mediana dos últimos ~50 pregões, com o fechamento
+     * de lá pela Nasdaq e a PTAX de cada dia: a da Fortinet dá 12,03.
+     */
+    if (!par && t && ptaxLonga) {
+      const ate = linha?.dataPreco || hoje;
+      const de = new Date(Date.parse(`${ate}T12:00:00Z`) - 80 * 864e5).toISOString().slice(0, 10);
+      const fora = await fechamentosNasdaq(t, de, ate).catch(() => new Map());
+      const ests = [...fora].map(([d, pUs]) => { const b2 = fechamentoBdr(bdr, d); const x = ptaxLonga.get(d); return fin(b2) && fin(x) && b2 > 0 ? (pUs * x) / b2 : null; }).filter(fin).sort((a, b) => a - b);
+      await espera(300);
+      if (ests.length >= 20) {
+        const med = ests[Math.floor(ests.length / 2)];
+        par = paridadePeloPreco(med, q);
+        if (par) {
+          r.paridade = { valor: par.valor, pelaMediana: Number(med.toFixed(3)), pregoes: ests.length, data: ate, desempate: par.desempate || 'mediana dos pregões' };
+          r.avisos.push(`paridade ${par.valor} pela mediana de ${ests.length} pregões (${med.toFixed(2)}); o último pregão dava ${fin(est) ? est.toFixed(2) : 'nada'}`);
+        }
+      }
+    }
 
     const cs = cons[bdr];
     const dolarHoje = ateA(usd, linha?.dataPreco || hoje);
@@ -950,13 +1110,19 @@ async function principal() {
      * saía com R$ 58 trilhões de valor de mercado e 200 vezes lucro.
      */
     // Sem contagem na SEC (Visa e Berkshire publicam por classe), também vale a da Nasdaq, das classes somadas.
-    if (r.moeda !== 'USD' || !r.acoes?.valor) {
+    // Com só a média diluída do período na SEC, idem se ela divergir mais de 3%: a da Coinbase, com as
+    // conversíveis, dava 17% a mais de valor de mercado; a da Strategy, 10%.
+    const soDiluida = /média diluída/.test(r.acoes?.fonte || '');
+    if (r.moeda !== 'USD' || !r.acoes?.valor || soDiluida) {
       const n = await acoesNasdaq(t).catch(() => null);
       const razao = n?.valor && r.acoes?.valor ? r.acoes.valor / n.valor : null;
-      if (n?.valor && razao && Math.abs(razao - 1) > 0.03) {
+      if (n?.valor && razao && Math.abs(razao - 1) > 0.03 && r.moeda !== 'USD') {
         const k = Math.round(razao);
         r.acoes = { ...n, fonte: `${n.fonte}, em ADR${k >= 2 && Math.abs(razao - k) < 0.02 ? ` (1 ADR = ${k} ações)` : ''}` };
         r.avisos.push(`ações em ADR pela Nasdaq: ${(n.valor / 1e6).toFixed(0)} milhões (a SEC conta ${razao.toFixed(2)} vezes isso)`);
+      } else if (n?.valor && razao && Math.abs(razao - 1) > 0.03) {
+        r.acoes = n;
+        r.avisos.push(`ações pela Nasdaq: ${(n.valor / 1e6).toFixed(0)} milhões (a média diluída da SEC dava ${razao.toFixed(2)} vezes isso)`);
       } else if (n?.valor && !r.acoes?.valor) r.acoes = n;
       await espera(300);
     }
@@ -995,20 +1161,68 @@ async function principal() {
     }
     if (defasado) { relatorio.defasados.push(`${bdr} (${bal.doze.fim})`); r.avisos.push(`último balanço estruturado na SEC é de ${bal.doze.fim}`); }
     else if (r.doze.fim && dias(r.doze.fim, hoje) > 200) r.avisos.push(`doze meses até ${r.doze.fim} (${r.doze.base}): ${r.nasdaq ? 'o 20-F do exercício pela Nasdaq' : 'a SEC ainda não tem os trimestres seguintes estruturados'}`);
+    if (!defasado && r.fonte === 'SEC' && r.moeda === 'USD' && r.tickerEua && r.balanco && !r.financeira) {
+      let g = triNasdaq[bdr];
+      if (!g || dias(g.buscadoEm, hoje) >= 6 || (g.linhas?.length && g.linhas[g.linhas.length - 1].fim < r.balanco.em)) {
+        const linhas = await trimestresNasdaq(r.tickerEua).catch(() => null);
+        if (linhas?.length) triNasdaq[bdr] = g = { buscadoEm: hoje, linhas };
+        await espera(300);
+      }
+      const comp = complementoNasdaq(r, g?.linhas);
+      if (comp.erro) { r.avisos.push(`trimestre da Nasdaq: ${comp.erro}`); relatorio.nasdaqNaoBate.push(`${bdr} (${comp.erro})`); }
+      else {
+        const usados = [];
+        const bi = (x) => `${(x / 1e9).toFixed(1)} bi`;
+        const sd = r.balanco.dividaBruta; const nd = comp.dividaBruta;
+        // A composição da SEC mais perto da Nasdaq (até 15%); nenhuma perto, fica a padrão, e sem a padrão,
+        // a da Nasdaq. Longe de tudo é a Nasdaq que soma outra coisa (o dinheiro de clientes do PayPal e
+        // do Airbnb, o arrendamento da Micron).
+        const melhor = nd > 0 ? (r.balanco.composicoes || []).map((c) => ({ ...c, erro: Math.abs(Math.log(c.valor / nd)) })).sort((a, b) => a.erro - b.erro)[0] : null;
+        if (melhor && melhor.erro <= Math.log(1.15)) {
+          if (melhor.como !== 'padrao' && melhor.valor !== sd) { r.balanco.dividaBruta = melhor.valor; r.comoDivida = melhor.como; usados.push(`dívida na composição ${melhor.como} da SEC (a padrão dava ${fin(sd) ? bi(sd) : 'nada'})`); }
+        } else if (fin(nd) && !fin(sd)) { r.balanco.dividaBruta = nd; r.comoDivida = 'nasdaq'; usados.push('dívida'); }
+        else if (fin(nd) && fin(sd)) relatorio.dividaDiverge.push(`${bdr} SEC ${bi(sd)} x Nasdaq ${bi(nd)}`);
+        r.balanco.dividaLiquida = fin(r.balanco.dividaBruta) ? r.balanco.dividaBruta - (r.balanco.caixa || 0) - (r.balanco.aplicacoes || 0) : null;
+        /*
+         * Depreciação de 12 meses. A linha da Nasdaq bate com a da SEC na maioria (Caterpillar 2,42 contra
+         * 2,4 bi, Chevron 24,05 contra 24,0), mas soma o que a companhia amortiza além do ativo: o conteúdo
+         * da Netflix (17,9 contra 0,3 bi), os custos de contrato da Salesforce e da Cisco. Por isso ela só
+         * escolhe entre as alternativas da SEC (até 15%) e só vale sozinha para quem não tem depreciação
+         * nenhuma na SEC (Microsoft, Alphabet, Oracle, Broadcom). Nenhuma alternativa perto: sem EBITDA.
+         */
+        const sDep = r.doze.depreciacao; const nDep = comp.depreciacao;
+        const erroDep = (v) => (fin(v) && nDep > 0 ? Math.abs(Math.log(Math.abs(v) / nDep)) : Infinity);
+        r.comoDepreciacao = fin(sDep) ? 'padrao' : null;
+        if (fin(nDep) && nDep > 0 && erroDep(sDep) > Math.log(1.15)) {
+          if (!fin(sDep)) { r.doze.depreciacao = nDep; usados.push('depreciação'); }
+          else {
+            const alt = (r.doze.depreciacoes || []).map((c) => ({ ...c, erro: erroDep(c.valor) })).filter((c) => c.erro <= Math.log(1.15)).sort((a, b) => a.erro - b.erro)[0];
+            if (alt) { r.doze.depreciacao = alt.valor; r.comoDepreciacao = alt.como; usados.push(`depreciação em ${alt.como} (a padrão dava ${bi(Math.abs(sDep))})`); }
+            else { r.doze.depreciacao = null; r.comoDepreciacao = null; r.avisos.push(`depreciação: a SEC dá ${bi(Math.abs(sDep))} e a Nasdaq ${bi(nDep)}, nenhuma composição bate; sem EBITDA`); relatorio.semEbitda.push(bdr); }
+          }
+        }
+        let ebit = r.doze.ebit;
+        if (!fin(ebit) && fin(comp.ebit)) { ebit = comp.ebit; usados.push('lucro antes de juros e impostos no EBITDA (a SEC não tem o operacional)'); }
+        r.doze.ebitda = fin(ebit) && fin(r.doze.depreciacao) ? ebit + Math.abs(r.doze.depreciacao) : null;
+        r.nasdaqTrimestre = { fim: comp.fim, conferido: comp.conferido, usados };
+        if (usados.length) { r.avisos.push(`pela Nasdaq, no trimestre de ${comp.fim}: ${usados.join(', ')}`); relatorio.trimestreNasdaq.push(`${bdr} (${usados.map((u) => u.split(' ')[0]).join('+')})`); }
+      }
+    }
     // Indicadores com o preço de hoje do BDR e o câmbio da moeda da companhia.
     const fx = ateA(await cambio(r.moeda), linha?.dataPreco || hoje);
     if (!fx) { relatorio.semMoeda.push(`${bdr} (${r.moeda})`); r.avisos.push(`sem PTAX do BCB para ${r.moeda}`); }
     if (!defasado && fx && r.paridade?.valor) {
       r.cambio = { moeda: r.moeda, valor: fx[1], data: fx[0] };
       r.preco = { bdr: linha?.preco ?? null, data: linha?.dataPreco ?? null };
-      r.indicadores = indicadoresDoBdr(r, { precoBdr: linha?.preco, cambio: fx[1] });
-      const mt = multiplosNoTempoSec(r, f, { serie: precos?.series?.[bdr], datas: precos?.datas || [], ptax: ptaxLonga, hoje: linha?.dataPreco || hoje, precoHoje: linha?.preco, eventos: eventosBase[bdr] || [] });
+      r.indicadores = indicadoresDoBdr(r, { precoBdr: linha?.preco, cambio: fx[1], dataPreco: linha?.dataPreco });
+      const mt = multiplosNoTempoSec(r, f, { serie: precos?.series?.[bdr], datas: precos?.datas || [], ptax: ptaxLonga, hoje: linha?.dataPreco || hoje, precoHoje: linha?.preco, eventos: eventosBase[bdr] || [], comoDivida: r.comoDivida === 'nasdaq' ? 'padrao' : r.comoDivida || 'padrao', comoDepreciacao: r.comoDepreciacao === undefined ? 'padrao' : r.comoDepreciacao });
       if (mt?.erro) { r.avisos.push(`múltiplo no tempo: ${mt.erro}`); relatorio.semHistorico.push(`${bdr} (${mt.erro})`); }
       else if (mt) r.multiplosNoTempo = mt;
     }
     bdrs[bdr] = r;
   }
 
+  fs.writeFileSync(arqTriNasdaq, JSON.stringify(triNasdaq));
   const saida = {
     geradoEm: new Date().toISOString(),
     fonte: 'SEC (data.sec.gov, XBRL do 10-K, 10-Q e 20-F); CVM para quem entrega ITR aqui (Inter, Aura, JBS N.V.); paridade pela cotação de fechamento lá fora (CBOE) e a PTAX do BCB, conferida pela carteira do BDRX da B3',
@@ -1025,6 +1239,10 @@ async function principal() {
   if (relatorio.semParidade.length) console.log(`  sem paridade: ${relatorio.semParidade.join(' ')}`);
   if (relatorio.pelaNasdaq.length) console.log(`  exercício pela Nasdaq (a SEC parou no anterior): ${relatorio.pelaNasdaq.join(' ')}`);
   if (relatorio.defasados.length) console.log(`  balanço velho na SEC: ${relatorio.defasados.join(' ')}`);
+  if (relatorio.trimestreNasdaq.length) console.log(`  completados pelo trimestre da Nasdaq: ${relatorio.trimestreNasdaq.join(' ')}`);
+  if (relatorio.nasdaqNaoBate.length) console.log(`  trimestre da Nasdaq não usado: ${relatorio.nasdaqNaoBate.join(' · ')}`);
+  if (relatorio.dividaDiverge.length) console.log(`  dívida SEC x Nasdaq (fica a SEC): ${relatorio.dividaDiverge.join(' · ')}`);
+  if (relatorio.semEbitda.length) console.log(`  sem EBITDA (depreciação da SEC e da Nasdaq não batem): ${relatorio.semEbitda.join(' ')}`);
   if (relatorio.semMoeda.length) console.log(`  sem moeda ou câmbio: ${relatorio.semMoeda.join(' ')}`);
   console.log(`  múltiplo no tempo: ${Object.values(bdrs).filter((b) => b.multiplosNoTempo).length} BDRs${relatorio.semHistorico.length ? `; não fecham com hoje: ${relatorio.semHistorico.join(' · ')}` : ''}`);
   console.log(`  cadastro na SEC: ${Object.values(bdrs).filter((b) => b.cadastro).length} · proventos na B3: ${Object.values(bdrs).filter((b) => b.proventosB3?.length).length} com pagamento (${consultasB3} consultas hoje)`);

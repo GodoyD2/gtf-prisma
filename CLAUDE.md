@@ -984,13 +984,54 @@ calcularmos também quantas x lucro".
   contou outra base e a coincidência engana (Meta: com as duas classes dá 24
   redondo, e a B3 conta só a classe A, paridade 28). A carteira do BDRX ficou com
   a paridade velha em DISB34, JNJB34, PEPB34 e MSBR34 depois do ajuste de julho
-  de 2026. ROXO34 vale 1/6 de ação. FTNT dá 11,5, no meio de 11 e 12: fica sem.
+  de 2026. ROXO34 vale 1/6 de ação. Um pregão só pode cair no meio de duas paridades (FTNT dava 11,50
+  em 13/11/2026, com o BDR 4% acima no dia): aí vale a mediana de ~50 pregões, com o fechamento de lá
+  pela Nasdaq (`quote/<T>/historical`) e a PTAX de cada dia (FTNT: 12,03, paridade 12).
 - **Indicadores**: valor de mercado = preço do BDR x paridade x ações / câmbio
   (PTAX do BCB, Olinda: USD, EUR, DKK, CAD); os múltiplos não dependem da moeda e
   os valores vão em reais. Banco, corretora e seguradora sem EV e dívida/EBITDA.
-  DY é o dividendo pago pela companhia sobre o valor de mercado (antes do IR
-  retido lá fora). Doze meses de até 16 meses atrás valem, com a data na tela
+  Doze meses de até 16 meses atrás valem, com a data na tela
   (quem só entrega o 20-F anual, e a Citi, com os trimestres de 2026 fora da API).
+- **Ações**: a contagem da capa (dei) da SEC. Sem ela (Visa e Berkshire publicam por classe), ou só
+  com a média diluída do período, divergindo mais de 3%, vale a da Nasdaq (valor de mercado / último
+  preço, as classes somadas): a média diluída da Coinbase dava 17% a mais. Quem reporta fora do
+  dólar negocia ADR lá fora, e a contagem tem de ser em ADR (TSMC 1 ADR = 5 ações; sem isso, R$ 58
+  trilhões de valor de mercado). Varredura de 16/11/2026: o valor de mercado implícito de todos os
+  BDRs fica a menos de 7% do MarketCap da Nasdaq (a diferença é o preço de segunda de manhã).
+- **Dívida bruta, que falha fechada** (`dividaBrutaEm`): a total (LongTermDebt + curto prazo, ou a
+  inteira, DebtLongtermAndShorttermCombinedAmount e o Borrowings do IFRS, sozinha); sem total, só com
+  o longo prazo presente. Somar o que aparecesse dava 0,7 bilhão de dólar à Chevron (só o curto
+  prazo, contra 33,5) e caixa líquido onde há US$ 20 bi de dívida líquida. Cada companhia marca de um
+  jeito (a Qualcomm chama de LongTermDebt só o não circulante, o "combinado" do Walmart deixa de fora
+  10,5 bi de curto prazo, P&G e Cisco dão o curto prazo inteiro em DebtCurrent): as composições
+  possíveis (`COMPOSICOES_DE_DIVIDA`) são escolhidas pela **tabela trimestral da Nasdaq**
+  (`company/<T>/financials?frequency=2`, guardada 6 dias em `cache/sec/nasdaq-trimestres.json`),
+  usada só se o trimestre for o mesmo do balanço da SEC e o lucro dele bater (2%). Vale a composição
+  da SEC mais perto da Nasdaq (até 15%); nenhuma perto, fica a padrão (a Nasdaq soma o dinheiro de
+  clientes do PayPal e do Airbnb e o arrendamento da Micron); sem a padrão, a da Nasdaq (Caterpillar,
+  que só marca por segmento; Oracle). A escolhida vale também no histórico do EV/EBITDA.
+- **Depreciação** (EBITDA): o mesmo, com uma diferença. A linha da Nasdaq bate com a da SEC na maioria,
+  mas soma outras amortizações (o conteúdo da Netflix, 17,9 contra 0,3 bi; custos de contrato da
+  Salesforce e da Cisco; incentivos da Mastercard): ela só escolhe entre as alternativas da SEC
+  (`DEPRECIACAO_ALTERNATIVAS`: McDonald's em DepreciationAndAmortization, Intel em Depreciation +
+  AmortizationOfIntangibleAssets) e só vale sozinha para quem não tem depreciação na SEC (Microsoft,
+  Alphabet, Oracle, Broadcom). Nenhuma alternativa perto: **sem EBITDA** (18 em 16/11/2026, entre eles
+  Tesla, Netflix, Mastercard, Cisco, PepsiCo), em vez de número errado. O "EBIT" da Nasdaq é lucro
+  antes de juros e impostos (8% a 16% acima do operacional): só entra no EBITDA de quem não tem o
+  operacional na SEC (petroleiras e farmacêuticas).
+- **DY do BDR** (`dyDoBdr`): o que a B3 pagou ao BDR nos 12 meses até o preço (data-com na janela)
+  sobre o preço do BDR, já sem o imposto retido lá fora: fica em 0,6 a 0,7 do yield bruto da SEC
+  nas americanas. A conta da SEC (dividendos pagos / valor de mercado) pegava só as preferenciais do
+  Bank of America e zerava quem entrega 20-F em IFRS; vale só sem a consulta da B3 (GOGL34, com as
+  duas classes misturadas no mesmo código). **Zero é "não pagou"**, e só com a B3 tendo achado o
+  emissor: código que ela não conhece volta no mesmo formato, sem provento, com `codeCVM` "0"
+  (`achou` no `cache/bdrs-proventos.json`).
+- **Proventos pagos ao BDR**: `GetListedSupplementCompany` da B3 (o JSON vem dentro de uma string),
+  uns 12 meses por consulta, somados em `cache/bdrs-proventos.json` (gitignored). **A B3 publica na
+  unidade do BDR da data-com**, e muitos foram desdobrados em 2026 (Seagate 55:1, Dell 25:1, Booking
+  25:1, KLA 10:1 e 5:1; Nike com grupamento 5:1): a data-com antes do evento leva a razão dele, a
+  mesma do preço (`cache/simulador-eventos.json`), e o publicado fica em `valorPublicado`. Sem isso
+  o pagamento de junho da Seagate saía 55 vezes o de setembro.
 - **P/L projetado**: consenso Zacks publicado pela Nasdaq
   (`api.nasdaq.com/api/analyst/<T>/earnings-forecast`), em dólar por ação listada
   lá fora. O forward mais usado lá fora é o dos próximos 12 meses (NTM, soma dos
@@ -1011,10 +1052,29 @@ calcularmos também quantas x lucro".
   do exercício. Sem EBIT (EV/EBITDA fica de fora) e sem dividendos pagos (DY fica de fora). Em
   16/11/2026: ROXO34 a 22,2x o lucro de 2025 (12,7x o projetado), XPBR31 a 8,8x, PAGS34 a 6,2x,
   STOC34 a 4,7x.
-- **Sem P/L histórico**: Visa e Berkshire (ações só por classe, fora da API), TSMC, Alibaba, Baidu, PDD e
-  Sibanye (moeda sem PTAX no BCB), e quem teve prejuízo em 12 meses.
+- **P/L e P/VP no tempo** (`multiplosNoTempoSec`): só de quem reporta em dólar com os trimestres na
+  SEC; o preço do BDR volta à escala de hoje pelos eventos do BDR (sem isso a NVIDIA saía a 606x em
+  dez/22), o balanço vale da entrega (ou fim + 45 dias), e a série só sai se o último ponto fechar
+  com o P/L e o P/VP de hoje (2%). Ficam sem: Visa e Berkshire (ações por classe), quem só tem a
+  média diluída na SEC e passou à contagem da Nasdaq (Palantir, Coinbase, Datadog), quem entrega
+  20-F (TSMC, Alibaba, ASML) e quem teve prejuízo em 12 meses. Moeda que a PTAX não cota (dólar de
+  Taiwan, yuan, rand) vem do FRED cruzado com a PTAX do dólar.
 - O Guia de BDRs ganhou valor de mercado e múltiplos (conjunto Valuation); o
   Completo continua igual ao PDF.
+- **Página do BDR no site público** (`research/#/acao/<BDR>`, 16/11/2026, pedido do dono: "os BDRs tão
+  praticamente sem dados algum"). Campos do pacote em `extrasDoBdr` (site-dados): cadastro da SEC
+  (`data.sec.gov/submissions`: sede, atividade, bolsas, fim do exercício), paridade e ações lá fora,
+  `triLaFora` (o trimestre de lá contra um ano antes, ou o exercício), `lucroAnos` (exercícios em reais
+  ao câmbio do dia; os três da CVM pela DFP, porque os ITR deles chegam com o período ambíguo),
+  `projLaFora`, `retLaFora` (12 meses do BDR = ação lá fora x dólar), `provB3` (a B3 achou o emissor).
+  Na tela: o consenso lá fora no lugar do Sistema de valor (quem espera prejuízo mostra o lucro por
+  ação, não P/L); sem recomendação da equipe o cartão dela sai (`.visao-2`); lente "Dólar no retorno"
+  no lugar da sensibilidade a juros; Valor sem a série de 5 anos mostra o P/L de hoje contra o
+  projetado; BDR em prejuízo usa a régua do P/VP; Endividamento sem EBITDA mostra o caixa ou a
+  dívida líquida; "Voltou ao lucro" quando o exercício foi prejuízo e os 12 meses mais novos, lucro
+  (Aura). O prisma compara valor, qualidade, crescimento e dividendos entre os BDRs com balanço
+  (`fatoresEntre: 'bdrs'` no universo). Varredura das 67 páginas em 16/11/2026: 198 traços (eram
+  3.315 no ar), nenhuma frase quebrada, nenhum cartão em branco, nenhum erro de JavaScript.
 
 ### Biblioteca de relatórios (desde 16/10/2026)
 

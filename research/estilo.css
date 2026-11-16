@@ -670,6 +670,8 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
   .busca-gatilho { width: 200px; }
   .visao { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .visao .prisma-card { grid-column: 1 / -1; }
+  /* BDR sem recomendação: consenso e prisma, um embaixo do outro já na largura média. */
+  .visao.visao-2 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1020px) {
   .wrap { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
@@ -698,7 +700,7 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
   .pulso-item { border-right: 1px solid var(--linha-2) !important; border-top: 1px solid var(--linha-2); }
   .pulso-item:nth-child(-n + 2) { border-top: 0; }
   .pulso-item:nth-child(2n) { border-right: 0 !important; }
-  .g-4, .g-2, .lentes, .visao { grid-template-columns: minmax(0, 1fr); }
+  .g-4, .g-2, .lentes, .visao, .visao.visao-2 { grid-template-columns: minmax(0, 1fr); }
   .acao-topo { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
   .acao-dir { grid-column: 1 / -1; align-items: stretch; }
   .acao-preco { text-align: left; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }

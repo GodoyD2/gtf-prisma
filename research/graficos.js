@@ -417,7 +417,8 @@
   };
 
   /** Minibarras (SVG): o último em destaque, rótulo só nele. */
-  G.miniBarras = function (valores, { w = 230, h = 74, cor = null, rotulos = [], fmt = (v) => v.toFixed(1) } = {}) {
+  // `todos`: toda barra cheia e com o valor (comparação de poucas barras, não série no tempo).
+  G.miniBarras = function (valores, { w = 230, h = 74, cor = null, rotulos = [], fmt = (v) => v.toFixed(1), todos = false } = {}) {
     const vals = valores.map((v) => (fin(v) ? v : 0));
     if (!vals.length) return '';
     const mx = Math.max(0, ...vals); const mn = Math.min(0, ...vals);
@@ -428,15 +429,17 @@
     const c = cor || css('--cobalto');
     let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">`;
     vals.forEach((v, i) => {
-      const cx = passo * (i + 0.5); const ult = i === n - 1;
+      const cx = passo * (i + 0.5); const ult = todos || i === n - 1;
       const y0 = y(Math.max(0, v)); const y1 = y(Math.min(0, v));
       const fill = v < 0 ? css('--baixa') : c;
       s += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, y1 - y0).toFixed(1)}" rx="3" fill="${fill}" opacity="${ult ? 1 : 0.32}"/>`;
       if (ult && fin(valores[i])) {
         // Rótulo largo ("337,3 bi") na última barra saía cortado pela borda: encosta à direita.
         const txt = fmt(valores[i]); const larg = String(txt).length * 6.6;
-        const dentro = cx + larg / 2 > w - 2;
-        s += `<text x="${(dentro ? w - 2 : cx).toFixed(1)}" y="${(v >= 0 ? y0 - 5 : y1 + 12).toFixed(1)}" text-anchor="${dentro ? 'end' : 'middle'}" font-family="Inter, sans-serif" font-size="11" font-weight="650" fill="${css('--tinta')}">${txt}</text>`;
+        const dentro = cx + larg / 2 > w - 2; const antes = cx - larg / 2 < 2;
+        // Negativa: abaixo da barra, ou acima do zero quando embaixo já está o rótulo do eixo (o -459 mi da Aura).
+        const yr = v >= 0 ? y0 - 5 : rotulos.length && y1 + 12 > h - pe - 1 ? y(0) - 5 : y1 + 12;
+        s += `<text x="${(dentro ? w - 2 : antes ? 2 : cx).toFixed(1)}" y="${yr.toFixed(1)}" text-anchor="${dentro ? 'end' : antes ? 'start' : 'middle'}" font-family="Inter, sans-serif" font-size="11" font-weight="650" fill="${css('--tinta')}">${txt}</text>`;
       }
       if (rotulos[i]) s += `<text x="${cx.toFixed(1)}" y="${h - 2}" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="${css('--tinta-4')}">${rotulos[i]}</text>`;
     });
@@ -472,6 +475,24 @@
     s += '</defs>';
     s += `<path d="M0 ${py - 1} L${px - 12} ${py - 1.6} L${px - 12} ${py + 1.6} L0 ${py + 1} Z" fill="url(#${id}-f)"/>`;
     const sx = px + 14; const sy = py + 4;
+    /*
+     * Rótulos: cada um na ponta do seu raio; dois raios vizinhos de comprimento parecido punham "Risco
+     * baixo" em cima de "Momento". Os que se sobrepõem descem (ou sobem, no pé do desenho) o necessário.
+     */
+    const pos = itens.map((it, i) => {
+      const a = ((-36 + (72 * i) / Math.max(1, n - 1)) * Math.PI) / 180;
+      const v = Math.max(0, Math.min(100, fin(it.valor) ? it.valor : 0));
+      const L = 56 + (v / 100) * (w - sx - 150);
+      return { x: sx + L * Math.cos(a) + 9, y: sy + L * Math.sin(a), larg: Math.max(30, String(it.nome).length * 6.2) };
+    });
+    const ALT = 28;
+    for (let i = 1; i < pos.length; i++) {
+      for (let j = 0; j < i; j++) {
+        const a = pos[i]; const b = pos[j];
+        if (a.x < b.x + b.larg && b.x < a.x + a.larg && Math.abs(a.y - b.y) < ALT) a.y = b.y + (a.y >= b.y ? ALT : -ALT);
+      }
+    }
+    for (let i = pos.length - 1; i > 0; i--) if (pos[i].y + 16 > h - 2) { const d = pos[i].y + 16 - (h - 2); pos[i].y -= d; for (let j = i - 1; j >= 0; j--) if (pos[j].x < pos[i].x + pos[i].larg && pos[i].x < pos[j].x + pos[j].larg && pos[i].y - pos[j].y < ALT) pos[j].y = pos[i].y - ALT; }
     itens.forEach((it, i) => {
       const a = ((-36 + (72 * i) / Math.max(1, n - 1)) * Math.PI) / 180;
       const v = Math.max(0, Math.min(100, fin(it.valor) ? it.valor : 0));
@@ -481,8 +502,9 @@
       const w0 = 1.2; const w1 = 7;
       s += `<path class="raio" style="--i:${i}" d="M${(sx + nx * w0).toFixed(1)},${(sy + ny * w0).toFixed(1)} L${(ex + nx * w1).toFixed(1)},${(ey + ny * w1).toFixed(1)} L${(ex - nx * w1).toFixed(1)},${(ey - ny * w1).toFixed(1)} L${(sx - nx * w0).toFixed(1)},${(sy - ny * w0).toFixed(1)} Z" fill="url(#${id}-r${i})"/>`;
       s += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.2" fill="${it.cor}"/>`;
-      s += `<text x="${(ex + 9).toFixed(1)}" y="${(ey - 1).toFixed(1)}" font-family="Inter, sans-serif" font-size="11" fill="#aab1c8">${it.nome}</text>`;
-      s += `<text x="${(ex + 9).toFixed(1)}" y="${(ey + 13).toFixed(1)}" font-family="Archivo, Inter, sans-serif" font-weight="700" font-size="13" fill="#fff">${fin(it.valor) ? Math.round(it.valor) : '—'}</text>`;
+      const lx = pos[i].x; const ly = pos[i].y;
+      s += `<text x="${lx.toFixed(1)}" y="${(ly - 1).toFixed(1)}" font-family="Inter, sans-serif" font-size="11" fill="#aab1c8">${it.nome}</text>`;
+      s += `<text x="${lx.toFixed(1)}" y="${(ly + 13).toFixed(1)}" font-family="Archivo, Inter, sans-serif" font-weight="700" font-size="13" fill="#fff">${fin(it.valor) ? Math.round(it.valor) : '—'}</text>`;
     });
     s += prismaSvg(px, py, 0.62, id);
     return `${s}</svg>`;
