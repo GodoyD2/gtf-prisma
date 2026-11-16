@@ -413,6 +413,28 @@ function paridadePeloPreco(est, q) {
   return { valor: perto[0].x, erro: perto[0].erro, desempate: null };
 }
 
+/** Reais por unidade da moeda da companhia, dia a dia, para o múltiplo no tempo de quem não reporta em dólar. */
+const fxLongoCache = new Map();
+function fxLongo(moeda, ptaxLonga, de, ate) {
+  if (moeda === 'USD' || moeda === 'BRL') return Promise.resolve(null);
+  if (!fxLongoCache.has(moeda)) {
+    fxLongoCache.set(moeda, (async () => {
+      if (FRED_POR_DOLAR[moeda]) {
+        const fr = await fredSerie(FRED_POR_DOLAR[moeda]);
+        if (!fr || !ptaxLonga) return null;
+        const fredOrd = [...fr.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+        const out = new Map(); let ultimo = null; let j = 0;
+        for (const [d, p] of [...ptaxLonga.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+          while (j < fredOrd.length && fredOrd[j][0] <= d) { ultimo = fredOrd[j][1]; j += 1; }
+          if (ultimo) out.set(d, p / ultimo);
+        }
+        return out.size ? out : null;
+      }
+      return ptaxPeriodo(moeda, de, ate);
+    })().catch(() => null));
+  }
+  return fxLongoCache.get(moeda);
+}
 /** Fechamentos dos últimos ~60 pregões lá fora (Nasdaq), por data, para a paridade por mediana. */
 async function fechamentosNasdaq(ticker, de, ate) {
   const d = (await nasdaqJson(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker.replace('-', '.'))}/historical?assetclass=stocks&fromdate=${de}&todate=${ate}&limit=80`))?.data;
@@ -597,9 +619,12 @@ function acoesNoTempoSec(f) {
  * Só para quem reporta em dólar e tem os trimestres na SEC. Quem não fecha com o P/L de hoje (a 2%)
  * fica sem a série: número de mercado errado não sai.
  */
-function multiplosNoTempoSec(r, f, { serie, datas, ptax, hoje, precoHoje, eventos = [], comoDivida = 'padrao', comoDepreciacao = 'padrao' }) {
-  if (r.moeda !== 'USD' || !r.paridade?.valor || !serie || !ptax) return null;
-  const moeda = 'USD';
+function multiplosNoTempoSec(r, f, { serie, datas, ptax, fxMapa = null, hoje, precoHoje, eventos = [], comoDivida = 'padrao', comoDepreciacao = 'padrao' }) {
+  const moeda = r.moeda;
+  // Câmbio em reais por unidade da moeda da companhia: PTAX do dólar; euro e coroa pela PTAX deles; dólar
+  // de Taiwan, yuan e rand pelo FRED cruzado com a PTAX do dólar (fxLongo).
+  const mapaFx = moeda === 'USD' ? ptax : fxMapa;
+  if (!r.paridade?.valor || !serie || (moeda !== 'BRL' && !mapaFx)) return null;
   const trimestral = (lista) => new Map(trimestresDe(fatosDoCampo(f, lista, moeda)).map((v) => [v.fim, v.valor]));
   const lucroQ = trimestral(FLUXOS.lucro);
   const ebitQ = trimestral(FLUXOS.ebit);
@@ -628,16 +653,48 @@ function multiplosNoTempoSec(r, f, { serie, datas, ptax, hoje, precoHoje, evento
     pontos.push({ fim, pub: entregue.has(fim) && entregue.get(fim) < prazo ? entregue.get(fim) : prazo, lucro: soma(lucroQ), patrimonio: pat.get(fim) ?? null,
       ebitda: fin(ebit) && fin(depr) ? ebit + Math.abs(depr) : null, dividaLiquida: fin(bruta) ? bruta - (caixa.get(fim) || 0) - (aplic.get(fim) || 0) : null });
   }
-  if (pontos.length < 4) return null;
+  /*
+   * Quem só entrega o anual (20-F: TSMC, ASML, Novo, Spotify): os exercícios, cada um a partir da entrega
+   * do relatório (ou fim + 120 dias), sem EV/EBITDA. O último exercício vale até 520 dias depois do fim.
+   */
+  let anual = false;
+  if (pontos.length < 4) {
+    pontos.length = 0;
+    for (const a of r.anual || []) {
+      if (!fin(a.lucro)) continue;
+      const prazo = new Date(Date.parse(`${a.fim}T12:00:00Z`) + 120 * 864e5).toISOString().slice(0, 10);
+      pontos.push({ fim: a.fim, pub: entregue.has(a.fim) && entregue.get(a.fim) < prazo ? entregue.get(a.fim) : prazo, lucro: a.lucro, patrimonio: a.patrimonio ?? null, ebitda: null, dividaLiquida: null });
+    }
+    if (pontos.length < 2) return null;
+    anual = true;
+  }
   const acoes = acoesNoTempoSec(f);
   if (!acoes) return null;
   const acoesEm = (d) => { let v = null; for (const a of acoes) { if (a.em <= d) v = a.valor; else break; } return v ?? acoes[0].valor; };
-  const ptaxEm = (d) => { let melhor = null; for (const [k, v] of ptax) if (k <= d && (!melhor || k > melhor[0])) melhor = [k, v]; return melhor?.[1] ?? null; };
+  /*
+   * Contagem de hoje que não é a da SEC (a da Nasdaq: em ADR, com as classes somadas, ou no lugar da média
+   * diluída): a série da SEC vai para a escala de hoje, mas só com escala explicável, perto de 1 (diluição)
+   * ou uma razão de ADR redonda (TSMC: 1 ADR = 5 ações), e com um teste que não depende dela: o lucro por
+   * ação implícito sobre o publicado tem de ser o mesmo em todos os exercícios (6%). Alibaba (0,77) e PDD
+   * (4,17) não passam.
+   */
+  let escalaAcoes = 1;
+  if (/^Nasdaq/.test(r.acoes?.fonte || '')) {
+    const k = r.acoes.valor / acoesEm(hoje);
+    const redondo = (x) => [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50, 100].some((n) => Math.abs(x / n - 1) < 0.02);
+    if (!(Math.abs(k - 1) < 0.15 || redondo(1 / k))) return { erro: `a contagem de hoje é ${k.toFixed(3)} vezes a da SEC, sem explicação` };
+    const lpa = new Map(fatosDoCampo(f, [g('EarningsPerShareDiluted'), ifrs('DilutedEarningsLossPerShare'), g('EarningsPerShareBasic'), ifrs('BasicEarningsLossPerShare')], moeda === 'USD' ? 'USD/shares' : `${moeda}/shares`).filter(ehAno).map((v) => [v.fim, v.valor]));
+    const razoes = (r.anual || []).filter((a) => fin(a.lucro) && a.lucro > 0 && lpa.get(a.fim) > 0).slice(-3).map((a) => (a.lucro / (acoesEm(a.fim) * k)) / lpa.get(a.fim));
+    if (razoes.length < 2) return { erro: 'sem lucro por ação publicado para conferir a escala das ações' };
+    if (Math.max(...razoes) / Math.min(...razoes) > 1.06) return { erro: `lucro por ação implícito sobre o publicado varia de ${Math.min(...razoes).toFixed(2)} a ${Math.max(...razoes).toFixed(2)} entre exercícios` };
+    escalaAcoes = k;
+  }
+  const fxEm = (d) => { if (moeda === 'BRL') return 1; let melhor = null; for (const [k, v] of mapaFx) if (k <= d && (!melhor || k > melhor[0])) melhor = [k, v]; return melhor?.[1] ?? null; };
   const par = r.paridade.valor;
   const ponto = (d, precoBdr) => {
     const b = [...pontos].reverse().find((x) => x.pub <= d);
-    const fx = ptaxEm(d); const n = acoesEm(d);
-    if (!b || dias(b.fim, d) > 460 || !fin(fx) || !fin(n) || !fin(precoBdr)) return null;
+    const fx = fxEm(d); const n0 = acoesEm(d); const n = fin(n0) ? n0 * escalaAcoes : null;
+    if (!b || dias(b.fim, d) > (anual ? 520 : 460) || !fin(fx) || !fin(n) || !fin(precoBdr)) return null;
     const vm = (precoBdr * par / fx) * n;
     return {
       pl: b.lucro > 0 ? vm / b.lucro : null, pvp: b.patrimonio > 0 ? vm / b.patrimonio : null,
@@ -1428,7 +1485,8 @@ async function principal() {
       r.cambio = { moeda: r.moeda, valor: fx[1], data: fx[0] };
       r.preco = { bdr: linha?.preco ?? null, data: linha?.dataPreco ?? null };
       r.indicadores = indicadoresDoBdr(r, { precoBdr: linha?.preco, cambio: fx[1], dataPreco: linha?.dataPreco });
-      const mt = multiplosNoTempoSec(r, f, { serie: precos?.series?.[bdr], datas: precos?.datas || [], ptax: ptaxLonga, hoje: linha?.dataPreco || hoje, precoHoje: linha?.preco, eventos: eventosBase[bdr] || [], comoDivida: r.comoDivida === 'nasdaq' ? 'padrao' : r.comoDivida || 'padrao', comoDepreciacao: r.comoDepreciacao === undefined ? 'padrao' : r.comoDepreciacao });
+      const fxMapa = await fxLongo(r.moeda, ptaxLonga, `${Number(hoje.slice(0, 4)) - 6}-01-01`, hoje);
+      const mt = multiplosNoTempoSec(r, f, { serie: precos?.series?.[bdr], datas: precos?.datas || [], ptax: ptaxLonga, fxMapa, hoje: linha?.dataPreco || hoje, precoHoje: linha?.preco, eventos: eventosBase[bdr] || [], comoDivida: r.comoDivida === 'nasdaq' ? 'padrao' : r.comoDivida || 'padrao', comoDepreciacao: r.comoDepreciacao === undefined ? 'padrao' : r.comoDepreciacao });
       if (mt?.erro) { r.avisos.push(`múltiplo no tempo: ${mt.erro}`); relatorio.semHistorico.push(`${bdr} (${mt.erro})`); }
       else if (mt) r.multiplosNoTempo = mt;
     }
