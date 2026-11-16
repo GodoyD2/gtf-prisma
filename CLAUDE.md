@@ -2620,8 +2620,24 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   do pacote; a agenda é a oficial (`dados/agenda/`). A abertura é a do pregão seguinte ao último
   fechamento: na noite de sexta já é a de segunda.
 - **Na home eles são notícias** (pedido do dono, 13/11/2026): a seção se chama "Notícias" e põe a
-  abertura e o fechamento ao lado das manchetes da imprensa; a Agenda fica ao lado dos comunicados
-  da CVM. Não voltar a chamar a seção de "Abertura e fechamento".
+  abertura e o fechamento ("Da The Link Research") ao lado da imprensa e dos comunicados da CVM. Não
+  voltar a chamar a seção de "Abertura e fechamento".
+- **Home (desde 15/11/2026, pedido do dono: "o cliente precisa entrar e já ter os gatilhos de
+  curiosidade para explorar; tem texto exagerado, com pouca informação útil")**. Referências:
+  TradeMap, Investidor10, Status Invest e Google Finance. Ordem: "Vistos por você" (localStorage
+  `prisma.vistos`, gravado na página da ação, só quando há); Ibovespa com o texto do dia numa linha,
+  o número, o gráfico (1M, 6M, 1A), quantas subiram e caíram e a distância da máxima, ao lado dos
+  Destaques do pregão (altas, baixas e maiores do índice, entre as que giram mais de R$ 5 mi/dia);
+  o mapa do Ibovespa com os setores do dia; seis listas curtas (maiores dividend yields, abaixo da
+  própria história, menores P/L, maiores altas em 12 meses, mais longe da máxima de 52 semanas e a
+  compra da equipe com mais potencial, esta só para assinante); proventos a pagar em 14 dias e a
+  agenda; notícias; carteiras; uma faixa de assinatura. Regras: nada repete a faixa de cotações do
+  cabeçalho (os cinco cartões do "pulso" saíram); título curto e sem parágrafo de apresentação; as
+  listas que ordenam por lucro tiram a empresa com um trimestre fora da curva (`lucroDistorcido`, a
+  regra do app sobre os quatro últimos trimestres do pacote: a Light, a Allied e a Vitru abriam o
+  menor P/L); "mais longe da máxima" é preço sobre `risco.max52`, nunca `risco.dd` (queda desde a
+  máxima da série inteira, que dava -100% na AMER3). O link de cada lista abre a busca avançada já
+  ordenada pela mesma coluna (`data-ord`). No celular, listas e notícias deslizam de lado.
 - **Sem branco dentro de cartão** (pedido do dono, 13/11/2026). Numa linha da grade todos os cartões
   esticam até o mais alto, e o de altura fixa sobrava em branco embaixo. Mapa e gráfico ao lado de
   tabela ou lista usam `.card.encher` (desenho na altura do contêiner: `altura: 'encher'` no

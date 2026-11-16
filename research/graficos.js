@@ -62,7 +62,8 @@
       // rótulos do eixo X: ~5 marcas; mês/ano quando a série passa de ~5 meses, só o ano depois de 6 anos
       const vao = (Date.parse(opts.datas[n - 1]) - Date.parse(opts.datas[0])) / 864e5;
       const longo = vao > 6 * 365 ? 'anos' : vao > 150;
-      const marcas = 5;
+      // Em tela estreita, seis datas se sobrepõem ("mai/26jun/26" no celular): fica com quatro.
+      const marcas = W < 480 ? 3 : 5;
       for (let k = 0; k <= marcas; k++) {
         const i = Math.round((k / marcas) * (n - 1));
         const anc = k === 0 ? 'start' : k === marcas ? 'end' : 'middle';
