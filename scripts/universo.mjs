@@ -868,7 +868,9 @@ async function principal() {
     l.paridade = b.paridade?.valor ?? null;
     l.projecaoLaFora = projecaoComPreco(b, l.preco);
     const vazio = Object.fromEntries(Object.keys(l.indicadores || {}).map((k) => [k, null]));
-    if (b.fonte === 'SEC' && b.doze && !b.defasado && b.cambio && l.paridade && fin(b.acoes?.valor)) {
+    // 'SEC e Nasdaq': o exercício seguinte pela tabela anual da Nasdaq quando a SEC parou de estruturar o
+    // 20-F (Nu, XP, Stone, PagSeguro), conferido contra a SEC no ano em comum (reservaNasdaq).
+    if ((b.fonte === 'SEC' || b.fonte === 'SEC e Nasdaq') && b.doze && !b.defasado && b.cambio && l.paridade && fin(b.acoes?.valor)) {
       const v = indicadoresDoBdr(b, { precoBdr: l.preco, cambio: b.cambio.valor });
       l.indicadores = { ...vazio, ...v };
       l.valorDeMercado = v.valorDeMercado;
@@ -877,7 +879,7 @@ async function principal() {
       l.baseDoLucro = 'controladores';
       l.financeira = !!b.financeira;
       l.temFundamentos = true;
-      l.fonteBalanco = { fonte: 'SEC', moeda: b.moeda, cambio: b.cambio, cik: b.cik, tickerLaFora: b.tickerEua, nome: b.nome };
+      l.fonteBalanco = { fonte: b.fonte, moeda: b.moeda, cambio: b.cambio, cik: b.cik, tickerLaFora: b.tickerEua, nome: b.nome, ...(b.nasdaq ? { exercicioNasdaq: b.nasdaq.exercicio, acoes: b.acoes?.fonte } : {}) };
       fichas[chave] = { ...(fichas[chave] || {}), historicoLaFora: { moeda: b.moeda, anual: b.anual, trimestral: b.trimestral } };
       bdrsComBalanco += 1;
     } else if (b.fonte === 'CVM' && b.prefixoCvm && l.paridade && fin(b.acoes?.valor)) {

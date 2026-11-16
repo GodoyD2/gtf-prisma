@@ -371,6 +371,81 @@ async function cambioBcb(moeda, hoje) {
 }
 const ateA = (mapa, d) => { let melhor = null; for (const [k, v] of mapa || []) if (k <= d && fin(v) && (!melhor || k > melhor[0])) melhor = [k, v]; return melhor; };
 
+// ---------------------------------------------------------------- reserva: o 20-F que a SEC não estruturou
+
+const numNasdaq = (s) => { if (s == null || s === '' || s === '--') return null; const n = Number(String(s).replace(/[$,]/g, '')); return Number.isFinite(n) ? n : null; };
+const isoNasdaq = (s) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null; };
+async function nasdaqJson(url) {
+  const r = await fetch(url, { headers: { 'User-Agent': UA['User-Agent'], Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+  return r.ok ? r.json() : null;
+}
+/*
+ * Quem entrega o 20-F em IFRS parou de aparecer na API estruturada da SEC (companyfacts) depois do
+ * exercício de 2024: a XP protocolou o 20-F de 2025 com XBRL em 29/04/2026 e a API continua em
+ * 31/12/2024, e o mesmo com a Nu. O arquivo original fica no www.sec.gov, que exige e-mail de contato.
+ * A reserva é a tabela anual da Nasdaq (`company/<T>/financials?frequency=1`, em milhares de dólares),
+ * que reproduz o 20-F: o 2024 da Nu bate com a SEC ao dólar (lucro de 1.972.112 mil, patrimônio de
+ * 7.646.289 mil). Quem reporta em real aparece convertido pelo dólar do fim do exercício e volta para o
+ * real pela PTAX do mesmo dia (a XP de 2024 fica 0,3% acima da SEC). O lucro é o do acionista da
+ * companhia (a linha "Net Income" já vem depois dos minoritários).
+ */
+async function exerciciosNasdaq(ticker) {
+  const d = (await nasdaqJson(`https://api.nasdaq.com/api/company/${encodeURIComponent(ticker)}/financials?frequency=1`))?.data;
+  const inc = d?.incomeStatementTable; const bal = d?.balanceSheetTable; const cx = d?.cashFlowTable;
+  if (!inc?.headers || !Array.isArray(inc.rows)) return [];
+  const linha = (tab, rotulo, col) => { const n = numNasdaq((tab?.rows || []).find((x) => x.value1 === rotulo)?.[col]); return n === null ? null : n * 1000; };
+  return Object.entries(inc.headers).filter(([col]) => col !== 'value1').map(([col, rot]) => {
+    const fim = isoNasdaq(rot);
+    if (!fim) return null;
+    const curto = linha(bal, 'Short-Term Debt / Current Portion of Long-Term Debt', col); const longo = linha(bal, 'Long-Term Debt', col);
+    return {
+      fim, receita: linha(inc, 'Total Revenue', col), lucro: linha(inc, 'Net Income', col),
+      patrimonio: linha(bal, 'Total Equity', col), ativoTotal: linha(bal, 'Total Assets', col), caixa: linha(bal, 'Cash and Cash Equivalents', col),
+      dividaBruta: fin(curto) || fin(longo) ? (curto || 0) + (longo || 0) : null,
+      caixaOperacional: linha(cx, 'Net Cash Flow-Operating', col), capex: linha(cx, 'Capital Expenditures', col), depreciacao: linha(cx, 'Depreciation', col),
+    };
+  }).filter((x) => x && fin(x.lucro));
+}
+/*
+ * Ações das duas classes somadas: o valor de mercado da Nasdaq dividido pelo último preço dela.
+ * Conferido na NVIDIA: dá as 24,1 bilhões da capa do 10-Q, exatas. O "Total Shares Outstanding" da
+ * mesma Nasdaq conta só a classe listada (Nu: 3,8 bilhões, contra 4,86 bilhões com a classe B).
+ */
+async function acoesNasdaq(ticker) {
+  const [s, i] = await Promise.all([
+    nasdaqJson(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker)}/summary?assetclass=stocks`),
+    nasdaqJson(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker)}/info?assetclass=stocks`),
+  ]);
+  const mcap = numNasdaq(s?.data?.summaryData?.MarketCap?.value);
+  const preco = numNasdaq(i?.data?.primaryData?.lastSalePrice);
+  if (!(mcap > 0 && preco > 0)) return null;
+  const m = /([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(String(i?.data?.primaryData?.lastTradeTimestamp || ''));
+  return { valor: Math.round(mcap / preco), em: m ? `${m[3]}-${MES[m[1]]}-${m[2].padStart(2, '0')}` : null, fonte: 'Nasdaq: valor de mercado dividido pelo último preço (as classes somadas)' };
+}
+/** O exercício mais novo que o da SEC, na moeda da companhia, se o ano em comum bater com a SEC. */
+async function reservaNasdaq(r, hoje) {
+  const anos = await exerciciosNasdaq(r.tickerEua);
+  if (!anos.length) return { erro: 'a Nasdaq não tem os exercícios' };
+  const convertidos = [];
+  for (const a of anos) {
+    let f = r.moeda === 'USD' ? 1 : null;
+    if (r.moeda === 'BRL') f = ateA(await cambioBcb('USD', a.fim), a.fim)?.[1] ?? null;
+    if (!fin(f)) continue;
+    convertidos.push(Object.fromEntries(Object.entries(a).map(([k, v]) => [k, k === 'fim' ? v : fin(v) ? v * f : null])));
+  }
+  const comum = convertidos.find((a) => (r.anual || []).some((x) => x.fim === a.fim && fin(x.lucro) && fin(x.patrimonio)));
+  if (!comum) return { erro: 'sem exercício em comum com a SEC para conferir' };
+  const sec = r.anual.find((x) => x.fim === comum.fim);
+  const conferido = { fim: comum.fim, lucro: comum.lucro / sec.lucro - 1, patrimonio: comum.patrimonio / sec.patrimonio - 1 };
+  if (Math.abs(conferido.lucro) > 0.015 || Math.abs(conferido.patrimonio) > 0.015) {
+    return { erro: `a Nasdaq não bate com a SEC em ${comum.fim} (lucro ${(conferido.lucro * 100).toFixed(1)}%, patrimônio ${(conferido.patrimonio * 100).toFixed(1)}%)` };
+  }
+  const novo = convertidos.filter((a) => a.fim > (r.doze?.fim || '')).sort((a, b) => a.fim.localeCompare(b.fim)).pop();
+  if (!novo) return { erro: 'a Nasdaq também não tem exercício mais novo' };
+  if (dias(novo.fim, hoje) > 480) return { erro: `o exercício mais novo na Nasdaq é de ${novo.fim}` };
+  return { novo, conferido };
+}
+
 // ---------------------------------------------------------------- montagem
 
 /** Companhias que mudaram de CIK: o histórico fica no antigo (ExxonMobil virou holding em 2026). */
@@ -588,7 +663,7 @@ async function principal() {
   const acoesCvm = await acoesNaCvm(new Set([...cnpjsCvm.values()].filter(Boolean)));
 
   const bdrs = {};
-  const relatorio = { semCik: [], semParidade: [], defasados: [], semMoeda: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [] };
+  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [] };
   for (const [bdr, t] of Object.entries(TICKER_LA_FORA)) {
     const linha = linhaDe.get(bdr);
     const r = { t: bdr, tickerEua: t, nome: ciks[bdr]?.nome || null, cik: ciks[bdr]?.cik || null, financeira: FINANCEIRAS.has(bdr), avisos: [] };
@@ -648,12 +723,30 @@ async function principal() {
       relatorio.divergentesDoBdrx.push(`${bdr} vale a cotação ${r.paridade.valor} (BDRX daria ${peloBdrx.valor}: outra base de ações)`);
     }
     if (!r.paridade?.valor) relatorio.semParidade.push(bdr);
-    if (bal.defasado) { relatorio.defasados.push(`${bdr} (${bal.doze.fim})`); r.avisos.push(`último balanço estruturado na SEC é de ${bal.doze.fim}`); }
-    else if (bal.doze.fim && dias(bal.doze.fim, hoje) > 200) r.avisos.push(`doze meses até ${bal.doze.fim} (${bal.doze.base}): a SEC ainda não tem os trimestres seguintes estruturados`);
+    let defasado = bal.defasado;
+    if (defasado && r.tickerEua) {
+      // Balanço velho na SEC: o exercício seguinte pela Nasdaq (reservaNasdaq), conferido no ano em comum.
+      const res = await reservaNasdaq(r, hoje).catch((e) => ({ erro: e.message }));
+      if (res.novo) {
+        const n = res.novo;
+        r.doze = { receita: n.receita, lucroBruto: null, ebit: null, lucro: n.lucro, depreciacao: n.depreciacao, caixaOperacional: n.caixaOperacional, capex: n.capex, dividendosPagos: null, fim: n.fim, base: 'exercício', ebitda: null };
+        r.balanco = { em: n.fim, patrimonio: n.patrimonio, ativoTotal: n.ativoTotal, ativoCirculante: null, passivoCirculante: null, caixa: n.caixa, aplicacoes: null, dividaBruta: n.dividaBruta, dividaLiquida: fin(n.dividaBruta) ? n.dividaBruta - (n.caixa || 0) : null };
+        r.anual = [...(r.anual || []).filter((x) => x.fim !== n.fim), { fim: n.fim, receita: n.receita, lucro: n.lucro, ebit: null, patrimonio: n.patrimonio, margemLiquida: fin(n.lucro) && n.receita > 0 ? n.lucro / n.receita : null, roe: fin(n.lucro) && n.patrimonio > 0 ? n.lucro / n.patrimonio : null }].slice(-10);
+        r.fonte = 'SEC e Nasdaq';
+        r.nasdaq = { exercicio: n.fim, conferidoCom: res.conferido };
+        r.defasado = false;
+        defasado = false;
+        if (!r.acoes?.valor) r.acoes = await acoesNasdaq(r.tickerEua);
+        r.avisos.push(`exercício de ${n.fim.slice(0, 4)} pela Nasdaq: a SEC não estruturou o 20-F (conferido contra a SEC em ${res.conferido.fim.slice(0, 4)}: lucro ${(res.conferido.lucro * 100).toFixed(2)}%, patrimônio ${(res.conferido.patrimonio * 100).toFixed(2)}%)`);
+        relatorio.pelaNasdaq.push(`${bdr} (${n.fim})`);
+      } else r.avisos.push(`reserva da Nasdaq: ${res.erro}`);
+    }
+    if (defasado) { relatorio.defasados.push(`${bdr} (${bal.doze.fim})`); r.avisos.push(`último balanço estruturado na SEC é de ${bal.doze.fim}`); }
+    else if (r.doze.fim && dias(r.doze.fim, hoje) > 200) r.avisos.push(`doze meses até ${r.doze.fim} (${r.doze.base}): ${r.nasdaq ? 'o 20-F do exercício pela Nasdaq' : 'a SEC ainda não tem os trimestres seguintes estruturados'}`);
     // Indicadores com o preço de hoje do BDR e o câmbio da moeda da companhia.
     const fx = ateA(await cambio(r.moeda), linha?.dataPreco || hoje);
     if (!fx) { relatorio.semMoeda.push(`${bdr} (${r.moeda})`); r.avisos.push(`sem PTAX do BCB para ${r.moeda}`); }
-    if (!bal.defasado && fx && r.paridade?.valor) {
+    if (!defasado && fx && r.paridade?.valor) {
       r.cambio = { moeda: r.moeda, valor: fx[1], data: fx[0] };
       r.preco = { bdr: linha?.preco ?? null, data: linha?.dataPreco ?? null };
       r.indicadores = indicadoresDoBdr(r, { precoBdr: linha?.preco, cambio: fx[1] });
@@ -674,6 +767,7 @@ async function principal() {
   console.log(`\n  BDRs: ${Object.keys(bdrs).length} na tabela · ${Object.values(bdrs).filter((b) => b.indicadores).length} com indicadores da SEC · ${[...PELA_CVM].length} pela CVM`);
   console.log(`  paridade: ${Object.values(bdrs).filter((b) => b.paridade?.valor).length} pela cotação, ${relatorio.conferidosPeloBdrx} conferidas também pela carteira do BDRX${relatorio.divergentesDoBdrx.length ? `; diferem do BDRX: ${relatorio.divergentesDoBdrx.join(' · ')}` : ''}`);
   if (relatorio.semParidade.length) console.log(`  sem paridade: ${relatorio.semParidade.join(' ')}`);
+  if (relatorio.pelaNasdaq.length) console.log(`  exercício pela Nasdaq (a SEC parou no anterior): ${relatorio.pelaNasdaq.join(' ')}`);
   if (relatorio.defasados.length) console.log(`  balanço velho na SEC: ${relatorio.defasados.join(' ')}`);
   if (relatorio.semMoeda.length) console.log(`  sem moeda ou câmbio: ${relatorio.semMoeda.join(' ')}`);
   console.log(`  ${com.length} com P/L ou balanço da CVM · gravado em ${path.relative(RAIZ, SAIDA)}\n`);
