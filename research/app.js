@@ -1313,9 +1313,11 @@
       estado: !fin(dy) ? ['Sem dado', 'e-meio'] : dy === 0 ? ['Sem dividendos', 'e-meio'] : unico ? ['Um pagamento', 'e-meio'] : dy >= 0.08 ? ['Alto', 'e-bom'] : dy >= 0.05 ? ['Bom', 'e-bom'] : dy >= 0.02 ? ['Moderado', 'e-meio'] : ['Baixo', 'e-meio'],
       vis: anos.length ? G.miniBarras(anos.map((x) => (fin(x.dy) ? x.dy * 100 : null)), { cor: css('--v-compra'), rotulos: anos.map((x) => String(x.ano).slice(2)), fmt: (x) => `${nf(1).format(x)}%` })
         : pagos.length >= 2 ? G.miniBarras(pagos.map((p) => p.valor), { cor: css('--v-compra'), rotulos: pagos.map((p) => `${MES_C[Number(p.dataCom.slice(5, 7)) - 1]}/${p.dataCom.slice(2, 4)}`), fmt: (x) => brl(x, x < 1 ? 3 : 2) })
-        : dy === 0 ? `<p class="mudo" style="font-size:12.5px;text-align:center">Nenhum pagamento ${e.tipo === 'bdr' ? 'ao BDR ' : ''}nos últimos 12 meses.</p>` : '',
+        : dy === 0 ? `<p class="mudo" style="font-size:12.5px;text-align:center">Nenhum pagamento ${e.tipo === 'bdr' ? 'ao BDR ' : ''}nos últimos 12 meses.</p>`
+        // Um pagamento só (StoneCo) não faz gráfico: o pagamento no lugar dele, sem vão no cartão.
+        : pagos.length === 1 ? `<p class="mudo" style="font-size:12.5px;text-align:center">${brl(pagos[0].valor, pagos[0].valor < 1 ? 3 : 2)} por BDR, data-com em ${dataBr(pagos[0].dataCom)}.</p>` : '',
       num: pct(dy, 1), numSub: bdrB3 ? 'pagos ao BDR em 12 meses' : 'nos últimos 12 meses',
-      txt: unico ? `Um pagamento só nos 12 meses: ${brl(unico.valor, 2)} por BDR, data-com em ${dataBr(unico.dataCom)}.` : prox ? `Próximo pagamento: ${brl(prox.valor, 4)} por ${e.tipo === 'bdr' ? 'BDR' : 'ação'} em ${dataBr(prox.pagamento)}.` : dy === 0 ? (anos.length || pagos.length >= 2 ? `Nenhum pagamento ${e.tipo === 'bdr' ? 'ao BDR ' : ''}nos últimos 12 meses.` : '') : fin(ind.payout) ? `Distribui ${pct(ind.payout, 0)} do lucro (payout).` : 'Sem pagamento anunciado.',
+      txt: unico ? 'O yield de 12 meses vem de um pagamento só.' : prox ? `Próximo pagamento: ${brl(prox.valor, 4)} por ${e.tipo === 'bdr' ? 'BDR' : 'ação'} em ${dataBr(prox.pagamento)}.` : dy === 0 ? (anos.length || pagos.length >= 2 ? `Nenhum pagamento ${e.tipo === 'bdr' ? 'ao BDR ' : ''}nos últimos 12 meses.` : '') : fin(ind.payout) ? `Distribui ${pct(ind.payout, 0)} do lucro (payout).` : 'Sem pagamento anunciado.',
     });
     // Endividamento
     const dle = ind.dle;
