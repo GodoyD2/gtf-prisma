@@ -52,7 +52,7 @@ GERADOS_PASTAS="api/_relatorios historico"
 # esperando a rodada da noite, como antes.
 JOB=cotacoes
 if [ -n "$SO_SITE" ]; then
-  case "$SO_SITE" in abertura|fechamento) ;; *) echo "SO_SITE=$SO_SITE: use abertura ou fechamento"; exit 2;; esac
+  case "$SO_SITE" in abertura|fechamento|manha) ;; *) echo "SO_SITE=$SO_SITE: use abertura, fechamento ou manha"; exit 2;; esac
   SO_DEPLOY=1
   JOB=site
 fi
@@ -220,7 +220,15 @@ fi
 # publicação inteira: sem cotação do dia (código 3: feriado, B3 fora, base sem o pregão anterior) a
 # rodada termina sem deploy.
 if [ -z "$SO_DEPLOY" ] || [ -n "$SO_SITE" ]; then
-  SAIDA_SITE=$(node scripts/site-dados.mjs ${SO_SITE:+--ao-vivo=$SO_SITE} 2>&1)
+  # Textos do Claude (scripts/site-textos.mjs): a manhã redige a abertura (sem cotação do dia, que
+  # ainda não existe), o fechamento e a noite redigem o fechamento (a noite só se o das 18h20 faltou).
+  case "$SO_SITE" in
+    manha) ARGS_SITE="--redigir=abertura" ;;
+    abertura) ARGS_SITE="--ao-vivo=abertura" ;;
+    fechamento) ARGS_SITE="--ao-vivo=fechamento --redigir=fechamento" ;;
+    *) ARGS_SITE="--redigir=fechamento" ;;
+  esac
+  SAIDA_SITE=$(node scripts/site-dados.mjs $ARGS_SITE 2>&1)
   codigo_site=$?
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S')${SO_SITE:+ ($SO_SITE)}"; echo "$SAIDA_SITE"; } >>"$HOME/Library/Logs/prisma-site.log"
   if [ "$codigo_site" -eq 0 ]; then

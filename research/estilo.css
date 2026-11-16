@@ -568,6 +568,13 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
 .artigo-capa { margin-top: 28px; border-radius: 18px; overflow: hidden; box-shadow: var(--sombra-2); }
 .artigo-grade { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; margin-top: 34px; }
 .artigo-corpo p { font: 400 18.5px/1.72 var(--f-texto); color: var(--tinta); margin: 0 0 20px; }
+.artigo-fontes { margin: 8px 0 28px; padding-top: 18px; border-top: 1px solid var(--linha); }
+.artigo-fontes h4 { font: 700 12px var(--f-display); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-3); margin: 0 0 10px; }
+.artigo-fontes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.artigo-fontes li { font-size: 14px; line-height: 1.4; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.artigo-fontes li a { color: var(--tinta); text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: 3px; }
+.artigo-fontes li span { font-size: 12px; color: var(--tinta-3); }
+.artigo-fontes p { font-size: 12px; color: var(--tinta-3); margin: 14px 0 0; }
 .artigo-corpo p:first-child::first-letter { font: 800 52px/0.9 var(--f-display); float: left; margin: 6px 10px 0 0; color: var(--cobalto); }
 .compartilhar { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 26px; }
 

@@ -92,3 +92,7 @@ prototipo/
 research/dados.js
 cache/site-*.json
 cache/cvm_ipe_*.zip
+
+# Textos do site redigidos pelo Claude e o pacote de fatos de cada um (scripts/site-textos.mjs)
+cache/site-textos.json
+cache/site-textos-pacote-*.txt

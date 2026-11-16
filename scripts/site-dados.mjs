@@ -21,6 +21,7 @@ import { responderAtivo, ajustesDoPapel, aplicarAjustes } from '../api/_ativo-se
 import { ranking, regrasPadrao, normalizarRegras, cenarioVigente } from '../app/js/valor-regras.js';
 import { posicoesAtuais, serieDiaria } from '../app/js/engine.js';
 import { criarColetor } from '../api/_noticias-fontes.js';
+import { aplicarTextos } from './site-textos.mjs';
 import { coberturaPublica } from '../api/_guia.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
 
@@ -748,6 +749,20 @@ const abertura = {
 };
 // Na abertura os textos continuam os do último fechamento; só o que o site mostra como "hoje" muda.
 if (vivo && MODO === 'abertura') aplicarCotacaoDoDia();
+
+// Textos redigidos pelo Claude (scripts/site-textos.mjs): do cache quando já existem para o id, ou
+// redigidos agora para os tipos de `--redigir=` (abertura na rodada da manhã, fechamento na das
+// 18h20 e na da noite). Falhou, fica o automático montado acima.
+{
+  const REDIGIR = new Set((process.argv.find((a) => a.startsWith('--redigir=')) || '').slice('--redigir='.length).split(',').filter((x) => ['abertura', 'fechamento'].includes(x)));
+  // Na rodada da abertura ao vivo o mercado já é o de hoje; o pacote da abertura fala do pregão
+  // anterior, então só a manhã (sem --ao-vivo) e o fechamento redigem.
+  if (MODO === 'abertura') REDIGIR.delete('abertura');
+  await aplicarTextos({
+    posts: { abertura, fechamento }, redigir: REDIGIR, avisar,
+    ctx: { mercado, empresas, setoresDia, altas, baixas, agenda: { dia: doDia(DIA), prox: agendaProx }, DIA, PROX, depois, balProx, vigente, somaDias },
+  });
+}
 
 // ------------------------------------------------------------------ proventos, CVM, saída
 const proventosAVista = [];

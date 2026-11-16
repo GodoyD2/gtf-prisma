@@ -2833,6 +2833,23 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   ("Cotação de 16/11 às 10h20, com atraso de 15 min" ou "Fechamento de 13/11"). A trava contra
   feriado e base atrasada é a referência da B3 (preço / (1 + variação)): tem de bater com o nosso
   último fechamento em 70% das ações, e se metade delas vier com o preço de ontem é feriado.
+- **Abertura e fechamento redigidos pelo Claude (desde 16/11/2026, pedido e custo aprovados pelo dono:
+  "conteúdo real e o que realmente vai mover naquele dia", ~US$ 10 por mês)**: `scripts/site-textos.mjs`,
+  chamado pelo `site-dados.mjs` com `--redigir=abertura|fechamento`. Monta um PACOTE FECHADO de fatos
+  em texto (B3, juros e câmbio, exterior pelo Yahoo na hora, agenda, CVM, manchetes por empresa e RSS
+  gerais do Valor, InfoMoney, Money Times, Estadão e Bloomberg Línea), o Opus 5.5 (`MODELO_REDACAO`,
+  esforço médio) escreve título, linha fina e 4 a 6 parágrafos, e `conferir` recusa número, ticker ou
+  NOME PRÓPRIO que não esteja no pacote e termo de recomendação. Uma segunda tentativa com os erros;
+  falhou, fica o texto automático (o modelo fixo de antes). Resultado em `cache/site-textos.json` pelo
+  id do post, reaproveitado por todas as rodadas; no máximo 4 tentativas por id. Quem redige: a rodada
+  da manhã (`SO_SITE=manha`, 8h15, sem cotação do dia) a abertura; a das 18h20 e, se ela faltou, a
+  da noite o fechamento. A página do texto lista as manchetes usadas (`fontes`). Medido no primeiro
+  teste: US$ 0,17 por texto, 1 tentativa. O primeiro teste pegou "Dario Durigan Moretti" onde a
+  manchete dizia "Moretti": daí a conferência de nomes. Ensaios sem gravar:
+  `SITE_SEM_IMPRENSA=1 SITE_TEXTOS_PREVIA=1 node scripts/site-dados.mjs --redigir=abertura` (só o
+  pacote, em `cache/site-textos-pacote-<tipo>.txt`, sem API) e `SITE_TEXTOS_TESTE=1` (chama a API e
+  mostra o texto sem gravar). Os dois regravam `research/dados.js` sem o preço do dia.
+  Feriado da B3 em dia útil: a rodada da manhã ainda redige uma abertura (não há lista de feriados aqui).
 - **Preço do dia no navegador (desde 16/11/2026, pedido do dono)**: entre as rodadas, a página pede
   de 5 em 5 minutos, no pregão (10h05 às 18h30, e não depois da rodada do fechamento), o último negócio
   da B3 pelo `/api/cotacao-b3?site=1` (cache de 4 min na Vercel, `s-maxage`: a B3 recebe no máximo um

@@ -1,0 +1,287 @@
+// Textos de abertura e fechamento do site público escritos pelo Claude (pedido do dono, 16/11/2026:
+// "conteúdo real e o que realmente vai mover naquele dia"). Antes eram montados por modelo fixo, só
+// com os números; continuam existindo e são a reserva: se a redação falhar ou não passar na
+// conferência, o site sai com eles.
+//
+// Como funciona
+//   1. `site-dados.mjs` monta os posts automáticos e chama `aplicarTextos` com o que já calculou.
+//   2. Aqui se monta um PACOTE FECHADO de fatos, em texto, com os números já escritos como o site os
+//      escreve: B3 (Ibovespa, amplitude, setores, maiores empresas, maiores altas e baixas), juros e
+//      câmbio, exterior (Yahoo, na hora), agenda, comunicados da CVM e manchetes (o coletor do Prisma
+//      por empresa e os RSS gerais do Valor, InfoMoney, Estadão, Bloomberg Línea e Money Times).
+//   3. O Claude (MODELO_REDACAO, esforço médio) escreve título, linha fina e parágrafos só com esse
+//      pacote e diz quais manchetes usou.
+//   4. Conferência: todo número do texto tem de existir no pacote (arredondar vale; conta própria não),
+//      todo ticker também, e nada de recomendação. Falhou, uma segunda tentativa com os erros; falhou
+//      de novo, fica o automático.
+//   5. O resultado vai para cache/site-textos.json pelo id do post: as rodadas seguintes (as de 30 em
+//      30 minutos, a da noite) reaproveitam sem chamar de novo. Cada id é redigido no máximo uma vez
+//      com sucesso e tentado no máximo duas vezes por rodada e quatro no total.
+//
+// Quem pede a redação (`--redigir=` do site-dados, posto pelo cotacoes-diarias.sh):
+//   abertura    rodada da manhã (SO_SITE=manha, 8h15): exterior da madrugada e notícias da noite.
+//   fechamento  rodada do fechamento (18h20) e, se ela não rodou, a da noite.
+// Custo medido no primeiro dia: ver o log (prisma-site.log, linha "texto ...").
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chamarClaude, MODELO_REDACAO, temChave } from '../api/_claude.js';
+import { extrairNumeros } from '../api/_bw-verificar.js';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CACHE = path.join(RAIZ, 'cache', 'site-textos.json');
+const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+const NF = {};
+const nf = (c) => (NF[c] ||= new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }));
+const sinal = (v, c) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf(c).format(Math.abs(v))}`;
+const pct = (v, c = 2) => (fin(v) ? `${sinal(v * 100, c)}%` : 's/d');
+const num = (v, c = 2) => (fin(v) ? nf(c).format(v) : 's/d');
+const brl = (v, c = 2) => (fin(v) ? `R$ ${nf(c).format(v)}` : 's/d');
+const bi = (v) => (fin(v) ? `R$ ${nf(1).format(v / 1e9)} bi` : 's/d');
+// `v` em pontos percentuais (o di31D do mercado): 0,09 vira +9 pontos-base.
+const pb = (v) => (fin(v) ? `${sinal(v * 100, 0)} pontos-base` : 's/d');
+const horaSp = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+
+function lerCache() { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch { return {}; } }
+function gravarCache(c) {
+  // Só os 30 posts mais novos.
+  const ids = Object.keys(c).sort((a, b) => String(c[b].em || '').localeCompare(String(c[a].em || ''))).slice(0, 30);
+  const fino = Object.fromEntries(ids.map((k) => [k, c[k]]));
+  fs.writeFileSync(`${CACHE}.tmp`, JSON.stringify(fino, null, 1));
+  fs.renameSync(`${CACHE}.tmp`, CACHE);
+}
+
+// ------------------------------------------------------------------ exterior (Yahoo, do Mac)
+const EXTERIOR = [
+  ['ES=F', 'S&P 500 futuro', 0], ['NQ=F', 'Nasdaq 100 futuro', 0], ['^GSPC', 'S&P 500', 0], ['^IXIC', 'Nasdaq', 0], ['^DJI', 'Dow Jones', 0],
+  ['^VIX', 'VIX', 2], ['^TNX', 'Treasury de 10 anos (taxa, %)', 3], ['DX-Y.NYB', 'Índice do dólar (DXY)', 2],
+  ['EWZ', 'EWZ (ETF de Brasil em Nova York)', 2], ['BZ=F', 'Petróleo Brent (US$/barril)', 2], ['CL=F', 'Petróleo WTI (US$/barril)', 2],
+  ['GC=F', 'Ouro (US$/onça)', 0], ['HG=F', 'Cobre (US$/libra)', 3], ['^STOXX50E', 'Euro Stoxx 50', 0], ['^GDAXI', 'DAX (Alemanha)', 0],
+  ['^N225', 'Nikkei (Japão)', 0], ['^HSI', 'Hang Seng (Hong Kong)', 0], ['000001.SS', 'Xangai', 0],
+];
+async function cotarYahoo(simbolo) {
+  for (const host of ['query1', 'query2']) {
+    try {
+      const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?range=10d&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh)' }, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) continue;
+      const res = (await r.json())?.chart?.result?.[0];
+      const m = res?.meta; const preco = Number(m?.regularMarketPrice);
+      if (!fin(preco)) return null;
+      // A variação é contra o último fechamento diário ANTES do dia do último negócio: o
+      // chartPreviousClose do Yahoo não é o fechamento da véspera (S&P com +2,51% em 16/11/2026).
+      const quando = new Date((m.regularMarketTime || 0) * 1000);
+      const diaUlt = quando.toISOString().slice(0, 10);
+      const ts = res.timestamp || []; const c = res.indicators?.quote?.[0]?.close || [];
+      let ant = null;
+      for (let i = ts.length - 1; i >= 0; i--) if (fin(c[i]) && new Date(ts[i] * 1000).toISOString().slice(0, 10) < diaUlt) { ant = c[i]; break; }
+      return { preco, d1: fin(ant) && ant > 0 ? preco / ant - 1 : null, em: quando.toISOString() };
+    } catch { /* tenta o outro host */ }
+  }
+  return null;
+}
+async function exterior() {
+  const linhas = [];
+  for (const [s, nome, casas] of EXTERIOR) {
+    const q = await cotarYahoo(s);
+    if (q) linhas.push(`- ${nome}: ${num(q.preco, casas)}${fin(q.d1) ? ` (${pct(q.d1, 2)} contra o fechamento anterior)` : ''}, último negócio ${horaSp(q.em)}`);
+    await new Promise((ok) => setTimeout(ok, 150));
+  }
+  return linhas;
+}
+
+// ------------------------------------------------------------------ manchetes gerais (RSS)
+const RSS = [
+  ['Valor', 'https://pox.globo.com/rss/valor'], ['Valor Finanças', 'https://pox.globo.com/rss/valor/financas'], ['Valor Empresas', 'https://pox.globo.com/rss/valor/empresas'],
+  ['InfoMoney', 'https://www.infomoney.com.br/mercados/feed/'], ['Money Times', 'https://www.moneytimes.com.br/feed/'],
+  ['Estadão Economia', 'https://www.estadao.com.br/arc/outboundfeeds/feeds/rss/sections/economia/?outputType=xml'],
+  ['Bloomberg Línea', 'https://www.bloomberglinea.com.br/arc/outboundfeeds/rss/?outputType=xml'],
+];
+const limpar = (s) => String(s || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
+  .replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#0?39;|&apos;/g, "'").replace(/&[a-z]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+async function manchetesGerais(desde) {
+  const itens = []; const vistos = new Set();
+  await Promise.all(RSS.map(async ([fonte, url]) => {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) prisma-gtf/0.1' }, signal: AbortSignal.timeout(12000) });
+      if (!r.ok) return;
+      const xml = await r.text();
+      for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)) {
+        const tag = (n) => (m[0].match(new RegExp(`<${n}[^>]*>([\\s\\S]*?)</${n}>`)) || [])[1];
+        const titulo = limpar(tag('title')); const link = limpar(tag('link')); const em = new Date(limpar(tag('pubDate')));
+        if (!titulo || !/^https:\/\//.test(link) || Number.isNaN(em.getTime()) || em < desde) continue;
+        const k = link.split('?')[0];
+        if (vistos.has(k)) continue; vistos.add(k);
+        itens.push({ titulo, url: link, fonte, em: em.toISOString(), resumo: limpar(tag('description')).slice(0, 260) });
+      }
+    } catch { /* fonte fora: segue sem ela */ }
+  }));
+  return itens.sort((a, b) => b.em.localeCompare(a.em)).slice(0, 70);
+}
+
+// ------------------------------------------------------------------ o pacote
+function pacote(tipo, ctx, ext, gerais) {
+  const { mercado: M, empresas, setoresDia, altas, baixas, agenda, DIA, PROX, depois, balProx, vigente } = ctx;
+  const fontes = []; // [id, {titulo, url, fonte}]
+  const fonte = (x, prefixo) => { const id = `${prefixo}${fontes.length + 1}`; fontes.push([id, { titulo: x.titulo || x.assunto, url: x.url || x.link, fonte: x.fonte || 'CVM' }]); return id; };
+  const desdeIso = tipo === 'abertura' ? `${DIA}T17:00:00-03:00` : `${ctx.somaDias(DIA, -1)}T18:00:00-03:00`;
+  const noticiasDe = (e, max = 3) => {
+    const out = [];
+    for (const x of (e.imprensa || []).filter((x) => x.em >= new Date(desdeIso).toISOString()).slice(0, max)) out.push(`    [${fonte(x, 'N')}] ${x.titulo} (${x.fonte}, ${horaSp(x.em)})`);
+    for (const x of (e.cvm || []).filter((x) => x.dt >= ctx.somaDias(DIA, -1)).slice(0, 2)) out.push(`    [${fonte({ ...x, fonte: 'CVM' }, 'C')}] CVM, ${x.cat}: ${x.assunto} (${x.dt.split('-').reverse().join('/')})`);
+    return out;
+  };
+  const linhaEmp = (e) => `- ${e.n} (${e.t}), ${e.s || 'sem setor'}: ${brl(e.preco)}, ${pct(e.ret?.d1, 2)} no dia, valor de mercado ${bi(e.vm)}`;
+  const bloco = (titulo, linhas) => (linhas.filter(Boolean).length ? [`## ${titulo}`, ...linhas.filter(Boolean), ''] : []);
+  const dataBr = (iso) => iso.split('-').reverse().join('/');
+  const pregao = tipo === 'abertura' ? `pregão anterior (${dataBr(DIA)})` : `pregão de hoje (${dataBr(DIA)})`;
+
+  const amp = M.amplitude || {};
+  const grandes = Object.values(empresas).filter((e) => e.tipo !== 'bdr' && fin(e.ret?.d1) && fin(e.vm)).sort((a, b) => b.vm - a.vm).slice(0, 14);
+  const movedores = [...altas, ...baixas];
+  const comNoticia = Object.values(empresas).filter((e) => e.tipo !== 'bdr' && !grandes.includes(e) && !movedores.includes(e)
+    && ((e.imprensa || []).some((x) => x.em >= new Date(desdeIso).toISOString()) || (e.cvm || []).some((x) => x.dt >= ctx.somaDias(DIA, -1) && /Fato/.test(x.cat))))
+    .sort((a, b) => (b.vm || 0) - (a.vm || 0)).slice(0, 12);
+  const focus = (M.focus?.tabela || []).filter((x) => ['IPCA', 'Selic', 'Câmbio', 'PIB Total'].includes(x.indicador)).slice(0, 8)
+    .map((x) => `- Focus ${x.indicador} ${x.ano}: ${num(x.hoje, 2)} (há uma semana ${num(x.sem1, 2)}), boletim de ${dataBr(M.focus.datas.hoje)}`);
+  const agendaLinha = (e) => `- ${e.hora || 'sem hora'} · ${e.pais === 'US' ? 'EUA' : e.pais === 'BR' ? 'Brasil' : e.pais || ''} · ${e.titulo}${e.ticker ? ` (${e.ticker}${e.periodo ? `, ${e.periodo}` : ''})` : ''}${e.fonte ? ` · ${e.fonte}` : ''}`;
+
+  const linhas = [
+    `# Pacote de fatos · ${tipo === 'abertura' ? `abertura de ${dataBr(PROX)}` : `fechamento de ${dataBr(DIA)}`}`,
+    `Gerado em ${horaSp(new Date().toISOString())} (horário de Brasília). Tudo o que pode ir para o texto está aqui; o que não está, não existe.`,
+    '',
+    ...bloco(`Bolsa brasileira, ${pregao}`, [
+      `- Ibovespa: ${num(M.ibovNivel, 0)} pontos, ${pct(M.ibovD1, 2)} no dia`,
+      M.ibovMaxima ? `- Recorde do Ibovespa: ${num(M.ibovMaxima.valor, 0)} pontos, em ${dataBr(M.ibovMaxima.data)}` : null,
+      fin(amp.papeis) ? `- Amplitude: ${amp.altas} ações subiram, ${amp.baixas} caíram e ${amp.estaveis} ficaram estáveis, de ${amp.papeis} com liquidez acima de R$ 1 milhão por dia` : null,
+      ...setoresDia.map((s) => `- Setor ${s.setor}: ${pct(s.d1, 2)} no dia (média ponderada por valor de mercado, ${s.n} empresas)`),
+    ]),
+    ...bloco('Maiores empresas da bolsa (com as notícias e comunicados de cada uma)', grandes.flatMap((e) => [linhaEmp(e), ...noticiasDe(e)])),
+    ...bloco('Maiores altas do dia (liquidez acima de R$ 5 milhões por dia)', altas.flatMap((e) => [linhaEmp(e), ...noticiasDe(e)])),
+    ...bloco('Maiores baixas do dia', baixas.flatMap((e) => [linhaEmp(e), ...noticiasDe(e)])),
+    ...bloco('Outras empresas com notícia ou fato relevante', comNoticia.flatMap((e) => [linhaEmp(e), ...noticiasDe(e)])),
+    ...bloco('Juros, câmbio e inflação no Brasil', [
+      fin(M.di31) ? `- DI de janeiro de 2031: ${num(M.di31, 2)}%, ${pb(M.di31D)} no dia` : null,
+      M.di ? `- Curva de DI (taxa, %): ${Object.entries(M.di).map(([k, v]) => `${k.replace('DI1F', 'jan/')} ${num(v, 2)}`).join(', ')}` : null,
+      fin(M.usd) ? `- Dólar (PTAX): ${brl(M.usd, 4)}, ${pct(M.usdD1, 2)} no dia` : null,
+      `- Selic: ${num(M.selic, 2)}% ao ano`,
+      fin(M.ipca12) ? `- IPCA: ${num(M.ipcaMes, 2)}% no mês de referência ${M.ipcaMesRef?.slice(5, 7)}/${M.ipcaMesRef?.slice(0, 4)}, ${num(M.ipca12, 2)}% em 12 meses` : null,
+      ...focus,
+      vigente && fin(vigente.paraA) ? `- Sistema de valor da casa: cenário ${vigente.atual}; faltam ${num(vigente.paraA * 100, 0)} pontos-base de queda no DI longo para o cenário A` : null,
+    ]),
+    ...bloco(`Exterior (cotações na hora, Yahoo)`, ext),
+    ...bloco(tipo === 'abertura' ? 'Resultados divulgados depois do fechamento anterior' : 'Resultados que saem depois do fechamento de hoje', depois.map(agendaLinha)),
+    ...bloco(tipo === 'abertura' ? `Agenda de hoje (${dataBr(PROX)})` : `Agenda de hoje (${dataBr(DIA)}): o que estava marcado`, (tipo === 'abertura' ? agenda.prox : agenda.dia).map(agendaLinha)),
+    ...(tipo === 'fechamento' ? bloco(`Agenda do próximo pregão (${dataBr(PROX)})`, [...agenda.prox.map(agendaLinha), ...balProx.slice(0, 8).map(agendaLinha)]) : []),
+    ...bloco('Manchetes gerais da imprensa (mais novas primeiro)', gerais.map((x) => `- [${fonte(x, 'G')}] ${x.titulo} (${x.fonte}, ${horaSp(x.em)})${x.resumo ? ` · ${x.resumo}` : ''}`)),
+  ];
+  return { texto: linhas.join('\n'), fontes: new Map(fontes) };
+}
+
+// ------------------------------------------------------------------ redação e conferência
+const SISTEMA = `Você é editor de mercado da The Link Research e escreve, em português do Brasil, os textos diários do site Prisma: a ABERTURA (antes do pregão: o que vai mover a bolsa hoje) e o FECHAMENTO (depois do pregão: o que aconteceu e por quê).
+
+Leitor: investidor pessoa física qualificado, que quer entender o dia em dois minutos. Texto de jornal de economia: direto, concreto, frases curtas, sem jargão gratuito.
+
+Regras que não podem ser quebradas:
+1. Use SÓ os fatos do pacote. Não traga nada da sua memória: nem número, nem evento, nem declaração, nem contexto histórico, nem nome completo ou cargo de pessoa que a manchete não traz (se ela diz só "Moretti", escreva "Moretti"). Se o pacote não diz, o texto não diz.
+2. Números: escreva exatamente como estão no pacote (pode arredondar porcentagem para uma casa). Não faça contas próprias: nada de somar, subtrair, converter ou comparar números para criar um novo. Não escreva número por extenso.
+3. Causa: só atribua um movimento a um fato quando uma manchete, um comunicado ou o próprio pacote sustentar a ligação (a manchete fala da empresa e do assunto). Sem fato que explique, descreva o movimento sem inventar motivo, ou deixe de fora. "Em meio a" e "após" também são atribuição de causa.
+4. Hierarquia: comece pelo que mais importa para o dia (o que moveu ou vai mover o índice e as maiores empresas), não pela ordem do pacote. Uma ação pequena que subiu 15% sem notícia vale uma menção curta, no máximo.
+5. Sem recomendação de compra ou venda, sem previsão de preço, sem "pode ser uma oportunidade". Na abertura, diga o que está no radar e quais empresas ou setores os fatos afetam, sem prever o resultado.
+6. Sem primeira pessoa, sem clichê ("investidores de olho", "dia agitado", "em compasso de espera", "no radar dos investidores"), sem pergunta retórica, sem exclamação.
+7. Ticker entre parênteses na primeira menção de cada empresa, com o ticker exato do pacote.
+8. Horários como no pacote ("às 10h30"). Datas por extenso curto ("nesta segunda").
+
+Formato:
+- titulo: manchete informativa de até 110 caracteres, com o fato principal do dia (não uma lista de assuntos).
+- linhaFina: uma ou duas frases, até 260 caracteres, com o segundo e o terceiro fatos mais importantes.
+- corpo: de 4 a 6 parágrafos, cada um com um assunto (de 2 a 4 frases). Na abertura: exterior e commodities agora; notícias de empresas (balanços da noite, fatos relevantes, manchetes); agenda do dia com horários; juros e câmbio de onde partem. No fechamento: o índice e o que o explicou; as maiores empresas; as maiores altas e baixas com causa quando houver; juros, dólar e exterior; o que vem depois do fechamento e no próximo pregão.
+- fontes: os ids ([N1], [G3], [C2]...) das manchetes e comunicados que você usou, em ordem de importância.`;
+
+const ESQUEMA = {
+  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'fontes'],
+  properties: { titulo: { type: 'string' }, linhaFina: { type: 'string' }, corpo: { type: 'array', items: { type: 'string' } }, fontes: { type: 'array', items: { type: 'string' } } },
+};
+
+const arred = (v, c) => Math.round(v * 10 ** c) / 10 ** c;
+const VETADO = /\b(recomendamos|recomenda(?:mos)? a compra|vale a pena comprar|compre|aproveite|oportunidade de compra|deve subir|deve cair|tende a subir|tende a cair)\b/i;
+export function conferir(texto, pacoteTexto, fontes) {
+  const erros = [];
+  const permitidos = extrairNumeros(pacoteTexto);
+  const todo = [texto.titulo, texto.linhaFina, ...(texto.corpo || [])].join('\n');
+  for (const n of extrairNumeros(todo)) {
+    const achou = permitidos.some((p) => p.casas >= n.casas && Math.abs(arred(p.absoluto, n.casas) - n.absoluto) < 1e-9);
+    if (!achou) erros.push(`número que não está no pacote: "${n.bruto}"`);
+  }
+  for (const t of new Set(todo.match(/\b[A-Z]{4}\d{1,2}\b/g) || [])) if (!pacoteTexto.includes(t)) erros.push(`ticker que não está no pacote: ${t}`);
+  // Nomes próprios: toda palavra com maiúscula fora do começo de frase tem de estar no pacote. Pegou
+  // no primeiro teste (16/11/2026) um "Dario Durigan" completado de memória onde a manchete dizia
+  // só "Moretti".
+  const pacoteMin = pacoteTexto.toLowerCase();
+  const nomes = new Set();
+  for (const m of todo.matchAll(/(?<=[^\n.!?:]\s|[(“"'‘])\p{Lu}[\p{L}'’-]{2,}/gu)) nomes.add(m[0]);
+  for (const nome of nomes) if (!pacoteTexto.includes(nome) && !pacoteMin.includes(nome.toLowerCase())) erros.push(`nome que não está no pacote: ${nome}`);
+  if (VETADO.test(todo)) erros.push(`termo de recomendação ou previsão: "${todo.match(VETADO)[0]}"`);
+  if (!texto.titulo || texto.titulo.length > 140) erros.push('título vazio ou com mais de 140 caracteres');
+  if (!texto.linhaFina || texto.linhaFina.length > 340) erros.push('linha fina vazia ou com mais de 340 caracteres');
+  if (!Array.isArray(texto.corpo) || texto.corpo.length < 3 || texto.corpo.length > 7) erros.push('o corpo precisa ter de 4 a 6 parágrafos');
+  for (const f of texto.fontes || []) if (!fontes.has(f.replace(/[[\]]/g, ''))) erros.push(`fonte que não existe no pacote: ${f}`);
+  return erros;
+}
+
+async function redigir(tipo, ctx, avisar) {
+  const desde = new Date(tipo === 'abertura' ? `${ctx.DIA}T17:00:00-03:00` : `${ctx.DIA}T06:00:00-03:00`);
+  const [ext, gerais] = await Promise.all([exterior(), manchetesGerais(desde)]);
+  const pac = pacote(tipo, ctx, ext, gerais);
+  // SITE_TEXTOS_PREVIA=1: grava o pacote em cache/site-textos-pacote-<tipo>.txt e não chama a API.
+  fs.writeFileSync(path.join(RAIZ, 'cache', `site-textos-pacote-${tipo}.txt`), pac.texto);
+  if (process.env.SITE_TEXTOS_PREVIA === '1') return { previa: true, caracteres: pac.texto.length };
+  const tarefa = `Escreva o texto de ${tipo === 'abertura' ? 'ABERTURA (antes do pregão)' : 'FECHAMENTO (depois do pregão)'} a partir do pacote acima. Responda no formato pedido.`;
+  let custo = 0; let erros = [];
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    const extra = erros.length ? `\n\nA versão anterior foi recusada pela conferência automática. Corrija exatamente isto, sem mudar o resto do que estava certo:\n${erros.map((e) => `- ${e}`).join('\n')}` : '';
+    const r = await chamarClaude({ sistema: SISTEMA, insumos: pac.texto, tarefa: tarefa + extra, esquema: ESQUEMA, esforco: 'medium', maxTokens: 24000, modelo: MODELO_REDACAO });
+    custo += r.custo || 0;
+    const t = r.json;
+    t.corpo = (t.corpo || []).map((p) => String(p).trim()).filter(Boolean);
+    erros = conferir(t, pac.texto, pac.fontes);
+    if (!erros.length) {
+      const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map((f) => pac.fontes.get(f)).filter((x) => x?.url).slice(0, 8);
+      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, custo, tentativas: tentativa, modelo: r.modelo || MODELO_REDACAO };
+    }
+    avisar(`texto ${tipo}: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
+  }
+  return { ok: false, erros, custo };
+}
+
+/**
+ * Troca título, linha fina e corpo dos posts pelos redigidos: do cache, se já houver para o id, ou
+ * redigindo agora os tipos de `redigir`. Nunca lança: sem chave, sem rede ou com erro, fica o automático.
+ */
+export async function aplicarTextos({ posts, redigir: pedir, ctx, avisar = console.log }) {
+  const cache = lerCache();
+  let mudou = false;
+  for (const [tipo, post] of Object.entries(posts)) {
+    let r = cache[post.id];
+    const podeTentar = pedir.has(tipo) && !(r?.ok) && (r?.tentativasTotal || 0) < 4;
+    if (podeTentar) {
+      if (!temChave()) { avisar(`texto ${tipo}: sem ANTHROPIC_API_KEY, fica o automático`); continue; }
+      try {
+        const novo = await redigir(tipo, ctx, avisar);
+        // SITE_TEXTOS_TESTE=1: chama a API e mostra o texto, sem gravar no cache nem no post.
+        if (process.env.SITE_TEXTOS_TESTE === '1') { console.log(JSON.stringify(novo, null, 1)); continue; }
+        if (novo.previa) { console.log(`texto ${tipo}: prévia, pacote com ${novo.caracteres} caracteres em cache/site-textos-pacote-${tipo}.txt`); continue; }
+        r = { ...novo, em: new Date().toISOString(), tentativasTotal: (r?.tentativasTotal || 0) + (novo.tentativas || 2) };
+        cache[post.id] = r; mudou = true;
+        console.log(`texto ${tipo} ${post.id}: ${r.ok ? 'redigido' : 'recusado, fica o automático'} · US$ ${(r.custo || 0).toFixed(3)}`);
+      } catch (e) {
+        avisar(`texto ${tipo}: redação falhou (${String(e.message).split('\n')[0]}), fica o automático`);
+        cache[post.id] = { ok: false, em: new Date().toISOString(), erros: [e.message], tentativasTotal: (r?.tentativasTotal || 0) + 1 }; mudou = true;
+        continue;
+      }
+    }
+    if (r?.ok) Object.assign(post, { titulo: r.titulo, linhaFina: r.linhaFina, corpo: r.corpo, fontes: r.fontes || [], redacao: 'claude' });
+  }
+  if (mudou) gravarCache(cache);
+}

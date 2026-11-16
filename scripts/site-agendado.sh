@@ -17,6 +17,8 @@
 # vem com 15 minutos de atraso) e os textos passam a ser os do dia. Fim de semana, feriado ou base
 # sem o pregão anterior terminam sem publicar.
 
+# Antes das 10h é a manhã (8h15): sem cotação do dia, o pacote do pregão anterior com a abertura
+# redigida pelo Claude (scripts/site-textos.mjs), com o exterior da madrugada e as notícias da noite.
 agora=$(( 10#$(date +%H) * 60 + 10#$(date +%M) ))
-if [ "$agora" -ge $(( 18 * 60 + 20 )) ]; then modo=fechamento; else modo=abertura; fi
+if [ "$agora" -ge $(( 18 * 60 + 20 )) ]; then modo=fechamento; elif [ "$agora" -lt $(( 10 * 60 )) ]; then modo=manha; else modo=abertura; fi
 SO_SITE=$modo exec /bin/bash "$HOME/gtf-prisma/scripts/cotacoes-diarias.sh"
