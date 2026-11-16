@@ -1029,7 +1029,7 @@
       const fBaixas = total ? amp.baixas / total : null;
       const leituraAmp = !total ? '' : fAltas >= 0.6 ? ['a', 'Alta espalhada'] : fBaixas >= 0.6 ? ['b', 'Queda espalhada'] : ['', 'Dia dividido'];
       const mm = amp.acimaMm200Pct;
-      const leituraMm = !fin(mm) ? '' : mm >= 0.6 ? 'A maior parte da bolsa está em tendência de alta.' : mm <= 0.4 ? 'A maior parte da bolsa segue em tendência de baixa.' : 'A bolsa está dividida entre alta e baixa.';
+      const leituraMm = !fin(mm) ? '' : mm >= 0.6 ? 'A maioria está em alta.' : mm <= 0.4 ? 'A maioria segue em baixa.' : 'Bolsa dividida.';
       const ate = diasDepois(P.hoje, 14);
       const provs = proventosAPagar(ate);
       const agenda = agendaDaHome(ate);
@@ -1058,11 +1058,11 @@
                 <div class="ht-cab"><span class="ht-rot">Altas e baixas do dia</span><span class="ht-leitura ${leituraAmp[0]}">${leituraAmp[1]}</span></div>
                 <div class="hi-amp-barra" role="img" aria-label="${amp.altas} ações subiram, ${amp.estaveis} ficaram estáveis e ${amp.baixas} caíram">${[['a', amp.altas], ['e', amp.estaveis], ['b', amp.baixas]].filter(([, v]) => v > 0).map(([c, v]) => `<i class="${c}" style="flex:${v}"></i>`).join('')}</div>
                 <div class="hi-amp-txt"><span><i class="a"></i><b>${amp.altas}</b> subiram</span><span><i class="e"></i><b>${amp.estaveis}</b> estáveis</span><span><i class="b"></i><b>${amp.baixas}</b> caíram</span></div>
-                <span class="ht-nota">Entre as ${total} ações mais negociadas da bolsa (giro acima de R$ 1 milhão por dia), sem BDRs.</span>
+                <span class="ht-nota">Entre as ${total} ações mais negociadas da bolsa, sem BDRs.</span>
               </div>` : ''}
               ${fin(daMaxima) || fin(mm) ? `<div class="ht-grade">
-                ${fin(daMaxima) ? `<div class="ht-stat"><span class="ht-rot">Ibovespa desde o recorde</span><b class="${daMaxima < -0.0005 ? 'neg' : ''}">${daMaxima < -0.0005 ? pct(daMaxima, 1) : 'No recorde'}</b><span class="ht-nota">O recorde é de ${num(M.ibovMaxima.valor, 0)} pontos, em ${dataBr(M.ibovMaxima.data)}.</span></div>` : ''}
-                ${fin(mm) ? `<div class="ht-stat"><span class="ht-rot">Ações em tendência de alta</span><b>${pct(mm, 0)}</b><span class="ht-medidor" aria-hidden="true"><i style="width:${(mm * 100).toFixed(0)}%"></i><u></u></span><span class="ht-nota">Cotadas acima da média dos últimos 200 pregões. ${leituraMm}</span></div>` : ''}
+                ${fin(daMaxima) ? `<div class="ht-stat"><span class="ht-rot">Ibovespa desde o recorde</span><b class="${daMaxima < -0.0005 ? 'neg' : ''}">${daMaxima < -0.0005 ? pct(daMaxima, 1) : 'No recorde'}</b><span class="ht-nota">Recorde: ${num(M.ibovMaxima.valor, 0)} pontos em ${dataBr(M.ibovMaxima.data)}.</span></div>` : ''}
+                ${fin(mm) ? `<div class="ht-stat"><span class="ht-rot">Em tendência de alta</span><b>${pct(mm, 0)}</b><span class="ht-medidor" aria-hidden="true"><i style="width:${(mm * 100).toFixed(0)}%"></i><u></u></span><span class="ht-nota">Acima da média de 200 pregões. ${leituraMm}</span></div>` : ''}
               </div>` : ''}
               </div>` : ''}
             </div>
