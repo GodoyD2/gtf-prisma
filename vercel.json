@@ -28,7 +28,7 @@
       "schedule": "0 10 * * 1-5"
     }
   ],
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
       "has": [
@@ -37,7 +37,8 @@
           "value": "prismabythelink.vercel.app"
         }
       ],
-      "destination": "/research/index.html"
+      "destination": "/research/",
+      "permanent": false
     }
   ]
 }
