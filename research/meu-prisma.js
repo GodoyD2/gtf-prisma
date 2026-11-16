@@ -187,13 +187,67 @@
     };
     const qtdTxt = (q) => num(q, Math.abs(q - Math.round(q)) > 1e-6 ? 2 : 0);
 
-    /* ------------------------------------------------------------ adaptador */
+    /*
+     * Papéis fora das 254 do pacote (FIIs, Fiagros, ETFs e ações menos líquidas, pedido do dono de 16/11/2026:
+     * "corrija essas coisas pra ficar completo"): o historico/consolidador.json (scripts/consolidador-dados.mjs)
+     * traz nome, tipo, proventos (`pv`) e eventos (`ev`) de cada um, e o motivo de quem ficou de fora; a série
+     * de preço é a longa do site (historico/precos/<T>.json), baixada só para os papéis da carteira. Preço é o
+     * último fechamento dela, sem a cotação do pregão e sem variação do dia.
+     */
+    let OUTROS = {};
+    let FORA = {};
+    let outrosProm = null;
+    const carregarOutros = () => (outrosProm ||= fetch('/historico/consolidador.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { OUTROS = j?.papeis || {}; FORA = j?.fora || {}; })
+      .catch(() => { outrosProm = null; }));
+    let datasLongas = null;
+    const seriesLongas = new Map();
+    async function garantirSeries(tickers) {
+      const faltam = [...new Set(tickers)].filter((t) => !EMP[t] && OUTROS[t] && !seriesLongas.has(t));
+      if (!faltam.length) return;
+      try {
+        if (!datasLongas) { const r = await fetch('/historico/precos/datas.json'); datasLongas = r.ok ? (await r.json()).datas : null; }
+        if (!datasLongas) return;
+        await Promise.all(faltam.map(async (t) => {
+          try {
+            const r = await fetch(`/historico/precos/${encodeURIComponent(t)}.json`);
+            const j = r.ok ? await r.json() : null;
+            const d = []; const c = [];
+            (j?.c || []).forEach((v, k) => { const dt = datasLongas[j.i + k]; if (fin(v) && v > 0 && dt && (!primeiroDia || dt >= primeiroDia)) { d.push(dt); c.push(v); } });
+            seriesLongas.set(t, d.length ? { d, c } : null);
+          } catch (e) { /* tenta de novo na próxima conta */ }
+        }));
+      } catch (e) { /* fica sem: a tela diz sem cotação */ }
+    }
+    const TIPO_OUTRO = { fii: 'FII', fiagro: 'Fiagro', etf: 'ETF', acao: 'Ação', unit: 'Unit' };
+    const SETOR_OUTRO = { fii: 'Fundos imobiliários', fiagro: 'Fiagro', etf: 'ETFs', acao: 'Outras ações', unit: 'Outras ações' };
+    /** O que a conta precisa de um papel, venha do pacote do site ou do consolidador. */
+    function info(t) {
+      const e = EMP[t];
+      if (e) return { site: true, n: e.n, setor: e.s, preco: fin(e.preco) && e.preco > 0 ? e.preco : null, d1: fin(e.ret?.d1) ? e.ret.d1 : null, pv: e.pv || [], ev: e.ev || [] };
+      const o = OUTROS[t];
+      if (!o) return null;
+      const s = seriesLongas.get(t);
+      return { site: false, n: o.n, setor: SETOR_OUTRO[o.tipo] || 'Outros', rotulo: TIPO_OUTRO[o.tipo] || 'Outro', preco: s ? s.c[s.c.length - 1] : null, dataPreco: s ? s.d[s.d.length - 1] : null, d1: null, pv: o.pv || [], ev: o.ev || [] };
+    }
+    const conhecido = (t) => !!(EMP[t] || OUTROS[t]);
     function serieDoPacote(t) {
+      if (!EMP[t]) return seriesLongas.get(t) || null;
       const s = P.series?.[t];
       if (!s) return null;
       const d = []; const c = [];
       s.forEach((v, i) => { if (v != null && fin(v)) { d.push(datasPacote[i]); c.push(v); } });
       return d.length ? { d, c } : null;
+    }
+    /** Série no calendário do pacote (P.datas), com o último preço repetido nos dias sem negócio. */
+    function serieAlinhada(t) {
+      if (EMP[t]) return P.series?.[t] || null;
+      const s = seriesLongas.get(t);
+      if (!s) return null;
+      const mapa = new Map(s.d.map((d, i) => [d, s.c[i]]));
+      let ult = null;
+      return datasPacote.map((d) => { const v = mapa.get(d); if (fin(v)) ult = v; return ult; });
     }
     function fechamentoEm(serie, dt) {
       if (!serie) return null;
@@ -202,7 +256,7 @@
       return k >= 0 ? serie.c[k] : null;
     }
     /** Fator para levar um lançamento da data `dt` à escala de hoje (produto dos eventos com data-limite >= dt). */
-    const fatorAte = (t, dt) => (EMP[t]?.ev || []).filter(([ate]) => dt <= ate).reduce((f, [, x]) => f * x, 1);
+    const fatorAte = (t, dt) => (info(t)?.ev || []).filter(([ate]) => dt <= ate).reduce((f, [, x]) => f * x, 1);
     const ordenar = (lista) => [...lista].sort((a, b) => a.dt.localeCompare(b.dt) || ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo] || a.n - b.n);
 
     function calcular() {
@@ -229,7 +283,7 @@
       const prov = [];
       for (const t of tickers) {
         const mov = custo.filter((x) => x.ticker === t);
-        for (const [dc, v, pag, nat] of EMP[t]?.pv || []) {
+        for (const [dc, v, pag, nat] of info(t)?.pv || []) {
           if (!ultimoDia || dc > ultimoDia) continue;
           const q = mov.filter((x) => x.dt <= dc).reduce((s, x) => s + (x.tipo === 'venda' ? -x.qtd : x.qtd), 0);
           if (q <= 1e-6) continue;
@@ -240,8 +294,8 @@
       }
       const cotacoes = {}; const precosAtuais = {};
       for (const t of tickers) {
-        const e = EMP[t];
-        if (e && fin(e.preco) && e.preco > 0) { cotacoes[t] = { preco: e.preco, variacaoDia: fin(e.ret?.d1) ? e.ret.d1 : null, nome: e.n }; precosAtuais[t] = e.preco; }
+        const i = info(t);
+        if (i && fin(i.preco) && i.preco > 0) { cotacoes[t] = { preco: i.preco, variacaoDia: i.d1, nome: i.n }; precosAtuais[t] = i.preco; }
       }
       const cons = E.consolidar([...custo, ...prov], cotacoes);
       const txSerie = [...serie, ...prov];
@@ -290,7 +344,11 @@
     const graficoEm = (id, fn) => { const el = raiz && $(`#${id}`, raiz); if (el) { const p = fn(el); if (typeof p === 'function') paradas.push(p); } };
     const card = (titulo, sub, corpo, extra = '', cls2 = '') => `<section class="card mp-card ${cls2}"><div class="card-cab"><div><h3 class="card-titulo">${titulo}</h3>${sub ? `<p class="card-sub">${sub}</p>` : ''}</div>${extra}</div><div class="card-corpo">${corpo}</div></section>`;
     const kpi = (rot, valor, sub, classe = '') => `<div class="mp-kpi"><span class="mp-rot">${rot}</span><b class="${classe}">${valor}</b>${sub ? `<span class="mp-sub">${sub}</span>` : ''}</div>`;
-    const ativoCel = (t) => (EMP[t] ? `<a class="mp-emp" href="${linkAcao(t)}">${empCel(EMP[t])}</a>` : `<span class="emp">${logo(t, 's')}<span class="emp-txt"><span class="emp-t">${esc(t)}</span><span class="emp-n">fora da cobertura do Prisma</span></span></span>`);
+    const ativoCel = (t) => {
+      if (EMP[t]) return `<a class="mp-emp" href="${linkAcao(t)}">${empCel(EMP[t])}</a>`;
+      const i = info(t);
+      return `<span class="emp">${logo(t, 's')}<span class="emp-txt"><span class="emp-t">${esc(t)}${i?.rotulo ? ` <span class="mp-tipo-tag">${esc(i.rotulo)}</span>` : ''}</span><span class="emp-n">${esc(i?.n || 'fora da cobertura do Prisma')}</span></span></span>`;
+    };
     const vazioTxt = (txt) => `<p class="mp-vazio-txt">${txt}</p>`;
 
     // Pacote sem os campos do Meu Prisma (`pv` e `ev` entraram em 16/11/2026): os números saem sem proventos e
@@ -329,7 +387,7 @@
           <li><b>Compra e venda:</b> data, quantidade e preço da nota. Desdobramento, grupamento e bonificação são ajustados sozinhos.</li>
           <li><b>Proventos:</b> entram sozinhos, pela quantidade que você tinha na data-com.</li>
         </ul>
-        <p class="mp-nota">Por enquanto entram as ${Object.keys(EMP).length} ações, units e BDRs que o Prisma cobre; FIIs e ETFs vêm depois.</p>
+        <p class="mp-nota">Entram as ${Object.keys(EMP).length} ações, units e BDRs que o Prisma cobre${Object.keys(OUTROS).length ? ` e mais ${Object.keys(OUTROS).length} FIIs, Fiagros, ETFs e ações com histórico de preço` : ''}. FI-Infra e os BDRs fora da cobertura ainda não.</p>
       </div>${copiaHtml()}`;
     }
 
@@ -361,7 +419,7 @@
         ${kpi('TIR anualizada', fin(ctx.tir) ? pct(ctx.tir, 2, true) : '—', fin(ctx.tir) ? 'com aportes e proventos' : 'aparece com um mês de histórico', fin(ctx.tir) ? cls(ctx.tir) : '')}
         ${kpi('Proventos em 12 meses', brl(p12), `${c.custoDasAbertas > 0 ? `${pct(p12 / c.custoDasAbertas, 1)} do custo` : ''}${aReceber > 0 ? `${c.custoDasAbertas > 0 ? ' · ' : ''}${brl(aReceber)} a receber` : ''}`)}
         ${kpi('Resultado', brlS(c.naoRealizado), `${fin(resPct) ? `${pct(resPct, 1, true)} sobre o preço médio` : 'sobre o preço médio'}${Math.abs(c.realizado) > 0.5 ? ` · ${brlS(c.realizado)} em vendas` : ''}`, cls(c.naoRealizado))}
-        ${kpi('Variação no dia', brlS(d.dia), fin(d.pct) ? `${pct(d.pct, 2, true)} no último pregão` : 'no último pregão', cls(d.dia))}
+        ${kpi('Variação no dia', brlS(d.dia), `${fin(d.pct) ? `${pct(d.pct, 2, true)} no último pregão` : 'no último pregão'}${c.abertas.some((p) => !EMP[p.ticker]) ? '; FIIs, ETFs e ações de fora do pacote ficam no fechamento anterior' : ''}`, cls(d.dia))}
       </div>`;
     }
     function posicoesHtml() {
@@ -377,7 +435,7 @@
           <td class="mp-c-ativo">${ativoCel(p.ticker)}</td>
           <td class="mp-c-peso"><span class="mp-peso"><i style="width:${((p.peso || 0) / maxPeso * 100).toFixed(1)}%"></i></span><span class="mp-peso-n">${pct(p.peso, 1)}</span></td>
           <td class="num mp-c-qtd"><span class="mp-duas">${qtdTxt(p.qtd)}<small><span class="mp-so-cel">&nbsp;${p.qtd === 1 ? 'ação' : 'ações'} · </span>PM ${brl(p.pm)}</small></span></td>
-          <td class="num mp-c-cot">${p.temPreco ? `<span class="mp-duas"><span data-vp="${p.ticker}">${brl(p.preco)}</span><small data-vds="${p.ticker}">${deltaS(p.variacaoDia, 2)}</small></span>` : '<span class="mudo">sem cotação</span>'}</td>
+          <td class="num mp-c-cot">${!p.temPreco ? '<span class="mudo">sem cotação</span>' : e ? `<span class="mp-duas"><span data-vp="${p.ticker}">${brl(p.preco)}</span><small data-vds="${p.ticker}">${deltaS(p.variacaoDia, 2)}</small></span>` : `<span class="mp-duas">${brl(p.preco)}<small>fechamento ${info(p.ticker)?.dataPreco ? dataBr(info(p.ticker).dataPreco).slice(0, 5) : ''}</small></span>`}</td>
           <td class="num mp-c-valor"><b>${brl(p.valorMercado)}</b></td>
           <td class="num mp-c-res"><span class="mp-res">${deltaS(p.naoRealizadoPct, 1)}<small>${brlS(p.naoRealizado)}</small></span></td>
           ${MOSTRAR_EQUIPE ? `<td class="mp-c-eq">${equipe}</td>` : ''}
@@ -394,7 +452,7 @@
       const total = ab.reduce((s, p) => s + p.valorMercado, 0);
       if (!total) return '';
       const grupos = new Map();
-      for (const p of ab) { const s = EMP[p.ticker]?.s || 'Outros'; grupos.set(s, (grupos.get(s) || 0) + p.valorMercado); }
+      for (const p of ab) { const s = info(p.ticker)?.setor || 'Outros'; grupos.set(s, (grupos.get(s) || 0) + p.valorMercado); }
       const lista = [...grupos.entries()].sort((a, b) => b[1] - a[1]);
       const dolar = ab.filter((p) => EMP[p.ticker]?.tipo === 'bdr').reduce((s, p) => s + p.valorMercado, 0);
       const cores = ['--e1', '--e2', '--e3', '--e4', '--e5', '--e6'];
@@ -412,7 +470,8 @@
         { nome: 'Dividendos', valor: media('dividendos'), cor: E[3] }, { nome: 'Momento', valor: media('momento'), cor: E[4] }, { nome: 'Risco baixo', valor: media('risco'), cor: E[5] },
       ], { w: 380, h: 270 });
       const temBdr = ab.some((p) => EMP[p.ticker]?.tipo === 'bdr');
-      return `<section class="card painel prisma-card mp-prisma"><div class="painel-rot"><span>Prisma da carteira</span><span style="color:var(--escuro-tinta-3)">média ponderada pelo peso</span></div><div class="leque">${leque}</div><p>As notas de cada ação, de 0 a 100, pesadas pelo valor na carteira. É uma média de notas, não um percentil${temBdr ? ': nos BDRs, valor, qualidade, crescimento e dividendos comparam com os outros BDRs' : ''}.</p></section>`;
+      const semNota = ctx.cons.abertas.some((p) => p.valorMercado > 0 && !EMP[p.ticker]?.fat);
+      return `<section class="card painel prisma-card mp-prisma"><div class="painel-rot"><span>Prisma da carteira</span><span style="color:var(--escuro-tinta-3)">média ponderada pelo peso</span></div><div class="leque">${leque}</div><p>As notas de cada ação, de 0 a 100, pesadas pelo valor na carteira. É uma média de notas, não um percentil${temBdr ? ': nos BDRs, valor, qualidade, crescimento e dividendos comparam com os outros BDRs' : ''}.${semNota ? ' FIIs, ETFs e ações fora da cobertura não têm nota e ficam fora da média.' : ''}</p></section>`;
     }
     function agendaHtml() {
       const itens = [];
@@ -444,9 +503,9 @@
       const fim = datasPacote.length - 1;
       const dentro = [];
       for (const p of ctx.cons.abertas) {
-        const s = P.series?.[p.ticker];
+        const s = serieAlinhada(p.ticker);
         if (!p.temPreco || !s || !fin(s[k0]) || s[k0] <= 0) continue;
-        const pv = Array.isArray(EMP[p.ticker]?.pv) ? EMP[p.ticker].pv : [];
+        const pv = info(p.ticker)?.pv || [];
         let j = 0;
         while (j < pv.length && pv[j][0] < datasPacote[k0]) j++;
         dentro.push({ q: p.qtd * s[k0], s, pv, j, idx: 1 });
@@ -697,8 +756,14 @@
       }
       if (modal) prepararModal();
     }
-    function atualizar() {
+    let rodada = 0;
+    /** Conta e desenho. Papel de fora do pacote precisa da série longa antes: baixa e só então conta. */
+    async function atualizar() {
       if (!motor) return;
+      const minha = ++rodada;
+      const tickers = cart.lancamentos.map((l) => l.t);
+      if (tickers.some((t) => !EMP[t])) { await carregarOutros(); await garantirSeries(tickers); }
+      if (minha !== rodada) return;
       try { ctx = calcular(); erroMotor = null; } catch (e) { console.error('Meu Prisma:', e); erroMotor = e; ctx = null; }
       desenhar();
     }
@@ -768,9 +833,10 @@
       const v = fechamentoEm(s, dt);
       return fin(v) ? v / fatorAte(t, dt) : null;
     }
-    function sugerirPreco() {
-      const campo = $('#mp-preco', raiz);
+    async function sugerirPreco() {
       const t = tickerDe($('#mp-ativo', raiz)?.value);
+      if (t && !EMP[t]) await garantirSeries([t]);
+      const campo = raiz && $('#mp-preco', raiz);
       const dt = lerData($('#mp-data', raiz)?.value);
       if (!campo || !t || !dt || modal?.tipo === 'inicial') return;
       const ref = fechamentoNaEscalaDoDia(t, dt);
@@ -779,15 +845,15 @@
     /** O ticker digitado: o da lista, o código exato ou o fracionário (ITUB4F é ITUB4). */
     function tickerDe(txt) {
       const t = String(txt || '').trim().toUpperCase().replace(/\s+/g, '');
-      if (EMP[t]) return t;
-      if (/F$/.test(t) && EMP[t.slice(0, -1)]) return t.slice(0, -1);
+      if (conhecido(t)) return t;
+      if (/F$/.test(t) && conhecido(t.slice(0, -1))) return t.slice(0, -1);
       return null;
     }
     function erroDoTicker(txt) {
       const t = String(txt || '').trim().toUpperCase();
       if (!t) return 'Escolha o ativo.';
-      if (/^[A-Z]{4}1[1-3]$/.test(t)) return `${t} parece FII ou ETF. Por enquanto entram as ações, units e BDRs que o Prisma cobre.`;
-      return `${t} não está entre as ações e BDRs que o Prisma cobre. Escolha na lista.`;
+      if (FORA[t]) return `${t} ainda não entra no Meu Prisma: ${FORA[t]}.`;
+      return `${t} não está entre os papéis que o Prisma acompanha. Escolha na lista.`;
     }
     /** Quantidade do papel no fim do dia `dt`, na escala de hoje, sem o lançamento `exceto`. */
     function quantidadeEm(t, dt, exceto) {
@@ -817,15 +883,17 @@
       }
       return null;
     }
-    function salvarLancamento() {
-      const erro = (txt) => { const el = $('#mp-erro', raiz); if (el) el.textContent = txt; };
+    async function salvarLancamento() {
+      const erro = (txt) => { const el = raiz && $('#mp-erro', raiz); if (el) el.textContent = txt; };
+      if (!modal) return;
       const tipo = modal.tipo;
       const txtAtivo = $('#mp-ativo', raiz)?.value;
       const t = tickerDe(txtAtivo);
       if (!t) return erro(erroDoTicker(txtAtivo));
+      if (!EMP[t]) { await garantirSeries([t]); if (!modal || !raiz) return; }
       const dt = lerData($('#mp-data', raiz)?.value);
       if (!dt) return erro('Data: escolha o dia.');
-      if (primeiroDia && dt < primeiroDia) return erro(`O histórico do site começa em ${dataBr(primeiroDia)}. Para antes disso, lance a posição inicial nessa data, com a quantidade e o preço médio de hoje.`);
+      if (primeiroDia && dt < primeiroDia) return erro(`O histórico do site começa em ${dataBr(primeiroDia)}. Para antes disso, lance a posição inicial nessa data, com o que você tinha nela.`);
       if (dt > hojeIso()) return erro('Data no futuro.');
       if (!fechamentoEm(serieDoPacote(t), dt)) return erro(`${t} não tem cotação no site até ${dataBr(dt)}. Escolha uma data a partir da estreia dele na bolsa.`);
       const qtd = lerNumero($('#mp-qtd', raiz)?.value);
@@ -888,10 +956,16 @@
       const caixa = raiz && $('#mp-sug', raiz);
       if (!caixa) return;
       const txt = String(q || '').trim();
-      sugestoes = txt ? acharEmpresas(txt, 6) : [];
+      const site = txt ? acharEmpresas(txt, 6).map((e) => ({ t: e.t, e })) : [];
+      // FIIs, Fiagros, ETFs e ações de fora do pacote: o código começando pelo que foi digitado, depois o nome.
+      const alvo = txt.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      const deFora = !txt ? [] : Object.entries(OUTROS)
+        .map(([t, o]) => ({ t, o, nota: t === alvo ? 0 : t.startsWith(alvo) ? 1 : String(o.n || '').toUpperCase().includes(alvo) ? 2 : 9 }))
+        .filter((x) => x.nota < 9).sort((a, b) => a.nota - b.nota || a.t.localeCompare(b.t)).slice(0, 8 - Math.min(site.length, 5));
+      sugestoes = [...site.slice(0, 5), ...deFora, ...site.slice(5)].slice(0, 8);
       sel = sugestoes.length ? 0 : -1;
       if (!sugestoes.length) { caixa.hidden = true; caixa.innerHTML = ''; return; }
-      caixa.innerHTML = sugestoes.map((e, i) => `<button type="button" role="option" class="mp-sug-item${i === sel ? ' on' : ''}" data-escolher="${e.t}">${empCel(e)}<span class="tn">${brl(e.preco)}</span></button>`).join('');
+      caixa.innerHTML = sugestoes.map((x, i) => `<button type="button" role="option" class="mp-sug-item${i === sel ? ' on' : ''}" data-escolher="${x.t}">${x.e ? `${empCel(x.e)}<span class="tn">${brl(x.e.preco)}</span>` : `${ativoCel(x.t)}<span class="tn mudo">${esc(TIPO_OUTRO[x.o.tipo] || '')}</span>`}</button>`).join('');
       caixa.hidden = false;
     }
     const fecharSugestoes = () => { const c = raiz && $('#mp-sug', raiz); if (c) { c.hidden = true; c.innerHTML = ''; } sugestoes = []; sel = -1; };
@@ -951,6 +1025,8 @@
       }
       modal = null;
       desenhar();
+      // A lista dos papéis de fora do pacote vem junto: a busca da janela de lançamento usa.
+      carregarOutros();
       carregarMotor().then((m) => { motor = m; atualizar(); }).catch((e) => { console.error('Meu Prisma: motor', e); erroMotor = e; desenhar(); });
 
       const cab = raiz.closest('.mp')?.querySelector('.pag-cab');

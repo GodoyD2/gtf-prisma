@@ -2864,6 +2864,16 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     uma página v1 em cache pôs de lado na chave `.ilegivel` volta sozinha. Cópia em arquivo. Login virá num
     projeto Supabase SEPARADO do da casa (conta Google), para nenhuma conta do público chegar perto de
     carteira de cliente.
+  - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
+    de `scripts/consolidador-dados.mjs` (pasta `historico/`, que o deploy leva inteira; o `historico-precos.mjs`
+    só troca a subpasta `precos`). Tipo e nome pelo COTAHIST do ano (BDI 12 = FII; no 14, o nome separa
+    Fiagro, FI-Infra e ETF); evento pela razão ajustado/bruto do `cache/historico-precos.json`, a mesma da
+    série publicada; rendimento de FII e Fiagro pelo Fundamentus (`fii_proventos.php`, valor nominal levado à
+    escala da série), ação pela ficha. A série é a longa (`historico/precos/<T>.json`), baixada só para os
+    papéis da carteira: preço de fechamento, sem pregão e sem variação do dia. Ficam de fora, com o motivo no
+    arquivo: FI-Infra (sem histórico de rendimentos; a B3 só dá 12 meses), BDR fora dos 67, ação sem ficha e
+    papel com salto de preço sem evento. O Fundamentus arredonda o rendimento em duas casas (MXRF11: 0,10
+    onde a B3 diz 0,095).
   - **Compliance:** `MOSTRAR_EQUIPE` no topo do `meu-prisma.js` tira a coluna Equipe (recomendação e alvo
     do Guia ao lado da posição de cada pessoa) se o compliance não aprovar; o aviso legal das posições é o
     do rodapé do site.
