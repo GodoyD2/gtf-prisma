@@ -2890,7 +2890,12 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     papéis da carteira: preço de fechamento, sem pregão e sem variação do dia. Ficam de fora, com o motivo no
     arquivo: FI-Infra (sem histórico de rendimentos; a B3 só dá 12 meses), BDR fora dos 67, ação sem ficha e
     papel com salto de preço sem evento. O Fundamentus arredonda o rendimento em duas casas (MXRF11: 0,10
-    onde a B3 diz 0,095).
+    onde a B3 diz 0,095), então os 12 meses da B3 (`GetListedSupplementFunds`, só o ISIN `BR<código>CTF` da
+    cota, sem os recibos de subscrição) trocam o valor e acrescentam o anúncio recente
+    (`cache/consolidador-b3.json`, 7 dias): até 40 fundos por noite (`CONSOLIDADOR_B3_MAX`), 2 s entre
+    consultas, e a primeira falha para a rodada sem apagar nada. **O Fundamentus parou de atualizar os
+    Fiagros entre junho e outubro de 2025** (os 18; FII está em dia): a B3 cobre de nov/2025 em diante e
+    o meio fica sem rendimento. `CONSOLIDADOR_SAIDA=<arquivo>` ensaia sem tocar no que vai ao ar.
   - **Compliance:** `MOSTRAR_EQUIPE` no topo do `meu-prisma.js` tira a coluna Equipe (recomendação e alvo
     do Guia ao lado da posição de cada pessoa) se o compliance não aprovar; o aviso legal das posições é o
     do rodapé do site.

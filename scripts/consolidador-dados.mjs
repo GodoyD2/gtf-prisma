@@ -15,6 +15,11 @@
 // - Tipo e nome: o COTAHIST do ano (código BDI 12 é FII; no 14, o nome separa Fiagro, FI-Infra e ETF).
 // - Proventos: FII e Fiagro pela página de rendimentos do Fundamentus (histórico inteiro, valor nominal da
 //   época, levado à escala de hoje pelo fator da série); ação pela ficha (`valorAjustado`), como no site.
+//   O Fundamentus arredonda em duas casas (MXRF11 de out/2026: 0,10 onde a B3 diz 0,095), então os 12
+//   meses que a B3 publica (`GetListedSupplementFunds`, só a cota: ISIN `BR<código>CTF`, sem os recibos de
+//   subscrição) trocam o valor dele e acrescentam o anúncio que ele ainda não tem. Poucos por rodada
+//   (CONSOLIDADOR_B3_MAX, 40), dois segundos entre um e outro, guardados 7 dias, e a primeira falha para as
+//   consultas da rodada: B3 que não respondeu deixa o valor do Fundamentus, nunca apaga rendimento.
 // O que fica de fora, e por quê, vai no arquivo (`fora`) para a tela dizer: FI-Infra (o Fundamentus não
 // tem os rendimentos e a B3 só dá 12 meses), BDR fora dos 67 do site (sem proventos com histórico) e
 // ação sem ficha. Preço sem provento ao lado de índice com provento é a conta errada que o site já corrigiu.
@@ -25,12 +30,17 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SAIDA = path.join(RAIZ, 'historico', 'consolidador.json');
+// CONSOLIDADOR_SAIDA grava em outro arquivo, para ensaiar sem tocar no que o deploy da noite leva.
+const SAIDA = process.env.CONSOLIDADOR_SAIDA ? path.resolve(process.env.CONSOLIDADOR_SAIDA) : path.join(RAIZ, 'historico', 'consolidador.json');
 const CACHE_TIPOS = path.join(RAIZ, 'cache', 'consolidador-tipos.json');
 const CACHE_FII = path.join(RAIZ, 'cache', 'consolidador-fundamentus.json');
+const CACHE_B3 = path.join(RAIZ, 'cache', 'consolidador-b3.json');
 const SO_RELATORIO = process.argv.includes('--relatorio');
 const DIAS_CACHE = 6;
+const DIAS_CACHE_B3 = 7;
 const MAX_CONSULTAS = Number(process.env.CONSOLIDADOR_MAX || 400);
+const MAX_B3 = Number(process.env.CONSOLIDADOR_B3_MAX ?? 40);
+const UA = 'Mozilla/5.0 (Macintosh) trading-floor/0.1';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const rd = (x, c) => (fin(x) ? Number(x.toFixed(c)) : null);
@@ -121,13 +131,56 @@ function tipoDe(t, x) {
 const paraData = (s) => { const m = String(s).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 const paraNumero = (s) => { const n = Number(String(s).trim().replace(/\./g, '').replace(',', '.')); return fin(n) ? n : null; };
 async function rendimentosFundamentus(t) {
-  const r = await fetch(`https://www.fundamentus.com.br/fii_proventos.php?papel=${t}&tipo=2`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) trading-floor/0.1' }, signal: AbortSignal.timeout(30000) });
+  const r = await fetch(`https://www.fundamentus.com.br/fii_proventos.php?papel=${t}&tipo=2`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
   if (!r.ok) return null;
   const html = new TextDecoder('iso-8859-1').decode(await r.arrayBuffer());
   const linhas = [...html.matchAll(/<tr[^>]*>\s*<td>([^<]*)<\/td>\s*<td>([^<]*)<\/td>\s*<td>([^<]*)<\/td>\s*<td>([^<]*)<\/td>/g)]
     .map((m) => [paraData(m[1]), String(m[2]).trim(), paraData(m[3]), paraNumero(m[4])])
     .filter(([dc, , , v]) => dc && fin(v) && v > 0);
   return linhas;
+}
+/**
+ * Os 12 meses de rendimento que a B3 publica para o fundo, no mesmo formato das linhas do Fundamentus.
+ * Só a cota (ISIN BR<código>CTF): a resposta traz junto o que foi pago aos recibos de subscrição, com outro
+ * ISIN e outro valor (MXRF11 em jul/2026: 0,10 na cota, 0,06 e 0,02 em dois recibos). Fundo que a B3 não
+ * conhece volta null; falha de rede ou resposta que não é JSON (o corte de IP) sobe como erro.
+ */
+async function rendimentosB3(t) {
+  const codigo = t.slice(0, 4);
+  const pedido = Buffer.from(JSON.stringify({ cnpj: '0', identifierFund: codigo, typeFund: 7 })).toString('base64');
+  const r = await fetch(`https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/${pedido}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const d = await r.json();
+  if (!d || typeof d !== 'object') throw new Error('resposta vazia');
+  if (!d.code) return null;
+  const cota = new RegExp(`^BR${codigo}CTF`);
+  return (Array.isArray(d.cashDividends) ? d.cashDividends : [])
+    .filter((x) => cota.test(x.isinCode || x.assetIssued || ''))
+    .map((x) => [paraData(x.lastDatePrior), /AMORT/i.test(x.label || '') ? 'Amortização' : 'Rendimento', paraData(x.paymentDate), paraNumero(x.rate)])
+    .filter(([dc, , , v]) => dc && fin(v) && v > 0);
+}
+/**
+ * Junta as duas fontes: data-com e tipo (rendimento ou amortização) que a B3 publica valem pela B3, com o
+ * valor dela, e o resto fica como o Fundamentus deu. Devolve também o que mudou, para o log.
+ */
+function combinarComB3(linhasF, linhasB3) {
+  const chave = ([dc, tp]) => `${dc}|${/amort/i.test(tp) ? 'a' : 'r'}`;
+  const soma = (ls) => ls.reduce((s, l) => s + l[3], 0);
+  const agrupar = (ls) => { const m = new Map(); for (const l of ls) { const k = chave(l); if (!m.has(k)) m.set(k, []); m.get(k).push(l); } return m; };
+  const daB3 = agrupar(linhasB3);
+  const doF = agrupar(linhasF);
+  const out = linhasF.filter((l) => !daB3.has(chave(l)));
+  let trocadas = 0; let novas = 0; const divergentes = [];
+  for (const [k, ls] of daB3) {
+    out.push(...ls);
+    const f = doF.get(k);
+    if (!f) { novas++; continue; }
+    const dif = soma(ls) - soma(f);
+    if (Math.abs(dif) > 1e-9) trocadas++;
+    // Mais que o arredondamento de duas casas não é o mesmo número: vale a B3, e o caso vai para o log.
+    if (Math.abs(dif) > 0.0051) divergentes.push(`${k.slice(0, 10)} ${rd(soma(f), 4)}→${rd(soma(ls), 6)}`);
+  }
+  return { linhas: out.sort((a, b) => a[0].localeCompare(b[0])), trocadas, novas, divergentes };
 }
 
 // ------------------------------------------------------------------ proventos de ação pela ficha
@@ -144,7 +197,9 @@ async function principal() {
   if (!SO_RELATORIO) fs.writeFileSync(CACHE_TIPOS, JSON.stringify(tipos));
 
   const cacheFii = lerJson(CACHE_FII, {});
+  const cacheB3 = lerJson(CACHE_B3, {});
   let consultas = 0;
+  const b3 = { consultas: 0, parou: null, fundos: 0, trocadas: 0, novas: 0, divergentes: [] };
   const papeis = {};
   const motivo = {};
   const relatorio = { porTipo: {}, saltos: [] };
@@ -177,7 +232,20 @@ async function principal() {
         await espera(300);
       }
       if (!c) { motivo[t] = 'rendimentos ainda não buscados'; continue; }
-      pv = c.linhas.filter(([dc]) => dc >= desde).map(([dc, tp, pag, v]) => [dc, rd(v * escalaEm(rz, dc), 6), pag || null, /amort/i.test(tp) ? 'restituicao' : 'rendimento']);
+      let e = cacheB3[t];
+      if ((!e || diasEntre(e.em, hojeIso) >= DIAS_CACHE_B3) && !b3.parou && b3.consultas < MAX_B3 && !SO_RELATORIO) {
+        if (b3.consultas) await espera(2000);
+        b3.consultas++;
+        try { e = cacheB3[t] = { em: hojeIso, linhas: await rendimentosB3(t) }; } catch (err) { b3.parou = `${t}: ${err.message}`; }
+      }
+      let linhas = c.linhas;
+      if (e?.linhas?.length) {
+        const j = combinarComB3(c.linhas, e.linhas);
+        linhas = j.linhas;
+        b3.fundos++; b3.trocadas += j.trocadas; b3.novas += j.novas;
+        for (const d of j.divergentes) b3.divergentes.push(`${t} ${d}`);
+      }
+      pv = linhas.filter(([dc]) => dc >= desde).map(([dc, tp, pag, v]) => [dc, rd(v * escalaEm(rz, dc), 6), pag || null, /amort/i.test(tp) ? 'restituicao' : 'rendimento']);
       // FII que não pagou nada em três anos é fonte que falhou, não fundo sem rendimento: fica de fora.
       if (!pv.length) { motivo[t] = 'sem rendimentos na fonte'; continue; }
     } else if (tipo === 'acao' || tipo === 'unit') {
@@ -188,7 +256,7 @@ async function principal() {
     // ETF: o preço já leva o que o fundo reinveste; os poucos que distribuem ficam marcados para a tela.
     papeis[t] = { n: x?.nome || t, tipo, pv: pv.sort((a, b) => a[0].localeCompare(b[0])), ev: eventos(rz) };
   }
-  if (!SO_RELATORIO) fs.writeFileSync(CACHE_FII, JSON.stringify(cacheFii));
+  if (!SO_RELATORIO) { fs.writeFileSync(CACHE_FII, JSON.stringify(cacheFii)); fs.writeFileSync(CACHE_B3, JSON.stringify(cacheB3)); }
 
   const tipoConta = {};
   for (const p of Object.values(papeis)) tipoConta[p.tipo] = (tipoConta[p.tipo] || 0) + 1;
@@ -197,6 +265,8 @@ async function principal() {
   for (const [t, m] of Object.entries(motivo)) (porMotivo[m] ||= []).push(t);
   for (const [m, ts] of Object.entries(porMotivo)) console.log(`  de fora, ${m}: ${ts.length} (${ts.slice(0, 12).join(' ')}${ts.length > 12 ? '…' : ''})`);
   console.log(`  consultas ao Fundamentus nesta rodada: ${consultas}`);
+  console.log(`  B3: ${b3.consultas} consultas nesta rodada${b3.parou ? ` (parou em ${b3.parou})` : ''}; valor exato em ${b3.fundos} fundos: ${b3.trocadas} rendimentos corrigidos, ${b3.novas} acrescentados`);
+  if (b3.divergentes.length) console.log(`  B3 x Fundamentus além do arredondamento (vale a B3): ${b3.divergentes.slice(0, 15).join('; ')}${b3.divergentes.length > 15 ? ` e mais ${b3.divergentes.length - 15}` : ''}`);
   const semRend = Object.entries(papeis).filter(([, p]) => (p.tipo === 'fii' || p.tipo === 'fiagro') && !p.pv.length).map(([t]) => t);
   if (semRend.length) console.log(`  FII/Fiagro sem rendimento na janela (conferir): ${semRend.join(' ')}`);
   if (SO_RELATORIO) return;
