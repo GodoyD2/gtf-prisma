@@ -456,19 +456,47 @@ function nomeNoTitulo(titulo, termo) {
   // Uma palavra só: como o nome se escreve, ou em maiúsculas ("NVIDIA"); nome composto, sem distinção.
   return /\s/.test(t) ? borda(t, 'iu') : borda(t, 'u') || borda(t.toUpperCase(), 'u');
 }
-const termosDoBdr = (l) => [...new Set([nomeDaEmpresa(l.ticker, l.nome), ...(NOMES_BDR[l.ticker] || [])].filter(Boolean))]
+/*
+ * Nome ambíguo com contexto e casa de análise sem a recomendação (pedido do dono, 16/11/2026: "o que ficou
+ * sem número"). Visa e Moderna entram com o nome em maiúscula e um contexto de empresa no título ("Arte
+ * Moderna" fica de fora); Inter e Stone também ("Inter" sozinho é o time de futebol). Banco lá fora e a XP
+ * entram só com notícia deles (lucro, resultado, executivo, aquisição, processo) e sem verbo de recomendação
+ * ou de projeção: "JPMorgan mantém Embraer entre preferidas" e "JPMorgan corta previsão" da Pague Menos não
+ * são do JPMorgan. Os testes são sobre o título sem acento.
+ */
+const EMPRESA_RE = /\b(?:lucr\w*|prejuizo|receita|resultado\w*|balanc\w*|trimestre|acao|acoes|CEO|presidente|executiv\w*|demite|demiss\w*|contrata\w*|multa\w*|acordo|processo|investiga\w*|compra|adquire|aquisicao|vende|venda|fusao|dividendos?|recompra|anuncia|lanca|investe|amplia|Nasdaq|NYSE|Wall Street|bolsa|BDRs?)\b/i;
+const ouRe = (...rs) => new RegExp(rs.map((r) => r.source).join('|'), 'i');
+const REGRAS_BDR = {
+  VISA34: { termos: ['Visa'], exige: ouRe(EMPRESA_RE, /\b(?:Mastercard|cartao|cartoes|bandeira|pagamentos?)\b/) },
+  M1RN34: { termos: ['Moderna'], exige: ouRe(EMPRESA_RE, /\b(?:vacinas?|imunizantes?|mRNA|farmaceutic\w*|biotec\w*|covid|cancer|Pfizer|FDA)\b/), nega: /\b(?:Arte|Semana|Era|Idade|Musica|Literatura|Arquitetura|Filosofia|Historia) Moderna\b/i },
+  STOC34: { termos: ['StoneCo', 'Stone'], exige: ouRe(EMPRESA_RE, /\b(?:StoneCo|STOC34|STNE|maquininhas?|credenciadoras?|adquirencia|pagamentos?|lojistas?)\b/), nega: /\b(?:Rolling|Emma|Sharon|Oliver) Stone\b|\bStone (?:Temple|Roses)\b/i },
+  INBR34: { termos: ['Banco Inter', 'Inter&Co', 'Inter'], exige: /\b(?:INBR34|Inter&Co|banco|bancos|inadimplencia|credito|clientes|lucr\w*|resultado\w*|trimestre|ROE|fintech|acoes|Nasdaq)\b/i, nega: /\b(?:Gremio|gremista|colorado|Beira-Rio|Internacional|Brasileirao|Libertadores|Copa|gols?|tecnico|Milao|Serie A|campeonato|partida|jogo|torcida|escalacao|zagueiro|atacante|elenco)\b/i },
+  M2ST34: { termos: ['MicroStrategy', 'Michael Saylor'] },
+  JPMC34: { termos: ['JPMorgan', 'JP Morgan', 'J.P. Morgan'] }, BOAC34: { termos: ['Bank of America', 'BofA'] }, CTGP34: { termos: ['Citigroup', 'Citi'] },
+  GSGI34: { termos: ['Goldman Sachs'] }, XPBR31: { termos: ['XP Inc', 'XP Investimentos', 'XP'] },
+  ROXO34: { termos: ['Nubank', 'Nu Holdings'] }, PAGS34: { termos: ['PagSeguro', 'PagBank'] }, BERK34: { termos: ['Berkshire', 'Buffett'] },
+};
+const CASAS_DE_ANALISE = new Set(['JPMC34', 'BOAC34', 'CTGP34', 'GSGI34', 'MSBR34', 'WFCO34', 'XPBR31']);
+const NOTICIA_PROPRIA_RE = /\b(?:lucr\w*|prejuizo|receita|resultado\w*|balanc\w*|trimestre|CEO|presidente|executiv\w*|demite|demiss\w*|contrata\w*|multa\w*|acordo|processo|investiga\w*|adquire|aquisicao|fusao|dividendos?|recompra|acoes d[oa]|Dimon|Solomon|Moynihan|Fraser)\b/i;
+const RECOMENDA_RE = /\b(?:recomenda\w*|eleva|rebaixa|reduz|aumenta|mantem|reitera|inicia|ve|preve|previs\w*|projeta|projec\w*|estima|estimativ\w*|espera|calcula|diz|dizem|avalia|aponta|alerta|destaca|indica|elege|escolhe|prefer\w*|otimista|pessimista|preco-alvo|alvo|carteira|segundo|aposta|sugere|top picks?|overweight|underweight|neutr[oa])\b/i;
+function manchetePassa(t, titulo) {
+  const s = semAcentoS(titulo); const r = REGRAS_BDR[t];
+  if (r?.exige && !r.exige.test(s)) return false;
+  if (r?.nega && r.nega.test(s)) return false;
+  return !CASAS_DE_ANALISE.has(t) || (NOTICIA_PROPRIA_RE.test(s) && !RECOMENDA_RE.test(s));
+}
+const termosDoBdr = (l) => REGRAS_BDR[l.ticker]?.termos || [...new Set([nomeDaEmpresa(l.ticker, l.nome), ...(NOMES_BDR[l.ticker] || [])].filter(Boolean))]
   .filter((x) => !AMBIGUOS_BDR.has(semAcentoS(x).toLowerCase()));
 let imprensaBdr = lerOu('cache/site-imprensa-bdrs.json', { itens: [] });
-// Banco lá fora (JPMorgan, Goldman, Citi...) fica de fora: na imprensa daqui ele aparece quase só como casa de
-// análise ("JPMorgan mantém Embraer entre preferidas"), e a página dele já tem os comunicados à SEC.
-const bdrsDoSite = Object.values(uni.empresas).filter((l) => l.tipo === 'bdr' && doSite(l) && !l.financeira && termosDoBdr(l).length);
+// Banco lá fora entra com as regras de casa de análise de REGRAS_BDR: até 16/11/2026 ficava de fora.
+const bdrsDoSite = Object.values(uni.empresas).filter((l) => l.tipo === 'bdr' && doSite(l) && termosDoBdr(l).length);
 if (!SEM_IMPRENSA && (!imprensaBdr.coletadoEm || Date.now() - Date.parse(imprensaBdr.coletadoEm) > 3 * 3600e3)) try {
   const termosPor = new Map(bdrsDoSite.map((l) => [l.ticker, termosDoBdr(l)]));
   const ativos = bdrsDoSite.map((l) => ({ ticker: l.ticker, nome: termosPor.get(l.ticker)[0], aliases: termosPor.get(l.ticker) }));
   const bruto = await Promise.race([criarColetor({ agora: new Date() }).coletar(ativos, new Date(`${somaDias(DATA, -10)}T00:00:00-03:00`)), new Promise((_, rej) => setTimeout(() => rej(new Error('tempo esgotado')), 120000))]);
   const vistos = new Set();
   const itens = (Array.isArray(bruto) ? bruto : []).map((x) => ({ t: x.ticker || x.ativo?.ticker, titulo: String(x.titulo || x.title || '').replace(/\s+/g, ' ').trim(), url: x.url || x.link || '', fonte: x.fonte || '', em: (() => { const d = new Date(x.data || x.dt || ''); return Number.isNaN(d.getTime()) ? null : d.toISOString(); })() }))
-    .filter((x) => x.t && x.titulo && /^https:\/\//.test(x.url) && x.em && x.fonte && !/^nasdaq$/i.test(x.fonte) && (termosPor.get(x.t) || []).some((tm) => nomeNoTitulo(x.titulo, tm))
+    .filter((x) => x.t && x.titulo && /^https:\/\//.test(x.url) && x.em && x.fonte && !/^nasdaq$/i.test(x.fonte) && (termosPor.get(x.t) || []).some((tm) => nomeNoTitulo(x.titulo, tm)) && manchetePassa(x.t, x.titulo)
       && !vistos.has(x.url.split('?')[0]) && vistos.add(x.url.split('?')[0]));
   imprensaBdr = { coletadoEm: new Date().toISOString(), itens };
   gravar('cache/site-imprensa-bdrs.json', imprensaBdr);
@@ -529,6 +557,10 @@ for (const l of Object.values(uni.empresas)) {
       mLiq: rd(i.margemLiquida, 4), mEbitda: rd(i.margemEbitda, 4), mBruta: rd(i.margemBruta, 4), dle: rd(i.divLiqEbitda, 2), divLiqPl: rd(i.divLiqPl, 2),
       cagrL5: rd(i.cagrLucro5, 4), cagrR5: rd(i.cagrReceita5, 4), payout: rd(i.payout, 4), lpa: rd(i.lpa, 2), vpa: rd(i.vpa, 2), liqCorrente: rd(i.liquidezCorrente, 2),
       receita12m: i.receita12m ?? null, lucro12m: i.lucro12m ?? null, ebitda12m: i.ebitda12m ?? null, dividaLiquida: i.dividaLiquida ?? null, proventos12m: rd(i.proventos12m, 4),
+      // Financeira: o ativo sobre o patrimônio (no lugar da dívida sobre EBITDA). Patrimônio negativo
+      // (McDonald's, Booking): a marca e o retorno sobre o ativo, no lugar do ROE.
+      ...(l.financeira && i.patrimonio > 0 && i.ativoTotal > 0 ? { alav: rd(i.ativoTotal / i.patrimonio, 1) } : {}),
+      ...(i.patrimonio < 0 ? { pln: 1, roa: rd(i.roa, 4) } : {}),
     },
     base: l.baseIndicadores || null,
     risco: l.risco ? { vol1a: rd(rk2.vol1a, 4), beta1a: rd(rk2.beta1a, 2), min52: rk2.min52, max52: rk2.max52, dd: rd(rk2.drawdownAtual, 4), ddMax: rd(rk2.drawdownMax5a, 4), mm200: rk2.mm200, acimaMm200: rk2.acimaMm200 } : null,
