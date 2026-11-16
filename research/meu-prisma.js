@@ -202,11 +202,13 @@
       const custo = []; const serie = [];
       for (const l of lan) {
         const base = { dt: l.dt, ticker: l.t, taxas: l.taxas || 0, ref: l.n };
+        const f = fatorAte(l.t, l.dt);
         if (l.tipo === 'inicial') {
-          custo.push({ ...base, tipo: 'compra', qtd: l.qtd, preco: l.preco });
-          serie.push({ ...base, tipo: 'compra', qtd: l.qtd, preco: fechamentoEm(series[l.t], l.dt) ?? l.preco });
+          // O que a pessoa tinha na data, na escala daquele dia: pelo preço médio para custo e resultado,
+          // pelo fechamento do dia para a rentabilidade.
+          custo.push({ ...base, tipo: 'compra', qtd: l.qtd / f, preco: l.preco * f });
+          serie.push({ ...base, tipo: 'compra', qtd: l.qtd / f, preco: fechamentoEm(series[l.t], l.dt) ?? l.preco * f });
         } else {
-          const f = fatorAte(l.t, l.dt);
           const tx = { ...base, tipo: l.tipo, qtd: l.qtd / f, preco: l.preco * f };
           custo.push(tx); serie.push(tx);
         }
@@ -298,13 +300,13 @@
       return `<div class="card mp-boas-vindas">
         <span class="mp-rot">Comece por aqui</span>
         <h3>Monte a sua carteira</h3>
-        <p>Lance o que você já tem hoje (quantidade e preço médio, como na corretora) e, se quiser o histórico, as compras e vendas com a data da nota. A partir daí o Prisma calcula a rentabilidade contra CDI e Ibovespa, os proventos que você recebeu e vai receber, o resultado de cada operação e o research da The Link em cada papel.</p>
+        <p>Lance o que você tem hoje (quantidade e preço médio, como na corretora) ou, se quiser o histórico, as compras e vendas com a data de cada nota. A partir daí o Prisma calcula a rentabilidade contra CDI e Ibovespa, os proventos que você recebeu e vai receber, o resultado de cada operação e o research da The Link em cada papel.</p>
         <div class="mp-boas-bts">
           <button type="button" class="btn btn-cobalto btn-g" data-novo="inicial">Lançar o que eu já tenho</button>
           <button type="button" class="btn btn-g" data-novo="compra">Lançar uma compra</button>
         </div>
         <ul class="mp-boas-lista">
-          <li><b>Posição inicial:</b> a quantidade e o preço médio de hoje, desde uma data (o histórico do site começa em ${dataBr(primeiroDia)}).</li>
+          <li><b>Posição inicial:</b> o que você tinha numa data, com a quantidade e o preço médio daquele dia: hoje, para começar do zero, ou uma data a partir de ${dataBr(primeiroDia)}, para ter o histórico.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota. Desdobramento, grupamento e bonificação são ajustados sozinhos.</li>
           <li><b>Proventos:</b> entram sozinhos, pela quantidade que você tinha na data-com.</li>
         </ul>
@@ -337,7 +339,7 @@
       return `<div class="mp-kpis">
         ${kpi('Patrimônio', brl(c.patrimonio), `custo de ${brl(c.custoDasAbertas)} pelo preço médio`)}
         ${kpi('No período', fim ? pct(fim.acumulado, 2, true) : '—', pts.length > 1 ? `desde ${dataBr(pts[0].dt)}, com proventos` : 'a partir do próximo pregão', fim ? cls(fim.acumulado) : '')}
-        ${kpi('TIR anualizada', fin(ctx.tir) ? pct(ctx.tir, 2, true) : '—', fin(ctx.tir) ? 'com aportes e proventos' : 'com um mês de histórico', fin(ctx.tir) ? cls(ctx.tir) : '')}
+        ${kpi('TIR anualizada', fin(ctx.tir) ? pct(ctx.tir, 2, true) : '—', fin(ctx.tir) ? 'com aportes e proventos' : 'aparece com um mês de histórico', fin(ctx.tir) ? cls(ctx.tir) : '')}
         ${kpi('Proventos em 12 meses', brl(p12), `${c.custoDasAbertas > 0 ? `${pct(p12 / c.custoDasAbertas, 1)} do custo` : ''}${aReceber > 0 ? `${c.custoDasAbertas > 0 ? ' · ' : ''}${brl(aReceber)} a receber` : ''}`)}
         ${kpi('Resultado', brlS(c.naoRealizado), `${fin(resPct) ? `${pct(resPct, 1, true)} sobre o preço médio` : 'sobre o preço médio'}${Math.abs(c.realizado) > 0.5 ? ` · ${brlS(c.realizado)} em vendas` : ''}`, cls(c.naoRealizado))}
         ${kpi('Variação no dia', brlS(d.dia), fin(d.pct) ? `${pct(d.pct, 2, true)} no último pregão` : 'no último pregão', cls(d.dia))}
@@ -405,18 +407,80 @@
       if (!f.length) return '';
       return card('Posições encerradas', 'resultado já realizado', `<div class="tabela-envolve"><table class="tabela mp-tabela-simples"><thead><tr><th>Ativo</th><th class="num">Comprado</th><th class="num">Vendido</th><th class="num">Resultado</th><th class="num">Proventos</th><th class="num">Total</th><th class="num">Último evento</th></tr></thead><tbody>${f.map((p) => `<tr><td>${ativoCel(p.ticker)}</td><td class="num">${brl(p.comprado)}</td><td class="num">${brl(p.vendido)}</td><td class="num">${brlS(p.realizado)}</td><td class="num">${brl(p.proventos)}</td><td class="num"><b>${brlS(p.realizado + p.proventos)}</b></td><td class="num">${dataBr(p.ultimoEvento)}</td></tr>`).join('')}</tbody></table></div>`);
     }
+    /*
+     * Histórico curto (carteira começada hoje ou há poucos pregões): no lugar do gráfico vazio, a carteira de
+     * HOJE no passado, as mesmas quantidades desde o começo do período escolhido, cada ação com os proventos
+     * reinvestidos (o `pv`), contra os índices, com o rótulo dizendo que não é a rentabilidade da pessoa.
+     */
+    const historicoCurto = () => ctx.pontos.length < 20;
+    function k0DoPeriodo() {
+      if (!ultimoDia) return 0;
+      const de = periodo === 'completo' ? datasPacote[0] : periodo === 'ano' ? `${ultimoDia.slice(0, 4)}-01-01` : menosMeses(ultimoDia, { '3M': 3, '6M': 6, '1A': 12 }[periodo]);
+      let k = 0;
+      for (let i = 0; i < datasPacote.length; i++) if (datasPacote[i] <= de) k = i;
+      return k;
+    }
+    function hojeNoPassado(k0) {
+      const fim = datasPacote.length - 1;
+      const dentro = [];
+      for (const p of ctx.cons.abertas) {
+        const s = P.series?.[p.ticker];
+        if (!p.temPreco || !s || !fin(s[k0]) || s[k0] <= 0) continue;
+        const pv = Array.isArray(EMP[p.ticker]?.pv) ? EMP[p.ticker].pv : [];
+        let j = 0;
+        while (j < pv.length && pv[j][0] < datasPacote[k0]) j++;
+        dentro.push({ q: p.qtd * s[k0], s, pv, j, idx: 1 });
+      }
+      if (!dentro.length || fim <= k0) return null;
+      const base = dentro.reduce((t, x) => t + x.q, 0);
+      const valores = [0];
+      for (let d = k0 + 1; d <= fim; d++) {
+        let v = 0;
+        for (const x of dentro) {
+          let div = 0;
+          while (x.j < x.pv.length && x.pv[x.j][0] < datasPacote[d]) { div += x.pv[x.j][1]; x.j++; }
+          const a = x.s[d - 1]; const b = x.s[d];
+          if (fin(a) && a > 0 && fin(b)) x.idx *= (b + div) / a;
+          v += x.q * x.idx;
+        }
+        valores.push(v / base - 1);
+      }
+      return valores;
+    }
+    function benchDesde(k, k0) {
+      const c = P.benchmarks?.[k]?.c;
+      return c && fin(c[k0]) ? c.slice(k0).map((x) => (fin(x) ? x / c[k0] - 1 : null)) : null;
+    }
+    function hojeNoPassadoHtml() {
+      const k0 = k0DoPeriodo();
+      const v = hojeNoPassado(k0);
+      const desde = ctx.lan[0]?.dt;
+      const chips = [`<span class="mp-bench-bt on mp-bench-carteira"><i style="background:var(--cobalto)"></i>A carteira de hoje <b>${v ? pct(ultimoFin(v), 2, true) : '—'}</b></span>`]
+        .concat(BENCH.map(([k, cor]) => { const b = benchDesde(k, k0); return `<button type="button" class="mp-bench-bt${benchLigado.has(k) ? ' on' : ''}" data-bench="${k}" aria-pressed="${benchLigado.has(k)}"><i style="background:var(${cor})"></i>${esc(nomeBench(k))} <b>${b ? pct(ultimoFin(b), 2, true) : '—'}</b></button>`; }));
+      return card('A carteira de hoje no passado', `Ainda não há histórico seu para medir${desde ? ` (a carteira começa em ${dataBr(desde)})` : ''}. Estas são as quantidades de hoje desde ${dataBr(datasPacote[k0])}, com os proventos reinvestidos: não é a sua rentabilidade.`, `<div class="mp-bench">${chips.join('')}</div><div class="grafico" id="mp-g-hoje"></div>`);
+    }
+    function montarHojeNoPassado() {
+      const k0 = k0DoPeriodo();
+      const v = hojeNoPassado(k0);
+      if (!v) { const el = raiz && $('#mp-g-hoje', raiz); if (el) el.innerHTML = vazioTxt('Nenhuma ação da carteira negociava no começo deste período.'); return; }
+      const series = [{ nome: 'A carteira de hoje', cor: css('--cobalto'), valores: v, area: true }];
+      for (const [k, cor] of BENCH) { if (!benchLigado.has(k)) continue; const b = benchDesde(k, k0); if (b) series.push({ nome: nomeBench(k), cor: css(cor), valores: b, tracejada: k === 'CDI' }); }
+      graficoEm('mp-g-hoje', (el) => G.linha(el, { datas: datasPacote.slice(k0), series, altura: 280, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 2, true) }));
+    }
+
     function resumoHtml() {
       const pts = recorte(ctx.pontos);
       return `${kpisResumo(pts)}
-        ${card('Evolução do patrimônio', pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia em que começa)` : 'O gráfico começa a andar no próximo pregão.', '<div class="grafico" id="mp-g-evo"></div>')}
+        ${historicoCurto() ? hojeNoPassadoHtml() : card('Evolução do patrimônio', `${pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · ` : ''}o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia dela)`, '<div class="grafico" id="mp-g-evo"></div>')}
         ${posicoesHtml()}
         <div class="mp-grade-2">${alocacaoHtml()}${prismaHtml()}</div>
         ${agendaHtml()}
         ${encerradasHtml()}`;
     }
     function montarResumo() {
+      if (historicoCurto()) { montarHojeNoPassado(); return; }
       const pts = recorte(ctx.pontos);
-      if (pts.length < 2) { const el = raiz && $('#mp-g-evo', raiz); if (el) el.innerHTML = vazioTxt('Com um dia de carteira ainda não há linha para desenhar. Lance a posição inicial com a data em que começou, ou as compras com a data da nota.'); return; }
+      if (pts.length < 2) { const el = raiz && $('#mp-g-evo', raiz); if (el) el.innerHTML = vazioTxt('Período curto demais para desenhar. Escolha um período maior.'); return; }
       graficoEm('mp-g-evo', (el) => G.linha(el, {
         datas: pts.map((p) => p.dt),
         series: [{ nome: 'Patrimônio', cor: css('--cobalto'), valores: pts.map((p) => p.patrimonio), area: true }, { nome: 'Aplicado', cor: css('--tinta-4'), valores: pts.map((p) => p.fluxo), tracejada: true }],
@@ -427,7 +491,7 @@
     /* ------------------------------------------------------------ rentabilidade */
     function rentabilidadeHtml() {
       const pts = recorte(ctx.pontos);
-      if (pts.length < 3) return card('Rentabilidade', '', vazioTxt('A rentabilidade precisa de alguns pregões de histórico. Lance a posição inicial com a data em que começou, ou as compras com a data da nota, e os números aparecem aqui.'));
+      if (pts.length < 3) return `${hojeNoPassadoHtml()}${card('Rentabilidade', '', vazioTxt('A rentabilidade, os indicadores e o mês a mês precisam de alguns pregões de histórico. Começam a aparecer sozinhos; para ter o passado, lance a posição inicial numa data antiga, ou as compras com a data de cada nota.'))}`;
       const fim = pts[pts.length - 1].acumulado;
       const chips = [`<span class="mp-bench-bt on mp-bench-carteira"><i style="background:var(--cobalto)"></i>${esc(nomeDaCarteira())} <b class="${cls(fim)}">${pct(fim, 2, true)}</b></span>`]
         .concat(BENCH.map(([k, cor]) => { const v = benchNosPontos(k, pts); const u = v ? ultimoFin(v) : null; return `<button type="button" class="mp-bench-bt${benchLigado.has(k) ? ' on' : ''}" data-bench="${k}" aria-pressed="${benchLigado.has(k)}"><i style="background:var(${cor})"></i>${esc(nomeBench(k))} <b>${pct(u, 2, true)}</b></button>`; }));
@@ -488,7 +552,7 @@
         <div class="mp-ind"><span>Média mensal</span><b class="${cls(est.mediaMensal)}">${pct(est.mediaMensal, 2, true)}</b></div>
         <div class="mp-ind"><span>Meses acima de zero</span><b>${pct(est.acerto, 0)}</b></div>
       </div>`;
-      return card('Retornos mensais', `número menor: ${esc(nomeBench(principal))}`, `<div class="mensais mp-mensais"><span></span>${MES_C.map((m, i) => `<span class="cab${i >= 6 ? ' c2' : ''}">${m}</span>`).join('')}<span class="cab totc">Ano</span>${linhas}</div>${estat}`);
+      return card('Retornos mensais', `número menor: ${esc(nomeBench(principal))}`, `<div class="mp-mensais-envolve"><div class="mensais mp-mensais"><span></span>${MES_C.map((m, i) => `<span class="cab${i >= 6 ? ' c2' : ''}">${m}</span>`).join('')}<span class="cab totc">Ano</span>${linhas}</div></div>${estat}`);
     }
     function porAtivoHtml(pts) {
       const ra = motor.E.retornoPorAtivo([...ctx.custo, ...ctx.prov], ctx.series, { de: pts[0].dt, ate: pts[pts.length - 1].dt });
@@ -498,7 +562,7 @@
     }
     function montarRentabilidade() {
       const pts = recorte(ctx.pontos);
-      if (pts.length < 3) return;
+      if (pts.length < 3) { montarHojeNoPassado(); return; }
       const series = [{ nome: nomeDaCarteira(), cor: css('--cobalto'), valores: pts.map((p) => p.acumulado), area: true }];
       for (const [k, cor] of BENCH) { if (!benchLigado.has(k)) continue; const v = benchNosPontos(k, pts); if (v) series.push({ nome: nomeBench(k), cor: css(cor), valores: v, tracejada: k === 'CDI' }); }
       graficoEm('mp-g-rent', (el) => G.linha(el, { datas: pts.map((p) => p.dt), series, altura: 300, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 2, true) }));
@@ -515,13 +579,13 @@
       const aRec = ctx.prov.filter((x) => x.aReceber);
       const totRec = aRec.reduce((s, x) => s + x.qtd * x.preco, 0);
       const kpis = `<div class="mp-kpis mp-kpis-5">
-        ${kpi('Total desde o início', brl(pd.total), `${pd.lista.length} créditos`)}
+        ${kpi('Recebido desde o início', brl(pd.total - totRec), `${pd.lista.length - aRec.length} pagamentos, pela data-com`)}
         ${kpi('Últimos 12 meses', brl(p12), c.custoDasAbertas > 0 ? `${pct(p12 / c.custoDasAbertas, 2)} do custo` : '')}
         ${kpi('Média mensal', brl(pd.mediaMensal), 'nos meses com provento, até 24')}
         ${kpi('A receber', brl(totRec), aRec.length ? `${aRec.length} ${aRec.length === 1 ? 'pagamento' : 'pagamentos'} já declarados` : 'nada declarado')}
         ${kpi('Dividendos x JCP', `${pct((pd.porTipo.dividendo || 0) / (pd.total || 1), 0)} / ${pct((pd.porTipo.jcp || 0) / (pd.total || 1), 0)}`, 'do total recebido')}
       </div>`;
-      const porAtivo = `<div class="tabela-envolve"><table class="tabela mp-tabela-simples"><thead><tr><th>Ativo</th><th class="num">Recebido</th><th class="num">% do total</th><th class="num">Sobre o custo</th></tr></thead><tbody>${pd.ativos.map((a) => { const pos = c.abertas.find((p) => p.ticker === a.ticker); return `<tr><td>${ativoCel(a.ticker)}</td><td class="num"><b>${brl(a.valor)}</b></td><td class="num">${pct(a.valor / (pd.total || 1), 1)}</td><td class="num">${pos && pos.custoTotal > 0 ? pct(pos.proventos / pos.custoTotal, 1) : '<span class="mudo">encerrada</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
+      const porAtivo = `<div class="tabela-envolve"><table class="tabela mp-tabela-simples"><thead><tr><th>Ativo</th><th class="num">Proventos</th><th class="num">% do total</th><th class="num">Sobre o custo</th></tr></thead><tbody>${pd.ativos.map((a) => { const pos = c.abertas.find((p) => p.ticker === a.ticker); return `<tr><td>${ativoCel(a.ticker)}</td><td class="num"><b>${brl(a.valor)}</b></td><td class="num">${pct(a.valor / (pd.total || 1), 1)}</td><td class="num">${pos && pos.custoTotal > 0 ? pct(pos.proventos / pos.custoTotal, 1) : '<span class="mudo">encerrada</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
       const linhaCred = (x) => `<tr><td class="num">${dataBr(x.dt)}</td><td class="num">${x.pagamento ? dataBr(x.pagamento) : '<span class="mudo">a definir</span>'}</td><td>${NATUREZA[x.provTipo] || 'Provento'}</td><td>${ativoCel(x.ticker)}</td><td class="num">${qtdTxt(x.qtd)}</td><td class="num">${num(x.preco, 4)}</td><td class="num"><b>${brl(x.qtd * x.preco)}</b></td></tr>`;
       const cabCred = '<thead><tr><th class="num">Data-com</th><th class="num">Pagamento</th><th>Natureza</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Por ação</th><th class="num">Total</th></tr></thead>';
       const pagos = pd.lista.filter((x) => !x.aReceber);
@@ -529,7 +593,7 @@
       return `${kpis}
         ${card('Proventos por mês', 'pela data-com, últimos 36 meses', '<div class="grafico" id="mp-g-prov"></div>')}
         ${aRec.length ? card('A receber', 'já declarados, na quantidade que você tinha na data-com', `<div class="tabela-envolve"><table class="tabela mp-tabela-simples">${cabCred}<tbody>${aRec.sort((a, b) => String(a.pagamento || '9').localeCompare(String(b.pagamento || '9'))).map(linhaCred).join('')}</tbody></table></div>`) : ''}
-        <div class="mp-grade-2">${card('Por ativo', 'o que cada papel pagou desde o início', porAtivo)}${card('Créditos', `${pagos.length} recebidos`, `<div class="tabela-envolve"><table class="tabela mp-tabela-simples">${cabCred}<tbody>${mostrar.map(linhaCred).join('')}</tbody></table></div>${pagos.length > 15 ? `<button type="button" class="btn mp-ver-todos" data-creditos>${creditosTodos ? 'Mostrar menos' : `Ver os ${pagos.length}`}</button>` : ''}`)}</div>
+        <div class="mp-grade-2">${card('Por ativo', 'declarados desde o início, pagos ou a receber', porAtivo)}${card('Créditos', `${pagos.length} recebidos`, `<div class="tabela-envolve"><table class="tabela mp-tabela-simples">${cabCred}<tbody>${mostrar.map(linhaCred).join('')}</tbody></table></div>${pagos.length > 15 ? `<button type="button" class="btn mp-ver-todos" data-creditos>${creditosTodos ? 'Mostrar menos' : `Ver os ${pagos.length}`}</button>` : ''}`)}</div>
         <p class="mp-nota">Valores brutos, por ação na escala de hoje (o JCP tem 15% de IR na fonte). A quantidade é a do fim da data-com: quem compra nela recebe, quem vende nela não.</p>`;
     }
     function montarProventos() {
@@ -566,14 +630,14 @@
     function lancamentosHtml() {
       const lan = ordenar(cart.lancamentos).reverse();
       const linhas = lan.map((l) => {
-        const f = l.tipo === 'inicial' ? 1 : fatorAte(l.t, l.dt);
+        const f = fatorAte(l.t, l.dt);
         const ajuste = Math.abs(f - 1) > 1e-9 ? `<small class="mp-ajuste" title="Na escala de hoje: ${qtdTxt(l.qtd / f)} a ${brl(l.preco * f)}">ajustado por evento</small>` : '';
         const total = l.qtd * l.preco + (l.tipo === 'venda' ? -(l.taxas || 0) : (l.taxas || 0));
         return `<tr><td class="num">${dataBr(l.dt)}</td><td><span class="mp-tipo mp-tipo-${l.tipo}">${TIPOS_LANC[l.tipo]}</span></td><td>${ativoCel(l.t)}</td><td class="num">${qtdTxt(l.qtd)}${ajuste}</td><td class="num">${brl(l.preco)}</td><td class="num">${l.taxas ? brl(l.taxas) : '—'}</td><td class="num"><b>${brl(total)}</b></td><td class="mp-acoes"><button class="mp-icone" type="button" data-editar="${l.n}" aria-label="Editar lançamento" title="Editar">✎</button><button class="mp-icone" type="button" data-excluir="${l.n}" aria-label="Excluir lançamento" title="Excluir">×</button></td></tr>`;
       }).join('');
       return `${card('Lançamentos', `${lan.length} ${lan.length === 1 ? 'lançamento' : 'lançamentos'}; os proventos entram sozinhos e não aparecem aqui`, `<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-lanc"><thead><tr><th class="num">Data</th><th>Tipo</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Preço</th><th class="num">Taxas</th><th class="num">Total</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`, '<button type="button" class="btn btn-cobalto" data-novo>+ Lançamento</button>')}
         <div class="mp-regras card"><h4>Como lançar</h4><ul>
-          <li><b>Posição inicial:</b> o que você já tem, com a quantidade e o preço médio de HOJE (os da corretora) e a data desde quando acompanhar. Um por papel, antes das compras e vendas dele.</li>
+          <li><b>Posição inicial:</b> o que você tinha numa data, com a quantidade e o preço médio daquele dia (com a data de hoje, os da corretora agora). Uma por papel, antes das compras e vendas dele; depois dela, lance só o que mudou.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota de corretagem, como estavam naquele dia. Desdobramento, grupamento e bonificação depois da data são ajustados sozinhos.</li>
           <li><b>Proventos:</b> não precisa lançar. Entram pela quantidade que você tinha no fim de cada data-com.</li>
           <li><b>Até onde volta:</b> o histórico do site começa em ${dataBr(primeiroDia)}; para antes disso, lance a posição inicial nessa data.</li>
@@ -643,18 +707,18 @@
       const tipo = modal.tipo;
       const ini = tipo === 'inicial';
       const v = (x, c = 2) => (fin(x) ? num(x, c) : '');
-      const dtPadrao = l?.dt || (ini ? (modal.desde || primeiroDia || hojeIso()) : hojeIso());
+      const dtPadrao = l?.dt || hojeIso();
       return `<div class="mp-veu" data-fechar></div>
         <div class="mp-modal" role="dialog" aria-modal="true" aria-labelledby="mp-modal-tit">
           <div class="mp-modal-cab"><h3 id="mp-modal-tit">${l ? 'Editar lançamento' : 'Novo lançamento'}</h3><button type="button" class="mp-icone" data-fechar aria-label="Fechar">×</button></div>
           <div class="seg mp-tipos" role="group" aria-label="Tipo">${Object.entries(TIPOS_LANC).map(([k, r]) => `<button type="button" data-tipo="${k}" class="${k === tipo ? 'on' : ''}">${r}</button>`).join('')}</div>
           <form id="mp-form-lanc" autocomplete="off" novalidate>
             <div class="mp-campo mp-campo-ativo"><label for="mp-ativo">Ativo</label><input class="mp-entrada" id="mp-ativo" value="${esc(l?.t || modal.t || '')}" placeholder="ITUB4 ou Itaú" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-controls="mp-sug"><div class="mp-sug" id="mp-sug" role="listbox" hidden></div></div>
-            <div class="mp-campo"><label for="mp-data">${ini ? 'Desde' : 'Data da nota'}</label><input class="mp-entrada" id="mp-data" type="date" value="${esc(dtPadrao)}" min="${esc(primeiroDia || '')}" max="${esc(hojeIso())}"></div>
-            <div class="mp-campo"><label for="mp-qtd">Quantidade${ini ? ' hoje' : ''}</label><input class="mp-entrada" id="mp-qtd" inputmode="decimal" value="${esc(l ? v(l.qtd, Math.abs(l.qtd - Math.round(l.qtd)) > 1e-6 ? 2 : 0) : '')}" placeholder="100"></div>
-            <div class="mp-campo"><label for="mp-preco">${ini ? 'Preço médio hoje' : 'Preço'}</label><input class="mp-entrada" id="mp-preco" inputmode="decimal" value="${esc(l ? v(l.preco, 2) : '')}" placeholder="R$ 32,50"></div>
+            <div class="mp-campo"><label for="mp-data">${ini ? 'Na data' : 'Data da nota'}</label><input class="mp-entrada" id="mp-data" type="date" value="${esc(dtPadrao)}" min="${esc(primeiroDia || '')}" max="${esc(hojeIso())}"></div>
+            <div class="mp-campo"><label for="mp-qtd">Quantidade</label><input class="mp-entrada" id="mp-qtd" inputmode="decimal" value="${esc(l ? v(l.qtd, Math.abs(l.qtd - Math.round(l.qtd)) > 1e-6 ? 2 : 0) : '')}" placeholder="100"></div>
+            <div class="mp-campo"><label for="mp-preco">${ini ? 'Preço médio' : 'Preço'}</label><input class="mp-entrada" id="mp-preco" inputmode="decimal" value="${esc(l ? v(l.preco, 2) : '')}" placeholder="R$ 32,50"></div>
             ${ini ? '' : `<div class="mp-campo"><label for="mp-taxas">Taxas <span class="mudo">(opcional)</span></label><input class="mp-entrada" id="mp-taxas" inputmode="decimal" value="${esc(l?.taxas ? v(l.taxas, 2) : '')}" placeholder="R$ 0,00"></div>`}
-            <p class="mp-dica" id="mp-dica">${ini ? `A quantidade e o preço médio de hoje, como estão na corretora. A data diz desde quando a carteira é acompanhada (a partir de ${dataBr(primeiroDia)}); proventos e rentabilidade contam dali.` : 'Data, quantidade e preço da nota de corretagem, como eram naquele dia. Se houve desdobramento, grupamento ou bonificação depois, o Prisma ajusta sozinho.'}</p>
+            <p class="mp-dica" id="mp-dica">${ini ? `O que você tinha nessa data, com a quantidade e o preço médio daquele dia. Com a data de hoje, é a posição da corretora agora e a rentabilidade conta daqui em diante; com uma data antiga (a partir de ${dataBr(primeiroDia)}), a carteira ganha o histórico e os proventos desde ela. Depois, lance só o que mudou.` : 'Data, quantidade e preço da nota de corretagem, como eram naquele dia. Se houve desdobramento, grupamento ou bonificação depois, o Prisma ajusta sozinho.'}</p>
             <p class="mp-erro" id="mp-erro" role="alert"></p>
             <div class="mp-modal-bts"><button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn btn-cobalto">${l ? 'Salvar' : 'Lançar'}</button></div>
           </form>
@@ -700,10 +764,30 @@
     /** Quantidade do papel no fim do dia `dt`, na escala de hoje, sem o lançamento `exceto`. */
     function quantidadeEm(t, dt, exceto) {
       return cart.lancamentos.filter((l) => l.t === t && l.n !== exceto && l.dt <= dt).reduce((q, l) => {
-        if (l.tipo === 'inicial') return q + l.qtd;
         const f = fatorAte(l.t, l.dt);
         return q + (l.tipo === 'venda' ? -l.qtd / f : l.qtd / f);
       }, 0);
+    }
+    /**
+     * O livro inteiro, papel por papel, em ordem: posição inicial antes de tudo e nenhuma venda além do que a
+     * carteira tinha. Vale para lançar, editar, excluir e restaurar: lançamento a lançamento tudo passa e o
+     * conjunto não (excluir a compra e deixar a venda; uma cópia editada à mão).
+     */
+    function conferirLivro(lista) {
+      const porTicker = new Map();
+      for (const l of lista) { if (!porTicker.has(l.t)) porTicker.set(l.t, []); porTicker.get(l.t).push(l); }
+      for (const [t, ls] of porTicker) {
+        const ord = ordenar(ls);
+        const ini = ord.filter((l) => l.tipo === 'inicial');
+        if (ini.length > 1) return `${t} tem mais de uma posição inicial.`;
+        if (ini.length && ord[0] !== ini[0]) return `A posição inicial de ${t} tem de vir antes das compras e vendas dele.`;
+        let q = 0;
+        for (const l of ord) {
+          q += (l.tipo === 'venda' ? -1 : 1) * l.qtd / fatorAte(t, l.dt);
+          if (q < -1e-6) return `A venda de ${t} de ${dataBr(l.dt)} fica maior que a quantidade que a carteira tinha.`;
+        }
+      }
+      return null;
     }
     function salvarLancamento() {
       const erro = (txt) => { const el = $('#mp-erro', raiz); if (el) el.textContent = txt; };
@@ -736,16 +820,19 @@
         const vende = qtd / fatorAte(t, dt);
         if (vende > tinha + 1e-6) return erro(`Em ${dataBr(dt)} a carteira tinha ${qtdTxt(tinha * fatorAte(t, dt))} ${t} (na escala daquele dia). A venda não pode passar disso.`);
       }
-      const ref = tipo === 'inicial' ? precoDeHoje(t) : fechamentoNaEscalaDoDia(t, dt);
+      const ref = fechamentoNaEscalaDoDia(t, dt);
       const form = $('#mp-form-lanc', raiz);
       if (fin(ref) && (preco > ref * 4 || preco < ref / 4) && !form?.dataset.confirmado) {
         form.dataset.confirmado = '1';
-        return erro(`${tipo === 'inicial' ? 'Preço médio' : 'Preço'} de ${brl(preco)} contra ${tipo === 'inicial' ? 'cotação de hoje' : 'fechamento do dia'} de ${brl(ref)}. Se está certo, clique de novo.`);
+        return erro(`${tipo === 'inicial' ? 'Preço médio' : 'Preço'} de ${brl(preco)} contra fechamento de ${brl(ref)} em ${dataBr(dt)}. Se está certo, clique de novo.`);
       }
       let lista = outros;
       // Uma posição inicial por papel: a nova substitui a que havia.
       if (tipo === 'inicial') lista = lista.filter((l) => !(l.t === t && l.tipo === 'inicial'));
-      const novo = { ...cart, n: Math.max(cart.n, n), lancamentos: [...lista, { n, dt, tipo, t, qtd, preco, ...(taxas > 0 ? { taxas } : {}) }] };
+      lista = [...lista, { n, dt, tipo, t, qtd, preco, ...(taxas > 0 ? { taxas } : {}) }];
+      const erroLivro = conferirLivro(lista);
+      if (erroLivro) return erro(erroLivro);
+      const novo = { ...cart, n: Math.max(cart.n, n), lancamentos: lista };
       const ok = gravar(novo);
       cart = novo;
       modal = null;
@@ -755,8 +842,12 @@
     const precoDeHoje = (t) => (EMP[t] && fin(EMP[t].preco) ? EMP[t].preco : null);
     function excluir(n) {
       const l = cart.lancamentos.find((x) => x.n === n);
-      if (!l || !window.confirm(`Excluir ${TIPOS_LANC[l.tipo].toLowerCase()} de ${l.t} de ${dataBr(l.dt)}?`)) return;
-      const novo = { ...cart, lancamentos: cart.lancamentos.filter((x) => x.n !== n) };
+      if (!l) return;
+      const restantes = cart.lancamentos.filter((x) => x.n !== n);
+      const erroLivro = conferirLivro(restantes);
+      if (erroLivro) { avisar(`Não dá para excluir: ${erroLivro.charAt(0).toLowerCase()}${erroLivro.slice(1)} Exclua a venda antes.`); return; }
+      if (!window.confirm(`Excluir ${TIPOS_LANC[l.tipo].toLowerCase()} de ${l.t} de ${dataBr(l.dt)}?`)) return;
+      const novo = { ...cart, lancamentos: restantes };
       const ok = gravar(novo);
       cart = novo;
       atualizar();
@@ -796,6 +887,8 @@
       let c = null;
       try { const j = JSON.parse(await arquivo.text()); c = j?.tipo === 'meu-prisma' ? carteiraValida(j, hojeIso()) : null; } catch (e) { c = null; }
       if (!c) { avisar('Esse arquivo não é uma cópia do Meu Prisma.'); return; }
+      const erroLivro = conferirLivro(c.lancamentos);
+      if (erroLivro) { avisar(`A cópia não fecha: ${erroLivro}`); return; }
       const n = c.lancamentos.length;
       if (cart.lancamentos.length && !window.confirm(`Trocar a carteira deste navegador pela do arquivo (${n} ${n === 1 ? 'lançamento' : 'lançamentos'})?`)) return;
       if (problema === 'ilegivel') problema = null;
@@ -812,7 +905,12 @@
     </div>`;
 
     /** Cotação nova do pregão: refaz a conta e o desenho, a não ser com a janela de lançamento aberta. */
-    function aoPreco() { if (raiz && motor && !modal && !document.getElementById('mp-nome-campo')) atualizar(); }
+    function aoPreco() {
+      if (!raiz || !motor || modal || document.getElementById('mp-nome-campo')) return;
+      const y = window.scrollY;
+      atualizar();
+      window.scrollTo(0, y);
+    }
 
     function montar() {
       raiz = document.getElementById('mp-raiz');

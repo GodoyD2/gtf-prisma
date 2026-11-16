@@ -101,6 +101,7 @@ body.gratuito .mp-renomear { display: none; }
 .mp-ind b { font: 700 17px/1.1 var(--f-ui); font-variant-numeric: tabular-nums; }
 .mp-ind small { font-size: 11px; color: var(--tinta-4); }
 .mp-base button { font-size: 11.5px; }
+.mp-mensais-envolve { overflow-x: auto; }
 .mp-mensais .cel { height: 40px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1px; line-height: 1.1; }
 .mp-mensais .cel small, .mp-mensais .tot small { font-size: 9.5px; font-weight: 500; color: var(--tinta-3); }
 .mp-mensais .tot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
@@ -175,6 +176,11 @@ body.gratuito .mp-renomear { display: none; }
 }
 @media (max-width: 640px) {
   .mp-kpis, .mp-kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* o mês a mês inteiro, rolando para o lado (o .mensais do site esconde o segundo semestre no celular) */
+  .mensais.mp-mensais { grid-template-columns: 42px repeat(12, minmax(40px, 1fr)) 56px; min-width: 660px; }
+  .mensais.mp-mensais .cab.c2, .mensais.mp-mensais .totc { display: block; }
+  .mensais.mp-mensais .cel.c2 { display: flex; }
+  .mensais.mp-mensais .tot { display: flex; }
   .mp-kpi { padding: 13px 14px; }
   .mp-kpi b { font-size: 18px; }
   .mp-inds-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

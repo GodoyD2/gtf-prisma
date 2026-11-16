@@ -2845,13 +2845,18 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     retorno 16,17% x 16,14% e TIR 10,74% x 10,71% na tela interna.
   - **Regras do adaptador:** (1) escala de hoje: a série do pacote já vem ajustada, a compra antiga vai para
     ela pelo `ev` de cada empresa ([data-limite, fator, descrição], `ajustesDoPapel` no `site-dados.mjs`), e o
-    motor nunca recebe lançamento de evento; (2) posição inicial = quantidade e preço médio de HOJE desde uma
-    data: preço médio e resultado pelo preço da pessoa, rentabilidade e TIR pelo fechamento do dia em que
-    começa (pelo preço médio, o motor contaria anos de ganho como um dia); (3) proventos saem do `pv`
+    motor nunca recebe lançamento de evento; (2) posição inicial = o que a pessoa TINHA na data, quantidade e
+    preço médio daquele dia (data padrão: hoje), levada à escala de hoje pelo `ev` como qualquer lançamento;
+    preço médio e resultado pelo preço dela, rentabilidade e TIR pelo fechamento do dia (pelo preço médio, o
+    motor contaria anos de ganho como um dia); compras e vendas depois dela somam, então "o que tenho hoje" é
+    a posição inicial com a data de hoje; (3) proventos saem do `pv`
     ([data-com, valor na escala de hoje, pagamento, natureza]), pela quantidade no FIM da data-com (regra
     da B3; a casa usa o começo do dia porque rebalanceia no fechamento), lançados na data-com como a casa, e
     o que não foi pago aparece como a receber; valor bruto (JCP com IR na fonte); (4) datas a partir de
-    `P.datas[0]`. O `prov` da tela não serve: guarda os 12 últimos, um ano num pagador mensal.
+    `P.datas[0]`; (5) o livro inteiro é conferido (`conferirLivro`) ao lançar, editar, excluir e restaurar:
+    posição inicial antes de tudo e nenhuma venda além do que a carteira tinha. O `prov` da tela não serve:
+    guarda os 12 últimos, um ano num pagador mensal. Com menos de 20 pregões de histórico, o lugar do gráfico
+    é da "carteira de hoje no passado" (as quantidades de hoje com proventos reinvestidos), dita como tal.
   - **Guarda:** `localStorage` (`prisma.site.meu-prisma`), versão 2 = `lancamentos` (inicial, compra,
     venda) e `nome`; a versão 1 (`movimentos` saldo/compra/venda) é convertida na leitura, e a carteira que
     uma página v1 em cache pôs de lado na chave `.ilegivel` volta sozinha. Cópia em arquivo. Login virá num
