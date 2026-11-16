@@ -276,13 +276,17 @@
       ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.img)),
       ...destaques.map((e) => it(e.t, brl(e.preco), ` ${delta(e.ret.d1, 2)}`, e.t)),
     ].filter(Boolean).join('<span class="fita-sep"></span>');
-    // Faixa que corre: o conteúdo vai duas vezes e o trilho anda metade, emendando sem salto.
-    // A velocidade é por largura (40 px/s), para a faixa não correr mais quando ganha itens.
+    // Faixa que corre na largura da janela: o conteúdo vai repetido em número PAR de cópias e o trilho
+    // anda metade, emendando sem salto. Cópias suficientes para cada metade cobrir a janela; em tela
+    // larga, duas deixariam um vão no fim. A velocidade é por largura (40 px/s) de uma metade.
     const el = $('#fita');
     const uma = `<span class="fita-grupo">${el.innerHTML}<span class="fita-sep"></span></span>`;
-    el.innerHTML = `<span class="fita-trilho">${uma}${uma.replace('class="fita-grupo"', 'class="fita-grupo" aria-hidden="true"')}</span>`;
-    const grupo = el.querySelector('.fita-grupo');
-    if (grupo) el.style.setProperty('--fita-tempo', `${Math.max(20, grupo.scrollWidth / 40)}s`);
+    const escondida = uma.replace('class="fita-grupo"', 'class="fita-grupo" aria-hidden="true"');
+    el.innerHTML = `<span class="fita-trilho">${uma}</span>`;
+    const larg = el.querySelector('.fita-grupo')?.scrollWidth || 0;
+    const porMetade = larg > 0 ? Math.max(1, Math.ceil((el.clientWidth || window.innerWidth) / larg)) : 1;
+    el.innerHTML = `<span class="fita-trilho">${uma}${escondida.repeat(2 * porMetade - 1)}</span>`;
+    if (larg) el.style.setProperty('--fita-tempo', `${Math.max(20, (larg * porMetade) / 40)}s`);
   }
 
   /* ------------------------------------------------------------ capas geradas (imagens prontas) */
