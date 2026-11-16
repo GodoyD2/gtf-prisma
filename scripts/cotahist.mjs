@@ -50,6 +50,9 @@ const RENOMEACOES = {
   VIIA3: 'BHIA3',
   ALSO3: 'ALOS3',
   ODPV3: 'SAUD3',
+  // Inter&Co: o BDR patrocinado INBR32 foi descontinuado e a troca para o não patrocinado INBR34 foi
+  // de um para um; o INBR34 negocia desde 19/10/2026 (trade idea de 16/11/2026).
+  INBR32: 'INBR34',
 };
 
 // ETFs que servem de proxy pros índices. Ficam sempre no import.
