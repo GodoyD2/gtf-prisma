@@ -27,7 +27,9 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
 const PASTA = path.join(CACHE, 'sec');
-const SAIDA = path.join(CACHE, 'bdrs-sec.json');
+// BDRS_SAIDA: ensaio numa saída à parte. As rodadas do site de 30 em 30 minutos leem o cache de verdade e
+// publicam o pacote por cima do código no ar: experimento não grava aqui.
+const SAIDA = process.env.BDRS_SAIDA ? path.resolve(process.env.BDRS_SAIDA) : path.join(CACHE, 'bdrs-sec.json');
 const RENOVAR = process.argv.includes('--renovar');
 const UA = { 'User-Agent': 'Prisma research data client', 'Accept-Encoding': 'gzip, deflate', Accept: 'application/json' };
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -1010,10 +1012,19 @@ async function principal() {
     try {
       const { lista, isins, achou } = await proventosB3(bdr.slice(0, 4));
       consultasB3 += 1;
-      if (isins.length > 1) { provs[bdr] = { ...g, buscadoEm: hoje, achou, misturado: isins }; await espera(600); continue; }
+      // Duas classes no mesmo código (Alphabet: GOGL34 e GOGL35). Se cada pagamento tem o mesmo valor por BDR
+      // nas duas (até 0,01%), é o mesmo provento: fica um. Valor diferente entre elas: misturado, sem DY da B3.
+      let lista2 = lista;
+      if (isins.length > 1) {
+        const grupos = new Map();
+        for (const p of lista) { const k = `${p.dataCom}|${p.pagamento}`; (grupos.get(k) || grupos.set(k, []).get(k)).push(p); }
+        const iguais = [...grupos.values()].every((gr) => gr.length === isins.length && gr.every((p) => Math.abs(p.valor / gr[0].valor - 1) < 1e-4));
+        if (!iguais) { provs[bdr] = { ...g, buscadoEm: hoje, achou, misturado: isins }; await espera(600); continue; }
+        lista2 = [...grupos.values()].map((gr) => gr[0]);
+      }
       const chave = (p) => `${p.dataCom}|${p.pagamento}|${p.valor}`;
-      const juntos = new Map([...(g.itens || []), ...lista].map((p) => [chave(p), p]));
-      provs[bdr] = { buscadoEm: hoje, achou, isin: isins[0] || g.isin || null, itens: [...juntos.values()].sort((a, b) => b.dataCom.localeCompare(a.dataCom)).slice(0, 60) };
+      const juntos = new Map([...(g.itens || []), ...lista2].map((p) => [chave(p), p]));
+      provs[bdr] = { buscadoEm: hoje, achou, isin: isins[0] || g.isin || null, ...(isins.length > 1 ? { classes: isins } : {}), itens: [...juntos.values()].sort((a, b) => b.dataCom.localeCompare(a.dataCom)).slice(0, 60) };
     } catch (e) { provs[bdr] = { ...g, erro: e.message }; }
     await espera(600);
   }
