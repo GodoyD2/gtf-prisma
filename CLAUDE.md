@@ -1009,9 +1009,22 @@ calcularmos também quantas x lucro".
   usada só se o trimestre for o mesmo do balanço da SEC e o lucro dele bater (2%). Vale a composição
   da SEC mais perto da Nasdaq (até 15%); nenhuma perto, fica a padrão (a Nasdaq soma o dinheiro de
   clientes do PayPal e do Airbnb e o arrendamento da Micron); sem a padrão, a da Nasdaq (Caterpillar,
-  que só marca por segmento; Oracle). A escolhida vale também no histórico do EV/EBITDA. As escolhas
-  ficam no cache (`escolhas`) e valem quando a SEC tem trimestre novo antes da Nasdaq (os dias depois
-  do 10-Q); o que a Nasdaq dava sozinha fica de fora até ela publicar o trimestre.
+  que só marca por segmento; Oracle), e só com a de longo prazo presente e o curto prazo não maior que
+  ela (`dividaSoNasdaqServe`: o "curto prazo" da PDD, 15,4 bi de dólares, é o que ela deve a lojistas).
+  As composições com o arrendamento financeiro (`arrend*`) só preenchem quem não tem a padrão (Exxon,
+  Coca-Cola, Mosaic); onde a dívida financeira existe, ela fica. A escolhida vale também no histórico
+  do EV/EBITDA. Nasdaq um trimestre atrás da SEC (Exxon em 16/11/2026): a composição é escolhida no
+  último trimestre das duas, conferido pelo lucro, e vale no novo pelo nome (`composicoesEm`). As
+  escolhas ficam no cache (`escolhas`) e valem quando a SEC tem trimestre novo antes da Nasdaq; o que a
+  Nasdaq dava sozinha fica de fora até ela publicar o trimestre.
+- **Quem entrega 20-F e está em dia na SEC** (Alibaba, Spotify, Sea, PDD): a tabela anual da Nasdaq do
+  mesmo exercício (`frequency=1`), na moeda da companhia pelo dólar do fim do exercício, conferida pelo
+  lucro ou pelo patrimônio (2%), com as regras do trimestre. A dívida só pela Nasdaq também tem de
+  ficar acima das peças que a SEC marca por instrumento (`pisoDivida`: na Alibaba, 221 bi de yuans de
+  empréstimos, notas e conversíveis). Na reserva da Nasdaq (TSMC, StoneCo, PagSeguro), o EBITDA do
+  exercício novo só vale se, no ano em comum, o da Nasdaq bater com o da SEC a 15% (TSMC: 4,8%, com
+  depreciação e amortização do IFRS somadas por `depreciacaoDoAnoIfrs`); StoneCo e PagSeguro não têm
+  o operacional na SEC e ficam sem.
 - **Depreciação** (EBITDA): o mesmo, com uma diferença. A linha da Nasdaq bate com a da SEC na maioria,
   mas soma outras amortizações (o conteúdo da Netflix, 17,9 contra 0,3 bi; custos de contrato da
   Salesforce e da Cisco; incentivos da Mastercard): ela só escolhe entre as alternativas da SEC
@@ -1028,7 +1041,8 @@ calcularmos também quantas x lucro".
   duas classes misturadas no mesmo código). **Zero é "não pagou"**, e só com a B3 tendo achado o
   emissor: código que ela não conhece volta no mesmo formato, sem provento, com `codeCVM` "0"
   (`achou` no `cache/bdrs-proventos.json`). A consulta cobre todos os BDRs da tabela, não só os
-  líquidos, porque o DY entra no prisma entre os BDRs. Yield de 12 meses de 5% ou mais num pagamento
+  líquidos, porque o DY entra no prisma entre os BDRs. Duas classes no mesmo código (GOGL34 e GOGL35):
+  com o mesmo valor por BDR em cada pagamento, é um provento só; valor diferente, "misturado". Yield de 12 meses de 5% ou mais num pagamento
   só sai na tela como "Um pagamento", não "Alto" (StoneCo: R$ 11,85 em abril de 2026, 26,6%).
 - **Proventos pagos ao BDR**: `GetListedSupplementCompany` da B3 (o JSON vem dentro de uma string),
   uns 12 meses por consulta, somados em `cache/bdrs-proventos.json` (gitignored). **A B3 publica na
@@ -1056,13 +1070,17 @@ calcularmos também quantas x lucro".
   do exercício. Sem EBIT (EV/EBITDA fica de fora) e sem dividendos pagos (DY fica de fora). Em
   16/11/2026: ROXO34 a 22,2x o lucro de 2025 (12,7x o projetado), XPBR31 a 8,8x, PAGS34 a 6,2x,
   STOC34 a 4,7x.
-- **P/L e P/VP no tempo** (`multiplosNoTempoSec`): só de quem reporta em dólar com os trimestres na
-  SEC; o preço do BDR volta à escala de hoje pelos eventos do BDR (sem isso a NVIDIA saía a 606x em
-  dez/22), o balanço vale da entrega (ou fim + 45 dias), e a série só sai se o último ponto fechar
-  com o P/L e o P/VP de hoje (2%). Ficam sem: Visa e Berkshire (ações por classe), quem só tem a
-  média diluída na SEC e passou à contagem da Nasdaq (Palantir, Coinbase, Datadog), quem entrega
-  20-F (TSMC, Alibaba, ASML) e quem teve prejuízo em 12 meses. Moeda que a PTAX não cota (dólar de
-  Taiwan, yuan, rand) vem do FRED cruzado com a PTAX do dólar.
+- **P/L e P/VP no tempo** (`multiplosNoTempoSec`): o preço do BDR volta à escala de hoje pelos
+  eventos do BDR (sem isso a NVIDIA saía a 606x em dez/22), o balanço vale da entrega (ou fim + 45
+  dias), e a série só sai se o último ponto fechar com o P/L e o P/VP de hoje (2%). Quem só entrega
+  o anual (TSMC, ASML, Spotify, Rio Tinto, PagSeguro) entra pelos exercícios, cada um a partir da
+  entrega do relatório (ou fim + 120 dias), sem EV/EBITDA, com o câmbio da moeda dela dia a dia
+  (`fxLongo`: PTAX do euro e da coroa; dólar de Taiwan, yuan e rand pelo FRED cruzado com a PTAX).
+  Contagem de hoje vinda da Nasdaq: a série da SEC vai para a escala de hoje só com escala
+  explicável (perto de 1, ou razão de ADR redonda) e com o lucro por ação implícito sobre o
+  publicado constante entre exercícios (6%), o teste que não depende da escala. Ficam sem: Alibaba
+  (escala 1,30), Berkshire, Visa, Coinbase (o lucro por ação implícito varia de 1,05 a 1,18), Nike e
+  Mastercard (não fecham com hoje) e quem teve prejuízo em 12 meses. 89 BDRs com a série em 16/11/2026.
 - O Guia de BDRs ganhou valor de mercado e múltiplos (conjunto Valuation); o
   Completo continua igual ao PDF.
 - **Página do BDR no site público** (`research/#/acao/<BDR>`, 16/11/2026, pedido do dono: "os BDRs tão
@@ -1079,9 +1097,19 @@ calcularmos também quantas x lucro".
   no lugar da sensibilidade a juros; Valor sem a série de 5 anos mostra o P/L de hoje contra o
   projetado; BDR em prejuízo usa a régua do P/VP; Endividamento sem EBITDA mostra o caixa ou a
   dívida líquida; "Voltou ao lucro" quando o exercício foi prejuízo e os 12 meses mais novos, lucro
-  (Aura). O prisma compara valor, qualidade, crescimento e dividendos entre os BDRs com balanço
-  (`fatoresEntre: 'bdrs'` no universo). Varredura das 67 páginas em 16/11/2026: 198 traços (eram
+  (Aura). **Notícias**: os comunicados à SEC dos últimos 90 dias (`comunicadosSec`, o mesmo arquivo do
+  cadastro baixado uma vez por dia: 8-K pelo assunto do item, os três 6-K mais novos e os balanços
+  entregues, com o link do documento) e a imprensa pelo coletor do projeto (`api/_noticias-fontes.js`),
+  num passe à parte com cache próprio (`cache/site-imprensa-bdrs.json`, a cada 3 horas, 2 minutos no
+  máximo), só para a página do BDR (nem home, nem #/noticias): só veículo brasileiro, só com o nome no
+  título, sem Visa e Moderna (palavra comum) e sem os bancos (aparecem quase só como casa de análise).
+  O prisma compara valor, qualidade, crescimento e dividendos entre os BDRs com balanço
+  (`fatoresEntre: 'bdrs'` no universo). Varredura das 67 páginas em 16/11/2026: 206 traços (eram
   3.315 no ar), nenhuma frase quebrada, nenhum cartão em branco, nenhum erro de JavaScript.
+- **Ensaio sem tocar no que vai ao ar**: as rodadas do site de 30 em 30 minutos rodam o `site-dados`
+  da pasta de trabalho e sobem o pacote por cima do código no ar, então cache regerado aqui vai ao ar
+  na rodada seguinte, mesmo sem commit. Para ensaiar: `BDRS_SAIDA=<arquivo> node scripts/bdrs-sec.mjs`
+  e `SITE_SAIDA=<arquivo> node scripts/site-dados.mjs`, e o cache de verdade só depois de comparar.
 
 ### Biblioteca de relatórios (desde 16/10/2026)
 
