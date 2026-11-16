@@ -28,17 +28,32 @@
       "schedule": "0 10 * * 1-5"
     }
   ],
-  "redirects": [
+  "routes": [
     {
-      "source": "/",
+      "src": "/research/?",
       "has": [
         {
           "type": "host",
           "value": "prismabythelink.vercel.app"
         }
       ],
-      "destination": "/research/",
-      "permanent": false
+      "status": 308,
+      "headers": {
+        "Location": "/"
+      }
+    },
+    {
+      "src": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "prismabythelink.vercel.app"
+        }
+      ],
+      "dest": "/research/index.html"
+    },
+    {
+      "handle": "filesystem"
     }
   ]
 }
