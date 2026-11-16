@@ -1,0 +1,108 @@
+/* Meu Prisma · a carteira de quem visita o site (research/meu-prisma.js). Tudo com prefixo mp-,
+   nas cores do site (as variáveis do estilo.css), para valer no tema claro e no escuro. */
+
+#nav a[data-rota="meu-prisma"], #nav-movel a[data-rota="meu-prisma"] { white-space: nowrap; }
+
+.mp-beta { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 5px; background: var(--cobalto-fundo); color: var(--cobalto-texto); font-size: 10px; letter-spacing: 0.08em; }
+
+.mp-aviso { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--r); background: var(--ambar-fundo); color: var(--ambar-texto); font-size: 13.5px; line-height: 1.45; }
+
+/* três números do topo */
+.mp-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+.mp-num { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; }
+.mp-rot { font: 700 11px/1 var(--f-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-3); }
+.mp-num b { font: 750 28px/1.1 var(--f-display); letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+.mp-sub { font-size: 12.5px; color: var(--tinta-3); line-height: 1.4; }
+
+/* formulário de lançamento */
+.mp-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.mp-campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mp-campo label { font-size: 12px; font-weight: 600; color: var(--tinta-2); }
+.mp-campo-ativo { position: relative; flex: 1 1 220px; }
+.mp-campo:not(.mp-campo-ativo) { flex: 0 1 150px; }
+.mp-entrada { height: 40px; padding: 0 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--papel); color: var(--tinta); font: 500 14px/1 var(--f-ui); font-variant-numeric: tabular-nums; width: 100%; min-width: 0; }
+.mp-entrada:focus { outline: none; border-color: var(--cobalto); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cobalto) 18%, transparent); }
+.mp-entrada::placeholder { color: var(--tinta-4); }
+.mp-add { height: 40px; }
+.mp-erro { flex-basis: 100%; margin: 0; min-height: 0; font-size: 12.5px; color: var(--baixa); }
+.mp-erro:empty { display: none; }
+
+.mp-sug { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 6; display: flex; flex-direction: column; padding: 6px; background: var(--papel); border: 1px solid var(--linha); border-radius: 12px; box-shadow: var(--sombra-2); }
+.mp-sug[hidden] { display: none; }
+.mp-sug-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--tinta); text-align: left; cursor: pointer; }
+.mp-sug-item.on, .mp-sug-item:hover { background: var(--papel-2); }
+.mp-sug-item .tn { font-size: 12.5px; color: var(--tinta-2); }
+
+/* tabela de posições */
+.mp-tabela-card .card-corpo { padding-bottom: 18px; border-bottom: 1px solid var(--linha-2); }
+.mp-tabela td, .mp-tabela th { padding-left: 14px; padding-right: 14px; }
+.mp-tabela th:first-child, .mp-tabela td:first-child { padding-left: 22px; }
+.mp-emp { color: inherit; text-decoration: none; }
+.mp-emp:hover .emp-t { color: var(--cobalto-texto); }
+.mp-res { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1.2; }
+.mp-res small { font-size: 11.5px; }
+.mp-acoes { text-align: right; white-space: nowrap; padding-right: 16px; }
+.mp-icone { width: 30px; height: 30px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--tinta-3); font-size: 15px; line-height: 1; cursor: pointer; }
+.mp-icone:hover { border-color: var(--linha); color: var(--tinta); }
+.mp-mini { height: 34px; width: 110px; text-align: right; }
+.mp-btn-p { height: 32px; padding: 0 12px; font-size: 12.5px; margin-left: 6px; }
+.mp-ed-nota { font-size: 12px; color: var(--tinta-3); white-space: normal; }
+.mp-editando td { background: var(--papel-2); }
+
+/* carteira vazia */
+.mp-vazio { padding: 26px 26px 22px; }
+.mp-vazio h3 { margin: 0 0 6px; font: 700 19px/1.3 var(--f-display); }
+.mp-vazio > p { margin: 0 0 18px; color: var(--tinta-2); font-size: 14px; max-width: 620px; }
+.mp-nota { margin: 16px 0 0 !important; font-size: 12.5px !important; color: var(--tinta-3) !important; }
+
+/* cópia de segurança */
+.mp-copia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 18px; padding: 14px 18px; border: 1px dashed var(--linha); border-radius: var(--r-l); }
+.mp-copia p { margin: 0; font-size: 12.5px; color: var(--tinta-3); max-width: 560px; }
+.mp-copia-bts { display: flex; gap: 8px; }
+.mp-copia-bts .btn { height: 34px; font-size: 13px; }
+
+.mp-so-cel { display: none; }
+.mp-nw { white-space: nowrap; }
+
+/* No celular, cada posição vira um cartão: ativo e valor, quantidade e resultado, o dia e os botões. */
+@media (max-width: 640px) {
+  .mp-tabela-card .tabela-envolve { overflow: visible; }
+  .mp-tabela thead { display: none; }
+  .mp-tabela, .mp-tabela tbody { display: block; width: 100%; }
+  .mp-tabela tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "ativo valor" "qtd res" "dia acoes"; align-items: center; gap: 6px 12px; padding: 14px 16px; border-bottom: 1px solid var(--linha-2); }
+  .mp-tabela tr:last-child { border-bottom: 0; }
+  .mp-tabela td, .mp-tabela td:first-child { display: block; padding: 0; border: 0; white-space: normal; }
+  .mp-c-ativo { grid-area: ativo; }
+  .mp-c-valor { grid-area: valor; text-align: right; font-size: 15px; }
+  .mp-c-qtd { grid-area: qtd; text-align: left !important; font-size: 12.5px; color: var(--tinta-3); }
+  .mp-c-res { grid-area: res; }
+  .mp-c-dia { grid-area: dia; text-align: left !important; font-size: 12.5px; color: var(--tinta-3); }
+  .mp-acoes { grid-area: acoes; padding-right: 0 !important; }
+  .mp-tabela .mp-c-pm, .mp-tabela .mp-c-cot, .mp-tabela .mp-c-peso { display: none; }
+  .mp-so-cel { display: inline; }
+  .mp-res { flex-direction: row; align-items: baseline; gap: 6px; }
+  /* sem cotação: o aviso no lugar do valor */
+  .mp-sem-preco { grid-template-areas: "ativo acoes" "qtd qtd" "nota nota"; }
+  .mp-sem-preco .mp-c-nota { grid-area: nota; text-align: left !important; font-size: 12.5px; }
+  /* linha aberta para edição: os dois campos lado a lado */
+  .mp-tabela tr.mp-editando { grid-template-columns: 1fr 1fr; grid-template-areas: "ativo ativo" "qtd pm" "nota nota" "acoes acoes"; }
+  .mp-tabela tr.mp-editando td.mp-c-pm { display: block; grid-area: pm; text-align: left !important; }
+  .mp-tabela tr.mp-editando { background: var(--papel-2); }
+  .mp-tabela tr.mp-editando td { background: transparent; }
+  .mp-editando .mp-c-qtd, .mp-editando .mp-c-pm { display: flex; flex-direction: column; gap: 4px; color: var(--tinta-2); }
+  .mp-editando .mp-c-nota { grid-area: nota; text-align: left !important; }
+  .mp-editando .mp-mini { width: 100%; text-align: left; }
+  .mp-editando .mp-acoes { text-align: left; }
+  .mp-editando .mp-btn-p { margin: 0 6px 0 0; }
+  .mp-editando label.mp-so-cel { display: block; font-size: 12px; font-weight: 600; }
+}
+
+@media (max-width: 760px) {
+  .mp-resumo { grid-template-columns: 1fr; gap: 10px; }
+  .mp-num { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; padding: 14px 16px; }
+  .mp-num b { font-size: 22px; order: 2; }
+  .mp-rot { order: 1; }
+  .mp-sub { order: 3; flex-basis: 100%; }
+  .mp-campo:not(.mp-campo-ativo) { flex: 1 1 120px; }
+  .mp-add { flex: 1 1 100%; }
+}

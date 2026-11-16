@@ -2827,6 +2827,18 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   título "lucro piorando" saía ao lado de "o lucro subiu 28%". Contagem das abas pelo mesmo
   `sugerido` (`resumoPublico` no `site-dados.mjs`). Armadilha sem trimestre ruim (revisão, leitura
   dos relatórios) diz "a expectativa para o lucro à frente piorou", sem citar casa.
+- **Meu Prisma, o consolidador** (16/11/2026, pedido do dono: "cadastrar seus preços médios e
+  acompanhar ela no dia a dia... uma feature do research"). `research/meu-prisma.js` e `.css`, rota
+  `#/meu-prisma`. **Escondido até o dono liberar:** só existe com `?beta=1` (fica no navegador em
+  `prisma.site.beta`; `?beta=0` desliga). Sem a chave não há menu, rota nem entrada na busca, e o site
+  segue igual se o arquivo não vier. Não ligue a chave para todo mundo nem ponha no menu sem ordem dele.
+  Guarda lançamentos (`saldo`, `compra`, `venda`) no `localStorage` (`prisma.site.meu-prisma`), com
+  cópia em arquivo; a posição sai deles na convenção do `engine.js` (média ponderada, venda não mexe no
+  preço médio). A cotação do pregão chega pelo evento `prisma:precos`, que o `pintarAoVivo` dispara.
+  Login virá num projeto Supabase SEPARADO do da casa (conta Google), para nenhuma conta do público
+  chegar perto de carteira de cliente. Antes de liberar: desdobramento e grupamento (o pacote não traz
+  evento societário, e quantidade x preço vira perda falsa), FIIs e ETFs (fora do pacote) e o
+  compliance sobre a recomendação da equipe ao lado da posição de cada um.
 - **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
   a recomendação e o alvo do Guia de Ações (qualquer origem do alvo: quem decidiu foi a equipe),
   abertura e fechamento montados dos números do dia, manchetes só com título, veículo e link, e as

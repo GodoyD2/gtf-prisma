@@ -12,6 +12,12 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
+  /*
+   * Meu Prisma (o consolidador, research/meu-prisma.js, 16/11/2026) fica escondido até o dono liberar:
+   * ?beta=1 liga neste navegador e ?beta=0 desliga. Desligado, o site é o de sempre: sem item no menu,
+   * sem rota (cai na home) e sem entrada na busca.
+   */
+  const BETA = (() => { try { const q = /[?&]beta=([01])\b/.exec(location.search); if (q) localStorage.setItem('prisma.site.beta', q[1]); return localStorage.getItem('prisma.site.beta') === '1'; } catch (e) { return false; } })();
 
   /* ------------------------------------------------------------ formatos */
   const NF = {};
@@ -542,6 +548,8 @@
     $$('[data-vds]').forEach((el) => { el.innerHTML = deltaS(val(el.dataset.vds)[1], 2); });
     $$('[data-vpill]').forEach((el) => { const d = val(el.dataset.vpill)[1]; el.className = `hi-pill ${cls(d)}`; el.innerHTML = delta(d, 2); });
     $$('[data-vq]').forEach((el) => { el.textContent = ROTULO_PRECO; });
+    // Quem soma preço com quantidade (o Meu Prisma) refaz a conta quando a cotação muda.
+    document.dispatchEvent(new CustomEvent('prisma:precos'));
   }
   let vivoPedindo = false;
   async function atualizarAoVivo(soNovos) {
@@ -2882,11 +2890,24 @@
   };
 
   VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, comparar: Comparar, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos };
+  // Meu Prisma: só com a chave beta ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
+  if (BETA && typeof window.MeuPrisma === 'function') {
+    try {
+      VIEWS['meu-prisma'] = window.MeuPrisma({ P, G, $, $$, fin, esc, num, brl, pct, deltaS, cls, EMP, logo, empCel, linkAcao, pro, aoSair, avisar: (t) => avisar(t), acharEmpresas, rotuloPreco: () => ROTULO_PRECO });
+      for (const nav of [$('#nav'), $('#nav-movel')]) {
+        if (!nav || nav.querySelector('[data-rota="meu-prisma"]')) continue;
+        const a = Object.assign(document.createElement('a'), { href: '#/meu-prisma', textContent: 'Meu Prisma' });
+        a.dataset.rota = 'meu-prisma';
+        nav.insertBefore(a, nav.querySelector('[data-rota="planos"]'));
+      }
+    } catch (e) { VIEWS = Object.fromEntries(Object.entries(VIEWS).filter(([k]) => k !== 'meu-prisma')); }
+  }
 
   /* ============================================================ BUSCA ⌘K */
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
   const PAGINAS = [['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  if (VIEWS['meu-prisma']) PAGINAS.push(['Meu Prisma', '#/meu-prisma', 'Sua carteira com a cotação do dia (beta)']);
   function buscar(q) {
     const n = norm(q).trim();
     const emp = n ? acharEmpresas(q, 7) : ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'PRIO3'].map((t) => EMP[t]).filter(Boolean);
