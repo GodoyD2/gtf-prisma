@@ -19,7 +19,7 @@
 //    palavra de cada casa, só em real, com a trava de base). O P/L projetado é feito na tela com
 //    o preço do dia, para não guardar duas vezes o mesmo número.
 
-import { lucroDoAcionista, patrimonioDosControladores, dividaDe, ebitdaDe } from './_indicadores.js';
+import { lucroDoAcionista, patrimonioDosControladores, dividaDe, ebitdaDe, razaoDeAcoes } from './_indicadores.js';
 
 /** Quantos exercícios fechados entram na história (2021 a 2025 em 2026). */
 export const EXERCICIOS_DA_HISTORIA = 5;
@@ -61,17 +61,20 @@ function pregaoAte(serie, alvo) {
  * @param valorDeMercado valor de mercado de hoje (todas as classes), o de `multiplosDoAtivo`
  * @param precoEm  data do preço que fez o valor de mercado de hoje
  * @param financeira banco e seguradora: sem EV/EBITDA
+ * @param acoes    quantidade de ações no tempo (scripts/_acoes-no-tempo.mjs), ou null
  *
- * O valor de mercado de cada fim de exercício é o de hoje vezes a razão do preço ajustado (mesma
- * conta do `multiplosNoTempo`): quantidade de ações de hoje, preço da época. Emissão ou recompra
- * no meio do caminho entram como se a quantidade fosse a de hoje, e a tela diz isso.
+ * O valor de mercado de cada fim de exercício é o de hoje vezes a razão do preço ajustado vezes a
+ * razão de ações (`razaoDeAcoes`, a mesma régua do `multiplosNoTempo`): preço e quantidade da época.
+ * Sem a quantidade, a mediana de P/L da Fleury era 23,1 vezes com as ações de depois da fusão com a
+ * Pardini sobre o lucro de antes dela (15,9 com a da época), e a ação aparecia como compra.
  */
-export function historicoDeFimDeExercicio({ anuais, ajustada, valorDeMercado, precoEm, financeira = false, exercicios = EXERCICIOS_DA_HISTORIA } = {}) {
+export function historicoDeFimDeExercicio({ anuais, ajustada, valorDeMercado, precoEm, financeira = false, exercicios = EXERCICIOS_DA_HISTORIA, acoes = null } = {}) {
   const serie = { d: ajustada?.d || [], c: ajustada?.c || [] };
   if (!serie.d.length || !positivo(valorDeMercado)) return [];
   const iRef = pregaoAte(serie, precoEm || serie.d[serie.d.length - 1]);
   if (iRef < 0) return [];
   const pRef = serie.c[iRef];
+  const acoesRef = razaoDeAcoes(acoes, serie.d[iRef]);
 
   const fechados = (anuais || [])
     .filter((p) => p?.fim && (p.mesesDoFluxo == null || p.mesesDoFluxo === 12))
@@ -84,7 +87,7 @@ export function historicoDeFimDeExercicio({ anuais, ajustada, valorDeMercado, pr
     const lucro = lucroDoAcionista(p);
     const saida = { ano: Number(p.fim.slice(0, 4)), fim: p.fim, lucro: fin(lucro) ? Math.round(lucro) : null, pl: null, pvp: null, evEbitda: null };
     if (!temPreco) return { ...saida, semPreco: true };
-    const vm = valorDeMercado * (serie.c[i] / pRef);
+    const vm = valorDeMercado * (serie.c[i] / pRef) * (razaoDeAcoes(acoes, p.fim) / acoesRef);
     if (positivo(lucro)) saida.pl = arred(vm / lucro, 3);
     const pl = patrimonioDosControladores(p);
     if (positivo(pl)) saida.pvp = arred(vm / pl, 3);
@@ -116,8 +119,8 @@ export function projecoesParaValor(projecoes, { anoCorrente = new Date().getFull
 }
 
 /** O bloco `valor` da linha do universo. Null quando não há o que comparar. */
-export function valorDaEmpresa({ anuais, ajustada, valorDeMercado, precoEm, financeira = false, projecoes = null, anoCorrente } = {}) {
-  const historia = historicoDeFimDeExercicio({ anuais, ajustada, valorDeMercado, precoEm, financeira });
+export function valorDaEmpresa({ anuais, ajustada, valorDeMercado, precoEm, financeira = false, projecoes = null, anoCorrente, acoes = null } = {}) {
+  const historia = historicoDeFimDeExercicio({ anuais, ajustada, valorDeMercado, precoEm, financeira, acoes });
   const proj = projecoesParaValor(projecoes, { anoCorrente });
   if (!historia.length && !proj.length) return null;
   return { historia, proj };

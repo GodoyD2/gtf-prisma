@@ -471,9 +471,10 @@ function noTempoDe(d, est) {
 }
 
 /*
- * A conta usa a quantidade de ações de hoje no passado inteiro. Quando a empresa emitiu ou recomprou
- * mais de 10% no período (Vale com 1,26 vez as ações de hoje até 2020, Localiza com 0,65 antes da
- * Unidas), o cartão diz de quanto foi a diferença.
+ * O valor de mercado de cada mês usa a quantidade de ações daquela data (`acoes`, da CVM). Quando ela
+ * se afasta mais de 10% da de hoje na janela (Cosan com 0,47 vez as ações de hoje até o aumento de
+ * capital de 2025, Vale com 1,26 até 2020), o cartão diz quando e quanto: é o que separa a linha do
+ * múltiplo da linha do preço.
  */
 function avisoDeAcoes(noTempo) {
   const pontos = noTempo?.acoes;
@@ -484,7 +485,7 @@ function avisoDeAcoes(noTempo) {
   const pior = valores.reduce((m, x) => (Math.abs(Math.log(x)) > Math.abs(Math.log(m)) ? x : m), 1);
   if (Math.abs(Math.log(pior)) < Math.log(1.1)) return '';
   const quando = pontos.filter(([d, x]) => x === pior).map(([d]) => d)[0] || de;
-  return recado(`Em ${fmt.mesAnoLongo(quando < de ? de : quando)} a empresa tinha ${fmt.numero(pior, 2)} vez as ações de hoje (emissão, recompra ou fusão). O múltiplo do passado usa a quantidade de hoje, então ali ele sai ${pior > 1 ? 'abaixo' : 'acima'} do que era.`);
+  return recado(`Em ${fmt.mesAnoLongo(quando < de ? de : quando)} a empresa tinha ${fmt.numero(pior, 2)} vez as ações de hoje (emissão, recompra ou fusão), e o múltiplo de cada mês usa a quantidade daquela data.`);
 }
 
 function seriesDoMultiplo(noTempo, chave) {
@@ -560,7 +561,7 @@ function bandasCorpoHtml(d, chave, est) {
   return `${leituraHtml(noTempo, chave)}
     <div class="ac-val-bandas-grafico"></div>
     ${notas.map((n) => recado(n)).join('')}
-    ${noTempo?.longo ? avisoDeAcoes(noTempo) : ''}
+    ${avisoDeAcoes(noTempo)}
     ${noTempo?.premissa ? `<details class="ac-val-serie"><summary>Como a série é montada</summary><p>${esc(noTempo.premissa)}</p></details>` : ''}`;
 }
 

@@ -32,6 +32,7 @@ import { listarCobertos, consultarAtivo, listaDaEmpresa } from '../api/_sellside
 import { valorDaEmpresa } from '../api/_valor.js';
 import { sinaisDasCasas, trimestreRecente, sensibilidade } from '../api/_valor-sinais.js';
 import { ajustarEventos } from '../api/_simulador.js';
+import { contagensDaCvm, acoesNoTempo, ANTECESSOR_COM_OUTRO_CNPJ, chaveCnpj } from './_acoes-no-tempo.mjs';
 import {
   indicadoresDaEmpresa, historicoDeIndicadores, multiplosNoTempo, desempenho, piotroski, altmanZ,
   formulaMagica, rankingFormulaMagica, valuation, percentis, fatores, raioX, valoresParaFatores, menosMeses,
@@ -295,6 +296,10 @@ async function principal() {
   // relatórios de cada empresa (npm run valor:analises). Sem eles a tela funciona sem a coluna.
   const valorMercado = ler('valor-mercado.json', null);
   const valorAnalises = ler('valor-analises.json', { empresas: {} });
+  // Quantidade de ações no tempo (scripts/_acoes-no-tempo.mjs): as contagens da CVM, lidas uma vez.
+  // Zip ausente é ano sem contagem; sem nenhuma, os múltiplos do passado ficam com a quantidade de hoje.
+  const cvmAcoes = contagensDaCvm({ cache: CACHE });
+  let comAcoesNoTempo = 0;
 
   const dataPreco = precos.datas[precos.datas.length - 1];
   const avisos = [];
@@ -502,11 +507,24 @@ async function principal() {
     const hist = temFundamentos
       ? historicoDeIndicadores(fundamentos, { financeira, proventos: provRendimento, acoesDoPapel: ind?.componentes?.acoesDoPapel ?? null })
       : null;
+    /*
+     * Quantidade de ações da época para o valor de mercado do passado (cartão de 5 anos, Valuation e
+     * Sistema de valor), a MESMA série do histórico longo (scripts/historico-balancos.mjs), aqui com o
+     * preço de 2020 em diante: a composição do capital da CVM, a contagem da B3 de hoje como âncora.
+     */
+    const cnpjDaEmpresa = doCatalogo.get(chave)?.cnpj || fundamentos?.cnpj || null;
+    const acoes = temFundamentos && ajustada.d.length && fin(mercado.acoes) && cnpjDaEmpresa
+      ? acoesNoTempo({
+        cnpj: chaveCnpj(cnpjDaEmpresa), preco: { d: bruta.d, b: bruta.c, c: ajustada.c }, acoesHoje: mercado.acoes,
+        cvm: cvmAcoes, ref: mercado.precoEm, antecessor: ANTECESSOR_COM_OUTRO_CNPJ[principalTicker] || null,
+      })
+      : null;
+    if (acoes) comAcoesNoTempo += 1;
     const noTempo = temFundamentos && ajustada.d.length
       ? multiplosNoTempo({
         fundamentos,
         mercadoHoje: { valorDeMercado: mercado.valorDeMercado, precoEm: mercado.precoEm, financeira },
-        precoAjustado: ajustada, proventos: provRendimento, anos: 5,
+        precoAjustado: ajustada, proventos: provRendimento, anos: 5, acoes,
       })
       : null;
     const desemp = desempenho({ precoAjustado: ajustada, retornoTotal: total, bench, hoje: dataPreco });
@@ -534,7 +552,7 @@ async function principal() {
     const valorBase = temFundamentos
       ? valorDaEmpresa({
         anuais: fundamentos.anuais, ajustada, valorDeMercado: mercado.valorDeMercado, precoEm: mercado.precoEm,
-        financeira, projecoes: ativo?.encontrado ? ativo.projecoes : null,
+        financeira, projecoes: ativo?.encontrado ? ativo.projecoes : null, acoes,
       })
       : null;
     // Sinais (api/_valor-sinais.js): o que as casas mudaram em 90 dias, o último trimestre da CVM e
@@ -994,6 +1012,7 @@ async function principal() {
   const conta = (f) => todas.filter(f).length;
   console.log(`  ${todas.length} linhas no universo: ${Object.entries(todas.reduce((m, l) => ({ ...m, [l.tipo || 'sem tipo']: (m[l.tipo || 'sem tipo'] || 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
   console.log(`  ${conta((l) => l.temFundamentos)} com demonstrações da CVM · ${conta((l) => l.temResearch)} com research · ${conta((l) => fin(l.valorDeMercado))} com valor de mercado · ${conta((l) => fin(l.preco))} com preço`);
+  console.log(`  ${comAcoesNoTempo} com a quantidade de ações no tempo (CVM) no valor de mercado do passado`);
   console.log(`  ${elegiveis.length} líquidas (>= R$ ${(LIQUIDEZ_MINIMA / 1e6).toFixed(0)} mi/dia) · ${Object.keys(posto).length} na Fórmula Mágica · ${nosDaArvore.length} setores · ${semSetor.length} sem setor (${semSetor.join(', ')})`);
   console.log(`  amplitude em ${dataPreco}: ${amplitude.altas} altas, ${amplitude.baixas} baixas, ${amplitude.estaveis} estáveis · ${(amplitude.acimaMm200Pct * 100).toFixed(0)}% acima da MM200`);
   for (const a of avisos) console.log(`  AVISO: ${a}`);

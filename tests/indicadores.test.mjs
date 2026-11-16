@@ -16,7 +16,7 @@ import {
   indicadoresDaEmpresa, historicoDeIndicadores, multiplosNoTempo, desempenho,
   piotroski, altmanZ, formulaMagica, rankingFormulaMagica, valuation, percentis,
   fatores, valoresParaFatores, raioX, cagrAnual, menosMeses, somarDias, proventosNaEscalaDeHoje,
-  CAMPOS_DE_PERCENTIL, estatisticas, ebitdaDe,
+  CAMPOS_DE_PERCENTIL, estatisticas, ebitdaDe, razaoDeAcoes,
 } from '../api/_indicadores.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -388,8 +388,52 @@ test('múltiplos no tempo: só usa demonstração já publicável naquela data',
   perto(est.mediana, 1000 / 60, 1e-3);
   assert.ok(est.banda.inferior < est.media && est.banda.superior > est.media, 'banda em volta da média');
   assert.equal(m.estatisticas.dy.tipoMedia, 'aritmetica');
-  assert.match(m.premissa, /quantidade de ações é a de hoje/);
+  assert.match(m.premissa, /ações na data \/ ações de hoje/);
+  assert.equal(m.acoes, null, 'sem série, a quantidade de hoje');
   assert.match(m.premissa, /45 dias/);
+});
+
+test('razão de ações: degrau que vale para o mês inteiro, o primeiro antes dele, 1 sem série', () => {
+  const serie = [['2020-03-31', 0.5], ['2021-12-31', 0.8], ['2026-09-30', 1]];
+  perto(razaoDeAcoes(serie, '2019-05-31'), 0.5);
+  // A composição de 31/12 vale para o último pregão do ano (30/12); a de 30/09 ainda vale em novembro.
+  perto(razaoDeAcoes(serie, '2021-12-30'), 0.8);
+  perto(razaoDeAcoes(serie, '2021-11-30'), 0.5);
+  perto(razaoDeAcoes(serie, '2026-11-13'), 1);
+  assert.equal(razaoDeAcoes(null, '2026-11-13'), 1);
+  assert.equal(razaoDeAcoes([], '2026-11-13'), 1);
+});
+
+test('múltiplos no tempo: valor de mercado do passado com a quantidade de ações da época', () => {
+  const d = diasUteis('2025-01-02', '2026-09-25');
+  const c = d.map((x) => (x >= '2026-09-01' ? 20 : 10));
+  const pl = { patrimonioLiquido: 500 };
+  const fundamentos = {
+    anuais: [anu('2025-12-31', { lucroLiquido: 40, patrimonioLiquido: 500 })],
+    trimestrais: [
+      tri('2025-03-31', { lucroLiquido: 10, ...pl }), tri('2025-06-30', { lucroLiquido: 10, ...pl }),
+      tri('2025-09-30', { lucroLiquido: 10, ...pl }), tri('2025-12-31', { lucroLiquido: 10, ...pl, derivado: true }),
+      tri('2026-03-31', { lucroLiquido: 30, ...pl }), tri('2026-06-30', { lucroLiquido: 10, ...pl }),
+    ],
+  };
+  const base = { fundamentos, mercadoHoje: { valorDeMercado: 2000, precoEm: '2026-09-25' }, precoAjustado: { d, c }, proventos: [], anos: 5 };
+  // Metade das ações de hoje até o aumento de capital do 2T26.
+  const acoes = [['2025-01-02', 0.5], ['2026-06-30', 1]];
+  const sem = multiplosNoTempo(base);
+  const com = multiplosNoTempo({ ...base, acoes });
+  const em = (data) => com.datas.indexOf(data);
+  assert.deepEqual(com.datas, sem.datas);
+  perto(sem.pl[em('2026-05-29')], 1000 / 60, 1e-4);
+  perto(com.pl[em('2026-05-29')], 500 / 60, 1e-4);
+  perto(com.pvp[em('2025-12-31')], 1);
+  // Depois do aumento e no pregão de referência, igual: o último ponto bate com o indicador de hoje.
+  perto(com.pl[em('2026-08-31')], 1000 / 60, 1e-4);
+  perto(com.pl[em('2026-09-25')], 2000 / 60, 1e-4);
+  assert.deepEqual(com.acoes, acoes);
+  // Série que não termina em 1 (último degrau a 0,98, dentro dos 10% da B3): a referência normaliza.
+  const quase = multiplosNoTempo({ ...base, acoes: [['2025-01-02', 0.49], ['2026-06-30', 0.98]] });
+  perto(quase.pl[em('2026-09-25')], 2000 / 60, 1e-4);
+  perto(quase.pl[em('2026-05-29')], (1000 * 0.49) / 0.98 / 60, 1e-4);
 });
 
 test('proventos na escala de hoje: fator do evento até a data-limite', () => {

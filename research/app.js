@@ -1068,8 +1068,8 @@
        * Múltiplo mês a mês (pedido do dono, 15/11/2026). A série longa do arquivo de balanços (desde 2011,
        * sem os buracos do pacote, que não tinha ITR antes de 2023) vale em todas as janelas; sem o arquivo,
        * a do pacote, só 5 anos. No P/L, sombreia os meses em que um trimestre sequestra o lucro de 12 meses
-       * (`distorcaoPl`, a mesma regra do app) e avisa quando a quantidade de ações do passado se afasta da
-       * de hoje, que é a premissa da conta.
+       * (`distorcaoPl`, a mesma regra do app) e diz quando a quantidade de ações da época se afasta da de
+       * hoje: é ela que entra no valor de mercado de cada mês.
        */
       let mtLongo = null;
       let pararMult = null;
@@ -1108,7 +1108,7 @@
             for (const [quando, fator] of acoes) if (quando <= d) f = fator; else break;
             if (Math.abs(f - 1) > 0.1 && (!pior || Math.abs(f - 1) > Math.abs(pior.f - 1))) pior = { d, f };
           }
-          if (pior) nota.push(`Em ${pior.d.slice(0, 4)} a empresa tinha ${nf(2).format(pior.f)} vez a quantidade de ações de hoje, e o múltiplo do passado é calculado com a de hoje: naquele trecho ele sai ${pior.f > 1 ? 'menor' : 'maior'} do que foi.`);
+          if (pior) nota.push(`Em ${pior.d.slice(0, 4)} a empresa tinha ${nf(2).format(pior.f)} vez a quantidade de ações de hoje, e o múltiplo de cada mês usa a quantidade daquela data.`);
         }
         $('#mult-nota').innerHTML = nota.join(' ');
         $('#mult-sub').textContent = `Com a mediana do período${j.d.length ? `, desde ${mesAno(j.d[0])}` : ''}`;

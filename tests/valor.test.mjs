@@ -35,6 +35,26 @@ test('múltiplo de fim de exercício: valor de mercado na data sobre o lucro do 
   perto(h[0].evEbitda, (1000 + 200) / 200);
 });
 
+test('múltiplo de fim de exercício com a quantidade de ações da época', () => {
+  const anuais = [2021, 2022, 2023, 2024, 2025].map((a) => exercicio(a, 100));
+  // Metade das ações de hoje até a fusão de jan/2024 (a composição de 31/12 vale para o pregão de 30/12).
+  const acoes = [['2021-12-31', 0.5], ['2024-01-31', 1]];
+  const h = historicoDeFimDeExercicio({ anuais, ajustada, valorDeMercado: 4000, precoEm: '2026-11-12', acoes });
+  perto(h[0].pl, 5);
+  perto(h[2].pl, 5);
+  perto(h[3].pl, 10);
+  perto(h[4].pl, 20);
+  perto(h[0].pvp, 0.5);
+  perto(h[0].evEbitda, (500 + 200) / 200);
+  // Último degrau abaixo de 1 (definição de tesouraria): a referência normaliza, e o passado sai na mesma régua.
+  const h2 = historicoDeFimDeExercicio({ anuais, ajustada, valorDeMercado: 4000, precoEm: '2026-11-12', acoes: [['2021-12-31', 0.49], ['2024-01-31', 0.98]] });
+  perto(h2[0].pl, 10 * (0.49 / 0.98));
+  perto(h2[4].pl, 20);
+  // valorDaEmpresa passa a série adiante.
+  const v = valorDaEmpresa({ anuais, ajustada, valorDeMercado: 4000, precoEm: '2026-11-12', projecoes: [], acoes });
+  perto(v.historia[0].pl, 5);
+});
+
 test('ano de prejuízo fica sem P/L; ano sem pregão no mês do fechamento fica marcado sem preço', () => {
   const anuais = [exercicio(2020, 100), exercicio(2021, -50), exercicio(2022, 100), exercicio(2023, 100), exercicio(2024, 100), exercicio(2025, 100)];
   const h = historicoDeFimDeExercicio({ anuais, ajustada, valorDeMercado: 4000, precoEm: '2026-11-12' });

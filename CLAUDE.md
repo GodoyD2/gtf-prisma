@@ -1108,9 +1108,10 @@ simulador também, desde 14/11/2026 (`proventosAlinhados`): antes ele creditava 
 sobre a quantidade na escala de hoje, e com a base de eventos completa a CMIG4 de 2020 a 2026
 receberia R$ 160 mil de dividendos onde o certo é R$ 111 mil. Subscrição (CEBR3, AMER3) sai de tudo.
 
-**Múltiplos no tempo** usam o valor de mercado de hoje vezes a razão de preço ajustado (quantidade
-de ações de hoje, declarado) e só demonstrações já PUBLICÁVEIS em cada mês: fim + 45 dias no
-ITR e + 90 na DFP. Sem isso a Petrobras aparecia a 70x lucro em 2021, lendo o exercício de 2020.
+**Múltiplos no tempo** usam o valor de mercado de hoje vezes a razão de preço ajustado vezes a razão
+de ações (a quantidade da época, desde 15/11/2026: ver "Quantidade de ações no tempo" no histórico longo)
+e só demonstrações já PUBLICÁVEIS em cada mês: fim + 45 dias no ITR e + 90 na DFP. Sem isso a
+Petrobras aparecia a 70x lucro em 2021, lendo o exercício de 2020.
 
 **Interface** (`app/js/ativo/`): `comum.js` (fetch com cache, favoritos, recentes, busca,
 setores por caminho de slug), `catalogo.js` (TODO rótulo, formato, direção e explicação de
@@ -1966,19 +1967,43 @@ com `comDistorcao` (opção que só o histórico pede): em cada mês, o trimestr
 12 meses do P/L (`[fim, fatia]`, a regra de `trimestreDominante`, acima de 60% ou abaixo de −20%). A
 ALLD3 vai de 8,8x em out/25 a 2,2x em nov/25 com o 3T25 a 74% do lucro, e o gráfico avisa. Sem DY:
 os proventos da base começam em 2020.
-- **Premissa que continua a do app: quantidade de ações de hoje no passado inteiro.** Desdobramento
-  e bonificação entram certos pelo preço ajustado; emissão, recompra e fusão não. Medido: das 186
-  empresas líquidas, 80 mudaram a quantidade em mais de 10% só desde 2020 (Vale com 1,26 vez as ações
-  de hoje até 2020, Localiza com 0,65 antes da Unidas, Hapvida com 0,49 antes da NotreDame, Cosan com
-  0,39). `multiplos.acoes` (`[[data, ações na data / ações de hoje]]`, degrau) serve ao aviso da tela:
-  composição do capital da CVM de 2020 em diante (total menos tesouraria; o arquivo só existe nos
-  zips de 2020+) e, antes, o capital integralizado do formulário de referência pela data de aprovação,
-  com a data ex do preço quando a mudança é desdobramento (o BB aprovou em abr/2023 e desdobrou em
-  abr/2024), escala resolvida contra a B3 e dois filtros de ruído (ponto isolado e salto que é fator
-  de evento). O formulário bate com a composição em 90,6% das datas em comum; o resto é calendário
-  (aprovação antes do efeito, em fusão). Trocar a premissa (corrigir o valor de mercado do passado
-  pela quantidade da época) mexe no cartão de 5 anos, na Valuation e no Sistema de valor: decisão
-  do dono, tarefa à parte.
+- **Quantidade de ações no tempo (decisão do dono, 15/11/2026).** Valor de mercado do passado = o de
+  hoje × razão do preço ajustado × ações na data / ações de hoje, nas três contas: `multiplosNoTempo`
+  (cartão de 5 anos, Valuation, este histórico) e `historicoDeFimDeExercicio` (Sistema de valor), pela
+  mesma `razaoDeAcoes` (`api/_indicadores.js`: o degrau vale para o mês inteiro em que cai, porque a
+  composição de 31/12 é a do último pregão do ano, 30/12). Até então valia a quantidade de hoje no
+  passado inteiro, e das 186 líquidas 80 mudaram mais de 10% só desde 2020. A série sai de
+  `scripts/_acoes-no-tempo.mjs` (`acoesNoTempo`), a MESMA função no universo (preço de 2020 em
+  diante) e aqui (preço desde 1995); `multiplos.acoes` é a série que entrou na conta. Fontes: composição
+  do capital do ITR e da DFP de 2020 em diante (total menos tesouraria) e, antes, o capital
+  integralizado do formulário de referência; a contagem de hoje é a da B3. Sem composição na CVM, fica
+  a quantidade de hoje, e a premissa diz isso. Impacto medido na troca: o P/L médio de 5 anos mudou mais
+  de 10% em 25 das 186 (Cosan de 20,5 para 9,7, Odontoprev/Bradesco Saúde de 61,6 para 13,7) e cinco
+  vereditos do Sistema de valor mudaram (AUAU3, FLRY3 e EGIE3 deixaram de ser compra, ALOS3 saiu do
+  cenário A, B3SA3 entrou em compra). Armadilhas da série, todas medidas:
+  - **A CVM troca unidade por milhar no meio da série** (71 saltos de mil vezes entre trimestres nas
+    líquidas). A escala é escolhida por continuidade, do ponto mais novo para o mais velho, ancorada
+    na B3. Escolher cada ponto contra a contagem de hoje falha em quem diluiu mais de 30 vezes: a
+    Azevedo & Travassos saía mil vezes acima de 2020 a 2023, e um filtro de faixa (0,05 a 20) jogava
+    fora a Americanas de 2021 a 2024, com 0,045 das ações de hoje. Não ponha faixa estreita de volta.
+  - **A B3 a mais de 10% do último ponto da CVM é capital que mudou depois do último ITR** (Paranapanema
+    e Viveo em outubro de 2026, 11 e 4 vezes) e vira o último degrau; até 10% é definição (tesouraria).
+    Formulário aprovado depois da última composição também entra (Gafisa, 30/09/2026).
+  - **Formulário com a data velha e a contagem nova**: a Odontoprev repete a aprovação de 2010 com as
+    ações do desdobramento de 2012 (a série dava 2,4 em vez de 0,2 até 2019). A data ex vale quando a
+    mudança é o fator de um evento do preço (a regra antiga) ou quando ela faz a contagem bater com o
+    ponto seguinte; sem trava, o aumento de capital de 2,1 vezes da Vulcabras em 2013 virava o
+    grupamento de 4 para 1 de 2016.
+  - **Bonificação na contagem antes da data ex** (Bradesco em todo 31 de março, 10% acima; Romi em
+    2022, 2023 e 2024): pico de 3% ou mais que se desfaz no trimestre seguinte e bate com o fator de um
+    evento sai.
+  - **Sucessão que troca de CNPJ** (`ANTECESSOR_COM_OUTRO_CNPJ`, escrita à mão como a `SUCESSOES`): a
+    NATU3 de 2019 a 2025 era a Natura Cosméticos, subsidiária integral da holding (P/L histórico 32%
+    abaixo, artificial), a AUAU3 antes da fusão era um veículo e não a Petz, a TIMS3 dava 17,8 vezes
+    antes de incorporar a TIM Participações. Sucessão nova com outro CNPJ precisa de linha ali.
+  - Conferido contra as ações implícitas no LPA básico da DFP (lucro do controlador ÷ LPA, na base de
+    ações da publicação, porque a IAS 33 refaz o LPA para desdobramento até ela): dentro de 20% em
+    91,8% dos anos antes de 2020 e 93,9% depois, contra 86,2% e 92,5% da versão anterior da série.
 - **O app passou a ler ITR desde o mesmo ano da DFP** (`fundamentos.mjs`, `ITR_DESDE = ANO_FIM - 6`,
   era −3). O `multiplosNoTempo` olha cinco anos e precisa dos doze meses de cada mês: com ITR só de
   três anos, 21 dos 60 meses do P/L de 5 anos saíam nulos (ALLD3, PETR4, ITUB4, WEGE3, VALE3). Com
@@ -2657,8 +2682,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   `distorcaoPl` (um trimestre acima de 60% do lucro dos quatro, ou um resultado negativo abaixo de
   -20%, a regra do app) ficam sombreados em âmbar (`faixas` do `G.linha`), com a nota de qual
   trimestre e quanto. E quando, na janela, a quantidade de ações (`acoes`, degrau) se afasta mais de
-  10% da de hoje, a nota diz o ano e o lado: o múltiplo do passado usa a quantidade de hoje (Vale com
-  1,26 vez em 2011 sai menor do que foi; Localiza com 0,65 a 0,70 antes da Unidas sai maior).
+  10% da de hoje, a nota diz o ano e quanto, e que o múltiplo de cada mês usa a quantidade daquela
+  data (Vale com 1,26 vez em 2011; Localiza com 0,65 a 0,70 antes da Unidas).
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As

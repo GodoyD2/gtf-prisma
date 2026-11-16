@@ -1,0 +1,286 @@
+// Quantidade de ações no tempo: a série que corrige o valor de mercado do passado.
+//
+// Valor de mercado de uma data = valor de hoje × preço ajustado na data / preço ajustado de hoje ×
+// ações na data / ações de hoje (`razaoDeAcoes` em api/_indicadores.js). Desdobramento e bonificação
+// já entram pelo preço ajustado; esta série traz o resto: emissão, recompra e fusão. Sem ela, a
+// quantidade de hoje valia para o passado inteiro, e das 186 empresas líquidas 80 mudaram mais de 10%
+// só desde 2020 (Cosan com 0,47 vez as ações de hoje até 2025, Vale com 1,26 até 2020).
+//
+// Uma função, duas leituras: o universo (scripts/universo.mjs: cartão de 5 anos, Valuation e Sistema de
+// valor) com o preço de 2020 em diante, e o histórico longo (scripts/historico-balancos.mjs, múltiplos
+// mês a mês desde 2011) com o preço desde 1995. De 2020 em diante as duas dão o mesmo número.
+//
+// Fontes, todas da CVM: a composição do capital do ITR e da DFP (total menos tesouraria; o arquivo só
+// existe nos zips de 2020 em diante) e, antes, o capital integralizado do formulário de referência. A
+// contagem de hoje é a da B3, a mesma do valor de mercado de hoje.
+//
+// Conferido em 15/11/2026 contra as ações implícitas no LPA básico da DFP (lucro do controlador ÷ LPA,
+// na base de ações da publicação): ano a ano dentro de 20% em 91,8% dos anos antes de 2020 e 93,9% de
+// 2020 em diante, contra 86,2% e 92,5% da versão anterior desta série (a do aviso da tela).
+
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const somaDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+export const chaveCnpj = (v) => String(v || '').replace(/\D/g, '').padStart(14, '0');
+
+function csvDoZip(zip, nome) {
+  try { return execFileSync('unzip', ['-p', zip, nome], { maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'ignore'] }).toString('latin1'); } catch { return null; }
+}
+function tabela(texto) {
+  const [cab, ...linhas] = texto.split(/\r?\n/);
+  const i = Object.fromEntries(cab.split(';').map((n, k) => [n, k]));
+  return { i, linhas: linhas.map((l) => l.split(';')).filter((c) => c.length > 4) };
+}
+
+/**
+ * As contagens da CVM, lidas uma vez por rodada (uns 3 segundos com os zips em `cache`):
+ * `composicao` cnpj → data → { total, tesouro } e `formulario` cnpj → aprovação → { total, ref }.
+ * Zip ausente é ano sem contagem, não erro.
+ */
+export function contagensDaCvm({ cache, desde = 2010, ate = new Date().getFullYear() } = {}) {
+  const composicao = new Map();
+  for (const doc of ['dfp', 'itr']) for (let a = 2020; a <= ate; a++) {
+    const t = csvDoZip(path.join(cache, `cvm_${doc}_${a}.zip`), `${doc}_cia_aberta_composicao_capital_${a}.csv`);
+    if (!t) continue;
+    const { i, linhas } = tabela(t);
+    for (const c of linhas) {
+      const total = Number(c[i.QT_ACAO_TOTAL_CAP_INTEGR]);
+      if (!(total > 0)) continue;
+      const k = chaveCnpj(c[i.CNPJ_CIA]);
+      const m = composicao.get(k) || composicao.set(k, new Map()).get(k);
+      const v = Number(c[i.VERSAO]) || 1;
+      const atual = m.get(c[i.DT_REFER]);
+      if (!atual || v >= atual.v) m.set(c[i.DT_REFER], { v, total, tesouro: Number(c[i.QT_ACAO_TOTAL_TESOURO]) || 0 });
+    }
+  }
+  const formulario = new Map();
+  for (let a = desde; a <= ate; a++) {
+    const t = csvDoZip(path.join(cache, `cvm_fre_${a}.zip`), `fre_cia_aberta_capital_social_${a}.csv`);
+    if (!t) continue;
+    const { i, linhas } = tabela(t);
+    for (const c of linhas) {
+      if (c[i.Tipo_Capital] !== 'Capital Integralizado') continue;
+      const data = c[i.Data_Autorizacao_Aprovacao];
+      const total = Number(c[i.Quantidade_Total_Acoes]);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !(total > 0)) continue;
+      const k = chaveCnpj(c[i.CNPJ_Companhia]);
+      const m = formulario.get(k) || formulario.set(k, new Map()).get(k);
+      const ref = c[i.Data_Referencia];
+      const v = Number(c[i.Versao]) || 1;
+      const atual = m.get(data);
+      if (!atual || ref > atual.ref || (ref === atual.ref && v >= atual.v)) m.set(data, { total, ref, v });
+    }
+  }
+  return { composicao, formulario };
+}
+
+/*
+ * Sucessão que troca de CNPJ. O preço emenda no antecessor (scripts/_sucessoes.mjs), mas antes da
+ * emenda a contagem do CNPJ de hoje não é a da empresa listada: a Natura Cosméticos era subsidiária
+ * integral da holding Natura &Co de 2019 a 2025 (920 milhões de ações contra 1,38 bilhão da listada, e
+ * o P/L histórico saía 32% abaixo), a União Pet era um veículo antes de receber a Petz, e a TIM S.A.
+ * dava 17,8 vezes as ações de hoje antes de incorporar a TIM Participações. `de` e `ate` são o primeiro
+ * e o último pregão do antecessor na série (o `h` de cache/historico-precos.json); fora deles vale o CNPJ
+ * de hoje. `fator` é o da emenda do preço (SUCESSOES_LONGAS): o preço da AMBV4 entra multiplicado por
+ * 0,2, então a contagem da Companhia de Bebidas entra dividida por ele. Sucessão por troca de nome
+ * (Eletrobras, Odontoprev, CCR, Arezzo) fica no mesmo CNPJ e não entra aqui.
+ */
+export const ANTECESSOR_COM_OUTRO_CNPJ = {
+  AUAU3: { cnpj: '18328118000109', ate: '2026-01-02' }, // Pet Center (PETZ3) -> União Pet
+  NATU3: { cnpj: '32785497000197', de: '2019-12-18', ate: '2025-07-01' }, // Natura &Co Holding (NTCO3) -> Natura Cosméticos
+  TIMS3: { cnpj: '02558115000121', ate: '2020-10-09' }, // TIM Participações (TIMP3) -> TIM S.A.
+  ABEV3: { cnpj: '02808708000107', ate: '2013-11-08', fator: 0.2 }, // Companhia de Bebidas das Américas (AMBV4) -> Ambev S.A.
+  RAIL3: { cnpj: '71550388000142', ate: '2017-03-10' }, // Rumo Logística (RUMO3) -> Rumo S.A.
+};
+
+/*
+ * Pontos do formulário em ordem de aprovação. Mudança de contagem que é o fator de um evento do preço
+ * (desdobramento, grupamento, bonificação) entre 30 dias antes e 400 dias depois da aprovação passa a
+ * valer na data ex: o BB aprovou o desdobramento em abril de 2023 e ele entrou no preço em abril de
+ * 2024. `ate` limita a procura de data ex por continuidade (ver `acoesNoTempo`) ao período em que o
+ * formulário daquele ano ainda podia ser reapresentado.
+ */
+function formularioComDataEx(formulario, eventos) {
+  const saida = [];
+  let previo = null;
+  for (const [aprovacao, x] of [...(formulario || new Map()).entries()].sort()) {
+    let data = aprovacao;
+    let movido = false;
+    if (previo) {
+      const q = x.total / previo;
+      const ev = eventos.find((e) => e.ex >= somaDias(aprovacao, -30) && e.ex <= somaDias(aprovacao, 400) && Math.abs(Math.log(e.q / q)) < 0.03);
+      if (ev) { data = ev.ex; movido = true; }
+    }
+    previo = x.total;
+    saida.push({ data, aprovacao, n: x.total, formulario: true, movido, ate: somaDias(aprovacao > x.ref ? aprovacao : x.ref, 548) });
+  }
+  return saida;
+}
+
+/**
+ * [[data, ações na data / ações de hoje], ...], degrau a partir de cada data, na escala de ações de
+ * hoje (desdobramento e bonificação neutros); null sem composição do capital.
+ *
+ * @param cnpj      da empresa (14 algarismos)
+ * @param preco     { d, b, c }: datas, preço bruto e preço ajustado por evento do papel principal; a
+ *                  razão c/b em cada data é o que leva a contagem bruta da CVM à escala de hoje
+ * @param acoesHoje contagem da B3 de hoje (todas as classes), a do valor de mercado de hoje
+ * @param cvm       saída de `contagensDaCvm`
+ * @param ref       data do preço de hoje
+ * @param antecessor entrada de `ANTECESSOR_COM_OUTRO_CNPJ` do papel principal, ou null
+ */
+export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = null } = {}) {
+  if (!cnpj || !cvm || !preco?.d?.length || !(acoesHoje > 0)) return null;
+  const { d, b, c } = preco;
+  const positivo = (k) => b[k] > 0 && c[k] > 0;
+  // Razão ajustado/bruto no primeiro pregão desde a data (até 20 dias depois).
+  const fatorEm = (data) => {
+    let lo = 0; let hi = d.length - 1; let k = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (d[m] >= data) { k = m; hi = m - 1; } else lo = m + 1; }
+    for (; k >= 0 && k < d.length && d[k] <= somaDias(data, 20); k++) if (positivo(k)) return c[k] / b[k];
+    return null;
+  };
+  // Eventos do preço: onde a razão ajustado/bruto muda de patamar (data ex e fator de quantidade).
+  const eventos = [];
+  let anterior = null;
+  for (let k = 0; k < d.length; k++) {
+    if (!positivo(k)) continue;
+    const f = c[k] / b[k];
+    if (anterior && Math.abs(Math.log(f / anterior)) > 0.01) eventos.push({ ex: d[k], q: f / anterior });
+    anterior = f;
+  }
+
+  const pontosDo = (doc) => {
+    const comp = [...(cvm.composicao.get(doc) || new Map()).entries()].sort();
+    // Antecessor que sumiu antes de 2020 (Rumo Logística, Companhia de Bebidas): só o formulário.
+    if (!comp.length) return formularioComDataEx(cvm.formulario.get(doc), eventos);
+    const primeira = comp[0][0];
+    const ultima = comp[comp.length - 1][0];
+    return [
+      ...comp.map(([data, x]) => ({ data, n: x.total - x.tesouro })),
+      // Formulário antes da primeira composição e depois da última: o capital que mudou depois do
+      // último ITR (a Gafisa aumentou o capital em 30/09/2026 com o ITR de março ainda como último).
+      ...formularioComDataEx(cvm.formulario.get(doc), eventos).filter((p) => p.data < primeira || p.aprovacao > ultima),
+    ];
+  };
+  const porData = (p, q) => (p.data < q.data ? -1 : p.data > q.data ? 1 : 0);
+  let crus = pontosDo(cnpj);
+  if (antecessor?.cnpj && antecessor.ate) {
+    const de = antecessor.de || '0000-00-00';
+    const troca = antecessor.fator > 0 ? 1 / antecessor.fator : 1;
+    const antes = crus.filter((p) => p.data < de);
+    const deles = pontosDo(antecessor.cnpj).filter((p) => p.data >= de && p.data <= antecessor.ate).map((p) => ({ ...p, n: p.n * troca })).sort(porData);
+    const depois = crus.filter((p) => p.data > antecessor.ate).sort(porData);
+    // Cada trecho vale desde o primeiro pregão dele: a fusão fecha antes da estreia do papel novo.
+    const desde = (lista, inicio) => {
+      const primeiro = d.find((dt, k) => dt >= inicio && positivo(k));
+      if (lista.length && primeiro && lista[0].data > primeiro) lista.unshift({ ...lista[0], data: primeiro, formulario: false });
+      return lista;
+    };
+    crus = [...antes, ...(antecessor.de ? desde(deles, de) : deles), ...desde(depois, somaDias(antecessor.ate, 1))];
+  }
+  if (!crus.some((p) => !p.formulario)) return null;
+  // Contagem de antes da estreia na bolsa não é valor de mercado de ninguém (a Smart Fit antes do IPO).
+  const estreia = d.find((_, k) => positivo(k));
+  crus = crus.filter((p) => estreia && p.data >= estreia).sort(porData);
+
+  /*
+   * Escala, do ponto mais novo para o mais velho, pela continuidade com o seguinte; o primeiro da fila
+   * responde à contagem da B3 de hoje. A CVM troca unidade por milhar no meio da série (71 saltos de
+   * mil vezes entre trimestres seguidos nas 186 líquidas), e escolher cada ponto contra a contagem de
+   * hoje falha em quem diluiu mais de 30 vezes: a Azevedo & Travassos saía mil vezes acima de 2020 a 2023.
+   */
+  const fRef = fatorEm(ref) || 1;
+  let alvo = acoesHoje / fRef;
+  const melhorEm = (n, dt) => {
+    const f = fatorEm(dt);
+    if (!f) return null;
+    let m = null;
+    for (const s of [1, 1000, 1 / 1000]) {
+      const aj = (n * s) / f;
+      const dist = Math.abs(Math.log(aj / alvo));
+      if (!m || dist < m.dist - 1e-9) m = { data: dt, aj, dist };
+    }
+    return m;
+  };
+  const pontos = [];
+  for (let k = crus.length - 1; k >= 0; k--) {
+    const p = crus[k];
+    let melhor = melhorEm(p.n, p.data);
+    if (!melhor) continue;
+    /*
+     * Formulário com a contagem de depois de um desdobramento e a data de aprovação de antes (a
+     * Odontoprev repete a aprovação de 2010 com as ações do desdobramento de 2012): vale a data ex,
+     * mas só quando ela faz a contagem bater com o ponto seguinte, quase exato (a bonificação anual
+     * do Bradesco) ou com melhora grande (a Odontoprev). Sem essa trava, o aumento de capital de 2,1
+     * vezes da Vulcabras em 2013 virava o grupamento de 4 para 1 de 2016.
+     */
+    if (p.formulario && !p.movido && melhor.dist > 0.03) {
+      const daAprovacao = melhor.dist;
+      for (const e of eventos) {
+        if (!(e.ex > p.data && e.ex <= p.ate)) continue;
+        const m = melhorEm(p.n, e.ex);
+        if (m && m.dist < melhor.dist && ((m.dist < 0.02 && daAprovacao - m.dist > 0.05) || (m.dist < 0.1 && daAprovacao - m.dist > 0.2))) melhor = m;
+      }
+    }
+    /*
+     * Formulário que nem com escala e data ex chega a dez vezes do ponto seguinte não é contagem em que
+     * se confie: a Rumo Logística de 2015 trazia as ações de depois do grupamento de 10 para 1 com a
+     * data de antes, e o aumento de capital de 4,5 vezes de 2016 no meio. Fica o ponto seguinte.
+     */
+    if (p.formulario && melhor.dist > Math.log(10)) continue;
+    pontos.unshift({ data: melhor.data, aj: melhor.aj, dataOriginal: p.data });
+    alvo = melhor.aj;
+  }
+  const ordem = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  pontos.sort((p, q) => ordem(p.data, q.data) || ordem(p.dataOriginal, q.dataOriginal));
+  // Dois pontos na mesma data: fica o de informação mais nova.
+  for (let k = pontos.length - 2; k >= 0; k--) if (pontos[k].data === pontos[k + 1].data) pontos.splice(k, 1);
+  if (!pontos.length) return null;
+  /*
+   * A B3 de hoje a mais de 10% do último ponto da CVM: o capital mudou depois dele (a Paranapanema e a
+   * Viveo em outubro de 2026, com 11 e 4 vezes as ações do ITR de setembro), e hoje vira o último degrau.
+   * Até 10% é diferença de definição (tesouraria, classe), e a razão fica contra o último ponto da CVM,
+   * que é a mesma régua do passado.
+   */
+  const ultimoAj = pontos[pontos.length - 1].aj;
+  const hojeAj = acoesHoje / fRef;
+  const mudouDepois = Math.abs(Math.log(hojeAj / ultimoAj)) > Math.log(1.1);
+  if (mudouDepois && ref > pontos[pontos.length - 1].data) pontos.push({ data: ref, aj: hojeAj });
+  const base = mudouDepois ? hojeAj : ultimoAj;
+  for (const p of pontos) p.r = p.aj / base;
+
+  const fora = new Set();
+  const lnr = (x, y) => Math.log(x / y);
+  const eventoPerto = (data, salto, tol) => eventos.some((e) => Math.abs((Date.parse(e.ex) - Date.parse(data)) / 864e5) <= 400
+    && (Math.abs(Math.log(e.q) - salto) < tol || Math.abs(Math.log(e.q) + salto) < tol));
+  for (let k = 0; k < pontos.length - 1; k++) {
+    const p = pontos[k];
+    const prox = pontos[k + 1];
+    const ant = pontos[k - 1];
+    /*
+     * Pico que se desfaz no ponto seguinte. Acima de 15% é ruído (emissão que se desfaz no trimestre
+     * seguinte não existe; o BB de 2015 dez vezes abaixo no formulário); de 3% para cima, quando é o
+     * fator de um evento do preço: a bonificação que já está na contagem e ainda não no preço (o
+     * Bradesco em todo 31 de março, 10% acima; a Romi em 2022, 2023 e 2024).
+     */
+    if (ant && Math.abs(lnr(prox.r, ant.r)) < 0.02) {
+      const pico = lnr(p.r, ant.r);
+      if (Math.abs(pico) > Math.log(1.15) || (Math.abs(pico) > Math.log(1.03) && eventoPerto(p.data, pico, 0.02))) { fora.add(p); continue; }
+    }
+    if (ant && Math.abs(lnr(p.r, ant.r)) > Math.log(1.15) && Math.abs(lnr(prox.r, ant.r)) < 0.05) { fora.add(p); continue; }
+    // Salto que é o fator de um evento do preço até 400 dias dali: a contagem andou antes do preço (a
+    // Magalu no ITR de set/2020, já com o desdobramento de out/2020 na contagem e ainda não no preço).
+    const salto = lnr(prox.r, p.r);
+    if (Math.abs(salto) >= 0.1 && eventoPerto(p.data, salto, 0.05)) fora.add(p);
+  }
+  const saida = [];
+  for (const p of pontos) {
+    // Sem faixa estreita: a Azevedo & Travassos tinha 0,0024 vez as ações de hoje em 2019, e é verdade.
+    if (fora.has(p) || !(p.r > 1e-3 && p.r < 1e3)) continue;
+    const anteriorR = saida[saida.length - 1]?.[1];
+    if (anteriorR == null || Math.abs(Math.log(p.r / anteriorR)) > 0.001) saida.push([p.data, Number(p.r.toPrecision(4))]);
+  }
+  return saida.length ? saida : null;
+}

@@ -966,8 +966,10 @@ export function percentis(valorPorEmpresa, { menorEhMelhor = false } = {}) {
 const IDADE_MAXIMA_BASE_MESES = 6;
 
 export const PREMISSA_MULTIPLOS_NO_TEMPO =
-  'Valor de mercado no passado = valor de hoje × preço ajustado por evento na data / preço ajustado de hoje. ' +
-  'A quantidade de ações é a de hoje: recompra e emissão no período não entram. ' +
+  'Valor de mercado no passado = valor de hoje × preço ajustado por evento na data / preço ajustado de hoje × ações na data / ações de hoje. ' +
+  'A quantidade de ações de cada mês é a da CVM (composição do capital do ITR e da DFP, sem a tesouraria, de 2020 em diante; antes, o capital do formulário de referência), ' +
+  'na escala de hoje: desdobramento e bonificação entram pelo preço ajustado, e emissão, recompra e fusão, pela quantidade. ' +
+  'A de hoje é a da B3, a mesma do valor de mercado de hoje; empresa sem contagem na CVM fica com a quantidade de hoje no passado inteiro. ' +
   'Lucro, EBITDA, patrimônio e dívida de cada mês usam só demonstrações já publicáveis naquela data ' +
   `(fim do trimestre + ${PRAZO_ITR_DIAS} dias para ITR, fim do exercício + ${PRAZO_DFP_DIAS} dias para DFP, os prazos da CVM); ` +
   `mês cuja última demonstração publicável tem mais de ${IDADE_MAXIMA_BASE_MESES} meses fica sem múltiplo. ` +
@@ -976,6 +978,25 @@ export const PREMISSA_MULTIPLOS_NO_TEMPO =
   'e média, desvio e percentil do P/L usam só os pontos na mesma base do último. ' +
   'A média de P/L, P/VP e EV/EBITDA é harmônica (o inverso da média do lucro sobre o preço), para um mês de lucro ' +
   'perto de zero não dominar a conta; o desvio e a banda de ±1 desvio são medidos no rendimento. A média do DY é simples.';
+
+const fimDoMes = (iso) => new Date(Date.UTC(ano(iso), Number(iso.slice(5, 7)), 0)).toISOString().slice(0, 10);
+
+/**
+ * Ações no mês da data contra as de hoje, pela série de `scripts/_acoes-no-tempo.mjs`
+ * ([[data, ações na data / ações de hoje], ...], degrau): o último degrau até o FIM do mês da data
+ * (a composição do capital de 31/12 vale para o último pregão do ano, que cai em 30/12) e, antes do
+ * primeiro degrau, o primeiro. Sem série, 1: a quantidade de hoje.
+ *
+ * É a régua única das três contas de valor de mercado do passado: `multiplosNoTempo` (cartão de 5 anos,
+ * Valuation e o histórico longo) e `historicoDeFimDeExercicio` (Sistema de valor, api/_valor.js).
+ */
+export function razaoDeAcoes(serie, data) {
+  if (!Array.isArray(serie) || !serie.length || !data) return 1;
+  const ate = fimDoMes(data);
+  let r = serie[0][1];
+  for (const [dt, v] of serie) { if (dt <= ate) r = v; else break; }
+  return positivo(r) ? r : 1;
+}
 
 /**
  * Múltiplos mensais, para a banda "caro ou barato contra a própria história".
@@ -986,11 +1007,17 @@ export const PREMISSA_MULTIPLOS_NO_TEMPO =
  * porque a base não guarda a data de entrega: é conservador para quem entrega
  * antes (a maioria) e evita que o múltiplo de julho enxergue o balanço de
  * junho, que ninguém tinha em julho.
+ *
+ * `acoes` é a quantidade de ações no tempo (`razaoDeAcoes`). Sem ela, valia a quantidade de hoje no
+ * passado inteiro, e a Cosan saía a 20,5 vezes lucro na média de 5 anos com 0,47 vez as ações de hoje
+ * até 2025 (9,7 com a quantidade da época); a Odontoprev, a 61,6 com o valor de mercado da Bradesco
+ * Saúde sobre o lucro da empresa antiga (13,7).
  */
-export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, proventos, anos = 5, comDistorcao = false } = {}) {
+export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, proventos, anos = 5, comDistorcao = false, acoes = null } = {}) {
   const d = precoAjustado?.d || [];
   const c = precoAjustado?.c || [];
-  const saida = { datas: [], pl: [], pvp: [], evEbitda: [], dy: [], basePl: [], estatisticas: null, premissa: PREMISSA_MULTIPLOS_NO_TEMPO };
+  const serieDeAcoes = Array.isArray(acoes) && acoes.length ? acoes : null;
+  const saida = { datas: [], pl: [], pvp: [], evEbitda: [], dy: [], basePl: [], estatisticas: null, premissa: PREMISSA_MULTIPLOS_NO_TEMPO, acoes: serieDeAcoes };
   /*
    * `comDistorcao`: em cada mês, o trimestre que sequestra o lucro de 12 meses do P/L ([fim, fatia],
    * a regra de `trimestreDominante`), para o gráfico avisar no trecho. Só o histórico longo
@@ -1027,6 +1054,8 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
   if (iRef < 0) return fechar();
   const pRef = c[iRef];
   const vmHoje = positivo(mercadoHoje?.valorDeMercado) ? mercadoHoje.valorDeMercado : null;
+  // Na referência a razão é a mesma dos dois lados, e o último ponto bate com o valor de mercado de hoje.
+  const acoesRef = razaoDeAcoes(serieDeAcoes, d[iRef]);
 
   const anuais = ordenar(fundamentos?.anuais);
   const trimestrais = ordenar(fundamentos?.trimestrais);
@@ -1062,7 +1091,7 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
     const escolhida = escolherBase(aa, tt);
     const base = escolhida && fresca({ fim: escolhida.fim }) ? escolhida : null;
     const balanco = fresca(balancoMaisRecente(aa, tt));
-    const vm = vmHoje != null ? vmHoje * (c[i] / pRef) : null;
+    const vm = vmHoje != null ? vmHoje * (c[i] / pRef) * (razaoDeAcoes(serieDeAcoes, t) / acoesRef) : null;
 
     // P/VP só precisa do balanço; P/L e EV/EBITDA precisam da base de fluxo.
     // Um não espera o outro: balanço fresco com fluxo velho ainda dá P/VP.
