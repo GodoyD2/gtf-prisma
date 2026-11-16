@@ -958,7 +958,7 @@
       </section>
 
       <section id="s-raiox" class="secao" style="margin-top:36px">
-        <div class="secao-cab"><div><p class="sobre">Raio-X</p><h2 class="titulo-secao">Seis perguntas, seis respostas</h2><p class="sub-secao">Cada bloco responde uma coisa só, com o número que importa e o desenho que mostra onde ele está.</p></div></div>
+        <div class="secao-cab"><div><p class="sobre">Raio-X</p><h2 class="titulo-secao">Resumo dos fundamentos</h2><p class="sub-secao">Valor, lucro, dividendos, endividamento, rentabilidade e sensibilidade a juros.${e.base?.fim ? ` Balanços de 12 meses até ${dataBr(e.base.fim)}.` : ''}</p></div></div>
         <div class="lentes">${lentes.map(lenteHtml).join('')}</div>
       </section>
 
