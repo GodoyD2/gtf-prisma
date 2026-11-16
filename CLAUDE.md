@@ -1097,7 +1097,7 @@ calcularmos também quantas x lucro".
   no lugar da sensibilidade a juros; Valor sem a série de 5 anos mostra o P/L de hoje contra o
   projetado; BDR em prejuízo usa a régua do P/VP; Endividamento sem EBITDA mostra o caixa ou a
   dívida líquida; "Voltou ao lucro" quando o exercício foi prejuízo e os 12 meses mais novos, lucro
-  (Aura). **Notícias**: os comunicados à SEC dos últimos 90 dias (`comunicadosSec`, o mesmo arquivo do
+  (só em quem não tem trimestre). **Notícias**: os comunicados à SEC dos últimos 90 dias (`comunicadosSec`, o mesmo arquivo do
   cadastro baixado uma vez por dia: 8-K pelo assunto do item, os três 6-K mais novos e os balanços
   entregues, com o link do documento) e a imprensa pelo coletor do projeto (`api/_noticias-fontes.js`),
   num passe à parte com cache próprio (`cache/site-imprensa-bdrs.json`, a cada 3 horas, 2 minutos no
@@ -1106,6 +1106,12 @@ calcularmos também quantas x lucro".
   O prisma compara valor, qualidade, crescimento e dividendos entre os BDRs com balanço
   (`fatoresEntre: 'bdrs'` no universo). Varredura das 67 páginas em 16/11/2026: 206 traços (eram
   3.315 no ar), nenhuma frase quebrada, nenhum cartão em branco, nenhum erro de JavaScript.
+- **Nasdaq fora do ar**: a contagem de ações e a tabela anual dela ficam em
+  `cache/sec/nasdaq-guardado.json` e valem até 30 dias quando a consulta falha; fora do dólar, sem
+  contagem da Nasdaq nem guardada, o BDR fica sem indicador (nunca com a contagem da SEC, que pode
+  estar em ações comuns: a TSMC voltava a R$ 58 trilhões). A paridade que dependia da mediana dos
+  pregões (Fortinet) fica a da coleta anterior, se não houve evento. `BDRS_SEM_NASDAQ=1` ensaia a
+  rodada sem a Nasdaq: em 16/11/2026, nenhum dos 103 BDRs mudou de número nem perdeu indicador.
 - **Ensaio sem tocar no que vai ao ar**: as rodadas do site de 30 em 30 minutos rodam o `site-dados`
   da pasta de trabalho e sobem o pacote por cima do código no ar, então cache regerado aqui vai ao ar
   na rodada seguinte, mesmo sem commit. Para ensaiar: `BDRS_SAIDA=<arquivo> node scripts/bdrs-sec.mjs`

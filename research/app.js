@@ -1364,7 +1364,7 @@
     const tl = e.triLaFora;
     const t3 = v.trimestre || (tl ? { lucroVar: tl.lucroVar, sinal: tl.sinal, periodo: tl.base === 'trimestre' ? trim(tl.fim) : `exercício de ${tl.fim.slice(0, 4)}` } : null);
     const lucroVar = t3?.lucroVar;
-    // BDR com o exercício no prejuízo e os 12 meses mais novos no lucro (Aura: prejuízo em 2025, R$ 2,2 bi até set/26).
+    // BDR só com o anual: o exercício no prejuízo e os 12 meses mais novos no lucro (a Aura, antes de ganhar os trimestres da CVM).
     const voltou = e.tipo === 'bdr' && !v.trimestre && tl?.sinal === 'prejuizo' && ind.lucro12m > 0 && e.base?.fim > tl.fim;
     out.push({
       id: 'lucro', titulo: 'Lucro', ic: IC.lucro,
