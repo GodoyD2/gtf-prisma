@@ -1301,18 +1301,19 @@
     const atualR = { pl: ind.pl, pvp: ind.pvp, evEbitda: ind.evEbitda }[reg];
     const medR = serie.length ? [...serie].sort((a, b) => a - b)[Math.floor(serie.length / 2)] : null;
     const descR = fin(atualR) && fin(medR) && atualR > 0 ? atualR / medR - 1 : null;
-    // BDR sem a série de 5 anos (20-F só anual, múltiplo que não fechou com hoje): fica o múltiplo de hoje,
-    // contra o P/L dos próximos 12 meses pelo consenso lá fora.
+    // BDR sem a série de 5 anos (20-F só anual, múltiplo que não fechou com hoje): fica o múltiplo de hoje e,
+    // no texto, o P/L do consenso lá fora. Sem as duas barras lado a lado (16/11/2026): o de hoje é sobre o
+    // lucro contábil, o do consenso sobre o dos analistas (em geral sem itens não recorrentes), e a diferença
+    // parecia o crescimento esperado.
     const soHoje = e.tipo === 'bdr' && !fin(descR) && atualR > 0;
     const plProj = e.projLaFora?.ntm?.pl ?? e.projLaFora?.anos?.[0]?.pl;
     return {
       id: 'valor', titulo: 'Valor', ic: IC.valor,
       estado: soHoje ? ['Sem histórico', 'e-meio'] : !fin(descR) ? ['Sem base', 'e-meio'] : descR <= -0.15 ? ['Barata', 'e-bom'] : descR <= 0.1 ? ['Justa', 'e-meio'] : ['Cara', 'e-ruim'],
       vis: serie.length ? G.regua({ min: Math.min(...serie), max: Math.max(...serie), mediana: medR, atual: atualR, fmt: (x) => `${nf(x >= 10 ? 0 : 1).format(x)}x` })
-        : soHoje && reg === 'pl' && plProj > 0 ? G.miniBarras([atualR, plProj], { cor: css('--cobalto'), todos: true, rotulos: ['Últimos 12 meses', 'Próximos 12 meses'], fmt: (x) => mult(x) })
         : soHoje ? '<p class="mudo" style="font-size:12.5px;text-align:center">Sem a série de 5 anos para comparar.</p>' : '',
       num: fin(descR) ? pct(descR, 0, true) : soHoje ? mult(atualR, reg === 'pvp' ? 2 : 1) : '—', numSub: soHoje ? `${{ pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[reg]} hoje, sem a série de 5 anos` : 'contra a mediana de 5 anos',
-      txt: soHoje && reg === 'pl' && plProj > 0 ? `Pelo consenso lá fora, ${mult(plProj)} sobre o lucro esperado ${e.projLaFora?.ntm ? 'nos próximos 12 meses' : `para ${e.projLaFora.anos[0].fim.slice(0, 4)}`}.`
+      txt: soHoje && reg === 'pl' && plProj > 0 ? `Pelo consenso lá fora, ${mult(plProj)} sobre o lucro esperado ${e.projLaFora?.ntm ? `nos 12 meses até ${mesAno(`${e.projLaFora.ntm.ate}-01`)}` : `para ${paraAnoFiscal(e.projLaFora.anos[0].fim)}`}.`
         : fin(atualR) ? `${{ pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[reg]} de ${mult(atualR)} hoje${fin(medR) ? `; mediana de ${mult(medR)} desde ${mt?.d?.[0]?.slice(0, 4) || ''}` : ''}.` : 'Sem múltiplo comparável.',
     };
   }
@@ -1320,22 +1321,31 @@
    * BDR (pedido do dono, 16/11/2026: "os BDRs tão praticamente sem dados"): o consenso dos analistas da
    * ação lá fora (Zacks, publicado pela Nasdaq) entra no lugar do Sistema de valor, que só cobre as ações
    * daqui; sem recomendação da equipe, o cartão dela sai em vez de ficar em branco.
+   * Conferido na NVIDIA (16/11/2026, "confira isso em nvidia"): o ano fiscal que não fecha em dezembro vai
+   * pelo mês em que termina (o "2027" dela vai de fev/26 a jan/27 e tinha P/L acima do dos 12 meses até
+   * jul/27); os 12 meses são os quatro trimestres ainda não divulgados; ano depois do segundo só com 5
+   * estimativas ou mais (o jan/30 tinha 3 e era a barra em destaque); e o P/L dos últimos 12 meses saiu do
+   * lado: é sobre o lucro contábil (o da NVIDIA leva ganho com investimentos), e o consenso usa o dos analistas,
+   * em geral sem itens não recorrentes (na CrowdStrike a Zacks fica com o contábil).
    */
   function consensoBdrHtml(e, g) {
     const pj = e.projLaFora;
-    const pe = `<div class="painel-pe">${g?.rec ? '' : 'Sem recomendação da equipe para este BDR. '}${pj ? `Consenso Zacks publicado pela Nasdaq em ${dataBr(pj.em)}, sobre a ação lá fora (${esc(e.us || '')}).` : ''}</div>`;
+    const pe = `<div class="painel-pe">${g?.rec ? '' : 'Sem recomendação da equipe para este BDR. '}${pj ? `Consenso Zacks lido na Nasdaq em ${dataBr(pj.em)}, sobre a ação lá fora (${esc(e.us || '')}). O lucro é o dos analistas, em geral sem itens não recorrentes, e nem sempre bate com o contábil do P/L de hoje.` : ''}</div>`;
     if (!pj) return `<div class="card painel"><div class="painel-rot"><span>Consenso lá fora</span></div><h3>Sem consenso publicado</h3><p>Os analistas que cobrem ${esc(e.us || e.n)} lá fora não têm projeção publicada.</p>${pe}</div>`;
-    const anos = (pj.anos || []).filter((x) => fin(x.eps)).slice(0, 4);
+    const anos = (pj.anos || []).filter((x) => fin(x.eps)).filter((x, i) => i < 2 || (x.n ?? 0) >= 5).slice(0, 4);
     const cresc = anos.length >= 2 && anos[0].eps > 0 ? anos[1].eps / anos[0].eps - 1 : null;
     const ntm = pj.ntm;
     const plProj = ntm?.pl ?? anos[0]?.pl;
+    const dez = !anos.length || anos[0].fim.slice(5, 7) === '12';
+    const porAno = dez ? 'por exercício' : 'por ano fiscal';
+    const quando = ntm ? `nos 12 meses até ${mesAno(`${ntm.ate}-01`)}` : `para ${paraAnoFiscal(anos[0].fim)}`;
     return `<div class="card painel cons-card">
       <div class="painel-rot"><span>Consenso lá fora</span>${ntm?.n || anos[0]?.n ? `<span class="chip">${ntm?.n || anos[0].n} estimativas</span>` : ''}</div>
-      ${fin(plProj) || !fin(ntm?.eps ?? anos[0]?.eps) ? `<div class="cons-num"><b>${mult(plProj)}</b><span>P/L sobre o lucro esperado ${ntm ? `nos próximos 12 meses, até ${mesAno(`${ntm.ate}-01`)}` : `para ${anos[0].fim.slice(0, 4)}`}${fin(e.ind?.pl) ? `, contra ${mult(e.ind.pl)} sobre os últimos 12 meses` : ''}</span></div>`
-        : `<div class="cons-num"><b>US$ ${nf(2).format(ntm?.eps ?? anos[0].eps)}</b><span>Lucro por ação esperado ${ntm ? `nos próximos 12 meses, até ${mesAno(`${ntm.ate}-01`)}` : `para ${anos[0].fim.slice(0, 4)}`}: os analistas esperam prejuízo, e sem lucro não há P/L</span></div>`}
-      ${anos.length ? `<div class="cons-vis"><div class="cons-rot">Lucro por ação esperado, por exercício</div>${G.miniBarras(anos.map((x) => x.eps), { w: 360, h: 110, cor: css('--cobalto'), rotulos: anos.map((x) => `${x.fim.slice(0, 4)}`), fmt: (x) => `US$ ${nf(2).format(x)}` })}</div>` : ''}
-      ${fin(cresc) ? `<p>De US$ ${nf(2).format(anos[0].eps)} no exercício de ${anos[0].fim.slice(0, 4)} para US$ ${nf(2).format(anos[1].eps)} no seguinte (${pct(cresc, 0, true)}).</p>` : ''}
-      ${anos.some((x) => fin(x.pl)) ? `<div class="cons-pl"><span class="cons-rot">P/L com o preço de hoje, por exercício</span><div>${anos.filter((x) => fin(x.pl)).map((x) => `<span class="chip"><b>${x.fim.slice(0, 4)}</b> ${mult(x.pl)}</span>`).join('')}</div></div>` : ''}
+      ${fin(plProj) || !fin(ntm?.eps ?? anos[0]?.eps) ? `<div class="cons-num"><b>${mult(plProj)}</b><span>P/L sobre o lucro esperado ${quando}</span></div>`
+        : `<div class="cons-num"><b>US$ ${nf(2).format(ntm?.eps ?? anos[0].eps)}</b><span>Lucro por ação esperado ${quando}: os analistas esperam prejuízo, e sem lucro não há P/L</span></div>`}
+      ${anos.length ? `<div class="cons-vis"><div class="cons-rot">Lucro por ação esperado, ${porAno}${dez ? '' : ` (termina em ${MESES[Number(anos[0].fim.slice(5, 7)) - 1]})`}</div>${G.miniBarras(anos.map((x) => x.eps), { w: 360, h: 110, cor: css('--cobalto'), todos: true, rotulos: anos.map((x) => anoFiscal(x.fim)), fmt: (x) => `US$ ${nf(2).format(x)}` })}</div>` : ''}
+      ${fin(cresc) ? `<p>De US$ ${nf(2).format(anos[0].eps)} ${dez ? `no exercício de ${anos[0].fim.slice(0, 4)}` : `no ano fiscal de ${mesAno(`${inicioFiscal(anos[0].fim)}-01`)} a ${mesAno(`${anos[0].fim}-01`)}`} para US$ ${nf(2).format(anos[1].eps)} no seguinte (${pct(cresc, 0, true)}).</p>` : ''}
+      ${anos.some((x) => fin(x.pl)) ? `<div class="cons-pl"><span class="cons-rot">P/L com o preço de hoje, ${porAno}</span><div>${anos.filter((x) => fin(x.pl)).map((x) => `<span class="chip"><b>${anoFiscal(x.fim)}</b> ${mult(x.pl)}</span>`).join('')}</div></div>` : ''}
       ${pe}
     </div>`;
   }
@@ -1375,6 +1385,10 @@
   }
   const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const mesAno = (iso) => `${MESES_CURTOS[Number(iso.slice(5, 7)) - 1]}/${iso.slice(2, 4)}`;
+  // Ano fiscal lá fora: pelo mês em que termina quando não é dezembro (o "2027" da NVIDIA vai de fev/26 a jan/27).
+  const anoFiscal = (fim) => (fim.slice(5, 7) === '12' ? fim.slice(0, 4) : mesAno(`${fim}-01`));
+  const paraAnoFiscal = (fim) => (fim.slice(5, 7) === '12' ? fim.slice(0, 4) : `o ano fiscal até ${mesAno(`${fim}-01`)}`);
+  const inicioFiscal = (fim) => { const [a, m] = fim.split('-').map(Number); return m === 12 ? `${a}-01` : `${a - 1}-${String(m + 1).padStart(2, '0')}`; };
   const juntarE = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join('; ')} e ${xs[xs.length - 1]}`);
 
   function lentesDe(e) {
