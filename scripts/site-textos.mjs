@@ -281,7 +281,9 @@ export async function aplicarTextos({ posts, redigir: pedir, ctx, avisar = conso
         continue;
       }
     }
-    if (r?.ok) Object.assign(post, { titulo: r.titulo, linhaFina: r.linhaFina, corpo: r.corpo, fontes: r.fontes || [], redacao: 'claude' });
+    // A hora do post é a da redação, não a fixa do texto automático (08:30 e 18:30): a abertura refeita à
+    // uma da tarde saía como "08:30" (16/11/2026).
+    if (r?.ok) Object.assign(post, { titulo: r.titulo, linhaFina: r.linhaFina, corpo: r.corpo, fontes: r.fontes || [], redacao: 'claude', hora: horaSp(r.em).slice(-5) });
   }
   if (mudou) gravarCache(cache);
 }

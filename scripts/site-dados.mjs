@@ -23,6 +23,8 @@ import { posicoesAtuais, serieDiaria } from '../app/js/engine.js';
 import { criarColetor } from '../api/_noticias-fontes.js';
 import { NOMES_BDR, mencionaMetaEmpresa } from '../api/_noticias-bdrs.js';
 import { aplicarTextos } from './site-textos.mjs';
+import { focusDoBcb } from './_focus.mjs';
+import { proximoPregao } from './_feriados-b3.mjs';
 import { coberturaPublica } from '../api/_guia.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
@@ -52,7 +54,8 @@ const DATA = uni.dataPreco;
 const ANO = Number(DATA.slice(0, 4));
 const hojeBR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const somaDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-function proximoDiaUtil(iso) { let d = somaDias(iso, 1); while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = somaDias(d, 1); return d; }
+// Próximo dia com pregão na B3: pula fim de semana e os feriados de scripts/_feriados-b3.mjs (16/11/2026).
+function proximoDiaUtil(iso) { return proximoPregao(iso); }
 const HOJE = hojeBR() > DATA ? hojeBR() : DATA;
 const PROXIMO = proximoDiaUtil(DATA);
 
@@ -610,12 +613,20 @@ async function sp500() {
   return null;
 }
 const spx = await sp500();
+// Focus: o do painel da BW é o da rodada da noite; o boletim de segunda sai às 8h30 (16/11/2026: a
+// abertura e as rodadas do dia usavam o da semana anterior). Busca o mais novo e fica com ele se for
+// mais recente; sem rede, fica o do painel.
+let focusNovo = null;
+try {
+  const f = await focusDoBcb(HOJE, { tentativas: 1, tempo: 20000 });
+  if (f?.datas?.hoje && (!macro.focus?.datas?.hoje || f.datas.hoje > macro.focus.datas.hoje)) focusNovo = f;
+} catch (e) { avisar(`Focus do BCB não veio (${e.message}); fica o do painel`); }
 
 const mercado = {
   data: DATA, selic: macro.juros?.selic?.valor ?? null, ipca12: macro.inflacao?.ipca12?.valor ?? null,
   // O IPCA do mês vem com a data de referência: a tela escreve o nome do mês a partir dela.
   ipcaMes: macro.inflacao?.ipcaMes?.valor ?? null, ipcaMesRef: macro.inflacao?.ipcaMes?.data || null,
-  focus: macro.focus || null, pib: macro.atividade?.pib || null, curva: macro.juros?.curvaAtual || null,
+  focus: focusNovo || macro.focus || null, pib: macro.atividade?.pib || null, curva: macro.juros?.curvaAtual || null,
   di: agora?.di || null, di31, di31D, diSerie, usd, usdD1,
   sp500: spx ? { valor: rd(spx.valor, 2), d1: rd(spx.d1, 5), data: spx.data } : null,
   diario: nd ? { d: diario.datas.slice(deD), pre5: (diario.pre5 || []).slice(deD).map((x) => rd(x, 3)), usd: (diario.usd || []).slice(deD).map((x) => rd(x, 4)) } : null,

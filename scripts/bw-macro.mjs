@@ -26,6 +26,7 @@
 //     primário" da carta é o sinal trocado (julho/2026: SGS 0,67 = primário −0,67%).
 //   - A ETTJ da ANBIMA vem em dias úteis (252 = 1 ano), vírgula decimal, Latin-1.
 
+import { focusDoBcb } from './_focus.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,31 +86,8 @@ const ultimo = (serie) => serie?.at(-1) || null;
 
 // ------------------------------------------------------------------ Focus
 
-const FOCUS = ['IPCA', 'Selic', 'Câmbio', 'PIB Total', 'Dívida líquida do setor público', 'Dívida bruta do governo geral', 'Resultado primário'];
-
-async function focus(ref) {
-  const ano = Number(ref.slice(0, 4));
-  const anos = [ano, ano + 1, ano + 2].map(String);
-  const de = menosDias(ref, 40);
-  const filtro = encodeURIComponent(`Data ge '${de}' and Data le '${ref}' and (${FOCUS.map((i) => `Indicador eq '${i}'`).join(' or ')})`);
-  const url = `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$filter=${filtro}&$select=Indicador,Data,DataReferencia,Mediana,baseCalculo,numeroRespondentes&$format=json&$top=10000`;
-  const linhas = (await pegar(url)).value;
-  const datas = [...new Set(linhas.map((l) => l.Data))].sort();
-  const dataHoje = datas.filter((d) => d <= ref).at(-1);
-  // "1 semana" e "4 semanas" antes, como no Relatório Focus: a data de 7 e 28 dias antes, ou a anterior mais próxima.
-  const antes = (dias) => datas.filter((d) => d <= menosDias(dataHoje, dias)).at(-1) || null;
-  const marcos = { hoje: dataHoje, sem1: antes(7), sem4: antes(28) };
-  const valor = (ind, refAno, data, base) => linhas.find((l) => l.Indicador === ind && l.DataReferencia === refAno && l.Data === data && l.baseCalculo === base)?.Mediana ?? null;
-  const tabela = [];
-  for (const ind of FOCUS) for (const a of anos) {
-    tabela.push({
-      indicador: ind, ano: a,
-      sem4: valor(ind, a, marcos.sem4, 0), sem1: valor(ind, a, marcos.sem1, 0),
-      hoje: valor(ind, a, marcos.hoje, 0), cincoDias: valor(ind, a, marcos.hoje, 1),
-    });
-  }
-  return { datas: marcos, tabela, fonte: 'BCB · Sistema de Expectativas (Focus)', url: 'https://olinda.bcb.gov.br/olinda/servico/Expectativas' };
-}
+// A conta mora em scripts/_focus.mjs desde 16/11/2026 (o site busca o boletim novo durante o dia).
+const focus = (ref) => focusDoBcb(ref);
 
 // ------------------------------------------------------------------ IBGE
 

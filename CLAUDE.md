@@ -2905,6 +2905,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   pacote, em `cache/site-textos-pacote-<tipo>.txt`, sem API) e `SITE_TEXTOS_TESTE=1` (chama a API e
   mostra o texto sem gravar). Os dois regravam `research/dados.js` sem o preço do dia.
   Feriado da B3 em dia útil: a rodada da manhã ainda redige uma abertura (não há lista de feriados aqui).
+- **Seguir, Focus do dia, hora real e feriados (16/11/2026, pedido do dono)**: "Seguir" (ação) e
+  "Seguir carteira" guardam no navegador (`prisma.seguindo`, `prisma.seguindo.carteiras`); as ações
+  seguidas abrem a faixa do topo da home, antes das vistas. "Alerta" e "Avisar no rebalanceamento"
+  dizem que o e-mail chega com as assinaturas (`data-assinar`), porque não há login nem envio. O Focus
+  vem do BCB a cada rodada do site (`scripts/_focus.mjs`, o mesmo do `bw-macro`), não só na da noite:
+  o boletim de segunda sai às 8h30. A hora do post redigido pelo Claude é a da redação. Calendário da
+  B3 em `scripts/_feriados-b3.mjs` (nacionais, 20/11, 24/12, 31/12, Carnaval, Sexta-feira Santa,
+  Corpus Christi; `EXTRAS` para o que mudar): o `site-agendado.sh` não roda em dia sem pregão e o
+  próximo pregão do site-dados pula feriado.
 - **Gráficos interativos e evolução de um indicador (desde 16/11/2026, pedido do dono)**: `G.barras`
   mostra a dica (categoria e valor) ao passar o mouse ou tocar, com área de toque na coluna inteira
   (sem `<title>`); `G.linha` usa eventos de ponteiro (tocar mostra o valor). Na página da ação, linha das

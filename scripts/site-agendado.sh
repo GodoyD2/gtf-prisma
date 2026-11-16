@@ -17,6 +17,11 @@
 # vem com 15 minutos de atraso) e os textos passam a ser os do dia. Fim de semana, feriado ou base
 # sem o pregão anterior terminam sem publicar.
 
+# Dia sem pregão na B3 (feriado em dia útil, calendário em scripts/_feriados-b3.mjs): nenhuma rodada,
+# nem a abertura redigida da manhã (16/11/2026).
+export PATH="$HOME/.local/node/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+if ! sem=$(node "$HOME/gtf-prisma/scripts/_feriados-b3.mjs"); then echo "$(date '+%Y-%m-%d %H:%M:%S') $sem: rodada do site pulada"; exit 0; fi
+
 # Antes das 10h é a manhã (8h15): sem cotação do dia, o pacote do pregão anterior com a abertura
 # redigida pelo Claude (scripts/site-textos.mjs), com o exterior da madrugada e as notícias da noite.
 agora=$(( 10#$(date +%H) * 60 + 10#$(date +%M) ))

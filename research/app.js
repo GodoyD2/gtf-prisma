@@ -771,6 +771,15 @@
   const VISTOS = 'prisma.vistos';
   const lerVistos = () => { try { return JSON.parse(localStorage.getItem(VISTOS) || '[]').filter((t) => EMP[t]); } catch (e) { return []; } };
   const marcarVisto = (t) => guardar(VISTOS, JSON.stringify([t, ...lerVistos().filter((x) => x !== t)].slice(0, 8)));
+  // Seguir (16/11/2026): ações e carteiras seguidas, também só neste navegador. As ações seguidas abrem
+  // a faixa do topo da home; alerta por e-mail fica para quando houver login (o botão Alerta avisa isso).
+  const SEGUINDO = 'prisma.seguindo';
+  const SEGUINDO_CART = 'prisma.seguindo.carteiras';
+  const lerLista = (k) => { try { const x = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+  const lerSeguindo = () => lerLista(SEGUINDO).filter((t) => EMP[t]);
+  const segue = (k, id) => lerLista(k).includes(id);
+  const alternarSeguir = (k, id) => { const l = lerLista(k); const sim = !l.includes(id); guardar(k, JSON.stringify(sim ? [id, ...l].slice(0, 40) : l.filter((x) => x !== id))); return sim; };
+  const botaoSeguir = (k, id, rot) => { const sim = segue(k, id); return `<button class="btn${sim ? ' on' : ''}" type="button" data-seguir="${k}" data-id="${esc(id)}" aria-pressed="${sim}">${IC.estrela}<span>${sim ? 'Seguindo' : rot}</span></button>`; };
   /*
    * Um trimestre que responde por mais de 60% do lucro de 12 meses (ou perde mais de 20% dele) faz o P/L
    * falar do trimestre, não da empresa: a regra do app (`distorcoes` no universo), aqui sobre os quatro
@@ -1126,7 +1135,8 @@
     html() {
       const st = Mercado.estado;
       if (!MOVERS[st.mov]) st.mov = 'altas';
-      const vistos = lerVistos();
+      const seguidos = lerSeguindo();
+      const vistos = lerVistos().filter((t) => !seguidos.includes(t)).slice(0, Math.max(0, 8 - seguidos.length));
       const slides = slidesDaHome();
       const amp = M.amplitude || {};
       const total = (amp.altas || 0) + (amp.baixas || 0) + (amp.estaveis || 0);
@@ -1147,7 +1157,7 @@
       };
       const secao = (sobre, titulo, link) => `<div class="secao-cab"><div><p class="sobre">${sobre}</p><h2 class="titulo-secao">${titulo}</h2></div>${link || ''}</div>`;
       return `<section class="home-faixa"><div class="wrap">
-          ${vistos.length ? `<div class="hf-vistos"><span>Vistos por você</span>${vistos.map((t) => { const e = EMP[t]; return `<a class="hf-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn" data-vp="${esc(t)}">${brl(e.preco)}</span><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span></a>`; }).join('')}</div>` : ''}
+          ${seguidos.length || vistos.length ? `<div class="hf-vistos">${seguidos.length ? '<span>Seguindo</span>' : ''}${[...seguidos, ...(vistos.length ? ['|'] : []), ...vistos].map((t) => { if (t === '|') return `<span${seguidos.length ? ' class="hf-sep"' : ''}>Vistos por você</span>`; const e = EMP[t]; return `<a class="hf-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn" data-vp="${esc(t)}">${brl(e.preco)}</span><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span></a>`; }).join('')}</div>` : ''}
           <div class="hf-grade${slides.length ? '' : ' so-ibov'}">
             ${slides.length ? carrosselHtml(slides) : ''}
             <div class="hf-card hf-ibov">
@@ -1995,7 +2005,7 @@
         </div>
         <div class="acao-dir">
           <div class="acao-preco"><div class="preco-g" data-vp="${esc(t)}">${brl(e.preco)}</div><div class="preco-var"><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span> <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta" data-vq>${ROTULO_PRECO}</div></div>
-          <div class="acao-acoes"><button class="btn" type="button">${IC.estrela}Seguir</button><button class="btn" type="button">${IC.sino}Alerta</button><a class="btn" href="${linkComparar([t, ...paresDe(e, 2)])}">${IC.comparar}Comparar</a></div>
+          <div class="acao-acoes">${botaoSeguir(SEGUINDO, t, 'Seguir')}<button class="btn" type="button" data-assinar="alerta">${IC.sino}Alerta</button><a class="btn" href="${linkComparar([t, ...paresDe(e, 2)])}">${IC.comparar}Comparar</a></div>
         </div>
       </div>
 
@@ -2609,7 +2619,7 @@
       const mensais = `<div class="mensais"><span></span>${MES_C.map((m, i) => `<span class="cab${i >= 6 ? ' c2' : ''}">${m}</span>`).join('')}<span class="cab totc">Ano</span>${Object.keys(porAno).sort().map((a) => { const ms = porAno[a]; const tot = Object.values(ms).reduce((x, r) => x * (1 + r), 1) - 1; return `<span class="ano">${a}</span>${Array.from({ length: 12 }, (_, i) => { const r = ms[i + 1]; return `<span class="cel${fin(r) ? '' : ' vazia'}${i >= 6 ? ' c2' : ''}" style="background:${corM(r)}">${fin(r) ? pct(r, 1) : ''}</span>`; }).join('')}<span class="tot ${cls(tot)}">${pct(tot, 1, true)}</span>`; }).join('')}</div>`;
       const linhas = c.composicao.map((p, i) => { const e = EMP[p.t]; return `<tr class="${e ? 'link' : ''}" data-t="${e ? p.t : ''}"><td class="pos">${i + 1}</td><td>${e ? empCel(e) : `<span class="emp">${logo(p.t, 's')}<span class="emp-txt"><span class="emp-t">${esc(p.t)}</span><span class="emp-n">BDR</span></span></span>`}</td><td><span style="display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:70px;height:6px;border-radius:3px;background:var(--fundo-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, (p.peso / c.composicao[0].peso) * 100)}%;background:${c.cor}"></i></span><b class="tn" style="width:44px;text-align:right">${pct(p.peso, 1)}</b></span></td><td class="num ${cls(p.resultado)}">${pct(p.resultado, 1, true)}</td><td>${recChip(e?.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e?.v?.veredito) || '<span class="mudo" style="font-size:12px">—</span>'}</td><td class="num">${e ? pct(e.ind?.dy) : '—'}</td></tr>`; }).join('');
       return `<div class="wrap"><nav class="migalhas"><a href="#/carteiras">Carteiras</a><span class="barra">/</span><span>${esc(c.nome)}</span></nav>
-        <div class="pag-cab" style="padding-top:18px"><div><p class="sobre" style="color:${c.cor}">Carteira da casa</p><h1 class="pag-titulo">${esc(c.nome)}</h1><p class="pag-sub">Carteira recomendada da The Link Research, rebalanceada pela equipe. Criada em ${dataBr(c.criadaEm)} com patrimônio simulado de R$ 100 mil; último rebalanceamento em ${dataBr(c.ultimoRebalanceamento)}.</p></div><div style="display:flex;gap:8px"><button class="btn" type="button">${IC.sino}Avisar no rebalanceamento</button><button class="btn btn-cobalto" type="button">${IC.estrela}Seguir carteira</button></div></div>
+        <div class="pag-cab" style="padding-top:18px"><div><p class="sobre" style="color:${c.cor}">Carteira da casa</p><h1 class="pag-titulo">${esc(c.nome)}</h1><p class="pag-sub">Carteira recomendada da The Link Research, rebalanceada pela equipe. Criada em ${dataBr(c.criadaEm)} com patrimônio simulado de R$ 100 mil; último rebalanceamento em ${dataBr(c.ultimoRebalanceamento)}.</p></div><div style="display:flex;gap:8px"><button class="btn" type="button" data-assinar="rebalanceamento">${IC.sino}Avisar no rebalanceamento</button>${botaoSeguir(SEGUINDO_CART, c.id, 'Seguir carteira').replace('class="btn', 'class="btn btn-cobalto')}</div></div>
         <div class="card" style="padding:24px 24px 10px"><div style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-end"><div><div class="mudo" style="font-size:12px">Retorno total desde ${dataBr(c.desde)}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:52px;margin-top:6px">${pct(c.acumulado, 2, true)}</div></div>${bs.map((b) => `<div><div class="mudo" style="font-size:12px">${esc(b.nome)} no período</div><b style="font:750 20px var(--f-display)" class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 2, true)}</b></div>`).join('')}<div><div class="mudo" style="font-size:12px">R$ 100 mil viraram</div><b style="font:750 20px var(--f-display)">${brl(c.patrimonio, 0)}</b></div><div><div class="mudo" style="font-size:12px">Proventos em 12 meses</div><b style="font:750 20px var(--f-display)">${brl(c.proventos12m, 0)}</b></div></div>
           <div class="grafico" id="g-cart" style="margin-top:18px"></div><div class="legenda" style="padding:6px 0 12px"><span><i style="background:${c.cor}"></i>${esc(c.nome)}</span>${bs.map((b) => `<span><i style="background:var(${COR_BENCH[b.nome] || '--tinta-4'})"></i>${esc(b.nome)}</span>`).join('')}</div></div>
         <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e o veredito do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`, 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com os assinantes.')}</section>
@@ -2925,6 +2935,8 @@
   };
   const AVISO_DO_BOTAO = {
     entrar: 'O login abre junto com as assinaturas. Por enquanto o acesso está liberado.',
+    alerta: 'O alerta por e-mail (preço, recomendação e veredito) chega com as assinaturas. Enquanto isso, siga a ação: ela fica no topo da home.',
+    rebalanceamento: 'O aviso de rebalanceamento por e-mail chega com as assinaturas. Enquanto isso, siga a carteira para guardá-la aqui.',
     contato: 'O atendimento para assessorias abre junto com as assinaturas. Por enquanto o acesso está liberado.',
   };
   document.addEventListener('click', (ev) => {
@@ -2934,6 +2946,15 @@
     avisar(AVISO_DO_BOTAO[a.dataset.assinar] || 'As assinaturas abrem em breve. Por enquanto o acesso está liberado.');
   });
   conteudo.addEventListener('click', (ev) => { const a = ev.target.closest('a[data-setor]'); if (a) Acoes.estado.setor = a.dataset.setor; });
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-seguir]');
+    if (!b) return;
+    const sim = alternarSeguir(b.dataset.seguir, b.dataset.id);
+    b.classList.toggle('on', sim); b.setAttribute('aria-pressed', sim);
+    const rot = b.querySelector('span'); if (rot) rot.textContent = sim ? 'Seguindo' : b.dataset.seguir === SEGUINDO ? 'Seguir' : 'Seguir carteira';
+    const nome = b.dataset.seguir === SEGUINDO ? b.dataset.id : (P.carteiras.find((c) => c.id === b.dataset.id)?.nome || 'a carteira');
+    avisar(sim ? (b.dataset.seguir === SEGUINDO ? `Você segue ${nome}. Ela fica no topo da home, neste navegador.` : `Você segue ${nome}, neste navegador.`) : `Você deixou de seguir ${nome}.`);
+  });
 
   const verLembrado = (() => { try { return localStorage.getItem('prisma.site.ver'); } catch (e) { return null; } })();
   verComo(/ver=gratuito/.test(location.search) ? 'gratuito' : /ver=pro/.test(location.search) ? 'pro' : verLembrado === 'gratuito' ? 'gratuito' : 'pro');
