@@ -2827,23 +2827,38 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   título "lucro piorando" saía ao lado de "o lucro subiu 28%". Contagem das abas pelo mesmo
   `sugerido` (`resumoPublico` no `site-dados.mjs`). Armadilha sem trimestre ruim (revisão, leitura
   dos relatórios) diz "a expectativa para o lucro à frente piorou", sem citar casa.
-- **Meu Prisma, o consolidador** (16/11/2026, pedido do dono: "cadastrar seus preços médios e
-  acompanhar ela no dia a dia... uma feature do research"). `research/meu-prisma.js` e `.css`, rota
-  `#/meu-prisma`. **Escondido até o dono liberar:** só existe com `?beta=1` (fica no navegador em
-  `prisma.site.beta`; `?beta=0` desliga). Sem a chave não há menu, rota nem entrada na busca, e o site
-  segue igual se o arquivo não vier. Não ligue a chave para todo mundo nem ponha no menu sem ordem dele.
-  Guarda lançamentos (`saldo`, `compra`, `venda`) e o `nome` que a pessoa der à carteira (até 40
-  letras; sem ele, "Sua carteira") no `localStorage` (`prisma.site.meu-prisma`), com cópia em arquivo; a posição sai deles na convenção do `engine.js` (média ponderada, venda não mexe no
-  preço médio). A cotação do pregão chega pelo evento `prisma:precos`, que o `pintarAoVivo` dispara.
-  O gráfico "Sua carteira contra os índices" é a carteira de HOJE no passado (as mesmas quantidades
-  desde o começo do período), com os proventos reinvestidos ação por ação: o `pv` de cada empresa no
-  pacote (`proventosDaJanela` no `site-dados.mjs`, data-com e valor na escala de hoje desde `datas[0]`).
-  Sem eles a carteira perderia para Ibovespa, IDIV e CDI, que já os levam (ITUB4 em 12 meses: 7,7% só
-  no preço, 16,4% com eles). O `prov` da tela não serve: guarda os 12 últimos, um ano num pagador mensal.
-  Login virá num projeto Supabase SEPARADO do da casa (conta Google), para nenhuma conta do público
-  chegar perto de carteira de cliente. Antes de liberar: desdobramento e grupamento (o pacote não traz
-  evento societário, e quantidade x preço vira perda falsa), FIIs e ETFs (fora do pacote) e o
-  compliance sobre a recomendação da equipe ao lado da posição de cada um.
+- **Meu Prisma, o consolidador** (16/11/2026, pedidos do dono: "cadastrar seus preços médios e
+  acompanhar ela no dia a dia... uma feature do research" e, sobre a primeira versão, "tá simples de forma
+  exagerada... tem que ficar algo completo, meio como é o design nas carteiras internas do prisma").
+  `research/meu-prisma.js` e `.css`, rota `#/meu-prisma`. **Escondido até o dono liberar:** só existe com
+  `?beta=1` (fica no navegador em `prisma.site.beta`; `?beta=0` desliga). Sem a chave não há menu, rota nem
+  entrada na busca, e o site segue igual se o arquivo não vier. Não ligue a chave para todo mundo nem ponha
+  no menu sem ordem dele.
+  - **Estrutura das carteiras internas, visual do site:** Resumo (patrimônio, período, TIR, proventos em
+    12 meses, resultado, dia; evolução do patrimônio; posições com a recomendação e o alvo da equipe e a
+    leitura do Sistema; alocação; prisma da carteira; agenda; encerradas), Rentabilidade (acumulada contra
+    CDI, Ibovespa, IDIV, small caps e S&P em reais; indicadores; mês a mês; drawdown; retorno por ativo),
+    Proventos, Operações e Lançamentos, com período (Completo, 3M, 6M, 1A, No ano).
+  - **A conta é a do Prisma interno:** `app/js/engine.js` e `app/js/metrics.js` entram por `import()`
+    dinâmico (são módulos sem dependência, servidos em produção). O `meu-prisma.js` é só o adaptador: NÃO
+    mude a assinatura dessas funções sem conferir o site. Conferido contra a carteira Dividendos da casa:
+    retorno 16,17% x 16,14% e TIR 10,74% x 10,71% na tela interna.
+  - **Regras do adaptador:** (1) escala de hoje: a série do pacote já vem ajustada, a compra antiga vai para
+    ela pelo `ev` de cada empresa ([data-limite, fator, descrição], `ajustesDoPapel` no `site-dados.mjs`), e o
+    motor nunca recebe lançamento de evento; (2) posição inicial = quantidade e preço médio de HOJE desde uma
+    data: preço médio e resultado pelo preço da pessoa, rentabilidade e TIR pelo fechamento do dia em que
+    começa (pelo preço médio, o motor contaria anos de ganho como um dia); (3) proventos saem do `pv`
+    ([data-com, valor na escala de hoje, pagamento, natureza]), pela quantidade no FIM da data-com (regra
+    da B3; a casa usa o começo do dia porque rebalanceia no fechamento), lançados na data-com como a casa, e
+    o que não foi pago aparece como a receber; valor bruto (JCP com IR na fonte); (4) datas a partir de
+    `P.datas[0]`. O `prov` da tela não serve: guarda os 12 últimos, um ano num pagador mensal.
+  - **Guarda:** `localStorage` (`prisma.site.meu-prisma`), versão 2 = `lancamentos` (inicial, compra,
+    venda) e `nome`; a versão 1 (`movimentos` saldo/compra/venda) é convertida na leitura, e a carteira que
+    uma página v1 em cache pôs de lado na chave `.ilegivel` volta sozinha. Cópia em arquivo. Login virá num
+    projeto Supabase SEPARADO do da casa (conta Google), para nenhuma conta do público chegar perto de
+    carteira de cliente.
+  - **Antes de liberar:** FIIs e ETFs (fora do pacote: só as 254 ações, units e BDRs), o compliance sobre a
+    recomendação da equipe ao lado da posição de cada um e o login.
 - **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
   a recomendação e o alvo do Guia de Ações (qualquer origem do alvo: quem decidiu foi a equipe),
   abertura e fechamento montados dos números do dia, manchetes só com título, veículo e link, e as
