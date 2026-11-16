@@ -339,6 +339,78 @@
       ${ontem.slice(0, 5).map((e, i) => imgLogo(e.ticker, 790 + i * 58, 478, 46, `${k}-o${i}`)).join('')}
       <text x="64" y="600" font-family="Inter, sans-serif" font-size="15" fill="#8d94aa">Ontem: Ibovespa ${pct(M.ibovD1, 2, true)} aos ${num(M.ibovNivel, 0)} pontos  ·  DI jan/31 ${num(M.di31, 2)}%  ·  Dólar ${brl(M.usd, 2)}</text></svg>`;
   }
+  /*
+   * Ilustração da manchete e do fato relevante no carrossel da home, na mesma família das capas: a
+   * empresa citada, o preço do último pregão e os 3 meses de preço com a data da notícia marcada, para
+   * a pessoa ver como a ação andou em volta dela antes de abrir.
+   */
+  function capaNoticia(n) {
+    const k = `cn${++nCapa}`;
+    const e = EMP[n.t] || { t: n.t, n: '' };
+    const todas = P.series[n.t] || [];
+    const i0 = Math.max(0, todas.length - 66);
+    const vals = todas.slice(i0);
+    const datas = P.datas.slice(i0);
+    const idx = vals.map((v, i) => (fin(v) ? i : -1)).filter((i) => i >= 0);
+    const corTag = n.cvm ? '#E8A23A' : '#2450F0';
+    const txtTag = n.cvm ? '#0B0D12' : '#fff';
+    const d1 = e.ret?.d1;
+    const corD1 = !fin(d1) || Math.abs(d1) < 0.00005 ? '#a9b0c4' : d1 > 0 ? '#34c48b' : '#ff6b70';
+    const dd = dia(n.data);
+    const quando = `${dd.getDate()} ${MES_C[dd.getMonth()].toUpperCase()} ${dd.getFullYear()}`;
+    const largTag = n.rotulo.length * 15.6 + 34;
+    const nome = String(e.n || '').length > 30 ? `${String(e.n).slice(0, 29)}…` : e.n || '';
+    const varTxt = fin(d1) ? pct(d1, 2, true).replace('-', '−') : '—';
+    const largVar = varTxt.length * 13 + 30;
+    const logoArte = LOGOS.has(n.t)
+      ? `<clipPath id="${k}-lg"><rect x="64" y="146" width="124" height="124" rx="30"/></clipPath><rect x="64" y="146" width="124" height="124" rx="30" fill="#1a1e29"/><image href="${logoSrc(n.t)}" x="64" y="146" width="124" height="124" clip-path="url(#${k}-lg)"/><rect x="64.5" y="146.5" width="123" height="123" rx="29.5" fill="none" stroke="rgba(255,255,255,0.12)"/>`
+      : `<rect x="64" y="146" width="124" height="124" rx="30" fill="#1a1e29"/><text x="126" y="218" text-anchor="middle" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="30" fill="#a9b0c4">${esc(String(n.t).slice(0, 4))}</text>`;
+    let grafico = '';
+    if (idx.length > 2) {
+      const vv = idx.map((i) => vals[i]);
+      const mn = Math.min(...vv); const mx = Math.max(...vv);
+      const X0 = 668; const X1 = 1096; const Y0 = 240; const Y1 = 456;
+      const X = (i) => X0 + ((i - idx[0]) / (idx[idx.length - 1] - idx[0])) * (X1 - X0);
+      const Y = (v) => Y1 - ((v - mn) / (mx - mn || 1)) * (Y1 - Y0);
+      const linha = idx.map((i, j) => `${j ? 'L' : 'M'}${X(i).toFixed(1)},${Y(vals[i]).toFixed(1)}`).join('');
+      const ult = idx[idx.length - 1];
+      const v3 = vals[ult] / vals[idx[0]] - 1;
+      // Notícia de fim de semana cai no último pregão; a de antes da janela, no primeiro.
+      let im = datas.findIndex((d) => d >= n.data);
+      if (im < 0 || !fin(vals[im])) im = ult;
+      const xm = X(Math.max(im, idx[0]));
+      const rot = n.cvm ? 'Fato relevante' : 'Notícia';
+      const larg = rot.length * 11 + 34;
+      const xr = Math.min(Math.max(xm - larg / 2, X0 - 6), X1 + 6 - larg);
+      grafico = `<rect x="628" y="134" width="508" height="424" rx="28" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>
+        <text x="668" y="190" font-family="Inter, sans-serif" font-size="18" font-weight="700" fill="#8d94aa" letter-spacing="2.4">3 MESES</text>
+        <text x="1096" y="194" text-anchor="end" font-family="Archivo, Inter, sans-serif" font-size="34" font-weight="800" fill="${v3 >= 0 ? '#34c48b' : '#ff6b70'}">${pct(v3, 1, true).replace('-', '−')}</text>
+        <path d="${linha}L${X(ult).toFixed(1)},${Y1 + 34} L${X(idx[0]).toFixed(1)},${Y1 + 34} Z" fill="url(#${k}-area)"/>
+        <line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Y0 - 10}" y2="${Y1 + 22}" stroke="${corTag}" stroke-width="2" stroke-dasharray="5 6"/>
+        <path d="${linha}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${X(ult).toFixed(1)}" cy="${Y(vals[ult]).toFixed(1)}" r="7" fill="${corD1}" stroke="#11141c" stroke-width="3"/>
+        <rect x="${xr.toFixed(1)}" y="${Y1 + 26}" width="${larg.toFixed(1)}" height="38" rx="10" fill="${corTag}"/>
+        <text x="${(xr + larg / 2).toFixed(1)}" y="${Y1 + 52}" text-anchor="middle" font-family="Inter, sans-serif" font-size="19" font-weight="700" fill="${txtTag}">${rot}</text>`;
+    }
+    return `<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(n.t)}: preço dos últimos 3 meses">
+      <defs><linearGradient id="${k}-esp" x1="0" x2="1"><stop offset="0" stop-color="#7A5AF0"/><stop offset=".22" stop-color="#2450F0"/><stop offset=".42" stop-color="#1E9BF0"/><stop offset=".62" stop-color="#12A89D"/><stop offset=".82" stop-color="#E8A23A"/><stop offset="1" stop-color="#EF6B4D"/></linearGradient>
+        <linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <radialGradient id="${k}-luz" cx=".08" cy=".1" r=".7"><stop offset="0" stop-color="${corTag}" stop-opacity=".2"/><stop offset="1" stop-color="${corTag}" stop-opacity="0"/></radialGradient></defs>
+      <rect width="1200" height="630" fill="#0B0D12"/><rect width="1200" height="630" fill="url(#${k}-luz)"/>
+      <rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>
+      <rect x="64" y="50" width="${largTag.toFixed(1)}" height="44" rx="8" fill="${corTag}"/>
+      <text x="81" y="80" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="21" fill="${txtTag}" letter-spacing="2.4">${n.rotulo}</text>
+      <text x="${(64 + largTag + 20).toFixed(1)}" y="80" font-family="Inter, sans-serif" font-size="21" font-weight="600" fill="#a9b0c4" letter-spacing="1.6">${quando}</text>
+      <path d="M1108 50 H1136 L1116 94 H1088 Z" fill="${corTag}"/>
+      ${logoArte}
+      <text x="62" y="346" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="74" letter-spacing="-2" fill="#fff">${esc(n.t)}</text>
+      <text x="64" y="392" font-family="Inter, sans-serif" font-size="28" fill="#a9b0c4">${esc(nome)}</text>
+      <text x="62" y="482" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="50" letter-spacing="-1.5" fill="#fff">${brl(e.preco)}</text>
+      <rect x="64" y="506" width="${largVar.toFixed(1)}" height="42" rx="10" fill="${corD1}" fill-opacity=".16"/>
+      <text x="${(64 + largVar / 2).toFixed(1)}" y="535" text-anchor="middle" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="${corD1}">${varTxt}</text>
+      <text x="${(64 + largVar + 16).toFixed(1)}" y="535" font-family="Inter, sans-serif" font-size="20" fill="#8d94aa">no pregão de ${dataDM(PREGAO)}</text>
+      ${grafico}</svg>`;
+  }
   function baixarCapa(post) {
     const svg = capa(post).replace('<svg ', '<svg xmlns:xlink="http://www.w3.org/1999/xlink" ');
     const simbolos = $('svg[aria-hidden] defs')?.innerHTML || '';
@@ -510,11 +582,14 @@
   /*
    * Home (pedido do dono, 15/11/2026: "o cliente precisa entrar no site e já receber os gatilhos de
    * curiosidade para explorar; tem texto de forma exagerada, com pouca informação útil"). Referências:
-   * TradeMap, Investidor10, Status Invest e Google Finance. A primeira tela mostra o mercado em número
-   * (o Ibovespa, quantas subiram e quantas caíram, as maiores altas e baixas) e o resto são portas: o
-   * mapa e listas curtas, cinco empresas e um número por empresa. Um bloco por função, título curto e
-   * sem parágrafo de apresentação. Nada repete a faixa de cotações do cabeçalho, que já tem Ibovespa,
-   * DI, dólar, Selic e IPCA.
+   * TradeMap, Investidor10, Status Invest e Google Finance. Um bloco por função, título curto e sem
+   * parágrafo de apresentação; nada repete a faixa de cotações do cabeçalho (Ibovespa, DI, dólar, Selic
+   * e IPCA).
+   * Segunda versão, no mesmo dia ("passa a informação, mas não é bonito nem chama atenção"; "uma parte
+   * de notícias no começo, um quadrado só que muda de notícia"): a primeira tela é uma faixa escura,
+   * continuação do cabeçalho, com as notícias num quadro que troca sozinho e o Ibovespa ao lado. Toda
+   * notícia tem ilustração: a capa da abertura e do fechamento e, na manchete e no fato relevante, a
+   * empresa citada com 3 meses de preço e o dia da notícia marcado no gráfico.
    */
   // Ações que o visitante abriu, só neste navegador (localStorage): voltam no topo da home.
   const VISTOS = 'prisma.vistos';
@@ -534,39 +609,235 @@
   };
   const ROTULO_REGUA = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' };
   const diasDepois = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  // Pela máxima de 52 semanas: o `risco.dd` é a queda desde a máxima da série inteira (a AMER3 dava -100%).
+  const daMaxima52 = (e) => (e.risco?.max52 > 0 && fin(e.preco) ? e.preco / e.risco.max52 - 1 : null);
+  const pilula = (v, c = 2) => `<span class="pil ${cls(v)}">${pct(v, c, true)}</span>`;
   // Altas e baixas entre as que giram mais de R$ 5 milhões por dia, a régua do fechamento.
   const MOVERS = {
     altas: { rot: 'Altas', lista: () => LISTA.filter((e) => fin(e.ret?.d1) && e.liq >= 5e6).sort((a, b) => b.ret.d1 - a.ret.d1), ord: 'd1', dir: -1 },
     baixas: { rot: 'Baixas', lista: () => LISTA.filter((e) => fin(e.ret?.d1) && e.liq >= 5e6).sort((a, b) => a.ret.d1 - b.ret.d1), ord: 'd1', dir: 1 },
     maiores: { rot: 'Maiores do Ibovespa', lista: () => [...(M.ibov || [])].filter((x) => fin(x.peso) && EMP[x.t]).sort((a, b) => b.peso - a.peso).map((x) => EMP[x.t]), ord: 'vm', dir: -1 },
   };
+  const ICL = {
+    historia: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 8v4.2l2.8 1.8"/></svg>',
+    etiqueta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.6V4.5a1 1 0 0 1 1-1h7.1l8.9 8.9-8.1 8.1z"/><circle cx="8" cy="8" r="1.6"/></svg>',
+    queda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/></svg>',
+    alvo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="13" r="7.5"/><circle cx="11" cy="13" r="3.5"/><path d="M11 13l8.5-8.5M15.5 4.5h4v4"/></svg>',
+    voltar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  };
   /*
-   * Listas da home: cada uma responde uma pergunta que faz abrir a empresa. A da equipe fica com o
-   * assinante, como a recomendação na página da ação; o desconto contra a história é público lá (a
-   * tabela de múltiplos da Valuation), e o veredito do Sistema de valor continua do assinante.
+   * Listas da home: cada uma responde uma pergunta que faz abrir a empresa, com um ícone e uma barra por
+   * linha (o tamanho do número contra o primeiro da lista). A da equipe fica com o assinante, como a
+   * recomendação na página da ação; o desconto contra a história é público lá (a tabela de múltiplos da
+   * Valuation), e o veredito do Sistema de valor continua do assinante.
    */
   const LISTAS_HOME = [
-    { titulo: 'Maiores dividend yields', sub: 'Proventos de 12 meses sobre o preço', ord: 'dy',
-      lista: () => LISTA.filter((e) => e.ind?.dy > 0).sort((a, b) => b.ind.dy - a.ind.dy), valor: (e) => `<b>${pct(e.ind.dy, 1)}</b>` },
-    { titulo: 'Abaixo da própria história', sub: 'Múltiplo de hoje contra a mediana de 5 anos', destino: '#/ideias', pe: 'Ver no Sistema de valor',
+    { titulo: 'Maiores dividend yields', sub: 'Proventos de 12 meses sobre o preço', ord: 'dy', ic: IC.dividendos, cor: '--e4',
+      lista: () => LISTA.filter((e) => e.ind?.dy > 0).sort((a, b) => b.ind.dy - a.ind.dy), valor: (e) => `<b>${pct(e.ind.dy, 1)}</b>`, barra: (e) => e.ind.dy },
+    { titulo: 'Abaixo da própria história', sub: 'Múltiplo de hoje contra a mediana de 5 anos', destino: '#/ideias', pe: 'Ver no Sistema de valor', ic: ICL.historia, cor: '--e1',
       lista: () => LISTA.filter((e) => fin(e.v?.desconto) && e.v.desconto < 0 && ROTULO_REGUA[e.v.regua] && !(e.v.regua === 'pl' && lucroDistorcido(e))).sort((a, b) => a.v.desconto - b.v.desconto),
-      valor: (e) => `<b class="alta">${pct(e.v.desconto, 0, true)}</b><small>no ${ROTULO_REGUA[e.v.regua]}</small>` },
-    { titulo: 'Menores P/L', sub: 'Sem trimestre fora da curva no lucro', ord: 'pl', dir: 1,
-      lista: () => LISTA.filter((e) => e.ind?.pl > 0 && !lucroDistorcido(e)).sort((a, b) => a.ind.pl - b.ind.pl), valor: (e) => `<b>${mult(e.ind.pl)}</b>` },
-    { titulo: 'Maiores altas em 12 meses', sub: 'Variação do preço, sem proventos', ord: 'a1',
-      lista: () => LISTA.filter((e) => fin(e.ret?.a1)).sort((a, b) => b.ret.a1 - a.ret.a1), valor: (e) => `<b>${deltaS(e.ret.a1, 0)}</b>` },
-    // Pela máxima de 52 semanas: o `risco.dd` é a queda desde a máxima da série inteira (a AMER3 dava -100%).
-    { titulo: 'Mais longe da máxima', sub: 'Preço de hoje contra a máxima de 52 semanas',
-      lista: () => LISTA.filter((e) => e.risco?.max52 > 0 && fin(e.preco)).map((e) => [e, e.preco / e.risco.max52 - 1]).filter(([, x]) => x < 0).sort((a, b) => a[1] - b[1]).map(([e]) => e),
-      valor: (e) => `<b>${deltaS(e.preco / e.risco.max52 - 1, 0)}</b>` },
-    { titulo: 'Compra com mais potencial', sub: 'Recomendação e preço-alvo da equipe', destino: '#/ideias', pe: 'Todas as recomendações', pro: true,
-      lista: () => idEscolhidas().sort((a, b) => b.guia.potencial - a.guia.potencial), valor: (e) => `<b class="alta">${pct(e.guia.potencial, 0, true)}</b><small>até o alvo</small>` },
+      valor: (e) => `<b class="alta">${pct(e.v.desconto, 0, true)}</b><small>no ${ROTULO_REGUA[e.v.regua]}</small>`, barra: (e) => -e.v.desconto },
+    { titulo: 'Menores P/L', sub: 'Sem trimestre fora da curva no lucro', ord: 'pl', dir: 1, ic: ICL.etiqueta, cor: '--e2',
+      lista: () => LISTA.filter((e) => e.ind?.pl > 0 && !lucroDistorcido(e)).sort((a, b) => a.ind.pl - b.ind.pl), valor: (e) => `<b>${mult(e.ind.pl)}</b>`, barra: (e) => e.ind.pl },
+    { titulo: 'Maiores altas em 12 meses', sub: 'Variação do preço, sem proventos', ord: 'a1', ic: IC.lucro, cor: '--alta-viva',
+      lista: () => LISTA.filter((e) => fin(e.ret?.a1)).sort((a, b) => b.ret.a1 - a.ret.a1), valor: (e) => `<b>${deltaS(e.ret.a1, 0)}</b>`, barra: (e) => e.ret.a1 },
+    { titulo: 'Mais longe da máxima', sub: 'Preço de hoje contra a máxima de 52 semanas', ord: 'dmax', dir: 1, ic: ICL.queda, cor: '--baixa-viva',
+      lista: () => LISTA.filter((e) => daMaxima52(e) < 0).sort((a, b) => daMaxima52(a) - daMaxima52(b)), valor: (e) => `<b>${deltaS(daMaxima52(e), 0)}</b>`, barra: (e) => -daMaxima52(e) },
+    { titulo: 'Compra com mais potencial', sub: 'Recomendação e preço-alvo da equipe', destino: '#/ideias', pe: 'Todas as recomendações', pro: true, ic: ICL.alvo, cor: '--e5',
+      lista: () => idEscolhidas().sort((a, b) => b.guia.potencial - a.guia.potencial), valor: (e) => `<b class="alta">${pct(e.guia.potencial, 0, true)}</b><small>até o alvo</small>`, barra: (e) => e.guia.potencial },
   ];
-  const linhaMov = (e) => `<a class="home-mov" href="${linkAcao(e.t)}">${empCel(e, 's')}<span class="home-mov-spark">${G.spark(ultimos(serieDe(e.t) || [], 22), { w: 64, h: 24, cor: css(e.ret?.d1 < 0 ? '--baixa-viva' : '--alta-viva'), area: false })}</span><span class="home-mov-num"><b>${brl(e.preco)}</b>${deltaS(e.ret?.d1, 2)}</span></a>`;
-  // O texto mais recente que já saiu: no fim de semana a abertura de segunda está pronta, com data adiante.
-  const ultimoPost = () => [ABER, FECH].filter((p) => p && p.data <= P.hoje).sort((a, b) => `${b.data} ${b.hora}`.localeCompare(`${a.data} ${a.hora}`))[0] || FECH || ABER;
+  const linhaMov = (e) => `<a class="home-mov" href="${linkAcao(e.t)}">${empCel(e, 's')}<span class="home-mov-spark">${G.spark(ultimos(serieDe(e.t) || [], 22), { w: 72, h: 26, cor: css(e.ret?.d1 < 0 ? '--baixa-viva' : '--alta-viva') })}</span><span class="home-mov-num"><b>${brl(e.preco)}</b>${pilula(e.ret?.d1)}</span></a>`;
   const JANELAS_IBOV = { '1M': 1, '6M': 6, '1A': 12 };
   const NOME_JANELA = { '1M': '1 mês', '6M': '6 meses', '1A': '12 meses' };
+
+  /* ------------------------------------------------------------ carrossel de notícias da home */
+  /*
+   * Empresa de uma manchete: o primeiro ticker escrito no título ou, sem ticker, a empresa marcada pela
+   * coleta quando o nome dela aparece no título. A marcação da coleta é larga ("Inteligência climática
+   * entra na estratégia de grandes eventos esportivos" vinha com CPLE3, e a manchete da Magazine Luiza e
+   * da CSN, com BBAS3); na home a ilustração é da empresa, então ela tem de ser a da notícia.
+   */
+  const GENERICAS = new Set(['banco', 'brasil', 'brasileira', 'energia', 'eletrica', 'grupo', 'holding', 'participacoes', 'companhia', 'industria', 'industrias', 'servicos', 'saneamento', 'seguros', 'seguridade', 'financeira', 'investimentos', 'engenharia', 'transmissao', 'geracao', 'distribuicao', 'telecom', 'comunicacoes', 'alimentos', 'varejo', 'saude', 'educacao', 'construcao', 'incorporacao', 'imobiliaria', 'shopping', 'shoppings', 'logistica', 'transportes', 'mineracao', 'siderurgica', 'petroleo', 'papel', 'celulose', 'agricola', 'tecnologia', 'sistemas', 'locacao', 'veiculos', 'motores', 'maquinas', 'equipamentos', 'quimica', 'textil', 'calcados', 'bebidas', 'ambiental', 'nacional', 'central', 'geral', 'novo', 'nova', 'realty', 'capital', 'global', 'america', 'americanas']);
+  function empresaDaManchete(x) {
+    const citado = (String(x.titulo).match(/\b[A-Z]{4}\d{1,2}\b/g) || []).find((t) => EMP[t]);
+    if (citado) return citado;
+    const e = EMP[x.t];
+    if (!e) return null;
+    const titulo = ` ${norm(x.titulo).replace(/[^a-z0-9]+/g, ' ')} `;
+    return norm(e.n).split(/[^a-z0-9]+/).some((w) => w.length >= 4 && !GENERICAS.has(w) && titulo.includes(` ${w} `)) ? x.t : null;
+  }
+  // A abertura e o fechamento da casa primeiro (o mais novo na frente: no domingo, a abertura de segunda),
+  // depois até quatro manchetes de empresas diferentes e os fatos relevantes, tudo dos últimos 4 dias.
+  function slidesDaHome() {
+    const corte = diasDepois(P.hoje, -4);
+    const posts = [ABER, FECH].filter(Boolean).sort((a, b) => `${b.data} ${b.hora}`.localeCompare(`${a.data} ${a.hora}`));
+    const usadas = new Set();
+    const imprensa = [];
+    for (const x of [...P.imprensa].sort((a, b) => String(b.em).localeCompare(String(a.em)))) {
+      if (imprensa.length >= 4) break;
+      if (!x.url || !x.titulo || String(x.em).slice(0, 10) < corte) continue;
+      const t = empresaDaManchete(x);
+      if (!t || usadas.has(t) || !(serieDe(t) || []).some(fin)) continue;
+      usadas.add(t);
+      imprensa.push({ ...x, t });
+    }
+    const cvm = [...P.cvm].sort((a, b) => String(b.dt).localeCompare(String(a.dt)))
+      .filter((c) => c.cat === 'Fato relevante' && c.assunto && c.link && c.dt >= corte && EMP[c.t] && !usadas.has(c.t)).slice(0, 2);
+    return [...posts.map((p) => ({ tipo: 'post', p })), ...imprensa.map((x) => ({ tipo: 'imprensa', x })), ...cvm.map((x) => ({ tipo: 'cvm', x }))];
+  }
+  const quandoCurto = (iso, hora) => { const d = dia(iso); return `${cap(SEM_CURTA[d.getDay()])}, ${d.getDate()} ${MES_C[d.getMonth()]}${hora ? ` · ${hora}` : ''}`; };
+  const dadosChips = (e) => [
+    fin(e.ret?.a1) ? `<span class="hn-dado"><small>12 meses</small>${deltaS(e.ret.a1, 0)}</span>` : '',
+    e.ind?.pl > 0 ? `<span class="hn-dado"><small>P/L</small><b>${mult(e.ind.pl)}</b></span>` : '',
+    e.ind?.dy > 0 ? `<span class="hn-dado"><small>DY</small><b>${pct(e.ind.dy, 1)}</b></span>` : '',
+    fin(e.vm) ? `<span class="hn-dado"><small>Valor de mercado</small><b>${grande(e.vm)}</b></span>` : '',
+  ].join('');
+  function slideHtml(s, i, n) {
+    const fora = ' target="_blank" rel="noopener noreferrer"';
+    let arte; let meta; let titulo; let href; let corpo; let pe; let alvo = '';
+    if (s.tipo === 'post') {
+      const p = s.p;
+      href = `#/post/${p.id}`;
+      arte = capa(p);
+      meta = `<span class="tag tag-post">${p.tipo}</span><span>${quandoCurto(p.data, p.hora)}</span>`;
+      titulo = p.titulo;
+      corpo = `<p class="hn-dek">${esc(p.linhaFina)}</p>`;
+      pe = `<a class="hn-cta" href="${href}">Ler ${p.tipo === 'Abertura' ? 'a abertura' : 'o fechamento'} ${IC.seta}</a>`;
+    } else {
+      const x = s.x;
+      const cvm = s.tipo === 'cvm';
+      const quando = cvm ? x.dt : String(x.em).slice(0, 10);
+      href = cvm ? x.link : x.url;
+      alvo = fora;
+      arte = capaNoticia({ t: x.t, data: quando, rotulo: cvm ? 'FATO RELEVANTE' : 'NA IMPRENSA', cvm });
+      meta = cvm ? `<span class="tag tag-fr">Fato relevante</span><span>Comunicado à CVM · ${quandoCurto(x.dt)}</span>` : `<span class="tag tag-imp">Na imprensa</span><span>${esc(x.fonte || 'Imprensa')} · ${haQuanto(x.em)}</span>`;
+      titulo = cvm ? x.assunto : x.titulo;
+      corpo = `<div class="hn-dados">${dadosChips(EMP[x.t])}</div>`;
+      pe = `<a class="hn-cta" href="${esc(href)}"${fora}>${cvm ? 'Ver o documento' : 'Ler a matéria'} ${IC.ext}</a><a class="hn-cta2" href="${linkAcao(x.t)}">Ver ${esc(x.t)} ${IC.seta}</a>`;
+    }
+    return `<article class="hn-slide${i ? '' : ' on'}" role="group" aria-roledescription="slide" aria-label="${i + 1} de ${n}"${i ? ' aria-hidden="true" inert' : ''}>
+      <a class="hn-arte" href="${esc(href)}"${alvo} tabindex="-1" aria-hidden="true">${arte}</a>
+      <div class="hn-txt"><div class="hn-meta">${meta}</div><h3 class="hn-tit"><a href="${esc(href)}"${alvo}>${esc(titulo)}</a></h3>${corpo}<div class="hn-pe">${pe}</div></div>
+    </article>`;
+  }
+  function carrosselHtml(slides) {
+    const n = slides.length;
+    return `<div class="hf-card hf-noticias" id="hf-noticias" role="region" aria-roledescription="carrossel" aria-label="Notícias">
+      <div class="hn-palco">${slides.map((s, i) => slideHtml(s, i, n)).join('')}</div>
+      ${n > 1 ? `<div class="hn-prog">${slides.map((s, i) => `<button type="button" data-ir="${i}" aria-label="Notícia ${i + 1} de ${n}"${i ? '' : ' class="on" aria-current="true"'}><i></i></button>`).join('')}</div>
+      <div class="hn-nav"><button type="button" data-passo="-1" aria-label="Notícia anterior">${ICL.voltar}</button><span class="hn-cont"><b>1</b> / ${n}</span><button type="button" data-passo="1" aria-label="Próxima notícia">${IC.seta}</button></div>` : ''}
+    </div>`;
+  }
+  /*
+   * Troca sozinha: quem marca o tempo é a animação da barra da notícia aberta (o fim dela passa para a
+   * próxima), então pausar a animação pausa o carrossel. Pausa com o ponteiro em cima, com o foco dentro,
+   * com a aba escondida e com o quadro fora da tela; quem pede menos movimento troca só pelos botões.
+   */
+  function ligarCarrossel(raiz) {
+    const slides = raiz ? [...raiz.querySelectorAll('.hn-slide')] : [];
+    const botoes = raiz ? [...raiz.querySelectorAll('.hn-prog button')] : [];
+    const n = slides.length;
+    if (n < 2) return () => {};
+    const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const contador = raiz.querySelector('.hn-cont b');
+    let atual = 0;
+    let arrastou = false;
+    const pausas = new Set(calmo ? ['calmo'] : []);
+    const pausar = (motivo, sim) => { if (sim) pausas.add(motivo); else pausas.delete(motivo); raiz.classList.toggle('pausado', pausas.size > 0); };
+    pausar('calmo', calmo);
+    const ir = (i) => {
+      atual = (i + n) % n;
+      slides.forEach((s, k) => {
+        const on = k === atual;
+        s.classList.toggle('on', on);
+        s.toggleAttribute('inert', !on);
+        if (on) s.removeAttribute('aria-hidden'); else s.setAttribute('aria-hidden', 'true');
+      });
+      botoes.forEach((b, k) => { b.classList.remove('on'); b.removeAttribute('aria-current'); b.classList.toggle('feito', k < atual); });
+      void botoes[atual].offsetWidth; // recomeça a barra do zero
+      botoes[atual].classList.add('on');
+      botoes[atual].setAttribute('aria-current', 'true');
+      if (contador) contador.textContent = atual + 1;
+    };
+    raiz.addEventListener('animationend', (ev) => { if (ev.animationName === 'hn-enche' && ev.target.parentElement === botoes[atual]) ir(atual + 1); });
+    // Clique depois de arrastar não abre o link que estava embaixo do dedo.
+    raiz.addEventListener('click', (ev) => {
+      if (arrastou) { arrastou = false; ev.preventDefault(); ev.stopPropagation(); return; }
+      const b = ev.target.closest('[data-ir]');
+      if (b) { ir(Number(b.dataset.ir)); return; }
+      const p = ev.target.closest('[data-passo]');
+      if (p) ir(atual + Number(p.dataset.passo));
+    }, true);
+    raiz.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); ir(atual + (ev.key === 'ArrowRight' ? 1 : -1)); }
+    });
+    const palco = raiz.querySelector('.hn-palco');
+    let x0 = null; let y0 = 0;
+    palco.addEventListener('pointerdown', (ev) => { arrastou = false; x0 = ev.clientX; y0 = ev.clientY; if (ev.pointerType !== 'mouse') pausar('toque', true); });
+    const soltar = (ev) => {
+      if (x0 === null) return;
+      const dx = ev.clientX - x0; const dy = ev.clientY - y0;
+      x0 = null;
+      pausar('toque', false);
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.3) { arrastou = true; ir(atual + (dx < 0 ? 1 : -1)); }
+    };
+    palco.addEventListener('pointerup', soltar);
+    palco.addEventListener('pointercancel', () => { x0 = null; pausar('toque', false); });
+    palco.addEventListener('dragstart', (ev) => ev.preventDefault());
+    if (matchMedia('(hover: hover)').matches) {
+      raiz.addEventListener('mouseenter', () => pausar('mouse', true));
+      raiz.addEventListener('mouseleave', () => pausar('mouse', false));
+    }
+    raiz.addEventListener('focusin', () => pausar('foco', true));
+    raiz.addEventListener('focusout', (ev) => { if (!raiz.contains(ev.relatedTarget)) pausar('foco', false); });
+    const aba = () => pausar('aba', document.hidden);
+    document.addEventListener('visibilitychange', aba);
+    let io = null;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(([r]) => pausar('fora', !r.isIntersecting), { threshold: 0.35 });
+      io.observe(raiz);
+    }
+    return () => { document.removeEventListener('visibilitychange', aba); io?.disconnect(); };
+  }
+
+  /*
+   * Calendário da home: proventos a pagar e agenda na mesma linha de lista, em ordem de data e com o dia
+   * em destaque na primeira linha de cada data. As duas listas têm a mesma altura de linha, então o
+   * encaixe as deixa do mesmo tamanho sem vão: com a agenda em blocos por dia, uma semana de poucos
+   * eventos abria buracos entre os dias. Provento da mesma empresa no mesmo dia (dividendo e JCP) é uma
+   * linha só, com o yield somado.
+   */
+  function proventosAPagar(ate) {
+    const m = new Map();
+    for (const p of P.proventos) {
+      if (!p.pagamento || p.pagamento < P.hoje || p.pagamento > ate || !EMP[p.t] || !fin(p.dy)) continue;
+      const k = `${p.t}|${p.pagamento}`;
+      const x = m.get(k) || { t: p.t, pagamento: p.pagamento, valor: 0, dy: 0, tipos: new Set() };
+      x.valor += fin(p.valor) ? p.valor : 0;
+      x.dy += p.dy;
+      x.tipos.add(/JRS|JCP/.test(p.tipo) ? 'JCP' : 'dividendo');
+      m.set(k, x);
+    }
+    return [...m.values()].sort((a, b) => a.pagamento.localeCompare(b.pagamento) || b.dy - a.dy);
+  }
+  const diaTile = (iso, mostra) => (mostra ? `<span class="hp-data${iso === P.hoje ? ' hoje' : ''}"><b>${Number(iso.slice(8, 10))}</b><small>${MES_C[Number(iso.slice(5, 7)) - 1]}</small></span>` : '<span class="hp-data vazio" aria-hidden="true"></span>');
+  function linhasDoCalendario(itens, data, linha) {
+    let anterior = null;
+    return itens.map((x) => { const d = data(x); const html = linha(x, diaTile(d, d !== anterior)); anterior = d; return html; }).join('');
+  }
+  function agendaDaHome(ate) {
+    const evs = P.agenda.filter((e) => e.data >= P.hoje && e.data <= ate && (e.tipo !== 'balanco' || e.pais === 'BR'))
+      .sort((a, b) => a.data.localeCompare(b.data) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
+    return linhasDoCalendario(evs, (e) => e.data, (e, tile) => {
+      if (e.tipo === 'balanco') {
+        const emp = e.ticker && EMP[e.ticker];
+        const corpo = `${tile}${e.ticker ? logo(e.ticker, 's') : '<span class="logo s"></span>'}<span class="hc-txt"><b>${esc(e.titulo)}</b><small>${esc(e.ticker || '')}${e.ticker ? ' · ' : ''}resultado${e.periodo ? ` do ${esc(e.periodo)}` : ''}</small></span><span class="hc-dir">${/após/.test(e.hora || '') ? 'após o pregão' : ''}</span>`;
+        return `<li>${emp ? `<a href="${linkAcao(e.ticker)}">${corpo}</a>` : `<div>${corpo}</div>`}</li>`;
+      }
+      const us = e.pais === 'US';
+      return `<li><div>${tile}<span class="hc-pais${us ? ' us' : ''}">${us ? 'EUA' : 'BR'}</span><span class="hc-txt"><b>${e.destaque ? '<span class="estrela">★</span> ' : ''}${esc(e.titulo)}</b><small>${e.tipo === 'banco-central' ? 'Banco central' : 'Indicador'}</small></span><span class="hc-dir">${esc(e.hora || '')}</span></div></li>`;
+    });
+  }
 
   const Mercado = {
     titulo: () => 'Mercado',
@@ -574,90 +845,93 @@
     html() {
       const st = Mercado.estado;
       const vistos = lerVistos();
-      const post = ultimoPost();
+      const slides = slidesDaHome();
       const amp = M.amplitude || {};
       const total = (amp.altas || 0) + (amp.baixas || 0) + (amp.estaveis || 0);
       const daMaxima = M.ibovMaxima?.valor ? M.ibovNivel / M.ibovMaxima.valor - 1 : null;
       const setores = [...M.setores].filter((s) => fin(s.d1)).sort((a, b) => b.d1 - a.d1);
       const ate = diasDepois(P.hoje, 14);
-      const provs = P.proventos.filter((p) => p.pagamento && p.pagamento >= P.hoje && p.pagamento <= ate && EMP[p.t] && fin(p.dy)).sort((a, b) => b.dy - a.dy).slice(0, 6);
+      const provs = proventosAPagar(ate);
+      const agenda = agendaDaHome(ate);
       const cardLista = (l) => {
         const itens = l.lista().slice(0, 5);
-        const corpo = `<ol class="home-rank">${itens.map((e, i) => `<li><a href="${linkAcao(e.t)}"><span class="home-rank-n">${i + 1}</span>${empCel(e, 's')}<span class="home-rank-v">${l.valor(e)}</span></a></li>`).join('')}</ol>`;
+        const escala = Math.max(...itens.map((e) => Math.abs(l.barra(e)) || 0)) || 1;
+        const corpo = `<ol class="home-rank hl-rank">${itens.map((e, i) => `<li><a href="${linkAcao(e.t)}"><span class="home-rank-n">${i + 1}</span>${empCel(e, 's')}<span class="hl-barra" aria-hidden="true"><i style="width:${Math.max(6, (Math.abs(l.barra(e)) / escala) * 100).toFixed(0)}%"></i></span><span class="home-rank-v">${l.valor(e)}</span></a></li>`).join('')}</ol>`;
         const pe = `<a class="mais home-pe" href="${l.destino || '#/acoes'}"${l.ord ? ` data-ord="${l.ord}" data-dir="${l.dir ?? -1}"` : ''}>${l.pe || 'Ver a lista completa'} ${IC.seta}</a>`;
-        return `<div class="card home-lista"><div class="card-cab"><div><h3 class="card-titulo">${l.titulo}</h3><p class="card-sub">${l.sub}</p></div></div>${l.pro ? pro(corpo, l.titulo, 'A recomendação e o preço-alvo da equipe ficam com os assinantes.') : corpo}${pe}</div>`;
+        return `<div class="card home-lista" style="--c:var(${l.cor})"><div class="card-cab"><span class="hl-ic" aria-hidden="true">${l.ic}</span><div class="hl-tit"><h3 class="card-titulo">${l.titulo}</h3><p class="card-sub">${l.sub}</p></div></div>${l.pro ? pro(corpo, l.titulo, 'A recomendação e o preço-alvo da equipe ficam com os assinantes.') : corpo}${pe}</div>`;
       };
-      const postCurto = (p) => `<a class="home-post" href="#/post/${p.id}"><span class="post-meta"><span class="tag tag-post">${p.tipo}</span><span>${cap(extenso(p.data))} · ${p.hora}</span></span><b>${esc(p.titulo)}</b><span class="home-post-dek">${esc(p.linhaFina)}</span></a>`;
-      return `<div class="wrap home">
-        ${vistos.length ? `<div class="home-vistos"><span class="home-vistos-rot">Vistos por você</span>${vistos.map((t) => { const e = EMP[t]; return `<a class="home-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}</a>`; }).join('')}</div>` : ''}
-
-        <section class="home-topo">
-          <div class="card home-ibov encher" style="--grafico-min:190px">
-            ${post ? `<a class="home-manchete" href="#/post/${post.id}"><span class="tag tag-post">${post.tipo}</span><span class="home-manchete-txt">${esc(post.titulo)}</span><span class="home-manchete-ler">Ler ${IC.seta}</span></a>` : ''}
-            <div class="home-ibov-cab">
-              <div><span class="home-ibov-rot">Ibovespa · ${esc(ROTULO_PRECO)}</span>
-                <div class="home-ibov-valor"><span class="tn">${num(M.ibovNivel, 0)}</span>${delta(M.ibovD1, 2)}</div>
-                <div class="home-ibov-ctx" id="home-ibov-ctx"></div></div>
-              <div class="seg" id="home-ibov-jan">${Object.keys(JANELAS_IBOV).map((f) => `<button type="button" data-f="${f}"${f === st.ibov ? ' class="on"' : ''}>${f}</button>`).join('')}</div>
+      const secao = (sobre, titulo, link) => `<div class="secao-cab"><div><p class="sobre">${sobre}</p><h2 class="titulo-secao">${titulo}</h2></div>${link || ''}</div>`;
+      return `<section class="home-faixa"><div class="wrap">
+          ${vistos.length ? `<div class="hf-vistos"><span>Vistos por você</span>${vistos.map((t) => { const e = EMP[t]; return `<a class="hf-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}</a>`; }).join('')}</div>` : ''}
+          <div class="hf-grade${slides.length ? '' : ' so-ibov'}">
+            ${slides.length ? carrosselHtml(slides) : ''}
+            <div class="hf-card hf-ibov">
+              <div class="hi-cab">
+                <div class="hi-num"><span class="hi-rot">Ibovespa</span>
+                  <div class="hi-valor"><span class="tn">${num(M.ibovNivel, 0)}</span><span class="hi-pill ${cls(M.ibovD1)}">${delta(M.ibovD1, 2)}</span></div>
+                  <div class="hi-ctx"><span id="home-ibov-ctx"></span><span class="hi-quando">${esc(ROTULO_PRECO)}</span></div></div>
+                <div class="seg" id="home-ibov-jan">${Object.keys(JANELAS_IBOV).map((f) => `<button type="button" data-f="${f}"${f === st.ibov ? ' class="on"' : ''}>${f}</button>`).join('')}</div>
+              </div>
+              <div class="grafico" id="home-ibov-g"></div>
+              ${total ? `<div class="hi-amp">
+                <div class="hi-amp-barra" role="img" aria-label="${amp.altas} ações subiram, ${amp.estaveis} ficaram estáveis e ${amp.baixas} caíram">${[['a', amp.altas], ['e', amp.estaveis], ['b', amp.baixas]].filter(([, v]) => v > 0).map(([c, v]) => `<i class="${c}" style="flex:${v}"></i>`).join('')}</div>
+                <div class="hi-amp-txt"><span><i class="a"></i><b>${amp.altas}</b> subiram</span><span><i class="e"></i><b>${amp.estaveis}</b> estáveis</span><span><i class="b"></i><b>${amp.baixas}</b> caíram</span></div>
+              </div>` : ''}
+              <div class="hi-pe">${fin(daMaxima) ? `<span>${daMaxima < -0.0005 ? `<b>${pct(-daMaxima, 1)}</b> abaixo da máxima de ${dataBr(M.ibovMaxima.data)}` : `Na máxima, ${num(M.ibovMaxima.valor, 0)} pontos em ${dataBr(M.ibovMaxima.data)}`}</span>` : ''}${fin(amp.acimaMm200Pct) ? `<span><b>${pct(amp.acimaMm200Pct, 0)}</b> das ações acima da média de 200 dias</span>` : ''}</div>
             </div>
-            <div class="grafico" id="home-ibov-g"></div>
-            ${total ? `<div class="home-amp">
-              <div class="home-amp-barra"><i class="a" style="width:${(amp.altas / total) * 100}%"></i><i class="e" style="width:${(amp.estaveis / total) * 100}%"></i><i class="b" style="width:${(amp.baixas / total) * 100}%"></i></div>
-              <div class="home-amp-txt"><span><b class="alta">${amp.altas}</b> subiram</span><span><b>${amp.estaveis}</b> estáveis</span><span><b class="baixa">${amp.baixas}</b> caíram</span>${fin(amp.acimaMm200Pct) ? `<span class="home-amp-mm">${pct(amp.acimaMm200Pct, 0)} acima da média de 200 dias</span>` : ''}</div>
-            </div>` : ''}
-            ${fin(daMaxima) ? `<div class="home-ibov-pe">${daMaxima < -0.0005 ? `${pct(-daMaxima, 1)} abaixo da máxima de ${dataBr(M.ibovMaxima.data)}` : `Na máxima, ${num(M.ibovMaxima.valor, 0)} pontos em ${dataBr(M.ibovMaxima.data)}`}</div>` : ''}
           </div>
-          <div class="card home-movers">
-            <div class="card-cab"><div><h3 class="card-titulo">Destaques do pregão</h3><p class="card-sub">Ações que giram mais de R$ 5 milhões por dia</p></div></div>
-            <div class="seg home-mov-abas" id="home-mov-abas">${Object.entries(MOVERS).map(([k, m]) => `<button type="button" data-m="${k}"${k === st.mov ? ' class="on"' : ''}>${m.rot}</button>`).join('')}</div>
-            ${Object.entries(MOVERS).map(([k, m]) => `<div class="home-mov-lista" data-lista="${k}"${k === st.mov ? '' : ' hidden'}>${m.lista().slice(0, 7).map(linhaMov).join('')}</div>`).join('')}
-            <a class="mais home-pe" href="#/acoes" id="home-mov-mais">Todas as ações ${IC.seta}</a>
-          </div>
-        </section>
+        </div></section>
 
-        <section class="secao card home-mapa">
-          <div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Tamanho pelo peso no índice, cor pela variação do dia</p></div>
-            <div class="legenda-cor"><span>−3%</span>${[-0.03, -0.015, 0, 0.015, 0.03].map((v) => `<i style="background:${G.corVariacao(v)}"></i>`).join('')}<span>+3%</span></div></div>
-          <div class="card-corpo"><div class="treemap" id="mapa"></div>
-            <div class="home-setores">${setores.map((s) => `<span class="home-setor">${esc(nomeSetor(s.setor))}${deltaS(s.d1, 1)}</span>`).join('')}</div></div>
-        </section>
+        <div class="wrap home">
+          <section class="home-pregao">
+            <div class="card home-mapa encher">
+              <div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Tamanho pelo peso no índice, cor pela variação do dia</p></div>
+                <div class="legenda-cor"><span>−3%</span>${[-0.03, -0.015, 0, 0.015, 0.03].map((v) => `<i style="background:${G.corVariacao(v)}"></i>`).join('')}<span>+3%</span></div></div>
+              <div class="card-corpo"><div class="treemap" id="mapa"></div>
+                <div class="home-setores">${setores.map((s) => `<span class="home-setor">${esc(nomeSetor(s.setor))}${deltaS(s.d1, 1)}</span>`).join('')}</div></div>
+            </div>
+            <div class="card home-movers">
+              <div class="card-cab"><div><h3 class="card-titulo">Destaques do pregão</h3><p class="card-sub">Ações que giram mais de R$ 5 milhões por dia</p></div></div>
+              <div class="seg home-mov-abas" id="home-mov-abas">${Object.entries(MOVERS).map(([k, m]) => `<button type="button" data-m="${k}"${k === st.mov ? ' class="on"' : ''}>${m.rot}</button>`).join('')}</div>
+              ${Object.entries(MOVERS).map(([k, m]) => `<div class="home-mov-lista" data-lista="${k}"${k === st.mov ? '' : ' hidden'}>${m.lista().slice(0, 8).map(linhaMov).join('')}</div>`).join('')}
+              <a class="mais home-pe" href="#/acoes" id="home-mov-mais">Todas as ações ${IC.seta}</a>
+            </div>
+          </section>
 
-        <section class="secao">
-          <div class="secao-cab"><h2 class="titulo-secao">Listas da bolsa</h2><a class="mais" href="#/acoes">Busca avançada ${IC.seta}</a></div>
-          <div class="grade g-3" id="home-listas">${LISTAS_HOME.map(cardLista).join('')}</div>
-        </section>
+          <section class="secao">
+            ${secao('Explorar', 'Listas da bolsa', `<a class="mais" href="#/acoes">Busca avançada ${IC.seta}</a>`)}
+            <div class="grade g-3" id="home-listas">${LISTAS_HOME.map(cardLista).join('')}</div>
+          </section>
 
-        <section class="secao grade g-2 home-semana">
-          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Proventos a pagar</h3><p class="card-sub">Nos próximos 14 dias, do maior yield para o menor</p></div></div>
-            ${provs.length ? `<ol class="home-rank home-prov">${provs.map((p) => `<li><a href="${linkAcao(p.t)}">${empCel(EMP[p.t], 's')}<span class="home-rank-v"><b>${pct(p.dy, 2)}</b><small>${brl(p.valor, 2)} · ${/JRS|JCP/.test(p.tipo) ? 'JCP' : 'dividendo'} · ${dataDM(p.pagamento)}</small></span></a></li>`).join('')}</ol>` : '<p class="mudo home-vazio">Nenhum pagamento declarado para os próximos 14 dias.</p>'}</div>
-          <div class="card encaixe" id="home-agenda"><div class="card-cab"><div><h3 class="card-titulo">Agenda</h3><p class="card-sub">Balanços, indicadores e bancos centrais</p></div><a class="mais" href="#/noticias">Semana ${IC.seta}</a></div>${agendaHtml(P.agenda, { limite: 8 })}</div>
-        </section>
+          <section class="secao">
+            ${secao('Calendário', 'Proventos e agenda', `<a class="mais" href="#/noticias">Agenda da semana ${IC.seta}</a>`)}
+            <div class="grade g-2 home-semana">
+              <div class="card encaixe" id="home-prov"><div class="card-cab"><div><h3 class="card-titulo">Proventos a pagar</h3><p class="card-sub">Nos próximos 14 dias, com o yield de cada um</p></div></div>
+                ${provs.length ? `<ol class="home-cal">${linhasDoCalendario(provs, (p) => p.pagamento, (p, tile) => `<li><a href="${linkAcao(p.t)}">${tile}${logo(p.t, 's')}<span class="hc-txt"><b>${esc(p.t)}</b><small>${esc(EMP[p.t].n)}</small></span><span class="hc-dir"><b>${pct(p.dy, 2)}</b><small>${brl(p.valor, 2)} · ${[...p.tipos].sort().reverse().join(' e ')}</small></span></a></li>`)}</ol>` : '<p class="mudo home-vazio">Nenhum pagamento declarado para os próximos 14 dias.</p>'}</div>
+              <div class="card encaixe" id="home-agenda"><div class="card-cab"><div><h3 class="card-titulo">Agenda</h3><p class="card-sub">Indicadores, bancos centrais e balanços</p></div></div>
+                ${agenda ? `<ol class="home-cal">${agenda}</ol>` : '<p class="mudo home-vazio">Nada na agenda dos próximos 14 dias.</p>'}</div>
+            </div>
+          </section>
 
-        <section class="secao">
-          <div class="secao-cab"><h2 class="titulo-secao">Notícias</h2><a class="mais" href="#/noticias">Todas as notícias ${IC.seta}</a></div>
-          <div class="grade g-3 home-noticias">
-            <div class="card"><div class="card-cab"><h3 class="card-titulo">Da The Link Research</h3></div><div class="home-posts">${[FECH, ABER].filter(Boolean).map(postCurto).join('')}</div></div>
-            <div class="card" id="home-imprensa"><div class="card-cab"><h3 class="card-titulo">Na imprensa</h3></div><div style="margin-top:8px">${imprensaHtml(P.imprensa, 4)}</div></div>
-            <div class="card" id="home-cvm"><div class="card-cab"><h3 class="card-titulo">Comunicados à CVM</h3><span class="chip">até ${dataDM(P.cvmAte)}</span></div><div style="margin-top:8px">${cvmHtml(P.cvm, 4)}</div></div>
-          </div>
-        </section>
+          <section class="secao">
+            ${secao('The Link Research', 'Carteiras da casa', `<a class="mais" href="#/carteiras">Ver carteiras ${IC.seta}</a>`)}
+            <div class="grade g-3">${P.carteiras.map((c) => { const b = Object.values(c.bench)[0]; return `<a class="card cart-card" href="#/carteira/${c.id}" style="--c:${c.cor}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cart-nome"><i style="background:${c.cor}"></i>${esc(c.nome)}</span><span class="chip">desde ${dataBr(c.desde)}</span></div><div class="cart-ret ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</div><div class="cart-vs">${b ? `${esc(b.nome)} no período: <b class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 1, true)}</b>` : ''}</div>${G.spark(c.pontos.map((p) => p[1]), { w: 380, h: 64, cor: c.cor })}</a>`; }).join('')}</div>
+          </section>
 
-        <section class="secao">
-          <div class="secao-cab"><h2 class="titulo-secao">Carteiras da casa</h2><a class="mais" href="#/carteiras">Ver carteiras ${IC.seta}</a></div>
-          <div class="grade g-3">${P.carteiras.map((c) => { const b = Object.values(c.bench)[0]; return `<a class="card cart-card" href="#/carteira/${c.id}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cart-nome"><i style="background:${c.cor}"></i>${esc(c.nome)}</span><span class="chip">desde ${dataBr(c.desde)}</span></div><div class="cart-ret ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</div><div class="cart-vs">${b ? `${esc(b.nome)} no período: <b class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 1, true)}</b>` : ''}</div>${G.spark(c.pontos.map((p) => p[1]), { w: 380, h: 64, cor: c.cor })}</a>`; }).join('')}</div>
-        </section>
-
-        <section class="secao home-cta">
-          <div><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, o Sistema de valor para a bolsa inteira e a composição das carteiras.</span></div>
-          <a class="btn btn-cobalto btn-g" href="#/planos">Assinar a partir de R$ 29,90</a>
-        </section>
-      </div>`;
+          <section class="secao home-cta">
+            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, o Sistema de valor para a bolsa inteira e a composição das carteiras.</span></div>
+            <a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ 29,90</a>
+          </section>
+        </div>`;
     },
     montar() {
       const st = Mercado.estado;
-      // Ibovespa na janela escolhida, com a variação dela embaixo do número.
+      aoSair(ligarCarrossel($('#hf-noticias')));
+      // Ibovespa na janela escolhida, com a variação dela ao lado do número.
       let pararIbov = null;
       aoSair(() => pararIbov?.());
+      const gIbov = $('#home-ibov-g');
+      const corIbov = getComputedStyle(gIbov).getPropertyValue('--hf-linha').trim() || css('--cobalto');
       const desenharIbov = () => {
         const serie = M.ibovSerie || [];
         if (serie.length < 2) return;
@@ -668,7 +942,7 @@
         const vari = j.length > 1 ? j[j.length - 1][1] / j[0][1] - 1 : null;
         $('#home-ibov-ctx').innerHTML = fin(vari) ? `${deltaS(vari, 1)} em ${NOME_JANELA[st.ibov]}` : '';
         pararIbov?.();
-        pararIbov = G.linha($('#home-ibov-g'), { datas: j.map((x) => x[0]), series: [{ nome: 'Ibovespa', cor: css('--cobalto'), valores: j.map((x) => x[1]), area: true }], altura: 'encher', alturaMin: 190, fmtY: (x) => `${num(x / 1000, 0)} mil`, fmtDica: (x) => num(x, 0) });
+        pararIbov = G.linha(gIbov, { datas: j.map((x) => x[0]), series: [{ nome: 'Ibovespa', cor: corIbov, valores: j.map((x) => x[1]), area: true, areaOpacidade: 0.32, largura: 2.2 }], altura: 'encher', alturaMin: 200, fmtY: (x) => `${num(x / 1000, 0)} mil`, fmtDica: (x) => num(x, 0) });
       };
       desenharIbov();
       $('#home-ibov-jan').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.ibov = b.dataset.f; $$('#home-ibov-jan button').forEach((x) => x.classList.toggle('on', x === b)); desenharIbov(); });
@@ -696,7 +970,8 @@
         porSetor.get(s).push({ id: x.t, valor: x.peso, cor: G.corVariacao(x.d1), rotulo: x.t, sub: pct(x.d1, 1, true), href: EMP[x.t] ? linkAcao(x.t) : '#/acoes', titulo: `${x.n} · ${pct(x.d1, 2, true)} · peso ${num(x.peso, 2)}%`, logo: LOGOS.has(x.t) ? logoSrc(x.t) : null });
       }
       aoSair(G.mapa($('#mapa'), [...porSetor.entries()].map(([nome, itens]) => ({ nome, itens }))));
-      aoSair(encaixar([$('#home-agenda')], { seletor: 'li, .ag-item', minimo: 4 }));
+      // Proventos e agenda na mesma altura: cada um mostra os itens que cabem na altura do mais curto.
+      aoSair(encaixar([$('#home-prov'), $('#home-agenda')], { seletor: 'li', minimo: 4 }));
     },
   };
 
@@ -1409,6 +1684,7 @@
     { id: 'preco', rot: 'Preço', v: (e) => e.preco, f: (e) => brl(e.preco) },
     { id: 'd1', rot: 'Dia', v: (e) => e.ret?.d1, f: (e) => deltaS(e.ret?.d1, 2) },
     { id: 'a1', rot: '12 meses', v: (e) => e.ret?.a1, f: (e) => deltaS(e.ret?.a1, 0) },
+    { id: 'dmax', rot: 'Da máxima', v: daMaxima52, f: (e) => deltaS(daMaxima52(e), 0) },
     { id: 'pl', rot: 'P/L', v: (e) => (e.ind?.pl > 0 ? e.ind.pl : null), f: (e) => mult(e.ind?.pl) },
     { id: 'pvp', rot: 'P/VP', v: (e) => e.ind?.pvp, f: (e) => mult(e.ind?.pvp, 2) },
     { id: 'dy', rot: 'DY', v: (e) => e.ind?.dy, f: (e) => pct(e.ind?.dy) },

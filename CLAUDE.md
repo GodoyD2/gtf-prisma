@@ -2619,25 +2619,54 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
 - **Abertura e fechamento são automáticos** e a página diz isso ("texto automático"). Os números são
   do pacote; a agenda é a oficial (`dados/agenda/`). A abertura é a do pregão seguinte ao último
   fechamento: na noite de sexta já é a de segunda.
-- **Na home eles são notícias** (pedido do dono, 13/11/2026): a seção se chama "Notícias" e põe a
-  abertura e o fechamento ("Da The Link Research") ao lado da imprensa e dos comunicados da CVM. Não
-  voltar a chamar a seção de "Abertura e fechamento".
+- **Na home eles são notícias** (pedido do dono, 13/11/2026): abertura e fechamento entram no
+  quadro de notícias da home junto com a imprensa e os fatos relevantes, com a etiqueta do tipo. Não
+  voltar a chamá-los de "Abertura e fechamento" como seção à parte.
 - **Home (desde 15/11/2026, pedido do dono: "o cliente precisa entrar e já ter os gatilhos de
   curiosidade para explorar; tem texto exagerado, com pouca informação útil")**. Referências:
-  TradeMap, Investidor10, Status Invest e Google Finance. Ordem: "Vistos por você" (localStorage
-  `prisma.vistos`, gravado na página da ação, só quando há); Ibovespa com o texto do dia numa linha,
-  o número, o gráfico (1M, 6M, 1A), quantas subiram e caíram e a distância da máxima, ao lado dos
-  Destaques do pregão (altas, baixas e maiores do índice, entre as que giram mais de R$ 5 mi/dia);
-  o mapa do Ibovespa com os setores do dia; seis listas curtas (maiores dividend yields, abaixo da
-  própria história, menores P/L, maiores altas em 12 meses, mais longe da máxima de 52 semanas e a
-  compra da equipe com mais potencial, esta só para assinante); proventos a pagar em 14 dias e a
-  agenda; notícias; carteiras; uma faixa de assinatura. Regras: nada repete a faixa de cotações do
-  cabeçalho (os cinco cartões do "pulso" saíram); título curto e sem parágrafo de apresentação; as
-  listas que ordenam por lucro tiram a empresa com um trimestre fora da curva (`lucroDistorcido`, a
-  regra do app sobre os quatro últimos trimestres do pacote: a Light, a Allied e a Vitru abriam o
-  menor P/L); "mais longe da máxima" é preço sobre `risco.max52`, nunca `risco.dd` (queda desde a
-  máxima da série inteira, que dava -100% na AMER3). O link de cada lista abre a busca avançada já
-  ordenada pela mesma coluna (`data-ord`). No celular, listas e notícias deslizam de lado.
+  TradeMap, Investidor10, Status Invest e Google Finance. Segunda versão no mesmo dia ("passa a
+  informação, mas não é bonito nem chama atenção"; "notícias no começo, um quadrado só que muda de
+  notícia"; "o site mais bonito e premium"):
+  - **Primeira tela é uma faixa escura** (`.home-faixa`) que continua o cabeçalho: luz da marca
+    (cobalto e violeta difusos, grade fina que some nas bordas, o espectro no pé) e cartões de vidro
+    (`.hf-card`). Dentro: "Vistos por você" (localStorage `prisma.vistos`, gravado na página da
+    ação, só quando há), o **quadro de notícias** e o **Ibovespa** (número, variação, janela 1M/6M/1A,
+    gráfico com brilho, quantas subiram, ficaram estáveis e caíram em barra segmentada, distância da
+    máxima e % das ações acima da média de 200 dias). O `G.linha` lê grade, eixo e superfície do
+    próprio contêiner (`css(nome, el)`), e a faixa redefine os três: sem isso o eixo saía escuro no
+    fundo escuro.
+  - **Quadro de notícias** (`slidesDaHome`, `ligarCarrossel`): uma notícia por vez, todas
+    empilhadas na mesma célula (o quadro tem a altura da maior e não pula). Ordem: abertura e
+    fechamento da casa, o mais novo na frente (no domingo, a abertura de segunda, com data
+    adiante); até quatro manchetes de empresas diferentes e até dois fatos relevantes, dos últimos
+    4 dias. **A empresa da manchete é a citada no título** (`empresaDaManchete`: primeiro ticker
+    escrito, ou o nome da empresa marcada pela coleta, sem palavra genérica), porque a marcação da
+    coleta é larga ("Inteligência climática..." vinha com CPLE3; a manchete da Magazine Luiza, com
+    BBAS3) e a ilustração é da empresa. Toda notícia tem ilustração: abertura e fechamento usam a
+    `capa`; manchete e fato relevante, a `capaNoticia` (logo, preço do pregão, variação e 3 meses
+    de preço com o dia da notícia marcado). Embaixo, P/L, DY, 12 meses e valor de mercado da
+    empresa e o link para ela. Troca sozinha a cada 8 s: quem marca o tempo é a animação da barra
+    de progresso da notícia aberta (`animationend`), então pausar a animação pausa o quadro; pausa
+    com o ponteiro em cima, com foco dentro, com a aba escondida e com o quadro fora da tela;
+    desliza com o dedo e anda pelas setas do teclado; quem pede menos movimento troca só pelos
+    botões. Notícia fora da tela leva `inert`. No celular as barras ficam embaixo da ilustração
+    (`52.5cqw`), porque a capa pequena tinha o logo dela embaixo das barras.
+  - Abaixo da faixa: o mapa do Ibovespa ao lado dos Destaques do pregão (altas, baixas e maiores do
+    índice, entre as que giram mais de R$ 5 mi/dia); seis listas com ícone e uma barra por linha
+    (maiores dividend yields, abaixo da própria história, menores P/L, maiores altas em 12 meses,
+    mais longe da máxima de 52 semanas e a compra da equipe com mais potencial, esta só para
+    assinante); proventos a pagar e agenda; carteiras; faixa de assinatura.
+  - **Proventos e agenda são duas listas cronológicas com a mesma linha** (dia em destaque na
+    primeira linha de cada data, `linhasDoCalendario`), e o encaixe as deixa do mesmo tamanho. A
+    agenda em blocos por dia abria vãos numa semana de poucos eventos. Dividendo e JCP da mesma
+    empresa no mesmo dia são uma linha, com o yield somado.
+  - Regras: nada repete a faixa de cotações do cabeçalho; título curto e sem parágrafo de
+    apresentação; as listas que ordenam por lucro tiram a empresa com um trimestre fora da curva
+    (`lucroDistorcido`, a regra do app sobre os quatro últimos trimestres do pacote: a Light, a
+    Allied e a Vitru abriam o menor P/L); "mais longe da máxima" é preço sobre `risco.max52`
+    (`daMaxima52`), nunca `risco.dd` (queda desde a máxima da série inteira, que dava -100% na
+    AMER3). O link de cada lista abre a busca avançada já ordenada pela mesma coluna (`data-ord`);
+    a busca ganhou a coluna "Da máxima" para isso. No celular as listas deslizam de lado.
 - **Sem branco dentro de cartão** (pedido do dono, 13/11/2026). Numa linha da grade todos os cartões
   esticam até o mais alto, e o de altura fixa sobrava em branco embaixo. Mapa e gráfico ao lado de
   tabela ou lista usam `.card.encher` (desenho na altura do contêiner: `altura: 'encher'` no

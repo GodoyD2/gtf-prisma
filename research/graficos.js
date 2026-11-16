@@ -4,7 +4,8 @@
   'use strict';
   const G = (window.Graficos = {});
   const fin = (x) => typeof x === 'number' && Number.isFinite(x);
-  const css = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+  // Lida no elemento quando ele é dado: a faixa escura da home redefine grade, eixo e superfície só nela.
+  const css = (nome, el = document.documentElement) => getComputedStyle(el).getPropertyValue(nome).trim();
 
   function passoBonito(bruto) {
     const p = Math.pow(10, Math.floor(Math.log10(bruto)));
@@ -52,8 +53,9 @@
       const x = (i) => m.l + (n <= 1 ? iw / 2 : (i / (n - 1)) * iw);
       const y = (v) => m.t + ih - ((v - min) / (max - min)) * ih;
       const fmtY = opts.fmtY || ((v) => v.toFixed(2));
-      const grade = css('--grade');
-      const eixo = css('--eixo');
+      const grade = css('--grade', el);
+      const eixo = css('--eixo', el);
+      const fundo = css('--surface', el);
       let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">`;
       for (const v of tk) {
         s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${grade}" stroke-width="1"/>`;
@@ -101,17 +103,17 @@
         const caminho = (t) => t.map((i, j) => `${j ? 'L' : 'M'}${x(i).toFixed(1)},${y(se.valores[i]).toFixed(1)}`).join('');
         if (se.area) {
           const id = `gr${Math.random().toString(36).slice(2, 8)}`;
-          s += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${se.cor}" stop-opacity="0.20"/><stop offset="1" stop-color="${se.cor}" stop-opacity="0"/></linearGradient></defs>`;
+          s += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${se.cor}" stop-opacity="${se.areaOpacidade ?? 0.2}"/><stop offset="1" stop-color="${se.cor}" stop-opacity="0"/></linearGradient></defs>`;
           for (const t of trechos) if (t.length > 1) s += `<path d="${caminho(t)}L${x(t[t.length - 1]).toFixed(1)},${m.t + ih}L${x(t[0]).toFixed(1)},${m.t + ih}Z" fill="url(#${id})"/>`;
         }
         const largura = se.largura || (k === 0 ? 2 : 1.5);
         const linhas = trechos.filter((t) => t.length > 1).map(caminho).join('');
         if (linhas) s += `<path d="${linhas}" fill="none" stroke="${se.cor}" stroke-width="${largura}" stroke-linejoin="round" stroke-linecap="round"${se.tracejada ? ' stroke-dasharray="4 4"' : ''}/>`;
         for (const t of trechos) if (t.length === 1 && t[0] !== fim) s += `<circle cx="${x(t[0]).toFixed(1)}" cy="${y(se.valores[t[0]]).toFixed(1)}" r="${largura}" fill="${se.cor}"/>`;
-        if (k === 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${css('--surface')}" stroke-width="2"/>`;
+        if (k === 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${fundo}" stroke-width="2"/>`;
       });
       s += `<line class="cursor" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="${eixo}" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>`;
-      s += opts.series.map((se, k) => `<circle class="ponto p${k}" r="4" fill="${se.cor}" stroke="${css('--surface')}" stroke-width="2" style="display:none"/>`).join('');
+      s += opts.series.map((se, k) => `<circle class="ponto p${k}" r="4" fill="${se.cor}" stroke="${fundo}" stroke-width="2" style="display:none"/>`).join('');
       s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" class="captura"/>`;
       s += '</svg><div class="dica"></div>';
       el.innerHTML = s;
