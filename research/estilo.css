@@ -1072,3 +1072,8 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
   #home-listas::-webkit-scrollbar { display: none; }
   #home-listas > * { scroll-snap-align: start; }
 }
+
+/* Indicadores ano a ano e Sobre a empresa (página da ação, 15/11/2026) */
+.ia-legenda { display: flex; gap: 16px; margin: 0 0 8px; font-size: 12px; color: var(--tinta-2); }
+.ia-legenda i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
+.sobre-atividade { margin: 0 0 12px; font-size: 13.5px; line-height: 1.6; color: var(--tinta-2); }

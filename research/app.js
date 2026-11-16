@@ -1475,9 +1475,202 @@
   /** A frase do último trimestre contra um ano antes, do Sistema de valor. */
   const fraseDoTrimestre = (v) => (v.trimestre ? `. No ${v.trimestre.periodo}, receita ${pct(v.trimestre.receitaVar, 0, true)} e lucro ${fin(v.trimestre.lucroVar) ? pct(v.trimestre.lucroVar, 0, true) : 'sem comparação'} sobre um ano antes` : '');
 
+  /* ============================================================ INDICADORES ANO A ANO */
+  /*
+   * Cada exercício com o preço do último pregão do ano (pedido do dono, 15/11/2026, no formato do
+   * "Histórico de indicadores" do Investidor10). Tudo sai de dois arquivos que a página já baixa:
+   * historico/balancos/<PREFIXO>.json (DFP desde 2010, com a série de ações no tempo em
+   * `multiplos.acoes`) e historico/precos/<TICKER>.json (preço ajustado desde 1995).
+   *
+   * Valor de mercado no fim do ano = o de hoje × (preço ajustado no ano ÷ preço de hoje) × (ações na
+   * data ÷ ações de hoje): a mesma conta do multiplosNoTempo do Prisma (`razaoDeAcoes`). LPA e VPA vão
+   * na escala de ações de hoje, para o ano de antes de um desdobramento não parecer dez vezes maior.
+   * A coluna "Atual" é o pacote do dia (12 meses), o mesmo número do topo da página.
+   */
+  const fimDoMesIso = (iso) => { const [a, m] = iso.split('-').map(Number); return `${a}-${String(m).padStart(2, '0')}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`; };
+  function razaoAcoesEm(serie, data) {
+    if (!Array.isArray(serie) || !serie.length || !data) return 1;
+    const ate = fimDoMesIso(data);
+    let r = serie[0][1];
+    for (const [dt, v] of serie) { if (dt <= ate) r = v; else break; }
+    return fin(r) && r > 0 ? r : 1;
+  }
+  const IA_LINHAS = [
+    ['g', 'Valuation'],
+    ['pl', 'P/L', 'x', 'Valor de mercado sobre o lucro dos controladores do exercício.'],
+    ['psr', 'P/Receita (PSR)', 'x', 'Valor de mercado sobre a receita líquida.'],
+    ['pvp', 'P/VP', 'x', 'Valor de mercado sobre o patrimônio líquido.'],
+    ['dy', 'Dividend yield', '%', 'Proventos com data-com no ano sobre o preço, na escala de ações de hoje. A base de proventos começa em 2020.'],
+    ['payout', 'Payout', '%', 'Proventos declarados sobre o lucro do exercício.'],
+    ['evEbitda', 'EV/EBITDA', 'x', 'Valor da firma (mercado mais dívida líquida) sobre o EBITDA.'],
+    ['evEbit', 'EV/EBIT', 'x'],
+    ['pEbitda', 'P/EBITDA', 'x'],
+    ['pEbit', 'P/EBIT', 'x'],
+    ['pAtivo', 'P/Ativo', 'x'],
+    ['pCapGiro', 'P/Capital de giro', 'x', 'Valor de mercado sobre ativo circulante menos passivo circulante.'],
+    ['lpa', 'LPA', 'R$', 'Lucro dos controladores por ação, na quantidade de ações de hoje.'],
+    ['vpa', 'VPA', 'R$', 'Patrimônio líquido por ação, na quantidade de ações de hoje.'],
+    ['g', 'Rentabilidade e margens'],
+    ['margemBruta', 'Margem bruta', '%'],
+    ['margemEbitda', 'Margem EBITDA', '%'],
+    ['margemEbit', 'Margem EBIT', '%'],
+    ['margemLiquida', 'Margem líquida', '%'],
+    ['roe', 'ROE', '%'],
+    ['roic', 'ROIC', '%'],
+    ['roa', 'ROA', '%'],
+    ['giro', 'Giro dos ativos', 'x', 'Receita líquida sobre o ativo total.'],
+    ['g', 'Endividamento e liquidez'],
+    ['divLiqEbitda', 'Dívida líquida/EBITDA', 'x'],
+    ['divLiqEbit', 'Dívida líquida/EBIT', 'x'],
+    ['divBrutaPl', 'Dívida bruta/patrimônio', 'x'],
+    ['plAtivo', 'Patrimônio/ativos', 'x'],
+    ['passivoAtivo', 'Passivos/ativos', 'x'],
+    ['liquidezCorrente', 'Liquidez corrente', 'x'],
+    ['g', 'Crescimento'],
+    ['cagrR5', 'CAGR da receita, 5 anos', '%', 'Crescimento anual composto da receita contra cinco exercícios antes.'],
+    ['cagrL5', 'CAGR do lucro, 5 anos', '%', 'Só quando o lucro dos dois exercícios é positivo.'],
+  ];
+  /** Divisão que só vale com o denominador positivo: múltiplo sobre lucro negativo não tem leitura. */
+  const sobrePos = (a, b) => (fin(a) && fin(b) && b > 0 ? a / b : null);
+  const sobre = (a, b) => (fin(a) && fin(b) && b !== 0 ? a / b : null);
+  function indicadoresDoAno(p, vm, acoesNaData, plano) {
+    const lucro = fin(p.lucroControladores) ? p.lucroControladores : p.lucroLiquido;
+    const fin_ = plano && plano !== 'industrial';
+    // Patrimônio dos CONTROLADORES nas contas por ação e sobre patrimônio (P/VP, VPA, dívida/patrimônio,
+    // patrimônio/ativos), como o lucro: conferido contra o Investidor10 na CURY3 (P/VP 2025 7,19, VPA
+    // 4,49). O passivo é o ativo menos o patrimônio inteiro, com os minoritários (Passivos/ativos 0,71).
+    const plc = fin(p.patrimonioLiquido) ? p.patrimonioLiquido - (fin(p.naoControladores) ? p.naoControladores : 0) : null;
+    const passivo = fin(p.ativoTotal) && fin(p.patrimonioLiquido) ? p.ativoTotal - p.patrimonioLiquido : null;
+    const ev = !fin_ && fin(vm) && fin(p.dividaLiquida) ? vm + p.dividaLiquida : null;
+    return {
+      pl: sobrePos(vm, lucro), psr: fin_ ? null : sobrePos(vm, p.receita), pvp: sobrePos(vm, plc),
+      payout: fin(p.payout) ? p.payout : null,
+      evEbitda: sobrePos(ev, p.ebitda), evEbit: sobrePos(ev, p.ebit),
+      pEbitda: fin_ ? null : sobrePos(vm, p.ebitda), pEbit: fin_ ? null : sobrePos(vm, p.ebit),
+      pAtivo: sobrePos(vm, p.ativoTotal),
+      pCapGiro: fin_ ? null : sobrePos(vm, fin(p.ativoCirculante) && fin(p.passivoCirculante) ? p.ativoCirculante - p.passivoCirculante : null),
+      lpa: sobre(lucro, acoesNaData), vpa: sobre(plc, acoesNaData),
+      margemBruta: fin_ ? null : p.margemBruta, margemEbitda: fin_ ? null : p.margemEbitda,
+      margemEbit: fin_ ? null : (fin(p.margemEbit) ? p.margemEbit : p.margemOperacional), margemLiquida: p.margemLiquida,
+      roe: p.roe, roic: fin_ ? null : p.roic, roa: p.roa,
+      giro: fin_ ? null : sobrePos(p.receita, p.ativoTotal),
+      divLiqEbitda: fin_ ? null : (fin(p.divLiqEbitda) ? p.divLiqEbitda : sobrePos(p.dividaLiquida, p.ebitda)),
+      divLiqEbit: fin_ ? null : sobrePos(p.dividaLiquida, p.ebit),
+      divBrutaPl: fin_ ? null : sobrePos(p.dividaBruta, plc),
+      plAtivo: sobrePos(plc, p.ativoTotal), passivoAtivo: sobrePos(passivo, p.ativoTotal),
+      liquidezCorrente: fin_ ? null : p.liquidezCorrente,
+    };
+  }
+  const cagr = (a, b, anos) => (fin(a) && fin(b) && a > 0 && b > 0 ? (a / b) ** (1 / anos) - 1 : null);
+  /**
+   * As colunas: "Atual" (pacote do dia) e um exercício por ano, do mais novo para o mais velho.
+   * `cal`/`serie` são o calendário longo e o preço ajustado já emendado ao do dia (emendar).
+   */
+  function colunasIndicadores(e, bal, cal, serie) {
+    const anual = (bal?.anual || []).filter((p) => p.mesesDoFluxo == null || p.mesesDoFluxo === 12);
+    if (!anual.length) return null;
+    const plano = bal.financeira ? 'financeira' : (anual.at(-1)?.plano || 'industrial');
+    const acoesSerie = bal.multiplos?.acoes || null;
+    const precoHoje = serie?.length ? serie[serie.length - 1] : null;
+    const precoNoFim = (ano) => {
+      if (!cal || !serie) return null;
+      let k = -1;
+      for (let i = 0; i < cal.datas.length; i++) { if (cal.datas[i] > `${ano}-12-31`) break; if (fin(serie[i])) k = i; }
+      return k >= 0 && cal.datas[k] >= `${ano}-01-01` ? { preco: serie[k], data: cal.datas[k] } : null;
+    };
+    const porAno = new Map(anual.map((p) => [Number(p.fim.slice(0, 4)), p]));
+    const dyAno = new Map((e.dyAno || []).filter((x) => !x.parcial).map((x) => [Number(x.ano), x.dy]));
+    const cols = [];
+    for (const p of [...anual].sort((a, b) => b.fim.localeCompare(a.fim))) {
+      const ano = Number(p.fim.slice(0, 4));
+      const pf = precoNoFim(ano);
+      const razao = razaoAcoesEm(acoesSerie, pf?.data || p.fim);
+      const vm = pf && fin(precoHoje) && precoHoje > 0 && fin(e.vm) ? e.vm * (pf.preco / precoHoje) * razao : null;
+      // LPA e VPA pela quantidade de ações de HOJE: com a da época, o ano antes de um desdobramento sairia dez vezes maior.
+      const ind = indicadoresDoAno(p, vm, fin(e.acoes) ? e.acoes : null, plano);
+      const antes = porAno.get(ano - 5);
+      const lucro = (x) => (fin(x?.lucroControladores) ? x.lucroControladores : x?.lucroLiquido);
+      ind.cagrR5 = antes ? cagr(p.receita, antes.receita, 5) : null;
+      ind.cagrL5 = antes ? cagr(lucro(p), lucro(antes), 5) : null;
+      ind.dy = dyAno.has(ano) ? dyAno.get(ano) : null;
+      cols.push({ rot: String(ano), ind, vm, preco: pf, lucro: lucro(p), payout: p.payout, fim: p.fim });
+    }
+    const a = e.ind || {};
+    const atual = { pl: a.pl, pvp: a.pvp, evEbitda: a.evEbitda, dy: a.dy, payout: a.payout, roe: a.roe, roic: a.roic,
+      margemLiquida: a.mLiq, margemEbitda: a.mEbitda, margemBruta: a.mBruta, divLiqEbitda: a.dle, liquidezCorrente: a.liqCorrente,
+      lpa: a.lpa, vpa: a.vpa, cagrR5: a.cagrR5, cagrL5: a.cagrL5, psr: sobrePos(e.vm, a.receita12m), pEbitda: sobrePos(e.vm, a.ebitda12m) };
+    if (plano !== 'industrial') { atual.psr = null; atual.pEbitda = null; atual.evEbitda = null; atual.divLiqEbitda = null; }
+    // As contas de balanço do "Atual" com o balanço mais recente e o valor de mercado de hoje, pela mesma
+    // regra dos exercícios (P/VP e VPA pelos controladores, por isso podem diferir do topo da página).
+    // Só com o balanço da MESMA data dos 12 meses do pacote: o arquivo longo pode estar um trimestre atrás.
+    const ultimo = [...(bal?.trimestral || []), ...anual].find((p) => fin(p.ativoTotal) && p.fim === e.base?.fim);
+    if (ultimo) {
+      const foto = indicadoresDoAno(ultimo, e.vm, fin(e.acoes) ? e.acoes : null, plano);
+      for (const k of ['pvp', 'vpa', 'pAtivo', 'pCapGiro', 'divBrutaPl', 'plAtivo', 'passivoAtivo']) atual[k] = foto[k];
+    }
+    return { cols: [{ rot: 'Atual', ind: atual, atual: true }, ...cols], plano };
+  }
+  function tabelaIndicadores(dados, n) {
+    const cols = dados.cols.slice(0, n + 1);
+    const corte = RES_VISIVEL.anual + 1;
+    const fmtV = (v, f) => (!fin(v) ? '<span class="mudo">—</span>' : f === '%' ? pct(v, 2) : f === 'R$' ? num(v, 2) : num(v, 2));
+    const th = cols.map((c, i) => `<th class="num${i >= corte ? ' res-pro' : ''}${c.atual ? ' res-doze' : ''}"${c.preco ? ` title="Preço de ${dataBr(c.preco.data)}"` : ''}>${c.rot}</th>`).join('');
+    const linhas = IA_LINHAS.filter(([k]) => k === 'g' || cols.some((c) => fin(c.ind[k])));
+    const tr = linhas.map(([k, rot, f, dica]) => (k === 'g'
+      ? `<tr class="res-forte"><td class="res-rot">${rot}</td>${cols.map(() => '<td></td>').join('')}</tr>`
+      : `<tr><td class="res-rot"${dica ? ` title="${esc(dica)}"` : ''}>${rot}</td>${cols.map((c, i) => `<td class="num${i >= corte ? ' res-pro' : ''}${c.atual ? ' res-doze' : ''}${fin(c.ind[k]) && c.ind[k] < 0 ? ' baixa' : ''}">${fmtV(c.ind[k], f)}</td>`).join('')}</tr>`)).join('');
+    return { html: `<table class="tabela res-tab"><thead><tr><th class="res-rot"></th>${th}</tr></thead><tbody>${tr}</tbody></table>`, cortado: cols.length > corte };
+  }
+
+  /* ============================================================ SOBRE A EMPRESA (CVM) */
+  /*
+   * historico/empresas/<PREFIXO>.json, de scripts/historico-empresas.mjs: só o que a CVM tem nos
+   * formulários cadastral e de referência (fundação, atividade, controle, site, acionistas, free
+   * float, empregados). Nenhum texto escrito por modelo: decisão do dono, 15/11/2026.
+   */
+  const perfis = new Map();
+  const baixarPerfil = (prefixo) => {
+    if (!perfis.has(prefixo)) {
+      perfis.set(prefixo, fetch(`/historico/empresas/${encodeURIComponent(prefixo)}.json`)
+        .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) perfis.delete(prefixo); return null; })
+        .catch(() => { perfis.delete(prefixo); return null; }));
+    }
+    return perfis.get(prefixo);
+  };
+  const CONTROLE = { Privado: 'Privado', 'Privado Holding': 'Privado (holding)', Estatal: 'Estatal', 'Estatal Holding': 'Estatal (holding)', Estrangeiro: 'Estrangeiro', 'Estrangeiro Holding': 'Estrangeiro (holding)' };
+  /** A tabela de acionistas, num cartão de largura inteira: nome de holding não cabe na coluna da empresa. */
+  function acionistasHtml(f) {
+    const acion = f?.acionistas || [];
+    if (!acion.length) return '';
+    const temPn = acion.some((a) => fin(a.pn) && a.pn > 0);
+    const pc = (v) => (fin(v) ? `${num(v, 2)}%` : '—');
+    return `<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Acionistas</h3><p class="card-sub">Formulário de referência à CVM${f.dataAcionistas ? `, atualizado em ${dataBr(f.dataAcionistas)}` : ''}; em % das ações</p></div></div>
+      <div class="tabela-envolve" style="margin-top:6px"><table class="tabela"><thead><tr><th>Acionista</th><th class="num">ON</th>${temPn ? '<th class="num">PN</th>' : ''}<th class="num">Total</th></tr></thead><tbody>
+      ${acion.map((a) => `<tr${a.grupo ? ' class="mudo"' : ''}><td>${esc(a.nome)}${a.controlador ? ' <span class="chip" title="Integra o bloco de controle">controle</span>' : ''}</td><td class="num">${pc(a.on)}</td>${temPn ? `<td class="num">${pc(a.pn)}</td>` : ''}<td class="num">${pc(a.total)}</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
+  function sobreHtml(f) {
+    if (!f) return '';
+    const anos = f.fundacao ? new Date().getFullYear() - Number(f.fundacao.slice(0, 4)) : null;
+    const pares = [
+      ['Fundação', f.fundacao ? `${dataBr(f.fundacao)}${anos > 0 ? ` (${anos} anos)` : ''}` : null],
+      ['Controle', f.controle ? (CONTROLE[f.controle] || esc(f.controle)) : null],
+      ['Ações em circulação', fin(f.freeFloat) ? `${num(f.freeFloat, 2)}%` : null],
+      ['Empregados', fin(f.empregados) ? nf(0).format(f.empregados) : null],
+      ['Acionistas', f.numeroAcionistas && [f.numeroAcionistas.pf, f.numeroAcionistas.pj, f.numeroAcionistas.institucionais].some(fin)
+        ? nf(0).format((f.numeroAcionistas.pf || 0) + (f.numeroAcionistas.pj || 0) + (f.numeroAcionistas.institucionais || 0)) : null],
+      ['Fim do exercício', f.encerramentoExercicio],
+      ['Site', f.site ? `<a href="${esc(f.site)}" target="_blank" rel="noopener noreferrer">${esc(f.site.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a>` : null],
+    ].filter(([, v]) => v);
+    return `<div class="mudo" style="font-size:12px;margin:18px 0 6px">Sobre a empresa</div>
+      ${f.atividade ? `<p class="sobre-atividade">${esc(f.atividade)}</p>` : ''}
+      ${pares.length ? `<dl class="dl">${pares.map(([k, x]) => `<dt>${k}</dt><dd style="font-weight:600">${x}</dd>`).join('')}</dl>` : ''}
+      <p class="mudo" style="font-size:11.5px;margin:10px 0 0">Fonte: CVM, formulários cadastral e de referência.</p>`;
+  }
+
   const Acao = {
     titulo: (t) => String(t || '').toUpperCase(),
-    estado: { faixa: '1A', ibov: false, cdi: false, dem: 'dre', per: 'anual', mult: '5A' },
+    estado: { faixa: '1A', ibov: false, cdi: false, dem: 'dre', per: 'anual', mult: '5A', ia: '5' },
     html(tk) {
       const t = String(tk || '').toUpperCase();
       const e = EMP[t];
@@ -1516,7 +1709,7 @@
       </div>
 
       <div class="subnav-envolve" id="subnav-envolve"><nav class="subnav" id="subnav">
-        <a href="#s-cotacao" class="on">Cotação</a><a href="#s-visao">Nossa visão</a><a href="#s-raiox">Raio-X</a><a href="#s-valuation">Valuation</a><a href="#s-resultados">Resultados</a><a href="#s-proventos">Proventos</a><a href="#s-noticias">Notícias</a><a href="#s-empresa">Empresa</a>
+        <a href="#s-cotacao" class="on">Cotação</a><a href="#s-visao">Nossa visão</a><a href="#s-raiox">Raio-X</a><a href="#s-valuation">Valuation</a><a href="#s-resultados">Resultados</a><a href="#s-indicadores">Indicadores</a><a href="#s-proventos">Proventos</a><a href="#s-noticias">Notícias</a><a href="#s-empresa">Empresa</a>
         <span class="mini">${logo(t, 's')}<b>${esc(t)}</b><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(g?.rec)}</span>
       </nav></div>
 
@@ -1582,6 +1775,20 @@
         </div>
       </section>
 
+      <section id="s-indicadores" class="secao" style="margin-top:36px">
+        <div class="secao-cab"><div><p class="sobre">Indicadores</p><h2 class="titulo-secao">Indicadores ano a ano</h2><p class="sub-secao" id="ia-sub">Cada exercício com o preço do último pregão do ano.</p></div>
+          <div class="seg" id="ia-janela" role="group" aria-label="Janela">${[['5', '5 anos'], ['10', '10 anos'], ['MAX', 'Desde 2010']].map(([k, r]) => `<button type="button" data-j="${k}"${k === (Acao.estado.ia || '5') ? ' class="on"' : ''}>${r}</button>`).join('')}</div></div>
+        <div class="grade g-2">
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Lucro e cotação</h3><p class="card-sub" id="ia-lc-sub">Os dois em base 100 no primeiro ano da janela</p></div></div><div class="card-corpo"><div class="ia-legenda" id="ia-lc-leg"></div><div class="grafico" id="g-lucro-cot"></div></div></div>
+          <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Payout</h3><p class="card-sub">Proventos declarados sobre o lucro do exercício</p></div></div><div class="card-corpo"><div class="grafico" id="g-payout"></div></div></div>
+        </div>
+        <div class="card res-card" style="margin-top:18px">
+          <div class="res-trava" id="ia-trava">${IC.cadeado}<p>Visitante vê os últimos ${RES_VISIVEL.anual} exercícios. O histórico completo dos indicadores é dos assinantes.</p><a class="btn btn-cobalto" href="#/planos">Ver planos</a></div>
+          <div class="tabela-envolve res-envolve" id="ia-tabela"><div class="res-vazio">Carregando os indicadores…</div></div>
+          <p class="res-pe" id="ia-pe"></p>
+        </div>
+      </section>
+
       <section id="s-proventos" class="secao grade g-57" style="margin-top:36px">
         <div class="card encher" style="--grafico-min:160px"><div class="card-cab"><div><h3 class="card-titulo">Dividend yield por ano</h3><p class="card-sub">Na escala de ações de hoje; o ano corrente vai até ${dataDM(P.dataPreco)}</p></div></div><div class="card-corpo"><div class="grafico" id="g-dy"></div></div></div>
         <div class="card encaixe" id="acao-proventos"><div class="card-cab"><div><h3 class="card-titulo">Proventos declarados</h3><p class="card-sub">Os próximos pagamentos e os últimos dois anos</p></div></div>
@@ -1599,6 +1806,7 @@
         <div class="card"><div class="card-cab"><div><h3 class="card-titulo">A empresa</h3><p class="card-sub">Cadastro na B3 e na CVM</p></div></div><div class="card-corpo">
           <dl class="dl">${[['Razão social', esc(e.razao || '—')], ['CNPJ', String(e.cnpj || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') || '—'], ['Setor', esc(e.s || '—')], ['Subsetor', esc(e.ss || '—')], ['Segmento', esc(e.sg || '—')], ['Ações emitidas', fin(e.acoes) ? nf(0).format(e.acoes) : '—'], ['Valor de mercado', grande(e.vm)]].map(([k, x]) => `<dt>${k}</dt><dd style="font-weight:600">${x}</dd>`).join('')}</dl>
           ${e.indices?.length ? `<div class="mudo" style="font-size:12px;margin:16px 0 8px">Nos índices da B3</div><div class="indices">${e.indices.map((x) => `<div class="indice"><span>${esc(x.nome)}</span><b>${num(x.peso, 2)}%</b></div>`).join('')}</div>` : ''}
+          <div id="acao-sobre"></div>
           ${e.raioX?.length ? `<div class="mudo" style="font-size:12px;margin:18px 0 6px">Em frases curtas</div><ul class="noticias">${e.raioX.slice(0, 5).map((x) => `<li style="display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--linha-2);font-size:13px;color:var(--tinta-2)"><i style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:${x.tom === 'positivo' ? 'var(--alta-viva)' : x.tom === 'negativo' ? 'var(--baixa-viva)' : 'var(--tinta-4)'}"></i><span>${esc(x.texto)}</span></li>`).join('')}</ul>` : ''}
         </div></div>
         <div class="card encaixe" id="acao-pares"><div class="card-cab"><div><h3 class="card-titulo">Pares</h3><p class="card-sub">${esc(pares.length >= 3 ? e.ss : e.s)}</p></div>${paresUsar.length ? `<a class="mais" href="${linkComparar([t, ...paresUsar.slice(0, 3).map((x) => x.t)])}">Comparar ${IC.seta}</a>` : ''}</div>
@@ -1606,6 +1814,7 @@
           ${paresUsar.map((x, i) => `${pares.length && i === pares.length ? `<tr class="sep"><td colspan="6">Outras de ${esc(e.s)}</td></tr>` : ''}<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td><td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${mult(x.ind?.pl)}</td><td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
           </tbody></table></div></div>
       </section>
+      <div id="acao-acionistas" style="margin-top:18px"></div>
       </div>`;
     },
     montar(tk) {
@@ -1779,6 +1988,64 @@
         if (document.body.classList.contains('gratuito')) { avisar('A planilha com o histórico completo é dos assinantes.'); return; }
         planilhaRes(t, dadosRes, est.dem, est.per, colunasRes(dadosRes, est.per));
       });
+      // Indicadores ano a ano, lucro e cotação, payout: o balanço longo e o preço longo, os dois já baixados por outras seções.
+      let pararIa = [];
+      const semIndicadores = () => {
+        const sec = $('#s-indicadores'); if (sec) sec.outerHTML = '';
+        const link = $('#subnav a[href="#s-indicadores"]'); if (link) link.outerHTML = '';
+      };
+      (async () => {
+        // BDR fica de fora: o arquivo de balanços é da CVM, e o prefixo do BDR pode cruzar com o de uma
+        // companhia daqui (JBSS32 x JBSS3).
+        if (e.tipo === 'bdr') { semIndicadores(); return; }
+        const [bal, cal, arq] = await Promise.all([baixarBalancos(e.p), calendario(), baixarLongo(t)]);
+        if (!vivo) return;
+        const curta = serieDe(t);
+        const serie = cal && curta ? emendar(cal, arq, curta) : null;
+        const dados = e.tipo === 'bdr' ? null : colunasIndicadores(e, bal, cal, serie);
+        if (!dados || dados.cols.length < 2) { semIndicadores(); return; }
+        const desenharIa = () => {
+          pararIa.forEach((f) => f?.()); pararIa = [];
+          const j = est.ia || '5';
+          const n = j === 'MAX' ? dados.cols.length - 1 : Number(j);
+          const { html, cortado } = tabelaIndicadores(dados, n);
+          $('#ia-tabela').innerHTML = html;
+          $('#ia-trava').classList.toggle('sem', !cortado);
+          const anos = dados.cols.slice(1, n + 1).reverse();
+          $('#ia-pe').innerHTML = `Múltiplos de cada exercício com o preço do último pregão do ano e o valor de mercado na quantidade de ações da época; LPA e VPA na quantidade de ações de hoje. Atual: 12 meses até ${dataBr(e.base?.fim)}, preço de ${dataBr(P.dataPreco)}.${dados.plano !== 'industrial' ? ' Instituição financeira: sem EBITDA, EV, margens de indústria nem capital de giro.' : ''}`;
+          // Lucro e cotação na mesma régua, os dois em base 100 no primeiro ano com lucro positivo e
+          // preço. Lucro POR AÇÃO (na quantidade de hoje), não lucro total, para emissão ou recompra
+          // não parecer crescimento. Dois eixos com escalas próprias, como no Investidor10, fazem
+          // qualquer par de linhas parecer correlacionado, por isso a base comum.
+          const comPreco = anos.filter((c) => c.preco && fin(c.ind.lpa));
+          const base = comPreco.find((c) => c.ind.lpa > 0);
+          const elLc = $('#g-lucro-cot');
+          if (!base) { elLc.innerHTML = '<div class="res-vazio">Sem lucro positivo e preço no mesmo ano para comparar.</div>'; $('#ia-lc-leg').innerHTML = ''; }
+          else {
+            const pts = comPreco.slice(comPreco.indexOf(base));
+            const corL = css('--v-compra'); const corP = css('--cobalto');
+            $('#ia-lc-sub').textContent = `Lucro por ação e preço ajustado, base 100 em ${base.rot}`;
+            $('#ia-lc-leg').innerHTML = `<span><i style="background:${corL}"></i>Lucro por ação</span><span><i style="background:${corP}"></i>Cotação</span>`;
+            pararIa.push(G.linha(elLc, { datas: pts.map((c) => c.preco.data), altura: 260,
+              series: [{ nome: 'Lucro por ação', cor: corL, valores: pts.map((c) => (c.ind.lpa / base.ind.lpa) * 100), largura: 2.2 },
+                { nome: 'Cotação', cor: corP, valores: pts.map((c) => (c.preco.preco / base.preco.preco) * 100), largura: 2.2 }],
+              linhaRef: { valor: 100 }, fmtY: (x) => num(x, 0), fmtDica: (x) => num(x, 0) }));
+          }
+          const elPo = $('#g-payout');
+          if (!anos.some((c) => fin(c.payout))) elPo.innerHTML = '<div class="res-vazio">Sem payout na base: ano de prejuízo não tem payout.</div>';
+          else pararIa.push(G.barras(elPo, { categorias: anos.map((c) => c.rot), valores: anos.map((c) => (fin(c.payout) ? c.payout * 100 : null)), cor: css('--v-compra'), altura: 260, fmt: (v) => `${num(v, 0)}%` }));
+        };
+        desenharIa();
+        $('#ia-janela').addEventListener('click', (ev) => {
+          const b = ev.target.closest('button[data-j]'); if (!b) return;
+          est.ia = b.dataset.j;
+          $$('#ia-janela button').forEach((x) => x.classList.toggle('on', x === b));
+          desenharIa();
+        });
+      })();
+      aoSair(() => pararIa.forEach((f) => f?.()));
+      // Sobre a empresa: só dado da CVM.
+      if (e.tipo !== 'bdr') baixarPerfil(e.p).then((f) => { if (!vivo || !f) return; if ($('#acao-sobre')) $('#acao-sobre').innerHTML = sobreHtml(f); if ($('#acao-acionistas')) $('#acao-acionistas').innerHTML = acionistasHtml(f); });
       const dy = e.dyAno || [];
       if (!dy.length) semCartao('#g-dy');
       else aoSair(G.barras($('#g-dy'), { categorias: dy.map((x) => `${x.ano}${x.parcial ? '*' : ''}`), valores: dy.map((x) => (fin(x.dy) ? x.dy * 100 : null)), cor: css('--v-compra'), altura: 'encher', alturaMin: 160, fmt: (x) => `${nf(1).format(x)}%` }));

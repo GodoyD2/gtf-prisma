@@ -180,6 +180,11 @@ if [ -z "$SO_DEPLOY" ]; then
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') balanços"; npm run --silent historico:balancos -- $([ "$idade_balancos" -gt 6 ] && echo --coletar) 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "balanços longos não refeitos (segue a pasta anterior; ver prisma-historico.log)"
 
+  # Perfil das empresas do site (historico/empresas/): fundação, atividade, controle e acionistas, só
+  # dado da CVM (FCA e FRE). Os zips são rebaixados com mais de 6 dias; uns segundos. Nunca derruba nada.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') empresas"; npm run --silent historico:empresas 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "perfis das empresas não refeitos (segue a pasta anterior; ver prisma-historico.log)"
+
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"
 fi
