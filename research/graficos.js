@@ -432,7 +432,12 @@
       const y0 = y(Math.max(0, v)); const y1 = y(Math.min(0, v));
       const fill = v < 0 ? css('--baixa') : c;
       s += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, y1 - y0).toFixed(1)}" rx="3" fill="${fill}" opacity="${ult ? 1 : 0.32}"/>`;
-      if (ult && fin(valores[i])) s += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y0 - 5 : y1 + 12).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="650" fill="${css('--tinta')}">${fmt(valores[i])}</text>`;
+      if (ult && fin(valores[i])) {
+        // Rótulo largo ("337,3 bi") na última barra saía cortado pela borda: encosta à direita.
+        const txt = fmt(valores[i]); const larg = String(txt).length * 6.6;
+        const dentro = cx + larg / 2 > w - 2;
+        s += `<text x="${(dentro ? w - 2 : cx).toFixed(1)}" y="${(v >= 0 ? y0 - 5 : y1 + 12).toFixed(1)}" text-anchor="${dentro ? 'end' : 'middle'}" font-family="Inter, sans-serif" font-size="11" font-weight="650" fill="${css('--tinta')}">${txt}</text>`;
+      }
       if (rotulos[i]) s += `<text x="${cx.toFixed(1)}" y="${h - 2}" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="${css('--tinta-4')}">${rotulos[i]}</text>`;
     });
     return `${s}</svg>`;

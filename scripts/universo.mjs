@@ -906,7 +906,32 @@ async function principal() {
     }
     for (const a of b.avisos || []) l.avisos.push(`BDR: ${a}`);
   }
-  if (bdrsSec?.bdrs) console.log(`  BDRs: ${bdrsComBalanco} com balanço (SEC ou CVM), ${Object.values(linhas).filter((l) => l.projecaoLaFora?.ntm?.pl > 0).length} com P/L projetado`);
+  /*
+   * Prisma do BDR (pedido do dono, 16/11/2026: "os BDRs tão praticamente sem dados"): os quatro fatores
+   * de balanço (valor, qualidade, crescimento, dividendos) em percentil ENTRE os BDRs com balanço, pelas
+   * mesmas regras do mercado (CAMPOS_DE_PERCENTIL, FATORES, margem de financeira só contra financeira);
+   * momento e risco seguem os do mercado, que saem do preço. As ações daqui não mudam: o BDR não entra na
+   * régua delas.
+   */
+  const bdrsComBal = Object.entries(linhas).filter(([, l]) => l.tipo === 'bdr' && l.temFundamentos && fin(l.preco));
+  if (bdrsComBal.length >= 10) {
+    const vb = Object.fromEntries(bdrsComBal.map(([k, l]) => [k, valoresParaFatores(l)]));
+    const pctBdr = {};
+    for (const [campo, menorEhMelhor] of Object.entries(CAMPOS_DE_PERCENTIL)) {
+      const de = (filtro) => Object.fromEntries(bdrsComBal.filter(([, l]) => filtro(l)).map(([k]) => [k, vb[k][campo]]));
+      pctBdr[campo] = PERCENTIL_POR_CLASSE.has(campo)
+        ? { ...percentis(de((l) => !l.financeira), { menorEhMelhor }), ...percentis(de((l) => l.financeira), { menorEhMelhor }) }
+        : percentis(de(() => true), { menorEhMelhor });
+    }
+    for (const [k, l] of bdrsComBal) {
+      const proprio = {};
+      for (const campo of Object.keys(CAMPOS_DE_PERCENTIL)) if (fin(pctBdr[campo][k])) proprio[campo] = pctBdr[campo][k];
+      const f = fatores({ ...l, temFundamentos: true }, proprio);
+      l.fatores = { ...(l.fatores || {}), valor: f.valor, qualidade: f.qualidade, crescimento: f.crescimento, dividendos: f.dividendos };
+      l.fatoresEntre = 'bdrs';
+    }
+  }
+  if (bdrsSec?.bdrs) console.log(`  BDRs: ${bdrsComBalanco} com balanço (SEC ou CVM), ${Object.values(linhas).filter((l) => l.projecaoLaFora?.ntm?.pl > 0).length} com P/L projetado, ${bdrsComBal.length} com o prisma entre os BDRs`);
 
   // ---- 9. Rankings e amplitude.
   const RANKINGS = {

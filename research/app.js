@@ -1205,15 +1205,45 @@
       estado: !fin(descR) ? ['Sem base', 'e-meio'] : descR <= -0.15 ? ['Barata', 'e-bom'] : descR <= 0.1 ? ['Justa', 'e-meio'] : ['Cara', 'e-ruim'],
       vis: serie.length ? G.regua({ min: Math.min(...serie), max: Math.max(...serie), mediana: medR, atual: atualR, fmt: (x) => `${nf(x >= 10 ? 0 : 1).format(x)}x` }) : '',
       num: fin(descR) ? pct(descR, 0, true) : '—', numSub: 'contra a mediana de 5 anos',
-      txt: fin(atualR) ? `${{ pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[reg]} de ${mult(atualR)} hoje; mediana de ${mult(medR)} desde ${mt?.d?.[0]?.slice(0, 4) || ''}.` : 'Sem múltiplo comparável.',
+      txt: fin(atualR) ? `${{ pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[reg]} de ${mult(atualR)} hoje${fin(medR) ? `; mediana de ${mult(medR)} desde ${mt?.d?.[0]?.slice(0, 4) || ''}` : ''}.` : 'Sem múltiplo comparável.',
     };
   }
+  /*
+   * BDR (pedido do dono, 16/11/2026: "os BDRs tão praticamente sem dados"): o consenso dos analistas da
+   * ação lá fora (Zacks, publicado pela Nasdaq) entra no lugar do Sistema de valor, que só cobre as ações
+   * daqui; sem recomendação da equipe, o cartão dela sai em vez de ficar em branco.
+   */
+  function consensoBdrHtml(e, g) {
+    const pj = e.projLaFora;
+    const pe = `<div class="painel-pe">${g?.rec ? '' : 'Sem recomendação da equipe para este BDR. '}${pj ? `Consenso Zacks publicado pela Nasdaq em ${dataBr(pj.em)}, sobre a ação lá fora (${esc(e.us || '')}).` : ''}</div>`;
+    if (!pj) return `<div class="card painel"><div class="painel-rot"><span>Consenso lá fora</span></div><h3>Sem consenso publicado</h3><p>Os analistas que cobrem ${esc(e.us || e.n)} lá fora não têm projeção publicada.</p>${pe}</div>`;
+    const anos = (pj.anos || []).filter((x) => fin(x.eps)).slice(0, 4);
+    const cresc = anos.length >= 2 && anos[0].eps > 0 ? anos[1].eps / anos[0].eps - 1 : null;
+    const ntm = pj.ntm;
+    const plProj = ntm?.pl ?? anos[0]?.pl;
+    return `<div class="card painel cons-card">
+      <div class="painel-rot"><span>Consenso lá fora</span>${ntm?.n || anos[0]?.n ? `<span class="chip">${ntm?.n || anos[0].n} estimativas</span>` : ''}</div>
+      <div class="cons-num"><b>${mult(plProj)}</b><span>P/L sobre o lucro esperado ${ntm ? `nos próximos 12 meses, até ${mesAno(`${ntm.ate}-01`)}` : `para ${anos[0].fim.slice(0, 4)}`}${fin(e.ind?.pl) ? `, contra ${mult(e.ind.pl)} sobre os últimos 12 meses` : ''}</span></div>
+      ${anos.length ? `<div class="cons-vis"><div class="cons-rot">Lucro por ação esperado, por exercício</div>${G.miniBarras(anos.map((x) => x.eps), { w: 360, h: 110, cor: css('--cobalto'), rotulos: anos.map((x) => `${x.fim.slice(0, 4)}`), fmt: (x) => `US$ ${nf(2).format(x)}` })}</div>` : ''}
+      ${fin(cresc) ? `<p>De US$ ${nf(2).format(anos[0].eps)} no exercício de ${anos[0].fim.slice(0, 4)} para US$ ${nf(2).format(anos[1].eps)} no seguinte (${pct(cresc, 0, true)}).</p>` : ''}
+      ${anos.some((x) => fin(x.pl)) ? `<div class="cons-pl"><span class="cons-rot">P/L com o preço de hoje, por exercício</span><div>${anos.filter((x) => fin(x.pl)).map((x) => `<span class="chip"><b>${x.fim.slice(0, 4)}</b> ${mult(x.pl)}</span>`).join('')}</div></div>` : ''}
+      ${pe}
+    </div>`;
+  }
+  const qtdGrande = (v) => (!fin(v) ? '—' : v >= 1e9 ? `${nf(2).format(v / 1e9)} bilhões` : v >= 1e6 ? `${nf(1).format(v / 1e6)} milhões` : nf(0).format(v));
+  const tituloProprio = (s) => String(s || '').toLowerCase().replace(/(^|[\s,.\-/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  const PAISES = { Brazil: 'Brasil', 'United Kingdom': 'Reino Unido', Netherlands: 'Holanda', Ireland: 'Irlanda', Switzerland: 'Suíça', Canada: 'Canadá', Germany: 'Alemanha', France: 'França', Denmark: 'Dinamarca', Japan: 'Japão', 'Cayman Islands': 'Ilhas Cayman', Bermuda: 'Bermudas', Luxembourg: 'Luxemburgo', 'Korea, Republic of': 'Coreia do Sul', Spain: 'Espanha', Italy: 'Itália', Belgium: 'Bélgica', Sweden: 'Suécia', Norway: 'Noruega', Finland: 'Finlândia', Australia: 'Austrália', 'South Africa': 'África do Sul', Mexico: 'México', Argentina: 'Argentina', Chile: 'Chile', Uruguay: 'Uruguai', Singapore: 'Singapura', 'Hong Kong': 'Hong Kong', China: 'China', Taiwan: 'Taiwan', Israel: 'Israel', India: 'Índia', 'Virgin Islands, British': 'Ilhas Virgens Britânicas' };
+  const sedeTxt = (x) => (!x?.cidade ? '—' : x.exterior ? `${tituloProprio(x.cidade)} (${PAISES[x.estado] || x.estado || ''})` : `${tituloProprio(x.cidade)}, ${x.estado} (Estados Unidos)`);
+  const fimExercicioTxt = (x) => (/^\d{4}$/.test(String(x || '')) ? `${Number(x.slice(2))} de ${MESES[Number(x.slice(0, 2)) - 1]}` : '—');
+  const paridadeTxt = (p) => (!fin(p) ? '—' : p >= 1 ? `1 ação = ${nf(p % 1 ? 2 : 0).format(p)} ${p === 1 ? 'BDR' : 'BDRs'}` : `1 BDR = ${nf(1 / p % 1 ? 2 : 0).format(1 / p)} ações`);
   const lenteHtml = (l) => `<div class="card lente" data-lente="${l.id}"><div class="lente-cab"><span class="lente-ic">${l.ic}</span><h4>${l.titulo}</h4><span class="estado ${l.estado[1]}">${l.estado[0]}</span></div><div class="lente-vis">${l.vis}</div><div class="lente-num"><b>${l.num}</b><span>${l.numSub}</span></div><p class="lente-txt">${l.txt}</p></div>`;
   /** As linhas da tabela "Múltiplos e indicadores": hoje, mediana de 5 anos (da série `mt`) e a diferença. */
-  function multLinhasHtml(e, mt) {
+  function multLinhasHtml(e, mt, { semMediana = false } = {}) {
+    if (semMediana) return [['P/L', e.ind?.pl], ['P/VP', e.ind?.pvp], ['EV/EBITDA', e.ind?.evEbitda]].filter(([, a]) => fin(a)).map(([k, a]) => `<tr><td><b>${k}</b></td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td></tr>`).join('');
     const ind = e.ind || {};
     const medianaDe = (arr) => { const s = (arr || []).filter((x) => fin(x) && x > 0 && x < 200).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
     return [['P/L', ind.pl, medianaDe(mt?.pl)], ['P/VP', ind.pvp, medianaDe(mt?.pvp)], ['EV/EBITDA', ind.evEbitda, medianaDe(mt?.evEbitda)]]
+      .filter(([, a, m]) => e.tipo !== 'bdr' || fin(a) || fin(m))
       .map(([k, a, m]) => `<tr><td><b>${k}</b></td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td><td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && fin(m) && a > 0 ? m - a : null)}">${fin(a) && fin(m) && a > 0 ? pct(a / m - 1, 0, true) : '—'}</td></tr>`).join('');
   }
   /** Os últimos `anos` anos de uma série mês a mês ({ d, pl, pvp, evEbitda, ... }): do primeiro mês depois do corte. */
@@ -1235,16 +1265,17 @@
     const out = [];
     // Valor: régua do múltiplo nos últimos 5 anos
     out.push(lenteDeValor(e, e.mt));
-    // Lucro: oito trimestres
+    // Lucro: oito trimestres (o BDR, pelos trimestres da companhia lá fora convertidos ao câmbio do dia)
     const tri = e.tri || [];
-    const t3 = v.trimestre;
+    const tl = e.triLaFora;
+    const t3 = v.trimestre || (tl ? { lucroVar: tl.lucroVar, sinal: tl.sinal, periodo: tl.base === 'trimestre' ? trim(tl.fim) : `exercício de ${tl.fim.slice(0, 4)}` } : null);
     const lucroVar = t3?.lucroVar;
     out.push({
       id: 'lucro', titulo: 'Lucro', ic: IC.lucro,
       estado: t3?.sinal === 'prejuizo' ? ['Prejuízo', 'e-ruim'] : !fin(lucroVar) ? ['Sem comparação', 'e-meio'] : lucroVar >= 0.05 ? ['Crescendo', 'e-bom'] : lucroVar <= -0.05 ? ['Caindo', 'e-ruim'] : ['Estável', 'e-meio'],
       vis: tri.some((q) => fin(q.lucro)) ? G.miniBarras(tri.map((q) => (fin(q.lucro) ? q.lucro / 1e6 : null)), { cor: css('--e4'), rotulos: tri.map((q) => trim(q.fim)), fmt: (x) => (Math.abs(x) >= 1000 ? `${nf(1).format(x / 1000)} bi` : `${nf(0).format(x)} mi`) }) : '',
       num: fin(lucroVar) ? pct(lucroVar, 0, true) : t3?.sinal === 'virouLucro' ? 'virou' : '—', numSub: t3 ? `no ${t3.periodo}, sobre um ano antes` : '',
-      txt: fin(ind.lucro12m) ? `Lucro de ${grande(ind.lucro12m)} em 12 meses; margem líquida de ${pct(ind.mLiq)}.` : 'Sem demonstração recente.',
+      txt: fin(ind.lucro12m) ? `Lucro de ${grande(ind.lucro12m)} em 12 meses${fin(ind.mLiq) ? `; margem líquida de ${pct(ind.mLiq)}` : ''}.` : 'Sem demonstração recente.',
     });
     // Dividendos
     const dy = ind.dy; const anos = e.dyAno || [];
@@ -1254,7 +1285,7 @@
       estado: !fin(dy) ? ['Sem dado', 'e-meio'] : dy >= 0.08 ? ['Alto', 'e-bom'] : dy >= 0.05 ? ['Bom', 'e-bom'] : dy >= 0.02 ? ['Moderado', 'e-meio'] : ['Baixo', 'e-meio'],
       vis: anos.length ? G.miniBarras(anos.map((x) => (fin(x.dy) ? x.dy * 100 : null)), { cor: css('--v-compra'), rotulos: anos.map((x) => String(x.ano).slice(2)), fmt: (x) => `${nf(1).format(x)}%` }) : '',
       num: pct(dy, 1), numSub: 'nos últimos 12 meses',
-      txt: prox ? `Próximo pagamento: ${brl(prox.valor, 4)} por ação em ${dataBr(prox.pagamento)}.` : fin(ind.payout) ? `Distribui ${pct(ind.payout, 0)} do lucro (payout).` : 'Sem pagamento anunciado.',
+      txt: prox ? `Próximo pagamento: ${brl(prox.valor, 4)} por ${e.tipo === 'bdr' ? 'BDR' : 'ação'} em ${dataBr(prox.pagamento)}.` : fin(ind.payout) ? `Distribui ${pct(ind.payout, 0)} do lucro (payout).` : 'Sem pagamento anunciado.',
     });
     // Endividamento
     const dle = ind.dle;
@@ -1270,10 +1301,25 @@
     out.push({
       id: 'qualidade', titulo: 'Rentabilidade', ic: IC.qualidade,
       estado: !fin(roe) ? ['Sem dado', 'e-meio'] : roe >= 0.2 ? ['Alta', 'e-bom'] : roe >= 0.1 ? ['Média', 'e-meio'] : ['Baixa', 'e-ruim'],
-      vis: `<div style="display:flex;align-items:center;gap:16px">${G.anel(fin(roe) ? Math.min(1, Math.max(0, roe / 0.4)) : 0, { tam: 84, esp: 10, cor: css('--cobalto'), centro: fin(roe) ? `${nf(0).format(roe * 100)}%` : '—' })}<div><div style="font-size:11.5px;color:var(--tinta-3);margin-bottom:6px">Piotroski ${e.sc?.piotroski ?? '—'} de ${e.sc?.piotroskiMax ?? 9}</div><div class="pontos">${pio.map((c) => `<i class="${c.ok ? 'ok' : ''}" title="${esc(c.rotulo)}"></i>`).join('')}</div></div></div>`,
+      vis: `<div style="display:flex;align-items:center;gap:16px">${G.anel(fin(roe) ? Math.min(1, Math.max(0, roe / 0.4)) : 0, { tam: 84, esp: 10, cor: css('--cobalto'), centro: fin(roe) ? `${nf(0).format(roe * 100)}%` : '—' })}${fin(e.sc?.piotroski) ? `<div><div style="font-size:11.5px;color:var(--tinta-3);margin-bottom:6px">Piotroski ${e.sc.piotroski} de ${e.sc?.piotroskiMax ?? 9}</div><div class="pontos">${pio.map((c) => `<i class="${c.ok ? 'ok' : ''}" title="${esc(c.rotulo)}"></i>`).join('')}</div></div>` : fin(ind.mLiq) ? `<div><div style="font-size:11.5px;color:var(--tinta-3);margin-bottom:4px">Margem líquida</div><div style="font:750 22px/1 var(--f-display)">${pct(ind.mLiq, 1)}</div></div>` : ''}</div>`,
       num: pct(roe, 1), numSub: 'retorno sobre o patrimônio',
-      txt: `Margem líquida de ${pct(ind.mLiq)}; ROIC de ${pct(ind.roic)}.`,
+      txt: fin(ind.roic) ? `Margem líquida de ${pct(ind.mLiq)}; ROIC de ${pct(ind.roic)}.` : fin(ind.mLiq) ? `Margem líquida de ${pct(ind.mLiq)} em 12 meses.` : '',
     });
+    /*
+     * BDR: no lugar da sensibilidade a juros (que mede a ação contra o prefixado daqui), quanto do retorno
+     * de 12 meses veio da ação lá fora e quanto do dólar: (1 + BDR) = (1 + ação) x (1 + dólar).
+     */
+    if (e.tipo === 'bdr') {
+      const rl = e.retLaFora;
+      out.push({
+        id: 'dolar', titulo: 'Dólar no retorno', ic: IC.juros,
+        estado: !rl ? ['Sem dado', 'e-meio'] : rl.dolar >= 0.02 ? ['Dólar ajudou', 'e-bom'] : rl.dolar <= -0.02 ? ['Dólar atrapalhou', 'e-ruim'] : ['Dólar neutro', 'e-meio'],
+        vis: rl ? G.miniBarras([rl.laFora * 100, rl.dolar * 100], { cor: css('--cobalto'), rotulos: ['Ação lá fora', 'Dólar'], fmt: (x) => `${x > 0 ? '+' : ''}${nf(1).format(x)}%` }) : '',
+        num: rl ? pct(rl.a1, 1, true) : '—', numSub: 'o BDR em 12 meses, em reais',
+        txt: rl ? `A ação ${rl.laFora >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(rl.laFora), 1)} lá fora e o dólar ${rl.dolar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(rl.dolar), 1)} contra o real (PTAX de ${dataBr(rl.de)} a ${dataBr(rl.ate)}).` : '',
+      });
+      return out;
+    }
     // Juros
     const j = v.juros;
     const posJ = fin(j) ? Math.max(0, Math.min(100, 50 + (j / 0.12) * 50)) : 50;
@@ -1744,13 +1790,18 @@
       const posts = P.posts.filter((p) => [...p.corpo, p.titulo, p.linhaFina].join(' ').includes(t) || (p.altas || []).concat(p.baixas || []).some((x) => x.t === t));
       const reg = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[v.regua] || 'P/L';
       const recTxt = g?.rec ? { compra: 'A equipe recomenda compra', neutro: 'A equipe está neutra', venda: 'A equipe recomenda venda' }[g.rec] : null;
+      const bdr = e.tipo === 'bdr';
+      const nivel = e.ss && e.ss !== e.s ? e.ss : e.sg || '';
+      const semMediana = bdr && !(e.mt?.pl || []).some((x) => fin(x) && x > 0);
+      // Sem proventos na B3 nem na ficha (a B3 mistura as duas classes da Alphabet): a seção sai.
+      const semProventos = bdr && !e.provB3 && !(e.prov || []).length && !(e.provFut || []).length && !(e.dyAno || []).length;
       return `<div class="wrap">
-      <nav class="migalhas"><a href="#/acoes">Ações</a><span class="barra">/</span><a href="#/acoes" data-setor="${esc(e.s)}">${esc(e.s)}</a><span class="barra">/</span><span>${esc(e.ss && e.ss !== e.s ? e.ss : e.sg || '')}</span></nav>
+      <nav class="migalhas"><a href="#/acoes">Ações</a><span class="barra">/</span><a href="#/acoes" data-setor="${esc(e.s)}">${esc(e.s)}</a>${nivel ? `<span class="barra">/</span><span>${esc(nivel)}</span>` : ''}</nav>
       <div class="acao-topo" id="acao-topo">
         ${logo(t, 'xl')}
         <div>
           <div class="acao-nome"><h1>${esc(e.n)}</h1><span class="ticker">${esc(t)}</span>${e.tipo === 'bdr' ? `<span class="chip" title="Recibo negociado na B3 de ação listada fora do Brasil">BDR${e.us ? ` de ${esc(e.us)}` : ''}</span>` : ''}</div>
-          <div class="acao-sub"><span>${esc(e.razao || '')}</span><span class="mudo">${esc(e.sg || e.ss || '')}</span>${(e.indices || []).slice(0, 3).map((x) => `<span class="chip">${esc(x.nome)} ${num(x.peso, 2)}%</span>`).join('')}</div>
+          <div class="acao-sub"><span>${esc(e.razao || (bdr ? tituloProprio(e.cadastro?.nome || '') : ''))}</span><span class="mudo">${esc(e.sg || e.ss || '')}</span>${(e.indices || []).slice(0, 3).map((x) => `<span class="chip">${esc(x.nome)} ${num(x.peso, 2)}%</span>`).join('')}</div>
         </div>
         <div class="acao-dir">
           <div class="acao-preco"><div class="preco-g">${brl(e.preco)}</div><div class="preco-var">${deltaS(e.ret?.d1, 2)} <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta">${ROTULO_PRECO}</div></div>
@@ -1759,12 +1810,12 @@
       </div>
 
       <div class="subnav-envolve" id="subnav-envolve"><nav class="subnav" id="subnav">
-        <a href="#s-cotacao" class="on">Cotação</a><a href="#s-visao">Nossa visão</a><a href="#s-raiox">Raio-X</a><a href="#s-valuation">Valuation</a><a href="#s-resultados">Resultados</a><a href="#s-indicadores">Indicadores</a><a href="#s-proventos">Proventos</a><a href="#s-noticias">Notícias</a><a href="#s-empresa">Empresa</a>
+        <a href="#s-cotacao" class="on">Cotação</a><a href="#s-visao">Nossa visão</a><a href="#s-raiox">Raio-X</a><a href="#s-valuation">Valuation</a><a href="#s-resultados">Resultados</a><a href="#s-indicadores">Indicadores</a>${semProventos ? '' : '<a href="#s-proventos">Proventos</a>'}<a href="#s-noticias">Notícias</a><a href="#s-empresa">Empresa</a>
         <span class="mini">${logo(t, 's')}<b>${esc(t)}</b><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(g?.rec)}</span>
       </nav></div>
 
       <section id="s-cotacao" class="card">
-        <div class="cot-cab"><div class="cot-ret">${[['1 mês', e.ret?.m1], ['6 meses', e.ret?.m6], ['No ano', e.ret?.ytd], ['12 meses', e.ret?.a1], ['5 anos', e.ret?.a5]].map(([k, x]) => `<span>${k}<b class="${cls(x)}">${pct(x, 1, true)}</b></span>`).join('')}</div>
+        <div class="cot-cab"><div class="cot-ret">${[['1 mês', e.ret?.m1], ['6 meses', e.ret?.m6], ['No ano', e.ret?.ytd], ['12 meses', e.ret?.a1], ['5 anos', e.ret?.a5]].filter(([, x]) => !bdr || fin(x)).map(([k, x]) => `<span>${k}<b class="${cls(x)}">${pct(x, 1, true)}</b></span>`).join('')}</div>
           <div class="ctl"><button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="faixas">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === Acao.estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
         <div class="card-corpo" style="padding-top:10px"><p class="mudo" id="ret-periodo" style="margin:0 0 8px;font-size:13px"></p><div class="grafico" id="g-preco"></div></div>
         <div class="faixa-mini"><div>Mínima de 52 semanas<b>${brl(r.min52)}</b></div><div>Máxima de 52 semanas<b>${brl(r.max52)}</b></div><div>Valor de mercado<b>${grande(e.vm)}</b></div><div>Liquidez média diária<b>${grande(e.liq)}</b></div></div>
@@ -1772,14 +1823,14 @@
 
       <section id="s-visao" class="secao" style="margin-top:28px">
         <div class="secao-cab"><div><p class="sobre">Nossa visão</p><h2 class="titulo-secao">O que a The Link Research diz de ${esc(e.n)}</h2></div></div>
-        <div class="visao">
-          ${pro(`<div class="card painel" style="height:100%">
+        <div class="visao${bdr && !g?.rec ? ' visao-2' : ''}">
+          ${bdr && !g?.rec ? '' : pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Recomendação da equipe</span><img src="/research/marca/the-link-research_assinatura_${document.documentElement.dataset.tema === 'escuro' ? 'negativo' : 'cor'}.svg" alt="The Link Research"></div>
             ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : e.tipo === 'bdr' ? '<h3>Ainda sem recomendação</h3><p>A equipe ainda não publicou recomendação para este BDR.</p>' : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
             ${fin(g?.alvo) ? `<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>${brl(g.alvo)}</b><span class="${cls(g.potencial)}">${pct(g.potencial, 0, true)}</span></div>${alvoBarra(e.preco, g.alvo)}<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--tinta-3)"><span>Hoje ${brl(e.preco)}</span><span>Alvo ${brl(g.alvo)}</span></div></div>` : g?.rec ? '<p class="mudo">Sem preço-alvo publicado nesta edição.</p>' : ''}
             <div class="painel-pe">${g ? `${g.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)} · ${esc(g.faixa || '')}${g.alvoEm ? ` · alvo de ${dataBr(g.alvoEm)}` : ''}` : e.tipo === 'bdr' ? 'Sem recomendação da equipe para este BDR' : `Cobertura da equipe: ${COM_REC} ações`}</div>
           </div>`, 'Recomendação e preço-alvo', 'A recomendação e o alvo da equipe ficam com os assinantes.')}
-          ${pro(`<div class="card painel" style="height:100%">
+          ${bdr ? consensoBdrHtml(e, g) : pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Sistema de valor</span><span class="chip">quantitativo</span></div>
             ${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
             <h3>${esc(v.explicacao?.titulo || 'Sem avaliação')}</h3>
@@ -1787,23 +1838,23 @@
             <div class="painel-pe">${e.tipo === 'bdr' ? 'O Sistema de valor cobre as ações brasileiras com balanço na CVM: o BDR fica de fora.' : `Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.`}</div>
           </div>`, 'Veredito do Sistema de valor', 'O veredito e a explicação ficam com os assinantes.')}
           <div class="card painel prisma-card">
-            <div class="painel-rot"><span>Prisma da ação</span><span style="color:var(--escuro-tinta-3)">percentil no mercado</span></div>
+            <div class="painel-rot"><span>Prisma da ${bdr ? 'companhia' : 'ação'}</span><span style="color:var(--escuro-tinta-3)">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
             <div class="leque">${leque}</div>
-            <p>Seis fatores, cada um de 0 a 100 em percentil contra o mercado. Quanto mais longo o raio, melhor a ação naquele fator.${e.tipo === 'bdr' ? ' No BDR entram só momento e risco, que vêm do preço: os quatro de balanço comparam as ações brasileiras.' : ''}</p>
+            <p>${e.fatEntre === 'bdrs' ? 'Seis fatores de 0 a 100 em percentil. Valor, qualidade, crescimento e dividendos comparam a companhia com os outros BDRs; momento e risco, que saem do preço, com o mercado inteiro. Quanto mais longo o raio, melhor.' : `Seis fatores, cada um de 0 a 100 em percentil contra o mercado. Quanto mais longo o raio, melhor a ação naquele fator.${bdr ? ' No BDR entram só momento e risco, que vêm do preço: os quatro de balanço comparam as ações brasileiras.' : ''}`}</p>
           </div>
         </div>
       </section>
 
       <section id="s-raiox" class="secao" style="margin-top:36px">
-        <div class="secao-cab"><div><p class="sobre">Raio-X</p><h2 class="titulo-secao">Resumo dos fundamentos</h2><p class="sub-secao">Valor, lucro, dividendos, endividamento, rentabilidade e sensibilidade a juros.${e.base?.fim ? ` Balanços de 12 meses até ${dataBr(e.base.fim)}.` : ''}</p></div></div>
+        <div class="secao-cab"><div><p class="sobre">Raio-X</p><h2 class="titulo-secao">Resumo dos fundamentos</h2><p class="sub-secao">Valor, lucro, dividendos, endividamento, rentabilidade e ${bdr ? 'o dólar no retorno' : 'sensibilidade a juros'}.${e.base?.fim ? ` Balanços de 12 meses até ${dataBr(e.base.fim)}.` : ''}</p></div></div>
         <div class="lentes">${lentes.map(lenteHtml).join('')}</div>
       </section>
 
       <section id="s-valuation" class="secao grade g-75" style="margin-top:36px">
         <div class="card encher" style="--grafico-min:260px"><div class="card-cab"><div><h3 class="card-titulo">${reg} mês a mês</h3><p class="card-sub" id="mult-sub">Com a mediana do período</p></div><div class="seg" id="mult-faixas" role="group" aria-label="Janela">${[['5A', '5A'], ['10A', '10A'], ['MAX', 'Máx']].map(([k, r]) => `<button type="button" data-f="${k}"${k === Acao.estado.mult ? ' class="on"' : ''}>${r}</button>`).join('')}</div></div><div class="card-corpo"><div class="grafico" id="g-multiplo"></div><p class="mult-nota" id="mult-nota"></p></div></div>
         <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Múltiplos e indicadores</h3><p class="card-sub">12 meses até ${dataBr(e.base?.fim)}</p></div></div>
-          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Múltiplo</th><th class="num">Hoje</th><th class="num">Mediana 5 anos</th><th class="num">Diferença</th></tr></thead><tbody id="mult-tbody">${multLinhasHtml(e, e.mt)}</tbody></table></div>
-          <div class="card-corpo"><dl class="dl">${[['Dividend yield 12m', pct(ind.dy)], ['ROE', pct(ind.roe)], ['ROIC', pct(ind.roic)], ['Margem bruta', pct(ind.mBruta)], ['Margem EBITDA', pct(ind.mEbitda)], ['Margem líquida', pct(ind.mLiq)], ['Liquidez corrente', num(ind.liqCorrente, 2)], ['CAGR receita 5 anos', pct(ind.cagrR5)], ['CAGR lucro 5 anos', pct(ind.cagrL5)], ['Beta 1 ano', num(r.beta1a, 2)], ['Volatilidade 1 ano', pct(r.vol1a, 0)]].map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('')}</dl></div></div>
+          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Múltiplo</th><th class="num">Hoje</th>${semMediana ? '' : '<th class="num">Mediana 5 anos</th><th class="num">Diferença</th>'}</tr></thead><tbody id="mult-tbody">${multLinhasHtml(e, e.mt, { semMediana })}</tbody></table></div>
+          <div class="card-corpo"><dl class="dl">${[['Dividend yield 12m', pct(ind.dy)], ['ROE', pct(ind.roe)], ['ROIC', pct(ind.roic)], ['Margem bruta', pct(ind.mBruta)], ['Margem EBITDA', pct(ind.mEbitda)], ['Margem líquida', pct(ind.mLiq)], ['Liquidez corrente', num(ind.liqCorrente, 2)], ['CAGR receita 5 anos', pct(ind.cagrR5)], ['CAGR lucro 5 anos', pct(ind.cagrL5)], ['Beta 1 ano', num(r.beta1a, 2)], ['Volatilidade 1 ano', pct(r.vol1a, 0)]].filter(([, x]) => !bdr || x !== '—').map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('')}</dl></div></div>
       </section>
 
       <section id="s-resultados" class="secao" style="margin-top:36px">
@@ -1839,13 +1890,13 @@
         </div>
       </section>
 
-      <section id="s-proventos" class="secao grade g-57" style="margin-top:36px">
+      ${semProventos ? '' : `<section id="s-proventos" class="secao grade g-57" style="margin-top:36px">
         <div class="card encher" style="--grafico-min:160px"><div class="card-cab"><div><h3 class="card-titulo">Dividend yield por ano</h3><p class="card-sub">Na escala de ações de hoje; o ano corrente vai até ${dataDM(P.dataPreco)}</p></div></div><div class="card-corpo"><div class="grafico" id="g-dy"></div></div></div>
-        <div class="card encaixe" id="acao-proventos"><div class="card-cab"><div><h3 class="card-titulo">Proventos declarados</h3><p class="card-sub">Os próximos pagamentos e os últimos dois anos</p></div></div>
-          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Data com</th><th>Tipo</th><th class="num">Valor por ação</th><th class="num">Pagamento</th></tr></thead><tbody>
-          ${[...(e.provFut || []).filter((p) => p.pagamento && p.pagamento >= P.hoje), ...(e.prov || [])].slice(0, 9).map((p) => `<tr><td>${dataBr(p.dataCom)}</td><td class="mudo">${/JRS|JCP/.test(p.tipo) ? 'JCP' : 'Dividendo'}</td><td class="num">${brl(p.valor, 4)}</td><td class="num ${p.pagamento && p.pagamento >= P.hoje ? 'alta' : 'mudo'}">${p.pagamento ? dataBr(p.pagamento) : 'a definir'}</td></tr>`).join('') || '<tr><td colspan="4" class="mudo">Sem proventos nos últimos dois anos.</td></tr>'}
+        <div class="card encaixe" id="acao-proventos"><div class="card-cab"><div><h3 class="card-titulo">${bdr ? 'Proventos pagos ao BDR' : 'Proventos declarados'}</h3><p class="card-sub">${bdr ? 'Em reais por BDR, como a B3 publica, já sem o imposto retido lá fora' : 'Os próximos pagamentos e os últimos dois anos'}</p></div></div>
+          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Data com</th><th>Tipo</th><th class="num">Valor por ${bdr ? 'BDR' : 'ação'}</th><th class="num">Pagamento</th></tr></thead><tbody>
+          ${[...(e.provFut || []).filter((p) => p.pagamento && p.pagamento >= P.hoje), ...(e.prov || [])].slice(0, 9).map((p) => `<tr><td>${dataBr(p.dataCom)}</td><td class="mudo">${/JRS|JCP/.test(p.tipo) ? 'JCP' : 'Dividendo'}</td><td class="num">${brl(p.valor, 4)}</td><td class="num ${p.pagamento && p.pagamento >= P.hoje ? 'alta' : 'mudo'}">${p.pagamento ? dataBr(p.pagamento) : 'a definir'}</td></tr>`).join('') || `<tr><td colspan="4" class="mudo">${bdr ? 'Sem proventos pagos ao BDR nos últimos 12 meses.' : 'Sem proventos nos últimos dois anos.'}</td></tr>`}
           </tbody></table></div></div>
-      </section>
+      </section>`}
 
       <section id="s-noticias" class="secao" style="margin-top:36px">
         <div class="secao-cab"><div><p class="sobre">Notícias</p><h2 class="titulo-secao">O que saiu sobre ${esc(e.n)}</h2><p class="sub-secao">Abertura e fechamento da The Link Research que citaram a ação, comunicados à CVM e manchetes da imprensa, do mais recente para o mais antigo.</p></div></div>
@@ -1853,15 +1904,26 @@
       </section>
 
       <section id="s-empresa" class="secao grade g-57" style="margin-top:36px">
-        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">A empresa</h3><p class="card-sub">Cadastro na B3 e na CVM</p></div></div><div class="card-corpo">
-          <dl class="dl">${[['Razão social', esc(e.razao || '—')], ['CNPJ', String(e.cnpj || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') || '—'], ['Setor', esc(e.s || '—')], ['Subsetor', esc(e.ss || '—')], ['Segmento', esc(e.sg || '—')], ['Ações emitidas', fin(e.acoes) ? nf(0).format(e.acoes) : '—'], ['Valor de mercado', grande(e.vm)]].map(([k, x]) => `<dt>${k}</dt><dd style="font-weight:600">${x}</dd>`).join('')}</dl>
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">A empresa</h3><p class="card-sub">${bdr ? `Cadastro na SEC (Estados Unidos) e na B3` : 'Cadastro na B3 e na CVM'}</p></div></div><div class="card-corpo">
+          <dl class="dl">${(bdr ? [
+            ['Companhia', esc(tituloProprio(e.cadastro?.nome || e.pregao || '') || '—')],
+            ['Negociada em', `${esc([...new Set(e.cadastro?.bolsas || [])].join(', ') || '—')}${e.us ? ` · ${esc(e.us)}` : ''}`],
+            ['Sede', esc(sedeTxt(e.cadastro?.sede))],
+            ['Atividade (SEC)', esc(e.cadastro?.atividade || '—')],
+            ['Fim do exercício', fimExercicioTxt(e.cadastro?.fimExercicio)],
+            ['Setor na B3', esc(e.s || '—')],
+            ...(e.ss ? [['Segmento no Guia de BDRs', esc(e.ss)]] : []),
+            ['Ações da companhia', qtdGrande(e.acoesLaFora)],
+            ['Paridade', paridadeTxt(e.paridade)],
+            ['Valor de mercado', grande(e.vm)],
+          ] : [['Razão social', esc(e.razao || '—')], ['CNPJ', String(e.cnpj || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') || '—'], ['Setor', esc(e.s || '—')], ['Subsetor', esc(e.ss || '—')], ['Segmento', esc(e.sg || '—')], ['Ações emitidas', fin(e.acoes) ? nf(0).format(e.acoes) : '—'], ['Valor de mercado', grande(e.vm)]]).map(([k, x]) => `<dt>${k}</dt><dd style="font-weight:600">${x}</dd>`).join('')}</dl>
           ${e.indices?.length ? `<div class="mudo" style="font-size:12px;margin:16px 0 8px">Nos índices da B3</div><div class="indices">${e.indices.map((x) => `<div class="indice"><span>${esc(x.nome)}</span><b>${num(x.peso, 2)}%</b></div>`).join('')}</div>` : ''}
           <div id="acao-sobre"></div>
           ${e.raioX?.length ? `<div class="mudo" style="font-size:12px;margin:18px 0 6px">Em frases curtas</div><ul class="noticias">${e.raioX.slice(0, 5).map((x) => `<li style="display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--linha-2);font-size:13px;color:var(--tinta-2)"><i style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:${x.tom === 'positivo' ? 'var(--alta-viva)' : x.tom === 'negativo' ? 'var(--baixa-viva)' : 'var(--tinta-4)'}"></i><span>${esc(x.texto)}</span></li>`).join('')}</ul>` : ''}
         </div></div>
         <div class="card encaixe" id="acao-pares"><div class="card-cab"><div><h3 class="card-titulo">Pares</h3><p class="card-sub">${esc(pares.length >= 3 ? e.ss : e.s)}</p></div>${paresUsar.length ? `<a class="mais" href="${linkComparar([t, ...paresUsar.slice(0, 3).map((x) => x.t)])}">Comparar ${IC.seta}</a>` : ''}</div>
-          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Empresa</th><th>Equipe</th><th>Sistema</th><th class="num">P/L</th><th class="num">DY</th><th class="num">12 meses</th></tr></thead><tbody>
-          ${paresUsar.map((x, i) => `${pares.length && i === pares.length ? `<tr class="sep"><td colspan="6">Outras de ${esc(e.s)}</td></tr>` : ''}<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td><td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${mult(x.ind?.pl)}</td><td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
+          <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Empresa</th>${bdr ? '<th class="num">P/L</th><th class="num">P/VP</th><th class="num">ROE</th>' : '<th>Equipe</th><th>Sistema</th><th class="num">P/L</th>'}<th class="num">DY</th><th class="num">12 meses</th></tr></thead><tbody>
+          ${paresUsar.map((x, i) => `${pares.length && i === pares.length ? `<tr class="sep"><td colspan="6">Outras de ${esc(e.s)}</td></tr>` : ''}<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td>${bdr ? `<td class="num">${mult(x.ind?.pl)}</td><td class="num">${mult(x.ind?.pvp, 2)}</td><td class="num">${pct(x.ind?.roe, 0)}</td>` : `<td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${mult(x.ind?.pl)}</td>`}<td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
           </tbody></table></div></div>
       </section>
       <div id="acao-acionistas" style="margin-top:18px"></div>

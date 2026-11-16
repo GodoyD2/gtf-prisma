@@ -114,7 +114,64 @@ try {
 const guiaPor = new Map([...(guia.linhas || []).map((x) => ({ ...x, livro: 'acoes' })), ...(guiaBdrs.linhas || []).map((x) => ({ ...x, livro: 'bdrs' }))]
   .filter((x) => x.rec || fin(x.alvo)).map((x) => [x.t, x]));
 // BDR: o código da ação lá fora e o balanço da companhia (SEC), do passo 8b do universo (scripts/bdrs-sec.mjs).
-const bdrsSec = lerOu('cache/bdrs-sec.json', { bdrs: {} }).bdrs || {};
+const cacheBdrs = lerOu('cache/bdrs-sec.json', { bdrs: {} });
+const bdrsSec = cacheBdrs.bdrs || {};
+// Segmento do BDR em português: a faixa do Guia de BDRs ("Semicondutores", "Hardware e armazenamento").
+const faixaGuiaBdr = new Map((guiaBdrs.linhas || []).filter((x) => x.t && x.faixa).map((x) => [x.t, x.faixa]));
+/*
+ * O que o BDR leva além do que a ação daqui leva (pedido do dono, 16/11/2026: "os BDRs tão praticamente
+ * sem dados"). Lucro por trimestre em reais (o câmbio do dia, o mesmo do lucro de 12 meses), o último
+ * trimestre contra o mesmo do ano anterior, proventos pagos ao BDR na B3 (em reais por BDR), o consenso
+ * de lá fora com o preço de hoje, o cadastro na SEC, as ações da companhia e a paridade (antes ia só o
+ * produto das duas, "1,16 trilhão de ações" na NVDC34) e quanto do retorno de 12 meses veio do dólar.
+ */
+// Múltiplo mês a mês do BDR (bdrs-sec.mjs, `multiplosNoTempoSec`): a série conferida contra o P/L de hoje.
+function mtDoBdr(sec) {
+  const m = sec?.multiplosNoTempo;
+  if (!m?.d?.length) return null;
+  const de = Math.max(0, m.d.length - 61);
+  return { d: m.d.slice(de), pl: m.pl.slice(de).map((x) => rd(x, 1)), pvp: m.pvp.slice(de).map((x) => rd(x, 2)), evEbitda: m.evEbitda.slice(de).map((x) => rd(x, 1)), fonte: 'SEC' };
+}
+function extrasDoBdr(l, sec, laFora) {
+  const fx = sec?.cambio?.valor ?? (sec?.moeda === 'BRL' ? 1 : null);
+  const emReais = (v) => (fin(v) && fin(fx) ? Math.round(v * fx) : null);
+  const t = laFora?.trimestral || [];
+  const tri = t.slice(-8).map((q) => ({ fim: q.fim, receita: emReais(q.receita), lucro: emReais(q.lucro) }));
+  const umAnoEntre = (a, b) => { const d = (Date.parse(b) - Date.parse(a)) / 864e5; return d > 340 && d < 390; };
+  let triLaFora = null;
+  const ult = t[t.length - 1]; const ant = t[t.length - 5];
+  if (ult && ant && umAnoEntre(ant.fim, ult.fim) && fin(ult.lucro) && fin(ant.lucro)) {
+    triLaFora = { fim: ult.fim, base: 'trimestre', lucroVar: ant.lucro > 0 && ult.lucro >= 0 ? rd(ult.lucro / ant.lucro - 1, 4) : null, sinal: ult.lucro < 0 ? 'prejuizo' : ant.lucro <= 0 ? 'virouLucro' : null };
+  } else {
+    const a = laFora?.anual || [];
+    const ua = a[a.length - 1]; const aa = a[a.length - 2];
+    if (ua && aa && fin(ua.lucro) && fin(aa.lucro)) triLaFora = { fim: ua.fim, base: 'exercício', lucroVar: aa.lucro > 0 && ua.lucro >= 0 ? rd(ua.lucro / aa.lucro - 1, 4) : null, sinal: ua.lucro < 0 ? 'prejuizo' : aa.lucro <= 0 ? 'virouLucro' : null };
+  }
+  const pb = sec?.proventosB3 || null;
+  const prov = (pb || []).filter((p) => p.dataCom >= `${ANO - 2}-01-01`).slice(0, 12).map((p) => ({ dataCom: p.dataCom, pagamento: p.pagamento || null, valor: rd(p.valor, 6), tipo: p.tipo }));
+  const provFut = (pb || []).filter((p) => p.dataCom >= somaDias(DATA, -7) || (p.pagamento && p.pagamento >= HOJE)).map((p) => ({ dataCom: p.dataCom, pagamento: p.pagamento || null, valor: rd(p.valor, 6), tipo: p.tipo }));
+  const pj = l.projecaoLaFora;
+  const projLaFora = pj?.ntm || pj?.anos?.length ? {
+    fonte: pj.fonte, em: pj.em, preco: rd(pj.precoLaFora, 2),
+    ntm: pj.ntm ? { eps: rd(pj.ntm.eps, 2), pl: rd(pj.ntm.pl, 1), ate: pj.ntm.ate, n: pj.ntm.estimativas } : null,
+    anos: (pj.anos || []).map((x) => ({ fim: x.fim, eps: rd(x.eps, 2), pl: rd(x.pl, 1), n: x.estimativas })),
+  } : null;
+  const dh = cacheBdrs.dolar?.hoje?.[1]; const da = cacheBdrs.dolar?.umAno?.[1];
+  const a1 = l.retornos?.a1;
+  const dolar = fin(dh) && fin(da) ? dh / da - 1 : null;
+  const retLaFora = fin(a1) && fin(dolar) ? { a1: rd(a1, 4), laFora: rd((1 + a1) / (1 + dolar) - 1, 4), dolar: rd(dolar, 4), de: cacheBdrs.dolar.umAno[0], ate: cacheBdrs.dolar.hoje[0] } : null;
+  const c = sec?.cadastro || null;
+  return {
+    campos: {
+      acoesLaFora: sec?.acoes?.valor ?? null, paridade: sec?.paridade?.valor ?? l.paridade ?? null, acoesFonte: sec?.acoes?.fonte || null,
+      cadastro: c ? { nome: c.nome, atividade: c.atividade, sic: c.sic, bolsas: c.bolsas, fimExercicio: c.fimExercicio, constituida: c.constituida, sede: c.sede } : null,
+      fonteBalanco: sec?.fonte ? { fonte: sec.fonte, exercicioNasdaq: sec.nasdaq?.exercicio || null } : null,
+      triLaFora, projLaFora, retLaFora, provB3: Array.isArray(pb), fatEntre: l.fatoresEntre || null,
+    },
+    ss: faixaGuiaBdr.get(l.ticker) || null,
+    tri, prov, provFut,
+  };
+}
 // Regras do Sistema de valor como a equipe deixou (vereditos e pesos editados na tela).
 const regrasNuvem = await daNuvem('valor:regras', 'cache/site-valor-regras.json', (p) => p.regras || null, { opcional: true });
 const regras = regrasNuvem ? normalizarRegras(regrasNuvem) : regrasPadrao();
@@ -359,13 +416,14 @@ for (const l of Object.values(uni.empresas)) {
   const a = avaliadas.get(l.ticker);
   const g = guiaPor.get(l.ticker) || null;
   const prov = proventos(f, l.ticker);
+  const xb = bdr ? extrasDoBdr(l, sec, laFora) : null;
   const medida = a ? (a.medidas || []).find((m) => m.principal) || (a.medidas || []).find((m) => m.id === a.regua) : null;
   const balanco = balancoDe.get(l.ticker);
   const rk2 = l.risco || {};
   empresas[l.ticker] = {
     t: l.ticker, p: l.prefixo, n: (bdr ? nomeDaEmpresa(l.ticker, l.nome) : NOMES[l.ticker]) || tituloDe(l.nome), pregao: l.nome, razao: l.razao, cnpj: l.cnpj,
-    tipo: l.tipo, ...(bdr ? { us: sec?.tickerEua || null, laFora } : {}),
-    s: limpoSetor(l.setor), ss: limpoSetor(l.subsetor), sg: limpoSetor(l.segmento), fin: !!l.financeira,
+    tipo: l.tipo, ...(bdr ? { us: sec?.tickerEua || null, laFora, ...xb.campos } : {}),
+    s: limpoSetor(l.setor), ss: bdr ? xb.ss : limpoSetor(l.subsetor), sg: bdr ? null : limpoSetor(l.segmento), fin: !!l.financeira,
     preco: l.preco, vm: l.valorDeMercado, liq: l.liquidez, acoes: l.acoes, ret: l.retornos || null, retT: l.retornosTotais || null,
     ind: {
       pl: rd(i.pl, 2), pvp: rd(i.pvp, 2), evEbitda: rd(i.evEbitda, 2), dy: rd(i.dy, 4), roe: rd(i.roe, 4), roic: rd(i.roic, 4),
@@ -385,9 +443,10 @@ for (const l of Object.values(uni.empresas)) {
       fora: !!a.fora?.length, explicacao: explicacao(a),
     } : null,
     guia: g ? { livro: g.livro, rec: REC[g.rec] || null, alvo: g.alvo, alvoEm: g.alvoEm, faixa: g.faixa, potencial: fin(g.alvo) && l.preco > 0 ? rd(g.alvo / l.preco - 1, 4) : null } : null,
-    tri: trimestres(f), anual: anuais(f), mt: multiplosNoTempo(f),
+    tri: bdr ? xb.tri : trimestres(f), anual: bdr ? [] : anuais(f), mt: bdr ? mtDoBdr(sec) : multiplosNoTempo(f),
     dyAno: (f?.dyPorAno || []).slice(-6).map((x) => ({ ano: x.ano, dy: rd(x.dy, 4), valor: rd(x.valor, 4), parcial: !!x.parcial })),
-    prov: prov.hist, provFut: prov.fut,
+    // BDR: os proventos da B3; a AURA33 tinha os da ficha e fica com eles se a B3 não trouxer nada.
+    prov: bdr && (xb.prov.length || !prov.hist.length) ? xb.prov : prov.hist, provFut: bdr && (xb.provFut.length || !prov.fut.length) ? xb.provFut : prov.fut,
     raioX: (f?.raioX || []).filter((x) => !deTerceiro(x.texto)).slice(0, 7),
     piotroski: f?.piotroski?.criterios ? f.piotroski.criterios.map((c) => ({ rotulo: c.rotulo, ok: !!c.ok })) : null,
     indices: pesoEm[l.ticker] || [],

@@ -359,6 +359,26 @@ function paridadePeloPreco(est, q) {
 }
 
 /** PTAX de venda do BCB (Olinda) dos últimos dias, por data: USD, EUR, DKK, CAD e as outras do boletim. */
+/*
+ * Moeda que a PTAX do BCB não cota (dólar de Taiwan, yuan, rand): a cotação contra o dólar do Fed (H.10,
+ * pelo FRED, sem User-Agent de navegador, que o FRED recusa), cruzada com a PTAX do dólar. Sem ela,
+ * TSMC, Alibaba, Baidu, PDD e Sibanye ficavam sem indicador nenhum. O H.10 sai com cerca de uma semana
+ * de atraso: vale a última cotação até a data.
+ */
+const FRED_POR_DOLAR = { TWD: 'DEXTAUS', CNY: 'DEXCHUS', ZAR: 'DEXSFUS', KRW: 'DEXKOUS', HKD: 'DEXHKUS', INR: 'DEXINUS', MXN: 'DEXMXUS', SGD: 'DEXSIUS' };
+const fredCache = new Map();
+async function fredSerie(id) {
+  if (!fredCache.has(id)) {
+    fredCache.set(id, (async () => {
+      const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`, { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) return null;
+      const m = new Map();
+      for (const l of (await r.text()).trim().split(/\r?\n/).slice(1)) { const [d, v] = l.split(','); const n = Number(v); if (d && Number.isFinite(n) && n > 0) m.set(d, n); }
+      return m.size ? m : null;
+    })().catch(() => null));
+  }
+  return fredCache.get(id);
+}
 async function cambioBcb(moeda, hoje) {
   const br = (iso) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
   const de = new Date(Date.parse(`${hoje}T12:00:00Z`) - 20 * 864e5).toISOString().slice(0, 10);
@@ -370,6 +390,169 @@ async function cambioBcb(moeda, hoje) {
   return mapa.size ? mapa : null;
 }
 const ateA = (mapa, d) => { let melhor = null; for (const [k, v] of mapa || []) if (k <= d && fin(v) && (!melhor || k > melhor[0])) melhor = [k, v]; return melhor; };
+
+// ---------------------------------------------------------------- cadastro e proventos
+
+/*
+ * Cadastro da companhia na SEC (data.sec.gov/submissions, o mesmo nome de cliente genérico): nome,
+ * atividade (SIC), bolsa, sede e fim do exercício. Guardado por 30 dias. É o "A empresa" do BDR, que
+ * sem isso saía com razão social, CNPJ, subsetor e segmento em branco.
+ */
+async function cadastroSec(cik) {
+  const arq = path.join(PASTA, `sub-CIK${String(cik).padStart(10, '0')}.json`);
+  const idade = fs.existsSync(arq) ? dias(new Date(fs.statSync(arq).mtimeMs).toISOString(), new Date().toISOString()) : Infinity;
+  let j = null;
+  if (!RENOVAR && idade < 30) j = JSON.parse(fs.readFileSync(arq, 'utf8'));
+  else {
+    try {
+      const bruto = await pegarJson(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`);
+      if (bruto) {
+        const e = bruto.addresses?.business || {};
+        j = { nome: bruto.name || null, sic: bruto.sic || null, atividade: bruto.sicDescription || null, bolsas: bruto.exchanges || [], tickers: bruto.tickers || [],
+          fimExercicio: bruto.fiscalYearEnd || null, constituida: bruto.stateOfIncorporationDescription || bruto.stateOfIncorporation || null,
+          sede: { cidade: e.city || null, estado: e.stateOrCountryDescription || e.stateOrCountry || null, exterior: !!e.isForeignLocation, pais: e.country || null } };
+        fs.writeFileSync(arq, JSON.stringify(j));
+      }
+      await espera(150);
+    } catch { if (fs.existsSync(arq)) j = JSON.parse(fs.readFileSync(arq, 'utf8')); }
+  }
+  return j;
+}
+/*
+ * Proventos pagos ao BDR, em reais por BDR, como a B3 os publica (complemento do emissor, mesmo proxy
+ * das ações daqui). A B3 só mostra o último ano: cada rodada SOMA ao que já estava guardado
+ * (cache/bdrs-proventos.json), e o histórico cresce a partir daqui. É o que o investidor do BDR recebe,
+ * já sem o imposto retido lá fora; o DY da companhia (dividendos pagos sobre o valor de mercado, da SEC)
+ * é bruto. Emissor com mais de um BDR (GOGL34 e GOGL35) mistura os dois na mesma lista e fica de fora.
+ */
+async function proventosB3(codigo) {
+  const pedido = Buffer.from(JSON.stringify({ issuingCompany: codigo, language: 'pt-br' })).toString('base64');
+  const r = await fetch(`https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/${pedido}`, { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error(`B3 ${r.status}`);
+  // Com "Accept: application/json" a B3 devolve o JSON dentro de uma string (o corpo começa com aspas).
+  let j = await r.json();
+  if (typeof j === 'string') j = JSON.parse(j);
+  const x = Array.isArray(j) ? j[0] : j;
+  const iso = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+  const lista = (x?.cashDividends || []).map((p) => ({ isin: p.isinCode || p.assetIssued || null, dataCom: iso(p.lastDatePrior), pagamento: iso(p.paymentDate), valor: Number(String(p.rate || '').replace(/\./g, '').replace(',', '.')), tipo: String(p.label || '').trim(), relativo: p.relatedTo || null }))
+    .filter((p) => p.dataCom && Number.isFinite(p.valor) && p.valor > 0);
+  return { lista, isins: [...new Set(lista.map((p) => p.isin).filter(Boolean))] };
+}
+
+// ---------------------------------------------------------------- múltiplos no tempo
+
+/** PTAX de fechamento dia a dia num período longo (Olinda devolve os boletins do dia; vale o de fechamento). */
+async function ptaxPeriodo(moeda, de, ate) {
+  const br = (iso) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
+  const url = `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${moeda}'&@dataInicial='${br(de)}'&@dataFinalCotacao='${br(ate)}'&$format=json&$select=cotacaoVenda,dataHoraCotacao,tipoBoletim`;
+  const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
+  if (!r.ok) return null;
+  const mapa = new Map();
+  for (const x of (await r.json()).value || []) if (x.tipoBoletim === 'Fechamento' || !mapa.has(String(x.dataHoraCotacao).slice(0, 10))) mapa.set(String(x.dataHoraCotacao).slice(0, 10), x.cotacaoVenda);
+  return mapa.size ? mapa : null;
+}
+/*
+ * Ações na escala de hoje, data a data. A SEC guarda a contagem como publicada: a NVIDIA tinha 2,5
+ * bilhões antes do desdobramento de 10 para 1 de 2024 e 24,5 depois. Salto de razão redonda entre duas
+ * entregas seguidas (de 2 para 1 a 50 para 1, ou o inverso) é desdobramento ou grupamento, e o que vem
+ * antes é multiplicado por ele; recompra e emissão mexem poucos por cento por ano.
+ */
+function acoesNoTempoSec(f) {
+  const capa = (f?.facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares || []).filter((x) => fin(x.val) && x.val > 0);
+  let pontos;
+  if (capa.length) {
+    const porEntrega = new Map();
+    for (const x of capa) { const k = `${x.accn}|${x.end}`; porEntrega.set(k, { em: x.end, valor: (porEntrega.get(k)?.valor || 0) + x.val }); }
+    const porData = new Map();
+    for (const p of porEntrega.values()) porData.set(p.em, p.valor);
+    pontos = [...porData.entries()].map(([em, valor]) => ({ em, valor }));
+  } else {
+    const lista = (f?.facts?.['us-gaap']?.WeightedAverageNumberOfDilutedSharesOutstanding?.units?.shares || []).filter((x) => fin(x.val) && x.start && ehTrimestre({ inicio: x.start, fim: x.end }));
+    const porData = new Map(lista.map((x) => [x.end, x.val]));
+    pontos = [...porData.entries()].map(([em, valor]) => ({ em, valor }));
+  }
+  pontos.sort((a, b) => a.em.localeCompare(b.em));
+  if (!pontos.length) return null;
+  const REDONDOS = [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50];
+  const fatores = pontos.map(() => 1);
+  for (let k = pontos.length - 1; k > 0; k--) {
+    const r = pontos[k].valor / pontos[k - 1].valor;
+    const n = r >= 1.7 ? REDONDOS.find((x) => Math.abs(r / x - 1) < 0.07) : r <= 0.6 ? REDONDOS.find((x) => Math.abs(r * x - 1) < 0.07) && 1 / REDONDOS.find((x) => Math.abs(r * x - 1) < 0.07) : null;
+    if (n) for (let j = 0; j < k; j++) fatores[j] *= n;
+  }
+  return pontos.map((p, k) => ({ em: p.em, valor: p.valor * fatores[k] }));
+}
+/*
+ * P/L, P/VP e EV/EBITDA mês a mês (pedido do dono, 16/11/2026: a página do BDR "praticamente sem
+ * dados"). Valor de mercado = fechamento ajustado do BDR x paridade de hoje / PTAX do dia x ações na
+ * escala de hoje; lucro e EBITDA de 12 meses e o balanço do último trimestre JÁ PUBLICADO no mês
+ * (fim do trimestre + 45 dias; exercício + 75; 20-F + 120), a mesma regra do múltiplo das ações daqui.
+ * Só para quem reporta em dólar e tem os trimestres na SEC. Quem não fecha com o P/L de hoje (a 2%)
+ * fica sem a série: número de mercado errado não sai.
+ */
+function multiplosNoTempoSec(r, f, { serie, datas, ptax, hoje, precoHoje, eventos = [] }) {
+  if (r.moeda !== 'USD' || !r.paridade?.valor || !serie || !ptax) return null;
+  const moeda = 'USD';
+  const trimestral = (lista) => new Map(trimestresDe(fatosDoCampo(f, lista, moeda)).map((v) => [v.fim, v.valor]));
+  const lucroQ = trimestral(FLUXOS.lucro);
+  const ebitQ = trimestral(FLUXOS.ebit);
+  const deprQ = trimestral(FLUXOS.depreciacao);
+  const saldo = (lista) => new Map(fatosDoCampo(f, lista, moeda, { instante: true }).map((x) => [x.fim, x.valor]));
+  const pat = saldo(SALDOS.patrimonio); const caixa = saldo(SALDOS.caixa); const aplic = saldo(SALDOS.aplicacoes);
+  const dTotal = saldo(SALDOS.dividaTotal); const dCurto = saldo(SALDOS.dividaCurto); const dLongo = saldo(SALDOS.dividaLongo); const dLongoC = saldo(SALDOS.dividaLongoCorrente);
+  const fins = [...lucroQ.keys()].sort();
+  // Publicado: o fim do trimestre + 45 dias ou a data da entrega, o que vier antes (o último trimestre
+  // já entregue vale hoje, mesmo antes dos 45 dias, como na conta do P/L da tela).
+  const entregue = new Map();
+  for (const v of fatosDoCampo(f, FLUXOS.lucro, moeda)) if (v.filed && (!entregue.has(v.fim) || v.filed < entregue.get(v.fim))) entregue.set(v.fim, v.filed);
+  const pontos = [];
+  for (let k = 3; k < fins.length; k++) {
+    const q = fins.slice(k - 3, k + 1);
+    if (dias(q[0], q[3]) < 250 || dias(q[0], q[3]) > 300) continue;
+    const soma = (m) => (q.every((x) => fin(m.get(x))) ? q.reduce((t, x) => t + m.get(x), 0) : null);
+    const fim = q[3];
+    const bruta = fin(dTotal.get(fim)) ? dTotal.get(fim) + (dCurto.get(fim) || 0) : [dLongo.get(fim), dLongoC.get(fim), dCurto.get(fim)].some(fin) ? (dLongo.get(fim) || 0) + (dLongoC.get(fim) || 0) + (dCurto.get(fim) || 0) : null;
+    const ebit = soma(ebitQ); const depr = soma(deprQ);
+    const prazo = new Date(Date.parse(`${fim}T12:00:00Z`) + 45 * 864e5).toISOString().slice(0, 10);
+    pontos.push({ fim, pub: entregue.has(fim) && entregue.get(fim) < prazo ? entregue.get(fim) : prazo, lucro: soma(lucroQ), patrimonio: pat.get(fim) ?? null,
+      ebitda: fin(ebit) && fin(depr) ? ebit + Math.abs(depr) : null, dividaLiquida: fin(bruta) ? bruta - (caixa.get(fim) || 0) - (aplic.get(fim) || 0) : null });
+  }
+  if (pontos.length < 4) return null;
+  const acoes = acoesNoTempoSec(f);
+  if (!acoes) return null;
+  const acoesEm = (d) => { let v = null; for (const a of acoes) { if (a.em <= d) v = a.valor; else break; } return v ?? acoes[0].valor; };
+  const ptaxEm = (d) => { let melhor = null; for (const [k, v] of ptax) if (k <= d && (!melhor || k > melhor[0])) melhor = [k, v]; return melhor?.[1] ?? null; };
+  const par = r.paridade.valor;
+  const ponto = (d, precoBdr) => {
+    const b = [...pontos].reverse().find((x) => x.pub <= d);
+    const fx = ptaxEm(d); const n = acoesEm(d);
+    if (!b || dias(b.fim, d) > 460 || !fin(fx) || !fin(n) || !fin(precoBdr)) return null;
+    const vm = (precoBdr * par / fx) * n;
+    return {
+      pl: b.lucro > 0 ? vm / b.lucro : null, pvp: b.patrimonio > 0 ? vm / b.patrimonio : null,
+      evEbitda: !r.financeira && b.ebitda > 0 && fin(b.dividaLiquida) ? (vm + b.dividaLiquida) / b.ebitda : null,
+    };
+  };
+  // Último pregão de cada mês, nos últimos 5 anos, na escala de hoje: a base do simulador guarda o preço
+  // negociado e os eventos à parte (razão de preço, a partir do primeiro pregão na escala nova). Sem
+  // isso a NVDC34 saía a 606 vezes lucro em dez/2022, dez vezes o certo, pelo desdobramento de 2024.
+  const escala = (d) => eventos.reduce((t, e) => (e.dt > d && fin(e.razao) && e.razao > 0 ? t * e.razao : t), 1);
+  const ultimos = new Map();
+  for (let k = 0; k < serie.c.length; k++) { const d = datas[serie.i + k]; if (d && fin(serie.c[k])) ultimos.set(d.slice(0, 7), [d, serie.c[k] * escala(d)]); }
+  const meses = [...ultimos.values()].filter(([d]) => d >= `${Number(hoje.slice(0, 4)) - 5}${hoje.slice(4, 7)}`);
+  const out = { d: [], pl: [], pvp: [], evEbitda: [] };
+  for (const [d, p] of meses) {
+    const x = ponto(d, p);
+    if (!x) continue;
+    out.d.push(d); out.pl.push(x.pl); out.pvp.push(x.pvp); out.evEbitda.push(x.evEbitda);
+  }
+  if (out.d.length < 12) return null;
+  // A conferência: a mesma conta com o preço e o câmbio de hoje tem de dar o P/L e o P/VP da tela.
+  const agora = ponto(hoje, precoHoje);
+  const ok = (a, b) => !fin(a) || !fin(b) || Math.abs(a / b - 1) < 0.02;
+  if (!agora || !ok(agora.pl, r.indicadores?.pl) || !ok(agora.pvp, r.indicadores?.pvp)) return { erro: `não fecha com hoje (P/L ${agora?.pl?.toFixed(2)} contra ${r.indicadores?.pl?.toFixed(2)}, P/VP ${agora?.pvp?.toFixed(2)} contra ${r.indicadores?.pvp?.toFixed(2)})` };
+  return out;
+}
 
 // ---------------------------------------------------------------- reserva: o 20-F que a SEC não estruturou
 
@@ -390,7 +573,7 @@ async function nasdaqJson(url) {
  * companhia (a linha "Net Income" já vem depois dos minoritários).
  */
 async function exerciciosNasdaq(ticker) {
-  const d = (await nasdaqJson(`https://api.nasdaq.com/api/company/${encodeURIComponent(ticker)}/financials?frequency=1`))?.data;
+  const d = (await nasdaqJson(`https://api.nasdaq.com/api/company/${encodeURIComponent(ticker.replace('-', '.'))}/financials?frequency=1`))?.data;
   const inc = d?.incomeStatementTable; const bal = d?.balanceSheetTable; const cx = d?.cashFlowTable;
   if (!inc?.headers || !Array.isArray(inc.rows)) return [];
   const linha = (tab, rotulo, col) => { const n = numNasdaq((tab?.rows || []).find((x) => x.value1 === rotulo)?.[col]); return n === null ? null : n * 1000; };
@@ -413,8 +596,8 @@ async function exerciciosNasdaq(ticker) {
  */
 async function acoesNasdaq(ticker) {
   const [s, i] = await Promise.all([
-    nasdaqJson(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker)}/summary?assetclass=stocks`),
-    nasdaqJson(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker)}/info?assetclass=stocks`),
+    nasdaqJson(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker.replace('-', '.'))}/summary?assetclass=stocks`),
+    nasdaqJson(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker.replace('-', '.'))}/info?assetclass=stocks`),
   ]);
   const mcap = numNasdaq(s?.data?.summaryData?.MarketCap?.value);
   const preco = numNasdaq(i?.data?.primaryData?.lastSalePrice);
@@ -423,13 +606,21 @@ async function acoesNasdaq(ticker) {
   return { valor: Math.round(mcap / preco), em: m ? `${m[3]}-${MES[m[1]]}-${m[2].padStart(2, '0')}` : null, fonte: 'Nasdaq: valor de mercado dividido pelo último preço (as classes somadas)' };
 }
 /** O exercício mais novo que o da SEC, na moeda da companhia, se o ano em comum bater com a SEC. */
+/** Unidades da moeda da companhia por dólar numa data: PTAX (real e as moedas que ela cota) ou FRED. */
+async function porDolarEm(moeda, data) {
+  if (moeda === 'USD') return 1;
+  if (FRED_POR_DOLAR[moeda]) return ateA(await fredSerie(FRED_POR_DOLAR[moeda]), data)?.[1] ?? null;
+  const usd = ateA(await cambioBcb('USD', data), data)?.[1];
+  if (moeda === 'BRL') return usd ?? null;
+  const x = ateA(await cambioBcb(moeda, data), data)?.[1];
+  return fin(usd) && fin(x) && x > 0 ? usd / x : null;
+}
 async function reservaNasdaq(r, hoje) {
   const anos = await exerciciosNasdaq(r.tickerEua);
   if (!anos.length) return { erro: 'a Nasdaq não tem os exercícios' };
   const convertidos = [];
   for (const a of anos) {
-    let f = r.moeda === 'USD' ? 1 : null;
-    if (r.moeda === 'BRL') f = ateA(await cambioBcb('USD', a.fim), a.fim)?.[1] ?? null;
+    const f = await porDolarEm(r.moeda, a.fim).catch(() => null);
     if (!fin(f)) continue;
     convertidos.push(Object.fromEntries(Object.entries(a).map(([k, v]) => [k, k === 'fim' ? v : fin(v) ? v * f : null])));
   }
@@ -654,19 +845,62 @@ async function principal() {
   const moedas = new Map();
   const cambio = async (moeda) => {
     if (moeda === 'BRL') return new Map([['1900-01-01', 1]]);
-    if (!moedas.has(moeda)) moedas.set(moeda, await cambioBcb(moeda, hoje).catch(() => null));
+    if (!moedas.has(moeda)) {
+      if (FRED_POR_DOLAR[moeda]) {
+        const usdMapa = await cambioBcb('USD', hoje).catch(() => null);
+        const f = await fredSerie(FRED_POR_DOLAR[moeda]);
+        moedas.set(moeda, usdMapa && f ? new Map([...usdMapa].map(([d, v]) => { const x = ateA(f, d); return x ? [d, v / x[1]] : null; }).filter(Boolean)) : null);
+      } else moedas.set(moeda, await cambioBcb(moeda, hoje).catch(() => null));
+    }
     return moedas.get(moeda);
   };
   const usd = await cambio('USD');
+  // O dólar na data do preço do BDR e um ano antes dela: separa o que o BDR rendeu lá fora do câmbio.
+  const dataPreco = u.dataPreco || hoje;
+  const umAno = new Date(Date.parse(`${dataPreco}T12:00:00Z`) - 365 * 864e5).toISOString().slice(0, 10);
+  const usdAno = await cambioBcb('USD', umAno).catch(() => null);
+  const dolarHoje = ateA(usd, dataPreco);
+  const ptaxLonga = await ptaxPeriodo('USD', `${Number(hoje.slice(0, 4)) - 6}-01-01`, hoje).catch(() => null);
+  const eventosBase = lerJson(path.join(CACHE, 'simulador-eventos.json'), { series: {} }).series || {};
+  const dolarAno = ateA(usdAno, umAno);
+
+  const cadastros = {};
+  for (const bdr of Object.keys(TICKER_LA_FORA)) {
+    const cik = ciks[bdr]?.cik;
+    if (cik) cadastros[bdr] = await cadastroSec(cik).catch(() => null);
+  }
+  // Proventos na B3, só dos BDRs do site (giro acima de R$ 1 milhão) e no máximo a cada 3 dias por BDR:
+  // a B3 corta o IP depois de algumas centenas de consultas ao proxy.
+  const arqProv = path.join(CACHE, 'bdrs-proventos.json');
+  const provs = lerJson(arqProv, {});
+  let consultasB3 = 0;
+  for (const bdr of Object.keys(TICKER_LA_FORA)) {
+    const l = linhaDe.get(bdr);
+    if (!l || !((l.liquidez || 0) >= 1e6)) continue;
+    const g = provs[bdr] || { itens: [] };
+    if (g.buscadoEm && dias(g.buscadoEm, hoje) < 3) continue;
+    try {
+      const { lista, isins } = await proventosB3(bdr.slice(0, 4));
+      consultasB3 += 1;
+      if (isins.length > 1) { provs[bdr] = { ...g, buscadoEm: hoje, misturado: isins }; await espera(600); continue; }
+      const chave = (p) => `${p.dataCom}|${p.pagamento}|${p.valor}`;
+      const juntos = new Map([...(g.itens || []), ...lista].map((p) => [chave(p), p]));
+      provs[bdr] = { buscadoEm: hoje, isin: isins[0] || g.isin || null, itens: [...juntos.values()].sort((a, b) => b.dataCom.localeCompare(a.dataCom)).slice(0, 60) };
+    } catch (e) { provs[bdr] = { ...g, erro: e.message }; }
+    await espera(600);
+  }
+  fs.writeFileSync(arqProv, JSON.stringify(provs, null, 1));
 
   const cnpjsCvm = new Map([['INBR34', 'INBR'], ['AURA33', 'AURA'], ['JBSS32', 'JBSS']].map(([b, p]) => [b, String(fund.empresas[p]?.cnpj || '').replace(/\D/g, '')]));
   const acoesCvm = await acoesNaCvm(new Set([...cnpjsCvm.values()].filter(Boolean)));
 
   const bdrs = {};
-  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [] };
+  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], semHistorico: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [] };
   for (const [bdr, t] of Object.entries(TICKER_LA_FORA)) {
     const linha = linhaDe.get(bdr);
     const r = { t: bdr, tickerEua: t, nome: ciks[bdr]?.nome || null, cik: ciks[bdr]?.cik || null, financeira: FINANCEIRAS.has(bdr), avisos: [] };
+    r.cadastro = cadastros[bdr] || null;
+    r.proventosB3 = provs[bdr]?.misturado ? null : provs[bdr]?.itens || null;
     // Paridade: fechamento lá fora x PTAX do dia / fechamento do BDR no mesmo pregão.
     const c = cot[bdr];
     const dolar = c ? ateA(usd, c.data) : null;
@@ -709,6 +943,24 @@ async function principal() {
     if (!bal) { relatorio.semMoeda.push(bdr); r.avisos.push('sem demonstração estruturada na SEC'); bdrs[bdr] = r; continue; }
     Object.assign(r, bal, { fonte: 'SEC', acoes: acoesDe(f, hoje), float: floatDe(f) });
     /*
+     * Companhia que reporta fora do dólar é negociada lá fora por ADR, e a paridade do BDR é contra o preço
+     * do ADR: a contagem tem de ser em ADR. A da SEC vem em ações comuns (TSMC: 25,9 bilhões, 1 ADR = 5
+     * ações; Sibanye 4; PDD 4,17), ou nem é de ações comuns (Alibaba). Divergindo mais de 3% da contagem
+     * da Nasdaq (valor de mercado dividido pelo último preço do ADR), vale a da Nasdaq: sem isso a TSMC
+     * saía com R$ 58 trilhões de valor de mercado e 200 vezes lucro.
+     */
+    // Sem contagem na SEC (Visa e Berkshire publicam por classe), também vale a da Nasdaq, das classes somadas.
+    if (r.moeda !== 'USD' || !r.acoes?.valor) {
+      const n = await acoesNasdaq(t).catch(() => null);
+      const razao = n?.valor && r.acoes?.valor ? r.acoes.valor / n.valor : null;
+      if (n?.valor && razao && Math.abs(razao - 1) > 0.03) {
+        const k = Math.round(razao);
+        r.acoes = { ...n, fonte: `${n.fonte}, em ADR${k >= 2 && Math.abs(razao - k) < 0.02 ? ` (1 ADR = ${k} ações)` : ''}` };
+        r.avisos.push(`ações em ADR pela Nasdaq: ${(n.valor / 1e6).toFixed(0)} milhões (a SEC conta ${razao.toFixed(2)} vezes isso)`);
+      } else if (n?.valor && !r.acoes?.valor) r.acoes = n;
+      await espera(300);
+    }
+    /*
      * A carteira do BDRX confere por outro caminho. Perto da cotação (até 4%), a dela vale: com as
      * ações da SEC ela erra menos que um pregão de diferença entre lá e cá (AVGO34: 70 pelo BDRX,
      * 71,5 pela cotação). Longe, a B3 contou outra base de ações e a coincidência engana: na Meta, com
@@ -750,6 +1002,9 @@ async function principal() {
       r.cambio = { moeda: r.moeda, valor: fx[1], data: fx[0] };
       r.preco = { bdr: linha?.preco ?? null, data: linha?.dataPreco ?? null };
       r.indicadores = indicadoresDoBdr(r, { precoBdr: linha?.preco, cambio: fx[1] });
+      const mt = multiplosNoTempoSec(r, f, { serie: precos?.series?.[bdr], datas: precos?.datas || [], ptax: ptaxLonga, hoje: linha?.dataPreco || hoje, precoHoje: linha?.preco, eventos: eventosBase[bdr] || [] });
+      if (mt?.erro) { r.avisos.push(`múltiplo no tempo: ${mt.erro}`); relatorio.semHistorico.push(`${bdr} (${mt.erro})`); }
+      else if (mt) r.multiplosNoTempo = mt;
     }
     bdrs[bdr] = r;
   }
@@ -758,6 +1013,7 @@ async function principal() {
     geradoEm: new Date().toISOString(),
     fonte: 'SEC (data.sec.gov, XBRL do 10-K, 10-Q e 20-F); CVM para quem entrega ITR aqui (Inter, Aura, JBS N.V.); paridade pela cotação de fechamento lá fora (CBOE) e a PTAX do BCB, conferida pela carteira do BDRX da B3',
     bdrx: { data: bdrx.data, qtd: Object.fromEntries(bdrx.qtd) },
+    dolar: { hoje: dolarHoje, umAno: dolarAno },
     bdrs,
     relatorio,
   };
@@ -770,6 +1026,8 @@ async function principal() {
   if (relatorio.pelaNasdaq.length) console.log(`  exercício pela Nasdaq (a SEC parou no anterior): ${relatorio.pelaNasdaq.join(' ')}`);
   if (relatorio.defasados.length) console.log(`  balanço velho na SEC: ${relatorio.defasados.join(' ')}`);
   if (relatorio.semMoeda.length) console.log(`  sem moeda ou câmbio: ${relatorio.semMoeda.join(' ')}`);
+  console.log(`  múltiplo no tempo: ${Object.values(bdrs).filter((b) => b.multiplosNoTempo).length} BDRs${relatorio.semHistorico.length ? `; não fecham com hoje: ${relatorio.semHistorico.join(' · ')}` : ''}`);
+  console.log(`  cadastro na SEC: ${Object.values(bdrs).filter((b) => b.cadastro).length} · proventos na B3: ${Object.values(bdrs).filter((b) => b.proventosB3?.length).length} com pagamento (${consultasB3} consultas hoje)`);
   console.log(`  ${com.length} com P/L ou balanço da CVM · gravado em ${path.relative(RAIZ, SAIDA)}\n`);
 }
 
