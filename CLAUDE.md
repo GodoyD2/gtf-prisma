@@ -1876,7 +1876,10 @@ Modos: `DRY_RUN=1` faz tudo menos o `vercel` e a marca em `cache/.cotacoes-publi
 `DRY_RUN=1 SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh` monta a cópia e para antes de subir.
 
 **Rodadas do pregão do site público (desde 13/11/2026).** `scripts/site-agendado.sh`, agendado por
-`~/Library/LaunchAgents/com.gtf.prisma-site.plist` às 10h20 e 18h20 de segunda a sexta, chama este
+`~/Library/LaunchAgents/com.gtf.prisma-site.plist` de segunda a sexta, de 30 em 30 minutos das 10h20 às
+17h50 e às 18h20 (desde 16/11/2026, pedido do dono: antes eram só 10h20 e 18h20, e o site passava o
+dia com o preço de cinco minutos depois da abertura; cada rodada leva uns 4 min e o lock impede que
+encavalem), chama este
 script com `SO_SITE=abertura|fechamento` (o modo sai do relógio: a partir das 18h20 é fechamento,
 porque o launchd roda ao acordar a tarefa perdida com o Mac dormindo). Só refaz `research/dados.js`
 com `site-dados.mjs --ao-vivo` e sobe **por cima da cópia que está no ar**: sem coleta, sem agenda,
@@ -2819,7 +2822,7 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   site. Alvo só o do Guia, como no resto do site. Mexer na lista redesenha sem voltar ao topo
   (`history.replaceState` + `rotear()`). As janelas 1M, 6M e 1A dos gráficos (comparar e página da
   ação) são de calendário (`inicioDaJanela`): contar 253 pregões levava o "1 ano" a uma semana antes.
-- **Preço do dia (`--ao-vivo`, rodadas das 10h20 e 18h20, ver "Tarefa automática")**: o último
+- **Preço do dia (`--ao-vivo`, rodadas de 30 em 30 min no pregão, ver "Tarefa automática")**: o último
   negócio da B3 (cotacao.b3.com.br, 15 min de atraso) entra no preço, na variação e nos retornos
   (os de prazo compostos com o dia), no valor de mercado, no potencial do alvo, no mapa do Ibovespa,
   nos setores, na amplitude, no Ibovespa e no DI de jan/31 (contra o último negócio do painel da BW,

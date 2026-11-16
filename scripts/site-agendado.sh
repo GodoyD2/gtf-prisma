@@ -1,7 +1,9 @@
 #!/bin/bash
 # Site público (research/) com a cotação do dia da B3, na abertura e no fechamento do pregão.
 #
-#   Agendado por ~/Library/LaunchAgents/com.gtf.prisma-site.plist: 10h20 e 18h20, seg a sex.
+#   Agendado por ~/Library/LaunchAgents/com.gtf.prisma-site.plist, seg a sex: de 30 em 30 minutos das
+#   10h20 às 17h50 (abertura, preço do pregão em andamento) e às 18h20 (fechamento). Até 16/11/2026
+#   eram só 10h20 e 18h20, e o site passava o dia com o preço de cinco minutos depois da abertura.
 #   Rodar à mão:   bash scripts/site-agendado.sh   (o modo sai do relógio, como na tarefa)
 #   Ensaio:        DRY_RUN=1 bash scripts/site-agendado.sh
 #   Log:           ~/Library/Logs/prisma-site.log

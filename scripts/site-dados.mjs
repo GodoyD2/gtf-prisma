@@ -53,7 +53,7 @@ function proximoDiaUtil(iso) { let d = somaDias(iso, 1); while ([0, 6].includes(
 const HOJE = hojeBR() > DATA ? hojeBR() : DATA;
 const PROXIMO = proximoDiaUtil(DATA);
 
-// Rodadas do pregão (scripts/site-agendado.sh, 10h20 e 18h20 em dia útil): `--ao-vivo=abertura` ou
+// Rodadas do pregão (scripts/site-agendado.sh, de 30 em 30 min das 10h20 às 18h20 em dia útil): `--ao-vivo=abertura` ou
 // `--ao-vivo=fechamento` põe no pacote o último negócio da B3 de hoje. Sem pregão hoje, ou com a
 // base local sem o pregão anterior, sai com código 3 sem gravar nada, e a rodada não publica.
 const MODO = (process.argv.find((a) => a.startsWith('--ao-vivo=')) || '').slice('--ao-vivo='.length) || null;

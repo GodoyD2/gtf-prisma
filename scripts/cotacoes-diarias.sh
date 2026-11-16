@@ -47,7 +47,7 @@ api/_agenda-dados.js research/dados.js"
 # Prisma baixam nas janelas 5A, 10A e Máx.
 GERADOS_PASTAS="api/_relatorios historico"
 
-# Rodadas do pregão (10h20 e 18h20): só o pacote do site, sobre a cópia que está no ar. Não coletam,
+# Rodadas do pregão (de 30 em 30 min das 10h20 às 17h50, e 18h20): só o pacote do site, sobre a cópia que está no ar. Não coletam,
 # não refazem pacote e não levam o main novo: o que as sessões commitam ou regeram de dia continua
 # esperando a rodada da noite, como antes.
 JOB=cotacoes

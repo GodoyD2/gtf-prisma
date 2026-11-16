@@ -228,7 +228,7 @@
   const pre5Ser = (M.diario?.pre5 || []).filter(fin);
   const pre5 = pre5Ser[pre5Ser.length - 1];
   const pre5D = pre5Ser.length > 1 ? pre5 - pre5Ser[pre5Ser.length - 2] : null;
-  // Nas rodadas do pregão (site-dados --ao-vivo, 10h20 e 18h20) o preço é o último negócio da B3 de
+  // Nas rodadas do pregão (site-dados --ao-vivo, de 30 em 30 min no pregão) o preço é o último negócio da B3 de
   // hoje; fora delas, o fechamento do COTAHIST. Indicadores e carteiras seguem em `P.dataPreco`.
   const PREGAO = P.dataPregao || P.dataPreco;
   const ROTULO_PRECO = !P.aoVivo ? `Fechamento de ${dataBr(P.dataPreco)}`
