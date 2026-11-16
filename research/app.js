@@ -218,8 +218,6 @@
   const nomeSetor = (s) => SETOR_CURTO[s] || s;
 
   /* ------------------------------------------------------------ mercado do dia */
-  const ivvb = P.benchmarks.IVVB11?.c || [];
-  const ivvbD1 = variacaoDe(ivvb, ivvb.length - 2);
   const pre5Ser = (M.diario?.pre5 || []).filter(fin);
   const pre5 = pre5Ser[pre5Ser.length - 1];
   const pre5D = pre5Ser.length > 1 ? pre5 - pre5Ser[pre5Ser.length - 2] : null;
@@ -273,12 +271,11 @@
       it('DI jan/31', `${num(M.di31, 2)}%`, ` <span class="${cls(-M.di31D)}">${bp(M.di31D)}</span>`),
       it('Juro 5 anos', `${num(pre5, 2)}%`, ` <span class="${cls(-pre5D)}">${bp(pre5D)}</span>`),
       it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`),
-      it('Selic', `${num(M.selic, 2)}%`),
-      it('IPCA 12m', `${num(M.ipca12, 2)}%`),
-      it('S&amp;P 500', '', `${delta(ivvbD1, 2)}`),
+      // Selic e IPCA saíram daqui (pedido do dono, 16/11/2026): ficam nos cartões do mercado da home.
+      M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), ` ${delta(M.sp500.d1, 2)}`) : '',
       ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.img)),
       ...destaques.map((e) => it(e.t, brl(e.preco), ` ${delta(e.ret.d1, 2)}`, e.t)),
-    ].join('<span class="fita-sep"></span>');
+    ].filter(Boolean).join('<span class="fita-sep"></span>');
     // Faixa que corre: o conteúdo vai duas vezes e o trilho anda metade, emendando sem salto.
     // A velocidade é por largura (40 px/s), para a faixa não correr mais quando ganha itens.
     const el = $('#fita');
@@ -629,6 +626,26 @@
   }
   const idEscolhidas = () => LISTA.filter((e) => e.guia?.rec === 'compra' && fin(e.guia?.potencial) && e.guia.potencial > 0.1 && e.guia.potencial < 0.9)
     .sort((a, b) => (b.v?.veredito === 'compra') - (a.v?.veredito === 'compra') || b.guia.potencial - a.guia.potencial);
+
+  /*
+   * Juros e inflação: o lugar da Selic e do IPCA desde que saíram da faixa do topo (pedido do dono,
+   * 16/11/2026: a faixa é de cotação). Números do painel da BW (BCB e IBGE) e o Focus da semana.
+   */
+  function economiaHtml() {
+    const M = P.mercado || {};
+    const anoFocus = Number(String(M.focus?.datas?.hoje || P.dataPreco).slice(0, 4));
+    const focus = (ind) => M.focus?.tabela?.find((l) => l.indicador === ind && l.ano === String(anoFocus))?.hoje;
+    const mesRef = M.ipcaMesRef ? `${MESES_CURTOS[Number(M.ipcaMesRef.slice(5, 7)) - 1]}/${M.ipcaMesRef.slice(2, 4)}` : '';
+    const tiles = [
+      ['Selic', fin(M.selic) ? `${num(M.selic, 2)}%` : null, 'meta do Copom'],
+      ['IPCA 12 meses', fin(M.ipca12) ? `${num(M.ipca12, 2)}%` : null, mesRef ? `até ${mesRef}` : 'IBGE'],
+      ['IPCA do mês', fin(M.ipcaMes) ? `${num(M.ipcaMes, 2)}%` : null, mesRef || 'IBGE'],
+      [`Focus: IPCA ${anoFocus}`, fin(focus('IPCA')) ? `${num(focus('IPCA'), 2)}%` : null, M.focus?.datas?.hoje ? `mediana de ${dataBr(M.focus.datas.hoje)}` : 'Banco Central'],
+      [`Focus: Selic fim de ${anoFocus}`, fin(focus('Selic')) ? `${num(focus('Selic'), 2)}%` : null, 'mediana do mercado'],
+    ].filter(([, v]) => v);
+    if (!tiles.length) return '';
+    return `<div class="home-eco">${tiles.map(([rot, v, sub]) => `<div class="card home-eco-item"><span class="home-eco-rot">${rot}</span><b>${v}</b><small>${esc(sub)}</small></div>`).join('')}</div>`;
+  }
 
   /* ============================================================ MERCADO (início) */
   /*
@@ -1007,6 +1024,12 @@
       const amp = M.amplitude || {};
       const total = (amp.altas || 0) + (amp.baixas || 0) + (amp.estaveis || 0);
       const daMaxima = M.ibovMaxima?.valor ? M.ibovNivel / M.ibovMaxima.valor - 1 : null;
+      // Termômetro embaixo do Ibovespa: cada número com o nome do que mede e uma leitura de uma frase.
+      const fAltas = total ? amp.altas / total : null;
+      const fBaixas = total ? amp.baixas / total : null;
+      const leituraAmp = !total ? '' : fAltas >= 0.6 ? ['a', 'Alta espalhada'] : fBaixas >= 0.6 ? ['b', 'Queda espalhada'] : ['', 'Dia dividido'];
+      const mm = amp.acimaMm200Pct;
+      const leituraMm = !fin(mm) ? '' : mm >= 0.6 ? 'A maior parte da bolsa está em tendência de alta.' : mm <= 0.4 ? 'A maior parte da bolsa segue em tendência de baixa.' : 'A bolsa está dividida entre alta e baixa.';
       const ate = diasDepois(P.hoje, 14);
       const provs = proventosAPagar(ate);
       const agenda = agendaDaHome(ate);
@@ -1030,11 +1053,18 @@
                 <div class="seg" id="home-ibov-jan">${Object.keys(JANELAS_IBOV).map((f) => `<button type="button" data-f="${f}"${f === st.ibov ? ' class="on"' : ''}>${f}</button>`).join('')}</div>
               </div>
               <div class="grafico" id="home-ibov-g"></div>
-              ${total ? `<div class="hi-amp">
+              ${total || fin(daMaxima) || fin(mm) ? `<div class="hi-termo">
+              ${total ? `<div class="ht-bloco">
+                <div class="ht-cab"><span class="ht-rot">Altas e baixas do dia</span><span class="ht-leitura ${leituraAmp[0]}">${leituraAmp[1]}</span></div>
                 <div class="hi-amp-barra" role="img" aria-label="${amp.altas} ações subiram, ${amp.estaveis} ficaram estáveis e ${amp.baixas} caíram">${[['a', amp.altas], ['e', amp.estaveis], ['b', amp.baixas]].filter(([, v]) => v > 0).map(([c, v]) => `<i class="${c}" style="flex:${v}"></i>`).join('')}</div>
                 <div class="hi-amp-txt"><span><i class="a"></i><b>${amp.altas}</b> subiram</span><span><i class="e"></i><b>${amp.estaveis}</b> estáveis</span><span><i class="b"></i><b>${amp.baixas}</b> caíram</span></div>
+                <span class="ht-nota">Entre as ${total} ações mais negociadas da bolsa (giro acima de R$ 1 milhão por dia), sem BDRs.</span>
               </div>` : ''}
-              <div class="hi-pe">${fin(daMaxima) ? `<span>${daMaxima < -0.0005 ? `<b>${pct(-daMaxima, 1)}</b> abaixo da máxima de ${dataBr(M.ibovMaxima.data)}` : `Na máxima, ${num(M.ibovMaxima.valor, 0)} pontos em ${dataBr(M.ibovMaxima.data)}`}</span>` : ''}${fin(amp.acimaMm200Pct) ? `<span><b>${pct(amp.acimaMm200Pct, 0)}</b> das ações acima da média de 200 dias</span>` : ''}</div>
+              ${fin(daMaxima) || fin(mm) ? `<div class="ht-grade">
+                ${fin(daMaxima) ? `<div class="ht-stat"><span class="ht-rot">Ibovespa desde o recorde</span><b class="${daMaxima < -0.0005 ? 'neg' : ''}">${daMaxima < -0.0005 ? pct(daMaxima, 1) : 'No recorde'}</b><span class="ht-nota">O recorde é de ${num(M.ibovMaxima.valor, 0)} pontos, em ${dataBr(M.ibovMaxima.data)}.</span></div>` : ''}
+                ${fin(mm) ? `<div class="ht-stat"><span class="ht-rot">Ações em tendência de alta</span><b>${pct(mm, 0)}</b><span class="ht-medidor" aria-hidden="true"><i style="width:${(mm * 100).toFixed(0)}%"></i><u></u></span><span class="ht-nota">Cotadas acima da média dos últimos 200 pregões. ${leituraMm}</span></div>` : ''}
+              </div>` : ''}
+              </div>` : ''}
             </div>
           </div>
         </div></section>
@@ -1058,6 +1088,11 @@
           <section class="secao">
             ${secao('Explorar', 'Listas da bolsa', `<a class="mais" href="#/acoes">Busca avançada ${IC.seta}</a>`)}
             <div class="grade g-3" id="home-listas">${LISTAS_HOME.map(cardLista).join('')}</div>
+          </section>
+
+          <section class="secao">
+            ${secao('Economia', 'Juros e inflação', '')}
+            ${economiaHtml()}
           </section>
 
           <section class="secao">
@@ -2147,11 +2182,14 @@
   ];
   const Acoes = {
     titulo: () => 'Ações',
-    estado: { setor: '', busca: '', ord: 'vm', dir: -1 },
+    // `tipo`: ações (com units) ou BDRs, separados (pedido do dono, 16/11/2026).
+    estado: { setor: '', busca: '', ord: 'vm', dir: -1, tipo: '' },
     html() {
       const setores = [...new Set(LISTA.map((e) => e.s).filter(Boolean))].sort();
+      const nBdr = LISTA.filter((e) => e.tipo === 'bdr').length;
       return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} empresas com liquidez acima de R$ 1 milhão por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div>
         <div class="card"><div class="filtros"><input class="campo" style="width:240px" id="a-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Acoes.estado.busca)}">
+          <div class="seg" id="a-tipo" role="group" aria-label="Tipo">${[['', `Todos (${LISTA.length})`], ['acao', `Ações (${LISTA.length - nBdr})`], ['bdr', `BDRs (${nBdr})`]].map(([k, r]) => `<button type="button" data-tipo="${k}"${k === Acoes.estado.tipo ? ' class="on"' : ''}>${r}</button>`).join('')}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap" id="a-setores"><button class="chip-f${!Acoes.estado.setor ? ' on' : ''}" data-s="" type="button">Todos</button>${setores.map((s) => `<button class="chip-f${s === Acoes.estado.setor ? ' on' : ''}" data-s="${esc(s)}" type="button">${esc(nomeSetor(s))}</button>`).join('')}</div></div>
           <div class="tabela-envolve" id="t-acoes"></div></div></div>`;
     },
@@ -2160,13 +2198,14 @@
       const desenhar = () => {
         const q = norm(st.busca);
         const col = COLS.find((c) => c.id === st.ord);
-        const rows = LISTA.filter((e) => !st.setor || e.s === st.setor).filter((e) => !q || norm(e.t).includes(q) || norm(e.n).includes(q) || norm(e.sg).includes(q) || norm(e.ss).includes(q))
+        const rows = LISTA.filter((e) => !st.tipo || (st.tipo === 'bdr' ? e.tipo === 'bdr' : e.tipo !== 'bdr')).filter((e) => !st.setor || e.s === st.setor).filter((e) => !q || norm(e.t).includes(q) || norm(e.n).includes(q) || norm(e.sg).includes(q) || norm(e.ss).includes(q))
           .sort((a, b) => { const x = col?.v ? col.v(a) : 0; const y = col?.v ? col.v(b) : 0; if (!fin(x)) return 1; if (!fin(y)) return -1; return (x - y) * st.dir; });
         $('#t-acoes').innerHTML = `<table class="tabela"><thead><tr>${COLS.map((c) => `<th class="${c.v ? 'ord num' : ''}${c.id === st.ord ? ' on' : ''}" data-c="${c.id}">${c.rot}${c.id === st.ord ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
           ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${COLS.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e.v?.veredito) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
       };
       desenhar();
       $('#a-busca').addEventListener('input', (ev) => { st.busca = ev.target.value; desenhar(); });
+      $('#a-tipo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tipo]'); if (!b) return; st.tipo = b.dataset.tipo; $$('#a-tipo button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
       $('#a-setores').addEventListener('click', (ev) => { const b = ev.target.closest('[data-s]'); if (!b) return; st.setor = b.dataset.s; $$('#a-setores .chip-f').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
       $('#t-acoes').addEventListener('click', (ev) => {
         const th = ev.target.closest('th.ord');

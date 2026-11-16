@@ -296,6 +296,7 @@ a.emp:hover .emp-t, tr.link:hover .emp-t, a:hover > .emp .emp-t { color: var(--c
 .tm-no img { width: 26px; height: 26px; border-radius: 7px; margin-bottom: 5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3), 0 4px 10px -4px rgba(0, 0, 0, 0.5); }
 .tm-no b { font-size: 12px; font-weight: 750; letter-spacing: 0.02em; }
 .tm-no span { font-size: 11px; font-weight: 600; opacity: 0.95; font-variant-numeric: tabular-nums; }
+.tm-no:not(.m):not(.g) img { width: 18px; height: 18px; border-radius: 5px; margin-bottom: 3px; }
 .tm-no.m b { font-size: 14px; }
 .tm-no.m span { font-size: 12px; }
 .tm-no.m img { width: 30px; height: 30px; border-radius: 8px; }
@@ -926,7 +927,22 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hi-amp-barra i:nth-child(2) { animation-delay: 0.08s; }
 .hi-amp-barra i:nth-child(3) { animation-delay: 0.16s; }
 @keyframes hi-cresce { from { transform: scaleX(0); } }
-.hi-amp { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.hi-termo { display: flex; flex-direction: column; gap: 14px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.ht-bloco { display: flex; flex-direction: column; gap: 10px; }
+.ht-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ht-rot { font-size: 11px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--escuro-tinta-3); }
+.ht-leitura { font-size: 12.5px; font-weight: 650; color: #fff; }
+.ht-leitura.a { color: #34c48b; }
+.ht-leitura.b { color: #ff6b70; }
+.ht-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ht-stat { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07); }
+.ht-stat b { font-size: 22px; line-height: 1.1; font-weight: 650; color: #fff; font-variant-numeric: tabular-nums; }
+.ht-stat b.neg { color: #ff6b70; }
+.ht-nota { font-size: 12px; line-height: 1.4; color: var(--escuro-tinta-3); }
+.ht-medidor { position: relative; height: 4px; margin: 2px 0; border-radius: 2px; background: rgba(255, 255, 255, 0.1); }
+.ht-medidor i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: #7c96ff; }
+.ht-medidor u { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255, 255, 255, 0.5); }
+@media (max-width: 440px) { .ht-grade { grid-template-columns: 1fr; } }
 .hi-amp-barra { display: flex; gap: 2px; height: 8px; }
 .hi-amp-barra i { min-width: 3px; border-radius: 2px; }
 .hi-amp-barra i:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
@@ -1077,3 +1093,10 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .ia-legenda { display: flex; gap: 16px; margin: 0 0 8px; font-size: 12px; color: var(--tinta-2); }
 .ia-legenda i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
 .sobre-atividade { margin: 0 0 12px; font-size: 13.5px; line-height: 1.6; color: var(--tinta-2); }
+
+/* Economia na home: Selic e IPCA saíram da faixa do topo (16/11/2026) */
+.home-eco { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.home-eco-item { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; }
+.home-eco-rot { font-size: 12px; color: var(--tinta-3); }
+.home-eco-item b { font-size: 22px; font-weight: 650; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.home-eco-item small { font-size: 12px; color: var(--tinta-3); }

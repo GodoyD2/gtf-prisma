@@ -280,7 +280,9 @@
           const tam = area > 18000 ? 'g' : area > 6500 ? 'm' : area > 1800 ? '' : 'p';
           const rotulo = w > 34 && h > 20;
           const sub = rotulo && w > 46 && h > 40;
-          const comLogo = f.logo && w > 66 && h > (tam === 'g' ? 104 : 86);
+          // Logo também nos blocos menores (pedido do dono, 16/11/2026), menor neles: 18 px cabe com o
+          // ticker e a variação a partir de ~60 px de altura.
+          const comLogo = f.logo && w > 44 && h > (tam === 'g' ? 104 : tam === 'm' ? 78 : 60);
           html += `<a class="tm-no ${tam}" data-k="${itens.length}" href="${f.href || '#'}" aria-label="${f.titulo || f.rotulo || ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;background:${f.cor}">${comLogo ? `<img src="${f.logo}" alt="" loading="lazy">` : ''}${rotulo ? `<b>${f.rotulo}</b>` : ''}${sub ? `<span>${f.sub || ''}</span>` : ''}</a>`;
           itens.push(f);
         }

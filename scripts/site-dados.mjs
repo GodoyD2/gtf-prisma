@@ -443,12 +443,38 @@ const usdAntes = [...ptax.keys()].filter((d) => d < DATA).sort().map((d) => ptax
   ?? (diario.datas || []).map((d, i) => [d, diario.usd?.[i]]).filter(([d, v]) => d < DATA && fin(v)).pop()?.[1] ?? null;
 let usd = usdDoDia ?? usdSer[usdSer.length - 1] ?? vigente?.usd;
 let usdD1 = fin(usdDoDia) && fin(usdAntes) ? usdDoDia / usdAntes - 1 : null;
+/*
+ * S&P 500 da faixa do topo: o índice, não o IVVB11 (que é o ETF em reais e mistura dólar). Yahoo
+ * (^GSPC, atraso de 15 min no pregão, fechamento depois), com o FRED do painel da BW de reserva, que
+ * chega um dia atrás. Sem os dois, a faixa fica sem o S&P.
+ */
+async function sp500() {
+  try {
+    const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=5d', { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) });
+    const res = r.ok ? (await r.json())?.chart?.result?.[0] : null;
+    const m = res?.meta;
+    // `chartPreviousClose` é o fechamento de ANTES da janela de 5 dias, não o da véspera (dava +2,51%
+    // num dia de -0,40%). A véspera é o último fechamento diário de data anterior à da cotação.
+    const dia = fin(m?.regularMarketTime) ? new Date(m.regularMarketTime * 1000).toISOString().slice(0, 10) : null;
+    const fech = (res?.timestamp || []).map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), res.indicators?.quote?.[0]?.close?.[i]]);
+    const vespera = fech.filter(([d, v]) => d < dia && fin(v)).pop()?.[1];
+    if (fin(m?.regularMarketPrice) && fin(vespera) && vespera > 0) {
+      return { valor: m.regularMarketPrice, d1: m.regularMarketPrice / vespera - 1, data: dia, fonte: 'Yahoo' };
+    }
+  } catch { /* reserva abaixo */ }
+  const ser = macro.internacional?.sp500?.serie || [];
+  if (ser.length > 1) return { valor: ser.at(-1).valor, d1: ser.at(-1).valor / ser.at(-2).valor - 1, data: ser.at(-1).data, fonte: 'FRED' };
+  return null;
+}
+const spx = await sp500();
+
 const mercado = {
   data: DATA, selic: macro.juros?.selic?.valor ?? null, ipca12: macro.inflacao?.ipca12?.valor ?? null,
   // O IPCA do mês vem com a data de referência: a tela escreve o nome do mês a partir dela.
   ipcaMes: macro.inflacao?.ipcaMes?.valor ?? null, ipcaMesRef: macro.inflacao?.ipcaMes?.data || null,
   focus: macro.focus || null, pib: macro.atividade?.pib || null, curva: macro.juros?.curvaAtual || null,
   di: agora?.di || null, di31, di31D, diSerie, usd, usdD1,
+  sp500: spx ? { valor: rd(spx.valor, 2), d1: rd(spx.d1, 5), data: spx.data } : null,
   diario: nd ? { d: diario.datas.slice(deD), pre5: (diario.pre5 || []).slice(deD).map((x) => rd(x, 3)), usd: (diario.usd || []).slice(deD).map((x) => rd(x, 4)) } : null,
   ibovNivel, ibovD1: rd(ibovD1, 5), ibovSerie: ibovSerie.map((x) => [x.data, x.valor]), ibovMaxima: macro.bolsa?.maxima || null,
   amplitude: uni.mercado?.amplitude || null, ibov: mapaIbov, setores: listaSetores, resumoValor: rk.resumo,
