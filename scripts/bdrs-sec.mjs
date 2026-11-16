@@ -1000,9 +1000,11 @@ async function principal() {
   const arqProv = path.join(CACHE, 'bdrs-proventos.json');
   const provs = lerJson(arqProv, {});
   let consultasB3 = 0;
+  // Todos os BDRs da tabela, não só os líquidos: o DY entra no prisma entre os BDRs, e base única
+  // (pago ao BDR, pela B3) para todos; o da SEC é bruto.
   for (const bdr of Object.keys(TICKER_LA_FORA)) {
     const l = linhaDe.get(bdr);
-    if (!l || !((l.liquidez || 0) >= 1e6)) continue;
+    if (!l) continue;
     const g = provs[bdr] || { itens: [] };
     if (g.buscadoEm && dias(g.buscadoEm, hoje) < 3 && 'achou' in g) continue;
     try {
@@ -1169,8 +1171,33 @@ async function principal() {
         await espera(300);
       }
       const comp = complementoNasdaq(r, g?.linhas);
-      if (comp.erro) { r.avisos.push(`trimestre da Nasdaq: ${comp.erro}`); relatorio.nasdaqNaoBate.push(`${bdr} (${comp.erro})`); }
-      else {
+      if (comp.erro) {
+        r.avisos.push(`trimestre da Nasdaq: ${comp.erro}`); relatorio.nasdaqNaoBate.push(`${bdr} (${comp.erro})`);
+        /*
+         * A SEC com trimestre novo antes da Nasdaq (dias depois do 10-Q): valem as escolhas da última
+         * conferência, aplicadas aos números novos da SEC. Sem elas, voltavam os errados (a dívida do
+         * Walmart sem os 10,5 bi de curto prazo, a depreciação de 0,2 bi da Intel). O que a Nasdaq dava
+         * sozinha fica de fora até ela publicar o trimestre.
+         */
+        const esc = g?.escolhas;
+        if (esc) {
+          const ant = { divida: r.balanco.dividaBruta, depreciacao: r.doze.depreciacao };
+          if (esc.comoDivida === 'nasdaq') r.balanco.dividaBruta = null;
+          else if (esc.comoDivida && esc.comoDivida !== 'padrao') {
+            const c = (r.balanco.composicoes || []).find((x) => x.como === esc.comoDivida);
+            r.balanco.dividaBruta = c ? c.valor : null;
+          }
+          if (esc.comoDepreciacao === null) r.doze.depreciacao = null;
+          else if (esc.comoDepreciacao && esc.comoDepreciacao !== 'padrao') {
+            const c = (r.doze.depreciacoes || []).find((x) => x.como === esc.comoDepreciacao);
+            r.doze.depreciacao = c ? c.valor : null;
+          }
+          r.comoDivida = esc.comoDivida === 'nasdaq' ? 'padrao' : esc.comoDivida; r.comoDepreciacao = esc.comoDepreciacao;
+          r.balanco.dividaLiquida = fin(r.balanco.dividaBruta) ? r.balanco.dividaBruta - (r.balanco.caixa || 0) - (r.balanco.aplicacoes || 0) : null;
+          r.doze.ebitda = fin(r.doze.ebit) && fin(r.doze.depreciacao) ? r.doze.ebit + Math.abs(r.doze.depreciacao) : null;
+          if (ant.divida !== r.balanco.dividaBruta || ant.depreciacao !== r.doze.depreciacao) r.avisos.push(`escolhas da conferência de ${esc.em} aplicadas ao trimestre novo da SEC (dívida ${esc.comoDivida}, depreciação ${esc.comoDepreciacao ?? 'nenhuma'})`);
+        }
+      } else {
         const usados = [];
         const bi = (x) => `${(x / 1e9).toFixed(1)} bi`;
         const sd = r.balanco.dividaBruta; const nd = comp.dividaBruta;
@@ -1205,6 +1232,7 @@ async function principal() {
         if (!fin(ebit) && fin(comp.ebit)) { ebit = comp.ebit; usados.push('lucro antes de juros e impostos no EBITDA (a SEC não tem o operacional)'); }
         r.doze.ebitda = fin(ebit) && fin(r.doze.depreciacao) ? ebit + Math.abs(r.doze.depreciacao) : null;
         r.nasdaqTrimestre = { fim: comp.fim, conferido: comp.conferido, usados };
+        if (triNasdaq[bdr]) triNasdaq[bdr].escolhas = { em: comp.fim, comoDivida: r.comoDivida || 'padrao', comoDepreciacao: r.comoDepreciacao ?? null };
         if (usados.length) { r.avisos.push(`pela Nasdaq, no trimestre de ${comp.fim}: ${usados.join(', ')}`); relatorio.trimestreNasdaq.push(`${bdr} (${usados.map((u) => u.split(' ')[0]).join('+')})`); }
       }
     }

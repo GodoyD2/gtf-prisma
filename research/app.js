@@ -43,9 +43,14 @@
   const delta = (v, c = 1) => `<span class="${cls(v)}">${fin(v) ? (v > 0.00005 ? '▲ ' : v < -0.00005 ? '▼ ' : '') : ''}${pct(Math.abs(v ?? NaN), c)}</span>`;
   const deltaS = (v, c = 1) => `<span class="${cls(v)}">${pct(v, c, true)}</span>`;
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  // Trimestre de calendário do fim do período. Fim nos primeiros dias do mês é o trimestre anterior: o
-  // ano de 52 ou 53 semanas da Seagate e da Apple fecha o terceiro trimestre em 02/10 ou 27/09.
-  const trim = (iso) => { const d = new Date(Date.parse(`${iso.slice(0, 10)}T12:00:00Z`) - 10 * 864e5).toISOString(); return `${Math.ceil(Number(d.slice(5, 7)) / 3)}T${d.slice(2, 4)}`; };
+  // Trimestre de calendário do fim do período. Data completa com o dia até 10 é o trimestre anterior: o
+  // ano de 52 ou 53 semanas da Seagate fecha o terceiro trimestre em 02/10. Sem dia, como antes.
+  const trim = (iso) => {
+    const s = String(iso || '');
+    let ano = Number(s.slice(0, 4)); let mes = Number(s.slice(5, 7));
+    if (/^\d{4}-\d{2}-\d{2}/.test(s) && Number(s.slice(8, 10)) <= 10) { mes -= 1; if (mes < 1) { mes = 12; ano -= 1; } }
+    return `${Math.ceil(mes / 3)}T${String(ano).slice(2)}`;
+  };
   const haQuanto = (iso) => {
     const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
     if (min < 60) return `há ${Math.max(1, min)} min`;
@@ -1299,14 +1304,18 @@
     const bdrB3 = e.tipo === 'bdr' && e.provB3;
     const prox = (e.provFut || []).filter((p) => p.pagamento && p.pagamento >= P.hoje).sort((a, b) => a.pagamento.localeCompare(b.pagamento))[0];
     const pagos = bdrB3 && !anos.length ? (e.prov || []).slice(0, 8).reverse() : [];
+    // BDR com o yield de 12 meses num pagamento só (StoneCo: R$ 11,85 em abril de 2026, 26,6%): não é yield recorrente.
+    const umAno = new Date(Date.parse(`${P.hoje}T12:00:00Z`) - 365 * 864e5).toISOString().slice(0, 10);
+    const naJanela = bdrB3 ? (e.prov || []).filter((p) => p.dataCom > umAno && p.dataCom <= P.hoje) : [];
+    const unico = naJanela.length === 1 && dy >= 0.05 ? naJanela[0] : null;
     out.push({
       id: 'dividendos', titulo: 'Dividendos', ic: IC.dividendos,
-      estado: !fin(dy) ? ['Sem dado', 'e-meio'] : dy === 0 ? ['Sem dividendos', 'e-meio'] : dy >= 0.08 ? ['Alto', 'e-bom'] : dy >= 0.05 ? ['Bom', 'e-bom'] : dy >= 0.02 ? ['Moderado', 'e-meio'] : ['Baixo', 'e-meio'],
+      estado: !fin(dy) ? ['Sem dado', 'e-meio'] : dy === 0 ? ['Sem dividendos', 'e-meio'] : unico ? ['Um pagamento', 'e-meio'] : dy >= 0.08 ? ['Alto', 'e-bom'] : dy >= 0.05 ? ['Bom', 'e-bom'] : dy >= 0.02 ? ['Moderado', 'e-meio'] : ['Baixo', 'e-meio'],
       vis: anos.length ? G.miniBarras(anos.map((x) => (fin(x.dy) ? x.dy * 100 : null)), { cor: css('--v-compra'), rotulos: anos.map((x) => String(x.ano).slice(2)), fmt: (x) => `${nf(1).format(x)}%` })
         : pagos.length >= 2 ? G.miniBarras(pagos.map((p) => p.valor), { cor: css('--v-compra'), rotulos: pagos.map((p) => `${MES_C[Number(p.dataCom.slice(5, 7)) - 1]}/${p.dataCom.slice(2, 4)}`), fmt: (x) => brl(x, x < 1 ? 3 : 2) })
         : dy === 0 ? `<p class="mudo" style="font-size:12.5px;text-align:center">Nenhum pagamento ${e.tipo === 'bdr' ? 'ao BDR ' : ''}nos últimos 12 meses.</p>` : '',
       num: pct(dy, 1), numSub: bdrB3 ? 'pagos ao BDR em 12 meses' : 'nos últimos 12 meses',
-      txt: prox ? `Próximo pagamento: ${brl(prox.valor, 4)} por ${e.tipo === 'bdr' ? 'BDR' : 'ação'} em ${dataBr(prox.pagamento)}.` : dy === 0 ? '' : fin(ind.payout) ? `Distribui ${pct(ind.payout, 0)} do lucro (payout).` : 'Sem pagamento anunciado.',
+      txt: unico ? `Um pagamento só nos 12 meses: ${brl(unico.valor, 2)} por BDR, data-com em ${dataBr(unico.dataCom)}.` : prox ? `Próximo pagamento: ${brl(prox.valor, 4)} por ${e.tipo === 'bdr' ? 'BDR' : 'ação'} em ${dataBr(prox.pagamento)}.` : dy === 0 ? (anos.length || pagos.length >= 2 ? `Nenhum pagamento ${e.tipo === 'bdr' ? 'ao BDR ' : ''}nos últimos 12 meses.` : '') : fin(ind.payout) ? `Distribui ${pct(ind.payout, 0)} do lucro (payout).` : 'Sem pagamento anunciado.',
     });
     // Endividamento
     const dle = ind.dle;

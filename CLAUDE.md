@@ -1009,7 +1009,9 @@ calcularmos também quantas x lucro".
   usada só se o trimestre for o mesmo do balanço da SEC e o lucro dele bater (2%). Vale a composição
   da SEC mais perto da Nasdaq (até 15%); nenhuma perto, fica a padrão (a Nasdaq soma o dinheiro de
   clientes do PayPal e do Airbnb e o arrendamento da Micron); sem a padrão, a da Nasdaq (Caterpillar,
-  que só marca por segmento; Oracle). A escolhida vale também no histórico do EV/EBITDA.
+  que só marca por segmento; Oracle). A escolhida vale também no histórico do EV/EBITDA. As escolhas
+  ficam no cache (`escolhas`) e valem quando a SEC tem trimestre novo antes da Nasdaq (os dias depois
+  do 10-Q); o que a Nasdaq dava sozinha fica de fora até ela publicar o trimestre.
 - **Depreciação** (EBITDA): o mesmo, com uma diferença. A linha da Nasdaq bate com a da SEC na maioria,
   mas soma outras amortizações (o conteúdo da Netflix, 17,9 contra 0,3 bi; custos de contrato da
   Salesforce e da Cisco; incentivos da Mastercard): ela só escolhe entre as alternativas da SEC
@@ -1025,7 +1027,9 @@ calcularmos também quantas x lucro".
   Bank of America e zerava quem entrega 20-F em IFRS; vale só sem a consulta da B3 (GOGL34, com as
   duas classes misturadas no mesmo código). **Zero é "não pagou"**, e só com a B3 tendo achado o
   emissor: código que ela não conhece volta no mesmo formato, sem provento, com `codeCVM` "0"
-  (`achou` no `cache/bdrs-proventos.json`).
+  (`achou` no `cache/bdrs-proventos.json`). A consulta cobre todos os BDRs da tabela, não só os
+  líquidos, porque o DY entra no prisma entre os BDRs. Yield de 12 meses de 5% ou mais num pagamento
+  só sai na tela como "Um pagamento", não "Alto" (StoneCo: R$ 11,85 em abril de 2026, 26,6%).
 - **Proventos pagos ao BDR**: `GetListedSupplementCompany` da B3 (o JSON vem dentro de uma string),
   uns 12 meses por consulta, somados em `cache/bdrs-proventos.json` (gitignored). **A B3 publica na
   unidade do BDR da data-com**, e muitos foram desdobrados em 2026 (Seagate 55:1, Dell 25:1, Booking
