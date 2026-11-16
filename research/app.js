@@ -405,7 +405,7 @@
     if (!painel) painel = `${kickerArte(680, 182, 'BALANÇOS', 220)}<text class="an" style="--d:280ms" x="680" y="226" ${FONTE_T} font-size="20" fill="#a9b0c4">Nenhum balanço previsto para a semana.</text>`;
     const rotIbov = quandoPregao ? `Ibovespa ${quandoPregao}` : 'Ibovespa';
     return svgArte(m, rotulo, `${m.painel}
-      <text class="an" style="--d:60ms" x="62" y="190" ${FONTE_D} font-size="60" letter-spacing="-2" fill="#fff">O que mexe hoje</text>
+      <text class="an" style="--d:60ms" x="62" y="190" ${FONTE_D} font-size="60" letter-spacing="-2" fill="#fff">Agenda do dia</text>
       ${agenda}
       ${statArte(64, rotIbov, num(M.ibovNivel, 0), pctArte(M.ibovD1, 2), corArte(M.ibovD1), 420)}
       ${statArte(244, 'DI jan/31', `${num(M.di31, 2)}%`, bp(M.di31D).replace('-', '−'), corArte(-M.di31D), 480)}

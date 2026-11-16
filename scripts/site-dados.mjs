@@ -637,7 +637,7 @@ const balDestaque = balProx.find((e) => /após/.test(e.hora || '')) || balProx[0
 const noRadar = [...destaqueProx, ...(balDestaque ? [balDestaque.titulo] : [])];
 const abertura = {
   id: `abertura-${PROX}`, tipo: 'Abertura', data: PROX, hora: '08:30',
-  titulo: `${noRadar.length ? `${listaE(noRadar)} no radar` : 'O que mexe com a bolsa hoje'}${depois.length ? `; mercado digere resultados de ${listaE(depois.slice(0, 3).map((e) => e.titulo))}` : ''}`,
+  titulo: `${noRadar.length ? `${listaE(noRadar)} no radar` : 'Agenda do dia na bolsa'}${depois.length ? `; mercado digere resultados de ${listaE(depois.slice(0, 3).map((e) => e.titulo))}` : ''}`,
   linhaFina: `O Ibovespa vem de ${sobeOuCai(ibovD1, 'alta', 'queda')} de ${pctT(ibovD1, 1)}, aos ${numT(ibovNivel)} pontos, com o DI longo em ${nf(2).format(di31)}% e o dólar a ${brlT(usd, 2)}.`,
   corpo: [
     depois.length ? `O pregão começa sob efeito dos balanços divulgados depois do fechamento anterior: ${listaE(depois.map((e) => `${e.titulo}${e.ticker ? ` (${e.ticker})` : ''}`))}.${balProx.length ? ` Ao longo do dia saem os números de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}.` : ''}` : balProx.length ? `Saem hoje os números de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}.` : null,
