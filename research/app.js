@@ -2267,7 +2267,9 @@
             for (const [quando, fator] of acoes) if (quando <= d) f = fator; else break;
             if (Math.abs(f - 1) > 0.1 && (!pior || Math.abs(f - 1) > Math.abs(pior.f - 1))) pior = { d, f };
           }
-          if (pior) nota.push(`Em ${pior.d.slice(0, 4)} a empresa tinha ${nf(2).format(pior.f)} vez a quantidade de ações de hoje, e o múltiplo de cada mês usa a quantidade daquela data.`);
+          // Abaixo de 0,1 vez, em porcentagem (a Azevedo & Travassos tinha 0,0089 vez a quantidade de hoje em 2021).
+          const quanto = (f) => (f < 0.1 ? `${nf(f < 0.01 ? 2 : 1).format(f * 100)}% da quantidade de ações de hoje` : `${nf(2).format(f)} ${f >= 2 ? 'vezes' : 'vez'} a quantidade de ações de hoje`);
+          if (pior) nota.push(`Em ${pior.d.slice(0, 4)} a empresa tinha ${quanto(pior.f)}, e o múltiplo de cada mês usa a quantidade daquela data.`);
         }
         $('#mult-nota').innerHTML = nota.join(' ');
         $('#mult-sub').textContent = `Com a mediana do período${j.d.length ? `, desde ${mesAno(j.d[0])}` : ''}`;

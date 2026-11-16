@@ -485,7 +485,9 @@ function avisoDeAcoes(noTempo) {
   const pior = valores.reduce((m, x) => (Math.abs(Math.log(x)) > Math.abs(Math.log(m)) ? x : m), 1);
   if (Math.abs(Math.log(pior)) < Math.log(1.1)) return '';
   const quando = pontos.filter(([d, x]) => x === pior).map(([d]) => d)[0] || de;
-  return recado(`Em ${fmt.mesAnoLongo(quando < de ? de : quando)} a empresa tinha ${fmt.numero(pior, 2)} vez as ações de hoje (emissão, recompra ou fusão), e o múltiplo de cada mês usa a quantidade daquela data.`);
+  // Abaixo de 0,1 vez sai em porcentagem: a Azevedo & Travassos tinha 0,0089 vez as ações de hoje em 2021, e "0,01 vez" não diz nada.
+  const quanto = pior < 0.1 ? `${fmt.numero(pior * 100, pior < 0.01 ? 2 : 1)}% das ações de hoje` : `${fmt.numero(pior, 2)} ${pior >= 2 ? 'vezes' : 'vez'} as ações de hoje`;
+  return recado(`Em ${fmt.mesAnoLongo(quando < de ? de : quando)} a empresa tinha ${quanto} (emissão, recompra ou fusão), e o múltiplo de cada mês usa a quantidade daquela data.`);
 }
 
 function seriesDoMultiplo(noTempo, chave) {
