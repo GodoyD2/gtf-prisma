@@ -1347,13 +1347,22 @@
   const paridadeTxt = (p) => (!fin(p) ? '—' : p >= 1 ? `1 ação = ${nf(p % 1 ? 2 : 0).format(p)} ${p === 1 ? 'BDR' : 'BDRs'}` : `1 BDR = ${nf(1 / p % 1 ? 2 : 0).format(1 / p)} ações`);
   const lenteHtml = (l) => `<div class="card lente" data-lente="${l.id}"><div class="lente-cab"><span class="lente-ic">${l.ic}</span><h4>${l.titulo}</h4><span class="estado ${l.estado[1]}">${l.estado[0]}</span></div><div class="lente-vis">${l.vis}</div><div class="lente-num"><b>${l.num}</b><span>${l.numSub}</span></div><p class="lente-txt">${l.txt}</p></div>`;
   /** As linhas da tabela "Múltiplos e indicadores": hoje, mediana de 5 anos (da série `mt`) e a diferença. */
+  /*
+   * O que o traço queria dizer, quando dá para saber (pedido do dono, 16/11/2026: "o que ficou sem número"):
+   * prejuízo no P/L, EBITDA negativo no EV/EBITDA, patrimônio negativo no P/VP e no ROE (recompras e
+   * dividendos acima do lucro acumulado, como McDonald's e Booking).
+   */
+  const semMultiplo = (ind, k) => (k === 'P/L' && ind?.lucro12m < 0 ? 'prejuízo' : k === 'EV/EBITDA' && ind?.ebitda12m < 0 ? 'EBITDA negativo' : (k === 'P/VP' || k === 'ROE') && ind?.pln ? 'PL negativo' : null);
+  const multOuMotivo = (ind, k, v, c = 1) => (fin(v) ? mult(v, c) : semMultiplo(ind, k) ? `<span class="mudo">${semMultiplo(ind, k)}</span>` : '—');
   function multLinhasHtml(e, mt, { semMediana = false } = {}) {
     if (semMediana) return [['P/L', e.ind?.pl], ['P/VP', e.ind?.pvp], ['EV/EBITDA', e.ind?.evEbitda]].filter(([, a]) => fin(a)).map(([k, a]) => `<tr><td><b>${k}</b></td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td></tr>`).join('');
     const ind = e.ind || {};
-    const medianaDe = (arr) => { const s = (arr || []).filter((x) => fin(x) && x > 0 && x < 200).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+    // Mediana só com um ano de meses na série: três pontos (o EV/EBITDA da Chevron) não são os 5 anos.
+    const medianaDe = (arr) => { const s = (arr || []).filter((x) => fin(x) && x > 0 && x < 200).sort((a, b) => a - b); return s.length >= 12 ? s[Math.floor(s.length / 2)] : null; };
     return [['P/L', ind.pl, medianaDe(mt?.pl)], ['P/VP', ind.pvp, medianaDe(mt?.pvp)], ['EV/EBITDA', ind.evEbitda, medianaDe(mt?.evEbitda)]]
-      .filter(([, a, m]) => e.tipo !== 'bdr' || fin(a) || fin(m))
-      .map(([k, a, m]) => `<tr data-mk="${{ 'P/L': 'pl', 'P/VP': 'pvp', 'EV/EBITDA': 'evEbitda' }[k]}"><td><b>${k}</b>${IC.evo}</td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td><td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && fin(m) && a > 0 ? m - a : null)}">${fin(a) && fin(m) && a > 0 ? pct(a / m - 1, 0, true) : '—'}</td></tr>`).join('');
+      // EV/EBITDA não se aplica à financeira (banco, seguradora, credenciadora): a linha sai.
+      .filter(([k, a, m]) => !(e.fin && k === 'EV/EBITDA') && (e.tipo !== 'bdr' || fin(a) || fin(m)))
+      .map(([k, a, m]) => `<tr data-mk="${{ 'P/L': 'pl', 'P/VP': 'pvp', 'EV/EBITDA': 'evEbitda' }[k]}"><td><b>${k}</b>${IC.evo}</td><td class="num">${multOuMotivo(ind, k, a, k === 'P/VP' ? 2 : 1)}</td>${fin(m) ? `<td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && a > 0 ? m - a : null)}">${fin(a) && a > 0 ? pct(a / m - 1, 0, true) : ''}</td>` : '<td class="num mudo" colspan="2">sem histórico</td>'}</tr>`).join('');
   }
   /** Os últimos `anos` anos de uma série mês a mês ({ d, pl, pvp, evEbitda, ... }): do primeiro mês depois do corte. */
   function janelaDoMt(mt, anos) {
@@ -1379,6 +1388,9 @@
     const tl = e.triLaFora;
     const t3 = v.trimestre || (tl ? { lucroVar: tl.lucroVar, sinal: tl.sinal, periodo: tl.base === 'trimestre' ? trim(tl.fim) : `exercício de ${tl.fim.slice(0, 4)}` } : null);
     const lucroVar = t3?.lucroVar;
+    const qUlt = [...tri].reverse().find((q) => fin(q.lucro));
+    const aUlt = [...(e.lucroAnos || [])].reverse().find((a) => fin(a.lucro));
+    const ultLucro = qUlt ? { lucro: qUlt.lucro, rot: `do ${trim(qUlt.fim)}` } : aUlt ? { lucro: aUlt.lucro, rot: `de ${aUlt.fim.slice(0, 4)}` } : null;
     // BDR só com o anual: o exercício no prejuízo e os 12 meses mais novos no lucro (a Aura, antes de ganhar os trimestres da CVM).
     const voltou = e.tipo === 'bdr' && !v.trimestre && tl?.sinal === 'prejuizo' && ind.lucro12m > 0 && e.base?.fim > tl.fim;
     out.push({
@@ -1387,8 +1399,9 @@
       vis: tri.some((q) => fin(q.lucro)) ? G.miniBarras(tri.map((q) => (fin(q.lucro) ? q.lucro / 1e6 : null)), { cor: css('--e4'), rotulos: tri.map((q) => trim(q.fim)), fmt: (x) => (Math.abs(x) >= 1000 ? `${nf(1).format(x / 1000)} bi` : `${nf(0).format(x)} mi`) })
         // BDR de quem só entrega o anual (20-F): os exercícios, ao câmbio do dia.
         : (e.lucroAnos || []).length >= 2 ? G.miniBarras(e.lucroAnos.map((a) => (fin(a.lucro) ? a.lucro / 1e6 : null)), { cor: css('--e4'), rotulos: e.lucroAnos.map((a) => a.fim.slice(0, 4)), fmt: (x) => (Math.abs(x) >= 1000 ? `${nf(1).format(x / 1000)} bi` : `${nf(0).format(x)} mi`) }) : '',
-      num: voltou ? 'virou' : fin(lucroVar) ? pct(lucroVar, 0, true) : t3?.sinal === 'virouLucro' ? 'virou' : '—',
-      numSub: voltou ? `nos 12 meses até ${dataBr(e.base.fim)}, depois do prejuízo de ${tl.fim.slice(0, 4)}` : t3 ? `no ${t3.periodo}, sobre um ano antes` : '',
+      // Sem a variação (prejuízo nos dois períodos), o resultado do último trimestre ou exercício.
+      num: voltou ? 'virou' : fin(lucroVar) ? pct(lucroVar, 0, true) : t3?.sinal === 'virouLucro' ? 'virou' : ultLucro ? grande(ultLucro.lucro) : '—',
+      numSub: voltou ? `nos 12 meses até ${dataBr(e.base.fim)}, depois do prejuízo de ${tl.fim.slice(0, 4)}` : !fin(lucroVar) && t3?.sinal !== 'virouLucro' && ultLucro ? `resultado ${ultLucro.rot}` : t3 ? `no ${t3.periodo}, sobre um ano antes` : '',
       txt: fin(ind.lucro12m) ? `Lucro de ${grande(ind.lucro12m)} em 12 meses${fin(ind.mLiq) ? `; margem líquida de ${pct(ind.mLiq)}` : ''}.` : 'Sem demonstração recente.',
     });
     // Dividendos (o BDR: o que a B3 pagou ao BDR em 12 meses, já sem o imposto retido lá fora)
@@ -1416,28 +1429,33 @@
     const dl = ind.dividaLiquida;
     // Sem EBITDA de 12 meses (o BDR cuja depreciação a SEC e a Nasdaq não fecham), fica o saldo: caixa ou dívida líquida.
     if (!e.fin && !fin(dle) && fin(dl)) {
+      const ebitdaNeg = ind.ebitda12m < 0;
       out.push({
         id: 'divida', titulo: 'Endividamento', ic: IC.divida,
-        estado: dl < 0 ? ['Caixa líquido', 'e-bom'] : ['Sem EBITDA', 'e-meio'],
-        vis: `<p class="mudo" style="font-size:12.5px;text-align:center">${dl < 0 ? 'Mais caixa e aplicações do que dívida.' : 'Sem EBITDA de 12 meses para medir a dívida contra a geração de caixa.'}</p>`,
+        estado: dl < 0 ? ['Caixa líquido', 'e-bom'] : ebitdaNeg ? ['EBITDA negativo', 'e-ruim'] : ['Sem EBITDA', 'e-meio'],
+        vis: `<p class="mudo" style="font-size:12.5px;text-align:center">${dl < 0 ? 'Mais caixa e aplicações do que dívida.' : ebitdaNeg ? 'EBITDA negativo em 12 meses: a dívida não se mede contra ele.' : 'Sem EBITDA de 12 meses para medir a dívida contra a geração de caixa.'}</p>`,
         num: grande(Math.abs(dl)), numSub: dl < 0 ? 'de caixa líquido' : 'de dívida líquida',
         txt: dl >= 0 && fin(ind.divLiqPl) ? `Dívida líquida de ${pct(ind.divLiqPl, 0)} do patrimônio.` : '',
       });
     } else out.push({
       id: 'divida', titulo: 'Endividamento', ic: IC.divida,
-      estado: e.fin ? ['Banco', 'e-meio'] : !fin(dle) ? ['Sem dado', 'e-meio'] : dle <= 1.5 ? ['Confortável', 'e-bom'] : dle <= 3 ? ['Atenção', 'e-ambar'] : ['Alto', 'e-ruim'],
-      vis: e.fin || !fin(dle) ? `<p class="mudo" style="font-size:12.5px;text-align:center">${e.fin ? 'Em banco, a dívida é matéria-prima: o indicador não se aplica.' : 'Sem dado de dívida.'}</p>` : G.medidor(dle, { min: -1, max: 5, zonas: [{ ate: 1.5, cor: css('--v-compra') }, { ate: 3, cor: css('--ambar') }, { ate: 5, cor: css('--v-arm') }], tam: 168, centro: `${nf(1).format(dle)}x`, sub: 'dív. líquida / EBITDA' }),
-      num: fin(dle) && !e.fin ? `${nf(2).format(dle)}x` : '—', numSub: 'dívida líquida sobre EBITDA',
-      txt: fin(ind.dividaLiquida) && !e.fin ? (ind.dividaLiquida < 0 ? `Caixa líquido de ${grande(-ind.dividaLiquida)}.` : `Dívida líquida de ${grande(ind.dividaLiquida)}.`) : '',
+      estado: e.fin ? ['Financeira', 'e-meio'] : !fin(dle) ? ['Sem dado', 'e-meio'] : dle <= 1.5 ? ['Confortável', 'e-bom'] : dle <= 3 ? ['Atenção', 'e-ambar'] : ['Alto', 'e-ruim'],
+      vis: e.fin || !fin(dle) ? `<p class="mudo" style="font-size:12.5px;text-align:center">${e.fin ? 'Em banco, seguradora e credenciadora, captar é a operação: dívida sobre EBITDA não se aplica.' : 'Sem dado de dívida.'}</p>` : G.medidor(dle, { min: -1, max: 5, zonas: [{ ate: 1.5, cor: css('--v-compra') }, { ate: 3, cor: css('--ambar') }, { ate: 5, cor: css('--v-arm') }], tam: 168, centro: `${nf(1).format(dle)}x`, sub: 'dív. líquida / EBITDA' }),
+      // Na financeira, a alavancagem: quantas vezes o patrimônio está o ativo.
+      num: e.fin && fin(ind.alav) ? `${nf(1).format(ind.alav)}x` : fin(dle) && !e.fin ? `${nf(2).format(dle)}x` : '—', numSub: e.fin && fin(ind.alav) ? 'ativo sobre patrimônio' : 'dívida líquida sobre EBITDA',
+      txt: e.fin && fin(ind.alav) ? `O ativo é ${nf(1).format(ind.alav)} vezes o patrimônio.` : fin(ind.dividaLiquida) && !e.fin ? (ind.dividaLiquida < 0 ? `Caixa líquido de ${grande(-ind.dividaLiquida)}.` : `Dívida líquida de ${grande(ind.dividaLiquida)}.`) : '',
     });
     // Rentabilidade
-    const roe = ind.roe; const pio = e.piotroski || [];
+    const pio = e.piotroski || [];
+    // Patrimônio negativo (McDonald's, Booking, Dell): o ROE não se aplica, e a medida é o retorno sobre o ativo.
+    const peloAtivo = !fin(ind.roe) && ind.pln && fin(ind.roa);
+    const roe = peloAtivo ? ind.roa : ind.roe;
     out.push({
       id: 'qualidade', titulo: 'Rentabilidade', ic: IC.qualidade,
-      estado: !fin(roe) ? ['Sem dado', 'e-meio'] : roe >= 0.2 ? ['Alta', 'e-bom'] : roe >= 0.1 ? ['Média', 'e-meio'] : ['Baixa', 'e-ruim'],
+      estado: peloAtivo ? ['PL negativo', 'e-meio'] : !fin(roe) ? ['Sem dado', 'e-meio'] : roe >= 0.2 ? ['Alta', 'e-bom'] : roe >= 0.1 ? ['Média', 'e-meio'] : ['Baixa', 'e-ruim'],
       vis: `<div style="display:flex;align-items:center;gap:16px">${G.anel(fin(roe) ? Math.min(1, Math.max(0, roe / 0.4)) : 0, { tam: 84, esp: 10, cor: css('--cobalto'), centro: fin(roe) ? `${nf(0).format(roe * 100)}%` : '—' })}${fin(e.sc?.piotroski) ? `<div><div style="font-size:11.5px;color:var(--tinta-3);margin-bottom:6px">Piotroski ${e.sc.piotroski} de ${e.sc?.piotroskiMax ?? 9}</div><div class="pontos">${pio.map((c) => `<i class="${c.ok ? 'ok' : ''}" title="${esc(c.rotulo)}"></i>`).join('')}</div></div>` : fin(ind.mLiq) ? `<div><div style="font-size:11.5px;color:var(--tinta-3);margin-bottom:4px">Margem líquida</div><div style="font:750 22px/1 var(--f-display)">${pct(ind.mLiq, 1)}</div></div>` : ''}</div>`,
-      num: pct(roe, 1), numSub: 'retorno sobre o patrimônio',
-      txt: fin(ind.roic) ? `Margem líquida de ${pct(ind.mLiq)}; ROIC de ${pct(ind.roic)}.` : fin(ind.mLiq) ? `Margem líquida de ${pct(ind.mLiq)} em 12 meses.` : '',
+      num: pct(roe, 1), numSub: peloAtivo ? 'retorno sobre o ativo' : 'retorno sobre o patrimônio',
+      txt: peloAtivo ? `Patrimônio negativo, de recompras e dividendos acima do lucro acumulado: o ROE não se aplica.${fin(ind.mLiq) ? ` Margem líquida de ${pct(ind.mLiq)}.` : ''}` : fin(ind.roic) ? `Margem líquida de ${pct(ind.mLiq)}; ROIC de ${pct(ind.roic)}.` : fin(ind.mLiq) ? `Margem líquida de ${pct(ind.mLiq)} em 12 meses.` : '',
     });
     /*
      * BDR: no lugar da sensibilidade a juros (que mede a ação contra o prefixado daqui), quanto do retorno
@@ -1979,11 +1997,14 @@
       const r = e.risco || {};
       const ind = e.ind || {};
       const porVm = (a, b) => (b.vm || 0) - (a.vm || 0);
-      const doSub = LISTA.filter((x) => x.t !== t && x.ss === e.ss).sort(porVm);
+      // Par sem o retorno de 12 meses (a Raízen, sem a série de preço) ou sem nenhum múltiplo nem o motivo
+      // de não ter (a Tupy, sem balanço no pacote) sai da tabela: a linha era só traço.
+      const comNumero = (x) => fin(x.ret?.a1) && ([x.ind?.pl, x.ind?.pvp, x.ind?.roe].some(fin) || !!semMultiplo(x.ind, 'P/L') || !!semMultiplo(x.ind, 'P/VP'));
+      const doSub = LISTA.filter((x) => x.t !== t && x.ss === e.ss && comNumero(x)).sort(porVm);
       const pares = doSub.length >= 3 ? doSub : [];
       // O resto do setor completa a tabela até a altura do cartão ao lado (encaixar corta o que sobra):
       // subsetor de três ou quatro empresas deixava metade do cartão em branco.
-      const paresUsar = [...pares, ...LISTA.filter((x) => x.t !== t && x.s === e.s && !pares.includes(x)).sort(porVm)].slice(0, 16);
+      const paresUsar = [...pares, ...LISTA.filter((x) => x.t !== t && x.s === e.s && !pares.includes(x) && comNumero(x)).sort(porVm)].slice(0, 16);
       const lentes = lentesDe(e);
       const fat = e.fat || {};
       const leque = G.leque([
@@ -2126,7 +2147,7 @@
         </div></div>
         <div class="card encaixe" id="acao-pares"><div class="card-cab"><div><h3 class="card-titulo">Pares</h3><p class="card-sub">${esc(pares.length >= 3 ? e.ss : e.s)}</p></div>${paresUsar.length ? `<a class="mais" href="${linkComparar([t, ...paresUsar.slice(0, 3).map((x) => x.t)])}">Comparar ${IC.seta}</a>` : ''}</div>
           <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Empresa</th>${bdr ? '<th class="num">P/L</th><th class="num">P/VP</th><th class="num">ROE</th>' : '<th>Equipe</th><th>Sistema</th><th class="num">P/L</th>'}<th class="num">DY</th><th class="num">12 meses</th></tr></thead><tbody>
-          ${paresUsar.map((x, i) => `${pares.length && i === pares.length ? `<tr class="sep"><td colspan="6">Outras de ${esc(e.s)}</td></tr>` : ''}<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td>${bdr ? `<td class="num">${mult(x.ind?.pl)}</td><td class="num">${mult(x.ind?.pvp, 2)}</td><td class="num">${pct(x.ind?.roe, 0)}</td>` : `<td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${mult(x.ind?.pl)}</td>`}<td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
+          ${paresUsar.map((x, i) => `${pares.length && i === pares.length ? `<tr class="sep"><td colspan="6">Outras de ${esc(e.s)}</td></tr>` : ''}<tr class="link" data-t="${x.t}"><td>${empCel(x)}</td>${bdr ? `<td class="num">${multOuMotivo(x.ind, 'P/L', x.ind?.pl)}</td><td class="num">${multOuMotivo(x.ind, 'P/VP', x.ind?.pvp, 2)}</td><td class="num">${fin(x.ind?.roe) ? pct(x.ind.roe, 0) : semMultiplo(x.ind, 'ROE') ? `<span class="mudo">${semMultiplo(x.ind, 'ROE')}</span>` : '—'}</td>` : `<td>${recChip(x.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(x.v?.veredito) || '<span class="mudo">—</span>'}</td><td class="num">${multOuMotivo(x.ind, 'P/L', x.ind?.pl)}</td>`}<td class="num">${pct(x.ind?.dy)}</td><td class="num">${deltaS(x.ret?.a1, 0)}</td></tr>`).join('')}
           </tbody></table></div></div>
       </section>
       <div id="acao-acionistas" style="margin-top:18px"></div>
