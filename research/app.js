@@ -2893,7 +2893,7 @@
   // Meu Prisma: só com a chave beta ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {
     try {
-      VIEWS['meu-prisma'] = window.MeuPrisma({ P, G, $, $$, fin, esc, num, brl, pct, deltaS, cls, EMP, logo, empCel, linkAcao, pro, aoSair, avisar: (t) => avisar(t), acharEmpresas, rotuloPreco: () => ROTULO_PRECO });
+      VIEWS['meu-prisma'] = window.MeuPrisma({ P, G, $, $$, fin, esc, num, brl, pct, deltaS, cls, css, dataBr, EMP, logo, empCel, linkAcao, pro, aoSair, avisar: (t) => avisar(t), acharEmpresas, rotuloPreco: () => ROTULO_PRECO, inicioDaJanela });
       for (const nav of [$('#nav'), $('#nav-movel')]) {
         if (!nav || nav.querySelector('[data-rota="meu-prisma"]')) continue;
         const a = Object.assign(document.createElement('a'), { href: '#/meu-prisma', textContent: 'Meu Prisma' });

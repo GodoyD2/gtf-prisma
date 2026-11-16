@@ -2835,6 +2835,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   Guarda lançamentos (`saldo`, `compra`, `venda`) no `localStorage` (`prisma.site.meu-prisma`), com
   cópia em arquivo; a posição sai deles na convenção do `engine.js` (média ponderada, venda não mexe no
   preço médio). A cotação do pregão chega pelo evento `prisma:precos`, que o `pintarAoVivo` dispara.
+  O gráfico "Sua carteira contra os índices" é a carteira de HOJE no passado (as mesmas quantidades
+  desde o começo do período), com os proventos reinvestidos ação por ação: o `pv` de cada empresa no
+  pacote (`proventosDaJanela` no `site-dados.mjs`, data-com e valor na escala de hoje desde `datas[0]`).
+  Sem eles a carteira perderia para Ibovespa, IDIV e CDI, que já os levam (ITUB4 em 12 meses: 7,7% só
+  no preço, 16,4% com eles). O `prov` da tela não serve: guarda os 12 últimos, um ano num pagador mensal.
   Login virá num projeto Supabase SEPARADO do da casa (conta Google), para nenhuma conta do público
   chegar perto de carteira de cliente. Antes de liberar: desdobramento e grupamento (o pacote não traz
   evento societário, e quantidade x preço vira perda falsa), FIIs e ETFs (fora do pacote) e o

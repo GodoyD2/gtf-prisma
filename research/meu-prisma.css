@@ -14,6 +14,21 @@
 .mp-num b { font: 750 28px/1.1 var(--f-display); letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
 .mp-sub { font-size: 12.5px; color: var(--tinta-3); line-height: 1.4; }
 
+/* gráfico: a carteira de hoje contra os índices */
+.mp-graf-card { margin-bottom: 18px; }
+.mp-graf-card .card-cab { flex-wrap: wrap; }
+.mp-graf-card .card-sub { max-width: 560px; }
+.mp-bench { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.mp-bench-bt { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--linha); border-radius: 999px; background: transparent; color: var(--tinta-3); font: 600 12px/1 var(--f-ui); cursor: pointer; }
+.mp-bench-bt i { width: 10px; height: 3px; border-radius: 2px; display: block; opacity: 0.35; }
+.mp-bench-bt.on { color: var(--tinta); border-color: color-mix(in srgb, var(--tinta) 28%, var(--linha)); background: var(--papel-2); }
+.mp-bench-bt.on i { opacity: 1; }
+.mp-legenda { margin-top: 10px; }
+.mp-legenda b { font-variant-numeric: tabular-nums; }
+.mp-graf-nota { margin: 8px 0 0; font-size: 12px; color: var(--tinta-3); }
+.mp-graf-nota:empty { display: none; }
+.mp-graf-vazio { margin: 24px 0; text-align: center; font-size: 13px; }
+
 /* formulário de lançamento */
 .mp-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .mp-campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

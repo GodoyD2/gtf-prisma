@@ -518,6 +518,18 @@ function multiplosNoTempo(f) {
   const de = Math.max(0, m.datas.length - 60);
   return { d: m.datas.slice(de), pl: (m.pl || []).slice(de).map((x) => rd(x, 1)), pvp: (m.pvp || []).slice(de).map((x) => rd(x, 2)), evEbitda: (m.evEbitda || []).slice(de).map((x) => rd(x, 1)) };
 }
+/*
+ * Proventos da janela das séries (de datas[0] em diante), [data-com, valor por ação na escala de hoje]:
+ * o retorno com proventos da carteira do visitante no Meu Prisma (research/meu-prisma.js). O `prov` da
+ * tela guarda só os 12 últimos, e num pagador mensal (ITUB4) isso cobre um ano. BDR: os da B3, já na
+ * unidade de hoje e sem o imposto de lá; sem eles, os da ficha, como no `prov`.
+ */
+function proventosDaJanela(f, ticker, daB3) {
+  const b3 = (daB3 || []).filter((x) => x.dataCom >= datas[0] && fin(x.valor) && x.valor > 0).map((x) => [x.dataCom, rd(x.valor, 6)]);
+  const ficha = (f?.proventos || []).filter((x) => x.ticker === ticker && x.dataCom >= datas[0])
+    .map((x) => [x.dataCom, rd(x.valorAjustado ?? x.valor, 6)]).filter(([, v]) => fin(v) && v > 0);
+  return (b3.length ? b3 : ficha).sort((a, b) => a[0].localeCompare(b[0]));
+}
 function proventos(f, ticker) {
   const todos = (f?.proventos || []).filter((p) => p.ticker === ticker);
   return {
@@ -581,6 +593,7 @@ for (const l of Object.values(uni.empresas)) {
     dyAno: (f?.dyPorAno || []).slice(-6).map((x) => ({ ano: x.ano, dy: rd(x.dy, 4), valor: rd(x.valor, 4), parcial: !!x.parcial })),
     // BDR: os proventos da B3; a AURA33 tinha os da ficha e fica com eles se a B3 não trouxer nada.
     prov: bdr && (xb.prov.length || !prov.hist.length) ? xb.prov : prov.hist, provFut: bdr && (xb.provFut.length || !prov.fut.length) ? xb.provFut : prov.fut,
+    pv: proventosDaJanela(f, l.ticker, bdr ? sec?.proventosB3 : null),
     raioX: (f?.raioX || []).filter((x) => !deTerceiro(x.texto)).slice(0, 7),
     piotroski: f?.piotroski?.criterios ? f.piotroski.criterios.map((c) => ({ rotulo: c.rotulo, ok: !!c.ok })) : null,
     indices: pesoEm[l.ticker] || [],

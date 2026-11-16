@@ -118,10 +118,24 @@
   }
 
   window.MeuPrisma = function (S) {
-    const { P, $, fin, esc, num, brl, pct, deltaS, cls, EMP, logo, empCel, linkAcao, pro, aoSair, avisar, acharEmpresas, rotuloPreco } = S;
+    const { P, G, $, fin, esc, num, brl, pct, deltaS, cls, css, dataBr, EMP, logo, empCel, linkAcao, pro, aoSair, avisar, acharEmpresas, rotuloPreco, inicioDaJanela } = S;
 
     let cart = vazia();
     let editando = null; // ticker da linha aberta para edição
+
+    /*
+     * Gráfico "Sua carteira contra os índices" (pedido do dono, 16/11/2026: "não tem gráfico? da sua carteira,
+     * pra comparar com benchmarks"). Sem a data de cada compra não há rentabilidade das compras; o que dá
+     * para mostrar desde o primeiro dia é a carteira de hoje no passado: as mesmas quantidades desde o
+     * começo do período, cada ação com os proventos reinvestidos nela (o `pv` do pacote, data-com e valor na
+     * escala de hoje, como a série de preço). Sem os proventos a carteira perderia para Ibovespa, IDIV e CDI,
+     * que já os levam: o ITUB4 de 12 meses dá 7,7% só no preço e 16,4% com eles.
+     */
+    const FAIXAS_MP = ['1M', '6M', '1A', '3A'];
+    const BENCH_MP = [['BOVA11', '--tinta-4'], ['CDI', '--e4'], ['DIVO11', '--e1'], ['SMAL11', '--e3'], ['IVVB11', '--e5']];
+    let faixa = '1A';
+    const benchLigado = new Set(['BOVA11', 'CDI']);
+    let pararGrafico = null;
 
     const hoje = () => P.hoje || new Date().toISOString().slice(0, 10);
     const precoDe = (t) => (EMP[t] && fin(EMP[t].preco) && EMP[t].preco > 0 ? EMP[t].preco : null);
@@ -151,6 +165,90 @@
         resPct: custo > 0 ? valor / custo - 1 : null,
         semPreco: pos.length - cot.length,
       };
+    }
+
+    /* ------------------------------------------------------------ gráfico contra os índices */
+    /** O pacote tem os proventos da janela? (o `pv` entrou em 16/11/2026; um pacote antigo não tem.) */
+    const temProventos = () => Object.values(EMP).some((e) => Array.isArray(e.pv));
+
+    /**
+     * Retorno acumulado da carteira de hoje desde o índice k0 de P.datas: cada ação vira um índice de
+     * retorno total (provento somado ao preço no pregão seguinte à data-com, a data ex) e pesa pela
+     * quantidade de hoje vezes o preço do começo. Quem não tinha preço no começo fica fora, e é dito.
+     */
+    function retornoDaCarteira(pos, k0) {
+      const datas = P.datas || [];
+      const fim = datas.length - 1;
+      const dentro = [];
+      const fora = [];
+      for (const p of pos) {
+        if (!p.preco) continue;
+        const s = P.series?.[p.t];
+        if (!s || !fin(s[k0]) || s[k0] <= 0) { fora.push(p.t); continue; }
+        const pv = Array.isArray(EMP[p.t]?.pv) ? EMP[p.t].pv : [];
+        let j = 0;
+        while (j < pv.length && pv[j][0] < datas[k0]) j++;
+        dentro.push({ q: p.qtd * s[k0], s, pv, j, idx: 1 });
+      }
+      if (!dentro.length || fim <= k0) return { valores: null, fora };
+      const base = dentro.reduce((t, x) => t + x.q, 0);
+      const valores = [0];
+      for (let d = k0 + 1; d <= fim; d++) {
+        let v = 0;
+        for (const x of dentro) {
+          let div = 0;
+          while (x.j < x.pv.length && x.pv[x.j][0] < datas[d]) { div += x.pv[x.j][1]; x.j++; }
+          const a = x.s[d - 1]; const b = x.s[d];
+          if (fin(a) && a > 0 && fin(b)) x.idx *= (b + div) / a;
+          v += x.q * x.idx;
+        }
+        valores.push(v / base - 1);
+      }
+      return { valores, fora };
+    }
+
+    const graficoHtml = () => `<div class="card mp-graf-card">
+        <div class="card-cab"><div><h3 class="card-titulo">Sua carteira contra os índices</h3><p class="card-sub">As quantidades de hoje desde o começo do período, com os proventos reinvestidos. A rentabilidade das suas compras depende de quando você comprou.</p></div>
+          <div class="seg" id="mp-faixas" role="group" aria-label="Período">${FAIXAS_MP.map((f) => `<button type="button" data-faixa="${f}" class="${f === faixa ? 'on' : ''}">${f}</button>`).join('')}</div></div>
+        <div class="card-corpo">
+          <div class="mp-bench" role="group" aria-label="Índices no gráfico">${BENCH_MP.filter(([k]) => P.benchmarks?.[k]).map(([k, cor]) => `<button type="button" class="mp-bench-bt${benchLigado.has(k) ? ' on' : ''}" data-bench="${k}" aria-pressed="${benchLigado.has(k)}"><i style="background:var(${cor})"></i>${esc(P.benchmarks[k].nome)}</button>`).join('')}</div>
+          <div class="grafico" id="mp-grafico"></div>
+          <div class="legenda mp-legenda" id="mp-legenda"></div>
+          <p class="mp-graf-nota" id="mp-graf-nota"></p>
+        </div>
+      </div>`;
+
+    function desenharGrafico() {
+      const el = raiz && $('#mp-grafico', raiz);
+      if (!el) return;
+      pararGrafico?.(); pararGrafico = null;
+      const nota = $('#mp-graf-nota', raiz);
+      const legenda = $('#mp-legenda', raiz);
+      if (!temProventos()) {
+        el.innerHTML = '<p class="mudo mp-graf-vazio">O gráfico com proventos chega com o pacote da noite.</p>';
+        if (legenda) legenda.innerHTML = '';
+        if (nota) nota.textContent = '';
+        return;
+      }
+      const datas = P.datas || [];
+      const k0 = inicioDaJanela(faixa);
+      const { valores, fora } = retornoDaCarteira(montarLinhas(), k0);
+      if (!valores) {
+        el.innerHTML = '<p class="mudo mp-graf-vazio">Nenhuma ação da carteira negociava no começo deste período.</p>';
+        if (legenda) legenda.innerHTML = '';
+        if (nota) nota.textContent = '';
+        return;
+      }
+      const series = [{ nome: 'Sua carteira', cor: css('--cobalto'), valores, area: true }];
+      for (const [k, cor] of BENCH_MP) {
+        const c = P.benchmarks?.[k]?.c;
+        if (!benchLigado.has(k) || !c || !fin(c[k0])) continue;
+        series.push({ nome: P.benchmarks[k].nome, cor: css(cor), valores: c.slice(k0).map((v) => (fin(v) ? v / c[k0] - 1 : null)), tracejada: k === 'CDI' });
+      }
+      pararGrafico = G.linha(el, { datas: datas.slice(k0), series, altura: 280, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 2, true) });
+      const ultimo = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return null; };
+      if (legenda) legenda.innerHTML = series.map((s) => `<span><i style="background:${s.cor}"></i>${esc(s.nome)} <b class="${cls(ultimo(s.valores))}">${pct(ultimo(s.valores), 1, true)}</b></span>`).join('');
+      if (nota) nota.textContent = `De ${dataBr(datas[k0])} a ${dataBr(datas[datas.length - 1])}, nos fechamentos.${fora.length ? ` ${fora.join(', ')} ${fora.length === 1 ? 'não negociava' : 'não negociavam'} no começo do período e ${fora.length === 1 ? 'fica' : 'ficam'} fora da conta.` : ''}`;
     }
 
     /* ------------------------------------------------------------ desenho */
@@ -228,7 +326,7 @@
           <p class="mp-nota">Por enquanto entram as ${Object.keys(EMP).length} ações, units e BDRs que o Prisma cobre. FIIs e ETFs vêm depois.</p>
         </div>${copiaHtml()}`;
       }
-      return `${avisoHtml()}<div id="mp-resumo-box">${resumoHtml(resumoDe(pos))}</div>${tabelaHtml(pos)}${copiaHtml()}`;
+      return `${avisoHtml()}<div id="mp-resumo-box">${resumoHtml(resumoDe(pos))}</div>${graficoHtml()}${tabelaHtml(pos)}${copiaHtml()}`;
     }
 
     const html = () => `<div class="wrap mp">
@@ -240,7 +338,9 @@
     let raiz = null;
     function desenhar() {
       if (!raiz) return;
+      pararGrafico?.(); pararGrafico = null;
       raiz.innerHTML = corpoHtml();
+      desenharGrafico();
     }
     /** Cotação nova do pregão: refaz o resumo e as linhas, sem mexer no formulário nem na linha aberta. */
     function aoPreco() {
@@ -384,6 +484,21 @@
         }
       });
       raiz.addEventListener('click', (ev) => {
+        const f = ev.target.closest('[data-faixa]');
+        if (f) {
+          faixa = f.dataset.faixa;
+          raiz.querySelectorAll('[data-faixa]').forEach((x) => x.classList.toggle('on', x === f));
+          desenharGrafico();
+          return;
+        }
+        const bb = ev.target.closest('[data-bench]');
+        if (bb) {
+          const k = bb.dataset.bench;
+          if (benchLigado.has(k)) benchLigado.delete(k); else benchLigado.add(k);
+          bb.classList.toggle('on', benchLigado.has(k)); bb.setAttribute('aria-pressed', benchLigado.has(k));
+          desenharGrafico();
+          return;
+        }
         const b = ev.target.closest('[data-escolher],[data-editar],[data-remover],[data-salvar],[data-cancelar],[data-baixar-copia],[data-restaurar-copia]');
         if (!b) return;
         if (b.dataset.escolher) escolher(b.dataset.escolher);
@@ -399,7 +514,7 @@
       const fora = (ev) => { if (raiz && !ev.target.closest?.('.mp-campo-ativo')) { const c = $('#mp-sug', raiz); if (c && !c.hidden) { c.hidden = true; sugestoes = []; sel = -1; } } };
       document.addEventListener('click', fora);
       document.addEventListener('prisma:precos', aoPreco);
-      aoSair(() => { document.removeEventListener('click', fora); document.removeEventListener('prisma:precos', aoPreco); raiz = null; });
+      aoSair(() => { document.removeEventListener('click', fora); document.removeEventListener('prisma:precos', aoPreco); pararGrafico?.(); pararGrafico = null; raiz = null; });
     }
 
     return { titulo: () => 'Meu Prisma', html, montar };
