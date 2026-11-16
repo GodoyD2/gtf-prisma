@@ -996,9 +996,22 @@ calcularmos também quantas x lucro".
   lá fora. O forward mais usado lá fora é o dos próximos 12 meses (NTM, soma dos
   quatro próximos trimestres); vão junto os dois anos fiscais seguintes. Na página
   do Ativo aparece quando as casas daqui não projetam (Inter fica com as daqui).
-- **Sem P/L histórico**: Nubank, XP, Stone e PagSeguro (a SEC só tem o 20-F de
-  2024 estruturado e os trimestres saem em 6-K sem XBRL; têm o projetado), Visa e
-  Berkshire (ações só por classe, fora da API), TSMC, Alibaba, Baidu, PDD e
+- **20-F que a SEC não estruturou: o exercício pela Nasdaq** (16/11/2026, pedido do dono: ROXO34 e
+  XPBR31 "completos, como os outros"). Nu, XP, Stone e PagSeguro entregam o 20-F em IFRS, e a API
+  estruturada da SEC (companyfacts) parou no exercício de 2024 para todas: a XP protocolou o 20-F de
+  2025 com XBRL em 29/04/2026 e a API segue em 31/12/2024. O arquivo original fica no www.sec.gov,
+  que exige e-mail de contato e não é usado. Com o balanço da SEC velho (mais de 16 meses),
+  `reservaNasdaq` lê a tabela anual da Nasdaq (`company/<T>/financials?frequency=1`, milhares de
+  dólares, lucro já do acionista da companhia) e usa o exercício mais novo **só se o ano em comum
+  bater com a SEC** (lucro e patrimônio a menos de 1,5%): a Nu bate ao dólar; quem reporta em real
+  volta pela PTAX do fim do exercício e fica de 0,2% a 0,3% da SEC. As ações (as classes somadas) são
+  o valor de mercado da Nasdaq dividido pelo último preço dela, conta conferida na NVIDIA (dá as
+  24,1 bilhões da capa do 10-Q, exatas); o "Total Shares Outstanding" da Nasdaq conta só a classe
+  listada (Nu: 3,8 contra 4,86 bilhões). `fonte: 'SEC e Nasdaq'` no cache e no universo, com o aviso
+  do exercício. Sem EBIT (EV/EBITDA fica de fora) e sem dividendos pagos (DY fica de fora). Em
+  16/11/2026: ROXO34 a 22,2x o lucro de 2025 (12,7x o projetado), XPBR31 a 8,8x, PAGS34 a 6,2x,
+  STOC34 a 4,7x.
+- **Sem P/L histórico**: Visa e Berkshire (ações só por classe, fora da API), TSMC, Alibaba, Baidu, PDD e
   Sibanye (moeda sem PTAX no BCB), e quem teve prejuízo em 12 meses.
 - O Guia de BDRs ganhou valor de mercado e múltiplos (conjunto Valuation); o
   Completo continua igual ao PDF.
@@ -2014,6 +2027,32 @@ os proventos da base começam em 2020.
   continua com as estatísticas de 5 anos da ficha). No site, o desenho do `#g-multiplo` é da sessão
   do site público (linha que quebra onde não há múltiplo, aviso do trimestre e das ações). O
   carregador é um só (`baixarHistoricoLongo` no `comum.js`) para Resultados e Valuation.
+
+## Página da ação do site: indicadores ano a ano e perfil da empresa (15/11/2026)
+
+Pedido do dono, com prints do Investidor10 (CURY3): "Lucro x cotação", payout, o histórico de
+indicadores e um resumo de cada empresa. Seção `#s-indicadores` e bloco "Sobre a empresa" em
+`research/app.js` (`colunasIndicadores`, `tabelaIndicadores`, `sobreHtml`, `acionistasHtml`).
+
+- **Indicadores de cada exercício com o preço do último pregão do ano**, a partir de dois arquivos que a
+  página já baixa (`historico/balancos/` e `historico/precos/`). Valor de mercado no fim do ano = o de
+  hoje × razão do preço ajustado × razão de ações (`multiplos.acoes`, mesma regra da `razaoDeAcoes`).
+  LPA e VPA na quantidade de ações de HOJE. A coluna Atual é o pacote do dia; as contas de balanço dela
+  só saem quando o arquivo longo tem o balanço da mesma data dos 12 meses (pode estar um trimestre atrás).
+- **Patrimônio dos controladores** (PL menos não controladores) em P/VP, VPA, dívida bruta/patrimônio e
+  patrimônio/ativos; passivo = ativo menos o patrimônio inteiro. Conferido na CURY3 contra o Investidor10:
+  P/L 2025 10,18, PSR 1,84, P/VP 7,19, EV/EBITDA 7,38, EV/EBIT 7,58, P/Capital de giro 6,76, VPA 4,49,
+  dívida bruta/patrimônio 1,07, passivos/ativos 0,71, iguais. Diferem de propósito: payout (aqui o
+  declarado sobre o lucro, lá o pago), ROIC (aqui pelo lado do ativo) e DY (proventos com data-com no ano).
+  "P/Ativo circulante líquido" ficou de fora: a definição deles não fecha com o balanço (−4,06 contra −12,7).
+- **Lucro e cotação em base 100**, não em dois eixos como no Investidor10: dois eixos com escalas próprias
+  fazem qualquer par de linhas parecer correlacionado. Lucro POR AÇÃO, para emissão não parecer crescimento.
+- **Perfil só com dado da CVM** (decisão do dono; nada escrito por modelo): `scripts/historico-empresas.mjs`
+  (`npm run historico:empresas`, toda noite depois dos balanços) lê o FCA (fundação, atividade, controle,
+  site) e o FRE (acionistas do primeiro nível, ações em circulação, número de acionistas, empregados) e
+  grava `historico/empresas/<PREFIXO>.json` (gitignored, sobe pela `GERADOS_PASTAS`). A `Data_Referencia`
+  do FRE é o fim do exercício do formulário (31/12/2026 em novembro), não a data da posição: vale a última
+  `Data_Ultima_Alteracao`. BDR fica de fora das duas seções (o prefixo cruza com o daqui: JBSS32 x JBSS3).
 
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 
