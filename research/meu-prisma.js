@@ -330,8 +330,11 @@
       const pm = lerNumero($('#mp-ed-pm', raiz)?.value);
       if (!fin(qtd) || qtd <= 0 || !Number.isInteger(qtd)) { avisar('Quantidade: um número inteiro maior que zero.'); return; }
       if (!fin(pm) || pm <= 0) { avisar('Preço médio: o valor em reais, como 32,50.'); return; }
+      // A edição corrige a posição: troca os lançamentos do ativo por um saldo sem data ("já tinha"). Somar
+      // um ajuste datado deixava o saldo errado de antes valendo para o passado (provento de data-com antiga
+      // sairia sobre a quantidade digitada errado).
       const n = proximo();
-      salvar(lancar({ n, t, tipo: 'saldo', data: hoje(), qtd, preco: pm }), `${t} atualizado.`);
+      salvar({ ...cart, n, movimentos: [...cart.movimentos.filter((m) => m.t !== t), { n, t, tipo: 'saldo', data: '', qtd, preco: pm }] }, `${t} atualizado.`);
     }
     function remover(t) {
       if (!window.confirm(`Tirar ${t} da carteira? Os lançamentos dele saem junto.`)) return;
