@@ -142,7 +142,7 @@ function pacote(tipo, ctx, ext, gerais) {
   const comNoticia = Object.values(empresas).filter((e) => e.tipo !== 'bdr' && !grandes.includes(e) && !movedores.includes(e)
     && ((e.imprensa || []).some((x) => x.em >= new Date(desdeIso).toISOString()) || (e.cvm || []).some((x) => x.dt >= ctx.somaDias(DIA, -1) && /Fato/.test(x.cat))))
     .sort((a, b) => (b.vm || 0) - (a.vm || 0)).slice(0, 12);
-  const focus = (M.focus?.tabela || []).filter((x) => ['IPCA', 'Selic', 'Câmbio', 'PIB Total'].includes(x.indicador)).slice(0, 8)
+  const focus = (M.focus?.tabela || []).filter((x) => ['IPCA', 'Selic', 'Câmbio', 'PIB Total'].includes(x.indicador) && x.ano <= String(Number(ctx.DIA.slice(0, 4)) + 1))
     .map((x) => `- Focus ${x.indicador} ${x.ano}: ${num(x.hoje, 2)} (há uma semana ${num(x.sem1, 2)}), boletim de ${dataBr(M.focus.datas.hoje)}`);
   const agendaLinha = (e) => `- ${e.hora || 'sem hora'} · ${e.pais === 'US' ? 'EUA' : e.pais === 'BR' ? 'Brasil' : e.pais || ''} · ${e.titulo}${e.ticker ? ` (${e.ticker}${e.periodo ? `, ${e.periodo}` : ''})` : ''}${e.fonte ? ` · ${e.fonte}` : ''}`;
 
@@ -197,6 +197,7 @@ Formato:
 - titulo: manchete informativa de até 110 caracteres, com o fato principal do dia (não uma lista de assuntos).
 - linhaFina: uma ou duas frases, até 260 caracteres, com o segundo e o terceiro fatos mais importantes.
 - corpo: de 4 a 6 parágrafos, cada um com um assunto (de 2 a 4 frases). Na abertura: exterior e commodities agora; notícias de empresas (balanços da noite, fatos relevantes, manchetes); agenda do dia com horários; juros e câmbio de onde partem. No fechamento: o índice e o que o explicou; as maiores empresas; as maiores altas e baixas com causa quando houver; juros, dólar e exterior; o que vem depois do fechamento e no próximo pregão.
+- Focus: quando o boletim do pacote é da semana (a abertura de segunda, ou o fechamento do dia em que saiu), diga o que mudou contra uma semana antes nas projeções de IPCA, Selic, câmbio e PIB do ano e do seguinte, com os números do pacote. Não escreva só que o boletim foi divulgado.
 - fontes: os ids ([N1], [G3], [C2]...) das manchetes e comunicados que você usou, em ordem de importância.`;
 
 const ESQUEMA = {
