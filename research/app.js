@@ -2603,7 +2603,7 @@
   };
 
   /* ============================================================ CARTEIRAS */
-  const COR_BENCH = { Ibovespa: '--tinta-4', IDIV: '--e1', 'S&P 500': '--e5', CDI: '--e4' };
+  const COR_BENCH = { Ibovespa: '--tinta-4', IDIV: '--e1', 'S&P 500 em reais': '--e5', 'S&P 500': '--e5', CDI: '--e4' };
   const Carteiras = {
     titulo: () => 'Carteiras',
     html() {

@@ -258,7 +258,9 @@ const d1De = (t) => { const s = serieAjustada(t); if (!s || s.c.length < 2 || s.
 // min): preço, variação e retornos das ações, Ibovespa e DI de jan/31, mais a PTAX do dia no SGS 1
 // (sai por volta das 13h). Indicadores, Sistema de valor e carteiras ficam no fechamento oficial:
 // a rodada da noite refaz tudo pelo COTAHIST.
-const BENCH = { BOVA11: 'Ibovespa', DIVO11: 'IDIV', IVVB11: 'S&P 500', SMAL11: 'Small caps' };
+// IVVB11 é o S&P 500 em reais (índice + câmbio). O nome diz isso porque o material de divulgação dos
+// BDRs usa o S&P 500 em dólar (pedido do dono, 16/11/2026). O S&P da faixa do topo é o índice em dólar.
+const BENCH = { BOVA11: 'Ibovespa', DIVO11: 'IDIV', IVVB11: 'S&P 500 em reais', SMAL11: 'Small caps' };
 // Quem tem página no site: ação, unit e BDR (desde 16/11/2026) com giro de R$ 1 milhão por dia.
 const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit' || l.tipo === 'bdr') && (l.liquidez || 0) >= 1e6;
 async function negocioDeHoje(ticker) {
@@ -738,7 +740,7 @@ for (const c of casa.carteiras) {
     const etf = { ibov: 'BOVA11', idiv: 'DIVO11', sp500: 'IVVB11' }[b];
     const s = etf && serieAjustada(etf); if (!s) continue;
     const m = new Map(s.d.map((d, i) => [d, s.c[i]])); let b0 = null; let ult = null;
-    bench[b] = { nome: { ibov: 'Ibovespa', idiv: 'IDIV', sp500: 'S&P 500' }[b], a: pts.map((p) => { const v = m.get(p.d); if (fin(v)) ult = v; if (b0 == null && ult != null) b0 = ult; return b0 ? rd(ult / b0 - 1, 5) : 0; }) };
+    bench[b] = { nome: { ibov: 'Ibovespa', idiv: 'IDIV', sp500: BENCH.IVVB11 }[b], a: pts.map((p) => { const v = m.get(p.d); if (fin(v)) ult = v; if (b0 == null && ult != null) b0 = ult; return b0 ? rd(ult / b0 - 1, 5) : 0; }) };
   }
   carteiras.push({
     id: c.id, nome: c.nome, cor: c.cor, criadaEm: c.criadaEm, desde: pts[0].d, patrimonio: rd(pts[pts.length - 1].v, 2), acumulado: pts[pts.length - 1].a,
