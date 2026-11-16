@@ -27,5 +27,17 @@
       "path": "/api/noticias?acao=cron",
       "schedule": "0 10 * * 1-5"
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "prismabythelink.vercel.app"
+        }
+      ],
+      "destination": "/research/index.html"
+    }
   ]
 }
