@@ -231,7 +231,7 @@
   // Nas rodadas do pregão (site-dados --ao-vivo, de 30 em 30 min no pregão) o preço é o último negócio da B3 de
   // hoje; fora delas, o fechamento do COTAHIST. Indicadores e carteiras seguem em `P.dataPreco`.
   const PREGAO = P.dataPregao || P.dataPreco;
-  const ROTULO_PRECO = !P.aoVivo ? `Fechamento de ${dataBr(P.dataPreco)}`
+  let ROTULO_PRECO = !P.aoVivo ? `Fechamento de ${dataBr(P.dataPreco)}`
     : P.aoVivo.modo === 'fechamento' ? `Fechamento de ${dataBr(P.aoVivo.dia)}`
       : `Cotação de ${dataBr(P.aoVivo.dia)} às ${P.aoVivo.em.replace(':', 'h')}, com atraso de 15 min`;
   const POSTS = Object.fromEntries(P.posts.map((p) => [p.id, p]));
@@ -271,17 +271,18 @@
   const precoCripto = (v) => (fin(v) ? `US$ ${nf(v >= 100 ? 0 : v >= 1 ? 2 : 4).format(v)}` : '—');
 
   function desenharFita() {
-    const it = (rot, val, d, img) => `<span class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy">` : ''}${rot} <b>${val}</b>${d || ''}</span>`;
+    // `k`: papel que o preço do dia (atualizarAoVivo) refresca no lugar, sem redesenhar a faixa.
+    const it = (rot, val, d, img, k) => `<span class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy">` : ''}${rot} <b${k ? ` data-vp="${k}"` : ''}>${val}</b>${k ? ` <span data-vd="${k}">${d}</span>` : d || ''}</span>`;
     const destaques = [...LISTA].filter((e) => fin(e.ret?.d1) && (e.liq || 0) > 2e8).sort((a, b) => Math.abs(b.ret.d1) - Math.abs(a.ret.d1)).slice(0, 4);
     $('#fita').innerHTML = [
-      it('Ibovespa', num(M.ibovNivel, 0), ` ${delta(M.ibovD1, 2)}`),
+      it('Ibovespa', num(M.ibovNivel, 0), delta(M.ibovD1, 2), null, 'IBOV'),
       it('DI jan/31', `${num(M.di31, 2)}%`, ` <span class="${cls(-M.di31D)}">${bp(M.di31D)}</span>`),
       it('Juro 5 anos', `${num(pre5, 2)}%`, ` <span class="${cls(-pre5D)}">${bp(pre5D)}</span>`),
       it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`),
       // Selic e IPCA saíram daqui (pedido do dono, 16/11/2026): ficam nos cartões do mercado da home.
       M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), ` ${delta(M.sp500.d1, 2)}`) : '',
       ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.img)),
-      ...destaques.map((e) => it(e.t, brl(e.preco), ` ${delta(e.ret.d1, 2)}`, e.t)),
+      ...destaques.map((e) => it(e.t, brl(e.preco), delta(e.ret.d1, 2), e.t, e.t)),
     ].filter(Boolean).join('<span class="fita-sep"></span>');
     // Faixa que corre na largura da janela: o conteúdo vai repetido em número PAR de cópias e o trilho
     // anda metade, emendando sem salto. Cópias suficientes para cada metade cobrir a janela; em tela
@@ -497,6 +498,79 @@
   }
   const textoWhats = (post) => `*${post.tipo} · ${dataBr(post.data)}*\n${post.titulo}\n\n${post.linhaFina}\n\nPrisma by The Link Research`;
 
+  /* ------------------------------------------------------------ preço do dia no navegador */
+  /*
+   * De 5 em 5 minutos, no pregão, a página pede à B3 (pelo /api/cotacao-b3, com cache de 4 minutos na
+   * Vercel) o último negócio dos papéis que ela mostra: o Ibovespa e as ações da faixa, o cartão do
+   * Ibovespa e os "vistos por você" da home e o preço do topo da página da ação. Pedido do dono,
+   * 16/11/2026: o pacote das rodadas de 30 em 30 minutos deixava o preço parado entre uma e outra.
+   * Troca o preço e a variação do dia em EMP/M (as telas desenhadas depois já saem com eles) e nos
+   * elementos marcados (data-vp preço, data-vd/data-vds/data-vpill variação, data-vq o carimbo).
+   * Indicadores, retornos de prazo, valor de mercado e potencial continuam os do pacote.
+   * Trava de feriado e de dado estranho: o fechamento anterior que a B3 usa (preço / (1 + variação)) tem
+   * de bater em 1% com o nosso, medido uma vez, antes de qualquer troca. Num feriado a B3 devolve o
+   * pregão anterior, cuja referência é a véspera dele, e nada é trocado.
+   */
+  const SP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' });
+  const agoraSp = () => { const p = Object.fromEntries(SP.formatToParts(new Date()).map((x) => [x.type, x.value])); return { dia: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute), util: !['Sat', 'Sun'].includes(p.weekday) }; };
+  const vivoHoje = () => P.aoVivo?.dia === agoraSp().dia;
+  const noPregao = () => {
+    const a = agoraSp();
+    // Depois da rodada do fechamento (18h20), o pacote já tem o preço final do dia.
+    if (!a.util || a.min < 10 * 60 + 5 || a.min > 18 * 60 + 30) return false;
+    return !(vivoHoje() && P.aoVivo.modo === 'fechamento');
+  };
+  const VIVO_A_CADA = 5 * 60 * 1000;
+  const vivoEm = new Map(); // papel -> hora do último pedido
+  const REF = new Map(); // papel -> nosso último fechamento, medido antes de qualquer troca
+  const refDe = (k) => {
+    if (!REF.has(k)) {
+      const [p, d] = k === 'IBOV' ? [M.ibovNivel, M.ibovD1] : [EMP[k]?.preco, EMP[k]?.ret?.d1];
+      // Com o pacote ao vivo de hoje, o preço já é o de hoje e o fechamento anterior é p / (1 + d).
+      REF.set(k, !fin(p) ? null : vivoHoje() ? (fin(d) ? p / (1 + d) : null) : p);
+    }
+    return REF.get(k);
+  };
+  function pintarAoVivo() {
+    const val = (k) => (k === 'IBOV' ? [M.ibovNivel, M.ibovD1] : [EMP[k]?.preco, EMP[k]?.ret?.d1]);
+    $$('[data-vp]').forEach((el) => { const k = el.dataset.vp; el.textContent = k === 'IBOV' ? num(val(k)[0], 0) : brl(val(k)[0]); });
+    $$('[data-vd]').forEach((el) => { el.innerHTML = delta(val(el.dataset.vd)[1], 2); });
+    $$('[data-vds]').forEach((el) => { el.innerHTML = deltaS(val(el.dataset.vds)[1], 2); });
+    $$('[data-vpill]').forEach((el) => { const d = val(el.dataset.vpill)[1]; el.className = `hi-pill ${cls(d)}`; el.innerHTML = delta(d, 2); });
+    $$('[data-vq]').forEach((el) => { el.textContent = ROTULO_PRECO; });
+  }
+  let vivoPedindo = false;
+  async function atualizarAoVivo(soNovos) {
+    if (vivoPedindo || document.hidden || !noPregao()) return;
+    const agora = Date.now();
+    const marcados = [...new Set($$('[data-vp],[data-vd],[data-vds],[data-vpill]').map((el) => el.dataset.vp || el.dataset.vd || el.dataset.vds || el.dataset.vpill))]
+      .filter((k) => k === 'IBOV' || EMP[k]);
+    const pedir = marcados.filter((k) => (soNovos ? !vivoEm.has(k) : agora - (vivoEm.get(k) || 0) >= VIVO_A_CADA - 15000)).sort().slice(0, 80);
+    if (!pedir.length) { if (soNovos) pintarAoVivo(); return; }
+    pedir.forEach((k) => refDe(k));
+    vivoPedindo = true;
+    try {
+      const r = await fetch(`/api/cotacao-b3?site=1&tickers=${pedir.join(',')}`);
+      if (!r.ok) return;
+      const { cotacoes = {} } = await r.json();
+      let quando = null;
+      for (const k of pedir) {
+        vivoEm.set(k, agora);
+        const q = cotacoes[k]?.data;
+        const preco = Number(q?.regularMarketPrice);
+        const d = Number(q?.regularMarketChangePercent) / 100;
+        const ref = REF.get(k);
+        if (!fin(preco) || preco <= 0 || !fin(d) || !fin(ref) || Math.abs(preco / (1 + d) / ref - 1) > 0.01) continue;
+        if (k === 'IBOV') { M.ibovNivel = preco; M.ibovD1 = d; } else { EMP[k].preco = preco; (EMP[k].ret ||= {}).d1 = d; }
+        quando = String(q.regularMarketTime || '').slice(11, 16) || quando;
+      }
+      if (quando) ROTULO_PRECO = `Cotação de ${dataBr(agoraSp().dia)} às ${quando.replace(':', 'h')}, com atraso de 15 min`;
+      pintarAoVivo();
+    } catch { /* sem resposta: fica o preço do pacote */ } finally { vivoPedindo = false; }
+  }
+  setInterval(() => atualizarAoVivo(false), 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarAoVivo(false); });
+
   /* ------------------------------------------------------------ roteador */
   const conteudo = $('#conteudo');
   let limpezas = [];
@@ -513,6 +587,7 @@
     ajustarSelos(conteudo);
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
+    atualizarAoVivo(true);
     const ativa = rota === 'acao' || rota === 'comparar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     document.title = `${V.titulo ? `${V.titulo(arg)} · ` : ''}Prisma by The Link Research`;
@@ -1068,14 +1143,14 @@
       };
       const secao = (sobre, titulo, link) => `<div class="secao-cab"><div><p class="sobre">${sobre}</p><h2 class="titulo-secao">${titulo}</h2></div>${link || ''}</div>`;
       return `<section class="home-faixa"><div class="wrap">
-          ${vistos.length ? `<div class="hf-vistos"><span>Vistos por você</span>${vistos.map((t) => { const e = EMP[t]; return `<a class="hf-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}</a>`; }).join('')}</div>` : ''}
+          ${vistos.length ? `<div class="hf-vistos"><span>Vistos por você</span>${vistos.map((t) => { const e = EMP[t]; return `<a class="hf-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn" data-vp="${esc(t)}">${brl(e.preco)}</span><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span></a>`; }).join('')}</div>` : ''}
           <div class="hf-grade${slides.length ? '' : ' so-ibov'}">
             ${slides.length ? carrosselHtml(slides) : ''}
             <div class="hf-card hf-ibov">
               <div class="hi-cab">
                 <div class="hi-num"><span class="hi-rot">Ibovespa</span>
-                  <div class="hi-valor"><span class="tn">${num(M.ibovNivel, 0)}</span><span class="hi-pill ${cls(M.ibovD1)}">${delta(M.ibovD1, 2)}</span></div>
-                  <div class="hi-ctx"><span id="home-ibov-ctx"></span><span class="hi-quando">${esc(ROTULO_PRECO)}</span></div></div>
+                  <div class="hi-valor"><span class="tn" data-vp="IBOV">${num(M.ibovNivel, 0)}</span><span class="hi-pill ${cls(M.ibovD1)}" data-vpill="IBOV">${delta(M.ibovD1, 2)}</span></div>
+                  <div class="hi-ctx"><span id="home-ibov-ctx"></span><span class="hi-quando" data-vq>${esc(ROTULO_PRECO)}</span></div></div>
                 <div class="seg" id="home-ibov-jan">${Object.keys(JANELAS_IBOV).map((f) => `<button type="button" data-f="${f}"${f === st.ibov ? ' class="on"' : ''}>${f}</button>`).join('')}</div>
               </div>
               <div class="grafico" id="home-ibov-g"></div>
@@ -1846,7 +1921,7 @@
           <div class="acao-sub"><span>${esc(e.razao || (bdr ? tituloProprio(e.cadastro?.nome || '') : ''))}</span><span class="mudo">${esc(e.sg || e.ss || '')}</span>${(e.indices || []).slice(0, 3).map((x) => `<span class="chip">${esc(x.nome)} ${num(x.peso, 2)}%</span>`).join('')}</div>
         </div>
         <div class="acao-dir">
-          <div class="acao-preco"><div class="preco-g">${brl(e.preco)}</div><div class="preco-var">${deltaS(e.ret?.d1, 2)} <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta">${ROTULO_PRECO}</div></div>
+          <div class="acao-preco"><div class="preco-g" data-vp="${esc(t)}">${brl(e.preco)}</div><div class="preco-var"><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span> <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta" data-vq>${ROTULO_PRECO}</div></div>
           <div class="acao-acoes"><button class="btn" type="button">${IC.estrela}Seguir</button><button class="btn" type="button">${IC.sino}Alerta</button><a class="btn" href="${linkComparar([t, ...paresDe(e, 2)])}">${IC.comparar}Comparar</a></div>
         </div>
       </div>

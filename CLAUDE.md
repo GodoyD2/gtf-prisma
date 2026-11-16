@@ -2833,6 +2833,16 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   ("Cotação de 16/11 às 10h20, com atraso de 15 min" ou "Fechamento de 13/11"). A trava contra
   feriado e base atrasada é a referência da B3 (preço / (1 + variação)): tem de bater com o nosso
   último fechamento em 70% das ações, e se metade delas vier com o preço de ontem é feriado.
+- **Preço do dia no navegador (desde 16/11/2026, pedido do dono)**: entre as rodadas, a página pede
+  de 5 em 5 minutos, no pregão (10h05 às 18h30, e não depois da rodada do fechamento), o último negócio
+  da B3 pelo `/api/cotacao-b3?site=1` (cache de 4 min na Vercel, `s-maxage`: a B3 recebe no máximo um
+  pedido por lista a cada 4 min, com qualquer número de visitantes). Só os papéis marcados na tela
+  (`data-vp` preço, `data-vd`/`data-vds`/`data-vpill` variação, `data-vq` carimbo): Ibovespa e ações da
+  faixa, cartão do Ibovespa e vistos da home, topo da página da ação. Troca `preco` e `ret.d1` em
+  `EMP` e `M.ibovNivel`/`M.ibovD1`; indicadores, retornos de prazo, valor de mercado e potencial
+  seguem os do pacote. Trava (`REF`): o fechamento anterior da B3 (preço / (1 + variação)) tem de
+  bater em 1% com o nosso, medido antes da primeira troca; feriado devolve o pregão anterior e nada muda.
+  Papel novo marcado na tela? Basta o atributo; o roteador chama `atualizarAoVivo(true)` a cada página.
 - **Resultados completos na página da ação (desde 15/11/2026, pedido do dono: "os dados devem ser
   completos")**: DRE, balanço, fluxo de caixa e indicadores, anual e trimestral, de todos os períodos
   que a companhia entregou à CVM (desde 2010 e 2011). A página baixa `historico/balancos/<PREFIXO>.json`
