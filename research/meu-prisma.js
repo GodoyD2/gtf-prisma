@@ -276,8 +276,8 @@
 
     // Pacote sem os campos do Meu Prisma (`pv` e `ev` entraram em 16/11/2026): os números saem sem proventos e
     // sem o ajuste de desdobramento das compras antigas, e a tela diz isso em vez de mostrar conta incompleta calada.
-    const pacoteCompleto = Object.values(EMP).some((e) => Array.isArray(e.pv) && Array.isArray(e.ev));
-    const avisoHtml = () => (!pacoteCompleto ? '<div class="mp-aviso">Os proventos e os ajustes de desdobramento chegam com o pacote de dados da noite; até lá, os números estão sem eles.</div>' : '') + (problema === 'sem-armazenamento'
+    const pacoteCompleto = () => Object.values(EMP).some((e) => Array.isArray(e.pv) && Array.isArray(e.ev));
+    const avisoHtml = () => (!pacoteCompleto() ?'<div class="mp-aviso">Os proventos e os ajustes de desdobramento chegam com o pacote de dados da noite; até lá, os números estão sem eles.</div>' : '') + (problema === 'sem-armazenamento'
       ? '<div class="mp-aviso">Este navegador não deixou guardar a carteira (modo privado ou sem espaço). O que você lançar some ao fechar a aba: baixe uma cópia antes de sair.</div>'
       : problema === 'ilegivel'
         ? '<div class="mp-aviso">A carteira guardada neste navegador não pôde ser lida e foi posta de lado, sem apagar. Se você tem uma cópia em arquivo, restaure por ela.</div>'
