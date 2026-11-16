@@ -150,7 +150,18 @@ body.assinante .conta { display: grid; }
 body.assinante .topo-entrar, body.assinante #btn-assinar { display: none; }
 
 .fita { background: var(--escuro); border-bottom: 1px solid rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.6); }
-.fita-linha { display: flex; align-items: center; gap: 22px; height: var(--fita); overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 12px; }
+.fita-linha { display: flex; align-items: center; height: var(--fita); overflow: hidden; white-space: nowrap; font-size: 12px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+.fita-trilho { display: inline-flex; flex: none; animation: fita-corre var(--fita-tempo, 60s) linear infinite; will-change: transform; }
+.fita-grupo { display: inline-flex; align-items: center; gap: 22px; padding-right: 22px; flex: none; }
+.fita-linha:hover .fita-trilho { animation-play-state: paused; }
+@keyframes fita-corre { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .fita-linha { overflow-x: auto; scrollbar-width: none; }
+  .fita-trilho { animation: none; }
+  .fita-grupo[aria-hidden] { display: none; }
+}
 .fita-linha::-webkit-scrollbar { display: none; }
 .fita-item { display: inline-flex; align-items: center; gap: 7px; }
 .fita-item b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }

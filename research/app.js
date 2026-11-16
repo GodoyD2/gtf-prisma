@@ -233,8 +233,40 @@
   const FECH = P.posts.find((p) => p.tipo === 'Fechamento');
   const ABER = P.posts.find((p) => p.tipo === 'Abertura');
 
+  /*
+   * Criptomoedas da faixa: as dez maiores por valor de mercado, sem stablecoin (preço fixo em dólar
+   * não é cripto, é câmbio) e sem token de ativo tokenizado. Cripto negocia 24 horas, então vem do
+   * navegador na hora, não do pacote da noite: CoinGecko (ranking, preço em dólar e variação de 24h)
+   * e, se ela recusar (o plano gratuito tem limite por IP), a Binance pelos pares contra USDT.
+   */
+  const FORA_DA_FITA = new Set(['usdt', 'usdc', 'usds', 'dai', 'usde', 'fdusd', 'tusd', 'pyusd', 'usd1', 'busd', 'steth', 'wsteth', 'wbtc', 'weth', 'weeth', 'cbbtc', 'figr_heloc', 'bsc-usd', 'usdtb', 'susde', 'buidl', 'leo']);
+  // Na faixa só Bitcoin e Ethereum (pedido do dono, 16/11/2026); o resto fica para a busca.
+  const NA_FITA = ['BTC', 'ETH'];
+  let criptos = [];
+  async function carregarCriptos() {
+    try {
+      const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=40&page=1&price_change_percentage=24h');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const lista = (await r.json()).filter((c) => !FORA_DA_FITA.has(c.symbol) && !/usd|eur|brl/i.test(c.symbol) && fin(c.current_price));
+      criptos = lista.filter((c) => NA_FITA.includes(c.symbol.toUpperCase())).map((c) => ({ s: c.symbol.toUpperCase(), n: c.name, preco: c.current_price, d1: fin(c.price_change_percentage_24h) ? c.price_change_percentage_24h / 100 : null, img: c.image }));
+    } catch {
+      const pares = NA_FITA;
+      try {
+        const r = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(pares.map((x) => `${x}USDT`)))}`);
+        if (!r.ok) return;
+        const porPar = new Map((await r.json()).map((x) => [x.symbol, x]));
+        criptos = pares.map((x) => porPar.get(`${x}USDT`)).filter(Boolean)
+          .map((x) => ({ s: x.symbol.replace(/USDT$/, ''), preco: Number(x.lastPrice), d1: Number(x.priceChangePercent) / 100 }))
+          .filter((x) => fin(x.preco));
+      } catch { /* sem cripto: a faixa sai sem elas */ }
+    }
+    if (criptos.length) desenharFita();
+  }
+  // Em dólar, como o mercado cota cripto (pedido do dono, 16/11/2026).
+  const precoCripto = (v) => (fin(v) ? `US$ ${nf(v >= 100 ? 0 : v >= 1 ? 2 : 4).format(v)}` : '—');
+
   function desenharFita() {
-    const it = (rot, val, d, img) => `<span class="fita-item">${img ? `<img src="${logoSrc(img)}" alt="">` : ''}${rot} <b>${val}</b>${d || ''}</span>`;
+    const it = (rot, val, d, img) => `<span class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy">` : ''}${rot} <b>${val}</b>${d || ''}</span>`;
     const destaques = [...LISTA].filter((e) => fin(e.ret?.d1) && (e.liq || 0) > 2e8).sort((a, b) => Math.abs(b.ret.d1) - Math.abs(a.ret.d1)).slice(0, 4);
     $('#fita').innerHTML = [
       it('Ibovespa', num(M.ibovNivel, 0), ` ${delta(M.ibovD1, 2)}`),
@@ -244,8 +276,16 @@
       it('Selic', `${num(M.selic, 2)}%`),
       it('IPCA 12m', `${num(M.ipca12, 2)}%`),
       it('S&amp;P 500', '', `${delta(ivvbD1, 2)}`),
+      ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.img)),
       ...destaques.map((e) => it(e.t, brl(e.preco), ` ${delta(e.ret.d1, 2)}`, e.t)),
     ].join('<span class="fita-sep"></span>');
+    // Faixa que corre: o conteúdo vai duas vezes e o trilho anda metade, emendando sem salto.
+    // A velocidade é por largura (40 px/s), para a faixa não correr mais quando ganha itens.
+    const el = $('#fita');
+    const uma = `<span class="fita-grupo">${el.innerHTML}<span class="fita-sep"></span></span>`;
+    el.innerHTML = `<span class="fita-trilho">${uma}${uma.replace('class="fita-grupo"', 'class="fita-grupo" aria-hidden="true"')}</span>`;
+    const grupo = el.querySelector('.fita-grupo');
+    if (grupo) el.style.setProperty('--fita-tempo', `${Math.max(20, grupo.scrollWidth / 40)}s`);
   }
 
   /* ------------------------------------------------------------ capas geradas (imagens prontas) */
@@ -1706,6 +1746,7 @@
   const verLembrado = (() => { try { return localStorage.getItem('prisma.site.ver'); } catch (e) { return null; } })();
   verComo(/ver=gratuito/.test(location.search) ? 'gratuito' : /ver=pro/.test(location.search) ? 'pro' : verLembrado === 'gratuito' ? 'gratuito' : 'pro');
   desenharFita();
+  carregarCriptos();
   window.addEventListener('hashchange', rotear);
   rotear();
   // Link direto para uma seção: ?rolar=<id> desce até ela.
