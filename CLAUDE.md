@@ -2905,6 +2905,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   pacote, em `cache/site-textos-pacote-<tipo>.txt`, sem API) e `SITE_TEXTOS_TESTE=1` (chama a API e
   mostra o texto sem gravar). Os dois regravam `research/dados.js` sem o preço do dia.
   Feriado da B3 em dia útil: a rodada da manhã ainda redige uma abertura (não há lista de feriados aqui).
+- **Gráficos interativos e evolução de um indicador (desde 16/11/2026, pedido do dono)**: `G.barras`
+  mostra a dica (categoria e valor) ao passar o mouse ou tocar, com área de toque na coluna inteira
+  (sem `<title>`); `G.linha` usa eventos de ponteiro (tocar mostra o valor). Na página da ação, linha das
+  demonstrações (`tr[data-evo]` no `tabelaRes`), dos indicadores ano a ano e os indicadores do cartão de
+  valuation (`[data-ia]`, chave do `IA_LINHAS`) abrem `abrirEvolucao`: barras da própria linha (sem conta
+  nova), último, contra o período anterior (de lucro para prejuízo não vira %), crescimento médio ao ano
+  ou média, máximo e mínimo, e a coluna de 12 meses/Atual à parte. **Visitante vê só os períodos que a
+  tabela mostra a ele** (quem chama corta pelo `RES_VISIVEL`); "Ver como" e troca de rota fecham a janela.
+  P/L, P/VP e EV/EBITDA da tabela de múltiplos trocam o gráfico mês a mês (`regAtivo`).
 - **Preço do dia no navegador (desde 16/11/2026, pedido do dono)**: entre as rodadas, a página pede
   de 5 em 5 minutos, no pregão (10h05 às 18h30, e não depois da rodada do fechamento), o último negócio
   da B3 pelo `/api/cotacao-b3?site=1` (cache de 4 min na Vercel, `s-maxage`: a B3 recebe no máximo um

@@ -62,6 +62,7 @@
 
   /* ------------------------------------------------------------ ícones */
   const IC = {
+    evo: '<svg class="evo-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M12 20V8M19 20V4"/></svg>',
     seta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     ext: '<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
     estrela: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
@@ -578,6 +579,7 @@
   let VIEWS = {};
   let rolar = true;
   function rotear() {
+    fecharEvo?.();
     limpezas.forEach((f) => { try { f(); } catch (e) { /* nada */ } });
     limpezas = [];
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
@@ -1338,7 +1340,7 @@
     const medianaDe = (arr) => { const s = (arr || []).filter((x) => fin(x) && x > 0 && x < 200).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
     return [['P/L', ind.pl, medianaDe(mt?.pl)], ['P/VP', ind.pvp, medianaDe(mt?.pvp)], ['EV/EBITDA', ind.evEbitda, medianaDe(mt?.evEbitda)]]
       .filter(([, a, m]) => e.tipo !== 'bdr' || fin(a) || fin(m))
-      .map(([k, a, m]) => `<tr><td><b>${k}</b></td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td><td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && fin(m) && a > 0 ? m - a : null)}">${fin(a) && fin(m) && a > 0 ? pct(a / m - 1, 0, true) : '—'}</td></tr>`).join('');
+      .map(([k, a, m]) => `<tr data-mk="${{ 'P/L': 'pl', 'P/VP': 'pvp', 'EV/EBITDA': 'evEbitda' }[k]}"><td><b>${k}</b>${IC.evo}</td><td class="num">${mult(a, k === 'P/VP' ? 2 : 1)}</td><td class="num mudo">${mult(m, k === 'P/VP' ? 2 : 1)}</td><td class="num ${cls(fin(a) && fin(m) && a > 0 ? m - a : null)}">${fin(a) && fin(m) && a > 0 ? pct(a / m - 1, 0, true) : '—'}</td></tr>`).join('');
   }
   /** Os últimos `anos` anos de uma série mês a mês ({ d, pl, pvp, evEbitda, ... }): do primeiro mês depois do corte. */
   function janelaDoMt(mt, anos) {
@@ -1655,7 +1657,9 @@
         const dica = fora ? `Fora da conta: ${fora}` : est ? 'Estimado pelo Prisma: soma de linhas do fluxo de caixa' : '';
         return `<td class="${k.join(' ')}"${dica ? ` title="${esc(dica)}"` : ''}>${valorRes(v, fmt)}</td>`;
       }).join('');
-      return `<tr${op.forte ? ' class="res-forte"' : ''}><td class="res-rot"${op.dica ? ` title="${esc(op.dica)}"` : ''}>${esc(rotuloRes(campo, rotulo, plano))}</td>${tds}</tr>`;
+      // Linha com dois períodos ou mais abre a evolução dela (abrirEvolucao).
+      const serie = cols.filter((c) => !c.doze && fin(c.p[campo])).length >= 2;
+      return `<tr${op.forte ? ' class="res-forte"' : ''}${serie ? ` data-evo="${campo}"` : ''}><td class="res-rot"${op.dica ? ` title="${esc(op.dica)}"` : ''}${serie ? ' tabindex="0"' : ''}>${esc(rotuloRes(campo, rotulo, plano))}${serie ? IC.evo : ''}</td>${tds}</tr>`;
     }).join('');
     return `<table class="tabela res-tab"><thead><tr><th class="res-rot">${dem === 'indicadores' ? '' : `${moedaRes(dados)} milhões`}</th>${th}</tr></thead><tbody>${tr}</tbody></table>`;
   }
@@ -1825,6 +1829,73 @@
     }
     return { cols: [{ rot: 'Atual', ind: atual, atual: true }, ...cols], plano };
   }
+  /* ============================================================ EVOLUÇÃO DE UM INDICADOR */
+  /*
+   * Clicar numa linha das demonstrações, dos indicadores ano a ano ou num indicador do cartão de
+   * valuation abre a série dela em barras (pedido do dono, 16/11/2026: "clicar em um indicador, por
+   * exemplo EBITDA, e abrir um gráfico mostrando a evolução"). Os números são os da própria tabela,
+   * sem conta nova; o visitante vê só os períodos que a tabela mostra a ele (quem chama corta). A
+   * coluna de 12 meses ou "Atual" fica fora das barras e entra no quadro de números.
+   * tipo: 'v' dinheiro (em unidades da moeda), '%' fração, 'x' vezes, 'R$' valor por ação.
+   */
+  let fecharEvo = null;
+  function abrirEvolucao({ titulo, sub = '', categorias, valores, tipo, periodo = 'anual', moeda = 'R$', extra = [], nota = '' }) {
+    fecharEvo?.();
+    const idx = valores.map((v, i) => (fin(v) ? i : -1)).filter((i) => i >= 0);
+    if (idx.length < 2) { avisar('Este indicador não tem dois períodos com número para comparar.'); return; }
+    const mx = Math.max(0, ...valores.filter(fin).map(Math.abs));
+    const [d, u] = tipo === 'v' ? (mx >= 1e9 ? [1e9, 'bi'] : [1e6, 'mi']) : [1, ''];
+    const fmtV = (v) => (!fin(v) ? '—' : tipo === 'v' ? `${v < 0 ? '−' : ''}${moeda} ${nf(Math.abs(v / d) < 10 ? 2 : 1).format(Math.abs(v / d))} ${u}` : tipo === '%' ? pct(v, 1) : tipo === 'R$' ? `${moeda} ${nf(2).format(v)}` : `${nf(2).format(v)}x`);
+    const fmtBarra = (x) => (tipo === 'v' ? `${nf(Math.abs(x) < 10 ? 1 : 0).format(x)} ${u}` : tipo === '%' ? `${nf(1).format(x)}%` : tipo === 'R$' ? nf(2).format(x) : `${nf(1).format(x)}x`);
+    const iU = idx[idx.length - 1]; const iP = idx[0];
+    const vU = valores[iU]; const vP = valores[iP];
+    const stats = [['Último', fmtV(vU), categorias[iU]]];
+    const passo = periodo === 'trimestral' ? 4 : 1;
+    const ant = valores[iU - passo];
+    if (fin(ant) && ant !== 0) {
+      const dp = (vU - ant) * 100;
+      // Variação em % só entre dois números positivos: de lucro para prejuízo, "-103%" não diz nada.
+      const varia = tipo === '%' ? `${dp >= 0 ? '+' : '−'}${nf(1).format(Math.abs(dp))} p.p.` : ant > 0 && vU >= 0 ? pct(vU / ant - 1, 1, true) : ant > 0 ? 'Passou a negativo' : vU > 0 ? 'Passou a positivo' : '—';
+      stats.push([periodo === 'trimestral' ? 'Contra um ano antes' : 'Contra o ano anterior', varia, `${categorias[iU - passo]}: ${fmtV(ant)}`]);
+    }
+    if (tipo === 'v' && periodo === 'anual' && vP > 0 && vU > 0 && iU > iP) {
+      stats.push(['Crescimento médio ao ano', pct((vU / vP) ** (1 / (iU - iP)) - 1, 1, true), `de ${categorias[iP]} a ${categorias[iU]}`]);
+    } else {
+      const fins = valores.filter(fin);
+      stats.push(['Média do período', fmtV(fins.reduce((a, b) => a + b, 0) / fins.length), `${fins.length} ${periodo === 'trimestral' ? 'trimestres' : 'anos'}`]);
+    }
+    const iMax = idx.reduce((a, i) => (valores[i] > valores[a] ? i : a), idx[0]);
+    const iMin = idx.reduce((a, i) => (valores[i] < valores[a] ? i : a), idx[0]);
+    stats.push(['Máximo e mínimo', `${fmtV(valores[iMax])} · ${fmtV(valores[iMin])}`, `${categorias[iMax]} · ${categorias[iMin]}`]);
+    for (const [rot, v] of extra) stats.push([rot, fmtV(v), '']);
+    const fundo = document.createElement('div');
+    fundo.className = 'evo-fundo';
+    fundo.innerHTML = `<div class="evo-caixa" role="dialog" aria-modal="true" aria-labelledby="evo-titulo">
+      <div class="evo-cab"><div><p class="sobre">Evolução</p><h3 id="evo-titulo">${esc(titulo)}</h3>${sub ? `<p class="card-sub">${esc(sub)}</p>` : ''}</div><button type="button" class="evo-x" aria-label="Fechar">×</button></div>
+      <div class="evo-stats">${stats.map(([r, v, c]) => `<div><span>${esc(r)}</span><b>${esc(v)}</b>${c ? `<small>${esc(c)}</small>` : ''}</div>`).join('')}</div>
+      <div class="grafico evo-g"></div>
+      ${nota ? `<p class="evo-nota">${nota}</p>` : ''}
+    </div>`;
+    document.body.appendChild(fundo);
+    const voltar = document.activeElement;
+    const parar = G.barras(fundo.querySelector('.evo-g'), {
+      categorias, valores: valores.map((v) => (fin(v) ? (tipo === 'v' ? v / d : tipo === '%' ? v * 100 : v) : null)),
+      cor: css('--cobalto'), altura: 260, passoMultiplo: periodo === 'trimestral' ? 4 : 1, fmt: fmtBarra,
+    });
+    const tecla = (ev) => { if (ev.key === 'Escape') fecharEvo?.(); };
+    document.addEventListener('keydown', tecla);
+    fundo.addEventListener('click', (ev) => { if (ev.target === fundo || ev.target.closest('.evo-x')) fecharEvo?.(); });
+    fecharEvo = () => { fecharEvo = null; parar?.(); document.removeEventListener('keydown', tecla); fundo.remove(); voltar?.focus?.({ preventScroll: true }); };
+    fundo.querySelector('.evo-x').focus({ preventScroll: true });
+  }
+  /** Clique e Enter numa linha marcada (data-evo) de uma tabela chamam `abrir(campo)`. */
+  function ligarEvolucao(el, abrir) {
+    if (!el) return;
+    el.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-evo]'); if (tr && ev.target.closest('td.res-rot')) abrir(tr.dataset.evo); });
+    el.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const tr = ev.target.closest('tr[data-evo]'); if (tr) { ev.preventDefault(); abrir(tr.dataset.evo); } });
+  }
+  const gratuito = () => document.body.classList.contains('gratuito');
+
   function tabelaIndicadores(dados, n) {
     const cols = dados.cols.slice(0, n + 1);
     const corte = RES_VISIVEL.anual + 1;
@@ -1833,7 +1904,7 @@
     const linhas = IA_LINHAS.filter(([k]) => k === 'g' || cols.some((c) => fin(c.ind[k])));
     const tr = linhas.map(([k, rot, f, dica]) => (k === 'g'
       ? `<tr class="res-forte"><td class="res-rot">${rot}</td>${cols.map(() => '<td></td>').join('')}</tr>`
-      : `<tr><td class="res-rot"${dica ? ` title="${esc(dica)}"` : ''}>${rot}</td>${cols.map((c, i) => `<td class="num${i >= corte ? ' res-pro' : ''}${c.atual ? ' res-doze' : ''}${fin(c.ind[k]) && c.ind[k] < 0 ? ' baixa' : ''}">${fmtV(c.ind[k], f)}</td>`).join('')}</tr>`)).join('');
+      : `<tr${dados.cols.filter((c) => !c.atual && fin(c.ind[k])).length >= 2 ? ` data-evo="${k}"` : ''}><td class="res-rot"${dica ? ` title="${esc(dica)}"` : ''}${dados.cols.filter((c) => !c.atual && fin(c.ind[k])).length >= 2 ? ' tabindex="0"' : ''}>${rot}${dados.cols.filter((c) => !c.atual && fin(c.ind[k])).length >= 2 ? IC.evo : ''}</td>${cols.map((c, i) => `<td class="num${i >= corte ? ' res-pro' : ''}${c.atual ? ' res-doze' : ''}${fin(c.ind[k]) && c.ind[k] < 0 ? ' baixa' : ''}">${fmtV(c.ind[k], f)}</td>`).join('')}</tr>`)).join('');
     return { html: `<table class="tabela res-tab"><thead><tr><th class="res-rot"></th>${th}</tr></thead><tbody>${tr}</tbody></table>`, cortado: cols.length > corte };
   }
 
@@ -1970,10 +2041,10 @@
       </section>
 
       <section id="s-valuation" class="secao grade g-75" style="margin-top:36px">
-        <div class="card encher" style="--grafico-min:260px"><div class="card-cab"><div><h3 class="card-titulo">${reg} mês a mês</h3><p class="card-sub" id="mult-sub">Com a mediana do período</p></div><div class="seg" id="mult-faixas" role="group" aria-label="Janela">${[['5A', '5A'], ['10A', '10A'], ['MAX', 'Máx']].map(([k, r]) => `<button type="button" data-f="${k}"${k === Acao.estado.mult ? ' class="on"' : ''}>${r}</button>`).join('')}</div></div><div class="card-corpo"><div class="grafico" id="g-multiplo"></div><p class="mult-nota" id="mult-nota"></p></div></div>
+        <div class="card encher" style="--grafico-min:260px"><div class="card-cab"><div><h3 class="card-titulo" id="mult-titulo">${reg} mês a mês</h3><p class="card-sub" id="mult-sub">Com a mediana do período</p></div><div class="seg" id="mult-faixas" role="group" aria-label="Janela">${[['5A', '5A'], ['10A', '10A'], ['MAX', 'Máx']].map(([k, r]) => `<button type="button" data-f="${k}"${k === Acao.estado.mult ? ' class="on"' : ''}>${r}</button>`).join('')}</div></div><div class="card-corpo"><div class="grafico" id="g-multiplo"></div><p class="mult-nota" id="mult-nota"></p></div></div>
         <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Múltiplos e indicadores</h3><p class="card-sub">12 meses até ${dataBr(e.base?.fim)}</p></div></div>
           <div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Múltiplo</th><th class="num">Hoje</th>${semMediana ? '' : '<th class="num">Mediana 5 anos</th><th class="num">Diferença</th>'}</tr></thead><tbody id="mult-tbody">${multLinhasHtml(e, e.mt, { semMediana })}</tbody></table></div>
-          <div class="card-corpo"><dl class="dl">${[['Dividend yield 12m', pct(ind.dy)], ['ROE', pct(ind.roe)], ['ROIC', pct(ind.roic)], ['Margem bruta', pct(ind.mBruta)], ['Margem EBITDA', pct(ind.mEbitda)], ['Margem líquida', pct(ind.mLiq)], ['Liquidez corrente', num(ind.liqCorrente, 2)], ['CAGR receita 5 anos', pct(ind.cagrR5)], ['CAGR lucro 5 anos', pct(ind.cagrL5)], ['Beta 1 ano', num(r.beta1a, 2)], ['Volatilidade 1 ano', pct(r.vol1a, 0)]].filter(([, x]) => !bdr || x !== '—').map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('')}</dl></div></div>
+          <div class="card-corpo"><dl class="dl">${[['Dividend yield 12m', pct(ind.dy), 'dy'], ['ROE', pct(ind.roe), 'roe'], ['ROIC', pct(ind.roic), 'roic'], ['Margem bruta', pct(ind.mBruta), 'margemBruta'], ['Margem EBITDA', pct(ind.mEbitda), 'margemEbitda'], ['Margem líquida', pct(ind.mLiq), 'margemLiquida'], ['Liquidez corrente', num(ind.liqCorrente, 2), 'liquidezCorrente'], ['CAGR receita 5 anos', pct(ind.cagrR5)], ['CAGR lucro 5 anos', pct(ind.cagrL5)], ['Beta 1 ano', num(r.beta1a, 2)], ['Volatilidade 1 ano', pct(r.vol1a, 0)]].filter(([, x]) => !bdr || x !== '—').map(([k, x, ia]) => `<dt${ia ? ` data-ia="${ia}"` : ''}>${k}</dt><dd${ia ? ` data-ia="${ia}"` : ''}>${x}</dd>`).join('')}</dl></div></div>
       </section>
 
       <section id="s-resultados" class="secao" style="margin-top:36px">
@@ -2108,6 +2179,9 @@
        */
       let mtLongo = null;
       let pararMult = null;
+      // Múltiplo do gráfico: o da régua da empresa; clicar em P/L, P/VP ou EV/EBITDA na tabela ao lado troca.
+      let regAtivo = reg;
+      const NOME_MULT = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' };
       const temMultiplo = (mt) => (mt?.[reg] || []).some((x) => fin(x) && x > 0 && x < 200);
       const desenharMult = () => {
         pararMult?.(); pararMult = null;
@@ -2115,10 +2189,12 @@
         if (!fonte) return;
         $$('#mult-faixas button').forEach((b) => { b.classList.toggle('on', b.dataset.f === est.mult); b.disabled = !mtLongo && b.dataset.f !== '5A'; });
         const j = janelaDoMt(fonte, { '5A': 5, '10A': 10 }[mtLongo ? est.mult : '5A'] || 99);
-        const val = j[reg].map((x) => (fin(x) && x > 0 && x < 200 ? x : null));
+        const val = (j[regAtivo] || []).map((x) => (fin(x) && x > 0 && x < 200 ? x : null));
+        $('#mult-titulo').textContent = `${NOME_MULT[regAtivo]} mês a mês`;
+        $$('#mult-tbody tr[data-mk]').forEach((tr) => tr.classList.toggle('on', tr.dataset.mk === regAtivo));
         const nota = [];
         const faixas = [];
-        if (reg === 'pl' && j.distorcaoPl) {
+        if (regAtivo === 'pl' && j.distorcaoPl) {
           let atual = null;
           j.distorcaoPl.forEach((x, i) => {
             if (!x) { atual = null; return; }
@@ -2162,6 +2238,12 @@
         if (temMultiplo(e.mt)) desenharMult(); else $('#g-multiplo').innerHTML = '<div class="res-vazio">Carregando o histórico do múltiplo…</div>';
         aoSair(() => pararMult?.());
         $('#mult-faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b || b.disabled) return; est.mult = b.dataset.f; desenharMult(); });
+        $('#mult-tbody').addEventListener('click', (ev) => {
+          const tr = ev.target.closest('tr[data-mk]'); if (!tr) return;
+          const fonte = mtLongo || e.mt;
+          if (!(fonte?.[tr.dataset.mk] || []).some((x) => fin(x) && x > 0 && x < 200)) { avisar(`Sem histórico de ${NOME_MULT[tr.dataset.mk]} para esta empresa.`); return; }
+          regAtivo = tr.dataset.mk; desenharMult();
+        });
         (e.tipo === 'bdr' ? Promise.resolve(null) : baixarBalancos(e.p)).then((d) => {
           if (!vivo) return;
           if (d?.multiplos?.d?.length && temMultiplo(d.multiplos)) {
@@ -2211,6 +2293,24 @@
       };
       aoSair(() => pararRes.forEach((f) => f?.()));
       desenharRes();
+      ligarEvolucao($('#res-tabela'), (campo) => {
+        const { dem, per } = est;
+        const cols = colunasRes(dadosRes, per);
+        const corte = RES_VISIVEL[per] + (cols[0]?.doze ? 1 : 0);
+        const vis = gratuito() ? cols.slice(0, corte) : cols;
+        const serie = vis.filter((c) => !c.doze).reverse();
+        const plano = planoDe(dadosRes);
+        const linha = linhasRes(dem, per, cols, plano).find((l) => l[0] === campo);
+        if (!linha) return;
+        const doze = cols[0]?.doze ? cols[0] : null;
+        abrirEvolucao({
+          titulo: rotuloRes(campo, linha[1], plano), periodo: per, moeda: moedaRes(dadosRes),
+          sub: `${e.n} (${t}) · ${per === 'anual' ? 'exercícios' : 'trimestres isolados'}${linha[2] === '%' || linha[2] === 'x' ? '' : `, em ${moedaRes(dadosRes)}`}`,
+          categorias: serie.map((c) => c.rot), valores: serie.map((c) => c.p[campo]), tipo: linha[2] === '%' || linha[2] === 'x' ? linha[2] : 'v',
+          extra: doze && fin(doze.p[campo]) ? [[doze.rot === '12 meses' ? '12 meses' : `12 meses (${doze.rot})`, doze.p[campo]]] : [],
+          nota: gratuito() && cols.length > corte ? `Visitante vê os últimos ${RES_VISIVEL[per]} ${per === 'anual' ? 'exercícios' : 'trimestres'}. A série completa é dos assinantes.` : '',
+        });
+      });
       // O arquivo de balanços é da CVM: BDR não tem, e o prefixo dele podia cruzar com o de uma companhia daqui.
       if (e.tipo !== 'bdr') baixarBalancos(e.p).then((d) => { if (vivo && d?.anual?.length) { dadosRes = d; desenharRes(); } });
       $('#res-dem').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-dem]'); if (!b) return; est.dem = b.dataset.dem; $$('#res-dem button').forEach((x) => x.classList.toggle('on', x === b)); desenharRes(); });
@@ -2235,6 +2335,31 @@
         const serie = cal && curta ? emendar(cal, arq, curta) : null;
         const dados = e.tipo === 'bdr' ? null : colunasIndicadores(e, bal, cal, serie);
         if (!dados || dados.cols.length < 2) { semIndicadores(); return; }
+        const abrirIa = (k) => {
+          const linha = IA_LINHAS.find((l) => l[0] === k);
+          if (!linha) return;
+          const n = (est.ia || '5') === 'MAX' ? dados.cols.length - 1 : Number(est.ia || '5');
+          // Do cartão de valuation vale a janela inteira que o visitante vê, não só a escolhida na tabela.
+          const cols = dados.cols.slice(0, (gratuito() ? RES_VISIVEL.anual : Math.max(n, dados.cols.length - 1)) + 1);
+          const atual = cols.find((c) => c.atual);
+          const serie = cols.filter((c) => !c.atual).reverse();
+          abrirEvolucao({
+            titulo: linha[1], tipo: linha[2], periodo: 'anual', sub: `${e.n} (${t}) · cada exercício com o preço do último pregão do ano`,
+            categorias: serie.map((c) => c.rot), valores: serie.map((c) => c.ind[k]),
+            extra: atual && fin(atual.ind[k]) ? [['Atual (12 meses)', atual.ind[k]]] : [],
+            nota: `${linha[3] ? `${esc(linha[3])} ` : ''}${gratuito() && dados.cols.length - 1 > RES_VISIVEL.anual ? `Visitante vê os últimos ${RES_VISIVEL.anual} exercícios; o histórico desde 2010 é dos assinantes.` : ''}`,
+          });
+        };
+        ligarEvolucao($('#ia-tabela'), abrirIa);
+        // Indicadores do cartão de valuation que têm a mesma série ano a ano.
+        $$('[data-ia]').forEach((x) => {
+          const k = x.dataset.ia;
+          if (dados.cols.filter((c) => !c.atual && fin(c.ind[k])).length < 2) return;
+          x.classList.add('evo-on'); x.tabIndex = x.tagName === 'DT' ? 0 : -1;
+          if (x.tagName === 'DT') x.insertAdjacentHTML('beforeend', IC.evo);
+          x.addEventListener('click', () => abrirIa(k));
+          x.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrirIa(k); } });
+        });
         const desenharIa = () => {
           pararIa.forEach((f) => f?.()); pararIa = [];
           const j = est.ia || '5';
@@ -2780,6 +2905,7 @@
     rolar = false; const y = window.scrollY; rotear(); window.scrollTo(0, y);
   });
   const verComo = (modo, lembrar) => {
+    fecharEvo?.();
     document.body.classList.toggle('gratuito', modo === 'gratuito');
     document.body.classList.toggle('assinante', modo !== 'gratuito');
     $$('#ver-como button').forEach((x) => x.classList.toggle('on', x.dataset.v === modo));

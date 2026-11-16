@@ -114,7 +114,7 @@
       });
       s += `<line class="cursor" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="${eixo}" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>`;
       s += opts.series.map((se, k) => `<circle class="ponto p${k}" r="4" fill="${se.cor}" stroke="${fundo}" stroke-width="2" style="display:none"/>`).join('');
-      s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" class="captura"/>`;
+      s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" class="captura" style="touch-action:pan-y"/>`;
       s += '</svg><div class="dica"></div>';
       el.innerHTML = s;
       const svg = el.querySelector('svg');
@@ -124,7 +124,7 @@
       const cap = svg.querySelector('.captura');
       const mover = (ev) => {
         const r = svg.getBoundingClientRect();
-        const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+        const px = ev.clientX - r.left;
         const i = Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / iw) * (n - 1))));
         const xx = x(i);
         cursor.setAttribute('x1', xx); cursor.setAttribute('x2', xx); cursor.style.display = '';
@@ -143,10 +143,11 @@
         dica.style.top = `${Math.max(topo, 40)}px`;
       };
       const sair = () => { cursor.style.display = 'none'; pontos.forEach((p) => (p.style.display = 'none')); dica.style.display = 'none'; };
-      cap.addEventListener('mousemove', mover);
-      cap.addEventListener('touchmove', mover, { passive: true });
-      cap.addEventListener('mouseleave', sair);
-      cap.addEventListener('touchend', sair);
+      // Ponteiro cobre mouse, toque e caneta: no celular, tocar mostra o valor e arrastar na
+      // horizontal percorre a série (touch-action: pan-y deixa a rolagem vertical com a página).
+      cap.addEventListener('pointermove', mover);
+      cap.addEventListener('pointerdown', mover);
+      cap.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') sair(); });
     };
     desenhar();
     return observar(el, desenhar);
@@ -187,12 +188,39 @@
         const y1 = y(Math.min(0, fin(v) ? v : 0));
         const h = Math.max(1.5, y1 - y0);
         const rx = Math.min(4, bw / 3);
-        s += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${cor}" opacity="${destaque ? 1 : 0.55}"><title>${opts.categorias[i]}: ${fin(v) ? fmt(v) : 'sem dado'}</title></rect>`;
+        s += `<rect class="barra" data-i="${i}" x="${(cx - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${cor}" opacity="${destaque ? 1 : 0.55}"/>`;
         if (fin(v) && (comNumero || destaque)) s += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y0 - 6 : y1 + 13).toFixed(1)}" font-size="11" font-weight="${destaque ? 650 : 500}" fill="${destaque ? css('--ink') : tinta}" text-anchor="middle" font-family="Inter, sans-serif">${fmt(v)}</text>`;
         if ((n - 1 - i) % passo === 0) s += `<text x="${cx.toFixed(1)}" y="${H - 6}" font-size="11" fill="${eixo}" text-anchor="middle" font-family="Inter, sans-serif">${opts.categorias[i]}</text>`;
       });
-      s += '</svg>';
+      // Áreas de toque: a coluna inteira de cada barra, maior que a barra, por cima de tudo.
+      const passoX = iw / n;
+      opts.valores.forEach((v, i) => { s += `<rect class="alvo" data-i="${i}" x="${(m.l + i * passoX).toFixed(1)}" y="${m.t}" width="${passoX.toFixed(1)}" height="${ih + m.b}" fill="transparent" style="touch-action:pan-y"/>`; });
+      s += '</svg><div class="dica"></div>';
       el.innerHTML = s;
+      const dica = el.querySelector('.dica');
+      const barras = [...el.querySelectorAll('rect.barra')];
+      let ativa = -1;
+      const mostrar = (i) => {
+        if (i === ativa) return;
+        ativa = i;
+        barras.forEach((b, k) => { const destaque = k === (opts.destaque ?? n - 1); b.setAttribute('opacity', k === i ? 1 : destaque ? 0.85 : 0.4); });
+        const v = opts.valores[i];
+        dica.textContent = '';
+        const cab = document.createElement('div'); cab.style.opacity = '.7'; cab.style.marginBottom = '2px'; cab.textContent = opts.categorias[i];
+        const val = document.createElement('b'); val.textContent = fin(v) ? fmt(v) : 'sem dado';
+        dica.append(cab, val);
+        if (opts.extraDica) { const ex = opts.extraDica(i); if (ex) { const d = document.createElement('div'); d.style.opacity = '.75'; d.textContent = ex; dica.append(d); } }
+        const b = barras[i]; const by = Number(b.getAttribute('y'));
+        dica.style.display = 'block';
+        dica.style.left = `${Math.min(Math.max(m.l + (i + 0.5) * passoX, 60), W - 60)}px`;
+        dica.style.top = `${Math.max(fin(v) && v < 0 ? y(0) : by, 34)}px`;
+      };
+      const sair = () => { ativa = -1; dica.style.display = 'none'; barras.forEach((b, k) => b.setAttribute('opacity', k === (opts.destaque ?? n - 1) ? 1 : 0.55)); };
+      const svg = el.querySelector('svg');
+      const doEvento = (ev) => { const a = ev.target.closest?.('rect.alvo'); if (a) mostrar(Number(a.dataset.i)); };
+      svg.addEventListener('pointermove', doEvento);
+      svg.addEventListener('pointerdown', doEvento);
+      svg.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') sair(); });
     };
     desenhar();
     return observar(el, desenhar);
