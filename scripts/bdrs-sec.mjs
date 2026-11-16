@@ -167,6 +167,8 @@ function saldosDeDivida(f, moeda) {
   return {
     total: m(SALDOS.dividaTotal), curto: m(SALDOS.dividaCurto), longo: m(SALDOS.dividaLongo), longoC: m(SALDOS.dividaLongoCorrente),
     inteira: m([g('DebtLongtermAndShorttermCombinedAmount'), ifrs('Borrowings')]), ltd: m([g('LongTermDebt')]), circulante: m([g('DebtCurrent')]),
+    // Dívida com o arrendamento financeiro, não circulante e circulante (Exxon, Coca-Cola, Lam Research).
+    arrend: m([g('LongTermDebtAndCapitalLeaseObligations')]), arrendC: m([g('LongTermDebtAndCapitalLeaseObligationsCurrent')]),
   };
 }
 /*
@@ -184,6 +186,8 @@ const COMPOSICOES_DE_DIVIDA = {
   ltdMaisCirculante: (d, fim) => (fin(d.ltd.get(fim)?.valor) && fin(d.circulante.get(fim)?.valor) ? d.ltd.get(fim).valor + d.circulante.get(fim).valor : null),
   longoMaisCirculante: (d, fim) => (fin(d.longo.get(fim)?.valor) && fin(d.circulante.get(fim)?.valor) ? d.longo.get(fim).valor + d.circulante.get(fim).valor : null),
   longoMaisCurto: (d, fim) => (fin(d.longo.get(fim)?.valor) && fin(d.curto.get(fim)?.valor) ? d.longo.get(fim).valor + d.curto.get(fim).valor : null),
+  arrendMaisCirculante: (d, fim) => (fin(d.arrend.get(fim)?.valor) && fin(d.circulante.get(fim)?.valor) ? d.arrend.get(fim).valor + d.circulante.get(fim).valor : null),
+  arrendMaisCorrente: (d, fim) => (fin(d.arrend.get(fim)?.valor) && fin(d.arrendC.get(fim)?.valor) ? d.arrend.get(fim).valor + d.arrendC.get(fim).valor + (d.curto.get(fim)?.valor || 0) : null),
 };
 const dividaPorComposicao = (d, fim, como) => (COMPOSICOES_DE_DIVIDA[como] || COMPOSICOES_DE_DIVIDA.padrao)(d, fim);
 /*
@@ -701,12 +705,23 @@ async function trimestresNasdaq(ticker) {
 function complementoNasdaq(r, linhas) {
   if (!linhas?.length) return { erro: 'a Nasdaq não tem os trimestres' };
   const ult = linhas[linhas.length - 1];
-  if (!r.balanco?.em || Math.abs(dias(ult.fim, r.balanco.em)) > 7) return { erro: `o último trimestre na Nasdaq é de ${ult.fim}, o balanço da SEC de ${r.balanco?.em}` };
+  if (!r.balanco?.em) return { erro: 'sem balanço da SEC' };
+  /*
+   * Nasdaq um trimestre atrás da SEC (Exxon em 16/11/2026: a Nasdaq no 2T26, a SEC no 3T26): a escolha da
+   * dívida é feita no último trimestre das duas, conferido pelo lucro, e a composição escolhida vale no
+   * trimestre novo. Depreciação e EBIT não: a janela de 12 meses é outra.
+   */
+  const atrasada = ult.fim < r.balanco.em && Math.abs(dias(ult.fim, r.balanco.em)) > 7;
+  if (!atrasada && Math.abs(dias(ult.fim, r.balanco.em)) > 7) return { erro: `o último trimestre na Nasdaq é de ${ult.fim}, o balanço da SEC de ${r.balanco.em}` };
   const tq = (r.trimestral || []).find((x) => Math.abs(dias(x.fim, ult.fim)) <= 7);
   const dl = fin(tq?.lucro) && tq.lucro !== 0 ? ult.lucro / tq.lucro - 1 : null;
-  const dp = fin(ult.patrimonio) && r.balanco.patrimonio > 0 ? ult.patrimonio / r.balanco.patrimonio - 1 : null;
+  const dp = !atrasada && fin(ult.patrimonio) && r.balanco.patrimonio > 0 ? ult.patrimonio / r.balanco.patrimonio - 1 : null;
   const p1 = (x) => (fin(x) ? `${(x * 100).toFixed(1)}%` : 'sem');
   if (!((fin(dl) && Math.abs(dl) <= 0.02) || (fin(dp) && Math.abs(dp) <= 0.02))) return { erro: `a Nasdaq não bate com a SEC em ${ult.fim} (lucro ${p1(dl)}, patrimônio ${p1(dp)})` };
+  if (atrasada) {
+    const dividaRef = fin(ult.curto) || fin(ult.longo) ? (ult.curto || 0) + (ult.longo || 0) : null;
+    return { fim: ult.fim, atrasada: true, conferido: { lucro: dl }, dividaBruta: dividaRef, depreciacao: null, ebit: null };
+  }
   const quatro = linhas.slice(-4);
   const seguidos = quatro.length === 4 && quatro.every((x, k) => k === 0 || (dias(quatro[k - 1].fim, x.fim) >= 80 && dias(quatro[k - 1].fim, x.fim) <= 125));
   const soma = (campo) => (seguidos && quatro.every((x) => fin(x[campo])) ? quatro.reduce((t, x) => t + x[campo], 0) : null);
@@ -798,6 +813,8 @@ function montarBalanco(f, hoje) {
     passivoCirculante: noFim('passivoCirculante'), caixa: noFim('caixa'), aplicacoes: noFim('aplicacoes'), dividaBruta,
   };
   Object.defineProperty(balanco, 'composicoes', { value: composicoes, enumerable: false });
+  // As mesmas composições numa data anterior: a escolha da Nasdaq quando ela ainda não tem o trimestre novo.
+  Object.defineProperty(balanco, 'composicoesEm', { value: (fim) => Object.keys(COMPOSICOES_DE_DIVIDA).map((como) => ({ como, valor: dividaPorComposicao(div, fim, como) })).filter((c) => fin(c.valor) && c.valor > 0), enumerable: false });
   balanco.dividaLiquida = fin(dividaBruta) ? dividaBruta - (balanco.caixa || 0) - (balanco.aplicacoes || 0) : null;
   const doze = Object.fromEntries(Object.entries(fluxo).map(([k, v]) => [k, v?.valor ?? null]));
   doze.fim = fluxo.lucro?.fim || fluxo.receita?.fim || null;
@@ -1215,11 +1232,21 @@ async function principal() {
         // A composição da SEC mais perto da Nasdaq (até 15%); nenhuma perto, fica a padrão, e sem a padrão,
         // a da Nasdaq. Longe de tudo é a Nasdaq que soma outra coisa (o dinheiro de clientes do PayPal e
         // do Airbnb, o arrendamento da Micron).
-        const melhor = nd > 0 ? (r.balanco.composicoes || []).map((c) => ({ ...c, erro: Math.abs(Math.log(c.valor / nd)) })).sort((a, b) => a.erro - b.erro)[0] : null;
+        // Nasdaq atrasada: a escolha é no trimestre dela (composições da SEC naquela data) e vale no novo pelo nome.
+        const naRef0 = comp.atrasada ? (r.balanco.composicoesEm?.(comp.fim) || []) : (r.balanco.composicoes || []);
+        const padraoRef = naRef0.find((c) => c.como === 'padrao')?.valor;
+        // As com arrendamento financeiro só preenchem quem não tem a padrão (Exxon, Coca-Cola): onde a dívida
+        // financeira existe, ela fica (Micron 2,8 bi sem os 2,4 de arrendamento; Occidental 10,9).
+        const naRef = fin(padraoRef) ? naRef0.filter((c) => !c.como.startsWith('arrend')) : naRef0;
+        const melhor = nd > 0 ? naRef.map((c) => ({ ...c, erro: Math.abs(Math.log(c.valor / nd)) })).sort((a, b) => a.erro - b.erro)[0] : null;
         if (melhor && melhor.erro <= Math.log(1.15)) {
-          if (melhor.como !== 'padrao' && melhor.valor !== sd) { r.balanco.dividaBruta = melhor.valor; r.comoDivida = melhor.como; usados.push(`dívida na composição ${melhor.como} da SEC (a padrão dava ${fin(sd) ? bi(sd) : 'nada'})`); }
-        } else if (fin(nd) && !fin(sd)) { r.balanco.dividaBruta = nd; r.comoDivida = 'nasdaq'; usados.push('dívida'); }
-        else if (fin(nd) && fin(sd)) relatorio.dividaDiverge.push(`${bdr} SEC ${bi(sd)} x Nasdaq ${bi(nd)}`);
+          const hoje2 = comp.atrasada ? (r.balanco.composicoes || []).find((c) => c.como === melhor.como)?.valor : melhor.valor;
+          if (melhor.como !== 'padrao' && fin(hoje2) && hoje2 !== sd) {
+            r.balanco.dividaBruta = hoje2; r.comoDivida = melhor.como;
+            usados.push(`dívida na composição ${melhor.como} da SEC${comp.atrasada ? `, escolhida no trimestre de ${comp.fim}` : ''} (a padrão dava ${fin(sd) ? bi(sd) : 'nada'})`);
+          } else if (melhor.como === 'padrao') r.comoDivida = 'padrao';
+        } else if (fin(nd) && !fin(comp.atrasada ? padraoRef : sd)) { if (!comp.atrasada) { r.balanco.dividaBruta = nd; r.comoDivida = 'nasdaq'; usados.push('dívida'); } }
+        else if (fin(nd)) relatorio.dividaDiverge.push(`${bdr} SEC ${bi(comp.atrasada ? padraoRef : sd)} x Nasdaq ${bi(nd)}${comp.atrasada ? ` em ${comp.fim}` : ''}`);
         r.balanco.dividaLiquida = fin(r.balanco.dividaBruta) ? r.balanco.dividaBruta - (r.balanco.caixa || 0) - (r.balanco.aplicacoes || 0) : null;
         /*
          * Depreciação de 12 meses. A linha da Nasdaq bate com a da SEC na maioria (Caterpillar 2,42 contra
@@ -1231,6 +1258,13 @@ async function principal() {
         const sDep = r.doze.depreciacao; const nDep = comp.depreciacao;
         const erroDep = (v) => (fin(v) && nDep > 0 ? Math.abs(Math.log(Math.abs(v) / nDep)) : Infinity);
         r.comoDepreciacao = fin(sDep) ? 'padrao' : null;
+        // Nasdaq atrasada: a depreciação fica a da última conferência, se houver (a janela de 12 meses é outra).
+        const escDep = comp.atrasada ? g?.escolhas?.comoDepreciacao : undefined;
+        if (comp.atrasada && escDep !== undefined) {
+          if (escDep === null) r.doze.depreciacao = null;
+          else if (escDep !== 'padrao') r.doze.depreciacao = (r.doze.depreciacoes || []).find((x) => x.como === escDep)?.valor ?? null;
+          r.comoDepreciacao = escDep;
+        }
         if (fin(nDep) && nDep > 0 && erroDep(sDep) > Math.log(1.15)) {
           if (!fin(sDep)) { r.doze.depreciacao = nDep; usados.push('depreciação'); }
           else {
@@ -1243,7 +1277,7 @@ async function principal() {
         if (!fin(ebit) && fin(comp.ebit)) { ebit = comp.ebit; usados.push('lucro antes de juros e impostos no EBITDA (a SEC não tem o operacional)'); }
         r.doze.ebitda = fin(ebit) && fin(r.doze.depreciacao) ? ebit + Math.abs(r.doze.depreciacao) : null;
         r.nasdaqTrimestre = { fim: comp.fim, conferido: comp.conferido, usados };
-        if (triNasdaq[bdr]) triNasdaq[bdr].escolhas = { em: comp.fim, comoDivida: r.comoDivida || 'padrao', comoDepreciacao: r.comoDepreciacao ?? null };
+        if (triNasdaq[bdr] && !comp.atrasada) triNasdaq[bdr].escolhas = { em: comp.fim, comoDivida: r.comoDivida || 'padrao', comoDepreciacao: r.comoDepreciacao ?? null };
         if (usados.length) { r.avisos.push(`pela Nasdaq, no trimestre de ${comp.fim}: ${usados.join(', ')}`); relatorio.trimestreNasdaq.push(`${bdr} (${usados.map((u) => u.split(' ')[0]).join('+')})`); }
       }
     }
