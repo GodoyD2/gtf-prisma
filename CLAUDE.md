@@ -2865,7 +2865,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     projeto Supabase SEPARADO do da casa (conta Google), para nenhuma conta do público chegar perto de
     carteira de cliente.
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
-    de `scripts/consolidador-dados.mjs` (pasta `historico/`, que o deploy leva inteira; o `historico-precos.mjs`
+    de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
+    `historico/`, que o deploy leva inteira; o `historico-precos.mjs`
     só troca a subpasta `precos`). Tipo e nome pelo COTAHIST do ano (BDI 12 = FII; no 14, o nome separa
     Fiagro, FI-Infra e ETF); evento pela razão ajustado/bruto do `cache/historico-precos.json`, a mesma da
     série publicada; rendimento de FII e Fiagro pelo Fundamentus (`fii_proventos.php`, valor nominal levado à

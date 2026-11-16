@@ -172,6 +172,13 @@ if [ -z "$SO_DEPLOY" ]; then
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; npm run --silent historico:precos 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "histórico longo não refeito (segue o da noite anterior; ver prisma-historico.log)"
 
+  # Meu Prisma (research/meu-prisma.js): FIIs, Fiagros, ETFs e ações fora do pacote do site, em
+  # historico/consolidador.json, lidos da série que o passo de cima acabou de refazer; o rendimento de FII
+  # vem do Fundamentus e fica guardado 6 dias (cache/consolidador-fundamentus.json). Nunca derruba a
+  # publicação: grava num .parcial e troca no fim, e se falhar sobe o arquivo da noite anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') consolidador"; node scripts/consolidador-dados.mjs 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "papéis de fora do pacote do Meu Prisma não refeitos (segue o arquivo anterior; ver prisma-historico.log)"
+
   # Balanços desde 2010 (historico/balancos/: a aba Resultados do Prisma e a seção de balanços do site),
   # por empresa, emendados na ficha do universo desta noite; ~1 s. O bruto da CVM desde 2010
   # (cache/historico-balancos.json, ~1 minuto) só é relido quando tem mais de 6 dias: exercício
