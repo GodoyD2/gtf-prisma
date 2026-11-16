@@ -2757,6 +2757,14 @@ não há login nem cobrança, e o controle "Ver como: Assinante | Visitante" mos
 (`?ver=gratuito` no link; a escolha fica no navegador em `prisma.site.ver`). A trava de assinante é
 só visual: tudo que está em `research/dados.js` é público. `noindex` até o dono decidir.
 
+- **Endereço público: `prismabythelink.vercel.app`** (16/11/2026, escolha do dono; o
+  `gtf-prisma.vercel.app/research/` continua valendo). É domínio do mesmo projeto na Vercel, e a raiz
+  desse host serve `research/index.html` por `routes` com `has` de host no `vercel.json`; `/research/`
+  nesse host volta para `/` (308), porque o dono não quer o `/research/` na barra. `rewrites` não serve:
+  o `index.html` do Prisma interno na raiz passa na frente dele. **`routes` não convive com `rewrites`,
+  `redirects`, `headers`, `cleanUrls` nem `trailingSlash`**: a Vercel recusa o deploy inteiro (e a
+  rotina da noite para). Precisou de cabeçalho ou redirecionamento, escreva como mais uma entrada de
+  `routes`.
 - **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
   a recomendação e o alvo do Guia de Ações (qualquer origem do alvo: quem decidiu foi a equipe),
   abertura e fechamento montados dos números do dia, manchetes só com título, veículo e link, e as
