@@ -1325,8 +1325,8 @@
    * pelo mês em que termina (o "2027" dela vai de fev/26 a jan/27 e tinha P/L acima do dos 12 meses até
    * jul/27); os 12 meses são os quatro trimestres ainda não divulgados; ano depois do segundo só com 5
    * estimativas ou mais (o jan/30 tinha 3 e era a barra em destaque); e o P/L dos últimos 12 meses saiu do
-   * lado: é sobre o lucro contábil (o da NVIDIA leva ganho com investimentos), e o consenso usa o dos analistas,
-   * em geral sem itens não recorrentes (na CrowdStrike a Zacks fica com o contábil).
+   * lado: é sobre o lucro contábil (o da NVIDIA dá US$ 8,00 por ação em 12 meses; o dos analistas, 6,90), e o
+   * consenso usa o dos analistas, em geral sem itens não recorrentes (na CrowdStrike, perto do contábil).
    */
   function consensoBdrHtml(e, g) {
     const pj = e.projLaFora;

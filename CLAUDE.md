@@ -1078,7 +1078,14 @@ calcularmos também quantas x lucro".
 - **P/L projetado**: consenso Zacks publicado pela Nasdaq
   (`api.nasdaq.com/api/analyst/<T>/earnings-forecast`), em dólar por ação listada
   lá fora. O forward mais usado lá fora é o dos próximos 12 meses (NTM, soma dos
-  quatro próximos trimestres); vão junto os dois anos fiscais seguintes. Na página
+  quatro próximos trimestres); vão junto os dois anos fiscais seguintes. Cartão "Consenso lá fora"
+  do site (16/11/2026, conferido na NVIDIA pelo dono): ano fiscal que não fecha em dezembro vai pelo mês
+  do fim (jan/27, não "2027": o da NVIDIA vai de fev/26 a jan/27 e ficava com P/L acima do dos 12 meses);
+  os 12 meses com a data do fim ("12 meses até jul/27": são os quatro trimestres ainda não divulgados, e
+  em novembro o de out/26 da NVIDIA ainda conta); ano depois do segundo só com 5 estimativas ou mais (o
+  jan/30 tinha 3 e era a barra em destaque); e nada do P/L contábil ao lado do projetado. O lucro da
+  Zacks é o dos analistas e muda de critério por companhia: na NVIDIA, sem itens não recorrentes (US$
+  6,90 por ação em 12 meses, contra 8,00 do contábil); na CrowdStrike, perto do contábil. Na página
   do Ativo aparece quando as casas daqui não projetam (Inter fica com as daqui).
 - **20-F que a SEC não estruturou: o exercício pela Nasdaq** (16/11/2026, pedido do dono: ROXO34 e
   XPBR31 "completos, como os outros"). Nu, XP, Stone e PagSeguro entregam o 20-F em IFRS, e a API
@@ -1126,8 +1133,8 @@ calcularmos também quantas x lucro".
   `projLaFora`, `retLaFora` (12 meses do BDR = ação lá fora x dólar) e `provB3` (a B3 achou o emissor).
   Na tela: o consenso lá fora no lugar do Sistema de valor (quem espera prejuízo mostra o lucro por
   ação, não P/L); sem recomendação da equipe o cartão dela sai (`.visao-2`); lente "Dólar no retorno"
-  no lugar da sensibilidade a juros; Valor sem a série de 5 anos mostra o P/L de hoje contra o
-  projetado; BDR em prejuízo usa a régua do P/VP; Endividamento sem EBITDA mostra o caixa ou a
+  no lugar da sensibilidade a juros; Valor sem a série de 5 anos mostra o P/L de hoje e, só no texto,
+  o do consenso (sem barras lado a lado, ver o cartão abaixo); BDR em prejuízo usa a régua do P/VP; Endividamento sem EBITDA mostra o caixa ou a
   dívida líquida; "Voltou ao lucro" quando o exercício foi prejuízo e os 12 meses mais novos, lucro
   (só em quem não tem trimestre). No lugar do traço, o motivo (`semMultiplo`, 16/11/2026): "prejuízo"
   no P/L, "EBITDA negativo", "PL negativo" no P/VP e no ROE (McDonald's, Booking, Dell: a lente de
