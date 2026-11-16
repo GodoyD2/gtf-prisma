@@ -2758,7 +2758,7 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   trimestre e quanto. E quando, na janela, a quantidade de ações (`acoes`, degrau) se afasta mais de
   10% da de hoje, a nota diz o ano e quanto, e que o múltiplo de cada mês usa a quantidade daquela
   data (Vale com 1,26 vez em 2011; Localiza com 0,65 a 0,70 antes da Unidas).
-- **BDRs no site (desde 16/11/2026, pedido do dono: "é pra eles estarem no Research, como as outras
+- **BDRs no site (desde 15/11/2026, pedido do dono: "é pra eles estarem no Research, como as outras
   ações")**: entram pelo mesmo corte das ações (`doSite`: giro de R$ 1 milhão por dia), 67 em
   15/11/2026, com `tipo: 'bdr'`, o nome do `app/js/nomes.js`, o código lá fora (`us`, do
   `cache/bdrs-sec.json`), os indicadores da companhia lá fora (passo 8b do universo, SEC) e o resumo do
@@ -2766,7 +2766,13 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   (`coberturaPublica('bdrs')`, `guia.livro`), os quatro BDRs do Guia de Ações (ROXO34, INBR34, XPBR31,
   AURA33) seguem com a dele. O fechamento, a amplitude e os setores do dia continuam só com a bolsa
   brasileira (`tipo !== 'bdr'`): conferido que os textos e números do mercado saem idênticos com e
-  sem os BDRs. Sem Sistema de valor (é só CVM) nem comunicados da CVM.
+  sem os BDRs. Sem Sistema de valor (é só CVM) nem comunicados da CVM. Na página do BDR: selo "BDR de
+  NVDA" no topo; o rodapé da Nossa visão diz de qual guia vem a recomendação (`guia.livro`) e, sem ela,
+  não cita guia (os BDRs do Guia de Ações sem recomendação, como INBR34, não são do Guia de BDRs); as
+  demonstrações são o `laFora` na moeda dele (`moedaRes`/`emMoeda`: US$ na maioria, € na ASML34, R$
+  na XP), com a SEC como fonte na nota, no subtítulo e na planilha. BDR sem `laFora` (12 em 15/11)
+  diz que o balanço lá fora ainda não está na base, e a página não busca `historico/balancos/` para
+  BDR: o arquivo é da CVM, e o prefixo do BDR pode cruzar com o de uma companhia daqui (JBSS32 x JBSS3).
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As

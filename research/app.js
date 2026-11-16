@@ -1255,8 +1255,23 @@
     }
     return balancos.get(prefixo);
   };
+  /*
+   * BDR não tem demonstração na CVM: vale o resumo do balanço da companhia lá fora (SEC), na moeda dela
+   * (`laFora`, do pacote do dia). Mesmo formato das linhas da CVM, com `moeda` para a tela trocar a
+   * unidade, a fonte e a planilha.
+   */
+  const balancoLaFora = (e) => (e.laFora?.anual?.length || e.laFora?.trimestral?.length ? {
+    resumo: true, moeda: e.laFora.moeda || 'USD', fonte: 'SEC',
+    anual: (e.laFora.anual || []).map((x) => ({ fim: x.fim, receita: x.receita, ebit: x.ebit, lucroLiquido: x.lucro, patrimonioLiquido: x.patrimonio, margemLiquida: x.margemLiquida, roe: x.roe })),
+    trimestral: (e.laFora.trimestral || []).map((x) => ({ fim: x.fim, mesesDoFluxo: 3, receita: x.receita, lucroLiquido: x.lucro })),
+  } : null);
+  // A moeda do balanço lá fora: dólar na maioria, euro na ASML, real na XP (que entrega à SEC em reais).
+  const SIMBOLO_MOEDA = { USD: 'US$', EUR: '€', BRL: 'R$' };
+  const NOME_MOEDA = { USD: 'dólares', EUR: 'euros', BRL: 'reais' };
+  const moedaRes = (d) => SIMBOLO_MOEDA[d?.moeda || 'BRL'] || d.moeda;
+  const emMoeda = (d) => `em ${NOME_MOEDA[d?.moeda || 'BRL'] || d.moeda}`;
   /** O resumo do pacote do dia (8 trimestres e 6 exercícios), no mesmo formato, para quando o arquivo não vem. */
-  const resumoDoPacote = (e) => ({
+  const resumoDoPacote = (e) => balancoLaFora(e) || ({
     resumo: true,
     anual: (e.anual || []).map((a) => ({ fim: `${a.ano}-12-31`, receita: a.receita, lucroControladores: a.lucro, margemLiquida: a.mLiq, roe: a.roe, divLiqEbitda: a.dle, dividaLiquida: a.dividaLiquida, patrimonioLiquido: a.patrimonio })),
     trimestral: (e.tri || []).map((q) => ({ fim: q.fim, mesesDoFluxo: 3, receita: q.receita, lucroControladores: q.lucro, margemEbitda: q.mEbitda, margemLiquida: q.mLiq })),
@@ -1427,16 +1442,18 @@
       }).join('');
       return `<tr${op.forte ? ' class="res-forte"' : ''}><td class="res-rot"${op.dica ? ` title="${esc(op.dica)}"` : ''}>${esc(rotuloRes(campo, rotulo, plano))}</td>${tds}</tr>`;
     }).join('');
-    return `<table class="tabela res-tab"><thead><tr><th class="res-rot">${dem === 'indicadores' ? '' : 'R$ milhões'}</th>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+    return `<table class="tabela res-tab"><thead><tr><th class="res-rot">${dem === 'indicadores' ? '' : `${moedaRes(dados)} milhões`}</th>${th}</tr></thead><tbody>${tr}</tbody></table>`;
   }
-  function notaRes(dem, per, cols) {
+  function notaRes(dem, per, cols, dados) {
     const t = [];
     // "Último trimestre do exercício", não "4º trimestre": em quem fecha o ano em março (São Martinho, Camil) o derivado é o 1T.
     if (per === 'trimestral') t.push('Trimestre isolado. <sup>*</sup> Trimestre derivado: o exercício menos os três trimestres anteriores, porque a CVM não recebe ITR do último trimestre do exercício.');
     if (cols.some((c) => c.doze)) t.push('12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
     if (dem === 'caixa' || dem === 'indicadores') t.push('Capex, dividendos pagos e fluxo de caixa livre (sublinhados) são somas de linhas do fluxo de caixa feitas pelo Prisma.');
     if (cols.some((c) => c.p.consolidado === false)) t.push('<sup>i</sup> Demonstração individual: a companhia não publicou consolidado no período.');
-    t.push('– a companhia não entregou o período ou a linha não se aplica. Fonte: DFP e ITR entregues à CVM, demonstração consolidada.');
+    t.push(dados?.fonte === 'SEC'
+      ? `– a linha não se aplica ou não veio no período. Fonte: demonstrações da companhia entregues à SEC (Estados Unidos), ${emMoeda(dados)}.`
+      : '– a companhia não entregou o período ou a linha não se aplica. Fonte: DFP e ITR entregues à CVM, demonstração consolidada.');
     return t.join(' ');
   }
   /** A demonstração inteira em CSV para o Excel (separador ponto e vírgula, vírgula decimal, valores em R$ mil). */
@@ -1444,9 +1461,9 @@
     const plano = planoDe(dados);
     const linhas = linhasRes(dem, per, cols, plano);
     const n = (v, fmt) => (!fin(v) ? '' : String(fmt === 'v' ? Math.round(v / 1e3) : Number((fmt === '%' ? v * 100 : v).toFixed(4))).replace('.', ','));
-    const unidade = (fmt) => (fmt === 'v' ? ' (R$ mil)' : fmt === '%' ? ' (%)' : ' (vezes)');
+    const unidade = (fmt) => (fmt === 'v' ? ` (${moedaRes(dados)} mil)` : fmt === '%' ? ' (%)' : ' (vezes)');
     const corpo = [['', ...cols.map((c) => c.rot)], ...linhas.map(([campo, rotulo, fmt]) => [`${rotuloRes(campo, rotulo, plano)}${unidade(fmt)}`, ...cols.map((c) => n(c.p[campo], fmt))])];
-    corpo.push([], [`Fonte: DFP e ITR entregues à CVM. Prisma by The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
+    corpo.push([], [`Fonte: ${dados.fonte === 'SEC' ? `demonstrações entregues à SEC (Estados Unidos), ${emMoeda(dados)}` : 'DFP e ITR entregues à CVM'}. Prisma by The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
     const celula = (x) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const csv = `﻿${corpo.map((l) => l.map((x) => celula(String(x))).join(';')).join('\r\n')}\r\n`;
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -1489,7 +1506,7 @@
       <div class="acao-topo" id="acao-topo">
         ${logo(t, 'xl')}
         <div>
-          <div class="acao-nome"><h1>${esc(e.n)}</h1><span class="ticker">${esc(t)}</span></div>
+          <div class="acao-nome"><h1>${esc(e.n)}</h1><span class="ticker">${esc(t)}</span>${e.tipo === 'bdr' ? `<span class="chip" title="Recibo negociado na B3 de ação listada fora do Brasil">BDR${e.us ? ` de ${esc(e.us)}` : ''}</span>` : ''}</div>
           <div class="acao-sub"><span>${esc(e.razao || '')}</span><span class="mudo">${esc(e.sg || e.ss || '')}</span>${(e.indices || []).slice(0, 3).map((x) => `<span class="chip">${esc(x.nome)} ${num(x.peso, 2)}%</span>`).join('')}</div>
         </div>
         <div class="acao-dir">
@@ -1515,21 +1532,21 @@
         <div class="visao">
           ${pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Recomendação da equipe</span><img src="/research/marca/the-link-research_assinatura_${document.documentElement.dataset.tema === 'escuro' ? 'negativo' : 'cor'}.svg" alt="The Link Research"></div>
-            ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
+            ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : e.tipo === 'bdr' ? '<h3>Ainda sem recomendação</h3><p>A equipe ainda não publicou recomendação para este BDR.</p>' : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
             ${fin(g?.alvo) ? `<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>${brl(g.alvo)}</b><span class="${cls(g.potencial)}">${pct(g.potencial, 0, true)}</span></div>${alvoBarra(e.preco, g.alvo)}<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--tinta-3)"><span>Hoje ${brl(e.preco)}</span><span>Alvo ${brl(g.alvo)}</span></div></div>` : g?.rec ? '<p class="mudo">Sem preço-alvo publicado nesta edição.</p>' : ''}
-            <div class="painel-pe">${g ? `Guia de Ações${esc(MES_DO_GUIA)} · ${esc(g.faixa || '')}${g.alvoEm ? ` · alvo de ${dataBr(g.alvoEm)}` : ''}` : `Cobertura da equipe: ${COM_REC} ações`}</div>
+            <div class="painel-pe">${g ? `${g.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)} · ${esc(g.faixa || '')}${g.alvoEm ? ` · alvo de ${dataBr(g.alvoEm)}` : ''}` : e.tipo === 'bdr' ? 'Sem recomendação da equipe para este BDR' : `Cobertura da equipe: ${COM_REC} ações`}</div>
           </div>`, 'Recomendação e preço-alvo', 'A recomendação e o alvo da equipe ficam com os assinantes.')}
           ${pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Sistema de valor</span><span class="chip">quantitativo</span></div>
             ${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
             <h3>${esc(v.explicacao?.titulo || 'Sem avaliação')}</h3>
             <p>${esc(v.explicacao?.texto || '')}</p>
-            <div class="painel-pe">Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.</div>
+            <div class="painel-pe">${e.tipo === 'bdr' ? 'O Sistema de valor cobre as ações brasileiras com balanço na CVM: o BDR fica de fora.' : `Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.`}</div>
           </div>`, 'Veredito do Sistema de valor', 'O veredito e a explicação ficam com os assinantes.')}
           <div class="card painel prisma-card">
             <div class="painel-rot"><span>Prisma da ação</span><span style="color:var(--escuro-tinta-3)">percentil no mercado</span></div>
             <div class="leque">${leque}</div>
-            <p>Seis fatores, cada um de 0 a 100 contra as ${LISTA.length} ações líquidas. Quanto mais longo o raio, melhor a ação naquele fator.</p>
+            <p>Seis fatores, cada um de 0 a 100 em percentil contra o mercado. Quanto mais longo o raio, melhor a ação naquele fator.${e.tipo === 'bdr' ? ' No BDR entram só momento e risco, que vêm do preço: os quatro de balanço comparam as ações brasileiras.' : ''}</p>
           </div>
         </div>
       </section>
@@ -1701,11 +1718,11 @@
           faixas: faixas.map((f) => ({ de: f.de, ate: f.ate, cor: ambar, dica: `${trim(f.tri)}: ${nf(0).format(f.fatia * 100)}% do lucro de 12 meses` })),
         });
       };
-      if (temMultiplo(e.mt) || e.p) {
+      if (temMultiplo(e.mt) || (e.p && e.tipo !== 'bdr')) {
         if (temMultiplo(e.mt)) desenharMult(); else $('#g-multiplo').innerHTML = '<div class="res-vazio">Carregando o histórico do múltiplo…</div>';
         aoSair(() => pararMult?.());
         $('#mult-faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b || b.disabled) return; est.mult = b.dataset.f; desenharMult(); });
-        baixarBalancos(e.p).then((d) => {
+        (e.tipo === 'bdr' ? Promise.resolve(null) : baixarBalancos(e.p)).then((d) => {
           if (!vivo) return;
           if (d?.multiplos?.d?.length && temMultiplo(d.multiplos)) {
             mtLongo = d.multiplos;
@@ -1725,13 +1742,19 @@
         const { dem, per } = est;
         const cols = colunasRes(dadosRes, per);
         const corte = RES_VISIVEL[per] + (cols[0]?.doze ? 1 : 0);
-        $('#res-tabela').innerHTML = cols.length ? tabelaRes(dadosRes, dem, per, cols, corte) : '<div class="res-vazio">A companhia não tem demonstrações na base.</div>';
-        $('#res-pe').innerHTML = cols.length ? notaRes(dem, per, cols) : '';
-        $('#res-un').textContent = dem === 'indicadores' ? '' : 'Valores em R$ milhões';
+        // BDR sem o balanço lá fora (o de emissor estrangeiro na SEC, em IFRS, ainda não entra): diz isso, sem falar em CVM.
+        const usRes = e.us ? ` (${esc(e.us)})` : '';
+        const bdrSemBalanco = e.tipo === 'bdr' && dadosRes.fonte !== 'SEC';
+        $('#res-tabela').innerHTML = cols.length ? tabelaRes(dadosRes, dem, per, cols, corte) : `<div class="res-vazio">${bdrSemBalanco ? `O balanço da companhia lá fora${usRes} ainda não está na base.` : 'A companhia não tem demonstrações na base.'}</div>`;
+        $('#res-pe').innerHTML = cols.length ? notaRes(dem, per, cols, dadosRes) : '';
+        $('#res-un').textContent = dem === 'indicadores' || !cols.length ? '' : `Valores em ${moedaRes(dadosRes)} milhões`;
         // Sem nada além do que o visitante já vê, não há o que destravar.
         $('#res-trava').classList.toggle('sem', cols.length <= corte);
         const a = dadosRes.periodo?.anual; const q = dadosRes.periodo?.trimestral;
-        $('#res-sub').innerHTML = `Demonstrações entregues à CVM${a?.de && q?.de ? `: exercícios de ${a.de.slice(0, 4)} a ${a.ate.slice(0, 4)} e trimestres do ${trim(q.de)} ao ${trim(q.ate)}` : ''}${fraseDoTrimestre(v)}.`;
+        $('#res-sub').innerHTML = bdrSemBalanco ? `BDR: o balanço que vale é o da companhia lá fora${usRes}.`
+          : dadosRes.fonte === 'SEC'
+          ? `Balanço da companhia lá fora${usRes}, entregue à SEC, ${emMoeda(dadosRes)}${dadosRes.anual.length ? `: exercícios de ${dadosRes.anual[0].fim.slice(0, 4)} a ${dadosRes.anual[dadosRes.anual.length - 1].fim.slice(0, 4)}` : ''}${dadosRes.trimestral.length ? ` e trimestres do ${trim(dadosRes.trimestral[0].fim)} ao ${trim(dadosRes.trimestral[dadosRes.trimestral.length - 1].fim)}` : ''}.`
+          : `Demonstrações entregues à CVM${a?.de && q?.de ? `: exercícios de ${a.de.slice(0, 4)} a ${a.ate.slice(0, 4)} e trimestres do ${trim(q.de)} ao ${trim(q.ate)}` : ''}${fraseDoTrimestre(v)}.`;
         // Gráficos: do período mais velho para o mais novo, sem a coluna de 12 meses.
         const serie = cols.filter((c) => !c.doze).reverse();
         const cats = serie.map((c) => c.rot);
@@ -1748,7 +1771,8 @@
       };
       aoSair(() => pararRes.forEach((f) => f?.()));
       desenharRes();
-      baixarBalancos(e.p).then((d) => { if (vivo && d?.anual?.length) { dadosRes = d; desenharRes(); } });
+      // O arquivo de balanços é da CVM: BDR não tem, e o prefixo dele podia cruzar com o de uma companhia daqui.
+      if (e.tipo !== 'bdr') baixarBalancos(e.p).then((d) => { if (vivo && d?.anual?.length) { dadosRes = d; desenharRes(); } });
       $('#res-dem').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-dem]'); if (!b) return; est.dem = b.dataset.dem; $$('#res-dem button').forEach((x) => x.classList.toggle('on', x === b)); desenharRes(); });
       $('#res-per').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-per]'); if (!b) return; est.per = b.dataset.per; $$('#res-per button').forEach((x) => x.classList.toggle('on', x === b)); desenharRes(); });
       $('#res-csv').addEventListener('click', () => {
@@ -2228,7 +2252,7 @@
   function responder(q) {
     const t = (q.toUpperCase().match(/\b[A-Z]{4}\d{1,2}\b/) || [])[0]; const e = t && EMP[t];
     let r;
-    if (e && /recomenda|equipe|alvo/i.test(q)) r = e.guia?.rec ? `<p><b>${REC[e.guia.rec]}</b>, pela equipe da The Link Research no Guia de Ações${esc(MES_DO_GUIA)}${fin(e.guia.alvo) ? `, com preço-alvo de <b>${brl(e.guia.alvo)}</b> (${pct(e.guia.potencial, 0, true)} sobre o fechamento de ${brl(e.preco)})` : ''}.</p><p><a class="mais" href="${linkAcao(t)}">Abrir ${t} ${IC.seta}</a></p>` : `<p>${t} ainda não tem recomendação da equipe. O Sistema de valor diz: <b>${VER[e.v?.veredito] || 'fora da régua'}</b>.</p>`;
+    if (e && /recomenda|equipe|alvo/i.test(q)) r = e.guia?.rec ? `<p><b>${REC[e.guia.rec]}</b>, pela equipe da The Link Research no ${e.guia.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)}${fin(e.guia.alvo) ? `, com preço-alvo de <b>${brl(e.guia.alvo)}</b> (${pct(e.guia.potencial, 0, true)} sobre o fechamento de ${brl(e.preco)})` : ''}.</p><p><a class="mais" href="${linkAcao(t)}">Abrir ${t} ${IC.seta}</a></p>` : `<p>${t} ainda não tem recomendação da equipe. O Sistema de valor diz: <b>${VER[e.v?.veredito] || 'fora da régua'}</b>.</p>`;
     else if (e && /barata|caro|valor/i.test(q)) r = `<p><b>${VER[e.v?.veredito] || 'Fora da régua'}.</b> ${esc(e.v?.explicacao?.texto || '')}</p><p class="mudo" style="font-size:12px">Fonte: demonstrações da CVM e preços da B3; mediana de ${M.historiaDe} a ${M.historiaAte}.</p>`;
     else if (e && /trimestre|resultado|lucro/i.test(q)) { const t3 = e.v?.trimestre; r = t3 ? `<p>No <b>${t3.periodo}</b>, a receita ${t3.receitaVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.receitaVar), 0)} e o lucro ${fin(t3.lucroVar) ? `${t3.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.lucroVar), 0)}` : 'não tem comparação'} sobre um ano antes. A margem EBITDA foi de ${pct(t3.margemEbitda)}, contra ${pct(t3.margemEbitdaAnt)}.</p><p class="mudo" style="font-size:12px">Fonte: ITR entregue à CVM.</p>` : '<p>Sem trimestre comparável na CVM.</p>'; }
     else if (/compra|potencial|ideia/i.test(q)) r = `<p>As compras da equipe com mais espaço até o alvo:</p><p>${idEscolhidas().slice(0, 6).map((x) => `<a href="${linkAcao(x.t)}" style="font-weight:650;color:var(--cobalto-texto)">${x.t}</a> ${pct(x.guia.potencial, 0, true)}`).join(' · ')}</p>`;
