@@ -241,7 +241,7 @@ async function redigir(tipo, ctx, avisar) {
   let custo = 0; let erros = [];
   for (let tentativa = 1; tentativa <= 2; tentativa++) {
     const extra = erros.length ? `\n\nA versão anterior foi recusada pela conferência automática. Corrija exatamente isto, sem mudar o resto do que estava certo:\n${erros.map((e) => `- ${e}`).join('\n')}` : '';
-    const r = await chamarClaude({ sistema: SISTEMA, insumos: pac.texto, tarefa: tarefa + extra, esquema: ESQUEMA, esforco: 'medium', maxTokens: 24000, modelo: MODELO_REDACAO });
+    const r = await chamarClaude({ rotulo: { origem: 'site-textos' }, sistema: SISTEMA, insumos: pac.texto, tarefa: tarefa + extra, esquema: ESQUEMA, esforco: 'medium', maxTokens: 24000, modelo: MODELO_REDACAO });
     custo += r.custo || 0;
     const t = r.json;
     t.corpo = (t.corpo || []).map((p) => String(p).trim()).filter(Boolean);

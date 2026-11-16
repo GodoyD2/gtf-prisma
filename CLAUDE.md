@@ -1831,6 +1831,24 @@ atual (rota, carteira, papel ou proposta aberta) para `POST /api/assistente` (Fu
 - Sonnet em esforço baixo, até 6 rodadas (`PRISMA_ASSISTENTE_RODADAS`). Testes com a API simulada em
   `tests/assistente.test.mjs`; o teste passa `cotar` vazio para não ir à B3.
 
+## Limitador de IA (`api/_ia-limite.js`, desde 16/11/2026, pedido do dono)
+
+Toda chamada à Anthropic (`chamarClaude`, `pesquisarNaWeb`, `conversarComFerramentas` no `_claude.js`)
+passa por `comLimite`: confere o teto antes e grava o custo medido pela API depois, numa linha por
+chamada (`ia:uso:<AAAA-MM-DD>:<hora>-<sorteio>` no sx_base; contador único perderia incremento nas
+chamadas em paralelo da Carta). Limites padrão (`LIMITES_PADRAO`): **US$ 60 por mês para tudo** e,
+no Carlos, **US$ 1 e 40 perguntas por pessoa por dia** (dia e mês de Brasília). Mudar sem deploy:
+gravar a linha `ia:limites` no sx_base com as mesmas chaves (`tetoMesUsd`, `carlosTetoDiaUsd`,
+`carlosPerguntasDia`; lida a cada minuto) ou as variáveis `PRISMA_IA_TETO_MES_USD`,
+`PRISMA_CARLOS_TETO_DIA_USD`, `PRISMA_CARLOS_PERGUNTAS_DIA`. Passou do teto: 429 com o recado, que o
+Carlos e as telas mostram; os textos do site caem no automático. Cada chamada leva `rotulo: { origem,
+usuario }` ('carlos' com o e-mail, 'bw-carta', 'bw-proposta', 'bw-assistente', 'site-textos',
+'valor-leitura'): chamada nova precisa do rótulo, senão conta como 'outro'. `resumoDoUso()` dá o mês por
+origem. Supabase fora: a chamada SEGUE, com aviso no log. Com `fetchFn` simulado ou dentro do
+`node --test` não confere nem grava. A conta só começa em 16/11/2026 (o gasto anterior do mês não
+está nela); chamada que falha no meio não tem custo medido. Os tetos próprios continuam valendo por
+cima: US$ 5 por edição da Carta, US$ 1 por proposta, US$ 5 por semana na leitura dos relatórios.
+
 ## Manter as bases de preço em dia
 
 São **duas** bases de preço, com donos diferentes, e as duas envelhecem em

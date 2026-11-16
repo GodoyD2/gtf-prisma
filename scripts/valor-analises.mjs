@@ -209,7 +209,7 @@ async function principal() {
       const x = aLer.shift();
       const t = tarefa(x.l, x.relatorios, ano);
       try {
-        const r = await chamarClaude({ sistema: sistema(mercadoDoDia), tarefa: t, esquema: ESQUEMA, esforco: 'low', maxTokens: 8000, modelo: MODELO });
+        const r = await chamarClaude({ rotulo: { origem: 'valor-leitura' }, sistema: sistema(mercadoDoDia), tarefa: t, esquema: ESQUEMA, esforco: 'low', maxTokens: 8000, modelo: MODELO });
         gasto += r.custo || 0;
         // O sistema também é fonte: ele traz o mercado do dia (Selic, DI, dólar) e os gatilhos dos cenários.
         const fontes = `${sistema(mercadoDoDia)}\n${blocoDeDados(x.l, ano)}\n${x.relatorios.map((d) => d.trecho).join('\n')}`;

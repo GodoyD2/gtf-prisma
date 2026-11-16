@@ -194,7 +194,7 @@ export async function perguntar({ pergunta, contexto, historico = [], validar, f
   if (q.length < 3) throw Object.assign(new Error('Escreva o pedido.'), { status: 400 });
   if (q.length > 2000) throw Object.assign(new Error('Pedido longo demais: até 2.000 caracteres.'), { status: 400 });
   const conversa = (historico || []).slice(-6).map((h) => `${h.quem === 'eu' ? 'PESSOA' : 'ASSISTENTE'}: ${limpo(h.texto).slice(0, 800)}`).join('\n');
-  const r = await chamarClaude({
+  const r = await chamarClaude({ rotulo: { origem: 'bw-assistente' },
     sistema: SISTEMA, modelo: MODELO, esforco: 'low', maxTokens: 4000, esquema: ESQUEMA, fetchFn,
     insumos: `${MANUAL()}\n\n═══════════ CONTEXTO ═══════════\n${contexto || '(nenhuma proposta ou carta aberta)'}`,
     tarefa: `${conversa ? `CONVERSA ATÉ AQUI:\n${conversa}\n\n` : ''}PEDIDO: ${q}`,

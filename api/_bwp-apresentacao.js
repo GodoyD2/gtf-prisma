@@ -215,7 +215,7 @@ export async function redigirApresentacao({ proposta, analise, carta, trocas, mo
   const tarefa = `Escreva a frase-tese da capa e um slide para cada chave: ${CHAVES.join(', ')}. "cenario" é a leitura da Carta Macro aplicada ao cliente; "implementacao" diz por qual veículo cada classe é montada; plano_fase1, plano_fase2 e plano_fase3 são as três fases da execução: fase 1 resolve o ponto principal e os alertas de prioridade máxima; fase 2, tributação e rebalanceamento; fase 3, liquidez e custos.`;
   // Instrução da casa (tela Regras) vai no fim das regras; a conferência de número continua igual.
   const sistema = String(instrucao || '').trim() ? `${SISTEMA}\n\nINSTRUÇÕES DA CASA (editáveis em Regras)\n${instrucao.trim()}` : SISTEMA;
-  const r = await chamarClaude({ sistema, modelo: MODELO, esforco: 'low', maxTokens: 12000, esquema: ESQUEMA_SLIDES, insumos: contexto, tarefa, fetchFn });
+  const r = await chamarClaude({ rotulo: { origem: 'bw-proposta' }, sistema, modelo: MODELO, esforco: 'low', maxTokens: 12000, esquema: ESQUEMA_SLIDES, insumos: contexto, tarefa, fetchFn });
   const removidos = [];
   let conferidos = 0;
   const limpar = (t, onde) => { const motivo = conferirFrase(t, fatos); if (motivo) { removidos.push({ onde, texto: t, motivo }); return null; } conferidos += extrairNumeros(t).length; return t; };

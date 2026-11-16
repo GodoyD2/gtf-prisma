@@ -333,7 +333,7 @@ export async function responderPergunta({ token, pergunta, historico = [], rota 
     ferramentas: FERRAMENTAS.filter((f) => f.name !== 'tela_bw' || bw),
     mensagens: [...conversa, { role: 'user', content: `${tela}\n\n${q}` }],
     executar: async (nome, entrada) => { const x = await executar(nome, entrada); return typeof x === 'string' ? x.slice(0, 24000) : corte(x); },
-    final: 'responder',
+    final: 'responder', rotulo: { origem: 'carlos', usuario: usuario?.email || null },
   });
   const fim = r.final || { resposta: r.texto || 'Não consegui montar a resposta.', acoes: [] };
   const { aplicarCaminho } = await import('./_bw-regras.js');

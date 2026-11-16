@@ -98,7 +98,7 @@ export async function extrairPremissas({ transcricao, bloco0, posicoes, fetchFn 
   if (String(transcricao || '').trim().length < 300) throw erro(400, 'A transcrição veio vazia ou curta demais.');
   const lista = (posicoes || []).map((p) => `${p.aid} · ${p.descricao} · ${p.classe} · R$ ${Math.round(p.valor).toLocaleString('pt-BR')}`).join('\n');
   const contexto = `BLOCO 0 ATUAL (o que já se sabe do cliente):\n${JSON.stringify({ perfil: bloco0?.perfil, objetivo: bloco0?.objetivoPrimario, horizonte: bloco0?.horizonteAnos, necessidadeCaixa: bloco0?.necessidadeCaixa, titularidade: bloco0?.titularidade, patrimonioDeclarado: bloco0?.patrimonioDeclarado })}\n\nPOSIÇÕES DO EXTRATO:\n${lista || '(nenhuma)'}\n\nTRANSCRIÇÃO:\n${transcricao}`;
-  const r = await chamarClaude({ sistema: SISTEMA, modelo: MODELO, esforco: 'low', maxTokens: 16000, esquema: ESQUEMA_CALL, insumos: contexto, tarefa: 'Extraia as premissas da reunião no esquema.', fetchFn });
+  const r = await chamarClaude({ rotulo: { origem: 'bw-proposta' }, sistema: SISTEMA, modelo: MODELO, esforco: 'low', maxTokens: 16000, esquema: ESQUEMA_CALL, insumos: contexto, tarefa: 'Extraia as premissas da reunião no esquema.', fetchFn });
   const premissas = (r.json.premissas || []).map((pm, i) => {
     const comTrecho = trechoNaTranscricao(pm.citacao, transcricao);
     const aj = ajusteDa(pm);

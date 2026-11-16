@@ -202,7 +202,7 @@ export async function lerExtrato({ nome, base64, fetchFn, semChave = false, regr
     return { ...conf, custodia: arq.xp.custodia, dataExtrato: arq.xp.dataExtrato, totalFonte: arq.xp.totalFonte, perguntas: [], tipo: arq.tipo, custo: 0, modelo: arq.xp.leitor };
   }
   if (semChave) throw erro(503, 'Falta a chave da Anthropic no servidor (ANTHROPIC_API_KEY). O Excel da XP é lido sem ela; os demais arquivos, não.');
-  const r = await chamarClaude({
+  const r = await chamarClaude({ rotulo: { origem: 'bw-proposta' },
     sistema: sistemaDaLeitura(regras), modelo: MODELO, esforco: 'low', maxTokens: 32000, esquema: esquemaDaLeitura(tipos),
     documentos: arq.blocos, tarefa: `Leia o extrato ${nome} (${arq.tipo}) e devolva as posições no esquema.`, fetchFn,
   });

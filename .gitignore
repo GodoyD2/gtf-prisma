@@ -96,3 +96,5 @@ cache/cvm_ipe_*.zip
 # Textos do site redigidos pelo Claude e o pacote de fatos de cada um (scripts/site-textos.mjs)
 cache/site-textos.json
 cache/site-textos-pacote-*.txt
+# Uso de IA sem Supabase (api/_ia-limite.js)
+data/ia-uso.json

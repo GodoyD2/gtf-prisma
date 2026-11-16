@@ -5,6 +5,8 @@
 // requisição sem stream estoura o tempo do HTTP antes de terminar. A chave fica
 // só no servidor (ANTHROPIC_API_KEY, por `vercel env add`), nunca no navegador.
 
+import { conferirLimite, registrarUso } from './_ia-limite.js';
+
 // Sonnet 5.5 por decisão do dono (04/11/2026): com Opus em esforço alto, testes e uma pesquisa
 // passaram de US$ 16 sem uma carta pronta. O Sonnet custa metade por token, e a precisão dos
 // números não depende do modelo: o verificador confere cada um.
@@ -84,7 +86,7 @@ export async function lerStream(corpo) {
  * anterior): vai com cache_control para as seções da mesma rodada reaproveitarem.
  * `esquema` liga a saída estruturada: o texto devolvido é JSON válido nesse formato.
  */
-export async function chamarClaude({ sistema, insumos, tarefa, esquema = null, esforco = 'high', maxTokens = 32000, documentos = [], modelo = MODELO, fetchFn = fetch }) {
+async function chamarClaudeBruto({ sistema, insumos, tarefa, esquema = null, esforco = 'high', maxTokens = 32000, documentos = [], modelo = MODELO, fetchFn = fetch }) {
   if (!temChave()) throw erroIa(503, 'Falta a chave da Anthropic. Cadastre ANTHROPIC_API_KEY na Vercel (vercel env add) e no .env.local para uso local.');
   const conteudo = [
     ...documentos,
@@ -148,7 +150,7 @@ export async function chamarClaude({ sistema, insumos, tarefa, esquema = null, e
  * torna o fato conferível depois. Quando o laço de busca chega ao limite, a API
  * devolve `pause_turn` e a conversa é reenviada para continuar.
  */
-export async function pesquisarNaWeb({ sistema, tarefa, maxBuscas = 6, esforco = 'medium', maxTokens = 16000, fetchFn = fetch }) {
+async function pesquisarNaWebBruto({ sistema, tarefa, maxBuscas = 6, esforco = 'medium', maxTokens = 16000, fetchFn = fetch }) {
   if (!temChave()) throw erroIa(503, 'Falta a chave da Anthropic. Cadastre ANTHROPIC_API_KEY na Vercel (vercel env add) e no .env.local para uso local.');
   const mensagens = [{ role: 'user', content: tarefa }];
   const blocos = [];
@@ -185,7 +187,7 @@ export async function pesquisarNaWeb({ sistema, tarefa, maxBuscas = 6, esforco =
  * parar. Sem streaming: cada rodada é curta. Os blocos de raciocínio voltam na mensagem do
  * assistente, como a API exige para continuar. `maxRodadas` limita o custo de uma pergunta.
  */
-export async function conversarComFerramentas({ sistema, mensagens, ferramentas, executar, final = null, modelo = MODELO, esforco = 'low', maxTokens = 4000, maxRodadas = 6, fetchFn = fetch }) {
+async function conversarComFerramentasBruto({ sistema, mensagens, ferramentas, executar, final = null, modelo = MODELO, esforco = 'low', maxTokens = 4000, maxRodadas = 6, fetchFn = fetch }) {
   if (!temChave()) throw erroIa(503, 'Falta a chave da Anthropic. Cadastre ANTHROPIC_API_KEY na Vercel (vercel env add) e no .env.local para uso local.');
   const conversa = [...mensagens];
   const uso = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
@@ -232,3 +234,19 @@ export async function conversarComFerramentas({ sistema, mensagens, ferramentas,
   }
   return { final: null, texto: 'A pergunta pediu dados demais de uma vez. Tente dividir em perguntas menores.', chamadas, uso, modelo: usado, custo: custoEmDolar(uso, usado) };
 }
+
+// Limitador (api/_ia-limite.js, desde 16/11/2026): toda chamada confere o teto antes e grava o custo
+// depois. `rotulo` = { origem, usuario }: quem chama ('carlos', 'bw-carta', 'bw-proposta',
+// 'site-textos', 'valor-leitura') e, no Carlos, o e-mail de quem pergunta. Com `fetchFn` simulado
+// (testes) não confere nem grava. Chamada que falha no meio não tem custo medido e não é gravada.
+async function comLimite({ rotulo = {}, fetchFn = fetch }, executar) {
+  // Dentro do `node --test` (NODE_TEST_CONTEXT) também não: os testes da BW chamam com o fetch global trocado.
+  const real = fetchFn === fetch && !process.env.NODE_TEST_CONTEXT;
+  if (real) await conferirLimite(rotulo);
+  const r = await executar();
+  if (real) await registrarUso({ ...rotulo, custo: r?.custo || 0, modelo: r?.modelo || null });
+  return r;
+}
+export const chamarClaude = (opcoes) => comLimite(opcoes, () => chamarClaudeBruto(opcoes));
+export const pesquisarNaWeb = (opcoes) => comLimite(opcoes, () => pesquisarNaWebBruto(opcoes));
+export const conversarComFerramentas = (opcoes) => comLimite(opcoes, () => conversarComFerramentasBruto(opcoes));

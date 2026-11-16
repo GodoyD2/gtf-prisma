@@ -392,7 +392,7 @@ async function importar({ mes, nome, pdfBase64 }) {
   if (!RE_MES.test(mes || '')) throw erro(400, 'Informe o mês da edição importada (AAAA-MM).');
   if (!pdfBase64) throw erro(400, 'Envie o PDF da carta publicada.');
   if (await lerRegistro(idDaCarta(mes))) throw erro(409, `Já existe carta de ${nomeDoMes(mes)}.`);
-  const r = await chamarClaude({
+  const r = await chamarClaude({ rotulo: { origem: 'bw-carta' },
     sistema: REGRAS, tarefa: `${promptImportacao()}\n\nArquivo: ${nome || 'carta.pdf'}.`, esquema: ESQUEMA_IMPORTACAO, esforco: 'low', maxTokens: 64000,
     documentos: [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } }],
   });
@@ -432,7 +432,7 @@ async function levantar({ mes }) {
   const desde = carta.anterior?.dataDados || new Date(Date.parse(`${ate}T12:00:00Z`) - 35 * 864e5).toISOString().slice(0, 10);
   await exigirOrcamento(mes, carta, PREVISAO_USD.pesquisa);
   const familias = [...new Set(catalogoDoPainel(carta.painel).map((f) => f.rotulo.replace(/\s*\(.*$/, '').replace(/, (máxima|mínima).*$/, '')))].slice(0, 80);
-  const r = await pesquisarNaWeb({
+  const r = await pesquisarNaWeb({ rotulo: { origem: 'bw-carta' },
     sistema: SISTEMA_LEVANTAMENTO,
     tarefa: promptLevantamento({ mes: nomeDoMes(mes), desde: desde.split('-').reverse().join('/'), ate: ate.split('-').reverse().join('/'), transcricao: carta.transcricao?.texto, notas: carta.notas, cobertos: familias.map((f) => `- ${f}`).join('\n') }),
     maxBuscas: Number(process.env.PRISMA_BW_BUSCAS || 6), esforco: 'low',
@@ -451,7 +451,7 @@ async function propor({ mes }) {
   const politicaSaa = (await regrasVigentes()).politicaSaa;
   if (!carta.transcricao?.texto) throw erro(409, 'Envie a transcrição do comitê antes.');
   await exigirOrcamento(mes, carta, PREVISAO_USD.proposta);
-  const r = await chamarClaude({ sistema: REGRAS, insumos: montarInsumos(carta), tarefa: `${decisoesParaTarefa(carta, { proposta: true })}\n${cardapioEmTexto(cardapioDeSeries(carta.painel))}\n\n${promptProposta()}${await instrucaoDaCarta()}`, esquema: ESQUEMA_PROPOSTA, esforco: ESFORCO, maxTokens: 16000, modelo: MODELO_REDACAO });
+  const r = await chamarClaude({ rotulo: { origem: 'bw-carta' }, sistema: REGRAS, insumos: montarInsumos(carta), tarefa: `${decisoesParaTarefa(carta, { proposta: true })}\n${cardapioEmTexto(cardapioDeSeries(carta.painel))}\n\n${promptProposta()}${await instrucaoDaCarta()}`, esquema: ESQUEMA_PROPOSTA, esforco: ESFORCO, maxTokens: 16000, modelo: MODELO_REDACAO });
   const j = r.json;
   // A proposta é APLICADA (pedido do dono, 04/11/2026: a equipe confere o produto final, não cada
   // etapa). Fica marcada como decisão do modelo; a tela mostra isso e qualquer ajuste refaz a carta.
@@ -518,7 +518,7 @@ async function redigir({ mes, grupo }) {
   const pedido = promptSecoes(grupo, carta.pauta);
   if (!pedido) return { status: 200, body: { grupo, vazio: true } };
   await exigirOrcamento(mes, carta, PREVISAO_USD.redacao);
-  const r = await chamarClaude({ sistema: REGRAS, insumos: montarInsumos(carta), tarefa: `${decisoesParaTarefa(carta)}\n${pedido}${await instrucaoDaCarta()}`, esquema: ESQUEMA_SECOES, esforco: ESFORCO, maxTokens: 32000, modelo: MODELO_REDACAO });
+  const r = await chamarClaude({ rotulo: { origem: 'bw-carta' }, sistema: REGRAS, insumos: montarInsumos(carta), tarefa: `${decisoesParaTarefa(carta)}\n${pedido}${await instrucaoDaCarta()}`, esquema: ESQUEMA_SECOES, esforco: ESFORCO, maxTokens: 32000, modelo: MODELO_REDACAO });
   const atual = await lerRegistro(idDoGrupo(mes, grupo));
   const salvo = await gravarRegistro(idDoGrupo(mes, grupo), {
     ...r.json, grupo, geradoEm: new Date().toISOString(), modelo: r.modelo, uso: r.uso, custo: Math.round((r.custo || 0) * 10000) / 10000, editado: false,
@@ -600,7 +600,7 @@ async function corrigir({ mes }) {
     let custo = 0;
     try {
       await exigirOrcamento(mes, carta, PREVISAO_USD.correcao);
-      const r = await chamarClaude({ sistema: REGRAS, tarefa: `${promptCorrecao(problemas)}\n\nSEÇÕES:\n${JSON.stringify(antigas)}`, esquema: ESQUEMA_SECOES, esforco: 'low', maxTokens: 16000, modelo: MODELO });
+      const r = await chamarClaude({ rotulo: { origem: 'bw-carta' }, sistema: REGRAS, tarefa: `${promptCorrecao(problemas)}\n\nSEÇÕES:\n${JSON.stringify(antigas)}`, esquema: ESQUEMA_SECOES, esforco: 'low', maxTokens: 16000, modelo: MODELO });
       // Só aceita a resposta se vier com as mesmas seções: correção não reescreve a parte.
       if (r.json?.secoes?.length === antigas.length && r.json.secoes.every((s, i) => s.id === antigas[i].id)) novas = r.json.secoes;
       custo = r.custo || 0;
