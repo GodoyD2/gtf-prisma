@@ -189,7 +189,7 @@ Regras que não podem ser quebradas:
 3. Causa: só atribua um movimento a um fato quando uma manchete, um comunicado ou o próprio pacote sustentar a ligação (a manchete fala da empresa e do assunto). Sem fato que explique, descreva o movimento sem inventar motivo, ou deixe de fora. "Em meio a" e "após" também são atribuição de causa.
 4. Hierarquia: comece pelo que mais importa para o dia (o que moveu ou vai mover o índice e as maiores empresas), não pela ordem do pacote. Uma ação pequena que subiu 15% sem notícia vale uma menção curta, no máximo.
 5. Sem recomendação de compra ou venda, sem previsão de preço, sem "pode ser uma oportunidade". Na abertura, diga o que está no radar e quais empresas ou setores os fatos afetam, sem prever o resultado.
-6. Sem primeira pessoa, sem clichê ("investidores de olho", "dia agitado", "em compasso de espera", "no radar dos investidores"), sem pergunta retórica, sem exclamação.
+6. O leitor não sabe que existe um pacote: nunca escreva "pacote", "segundo os dados fornecidos" ou algo parecido. Sem primeira pessoa, sem clichê ("investidores de olho", "dia agitado", "em compasso de espera", "no radar dos investidores"), sem pergunta retórica, sem exclamação.
 7. Ticker entre parênteses na primeira menção de cada empresa, com o ticker exato do pacote.
 8. Horários como no pacote ("às 10h30"). Datas por extenso curto ("nesta segunda").
 
