@@ -2861,9 +2861,25 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     é da "carteira de hoje no passado" (as quantidades de hoje com proventos reinvestidos), dita como tal.
   - **Guarda:** `localStorage` (`prisma.site.meu-prisma`), versão 2 = `lancamentos` (inicial, compra,
     venda) e `nome`; a versão 1 (`movimentos` saldo/compra/venda) é convertida na leitura, e a carteira que
-    uma página v1 em cache pôs de lado na chave `.ilegivel` volta sozinha. Cópia em arquivo. Login virá num
-    projeto Supabase SEPARADO do da casa (conta Google), para nenhuma conta do público chegar perto de
-    carteira de cliente.
+    uma página v1 em cache pôs de lado na chave `.ilegivel` volta sozinha. Cópia em arquivo.
+  - **Conta (login com Google, 16/11/2026):** projeto Supabase `meu-prisma` (ref `ysodezqxggapbhorovwn`, São
+    Paulo), SEPARADO do da casa para nenhuma conta do público chegar perto de carteira de cliente. Uma linha
+    por pessoa em `public.meu_prisma_carteiras` (`user_id` = `auth.uid()`, `dados` jsonb, `atualizado_em`),
+    RLS com as políticas "dono le/cria/altera/apaga". Site URL `https://prismabythelink.vercel.app`, Redirect
+    URLs `https://prismabythelink.vercel.app/**` e `http://localhost:5173/**`. Fluxo PKCE sem SDK
+    (`entrar`, `trocarCodigo`, `sessaoValida` no `meu-prisma.js`); o cabeçalho `apikey` leva a chave pública
+    e o `Authorization` só o token da pessoa, o que serve tanto à `sb_publishable_` quanto à `anon` antiga.
+    Ao entrar, carteira do navegador diferente da conta pergunta qual vale; depois, cada gravação sobe.
+    - **Google:** projeto "Prisma by The Link" (`prisma-by-the-link`) no Google Cloud da conta pessoal do
+      dono, cliente OAuth "Meu Prisma (Supabase)" (aplicativo da Web; origem o site; redirecionamento
+      `https://ysodezqxggapbhorovwn.supabase.co/auth/v1/callback`). A tela de consentimento está **em teste**:
+      só os usuários de teste de Público-alvo entram (hoje só o dono). A chave secreta só aparece ao criar;
+      perdida, "Adicionar chave secreta" no cliente e colar no Supabase (Authentication, Sign In / Providers,
+      Google). O Google mostra o domínio `supabase.co` na tela de login; trocar pelo do site exige domínio
+      próprio no Supabase (pago) ou o botão do Google no próprio site com `grant_type=id_token`.
+    - **Vercel:** `MEUPRISMA_SUPABASE_URL` e `MEUPRISMA_SUPABASE_ANON` (a chave pública; quem cadastra é o
+      dono, pelo `vercel env add`), lidas por `api/meu-prisma-config.js`. Sem as duas a página fica sem login
+      e guarda só no navegador. Variável nova só vale a partir do deploy seguinte.
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`
@@ -2878,8 +2894,9 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   - **Compliance:** `MOSTRAR_EQUIPE` no topo do `meu-prisma.js` tira a coluna Equipe (recomendação e alvo
     do Guia ao lado da posição de cada pessoa) se o compliance não aprovar; o aviso legal das posições é o
     do rodapé do site.
-  - **Antes de liberar:** FIIs e ETFs (fora do pacote: só as 254 ações, units e BDRs), o aval do compliance
-    e o login.
+  - **Antes de liberar:** o aval do compliance e, no Google, completar o Branding (página inicial e política
+    de privacidade) e "Publicar app" em Público-alvo; com escopos básicos (e-mail e perfil) não há revisão.
+    Sem publicar, quem não é usuário de teste recebe "acesso bloqueado" ao entrar.
 - **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
   a recomendação e o alvo do Guia de Ações (qualquer origem do alvo: quem decidiu foi a equipe),
   abertura e fechamento montados dos números do dia, manchetes só com título, veículo e link, e as
