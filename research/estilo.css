@@ -769,6 +769,8 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
   .mensais .c2, .mensais .tot, .mensais .totc { display: none; }
   .rodape-grade { grid-template-columns: 1fr; }
   .previa-rot { display: none; }
+  /* Proventos da carteira por empresa: no celular fica o percentual, sem a barra, e a tabela cabe. */
+  .prov-barra { display: none !important; }
 }
 /* Telas de 320 a 360 px: o texto do campo de busca cabe inteiro com a letra um ponto menor. */
 @media (max-width: 360px) {

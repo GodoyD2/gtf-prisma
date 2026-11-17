@@ -880,8 +880,18 @@ if (vivo && MODO === 'fechamento') {
 // ------------------------------------------------------------------ carteiras da casa
 const cdiTaxa = new Map(cdi.d.map((d, i) => [d, cdi.t[i]]));
 const carteiras = [];
+const mesSeguinte = (m) => { const [a, mm] = m.split('-').map(Number); return mm === 12 ? `${a + 1}-01` : `${a}-${String(mm + 1).padStart(2, '0')}`; };
 for (const c of casa.carteiras) {
   const tx = casa.transacoes.filter((t) => t.carteiraId === c.id);
+  // Proventos de 12 meses pela data com, a mesma janela do número do topo (365 dias corridos): o mês a
+  // mês tem as duas pontas parciais, e as somas por mês e por papel fecham com o total.
+  const p12 = tx.filter((t) => t.tipo === 'provento' && t.dt > somaDias(DATA, -365) && t.dt <= DATA)
+    .map((t) => ({ t: t.ticker, m: t.dt.slice(0, 7), v: fin(t.valor) ? t.valor : (t.qtd || 0) * (t.preco || 0) }));
+  const total12 = p12.reduce((s, p) => s + p.v, 0);
+  const meses12 = [];
+  for (let m = somaDias(DATA, -364).slice(0, 7); m <= DATA.slice(0, 7); m = mesSeguinte(m)) meses12.push(m);
+  const porPapel12 = new Map();
+  for (const p of p12) porPapel12.set(p.t, (porPapel12.get(p.t) || 0) + p.v);
   const series = {}; const cot = {};
   for (const t of new Set(tx.map((x) => x.ticker).filter(Boolean))) { const h = cotahist.series[t] || serieBruta(t); if (!h) continue; series[t] = { d: h.d, c: h.c }; cot[t] = { ticker: t, preco: h.c[h.c.length - 1] }; }
   const { pontos } = serieDiaria(tx, series, { ate: DATA, precosAtuais: Object.fromEntries(Object.entries(cot).map(([t, x]) => [t, x.preco])) });
@@ -903,7 +913,11 @@ for (const c of casa.carteiras) {
     id: c.id, nome: c.nome, cor: c.cor, criadaEm: c.criadaEm, desde: pts[0].d, patrimonio: rd(pts[pts.length - 1].v, 2), acumulado: pts[pts.length - 1].a,
     pontos: pts.map((p) => [p.d, p.a]), bench, mensais,
     composicao: (pos.abertas || []).filter((p) => p.qtd > 1e-9 && p.ticker !== 'CAIXA').map((p) => ({ t: p.ticker, peso: rd(p.peso, 4), resultado: rd(p.retornoTotalPct, 4) })).sort((a, b) => b.peso - a.peso),
-    proventos12m: rd(tx.filter((t) => t.tipo === 'provento' && t.dt > somaDias(DATA, -365)).reduce((s, t) => s + (fin(t.valor) ? t.valor : (t.qtd || 0) * (t.preco || 0)), 0), 2),
+    proventos12m: rd(total12, 2),
+    // dy: proventos de 12 meses sobre o patrimônio de hoje, como o relatório da casa publica.
+    prov12: { de: somaDias(DATA, -364), ate: DATA, n: p12.length, dy: pts[pts.length - 1].v > 0 ? rd(total12 / pts[pts.length - 1].v, 4) : null,
+      meses: meses12.map((m) => [m, rd(p12.filter((p) => p.m === m).reduce((s, p) => s + p.v, 0), 2)]),
+      papeis: [...porPapel12].sort((a, b) => b[1] - a[1]).map(([t, v]) => [t, rd(v, 2)]) },
     ultimoRebalanceamento: tx.filter((t) => t.tipo === 'compra' || t.tipo === 'venda').map((t) => t.dt).sort().pop() || null,
   });
 }
