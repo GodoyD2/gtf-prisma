@@ -64,6 +64,10 @@
   /* Linha do menu, embaixo da linha do logo e da busca: no computador e, em pílulas, no celular. */
   --menu: 42px;
   --menu-movel: 42px;
+  /* Altura do que fica grudado no alto ao rolar: é a régua de tudo que gruda embaixo (as abas da página
+     da ação, a coluna que acompanha) e do recuo das âncoras. No computador, a linha do logo e a faixa;
+     até 1.020 px entra o menu em pílulas, que lá também é fixo (o valor troca no bloco responsivo). */
+  --fixo: calc(var(--topo) + var(--fita));
 
   /* nomes que a biblioteca de gráficos usa */
   --surface: var(--papel); --surface-3: var(--fundo-2); --ink: var(--tinta); --ink-2: var(--tinta-2); --ink-3: var(--tinta-3);
@@ -102,7 +106,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--topo) + var(--fita) + 60px); }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--fixo) + 60px); }
 body {
   margin: 0; background: var(--fundo); color: var(--tinta);
   font: 400 14.5px/1.55 var(--f-ui); font-feature-settings: 'cv11' 1, 'ss03' 1;
@@ -237,7 +241,7 @@ main { min-height: 70vh; padding-bottom: 80px; }
 .card.encaixe.curto { align-self: start; }
 .encaixe-pe { margin-top: auto; padding: 12px 22px 16px; border-top: 1px solid var(--linha-2); }
 /* Lista curta ao lado de uma longa (agenda da página Notícias): acompanha a rolagem em vez de esticar. */
-.acompanha { align-self: start; position: sticky; top: calc(var(--topo) + var(--fita) + 16px); }
+.acompanha { align-self: start; position: sticky; top: calc(var(--fixo) + 16px); }
 a.card { display: block; transition: border-color 0.15s, box-shadow 0.2s, transform 0.2s; }
 a.card:hover { border-color: color-mix(in srgb, var(--cobalto) 40%, var(--linha)); box-shadow: var(--sombra-2); transform: translateY(-2px); }
 
@@ -455,7 +459,7 @@ a.noticia:hover .n-tit { color: var(--cobalto-texto); }
 .preco-var { font-size: 15px; font-weight: 700; margin-top: 6px; }
 .preco-meta { font-size: 12px; color: var(--tinta-3); margin-top: 4px; }
 
-.subnav-envolve { position: sticky; top: calc(var(--topo) + var(--fita)); z-index: 30; margin: 22px 0 22px; background: color-mix(in srgb, var(--fundo) 90%, transparent); backdrop-filter: saturate(160%) blur(10px); -webkit-backdrop-filter: saturate(160%) blur(10px); border-bottom: 1px solid var(--linha); }
+.subnav-envolve { position: sticky; top: var(--fixo); z-index: 30; margin: 22px 0 22px; background: color-mix(in srgb, var(--fundo) 90%, transparent); backdrop-filter: saturate(160%) blur(10px); -webkit-backdrop-filter: saturate(160%) blur(10px); border-bottom: 1px solid var(--linha); }
 .subnav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; align-items: center; }
 .subnav a { padding: 13px 14px; font-size: 13.5px; font-weight: 600; color: var(--tinta-3); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .subnav a:hover { color: var(--tinta); }
@@ -723,6 +727,9 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
   .topo-linha { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
   .topo-menu { position: sticky; top: var(--topo); z-index: 61; }
   .fita { top: calc(var(--topo) + var(--menu-movel)); }
+  /* Com o menu fixo, o topo grudado tem 42 px a mais: as abas da página da ação grudavam a 100 px e
+     ficavam escondidas atrás dele (corrigido em 17/11/2026). */
+  :root { --fixo: calc(var(--topo) + var(--menu-movel) + var(--fita)); }
   .busca-gatilho .bg-longo { display: none; }
   .busca-gatilho .bg-curto { display: inline; }
   .hero-grade, .g-84, .g-75, .g-57, .g-3, .artigo-grade, .cta { grid-template-columns: minmax(0, 1fr); }

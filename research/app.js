@@ -13,6 +13,12 @@
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
   /*
+   * Altura do que fica grudado no alto ao rolar (a linha do logo e a faixa; no celular, mais o menu), lida
+   * do CSS: o `html` tem `scroll-padding-top` de `--fixo` + 60 px. As contas de rolagem saem daqui e não
+   * de um número fixo: com 100 px no código, as abas da página da ação erravam por 42 px no celular.
+   */
+  const topoFixo = () => (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 160) - 60;
+  /*
    * Meu Prisma (o consolidador, research/meu-prisma.js): liberado para todo mundo em 16/11/2026, pedido do
    * dono ("não tá indo nem pra mobile nem pra outros dispositivos... se eu abro um anônimo, nem pega"). Antes
    * ficava atrás de ?beta=1, que só valia no navegador onde a chave tinha sido ligada. Para esconder de novo,
@@ -2605,14 +2611,24 @@
       conteudo.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
       aoSair(encaixar([$('#acao-pares')], { seletor: 'tbody tr', minimo: 5 }));
       aoSair(encaixar([$('#acao-proventos')], { seletor: 'tbody tr', minimo: 99 }));
-      // subnav: seção visível e miniatura presa
+      // subnav: seção visível e miniatura presa. As distâncias contam do topo fixo (100 px no computador,
+      // 142 no celular), mais os ~50 px das próprias abas.
       const links = $$('#subnav a');
-      links.forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); const alvo = $(a.getAttribute('href')); if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); }));
+      links.forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); const alvo = $(a.getAttribute('href')); if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - (topoFixo() + 50), behavior: 'smooth' }); }));
       const secoes = links.map((a) => $(a.getAttribute('href'))).filter(Boolean);
-      const marcar = () => { let atual = secoes[0]; for (const s of secoes) if (s.getBoundingClientRect().top < 190) atual = s; links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === `#${atual.id}`)); };
+      let marcada = null;
+      const marcar = () => {
+        const limite = topoFixo() + 90; let atual = secoes[0]; for (const s of secoes) if (s.getBoundingClientRect().top < limite) atual = s;
+        links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === `#${atual.id}`));
+        // No celular as abas rolam de lado: quando a seção muda, a aba dela vem para dentro da tela.
+        if (atual.id === marcada) return;
+        marcada = atual.id;
+        const aba = links.find((a) => a.getAttribute('href') === `#${atual.id}`); const barra = aba?.parentElement;
+        if (barra) { const b = aba.getBoundingClientRect(); const r = barra.getBoundingClientRect(); if (b.left < r.left || b.right > r.right) barra.scrollLeft += b.left - r.left - 16; }
+      };
       window.addEventListener('scroll', marcar, { passive: true }); marcar();
       const io = { disconnect: () => window.removeEventListener('scroll', marcar) };
-      const io2 = new IntersectionObserver(([en]) => $('#subnav-envolve').classList.toggle('preso', !en.isIntersecting), { rootMargin: '-120px 0px 0px 0px' });
+      const io2 = new IntersectionObserver(([en]) => $('#subnav-envolve').classList.toggle('preso', !en.isIntersecting), { rootMargin: `-${topoFixo() + 20}px 0px 0px 0px` });
       io2.observe($('#acao-topo'));
       aoSair(() => { io.disconnect(); io2.disconnect(); });
     },
@@ -3183,5 +3199,5 @@
   rotear();
   // Link direto para uma seção: ?rolar=<id> desce até ela.
   const rolarPara = (/[?&]rolar=([\w-]+)/.exec(location.search) || [])[1];
-  if (rolarPara) setTimeout(() => { const el = document.getElementById(rolarPara); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 110); }, 300);
+  if (rolarPara) setTimeout(() => { const el = document.getElementById(rolarPara); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - (topoFixo() + 10)); }, 300);
 })();

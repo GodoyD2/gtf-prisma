@@ -3262,8 +3262,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   largura (campo de 420 px ou mais; abaixo disso a caixa abre no meio, como antes). Sem nada
   digitado, a caixa mostra "Vistos por você" e "Mais negociadas" (`maisNegociadas`, pela liquidez
   média): a lista fixa de cinco tickers com o título "Mais buscadas" saiu, aqui e no campo do
-  comparador, porque o site não mede busca. Pendência conhecida, anterior a isso: no celular o
-  `subnav` da página da ação gruda a 100 px e fica atrás do topo fixo, que tem 144 px.
+  comparador, porque o site não mede busca.
+- **Altura do topo fixo é `--fixo`, nunca um número** (17/11/2026): 100 px no computador (linha do
+  logo e faixa) e 142 px até 1.020 px, onde o menu em pílulas também é fixo. Tudo que gruda embaixo
+  usa a variável (`.subnav-envolve`, `.acompanha`, o `scroll-padding-top` do `html`), e o JS lê a mesma
+  régua por `topoFixo()` (o recuo do `html` menos 60) para o clique nas abas, a aba ativa, a miniatura
+  presa e o `?rolar=`. Antes eram 100, 150, 190 e 120 escritos à mão: no celular as abas de seção da
+  página da ação grudavam a 100 px e ficavam escondidas atrás do topo, que lá tem 144 px. Quando a
+  seção muda, a aba dela rola para dentro da tela (as abas rolam de lado no celular). Com as abas
+  visíveis, o que fica fixo na página da ação no celular soma 193 px.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As
