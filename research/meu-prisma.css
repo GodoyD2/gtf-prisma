@@ -69,6 +69,18 @@ body.gratuito .mp-renomear { display: none; }
 .mp-mini-bt:hover { border-color: var(--cobalto); color: var(--cobalto-texto); }
 .mp-icone { width: 30px; height: 30px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--tinta-3); font-size: 15px; line-height: 1; cursor: pointer; }
 .mp-icone:hover { border-color: var(--linha); color: var(--tinta); }
+/* Posições: edição (ordem, editar, excluir) e data de entrada estimada (17/11/2026) */
+.mp-pos-bts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.mp-mini-bt:disabled { opacity: 0.3; cursor: default; border-color: var(--linha); color: var(--tinta-3); }
+.mp-mini-bt.mp-bt-perigo:hover { border-color: var(--baixa); color: var(--baixa); }
+.mp-editando .mp-acoes { min-width: 140px; }
+.mp-est { display: block; margin-top: 3px; font-size: 11px; line-height: 1.3; color: var(--ambar-texto); }
+.mp-data-est { display: inline-flex; flex-direction: column; align-items: flex-end; color: var(--ambar-texto); }
+.mp-data-est small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.mp-campo-nota { display: block; margin-top: 5px; font-size: 11.5px; line-height: 1.35; color: var(--ambar-texto); }
+.mp-filtro { margin: 0 0 10px; font-size: 13px; color: var(--tinta-3); }
+.mp-link { padding: 0; border: 0; background: none; color: var(--cobalto-texto); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.mp-aviso-est .mp-link { color: inherit; }
 .mp-tabela-simples td:first-child, .mp-tabela-simples th:first-child { padding-left: 4px; }
 
 /* alocação, prisma e agenda */
@@ -215,6 +227,10 @@ body.gratuito .mp-renomear { display: none; }
   .mp-pos .mp-duas { flex-direction: row; align-items: baseline; gap: 6px; }
   .mp-pos .mp-c-qtd .mp-duas { display: inline; }
   .mp-pos .mp-c-qtd small { font-size: 12.5px; }
+  /* Editando no celular: os botões numa linha só deles, maiores para o dedo, sem apertar a cotação. */
+  .mp-editando .mp-pos tr { grid-template-areas: "ativo valor" "qtd res" "cot cot" "acoes acoes" "eq sis"; }
+  .mp-editando .mp-pos .mp-acoes { min-width: 0; display: flex; gap: 8px; justify-content: flex-start; padding-top: 4px; }
+  .mp-editando .mp-pos .mp-mini-bt { width: 40px; height: 36px; margin-left: 0; font-size: 17px; }
   .mp-pos .mp-so-cel { display: inline; }
   .mp-res { flex-direction: row; align-items: baseline; gap: 6px; }
   .mp-alvo { display: inline; margin: 0 0 0 6px; }

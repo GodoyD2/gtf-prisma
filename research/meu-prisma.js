@@ -92,7 +92,9 @@
     const dt = typeof x.dt === 'string' ? x.dt : '';
     if (!/^[A-Z0-9]{4,7}$/.test(t) || !TIPOS_LANC[x.tipo] || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return null;
     if (!(qtd > 0) || !(preco > 0) || taxas < 0 || !Number.isFinite(taxas)) return null;
-    return { n: Number.isInteger(x.n) ? x.n : n, dt, tipo: x.tipo, t, qtd, preco, ...(taxas > 0 ? { taxas } : {}) };
+    // `est`: posição inicial sem a data da compra, posta no último pregão em que o papel negociou no preço médio;
+    // quantidade e preço médio são os da corretora agora, na escala de hoje.
+    return { n: Number.isInteger(x.n) ? x.n : n, dt, tipo: x.tipo, t, qtd, preco, ...(taxas > 0 ? { taxas } : {}), ...(x.est && x.tipo === 'inicial' ? { est: 1 } : {}) };
   }
   /** Versão 1 (a primeira fatia): `movimentos` saldo/compra/venda, data opcional. Saldo vira posição inicial. */
   function daVersao1(c, hoje) {
@@ -111,7 +113,9 @@
     const lancamentos = brutos.map((x, i) => lancamento(x, i + 1));
     if (!lancamentos.every(Boolean)) return null;
     const nome = limparNome(c.nome);
-    return { v: VERSAO, n: Math.max(0, ...lancamentos.map((l) => l.n)), lancamentos, ...(nome ? { nome } : {}) };
+    // A ordem das posições que a pessoa escolheu (os códigos, do primeiro ao último); sem ela, por valor.
+    const ordem = Array.isArray(c.ordem) ? [...new Set(c.ordem.map((t) => String(t || '').trim().toUpperCase()).filter((t) => /^[A-Z0-9]{4,7}$/.test(t)))].slice(0, 300) : [];
+    return { v: VERSAO, n: Math.max(0, ...lancamentos.map((l) => l.n)), lancamentos, ...(nome ? { nome } : {}), ...(ordem.length ? { ordem } : {}) };
   }
   const vazia = () => ({ v: VERSAO, n: 0, lancamentos: [] });
 
@@ -199,6 +203,8 @@
     let paradas = [];
     let modal = null; // { tipo, n (edição), t }
     let creditosTodos = false;
+    let editandoPos = false;
+    let filtroLanc = null; // código: a aba Lançamentos mostra só ele
 
     const nomeDaCarteira = () => cart.nome || NOME_PADRAO;
     const brlS = (v) => (fin(v) ? `<span class="${cls(v)}">${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${brl(Math.abs(v))}</span>` : '—');
@@ -280,8 +286,33 @@
       while (lo <= hi) { const m = (lo + hi) >> 1; if (serie.d[m] <= dt) { k = m; lo = m + 1; } else hi = m - 1; }
       return k >= 0 ? serie.c[k] : null;
     }
+    /*
+     * Data da posição inicial lançada sem data (pedido do dono, 17/11/2026: "deixe automaticamente a última data
+     * que aquele ativo atingiu aquele preço, como o de entrada, pra pelo menos criar algum gráfico, deixando um
+     * aviso"). É o último pregão em que o preço passou pelo preço médio: o fechamento cruzou o PM entre a véspera
+     * e o dia, ou fechou nele. O PM é o da corretora agora, na escala de hoje, e a série também. Sem cruzamento
+     * desde o começo do histórico, o pregão de fechamento mais perto do PM (`cruzou: false`). `ate`: a posição
+     * inicial vem antes das compras e vendas do papel.
+     */
+    function estimarData(t, pm, ate) {
+      const s = serieDoPacote(t);
+      if (!s || !s.d.length || !(pm > 0)) return null;
+      let fim = s.d.length - 1;
+      while (fim >= 0 && ate && s.d[fim] > ate) fim--;
+      if (fim < 0) return null;
+      for (let k = fim; k >= 0; k--) {
+        const b = s.c[k] - pm;
+        if (b === 0) return { dt: s.d[k], preco: s.c[k], cruzou: true };
+        if (k > 0) { const a = s.c[k - 1] - pm; if (a !== 0 && (a < 0) !== (b < 0)) return { dt: s.d[k], preco: s.c[k], cruzou: true }; }
+      }
+      let melhor = 0;
+      for (let k = 1; k <= fim; k++) if (Math.abs(s.c[k] - pm) < Math.abs(s.c[melhor] - pm)) melhor = k;
+      return { dt: s.d[melhor], preco: s.c[melhor], cruzou: false };
+    }
     /** Fator para levar um lançamento da data `dt` à escala de hoje (produto dos eventos com data-limite >= dt). */
     const fatorAte = (t, dt) => (info(t)?.ev || []).filter(([ate]) => dt <= ate).reduce((f, [, x]) => f * x, 1);
+    /** O fator de um lançamento: a posição com data estimada já vem na escala de hoje (os números da corretora agora). */
+    const fatorDo = (l) => (l.est ? 1 : fatorAte(l.t, l.dt));
     const ordenar = (lista) => [...lista].sort((a, b) => a.dt.localeCompare(b.dt) || ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo] || a.n - b.n);
 
     function calcular() {
@@ -294,7 +325,7 @@
       const custo = []; const serie = [];
       for (const l of lan) {
         const base = { dt: l.dt, ticker: l.t, taxas: l.taxas || 0, ref: l.n };
-        const f = fatorAte(l.t, l.dt);
+        const f = fatorDo(l);
         if (l.tipo === 'inicial') {
           // O que a pessoa tinha na data, na escala daquele dia: pelo preço médio para custo e resultado,
           // pelo fechamento do dia para a rentabilidade.
@@ -408,7 +439,7 @@
           <button type="button" class="btn btn-g" data-novo="compra">Lançar uma compra</button>
         </div>
         <ul class="mp-boas-lista">
-          <li><b>Posição inicial:</b> o que você tinha numa data, com a quantidade e o preço médio daquele dia: hoje, para começar do zero, ou uma data a partir de ${dataBr(primeiroDia)}, para ter o histórico.</li>
+          <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o Prisma usa o último pregão em que o papel negociou no seu preço médio, para o gráfico ter história, e avisa que é estimada; com a data real (a partir de ${dataBr(primeiroDia)}), o histórico fica exato.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota. Desdobramento, grupamento e bonificação são ajustados sozinhos.</li>
           <li><b>Proventos:</b> entram sozinhos, pela quantidade que você tinha na data-com.</li>
         </ul>
@@ -447,17 +478,31 @@
         ${kpi('Variação no dia', brlS(d.dia), `${fin(d.pct) ? `${pct(d.pct, 2, true)} no último pregão` : 'no último pregão'}${c.abertas.some((p) => !EMP[p.ticker]) ? '; FIIs, ETFs e ações de fora do pacote ficam no fechamento anterior' : ''}`, cls(d.dia))}
       </div>`;
     }
-    function posicoesHtml() {
+    /** As posições na ordem da pessoa (`cart.ordem`); as que não estão nela vêm depois, por valor. */
+    function posicoesEmOrdem() {
       const ab = ctx.cons.abertas;
+      const ordem = new Map((cart.ordem || []).map((t, i) => [t, i]));
+      if (!ordem.size) return ab;
+      const lugar = (p) => (ordem.has(p.ticker) ? ordem.get(p.ticker) : 1e6);
+      return [...ab].sort((a, b) => lugar(a) - lugar(b) || b.valorMercado - a.valorMercado);
+    }
+    const estimadaDe = (t) => cart.lancamentos.find((l) => l.t === t && l.tipo === 'inicial' && l.est) || null;
+    function posicoesHtml() {
+      const ab = posicoesEmOrdem();
       if (!ab.length) return card('Posições', 'Nenhum ativo em carteira hoje', vazioTxt('Todas as posições foram vendidas. O histórico continua nas abas de Rentabilidade e Operações.'));
       const maxPeso = Math.max(...ab.map((p) => p.peso || 0)) || 1;
-      const linhas = ab.map((p) => {
+      const linhas = ab.map((p, i) => {
         const e = EMP[p.ticker];
         const g = e?.guia;
         const equipe = g?.rec ? `${recChip(g.rec)}${fin(g.alvo) ? `<small class="mp-alvo">alvo ${brl(g.alvo)}${fin(g.potencial) ? ` (${pct(g.potencial, 0, true)})` : ''}</small>` : ''}` : '<span class="mudo">—</span>';
         const sistema = e?.tipo !== 'bdr' && e?.v?.veredito ? chipV(e.v.veredito) : '<span class="mudo">—</span>';
+        const est = estimadaDe(p.ticker);
+        // Editando: subir, descer, editar e excluir o papel; fora disso, lançar compra e venda.
+        const acoes = editandoPos
+          ? `<button class="mp-mini-bt" type="button" data-mover="${p.ticker}" data-dir="-1"${i === 0 ? ' disabled' : ''} title="Subir ${p.ticker}" aria-label="Subir ${p.ticker}">↑</button><button class="mp-mini-bt" type="button" data-mover="${p.ticker}" data-dir="1"${i === ab.length - 1 ? ' disabled' : ''} title="Descer ${p.ticker}" aria-label="Descer ${p.ticker}">↓</button><button class="mp-mini-bt" type="button" data-pos-editar="${p.ticker}" title="Editar ${p.ticker}" aria-label="Editar ${p.ticker}">✎</button><button class="mp-mini-bt mp-bt-perigo" type="button" data-pos-excluir="${p.ticker}" title="Excluir ${p.ticker} da carteira" aria-label="Excluir ${p.ticker} da carteira">×</button>`
+          : `<button class="mp-mini-bt" type="button" data-novo="compra" data-t="${p.ticker}" title="Lançar compra de ${p.ticker}" aria-label="Lançar compra de ${p.ticker}">+</button><button class="mp-mini-bt" type="button" data-novo="venda" data-t="${p.ticker}" title="Lançar venda de ${p.ticker}" aria-label="Lançar venda de ${p.ticker}">−</button>`;
         return `<tr data-linha="${p.ticker}">
-          <td class="mp-c-ativo">${ativoCel(p.ticker)}</td>
+          <td class="mp-c-ativo">${ativoCel(p.ticker)}${est ? `<small class="mp-est" title="Sem a data da compra: o último pregão em que ${p.ticker} negociou no seu preço médio">desde ${dataBr(est.dt)} · data estimada</small>` : ''}</td>
           <td class="mp-c-peso"><span class="mp-peso"><i style="width:${((p.peso || 0) / maxPeso * 100).toFixed(1)}%"></i></span><span class="mp-peso-n">${pct(p.peso, 1)}</span></td>
           <td class="num mp-c-qtd"><span class="mp-duas">${qtdTxt(p.qtd)}<small><span class="mp-so-cel">&nbsp;${p.qtd === 1 ? 'ação' : 'ações'} · </span>PM ${brl(p.pm)}</small></span></td>
           <td class="num mp-c-cot">${!p.temPreco ? '<span class="mudo">sem cotação</span>' : e ? `<span class="mp-duas"><span data-vp="${p.ticker}">${brl(p.preco)}</span><small data-vds="${p.ticker}">${deltaS(p.variacaoDia, 2)}</small></span>` : `<span class="mp-duas">${brl(p.preco)}<small>fechamento ${info(p.ticker)?.dataPreco ? dataBr(info(p.ticker).dataPreco).slice(0, 5) : ''}</small></span>`}</td>
@@ -465,10 +510,13 @@
           <td class="num mp-c-res"><span class="mp-res">${deltaS(p.naoRealizadoPct, 1)}<small>${brlS(p.naoRealizado)}</small></span></td>
           ${MOSTRAR_EQUIPE ? `<td class="mp-c-eq">${equipe}</td>` : ''}
           <td class="mp-c-sis">${sistema}</td>
-          <td class="mp-acoes"><button class="mp-mini-bt" type="button" data-novo="compra" data-t="${p.ticker}" title="Lançar compra de ${p.ticker}" aria-label="Lançar compra de ${p.ticker}">+</button><button class="mp-mini-bt" type="button" data-novo="venda" data-t="${p.ticker}" title="Lançar venda de ${p.ticker}" aria-label="Lançar venda de ${p.ticker}">−</button></td>
+          <td class="mp-acoes">${acoes}</td>
         </tr>`;
       }).join('');
-      return `<section class="card mp-card mp-pos-card"><div class="card-cab"><div><h3 class="card-titulo">Posições</h3><p class="card-sub">${ab.length} ${ab.length === 1 ? 'papel' : 'papéis'}, a mercado.${MOSTRAR_EQUIPE ? ' A recomendação e o alvo são da equipe da The Link Research;' : ''} o Sistema de valor lê só os números.</p></div></div>
+      const botoes = `${editandoPos && cart.ordem?.length ? '<button type="button" class="btn mp-btn-p" data-ordem-valor>Ordem por valor</button>' : ''}<button type="button" class="btn mp-btn-p${editandoPos ? ' btn-cobalto' : ''}" data-editar-pos aria-pressed="${editandoPos}">${editandoPos ? 'Concluir' : 'Editar posições'}</button>`;
+      const sub = editandoPos ? 'Mude a ordem com as setas, edite a posição (quantidade, preço médio e data) ou exclua o papel da carteira.'
+        : `${ab.length} ${ab.length === 1 ? 'papel' : 'papéis'}, a mercado${cart.ordem?.length ? ', na sua ordem' : ''}.${MOSTRAR_EQUIPE ? ' A recomendação e o alvo são da equipe da The Link Research;' : ''} o Sistema de valor lê só os números.`;
+      return `<section class="card mp-card mp-pos-card${editandoPos ? ' mp-editando' : ''}"><div class="card-cab"><div><h3 class="card-titulo">Posições</h3><p class="card-sub">${sub}</p></div><div class="mp-pos-bts">${botoes}</div></div>
         <div class="tabela-envolve"><table class="tabela mp-tabela mp-pos"><thead><tr><th>Ativo</th><th>Peso</th><th class="num">Quantidade</th><th class="num">Cotação</th><th class="num">Valor</th><th class="num">Resultado</th>${MOSTRAR_EQUIPE ? '<th>Equipe</th>' : ''}<th>Sistema de valor</th><th></th></tr></thead><tbody id="mp-linhas">${linhas}</tbody></table></div>
         <p class="mp-aviso-legal">${MOSTRAR_EQUIPE ? 'A recomendação e o alvo são os que a equipe publica para todos no Guia de Ações, não uma recomendação para a sua carteira. ' : ''}Conteúdo informativo, preparado pela equipe de análise. Não constitui oferta nem recomendação individual de investimento; rentabilidade passada não garante resultado futuro.</p></section>`;
     }
@@ -517,10 +565,19 @@
      * carteira existir e foi retirada).
      */
     const comecoTxt = () => { const d = ctx.lan[0]?.dt; return d ? `A carteira começa em ${dataBr(d)}. ` : ''; };
+    /** O aviso de que a data de entrada foi estimada pelo preço médio, enquanto a pessoa não puser a real. */
+    function avisoEstimadas() {
+      const est = ctx.lan.filter((l) => l.est && ctx.cons.abertas.some((p) => p.ticker === l.t));
+      if (!est.length) return '';
+      const lista = est.map((l) => `<b>${esc(l.t)}</b> desde ${dataBr(l.dt)}`);
+      const juntar = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
+      return `<div class="mp-aviso mp-aviso-est"><b>Data de entrada estimada</b> em ${est.length === 1 ? 'uma posição' : `${est.length} posições`}: ${juntar(lista)}. Sem a data da compra, o Prisma usou o último pregão em que cada papel negociou no seu preço médio, para o gráfico ter história; a rentabilidade e os proventos contam a partir daí. <button type="button" class="mp-link" data-ir-lanc="${est.length === 1 ? esc(est[0].t) : ''}">Pôr a data real</button></div>`;
+    }
 
     function resumoHtml() {
       const pts = recorte(ctx.pontos);
       return `${kpisResumo(pts)}
+        ${avisoEstimadas()}
         ${card('Evolução do patrimônio', `${pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · ` : ''}o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia dela)`, '<div class="grafico" id="mp-g-evo"></div>')}
         ${posicoesHtml()}
         <div class="mp-grade-2">${alocacaoHtml()}${prismaHtml()}</div>
@@ -685,16 +742,19 @@
 
     /* ------------------------------------------------------------ lançamentos */
     function lancamentosHtml() {
-      const lan = ordenar(cart.lancamentos).reverse();
+      const todos = ordenar(cart.lancamentos).reverse();
+      const lan = filtroLanc ? todos.filter((l) => l.t === filtroLanc) : todos;
       const linhas = lan.map((l) => {
-        const f = fatorAte(l.t, l.dt);
+        const f = fatorDo(l);
         const ajuste = Math.abs(f - 1) > 1e-9 ? `<small class="mp-ajuste" title="Na escala de hoje: ${qtdTxt(l.qtd / f)} a ${brl(l.preco * f)}">ajustado por evento</small>` : '';
         const total = l.qtd * l.preco + (l.tipo === 'venda' ? -(l.taxas || 0) : (l.taxas || 0));
-        return `<tr><td class="num">${dataBr(l.dt)}</td><td><span class="mp-tipo mp-tipo-${l.tipo}">${TIPOS_LANC[l.tipo]}</span></td><td>${ativoCel(l.t)}</td><td class="num">${qtdTxt(l.qtd)}${ajuste}</td><td class="num">${brl(l.preco)}</td><td class="num">${l.taxas ? brl(l.taxas) : '—'}</td><td class="num"><b>${brl(total)}</b></td><td class="mp-acoes"><button class="mp-icone" type="button" data-editar="${l.n}" aria-label="Editar lançamento" title="Editar">✎</button><button class="mp-icone" type="button" data-excluir="${l.n}" aria-label="Excluir lançamento" title="Excluir">×</button></td></tr>`;
+        const data = l.est ? `<span class="mp-data-est" title="Data estimada: o último pregão em que ${l.t} negociou no preço médio. Edite para pôr a data real.">≈ ${dataBr(l.dt)}<small>estimada</small></span>` : dataBr(l.dt);
+        return `<tr><td class="num">${data}</td><td><span class="mp-tipo mp-tipo-${l.tipo}">${TIPOS_LANC[l.tipo]}</span></td><td>${ativoCel(l.t)}</td><td class="num">${qtdTxt(l.qtd)}${ajuste}</td><td class="num">${brl(l.preco)}</td><td class="num">${l.taxas ? brl(l.taxas) : '—'}</td><td class="num"><b>${brl(total)}</b></td><td class="mp-acoes"><button class="mp-icone" type="button" data-editar="${l.n}" aria-label="Editar lançamento" title="Editar">✎</button><button class="mp-icone" type="button" data-excluir="${l.n}" aria-label="Excluir lançamento" title="Excluir">×</button></td></tr>`;
       }).join('');
-      return `${card('Lançamentos', `${lan.length} ${lan.length === 1 ? 'lançamento' : 'lançamentos'}; os proventos entram sozinhos e não aparecem aqui`, `<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-lanc"><thead><tr><th class="num">Data</th><th>Tipo</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Preço</th><th class="num">Taxas</th><th class="num">Total</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`, '<button type="button" class="btn btn-cobalto" data-novo>+ Lançamento</button>')}
+      const filtro = filtroLanc ? `<p class="mp-filtro">Só os lançamentos de <b>${esc(filtroLanc)}</b> · <button type="button" class="mp-link" data-filtro-limpar>mostrar todos</button></p>` : '';
+      return `${card('Lançamentos', `${lan.length} ${lan.length === 1 ? 'lançamento' : 'lançamentos'}${filtroLanc ? ` de ${esc(filtroLanc)}` : ''}; os proventos entram sozinhos e não aparecem aqui`, `${filtro}<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-lanc"><thead><tr><th class="num">Data</th><th>Tipo</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Preço</th><th class="num">Taxas</th><th class="num">Total</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`, '<button type="button" class="btn btn-cobalto" data-novo>+ Lançamento</button>')}
         <div class="mp-regras card"><h4>Como lançar</h4><ul>
-          <li><b>Posição inicial:</b> o que você tinha numa data, com a quantidade e o preço médio daquele dia (com a data de hoje, os da corretora agora). Uma por papel, antes das compras e vendas dele; depois dela, lance só o que mudou.</li>
+          <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o Prisma usa o último pregão em que o papel negociou no seu preço médio e marca a data como estimada; com uma data, é o que você tinha nela, com a quantidade e o preço médio daquele dia. Uma por papel, antes das compras e vendas dele; depois dela, lance só o que mudou.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota de corretagem, como estavam naquele dia. Desdobramento, grupamento e bonificação depois da data são ajustados sozinhos.</li>
           <li><b>Proventos:</b> não precisa lançar. Entram pela quantidade que você tinha no fim de cada data-com.</li>
           <li><b>Até onde volta:</b> o histórico do site começa em ${dataBr(primeiroDia)}; para antes disso, lance a posição inicial nessa data.</li>
@@ -870,18 +930,19 @@
       const tipo = modal.tipo;
       const ini = tipo === 'inicial';
       const v = (x, c = 2) => (fin(x) ? num(x, c) : '');
-      const dtPadrao = l?.dt || hojeIso();
+      // Posição inicial: a data é opcional (em branco, o Prisma estima pelo preço médio); a estimada volta em branco.
+      const dtPadrao = ini ? (l && !l.est ? l.dt : '') : (l?.dt || hojeIso());
       return `<div class="mp-veu" data-fechar></div>
         <div class="mp-modal" role="dialog" aria-modal="true" aria-labelledby="mp-modal-tit">
           <div class="mp-modal-cab"><h3 id="mp-modal-tit">${l ? 'Editar lançamento' : 'Novo lançamento'}</h3><button type="button" class="mp-icone" data-fechar aria-label="Fechar">×</button></div>
           <div class="seg mp-tipos" role="group" aria-label="Tipo">${Object.entries(TIPOS_LANC).map(([k, r]) => `<button type="button" data-tipo="${k}" class="${k === tipo ? 'on' : ''}">${r}</button>`).join('')}</div>
           <form id="mp-form-lanc" autocomplete="off" novalidate>
             <div class="mp-campo mp-campo-ativo"><label for="mp-ativo">Ativo</label><input class="mp-entrada" id="mp-ativo" value="${esc(l?.t || modal.t || '')}" placeholder="ITUB4 ou Itaú" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-controls="mp-sug"><div class="mp-sug" id="mp-sug" role="listbox" hidden></div></div>
-            <div class="mp-campo"><label for="mp-data">${ini ? 'Na data' : 'Data da nota'}</label><input class="mp-entrada" id="mp-data" type="date" value="${esc(dtPadrao)}" min="${esc(primeiroDia || '')}" max="${esc(hojeIso())}"></div>
+            <div class="mp-campo"><label for="mp-data">${ini ? 'Na data <span class="mudo">(opcional)</span>' : 'Data da nota'}</label><input class="mp-entrada" id="mp-data" type="date" value="${esc(dtPadrao)}" min="${esc(primeiroDia || '')}" max="${esc(hojeIso())}">${ini && l?.est ? `<small class="mp-campo-nota">Hoje está estimada em ${dataBr(l.dt)}. Em branco, o Prisma estima de novo pelo preço médio.</small>` : ''}</div>
             <div class="mp-campo"><label for="mp-qtd">Quantidade</label><input class="mp-entrada" id="mp-qtd" inputmode="decimal" value="${esc(l ? v(l.qtd, Math.abs(l.qtd - Math.round(l.qtd)) > 1e-6 ? 2 : 0) : '')}" placeholder="100"></div>
             <div class="mp-campo"><label for="mp-preco">${ini ? 'Preço médio' : 'Preço'}</label><input class="mp-entrada" id="mp-preco" inputmode="decimal" value="${esc(l ? v(l.preco, 2) : '')}" placeholder="R$ 32,50"></div>
             ${ini ? '' : `<div class="mp-campo"><label for="mp-taxas">Taxas <span class="mudo">(opcional)</span></label><input class="mp-entrada" id="mp-taxas" inputmode="decimal" value="${esc(l?.taxas ? v(l.taxas, 2) : '')}" placeholder="R$ 0,00"></div>`}
-            <p class="mp-dica" id="mp-dica">${ini ? `O que você tinha nessa data, com a quantidade e o preço médio daquele dia. Com a data de hoje, é a posição da corretora agora e a rentabilidade conta daqui em diante; com uma data antiga (a partir de ${dataBr(primeiroDia)}), a carteira ganha o histórico e os proventos desde ela. Depois, lance só o que mudou.` : 'Data, quantidade e preço da nota de corretagem, como eram naquele dia. Se houve desdobramento, grupamento ou bonificação depois, o Prisma ajusta sozinho.'}</p>
+            <p class="mp-dica" id="mp-dica">${ini ? `A quantidade e o preço médio da corretora. Sem data, o Prisma põe a posição no último pregão em que o papel negociou no seu preço médio, para o gráfico ter história, e avisa que a data é estimada. Com uma data (a partir de ${dataBr(primeiroDia)}), é o que você tinha nela, com a quantidade e o preço médio daquele dia; com a de hoje, a rentabilidade conta daqui em diante. Depois, lance só o que mudou.` : 'Data, quantidade e preço da nota de corretagem, como eram naquele dia. Se houve desdobramento, grupamento ou bonificação depois, o Prisma ajusta sozinho.'}</p>
             <p class="mp-erro" id="mp-erro" role="alert"></p>
             <div class="mp-modal-bts"><button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn btn-cobalto">${l ? 'Salvar' : 'Lançar'}</button></div>
           </form>
@@ -928,7 +989,7 @@
     /** Quantidade do papel no fim do dia `dt`, na escala de hoje, sem o lançamento `exceto`. */
     function quantidadeEm(t, dt, exceto) {
       return cart.lancamentos.filter((l) => l.t === t && l.n !== exceto && l.dt <= dt).reduce((q, l) => {
-        const f = fatorAte(l.t, l.dt);
+        const f = fatorDo(l);
         return q + (l.tipo === 'venda' ? -l.qtd / f : l.qtd / f);
       }, 0);
     }
@@ -947,7 +1008,7 @@
         if (ini.length && ord[0] !== ini[0]) return `A posição inicial de ${t} tem de vir antes das compras e vendas dele.`;
         let q = 0;
         for (const l of ord) {
-          q += (l.tipo === 'venda' ? -1 : 1) * l.qtd / fatorAte(t, l.dt);
+          q += (l.tipo === 'venda' ? -1 : 1) * l.qtd / fatorDo(l);
           if (q < -1e-6) return `A venda de ${t} de ${dataBr(l.dt)} fica maior que a quantidade que a carteira tinha.`;
         }
       }
@@ -961,8 +1022,20 @@
       const t = tickerDe(txtAtivo);
       if (!t) return erro(erroDoTicker(txtAtivo));
       if (!EMP[t]) { await garantirSeries([t]); if (!modal || !raiz) return; }
-      const dt = lerData($('#mp-data', raiz)?.value);
-      if (!dt) return erro('Data: escolha o dia.');
+      const campoData = $('#mp-data', raiz)?.value;
+      let dt = lerData(campoData);
+      let est = null;
+      if (!dt) {
+        if (tipo !== 'inicial') return erro('Data: escolha o dia.');
+        if (String(campoData || '').trim()) return erro('Data: use o calendário, ou deixe em branco para o Prisma estimar.');
+        const pm = lerNumero($('#mp-preco', raiz)?.value);
+        if (!fin(pm) || pm <= 0) return erro('Preço médio: o valor em reais, como 32,50.');
+        // Antes das compras e vendas que o papel já tem: a posição inicial vem primeiro.
+        const primeiraOutra = cart.lancamentos.filter((l) => l.t === t && l.n !== modal.n && l.tipo !== 'inicial').map((l) => l.dt).sort()[0] || null;
+        est = estimarData(t, pm, primeiraOutra);
+        if (!est) return erro(`${t} não tem cotação no site para estimar a data${primeiraOutra ? ` antes de ${dataBr(primeiraOutra)}` : ''}. Escolha o dia.`);
+        dt = est.dt;
+      }
       if (primeiroDia && dt < primeiroDia) return erro(`O histórico do site começa em ${dataBr(primeiroDia)}. Para antes disso, lance a posição inicial nessa data, com o que você tinha nela.`);
       if (dt > hojeIso()) return erro('Data no futuro.');
       if (!fechamentoEm(serieDoPacote(t), dt)) return erro(`${t} não tem cotação no site até ${dataBr(dt)}. Escolha uma data a partir da estreia dele na bolsa.`);
@@ -979,23 +1052,24 @@
         if (depois) return erro(`A posição inicial de ${t} tem de vir antes das compras e vendas dele (a primeira é de ${dataBr(depois)}).`);
       } else {
         const ini = outros.find((l) => l.t === t && l.tipo === 'inicial');
-        if (ini && dt < ini.dt) return erro(`${t} tem posição inicial desde ${dataBr(ini.dt)}; este lançamento é de antes. Mude a data da posição inicial, ou lance este a partir dela.`);
+        if (ini && dt < ini.dt) return erro(ini.est ? `A posição inicial de ${t} está com a data estimada em ${dataBr(ini.dt)}, e este lançamento é de antes. Edite a posição inicial com a data real (ou uma data antes deste lançamento) e lance de novo.` : `${t} tem posição inicial desde ${dataBr(ini.dt)}; este lançamento é de antes. Mude a data da posição inicial, ou lance este a partir dela.`);
       }
       if (tipo === 'venda') {
         const tinha = quantidadeEm(t, dt, modal.n);
         const vende = qtd / fatorAte(t, dt);
         if (vende > tinha + 1e-6) return erro(`Em ${dataBr(dt)} a carteira tinha ${qtdTxt(tinha * fatorAte(t, dt))} ${t} (na escala daquele dia). A venda não pode passar disso.`);
       }
-      const ref = fechamentoNaEscalaDoDia(t, dt);
+      // A posição estimada está na escala de hoje, como a série; as outras, na escala do dia.
+      const ref = est ? fechamentoEm(serieDoPacote(t), dt) : fechamentoNaEscalaDoDia(t, dt);
       const form = $('#mp-form-lanc', raiz);
-      if (fin(ref) && (preco > ref * 4 || preco < ref / 4) && !form?.dataset.confirmado) {
+      if (fin(ref) && (preco > ref * 4 || preco < ref / 4) && !form?.dataset.confirmado && !est?.cruzou) {
         form.dataset.confirmado = '1';
         return erro(`${tipo === 'inicial' ? 'Preço médio' : 'Preço'} de ${brl(preco)} contra fechamento de ${brl(ref)} em ${dataBr(dt)}. Se está certo, clique de novo.`);
       }
       let lista = outros;
       // Uma posição inicial por papel: a nova substitui a que havia.
       if (tipo === 'inicial') lista = lista.filter((l) => !(l.t === t && l.tipo === 'inicial'));
-      lista = [...lista, { n, dt, tipo, t, qtd, preco, ...(taxas > 0 ? { taxas } : {}) }];
+      lista = [...lista, { n, dt, tipo, t, qtd, preco, ...(taxas > 0 ? { taxas } : {}), ...(est ? { est: 1 } : {}) }];
       const erroLivro = conferirLivro(lista);
       if (erroLivro) return erro(erroLivro);
       const novo = { ...cart, n: Math.max(cart.n, n), lancamentos: lista };
@@ -1003,7 +1077,51 @@
       cart = novo;
       modal = null;
       atualizar();
-      avisar(ok ? `${TIPOS_LANC[tipo]} de ${t} lançada.` : 'Não deu para guardar neste navegador: baixe uma cópia antes de sair.');
+      const msg = !est ? `${TIPOS_LANC[tipo]} de ${t} lançada.`
+        : est.cruzou ? `Posição de ${t} lançada desde ${dataBr(dt)}, o último pregão em que ele negociou a ${brl(preco)}. A data é estimada: troque pela da compra quando souber.`
+          : `Posição de ${t} lançada desde ${dataBr(dt)}: ele não negociou a ${brl(preco)} desde ${dataBr(primeiroDia)}, e esse é o fechamento mais perto (${brl(est.preco)}). A data é estimada: troque pela da compra quando souber.`;
+      avisar(ok ? msg : 'Não deu para guardar neste navegador: baixe uma cópia antes de sair.');
+    }
+    /* ------------------------------------------------------------ posições: ordem, edição e exclusão */
+    // Pedido do dono, 17/11/2026: "dê a opção de editar as posições, como excluir, mudar a ordem delas".
+    function moverPosicao(t, dir) {
+      const atual = posicoesEmOrdem().map((p) => p.ticker);
+      const i = atual.indexOf(t); const j = i + dir;
+      if (i < 0 || j < 0 || j >= atual.length) return;
+      [atual[i], atual[j]] = [atual[j], atual[i]];
+      const novo = { ...cart, ordem: atual };
+      const ok = gravar(novo);
+      cart = novo;
+      desenhar();
+      raiz?.querySelector(`[data-mover="${t}"][data-dir="${dir}"]:not([disabled])`)?.focus();
+      if (!ok) avisar('Não deu para guardar neste navegador: baixe uma cópia antes de sair.');
+    }
+    function ordemPorValor() {
+      const novo = { ...cart };
+      delete novo.ordem;
+      const ok = gravar(novo);
+      cart = novo;
+      desenhar();
+      avisar(ok ? 'As posições voltaram à ordem por valor.' : 'Não deu para guardar neste navegador.');
+    }
+    /** Só a posição inicial: abre ela. Com compras e vendas: a aba Lançamentos, só com as do papel. */
+    function editarPosicao(t) {
+      const ini = cart.lancamentos.find((l) => l.t === t && l.tipo === 'inicial');
+      const outros = cart.lancamentos.filter((l) => l.t === t && l.tipo !== 'inicial');
+      if (ini && !outros.length) { abrirModal('inicial', { n: ini.n }); return; }
+      aba = 'lancamentos'; filtroLanc = t; editandoPos = false;
+      desenhar();
+    }
+    function excluirPosicao(t) {
+      const sai = cart.lancamentos.filter((l) => l.t === t);
+      if (!sai.length) return;
+      if (!window.confirm(`Excluir ${t} da carteira? Saem ${sai.length === 1 ? 'o lançamento dele' : `os ${sai.length} lançamentos dele (posição inicial, compras e vendas)`}, e com eles os proventos e o histórico desse papel. Não dá para desfazer: baixe uma cópia antes, se quiser guardar.`)) return;
+      const novo = { ...cart, lancamentos: cart.lancamentos.filter((l) => l.t !== t) };
+      if (novo.ordem) { novo.ordem = novo.ordem.filter((x) => x !== t); if (!novo.ordem.length) delete novo.ordem; }
+      const ok = gravar(novo);
+      cart = novo;
+      atualizar();
+      avisar(ok ? `${t} saiu da carteira.` : 'Não deu para guardar neste navegador.');
     }
     const precoDeHoje = (t) => (EMP[t] && fin(EMP[t].preco) ? EMP[t].preco : null);
     function excluir(n) {
@@ -1049,7 +1167,7 @@
 
     /* ------------------------------------------------------------ cópia */
     function baixarCopia() {
-      const txt = JSON.stringify({ app: 'Prisma by The Link Research', tipo: 'meu-prisma', v: VERSAO, exportadoEm: new Date().toISOString(), ...(cart.nome ? { nome: cart.nome } : {}), lancamentos: cart.lancamentos }, null, 1);
+      const txt = JSON.stringify({ app: 'Prisma by The Link Research', tipo: 'meu-prisma', v: VERSAO, exportadoEm: new Date().toISOString(), ...(cart.nome ? { nome: cart.nome } : {}), ...(cart.ordem ? { ordem: cart.ordem } : {}), lancamentos: cart.lancamentos }, null, 1);
       const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
       const a = Object.assign(document.createElement('a'), { href: url, download: `meu-prisma-${hojeIso()}.json` });
       document.body.appendChild(a); a.click(); a.remove();
@@ -1118,12 +1236,19 @@
       });
 
       raiz.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair]');
+        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc]');
         if (!b) return;
         const d = b.dataset;
         if ('entrar' in d) { entrar(); return; }
         if ('sair' in d) { sair(); return; }
-        if (d.aba) { aba = d.aba; desenhar(); window.scrollTo({ top: Math.min(window.scrollY, (raiz.getBoundingClientRect().top + window.scrollY) - 90), behavior: 'auto' }); }
+        if ('editarPos' in d) { editandoPos = !editandoPos; desenhar(); raiz.querySelector('[data-editar-pos]')?.focus(); return; }
+        if ('ordemValor' in d) { ordemPorValor(); return; }
+        if (d.mover) { moverPosicao(d.mover, Number(d.dir)); return; }
+        if (d.posEditar) { editarPosicao(d.posEditar); return; }
+        if (d.posExcluir) { excluirPosicao(d.posExcluir); return; }
+        if ('filtroLimpar' in d) { filtroLanc = null; desenhar(); return; }
+        if ('irLanc' in d) { aba = 'lancamentos'; filtroLanc = d.irLanc || null; desenhar(); return; }
+        if (d.aba) { aba = d.aba; filtroLanc = null; desenhar(); window.scrollTo({ top: Math.min(window.scrollY, (raiz.getBoundingClientRect().top + window.scrollY) - 90), behavior: 'auto' }); }
         else if (d.periodo) { periodo = d.periodo; desenhar(); }
         else if (d.bench) { if (benchLigado.has(d.bench)) benchLigado.delete(d.bench); else benchLigado.add(d.bench); desenhar(); }
         else if (d.principal) { principal = d.principal; desenhar(); }

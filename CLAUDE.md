@@ -2861,8 +2861,21 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     guarda os 12 últimos, um ano num pagador mensal. O gráfico começa no dia do primeiro lançamento, mesmo
     com poucos pregões: nada de rentabilidade de antes da carteira existir (a "carteira de hoje no passado"
     foi retirada em 16/11/2026 a pedido do dono).
+  - **Data estimada (17/11/2026, pedido do dono: "se não tiver colocado uma data em específico, deixe
+    automaticamente a última data que aquele ativo atingiu aquele preço, como o de entrada, pra pelo menos
+    criar algum gráfico, deixando um aviso"):** na posição inicial a data é opcional. Em branco,
+    `estimarData` põe a posição no último pregão em que o fechamento cruzou o preço médio (ou fechou nele),
+    antes das compras e vendas do papel; sem cruzamento desde o começo do histórico, no fechamento mais perto
+    do PM, e a mensagem diz isso. O lançamento leva `est: 1` e os números dele são os da corretora agora, na
+    escala de hoje: `fatorDo` não aplica o `ev` a ele (aplicar dobraria o ajuste de um desdobramento depois
+    da data). Aviso no Resumo ("Data de entrada estimada"), "data estimada" na posição e "≈" na aba
+    Lançamentos; na edição a data volta em branco (estima de novo pelo PM) ou recebe a real, que tira o `est`.
+  - **Editar posições (mesmo pedido: "excluir, mudar a ordem delas"):** botão no cartão de posições. Setas
+    sobem e descem (a ordem fica em `ordem`, os códigos, guardada e sincronizada com a carteira; sem ela, por
+    valor; "Ordem por valor" desfaz), ✎ abre a posição inicial (quando o papel só tem ela) ou a aba
+    Lançamentos só com o papel (`filtroLanc`), × exclui todos os lançamentos do papel, com confirmação.
   - **Guarda:** `localStorage` (`prisma.site.meu-prisma`), versão 2 = `lancamentos` (inicial, compra,
-    venda) e `nome`; a versão 1 (`movimentos` saldo/compra/venda) é convertida na leitura, e a carteira que
+    venda), `nome` e `ordem`; a versão 1 (`movimentos` saldo/compra/venda) é convertida na leitura, e a carteira que
     uma página v1 em cache pôs de lado na chave `.ilegivel` volta sozinha. Cópia em arquivo.
   - **Conta (login com Google, 16/11/2026):** projeto Supabase `meu-prisma` (ref `ysodezqxggapbhorovwn`, São
     Paulo), SEPARADO do da casa para nenhuma conta do público chegar perto de carteira de cliente. Uma linha
