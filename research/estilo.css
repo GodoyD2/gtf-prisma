@@ -717,6 +717,9 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
   .visao .prisma-card { grid-column: 1 / -1; }
   /* BDR sem recomendação: consenso e prisma, um embaixo do outro já na largura média. */
   .visao.visao-2 { grid-template-columns: minmax(0, 1fr); }
+  /* Proventos da carteira por empresa: abaixo disso o cartão fica estreito (ao lado do gráfico até
+     1020 px) e a barra viraria um ponto; fica o percentual, e a tabela cabe até em 375 px. */
+  .prov-barra { display: none !important; }
 }
 @media (max-width: 1020px) {
   .wrap { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
@@ -769,8 +772,6 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
   .mensais .c2, .mensais .tot, .mensais .totc { display: none; }
   .rodape-grade { grid-template-columns: 1fr; }
   .previa-rot { display: none; }
-  /* Proventos da carteira por empresa: no celular fica o percentual, sem a barra, e a tabela cabe. */
-  .prov-barra { display: none !important; }
 }
 /* Telas de 320 a 360 px: o texto do campo de busca cabe inteiro com a letra um ponto menor. */
 @media (max-width: 360px) {
