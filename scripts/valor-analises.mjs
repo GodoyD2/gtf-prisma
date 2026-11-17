@@ -78,6 +78,24 @@ const semanaDe = (iso) => {
 };
 const menosDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
+/*
+ * O texto mora no Drive em modo streaming, e arquivo que ainda não desceu responde EAGAIN ("Unknown
+ * system error -11") na leitura. Na rodada da noite de 16/11/2026 um texto assim derrubou a rodada
+ * inteira antes da primeira chamada, e nenhuma das 92 empresas com relatório ou trimestre novo foi
+ * lida. A leitura tenta três vezes, com 2 s entre elas; sem sucesso, a EMPRESA fica para a rodada
+ * seguinte, com aviso, e as outras seguem. Ler sem aquela casa mudaria a chave dos documentos e a
+ * empresa seria lida (e paga) de novo assim que o texto descesse.
+ */
+function lerTexto(arq) {
+  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+    try { return fs.readFileSync(arq, 'utf8'); } catch (e) {
+      if (tentativa === 3) { console.log(`  aviso: texto indisponível no Drive (${e.code || e.message}): ${path.relative(TEXTOS, arq)}`); return null; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+    }
+  }
+  return null;
+}
+
 function relatoriosDe(lista, hoje) {
   const limite = menosDias(hoje, DIAS_DOS_RELATORIOS);
   const porCasa = new Map();
@@ -87,10 +105,13 @@ function relatoriosDe(lista, hoje) {
     if (!i.chave || !fs.existsSync(arq)) continue;
     porCasa.set(i.casa, i);
   }
-  return [...porCasa.values()].sort((a, b) => (a.dt < b.dt ? 1 : -1)).slice(0, CASAS_POR_EMPRESA).map((i) => {
-    const texto = fs.readFileSync(path.join(TEXTOS, i.chave), 'utf8');
+  const docs = [...porCasa.values()].sort((a, b) => (a.dt < b.dt ? 1 : -1)).slice(0, CASAS_POR_EMPRESA).map((i) => {
+    const texto = lerTexto(path.join(TEXTOS, i.chave));
+    if (texto == null) return null;
     return { casa: i.casa, dt: i.dt, chave: i.chave, titulo: i.alvo || '', rating: i.rating || null, alvo: i.precoAlvo ?? null, trecho: trechoDoRelatorio(texto, CARACTERES_POR_RELATORIO) };
   });
+  // null: algum texto não desceu do Drive, e a empresa espera a próxima rodada inteira.
+  return docs.includes(null) ? null : docs;
 }
 
 // ------------------------------------------------------------------ prompt
@@ -170,8 +191,10 @@ async function principal() {
 
   const fila = [];
   let semRelatorio = 0;
+  let semTexto = 0;
   for (const l of candidatas) {
     const relatorios = relatoriosDe(await listaDaEmpresa(l.prefixo), hoje);
+    if (relatorios === null) { semTexto++; console.log(`  ${l.ticker}: fica para a próxima rodada (texto indisponível no Drive)`); continue; }
     if (!relatorios.length) { semRelatorio++; continue; }
     const chave = crypto.createHash('sha1').update(JSON.stringify({ d: relatorios.map((r) => r.chave), t: l.valor?.trimestre?.fim || null, v: 3 })).digest('hex').slice(0, 16);
     const anterior = base.empresas[l.prefixo];
@@ -180,7 +203,7 @@ async function principal() {
     fila.push({ l, relatorios, chave, motivo: !anterior ? 'primeira leitura' : anterior.base?.chave !== chave ? 'relatório ou trimestre novo' : velha ? `leitura com mais de ${DIAS_PARA_RELER} dias` : 'forçada' });
   }
   const aLer = fila.slice(0, MAXIMO);
-  console.log(`Leitura dos relatórios · ${candidatas.length} empresas líquidas com research · ${semRelatorio} sem relatório em ${DIAS_DOS_RELATORIOS} dias · ${aLer.length} para ler`);
+  console.log(`Leitura dos relatórios · ${candidatas.length} empresas líquidas com research · ${semRelatorio} sem relatório em ${DIAS_DOS_RELATORIOS} dias${semTexto ? ` · ${semTexto} com texto indisponível no Drive` : ''} · ${aLer.length} para ler`);
   console.log(`  teto desta rodada US$ ${teto.toFixed(2)}${primeira ? ` (primeira rodada: US$ ${gastoPrimeira.toFixed(2)} gastos de ${TETO_PRIMEIRA})` : ` (semana: US$ ${gastoSemana.toFixed(2)} gastos de ${TETO_SEMANAL})`} · previsão US$ ${(aLer.length * PREVISAO_POR_CHAMADA * 0.6).toFixed(2)} a ${(aLer.length * PREVISAO_POR_CHAMADA).toFixed(2)}`);
   if (PREVIA) {
     for (const x of aLer.slice(0, 40)) console.log(`  ${x.l.ticker.padEnd(7)} ${x.relatorios.map((r) => `${r.casa} ${r.dt}`).join(' · ')} (${x.motivo})`);
