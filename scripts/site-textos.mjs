@@ -176,7 +176,7 @@ function pacote(tipo, ctx, ext, gerais) {
     // Abertura (17/11/2026): os próximos dias, o dia sem pregão e os proventos, para a agenda do texto ir além de hoje.
     ...(tipo === 'abertura' ? bloco('Próximos dias (agenda)', (agenda.proxDias || []).slice(0, 12).map((e) => `- ${dataBr(e.data)} ${agendaLinha(e).slice(2)}`)) : []),
     ...(tipo === 'abertura' ? bloco('Dias sem pregão na B3', (ctx.semPregao || []).filter((f) => f.data > PROX && f.data <= ctx.somaDias(PROX, 6)).map((f) => `- ${dataBr(f.data)}: ${f.nome}`)) : []),
-    ...(tipo === 'abertura' ? bloco('Proventos (data-com: recebe quem tiver a ação no fim do dia)', (ctx.provAgenda || []).slice(0, 10).map((p) => `- ${p.n} (${p.t}): ${p.tipo || 'provento'} de ${brl(p.valor, p.valor >= 0.1 ? 2 : 4)} por ação; data-com ${dataBr(p.dataCom)}${p.pagamento ? `, pagamento ${dataBr(p.pagamento)}` : ''}`)) : []),
+    ...(tipo === 'abertura' ? bloco('Proventos (data-com: recebe quem tiver a ação no fim do dia)', (ctx.provAgenda || []).slice(0, 10).map((p) => `- ${p.n} (${p.t}): ${p.tipo || 'provento'} de ${brl(p.valor, p.valor >= 0.1 ? 2 : 4)} por ação; data-com ${p.dataCom ? dataBr(p.dataCom) : 'sem data'}${p.pagamento ? `, pagamento ${dataBr(p.pagamento)}` : ''}`)) : []),
     ...bloco('Manchetes gerais da imprensa (mais novas primeiro)', gerais.map((x) => `- [${fonte(x, 'G')}] ${x.titulo} (${x.fonte}, ${horaSp(x.em)})${x.resumo ? ` · ${x.resumo}` : ''}`)),
   ];
   return { texto: linhas.join('\n'), fontes: new Map(fontes) };

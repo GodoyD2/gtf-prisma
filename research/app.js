@@ -469,10 +469,29 @@
     hoje.slice(0, nHoje).forEach((it, i) => { esquerda += linhaItem(it, XE, ye, LE, 26, d += 60); ye += 72; if (i === nHoje - 1 && hoje.length > nHoje) { esquerda += `<text class="an" style="--d:${d}ms" x="${XE}" y="${ye + 4}" ${FONTE_T} font-size="17" fill="#8d94aa">e mais ${hoje.length - nHoje} na agenda de hoje</text>`; ye += 20; } });
     if (!hoje.length) { esquerda += `<text class="an" style="--d:${d += 60}ms" x="${XE}" y="${ye + 24}" ${FONTE_T} font-size="23" fill="#a9b0c4">Nenhum indicador, balanço ou provento hoje.</text>`; ye += 48; }
     if (nHoje < 3) {
+      // Só manchete em que a home confia (a empresa citada no título, `empresaDaManchete`), nunca chamada
+      // de outra casa (rebaixa, eleva o alvo, recomenda: a arte sai assinada pelo Prisma e se baixa), e
+      // publicada até a hora da abertura (8h30 de Brasília): a arte é redesenhada do pacote do dia, e às 15h
+      // a abertura não pode trazer manchete da tarde. Primeiro as da véspera ao meio-dia em diante; sem
+      // nenhuma, as mais novas que houver. As que já são notícia própria no quadro da home ficam para o
+      // fim, se sobrar outra.
+      const CHAMADA_DE_CASA = new RegExp([
+        'rebaix', '\\balvo\\b', 'pre[cç]o-alvo', 'recomend', 'overweight', 'underweight', 'outperform', 'underperform', 'upgrade', 'downgrade',
+        '\\bneutr[ao]\\b', '\\bcarteiras?\\b', 'favorit', 'analistas', 'apostas?\\b', 'indica[cç]', 'vale a pena', 'hora de (comprar|vender)',
+        'potencial de (alta|valoriza)', '\\bcompre\\b', 'consenso', 'relat[óo]rio', 'casas? de an[áa]lise', 'mant[ée]m (avalia|recomenda|classifica)',
+        'reitera', 'inicia cobertura', '\\bBTG\\b', 'Ita[úu] BBA', '\\bXP\\b', 'Safra', '\\bUBS\\b', '\\bBBI\\b', 'Goldman', 'JP ?Morgan',
+        'Morgan Stanley', '\\bCiti\\b', 'BofA', 'Bank of America', 'Genial', '[ÁA]gora Invest', 'Empiricus', 'Suno',
+      ].join('|'), 'i');
+      const ate = `${post.data}T11:30:00Z`;
       const desde = `${diasDepois(post.data, -1)}T15:00:00Z`;
+      const confiaveis = [...(P.imprensa || [])].filter((x) => x.titulo && x.fonte && String(x.em) <= ate && !CHAMADA_DE_CASA.test(x.titulo) && empresaDaManchete(x))
+        .sort((a, b) => String(b.em).localeCompare(String(a.em)));
+      const recentes = confiaveis.filter((x) => String(x.em) >= desde);
+      const naHome = new Set(imprensaDaHome().map((x) => x.url));
+      const fila = (recentes.length ? recentes : confiaveis);
       const vistas = new Set();
-      const manchetes = [...(P.imprensa || [])].filter((x) => x.titulo && x.fonte).sort((a, b) => String(b.em).localeCompare(String(a.em)))
-        .filter((x) => String(x.em) >= desde && !vistas.has(x.t) && vistas.add(x.t)).slice(0, nHoje ? 2 : 3);
+      const manchetes = [...fila.filter((x) => !naHome.has(x.url)), ...fila.filter((x) => naHome.has(x.url))]
+        .filter((x) => { const t = empresaDaManchete(x); if (vistas.has(t)) return false; vistas.add(t); return true; }).slice(0, nHoje ? 2 : 3);
       const espaco = 476 - ye;
       const cabeN = manchetes.slice(0, Math.max(0, Math.floor((espaco - 34) / 96)));
       if (cabeN.length) {
@@ -484,6 +503,18 @@
           esquerda += `<g class="an" style="--d:${d += 70}ms"><text x="${XE}" y="${ye + 15}" ${FONTE_T} font-weight="700" font-size="15" letter-spacing="1.2" fill="#8d94aa">${esc(String(x.fonte).toUpperCase())} · ${esc(quando)}</text>${ls.map((l, j) => `<text x="${XE}" y="${ye + 43 + j * 28}" ${FONTE_S} font-size="23" fill="#eef0f6">${esc(l)}</text>`).join('')}</g>`;
           ye += 40 + ls.length * 28;
         });
+      }
+    }
+
+    // Última reserva (coletor de manchetes fora do ar num dia sem agenda): as maiores altas e baixas do
+    // último pregão, que estão no fechamento. A coluna nunca fica vazia.
+    if (476 - ye >= 150 && FECH) {
+      const mov = [...(FECH.altas || []).slice(0, 2).map((x) => ({ ...x, alta: true })), ...(FECH.baixas || []).slice(0, 2).map((x) => ({ ...x, alta: false }))]
+        .filter((x) => fin(x.d1)).slice(0, Math.floor((476 - ye - 44) / 72));
+      if (mov.length) {
+        esquerda += kickerArte(XE, ye + 30, `DESTAQUES ${quandoPregao ? `DE ${quandoPregao.replace(/^(na|no) /, '').toUpperCase()}` : 'DO ÚLTIMO PREGÃO'}`, d += 60);
+        ye += 44;
+        mov.forEach((x) => { esquerda += linhaItem({ t: x.t, titulo: x.n || x.t, meta: `${x.t} · ${x.alta ? 'ALTA' : 'BAIXA'}`, cor: x.alta ? '#34c48b' : '#ff6b70', valor: pctArte(x.d1, 1) }, XE, ye, LE, 26, d += 60); ye += 72; });
       }
     }
 
@@ -964,22 +995,30 @@
    * seguinte, pelo relógio de Brasília, o fechamento lidera. O pacote da noite já traz a abertura do dia
    * seguinte ("Agenda do dia", das 8h30), e ela tomava a frente às 18h20.
    */
+  // As até quatro manchetes que viram notícia própria no quadro da home: a mais nova de cada empresa
+  // citada no título, dos últimos 4 dias, com preço para a ilustração.
+  function imprensaDaHome() {
+    const corte = diasDepois(P.hoje, -4);
+    const usadas = new Set();
+    const out = [];
+    for (const x of [...(P.imprensa || [])].sort((a, b) => String(b.em).localeCompare(String(a.em)))) {
+      if (out.length >= 4) break;
+      if (!x.url || !x.titulo || String(x.em).slice(0, 10) < corte) continue;
+      const t = empresaDaManchete(x);
+      if (!t || usadas.has(t) || !(serieDe(t) || []).some(fin)) continue;
+      usadas.add(t);
+      out.push({ ...x, t });
+    }
+    return out;
+  }
   function slidesDaHome() {
     const corte = diasDepois(P.hoje, -4);
     const agora = agoraSp();
     const fechamentoDaNoite = FECH && ABER && `${ABER.data} ${ABER.hora}` > `${FECH.data} ${FECH.hora}`
       && (agora.dia === FECH.data || (agora.dia === diasDepois(FECH.data, 1) && agora.min < 7 * 60));
     const posts = fechamentoDaNoite ? [FECH, ABER] : [ABER, FECH].filter(Boolean).sort((a, b) => `${b.data} ${b.hora}`.localeCompare(`${a.data} ${a.hora}`));
-    const usadas = new Set();
-    const imprensa = [];
-    for (const x of [...P.imprensa].sort((a, b) => String(b.em).localeCompare(String(a.em)))) {
-      if (imprensa.length >= 4) break;
-      if (!x.url || !x.titulo || String(x.em).slice(0, 10) < corte) continue;
-      const t = empresaDaManchete(x);
-      if (!t || usadas.has(t) || !(serieDe(t) || []).some(fin)) continue;
-      usadas.add(t);
-      imprensa.push({ ...x, t });
-    }
+    const imprensa = imprensaDaHome();
+    const usadas = new Set(imprensa.map((x) => x.t));
     const cvm = [...P.cvm].sort((a, b) => String(b.dt).localeCompare(String(a.dt)))
       .filter((c) => c.cat === 'Fato relevante' && c.assunto && c.link && c.dt >= corte && EMP[c.t] && !usadas.has(c.t)).slice(0, 2);
     return [...posts.map((p) => ({ tipo: 'post', p })), ...imprensa.map((x) => ({ tipo: 'imprensa', x })), ...cvm.map((x) => ({ tipo: 'cvm', x }))];

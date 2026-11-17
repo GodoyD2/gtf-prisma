@@ -2979,7 +2979,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     alinhado à direita, dois da mesma empresa no mesmo dia numa linha só) e o dia sem pregão
     (`P.semPregao`, de `_feriados-b3.mjs`, em coral). O que não cabe vira "+N". Hoje com menos de 3
     linhas: as manchetes da noite e da manhã completam a coluna (NO NOTICIÁRIO, veículo e hora, em
-    Source Serif), para nunca sobrar espaço vazio. Letras pensadas para a arte exibida a ~640 px no
+    Source Serif), para nunca sobrar espaço vazio. Só manchete em que a home confia (`empresaDaManchete`),
+    publicada até as 8h30 do dia da abertura (a arte é redesenhada do pacote do dia), as que já são slide
+    próprio por último, e **nunca chamada de casa** (`CHAMADA_DE_CASA`: rebaixa, alvo, recomenda,
+    "favorita entre analistas", "XP mantém avaliação", nome de casa), porque a arte sai assinada pelo
+    Prisma e se baixa. Sem manchete nenhuma, os destaques do último pregão (altas e baixas do fechamento). Letras pensadas para a arte exibida a ~640 px no
     quadro da home (etiqueta 15 px, título 22 a 26 px na escala de 1.200). O pé é o último pregão.
     O texto automático (a reserva do Claude e o que aparece à noite) é manchete de fato: "Ibovespa
     caiu 1,8% ontem e fechou abaixo dos 170 mil pontos; ata do Fed sai na quarta" (nível redondo de 5
