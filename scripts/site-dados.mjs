@@ -894,7 +894,8 @@ const SEM_NOME = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', '
 const diaSem = (d) => SEM_NOME[new Date(`${d}T12:00:00Z`).getUTCDay()];
 const naDia = (d) => `${/^(sábado|domingo)$/.test(diaSem(d)) ? 'no' : 'na'} ${diaSem(d)}`;
 const capPrim = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const quandoPregao = somaDias(DIA, 1) === PROX ? 'ontem' : naDia(DIA);
+// Pelo dia da semana, nunca "ontem": a abertura de amanhã aparece no site desde a noite anterior.
+const quandoPregao = naDia(DIA);
 const semPregao = [];
 for (let d = somaDias(DIA, 1); d <= somaDias(DIA, 16); d = somaDias(d, 1)) {
   const s = new Date(`${d}T12:00:00Z`).getUTCDay();

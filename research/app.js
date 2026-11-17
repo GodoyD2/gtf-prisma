@@ -512,7 +512,7 @@
       const mov = [...(FECH.altas || []).slice(0, 2).map((x) => ({ ...x, alta: true })), ...(FECH.baixas || []).slice(0, 2).map((x) => ({ ...x, alta: false }))]
         .filter((x) => fin(x.d1)).slice(0, Math.floor((476 - ye - 44) / 72));
       if (mov.length) {
-        esquerda += kickerArte(XE, ye + 30, `DESTAQUES ${quandoPregao ? `DE ${quandoPregao.replace(/^(na|no) /, '').toUpperCase()}` : 'DO ÚLTIMO PREGÃO'}`, d += 60);
+        esquerda += kickerArte(XE, ye + 30, `DESTAQUES ${PREGAO ? `DE ${SEMANA[dia(PREGAO).getDay()].replace('-feira', '').toUpperCase()}` : 'DO ÚLTIMO PREGÃO'}`, d += 60);
         ye += 44;
         mov.forEach((x) => { esquerda += linhaItem({ t: x.t, titulo: x.n || x.t, meta: `${x.t} · ${x.alta ? 'ALTA' : 'BAIXA'}`, cor: x.alta ? '#34c48b' : '#ff6b70', valor: pctArte(x.d1, 1) }, XE, ye, LE, 26, d += 60); ye += 72; });
       }
@@ -559,7 +559,9 @@
       pd += 120;
     });
 
-    const rotIbov = quandoPregao ? `Ibovespa ${quandoPregao}` : 'Ibovespa';
+    // Pelo dia da semana: a abertura de amanhã aparece na home desde a noite anterior, e lá "ontem" seria hoje.
+    const diaPregao = PREGAO ? `${/^(sábado|domingo)$/.test(SEMANA[dia(PREGAO).getDay()]) ? 'no' : 'na'} ${SEMANA[dia(PREGAO).getDay()].replace('-feira', '')}` : '';
+    const rotIbov = diaPregao ? `Ibovespa ${diaPregao}` : 'Ibovespa';
     return svgArte(m, rotulo, `${esquerda}
       <line class="an" style="--d:400ms" x1="${XE}" x2="${XE + LE}" y1="490" y2="490" stroke="rgba(255,255,255,0.08)"/>
       ${statArte(64, rotIbov, num(M.ibovNivel, 0), pctArte(M.ibovD1, 2), corArte(M.ibovD1), 420)}
