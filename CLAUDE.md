@@ -2195,7 +2195,10 @@ os proventos da base começam em 2020.
     digitou as ações de jun e set/2025 cem vezes acima, fora da escala de unidade e milhar. No formulário
     não, porque lá o vizinho é que pode estar errado (a Marfrig de 2012 tem a contagem de anos depois).
   - **Antes de 2020 o formulário conta o total, com tesouraria**, e a composição de 2020 em diante conta
-    sem ela: o histórico longo de antes de 2020 sai acima pela fatia em tesouraria (em geral de 0% a 5%).
+    sem ela, então o histórico longo de antes de 2020 pode sair acima pela fatia em tesouraria. Medido
+    contra as ações do LPA da DFP (17/11/2026), quase não aparece: mediana de +0,09% antes de 2020 e 0,00%
+    depois (707 e 714 exercícios); só a cauda abre (p90 de +3,2% contra +1,7%), em quem guardava muita
+    ação em tesouraria.
   - **Sucessão que troca de CNPJ** (`ANTECESSOR_COM_OUTRO_CNPJ`, escrita à mão como a `SUCESSOES`): a
     NATU3 de 2019 a 2025 era a Natura Cosméticos, subsidiária integral da holding (P/L histórico 32%
     abaixo, artificial), a AUAU3 antes da fusão era um veículo e não a Petz, a TIMS3 dava 17,8 vezes
