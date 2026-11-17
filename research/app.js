@@ -13,9 +13,10 @@
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
   /*
-   * Altura do que fica grudado no alto ao rolar (a linha do logo e a faixa; no celular, mais o menu), lida
-   * do CSS: o `html` tem `scroll-padding-top` de `--fixo` + 60 px. As contas de rolagem saem daqui e não
-   * de um número fixo: com 100 px no código, as abas da página da ação erravam por 42 px no celular.
+   * Altura do que fica grudado no alto ao rolar (a linha do logo e a faixa), lida do CSS: o `html` tem
+   * `scroll-padding-top` de `--fixo` + 60 px. As contas de rolagem saem daqui e não de um número fixo:
+   * com 100 px no código, as abas da página da ação erravam por 42 px no celular enquanto o menu de lá
+   * foi fixo.
    */
   const topoFixo = () => (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 160) - 60;
   /*
@@ -2611,8 +2612,8 @@
       conteudo.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
       aoSair(encaixar([$('#acao-pares')], { seletor: 'tbody tr', minimo: 5 }));
       aoSair(encaixar([$('#acao-proventos')], { seletor: 'tbody tr', minimo: 99 }));
-      // subnav: seção visível e miniatura presa. As distâncias contam do topo fixo (100 px no computador,
-      // 142 no celular), mais os ~50 px das próprias abas.
+      // subnav: seção visível e miniatura presa. As distâncias contam do topo fixo (topoFixo), mais os
+      // ~50 px das próprias abas.
       const links = $$('#subnav a');
       links.forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); const alvo = $(a.getAttribute('href')); if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - (topoFixo() + 50), behavior: 'smooth' }); }));
       const secoes = links.map((a) => $(a.getAttribute('href'))).filter(Boolean);

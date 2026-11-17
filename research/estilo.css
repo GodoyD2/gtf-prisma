@@ -61,12 +61,11 @@
   --wrap: 1296px;
   --topo: 64px;
   --fita: 36px;
-  /* Linha do menu, embaixo da linha do logo e da busca: no computador e, em pílulas, no celular. */
+  /* Linha do menu no computador, embaixo da linha do logo e da busca. */
   --menu: 42px;
-  --menu-movel: 42px;
-  /* Altura do que fica grudado no alto ao rolar: é a régua de tudo que gruda embaixo (as abas da página
-     da ação, a coluna que acompanha) e do recuo das âncoras. No computador, a linha do logo e a faixa;
-     até 1.020 px entra o menu em pílulas, que lá também é fixo (o valor troca no bloco responsivo). */
+  /* Altura do que fica grudado no alto ao rolar (a linha do logo e a faixa): é a régua de tudo que gruda
+     embaixo (as abas da página da ação, a coluna que acompanha) e do recuo das âncoras. Vale em todas as
+     larguras desde que o menu do celular passou a subir com a página. */
   --fixo: calc(var(--topo) + var(--fita));
 
   /* nomes que a biblioteca de gráficos usa */
@@ -129,9 +128,10 @@ svg { display: block; }
  * Três faixas escuras, irmãs entre si no index.html: a linha do logo e da busca (.topo), o menu
  * (.topo-menu) e a faixa de cotações (.fita). A busca é o maior elemento do topo e tem a linha dela
  * (pedido do dono, 17/11/2026: "o botão de procurar ações deve ser maior, é um foco do site"); o menu,
- * que dividia a linha e deixava 177 px para a busca, desceu. No computador grudam a primeira linha e a
- * faixa, e o menu sobe com a página: o topo fixo continua com a altura de antes. No celular as três
- * ficam fixas, como sempre foi.
+ * que dividia a linha e deixava 177 px para a busca, desceu. Grudam a primeira linha e a faixa, e o
+ * menu sobe com a página, em todas as larguras: no computador o topo fixo continua com a altura de
+ * antes; no celular, onde o menu em pílulas também ficava fixo, ele passou de 144 para 102 px (pedido
+ * do dono, 17/11/2026: com as abas da página da ação, o que ficava fixo somava 193 px).
  */
 .topo { position: sticky; top: 0; z-index: 62; }
 .topo-barra { background: var(--escuro); color: #fff; }
@@ -722,14 +722,9 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
   .wrap { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
   .nav-linha, .topo-entrar { display: none; }
   .nav-movel { display: flex; }
-  /* Celular e tablet: logo, busca com o que sobrar e os botões. O menu em pílulas e a faixa ficam fixos
-     embaixo da primeira linha, um depois do outro. */
+  /* Celular e tablet: logo, busca com o que sobrar e os botões. O menu em pílulas sobe com a página,
+     como o do computador. */
   .topo-linha { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
-  .topo-menu { position: sticky; top: var(--topo); z-index: 61; }
-  .fita { top: calc(var(--topo) + var(--menu-movel)); }
-  /* Com o menu fixo, o topo grudado tem 42 px a mais: as abas da página da ação grudavam a 100 px e
-     ficavam escondidas atrás dele (corrigido em 17/11/2026). */
-  :root { --fixo: calc(var(--topo) + var(--menu-movel) + var(--fita)); }
   .busca-gatilho .bg-longo { display: none; }
   .busca-gatilho .bg-curto { display: inline; }
   .hero-grade, .g-84, .g-75, .g-57, .g-3, .artigo-grade, .cta { grid-template-columns: minmax(0, 1fr); }
