@@ -3242,6 +3242,21 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   na XP), com a SEC como fonte na nota, no subtítulo e na planilha. BDR sem `laFora` (12 em 15/11)
   diz que o balanço lá fora ainda não está na base, e a página não busca `historico/balancos/` para
   BDR: o arquivo é da CVM, e o prefixo do BDR pode cruzar com o de uma companhia daqui (JBSS32 x JBSS3).
+- **Busca grande no topo (17/11/2026, pedido do dono: "o botão de procurar ações deve ser maior, é um
+  foco do site")**: o topo são três faixas IRMÃS no `index.html`, não mais um `header` só: a linha do
+  logo e da busca (`.topo`), o menu (`.topo-menu`, com o `#nav` do computador e o `#nav-movel`) e a
+  faixa (`.fita`). A busca (`#abrir-busca`) é o maior elemento da primeira linha, no meio, com até
+  680 px (eram 177 px, 14% da barra, com o texto cortado, porque o menu de sete itens dividia a linha);
+  a grade tem as pontas com pelo menos a largura do conteúdo e quem cede no aperto é a busca. Grudar
+  é por faixa: no computador gruda a primeira linha e a faixa embaixo dela (`top: var(--topo)`), e o
+  menu sobe com a página, então o topo fixo continua com os 102 px de antes; até 1.020 px as três
+  ficam fixas, como já eram. No celular o logo é só o símbolo (até 640 px) e a busca fica com o resto
+  (255 px a 375). O campo é um botão: `abrirBusca` posiciona a caixa de busca por cima dele, na mesma
+  largura (campo de 420 px ou mais; abaixo disso a caixa abre no meio, como antes). Sem nada
+  digitado, a caixa mostra "Vistos por você" e "Mais negociadas" (`maisNegociadas`, pela liquidez
+  média): a lista fixa de cinco tickers com o título "Mais buscadas" saiu, aqui e no campo do
+  comparador, porque o site não mede busca. Pendência conhecida, anterior a isso: no celular o
+  `subnav` da página da ação gruda a 100 px e fica atrás do topo fixo, que tem 144 px.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As

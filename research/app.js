@@ -232,6 +232,11 @@
     const setor = LISTA.filter((x) => !longe.has(x.t) && x.p !== e.p && x.s === e.s && x.ss !== e.ss).sort(porVm);
     return [...sub, ...setor].slice(0, n).map((x) => x.t);
   }
+  /*
+   * O que a busca oferece antes de alguém digitar: as de maior liquidez média diária. Antes era uma
+   * lista fixa de cinco tickers sob o título "Mais buscadas", que o site não mede.
+   */
+  const maisNegociadas = (n, fora = []) => LISTA.filter((e) => fin(e.liq) && !fora.includes(e.t)).sort((a, b) => b.liq - a.liq).slice(0, n);
   const COR_SETOR = { Financeiro: '#2450f0', 'Petróleo, Gás e Biocombustíveis': '#b7791f', 'Materiais Básicos': '#8d5a3b', 'Bens Industriais': '#2f6f9f', 'Consumo não Cíclico': '#2e8b57', 'Consumo Cíclico': '#d9480f', Saúde: '#c2255c', 'Utilidade Pública': '#12a89d', Comunicações: '#7a5af0', 'Tecnologia da Informação': '#1e9bf0' };
   const SETOR_CURTO = { 'Petróleo, Gás e Biocombustíveis': 'Petróleo e gás', 'Tecnologia da Informação': 'Tecnologia', 'Consumo não Cíclico': 'Consumo não cíclico', 'Consumo Cíclico': 'Consumo cíclico', 'Materiais Básicos': 'Materiais básicos', 'Bens Industriais': 'Bens industriais', 'Utilidade Pública': 'Utilidade pública' };
   const SETOR_RAIO = { 'Petróleo, Gás e Biocombustíveis': 'Petróleo e gás', 'Tecnologia da Informação': 'Tecnologia', 'Consumo não Cíclico': 'Não cíclico', 'Consumo Cíclico': 'Cíclico', 'Materiais Básicos': 'Materiais', 'Bens Industriais': 'Industriais', 'Utilidade Pública': 'Utilidades' };
@@ -2964,8 +2969,8 @@
         let achados = [];
         const mostrar = () => {
           const q = campo.value.trim();
-          achados = q ? acharEmpresas(q, 7, lista) : (emps.length ? paresDe(emps[0], 6, lista) : ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'PRIO3', 'BBAS3']).map((t) => EMP[t]).filter((e) => e && !lista.includes(e.t));
-          const titulo = q ? 'Ações' : emps.length ? `Comparar com ${esc(emps[0].n)}` : 'Mais buscadas';
+          achados = q ? acharEmpresas(q, 7, lista) : (emps.length ? paresDe(emps[0], 6, lista) : maisNegociadas(6, lista).map((e) => e.t)).map((t) => EMP[t]).filter((e) => e && !lista.includes(e.t));
+          const titulo = q ? 'Ações' : emps.length ? `Comparar com ${esc(emps[0].n)}` : 'Mais negociadas';
           caixa.innerHTML = achados.length ? `<div class="busca-grupo">${titulo}</div>${achados.map((e, k) => `<div class="busca-item${k === 0 ? ' on' : ''}" data-por="${esc(e.t)}">${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}</span></div>`).join('')}` : '<div class="busca-grupo" style="text-transform:none;letter-spacing:0">Nada encontrado.</div>';
           caixa.classList.add('aberta');
         };
@@ -3047,19 +3052,35 @@
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   function buscar(q) {
     const n = norm(q).trim();
-    const emp = n ? acharEmpresas(q, 7) : ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'PRIO3'].map((t) => EMP[t]).filter(Boolean);
+    // Sem nada digitado: o que a pessoa abriu por último e as mais negociadas, que são dado do site.
+    const vistos = n ? [] : lerVistos().slice(0, 4).map((t) => EMP[t]);
+    const emp = n ? acharEmpresas(q, 7) : maisNegociadas(5, vistos.map((e) => e.t));
     const cars = P.carteiras.filter((c) => !n || norm(c.nome).includes(n));
     const pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
-    itens = [...emp.map((e) => ({ href: linkAcao(e.t) })), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
+    itens = [...[...vistos, ...emp].map((e) => ({ href: linkAcao(e.t) })), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
     sel = Math.min(sel, Math.max(0, itens.length - 1));
     let k = 0;
     const it = (html) => `<div class="busca-item${k === sel ? ' on' : ''}" data-k="${k++}">${html}</div>`;
-    res.innerHTML = `${emp.length ? `<div class="busca-grupo">${n ? 'Ações' : 'Mais buscadas'}</div>${emp.map((e) => it(`${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(e.guia?.rec)}</span>`)).join('')}` : ''}
+    const acao = (e) => it(`${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(e.guia?.rec)}</span>`);
+    res.innerHTML = `${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
+      ${emp.length ? `<div class="busca-grupo">${n ? 'Ações' : 'Mais negociadas'}</div>${emp.map(acao).join('')}` : ''}
       ${cars.length ? `<div class="busca-grupo">Carteiras da casa</div>${cars.map((c) => it(`<span class="emp"><span class="logo s" style="background:${c.cor}"></span><span class="emp-txt"><span class="emp-t">${esc(c.nome)}</span><span class="emp-n">desde ${dataBr(c.desde)}</span></span></span><span class="dir ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</span>`)).join('')}` : ''}
       ${pags.length ? `<div class="busca-grupo">Páginas</div>${pags.map((p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`)).join('')}` : ''}
       ${!itens.length ? '<div class="busca-grupo" style="text-transform:none;letter-spacing:0">Nada encontrado.</div>' : ''}`;
   }
-  function abrirBusca() { veu.classList.add('aberto'); caixa.classList.add('aberta'); campo.value = ''; sel = 0; buscar(''); setTimeout(() => campo.focus(), 20); }
+  /*
+   * A caixa abre por cima do campo do topo, no mesmo lugar e com a mesma largura: quem clica no campo
+   * digita ali, e os resultados descem dele. No celular o campo é estreito e a caixa abre no meio da
+   * tela, como antes.
+   */
+  function abrirBusca() {
+    const r = $('#abrir-busca').getBoundingClientRect();
+    const noCampo = r.width >= 420 && r.bottom > 0;
+    caixa.style.top = noCampo ? `${Math.max(6, Math.round(r.top) - 7)}px` : '';
+    caixa.style.left = noCampo ? `${Math.round(r.left + r.width / 2)}px` : '';
+    caixa.style.width = noCampo ? `${Math.round(r.width)}px` : '';
+    veu.classList.add('aberto'); caixa.classList.add('aberta'); campo.value = ''; sel = 0; buscar(''); setTimeout(() => campo.focus(), 20);
+  }
   function fecharTudo() { veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
   campo.addEventListener('input', () => { sel = 0; buscar(campo.value); });
   campo.addEventListener('keydown', (ev) => {

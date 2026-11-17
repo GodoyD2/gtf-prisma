@@ -47,19 +47,13 @@
         <span class="lk-by">by</span>
         <img class="lk-tlr" src="/research/marca/the-link-research_assinatura_negativo.svg" alt="The Link Research">
       </a>
-      <nav class="nav" id="nav" aria-label="Principal">
-        <a href="#/" data-rota="">Mercado</a>
-        <a href="#/acoes" data-rota="acoes">Ações</a>
-        <a href="#/ideias" data-rota="ideias">Ideias</a>
-        <a href="#/carteiras" data-rota="carteiras">Carteiras</a>
-        <a href="#/noticias" data-rota="noticias">Notícias</a>
-        <a href="#/planos" data-rota="planos">Planos</a>
-      </nav>
+      <!-- A busca é o maior elemento do topo, no centro da primeira linha (pedido do dono, 17/11/2026):
+           o menu desceu para a linha de baixo. O texto longo vale no computador e o curto no celular. -->
+      <button class="busca-gatilho" id="abrir-busca" type="button" aria-label="Buscar ação, empresa ou setor">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="bg-longo">Busque por ticker, empresa ou setor</span><span class="bg-curto">Buscar ação ou empresa</span><kbd>⌘K</kbd>
+      </button>
       <div class="topo-dir">
-        <button class="busca-gatilho" id="abrir-busca" type="button" aria-label="Buscar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <span>Buscar ação ou página</span><kbd>⌘K</kbd>
-        </button>
         <button class="topo-ic" id="abrir-ia" type="button" title="Pergunte ao Prisma" aria-label="Pergunte ao Prisma">
           <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l1.9 6.1 6.1 1.9-6.1 1.9L12 18.5l-1.9-6.1-6.1-1.9 6.1-1.9z"/><path fill="currentColor" opacity=".6" d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
         </button>
@@ -71,12 +65,26 @@
         <span class="conta" id="conta" title="Sua conta">PR</span>
       </div>
     </div>
-    <nav class="nav-movel" id="nav-movel" aria-label="Principal no celular">
-      <a href="#/" data-rota="">Mercado</a><a href="#/acoes" data-rota="acoes">Ações</a><a href="#/ideias" data-rota="ideias">Ideias</a><a href="#/carteiras" data-rota="carteiras">Carteiras</a><a href="#/noticias" data-rota="noticias">Notícias</a><a href="#/planos" data-rota="planos">Planos</a>
+  </div>
+</header>
+<!-- Menu e faixa são irmãos do topo, não filhos: cada um gruda (ou não) por conta própria. No computador
+     o menu sobe com a página e a faixa gruda embaixo da linha do logo; no celular os três ficam fixos. -->
+<div class="topo-menu">
+  <div class="wrap nav-linha">
+    <nav class="nav" id="nav" aria-label="Principal">
+      <a href="#/" data-rota="">Mercado</a>
+      <a href="#/acoes" data-rota="acoes">Ações</a>
+      <a href="#/ideias" data-rota="ideias">Ideias</a>
+      <a href="#/carteiras" data-rota="carteiras">Carteiras</a>
+      <a href="#/noticias" data-rota="noticias">Notícias</a>
+      <a href="#/planos" data-rota="planos">Planos</a>
     </nav>
   </div>
-  <div class="fita"><div class="fita-linha" id="fita"></div></div>
-</header>
+  <nav class="nav-movel" id="nav-movel" aria-label="Principal no celular">
+    <a href="#/" data-rota="">Mercado</a><a href="#/acoes" data-rota="acoes">Ações</a><a href="#/ideias" data-rota="ideias">Ideias</a><a href="#/carteiras" data-rota="carteiras">Carteiras</a><a href="#/noticias" data-rota="noticias">Notícias</a><a href="#/planos" data-rota="planos">Planos</a>
+  </nav>
+</div>
+<div class="fita"><div class="fita-linha" id="fita"></div></div>
 
 <main id="conteudo"></main>
 

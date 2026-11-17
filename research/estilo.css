@@ -61,6 +61,9 @@
   --wrap: 1296px;
   --topo: 64px;
   --fita: 36px;
+  /* Linha do menu, embaixo da linha do logo e da busca: no computador e, em pílulas, no celular. */
+  --menu: 42px;
+  --menu-movel: 42px;
 
   /* nomes que a biblioteca de gráficos usa */
   --surface: var(--papel); --surface-3: var(--fundo-2); --ink: var(--tinta); --ink-2: var(--tinta-2); --ink-3: var(--tinta-3);
@@ -118,30 +121,47 @@ svg { display: block; }
 :focus-visible { outline: 2px solid var(--cobalto); outline-offset: 2px; border-radius: 4px; }
 
 /* ------------------------------------------------------------------ topo */
-.topo { position: sticky; top: 0; z-index: 60; }
-.topo-barra { background: var(--escuro); color: #fff; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
-.topo-linha { display: flex; align-items: center; gap: 26px; height: var(--topo); }
+/*
+ * Três faixas escuras, irmãs entre si no index.html: a linha do logo e da busca (.topo), o menu
+ * (.topo-menu) e a faixa de cotações (.fita). A busca é o maior elemento do topo e tem a linha dela
+ * (pedido do dono, 17/11/2026: "o botão de procurar ações deve ser maior, é um foco do site"); o menu,
+ * que dividia a linha e deixava 177 px para a busca, desceu. No computador grudam a primeira linha e a
+ * faixa, e o menu sobe com a página: o topo fixo continua com a altura de antes. No celular as três
+ * ficam fixas, como sempre foi.
+ */
+.topo { position: sticky; top: 0; z-index: 62; }
+.topo-barra { background: var(--escuro); color: #fff; }
+/* As pontas têm pelo menos a largura do que carregam e dividem o resto por igual; a busca, no meio,
+   chega a 680 px. Quando o topo aperta (zoom, fonte de sistema, janela estreita), quem cede é ela. */
+.topo-linha { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 680px) minmax(max-content, 1fr); align-items: center; gap: 24px; height: var(--topo); }
+.topo-linha .lockup { justify-self: start; }
 .lockup { display: flex; align-items: center; gap: 9px; flex: none; color: #fff; }
 .lk-prisma { width: 30px; height: 30px; }
 .lk-palavra { height: 15px; width: auto; color: #fff; }
 .lk-by { font: 500 12px/1 var(--f-ui); color: rgba(255, 255, 255, 0.5); margin: 0 1px 0 4px; }
 .lk-tlr { height: 17px; width: auto; }
-.nav { display: flex; align-items: center; gap: 2px; margin-left: 6px; }
+/* O primeiro item alinha pelo texto com o logo: o recuo desfaz o respiro lateral do link. */
+.topo-menu { position: relative; z-index: 59; background: var(--escuro); color: #fff; }
+.nav { display: flex; align-items: center; gap: 2px; height: var(--menu); margin-left: -11px; padding-bottom: 4px; }
 .nav a { position: relative; padding: 8px 11px; font-size: 13.5px; font-weight: 550; color: rgba(255, 255, 255, 0.66); border-radius: 8px; transition: color 0.15s; }
 .nav a:hover { color: #fff; }
 .nav a.on { color: #fff; }
 .nav a.on::before { content: '/'; color: var(--cobalto-claro); font-weight: 700; margin-right: 5px; }
-.topo-dir { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.topo-dir { justify-self: end; display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* Um campo largo e claro, que é um botão: abre a caixa de busca por cima dele, no mesmo lugar e com a
+   mesma largura (abrirBusca, no app.js), e quem clica digita ali. */
 .busca-gatilho {
-  display: flex; align-items: center; gap: 9px; width: 248px; min-width: 0; height: 36px; padding: 0 9px 0 11px; border-radius: 9px; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.13); background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.62); font-size: 13px; text-align: left;
+  display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0; height: 44px; padding: 0 12px 0 15px; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.82); font-size: 14.5px; text-align: left;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.busca-gatilho:hover { background: rgba(255, 255, 255, 0.1); }
-.busca-gatilho svg { width: 15px; height: 15px; flex: none; }
+.busca-gatilho:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.32); color: #fff; }
+.busca-gatilho svg { width: 18px; height: 18px; flex: none; }
 .busca-gatilho span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Texto do campo: o longo no computador, o curto no celular (a troca está no bloco responsivo). */
+.busca-gatilho .bg-curto { display: none; }
 kbd { font: 500 11px/1 var(--f-ui); padding: 3px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.65); }
-/* Botão e avatar de tamanho fixo não encolhem quando o topo aperta (zoom, fonte de sistema, 1.020 a 1.200 px
-   com a navegação inteira): o avatar virava oval, 29 x 34 a 1.060 px. Quem cede é a busca, com reticências. */
+/* Botão e avatar de tamanho fixo não encolhem quando o topo aperta: o avatar virava oval, 29 x 34 a 1.060 px. */
 .topo-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.13); background: transparent; color: rgba(255, 255, 255, 0.75); cursor: pointer; }
 .topo-ic:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
 .topo-ic svg { width: 16px; height: 16px; }
@@ -151,7 +171,9 @@ kbd { font: 500 11px/1 var(--f-ui); padding: 3px 6px; border-radius: 5px; backgr
 body.assinante .conta { display: grid; }
 body.assinante .topo-entrar, body.assinante #btn-assinar { display: none; }
 
-.fita { background: var(--escuro); border-bottom: 1px solid rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.6); }
+/* Gruda embaixo da linha do logo. O filete de cima separa a faixa do menu (no alto da página) ou da
+   linha do logo (depois que o menu subiu). */
+.fita { position: sticky; top: var(--topo); z-index: 60; background: var(--escuro); border-top: 1px solid rgba(255, 255, 255, 0.06); border-bottom: 1px solid rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.6); }
 .fita-linha { display: flex; align-items: center; height: var(--fita); overflow: hidden; white-space: nowrap; font-size: 12px;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
@@ -684,7 +706,6 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
 /* ------------------------------------------------------------------ responsivo */
 @media (max-width: 1200px) {
   .lk-by, .lk-tlr { display: none; }
-  .busca-gatilho { width: 200px; }
   .visao { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .visao .prisma-card { grid-column: 1 / -1; }
   /* BDR sem recomendação: consenso e prisma, um embaixo do outro já na largura média. */
@@ -692,11 +713,15 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
 }
 @media (max-width: 1020px) {
   .wrap { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
-  .nav, .topo-entrar { display: none; }
+  .nav-linha, .topo-entrar { display: none; }
   .nav-movel { display: flex; }
-  .busca-gatilho { width: auto; flex: 1; min-width: 0; }
-  .topo-dir { flex: 1; }
-  .topo-linha { gap: 14px; }
+  /* Celular e tablet: logo, busca com o que sobrar e os botões. O menu em pílulas e a faixa ficam fixos
+     embaixo da primeira linha, um depois do outro. */
+  .topo-linha { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+  .topo-menu { position: sticky; top: var(--topo); z-index: 61; }
+  .fita { top: calc(var(--topo) + var(--menu-movel)); }
+  .busca-gatilho .bg-longo { display: none; }
+  .busca-gatilho .bg-curto { display: inline; }
   .hero-grade, .g-84, .g-75, .g-57, .g-3, .artigo-grade, .cta { grid-template-columns: minmax(0, 1fr); }
   .g-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pulso { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -710,7 +735,10 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
 @media (max-width: 640px) {
   .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   #abrir-ia, #tema, .busca-gatilho kbd, #btn-assinar { display: none; }
+  /* No celular o logo é só o símbolo, e a busca fica com a largura (255 px a 375, eram 177). */
+  .topo-linha .lk-palavra { display: none; }
   .lk-palavra { height: 13px; }
+  .busca-gatilho { height: 42px; gap: 9px; padding: 0 12px; font-size: 14px; }
   .hero-titulo { font-size: 32px; }
   .hero-dek { font-size: 16px; }
   .pulso { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: -24px; }
@@ -736,6 +764,10 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
   .mensais .c2, .mensais .tot, .mensais .totc { display: none; }
   .rodape-grade { grid-template-columns: 1fr; }
   .previa-rot { display: none; }
+}
+/* Telas de 320 a 360 px: o texto do campo de busca cabe inteiro com a letra um ponto menor. */
+@media (max-width: 360px) {
+  .busca-gatilho { font-size: 13px; gap: 7px; padding: 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
