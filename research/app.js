@@ -376,27 +376,31 @@
     const m = moldura(k, { rotulo: abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, marca, luz: !abertura });
     const rotulo = `${post.tipo} de ${dataBr(post.data)}`;
     const quandoPregao = diaDoPregao(PREGAO, post.data);
+    // Os números do pregão do post (`post.mercado`, desde 17/11/2026), não os de agora: no pregão, `M` é o de
+    // hoje, ao vivo, e a capa do fechamento de ontem saía com a variação de hoje. Pacote antigo: `M`.
+    const N = post.mercado || M;
+    const serieN = N.serie || M.ibovSerie;
     if (!abertura) {
-      const serie = ultimos(M.ibovSerie.map((x) => x[1]), 50);
+      const serie = ultimos(serieN.map((x) => x[1]), 50);
       const mn = Math.min(...serie); const mx = Math.max(...serie);
       const X = (i) => 64 + i * (536 / (serie.length - 1)); const Y = (v) => 462 - ((v - mn) / (mx - mn || 1)) * 104;
       const linha = serie.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
-      const corV = corArte(M.ibovD1);
-      const amp = M.amplitude || {};
+      const corV = corArte(N.ibovD1);
+      const amp = N.amplitude || {};
       const mov = (lista, y0, titulo, base) => `${kickerArte(680, y0, titulo, base)}${lista.slice(0, 3).map((x, i) => {
         const y = y0 + 22 + i * 54; const d = base + 60 + i * 70;
         return `${imgLogo(x.t, 680, y, 40, `${k}-${titulo[8]}${i}`, d)}<g class="an" style="--d:${d}ms"><text x="736" y="${y + 18}" ${FONTE_D} font-size="21" fill="#fff">${esc(x.t)}</text><text x="736" y="${y + 37}" ${FONTE_T} font-size="15" fill="#8d94aa">${esc(curtoArte(x.n, 22))}</text><text x="1096" y="${y + 28}" text-anchor="end" ${FONTE_D} font-size="24" fill="${corArte(x.d1)}">${pctArte(x.d1, 1)}</text></g>`;
       }).join('')}`;
       return svgArte(m, rotulo, `${m.painel}
         ${kickerArte(64, 168, 'IBOVESPA', 80)}
-        <text class="an" style="--d:140ms" x="58" y="280" ${FONTE_D} font-size="116" letter-spacing="-4" fill="${corV}">${pctArte(M.ibovD1, 2)}</text>
-        <text class="an" style="--d:200ms" x="64" y="324" ${FONTE_T} font-size="28" font-weight="600" fill="#fff">${num(M.ibovNivel, 0)} pontos</text>
+        <text class="an" style="--d:140ms" x="58" y="280" ${FONTE_D} font-size="116" letter-spacing="-4" fill="${corV}">${pctArte(N.ibovD1, 2)}</text>
+        <text class="an" style="--d:200ms" x="64" y="324" ${FONTE_T} font-size="28" font-weight="600" fill="#fff">${num(N.ibovNivel, 0)} pontos</text>
         <path class="an-area" style="--d:950ms" d="${linha}L${X(serie.length - 1).toFixed(1)},474 L64,474 Z" fill="${m.area}"/>
         <path class="an-traco" style="--d:260ms" pathLength="1" d="${linha}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
         <circle class="an-ponto" style="--d:1450ms" cx="${X(serie.length - 1).toFixed(1)}" cy="${Y(serie[serie.length - 1]).toFixed(1)}" r="7" fill="${corV}" stroke="#0B0D12" stroke-width="3"/>
         ${amp.altas || amp.baixas ? `<g class="an" style="--d:320ms"><text x="64" y="516" ${FONTE_T} font-size="17" fill="#8d94aa">Ações do dia</text><text x="64" y="553" ${FONTE_D} font-size="31"><tspan fill="#34c48b">${amp.altas}</tspan><tspan fill="#5d6480"> / </tspan><tspan fill="#ff6b70">${amp.baixas}</tspan></text><text x="64" y="583" ${FONTE_T} font-weight="700" font-size="18" fill="#a9b0c4">subiram / caíram</text></g>` : ''}
-        ${statArte(244, 'DI jan/31', `${num(M.di31, 2)}%`, bp(M.di31D).replace('-', '−'), corArte(-M.di31D), 380)}
-        ${statArte(424, 'Dólar', brl(M.usd, 2), pctArte(M.usdD1, 2), corArte(M.usdD1), 440)}
+        ${statArte(244, 'DI jan/31', `${num(N.di31, 2)}%`, bp(N.di31D).replace('-', '−'), corArte(-N.di31D), 380)}
+        ${statArte(424, 'Dólar', brl(N.usd, 2), pctArte(N.usdD1, 2), corArte(N.usdD1), 440)}
         ${mov(post.altas || [], 182, 'MAIORES ALTAS', 200)}${mov(post.baixas || [], 384, 'MAIORES BAIXAS', 420)}`);
     }
     // Abertura (refeita em 17/11/2026, pedido do dono: "mais cara de notícia, e agenda, do que AI", e nada de
@@ -567,9 +571,9 @@
     const rotIbov = diaPregao ? `Ibovespa ${diaPregao}` : 'Ibovespa';
     return svgArte(m, rotulo, `${esquerda}
       <line class="an" style="--d:400ms" x1="${XE}" x2="${XE + LE}" y1="490" y2="490" stroke="rgba(255,255,255,0.08)"/>
-      ${statArte(64, rotIbov, num(M.ibovNivel, 0), pctArte(M.ibovD1, 2), corArte(M.ibovD1), 420)}
-      ${statArte(268, 'DI jan/31', `${num(M.di31, 2)}%`, bp(M.di31D).replace('-', '−'), corArte(-M.di31D), 480)}
-      ${statArte(448, 'Dólar', brl(M.usd, 2), pctArte(M.usdD1, 2), corArte(M.usdD1), 540)}
+      ${statArte(64, rotIbov, num(N.ibovNivel, 0), pctArte(N.ibovD1, 2), corArte(N.ibovD1), 420)}
+      ${statArte(268, 'DI jan/31', `${num(N.di31, 2)}%`, bp(N.di31D).replace('-', '−'), corArte(-N.di31D), 480)}
+      ${statArte(448, 'Dólar', brl(N.usd, 2), pctArte(N.usdD1, 2), corArte(N.usdD1), 540)}
       ${direita}`);
   }
   /*

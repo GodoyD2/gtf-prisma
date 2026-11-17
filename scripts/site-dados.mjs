@@ -865,8 +865,22 @@ const macroProx = agendaProx.filter((e) => e.tipo !== 'balanco');
 const balProx = porTamanho(agendaProx.filter((e) => e.tipo === 'balanco' && e.pais === 'BR'));
 const durante = porTamanho(balancosDia.filter((e) => !/após/.test(e.hora || '')));
 const depois = porTamanho(aposFechamento);
+/*
+ * Os números do pregão de que o texto fala, guardados no próprio post (17/11/2026: a capa do fechamento de
+ * segunda saiu com o Ibovespa de terça, +0,46%, debaixo do título "Ibovespa cai 1,83%"). Durante o pregão as
+ * rodadas do site e o navegador trocam `mercado` pelo de hoje, ao vivo; a capa desenha com isto, não com ele.
+ * Tirada na hora em que o post é montado: o fechamento ao vivo já tem a cotação de hoje (é o dia dele), e a
+ * abertura das rodadas do dia é montada antes de a cotação de hoje entrar (fala do pregão anterior).
+ */
+const numerosDoPregao = () => ({
+  data: DIA, ibovNivel: rd(ibovNivel, 2), ibovD1: rd(ibovD1, 5),
+  di31: fin(di31) ? rd(di31, 3) : null, di31D: fin(di31D) ? rd(di31D, 3) : null,
+  usd: fin(usd) ? rd(usd, 4) : null, usdD1: fin(usdD1) ? rd(usdD1, 5) : null,
+  amplitude: mercado.amplitude ? { altas: mercado.amplitude.altas, baixas: mercado.amplitude.baixas, papeis: mercado.amplitude.papeis } : null,
+  serie: (mercado.ibovSerie || []).filter(([d]) => d <= DIA).slice(-60),
+});
 const fechamento = {
-  id: `fechamento-${DIA}`, tipo: 'Fechamento', data: DIA, hora: '18:30',
+  id: `fechamento-${DIA}`, tipo: 'Fechamento', data: DIA, hora: '18:30', mercado: numerosDoPregao(),
   titulo: `Ibovespa ${sobeOuCai(ibovD1, 'avança', 'recua')} ${pctT(ibovD1, 1)}${fin(di31D) && Math.abs(di31D) >= 0.1 ? (di31D > 0 ? ' com juros em alta' : ' com juros em queda') : ''}; ${lider.n} ${lider.ret.d1 >= 0.08 ? 'dispara' : 'sobe'} ${pctT(lider.ret.d1, 0)}`,
   // A PTAX do dia sai por volta das 13h; sem ela (fechamento ao vivo com o BCB fora), o dólar fica de fora.
   linhaFina: `O índice fechou aos ${numT(ibovNivel)} pontos.${fin(di31D) ? ` O DI de janeiro de 2031 ${sobeOuCai(di31D, 'subiu', 'caiu')} ${numT(Math.abs(di31D) * 100)} pontos-base, para ${nf(2).format(di31)}%${fin(usdD1) ? ',' : '.'}` : ''}${fin(usdD1) ? `${fin(di31D) ? ' e o dólar' : ' O dólar'} ${sobeOuCai(usdD1, 'avançou', 'recuou')} ${pctT(usdD1, 2)}, a ${brlT(usd, 2)}.` : ''}`,
@@ -1033,7 +1047,7 @@ const corpoAbertura = [
   altas.length && baixas.length ? `${capPrim(quandoPregao)}, as maiores altas foram de ${listaE(altas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))}; as maiores quedas, de ${listaE(baixas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))}.` : null,
 ].filter(Boolean);
 const abertura = {
-  id: `abertura-${PROX}`, tipo: 'Abertura', data: PROX, hora: '08:30',
+  id: `abertura-${PROX}`, tipo: 'Abertura', data: PROX, hora: '08:30', mercado: numerosDoPregao(),
   titulo: tituloAbertura,
   linhaFina: linhaFinaAbertura,
   corpo: corpoAbertura,
