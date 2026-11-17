@@ -2830,10 +2830,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
 - **Meu Prisma, o consolidador** (16/11/2026, pedidos do dono: "cadastrar seus preços médios e
   acompanhar ela no dia a dia... uma feature do research" e, sobre a primeira versão, "tá simples de forma
   exagerada... tem que ficar algo completo, meio como é o design nas carteiras internas do prisma").
-  `research/meu-prisma.js` e `.css`, rota `#/meu-prisma`. **Escondido até o dono liberar:** só existe com
-  `?beta=1` (fica no navegador em `prisma.site.beta`; `?beta=0` desliga). Sem a chave não há menu, rota nem
-  entrada na busca, e o site segue igual se o arquivo não vier. Não ligue a chave para todo mundo nem ponha
-  no menu sem ordem dele.
+  `research/meu-prisma.js` e `.css`, rota `#/meu-prisma`. **Liberado para todos em 16/11/2026** (pedido do
+  dono: só aparecia no navegador dele, nem no celular nem em janela anônima). Antes ficava atrás de `?beta=1`
+  (chave por navegador em `prisma.site.beta`); `MEU_PRISMA_ABERTO = false` no app.js volta a esconder e a
+  chave volta a valer. No celular o item vem logo depois de Mercado (a barra rola de lado e, antes de Planos,
+  ficava fora da tela), e a barra rola até o item da página aberta. O site segue igual se o arquivo não vier.
   - **Estrutura das carteiras internas, visual do site:** Resumo (patrimônio, período, TIR, proventos em
     12 meses, resultado, dia; evolução do patrimônio; posições com a recomendação e o alvo da equipe e a
     leitura do Sistema; alocação; prisma da carteira; agenda; encerradas), Rentabilidade (acumulada contra

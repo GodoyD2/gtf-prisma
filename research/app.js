@@ -13,11 +13,14 @@
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
   /*
-   * Meu Prisma (o consolidador, research/meu-prisma.js, 16/11/2026) fica escondido até o dono liberar:
-   * ?beta=1 liga neste navegador e ?beta=0 desliga. Desligado, o site é o de sempre: sem item no menu,
-   * sem rota (cai na home) e sem entrada na busca.
+   * Meu Prisma (o consolidador, research/meu-prisma.js): liberado para todo mundo em 16/11/2026, pedido do
+   * dono ("não tá indo nem pra mobile nem pra outros dispositivos... se eu abro um anônimo, nem pega"). Antes
+   * ficava atrás de ?beta=1, que só valia no navegador onde a chave tinha sido ligada. Para esconder de novo,
+   * MEU_PRISMA_ABERTO = false: aí ?beta=1 liga só naquele navegador, ?beta=0 desliga, e sem a chave não há
+   * item no menu, rota nem entrada na busca.
    */
-  const BETA = (() => { try { const q = /[?&]beta=([01])\b/.exec(location.search); if (q) localStorage.setItem('prisma.site.beta', q[1]); return localStorage.getItem('prisma.site.beta') === '1'; } catch (e) { return false; } })();
+  const MEU_PRISMA_ABERTO = true;
+  const BETA = MEU_PRISMA_ABERTO || (() => { try { const q = /[?&]beta=([01])\b/.exec(location.search); if (q) localStorage.setItem('prisma.site.beta', q[1]); return localStorage.getItem('prisma.site.beta') === '1'; } catch (e) { return false; } })();
 
   /* ------------------------------------------------------------ formatos */
   const NF = {};
@@ -726,6 +729,9 @@
     atualizarAoVivo(true);
     const ativa = rota === 'acao' || rota === 'comparar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
+    // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
+    const naBarra = $('#nav-movel a.on');
+    if (naBarra) { const barra = naBarra.parentElement; const b = naBarra.getBoundingClientRect(); const r = barra.getBoundingClientRect(); if (b.left < r.left || b.right > r.right) barra.scrollLeft += b.left - r.left - 16; }
     document.title = `${V.titulo ? `${V.titulo(arg)} · ` : ''}Prisma by The Link Research`;
     if (rolar) window.scrollTo(0, 0);
     rolar = true;
@@ -3037,7 +3043,9 @@
         if (!nav || nav.querySelector('[data-rota="meu-prisma"]')) continue;
         const a = Object.assign(document.createElement('a'), { href: '#/meu-prisma', textContent: 'Meu Prisma' });
         a.dataset.rota = 'meu-prisma';
-        nav.insertBefore(a, nav.querySelector('[data-rota="planos"]'));
+        // No celular a barra rola de lado e o item antes de Planos ficava fora da tela: lá ele vem logo
+        // depois de Mercado (16/11/2026).
+        nav.insertBefore(a, nav.querySelector(nav.id === 'nav-movel' ? '[data-rota="acoes"]' : '[data-rota="planos"]'));
       }
     } catch (e) { VIEWS = Object.fromEntries(Object.entries(VIEWS).filter(([k]) => k !== 'meu-prisma')); }
   }
