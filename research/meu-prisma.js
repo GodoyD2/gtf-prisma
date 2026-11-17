@@ -107,6 +107,16 @@
       .filter((i) => /^[A-Z0-9]{4,7}$/.test(i.t) && i.inst && i.qtd > 0).slice(0, 1000);
     return itens.length ? { em: x.em, itens } : null;
   }
+  /** Metas de alocação: código → % do total (a aba Metas e aporte). */
+  function metasValidas(x) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+    const out = {};
+    for (const [t, v] of Object.entries(x).slice(0, 300)) {
+      const tt = String(t || '').trim().toUpperCase(); const n = Number(v);
+      if (/^[A-Z0-9]{4,7}$/.test(tt) && Number.isFinite(n) && n > 0 && n <= 100) out[tt] = Math.round(n * 100) / 100;
+    }
+    return Object.keys(out).length ? out : null;
+  }
   /*
    * Carteira gravada por uma versão mais nova do site (com tipos que esta não conhece): não é lida nem
    * sobrescrita, nem aqui nem na conta. Sem isso, uma aba velha apagaria a carteira nova na nuvem.
@@ -132,7 +142,8 @@
     // A ordem das posições que a pessoa escolheu (os códigos, do primeiro ao último); sem ela, por valor.
     const ordem = Array.isArray(c.ordem) ? [...new Set(c.ordem.map((t) => String(t || '').trim().toUpperCase()).filter((t) => /^[A-Z0-9]{4,7}$/.test(t)))].slice(0, 300) : [];
     const custodia = custodiaValida(c.custodia);
-    return { v: VERSAO, n: Math.max(0, ...lancamentos.map((l) => l.n)), lancamentos, ...(nome ? { nome } : {}), ...(ordem.length ? { ordem } : {}), ...(custodia ? { custodia } : {}) };
+    const metas = metasValidas(c.metas);
+    return { v: VERSAO, n: Math.max(0, ...lancamentos.map((l) => l.n)), lancamentos, ...(nome ? { nome } : {}), ...(ordem.length ? { ordem } : {}), ...(custodia ? { custodia } : {}), ...(metas ? { metas } : {}) };
   }
   const vazia = () => ({ v: VERSAO, n: 0, lancamentos: [] });
 
@@ -199,7 +210,7 @@
     const { P, G, $, fin, esc, num, brl, pct, deltaS, cls, css, dataBr, EMP, logo, empCel, linkAcao, pro, aoSair, avisar, acharEmpresas, rotuloPreco, recChip, chipV } = S;
 
     const NOME_PADRAO = 'Sua carteira';
-    const ABAS = [['resumo', 'Resumo'], ['rentabilidade', 'Rentabilidade'], ['proventos', 'Proventos'], ['operacoes', 'Operações'], ['lancamentos', 'Lançamentos']];
+    const ABAS = [['resumo', 'Resumo'], ['rentabilidade', 'Rentabilidade'], ['proventos', 'Proventos'], ['operacoes', 'Operações'], ['metas', 'Metas e aporte'], ['lancamentos', 'Lançamentos']];
     const PERIODOS = [['completo', 'Completo'], ['3M', '3M'], ['6M', '6M'], ['1A', '1A'], ['ano', 'No ano']];
     const BENCH = [['CDI', '--e4'], ['BOVA11', '--tinta-4'], ['DIVO11', '--e1'], ['SMAL11', '--e3'], ['IVVB11', '--e5']].filter(([k]) => P.benchmarks?.[k]);
     const nomeBench = (k) => P.benchmarks?.[k]?.nome || k;
@@ -907,7 +918,7 @@
       if (erroMotor) return `${avisoHtml()}<div class="card mp-boas-vindas"><h3>Não deu para carregar o cálculo da carteira</h3><p>O motor de cálculo não respondeu. Recarregue a página; se continuar, a carteira está guardada e volta quando ele voltar.</p></div>`;
       if (!motor || !ctx) return `${avisoHtml()}<div class="card mp-carregando"><span class="mp-rot">Calculando a carteira…</span></div>`;
       if (!cart.lancamentos.length) return `${avisoHtml()}${vaziaHtml()}`;
-      const conteudo = aba === 'rentabilidade' ? rentabilidadeHtml() : aba === 'proventos' ? proventosHtml() : aba === 'operacoes' ? operacoesHtml() : aba === 'lancamentos' ? lancamentosHtml() : resumoHtml();
+      const conteudo = aba === 'rentabilidade' ? rentabilidadeHtml() : aba === 'proventos' ? proventosHtml() : aba === 'operacoes' ? operacoesHtml() : aba === 'metas' ? metasHtml() : aba === 'lancamentos' ? lancamentosHtml() : resumoHtml();
       return `${avisoHtml()}${barraHtml()}<div class="mp-conteudo">${conteudo}</div>${aba === 'lancamentos' ? '' : copiaHtml()}`;
     }
     function desenhar() {
@@ -927,7 +938,7 @@
     async function atualizar() {
       if (!motor) return;
       const minha = ++rodada;
-      const tickers = cart.lancamentos.map((l) => l.t);
+      const tickers = [...cart.lancamentos.map((l) => l.t), ...Object.keys(cart.metas || {})];
       if (tickers.some((t) => !EMP[t])) { await carregarOutros(); await garantirSeries(tickers); }
       if (minha !== rodada) return;
       try { ctx = calcular(); erroMotor = null; } catch (e) { console.error('Meu Prisma:', e); erroMotor = e; ctx = null; }
@@ -1261,6 +1272,97 @@
       return cards.length === 2 ? `<div class="mp-grade-2">${cards.join('')}</div>` : cards[0];
     }
 
+    /* ------------------------------------------------------------ metas e aporte (research/carteira-metas.js) */
+    // Pedido do dono, 17/11/2026 ("veja como são os melhores consolidadores"): a meta de cada papel em % do
+    // total, a distância de hoje até ela e quanto comprar de cada um com o próximo aporte. A conta é pura e
+    // testada à parte (tests/carteira-metas.test.mjs).
+    let metasMod = null; let metasProm = null;
+    const carregarMetas = () => (metasProm ||= import('/research/carteira-metas.js').then((m) => { metasMod = m; return m; }).catch((e) => { metasProm = null; throw e; }));
+    const aporteEstado = { valor: '', vender: false, resultado: null, erro: '' };
+    function itensDasMetas() {
+      const metas = cart.metas || {};
+      const lista = ctx.cons.abertas.filter((p) => p.qtd > 1e-9).map((p) => ({ t: p.ticker, valor: p.valorMercado || 0, preco: p.temPreco ? p.preco : info(p.ticker)?.preco ?? null, qtd: p.qtd, meta: metas[p.ticker] ?? null }));
+      for (const t of Object.keys(metas)) if (!lista.some((x) => x.t === t)) lista.push({ t, valor: 0, preco: info(t)?.preco ?? null, qtd: 0, meta: metas[t] });
+      return lista;
+    }
+    function gravarMetas(metas) {
+      const m = metasValidas(metas);
+      const novo = { ...cart };
+      if (m) novo.metas = m; else delete novo.metas;
+      const ok = gravar(novo);
+      cart = novo;
+      aporteEstado.resultado = null;
+      if (!ok) avisar('Não deu para guardar neste navegador: baixe uma cópia antes de sair.');
+    }
+    /** Metas que somam 100: arredondadas em uma casa, com o resto no maior. */
+    function metasQueSomam100(pares) {
+      const soma = pares.reduce((s, [, v]) => s + v, 0);
+      if (!(soma > 0)) return {};
+      const out = Object.fromEntries(pares.map(([t, v]) => [t, Math.round((v / soma) * 1000) / 10]));
+      const dif = Math.round((100 - Object.values(out).reduce((s, v) => s + v, 0)) * 10) / 10;
+      if (dif) { const maior = Object.entries(out).sort((a, b) => b[1] - a[1])[0][0]; out[maior] = Math.round((out[maior] + dif) * 10) / 10; }
+      return out;
+    }
+    function metasHtml() {
+      const itens = itensDasMetas();
+      const total = itens.reduce((s, x) => s + x.valor, 0);
+      const metas = cart.metas || {};
+      const soma = Object.values(metas).reduce((s, v) => s + v, 0);
+      const tem = soma > 0;
+      const ordemClasse = ['Ações', 'BDRs', 'FIIs', 'Fiagros', 'ETFs', 'Outros'];
+      itens.sort((a, b) => ordemClasse.indexOf(classeDe(a.t)) - ordemClasse.indexOf(classeDe(b.t)) || b.valor - a.valor || a.t.localeCompare(b.t));
+      const fmtPp = (d) => `${d > 0.00005 ? '+' : d < -0.00005 ? '−' : ''}${num(Math.abs(d) * 100, 1)} pp`;
+      const linhas = itens.map((x) => {
+        const hoje = total > 0 ? x.valor / total : 0;
+        const meta = metas[x.t];
+        const alvo = tem && meta ? meta / soma : 0;
+        const dist = tem ? alvo - hoje : null;
+        const falta = tem ? alvo * total - x.valor : null;
+        return `<tr><td>${ativoCel(x.t)}</td><td class="mudo mp-c-classe">${esc(classeDe(x.t))}</td><td class="num"><span class="mp-duas">${brl(x.valor)}<small>${pct(hoje, 1)}</small></span></td><td class="num"><span class="mp-meta-campo"><input class="mp-entrada mp-meta-in" data-meta="${x.t}" inputmode="decimal" value="${meta != null ? esc(num(meta, meta % 1 ? 1 : 0)) : ''}" placeholder="—" aria-label="Meta de ${x.t}, em % da carteira"><span>%</span></span></td><td class="num ${dist == null ? '' : Math.abs(dist) < 0.0005 ? '' : cls(dist)}">${dist == null ? '<span class="mudo">—</span>' : fmtPp(dist)}</td><td class="num">${falta == null ? '<span class="mudo">—</span>' : Math.abs(falta) < 1 ? '<span class="mudo">na meta</span>' : `<span class="mp-duas">${brl(Math.abs(falta))}<small>${falta > 0 ? 'comprar' : 'acima da meta'}</small></span>`}</td></tr>`;
+      }).join('');
+      // Por classe: hoje contra a soma das metas dos papéis dela.
+      const classes = new Map();
+      for (const x of itens) { const k = classeDe(x.t); const c = classes.get(k) || { hoje: 0, meta: 0 }; c.hoje += x.valor; c.meta += metas[x.t] || 0; classes.set(k, c); }
+      const porClasse = classes.size > 1 ? `<div class="mp-metas-classes">${[...classes.entries()].map(([k, c]) => `<div class="mp-ind"><span>${esc(k)}</span><b>${pct(total > 0 ? c.hoje / total : 0, 1)}</b><small>${tem ? `meta ${pct(c.meta / soma, 1)}` : 'sem meta'}</small></div>`).join('')}</div>` : '';
+      const aviso = tem && Math.abs(soma - 100) > 0.05 ? `<div class="mp-aviso">As metas somam ${num(soma, 1)}%: a conta lê cada uma na proporção. <button type="button" class="mp-link" data-metas-100>Ajustar para 100%</button></div>` : '';
+      const botoes = `<div class="mp-metas-bts"><button type="button" class="btn mp-btn-p" data-metas-hoje>Começar pelos pesos de hoje</button><button type="button" class="btn mp-btn-p" data-metas-iguais>Pesos iguais</button>${tem ? '<button type="button" class="btn mp-btn-p" data-metas-limpar>Limpar as metas</button>' : ''}</div>`;
+      const novo = `<form class="mp-metas-novo" id="mp-metas-novo" autocomplete="off"><input class="mp-entrada" id="mp-meta-papel" placeholder="Papel que ainda não tem (ex.: BBAS3)" autocapitalize="characters" spellcheck="false" aria-label="Papel para pôr na meta"><span class="mp-meta-campo"><input class="mp-entrada" id="mp-meta-pct" inputmode="decimal" placeholder="Meta" aria-label="Meta em %"><span>%</span></span><button type="submit" class="btn mp-btn-p">Pôr na meta</button></form>`;
+      const tabela = `<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-metas"><thead><tr><th>Ativo</th><th>Classe</th><th class="num">Hoje</th><th class="num">Meta</th><th class="num">Distância</th><th class="num">Para chegar na meta</th></tr></thead><tbody>${linhas}</tbody><tfoot><tr><td colspan="2"><b>Total</b></td><td class="num"><b>${brl(total)}</b></td><td class="num"><b>${tem ? `${num(soma, 1)}%` : '—'}</b></td><td colspan="2"></td></tr></tfoot></table></div>`;
+      return `${card('Metas de alocação', 'quanto você quer de cada papel, em % da carteira; a distância é de hoje até a meta', `${aviso}${tabela}${botoes}${novo}${porClasse}`)}
+        ${aporteHtml(tem)}
+        <p class="mp-nota">As metas são suas e ficam só na sua carteira. A recomendação da equipe está na coluna Equipe das posições; a conta do aporte não é recomendação de compra.</p>`;
+    }
+    function aporteHtml(tem) {
+      const r = aporteEstado.resultado;
+      let corpo = '';
+      if (!tem) corpo = vazioTxt('Defina as metas acima e a conta diz quanto comprar de cada papel com o próximo aporte.');
+      else {
+        const form = `<form class="mp-aporte" id="mp-aporte-form" autocomplete="off"><label class="mp-campo"><span>Valor do aporte</span><input class="mp-entrada" id="mp-aporte" inputmode="decimal" placeholder="R$ 1.000,00" value="${esc(aporteEstado.valor)}"></label><label class="mp-check"><input type="checkbox" id="mp-aporte-vender"${aporteEstado.vender ? ' checked' : ''}> Rebalancear também vendendo o que passou da meta</label><button type="submit" class="btn btn-cobalto">Calcular</button></form>`;
+        let res = '';
+        if (aporteEstado.erro) res = `<p class="mp-erro" role="alert">${esc(aporteEstado.erro)}</p>`;
+        else if (r) {
+          const ops = r.linhas.filter((l) => l.qtd !== 0).sort((a, b) => b.valor - a.valor);
+          res = ops.length ? `<div class="tabela-envolve"><table class="tabela mp-tabela-simples"><thead><tr><th>Ativo</th><th class="num">Cotação</th><th class="num">${r.vendido > 0 ? 'Comprar / vender' : 'Comprar'}</th><th class="num">Valor</th><th class="num">Peso depois</th><th class="num">Meta</th></tr></thead><tbody>${ops.map((l) => `<tr><td>${ativoCel(l.t)}</td><td class="num">${brl(l.preco)}</td><td class="num"><b class="${l.qtd > 0 ? 'alta' : 'baixa'}">${l.qtd > 0 ? '+' : '−'}${qtdTxt(Math.abs(l.qtd))}</b></td><td class="num">${brl(Math.abs(l.valor))}</td><td class="num">${pct(l.depois, 1)}</td><td class="num">${pct(l.meta, 1)}</td></tr>`).join('')}</tbody></table></div>
+            <p class="mp-aporte-res">${r.vendido > 0 ? `Vende ${brl(r.vendido)} e compra ${brl(r.investido)}` : `Investe ${brl(r.investido)}`}${r.sobra > 0.005 ? `; sobram ${brl(r.sobra)} em caixa, menos que uma ação a mais` : ''}.${r.vendido > 0 ? ' Vender pode gerar imposto sobre o lucro.' : ''}${r.semPreco.length ? ` Sem cotação para ${r.semPreco.join(', ')}: ficaram de fora.` : ''}</p>`
+            : vazioTxt('Com esse valor, nenhuma compra chega a uma ação inteira. Aumente o aporte.');
+        }
+        corpo = `${form}${res}`;
+      }
+      return card('Quanto aportar', 'quantas ações ou cotas comprar de cada papel para chegar mais perto das metas, pela cotação de agora', corpo);
+    }
+    async function calcularAporte() {
+      const v = lerNumero($('#mp-aporte', raiz)?.value || '');
+      aporteEstado.valor = $('#mp-aporte', raiz)?.value || '';
+      aporteEstado.vender = !!$('#mp-aporte-vender', raiz)?.checked;
+      aporteEstado.erro = '';
+      if (!aporteEstado.vender && !(fin(v) && v > 0)) { aporteEstado.erro = 'Aporte: o valor em reais, como 1.000,00.'; aporteEstado.resultado = null; desenhar(); return; }
+      try {
+        const m = await carregarMetas();
+        aporteEstado.resultado = m.planoDeAporte(itensDasMetas(), fin(v) && v > 0 ? v : 0, aporteEstado.vender);
+      } catch (e) { aporteEstado.erro = 'Não deu para carregar a conta do aporte. Recarregue a página.'; aporteEstado.resultado = null; }
+      desenhar();
+    }
+
     /* ------------------------------------------------------------ importação (research/importar.js) */
     // Extratos da B3, posição da corretora e planilhas, lidos no navegador: nada é enviado. O módulo é puro e
     // testado à parte (tests/importar-carteira.test.mjs); aqui fica a tela: escolher, conferir, aplicar, desfazer.
@@ -1471,9 +1573,13 @@
       });
 
       raiz.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp]');
+        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100]');
         if (!b) return;
         const d = b.dataset;
+        if ('metasHoje' in d) { const ab = ctx.cons.abertas.filter((p) => p.valorMercado > 0); gravarMetas({ ...metasQueSomam100(ab.map((p) => [p.ticker, p.valorMercado])) }); desenhar(); return; }
+        if ('metasIguais' in d) { const ts = itensDasMetas().map((x) => x.t); gravarMetas(metasQueSomam100(ts.map((t) => [t, 1]))); desenhar(); return; }
+        if ('metasLimpar' in d) { if (window.confirm('Limpar todas as metas da carteira?')) { gravarMetas({}); desenhar(); } return; }
+        if ('metas-100' in d || 'metas100' in d) { gravarMetas(metasQueSomam100(Object.entries(cart.metas || {}))); desenhar(); return; }
         if ('importar' in d) { abrirImportar(); return; }
         if ('impFechar' in d) { fecharImportar(); return; }
         if ('impAplicar' in d) { aplicarImportacao(); return; }
@@ -1502,7 +1608,19 @@
         else if ('restaurarCopia' in d) $('#mp-arquivo', raiz)?.click();
         else if ('creditos' in d) { creditosTodos = !creditosTodos; desenhar(); }
       });
-      raiz.addEventListener('submit', (ev) => { if (ev.target.id === 'mp-form-lanc') { ev.preventDefault(); salvarLancamento(); } });
+      raiz.addEventListener('submit', (ev) => {
+        if (ev.target.id === 'mp-form-lanc') { ev.preventDefault(); salvarLancamento(); }
+        else if (ev.target.id === 'mp-aporte-form') { ev.preventDefault(); calcularAporte(); }
+        else if (ev.target.id === 'mp-metas-novo') {
+          ev.preventDefault();
+          const t = tickerDe($('#mp-meta-papel', raiz)?.value);
+          const v = lerNumero($('#mp-meta-pct', raiz)?.value || '');
+          if (!t) { avisar(erroDoTicker($('#mp-meta-papel', raiz)?.value)); return; }
+          if (!(fin(v) && v > 0 && v <= 100)) { avisar('Meta: um número de 0 a 100, como 10.'); return; }
+          gravarMetas({ ...(cart.metas || {}), [t]: v });
+          atualizar();
+        }
+      });
       raiz.addEventListener('input', (ev) => {
         if (ev.target.dataset?.impPm && imp) { imp.pms[ev.target.dataset.impPm] = ev.target.value; return; }
         if (ev.target.id === 'mp-ativo') mostrarSugestoes(ev.target.value);
@@ -1511,6 +1629,17 @@
       raiz.addEventListener('change', (ev) => {
         if (ev.target.classList?.contains('mp-imp-arq') && ev.target.files?.length) { lerArquivosImp(ev.target.files); return; }
         if (ev.target.dataset?.impAcao && imp) { imp.escolhas[ev.target.dataset.impAcao] = ev.target.value; imp.erro = ''; redesenharImp(); return; }
+        if (ev.target.dataset?.meta) {
+          // Meta de um papel: grava e redesenha depois de o foco ir para o próximo campo, e volta para ele.
+          const t = ev.target.dataset.meta; const txt = ev.target.value.trim();
+          const v = txt ? lerNumero(txt) : 0;
+          if (txt && !(fin(v) && v >= 0 && v <= 100)) { avisar('Meta: um número de 0 a 100, como 12,5.'); return; }
+          const m = { ...(cart.metas || {}) };
+          if (v > 0) m[t] = v; else delete m[t];
+          gravarMetas(m);
+          setTimeout(() => { const prox = document.activeElement?.dataset?.meta; desenhar(); if (prox) raiz?.querySelector(`[data-meta="${prox}"]`)?.focus(); }, 0);
+          return;
+        }
         if (ev.target.id === 'mp-data' || ev.target.id === 'mp-ativo') sugerirPreco();
         if (ev.target.id === 'mp-arquivo' && ev.target.files?.[0]) { restaurarCopia(ev.target.files[0]); ev.target.value = ''; }
       });
