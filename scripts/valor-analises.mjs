@@ -105,13 +105,15 @@ function relatoriosDe(lista, hoje) {
     if (!i.chave || !fs.existsSync(arq)) continue;
     porCasa.set(i.casa, i);
   }
-  const docs = [...porCasa.values()].sort((a, b) => (a.dt < b.dt ? 1 : -1)).slice(0, CASAS_POR_EMPRESA).map((i) => {
+  const docs = [];
+  for (const i of [...porCasa.values()].sort((a, b) => (a.dt < b.dt ? 1 : -1)).slice(0, CASAS_POR_EMPRESA)) {
     const texto = lerTexto(path.join(TEXTOS, i.chave));
+    // null: algum texto não desceu do Drive, e a empresa espera a próxima rodada inteira, sem gastar
+    // mais 4 s em cada uma das outras casas (com o Drive fora, seriam até 16 s por empresa).
     if (texto == null) return null;
-    return { casa: i.casa, dt: i.dt, chave: i.chave, titulo: i.alvo || '', rating: i.rating || null, alvo: i.precoAlvo ?? null, trecho: trechoDoRelatorio(texto, CARACTERES_POR_RELATORIO) };
-  });
-  // null: algum texto não desceu do Drive, e a empresa espera a próxima rodada inteira.
-  return docs.includes(null) ? null : docs;
+    docs.push({ casa: i.casa, dt: i.dt, chave: i.chave, titulo: i.alvo || '', rating: i.rating || null, alvo: i.precoAlvo ?? null, trecho: trechoDoRelatorio(texto, CARACTERES_POR_RELATORIO) });
+  }
+  return docs;
 }
 
 // ------------------------------------------------------------------ prompt
