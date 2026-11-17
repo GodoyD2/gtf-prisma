@@ -11,8 +11,7 @@
 // desde 15/12/2025 concentra os dados públicos que ficavam em outras páginas da B3:
 //   BTBLendingOpenPosition  posições em aberto do dia: saldo em quantidade, por papel e mercado
 //   BTBLoanBalance          empréstimos registrados no dia: contratos, quantidade e taxas
-// Pedido: POST /bdi/table/<tabela>/<data>/<data>/<página>/1000, corpo {} (GET devolve a página do
-// site; página acima de 1000 linhas é recusada com 400).
+// O leitor das tabelas (pedido, paginação, novas tentativas) é o de scripts/_bdi.mjs.
 //
 // Cuidados, todos conferidos em 17/11/2026:
 //   - A B3 só serve cerca de um mês para trás (16/10 ainda vinha, 30/09 não). O histórico é o
@@ -32,22 +31,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { linhasDaTabela, tabelaDoDia } from './_bdi.mjs';
+
+export { linhasDaTabela };
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PASTA_DIAS = path.join(RAIZ, 'dados', 'aluguel');
 const SAIDA = process.env.ALUGUEL_SAIDA ? path.resolve(process.env.ALUGUEL_SAIDA) : path.join(RAIZ, 'cache', 'aluguel.json');
-const BDI = 'https://arquivos.b3.com.br/bdi/table';
-const POR_PAGINA = 1000;
-const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 /** CNPJ só com dígitos e com os 14: o universo guarda o do Banco do Brasil como "191". */
 export const cnpj14 = (x) => String(x ?? '').replace(/\D/g, '').padStart(14, '0');
-
-/** Linhas da tabela do BDI como objetos, pelo nome técnico da coluna (TckrSymb, Market...). */
-export function linhasDaTabela(tabela) {
-  const nomes = (tabela?.columns || []).map((c) => c.name);
-  return (tabela?.values || []).map((v) => Object.fromEntries(nomes.map((n, i) => [n, v[i]])));
-}
 
 /** Saldo em aberto por papel: a linha "Total" quando existe, senão a soma dos mercados. */
 export function lerPosicoes(linhas) {
@@ -133,28 +126,6 @@ export function floatDoPapel(ticker, f, acoes) {
   // PN sem classes declaradas vale para PNA/PNB que a empresa não separou no formulário.
   const qtd = f[classe] ?? (classe.startsWith('pn') ? f.pn : null);
   return qtd > 0 ? { qtd } : null;
-}
-
-async function tabelaDoDia(nome, data) {
-  const linhas = [];
-  for (let pagina = 1; ; pagina++) {
-    let corpo = null;
-    for (let tentativa = 0; tentativa < 3 && !corpo; tentativa++) {
-      try {
-        const r = await fetch(`${BDI}/${nome}/${data}/${data}/${pagina}/${POR_PAGINA}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (Macintosh) prisma-gtf/0.1' }, body: '{}', signal: AbortSignal.timeout(60000),
-        });
-        if (r.ok) corpo = await r.json(); else throw new Error(`HTTP ${r.status}`);
-      } catch (erro) {
-        if (tentativa === 2) throw new Error(`${nome} ${data} página ${pagina}: ${erro.message}`);
-        await dormir(2000 * (tentativa + 1));
-      }
-    }
-    linhas.push(...linhasDaTabela(corpo.table));
-    if (pagina >= (corpo.table?.pageCount || 0)) break;
-    await dormir(150);
-  }
-  return linhas;
 }
 
 /** Pregões a conferir: os da base de preços nos últimos 40 dias (a B3 serve ~1 mês; o que ela já não tem volta vazio e é pulado). */

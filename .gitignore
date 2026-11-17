@@ -100,3 +100,5 @@ cache/site-textos-pacote-*.txt
 data/ia-uso.json
 # Resumo do aluguel de ações (scripts/aluguel.mjs): sai do arquivo diário em dados/aluguel/, que é o versionado.
 cache/aluguel.json
+# Grade de opções de cada papel (scripts/opcoes.mjs, ~4 MB): refeita toda noite; o que não volta fica em dados/opcoes/.
+cache/opcoes.json

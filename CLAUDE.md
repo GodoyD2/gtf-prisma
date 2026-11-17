@@ -2280,6 +2280,24 @@ papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado públic
   como passo que não derruba nada (log em `~/Library/Logs/prisma-aluguel.log`). Testes em
   `tests/aluguel.test.mjs`.
 
+### Opções (`npm run opcoes`, `scripts/opcoes.mjs`)
+
+- **Três fontes, juntas pelo código da série**: o cadastro do BDI (`InstrumentsEquities`) dá o papel-objeto
+  (`Asst` = PETR4, a classe exata), tipo, vencimento, estilo e o strike EM VIGOR (a B3 ajusta o strike pelos
+  proventos; série sem negócio desde o ajuste ficaria com o velho em outra fonte); o COTAHIST do ano dá os
+  preços, ofertas, negócios e volume de quem negociou (TPMERC 070 e 080) e o fechamento do objeto (010); as
+  posições em aberto do BDI (`OpenPositionsEquities`) dão total = coberto + travado + descoberto, titulares
+  (`BrrwrQty`) e lançadores (`LndrQty`). Leitor comum das tabelas em `scripts/_bdi.mjs`.
+- **Horários (lastUpdateDate, 17/11/2026)**: cadastro de D durante o próprio D; posições em aberto e aluguel de
+  D por volta da 1h de D+1. A rodada das 21h30 de D grava preço de D e posições de D-1, com as duas datas.
+- Entra na grade a série que vence depois do pregão e negociou ou tem posição: em 16/11/2026, 203 papéis e
+  42.432 séries (de 70.926 listadas), PETR4 com 1.926. Strike do COTAHIST igual ao do cadastro em todas as
+  negociadas. Opções de Ibovespa (IBOV*) não estão nesse cadastro e ficam de fora (o aviso de "sem cadastro").
+- `cache/opcoes.json` (gitignored, ~4 MB, colunas em `colunas`); `dados/opcoes/<data>.json` guarda só o total
+  em aberto por papel, compra e venda, que a B3 não serve depois de um mês. Ensaio: `OPCOES_SAIDA=<arquivo>`.
+- **Falta (pedido de 17/11/2026)**: os arquivos por papel do site (`historico/derivados/<TICKER>.json`, com o
+  aluguel e as opções) e as seções Aluguel e Opções na página da ação do site.
+
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 
 ```bash

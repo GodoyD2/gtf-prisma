@@ -138,6 +138,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # (arquivos.b3.com.br): não entra no rodízio dos coletores por emissor.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; npm run --silent aluguel 2>&1; } >>"$HOME/Library/Logs/prisma-aluguel.log" \
     || aviso "aluguel de ações não atualizou (segue o anterior, ver prisma-aluguel.log)"
+  # Opções sobre ações (desde 17/11/2026): cadastro e posições em aberto do BDI (~130 páginas, ~3 min) e
+  # os preços do COTAHIST do ano que o cotahist acabou de baixar. As posições de D saem por volta da 1h de
+  # D+1, então esta rodada lê as de D-1; o total em aberto por papel vai para dados/opcoes/. Não derruba nada.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') opções"; npm run --silent opcoes 2>&1; } >>"$HOME/Library/Logs/prisma-aluguel.log" \
+    || aviso "opções não atualizaram (segue a grade anterior, ver prisma-aluguel.log)"
 
   # Os coletores que consultam a B3 um emissor por vez rodam UM por noite, o mais velho, e só se tiver
   # mais de 6 dias. A B3 corta o IP depois de algumas centenas de consultas (erro de rede, não 429), e
