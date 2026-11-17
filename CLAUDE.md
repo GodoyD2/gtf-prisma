@@ -1995,6 +1995,13 @@ sem pacote, sem `reset` para o main. Commit e pacote regerado de dia continuam e
   `site-dados.mjs` sai com código 3 sem gravar nada e a rodada termina sem deploy.
 - Ensaio: `DRY_RUN=1 bash scripts/site-agendado.sh` gera o pacote, confere a marca e para antes de
   subir, sem tocar na cópia. Desligar: `launchctl bootout gui/$(id -u)/com.gtf.prisma-site`.
+- **Comunicados à CVM no site** (card de Notícias, home e página da ação, desde 17/11/2026): a base
+  aberta do IPE da CVM é SEMANAL (remontada aos domingos às 7h, com a entrega até a sexta), conferida
+  pelo `Last-Modified` a cada 6 horas (`cache/cvm_ipe_<ano>.zip`); os dias depois dela vêm do plantão de
+  notícias da B3 (`ListarTitulosNoticias`, agência 18, até 30 dias por consulta), a cada rodada. O título
+  da B3 traz o prefixo do ticker e a categoria, não o assunto; o link do documento na CVM sai da página
+  do item, uma vez (`cache/b3-plantao.json`). Aviso "(C)" cancela a publicação anterior do mesmo título;
+  o reenvio do mesmo documento entra uma vez. Antes, o card ficou "até 06/11" em 17/11.
 
 **Batimento no Supabase** (desde 10/11/2026): no fim de toda rodada, inclusive sem pregão novo,
 bloqueada ou com erro, `scripts/saude.mjs` grava a linha `saude:cotacoes` do `sx_base` com
