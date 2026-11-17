@@ -178,6 +178,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # publicação: grava num .parcial e troca no fim, e se falhar sobe o arquivo da noite anterior.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') consolidador"; node scripts/consolidador-dados.mjs 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "papéis de fora do pacote do Meu Prisma não refeitos (segue o arquivo anterior; ver prisma-historico.log)"
+  # Minha Carteira, renda fixa: preço dos títulos do Tesouro Direto (Tesouro Transparente) e IPCA mensal (SGS 433)
+  # em historico/tesouro.json e historico/indices.json. Grava num .tmp e troca no fim; falhou, fica o da
+  # noite anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') tesouro"; node scripts/tesouro-precos.mjs 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "preços do Tesouro Direto não refeitos (segue o arquivo anterior; ver prisma-historico.log)"
 
   # Balanços desde 2010 (historico/balancos/: a aba Resultados do Prisma e a seção de balanços do site),
   # por empresa, emendados na ficha do universo desta noite; ~1 s. O bruto da CVM desde 2010
