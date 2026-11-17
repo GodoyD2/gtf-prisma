@@ -918,6 +918,8 @@ const ehBancoCentral = (e) => e.tipo !== 'balanco' && (e.tipo === 'banco-central
 const destaqueSemana = proxDias.find(ehBancoCentral) || proxDias.find((e) => e.tipo !== 'balanco' && e.destaque)
   || porTamanho(proxDias.filter((e) => e.tipo === 'balanco' && e.pais === 'BR'))[0] || proxDias.find((e) => e.tipo !== 'balanco');
 const feriadoProx = semPregao.find((f) => f.data > PROX && f.data <= somaDias(PROX, 6));
+// "feriado da Consciência Negra", "feriado de Tiradentes", "feriado do Dia do Trabalho", "véspera de Natal".
+const feriadoNaFrase = (n) => (/^V[eé]spera/.test(n) ? minusculo(n) : `feriado ${/^(Confraterniza|Independ|Proclama|Sexta-feira|Consci)/.test(n) ? 'da' : /^Dia /.test(n) ? 'do' : 'de'} ${n}`);
 function fraseDoEvento(e, quando) {
   const nome = noTitulo(e);
   if (e.tipo === 'balanco') return `${e.titulo} divulga resultado ${quando}`;
@@ -935,7 +937,7 @@ const frasesAbertura = [
   depois.length || noRadar.length ? `O ${fatoIbov}.` : null,
   macroProx.length ? `Hoje: ${macroProx.slice(0, 3).map(eventoCurto).join('; ')}.` : 'Nenhum indicador na agenda de hoje.',
   [destaqueSemana && destaqueSemana.tipo !== 'balanco' ? `${naDia(destaqueSemana.data)}, ${eventoCurto(destaqueSemana)}` : null,
-    feriadoProx ? `${naDia(feriadoProx.data)} (${feriadoProx.nome}), a B3 não abre` : null].filter(Boolean).map((s, i) => (i ? s : capPrim(s))).join('; ').replace(/^(.+)$/, '$1.'),
+    feriadoProx ? `${naDia(feriadoProx.data)}, ${feriadoNaFrase(feriadoProx.nome)}, a B3 não abre` : null].filter(Boolean).map((s, i) => (i ? s : capPrim(s))).join('; ').replace(/^(.+)$/, '$1.'),
 ].filter((s) => s && s !== '.');
 let linhaFinaAbertura = '';
 for (const f of frasesAbertura) if (!linhaFinaAbertura || `${linhaFinaAbertura} ${f}`.length <= 190) linhaFinaAbertura = linhaFinaAbertura ? `${linhaFinaAbertura} ${f}` : f;
@@ -947,42 +949,94 @@ const provAgenda = Object.values(empresas).filter((e) => e.tipo !== 'bdr').flatM
   .sort((a, b) => b.liq - a.liq);
 const comHoje = provAgenda.filter((p) => p.dataCom === PROX);
 const pagaHoje = provAgenda.filter((p) => p.pagamento === PROX);
+/*
+ * Corpo automático da abertura em forma de notícia (17/11/2026: o dono leu o automático e perguntou se "essa
+ * bosta" era IA; não era, a redação do Claude tinha falhado e ficou esta reserva, que lia como lista). Lide com
+ * o pregão anterior (e o nível redondo, com "pela primeira vez desde" quando faz 20 pregões ou mais), o dia,
+ * as empresas (balanços e proventos), os juros e as maiores altas e baixas. Só fato do pacote, sem previsão.
+ */
+const dataExtenso = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) !== PROX.slice(0, 4) ? ` de ${iso.slice(0, 4)}` : ''}`;
+/** O último pregão antes do último fechamento em que o índice fechou abaixo (ou acima) de `nivel`. */
+function ultimoAlem(nivel, abaixo) {
+  const ant = ibovSerie.slice(0, -1);
+  for (let i = ant.length - 1; i >= 0; i--) {
+    const v = ant[i].valor;
+    if (fin(v) && (abaixo ? v < nivel : v > nivel)) return { data: ant[i].data, pregoes: ant.length - i };
+  }
+  return null;
+}
+function lideAbertura() {
+  const hojeSem = diaSem(PROX);
+  if (!fin(ibovNivel) || !fin(ibovD1)) return null;
+  let fato;
+  if (Math.abs(ibovD1) < 0.0005) fato = `O Ibovespa chega a esta ${hojeSem} depois de fechar estável ${quandoPregao}, aos ${numT(ibovNivel)} pontos`;
+  else {
+    const caiu = ibovD1 < 0;
+    const passo = 5000;
+    const a = Math.floor(ibovNivel / (1 + ibovD1) / passo); const b = Math.floor(ibovNivel / passo);
+    const marco = a !== b ? (caiu ? (b + 1) * passo : b * passo) : null;
+    let detalhe = '';
+    if (marco) {
+      const antes = ultimoAlem(marco, caiu);
+      detalhe = `, ${caiu ? 'abaixo' : 'acima'} dos ${numT(marco / 1000)} mil${antes && antes.pregoes >= 20 ? ` pela primeira vez desde ${dataExtenso(antes.data)}` : ''}`;
+    } else {
+      const antes = ultimoAlem(ibovNivel, caiu);
+      if (antes && antes.pregoes >= 20) detalhe = `, o ${caiu ? 'menor' : 'maior'} fechamento desde ${dataExtenso(antes.data)}`;
+    }
+    fato = `O Ibovespa chega a esta ${hojeSem} depois de ${caiu ? 'cair' : 'subir'} ${pctT(ibovD1, 2)} ${quandoPregao} e fechar aos ${numT(ibovNivel)} pontos${detalhe}`;
+  }
+  const resto = [
+    fin(usd) && fin(usdD1) ? `o dólar ${usdD1 >= 0 ? 'subiu' : 'caiu'} ${pctT(usdD1, 2)}, a ${brlT(usd, 2)}` : null,
+    fin(di31) && fin(di31D) && Math.abs(di31D) >= 0.005 ? `o DI de janeiro de 2031 ${di31D > 0 ? 'avançou' : 'recuou'} ${numT(Math.abs(di31D) * 100)} pontos-base, a ${nf(2).format(di31)}%` : null,
+  ].filter(Boolean);
+  // As duas partes têm vírgula dentro ("subiu 1,43%, a R$ 5,73"): a vírgula antes do "e" separa as duas.
+  return `${fato}.${resto.length ? ` No mesmo pregão, ${resto.join(', e ')}.` : ''}`;
+}
+/** O evento como se escreve numa notícia: "a ata da última reunião do Fed", "o boletim Focus". */
+function eventoNaFrase(e) {
+  const t = e.titulo || '';
+  if (/Ata do FOMC|Ata do Fed/i.test(t)) return 'a ata da última reunião do Fed';
+  if (/Ata do Copom/i.test(t)) return 'a ata da última reunião do Copom';
+  if (/Copom/i.test(t)) return 'a decisão de juros do Copom';
+  if (/FOMC|\bFed\b/i.test(t)) return 'a decisão de juros do Fed';
+  if (/Focus/i.test(t)) return 'o boletim Focus';
+  return minusculo(t);
+}
+function agendaDoDia() {
+  const hojeSem = diaSem(PROX);
+  const hoje = macroProx.length
+    ? `Na agenda desta ${hojeSem}: ${macroProx.slice(0, 4).map((e) => `${minusculo(e.titulo)}${hora(e.hora) ? `, às ${hora(e.hora)}` : ''} (${ondeE(e)})`).join('; ')}.`
+    : `A agenda desta ${hojeSem} não tem indicador de peso no Brasil nem nos Estados Unidos.`;
+  const semana = [];
+  if (destaqueSemana && destaqueSemana.tipo !== 'balanco') semana.push(`O destaque da semana é ${eventoNaFrase(destaqueSemana)}, ${naDia(destaqueSemana.data)}${hora(destaqueSemana.hora) ? `, às ${hora(destaqueSemana.hora)}` : ''}.`);
+  else if (destaqueSemana) semana.push(`${capPrim(naDia(destaqueSemana.data))}, ${destaqueSemana.titulo} divulga o resultado${destaqueSemana.periodo ? ` do ${destaqueSemana.periodo}` : ''}.`);
+  if (feriadoProx) semana.push(`${capPrim(naDia(feriadoProx.data))}, ${feriadoNaFrase(feriadoProx.nome)}, a B3 não abre.`);
+  return [hoje, ...semana].join(' ');
+}
+function empresasDoDia() {
+  const frases = [];
+  if (depois.length) frases.push(`Depois do fechamento ${quandoPregao.replace(/^(na|no) /, 'de ')} saíram os resultados de ${listaE(depois.slice(0, 5).map((e) => `${e.titulo}${e.ticker ? ` (${e.ticker})` : ''}`))}.`);
+  if (balProx.length) frases.push(`Divulgam resultado hoje ${listaE(balProx.slice(0, 5).map((e) => `${e.titulo}${e.ticker ? ` (${e.ticker})` : ''}`))}.`);
+  if (comHoje.length) frases.push(`Hoje é o último dia para comprar ${listaE(comHoje.slice(0, 3).map((p) => `${p.n} (${p.t})`))} com direito ao provento: ${listaE(comHoje.slice(0, 3).map((p) => `${valorProv(p.valor)} por ação em ${nomeProv(p.tipo)}`))}.`);
+  const plural = (x) => (x === 'dividendo' ? 'dividendos' : x === 'rendimento' ? 'rendimentos' : x);
+  if (pagaHoje.length === 1) frases.push(`${pagaHoje[0].n} (${pagaHoje[0].t}) paga hoje ${valorProv(pagaHoje[0].valor)} por ação em ${plural(nomeProv(pagaHoje[0].tipo))}.`);
+  else if (pagaHoje.length) frases.push(`Pagam proventos hoje ${listaE(pagaHoje.slice(0, 4).map((p) => `${p.n} (${p.t}, ${valorProv(p.valor)} por ação)`))}.`);
+  const proxCom = provAgenda.filter((p) => p.dataCom > PROX && p.dataCom <= somaDias(PROX, 6)).slice(0, 3);
+  if (proxCom.length) frases.push(`Nos próximos dias têm data-com ${listaE(proxCom.map((p) => `${p.n} (${p.t}, ${naDia(p.dataCom)})`))}.`);
+  return frases.length ? frases.join(' ') : null;
+}
+const corpoAbertura = [
+  lideAbertura(),
+  agendaDoDia(),
+  empresasDoDia(),
+  vigente && fin(vigente.paraA) && vigente.atual === 'B' ? `Pelo Sistema de valor da The Link, o DI longo ainda precisa cair ${numT(vigente.paraA * 100)} pontos-base para as ações mais sensíveis a juros passarem a compra.` : null,
+  altas.length && baixas.length ? `${capPrim(quandoPregao)}, as maiores altas foram de ${listaE(altas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))}; as maiores quedas, de ${listaE(baixas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))}.` : null,
+].filter(Boolean);
 const abertura = {
   id: `abertura-${PROX}`, tipo: 'Abertura', data: PROX, hora: '08:30',
   titulo: tituloAbertura,
   linhaFina: linhaFinaAbertura,
-  corpo: [
-    depois.length ? `O pregão começa sob efeito dos balanços divulgados depois do fechamento anterior: ${listaE(depois.map((e) => `${e.titulo}${e.ticker ? ` (${e.ticker})` : ''}`))}.${balProx.length ? ` Ao longo do dia saem os números de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}.` : ''}` : balProx.length ? `Saem hoje os números de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}.` : null,
-    macroProx.length ? `Na agenda: ${macroProx.map((e) => `${minusculo(e.titulo)}${hora(e.hora) ? `, às ${hora(e.hora)}` : ''} (${ondeE(e)})`).join('; ')}.` : 'A agenda de indicadores do dia está vazia.',
-    // Os próximos dias, dia a dia: indicadores, banco central, os maiores balanços e o dia sem pregão.
-    (() => {
-      const dias = [...new Set([...proxDias.map((e) => e.data), ...semPregao.filter((f) => f.data > PROX && f.data <= somaDias(PROX, 6)).map((f) => f.data)])].sort();
-      const partes = dias.map((d) => {
-        const f = semPregao.find((x) => x.data === d);
-        if (f) return `${naDia(d)} (${f.nome}), a B3 não abre`;
-        const macro = proxDias.filter((e) => e.data === d && e.tipo !== 'balanco').slice(0, 3).map(eventoCurto);
-        const bal = porTamanho(proxDias.filter((e) => e.data === d && e.tipo === 'balanco' && e.pais === 'BR')).slice(0, 3).map((e) => e.titulo);
-        const itens = [...macro, ...(bal.length ? [`resultados de ${listaE(bal)}`] : [])];
-        return itens.length ? `${naDia(d)}, ${listaE(itens)}` : null;
-      }).filter(Boolean);
-      return partes.length ? `Nos próximos dias: ${partes.join('; ')}.` : null;
-    })(),
-    // Proventos: a data-com de hoje (quem tiver a ação no fim do dia recebe), o que é pago hoje e as
-    // próximas datas-com, das empresas que mais giram na bolsa.
-    (() => {
-      const com = comHoje.slice(0, 3).map((p) => `${p.n} (${p.t}), ${valorProv(p.valor)} por ação em ${nomeProv(p.tipo)}`);
-      const paga = pagaHoje.slice(0, 3).map((p) => `${p.n} (${p.t}), ${valorProv(p.valor)} por ação`);
-      const depoisCom = provAgenda.filter((p) => p.dataCom > PROX && p.dataCom <= somaDias(PROX, 6)).slice(0, 3).map((p) => `${p.n} (${p.t}) ${naDia(p.dataCom)}`);
-      const frases = [
-        com.length ? `Hoje é a data-com de ${listaE(com)}: recebe quem tiver a ação no fim do pregão.` : null,
-        paga.length ? `Pagam hoje: ${listaE(paga)}.` : null,
-        depoisCom.length ? `Próximas datas-com: ${listaE(depoisCom)}.` : null,
-      ].filter(Boolean);
-      return frases.length ? frases.join(' ') : null;
-    })(),
-    fin(di31) ? `Nos juros, o DI de janeiro de 2031 fechou em ${nf(2).format(di31)}%${fin(di31D) ? `, ${sobeOuCai(di31D, 'alta', 'queda')} de ${numT(Math.abs(di31D) * 100)} pontos-base no dia` : ''}.${vigente && fin(vigente.paraA) && vigente.atual === 'B' ? ` O Sistema de valor segue no cenário base: faltam ${numT(vigente.paraA * 100)} pontos-base de queda no DI longo para as ações sensíveis a juro passarem a valer como compra.` : ''}` : null,
-    `No pregão anterior, ${listaE(altas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))} lideraram as altas, e ${listaE(baixas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))} as quedas.`,
-  ].filter(Boolean),
+  corpo: corpoAbertura,
   agenda: agendaProx,
 };
 // Na abertura os textos continuam os do último fechamento; só o que o site mostra como "hoje" muda.
@@ -996,7 +1050,8 @@ if (vivo && MODO === 'abertura') aplicarCotacaoDoDia();
   // Na rodada da abertura ao vivo o mercado já é o de hoje; o pacote da abertura fala do pregão
   // anterior, então só a manhã (sem --ao-vivo) e o fechamento redigem.
   if (MODO === 'abertura') REDIGIR.delete('abertura');
-  await aplicarTextos({
+  // SITE_SEM_TEXTOS=1: ensaio do texto automático, sem trocar pelo do Claude que está no cache.
+  if (process.env.SITE_SEM_TEXTOS !== '1') await aplicarTextos({
     posts: { abertura, fechamento }, redigir: REDIGIR, avisar,
     ctx: { mercado, empresas, setoresDia, altas, baixas, agenda: { dia: doDia(DIA), prox: agendaProx, proxDias }, semPregao, provAgenda, DIA, PROX, depois, balProx, vigente, somaDias },
   });

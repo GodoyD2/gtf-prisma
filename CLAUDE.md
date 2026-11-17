@@ -3102,6 +3102,16 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   `SITE_SEM_IMPRENSA=1 SITE_TEXTOS_PREVIA=1 node scripts/site-dados.mjs --redigir=abertura` (só o
   pacote, em `cache/site-textos-pacote-<tipo>.txt`, sem API) e `SITE_TEXTOS_TESTE=1` (chama a API e
   mostra o texto sem gravar). Os dois regravam `research/dados.js` sem o preço do dia.
+  **Tempo esgotado tenta de novo na mesma rodada (17/11/2026).** A chamada tem 290 s; às 8h18 desse dia ela
+  esgotou, o código só repetia quando a conferência recusava o texto, e como só a rodada da manhã redige a
+  abertura, o automático ficou no ar o dia inteiro. Agora erro de rede ou de tempo ganha uma segunda tentativa
+  10 s depois. Para refazer à mão a abertura que falhou: `SITE_SAIDA=<arquivo> node scripts/site-dados.mjs
+  --redigir=abertura` grava o texto no cache sem tocar no pacote, e a rodada seguinte publica.
+  **O automático é notícia, não lista (mesmo dia; o dono leu a reserva e perguntou se "essa bosta" era IA).**
+  Lide com o pregão anterior (variação, nível redondo e "pela primeira vez desde", só com 20 pregões ou mais
+  de distância, pela série do Ibovespa do pacote), a agenda do dia e o destaque da semana (com o feriado), as
+  empresas (balanços, último dia com direito a provento, pagamentos), o Sistema de valor e as maiores altas e
+  baixas. `SITE_SEM_TEXTOS=1` ensaia o automático sem trocar pelo texto do cache.
   Feriado da B3 em dia útil: a rodada da manhã ainda redige uma abertura (não há lista de feriados aqui).
 - **Seguir, Focus do dia, hora real e feriados (16/11/2026, pedido do dono)**: "Seguir" (ação) e
   "Seguir carteira" guardam no navegador (`prisma.seguindo`, `prisma.seguindo.carteiras`); as ações
