@@ -2,7 +2,7 @@
    internas do Prisma (abas, indicadores, mês a mês) no visual do site: tudo com prefixo mp-, nas
    variáveis do estilo.css, para valer no tema claro e no escuro. */
 
-#nav a[data-rota="meu-prisma"], #nav-movel a[data-rota="meu-prisma"] { white-space: nowrap; }
+#nav a[data-rota="minha-carteira"], #nav-movel a[data-rota="minha-carteira"] { white-space: nowrap; }
 
 .mp-beta { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 5px; background: var(--cobalto-fundo); color: var(--cobalto-texto); font-size: 10px; letter-spacing: 0.08em; }
 .mp-aviso { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--r); background: var(--ambar-fundo); color: var(--ambar-texto); font-size: 13.5px; line-height: 1.45; }

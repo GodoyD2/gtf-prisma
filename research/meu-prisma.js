@@ -137,7 +137,7 @@
       if (!(codigo || erro) || !sessionStorage.getItem(CHAVE_PKCE)) return;
       if (codigo) sessionStorage.setItem(CHAVE_CODIGO, codigo);
       if (erro) sessionStorage.setItem(CHAVE_ERRO_LOGIN, erro);
-      history.replaceState(null, '', `${location.pathname}?beta=1#/meu-prisma`);
+      history.replaceState(null, '', `${location.pathname}#/minha-carteira`);
     } catch (e) { /* segue sem login */ }
   })();
   /** Quem quer saber de cada gravação bem-sucedida (a sincronização com a conta). */
@@ -990,7 +990,7 @@
     function erroDoTicker(txt) {
       const t = String(txt || '').trim().toUpperCase();
       if (!t) return 'Escolha o ativo.';
-      if (FORA[t]) return `${t} ainda não entra no Meu Prisma: ${FORA[t]}.`;
+      if (FORA[t]) return `${t} ainda não entra na Minha Carteira: ${FORA[t]}.`;
       return `${t} não está entre os papéis que o Prisma acompanha. Escolha na lista.`;
     }
     /** Quantidade do papel no fim do dia `dt`, na escala de hoje, sem o lançamento `exceto`. */
@@ -1176,14 +1176,14 @@
     function baixarCopia() {
       const txt = JSON.stringify({ app: 'Prisma by The Link Research', tipo: 'meu-prisma', v: VERSAO, exportadoEm: new Date().toISOString(), ...(cart.nome ? { nome: cart.nome } : {}), ...(cart.ordem ? { ordem: cart.ordem } : {}), lancamentos: cart.lancamentos }, null, 1);
       const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: `meu-prisma-${hojeIso()}.json` });
+      const a = Object.assign(document.createElement('a'), { href: url, download: `minha-carteira-${hojeIso()}.json` });
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
     async function restaurarCopia(arquivo) {
       let c = null;
       try { const j = JSON.parse(await arquivo.text()); c = j?.tipo === 'meu-prisma' ? carteiraValida(j, hojeIso()) : null; } catch (e) { c = null; }
-      if (!c) { avisar('Esse arquivo não é uma cópia do Meu Prisma.'); return; }
+      if (!c) { avisar('Esse arquivo não é uma cópia da Minha Carteira.'); return; }
       const erroLivro = conferirLivro(c.lancamentos);
       if (erroLivro) { avisar(`A cópia não fecha: ${erroLivro}`); return; }
       const n = c.lancamentos.length;
@@ -1197,8 +1197,8 @@
 
     /* ------------------------------------------------------------ montagem */
     const html = () => `<div class="wrap mp">
-      <div class="pag-cab mp-cab"><div><p class="sobre">Meu Prisma <span class="mp-beta">beta</span></p><h1 class="pag-titulo mp-titulo" id="mp-titulo">${esc(NOME_PADRAO)}</h1></div></div>
-      ${pro('<div id="mp-raiz"></div>', 'Meu Prisma é dos assinantes', 'Cadastre a sua carteira e acompanhe com o research da The Link nos planos Investidor e Pro.')}
+      <div class="pag-cab mp-cab"><div><p class="sobre">Minha Carteira <span class="mp-beta">beta</span></p><h1 class="pag-titulo mp-titulo" id="mp-titulo">${esc(NOME_PADRAO)}</h1></div></div>
+      ${pro('<div id="mp-raiz"></div>', 'Minha Carteira é dos assinantes', 'Cadastre a sua carteira e acompanhe com o research da The Link nos planos Investidor e Pro.')}
     </div>`;
 
     /** Cotação nova do pregão: refaz a conta e o desenho, a não ser com a janela de lançamento aberta. */
@@ -1292,6 +1292,6 @@
       aoSair(() => { document.removeEventListener('click', fora); document.removeEventListener('prisma:precos', aoPreco); parar(); raiz = null; modal = null; });
     }
 
-    return { titulo: () => 'Meu Prisma', html, montar };
+    return { titulo: () => 'Minha Carteira', html, montar };
   };
 })();
