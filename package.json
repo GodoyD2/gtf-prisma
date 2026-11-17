@@ -20,6 +20,7 @@
     "trade-ideas": "node scripts/trade-idea-pdf.mjs",
     "setores:simulador": "node scripts/simulador-setores.mjs",
     "indices:simulador": "node scripts/simulador-indices.mjs",
+    "aluguel": "node scripts/aluguel.mjs",
     "cotacoes:conferir": "node scripts/conferir-cotacoes.mjs",
     "sellside": "node scripts/sellside.mjs",
     "empresas": "node scripts/empresas-b3.mjs",

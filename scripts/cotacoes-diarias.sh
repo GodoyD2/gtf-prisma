@@ -132,6 +132,12 @@ if [ -z "$SO_DEPLOY" ]; then
   # benchmark no simulador. Uma consulta por índice, cinco ao todo: não entra no rodízio dos
   # coletores por emissor. Índice que falha mantém a carteira anterior, com a data dela.
   npm run --silent indices:simulador >/dev/null 2>&1 || aviso "carteira teórica dos índices não atualizou (segue com a anterior)"
+  # Aluguel de ações (BDI da B3, desde 17/11/2026): a B3 só serve cerca de um mês para trás, e o
+  # histórico é o arquivo diário em dados/aluguel/. Cada rodada repesca os pregões que faltam, então
+  # noite que falha não perde dia enquanto ele estiver na janela. Outro servidor que o da listagem
+  # (arquivos.b3.com.br): não entra no rodízio dos coletores por emissor.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; npm run --silent aluguel 2>&1; } >>"$HOME/Library/Logs/prisma-aluguel.log" \
+    || aviso "aluguel de ações não atualizou (segue o anterior, ver prisma-aluguel.log)"
 
   # Os coletores que consultam a B3 um emissor por vez rodam UM por noite, o mais velho, e só se tiver
   # mais de 6 dias. A B3 corta o IP depois de algumas centenas de consultas (erro de rede, não 429), e

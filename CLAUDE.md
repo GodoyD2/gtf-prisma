@@ -2243,6 +2243,43 @@ indicadores e um resumo de cada empresa. Seção `#s-indicadores` e bloco "Sobre
   do FRE é o fim do exercício do formulário (31/12/2026 em novembro), não a data da posição: vale a última
   `Data_Ultima_Alteracao`. BDR fica de fora das duas seções (o prefixo cruza com o daqui: JBSS32 x JBSS3).
 
+## Aluguel de ações e opções (desde 17/11/2026)
+
+Pedido do dono: cotação de opções "de forma automática, como fazemos das cotações", e "uma análise de
+papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado público da B3, sem token.
+
+### Aluguel (`npm run aluguel`, `scripts/aluguel.mjs`)
+
+- **Fonte: Boletim Diário da B3** (BDI, `arquivos.b3.com.br/bdi`): `BTBLendingOpenPosition` (saldo em
+  aberto por papel e mercado) e `BTBLoanBalance` (empréstimos registrados no dia, com as taxas mínima,
+  média e máxima). `POST /bdi/table/<tabela>/<data>/<data>/<página>/1000`, corpo `{}` e
+  `Content-Type: application/json`. GET devolve a casca do site com 200; `take` acima de 1000 dá 400.
+  `GET /bdi/table/classifications` lista as tabelas. `BTBTrade` traz nome de corretora: não usar.
+- **A B3 só serve cerca de um mês para trás** (em 17/11/2026, de 16/10 em diante). O histórico é o
+  arquivo diário `dados/aluguel/<data>.json` (versionado, como o da ANBIMA; ~200 KB por pregão), e cada
+  rodada busca os pregões que faltam depois do primeiro arquivado. Noite que falha não perde dia
+  enquanto ele estiver na janela; o que sai dela não volta.
+- **A posição tem uma linha "Total" por papel** além dos mercados (Registro, Neg. Eletrônica D+0 e D+1):
+  vale a Total; sem ela, a soma. Somar tudo contaria em dobro.
+- **Taxa em fração ao ano** (0,0615 = 6,15% a.a.), a mesma em todas as linhas de mercado do papel; a do
+  doador e a do tomador coincidem. Dia sem empréstimo registrado fica sem taxa (nulo, não zero).
+- **Free float por classe**, do Formulário de Referência da CVM (`fre_cia_aberta_distribuicao_capital`:
+  ON e PN em circulação, e PNA/PNB quando declaradas), o documento mais recente por companhia
+  (`DT_RECEB`, depois a versão). Unit em ações equivalentes: (ON + PN) / ações por unit
+  (`cache/acoes.json`); a TAEE11 dá 218.568.247 contra 218.568.234 da quantidade teórica no Ibovespa.
+  PETR4 e BBAS3 batem exatos com o Ibovespa; a PETR3 não (2,44 bi lá, 3,48 bi no FRE: o índice usa outro
+  critério na ON). O `emCirculacao` do `cache/acoes.json` é total menos tesouraria, não é o float.
+  BDR e ETF ficam sem float.
+- **O universo guarda o CNPJ sem o zero à esquerda** ("191" no Banco do Brasil): `cnpj14` completa os 14
+  dígitos dos dois lados; sem isso BBAS3 e TAEE11 ficavam sem float (190 papéis em vez de 240).
+- `cache/aluguel.json` (gitignored, ~1,4 MB): por papel a série `[data, saldo, taxa média, quantidade
+  nova]` e o último pregão (saldo, valor, taxa, contratos, float, `pctFloat`). Conferido em 16/11/2026:
+  PETR4 com 4,6% do float alugado a 0,08% a.a., MGLU3 17,8% a 6,15%, BHIA3 32,6% a 40,99%, CSNA3 18,7% a
+  31,41%; nenhum papel acima de 100%.
+- Ensaio: `ALUGUEL_SAIDA=<arquivo> npm run aluguel`. Na tarefa noturna, depois do `indices:simulador`,
+  como passo que não derruba nada (log em `~/Library/Logs/prisma-aluguel.log`). Testes em
+  `tests/aluguel.test.mjs`.
+
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 
 ```bash

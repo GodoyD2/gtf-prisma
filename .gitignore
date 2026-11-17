@@ -98,3 +98,5 @@ cache/site-textos.json
 cache/site-textos-pacote-*.txt
 # Uso de IA sem Supabase (api/_ia-limite.js)
 data/ia-uso.json
+# Resumo do aluguel de ações (scripts/aluguel.mjs): sai do arquivo diário em dados/aluguel/, que é o versionado.
+cache/aluguel.json
