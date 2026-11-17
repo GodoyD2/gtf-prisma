@@ -429,6 +429,98 @@ try {
   }
 } catch (e) { avisar(`comunicados da CVM fora (${e.message.split('\n')[0]})`); }
 
+/*
+ * Plantão de notícias da B3 (17/11/2026, pedido do dono: o card parava na versão semanal da CVM, de dois
+ * a nove dias atrás). Os dias depois da base da CVM vêm da lista pública do plantão (agência 18, as
+ * companhias), no minuto em que a B3 publica: "PETROBRAS (PETR-N2) - Outros Comunicados ao Mercado -
+ * 16/11/26". O código entre parênteses é o prefixo do ticker, ligado à empresa pelo CNPJ do universo.
+ * Ficam as categorias que a CVM chama de fato relevante, comunicado ao mercado e aviso aos acionistas
+ * (press-release e ata ficam de fora, como na base da CVM). O título da B3 não traz o assunto: a categoria
+ * dela, mais específica que a da CVM, vai no lugar ("Apresentação a analistas"). O link é o do documento
+ * na CVM, lido da página do item uma vez (cache/b3-plantao.json); sem ele, a página do item na B3.
+ * Cancelamento: a B3 publica o aviso "(C)" com o mesmo título, e ele tira a publicação mais recente desse
+ * título antes dele (a Caixa Seguridade publicou, cancelou e republicou a apresentação de 16/11 no mesmo
+ * minuto). A consulta da B3 vai até 30 dias.
+ */
+const CATS_B3 = [
+  [/^Fato Relevante$/i, 'Fato relevante', ''],
+  [/^Aviso aos Acionistas$/i, 'Aviso aos acionistas', ''],
+  [/^Aviso aos Acionistas:\s*Subscricao privada$/i, 'Aviso aos acionistas', 'Aviso aos acionistas: subscrição privada'],
+  [/^Outros Comunicados ao Mercado$/i, 'Comunicado', ''],
+  [/^Apresentacao a analistas/i, 'Comunicado', 'Apresentação a analistas'],
+  [/^Esclarecimentos de questionamentos/i, 'Comunicado', 'Esclarecimento sobre questionamento da CVM ou da B3'],
+  [/^Alienacao de Participacao Acionaria$/i, 'Comunicado', 'Alienação de participação acionária'],
+  [/^Aquisicao de Participacao Acionaria$/i, 'Comunicado', 'Aquisição de participação acionária'],
+  [/^Transacao entre Partes Relacionadas$/i, 'Comunicado', 'Transação entre partes relacionadas'],
+];
+const UA_B3 = { 'User-Agent': 'Mozilla/5.0 (compatible; Prisma research data client)' };
+const paginaDoPlantao = (id, quando) => `https://sistemasweb.b3.com.br/PlantaoNoticias/Noticias/Detail?idNoticia=${id}&agencia=18&dataNoticia=${encodeURIComponent(quando)}`;
+const cnpjPorPrefixo = new Map(Object.values(uni.empresas).filter((l) => l.cnpj && l.prefixo).map((l) => [l.prefixo, String(l.cnpj).replace(/\D/g, '')]));
+const plantao = lerOu('cache/b3-plantao.json', { itens: {} });
+plantao.cancelados ||= {};
+let plantaoAte = null;
+try {
+  const de = cvmAte ? somaDias(cvmAte, 1) : somaDias(HOJE, -10);
+  if (de <= HOJE) {
+    const r = await fetch(`https://sistemasweb.b3.com.br/PlantaoNoticias/Noticias/ListarTitulosNoticias?agencia=18&palavra=&dataInicial=${de}&dataFinal=${HOJE}`, { headers: { ...UA_B3, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(`B3 HTTP ${r.status}`);
+    const lista = await r.json();
+    if (!Array.isArray(lista)) throw new Error('a B3 não devolveu a lista');
+    // A hora da última consulta que deu certo, em Brasília: é até quando o card está em dia.
+    plantao.consultadoEm = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    for (const { NwsMsg: n } of lista) {
+      if (!n?.id || plantao.itens[n.id] || !n.dateTime) continue;
+      const m = /^(.*?)\s*\(([A-Z][A-Z0-9]{3})(?:-[A-Z0-9]+)?\)\s*-?\s*(.*)$/.exec(String(n.headline || '').trim());
+      if (!m || !cnpjPorPrefixo.has(m[2])) continue;
+      const catTxt = m[3].replace(/\s*-?\s*\d{2}\/\d{2}\/\d{2,4}.*$/, '').trim();
+      const regra = CATS_B3.find(([re]) => re.test(catTxt));
+      if (!regra) continue;
+      // O título sem as marcas (R), (C) e (N): o aviso de cancelamento repete o do documento cancelado.
+      const tit = `${m[2]}|${m[3].replace(/\s*\([RCN]\)/g, '').trim()}`;
+      if (/\(C\)/.test(m[3])) { const c = (plantao.cancelados[tit] ||= []); if (!c.includes(n.id)) c.push(n.id); continue; }
+      const [dt, hora] = String(n.dateTime).split(' ');
+      plantao.itens[n.id] = { id: n.id, quando: n.dateTime, dt, h: String(hora || '').slice(0, 5), cod: m[2], tit, cat: regra[1], assunto: regra[2], link: null };
+    }
+  }
+  // O link do documento na CVM, na página de cada item novo: até 40 por rodada, 4 de cada vez.
+  const semLink = Object.values(plantao.itens).filter((x) => !x.link && !x.semLink).sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, 40);
+  for (let k = 0; k < semLink.length; k += 4) {
+    await Promise.all(semLink.slice(k, k + 4).map(async (x) => {
+      try {
+        const r = await fetch(paginaDoPlantao(x.id, x.quando), { headers: UA_B3, signal: AbortSignal.timeout(15000) });
+        if (!r.ok) return;
+        const l = /https:\/\/www\.rad\.cvm\.gov\.br\/ENETWEB\/frmExibirArquivoIPEExterno\.aspx\?ID=\d+(?:&amp;|&)flnk/.exec(await r.text());
+        if (l) x.link = l[0].replace(/&amp;/g, '&'); else x.semLink = true;
+      } catch { /* fica para a próxima rodada */ }
+    }));
+  }
+  for (const [id, x] of Object.entries(plantao.itens)) if (x.dt < somaDias(HOJE, -30)) delete plantao.itens[id];
+  for (const [tit, ids] of Object.entries(plantao.cancelados)) if (!Object.values(plantao.itens).some((x) => x.tit === tit)) delete plantao.cancelados[tit];
+  plantao.buscadoEm = new Date().toISOString();
+  gravar('cache/b3-plantao.json', plantao);
+} catch (e) { avisar(`plantão de notícias da B3 fora (${e.message.split('\n')[0]}); fica o da rodada anterior`); }
+// Cada aviso de cancelamento tira a publicação mais recente do mesmo título antes dele.
+const canceladosB3 = new Set();
+for (const [tit, ids] of Object.entries(plantao.cancelados)) {
+  for (const idC of [...ids].sort((a, b) => a - b)) {
+    const alvo = Object.values(plantao.itens).filter((x) => x.tit === tit && x.id < idC && !canceladosB3.has(x.id)).sort((a, b) => b.id - a.id)[0];
+    if (alvo) canceladosB3.add(alvo.id);
+  }
+}
+// Só os dias que a base da CVM ainda não cobre: os dela têm o assunto. A B3 às vezes reenvia o aviso do
+// mesmo documento (o da Cambuci às 19h26 de 16/11 e às 10h25 de 17/11): ele entra uma vez, na primeira.
+const docsB3 = new Set();
+for (const x of Object.values(plantao.itens).sort((a, b) => a.quando.localeCompare(b.quando) || a.id - b.id)) {
+  const cnpj = cnpjPorPrefixo.get(x.cod);
+  if (!cnpj || canceladosB3.has(x.id) || (cvmAte && x.dt <= cvmAte) || x.dt < somaDias(HOJE, -25)) continue;
+  if (x.link && docsB3.has(x.link)) continue;
+  if (x.link) docsB3.add(x.link);
+  if (!cvmPorCnpj.has(cnpj)) cvmPorCnpj.set(cnpj, []);
+  cvmPorCnpj.get(cnpj).push({ dt: x.dt, h: x.h, cat: x.cat, assunto: x.assunto, link: x.link || paginaDoPlantao(x.id, x.quando), fonte: 'B3' });
+  if (!plantaoAte || x.quando > plantaoAte) plantaoAte = x.quando;
+}
+if (plantaoAte && plantao.consultadoEm > plantaoAte) plantaoAte = plantao.consultadoEm;
+
 // Imprensa: o coletor do Prisma, nas 45 ações mais negociadas, desde dois dias úteis antes. Leva até
 // 3 minutos; SITE_SEM_IMPRENSA=1 pula a coleta e usa a anterior (para conferir a tela sem esperar).
 let imprensa = lerOu('cache/site-imprensa.json', { itens: [] });
@@ -615,7 +707,7 @@ for (const l of Object.values(uni.empresas)) {
     raioX: (f?.raioX || []).filter((x) => !deTerceiro(x.texto)).slice(0, 7),
     piotroski: f?.piotroski?.criterios ? f.piotroski.criterios.map((c) => ({ rotulo: c.rotulo, ok: !!c.ok })) : null,
     indices: pesoEm[l.ticker] || [],
-    cvm: (cvmPorCnpj.get(String(l.cnpj || '').replace(/\D/g, '')) || []).filter((x) => x.link).sort((x, y) => y.dt.localeCompare(x.dt)).slice(0, 8)
+    cvm: (cvmPorCnpj.get(String(l.cnpj || '').replace(/\D/g, '')) || []).filter((x) => x.link).sort((x, y) => `${y.dt} ${y.h || ''}`.localeCompare(`${x.dt} ${x.h || ''}`)).slice(0, 8)
       .map((x) => ({ ...x, nome: l.razao || l.nome })),
     imprensa: (imprensaPor.get(l.ticker) || []).sort((x, y) => String(y.em).localeCompare(String(x.em))).slice(0, 6),
     proximoBalanco: balanco ? { data: balanco.data, hora: balanco.hora || null, periodo: balanco.periodo || null } : null,
@@ -1087,7 +1179,7 @@ for (const e of Object.values(empresas)) for (const p of e.provFut) proventosAVi
 proventosAVista.sort((a, b) => String(a.pagamento || a.dataCom).localeCompare(String(b.pagamento || b.dataCom)));
 const cvm = [];
 for (const e of Object.values(empresas)) for (const x of e.cvm) cvm.push({ t: e.t, ...x });
-cvm.sort((a, b) => b.dt.localeCompare(a.dt) || a.t.localeCompare(b.t));
+cvm.sort((a, b) => `${b.dt} ${b.h || ''}`.localeCompare(`${a.dt} ${a.h || ''}`) || a.t.localeCompare(b.t));
 
 const saida = {
   geradoEm: new Date().toISOString(), dataPreco: DATA, dataPregao: DIA, hoje: HOJE, proximoPregao: PROX, datas, mercado, empresas, series: seriesPorTicker, benchmarks, carteiras,
@@ -1096,7 +1188,7 @@ const saida = {
   // 12 dias: a arte da abertura mostra os quatro dias úteis seguintes, e um feriado no meio empurra o último.
   agenda: agenda.filter((e) => e.data >= DIA && e.data <= somaDias(DIA, 12)).map((e) => ({ ...e, temPagina: !!(e.ticker && empresas[e.ticker]) })),
   semPregao,
-  proventos: proventosAVista, cvm: cvm.slice(0, 80), cvmAte,
+  proventos: proventosAVista, cvm: cvm.slice(0, 80), cvmAte, plantaoAte,
   imprensa: (imprensa.itens || []).filter((x) => empresas[x.t]).sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 60),
   posts: [abertura, fechamento],
   // De onde vêm as recomendações: a edição publicada do Guia ou, enquanto não houver, o rascunho.
@@ -1108,4 +1200,4 @@ const js = `/* Prisma by The Link Research · pacote do dia, gerado por scripts/
 // SITE_SAIDA: ensaio num arquivo à parte (o research/dados.js da pasta de trabalho é o que as rodadas e o SO_DEPLOY sobem).
 fs.writeFileSync(process.env.SITE_SAIDA ? path.resolve(process.env.SITE_SAIDA) : path.join(RAIZ, 'research/dados.js'), js);
 const comGuia = Object.values(empresas).filter((e) => e.guia);
-console.log(`research/dados.js ${(js.length / 1e6).toFixed(2)} MB · pregão ${DATA}${vivo ? ` · ${MODO} ao vivo: B3 às ${vivo.em}, ${vivo.papeis} ações${fin(vivo.di31) ? '' : ', sem DI'}${fin(vivo.ptax) ? ', PTAX de hoje' : ''}` : ''} · ${Object.keys(empresas).length} empresas · guia ${comGuia.length} (alvo ${comGuia.filter((e) => fin(e.guia.alvo)).length}) · carteiras ${carteiras.length} · cvm ${cvm.length} (até ${cvmAte || '—'}) · imprensa ${saida.imprensa.length}${avisos.length ? ` · avisos: ${avisos.length}` : ''}`);
+console.log(`research/dados.js ${(js.length / 1e6).toFixed(2)} MB · pregão ${DATA}${vivo ? ` · ${MODO} ao vivo: B3 às ${vivo.em}, ${vivo.papeis} ações${fin(vivo.di31) ? '' : ', sem DI'}${fin(vivo.ptax) ? ', PTAX de hoje' : ''}` : ''} · ${Object.keys(empresas).length} empresas · guia ${comGuia.length} (alvo ${comGuia.filter((e) => fin(e.guia.alvo)).length}) · carteiras ${carteiras.length} · cvm ${cvm.length} (até ${cvmAte || '—'}${plantaoAte ? `, plantão da B3 até ${plantaoAte.slice(0, 16)}` : ''}) · imprensa ${saida.imprensa.length}${avisos.length ? ` · avisos: ${avisos.length}` : ''}`);
