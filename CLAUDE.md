@@ -2969,9 +2969,23 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   - **Capas numa família só** (`moldura` no `app.js`, terceira versão no mesmo dia: a capa antiga
     da abertura "está muito feia", e a diagonal dela cortava os balanços): etiqueta e data no alto,
     a informação principal à esquerda, painel de vidro à direita, três números no pé e o espectro.
-    Abertura: a agenda do dia em linha do tempo (e o resto da semana se sobra lugar), balanços de
-    hoje e os que saíram depois do último pregão ("na sexta" numa segunda), e o último pregão
-    (Ibovespa, DI, dólar). Fechamento: a variação grande, 50 pregões, ações que subiram e caíram,
+    **Abertura, quarta versão (17/11/2026, pedido do dono: "mais cara de notícia, e agenda, do que
+    AI", e o painel "Nenhum balanço previsto" deixava um buraco): é uma agenda, de fundo liso (sem a
+    luz: `moldura(..., { luz: false })`).** HOJE à esquerda e PRÓXIMOS DIAS (os quatro dias úteis
+    seguintes, cada um como folhinha) à direita, com tudo o que mexe com a bolsa na mesma lista, em
+    ordem: banco central, indicador em destaque, balanço (os de hoje e os que saíram na noite
+    anterior), outro indicador, data-com e pagamento de provento (`P.proventos`, só ação daqui, o valor
+    alinhado à direita, dois da mesma empresa no mesmo dia numa linha só) e o dia sem pregão
+    (`P.semPregao`, de `_feriados-b3.mjs`, em coral). O que não cabe vira "+N". Hoje com menos de 3
+    linhas: as manchetes da noite e da manhã completam a coluna (NO NOTICIÁRIO, veículo e hora, em
+    Source Serif), para nunca sobrar espaço vazio. Letras pensadas para a arte exibida a ~640 px no
+    quadro da home (etiqueta 15 px, título 22 a 26 px na escala de 1.200). O pé é o último pregão.
+    O texto automático (a reserva do Claude e o que aparece à noite) é manchete de fato: "Ibovespa
+    caiu 1,8% ontem e fechou abaixo dos 170 mil pontos; ata do Fed sai na quarta" (nível redondo de 5
+    mil cruzado, e o destaque de hoje ou dos próximos dias), e a linha fina diz o que acontece hoje e
+    nos próximos dias, sem repetir os números da arte; o corpo ganhou os próximos dias e os proventos.
+    O pacote do Claude também recebe os próximos dias, o dia sem pregão e os proventos.
+    Fechamento: a variação grande, 50 pregões, ações que subiram e caíram,
     DI, dólar e as maiores altas e baixas. Com `marca` (padrão: a imagem de baixar, a página do
     texto e Notícias) leva a assinatura do Prisma; no quadro da home, `marca: false` e a barra de
     64°, porque o cabeçalho do site já assina. Cor do dólar e do DI segue a faixa de cotações:

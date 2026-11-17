@@ -341,7 +341,7 @@
       t.parentNode.querySelector('.selo-q')?.setAttribute('x', (64 + larg + 20).toFixed(1));
     });
   }
-  function moldura(k, { rotulo, data, cor = '#2450F0', txt = '#fff', marca = false }) {
+  function moldura(k, { rotulo, data, cor = '#2450F0', txt = '#fff', marca = false, luz = true }) {
     const d = dia(data);
     const quando = `${SEM_CURTA[d.getDay()].toUpperCase()} · ${d.getDate()} ${MES_C[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
     const larg = rotulo.length * 16.4 + 38;
@@ -350,7 +350,7 @@
       : `<path d="M1108 50 H1136 L1116 94 H1088 Z" fill="${cor}"/>`;
     return {
       defs: `<linearGradient id="${k}-esp" x1="0" x2="1">${ESP_STOPS}</linearGradient><radialGradient id="${k}-luz" cx=".06" cy=".05" r=".8"><stop offset="0" stop-color="${cor}" stop-opacity=".24"/><stop offset="1" stop-color="${cor}" stop-opacity="0"/></radialGradient><linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`,
-      fundo: `<rect width="1200" height="630" fill="#0B0D12"/><rect width="1200" height="630" fill="url(#${k}-luz)"/><rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>`,
+      fundo: `<rect width="1200" height="630" fill="#0B0D12"/>${luz ? `<rect width="1200" height="630" fill="url(#${k}-luz)"/>` : ''}<rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>`,
       topo: `<g class="an" style="--d:0ms"><rect class="selo-r" x="64" y="50" width="${larg.toFixed(1)}" height="44" rx="8" fill="${cor}"/><text class="selo-t" x="83" y="80" ${FONTE_D} font-size="21" fill="${txt}" letter-spacing="2.4">${rotulo}</text><text class="selo-q" x="${(64 + larg + 20).toFixed(1)}" y="80" ${FONTE_T} font-size="21" font-weight="600" fill="#a9b0c4" letter-spacing="1.6">${quando}</text></g>${assinatura}`,
       painel: `<rect class="an" style="--d:60ms" x="640" y="134" width="496" height="432" rx="28" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>`,
       area: `url(#${k}-area)`,
@@ -370,7 +370,7 @@
   function capa(post, { marca = true } = {}) {
     const k = `cp${++nCapa}`;
     const abertura = post.tipo !== 'Fechamento';
-    const m = moldura(k, { rotulo: abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, marca });
+    const m = moldura(k, { rotulo: abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, marca, luz: !abertura });
     const rotulo = `${post.tipo} de ${dataBr(post.data)}`;
     const quandoPregao = diaDoPregao(PREGAO, post.data);
     if (!abertura) {
@@ -396,55 +396,145 @@
         ${statArte(424, 'Dólar', brl(M.usd, 2), pctArte(M.usdD1, 2), corArte(M.usdD1), 440)}
         ${mov(post.altas || [], 182, 'MAIORES ALTAS', 200)}${mov(post.baixas || [], 384, 'MAIORES BAIXAS', 420)}`);
     }
-    // Abertura: a agenda do dia em linha do tempo à esquerda (e o resto da semana, se sobra lugar), os
-    // balanços no painel e o último pregão no pé.
-    const macroHoje = post.agenda.filter((e) => e.tipo !== 'balanco');
-    const resto = P.agenda.filter((e) => e.data > post.data && e.data <= diasDepois(post.data, 6) && e.tipo !== 'balanco')
-      .sort((a, b) => a.data.localeCompare(b.data) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
-    const hoje = macroHoje.slice(0, 4);
-    const semana = resto.slice(0, hoje.length >= 3 ? 0 : 3 - hoje.length);
-    let y = 262;
-    let d = 120;
-    const linhaAg = (e, hojeE) => {
-      const us = e.pais === 'US';
-      const rotuloHora = hojeE ? (e.hora || '—') : `${SEM_CURTA[dia(e.data).getDay()].toUpperCase()} ${e.data.slice(8, 10)}`;
-      const out = `<g class="an" style="--d:${d}ms"><rect x="64" y="${y - 29}" width="98" height="42" rx="10" fill="${hojeE ? '#1d2230' : '#141822'}" stroke="rgba(255,255,255,0.06)"/><text x="113" y="${y - 1}" text-anchor="middle" ${FONTE_T} font-weight="700" font-size="${hojeE ? 19 : 16}" fill="${hojeE ? '#fff' : '#a9b0c4'}">${rotuloHora}</text><text x="182" y="${y - 2}" ${FONTE_T} font-weight="800" font-size="15" letter-spacing="1" fill="${us ? '#8ea6ff' : '#a9b0c4'}">${us ? 'EUA' : 'BR'}</text><text x="232" y="${y - 1}" ${FONTE_T} font-size="24" font-weight="${hojeE ? 600 : 500}" fill="${hojeE ? '#eef0f6' : '#a9b0c4'}">${esc(curtoArte(e.titulo, 28))}</text></g>`;
-      y += 60; d += 70;
-      return out;
+    // Abertura (refeita em 17/11/2026, pedido do dono: "mais cara de notícia, e agenda, do que AI", e nada de
+    // painel vazio quando não há balanço). É uma agenda: HOJE à esquerda e os próximos dias úteis à direita,
+    // um bloco por dia, com tudo o que mexe com a bolsa na mesma lista: indicador e banco central, balanço
+    // (os de hoje e os que saíram na noite anterior), data-com e pagamento de provento, e dia sem pregão
+    // (`P.semPregao`). Hoje com pouca agenda abre espaço para as manchetes da manhã, com o veículo, em letra
+    // de jornal. Fundo liso, sem luz nem vidro; o pé é o fechamento do último pregão.
+    const semPregao = new Map((P.semPregao || []).map((f) => [f.data, f.nome]));
+    const ehBC = (e) => e.tipo === 'banco-central' || /Copom|FOMC|\bFed\b/i.test(e.titulo || '');
+    const horaAg = (h) => (/^\d{1,2}:\d{2}$/.test(h || '') ? `${Number(h.slice(0, 2))}H${h.slice(3) === '00' ? '' : h.slice(3)}` : '');
+    const valorProv = (v) => `R$ ${num(v, v >= 0.1 ? 2 : 4)}`;
+    const tipoProv = (tp) => (/JCP|JUROS/i.test(tp || '') ? 'JCP' : /REST/i.test(tp || '') ? 'RESTITUIÇÃO' : /REND/i.test(tp || '') ? 'RENDIMENTO' : 'DIVIDENDO');
+    // Ordem dentro do dia: banco central, indicador em destaque, balanço, outro indicador, data-com, pagamento.
+    const itemMacro = (e) => ({ ordem: ehBC(e) ? 0 : e.destaque ? 1 : 2.2, hora: e.hora, titulo: e.titulo, cor: e.pais === 'US' ? '#8ea6ff' : '#a9b0c4', meta: [horaAg(e.hora), e.pais === 'US' ? 'EUA' : 'BRASIL'].filter(Boolean).join(' · ') });
+    const itemBal = (e, ontem) => ({ ordem: 2, t: e.ticker, peso: EMP[e.ticker]?.vm || 0, titulo: e.titulo, cor: '#E8A23A', meta: ['BALANÇO', e.periodo, ontem ? 'SAIU ONTEM À NOITE' : /após/.test(e.hora || '') ? 'APÓS O FECHAMENTO' : ''].filter(Boolean).join(' · ') });
+    const itemProv = (p, com) => ({ ordem: com ? 2.5 : 4, t: p.t, peso: EMP[p.t]?.liq || 0, titulo: EMP[p.t]?.n || p.t, cor: '#34c48b', meta: `${com ? 'DATA-COM' : 'PAGAMENTO'} · ${tipoProv(p.tipo)}`, valor: valorProv(p.valor) });
+    // A mesma empresa com dois proventos no mesmo dia (dividendo e JCP da Tegma) é uma linha só.
+    const juntarProv = (ps, com) => {
+      const por = new Map();
+      for (const p of ps) { if (!por.has(p.t)) por.set(p.t, []); por.get(p.t).push(p); }
+      const curto = { DIVIDENDO: 'DIV.', RENDIMENTO: 'REND.', 'RESTITUIÇÃO': 'RESTIT.' };
+      return [...por.values()].map((g) => {
+        const tipos = [...new Set(g.map((p) => tipoProv(p.tipo)))];
+        return { ...itemProv(g[0], com), meta: `${com ? 'DATA-COM' : 'PAGAMENTO'} · ${(tipos.length > 1 ? tipos.map((t) => curto[t] || t) : tipos).join(' E ')}`, valor: valorProv(g.reduce((s, p) => s + p.valor, 0)) };
+      });
     };
-    let agenda = hoje.map((e) => linhaAg(e, true)).join('');
-    if (semana.length) { y += hoje.length ? 8 : 0; agenda += kickerArte(64, y - 26, 'NO RESTO DA SEMANA', d); y += 18; agenda += semana.map((e) => linhaAg(e, false)).join(''); }
-    if (!hoje.length && !semana.length) agenda = `<text class="an" style="--d:120ms" x="64" y="262" ${FONTE_T} font-size="22" fill="#a9b0c4">Sem indicadores na agenda de hoje.</text>`;
-    // Painel: balanços de hoje e os que saíram depois do último pregão; sem nenhum, os da semana.
-    const balHoje = post.agenda.filter((e) => e.tipo === 'balanco' && e.ticker);
-    const balOntem = P.agenda.filter((e) => e.data === PREGAO && e.data < post.data && e.tipo === 'balanco' && e.ticker && /após/.test(e.hora || ''));
-    const balSemana = P.agenda.filter((e) => e.data > post.data && e.data <= diasDepois(post.data, 6) && e.tipo === 'balanco' && e.ticker && e.pais === 'BR');
-    let py = 182; let pd = 220; let vagas = 5; let nb = 0;
-    const blocoBal = (titulo, lista, comDia) => {
-      if (!lista.length || vagas < 1) return '';
-      const n = Math.min(lista.length, vagas, titulo === 'BALANÇOS DE HOJE' ? 4 : vagas);
-      let out = kickerArte(680, py, titulo, pd);
-      py += 22;
-      out += lista.slice(0, n).map((e, i) => {
-        const yy = py + i * 64; const dd = pd + 60 + i * 70;
-        const sub = `${e.ticker}${e.periodo ? ` · ${e.periodo}` : ''}${comDia ? ` · ${SEM_CURTA[dia(e.data).getDay()]} ${e.data.slice(8, 10)}/${e.data.slice(5, 7)}` : /após/.test(e.hora || '') && !comDia && titulo === 'BALANÇOS DE HOJE' ? ' · após o fechamento' : ''}`;
-        return `${imgLogo(e.ticker, 680, yy, 46, `${k}-b${nb++}`, dd)}<g class="an" style="--d:${dd}ms"><text x="744" y="${yy + 21}" ${FONTE_T} font-weight="700" font-size="23" fill="#fff">${esc(curtoArte(e.titulo, 22))}</text><text x="744" y="${yy + 42}" ${FONTE_T} font-size="16" fill="#8d94aa">${esc(sub)}</text></g>`;
-      }).join('');
-      py += n * 64 + 26; pd += 60 + n * 70; vagas -= n;
-      return out;
+    const ordenar = (xs) => xs.sort((a, b) => a.ordem - b.ordem || String(a.hora || '99').localeCompare(String(b.hora || '99')) || (b.peso || 0) - (a.peso || 0));
+    const provDaBolsa = (P.proventos || []).filter((p) => EMP[p.t] && EMP[p.t].tipo !== 'bdr' && fin(p.valor) && p.valor > 0);
+    const itensDoDia = (d, comOntem) => ordenar([
+      ...P.agenda.filter((e) => e.data === d && e.tipo !== 'balanco').map(itemMacro),
+      ...P.agenda.filter((e) => e.data === d && e.tipo === 'balanco' && e.ticker && e.pais === 'BR').map((e) => itemBal(e, false)),
+      ...(comOntem ? P.agenda.filter((e) => e.data === PREGAO && e.data < d && e.tipo === 'balanco' && e.ticker && e.pais === 'BR' && /após/.test(e.hora || '')).map((e) => itemBal(e, true)) : []),
+      ...juntarProv(provDaBolsa.filter((p) => p.dataCom === d), true),
+      ...juntarProv(provDaBolsa.filter((p) => p.pagamento === d), false),
+    ]);
+    // Texto que cabe numa largura: corta com reticências pela largura média da letra.
+    const cabe = (s, larg, tam, f = 0.56) => curtoArte(s, Math.max(4, Math.floor(larg / (tam * f))));
+    const quebra = (s, larg, tam, linhas = 2, f = 0.5) => {
+      const max = Math.floor(larg / (tam * f)); const out = []; let atual = '';
+      for (const w of String(s).split(/\s+/)) {
+        if (!atual) atual = w; else if (`${atual} ${w}`.length <= max) atual += ` ${w}`; else { out.push(atual); atual = w; }
+        if (out.length === linhas) break;
+      }
+      if (out.length < linhas && atual) out.push(atual);
+      const usado = out.join(' ').length;
+      if (usado < String(s).trim().length) out[out.length - 1] = curtoArte(`${out[out.length - 1]} …`.replace(/ …$/, '…'), max);
+      return out.slice(0, linhas);
     };
-    let painel = blocoBal('BALANÇOS DE HOJE', balHoje, false);
-    painel += blocoBal(`SAÍRAM ${quandoPregao.toUpperCase()} À NOITE`, balOntem, false);
-    if (!balHoje.length && !balOntem.length) painel += blocoBal('BALANÇOS DA SEMANA', balSemana, true);
-    if (!painel) painel = `${kickerArte(680, 182, 'BALANÇOS', 220)}<text class="an" style="--d:280ms" x="680" y="226" ${FONTE_T} font-size="20" fill="#a9b0c4">Nenhum balanço previsto para a semana.</text>`;
+    const FONTE_S = 'font-family="Source Serif 4, Georgia, serif" font-weight="600"';
+    let nl = 0;
+    // Uma linha de agenda: logo (empresa) ou marca de cor, etiqueta em versalete e o título.
+    const linhaItem = (it, x, y, larg, tamT, dd) => {
+      const comLogo = !!it.t;
+      const lado = tamT >= 24 ? 46 : 40;
+      const xt = comLogo ? x + lado + 14 : x + 18;
+      const tamM = tamT >= 24 ? 16 : 15;
+      const yt = y + tamM + 8 + tamT;
+      const marca = comLogo ? imgLogo(it.t, x, y + 1, lado, `${k}-l${nl++}`, dd) : `<rect class="an" style="--d:${dd}ms" x="${x}" y="${y + 2}" width="5" height="${tamM + tamT + 10}" rx="2.5" fill="${it.cor}"/>`;
+      const largValor = it.valor ? it.valor.length * tamT * 0.6 + 16 : 0;
+      const mais = it.extra ? `+${it.extra}` : '';
+      return `${marca}<g class="an" style="--d:${dd}ms"><text x="${xt}" y="${y + tamM}" ${FONTE_T} font-weight="700" font-size="${tamM}" letter-spacing="1.2" fill="${it.cor}">${esc(cabe(it.meta, x + larg - xt - (mais ? 44 : 0), tamM, 0.68))}</text>${mais ? `<text x="${x + larg}" y="${y + tamM}" text-anchor="end" ${FONTE_T} font-weight="700" font-size="${tamM}" fill="#8d94aa">${mais}</text>` : ''}<text x="${xt}" y="${yt}" ${FONTE_T} font-weight="600" font-size="${tamT}" fill="#eef0f6">${esc(cabe(it.titulo, x + larg - xt - largValor, tamT))}</text>${it.valor ? `<text x="${x + larg}" y="${yt}" text-anchor="end" ${FONTE_T} font-weight="700" font-size="${tamT}" fill="${it.cor}">${esc(it.valor)}</text>` : ''}</g>`;
+    };
+
+    // HOJE: até 4 linhas da agenda; com menos de 3, as manchetes da manhã completam a coluna.
+    const hoje = itensDoDia(post.data, true);
+    const XE = 64; const LE = 532;
+    let ye = 168;
+    let d = 100;
+    let esquerda = kickerArte(XE, 148, 'HOJE', d);
+    const nHoje = Math.min(hoje.length, 4);
+    // Com 4 linhas de hoje, a quarta vira "e mais N" se não couber até a linha do pé (y 476).
+    hoje.slice(0, nHoje).forEach((it, i) => { esquerda += linhaItem(it, XE, ye, LE, 26, d += 60); ye += 72; if (i === nHoje - 1 && hoje.length > nHoje) { esquerda += `<text class="an" style="--d:${d}ms" x="${XE}" y="${ye + 4}" ${FONTE_T} font-size="17" fill="#8d94aa">e mais ${hoje.length - nHoje} na agenda de hoje</text>`; ye += 20; } });
+    if (!hoje.length) { esquerda += `<text class="an" style="--d:${d += 60}ms" x="${XE}" y="${ye + 24}" ${FONTE_T} font-size="23" fill="#a9b0c4">Nenhum indicador, balanço ou provento hoje.</text>`; ye += 48; }
+    if (nHoje < 3) {
+      const desde = `${diasDepois(post.data, -1)}T15:00:00Z`;
+      const vistas = new Set();
+      const manchetes = [...(P.imprensa || [])].filter((x) => x.titulo && x.fonte).sort((a, b) => String(b.em).localeCompare(String(a.em)))
+        .filter((x) => String(x.em) >= desde && !vistas.has(x.t) && vistas.add(x.t)).slice(0, nHoje ? 2 : 3);
+      const espaco = 476 - ye;
+      const cabeN = manchetes.slice(0, Math.max(0, Math.floor((espaco - 34) / 96)));
+      if (cabeN.length) {
+        esquerda += kickerArte(XE, ye + 30, 'NO NOTICIÁRIO', d += 60);
+        ye += 44;
+        cabeN.forEach((x) => {
+          const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(x.em)).replace(',', '').replace(':', 'h');
+          const ls = quebra(x.titulo, LE, 23);
+          esquerda += `<g class="an" style="--d:${d += 70}ms"><text x="${XE}" y="${ye + 15}" ${FONTE_T} font-weight="700" font-size="15" letter-spacing="1.2" fill="#8d94aa">${esc(String(x.fonte).toUpperCase())} · ${esc(quando)}</text>${ls.map((l, j) => `<text x="${XE}" y="${ye + 43 + j * 28}" ${FONTE_S} font-size="23" fill="#eef0f6">${esc(l)}</text>`).join('')}</g>`;
+          ye += 40 + ls.length * 28;
+        });
+      }
+    }
+
+    // PRÓXIMOS DIAS: os quatro dias úteis depois de hoje (o dia sem pregão é um bloco dele mesmo).
+    const dias = [];
+    for (let dd = diasDepois(post.data, 1); dias.length < 4 && dd <= diasDepois(post.data, 12); dd = diasDepois(dd, 1)) {
+      const s = dia(dd).getDay();
+      if (s > 0 && s < 6) dias.push({ data: dd, feriado: semPregao.get(dd) || null, itens: semPregao.has(dd) ? [] : itensDoDia(dd, false) });
+    }
+    const XD = 668; const XI = 740; const LI = 1112 - XI;
+    // Uma linha por dia; as que sobram vão, uma por vez e em ordem, para os dias com mais eventos, enquanto
+    // couberem no painel (o resto do dia vira "+N" na última linha dele).
+    const TOPO = 194; const BASE = 574; const LINHA = 56; const VAO = 18;
+    const alturaDe = (n) => Math.max(58, n * LINHA);
+    const linhasDe = dias.map(() => 1);
+    const altura = () => linhasDe.reduce((s, n) => s + alturaDe(n), 0) + VAO * (dias.length - 1);
+    for (let mudou = true; mudou;) {
+      mudou = false;
+      dias.forEach((x, i) => {
+        if (x.feriado || x.itens.length <= linhasDe[i]) return;
+        linhasDe[i]++;
+        if (TOPO + altura() > BASE) linhasDe[i]--; else mudou = true;
+      });
+    }
+    let yd = TOPO;
+    let pd = 260;
+    let direita = `<rect class="an" style="--d:60ms" x="640" y="128" width="496" height="458" rx="20" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>${kickerArte(XD, 166, 'PRÓXIMOS DIAS', 140)}`;
+    dias.forEach((x, i) => {
+      const n = linhasDe[i];
+      const sem = SEM_CURTA[dia(x.data).getDay()].toUpperCase();
+      if (i) direita += `<line class="an" style="--d:${pd}ms" x1="${XD}" x2="1112" y1="${yd - VAO / 2 - 2}" y2="${yd - VAO / 2 - 2}" stroke="rgba(255,255,255,0.08)"/>`;
+      direita += `<g class="an" style="--d:${pd}ms"><text x="${XD}" y="${yd + 15}" ${FONTE_T} font-weight="700" font-size="15" letter-spacing="1.6" fill="#8d94aa">${sem}</text><text x="${XD}" y="${yd + 48}" ${FONTE_D} font-size="33" fill="${x.feriado ? '#EF6B4D' : '#fff'}">${Number(x.data.slice(8, 10))}</text></g>`;
+      if (x.feriado) direita += linhaItem({ titulo: x.feriado, meta: 'SEM PREGÃO NA B3', cor: '#EF6B4D' }, XI, yd, LI, 22, pd + 40);
+      else if (!x.itens.length) direita += `<text class="an" style="--d:${pd + 40}ms" x="${XI}" y="${yd + 34}" ${FONTE_T} font-size="20" fill="#6f768c">Sem evento na agenda</text>`;
+      else {
+        x.itens.slice(0, n).forEach((it, j) => {
+          const extra = j === n - 1 && x.itens.length > n ? x.itens.length - n : 0;
+          direita += linhaItem(extra ? { ...it, extra } : it, XI, yd + j * LINHA, LI, 22, pd + 40 + j * 50);
+        });
+      }
+      yd += alturaDe(n) + VAO;
+      pd += 120;
+    });
+
     const rotIbov = quandoPregao ? `Ibovespa ${quandoPregao}` : 'Ibovespa';
-    return svgArte(m, rotulo, `${m.painel}
-      <text class="an" style="--d:60ms" x="62" y="190" ${FONTE_D} font-size="60" letter-spacing="-2" fill="#fff">Agenda do dia</text>
-      ${agenda}
+    return svgArte(m, rotulo, `${esquerda}
+      <line class="an" style="--d:400ms" x1="${XE}" x2="${XE + LE}" y1="490" y2="490" stroke="rgba(255,255,255,0.08)"/>
       ${statArte(64, rotIbov, num(M.ibovNivel, 0), pctArte(M.ibovD1, 2), corArte(M.ibovD1), 420)}
       ${statArte(244, 'DI jan/31', `${num(M.di31, 2)}%`, bp(M.di31D).replace('-', '−'), corArte(-M.di31D), 480)}
       ${statArte(424, 'Dólar', brl(M.usd, 2), pctArte(M.usdD1, 2), corArte(M.usdD1), 540)}
-      ${painel}`);
+      ${direita}`);
   }
   /*
    * Ilustração da manchete e do fato relevante no quadro da home: a empresa citada, o preço do pregão e

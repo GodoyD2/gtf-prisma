@@ -24,7 +24,7 @@ import { criarColetor } from '../api/_noticias-fontes.js';
 import { NOMES_BDR, mencionaMetaEmpresa } from '../api/_noticias-bdrs.js';
 import { aplicarTextos } from './site-textos.mjs';
 import { focusDoBcb } from './_focus.mjs';
-import { proximoPregao } from './_feriados-b3.mjs';
+import { proximoPregao, temPregao, feriadosB3 } from './_feriados-b3.mjs';
 import { coberturaPublica } from '../api/_guia.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
@@ -883,13 +883,102 @@ const fechamento = {
 const destaqueProx = [...macroProx.filter((e) => e.destaque), ...macroProx.filter((e) => !e.destaque)].slice(0, 2).map(noTitulo);
 const balDestaque = balProx.find((e) => /após/.test(e.hora || '')) || balProx[0];
 const noRadar = [...destaqueProx, ...(balDestaque ? [balDestaque.titulo] : [])];
+/*
+ * Manchete e linha fina automáticas da abertura: a reserva do texto do Claude e o que o site mostra à noite,
+ * antes da redação da manhã. Pedido do dono, 17/11/2026 ("mais cara de notícia, e agenda, do que AI"): o
+ * título é fato (como o Ibovespa fechou, e o nível redondo que cruzou, ou o que a agenda traz) e a linha
+ * fina diz o que acontece hoje e nos próximos dias, em vez de repetir os números que a arte já mostra.
+ * Dia sem pregão é agenda: "a B3 não abre na sexta" entra no texto e na arte (`semPregao` no pacote).
+ */
+const SEM_NOME = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const diaSem = (d) => SEM_NOME[new Date(`${d}T12:00:00Z`).getUTCDay()];
+const naDia = (d) => `${/^(sábado|domingo)$/.test(diaSem(d)) ? 'no' : 'na'} ${diaSem(d)}`;
+const capPrim = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const quandoPregao = somaDias(DIA, 1) === PROX ? 'ontem' : naDia(DIA);
+const semPregao = [];
+for (let d = somaDias(DIA, 1); d <= somaDias(DIA, 16); d = somaDias(d, 1)) {
+  const s = new Date(`${d}T12:00:00Z`).getUTCDay();
+  if (s > 0 && s < 6 && !temPregao(d)) semPregao.push({ data: d, nome: (feriadosB3(Number(d.slice(0, 4))).get(d) || 'sem pregão').replace(/ \(sem pregão\)$/, '') });
+}
+// O nível redondo (múltiplo de 5 mil pontos) que o índice cruzou no último pregão: o mais perto do fechamento.
+function marcoDoIbov() {
+  if (!fin(ibovNivel) || !fin(ibovD1) || !ibovD1) return null;
+  const a = Math.floor(ibovNivel / (1 + ibovD1) / 5000); const b = Math.floor(ibovNivel / 5000);
+  if (a === b) return null;
+  return ibovD1 < 0 ? `abaixo dos ${numT((b + 1) * 5)} mil pontos` : `acima dos ${numT(b * 5)} mil pontos`;
+}
+const marcoIbov = marcoDoIbov();
+const fatoIbov = Math.abs(ibovD1) < 0.0005 ? `Ibovespa fechou estável ${quandoPregao}`
+  : `Ibovespa ${ibovD1 > 0 ? 'subiu' : 'caiu'} ${pctT(ibovD1, 1)} ${quandoPregao}${marcoIbov ? ` e fechou ${marcoIbov}` : ''}`;
+// Os próximos dias: agenda dos 6 dias depois de hoje, por data e hora.
+const proxDias = agenda.filter((e) => e.data > PROX && e.data <= somaDias(PROX, 6))
+  .sort((a, b) => a.data.localeCompare(b.data) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
+const ehBancoCentral = (e) => e.tipo !== 'balanco' && (e.tipo === 'banco-central' || /Copom|FOMC|\bFed\b/i.test(e.titulo));
+const destaqueSemana = proxDias.find(ehBancoCentral) || proxDias.find((e) => e.tipo !== 'balanco' && e.destaque)
+  || porTamanho(proxDias.filter((e) => e.tipo === 'balanco' && e.pais === 'BR'))[0] || proxDias.find((e) => e.tipo !== 'balanco');
+const feriadoProx = semPregao.find((f) => f.data > PROX && f.data <= somaDias(PROX, 6));
+function fraseDoEvento(e, quando) {
+  const nome = noTitulo(e);
+  if (e.tipo === 'balanco') return `${e.titulo} divulga resultado ${quando}`;
+  if (/^(Copom|Fed)$/.test(nome)) return `${nome} decide os juros ${quando}`;
+  if (/^Ata d/.test(nome)) return `${minusculo(nome)} sai ${quando}`;
+  return `${nome} sai ${quando}`;
+}
+const tituloAbertura = depois.length
+  ? `Mercado digere resultados de ${listaE(depois.slice(0, 3).map((e) => e.titulo))}${noRadar.length ? `; ${listaE(noRadar)} no radar` : ''}`
+  : noRadar.length ? `${listaE(noRadar)} no radar; ${fatoIbov}`
+  : `${fatoIbov}${destaqueSemana ? `; ${fraseDoEvento(destaqueSemana, naDia(destaqueSemana.data))}` : feriadoProx ? `; B3 não abre ${naDia(feriadoProx.data)}` : ''}`;
+// Linha fina: frases em ordem de importância, até caber nas duas linhas do quadro da home (~190 caracteres).
+const eventoCurto = (e) => `${minusculo(e.titulo)}${hora(e.hora) ? ` às ${hora(e.hora)}` : ''} (${ondeE(e)})`;
+const frasesAbertura = [
+  depois.length || noRadar.length ? `O ${fatoIbov}.` : null,
+  macroProx.length ? `Hoje: ${macroProx.slice(0, 3).map(eventoCurto).join('; ')}.` : 'Nenhum indicador na agenda de hoje.',
+  [destaqueSemana && destaqueSemana.tipo !== 'balanco' ? `${naDia(destaqueSemana.data)}, ${eventoCurto(destaqueSemana)}` : null,
+    feriadoProx ? `${naDia(feriadoProx.data)} (${feriadoProx.nome}), a B3 não abre` : null].filter(Boolean).map((s, i) => (i ? s : capPrim(s))).join('; ').replace(/^(.+)$/, '$1.'),
+].filter((s) => s && s !== '.');
+let linhaFinaAbertura = '';
+for (const f of frasesAbertura) if (!linhaFinaAbertura || `${linhaFinaAbertura} ${f}`.length <= 190) linhaFinaAbertura = linhaFinaAbertura ? `${linhaFinaAbertura} ${f}` : f;
+// Proventos do dia e dos próximos dias, das empresas daqui, pelo giro na bolsa.
+const valorProv = (v) => brlT(v, v >= 0.1 ? 2 : 4);
+const nomeProv = (tp) => (/JCP|JUROS/i.test(tp || '') ? 'JCP' : /REST/i.test(tp || '') ? 'restituição de capital' : /REND/i.test(tp || '') ? 'rendimento' : 'dividendo');
+const provAgenda = Object.values(empresas).filter((e) => e.tipo !== 'bdr').flatMap((e) => (e.provFut || []).map((p) => ({ t: e.t, n: e.n, liq: e.liq || 0, ...p })))
+  .filter((p) => fin(p.valor) && p.valor > 0 && ((p.dataCom >= PROX && p.dataCom <= somaDias(PROX, 6)) || (p.pagamento && p.pagamento >= PROX && p.pagamento <= somaDias(PROX, 6))))
+  .sort((a, b) => b.liq - a.liq);
+const comHoje = provAgenda.filter((p) => p.dataCom === PROX);
+const pagaHoje = provAgenda.filter((p) => p.pagamento === PROX);
 const abertura = {
   id: `abertura-${PROX}`, tipo: 'Abertura', data: PROX, hora: '08:30',
-  titulo: `${noRadar.length ? `${listaE(noRadar)} no radar` : 'Agenda do dia na bolsa'}${depois.length ? `; mercado digere resultados de ${listaE(depois.slice(0, 3).map((e) => e.titulo))}` : ''}`,
-  linhaFina: `O Ibovespa vem de ${sobeOuCai(ibovD1, 'alta', 'queda')} de ${pctT(ibovD1, 1)}, aos ${numT(ibovNivel)} pontos, com o DI longo em ${nf(2).format(di31)}% e o dólar a ${brlT(usd, 2)}.`,
+  titulo: tituloAbertura,
+  linhaFina: linhaFinaAbertura,
   corpo: [
     depois.length ? `O pregão começa sob efeito dos balanços divulgados depois do fechamento anterior: ${listaE(depois.map((e) => `${e.titulo}${e.ticker ? ` (${e.ticker})` : ''}`))}.${balProx.length ? ` Ao longo do dia saem os números de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}.` : ''}` : balProx.length ? `Saem hoje os números de ${listaE(balProx.slice(0, 6).map((e) => e.titulo))}.` : null,
     macroProx.length ? `Na agenda: ${macroProx.map((e) => `${minusculo(e.titulo)}${hora(e.hora) ? `, às ${hora(e.hora)}` : ''} (${ondeE(e)})`).join('; ')}.` : 'A agenda de indicadores do dia está vazia.',
+    // Os próximos dias, dia a dia: indicadores, banco central, os maiores balanços e o dia sem pregão.
+    (() => {
+      const dias = [...new Set([...proxDias.map((e) => e.data), ...semPregao.filter((f) => f.data > PROX && f.data <= somaDias(PROX, 6)).map((f) => f.data)])].sort();
+      const partes = dias.map((d) => {
+        const f = semPregao.find((x) => x.data === d);
+        if (f) return `${naDia(d)} (${f.nome}), a B3 não abre`;
+        const macro = proxDias.filter((e) => e.data === d && e.tipo !== 'balanco').slice(0, 3).map(eventoCurto);
+        const bal = porTamanho(proxDias.filter((e) => e.data === d && e.tipo === 'balanco' && e.pais === 'BR')).slice(0, 3).map((e) => e.titulo);
+        const itens = [...macro, ...(bal.length ? [`resultados de ${listaE(bal)}`] : [])];
+        return itens.length ? `${naDia(d)}, ${listaE(itens)}` : null;
+      }).filter(Boolean);
+      return partes.length ? `Nos próximos dias: ${partes.join('; ')}.` : null;
+    })(),
+    // Proventos: a data-com de hoje (quem tiver a ação no fim do dia recebe), o que é pago hoje e as
+    // próximas datas-com, das empresas que mais giram na bolsa.
+    (() => {
+      const com = comHoje.slice(0, 3).map((p) => `${p.n} (${p.t}), ${valorProv(p.valor)} por ação em ${nomeProv(p.tipo)}`);
+      const paga = pagaHoje.slice(0, 3).map((p) => `${p.n} (${p.t}), ${valorProv(p.valor)} por ação`);
+      const depoisCom = provAgenda.filter((p) => p.dataCom > PROX && p.dataCom <= somaDias(PROX, 6)).slice(0, 3).map((p) => `${p.n} (${p.t}) ${naDia(p.dataCom)}`);
+      const frases = [
+        com.length ? `Hoje é a data-com de ${listaE(com)}: recebe quem tiver a ação no fim do pregão.` : null,
+        paga.length ? `Pagam hoje: ${listaE(paga)}.` : null,
+        depoisCom.length ? `Próximas datas-com: ${listaE(depoisCom)}.` : null,
+      ].filter(Boolean);
+      return frases.length ? frases.join(' ') : null;
+    })(),
     fin(di31) ? `Nos juros, o DI de janeiro de 2031 fechou em ${nf(2).format(di31)}%${fin(di31D) ? `, ${sobeOuCai(di31D, 'alta', 'queda')} de ${numT(Math.abs(di31D) * 100)} pontos-base no dia` : ''}.${vigente && fin(vigente.paraA) && vigente.atual === 'B' ? ` O Sistema de valor segue no cenário base: faltam ${numT(vigente.paraA * 100)} pontos-base de queda no DI longo para as ações sensíveis a juro passarem a valer como compra.` : ''}` : null,
     `No pregão anterior, ${listaE(altas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))} lideraram as altas, e ${listaE(baixas.slice(0, 2).map((e) => `${e.n} (${e.t}, ${pctS(e.ret.d1, 1)})`))} as quedas.`,
   ].filter(Boolean),
@@ -908,7 +997,7 @@ if (vivo && MODO === 'abertura') aplicarCotacaoDoDia();
   if (MODO === 'abertura') REDIGIR.delete('abertura');
   await aplicarTextos({
     posts: { abertura, fechamento }, redigir: REDIGIR, avisar,
-    ctx: { mercado, empresas, setoresDia, altas, baixas, agenda: { dia: doDia(DIA), prox: agendaProx }, DIA, PROX, depois, balProx, vigente, somaDias },
+    ctx: { mercado, empresas, setoresDia, altas, baixas, agenda: { dia: doDia(DIA), prox: agendaProx, proxDias }, semPregao, provAgenda, DIA, PROX, depois, balProx, vigente, somaDias },
   });
 }
 
@@ -924,7 +1013,9 @@ const saida = {
   geradoEm: new Date().toISOString(), dataPreco: DATA, dataPregao: DIA, hoje: HOJE, proximoPregao: PROX, datas, mercado, empresas, series: seriesPorTicker, benchmarks, carteiras,
   // Rodada do pregão: de quando é o preço que o site mostra (indicadores e carteiras seguem em `dataPreco`).
   aoVivo: vivo ? { modo: MODO, dia: HOJE, em: vivo.em, papeis: vivo.papeis } : null,
-  agenda: agenda.filter((e) => e.data >= DIA && e.data <= somaDias(DIA, 8)).map((e) => ({ ...e, temPagina: !!(e.ticker && empresas[e.ticker]) })),
+  // 12 dias: a arte da abertura mostra os quatro dias úteis seguintes, e um feriado no meio empurra o último.
+  agenda: agenda.filter((e) => e.data >= DIA && e.data <= somaDias(DIA, 12)).map((e) => ({ ...e, temPagina: !!(e.ticker && empresas[e.ticker]) })),
+  semPregao,
   proventos: proventosAVista, cvm: cvm.slice(0, 80), cvmAte,
   imprensa: (imprensa.itens || []).filter((x) => empresas[x.t]).sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 60),
   posts: [abertura, fechamento],
