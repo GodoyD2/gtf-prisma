@@ -970,8 +970,9 @@ export const PREMISSA_MULTIPLOS_NO_TEMPO =
   'A quantidade de ações de cada mês é a da CVM (composição do capital do ITR e da DFP, sem a tesouraria, de 2020 em diante; antes, o capital do formulário de referência), ' +
   'na escala de hoje: desdobramento e bonificação entram pelo preço ajustado, e emissão, recompra e fusão, pela quantidade. ' +
   'A de hoje é a da B3, a mesma do valor de mercado de hoje; empresa sem contagem na CVM fica com a quantidade de hoje no passado inteiro. ' +
-  'Lucro, EBITDA, patrimônio e dívida de cada mês usam só demonstrações já publicáveis naquela data ' +
-  `(fim do trimestre + ${PRAZO_ITR_DIAS} dias para ITR, fim do exercício + ${PRAZO_DFP_DIAS} dias para DFP, os prazos da CVM); ` +
+  'Lucro, EBITDA, patrimônio e dívida de cada mês passado usam só demonstrações já publicáveis naquela data ' +
+  `(fim do trimestre + ${PRAZO_ITR_DIAS} dias para ITR, fim do exercício + ${PRAZO_DFP_DIAS} dias para DFP, os prazos da CVM), ` +
+  'e o ponto de hoje usa todas as já entregues, como os indicadores de hoje; ' +
   `mês cuja última demonstração publicável tem mais de ${IDADE_MAXIMA_BASE_MESES} meses fica sem múltiplo. ` +
   'Proventos por ação na escala do preço ajustado. ' +
   'O P/L de cada mês usa o lucro dos controladores quando toda a janela o tem, senão o consolidado; a base de cada ponto vai em basePl, ' +
@@ -1003,10 +1004,11 @@ export function razaoDeAcoes(serie, data) {
  *
  * Cada ponto é o último pregão do mês, e o último ponto é o pregão de
  * referência (mês corrente parcial), para o `atual` bater com o indicador de
- * hoje. O prazo de publicação da CVM entra no lugar da data real de entrega
- * porque a base não guarda a data de entrega: é conservador para quem entrega
- * antes (a maioria) e evita que o múltiplo de julho enxergue o balanço de
- * junho, que ninguém tinha em julho.
+ * hoje. Nos meses passados, o prazo de publicação da CVM entra no lugar da data
+ * real de entrega porque a base não guarda a data de entrega: é conservador
+ * para quem entrega antes (a maioria) e evita que o múltiplo de julho enxergue
+ * o balanço de junho, que ninguém tinha em julho. O ponto de hoje usa toda
+ * demonstração que já está na base, porque ela já foi entregue (ver o laço).
  *
  * `acoes` é a quantidade de ações no tempo (`razaoDeAcoes`). Sem ela, valia a quantidade de hoje no
  * passado inteiro, e a Cosan saía a 20,5 vezes lucro na média de 5 anos com 0,47 vez as ações de hoje
@@ -1076,8 +1078,17 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
 
   for (const i of pontos) {
     const t = d[i];
-    const tt = pubT.filter((x) => x.em <= t).map((x) => x.p);
-    const aa = pubA.filter((x) => x.em <= t).map((x) => x.p);
+    /*
+     * O ponto de hoje (o pregão de referência) usa TODA demonstração da base, como o indicador de
+     * hoje (`indicadoresDaEmpresa`): o que está na base já foi entregue. O prazo vale só para os meses
+     * passados. Com o prazo também aqui, entre a entrega e o prazo o último ponto lia o trimestre
+     * anterior e o `atual` da série não batia com o P/L de 12 meses da tela: o Itaú, que divulga o 3T
+     * no começo de novembro, ficou assim até 14/11/2026, e com a DFP, entregue em fevereiro ou março,
+     * a janela vai até 31/03.
+     */
+    const deHoje = i === iRef;
+    const tt = deHoje ? trimestrais : pubT.filter((x) => x.em <= t).map((x) => x.p);
+    const aa = deHoje ? anuais : pubA.filter((x) => x.em <= t).map((x) => x.p);
     /*
      * Base velha demais não é base. Em qualquer data, o último período
      * publicável tem no máximo quatro meses e meio; passando de seis, falta

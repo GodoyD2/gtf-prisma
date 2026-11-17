@@ -393,6 +393,49 @@ test('múltiplos no tempo: só usa demonstração já publicável naquela data',
   assert.match(m.premissa, /45 dias/);
 });
 
+test('múltiplos no tempo: o ponto de hoje usa o balanço já entregue, antes do prazo da CVM', () => {
+  // 05/11/2026: o 3T26 já está na base (entregue cedo, como o do Itaú), e o prazo do ITR é 14/11.
+  const d = diasUteis('2025-01-02', '2026-11-05');
+  const c = d.map(() => 10);
+  const pl = { patrimonioLiquido: 500 };
+  const fundamentos = {
+    anuais: [anu('2025-12-31', { lucroLiquido: 40, ...pl })],
+    trimestrais: [
+      tri('2025-03-31', { lucroLiquido: 10, ...pl }), tri('2025-06-30', { lucroLiquido: 10, ...pl }),
+      tri('2025-09-30', { lucroLiquido: 10, ...pl }), tri('2025-12-31', { lucroLiquido: 10, ...pl, derivado: true }),
+      tri('2026-03-31', { lucroLiquido: 10, ...pl }), tri('2026-06-30', { lucroLiquido: 10, ...pl }),
+      tri('2026-09-30', { lucroLiquido: 30, patrimonioLiquido: 625 }),
+    ],
+  };
+  const mercado = { valorDeMercado: 2000, acoes: 200, preco: 10, precoEm: '2026-11-05' };
+  const m = multiplosNoTempo({ fundamentos, mercadoHoje: mercado, precoAjustado: { d, c }, proventos: [], anos: 5 });
+  const em = (data) => m.datas.indexOf(data);
+  assert.equal(m.datas[m.datas.length - 1], '2026-11-05');
+  // 30/10: pelo prazo, o 3T26 ainda não era publicável; doze meses até o 2T26.
+  perto(m.pl[em('2026-10-30')], 2000 / 40);
+  perto(m.pvp[em('2026-10-30')], 4);
+  // Hoje: o 3T26 entra no lucro (10 + 10 + 10 + 30) e no balanço. A série guarda quatro casas.
+  perto(m.pl[em('2026-11-05')], 2000 / 60, 1e-4);
+  perto(m.pvp[em('2026-11-05')], 3.2);
+  // E o `atual` da série é o número da tela.
+  const ind = indicadoresDaEmpresa({ fundamentos, mercado, proventos: [], hoje: '2026-11-05' });
+  perto(m.estatisticas.pl.atual, ind.valores.pl, 1e-4, 'P/L atual da série = P/L de 12 meses');
+  perto(m.estatisticas.pvp.atual, ind.valores.pvp, 1e-9, 'P/VP atual da série = P/VP de hoje');
+  assert.match(m.premissa, /ponto de hoje usa todas as já entregues/);
+
+  // A DFP entregue em fevereiro: o 4T26 vale hoje, e não no fim de janeiro (prazo da DFP em 31/03).
+  const d2 = diasUteis('2025-01-02', '2027-02-26');
+  const f2 = {
+    anuais: [...fundamentos.anuais, anu('2026-12-31', { lucroLiquido: 70, ...pl })],
+    trimestrais: [...fundamentos.trimestrais, tri('2026-12-31', { lucroLiquido: 20, ...pl, derivado: true })],
+  };
+  const mercado2 = { ...mercado, precoEm: '2027-02-26' };
+  const m2 = multiplosNoTempo({ fundamentos: f2, mercadoHoje: mercado2, precoAjustado: { d: d2, c: d2.map(() => 10) }, proventos: [], anos: 5 });
+  perto(m2.pl[m2.datas.indexOf('2027-01-29')], 2000 / 60, 1e-4);
+  perto(m2.pl[m2.datas.length - 1], 2000 / 70, 1e-4);
+  perto(m2.estatisticas.pl.atual, indicadoresDaEmpresa({ fundamentos: f2, mercado: mercado2, proventos: [], hoje: '2027-02-26' }).valores.pl, 1e-4);
+});
+
 test('razão de ações: degrau que vale para o mês inteiro, o primeiro antes dele, 1 sem série', () => {
   const serie = [['2020-03-31', 0.5], ['2021-12-31', 0.8], ['2026-09-30', 1]];
   perto(razaoDeAcoes(serie, '2019-05-31'), 0.5);
