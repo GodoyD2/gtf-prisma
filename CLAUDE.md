@@ -3102,10 +3102,13 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   `SITE_SEM_IMPRENSA=1 SITE_TEXTOS_PREVIA=1 node scripts/site-dados.mjs --redigir=abertura` (só o
   pacote, em `cache/site-textos-pacote-<tipo>.txt`, sem API) e `SITE_TEXTOS_TESTE=1` (chama a API e
   mostra o texto sem gravar). Os dois regravam `research/dados.js` sem o preço do dia.
-  **Tempo esgotado tenta de novo na mesma rodada (17/11/2026).** A chamada tem 290 s; às 8h18 desse dia ela
-  esgotou, o código só repetia quando a conferência recusava o texto, e como só a rodada da manhã redige a
-  abertura, o automático ficou no ar o dia inteiro. Agora erro de rede ou de tempo ganha uma segunda tentativa
-  10 s depois. Para refazer à mão a abertura que falhou: `SITE_SAIDA=<arquivo> node scripts/site-dados.mjs
+  **Tempo esgotado tenta de novo na mesma rodada (17/11/2026).** A chamada (por streaming, com o prazo valendo
+  para a resposta inteira) tinha 290 s; às 8h18 desse dia ela esgotou, o código só repetia quando a conferência
+  recusava o texto, e como só a rodada da manhã redige a abertura, o automático ficou no ar até as 10h08. A mesma
+  redação refeita às 9h59 levou menos de um minuto e meio por tentativa: lentidão daquele momento, não o
+  conteúdo. Agora erro de rede ou de tempo ganha uma segunda tentativa 10 s depois, e cada tentativa tem até 7
+  minutos (`PRISMA_CLAUDE_TEMPO_MS` posto pelo `site-textos.mjs` só no processo local; os 290 s são limite
+  das Functions da Vercel, que param aos 300 s, e continuam valendo nelas). Para refazer à mão a abertura que falhou: `SITE_SAIDA=<arquivo> node scripts/site-dados.mjs
   --redigir=abertura` grava o texto no cache sem tocar no pacote, e a rodada seguinte publica.
   **O automático é notícia, não lista (mesmo dia; o dono leu a reserva e perguntou se "essa bosta" era IA).**
   Lide com o pregão anterior (variação, nível redondo e "pela primeira vez desde", só com 20 pregões ou mais

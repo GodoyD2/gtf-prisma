@@ -30,6 +30,11 @@ import { chamarClaude, MODELO_REDACAO, temChave } from '../api/_claude.js';
 import { extrairNumeros } from '../api/_bw-verificar.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// A redação roda no Mac (rodadas do site), sem o limite de 300 s das Functions da Vercel que deu ao _claude.js os
+// 290 s de padrão. Em 17/11/2026 a abertura das 8h18 esgotou os 290 s com a resposta ainda chegando (a mesma
+// redação, refeita às 9h59, levou menos de um minuto e meio por tentativa): aqui cada tentativa tem até 7 minutos,
+// e uma segunda tentativa se esgotar. Só este processo; as Functions continuam com os 290 s.
+process.env.PRISMA_CLAUDE_TEMPO_MS ||= '420000';
 const CACHE = path.join(RAIZ, 'cache', 'site-textos.json');
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const NF = {};
