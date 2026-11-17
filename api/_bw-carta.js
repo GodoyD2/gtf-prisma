@@ -25,8 +25,9 @@ import { lerPainel } from './_bw.js';
 import { chamarClaude, pesquisarNaWeb, temChave, MODELO, MODELO_REDACAO } from './_claude.js';
 import { catalogoDoPainel, catalogoEmTexto } from './_bw-fatos.js';
 import { verificarCarta, normalizar, extrairNumeros, verificarVoz, checarScores, distribuicaoDeScores } from './_bw-verificar.js';
-import { pesosPublicaveis, variacoes, agregados, POLITICA_VIGENTE, POLITICA_ANTERIOR, POLITICAS, classesDa, bandasDa } from './_bw-motor.js';
-import { politicaDoMes } from '../app/js/saa.js';
+import { pesosPublicaveis, variacoes, agregados, POLITICA_VIGENTE, POLITICA_ANTERIOR, classesDa, bandasDa, politicaDaEdicao } from './_bw-motor.js';
+import { politicaDoMes } from './_saa.js';
+import { scoreMaximo } from '../app/js/bw-classes.js';
 import { contextPackDaCarta, conferirContextPack, efeitoCruzado, fraseDoEfeitoCruzado } from './_bw-contexto.js';
 import {
   REGRAS, CLASSES, CLASSES_10, PERFIS, GRUPOS, faixaDoScore,
@@ -149,8 +150,9 @@ export function textoDoDocx(buf) {
  * Agressivo tirando o centavo de RV Exterior (30,28%) e não de RF Pós (7,21%), e a
  * de outubro imprimiu −0,59 e −1,44 contra esses números impressos. Exportado para o teste.
  */
-export function alocacaoDosScores(classes, politica = POLITICA_VIGENTE, publicadosAntes = null) {
-  // As classes são as da VERSÃO (10 até novembro/2026, 11 desde a Revisão 2), na ordem dela.
+export function alocacaoDosScores(classes, politica, publicadosAntes = null) {
+  // As classes são as da VERSÃO (10 até novembro/2026, 11 desde a Revisão 2), na ordem dela. Sem versão,
+  // erro (classesDa): o padrão antigo virou outra régua quando a vigente passou a ter 11 classes.
   const lista = classesDa(politica);
   const atual = Object.fromEntries((classes || []).map((c) => [c.classe, c.score]));
   const antes = Object.fromEntries((classes || []).map((c) => [c.classe, c.anterior]));
@@ -167,17 +169,7 @@ export function alocacaoDosScores(classes, politica = POLITICA_VIGENTE, publicad
 }
 
 const idDaPolitica = (politica) => (politica && typeof politica === 'object' ? politica.id : politica);
-/**
- * Versão SAA de uma edição: a gravada na alocação (`alocacao.politica`, id do saa.json; versão das regras
- * editáveis vai com as bandas e as classes); sem nada gravado, a 2026, que é a das cartas de antes de existir a
- * chave (REGRAS-DA-CASA §4.2, regra 4).
- */
-export function politicaDaEdicao(carta) {
-  const a = carta?.alocacao || {};
-  if (!a.politica) return POLITICA_ANTERIOR;
-  if (POLITICAS[a.politica]) return a.politica;
-  return { id: a.politica, bandas: a.bandas, classes: a.classes };
-}
+export { politicaDaEdicao };
 /** Classes de uma edição, na ordem da versão dela. */
 export function classesDaCarta(carta) {
   try { return classesDa(politicaDaEdicao(carta)); } catch { return CLASSES_10; }
@@ -200,7 +192,9 @@ export function politicaNova(mes, regras = null) {
  */
 export function fiiConfirmado(carta) {
   const l = (carta?.grade?.classes || []).find((x) => x.classe === 'Fundos Imobiliários');
-  return !l || fin(l.anterior) || Boolean(l.confirmadoPor);
+  // `nova` vem do criar (classe que a carta anterior não tinha) e não se edita pela tela; o `anterior`
+  // se edita, então não serve de prova.
+  return !l || !l.nova || Boolean(l.confirmadoPor);
 }
 
 /*
@@ -230,9 +224,10 @@ export function sanearGrades(grades, carta, { doModelo = false } = {}) {
       citacoes: Array.isArray(g.citacoes) ? g.citacoes.map(String).slice(0, 8) : (anterior.citacoes || []),
       // Do modelo, a grade nasce sem confirmação; a da tela traz a do Comitê.
       confirmada: doModelo ? false : Boolean(g.confirmada),
-      status: ['pendente', 'materializada', 'descartada'].includes(g.status) ? g.status : (anterior.status || 'pendente'),
-      ...(g.statusFonte || anterior.statusFonte ? { statusFonte: String(g.statusFonte || anterior.statusFonte).slice(0, 300) } : {}),
-      ...(g.statusEm || anterior.statusEm ? { statusEm: g.statusEm || anterior.statusEm } : {}),
+      // O status NÃO vem de quem grava a grade: só a ação grade-status o muda, depois da data e com fonte.
+      status: anterior.status || 'pendente',
+      ...(anterior.statusFonte ? { statusFonte: anterior.statusFonte } : {}),
+      ...(anterior.statusEm ? { statusEm: anterior.statusEm, statusPor: anterior.statusPor || null } : {}),
     });
   }
   return out;
@@ -467,7 +462,8 @@ async function criar({ mes, comite, anteriorMes }) {
   const politica = politicaNova(mes, await regrasVigentes());
   const lista = classesDa(politica);
   let anterior = null;
-  let classes = lista.map((c) => ({ classe: c, anterior: null, score: null, justificativa: '', citacoes: [] }));
+  // Sem carta anterior, Fundos Imobiliários não tem referência nenhuma: conta como classe nova (D11).
+  let classes = lista.map((c) => ({ classe: c, anterior: null, score: null, justificativa: '', citacoes: [], ...(c === 'Fundos Imobiliários' ? { nova: true } : {}) }));
   let projecoes = [];
   if (anteriorMes) {
     const a = (await lerRegistro(idDaCarta(anteriorMes)))?.payload;
@@ -481,8 +477,10 @@ async function criar({ mes, comite, anteriorMes }) {
       pesos: (a.importada && a.alocacao?.lidaDoPdf) || a.alocacao?.pesos || null,
     };
     const sc = Object.fromEntries((a.grade?.classes || []).map((c) => [c.classe, c.score]));
-    // Classe que a carta anterior não tinha (Fundos Imobiliários na primeira de 11) nasce sem score e sem anterior.
-    classes = lista.map((c) => ({ classe: c, anterior: fin(sc[c]) ? sc[c] : null, score: fin(sc[c]) ? sc[c] : null, justificativa: '', citacoes: [] }));
+    // Classe que a carta anterior não tinha (Fundos Imobiliários na primeira de 11) nasce sem score, sem
+    // anterior e marcada `nova`: o score dela só vale com toque humano (D11).
+    const tinha = new Set((a.grade?.classes || []).map((c) => c.classe));
+    classes = lista.map((c) => ({ classe: c, anterior: fin(sc[c]) ? sc[c] : null, score: fin(sc[c]) ? sc[c] : null, justificativa: '', citacoes: [], ...(tinha.has(c) ? {} : { nova: true }) }));
     projecoes = (a.projecoes || []).map((p) => ({ ...p, citacao: '' }));
   }
   const carta = {
@@ -569,8 +567,10 @@ async function propor({ mes }) {
     c.grade.proposta = { ...j, modelo: r.modelo, em: new Date().toISOString() };
     for (const s of j.scores) {
       const linha = c.grade.classes.find((x) => x.classe === s.classe);
-      // Score de 0 a 100 em toda classe (Regras da casa §1 e §4.2.3): na banda assimétrica, 50 é metade do teto.
-      if (linha) Object.assign(linha, { score: Math.max(0, Math.min(100, Math.round(s.score))), justificativa: s.justificativa, citacoes: s.citacoes });
+      if (!linha) continue;
+      Object.assign(linha, { score: Math.max(0, Math.min(scoreMaximo(s.classe), Math.round(s.score))), justificativa: s.justificativa, citacoes: s.citacoes });
+      // Score reescrito pelo modelo: a confirmação humana de antes era de outro número (D11).
+      delete linha.confirmadoPor;
     }
     if (j.projecoes?.length) c.projecoes = j.projecoes;
     c.pauta = sanearPauta(j.pauta, c.painel);
@@ -596,12 +596,12 @@ async function decidir({ mes, versao, classes, projecoes, tese, confirmarGrade, 
         const linha = c.grade.classes.find((l) => l.classe === x.classe);
         if (!linha) continue;
         const s = Number(x.score);
-        // De 0 a 100 em toda classe (Regras da casa §1): em Multimercados e Previdência, 50 põe ~5% na carteira.
-        if (!Number.isInteger(s) || s < 0 || s > 100) throw erro(400, `${linha.classe}: score ${x.score} fora de 0 a 100.`);
+        const maximo = scoreMaximo(linha.classe);
+        if (!Number.isInteger(s) || s < 0 || s > maximo) throw erro(400, `${linha.classe}: score ${x.score} fora da banda [0-${maximo}].`);
         // A justificativa veio da proposta para OUTRO número: com o score mudado pela equipe, ela mente.
         if (s !== linha.score && typeof x.justificativa !== 'string') { linha.justificativa = ''; linha.citacoes = []; }
         // FII na primeira edição: mexer no score, ou confirmar a linha explicitamente, é o toque humano (D11).
-        if (linha.classe === 'Fundos Imobiliários' && !fin(linha.anterior) && (x.confirmar === true || s !== linha.score)) linha.confirmadoPor = { email: usuario?.email || 'tela', em: new Date().toISOString() };
+        if (linha.nova && (x.confirmar === true || s !== linha.score)) linha.confirmadoPor = { email: usuario?.email || 'tela', em: new Date().toISOString() };
         linha.score = s;
         if ('anterior' in x) linha.anterior = x.anterior === null || x.anterior === '' ? null : Number(x.anterior);
         if (typeof x.justificativa === 'string') linha.justificativa = x.justificativa;

@@ -16,9 +16,13 @@ test('regras: grava versão, guarda histórico, recusa conflito e regra errada, 
     let r = await chamar('GET', 'regras');
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.regras.versao, 0, 'sem nada gravado, as de fábrica');
-    assert.equal(r.body.regras.politicaSaa.id, '2026b');
-    assert.ok(r.body.regras.tipos.some((t) => t.tipo === 'Fiagro' && t.classe === 'Alternativos'));
-    assert.ok(r.body.conferencia.avisos.some((a) => /Conservador: as metas somam 95%/.test(a)), 'metas do mandato que não fecham viram aviso');
+    // De fábrica, a vigente do saa.json (Revisão 2, 11 classes); as bandas de mandato saíram (D3).
+    assert.equal(r.body.regras.politicaSaa.id, '2026-12');
+    assert.equal(r.body.regras.politicaSaa.classes.length, 11);
+    assert.equal(r.body.regras.mandato.bandas, undefined, 'sem bandas de mandato');
+    assert.ok(r.body.regras.tipos.some((t) => t.tipo === 'Fiagro' && t.classe === 'Fundos Imobiliários'));
+    assert.deepEqual(r.body.conferencia.problemas, []);
+    assert.ok(r.body.conferencia.avisos.some((a) => /Arrojado: as metas somam 104,5%/.test(a)), 'o Arrojado soma 104,5 e o motor normaliza (D2): aviso, não trava');
 
     const rascunho = structuredClone(r.body.regras);
     rascunho.custos.spreadBalcao = 1.2;
@@ -49,7 +53,7 @@ test('regras: grava versão, guarda histórico, recusa conflito e regra errada, 
     bandas.politicaSaa.bandas['RF Pós-fixada'][1] = [20, 25, 30];
     r = await chamar('PUT', 'regras', { regras: bandas, versaoLida: 1 });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal((await chamar('GET', 'regras')).body.regras.politicaSaa.id, '2026b', 'bandas iguais não criam política nova');
+    assert.equal((await chamar('GET', 'regras')).body.regras.politicaSaa.id, '2026-12', 'bandas iguais não criam política nova');
 
     // Mudança pedida ao Carlos: caminho e valor, conferidos de novo e gravados como versão.
     const atuais = (await chamar('GET', 'regras')).body.regras;

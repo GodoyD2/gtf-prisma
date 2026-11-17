@@ -2,7 +2,7 @@
 //
 // Desde o pacote BW-motores-v3 (Felipe Corleta, 12/11/2026; docs/bw-v3/ESPECIFICACAO-MOTOR.md §8), este
 // arquivo é uma CASCA sobre o motor do pacote (app/js/motor.js, o mesmo na tela e no servidor) e as bandas
-// vêm do saa.json (app/js/saa.js). Nenhuma banda no código. A conta é a de sempre:
+// vêm do saa.json (api/_saa.js). Nenhuma banda no código. A conta é a de sempre:
 //   peso bruto = mínimo + (máximo − mínimo) × score / 100, normalizado; duas casas, o centésimo que sobra
 //   vai para RF Pós-fixada.
 // Conferido (17/11/2026): nas cartas de outubro e novembro os 40 pesos são iguais aos do motor anterior. Em
@@ -14,7 +14,8 @@
 // (correção caseira do Arrojado, 05/11) saiu: não foi aprovada pelo Comitê e nenhuma carta publicada a usa
 // (decisão D4). Os pesos são CALCULADOS, nunca digitados.
 
-import { SAA, PERFIS, POLITICA_SEM_REGISTRO } from '../app/js/saa.js';
+import { SAA, PERFIS, POLITICA_SEM_REGISTRO } from './_saa.js';
+import { CLASSES as ORDEM_CANONICA } from '../app/js/bw-classes.js';
 import { versaoSaa, pesosDaCarta, rodar } from '../app/js/motor.js';
 
 const fin = Number.isFinite;
@@ -29,16 +30,18 @@ export const POLITICA_ANTERIOR = POLITICA_SEM_REGISTRO;
 /**
  * A versão como o motor lê ({ id, classes, bandas, perfis }): o id de uma versão do saa.json, ou um objeto
  * { id, bandas, classes } gravado nas regras editáveis (#/bw-regras) ou numa carta. As classes vêm da versão,
- * na ordem dela, nunca das chaves de `bandas` (o jsonb do Supabase devolve em outra ordem).
+ * na ordem dela, nunca das chaves de `bandas` (o jsonb do Supabase devolve em outra ordem). Política gravada
+ * sem `classes` (as editadas antes de 17/11/2026) usa a ordem canônica filtrada pelas classes das bandas.
+ * Sem política, erro: o padrão antigo (a vigente) virou outra régua quando a vigente passou a ter 11 classes.
  */
 export function versaoDa(politica) {
-  if (politica && typeof politica === 'object') {
-    const base = SAA.versoes[politica.id];
-    const classes = Array.isArray(politica.classes) ? politica.classes : base?.classes;
-    if (!classes || !politica.bandas) throw new Error(`Política SAA "${politica.id}" sem classes ou bandas.`);
+  if (!politica) throw new Error('Informe a versão SAA (id do saa.json ou a política gravada).');
+  if (typeof politica === 'object') {
+    if (!politica.bandas) throw new Error(`Política SAA "${politica.id}" sem bandas.`);
+    const classes = Array.isArray(politica.classes) ? politica.classes : SAA.versoes[politica.id]?.classes || ORDEM_CANONICA.filter((c) => c in politica.bandas);
     return { id: politica.id, classes, bandas: politica.bandas, perfis: PERFIS };
   }
-  return versaoSaa(SAA, politica || POLITICA_ANTERIOR);
+  return versaoSaa(SAA, politica);
 }
 /** Bandas de uma política, ou null se ela não existe. */
 export function bandasDa(politica) {
@@ -46,6 +49,18 @@ export function bandasDa(politica) {
 }
 /** Classes de uma política, na ordem dela (10 até novembro/2026, 11 desde a Revisão 2). */
 export const classesDa = (politica) => versaoDa(politica).classes;
+
+/**
+ * Versão SAA de uma carta: a gravada na alocação (`alocacao.politica`, id do saa.json; política das regras
+ * editáveis vai com as bandas e as classes); sem nada gravado, a 2026, que é a das cartas de antes de existir
+ * a chave (REGRAS-DA-CASA §4.2, regra 4). A proposta usa a versão da carta em que se apoia.
+ */
+export function politicaDaEdicao(carta) {
+  const a = carta?.alocacao || {};
+  if (!a.politica) return POLITICA_ANTERIOR;
+  if (POLITICAS[a.politica]) return a.politica;
+  return { id: a.politica, bandas: a.bandas, classes: a.classes };
+}
 
 function scoresDa(V, scores) {
   for (const c of V.classes) {
@@ -56,7 +71,7 @@ function scoresDa(V, scores) {
 }
 
 /** Pesos sem arredondar (em %), por perfil e classe. Lança erro com score faltando ou fora de 0-100. */
-export function pesosExatos(scores, politica = POLITICA_VIGENTE) {
+export function pesosExatos(scores, politica) {
   const V = versaoDa(politica);
   const sc = scoresDa(V, scores);
   return Object.fromEntries(PERFIS.map((perfil) => [perfil,
@@ -64,7 +79,7 @@ export function pesosExatos(scores, politica = POLITICA_VIGENTE) {
 }
 
 /** Pesos como a carta publica: duas casas, somando 100,00 em cada perfil; o centésimo que sobra vai para RF Pós. */
-export function pesosPublicaveis(scores, politica = POLITICA_VIGENTE) {
+export function pesosPublicaveis(scores, politica) {
   const V = versaoDa(politica);
   return pesosDaCarta(V, scoresDa(V, scores));
 }

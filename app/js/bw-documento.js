@@ -12,21 +12,30 @@
 import * as fmt from './fmt.js';
 import { esc } from './ui.js';
 import { serieDoPainel, recortar, emBase100 } from './bw-series.js';
+import { CLASSES as CLASSES_11 } from './bw-classes.js';
 
 const fin = Number.isFinite;
 // Ordem fixa: o banco (jsonb) devolve as chaves na ordem dele, não na da carta.
 export const PERFIS = ['Conservador', 'Moderado', 'Arrojado', 'Agressivo'];
-export const CLASSES = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'Multimercados', 'RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos', 'Previdência'];
-export const AGREGADOS = ['Exterior (RF + RV)', 'RV Brasil (Cons. + Agr.)'];
+// Ordem canônica das 11 classes; cada carta mostra só as da versão dela (10 até novembro/2026).
+export const CLASSES = CLASSES_11;
+const classesDaCarta = (c) => { const tem = new Set((c.grade?.classes || []).map((l) => l.classe)); return CLASSES.filter((cl) => tem.has(cl)); };
+// "Renda variável total" só existe nas cartas de 11 classes (o motor só a calcula com Fundos Imobiliários).
+export const AGREGADOS = ['Exterior (RF + RV)', 'RV Brasil (Cons. + Agr.)', 'Renda variável total'];
 const SUBCLASSE = {
   'RF Pós-fixada': 'CDI', 'RF Inflação': 'IMA-B', 'RF Pré': 'IRF-M', 'RF Exterior': 'Treasuries · IG', Multimercados: 'Banda assimétrica [0-10]',
   'RV Conservadora': 'Blue chips · FII de tijolo', 'RV Agressiva': 'Small / mid · FII de papel', 'RV Exterior': 'Stocks · REITs',
   Alternativos: 'Ouro · cripto · PE · FIDC', Previdência: 'Banda assimétrica [0-10]',
+  'Fundos Imobiliários': 'Tijolo · papel · FoF · Fiagro',
 };
+// Com Fundos Imobiliários como classe (11 classes), o FII sai das linhas de RV.
+const SUBCLASSE_11 = { ...SUBCLASSE, 'RV Conservadora': 'Blue chips · dividendos', 'RV Agressiva': 'Small / mid · cíclicas' };
+const rotuloDaClasse = (cl, c) => ((c?.grade?.classes || []).some((l) => l.classe === 'Fundos Imobiliários') ? SUBCLASSE_11 : SUBCLASSE)[cl] || '';
 // Paleta das classes da carta (especificação BW Plataforma, 5.6).
 const COR_CLASSE = {
   'RF Pós-fixada': '#1E3A5F', 'RF Inflação': '#2E5C8A', 'RF Pré': '#4A7BA8', 'RF Exterior': '#6B9BC4', Multimercados: '#7A7A7A',
   'RV Conservadora': '#8B2C2C', 'RV Agressiva': '#B84545', 'RV Exterior': '#D87575', Alternativos: '#6B4E8C', Previdência: '#B5B5B5',
+  'Fundos Imobiliários': '#A0703A',
 };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const nomeMes = (mes) => MESES[Number(mes.slice(5, 7)) - 1];
@@ -169,7 +178,7 @@ function distribuicao(c) {
 
 function termometros(c, manchete) {
   return `<div class="bwd-cartao-grafico">
-    <div class="bwd-graf-topo"><div><p class="bwd-graf-rot">Gráfico 1 · Termômetros 0-100 das 10 classes</p><p class="bwd-graf-tit">${titulo(manchete)}</p></div>
+    <div class="bwd-graf-topo"><div><p class="bwd-graf-rot">Gráfico 1 · Termômetros 0-100 das ${ordenadas(c).length} classes</p><p class="bwd-graf-tit">${titulo(manchete)}</p></div>
       <div class="bwd-leg"><span><i class="atual"></i>${esc(cap(nomeMes(c.mes)))}</span><span><i class="antes"></i>Edição anterior</span></div></div>
     <div class="bwd-term">
       <div class="bwd-term-cab"><span>#</span><span>Classe</span><span class="escala"><em>UW</em><em>Neutro</em><em>OW</em></span><span>Score</span><span>Posição · Δ</span></div>
@@ -179,7 +188,7 @@ function termometros(c, manchete) {
         const pct = (v) => (assimetrica(l.classe) ? v * 10 : v);
         return `<div class="bwd-term-linha">
           <span class="n">${String(i + 1).padStart(2, '0')}</span>
-          <span class="cl">${esc(l.classe)}<small>${esc(SUBCLASSE[l.classe])}</small></span>
+          <span class="cl">${esc(l.classe)}<small>${esc(rotuloDaClasse(l.classe, c))}</small></span>
           <span class="barra${assimetrica(l.classe) ? ' assim' : ''}">${fin(l.anterior) ? `<i class="antes" style="left:${Math.min(100, pct(l.anterior))}%"></i>` : ''}<i class="atual" style="left:${Math.min(100, pct(l.score))}%"></i></span>
           <span class="sc">${l.score}</span>
           <span class="pos" style="color:${p.cor}"><b>${esc(p.nome)}</b><small>${fin(d) && d !== 0 ? `${d > 0 ? '▲' : '▼'} ${l.anterior} → ${l.score} (${d > 0 ? '+' : '−'}${Math.abs(d)})` : '= mantido'}</small></span>
@@ -222,10 +231,11 @@ function alocacao(c, sec) {
   if (!a?.pesos) return '';
   const soma = (p, cls) => cls.reduce((x, cl) => x + (a.pesos[p][cl] || 0), 0);
   const RF = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior'];
-  const RV = ['RV Conservadora', 'RV Agressiva', 'RV Exterior'];
-  const cel = (v, d) => `${p2(v)}${fin(d) && Math.abs(d) > 1e-9 ? ` (${sinal(d)})` : ''}`;
+  const RV = ['RV Conservadora', 'RV Agressiva', 'Fundos Imobiliários', 'RV Exterior'];
+  // Classe que a edição anterior não tinha (Fundos Imobiliários em dezembro/2026): "nova", não zero.
+  const cel = (v, d, nova = false) => `${p2(v)}${nova ? ' (nova)' : fin(d) && Math.abs(d) > 1e-9 ? ` (${sinal(d)})` : ''}`;
   const extDelta = (p) => (fin(a.agregadosAntes?.[p]?.[AGREGADOS[0]]) ? a.agregados[p][AGREGADOS[0]] - a.agregadosAntes[p][AGREGADOS[0]] : null);
-  const linhas = CLASSES.map((cl, i) => ({ classe: i % 2 ? 'z' : '', c: [`<b>${esc(cl)}</b>`, ...PERFIS.map((p) => cel(a.pesos[p][cl], a.variacoes?.[p]?.[cl]))] }));
+  const linhas = classesDaCarta(c).map((cl, i) => ({ classe: i % 2 ? 'z' : '', c: [`<b>${esc(cl)}</b>`, ...PERFIS.map((p) => cel(a.pesos[p][cl], a.variacoes?.[p]?.[cl], Boolean(a.anteriores) && a.variacoes?.[p]?.[cl] === null))] }));
   linhas.push({ classe: 'total', c: ['Total', ...PERFIS.map(() => '100,00%')] });
   for (const nome of AGREGADOS) {
     if (!fin(a.agregados?.[PERFIS[0]]?.[nome])) continue;

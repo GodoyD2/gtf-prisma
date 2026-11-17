@@ -416,6 +416,17 @@ export default {
       }
       // Orçamento antes de soltar as partes: elas saem juntas e cada uma só confere o gasto que já existia.
       d = await api('GET', 'carta', { mes });
+      // Scores sem confirmação (na primeira edição com Fundos Imobiliários, o score da classe só vale com
+      // toque humano, decisão D11): a redação espera. Sem isto, cada parte voltaria 409.
+      if (!d.carta.grade?.confirmada) {
+        andamento.etapas.filter((e) => e.estado === 'espera').forEach((e) => { e.estado = 'erro'; e.detalhe = 'não iniciada: confirme os scores antes'; });
+        andamento.rodando = false;
+        desenhar();
+        toast(d.fiiPendente
+          ? 'O score de Fundos Imobiliários é novo nesta edição e só vale confirmado na tela. Confirme a linha em "Ajustar" e use "Refazer só a redação". Nada foi redigido.'
+          : 'Os scores não ficaram confirmados. Confira em "Ajustar" e use "Refazer só a redação". Nada foi redigido.', 'alerta', 12000);
+        return;
+      }
       // A seção especial só existe quando a pauta do mês a pede.
       if (!d.carta.pauta?.especial) {
         const k = grupos.indexOf('especial');

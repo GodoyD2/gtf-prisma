@@ -1,5 +1,5 @@
 // Brazil Wealth · Regras do motor (#/bw-regras). Tudo que decide a análise de carteira e a carta
-// fica aqui à vista e editável: bandas da carta (SAA) e do mandato, listas da casa (ações, FIIs,
+// fica aqui à vista e editável: bandas SAA (régua única da carta e da proposta), listas da casa (ações, FIIs,
 // ETFs, bancos), custos e garantias, a tabela de tipos de ativo e as instruções aos modelos.
 //
 // Nada é gravado ao digitar: a edição é um rascunho, e "Simular" roda o motor com ele numa
@@ -9,13 +9,13 @@
 import * as fmt from '../fmt.js';
 import { esc, toast, delegar } from '../ui.js';
 import { cabecalho } from '../auth.js';
+import { CLASSES } from '../bw-classes.js';
 
-const CLASSES = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'Multimercados', 'RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos', 'Previdência'];
 const PERFIS = ['Conservador', 'Moderado', 'Arrojado', 'Agressivo'];
 const REGIMES = ['Isento PF', 'Tabela regressiva', 'Come-cotas', 'Ganho de capital 15%', 'FII e Fiagro', 'Previdência', 'Exterior', 'Cripto'];
 const CLASSES_TIPO = [...CLASSES, 'pela taxa', 'pelo mandato'];
 const ABAS = [
-  ['motor', 'Motor ao vivo'], ['saa', 'Bandas da carta'], ['mandato', 'Bandas da proposta'], ['listas', 'Listas da casa'],
+  ['motor', 'Motor ao vivo'], ['saa', 'Bandas SAA'], ['mandato', 'Reserva da proposta'], ['listas', 'Listas da casa'],
   ['custos', 'Custos e garantias'], ['tipos', 'Tipos de ativo'], ['instrucoes', 'Instruções aos modelos'], ['historico', 'Histórico'],
 ];
 const NOME_CARTAO = { 'acoes-conservadoras': 'Ações conservadoras', 'fiis-recomendados': 'FIIs recomendados', offshore: 'Offshore (ETFs)', 'emissores-bancarios': 'Emissores bancários', 'precedencia-antivieses': 'Precedência', gatilhos: 'Catálogo de gatilhos' };
@@ -42,13 +42,15 @@ const sel = (caminho, lista, atual) => `<select class="entrada" data-caminho="${
 const marca = (caminho, v) => `<input type="checkbox" data-caminho="${caminho}" data-tipo="marca" ${v ? 'checked' : ''}>`;
 const cartao = (titulo, sub, corpo) => `<div class="cartao"><div class="cartao-cabeca"><h2>${esc(titulo)}</h2>${sub ? `<small class="mudo-2">${sub}</small>` : ''}</div><div class="cartao-corpo">${corpo}</div></div>`;
 
-/** Tabela classe × perfil com mínimo, meta e máximo; a soma das metas fica no pé. */
-function tabelaDeBandas(r, base, porClasse) {
-  const faixa = (cl, i, k) => (porClasse ? `${base}.${cl}.${i}.${k}` : `${base}.${PERFIS[i]}.${CLASSES.indexOf(cl)}.${k}`);
-  const valor = (cl, i) => (porClasse ? obter(r, base)[cl][i] : obter(r, base)[PERFIS[i]][CLASSES.indexOf(cl)]);
-  const somas = PERFIS.map((_, i) => CLASSES.reduce((s, cl) => s + (Number(valor(cl, i)?.[1]) || 0), 0));
+/** Tabela classe × perfil com mínimo, meta e máximo da política SAA; a soma das metas fica no pé. */
+function tabelaDeBandas(r, base) {
+  // As classes da política (11 desde a Revisão 2), na ordem dela; nunca pelas chaves de `bandas`.
+  const classes = r.politicaSaa?.classes || CLASSES.filter((cl) => cl in (obter(r, base) || {}));
+  const faixa = (cl, i, k) => `${base}.${cl}.${i}.${k}`;
+  const valor = (cl, i) => obter(r, base)[cl]?.[i];
+  const somas = PERFIS.map((_, i) => classes.reduce((s, cl) => s + (Number(valor(cl, i)?.[1]) || 0), 0));
   return `<div class="tabela-envolve"><table class="tabela sem-cartoes bwr-bandas"><thead><tr><th class="txt">Classe</th>${PERFIS.map((p) => `<th>${p}<br><small class="mudo-2">mín · meta · máx</small></th>`).join('')}</tr></thead><tbody>
-    ${CLASSES.map((cl) => `<tr><td class="txt">${esc(cl)}</td>${PERFIS.map((_, i) => `<td><span class="bwr-trio">${[0, 1, 2].map((k) => num(faixa(cl, i, k), valor(cl, i)?.[k])).join('')}</span></td>`).join('')}</tr>`).join('')}
+    ${classes.map((cl) => `<tr><td class="txt">${esc(cl)}</td>${PERFIS.map((_, i) => `<td><span class="bwr-trio">${[0, 1, 2].map((k) => num(faixa(cl, i, k), valor(cl, i)?.[k])).join('')}</span></td>`).join('')}</tr>`).join('')}
     <tr class="bw-total"><td class="txt">Soma das metas</td>${somas.map((s) => `<td class="${Math.abs(s - 100) > 0.001 ? 'baixa' : 'alta'}">${fmt.numero(s, 1)}%</td>`).join('')}</tr>
   </tbody></table></div>`;
 }
@@ -58,8 +60,8 @@ function abaSaa(r) {
 }
 
 function abaMandato(r) {
-  return cartao('Bandas do mandato (análise de carteira)', 'Os alertas de alocação da proposta usam o mínimo e o máximo destas bandas.', tabelaDeBandas(r, 'mandato.bandas', false))
-    + cartao('Reserva mínima de liquidez imediata', '% do patrimônio em D+0 ou D+1, sem marcação a mercado.', `<div class="bwr-linha">${PERFIS.map((p) => `<label class="campo"><span>${p}</span>${num(`mandato.reservaMinima.${p}`, r.mandato.reservaMinima[p])}</label>`).join('')}</div>`);
+  // As bandas de mandato da skill v2 saíram (decisão de 12/11/2026): a proposta usa a SAA da carta em que se apoia.
+  return cartao('Reserva mínima de liquidez imediata', '% do patrimônio em D+0 ou D+1, sem marcação a mercado.', `<div class="bwr-linha">${PERFIS.map((p) => `<label class="campo"><span>${p}</span>${num(`mandato.reservaMinima.${p}`, r.mandato.reservaMinima[p])}</label>`).join('')}</div>`);
 }
 
 function linhasEditaveis(r, caminho, colunas, novo) {
@@ -150,7 +152,7 @@ function abaMotor(estado) {
     <div class="tabela-envolve"><table class="tabela sem-cartoes bwr-rastro"><thead><tr><th class="txt">AID</th><th class="txt">Posição</th><th class="txt">Tipo</th><th class="txt">Classe</th><th>Valor</th><th class="txt">Tributação</th><th class="txt">Liquidez</th><th class="txt">Emissor</th><th class="txt">Universo da casa</th><th class="txt">Achados</th></tr></thead><tbody>
       ${t.posicoes.map((x) => `<tr class="${mudouAid.has(x.aid) ? 'bwr-mudou' : ''}"><td class="txt mono">${esc(x.aid)}</td><td class="txt">${esc(x.nome || '')}</td><td class="txt">${esc(x.tipo || '')}</td><td class="txt">${esc(x.classe)}</td><td>${R(x.valor)}</td><td class="txt">${esc(x.tributacao || '')}</td><td class="txt">${esc(x.liquidez || '')}</td><td class="txt">${x.emissor === null ? '–' : esc(String(x.emissor === 'sem dados' ? 'sem dados' : `Tier ${x.emissor}`))}</td><td class="txt"><small>${esc(x.universo || '–')}</small></td><td class="txt"><small>${x.achados.map(esc).join('<br>') || '–'}</small></td></tr>`).join('')}
     </tbody></table></div>
-    <p class="bw-sub">Alocação contra a banda do mandato</p>
+    <p class="bw-sub">Alocação contra a banda SAA da carta</p>
     <div class="tabela-envolve"><table class="tabela sem-cartoes"><thead><tr><th class="txt">Classe</th><th>Atual</th><th>Banda</th><th>Desvio</th></tr></thead><tbody>${t.classes.map((x) => `<tr><td class="txt">${esc(x.classe)}</td><td>${fmt.numero(x.pct, 1)}%</td><td>${x.min ?? '–'} a ${x.max ?? '–'}%</td><td class="${x.desvio ? 'baixa' : ''}">${x.desvio ? `${fmt.numero(x.desvio, 1)} pp` : 'dentro'}</td></tr>`).join('')}</tbody></table></div>
     <p class="bw-sub">Cartões</p><p class="mudo-2">${t.vigencias.map((v) => `${esc(NOME_CARTAO[v.id] || v.id)}: ${v.ate ? `até ${fmt.data(v.ate)}` : 'sem validade'} (${v.situacao === 'vigente' ? 'vigente' : v.situacao === 'vencido' ? 'vencido há mais de 45 dias: alerta alto ao consultor' : 'vencido: alerta ao consultor'})`).join(' · ')}. Cartão vencido não bloqueia compra.</p>`);
 }

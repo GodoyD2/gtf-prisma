@@ -9,7 +9,9 @@
 // saem do código: o assistente explica a conta que o Prisma faz, não uma conta que ele imagina.
 
 import { chamarClaude, MODELO } from './_claude.js';
-import { CLASSES, PREMISSAS_CUSTO, TAXA_BW, RESERVA_MINIMA, BANDAS_MANDATO } from './_bwp-analise.js';
+import { CLASSES, PREMISSAS_CUSTO, TAXA_BW, RESERVA_MINIMA } from './_bwp-analise.js';
+import { POLITICAS, POLITICA_VIGENTE, classesDa } from './_bw-motor.js';
+import { scoreMaximo } from '../app/js/bw-classes.js';
 import { FGC } from './_bwp-cartoes.js';
 import { taxaEmTexto } from '../app/js/taxa.js';
 import { nomeDoAchado } from '../app/js/bwp-linguagem.js';
@@ -43,7 +45,8 @@ PROPOSTA (análise de carteira)
 - Solidez do emissor bancário: primeira linha, segunda linha, fora do filtro de solvência ou sem dados públicos, pelo cartão de emissores da casa (IF.data do BC: Basileia, imobilização, segmento). Solidez precede taxa.
 - Liquidez: imediata é D+0 e D+1 sem marcação a mercado (fundo, FII, ETF e ação não contam). Prazos: até 90 dias, 91 dias a 2 anos, 2 a 5 anos, acima de 5. Reserva mínima por perfil: ${Object.entries(RESERVA_MINIMA).map(([k, v]) => `${k} ${v}%`).join(', ')}.
 - Retirada mensal: cronograma de 36 meses com a liquidez imediata mais o que vence, contra a necessidade acumulada; mês em que não cobre é "descoberto".
-- Bandas do mandato (mínimo, alvo, máximo em % do patrimônio, na ordem das classes): ${Object.entries(BANDAS_MANDATO).map(([p, b]) => `${p}: ${b.map((x, i) => `${CLASSES[i]} ${x[0]}-${x[1]}-${x[2]}`).join('; ')}`).join(' | ')}.
+- Régua única de alocação (decisão de 12/11/2026): as bandas SAA da versão da carta usada valem para a carta e para a proposta; as bandas de mandato da skill v2 deixaram de existir. A carta de novembro/2026 tem 10 classes (versão 2026-11-04); de dezembro/2026 em diante são 11, com Fundos Imobiliários. Vigente (${POLITICA_VIGENTE}), mínimo-alvo-máximo em % do patrimônio: ${['Conservador', 'Moderado', 'Arrojado', 'Agressivo'].map((p, k) => `${p}: ${classesDa(POLITICA_VIGENTE).map((c) => `${c} ${POLITICAS[POLITICA_VIGENTE][c][k].map((x) => br(x, x % 1 ? 1 : 0)).join('-')}`).join('; ')}`).join(' | ')}.
+- Fundo imobiliário: na carta de 11 classes, classe Fundos Imobiliários, com sub-classe (Tijolo, Papel High Grade, Papel High Yield, Híbrido, FoF, Fiagro); na de 10, Tijolo em RV Conservadora, papel, híbrido e FoF em RV Agressiva, Fiagro em Alternativos.
 - Alocação proposta: pesos da Carta Macro publicada para o perfil. Multimercado e previdência têm alvo zero na carta, mas a posição existente é tolerada até o teto da banda; o que fica tolerado sai das outras classes na proporção da carta, para fechar 100%.
 - Ponto principal: risco de principal vence tudo (emissor fora do filtro, acima do FGC); depois o maior impacto em reais.
 
@@ -139,7 +142,7 @@ export function validarAcaoProposta(a, p, dominios) {
     if (!x) return { ...a, recusa: `posição ${a.aid} não existe` };
     if (!CAMPOS_POSICAO[a.campo]) return { ...a, recusa: `o campo "${a.campo}" não se muda por aqui` };
     const v = limpo(a.valor);
-    if (a.campo === 'classe' && !dominios.classes.includes(v)) return { ...a, recusa: `"${v}" não é uma das dez classes BW` };
+    if (a.campo === 'classe' && !dominios.classes.includes(v)) return { ...a, recusa: `"${v}" não é uma das 11 classes BW` };
     if (a.campo === 'subclasse' && !dominios.subclasses.includes(v)) return { ...a, recusa: `tipo "${v}" desconhecido` };
     if (a.campo === 'emissorTipo' && !dominios.tiposEmissor.includes(v)) return { ...a, recusa: `tipo de emissor "${v}" desconhecido` };
     const antes = a.campo === 'taxaTexto' ? taxaEmTexto(x) : x[a.campo];
@@ -158,7 +161,7 @@ export function validarAcaoProposta(a, p, dominios) {
 }
 
 /** Confere uma ação da carta: o trecho a trocar tem de estar, exatamente, na seção. */
-export function validarAcaoCarta(a, carta, grupos, { classes = CLASSES, assimetricas = ['Multimercados', 'Previdência'] } = {}) {
+export function validarAcaoCarta(a, carta, grupos, { classes = (carta?.grade?.classes || []).map((l) => l.classe) } = {}) {
   if (a.tipo === 'trecho') {
     const de = limpo(a.de);
     const g = Object.entries(grupos || {}).find(([, x]) => (x.secoes || []).some((s) => s.id === limpo(a.secao)));
@@ -173,7 +176,7 @@ export function validarAcaoCarta(a, carta, grupos, { classes = CLASSES, assimetr
     const cl = limpo(a.classe);
     if (!classes.includes(cl)) return { ...a, recusa: `classe "${cl}" desconhecida` };
     const n = Number(limpo(a.score));
-    const max = assimetricas.includes(cl) ? 10 : 100;
+    const max = scoreMaximo(cl);
     if (!Number.isInteger(n) || n < 0 || n > max) return { ...a, recusa: `score de ${cl} vai de 0 a ${max}, inteiro` };
     const atual = (carta.grade?.classes || []).find((l) => l.classe === cl)?.score;
     return { tipo: 'score', classe: cl, score: n, descricao: `Score de ${cl} de ${atual ?? '–'} para ${n} (a alocação é recalculada; refaça a redação depois)` };

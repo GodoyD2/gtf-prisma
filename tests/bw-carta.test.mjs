@@ -11,7 +11,11 @@ import { textoDoDocx, executarBwCarta, herdarDeclaracoes, alocacaoDosScores, fat
 import { pesosPublicaveis, pesosExatos } from '../api/_bw-motor.js';
 import { verificarVoz, checarScores } from '../api/_bw-verificar.js';
 import { lerStream } from '../api/_claude.js';
-import { CLASSES, PERFIS } from '../api/_bw-prompts.js';
+import { CLASSES as CLASSES_11, CLASSES_10, PERFIS } from '../api/_bw-prompts.js';
+
+// As cartas de setembro a novembro de 2026 têm 10 classes (sem Fundos Imobiliários): os testes delas usam a
+// lista de 10. Dezembro em diante tem 11 (Revisão 2 do Comitê), e os testes de dezembro usam CLASSES_11.
+const CLASSES = CLASSES_10;
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const PAINEL_3010 = path.join(AQUI, 'fixtures', 'bw-macro-2026-10-30.json');
@@ -166,8 +170,9 @@ test('motor reproduz os 40 pesos e as 40 variações da carta de novembro, ao ce
   // Sem arredondar, o motor fica a menos de 0,015 pp do impresso (critério da especificação, 6.4).
   const exatos = pesosExatos(NOVEMBRO, '2026');
   for (const p of PERFIS) for (const c of CLASSES) assert.ok(Math.abs(exatos[p][c] - impressa.pesos[p][c]) < 0.015, `${p} ${c}`);
-  assert.throws(() => pesosPublicaveis({ ...NOVEMBRO, 'RF Pré': 120 }), /inválido/);
-  assert.equal(alocacaoDosScores(CLASSES.map((c) => ({ classe: c, score: c === 'RF Pré' ? null : 50 }))), null, 'score faltando não gera alocação');
+  assert.throws(() => pesosPublicaveis({ ...NOVEMBRO, 'RF Pré': 120 }, '2026'), /inválido/);
+  assert.throws(() => pesosPublicaveis(NOVEMBRO), /versão SAA/, 'sem versão, erro: a vigente tem 11 classes');
+  assert.equal(alocacaoDosScores(CLASSES.map((c) => ({ classe: c, score: c === 'RF Pré' ? null : 50 })), '2026'), null, 'score faltando não gera alocação');
 });
 
 // Tabelas impressas (Carta Macro técnica do Comitê): setembro e outubro de 2026, na ordem das classes.
@@ -338,8 +343,12 @@ test('fluxo: criar, transcrição, proposta, decisões, redação, bloqueio e pu
       assert.equal(c.grade.confirmada, true); assert.equal(c.teseConfirmada, true);
       assert.equal(c.grade.classes.find((l) => l.classe === 'RF Inflação').justificativa, '', 'score mudado pela equipe perde a justificativa da proposta');
       assert.equal(c.grade.classes.find((l) => l.classe === 'RF Pré').justificativa, 'teste', 'score igual ao proposto mantém a justificativa');
+      // Novembro criado agora nasce na 2026-11-04, a versão da carta republicada (Revisão 1: Conservador sem RV).
+      assert.equal(c.alocacao.politica, '2026-11-04');
+      assert.equal(c.alocacao.pesos.Conservador['RF Pós-fixada'], 63.61, 'RF Pós do Conservador da carta republicada');
+      assert.equal(c.alocacao.pesos.Conservador['RV Conservadora'], 0, 'Revisão 1: Conservador sem RV');
       assert.equal(c.alocacao.pesos.Moderado['RF Pós-fixada'], 28.94, 'alocação calculada pelo motor, igual à impressa');
-      assert.equal(c.alocacao.variacoes.Conservador['RF Pré'], -2.1);
+      assert.equal(c.alocacao.variacoes.Conservador['RF Pré'], -2.15, 'contra outubro, pela mesma versão');
       assert.equal(c.alocacao.confirmada, true);
     }
 
@@ -382,10 +391,27 @@ test('fluxo: criar, transcrição, proposta, decisões, redação, bloqueio e pu
     assert.equal(r.status, 201, JSON.stringify(r.body));
     const dez = (await executarBwCarta({ method: 'GET', query: { acao: 'carta', mes: '2026-12' } })).body;
     assert.equal(dez.carta.grade.classes.find((c) => c.classe === 'RF Pré').anterior, 30);
+    // Revisão 2: 11 classes, Fundos Imobiliários entre RV Agressiva e RV Exterior, sem score herdado.
+    assert.deepEqual(dez.carta.grade.classes.map((c) => c.classe), CLASSES_11);
+    assert.equal(dez.carta.alocacao.politica, '2026-12');
+    const fiiDez = dez.carta.grade.classes.find((c) => c.classe === 'Fundos Imobiliários');
+    assert.deepEqual([fiiDez.score, fiiDez.anterior, fiiDez.nova], [null, null, true], 'classe nova: sem score, sem anterior');
+    assert.equal(dez.fiiPendente, true);
     r = await executarBwCarta({ method: 'PUT', query: { acao: 'decisoes', mes: '2026-12' }, body: { versao: dez.versao, classes: [] } });
-    const dezAloc = (await executarBwCarta({ method: 'GET', query: { acao: 'carta', mes: '2026-12' } })).body.carta.alocacao;
-    assert.equal(dezAloc.anteriores.Conservador['RF Pós-fixada'], 43.58, 'a alocação anterior de dezembro é a publicada em novembro');
-    assert.equal(dezAloc.variacoes.Conservador['RF Pós-fixada'], 0);
+    assert.equal((await executarBwCarta({ method: 'GET', query: { acao: 'carta', mes: '2026-12' } })).body.carta.alocacao.pesos, null, 'sem o score de FII não há alocação');
+    // O toque humano na linha de FII (D11): 50 é o neutro da classe, e no Conservador (0 · 0 · 5) já põe 2,19%.
+    r = await executarBwCarta({ method: 'PUT', query: { acao: 'decisoes', mes: '2026-12' }, body: { versao: r.body.versao, classes: [{ classe: 'Fundos Imobiliários', score: 50 }], tese: 'Liquidez no teto.', confirmarGrade: true } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const dezDepois = (await executarBwCarta({ method: 'GET', query: { acao: 'carta', mes: '2026-12' } })).body;
+    const dezAloc = dezDepois.carta.alocacao;
+    assert.equal(dezDepois.carta.grade.confirmada, true, 'FII mexido na tela: confirma');
+    assert.equal(dezDepois.fiiPendente, false);
+    assert.ok(dezDepois.carta.grade.classes.find((c) => c.classe === 'Fundos Imobiliários').confirmadoPor);
+    assert.equal(dezAloc.anteriores.Conservador['RF Pós-fixada'], 63.61, 'a alocação anterior de dezembro é a publicada em novembro (2026-11-04)');
+    assert.equal(dezAloc.pesos.Conservador['Fundos Imobiliários'], 2.19, 'caso C3-FII50 do pacote');
+    assert.equal(dezAloc.variacoes.Conservador['Fundos Imobiliários'], null, 'classe nova: variação "nova", não zero');
+    assert.equal(dezAloc.variacoes.Conservador['RF Pós-fixada'], -1.38, 'os mesmos scores, com 2,19% indo para FII');
+    assert.equal(dezAloc.agregados.Moderado['Renda variável total'], Math.round((dezAloc.pesos.Moderado['RV Conservadora'] + dezAloc.pesos.Moderado['RV Agressiva'] + dezAloc.pesos.Moderado['Fundos Imobiliários'] + dezAloc.pesos.Moderado['RV Exterior']) * 100) / 100);
     assert.equal(dez.carta.anterior.mes, '2026-11');
     const lista = (await executarBwCarta({ method: 'GET', query: { acao: 'lista' } })).body.cartas.map((c) => `${c.mes}:${c.status}`);
     assert.deepEqual(lista, ['2026-12:rascunho', '2026-11:publicada']);
@@ -597,14 +623,35 @@ test('pauta: estrutura proposta pelo modelo, seção especial com gráfico do pa
   }
 });
 
-test('política 2026b: metas neutras do Arrojado somam 100, o resto igual à 2026', async () => {
-  const { POLITICAS, POLITICA_VIGENTE } = await import('../api/_bw-motor.js');
-  assert.equal(POLITICA_VIGENTE, '2026b');
-  PERFIS.forEach((p, k) => {
-    const soma = CLASSES.reduce((s, c) => s + POLITICAS['2026b'][c][k][1], 0);
-    assert.equal(Math.round(soma * 100) / 100, 100, `${p}: metas somam ${soma}`);
-  });
-  assert.equal(CLASSES.reduce((s, c) => s + POLITICAS['2026'][c][2][1], 0), 104.5, 'a 2026 fica como estava, para novembro continuar reproduzível');
-  assert.deepEqual(POLITICAS['2026b']['RV Exterior'][2], [13, 16, 19]);
-  assert.deepEqual(POLITICAS['2026b']['RF Pós-fixada'], POLITICAS['2026']['RF Pós-fixada']);
+test('saa.json: três versões, a 2026b saiu (D4) e os alvos do Arrojado somam 104,5 nas três (D2)', async () => {
+  const { POLITICAS, POLITICA_VIGENTE, classesDa } = await import('../api/_bw-motor.js');
+  assert.equal(POLITICA_VIGENTE, '2026-12');
+  assert.deepEqual(Object.keys(POLITICAS).sort(), ['2026', '2026-11-04', '2026-12']);
+  assert.deepEqual(classesDa('2026'), CLASSES_10);
+  assert.deepEqual(classesDa('2026-11-04'), CLASSES_10);
+  assert.deepEqual(classesDa('2026-12'), CLASSES_11);
+  for (const id of Object.keys(POLITICAS)) {
+    const somas = PERFIS.map((p, k) => Math.round(classesDa(id).reduce((s, c) => s + POLITICAS[id][c][k][1], 0) * 100) / 100);
+    assert.deepEqual(somas, [100, 100, 104.5, 100], `${id}: o motor normaliza o Arrojado, a tabela fica`);
+  }
+  // Revisão 1: o Conservador sai de RV e de Alternativos; o resto da 2026 fica.
+  for (const c of ['RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos']) assert.deepEqual(POLITICAS['2026-11-04'][c][0], [0, 0, 0], c);
+  assert.deepEqual(POLITICAS['2026-11-04']['RF Pós-fixada'][0], [51, 61, 71]);
+  assert.deepEqual(POLITICAS['2026-12']['Fundos Imobiliários'], [[0, 0, 5], [5, 7.5, 10], [5, 7.5, 10], [3, 6, 9]]);
+});
+
+test('casos C1 a C3 do pacote pelo _bw-motor.js do Prisma, ao centésimo', async () => {
+  const casos = JSON.parse(fs.readFileSync(path.join(AQUI, 'fixtures', 'casos_teste_motor.json'), 'utf8'));
+  const { pesosPublicaveis: publicaveis } = await import('../api/_bw-motor.js');
+  const daCarta = casos.casos.filter((c) => /^C[123]/.test(c.id));
+  assert.deepEqual(daCarta.map((c) => c.id), ['C1', 'C2', 'C3-FII0', 'C3-FII50', 'C3-FII100']);
+  for (const caso of daCarta) {
+    // Os casos omitem Multimercados e Previdência, que o motor do pacote completa com 0; a carta do Prisma
+    // sempre grava o score de toda classe, e o _bw-motor.js exige.
+    const pesos = publicaveis({ Multimercados: 0, Previdência: 0, ...caso.scores }, caso.versao_saa);
+    for (const perfil of PERFIS) {
+      assert.deepEqual(Object.keys(pesos[perfil]), Object.keys(caso.esperado[perfil]), `${caso.id} ${perfil}: as classes da versão, na ordem`);
+      for (const [classe, v] of Object.entries(caso.esperado[perfil])) assert.ok(Math.abs(pesos[perfil][classe] - v) <= 0.01 + 1e-9, `${caso.id} ${perfil} ${classe}: ${pesos[perfil][classe]} contra ${v}`);
+    }
+  }
 });

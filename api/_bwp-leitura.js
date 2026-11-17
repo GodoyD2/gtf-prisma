@@ -1,5 +1,5 @@
 // Agente 1 · Consolidação: lê o extrato do cliente (PDF de corretora, print, Excel, CSV) e devolve
-// as posições nas 10 classes BW. É a única parte da proposta que chama o modelo antes da redação:
+// as posições nas classes BW (11 desde a Revisão 2). É a única parte da proposta que chama o modelo antes da redação:
 // ler um extrato bagunçado exige linguagem. Classificar e conferir NÃO: as regras de classe vêm do
 // código (SKILL.md §Agente 1) e a conferência roda depois, aqui, sem o modelo.
 //
@@ -12,6 +12,7 @@ import { chamarClaude, MODELO } from './_claude.js';
 import { textoDoXlsx, abasDoXlsx } from './_planilha.js';
 import { lerPlanilhaXp, indexador as indexadorDe } from './_bwp-xp.js';
 import { CLASSES } from './_bwp-analise.js';
+import { SUBCLASSES_FII, SUBCLASSE_A_CONFIRMAR, TIPOS_FII, classeNaVersao } from '../app/js/bw-classes.js';
 
 const erro = (status, message) => Object.assign(new Error(message), { status });
 const fin = Number.isFinite;
@@ -55,6 +56,10 @@ REGRAS DE LEITURA
 9. Exterior: símbolo com sufixo .XLON/.LN ou ISIN IE = UCITS irlandês, domicílio "IE"; ISIN LU =
    "LU"; ticker americano sem sufixo (VOO, AAPL) = "US". Fundo money market em dólar é RF Exterior.
    O nome curto da corretora ("B UCITS ETF ACC") não basta: use o símbolo para dizer o que é.
+10. Fundo imobiliário e Fiagro: além do tipo, preencha "subclasseFii" com Tijolo, Papel High
+    Grade, Papel High Yield, Híbrido, FoF ou Fiagro SÓ se a fonte disser (relatório do fundo,
+    nome da estratégia na corretora). Sem isso, "[A CONFIRMAR]". Não deduza pelo ticker nem pelo
+    nome do fundo. Para quem não é FII nem Fiagro, null.
 
 TIPO DO ATIVO E CLASSE BW
 Escolha o "subclasse" EXATO na tabela de tipos abaixo, pelo que o ativo É, nunca pela categoria da
@@ -88,7 +93,20 @@ const MANDATO_PERMITE = {
   ETF: ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'RV Conservadora', 'RV Agressiva', 'RV Exterior'],
   'Fundo no exterior': ['RV Exterior', 'RF Exterior'],
 };
-export function classePelaTabela(x, tipos = TIPOS_PADRAO) {
+/**
+ * Classe BW de uma posição pela tabela de tipos. `classes` é a régua da carta da proposta: com a de 10
+ * classes (até novembro/2026), fundo imobiliário entra pela sub-classe (Regras da casa §2.1, D5); com a de
+ * 11, em Fundos Imobiliários. A análise refaz isso com a carta em uso, então a troca de carta não pede
+ * nova leitura.
+ */
+export function classePelaTabela(x, tipos = TIPOS_PADRAO, { classes = CLASSES } = {}) {
+  const r = classePelaTabelaBruta(x, tipos);
+  if (!TIPOS_FII.includes(x.subclasse)) return r;
+  const naCarta = classeNaVersao({ ...x, classe: r.classe }, classes);
+  if (naCarta === r.classe) return r;
+  return { ...r, classe: naCarta, aviso: naCarta !== x.classe ? `${x.descricao}: classe trocada de ${x.classe} para ${naCarta} (fundo imobiliário na carta de ${classes.length} classes, sub-classe ${x.subclasseFii || SUBCLASSE_A_CONFIRMAR}).` : null };
+}
+function classePelaTabelaBruta(x, tipos) {
   const t = tipos.find((y) => y.tipo === x.subclasse);
   if (!t) return { classe: x.classe, aviso: null };
   if (t.classe === PELA_TAXA) {
@@ -107,13 +125,14 @@ export function classePelaTabela(x, tipos = TIPOS_PADRAO) {
 
 const posicaoSchema = {
   type: 'object', additionalProperties: false,
-  required: ['descricao', 'moeda', 'classe', 'subclasse', 'emissor', 'emissorTipo', 'ticker', 'gestora', 'quantidade', 'precoMedio', 'valor', 'aplicado', 'vencimento', 'liquidez', 'indexador', 'taxa', 'domicilio', 'taxaAdm', 'flags', 'evidencia'],
+  required: ['descricao', 'moeda', 'classe', 'subclasse', 'emissor', 'emissorTipo', 'ticker', 'gestora', 'quantidade', 'precoMedio', 'valor', 'aplicado', 'vencimento', 'liquidez', 'indexador', 'taxa', 'domicilio', 'taxaAdm', 'flags', 'evidencia', 'subclasseFii'],
   properties: {
     descricao: { type: 'string' }, moeda: { type: 'string', enum: ['BRL', 'USD'] }, classe: { type: 'string', enum: CLASSES }, subclasse: { type: 'string', enum: SUBCLASSES },
     emissor: { anyOf: [{ type: 'string' }, { type: 'null' }] }, emissorTipo: { type: 'string', enum: TIPOS_EMISSOR }, ticker: { anyOf: [{ type: 'string' }, { type: 'null' }] }, gestora: { anyOf: [{ type: 'string' }, { type: 'null' }] },
     quantidade: { anyOf: [{ type: 'number' }, { type: 'null' }] }, precoMedio: { anyOf: [{ type: 'number' }, { type: 'null' }] }, valor: { anyOf: [{ type: 'number' }, { type: 'null' }] }, aplicado: { anyOf: [{ type: 'number' }, { type: 'null' }] },
     vencimento: { type: 'string' }, liquidez: { type: 'string' }, indexador: { anyOf: [{ type: 'string', enum: ['CDI%', 'CDI+', 'IPCA+', 'Pré'] }, { type: 'null' }] }, taxa: { anyOf: [{ type: 'number' }, { type: 'null' }], description: 'Taxa contratada no indexador: 85 para 85% do CDI, 3 para CDI + 3%, 7.5 para IPCA + 7,5%, 13.5 para 13,5% a.a.' }, domicilio: { anyOf: [{ type: 'string' }, { type: 'null' }] }, taxaAdm: { anyOf: [{ type: 'number' }, { type: 'null' }] },
     flags: { type: 'array', items: { type: 'string', enum: FLAGS } }, evidencia: { type: 'string' },
+    subclasseFii: { anyOf: [{ type: 'string', enum: [...SUBCLASSES_FII, SUBCLASSE_A_CONFIRMAR] }, { type: 'null' }], description: 'Só FII e Fiagro: a sub-classe que a fonte informa; sem ela, [A CONFIRMAR].' },
   },
 };
 /** Esquema com a lista de tipos das regras vigentes. */
@@ -180,6 +199,9 @@ export function conferirLeitura(j, texto, { tipos = TIPOS_PADRAO } = {}) {
     if (!fin(x.valor)) { x.flags.push('[A CONFIRMAR]'); avisos.push(`${x.descricao}: sem valor atual na leitura.`); x.valor = 0; }
     if (texto && x.valor && !numeroNaFonte(x.valor, texto)) { x.flags.push('[A CONFIRMAR]'); avisos.push(`${x.descricao}: o valor ${x.valor.toLocaleString('pt-BR')} não aparece na planilha.`); }
     if (!fin(x.aplicado) && !(fin(x.quantidade) && fin(x.precoMedio)) && !x.flags.includes('[P/L CEGO]')) x.flags.push('[P/L CEGO]');
+    // Sub-classe de FII só pela fonte (Regras da casa §3); Fiagro é a própria sub-classe; quem não é FII não tem.
+    if (TIPOS_FII.includes(x.subclasse)) x.subclasseFii = x.subclasse === 'Fiagro' ? 'Fiagro' : SUBCLASSES_FII.includes(x.subclasseFii) ? x.subclasseFii : SUBCLASSE_A_CONFIRMAR;
+    else delete x.subclasseFii;
     { const c = classePelaTabela(x, tipos); if (c.aviso) avisos.push(c.aviso); x.classe = c.classe; if (c.confirmar) x.flags.push('[A CONFIRMAR]'); }
     if (x.subclasse === 'Fundo' && !x.liquidez) avisos.push(`${x.descricao}: a fonte não informa a cotização do fundo; preencha a liquidez (D+N) para entrar no cronograma.`);
     x.flags = [...new Set(x.flags)];

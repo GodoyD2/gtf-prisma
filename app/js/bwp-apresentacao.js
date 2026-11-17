@@ -14,14 +14,15 @@ import { esc } from './ui.js';
 import { taxaEmTexto, equivalenteBruto } from './taxa.js';
 import { alvoDaProposta } from './bwp-alvo.js';
 import { nomeDoAchado, temaDoAchado, PRIORIDADE, SO_PARA_A_MESA, nomesDasPosicoes, RE_CODIGO } from './bwp-linguagem.js';
+import { CLASSES } from './bw-classes.js';
 
 const fin = Number.isFinite;
 const R = (v) => (fin(v) ? fmt.moeda(v, true) : '–');
 const P = (v, c = 1) => (fin(v) ? `${fmt.numero(v, c)}%` : '–');
-const CLASSES = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'Multimercados', 'RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos', 'Previdência'];
 const COR_CLASSE = {
   'RF Pós-fixada': '#1E3A5F', 'RF Inflação': '#2E5C8A', 'RF Pré': '#4A7BA8', 'RF Exterior': '#6B9BC4', Multimercados: '#7A7A7A',
   'RV Conservadora': '#8B2C2C', 'RV Agressiva': '#B84545', 'RV Exterior': '#D87575', Alternativos: '#6B4E8C', Previdência: '#B5B5B5',
+  'Fundos Imobiliários': '#A0703A',
 };
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const mesCurto = (m) => (/^\d{4}-\d{2}$/.test(m || '') ? `${MESES[Number(m.slice(5)) - 1]}/${m.slice(0, 4)}` : 'n.d.');
@@ -188,12 +189,14 @@ export function slidesDaProposta(d) {
   S.push({ secao: 'Carteira atual', sobre: sobre('Carteira atual'), ...vis, corpo: `${kpis([['Patrimônio', R(a.pl)], ['Isento de IR', P(a.tributacao.pctIsento)], ['Liquidez imediata', P(a.liquidez.pctImediata), fin(a.liquidez.reservaMinPct) ? `mínimo do perfil: ${P(a.liquidez.reservaMinPct, 0)}` : null], ['Custo estimado', `${fmt.numero(a.custos.pctTotal, 2)}% a.a.`]])}<div class="bwa-barras">${barras}</div>` });
 
   // composição detalhada
-  const ordenadas = [...p.posicoes].sort((x, y) => CLASSES.indexOf(x.classe) - CLASSES.indexOf(y.classe) || y.valor - x.valor);
+  // A classe de cada posição é a da carta usada (fundo imobiliário muda entre a de 10 e a de 11 classes).
+  const classeDe = (x) => a.classeNaCarta?.[x.aid] || x.classe;
+  const ordenadas = [...p.posicoes].sort((x, y) => CLASSES.indexOf(classeDe(x)) - CLASSES.indexOf(classeDe(y)) || y.valor - x.valor);
   const semCusto = p.posicoes.some((x) => !fin(x.aplicado));
   const secComp = sobre('Composição');
   for (const [i, parte] of pedacos(ordenadas, 13).entries()) {
     S.push({ secao: 'Composição', sobre: `${secComp}${i ? ' · cont.' : ''}`, titulo: i ? 'Composição detalhada, continuação.' : `${a.selo.posicoes} posições em ${(b.custodias || []).length > 1 ? `${b.custodias.length} custódias` : (b.custodias?.[0]?.nome || '1 custódia')}.`,
-      corpo: `${tabela(['Posição', 'Classe', 'Taxa contratada', 'Custódia', 'Valor', 'Resultado'], parte.map((x) => [`${esc(x.descricao || '')}${x.moeda === 'USD' ? ` <small class="bwa-mudo">US$ ${fmt.numero(x.valorOriginal, 0)}</small>` : ''}`, `<i class="bwa-ponto" style="background:${COR_CLASSE[x.classe]}"></i>${esc(x.classe)}`, taxaCelula(x, b.titularidade), esc(x.custodia || ''), R(x.valor), fin(x.aplicado) ? `<span class="${x.valor < x.aplicado ? 'bwa-baixa' : ''}">${R(x.valor - x.aplicado)}</span>` : '<span class="bwa-mudo">–</span>']), 'comp')}${semCusto && i === 0 ? '<p class="bwa-nota bwa-pe-nota">Resultado em branco: o extrato não informa o custo de aquisição da posição.</p>' : ''}` });
+      corpo: `${tabela(['Posição', 'Classe', 'Taxa contratada', 'Custódia', 'Valor', 'Resultado'], parte.map((x) => [`${esc(x.descricao || '')}${x.moeda === 'USD' ? ` <small class="bwa-mudo">US$ ${fmt.numero(x.valorOriginal, 0)}</small>` : ''}`, `<i class="bwa-ponto" style="background:${COR_CLASSE[classeDe(x)]}"></i>${esc(classeDe(x))}`, taxaCelula(x, b.titularidade), esc(x.custodia || ''), R(x.valor), fin(x.aplicado) ? `<span class="${x.valor < x.aplicado ? 'bwa-baixa' : ''}">${R(x.valor - x.aplicado)}</span>` : '<span class="bwa-mudo">–</span>']), 'comp')}${semCusto && i === 0 ? '<p class="bwa-nota bwa-pe-nota">Resultado em branco: o extrato não informa o custo de aquisição da posição.</p>' : ''}` });
   }
 
   // diagnóstico: ponto principal e secundários

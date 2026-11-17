@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { versaoSaa, rodar, pesosDaCarta, liquidez12m, pisosDaCarteira, alvoDoCliente, propostaDoMotor } from '../app/js/motor.js';
-import { SAA as SAA_MODULO } from '../app/js/saa.js';
+import { SAA as SAA_MODULO } from '../api/_saa.js';
 
 const ler = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
 const SAA = ler('./fixtures/saa.json');
@@ -86,6 +86,6 @@ test('erros que travam', () => {
   assert.throws(() => versaoSaa(SAA, '2026b'), /desconhecida/);
 });
 
-test('app/js/saa.js é o saa.json do pacote, sem tirar nem pôr', () => {
+test('api/_saa.js é o saa.json do pacote, sem tirar nem pôr', () => {
   assert.deepEqual(SAA_MODULO, SAA);
 });

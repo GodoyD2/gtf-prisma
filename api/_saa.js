@@ -1,7 +1,12 @@
 // Bandas SAA da Brazil Wealth: o `saa.json` do pacote BW-motores-v3 (Felipe Corleta, 12/11/2026), em módulo
-// para o servidor (api/) e a tela (app/js/) lerem o mesmo dado sem import de JSON. Cópia exata do arquivo;
-// tests/motor.test.mjs confere contra tests/fixtures/saa.json. Versão nova = chave nova; versão publicada
-// nunca é editada (REGRAS-DA-CASA §4). Fonte e regras: docs/bw-v3/REGRAS-DA-CASA.md.
+// sem import de JSON. Cópia exata do arquivo; tests/motor.test.mjs confere contra tests/fixtures/saa.json.
+// Versão nova = chave nova; versão publicada nunca é editada (REGRAS-DA-CASA §4). Fonte e regras:
+// docs/bw-v3/REGRAS-DA-CASA.md.
+//
+// Mora em api/ com `_` de propósito: arquivo de app/ é estático PÚBLICO na Vercel, e as bandas eram
+// privadas (estavam em api/_bw-motor.js) numa área fechada. A tela recebe as bandas pela API, com login
+// (`/api/bw?acao=regras`, a alocação gravada na carta); o motor (app/js/motor.js) é só código e recebe a
+// SAA como argumento.
 export const SAA = {
   "_doc": "Bandas SAA da Brazil Wealth. [minimo, alvo, maximo] em % do patrimonio. Ordem das classes e dos perfis e fixa. Versao nova = chave nova; versao publicada nunca e editada.",
   "perfis": [
@@ -769,7 +774,7 @@ export function politicaDaCarta(carta) {
 }
 /** Versão de uma edição NOVA, pelo mês da carta: dezembro/2026 em diante, a Revisão 2; novembro, a Revisão 1 (republicada). */
 export function politicaDoMes(mes) {
-  if (String(mes) >= '2026-12') return '2026-12';
+  if (String(mes) >= '2026-12') return SAA.vigente;
   if (String(mes) === '2026-11') return '2026-11-04';
   return '2026';
 }
