@@ -1982,7 +1982,7 @@ Modos: `DRY_RUN=1` faz tudo menos o `vercel` e a marca em `cache/.cotacoes-publi
 `DRY_RUN=1 SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh` monta a cópia e para antes de subir.
 
 **Rodadas do pregão do site público (desde 13/11/2026).** `scripts/site-agendado.sh`, agendado por
-`~/Library/LaunchAgents/com.gtf.prisma-site.plist` de segunda a sexta, de 30 em 30 minutos das 10h20 às
+`~/Library/LaunchAgents/com.gtf.prisma-site.plist` de segunda a sexta (8h30 e 8h50 é a manhã, ver "Quem redige" nos textos do site), de 30 em 30 minutos das 10h20 às
 17h50 e às 18h20 (desde 16/11/2026, pedido do dono: antes eram só 10h20 e 18h20, e o site passava o
 dia com o preço de cinco minutos depois da abertura; cada rodada leva uns 4 min e o lock impede que
 encavalem), chama este
@@ -3152,8 +3152,10 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   NOME PRÓPRIO que não esteja no pacote e termo de recomendação. Uma segunda tentativa com os erros;
   falhou, fica o texto automático (o modelo fixo de antes). Resultado em `cache/site-textos.json` pelo
   id do post, reaproveitado por todas as rodadas; no máximo 4 tentativas por id. Quem redige: a rodada
-  da manhã (`SO_SITE=manha`, 8h15, sem cotação do dia) a abertura; a das 18h20 e, se ela faltou, a
-  da noite o fechamento. A página do texto lista as manchetes usadas (`fontes`). Medido no primeiro
+  da manhã (`SO_SITE=manha`, sem cotação do dia) a abertura, às 8h30, com repescagem às 8h50 que só roda
+  se a abertura do dia não saiu redigida e publicada (desde 17/11/2026, pedido do dono: "deveria sair 8:45,
+  não 10 e pouca"; era uma rodada só, às 8h15, e a de 17/11 esgotou o tempo e só saiu às 10h01); a das
+  18h20 e, se ela faltou, a da noite o fechamento. A página do texto lista as manchetes usadas (`fontes`). Medido no primeiro
   teste: US$ 0,17 por texto, 1 tentativa. O primeiro teste pegou "Dario Durigan Moretti" onde a
   manchete dizia "Moretti": daí a conferência de nomes. Ensaios sem gravar:
   `SITE_SEM_IMPRENSA=1 SITE_TEXTOS_PREVIA=1 node scripts/site-dados.mjs --redigir=abertura` (só o

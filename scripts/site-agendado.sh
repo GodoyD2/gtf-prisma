@@ -22,8 +22,25 @@
 export PATH="$HOME/.local/node/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 if ! sem=$(node "$HOME/gtf-prisma/scripts/_feriados-b3.mjs"); then echo "$(date '+%Y-%m-%d %H:%M:%S') $sem: rodada do site pulada"; exit 0; fi
 
-# Antes das 10h é a manhã (8h15): sem cotação do dia, o pacote do pregão anterior com a abertura
-# redigida pelo Claude (scripts/site-textos.mjs), com o exterior da madrugada e as notícias da noite.
+# Antes das 10h é a manhã: sem cotação do dia, o pacote do pregão anterior com a abertura redigida pelo
+# Claude (scripts/site-textos.mjs), com o exterior da madrugada e as notícias da noite. Às 8h30, com
+# repescagem às 8h50 (pedido do dono, 17/11/2026: a abertura "deveria sair 8:45, não 10 e pouca"; a das
+# 8h18 de 17/11 esgotou o tempo da redação, ficou o texto automático, e a redigida só saiu às 10h01,
+# refeita à mão). Até 17/11 era uma rodada só, às 8h15.
 agora=$(( 10#$(date +%H) * 60 + 10#$(date +%M) ))
 if [ "$agora" -ge $(( 18 * 60 + 20 )) ]; then modo=fechamento; elif [ "$agora" -lt $(( 10 * 60 )) ]; then modo=manha; else modo=abertura; fi
+# A repescagem (manhã depois das 8h45) só roda se a abertura de hoje não saiu redigida E publicada: com a
+# redação de hoje no cache (cache/site-textos.json, abertura-AAAA-MM-DD com ok) e uma publicação da manhã
+# no log depois dela, não há o que refazer. Redigida e não publicada (deploy que falhou), ela publica.
+if [ "$modo" = manha ] && [ "$agora" -ge $(( 8 * 60 + 45 )) ] && node -e '
+  const fs = require("fs");
+  const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const t = JSON.parse(fs.readFileSync(process.argv[1], "utf8"))[`abertura-${hoje}`];
+  if (!t?.ok) process.exit(1);
+  const em = new Date(t.em).toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const pub = fs.readFileSync(process.argv[2], "utf8").split("\n").filter((l) => l.startsWith(hoje) && l.includes("site publicado (manha"));
+  process.exit(pub.some((l) => l.slice(0, 19) >= em) ? 0 : 1);
+' "$HOME/gtf-prisma/cache/site-textos.json" "$HOME/Library/Logs/prisma-site.log" 2>/dev/null; then
+  echo "$(date '+%Y-%m-%d %H:%M:%S') repescagem da manhã pulada: a abertura de hoje já saiu redigida e publicada"; exit 0
+fi
 SO_SITE=$modo exec /bin/bash "$HOME/gtf-prisma/scripts/cotacoes-diarias.sh"
