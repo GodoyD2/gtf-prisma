@@ -3043,6 +3043,13 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   por semana (`cache/cvm_ipe_<ano>.zip`) e as manchetes pelo coletor do Prisma (até 3 min;
   `SITE_SEM_IMPRENSA=1` pula). O que vem de rede tem cópia em `cache/site-*.json` para a noite em
   que falhar.
+- **Página da carteira: proventos de 12 meses** (17/11/2026, pedido do dono). `prov12` em cada
+  carteira do pacote: dividend yield (proventos sobre o patrimônio de hoje, a régua do relatório da
+  casa), mês a mês e por papel, na MESMA janela do número do topo (365 dias pela data com), e as somas
+  fecham com ele. Meses do calendário não servem: de 01/12/2025 a 16/11/2026 a Dividendos cairia de
+  R$ 9.229 para R$ 8.258, porque o fim de novembro de 2025 teve R$ 971 em data com. Por isso as duas
+  pontas do gráfico são meses incompletos, com asterisco. Quem pagou fica com os assinantes, como a
+  composição; carteira sem provento na base (a de BDRs) fica sem o bloco.
 - **Abertura e fechamento são automáticos** e a página diz isso ("texto automático"). Os números são
   do pacote; a agenda é a oficial (`dados/agenda/`). A abertura é a do pregão seguinte ao último
   fechamento: na noite de sexta já é a de segunda.
