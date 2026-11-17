@@ -407,8 +407,10 @@
     // painel vazio quando não há balanço). É uma agenda: HOJE à esquerda e os próximos dias úteis à direita,
     // um bloco por dia, com tudo o que mexe com a bolsa na mesma lista: indicador e banco central, balanço
     // (os de hoje e os que saíram na noite anterior), data-com e pagamento de provento, e dia sem pregão
-    // (`P.semPregao`). Hoje com pouca agenda abre espaço para as manchetes da manhã, com o veículo, em letra
-    // de jornal. Fundo liso, sem luz nem vidro; o pé é o fechamento do último pregão.
+    // (`P.semPregao`). Hoje com pouca agenda abre espaço para uma manchete da manhã, com o veículo, em letra
+    // de jornal. Fundo liso, sem luz nem vidro; o pé é o fechamento do último pregão. Enxugada no mesmo dia
+    // (pedido do dono: com hoje, duas manchetes e quatro dias cheios de eventos, "ficou muito poluído"): até
+    // três linhas hoje, uma manchete só e só com hoje vazio ou de uma linha, três dias com um evento cada.
     const semPregao = new Map((P.semPregao || []).map((f) => [f.data, f.nome]));
     const ehBC = (e) => e.tipo === 'banco-central' || /Copom|FOMC|\bFed\b/i.test(e.titulo || '');
     const horaAg = (h) => (/^\d{1,2}:\d{2}$/.test(h || '') ? `${Number(h.slice(0, 2))}H${h.slice(3) === '00' ? '' : h.slice(3)}` : '');
@@ -465,17 +467,16 @@
       return `${marca}<g class="an" style="--d:${dd}ms"><text x="${xt}" y="${y + tamM}" ${FONTE_T} font-weight="700" font-size="${tamM}" letter-spacing="1.2" fill="${it.cor}">${esc(cabe(it.meta, x + larg - xt - (mais ? 44 : 0), tamM, 0.68))}</text>${mais ? `<text x="${x + larg}" y="${y + tamM}" text-anchor="end" ${FONTE_T} font-weight="700" font-size="${tamM}" fill="#8d94aa">${mais}</text>` : ''}<text x="${xt}" y="${yt}" ${FONTE_T} font-weight="600" font-size="${tamT}" fill="#eef0f6">${esc(cabe(it.titulo, x + larg - xt - largValor, tamT))}</text>${it.valor ? `<text x="${x + larg}" y="${yt}" text-anchor="end" ${FONTE_T} font-weight="700" font-size="${tamT}" fill="${it.cor}">${esc(it.valor)}</text>` : ''}</g>`;
     };
 
-    // HOJE: até 4 linhas da agenda; com menos de 3, as manchetes da manhã completam a coluna.
+    // HOJE: até 3 linhas da agenda, as mais importantes; com uma ou nenhuma, uma manchete da manhã completa a coluna.
     const hoje = itensDoDia(post.data, true);
     const XE = 64; const LE = 532;
     let ye = 168;
     let d = 100;
     let esquerda = kickerArte(XE, 148, 'HOJE', d);
-    const nHoje = Math.min(hoje.length, 4);
-    // Com 4 linhas de hoje, a quarta vira "e mais N" se não couber até a linha do pé (y 476).
-    hoje.slice(0, nHoje).forEach((it, i) => { esquerda += linhaItem(it, XE, ye, LE, 26, d += 60); ye += 72; if (i === nHoje - 1 && hoje.length > nHoje) { esquerda += `<text class="an" style="--d:${d}ms" x="${XE}" y="${ye + 4}" ${FONTE_T} font-size="17" fill="#8d94aa">e mais ${hoje.length - nHoje} na agenda de hoje</text>`; ye += 20; } });
+    const nHoje = Math.min(hoje.length, 3);
+    hoje.slice(0, nHoje).forEach((it) => { esquerda += linhaItem(it, XE, ye, LE, 26, d += 60); ye += 84; });
     if (!hoje.length) { esquerda += `<text class="an" style="--d:${d += 60}ms" x="${XE}" y="${ye + 24}" ${FONTE_T} font-size="23" fill="#a9b0c4">Nenhum indicador, balanço ou provento hoje.</text>`; ye += 48; }
-    if (nHoje < 3) {
+    if (nHoje < 2) {
       // Só manchete em que a home confia (a empresa citada no título, `empresaDaManchete`), nunca chamada
       // de outra casa (rebaixa, eleva o alvo, recomenda: a arte sai assinada pelo Prisma e se baixa), e
       // publicada até a hora da abertura (8h30 de Brasília): a arte é redesenhada do pacote do dia, e às 15h
@@ -498,7 +499,7 @@
       const fila = (recentes.length ? recentes : confiaveis);
       const vistas = new Set();
       const manchetes = [...fila.filter((x) => !naHome.has(x.url)), ...fila.filter((x) => naHome.has(x.url))]
-        .filter((x) => { const t = empresaDaManchete(x); if (vistas.has(t)) return false; vistas.add(t); return true; }).slice(0, nHoje ? 2 : 3);
+        .filter((x) => { const t = empresaDaManchete(x); if (vistas.has(t)) return false; vistas.add(t); return true; }).slice(0, 1);
       const espaco = 476 - ye;
       const cabeN = manchetes.slice(0, Math.max(0, Math.floor((espaco - 34) / 96)));
       if (cabeN.length) {
@@ -513,10 +514,10 @@
       }
     }
 
-    // Última reserva (coletor de manchetes fora do ar num dia sem agenda): as maiores altas e baixas do
+    // Última reserva (coletor de manchetes fora do ar num dia sem agenda): a maior alta e a maior baixa do
     // último pregão, que estão no fechamento. A coluna nunca fica vazia.
     if (476 - ye >= 150 && FECH) {
-      const mov = [...(FECH.altas || []).slice(0, 2).map((x) => ({ ...x, alta: true })), ...(FECH.baixas || []).slice(0, 2).map((x) => ({ ...x, alta: false }))]
+      const mov = [...(FECH.altas || []).slice(0, 1).map((x) => ({ ...x, alta: true })), ...(FECH.baixas || []).slice(0, 1).map((x) => ({ ...x, alta: false }))]
         .filter((x) => fin(x.d1)).slice(0, Math.floor((476 - ye - 44) / 72));
       if (mov.length) {
         esquerda += kickerArte(XE, ye + 30, `DESTAQUES ${PREGAO ? `DE ${SEMANA[dia(PREGAO).getDay()].replace('-feira', '').toUpperCase()}` : 'DO ÚLTIMO PREGÃO'}`, d += 60);
@@ -525,44 +526,26 @@
       }
     }
 
-    // PRÓXIMOS DIAS: os quatro dias úteis depois de hoje (o dia sem pregão é um bloco dele mesmo).
+    // PRÓXIMOS DIAS: os três dias úteis depois de hoje (o dia sem pregão é um bloco dele mesmo), um evento por
+    // dia, o primeiro na ordem de importância (banco central, indicador em destaque, balanço, provento).
     const dias = [];
-    for (let dd = diasDepois(post.data, 1); dias.length < 4 && dd <= diasDepois(post.data, 12); dd = diasDepois(dd, 1)) {
+    for (let dd = diasDepois(post.data, 1); dias.length < 3 && dd <= diasDepois(post.data, 12); dd = diasDepois(dd, 1)) {
       const s = dia(dd).getDay();
       if (s > 0 && s < 6) dias.push({ data: dd, feriado: semPregao.get(dd) || null, itens: semPregao.has(dd) ? [] : itensDoDia(dd, false) });
     }
     const XD = 668; const XI = 740; const LI = 1112 - XI;
-    // Uma linha por dia; as que sobram vão, uma por vez e em ordem, para os dias com mais eventos, enquanto
-    // couberem no painel (o resto do dia vira "+N" na última linha dele).
-    const TOPO = 194; const BASE = 574; const LINHA = 56; const VAO = 18;
-    const alturaDe = (n) => Math.max(58, n * LINHA);
-    const linhasDe = dias.map(() => 1);
-    const altura = () => linhasDe.reduce((s, n) => s + alturaDe(n), 0) + VAO * (dias.length - 1);
-    for (let mudou = true; mudou;) {
-      mudou = false;
-      dias.forEach((x, i) => {
-        if (x.feriado || x.itens.length <= linhasDe[i]) return;
-        linhasDe[i]++;
-        if (TOPO + altura() > BASE) linhasDe[i]--; else mudou = true;
-      });
-    }
+    const TOPO = 200; const PASSO = 124; const VAO = 64;
     let yd = TOPO;
     let pd = 260;
     let direita = `<rect class="an" style="--d:60ms" x="640" y="128" width="496" height="458" rx="20" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>${kickerArte(XD, 166, 'PRÓXIMOS DIAS', 140)}`;
     dias.forEach((x, i) => {
-      const n = linhasDe[i];
       const sem = SEM_CURTA[dia(x.data).getDay()].toUpperCase();
       if (i) direita += `<line class="an" style="--d:${pd}ms" x1="${XD}" x2="1112" y1="${yd - VAO / 2 - 2}" y2="${yd - VAO / 2 - 2}" stroke="rgba(255,255,255,0.08)"/>`;
       direita += `<g class="an" style="--d:${pd}ms"><text x="${XD}" y="${yd + 15}" ${FONTE_T} font-weight="700" font-size="15" letter-spacing="1.6" fill="#8d94aa">${sem}</text><text x="${XD}" y="${yd + 48}" ${FONTE_D} font-size="33" fill="${x.feriado ? '#EF6B4D' : '#fff'}">${Number(x.data.slice(8, 10))}</text></g>`;
       if (x.feriado) direita += linhaItem({ titulo: x.feriado, meta: 'SEM PREGÃO NA B3', cor: '#EF6B4D' }, XI, yd, LI, 22, pd + 40);
       else if (!x.itens.length) direita += `<text class="an" style="--d:${pd + 40}ms" x="${XI}" y="${yd + 34}" ${FONTE_T} font-size="20" fill="#6f768c">Sem evento na agenda</text>`;
-      else {
-        x.itens.slice(0, n).forEach((it, j) => {
-          const extra = j === n - 1 && x.itens.length > n ? x.itens.length - n : 0;
-          direita += linhaItem(extra ? { ...it, extra } : it, XI, yd + j * LINHA, LI, 22, pd + 40 + j * 50);
-        });
-      }
-      yd += alturaDe(n) + VAO;
+      else direita += linhaItem(x.itens[0], XI, yd, LI, 22, pd + 40);
+      yd += PASSO;
       pd += 120;
     });
 
