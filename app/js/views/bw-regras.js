@@ -152,7 +152,7 @@ function abaMotor(estado) {
     </tbody></table></div>
     <p class="bw-sub">Alocação contra a banda do mandato</p>
     <div class="tabela-envolve"><table class="tabela sem-cartoes"><thead><tr><th class="txt">Classe</th><th>Atual</th><th>Banda</th><th>Desvio</th></tr></thead><tbody>${t.classes.map((x) => `<tr><td class="txt">${esc(x.classe)}</td><td>${fmt.numero(x.pct, 1)}%</td><td>${x.min ?? '–'} a ${x.max ?? '–'}%</td><td class="${x.desvio ? 'baixa' : ''}">${x.desvio ? `${fmt.numero(x.desvio, 1)} pp` : 'dentro'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="bw-sub">Cartões</p><p class="mudo-2">${t.vigencias.map((v) => `${esc(NOME_CARTAO[v.id] || v.id)}: ${v.ate ? `até ${fmt.data(v.ate)}` : 'sem validade'} (${v.situacao === 'vigente' ? 'vigente' : v.situacao === 'vencido' ? 'vencido, sem compra' : 'vencido, preliminar'})`).join(' · ')}${t.semCompra.length ? `. Sem compra em: ${esc(t.semCompra.join(', '))}.` : ''}</p>`);
+    <p class="bw-sub">Cartões</p><p class="mudo-2">${t.vigencias.map((v) => `${esc(NOME_CARTAO[v.id] || v.id)}: ${v.ate ? `até ${fmt.data(v.ate)}` : 'sem validade'} (${v.situacao === 'vigente' ? 'vigente' : v.situacao === 'vencido' ? 'vencido há mais de 45 dias: alerta alto ao consultor' : 'vencido: alerta ao consultor'})`).join(' · ')}. Cartão vencido não bloqueia compra.</p>`);
 }
 
 export default {

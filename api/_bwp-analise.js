@@ -11,7 +11,7 @@
 //
 // Testado contra o Caso Sintético 01 e a Variante B (tests/bw-proposta.test.mjs).
 
-import { CARTOES, gestoraElegivel, tierDoEmissor as tierPelaLista, vigenciaDosCartoes } from './_bwp-cartoes.js';
+import { CARTOES, gestoraElegivel, tierDoEmissor as tierPelaLista, vigenciaDosCartoes, alertasDosCartoes } from './_bwp-cartoes.js';
 import { regrasPadrao, PELA_TAXA } from './_bw-regras.js';
 
 const fin = Number.isFinite;
@@ -438,7 +438,7 @@ function catalogo(d, ctx, b) {
   if (cego / pl > 0.3) add('T-EST-03', 'M', [], { formula: `${r2((cego / pl) * 100)}% do PL com P/L cego` });
   const ni = d.posicoes.filter(naoIdentificado);
   if (ni.length) add('T-EST-04', 'A', ni.map((p) => p.aid), { formula: 'ativo não identificado: pergunta obrigatória' });
-  for (const v of ctx.vigencias.filter((x) => x.situacao !== 'vigente')) add('T-EST-05', v.situacao === 'vencido' ? 'A' : 'I', [], { cartao: v.id, formula: `${v.id} vencido em ${v.vigenciaAte}, há ${v.diasVencido} dias` });
+  // T-EST-05 (cartão vencido) deixou de ser gatilho em 17/11/2026 (D13): virou alerta ao consultor (`alertas`).
   return G;
 }
 
@@ -533,9 +533,9 @@ export function analisarCarteira(dossie, { cartoes = null, alvoMotor = null, reg
   b.rendaFixa = agenteRendaFixa(dossie, ctx);
   const gatilhos = catalogo(dossie, ctx, b).map((g) => ({ ...g, formula: emPtBr(g.formula), meses: g.meses }));
   const selo = seloDoBloco1(dossie, pl);
-  // Cartão de universo vencido há mais de 45 dias: não recomendar compra nas classes que ele cobre.
-  const semCompra = [...new Set(ctx.vigencias.filter((v) => v.situacao === 'vencido').flatMap((v) => v.classes || []))];
-  return { pl, selo, ...b, gatilhos, dor: dorPrimaria(gatilhos, b0), vigencias: ctx.vigencias, semCompra };
+  // Cartão vencido não suspende compra (D13, 17/11/2026): só alerta ao consultor, fora da Dor Primária e da
+  // apresentação. `semCompra` fica sempre vazio, para quem ainda lê o campo.
+  return { pl, selo, ...b, gatilhos, dor: dorPrimaria(gatilhos, b0), vigencias: ctx.vigencias, alertas: alertasDosCartoes(ctx.vigencias), semCompra: [] };
 }
 
 /** SELO-1 (Protocolo de Dossiê, §2): soma contra o patrimônio declarado, tolerância de 0,5%. */

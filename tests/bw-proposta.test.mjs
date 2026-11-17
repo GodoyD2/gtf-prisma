@@ -18,9 +18,9 @@ const doId = (r, id) => r.gatilhos.filter((g) => g.id === id);
 
 const DEVEM = ['T-CRED-01', 'T-CRED-03', 'T-CRED-04', 'T-CRED-05', 'T-CRED-06', 'T-TRIB-02', 'T-TRIB-03', 'T-TRIB-05', 'T-TRIB-06', 'T-LIQ-01', 'T-LIQ-02', 'T-LIQ-06', 'T-LIQ-07',
   'T-ALO-02', 'T-ALO-04', 'T-ALO-05', 'T-PROD-02', 'T-PROD-03', 'T-PROD-04', 'T-PROD-05', 'T-PROD-06', 'T-PROD-07', 'T-PROD-08', 'T-PROD-09', 'T-FEE-03', 'T-FEE-04', 'T-FEE-05',
-  'T-EST-02', 'T-EST-04', 'T-EST-05'];
+  'T-EST-02', 'T-EST-04'];
 const NAO_DEVEM = ['T-CRED-02', 'T-CRED-07', 'T-TRIB-01', 'T-TRIB-04', 'T-TRIB-07', 'T-TRIB-08', 'T-LIQ-03', 'T-LIQ-04', 'T-LIQ-05', 'T-ALO-01', 'T-ALO-03', 'T-ALO-06', 'T-ALO-07',
-  'T-ALO-08', 'T-PROD-01', 'T-PROD-10', 'T-FEE-01', 'T-FEE-02', 'T-FEE-06', 'T-EST-01', 'T-EST-03'];
+  'T-ALO-08', 'T-PROD-01', 'T-PROD-10', 'T-FEE-01', 'T-FEE-02', 'T-FEE-06', 'T-EST-01', 'T-EST-03', 'T-EST-05'];
 
 test('caso sintético 01: SELO-1 fecha e conta as marcas da fonte', () => {
   const r = analisarCarteira(copia());
@@ -30,12 +30,12 @@ test('caso sintético 01: SELO-1 fecha e conta as marcas da fonte', () => {
   assert.deepEqual(r.selo.flags, { '[P/L CEGO]': 3, '[A CONFIRMAR]': 4, '[NÃO IDENTIFICADO]': 1 });
 });
 
-test('caso sintético 01: os 30 gatilhos esperados disparam e os 21 proibidos não', () => {
+test('caso sintético 01: os 29 gatilhos esperados disparam e os 22 proibidos não (o T-EST-05 virou alerta em 17/11/2026)', () => {
   const r = analisarCarteira(copia());
   const achados = ids(r);
   assert.deepEqual(DEVEM.filter((id) => !achados.has(id)), [], 'faltou disparar');
   assert.deepEqual(NAO_DEVEM.filter((id) => achados.has(id)), [], 'falso positivo');
-  assert.equal(achados.size, 30, `IDs a mais: ${[...achados].filter((id) => !DEVEM.includes(id))}`);
+  assert.equal(achados.size, 29, `IDs a mais: ${[...achados].filter((id) => !DEVEM.includes(id))}`);
 });
 
 test('caso sintético 01: magnitudes do gabarito', () => {
@@ -64,11 +64,13 @@ test('caso sintético 01: magnitudes do gabarito', () => {
   assert.equal(doId(r, 'T-FEE-03')[0].anual, 3040);
   assert.deepEqual(doId(r, 'T-FEE-04')[0].noAto, [4500, 9000]);
   assert.ok(Math.abs(doId(r, 'T-FEE-05')[0].anual - 5712) < 0.01);
-  assert.equal(doId(r, 'T-EST-05')[0].cartao, 'macro-vigente');
-  assert.equal(doId(r, 'T-EST-05')[0].sev, 'A', 'vencido há 50 dias, mais de 45');
+  // Cartão vencido é alerta ao consultor, não gatilho (D13, 17/11/2026).
+  const macro = r.alertas.find((x) => x.cartao === 'macro-vigente');
+  assert.equal(macro.nivel, 'alto', 'vencido há 50 dias, mais de 45: alerta alto');
+  assert.match(macro.texto, /vencido há 50 dias; a proposta usa esta versão/);
   assert.ok(Math.abs(r.produtos.mediana - 7056) < 1);
   assert.ok(r.custos.pctTotal < 1.5);
-  assert.ok(r.semCompra.includes('RF Pré'), 'cartão macro vencido trava compra nas classes dele');
+  assert.deepEqual(r.semCompra, [], 'cartão vencido não trava compra');
 });
 
 test('caso sintético 01: Dor Primária e secundárias', () => {
@@ -77,7 +79,7 @@ test('caso sintético 01: Dor Primária e secundárias', () => {
   assert.equal(r.dor.primaria.magnitude, 180000);
   assert.equal(r.dor.primaria.regra, '§4.1');
   assert.deepEqual(r.dor.secundarias.map((s) => s.ids), [['T-LIQ-02'], ['T-TRIB-05', 'T-PROD-06']]);
-  assert.equal(r.dor.demais.length, 26);
+  assert.equal(r.dor.demais.length, 25);
 });
 
 test('variante B: sem o SPY e com R$ 400 mil num CDB Itaú de liquidez diária', () => {
@@ -164,7 +166,7 @@ test('endpoint: criar, posições, selo que não fecha, selo que fecha, análise
     assert.equal((await chamar('POST', 'proposta-selar', { id, corpo: { versao: r.body.versao } })).status, 200);
     r = await chamar('GET', 'proposta', { id });
     assert.equal(r.body.analise.dor.primaria.id, 'T-CRED-01');
-    assert.equal(new Set(r.body.analise.gatilhos.map((g) => g.id)).size, 30);
+    assert.equal(new Set(r.body.analise.gatilhos.map((g) => g.id)).size, 29);
     // mexer nas posições desfaz o selo e a análise some até selar de novo
     await chamar('PUT', 'proposta-posicoes', { id, corpo: { versao: r.body.versao, posicoes: caso.posicoes.slice(1) } });
     r = await chamar('GET', 'proposta', { id });
@@ -534,7 +536,7 @@ test('conferência do texto dos slides: número tem de estar nos fatos, voz BW, 
   const alvo = alvoDaProposta(a.alocacao.classes, PESOS_MODERADO);
   assert.ok(Math.abs(Object.values(alvo).reduce((x, y) => x + y, 0) - 100) < 1e-9, 'a proposta soma 100%');
   assert.equal(alvo.Multimercados, 10, 'multimercado corta só o excesso acima do teto');
-  assert.ok(movs.find((m) => m.classe === 'RF Inflação').compraSuspensa, 'cartão macro vencido há mais de 45 dias suspende compra em RF Inflação');
+  assert.ok(movs.every((m) => !('compraSuspensa' in m)), 'cartão vencido não suspende compra em classe nenhuma');
   const trocas = trocasDeterminadas(p, a);
   assert.ok(trocas.some((t) => t.aid === 'A16' && /CSPX/.test(t.destino)), 'SPY troca por CSPX');
   assert.ok(trocas.some((t) => t.aid === 'A01' && /solvência/.test(t.acao)), 'Genial: vender');
@@ -760,4 +762,18 @@ test('spread de renda fixa contra a referência de mesmo prazo, e rebate estimad
   assert.equal(a.custos.comissaoEmbutida, 0, 'sem premissa da casa, não estima rebate');
   const r = regrasPadrao(); r.custos.rebateSobreTaxaAdm['Fundo multimercado'] = 0.5;
   assert.equal(analisarCarteira(base, { curva, regras: r }).custos.comissaoEmbutida, 1000, '2% de taxa × 50% de rebate × R$ 100 mil');
+});
+
+test('Etapa 0 (D13, 17/11/2026): com os cartões vencidos, nada fica sem compra e a tela recebe os alertas', async () => {
+  const { CARTOES } = await import('../api/_bwp-cartoes.js');
+  // O macro vigente passa a ser a Carta publicada: aqui, vigente; os outros quatro venceram em 30/09.
+  const cartoes = { ...CARTOES, 'macro-vigente': { ...CARTOES['macro-vigente'], vigenciaAte: '2026-12-31' } };
+  const d = copia();
+  d.bloco0.dataAnalise = '2026-11-17';
+  const r = analisarCarteira(d, { cartoes });
+  assert.deepEqual(r.semCompra, []);
+  assert.ok(!r.gatilhos.some((g) => g.id === 'T-EST-05'), 'cartão vencido não é gatilho');
+  assert.deepEqual(r.alertas.map((x) => [x.cartao, x.nivel]).sort(), [['acoes-conservadoras', 'alto'], ['emissores-bancarios', 'alto'], ['fiis-recomendados', 'alto'], ['offshore', 'alto']]);
+  assert.match(r.alertas.find((x) => x.cartao === 'offshore').texto, /vencido há 48 dias; a proposta usa esta versão .*Pedir republicação à The Link Research/);
+  assert.ok(!r.dor.secundarias.flatMap((s) => s.ids).includes('T-EST-05') && r.dor.primaria.id !== 'T-EST-05', 'fora da Dor Primária');
 });

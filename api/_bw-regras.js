@@ -294,7 +294,7 @@ export function regrasEmTexto(r) {
 - FII: gestora fora das elegíveis ou reprovado no filtro estrutural, troca por FII da carteira recomendada na mesma estratégia; acima de 20% por FII ou 35% por gestora, reduz.
 - Exterior: veículo americano (ETF dos EUA) troca pelo UCITS irlandês substituto, por imposto sucessório e tributação; sem substituto, decide com a mesa.
 - COE: não renova no vencimento. Multimercado e previdência: mantidos até o teto da banda; só o excesso sai.
-- Compra em classe cujo cartão venceu há mais de 45 dias fica suspensa. RV Agressiva não tem universo: compra a definir com a mesa.`,
+- Cartão de universo vencido não suspende compra (decisão de 17/11/2026): a proposta usa a última versão publicada e mostra um alerta ao consultor (alto depois de 45 dias, com o pedido de republicação à The Link Research). O alerta não é gatilho e não vai ao cliente. RV Agressiva não tem universo: compra a definir com a mesa.`,
     `CASHBACK DA TROCA DO MODELO COMISSIONADO PELA TAXA FIXA (a análise de cada proposta já faz esta conta):
 - Custo atual estimado = soma das linhas de custo da carteira: taxa de administração informada, spread de balcão sobre CDB (custos.spreadBalcao), corretagem e custódia de RV (custos.corretagemRV), spread do COE amortizado no prazo (custos.spreadCoeCentral) e o rebate quando ele não está dentro da taxa de administração.
 - Comissão embutida (o que o distribuidor recebe e o cliente não vê) = rebate informado no extrato ou, sem ele, taxa de administração × custos.rebateSobreTaxaAdm do tipo. Sem a premissa da casa, só entra o rebate informado.

@@ -1697,8 +1697,13 @@ Cultrera, ago/2026) e a "Especificação técnica" do Felipe, §7.
   severa, na ordem com a promoção do objetivo, juntando gatilhos sobre as mesmas posições; e
   T-LIQ-06 dispara com necessidade de caixa declarada e cota marcada a mercado no bucket Curto (a
   Variante B mantém o gatilho mesmo sem mês descoberto).
-- Cartões de universo vencidos em 30/09/2026: até 14/11 vale com `[PRELIMINAR]`; depois, não
-  recomendar compra nas classes deles (`semCompra`) e escalar à mesa.
+- **Cartão de universo vencido nunca bloqueia (decisão D13 do Felipe Corleta, 17/11/2026; pacote
+  BW-motores-v3, Etapa 0).** A proposta usa a última versão publicada; `alertasDosCartoes` (api/_bwp-cartoes.js)
+  dá um alerta ao consultor na tela da proposta e no detalhe técnico (atenção até 45 dias, alto depois, com o
+  pedido de republicação à The Link Research). O alerta não é gatilho (o T-EST-05 saiu do catálogo), não entra
+  na Dor Primária e não vai à apresentação. `semCompra` fica sempre vazio. Até 17/11, o cartão vencido há mais
+  de 45 dias suspendia a compra nas classes dele, e os quatro cartões de universo (vigência 30/09) travavam a
+  renda fixa inteira desde 15/11.
 - **Tela `#/bw-propostas/<id>`** (menu Brazil Wealth · Propostas, área `bw`, fechada), sem API:
   Bloco 0 em formulário, posições numa tabela editável (nome, classe, tipo, emissor, quantidade,
   preço médio, valor atual, P/L, vencimento, liquidez; o resto em "Mais"), com "Colar do Excel"

@@ -28,7 +28,7 @@ export function rastroDaAnalise(p, a) {
     dor: a.dor.primaria ? { id: a.dor.primaria.id, nome: nomeDoAchado(a.dor.primaria.id), valor: a.dor.primaria.magnitude } : null,
     custos: { total: a.custos.total, pct: a.custos.pctTotal, taxaBw: a.custos.taxaBwAnual },
     liquidez: { imediata: a.liquidez.pctImediata, reserva: a.liquidez.reservaMinPct },
-    semCompra: a.semCompra, vigencias: a.vigencias.map((v) => ({ id: v.id, ate: v.vigenciaAte, situacao: v.situacao })),
+    alertas: a.alertas || [], vigencias: a.vigencias.map((v) => ({ id: v.id, ate: v.vigenciaAte, situacao: v.situacao })),
   };
 }
 
@@ -43,7 +43,7 @@ function comparar(antes, depois) {
     posicoes: depois.posicoes.filter((x) => { const y = antes.posicoes.find((z) => z.aid === x.aid); return JSON.stringify(y) !== JSON.stringify(x); }).map((x) => ({ depois: x, antes: antes.posicoes.find((z) => z.aid === x.aid) })),
     custos: { antes: antes.custos, depois: depois.custos },
     dor: { antes: antes.dor, depois: depois.dor },
-    semCompra: { antes: antes.semCompra, depois: depois.semCompra },
+    alertas: { antes: antes.alertas, depois: depois.alertas },
   };
 }
 

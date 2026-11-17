@@ -160,7 +160,7 @@ export function contextPackDaCarta(carta, grupos = {}) {
   L.push('## 7. LIMITES', '',
     '- **Não define bandas.** Os pesos da §2 saem das bandas SAA do motor da carta; as bandas do mandato de análise de carteira estão na SKILL.md §Agente 4 e não coincidem com estas (pendência do Comitê). Aqui só se lê a DIREÇÃO do alvo.',
     '- **Não cobre:** seleção de ativo (cards de universo), emissor bancário, veículo offshore, cenário eleitoral, curto prazo intramês.',
-    `- **Vencimento:** depois de ${dataBr(ultimoDoMes(mes))}, até 45 dias vale com flag \`[PRELIMINAR]\`; acima disso, não recomendar compra nas classes acima e escalar à mesa (T-EST-05).`,
+    `- **Vencimento:** depois de ${dataBr(ultimoDoMes(mes))}, a proposta usa esta versão e mostra um alerta ao consultor (alto depois de 45 dias); nunca bloqueia compra (decisão de 17/11/2026).`,
     '- **Fora do mandato:** necessidade que a tabela §1 não cobre → `FORA DO MANDATO BW — encaminhar à mesa`.');
   return `${L.join('\n')}\n`;
 }

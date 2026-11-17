@@ -227,8 +227,19 @@ function resumoDiagnostico(d) {
     </div>
     ${dor.primaria ? `<div class="bwp-principal"><span>Ponto principal · ${esc(temaDoAchado(dor.primaria.id))}</span><b>${esc(nomeDoAchado(dor.primaria.id))}</b><small>${R(dor.primaria.magnitude)} · ${P((dor.primaria.magnitude / a.pl) * 100, 1)} do patrimônio · ${esc(nomes(dor.primaria.aids))}</small></div>` : '<p class="bw-ok">Nenhum ponto crítico na carteira.</p>'}
     ${achados.length ? `<ul class="bwp-achados">${achados.slice(0, 8).map((g) => `<li><span class="bwp-sev s-${g.sev}">${PRIORIDADE[g.sev]}</span><b>${esc(nomeDoAchado(g.id))}</b><small>${esc(nomes(g.aids))}</small></li>`).join('')}</ul>${achados.length > 8 ? `<small class="mudo-2">Mais ${achados.length - 8} no detalhe técnico.</small>` : ''}` : ''}
+    ${alertasDosCartoesHtml(a)}
     <details class="bwp-tecnico"><summary>Detalhe técnico para a mesa</summary>${blocoDiagnostico(d)}</details>
   </div></div>`;
+}
+
+/**
+ * Alertas de cartão de universo vencido (D13, 17/11/2026): só para o consultor, nunca bloqueiam a proposta
+ * e não vão à apresentação. Análise gravada antes da mudança não tem `alertas`: monta das vigências.
+ */
+function alertasDosCartoesHtml(a) {
+  const lista = a.alertas || (a.vigencias || []).filter((v) => v.situacao !== 'vigente').map((v) => ({ nivel: v.situacao === 'vencido' ? 'alto' : 'atencao', texto: `Cartão ${v.id} vencido há ${v.diasVencido} dias; a proposta usa esta versão.` }));
+  if (!lista.length) return '';
+  return `<div class="bw-aviso bwp-alertas-cartoes"><b>Para o consultor (não vai ao cliente):</b><ul class="bwp-lista">${lista.map((x) => `<li>${x.nivel === 'alto' ? '<b>' : ''}${esc(x.texto)}${x.nivel === 'alto' ? '</b>' : ''}</li>`).join('')}</ul></div>`;
 }
 
 function blocoDiagnostico(d) {
@@ -247,7 +258,7 @@ function blocoDiagnostico(d) {
       ${dor.secundarias.length ? `<p><b>Secundárias</b></p><ul class="bwp-lista">${dor.secundarias.map((s) => `<li>${chip(s.sev)} <b class="mono">${esc(s.ids.join(' + '))}</b>${s.aids.length ? ` · ${esc(s.aids.join(', '))}` : ''}${fin(s.magnitude) ? ` · ${R(s.magnitude)}` : ''} <span class="mudo-2">${esc(s.formula)}</span></li>`).join('')}</ul>` : ''}
       <small class="mudo-2">Demais gatilhos: ${dor.demais.length}, no anexo. Gatilho que não disparou não é mencionado.</small>
     </div></div>
-    ${venc.length ? `<div class="bw-aviso">${venc.map((v) => `Cartão <b>${esc(v.id)}</b> vencido em ${dt(v.vigenciaAte)} (${v.diasVencido} dias).`).join(' ')} ${a.semCompra.length ? `Sem recomendação de compra em: ${esc(a.semCompra.join(', '))}; escalar à mesa.` : 'Até 45 dias: análise sai [PRELIMINAR].'}</div>` : ''}
+    ${venc.length ? alertasDosCartoesHtml(a) : ''}
     <div class="cartao"><div class="cartao-cabeca"><h2>Bloco 7 · Gatilhos disparados (${new Set(a.gatilhos.map((g) => g.id)).size} IDs)</h2></div><div class="cartao-corpo"><div class="tabela-envolve"><table class="tabela sem-cartoes bwp-gatilhos"><thead><tr><th class="txt">ID</th><th class="txt">Severidade</th><th class="txt">Posições</th><th>Magnitude</th><th class="txt">Fórmula e evidência</th></tr></thead><tbody>
       ${gat.map((g) => `<tr><td class="txt mono">${esc(g.id)}</td><td class="txt">${chip(g.sev)}</td><td class="txt mono">${esc((g.aids || []).length > 6 ? `${g.aids.slice(0, 5).join(', ')} e mais ${g.aids.length - 5}` : (g.aids || []).join(', '))}</td><td>${magnitude(g)}${g.estimativa ? ' <span class="bwp-flag">[ESTIMATIVA]</span>' : ''}</td><td class="txt">${esc(g.formula || '')}</td></tr>`).join('')}
     </tbody></table></div></div></div>

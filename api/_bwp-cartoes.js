@@ -106,6 +106,28 @@ export function tierDoEmissor(nome, ifdata = null, tiers = TIERS) {
   return 'sem dados';
 }
 
+export const NOME_DO_CARTAO = {
+  'acoes-conservadoras': 'Ações conservadoras', 'fiis-recomendados': 'FIIs recomendados', offshore: 'Offshore',
+  'emissores-bancarios': 'Emissores bancários', 'macro-vigente': 'Macro vigente',
+};
+
+/*
+ * Cartão vencido NUNCA bloqueia a proposta (decisão D13 do Felipe Corleta, 17/11/2026; BW-motores-v3,
+ * CONTRATO-CARTOES §4): a análise usa a última versão publicada e a tela mostra um alerta ao consultor.
+ * O alerta não é gatilho: não entra na Dor Primária, não muda severidade de nada e não vai ao cliente.
+ * Antes (até 17/11) o cartão vencido há mais de 45 dias suspendia a compra nas classes dele (`semCompra`)
+ * e disparava o T-EST-05.
+ */
+export function alertasDosCartoes(vigencias) {
+  return vigencias.filter((v) => v.situacao !== 'vigente').map((v) => {
+    const nome = NOME_DO_CARTAO[v.id] || v.id;
+    const versao = `${v.versao ? `versão ${v.versao}` : 'última versão'}${v.dataCorte ? `, corte de ${v.dataCorte.split('-').reverse().join('/')}` : ''}`;
+    if (v.situacao === 'ausente') return { cartao: v.id, nivel: 'alto', dias: null, texto: `Cartão ${nome} sem publicação: a proposta não nomeia ativos das classes dele, por falta de lista.` };
+    const alto = v.situacao === 'vencido';
+    return { cartao: v.id, nivel: alto ? 'alto' : 'atencao', dias: v.diasVencido, vigenciaAte: v.vigenciaAte, texto: `Cartão ${nome} vencido há ${v.diasVencido} ${v.diasVencido === 1 ? 'dia' : 'dias'}; a proposta usa esta versão (${versao}).${alto ? ' Pedir republicação à The Link Research.' : ''}` };
+  });
+}
+
 /** Situação de cada cartão na data da análise (Protocolo de Dossiê, §5). */
 export function vigenciaDosCartoes(dataAnalise, cartoes = CARTOES) {
   return Object.entries(cartoes).map(([id, c]) => {

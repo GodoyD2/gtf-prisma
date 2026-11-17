@@ -23,7 +23,7 @@ const reais = (v) => `R$ ${br(v, 0)}`;
 
 /**
  * Movimentos propostos por classe: alvo da carta (motor, perfil do cliente) contra o atual, em R$.
- * Determinístico. Classe coberta por cartão vencido há mais de 45 dias não recebe compra.
+ * Determinístico. Cartão vencido não suspende compra (D13, 17/11/2026): só alerta ao consultor.
  */
 export function movimentosPropostos(p, a, carta) {
   const alvo = alvoDaProposta(a.alocacao.classes, carta?.pesos?.[p.bloco0?.perfil]);
@@ -33,10 +33,9 @@ export function movimentosPropostos(p, a, carta) {
     const alvoPct = alvo[cl] ?? 0;
     const alvoR = (alvoPct / 100) * a.pl;
     const delta = alvoR - atual.valor;
-    const compraSuspensa = delta > 0 && a.semCompra.includes(cl);
     // RV Agressiva não tem cartão de universo: comprar nela não tem destino nomeável (T-PROD-09).
     const semUniverso = delta > 0 && cl === 'RV Agressiva';
-    return { classe: cl, atualPct: atual.pct, alvoPct, atual: atual.valor, alvo: alvoR, delta, compraSuspensa, semUniverso };
+    return { classe: cl, atualPct: atual.pct, alvoPct, atual: atual.valor, alvo: alvoR, delta, semUniverso };
   }).filter((m) => Math.abs(m.delta) >= Math.max(1000, a.pl * 0.002)).sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta));
 }
 
@@ -206,10 +205,7 @@ export async function redigirApresentacao({ proposta, analise, carta, trocas, mo
     `ACHADOS DO DIAGNÓSTICO (prioridade · tema · achado · posições):\n${gat}`,
     `TROCAS E VENDAS DETERMINADAS PELO DIAGNÓSTICO:\n${trocas.map((t) => `${t.descricao}: ${t.acao} → ${t.destino}`).join('\n') || 'nenhuma'}`,
     `TAXAS: cada posição tem a taxa contratada no catálogo (taxa.*); isento tem o equivalente bruto. A referência de cada classe é o Tesouro Direto da carta (ref.*). Ao falar de uma posição de renda fixa, diga quanto ela paga; ao sugerir a classe, compare com a referência.`,
-    `MOVIMENTOS POR CLASSE (alvo da carta − atual):\n${movimentos.map((m) => `${m.classe}: ${m.delta > 0 ? 'comprar' : 'reduzir'} ${reais(Math.abs(m.delta))}${m.compraSuspensa ? ' (compra em revisão pela casa: não nomear ativo)' : ''}${m.semUniverso ? ' (fora do universo recomendado pela casa: não nomear ativo)' : ''}`).join('\n') || 'nenhum'}`,
-    // Só a classe em que o movimento é de COMPRA: listar todas as cobertas pelo cartão vencido fez o
-    // modelo escrever que RF Pré "aguarda compra" quando o movimento ali é de redução.
-    `CLASSES EM QUE A COMPRA ESTÁ EM REVISÃO PELA CASA (diga "em revisão pela casa", sem falar em cartão; nas outras o movimento segue normal): ${movimentos.filter((m) => m.compraSuspensa).map((m) => m.classe).join(', ') || 'nenhuma'}.`,
+    `MOVIMENTOS POR CLASSE (alvo da carta − atual):\n${movimentos.map((m) => `${m.classe}: ${m.delta > 0 ? 'comprar' : 'reduzir'} ${reais(Math.abs(m.delta))}${m.semUniverso ? ' (fora do universo recomendado pela casa: não nomear ativo)' : ''}`).join('\n') || 'nenhum'}`,
     `CATÁLOGO DE FATOS (cite exatamente o texto entre aspas):\n${fatos.map((f) => `- "${f.texto}" (${f.rotulo})`).join('\n')}`,
   ].join('\n\n');
   const tarefa = `Escreva a frase-tese da capa e um slide para cada chave: ${CHAVES.join(', ')}. "cenario" é a leitura da Carta Macro aplicada ao cliente; "implementacao" diz por qual veículo cada classe é montada; plano_fase1, plano_fase2 e plano_fase3 são as três fases da execução: fase 1 resolve o ponto principal e os alertas de prioridade máxima; fase 2, tributação e rebalanceamento; fase 3, liquidez e custos.`;

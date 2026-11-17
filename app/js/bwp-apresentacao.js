@@ -118,8 +118,7 @@ export function ressalvasDoCliente(d) {
   for (const c of (b.custodias || []).filter((y) => !y.reconciliada)) add('A confirmar', `Saldo e posições na ${c.nome}${c.dataExtrato ? `, extrato de ${fmt.data(c.dataExtrato)}` : ''}.`);
   const cegas = com('[P/L CEGO]').length;
   if (cegas) add('Informativo', `O extrato não traz o custo de aquisição de ${cegas === 1 ? '1 posição' : `${cegas} posições`}: o resultado acumulado dela${cegas === 1 ? '' : 's'} não é calculado.`);
-  const emRevisao = [...new Set((a.vigencias || []).filter((v) => v.situacao !== 'vigente').flatMap((v) => v.classes || []))];
-  if (emRevisao.length) add('Preliminar', `Recomendação de ativos em ${emRevisao.join(', ')} sujeita à revisão periódica da carteira recomendada da casa.`);
+  // Cartão vencido não vai ao cliente (D13, 17/11/2026): o alerta fica na tela da proposta, para o consultor.
   return out;
 }
 
@@ -228,7 +227,7 @@ export function slidesDaProposta(d) {
   // implementação por classe
   const im = t('implementacao', 'Como cada classe é montada.');
   const classesIm = CLASSES.filter((cl) => (alvos?.[cl] || 0) > 0);
-  S.push({ secao: 'Implementação', sobre: sobre('Implementação por classe'), ...im, corpo: `${tabela(['Classe', 'Veículo', 'Valor proposto', 'Critério', 'Referência de taxa'], classesIm.map((cl) => { const m = movs.get(cl); const nota = m?.compraSuspensa ? '<small class="bwa-mudo bwa-eq">ativos em revisão pela casa</small>' : m?.semUniverso ? '<small class="bwa-mudo bwa-eq">a definir com a equipe BW</small>' : ''; return [`<i class="bwa-ponto" style="background:${COR_CLASSE[cl]}"></i>${esc(cl)}`, `${esc(VEICULO[cl][0])}${nota}`, R((alvos[cl] / 100) * a.pl), esc(VEICULO[cl][1]), `<small>${referencia(d, cl) || '<span class="bwa-mudo">–</span>'}</small>`]; }), 'impl')}${d.carta?.referencias ? `<p class="bwa-nota">Referência: Tesouro Direto de ${esc(fmt.data(d.carta.referencias.data))}${fin(d.carta.referencias.selic) ? `, Selic de ${fmt.numero(d.carta.referencias.selic, 2)}%` : ''}. Garantia do FGC de R$ 250 mil por instituição e por CPF.</p>` : ''}` });
+  S.push({ secao: 'Implementação', sobre: sobre('Implementação por classe'), ...im, corpo: `${tabela(['Classe', 'Veículo', 'Valor proposto', 'Critério', 'Referência de taxa'], classesIm.map((cl) => { const m = movs.get(cl); const nota = m?.semUniverso ? '<small class="bwa-mudo bwa-eq">a definir com a equipe BW</small>' : ''; return [`<i class="bwa-ponto" style="background:${COR_CLASSE[cl]}"></i>${esc(cl)}`, `${esc(VEICULO[cl][0])}${nota}`, R((alvos[cl] / 100) * a.pl), esc(VEICULO[cl][1]), `<small>${referencia(d, cl) || '<span class="bwa-mudo">–</span>'}</small>`]; }), 'impl')}${d.carta?.referencias ? `<p class="bwa-nota">Referência: Tesouro Direto de ${esc(fmt.data(d.carta.referencias.data))}${fin(d.carta.referencias.selic) ? `, Selic de ${fmt.numero(d.carta.referencias.selic, 2)}%` : ''}. Garantia do FGC de R$ 250 mil por instituição e por CPF.</p>` : ''}` });
 
   // trocas de posição
   const trocas = d.trocas || [];
