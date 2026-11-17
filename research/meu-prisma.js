@@ -210,7 +210,7 @@
     const { P, G, $, fin, esc, num, brl, pct, deltaS, cls, css, dataBr, EMP, logo, empCel, linkAcao, pro, aoSair, avisar, acharEmpresas, rotuloPreco, recChip, chipV } = S;
 
     const NOME_PADRAO = 'Sua carteira';
-    const ABAS = [['resumo', 'Resumo'], ['rentabilidade', 'Rentabilidade'], ['proventos', 'Proventos'], ['operacoes', 'Operações'], ['metas', 'Metas e aporte'], ['lancamentos', 'Lançamentos']];
+    const ABAS = [['resumo', 'Resumo'], ['rentabilidade', 'Rentabilidade'], ['proventos', 'Proventos'], ['operacoes', 'Operações'], ['metas', 'Metas e aporte'], ['ir', 'Imposto de renda'], ['lancamentos', 'Lançamentos']];
     const PERIODOS = [['completo', 'Completo'], ['3M', '3M'], ['6M', '6M'], ['1A', '1A'], ['ano', 'No ano']];
     const BENCH = [['CDI', '--e4'], ['BOVA11', '--tinta-4'], ['DIVO11', '--e1'], ['SMAL11', '--e3'], ['IVVB11', '--e5']].filter(([k]) => P.benchmarks?.[k]);
     const nomeBench = (k) => P.benchmarks?.[k]?.nome || k;
@@ -918,7 +918,7 @@
       if (erroMotor) return `${avisoHtml()}<div class="card mp-boas-vindas"><h3>Não deu para carregar o cálculo da carteira</h3><p>O motor de cálculo não respondeu. Recarregue a página; se continuar, a carteira está guardada e volta quando ele voltar.</p></div>`;
       if (!motor || !ctx) return `${avisoHtml()}<div class="card mp-carregando"><span class="mp-rot">Calculando a carteira…</span></div>`;
       if (!cart.lancamentos.length) return `${avisoHtml()}${vaziaHtml()}`;
-      const conteudo = aba === 'rentabilidade' ? rentabilidadeHtml() : aba === 'proventos' ? proventosHtml() : aba === 'operacoes' ? operacoesHtml() : aba === 'metas' ? metasHtml() : aba === 'lancamentos' ? lancamentosHtml() : resumoHtml();
+      const conteudo = aba === 'rentabilidade' ? rentabilidadeHtml() : aba === 'proventos' ? proventosHtml() : aba === 'operacoes' ? operacoesHtml() : aba === 'metas' ? metasHtml() : aba === 'ir' ? irHtml() : aba === 'lancamentos' ? lancamentosHtml() : resumoHtml();
       return `${avisoHtml()}${barraHtml()}<div class="mp-conteudo">${conteudo}</div>${aba === 'lancamentos' ? '' : copiaHtml()}`;
     }
     function desenhar() {
@@ -1363,6 +1363,92 @@
       desenhar();
     }
 
+    /* ------------------------------------------------------------ imposto de renda (research/carteira-ir.js) */
+    // Apuração mês a mês e o que vai para a declaração anual. Estimativa: as regras e os limites estão no
+    // módulo (testado em tests/carteira-ir.test.mjs) e na própria tela.
+    let irMod = null; let irProm = null;
+    const carregarIR = () => (irProm ||= import('/research/carteira-ir.js').then((m) => { irMod = m; return m; }).catch((e) => { irProm = null; throw e; }));
+    let anoIR = null;
+    const classeIR = (t) => (EMP[t] ? (EMP[t].tipo === 'bdr' ? 'bdr' : EMP[t].tipo === 'unit' ? 'unit' : 'acao') : OUTROS[t]?.tipo || 'acao');
+    function apuracao() {
+      if (!irMod) return null;
+      // A posição com data estimada está na escala de hoje: volta à do dia para a conta dividir pelo fator.
+      const lan = cart.lancamentos.map((l) => (l.est ? { ...l, qtd: l.qtd * fatorAte(l.t, l.dt), preco: l.preco / fatorAte(l.t, l.dt) } : l));
+      return irMod.apurarIR(lan, { classe: classeIR, fatorAte });
+    }
+    const cnpjFmt = (c) => { const d = String(c || '').replace(/\D/g, '').padStart(14, '0'); return d.length === 14 && /[1-9]/.test(d) ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : ''; };
+    const UNIDADE = { acao: ['ação', 'ações'], unit: ['unit', 'units'], bdr: ['BDR', 'BDRs'], etf: ['cota', 'cotas'], fii: ['cota', 'cotas'], fiagro: ['cota', 'cotas'] };
+    function irHtml() {
+      if (!irMod) { carregarIR().then(() => { if (aba === 'ir') desenhar(); }).catch(() => {}); return card('Imposto de renda', '', vazioTxt('Carregando a apuração…')); }
+      const ap = apuracao();
+      const M = irMod;
+      const aviso = `<div class="mp-aviso mp-aviso-ir"><b>Estimativa, para conferir com o seu contador.</b> Ações à vista pagam 15% sobre o lucro, com isenção no mês em que o total vendido de ações não passa de R$ 20 mil (units entram como ações; a soma inclui o day trade). ETF e BDR pagam 15% sem isenção; FII e Fiagro, 20%; day trade, 20%. O prejuízo compensa o lucro dos meses seguintes do mesmo grupo. Ficam de fora: o custo atribuído das bonificações (o preço médio fiscal fica um pouco abaixo), taxas que não foram lançadas, opções, termo e futuro, e os feriados no vencimento do DARF.</div>`;
+      const meses = [...ap.meses].filter((m) => m.vendasSwing || m.vendasDT || m.vendasFII || m.darf || m.acumulado).reverse();
+      const anoHoje = hojeIso().slice(0, 4);
+      const doAno = ap.meses.filter((m) => m.mes.startsWith(anoHoje));
+      const proximo = ap.meses.filter((m) => m.darf > 0 && m.vencimento >= hojeIso()).sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0];
+      const kpis = `<div class="mp-kpis mp-kpis-5">
+        ${kpi('DARF a pagar', proximo ? brl(proximo.darf) : brl(0), proximo ? `vence em ${dataBr(proximo.vencimento)} (${mesAno(`${proximo.mes}-01`)})` : 'nenhum em aberto')}
+        ${kpi(`Imposto em ${anoHoje}`, brl(doAno.reduce((s, m) => s + m.imposto, 0)), `${doAno.filter((m) => m.darf > 0).length} DARFs no ano`)}
+        ${kpi('Ganhos isentos no ano', brl(doAno.reduce((s, m) => s + m.ganhoIsento, 0)), 'ações, meses até R$ 20 mil')}
+        ${kpi('Prejuízo a compensar', brl(ap.prejuizo.comum + ap.prejuizo.daytrade + ap.prejuizo.fii), `comum ${brl(ap.prejuizo.comum)} · day trade ${brl(ap.prejuizo.daytrade)} · FII ${brl(ap.prejuizo.fii)}`)}
+        ${kpi('Vendas no ano', brl(doAno.reduce((s, m) => s + m.vendasSwing + m.vendasDT, 0)), 'ações, ETF, BDR e FII, com o day trade')}
+      </div>`;
+      const res = (v) => (Math.abs(v) < 0.005 ? '<span class="mudo">—</span>' : brlS(v));
+      const tabMeses = meses.length ? `<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-ir-meses"><thead><tr><th>Mês</th><th class="num">Vendas de ações</th><th class="num">Ações</th><th class="num">ETF e BDR</th><th class="num">Day trade</th><th class="num">FII e Fiagro</th><th class="num">Prejuízo usado</th><th class="num">Imposto</th><th class="num">DARF</th></tr></thead><tbody>${meses.map((m) => `<tr><td>${mesAno(`${m.mes}-01`)}</td><td class="num">${m.vendasAcoes ? brl(m.vendasAcoes) : '<span class="mudo">—</span>'}${m.isento ? '<small class="mp-ir-isento">isento</small>' : ''}</td><td class="num">${res(m.lucroAcoes)}</td><td class="num">${res(m.lucroOutros)}</td><td class="num">${res(m.lucroDT)}</td><td class="num">${res(m.lucroFII)}</td><td class="num">${m.compensado ? brl(m.compensado) : '<span class="mudo">—</span>'}</td><td class="num">${m.imposto ? brl(m.imposto) : '<span class="mudo">—</span>'}</td><td class="num">${m.darf ? `<span class="mp-duas"><b>${brl(m.darf)}</b><small>até ${dataBr(m.vencimento)}</small></span>` : m.acumulado > 0 ? `<span class="mp-duas"><span class="mudo">acumula</span><small>${brl(m.acumulado)}</small></span>` : '<span class="mudo">—</span>'}</td></tr>`).join('')}</tbody></table></div><p class="mp-nota">DARF com o código 6015, em nome do titular, até o último dia útil do mês seguinte ao da venda; abaixo de R$ 10, o valor passa para o mês seguinte. O imposto já desconta o IRRF retido na nota (0,005% das vendas comuns e 1% do lucro do day trade), em estimativa.</p>` : vazioTxt('Nenhuma venda lançada. O imposto da renda variável só aparece quando há venda.');
+      return `${aviso}${kpis}${card('Mês a mês', 'resultado das vendas, isenção, compensação de prejuízo e o DARF de cada mês', tabMeses)}${declaracaoHtml(ap)}`;
+    }
+    function declaracaoHtml(ap) {
+      const M = irMod;
+      const anosPos = Object.keys(ap.anos);
+      const anosProv = ctx.prov.map((x) => (x.pagamento || x.dt).slice(0, 4));
+      const anos = [...new Set([...anosPos, ...anosProv])].filter((a) => a < hojeIso().slice(0, 4) || a === hojeIso().slice(0, 4)).sort().reverse();
+      if (!anos.length) return '';
+      if (!anoIR || !anos.includes(anoIR)) anoIR = anos.find((a) => a < hojeIso().slice(0, 4)) || anos[0];
+      const ano = anoIR; const anterior = String(Number(ano) - 1);
+      const fim = `${ano}-12-31`; const fimAnt = `${anterior}-12-31`;
+      const posAno = ap.anos[ano] || {}; const posAnt = ap.anos[anterior] || {};
+      const tickers = [...new Set([...Object.keys(posAno), ...Object.keys(posAnt)])].sort();
+      const corretoraDe = (t) => { const c = (cart.custodia?.itens || []).find((x) => x.t === t); const l = cart.lancamentos.filter((x) => x.t === t && x.inst).sort((a, b) => b.dt.localeCompare(a.dt))[0]; return c ? nomeInst(c.inst) : l ? nomeInst(l.inst) : ''; };
+      const bens = tickers.map((t) => {
+        const cl = classeIR(t); const b = M.BENS[cl] || M.BENS.acao;
+        const p = posAno[t]; const pa = posAnt[t];
+        const q = p ? p.q * fatorAte(t, fim) : 0;
+        const [um, varios] = UNIDADE[cl] || UNIDADE.acao;
+        const nome = EMP[t]?.razao || EMP[t]?.n || OUTROS[t]?.n || t;
+        const cnpj = cnpjFmt(EMP[t]?.cnpj);
+        const corr = corretoraDe(t);
+        const disc = p ? `${qtdTxt(q)} ${q === 1 ? um : varios} de ${nome} (${t})${cnpj ? `, CNPJ ${cnpj}` : ''}. Custo médio de ${brl(p.custo / q)}.${corr ? ` Custodiadas na ${corr}.` : ''}` : `${nome} (${t}): vendidas em ${ano}.`;
+        return `<tr><td class="mp-ir-cod">${b.grupo}-${b.codigo}${b.confira ? '<small class="mudo">confira</small>' : ''}<small class="mudo">${esc(b.nome)}</small></td><td class="mp-ir-disc">${esc(disc)}<button type="button" class="mp-link mp-ir-copiar" data-copiar="${esc(disc)}">copiar</button></td><td class="num">${pa ? brl(pa.custo) : brl(0)}</td><td class="num"><b>${p ? brl(p.custo) : brl(0)}</b></td></tr>`;
+      }).join('');
+      // Rendimentos do ano, pela data de pagamento (o regime de caixa da declaração).
+      const doAno = ctx.prov.filter((x) => (x.pagamento || x.dt).slice(0, 4) === ano && !x.aReceber);
+      const somaPor = (filtro, valor) => { const m = new Map(); for (const x of doAno.filter(filtro)) m.set(x.ticker, (m.get(x.ticker) || 0) + valor(x)); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+      const ehBdr = (t) => EMP[t]?.tipo === 'bdr';
+      const div = somaPor((x) => x.provTipo === 'dividendo' && !ehBdr(x.ticker), (x) => x.qtd * x.bruto);
+      const rend = somaPor((x) => x.provTipo === 'rendimento', (x) => x.qtd * x.bruto);
+      const jcp = somaPor((x) => x.provTipo === 'jcp' && !ehBdr(x.ticker), (x) => x.qtd * x.preco);
+      const bdr = somaPor((x) => ehBdr(x.ticker) && x.provTipo !== 'restituicao', (x) => x.qtd * x.preco);
+      const isento = ap.meses.filter((m) => m.mes.startsWith(ano)).reduce((s, m) => s + m.ganhoIsento, 0);
+      const fonte = (t) => { const c = cnpjFmt(EMP[t]?.cnpj); return `${esc(EMP[t]?.razao || EMP[t]?.n || OUTROS[t]?.n || t)} (${t})${c ? ` · CNPJ ${c}` : ''}`; };
+      const bloco = (r, linhas, rodape = '') => (linhas.length ? `<div class="mp-ir-bloco"><h4>${esc(r.ficha)} · código ${r.codigo}${r.confira ? ' <small class="mudo">(confira no programa)</small>' : ''}</h4><p class="mudo">${esc(r.nome)}</p><ul>${linhas.map(([t, v]) => `<li><span>${fonte(t)}</span><b>${brl(v)}</b></li>`).join('')}</ul>${rodape}</div>` : '');
+      const rend1 = [
+        bloco(M.RENDIMENTOS.dividendo, div),
+        bloco(M.RENDIMENTOS.rendimento, rend),
+        isento > 0.005 ? `<div class="mp-ir-bloco"><h4>${esc(M.RENDIMENTOS.isento.ficha)} · código ${M.RENDIMENTOS.isento.codigo}</h4><p class="mudo">${esc(M.RENDIMENTOS.isento.nome)}</p><ul><li><span>Soma dos meses isentos de ${ano}</span><b>${brl(isento)}</b></li></ul></div>` : '',
+        bloco(M.RENDIMENTOS.jcp, jcp, '<p class="mp-nota">Valor líquido do IR retido na fonte, como no informe de rendimentos da empresa.</p>'),
+        bdr.length ? `<div class="mp-ir-bloco"><h4>Rendimentos tributáveis recebidos de pessoa física e do exterior</h4><p class="mudo">Dividendos de BDR: a Receita os trata como rendimento do exterior, pela tabela progressiva (carnê-leão, DARF 0190, mês a mês), descontado o imposto retido lá fora. A conta depende da sua renda e não é feita aqui.</p><ul>${bdr.map(([t, v]) => `<li><span>${fonte(t)}</span><b>${brl(v)}</b></li>`).join('')}</ul></div>` : '',
+      ].join('');
+      const seletor = `<div class="seg" role="group" aria-label="Ano da declaração">${anos.slice(0, 6).map((a) => `<button type="button" data-ano-ir="${a}" class="${a === ano ? 'on' : ''}">${a}</button>`).join('')}</div>`;
+      return card(`Declaração do ano-calendário ${ano}`, `o que vai para a declaração de ${Number(ano) + 1}, pelos seus lançamentos e proventos`, `
+        <h4 class="mp-ir-h">Bens e direitos <small class="mudo">situação em 31/12/${anterior} e em 31/12/${ano}, pelo custo de aquisição</small></h4>
+        ${tickers.length ? `<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-ir-bens"><thead><tr><th>Grupo-código</th><th>Discriminação</th><th class="num">31/12/${anterior}</th><th class="num">31/12/${ano}</th></tr></thead><tbody>${bens}</tbody></table></div>` : vazioTxt(`Nenhuma posição em 31/12/${ano}.`)}
+        <h4 class="mp-ir-h">Rendimentos</h4>
+        ${rend1 || vazioTxt(`Nenhum provento pago em ${ano}.`)}
+        <h4 class="mp-ir-h">Renda variável</h4>
+        <p class="mp-ir-txt">A ficha Renda Variável recebe, mês a mês, o resultado das operações comuns e do day trade (ações, ETF e BDR) e, na parte de fundos, o de FII e Fiagro: é a tabela Mês a mês acima, com o imposto pago em cada mês. O prejuízo que sobra no fim do ano também vai nela.</p>`, seletor);
+    }
+
     /* ------------------------------------------------------------ importação (research/importar.js) */
     // Extratos da B3, posição da corretora e planilhas, lidos no navegador: nada é enviado. O módulo é puro e
     // testado à parte (tests/importar-carteira.test.mjs); aqui fica a tela: escolher, conferir, aplicar, desfazer.
@@ -1573,9 +1659,11 @@
       });
 
       raiz.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100]');
+        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100],[data-ano-ir],[data-copiar]');
         if (!b) return;
         const d = b.dataset;
+        if (d.anoIr) { anoIR = d.anoIr; desenhar(); return; }
+        if (d.copiar != null) { navigator.clipboard?.writeText(d.copiar).then(() => avisar('Discriminação copiada.'), () => avisar('Não deu para copiar: selecione o texto.')); return; }
         if ('metasHoje' in d) { const ab = ctx.cons.abertas.filter((p) => p.valorMercado > 0); gravarMetas({ ...metasQueSomam100(ab.map((p) => [p.ticker, p.valorMercado])) }); desenhar(); return; }
         if ('metasIguais' in d) { const ts = itensDasMetas().map((x) => x.t); gravarMetas(metasQueSomam100(ts.map((t) => [t, 1]))); desenhar(); return; }
         if ('metasLimpar' in d) { if (window.confirm('Limpar todas as metas da carteira?')) { gravarMetas({}); desenhar(); } return; }

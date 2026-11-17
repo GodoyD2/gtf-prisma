@@ -2955,6 +2955,23 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       `custodia` (a última posição da B3 por corretora), que dá o cartão "Por corretora" do Resumo, ao lado
       do "Por classe". Carteira com `v` acima de `VERSAO` (gravada por versão mais nova) não é lida nem
       sobrescrita, nem no navegador nem na conta.
+  - **Metas e aporte (17/11/2026)**, aba própria: meta de cada papel em % (`cart.metas`), distância de hoje,
+    por classe, e quanto comprar de cada um com o próximo aporte (`research/carteira-metas.js`, testes em
+    `tests/carteira-metas.test.mjs`): só compra, em quantidade inteira, primeiro para quem está abaixo da meta
+    e o troco uma a uma; ou rebalanceamento com vendas. Metas que não somam 100 são lidas na proporção.
+  - **Imposto de renda (17/11/2026)**, aba própria (`research/carteira-ir.js`, testes em
+    `tests/carteira-ir.test.mjs`, cada número conferido à mão). Regras de 2026, conferidas em 17/11/2026 (a
+    MP 1303/2025 caiu sem votação; nada mudou na renda variável): ações 15% com isenção no mês de vendas de
+    ações até R$ 20 mil (units entram como ações; a soma inclui o day trade, leitura conservadora); ETF
+    (Cosit 145/2021) e BDR (Cosit 39/2022) 15% sem isenção; FII e Fiagro 20%; day trade 20%; prejuízo
+    compensa o do mesmo grupo nos meses seguintes, inclusive o de mês isento (leitura da IN RFB 1.585/2015);
+    IRRF estimado (0,005% das vendas comuns, 1% do lucro do day trade); DARF 6015 até o último dia útil do
+    mês seguinte, abaixo de R$ 10 acumula. A declaração anual sai dos mesmos números: bens e direitos (03-01
+    ações e units, 04-04 BDR, 07-03 FII; ETF 07-09 e Fiagro 07-02 marcados "confira", porque os guias
+    divergem), dividendos (09), rendimentos de FII (26, "confira"), JCP líquido (10, exclusiva), ganhos
+    isentos (20) e dividendos de BDR como tributáveis do exterior (carnê-leão, não calculado). Limites
+    declarados na tela: o custo atribuído das bonificações não está nos dados (o preço médio fiscal fica
+    abaixo), feriado no vencimento não é descontado, opções e termo não entram. É estimativa e diz isso.
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`

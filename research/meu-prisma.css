@@ -224,6 +224,24 @@ body.gratuito .mp-renomear { display: none; }
 .mp-bh-larga .mp-bh-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .mp-bh-v { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* imposto de renda */
+.mp-aviso-ir { line-height: 1.5; }
+.mp-ir-isento { display: block; font-size: 10.5px; font-weight: 700; color: var(--alta); text-transform: uppercase; letter-spacing: .04em; }
+.mp-ir-h { margin: 18px 0 8px; font: 650 14px/1.3 var(--f-ui); }
+.mp-ir-h:first-child { margin-top: 0; }
+.mp-ir-h small { font-weight: 500; margin-left: 6px; }
+.mp-ir-cod { white-space: nowrap; font-weight: 700; }
+.mp-ir-cod small { display: block; font-weight: 500; font-size: 11px; }
+.mp-ir-disc { white-space: normal !important; font-size: 12.5px; line-height: 1.45; min-width: 280px; }
+.mp-ir-copiar { margin-left: 8px; font-size: 11.5px; }
+.mp-ir-bloco { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--linha-2); border-radius: var(--r); }
+.mp-ir-bloco h4 { margin: 0; font: 650 13px/1.35 var(--f-ui); }
+.mp-ir-bloco p { margin: 2px 0 8px; font-size: 12.5px; }
+.mp-ir-bloco ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.mp-ir-bloco li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.mp-ir-bloco li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mp-ir-txt { margin: 0; font-size: 13px; color: var(--tinta-2); line-height: 1.5; }
+
 /* metas e aporte */
 .mp-meta-campo { display: inline-flex; align-items: center; gap: 4px; }
 .mp-meta-campo .mp-entrada { width: 76px; height: 34px; text-align: right; }
