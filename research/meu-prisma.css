@@ -224,6 +224,30 @@ body.gratuito .mp-renomear { display: none; }
 .mp-bh-larga .mp-bh-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .mp-bh-v { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* renda fixa e outros */
+.mp-rf-cel { align-items: center; }
+.mp-rf-ico { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: #fff; background: var(--cobalto); }
+.mp-rf-td { background: #1f7a4d; }
+.mp-rf-rf { background: var(--cobalto); }
+.mp-rf-fd { background: #7a4fd6; }
+.mp-rf-pv { background: #b0661d; }
+.mp-rf-cr { background: #c98a00; }
+.mp-rf-ot { background: var(--tinta-3); }
+.mp-rf td { vertical-align: middle; }
+.mp-rf .mp-acoes { white-space: nowrap; }
+.mp-rf-encerrada td { color: var(--tinta-3); }
+.mp-rf-fgc { margin: 0 22px 14px; padding: 12px 14px; border: 1px solid var(--linha-2); border-radius: var(--r); font-size: 12.5px; }
+.mp-rf-fgc ul { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.mp-rf-fgc li { display: flex; align-items: baseline; gap: 10px; }
+.mp-rf-fgc li span { flex: 1; }
+.mp-rf-fgc li b { font-variant-numeric: tabular-nums; }
+.mp-rf-acima b, .mp-rf-acima small { color: var(--baixa); }
+.mp-modal-rf { overflow-y: auto; }
+.mp-form-rf { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mp-form-rf .mp-campo:first-child, .mp-campo-largo { grid-column: 1 / -1; }
+.mp-form-rf select.mp-entrada { appearance: auto; }
+.mp-ag-venc .mp-ag-data { color: var(--cobalto-texto); }
+
 /* imposto de renda */
 .mp-aviso-ir { line-height: 1.5; }
 .mp-ir-isento { display: block; font-size: 10.5px; font-weight: 700; color: var(--alta); text-transform: uppercase; letter-spacing: .04em; }

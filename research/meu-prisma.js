@@ -35,7 +35,8 @@
   'use strict';
 
   const CHAVE = 'prisma.site.meu-prisma';
-  const VERSAO = 2;
+  // 3 (17/11/2026): a renda fixa (`rf`). Uma aba velha (versão 2) não lê nem sobrescreve a carteira nova.
+  const VERSAO = 3;
   /*
    * Compliance: a coluna Equipe (recomendação e alvo do Guia ao lado da posição de cada pessoa) depende do
    * aval do compliance da casa. `false` tira a coluna e o alvo da tela, sem mexer no resto.
@@ -107,6 +108,43 @@
       .filter((i) => /^[A-Z0-9]{4,7}$/.test(i.t) && i.inst && i.qtd > 0).slice(0, 1000);
     return itens.length ? { em: x.em, itens } : null;
   }
+  /*
+   * Renda fixa e outros (research/carteira-rf.js): cada aplicação com id `rf<n>`. Tesouro Direto pelo título e
+   * pela quantidade; bancários e crédito privado pela taxa contratada; fundos, previdência, cripto e outros
+   * pelo valor informado. `mov`: resgates, aportes e atualizações de valor.
+   */
+  const TIPOS_RF_VALIDOS = new Set(['TD', 'CDB', 'LCI', 'LCA', 'LC', 'RDB', 'LF', 'CRI', 'CRA', 'DEB', 'DEBINC', 'CONTA', 'FUNDO', 'PREV', 'CRIPTO', 'OUTRO']);
+  const RF_MANUAL = new Set(['FUNDO', 'PREV', 'CRIPTO', 'OUTRO']);
+  const ehData = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const texto = (x, n) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+  function rfValida(lista) {
+    if (!Array.isArray(lista)) return null;
+    const out = [];
+    for (const x of lista.slice(0, 300)) {
+      if (!x || typeof x !== 'object' || !/^rf\d{1,5}$/.test(String(x.id)) || !TIPOS_RF_VALIDOS.has(x.tipo) || !ehData(x.dt)) continue;
+      const it = { id: x.id, tipo: x.tipo, dt: x.dt };
+      const nome = texto(x.nome, 60); const emissor = texto(x.emissor, 60); const inst = texto(x.inst, 80);
+      if (nome) it.nome = nome; if (emissor) it.emissor = emissor; if (inst) it.inst = inst;
+      if (ehData(x.venc)) it.venc = x.venc;
+      if (x.liq === 'diaria' || x.liq === 'venc') it.liq = x.liq;
+      if (x.tipo === 'TD') {
+        if (typeof x.td !== 'string' || !(Number(x.qtd) > 0) || !(Number(x.preco) > 0)) continue;
+        it.td = x.td.slice(0, 80); it.qtd = Number(x.qtd); it.preco = Number(x.preco);
+      } else {
+        if (!(Number(x.valor) > 0)) continue;
+        it.valor = Number(x.valor);
+        if (!RF_MANUAL.has(x.tipo)) {
+          if (!['cdi', 'cdi+', 'ipca+', 'pre'].includes(x.ix) || !Number.isFinite(Number(x.taxa)) || Number(x.taxa) < 0 || Number(x.taxa) > 1000) continue;
+          it.ix = x.ix; it.taxa = Number(x.taxa);
+        }
+      }
+      const mov = (Array.isArray(x.mov) ? x.mov : []).filter((m) => m && ehData(m.dt) && ['aporte', 'resgate', 'valor'].includes(m.tipo) && Number(m.valor) > 0)
+        .slice(0, 500).map((m) => ({ dt: m.dt, tipo: m.tipo, valor: Number(m.valor), ...(Number(m.qtd) > 0 ? { qtd: Number(m.qtd) } : {}) }));
+      if (mov.length) it.mov = mov;
+      out.push(it);
+    }
+    return out.length ? out : null;
+  }
   /** Metas de alocação: código → % do total (a aba Metas e aporte). */
   function metasValidas(x) {
     if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
@@ -143,7 +181,8 @@
     const ordem = Array.isArray(c.ordem) ? [...new Set(c.ordem.map((t) => String(t || '').trim().toUpperCase()).filter((t) => /^[A-Z0-9]{4,7}$/.test(t)))].slice(0, 300) : [];
     const custodia = custodiaValida(c.custodia);
     const metas = metasValidas(c.metas);
-    return { v: VERSAO, n: Math.max(0, ...lancamentos.map((l) => l.n)), lancamentos, ...(nome ? { nome } : {}), ...(ordem.length ? { ordem } : {}), ...(custodia ? { custodia } : {}), ...(metas ? { metas } : {}) };
+    const rf = rfValida(c.rf);
+    return { v: VERSAO, n: Math.max(0, ...lancamentos.map((l) => l.n)), lancamentos, ...(nome ? { nome } : {}), ...(ordem.length ? { ordem } : {}), ...(custodia ? { custodia } : {}), ...(metas ? { metas } : {}), ...(rf ? { rf } : {}) };
   }
   const vazia = () => ({ v: VERSAO, n: 0, lancamentos: [] });
 
@@ -215,7 +254,7 @@
     const BENCH = [['CDI', '--e4'], ['BOVA11', '--tinta-4'], ['DIVO11', '--e1'], ['SMAL11', '--e3'], ['IVVB11', '--e5']].filter(([k]) => P.benchmarks?.[k]);
     const nomeBench = (k) => P.benchmarks?.[k]?.nome || k;
     const MES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-    const NATUREZA = { dividendo: 'Dividendo', jcp: 'JCP', restituicao: 'Restituição', rendimento: 'Rendimento' };
+    const NATUREZA = { dividendo: 'Dividendo', jcp: 'JCP', restituicao: 'Restituição', rendimento: 'Rendimento', cupom: 'Cupom' };
 
     const datasPacote = P.datas || [];
     const primeiroDia = datasPacote[0] || null;
@@ -286,6 +325,10 @@
     const SETOR_OUTRO = { fii: 'Fundos imobiliários', fiagro: 'Fiagro', etf: 'ETFs', acao: 'Outras ações', unit: 'Outras ações' };
     /** O que a conta precisa de um papel, venha do pacote do site ou do consolidador. */
     function info(t) {
+      if (ehRf(t)) {
+        const it = rfItem(t); const u = ctx?.rf?.[t]?.serie?.u;
+        return it ? { site: false, n: rfNome(it), setor: rfClasse(it), rotulo: rfTipoNome(it), preco: u?.length ? u[u.length - 1] : null, d1: null, pv: [], ev: [] } : null;
+      }
       const e = EMP[t];
       if (e) return { site: true, n: e.n, setor: e.s, preco: fin(e.preco) && e.preco > 0 ? e.preco : null, d1: fin(e.ret?.d1) ? e.ret.d1 : null, pv: e.pv || [], ev: e.ev || [] };
       const o = OUTROS[t];
@@ -384,17 +427,31 @@
         const i = info(t);
         if (i && fin(i.preco) && i.preco > 0) { cotacoes[t] = { preco: i.preco, variacaoDia: i.d1, nome: i.n }; precosAtuais[t] = i.preco; }
       }
+      // Renda fixa: cada aplicação entra como um papel, com a série de valor por unidade (research/carteira-rf.js).
+      const rf = {}; const rfErros = {};
+      if (rfMod) {
+        for (const it of cart.rf || []) {
+          const r = rfMod.motorDaAplicacao(it, { cdi: rfFontes.cdi, ipca: rfFontes.ipca, tesouro: rfFontes.tesouro, ate: hoje });
+          if (r.erro) { rfErros[it.id] = r.erro; continue; }
+          rf[it.id] = r;
+          series[it.id] = { d: r.serie.d, c: r.serie.u };
+          custo.push(...r.custo); serie.push(...r.serieTx);
+          for (const x of r.proventos) prov.push({ ...x, bruto: x.preco, ir: 0, aReceber: false });
+          const u = r.serie.u; const ult = u[u.length - 1];
+          if (fin(ult) && ult > 0) { cotacoes[it.id] = { preco: ult, variacaoDia: u.length > 1 && u[u.length - 2] > 0 ? ult / u[u.length - 2] - 1 : null, nome: rfNome(it) }; precosAtuais[it.id] = ult; }
+        }
+      }
       const cons = E.consolidar([...custo, ...prov], cotacoes);
       const txSerie = [...serie, ...prov];
       // Lançamento com a data de hoje antes da primeira rodada (ou no fim de semana) fica depois do último
       // pregão do pacote: a série vai até ele, senão o motor põe as datas fora de ordem ou deixa a compra de fora.
       const ultimoLanc = lan.length ? lan[lan.length - 1].dt : null;
       const ate = ultimoLanc && ultimoDia && ultimoLanc > ultimoDia ? ultimoLanc : ultimoDia;
-      const pontos = lan.length && ate ? E.serieDiaria(txSerie, series, { ate, precosAtuais }).pontos : [];
+      const pontos = (lan.length || Object.keys(rf).length) && ate ? E.serieDiaria(txSerie, series, { ate, precosAtuais }).pontos : [];
       let tir = null;
       try { tir = pontos.length > 20 ? M.xirr(M.fluxosParaXirr(txSerie, cons.patrimonio, ate)) : null; } catch (e) { tir = null; }
       return {
-        hoje, lan, tickers, series, custo, serie, prov, cons, pontos, tir,
+        hoje, lan, tickers, series, custo, serie, prov, cons, pontos, tir, rf, rfErros,
         proventos: E.proventosDetalhados(prov),
         operacoes: E.operacoesDeTrading(custo),
       };
@@ -432,6 +489,7 @@
     const card = (titulo, sub, corpo, extra = '', cls2 = '') => `<section class="card mp-card ${cls2}"><div class="card-cab"><div><h3 class="card-titulo">${titulo}</h3>${sub ? `<p class="card-sub">${sub}</p>` : ''}</div>${extra}</div><div class="card-corpo">${corpo}</div></section>`;
     const kpi = (rot, valor, sub, classe = '') => `<div class="mp-kpi"><span class="mp-rot">${rot}</span><b class="${classe}">${valor}</b>${sub ? `<span class="mp-sub">${sub}</span>` : ''}</div>`;
     const ativoCel = (t) => {
+      if (ehRf(t)) { const it = rfItem(t); return `<span class="emp mp-rf-cel"><span class="mp-rf-ico mp-rf-${it ? rfClasseCss(it) : 'rf'}">${it ? esc(rfSigla(it)) : 'RF'}</span><span class="emp-txt"><span class="emp-t">${esc(it ? rfNome(it) : t)}</span><span class="emp-n">${esc(it ? rfDetalhe(it) : '')}</span></span></span>`; }
       if (EMP[t]) return `<a class="mp-emp" href="${linkAcao(t)}">${empCel(EMP[t])}</a>`;
       const i = info(t);
       return `<span class="emp">${logo(t, 's')}<span class="emp-txt"><span class="emp-t">${esc(t)}${i?.rotulo ? ` <span class="mp-tipo-tag">${esc(i.rotulo)}</span>` : ''}</span><span class="emp-n">${esc(i?.n || 'fora da cobertura do Prisma')}</span></span></span>`;
@@ -454,6 +512,7 @@
         <div class="mp-barra-dir">
           ${aba === 'rentabilidade' || aba === 'resumo' ? `<div class="seg" role="group" aria-label="Período">${PERIODOS.map(([k, r]) => `<button type="button" data-periodo="${k}" class="${k === periodo ? 'on' : ''}">${r}</button>`).join('')}</div>` : ''}
           <button type="button" class="btn mp-novo" data-importar>Importar</button>
+          <button type="button" class="btn mp-novo" data-rf-novo>+ Renda fixa</button>
           <button type="button" class="btn btn-cobalto mp-novo" data-novo>+ Lançamento</button>
         </div>
       </div>
@@ -470,11 +529,13 @@
           <button type="button" class="btn btn-cobalto btn-g" data-novo="inicial">Lançar o que eu já tenho</button>
           <button type="button" class="btn btn-g" data-novo="compra">Lançar uma compra</button>
           <button type="button" class="btn btn-g" data-importar>Importar da B3 ou da corretora</button>
+          <button type="button" class="btn btn-g" data-rf-novo>Lançar renda fixa</button>
         </div>
         <ul class="mp-boas-lista">
           <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o Prisma usa o último pregão em que o papel negociou no seu preço médio, para o gráfico ter história, e avisa que é estimada; com a data real (a partir de ${dataBr(primeiroDia)}), o histórico fica exato.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota. Desdobramento, grupamento e bonificação são ajustados sozinhos.</li>
           <li><b>Proventos:</b> entram sozinhos, pela quantidade que você tinha na data-com.</li>
+          <li><b>Renda fixa:</b> Tesouro Direto pelo preço oficial do Tesouro; CDB, LCI, LCA, CRI, CRA, debênture e outros pela taxa contratada (% do CDI, CDI +, IPCA + ou prefixado); fundos, previdência e cripto pelo valor que você informar.</li>
           <li><b>Importar:</b> o extrato da Área do Investidor da B3 (todas as corretoras de uma vez), a posição consolidada da XP ou a planilha de outro consolidador. Você confere papel por papel antes de entrar.</li>
         </ul>
         <p class="mp-nota">Entram as ${Object.keys(EMP).length} ações, units e BDRs que o Prisma cobre${Object.keys(OUTROS).length ? ` e mais ${Object.keys(OUTROS).length} FIIs, Fiagros, ETFs e ações com histórico de preço` : ''}. FI-Infra e os BDRs fora da cobertura ainda não.</p>
@@ -522,7 +583,8 @@
     }
     const estimadaDe = (t) => cart.lancamentos.find((l) => l.t === t && l.tipo === 'inicial' && l.est) || null;
     function posicoesHtml() {
-      const ab = posicoesEmOrdem();
+      const ab = posicoesEmOrdem().filter((p) => !ehRf(p.ticker));
+      if (!ab.length && (cart.rf || []).length && !cart.lancamentos.length) return '';
       if (!ab.length) return card('Posições', 'Nenhum ativo em carteira hoje', vazioTxt('Todas as posições foram vendidas. O histórico continua nas abas de Rentabilidade e Operações.'));
       const maxPeso = Math.max(...ab.map((p) => p.peso || 0)) || 1;
       const linhas = ab.map((p, i) => {
@@ -583,6 +645,7 @@
     function agendaHtml() {
       const itens = [];
       for (const x of ctx.prov.filter((p) => p.aReceber)) itens.push({ data: x.pagamento || x.dt, html: `<b>${esc(x.ticker)}</b> paga ${brl(x.qtd * x.preco)} de ${NATUREZA[x.provTipo] || 'provento'}${x.pagamento ? ` em ${dataBr(x.pagamento)}` : ', data de pagamento a definir'}`, tipo: 'prov' });
+      for (const it of cart.rf || []) { if (it.venc && it.venc >= ctx.hoje && it.venc <= menosMeses(ctx.hoje, -12) && ctx.cons.abertas.some((p) => p.ticker === it.id)) itens.push({ data: it.venc, html: `<b>${esc(rfNome(it))}</b> vence em ${dataBr(it.venc)}`, tipo: 'venc' }); }
       for (const p of ctx.cons.abertas) { const b = EMP[p.ticker]?.proximoBalanco; if (b?.data && b.data >= ctx.hoje) itens.push({ data: b.data, html: `<b>${esc(p.ticker)}</b> divulga o balanço${b.periodo ? ` do ${esc(b.periodo)}` : ''} em ${dataBr(b.data)}${b.hora ? `, ${esc(b.hora)}` : ''}`, tipo: 'bal' }); }
       itens.sort((a, b) => String(a.data).localeCompare(String(b.data)));
       if (!itens.length) return '';
@@ -614,6 +677,7 @@
         ${avisoEstimadas()}
         ${card('Evolução do patrimônio', `${pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · ` : ''}o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia dela)`, '<div class="grafico" id="mp-g-evo"></div>')}
         ${posicoesHtml()}
+        ${rfHtml()}
         <div class="mp-grade-2">${alocacaoHtml()}${prismaHtml()}</div>
         ${classeECorretoraHtml()}
         ${agendaHtml()}
@@ -699,7 +763,7 @@
       const ra = motor.E.retornoPorAtivo([...ctx.custo, ...ctx.prov], ctx.series, { de: pts[0].dt, ate: pts[pts.length - 1].dt });
       if (!ra.length) return '';
       const max = Math.max(...ra.map((x) => Math.abs(x.retorno))) || 1;
-      return card('Retorno por ativo', 'só os dias em que o papel esteve na carteira, com proventos', `<div class="mp-barras-h">${ra.map((x) => `<div class="mp-bh"><span class="mp-bh-t">${esc(x.ticker)}</span><span class="mp-bh-trilho"><i class="${x.retorno >= 0 ? 'pos' : 'neg'}" style="width:${(Math.abs(x.retorno) / max * 100).toFixed(1)}%"></i></span><b class="${cls(x.retorno)}">${pct(x.retorno, 1, true)}</b></div>`).join('')}</div>`);
+      return card('Retorno por ativo', 'só os dias em que o papel esteve na carteira, com proventos', `<div class="mp-barras-h">${ra.map((x) => `<div class="mp-bh"><span class="mp-bh-t" title="${esc(ehRf(x.ticker) ? rfNome(rfItem(x.ticker) || {}) : x.ticker)}">${esc(ehRf(x.ticker) ? rfSigla(rfItem(x.ticker) || {}) : x.ticker)}</span><span class="mp-bh-trilho"><i class="${x.retorno >= 0 ? 'pos' : 'neg'}" style="width:${(Math.abs(x.retorno) / max * 100).toFixed(1)}%"></i></span><b class="${cls(x.retorno)}">${pct(x.retorno, 1, true)}</b></div>`).join('')}</div>`);
     }
     function montarRentabilidade() {
       const pts = recorte(ctx.pontos);
@@ -716,7 +780,7 @@
     function composicaoProventos(pd) {
       const tot = pd.total || 0;
       if (!tot) return '—';
-      const nomes = { dividendo: 'dividendos', jcp: 'JCP', rendimento: 'rendimentos', restituicao: 'restituição' };
+      const nomes = { dividendo: 'dividendos', jcp: 'JCP', rendimento: 'rendimentos', restituicao: 'restituição', cupom: 'cupons' };
       return Object.entries(pd.porTipo).filter(([, v]) => v / tot >= 0.005).sort((a, b) => b[1] - a[1]).slice(0, 3)
         .map(([k, v]) => `<span class="mp-comp">${pct(v / tot, 0)} ${nomes[k] || k}</span>`).join(' · ');
     }
@@ -891,7 +955,8 @@
         if (nuvem === undefined) { pintarConta(); return; }
         if (daVersaoNova(nuvem?.dados)) { conta.erro = 'A carteira da sua conta foi salva por uma versão mais nova do site. Recarregue a página.'; aoGravar = null; pintarConta(); return; }
         const naConta = nuvem?.dados ? carteiraValida(nuvem.dados, hojeIso()) : null;
-        const igual = naConta && JSON.stringify(naConta.lancamentos) === JSON.stringify(cart.lancamentos) && (naConta.nome || '') === (cart.nome || '');
+        const doc = (c) => JSON.stringify([c.lancamentos, c.nome || '', c.rf || null, c.metas || null]);
+        const igual = naConta && doc(naConta) === doc(cart);
         if (!naConta) { if (cart.lancamentos.length) await subirParaConta(cart); else conta.sinc = new Date(); }
         else if (igual) conta.sinc = new Date();
         else if (!cart.lancamentos.length || window.confirm(`A carteira da sua conta (${naConta.lancamentos.length} lançamentos, guardada em ${new Date(nuvem.atualizado_em).toLocaleString('pt-BR')}) é diferente da deste navegador (${cart.lancamentos.length} lançamentos).\n\nOK: usar a da conta neste navegador.\nCancelar: guardar a deste navegador na conta.`)) {
@@ -917,16 +982,16 @@
     function corpoHtml() {
       if (erroMotor) return `${avisoHtml()}<div class="card mp-boas-vindas"><h3>Não deu para carregar o cálculo da carteira</h3><p>O motor de cálculo não respondeu. Recarregue a página; se continuar, a carteira está guardada e volta quando ele voltar.</p></div>`;
       if (!motor || !ctx) return `${avisoHtml()}<div class="card mp-carregando"><span class="mp-rot">Calculando a carteira…</span></div>`;
-      if (!cart.lancamentos.length) return `${avisoHtml()}${vaziaHtml()}`;
+      if (!cart.lancamentos.length && !(cart.rf || []).length) return `${avisoHtml()}${vaziaHtml()}`;
       const conteudo = aba === 'rentabilidade' ? rentabilidadeHtml() : aba === 'proventos' ? proventosHtml() : aba === 'operacoes' ? operacoesHtml() : aba === 'metas' ? metasHtml() : aba === 'ir' ? irHtml() : aba === 'lancamentos' ? lancamentosHtml() : resumoHtml();
       return `${avisoHtml()}${barraHtml()}<div class="mp-conteudo">${conteudo}</div>${aba === 'lancamentos' ? '' : copiaHtml()}`;
     }
     function desenhar() {
       if (!raiz) return;
       parar();
-      raiz.innerHTML = corpoHtml() + modalHtml() + importarHtml();
+      raiz.innerHTML = corpoHtml() + modalHtml() + importarHtml() + rfModalHtml();
       pintarNome();
-      if (motor && ctx && cart.lancamentos.length) {
+      if (motor && ctx && (cart.lancamentos.length || (cart.rf || []).length)) {
         if (aba === 'resumo') montarResumo();
         else if (aba === 'rentabilidade') montarRentabilidade();
         else if (aba === 'proventos') montarProventos();
@@ -940,6 +1005,7 @@
       const minha = ++rodada;
       const tickers = [...cart.lancamentos.map((l) => l.t), ...Object.keys(cart.metas || {})];
       if (tickers.some((t) => !EMP[t])) { await carregarOutros(); await garantirSeries(tickers); }
+      if ((cart.rf || []).length) await garantirRf();
       if (minha !== rodada) return;
       try { ctx = calcular(); erroMotor = null; } catch (e) { console.error('Meu Prisma:', e); erroMotor = e; ctx = null; }
       desenhar();
@@ -1237,7 +1303,7 @@
 
     /* ------------------------------------------------------------ classe e corretora */
     const CLASSE_OUTRO = { fii: 'FIIs', fiagro: 'Fiagros', etf: 'ETFs', acao: 'Ações', unit: 'Ações' };
-    const classeDe = (t) => (EMP[t] ? (EMP[t].tipo === 'bdr' ? 'BDRs' : 'Ações') : CLASSE_OUTRO[OUTROS[t]?.tipo] || 'Outros');
+    const classeDe = (t) => (ehRf(t) ? rfClasse(rfItem(t) || {}) : EMP[t] ? (EMP[t].tipo === 'bdr' ? 'BDRs' : 'Ações') : CLASSE_OUTRO[OUTROS[t]?.tipo] || 'Outros');
     const PEQUENAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
     /** "XP INVESTIMENTOS CCTVM S/A" → "XP Investimentos". */
     function nomeInst(s) {
@@ -1259,7 +1325,7 @@
         const itens = (cart.custodia?.itens || []).filter((x) => x.t === p.ticker);
         const tot = itens.reduce((s, x) => s + x.qtd, 0);
         if (tot > 0) { for (const x of itens) { const k = nomeInst(x.inst); porInst.set(k, (porInst.get(k) || 0) + p.valorMercado * x.qtd / tot); } continue; }
-        const ult = cart.lancamentos.filter((l) => l.t === p.ticker && l.inst).sort((a, b) => b.dt.localeCompare(a.dt))[0];
+        const ult = ehRf(p.ticker) ? (rfItem(p.ticker)?.inst ? { inst: rfItem(p.ticker).inst } : null) : cart.lancamentos.filter((l) => l.t === p.ticker && l.inst).sort((a, b) => b.dt.localeCompare(a.dt))[0];
         if (ult) { const k = nomeInst(ult.inst); porInst.set(k, (porInst.get(k) || 0) + p.valorMercado); } else semInfo += p.valorMercado;
       }
       const cards = [];
@@ -1281,7 +1347,7 @@
     const aporteEstado = { valor: '', vender: false, resultado: null, erro: '' };
     function itensDasMetas() {
       const metas = cart.metas || {};
-      const lista = ctx.cons.abertas.filter((p) => p.qtd > 1e-9).map((p) => ({ t: p.ticker, valor: p.valorMercado || 0, preco: p.temPreco ? p.preco : info(p.ticker)?.preco ?? null, qtd: p.qtd, meta: metas[p.ticker] ?? null }));
+      const lista = ctx.cons.abertas.filter((p) => p.qtd > 1e-9 && !ehRf(p.ticker)).map((p) => ({ t: p.ticker, valor: p.valorMercado || 0, preco: p.temPreco ? p.preco : info(p.ticker)?.preco ?? null, qtd: p.qtd, meta: metas[p.ticker] ?? null }));
       for (const t of Object.keys(metas)) if (!lista.some((x) => x.t === t)) lista.push({ t, valor: 0, preco: info(t)?.preco ?? null, qtd: 0, meta: metas[t] });
       return lista;
     }
@@ -1363,6 +1429,249 @@
       desenhar();
     }
 
+    /* ------------------------------------------------------------ renda fixa e outros (research/carteira-rf.js) */
+    // Pedido do dono, 17/11/2026: "faz a renda fixa agora". A conta é pura e testada à parte
+    // (tests/carteira-rf.test.mjs); os preços do Tesouro e o IPCA vêm de historico/ (scripts/tesouro-precos.mjs,
+    // na tarefa da noite) e o CDI da série longa do site (historico/precos/CDI.json).
+    const RF_INFO = {
+      TD: ['Tesouro Direto', 'Tesouro Direto', 'TD'], CDB: ['CDB', 'Renda fixa', 'CDB'], LCI: ['LCI', 'Renda fixa', 'LCI'], LCA: ['LCA', 'Renda fixa', 'LCA'], LC: ['LC', 'Renda fixa', 'LC'],
+      RDB: ['RDB', 'Renda fixa', 'RDB'], LF: ['Letra Financeira', 'Renda fixa', 'LF'], CRI: ['CRI', 'Renda fixa', 'CRI'], CRA: ['CRA', 'Renda fixa', 'CRA'], DEB: ['Debênture', 'Renda fixa', 'DEB'],
+      DEBINC: ['Debênture incentivada', 'Renda fixa', 'DEB'], CONTA: ['Conta remunerada', 'Renda fixa', 'CC'], FUNDO: ['Fundo', 'Fundos', 'FD'], PREV: ['Previdência', 'Previdência', 'PV'],
+      CRIPTO: ['Cripto', 'Cripto', '₿'], OUTRO: ['Outro investimento', 'Outros', '··'],
+    };
+    const ehRf = (t) => /^rf\d+$/.test(String(t));
+    const rfItem = (id) => (cart.rf || []).find((x) => x.id === id) || null;
+    const rfTipoNome = (it) => RF_INFO[it.tipo]?.[0] || 'Renda fixa';
+    const rfClasse = (it) => RF_INFO[it.tipo]?.[1] || 'Renda fixa';
+    const rfSigla = (it) => RF_INFO[it.tipo]?.[2] || 'RF';
+    const rfClasseCss = (it) => ({ 'Tesouro Direto': 'td', 'Renda fixa': 'rf', Fundos: 'fd', Previdência: 'pv', Cripto: 'cr', Outros: 'ot' }[rfClasse(it)] || 'rf');
+    function rfNome(it) {
+      if (it.tipo === 'TD') { const t = rfFontes.tesouro?.titulos?.[it.td]; return t?.nome || String(it.td || '').replace(/\|(\d{4}).*$/, ' $1'); }
+      return it.nome || [rfTipoNome(it), it.emissor].filter(Boolean).join(' ');
+    }
+    const fmtTaxa = (x, c) => num(x, c);
+    function rfDetalhe(it) {
+      const partes = [];
+      if (it.tipo === 'TD') partes.push(`${qtdTxtRf(it.qtd)} ${it.qtd === 1 ? 'título' : 'títulos'}`);
+      else if (rfMod && it.ix) partes.push(rfMod.rotuloTaxa(it, fmtTaxa));
+      else if (it.ix) partes.push(it.ix);
+      if (it.tipo !== 'TD' && RF_INFO[it.tipo] && !RF_MANUAL.has(it.tipo)) partes.push(rfTipoNome(it));
+      if (it.venc) partes.push(`vence ${dataBr(it.venc)}`);
+      else if (it.liq === 'diaria') partes.push('liquidez diária');
+      if (RF_MANUAL.has(it.tipo)) partes.push('valor informado');
+      return partes.join(' · ');
+    }
+    const qtdTxtRf = (q) => num(q, Math.abs(q - Math.round(q)) > 1e-6 ? 2 : 0);
+
+    let rfMod = null; let rfProm = null;
+    const rfFontes = { cdi: null, ipca: null, tesouro: null };
+    const carregarRfMod = () => (rfProm ||= import('/research/carteira-rf.js').then((m) => { rfMod = m; return m; }).catch((e) => { rfProm = null; throw e; }));
+    const pegarJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    /** Carrega o que as aplicações da carteira pedem: o módulo, o CDI (curva), o IPCA (IPCA +) e os preços do Tesouro. */
+    async function garantirRf(forcarTesouro = false) {
+      await carregarRfMod();
+      const lista = cart.rf || [];
+      const precisaCdi = lista.some((x) => x.ix);
+      const precisaIpca = lista.some((x) => x.ix === 'ipca+');
+      const precisaTd = forcarTesouro || lista.some((x) => x.tipo === 'TD');
+      const tarefas = [];
+      if (precisaCdi && !rfFontes.cdi) tarefas.push((async () => {
+        if (!datasLongas) { const r = await pegarJson('/historico/precos/datas.json'); datasLongas = r?.datas || null; }
+        const c = await pegarJson('/historico/precos/CDI.json');
+        if (datasLongas && c?.c) { const datas = []; const idx = []; c.c.forEach((v, k) => { const d = datasLongas[c.i + k]; if (fin(v) && v > 0 && d) { datas.push(d); idx.push(v); } }); rfFontes.cdi = { datas, idx }; }
+      })());
+      if (precisaIpca && !rfFontes.ipca) tarefas.push(pegarJson('/historico/indices.json').then((j) => { rfFontes.ipca = j?.ipca || null; }));
+      if (precisaTd && !rfFontes.tesouro) tarefas.push(pegarJson('/historico/tesouro.json').then((j) => { rfFontes.tesouro = j || null; }));
+      await Promise.all(tarefas);
+    }
+    function rfHtml() {
+      const lista = cart.rf || [];
+      if (!lista.length) return '';
+      const abertas = new Map(ctx.cons.abertas.filter((p) => ehRf(p.ticker)).map((p) => [p.ticker, p]));
+      let totBruto = 0; let totLiq = 0; let totApl = 0;
+      const linhas = lista.map((it) => {
+        const p = abertas.get(it.id);
+        const erro = ctx.rfErros?.[it.id];
+        const aplicado = p ? p.qtd * p.pm : 0;
+        const bruto = p ? p.valorMercado : 0;
+        const ir = p && rfMod ? rfMod.irEstimado(it, { bruto, aplicado, ate: ctx.hoje }) : 0;
+        if (p) { totBruto += bruto; totLiq += bruto - ir; totApl += aplicado; }
+        const rend = bruto - aplicado;
+        const acoes = `${RF_MANUAL.has(it.tipo) ? `<button class="mp-mini-bt" type="button" data-rf-mov="valor" data-rf="${it.id}" title="Atualizar o valor" aria-label="Atualizar o valor de ${esc(rfNome(it))}">↻</button><button class="mp-mini-bt" type="button" data-rf-mov="aporte" data-rf="${it.id}" title="Aportar" aria-label="Aportar em ${esc(rfNome(it))}">+</button>` : ''}${p ? `<button class="mp-mini-bt" type="button" data-rf-mov="resgate" data-rf="${it.id}" title="Resgatar" aria-label="Resgatar ${esc(rfNome(it))}">−</button>` : ''}<button class="mp-mini-bt" type="button" data-rf-editar="${it.id}" title="Editar" aria-label="Editar ${esc(rfNome(it))}">✎</button><button class="mp-mini-bt mp-bt-perigo" type="button" data-rf-excluir="${it.id}" title="Excluir" aria-label="Excluir ${esc(rfNome(it))}">×</button>`;
+        if (erro) return `<tr><td>${ativoCel(it.id)}</td><td colspan="6" class="mudo">${esc(erro === 'título sem preço no Tesouro' ? 'Sem o preço desse título no Tesouro.' : erro === 'sem a série do CDI' ? 'Carregando o CDI…' : 'Não deu para calcular esta aplicação.')}</td><td class="mp-acoes">${acoes}</td></tr>`;
+        if (!p) return `<tr class="mp-rf-encerrada"><td>${ativoCel(it.id)}</td><td class="num mudo" colspan="5">${it.venc && it.venc <= ctx.hoje ? `venceu em ${dataBr(it.venc)}` : 'resgatada'}</td><td class="num mudo">—</td><td class="mp-acoes">${acoes}</td></tr>`;
+        return `<tr><td>${ativoCel(it.id)}</td><td class="num"><span class="mp-duas">${brl(aplicado)}<small>desde ${dataBr(it.dt)}</small></span></td><td class="num"><b>${brl(bruto)}</b></td><td class="num"><span class="mp-res">${deltaS(aplicado > 0 ? rend / aplicado : null, 1)}<small>${brlS(rend)}</small></span></td><td class="num">${RF_INFO[it.tipo] && rfMod?.TIPOS_RF?.[it.tipo]?.isento ? '<span class="mudo">isento</span>' : RF_MANUAL.has(it.tipo) ? '<span class="mudo">—</span>' : brl(ir)}</td><td class="num">${brl(bruto - ir)}</td><td class="num">${it.venc ? dataBr(it.venc) : it.liq === 'diaria' ? '<span class="mudo">diária</span>' : '<span class="mudo">—</span>'}</td><td class="mp-acoes">${acoes}</td></tr>`;
+      }).join('');
+      const fgc = rfMod ? rfMod.exposicaoFgc(lista.map((it) => ({ ...it, bruto: abertas.get(it.id)?.valorMercado || 0 }))) : [];
+      const fgcHtml = fgc.length ? `<div class="mp-rf-fgc"><b>FGC por emissor</b> <span class="mudo">(CDB, LCI, LCA, LC, RDB e conta: até R$ 250 mil por CPF e instituição)</span><ul>${fgc.map((x) => `<li class="${x.acima ? 'mp-rf-acima' : ''}"><span>${esc(x.emissor)}</span><b>${brl(x.valor)}</b>${x.acima ? '<small>acima do limite</small>' : ''}</li>`).join('')}</ul></div>` : '';
+      const cab = '<thead><tr><th>Aplicação</th><th class="num">Aplicado</th><th class="num">Valor bruto</th><th class="num">Rendimento</th><th class="num">IR estimado</th><th class="num">Líquido</th><th class="num">Vencimento</th><th></th></tr></thead>';
+      return `<section class="card mp-card mp-rf-card"><div class="card-cab"><div><h3 class="card-titulo">Renda fixa e outros</h3><p class="card-sub">${brl(totBruto)} bruto, ${brl(totLiq)} líquido do IR estimado; aplicado ${brl(totApl)}</p></div><div class="mp-pos-bts"><button type="button" class="btn mp-btn-p btn-cobalto" data-rf-novo>+ Renda fixa</button></div></div>
+        <div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-rf">${cab}<tbody>${linhas}</tbody></table></div>
+        ${fgcHtml}
+        <p class="mp-aviso-legal">Tesouro Direto pelo preço de resgate do Tesouro (PU de venda da manhã). Os outros títulos pela taxa contratada, sem marcação a mercado: o valor é o da curva, não o de uma venda antes do vencimento. IR pela tabela regressiva (22,5% a 15%), sem o IOF dos primeiros 30 dias e sem o come-cotas dos fundos; LCI, LCA, CRI, CRA e debênture incentivada são isentos para pessoa física. IPCA do mês ainda não publicado pelo último IPCA divulgado.</p></section>`;
+    }
+
+    // Janela de lançamento da renda fixa: { id (edição), tipo, mov: { tipo, id } (resgate, aporte, valor) }
+    let rfModal = null;
+    function abrirRf(extra = {}) { modal = null; imp = null; rfModal = { tipo: 'CDB', ...extra }; desenhar(); garantirRf(rfModal.tipo === 'TD').then(() => { if (rfModal) { const y = raiz?.querySelector('.mp-modal-rf')?.scrollTop; desenhar(); if (y) raiz.querySelector('.mp-modal-rf').scrollTop = y; } }).catch(() => {}); }
+    function fecharRf() { rfModal = null; desenhar(); }
+    const opcoesTipo = (sel) => [['TD', 'Tesouro Direto'], ['CDB', 'CDB'], ['LCI', 'LCI'], ['LCA', 'LCA'], ['LC', 'LC'], ['RDB', 'RDB'], ['LF', 'Letra Financeira'], ['CRI', 'CRI'], ['CRA', 'CRA'], ['DEB', 'Debênture'], ['DEBINC', 'Debênture incentivada'], ['CONTA', 'Conta remunerada (caixinha)'], ['FUNDO', 'Fundo de investimento'], ['PREV', 'Previdência'], ['CRIPTO', 'Cripto'], ['OUTRO', 'Outro investimento']]
+      .map(([k, r]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${r}</option>`).join('');
+    function titulosTd(atual) {
+      const t = rfFontes.tesouro;
+      if (!t) return '<option value="">Carregando os títulos…</option>';
+      const ult = t.datas[t.datas.length - 1];
+      const lista = Object.entries(t.titulos).filter(([k, x]) => k === atual || (x.venc >= ult && t.datas[x.i + x.v.length - 1] === ult)).sort((a, b) => a[1].tipo.localeCompare(b[1].tipo) || a[1].venc.localeCompare(b[1].venc));
+      return `<option value="">Escolha o título</option>${lista.map(([k, x]) => `<option value="${esc(k)}"${k === atual ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}`;
+    }
+    function rfModalHtml() {
+      if (!rfModal) return '';
+      if (rfModal.mov) return rfMovHtml();
+      const it = rfModal.id ? rfItem(rfModal.id) : null;
+      const tipo = rfModal.tipo;
+      const v = (x, c = 2) => (fin(x) ? num(x, c) : '');
+      const campo = (id, rot, html) => `<div class="mp-campo"><label for="${id}">${rot}</label>${html}</div>`;
+      let corpo;
+      if (tipo === 'TD') {
+        corpo = `${campo('rf-td', 'Título', `<select class="mp-entrada" id="rf-td">${titulosTd(it?.td || rfModal.td)}</select>`)}
+          ${campo('rf-dt', 'Data da compra', `<input class="mp-entrada" id="rf-dt" type="date" value="${esc(it?.dt || hojeIso())}" max="${esc(hojeIso())}">`)}
+          ${campo('rf-qtd', 'Quantidade de títulos', `<input class="mp-entrada" id="rf-qtd" inputmode="decimal" value="${esc(it ? v(it.qtd, 2) : '')}" placeholder="0,50">`)}
+          ${campo('rf-preco', 'Preço pago por título', `<input class="mp-entrada" id="rf-preco" inputmode="decimal" value="${esc(it ? v(it.preco, 2) : '')}" placeholder="${esc(rfModal.pu ? `preço do dia: ${num(rfModal.pu, 2)}` : 'R$ 0,00')}">`)}`;
+      } else if (RF_MANUAL.has(tipo)) {
+        corpo = `${campo('rf-nome', 'Nome', `<input class="mp-entrada" id="rf-nome" value="${esc(it?.nome || '')}" placeholder="${tipo === 'CRIPTO' ? 'Bitcoin' : tipo === 'PREV' ? 'PGBL da corretora' : 'Fundo XP Macro'}" maxlength="60">`)}
+          ${campo('rf-dt', 'Data da aplicação', `<input class="mp-entrada" id="rf-dt" type="date" value="${esc(it?.dt || hojeIso())}" max="${esc(hojeIso())}">`)}
+          ${campo('rf-valor', 'Valor aplicado', `<input class="mp-entrada" id="rf-valor" inputmode="decimal" value="${esc(it ? v(it.valor) : '')}" placeholder="R$ 10.000,00">`)}
+          ${it ? '' : campo('rf-hoje', 'Valor hoje <span class="mudo">(opcional)</span>', '<input class="mp-entrada" id="rf-hoje" inputmode="decimal" placeholder="R$ 10.350,00">')}`;
+      } else {
+        corpo = `${campo('rf-emissor', 'Emissor', `<input class="mp-entrada" id="rf-emissor" value="${esc(it?.emissor || '')}" placeholder="${tipo === 'DEB' || tipo === 'DEBINC' || tipo === 'CRI' || tipo === 'CRA' ? 'Empresa ou securitizadora' : 'Banco que emitiu'}" maxlength="60">`)}
+          ${campo('rf-ix', 'Rendimento', `<select class="mp-entrada" id="rf-ix">${[['cdi', '% do CDI'], ['cdi+', 'CDI + taxa'], ['ipca+', 'IPCA + taxa'], ['pre', 'Prefixado']].map(([k, r]) => `<option value="${k}"${k === (it?.ix || 'cdi') ? ' selected' : ''}>${r}</option>`).join('')}</select>`)}
+          ${campo('rf-taxa', 'Taxa <span class="mudo">(110 para 110% do CDI; 6,5 para IPCA + 6,5%)</span>', `<input class="mp-entrada" id="rf-taxa" inputmode="decimal" value="${esc(it ? v(it.taxa, 2) : '')}" placeholder="110">`)}
+          ${campo('rf-dt', 'Data da aplicação', `<input class="mp-entrada" id="rf-dt" type="date" value="${esc(it?.dt || hojeIso())}" max="${esc(hojeIso())}">`)}
+          ${campo('rf-valor', 'Valor aplicado', `<input class="mp-entrada" id="rf-valor" inputmode="decimal" value="${esc(it ? v(it.valor) : '')}" placeholder="R$ 10.000,00">`)}
+          ${campo('rf-venc', `Vencimento${tipo === 'CONTA' ? ' <span class="mudo">(opcional)</span>' : ''}`, `<input class="mp-entrada" id="rf-venc" type="date" value="${esc(it?.venc || '')}">`)}
+          <label class="mp-check mp-campo-largo"><input type="checkbox" id="rf-liq"${it?.liq === 'diaria' || (!it && tipo === 'CONTA') ? ' checked' : ''}> Liquidez diária</label>`;
+      }
+      return `<div class="mp-veu" data-rf-fechar></div>
+        <div class="mp-modal mp-modal-rf" role="dialog" aria-modal="true" aria-labelledby="mp-rf-tit">
+          <div class="mp-modal-cab"><h3 id="mp-rf-tit">${it ? 'Editar aplicação' : 'Renda fixa e outros'}</h3><button type="button" class="mp-icone" data-rf-fechar aria-label="Fechar">×</button></div>
+          <form id="mp-form-rf" class="mp-form-rf" autocomplete="off" novalidate>
+            ${campo('rf-tipo', 'Tipo', `<select class="mp-entrada" id="rf-tipo"${it ? ' disabled' : ''}>${opcoesTipo(tipo)}</select>`)}
+            ${corpo}
+            ${campo('rf-inst', 'Corretora ou banco <span class="mudo">(opcional)</span>', `<input class="mp-entrada" id="rf-inst" value="${esc(it?.inst || '')}" maxlength="80" placeholder="Onde está custodiado">`)}
+            <p class="mp-dica mp-campo-largo">${tipo === 'TD' ? 'O valor sai do preço de resgate publicado pelo Tesouro, todo dia. O preço pago é o da nota (com a quantidade fracionada, se for o caso).' : RF_MANUAL.has(tipo) ? 'Sem cotação pública: o valor é o que você informar. Atualize de tempos em tempos (botão ↻ no cartão) para a rentabilidade acompanhar.' : 'O valor corre pela taxa contratada, pregão a pregão, até o vencimento: é o valor na curva, sem marcação a mercado. LCI, LCA, CRI, CRA e debênture incentivada são isentos de IR para pessoa física.'}</p>
+            <p class="mp-erro mp-campo-largo" id="mp-rf-erro" role="alert">${esc(rfModal.erro || '')}</p>
+            <div class="mp-modal-bts"><button type="button" class="btn" data-rf-fechar>Cancelar</button><button type="submit" class="btn btn-cobalto">${it ? 'Salvar' : 'Lançar'}</button></div>
+          </form>
+        </div>`;
+    }
+    function rfMovHtml() {
+      const it = rfItem(rfModal.mov.id);
+      if (!it) return '';
+      const tipo = rfModal.mov.tipo;
+      const rot = { resgate: 'Resgate', aporte: 'Aporte', valor: 'Atualizar o valor' }[tipo];
+      const atual = ctx?.cons?.abertas?.find((p) => p.ticker === it.id);
+      return `<div class="mp-veu" data-rf-fechar></div>
+        <div class="mp-modal mp-modal-rf" role="dialog" aria-modal="true" aria-labelledby="mp-rf-tit">
+          <div class="mp-modal-cab"><h3 id="mp-rf-tit">${rot}: ${esc(rfNome(it))}</h3><button type="button" class="mp-icone" data-rf-fechar aria-label="Fechar">×</button></div>
+          <form id="mp-form-rfmov" class="mp-form-rf" autocomplete="off" novalidate>
+            <div class="mp-campo"><label for="rf-mdt">Data</label><input class="mp-entrada" id="rf-mdt" type="date" value="${esc(hojeIso())}" min="${esc(it.dt)}" max="${esc(hojeIso())}"></div>
+            <div class="mp-campo"><label for="rf-mvalor">${tipo === 'valor' ? 'Valor total hoje' : tipo === 'resgate' && it.tipo === 'TD' ? 'Quantidade de títulos' : 'Valor'}</label><input class="mp-entrada" id="rf-mvalor" inputmode="decimal" placeholder="${tipo === 'resgate' && it.tipo === 'TD' ? num(atual?.qtd || 0, 2) : 'R$ 0,00'}"></div>
+            <p class="mp-dica mp-campo-largo">${tipo === 'valor' ? 'O saldo que aparece no extrato do fundo, da previdência ou da corretora, na data.' : tipo === 'resgate' ? `Hoje: ${atual ? brl(atual.valorMercado) : '—'}${it.tipo === 'TD' ? ` em ${qtdTxtRf(atual?.qtd || 0)} títulos` : ''}. O resgate sai pelo valor do dia.` : 'Dinheiro novo na mesma aplicação, na data.'}</p>
+            <p class="mp-erro mp-campo-largo" id="mp-rf-erro" role="alert">${esc(rfModal.erro || '')}</p>
+            <div class="mp-modal-bts"><button type="button" class="btn" data-rf-fechar>Cancelar</button><button type="submit" class="btn btn-cobalto">Lançar</button></div>
+          </form>
+        </div>`;
+    }
+    const proximoIdRf = () => `rf${Math.max(0, ...(cart.rf || []).map((x) => Number(String(x.id).slice(2)) || 0)) + 1}`;
+    function gravarRf(lista, msg) {
+      const novo = { ...cart };
+      if (lista.length) novo.rf = lista; else delete novo.rf;
+      const ok = gravar(novo);
+      cart = novo; rfModal = null;
+      atualizar();
+      avisar(ok ? msg : 'Não deu para guardar neste navegador: baixe uma cópia antes de sair.');
+    }
+    function erroRf(txt) { if (!rfModal) return; rfModal.erro = txt; const el = raiz && $('#mp-rf-erro', raiz); if (el) el.textContent = txt; }
+    async function salvarRf() {
+      const it0 = rfModal.id ? rfItem(rfModal.id) : null;
+      const tipo = it0 ? it0.tipo : $('#rf-tipo', raiz)?.value;
+      const dt = lerData($('#rf-dt', raiz)?.value);
+      if (!dt) return erroRf('Data: escolha o dia.');
+      if (dt > hojeIso()) return erroRf('Data no futuro.');
+      const inst = $('#rf-inst', raiz)?.value || '';
+      const it = { id: it0?.id || proximoIdRf(), tipo, dt, ...(inst.trim() ? { inst } : {}), ...(it0?.mov ? { mov: it0.mov } : {}) };
+      if (tipo === 'TD') {
+        await garantirRf(true);
+        const td = $('#rf-td', raiz)?.value;
+        const t = rfFontes.tesouro?.titulos?.[td];
+        if (!t) return erroRf('Escolha o título.');
+        const qtd = lerNumero($('#rf-qtd', raiz)?.value);
+        if (!fin(qtd) || qtd <= 0) return erroRf('Quantidade: um número maior que zero, como 0,50.');
+        let preco = lerNumero($('#rf-preco', raiz)?.value);
+        if (!fin(preco) || preco <= 0) return erroRf('Preço pago: o valor por título, como na nota.');
+        Object.assign(it, { td, qtd, preco, venc: t.venc });
+      } else {
+        const valor = lerNumero($('#rf-valor', raiz)?.value);
+        if (!fin(valor) || valor <= 0) return erroRf('Valor aplicado: o valor em reais, como 10.000,00.');
+        it.valor = valor;
+        if (RF_MANUAL.has(tipo)) {
+          const nome = ($('#rf-nome', raiz)?.value || '').trim();
+          if (!nome) return erroRf('Nome: como você quer ver a aplicação na carteira.');
+          it.nome = nome;
+          const hoje = $('#rf-hoje', raiz)?.value ? lerNumero($('#rf-hoje', raiz).value) : null;
+          if (hoje != null) { if (!fin(hoje) || hoje <= 0) return erroRf('Valor hoje: o saldo em reais, ou deixe em branco.'); if (hojeIso() > dt) it.mov = [...(it.mov || []), { dt: hojeIso(), tipo: 'valor', valor: hoje }]; }
+        } else {
+          const emissor = ($('#rf-emissor', raiz)?.value || '').trim();
+          if (!emissor) return erroRf('Emissor: o banco ou a empresa que emitiu o título.');
+          it.emissor = emissor;
+          it.ix = $('#rf-ix', raiz)?.value;
+          const taxa = lerNumero($('#rf-taxa', raiz)?.value);
+          if (!fin(taxa) || taxa < 0 || taxa > 1000) return erroRf(it.ix === 'cdi' ? 'Taxa: o percentual do CDI, como 110.' : 'Taxa: ao ano, como 6,5.');
+          if (it.ix === 'cdi' && taxa < 10) return erroRf('Taxa: o percentual do CDI (110 para 110% do CDI). Para CDI + taxa, escolha "CDI + taxa".');
+          it.taxa = taxa;
+          const venc = lerData($('#rf-venc', raiz)?.value);
+          if (venc && venc <= dt) return erroRf('Vencimento: depois da data da aplicação.');
+          if (!venc && tipo !== 'CONTA') return erroRf('Vencimento: a data do título.');
+          if (venc) it.venc = venc;
+          if ($('#rf-liq', raiz)?.checked) it.liq = 'diaria';
+          if (it.ix === 'ipca+') await garantirRf();
+        }
+      }
+      const lista = (cart.rf || []).filter((x) => x.id !== it.id).concat([it]);
+      if (!rfValida([it])) return erroRf('A aplicação não passou na conferência. Revise os campos.');
+      gravarRf(lista, it0 ? 'Aplicação atualizada.' : `${rfNome(it)} lançada.`);
+    }
+    function salvarRfMov() {
+      const it = rfItem(rfModal.mov.id);
+      if (!it) return;
+      const tipo = rfModal.mov.tipo;
+      const dt = lerData($('#rf-mdt', raiz)?.value);
+      if (!dt || dt < it.dt || dt > hojeIso()) return erroRf(`Data: entre ${dataBr(it.dt)} e hoje.`);
+      const x = lerNumero($('#rf-mvalor', raiz)?.value);
+      if (!fin(x) || x <= 0) return erroRf('Valor: um número maior que zero.');
+      const atual = ctx?.cons?.abertas?.find((p) => p.ticker === it.id);
+      let mov;
+      if (tipo === 'resgate' && it.tipo === 'TD') { if (atual && x > atual.qtd + 1e-9) return erroRf(`Quantidade: até ${qtdTxtRf(atual.qtd)} títulos.`); mov = { dt, tipo, valor: x * (atual?.preco || 1), qtd: x }; }
+      else { if (tipo === 'resgate' && atual && x > atual.valorMercado * 1.0001) return erroRf(`Valor: até ${brl(atual.valorMercado)}, o valor de hoje.`); mov = { dt, tipo, valor: x }; }
+      const lista = (cart.rf || []).map((y) => (y.id === it.id ? { ...y, mov: [...(y.mov || []), mov] } : y));
+      gravarRf(lista, tipo === 'resgate' ? 'Resgate lançado.' : tipo === 'aporte' ? 'Aporte lançado.' : 'Valor atualizado.');
+    }
+    function excluirRf(id) {
+      const it = rfItem(id);
+      if (!it || !window.confirm(`Excluir ${rfNome(it)} da carteira? Saem a aplicação, os resgates e as atualizações dela.`)) return;
+      gravarRf((cart.rf || []).filter((x) => x.id !== id), `${rfNome(it)} saiu da carteira.`);
+    }
+    async function sugerirPuTd() {
+      if (!rfModal || rfModal.mov || rfModal.tipo !== 'TD') return;
+      const td = $('#rf-td', raiz)?.value; const dt = lerData($('#rf-dt', raiz)?.value);
+      const t = rfFontes.tesouro?.titulos?.[td];
+      const campo = $('#rf-preco', raiz);
+      if (!t || !dt || !campo) return;
+      let pu = null;
+      for (let k = t.c.length - 1; k >= 0; k--) { const d = rfFontes.tesouro.datas[t.i + k]; if (d <= dt && t.c[k] > 0) { pu = t.c[k]; break; } if (d <= dt && t.v[k] > 0 && pu == null) pu = t.v[k]; }
+      if (pu) { rfModal.pu = pu; campo.placeholder = `preço do dia: ${num(pu, 2)}`; }
+    }
+
     /* ------------------------------------------------------------ imposto de renda (research/carteira-ir.js) */
     // Apuração mês a mês e o que vai para a declaração anual. Estimativa: as regras e os limites estão no
     // módulo (testado em tests/carteira-ir.test.mjs) e na própria tela.
@@ -1382,7 +1691,7 @@
       if (!irMod) { carregarIR().then(() => { if (aba === 'ir') desenhar(); }).catch(() => {}); return card('Imposto de renda', '', vazioTxt('Carregando a apuração…')); }
       const ap = apuracao();
       const M = irMod;
-      const aviso = `<div class="mp-aviso mp-aviso-ir"><b>Estimativa, para conferir com o seu contador.</b> Ações à vista pagam 15% sobre o lucro, com isenção no mês em que o total vendido de ações não passa de R$ 20 mil (units entram como ações; a soma inclui o day trade). ETF e BDR pagam 15% sem isenção; FII e Fiagro, 20%; day trade, 20%. O prejuízo compensa o lucro dos meses seguintes do mesmo grupo. Ficam de fora: o custo atribuído das bonificações (o preço médio fiscal fica um pouco abaixo), taxas que não foram lançadas, opções, termo e futuro, e os feriados no vencimento do DARF.</div>`;
+      const aviso = `<div class="mp-aviso mp-aviso-ir"><b>Estimativa, para conferir com o seu contador.</b> Ações à vista pagam 15% sobre o lucro, com isenção no mês em que o total vendido de ações não passa de R$ 20 mil (units entram como ações; a soma inclui o day trade). ETF e BDR pagam 15% sem isenção; FII e Fiagro, 20%; day trade, 20%. O prejuízo compensa o lucro dos meses seguintes do mesmo grupo. Ficam de fora: o custo atribuído das bonificações (o preço médio fiscal fica um pouco abaixo), taxas que não foram lançadas, opções, termo e futuro, e os feriados no vencimento do DARF. A renda fixa não entra: o IR dela é retido na fonte pelo banco ou pela corretora.</div>`;
       const meses = [...ap.meses].filter((m) => m.vendasSwing || m.vendasDT || m.vendasFII || m.darf || m.acumulado).reverse();
       const anoHoje = hojeIso().slice(0, 4);
       const doAno = ap.meses.filter((m) => m.mes.startsWith(anoHoje));
@@ -1618,7 +1927,7 @@
 
     /** Cotação nova do pregão: refaz a conta e o desenho, a não ser com a janela de lançamento aberta. */
     function aoPreco() {
-      if (!raiz || !motor || modal || imp || document.getElementById('mp-nome-campo')) return;
+      if (!raiz || !motor || modal || imp || rfModal || document.getElementById('mp-nome-campo')) return;
       const y = window.scrollY;
       atualizar();
       window.scrollTo(0, y);
@@ -1635,6 +1944,7 @@
       }
       modal = null;
       imp = null;
+      rfModal = null;
       desenhar();
       // A lista dos papéis de fora do pacote vem junto: a busca da janela de lançamento usa.
       carregarOutros();
@@ -1659,9 +1969,14 @@
       });
 
       raiz.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100],[data-ano-ir],[data-copiar]');
+        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100],[data-ano-ir],[data-copiar],[data-rf-novo],[data-rf-fechar],[data-rf-editar],[data-rf-excluir],[data-rf-mov]');
         if (!b) return;
         const d = b.dataset;
+        if ('rfNovo' in d) { abrirRf(); return; }
+        if ('rfFechar' in d) { fecharRf(); return; }
+        if (d.rfEditar) { const it = rfItem(d.rfEditar); if (it) abrirRf({ id: it.id, tipo: it.tipo }); return; }
+        if (d.rfExcluir) { excluirRf(d.rfExcluir); return; }
+        if (d.rfMov) { modal = null; rfModal = { mov: { tipo: d.rfMov, id: d.rf } }; desenhar(); $('#rf-mvalor', raiz)?.focus(); return; }
         if (d.anoIr) { anoIR = d.anoIr; desenhar(); return; }
         if (d.copiar != null) { navigator.clipboard?.writeText(d.copiar).then(() => avisar('Discriminação copiada.'), () => avisar('Não deu para copiar: selecione o texto.')); return; }
         if ('metasHoje' in d) { const ab = ctx.cons.abertas.filter((p) => p.valorMercado > 0); gravarMetas({ ...metasQueSomam100(ab.map((p) => [p.ticker, p.valorMercado])) }); desenhar(); return; }
@@ -1699,6 +2014,8 @@
       raiz.addEventListener('submit', (ev) => {
         if (ev.target.id === 'mp-form-lanc') { ev.preventDefault(); salvarLancamento(); }
         else if (ev.target.id === 'mp-aporte-form') { ev.preventDefault(); calcularAporte(); }
+        else if (ev.target.id === 'mp-form-rf') { ev.preventDefault(); salvarRf(); }
+        else if (ev.target.id === 'mp-form-rfmov') { ev.preventDefault(); salvarRfMov(); }
         else if (ev.target.id === 'mp-metas-novo') {
           ev.preventDefault();
           const t = tickerDe($('#mp-meta-papel', raiz)?.value);
@@ -1716,6 +2033,8 @@
       });
       raiz.addEventListener('change', (ev) => {
         if (ev.target.classList?.contains('mp-imp-arq') && ev.target.files?.length) { lerArquivosImp(ev.target.files); return; }
+        if (ev.target.id === 'rf-tipo' && rfModal) { rfModal = { ...rfModal, tipo: ev.target.value, erro: '' }; desenhar(); if (rfModal.tipo === 'TD') garantirRf(true).then(() => { if (rfModal) desenhar(); }); return; }
+        if ((ev.target.id === 'rf-td' || ev.target.id === 'rf-dt') && rfModal) { rfModal.td = $('#rf-td', raiz)?.value || rfModal.td; sugerirPuTd(); return; }
         if (ev.target.dataset?.impAcao && imp) { imp.escolhas[ev.target.dataset.impAcao] = ev.target.value; imp.erro = ''; redesenharImp(); return; }
         if (ev.target.dataset?.meta) {
           // Meta de um papel: grava e redesenha depois de o foco ir para o próximo campo, e volta para ele.
@@ -1737,7 +2056,8 @@
           else if (ev.key === 'ArrowUp') { sel = Math.max(0, sel - 1); raiz.querySelectorAll('.mp-sug-item').forEach((x, i) => x.classList.toggle('on', i === sel)); ev.preventDefault(); }
           else if (ev.key === 'Enter' && sel >= 0) { escolher(sugestoes[sel].t); ev.preventDefault(); }
           else if (ev.key === 'Escape') { fecharSugestoes(); ev.stopPropagation(); }
-        } else if (ev.key === 'Escape' && imp) fecharImportar();
+        } else if (ev.key === 'Escape' && rfModal) fecharRf();
+        else if (ev.key === 'Escape' && imp) fecharImportar();
         else if (ev.key === 'Escape' && modal) fecharModal();
       });
       // Arrastar arquivos para a janela de importação.
@@ -1747,7 +2067,7 @@
       const fora = (ev) => { if (raiz && !ev.target.closest?.('.mp-campo-ativo')) { const c = $('#mp-sug', raiz); if (c && !c.hidden) fecharSugestoes(); } };
       document.addEventListener('click', fora);
       document.addEventListener('prisma:precos', aoPreco);
-      aoSair(() => { document.removeEventListener('click', fora); document.removeEventListener('prisma:precos', aoPreco); parar(); raiz = null; modal = null; imp = null; });
+      aoSair(() => { document.removeEventListener('click', fora); document.removeEventListener('prisma:precos', aoPreco); parar(); raiz = null; modal = null; imp = null; rfModal = null; });
     }
 
     return { titulo: () => 'Minha Carteira', html, montar };

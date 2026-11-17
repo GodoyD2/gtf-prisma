@@ -2975,6 +2975,20 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     isentos (20) e dividendos de BDR como tributáveis do exterior (carnê-leão, não calculado). Limites
     declarados na tela: o custo atribuído das bonificações não está nos dados (o preço médio fiscal fica
     abaixo), feriado no vencimento não é descontado, opções e termo não entram. É estimativa e diz isso.
+  - **Renda fixa e outros (17/11/2026, "faz a renda fixa agora")**, cartão no Resumo e botão "+ Renda
+    fixa": `cart.rf` (VERSAO 3; aba velha não lê nem sobrescreve), conta em `research/carteira-rf.js` (testes
+    em `tests/carteira-rf.test.mjs`). Cada aplicação vira um papel `rf<n>` para o motor, com série de valor por
+    unidade, e assim entra no patrimônio, na rentabilidade, na TIR e na alocação sem mexer no engine.js:
+    Tesouro Direto pelo PU de venda da manhã (`historico/tesouro.json`, de `scripts/tesouro-precos.mjs` na
+    tarefa da noite, só desde o começo da janela do site; compra antes dela entra, na rentabilidade, pelo
+    primeiro preço); CDB, LCI, LCA, LC, RDB, LF, CRI, CRA, debênture e conta remunerada pela taxa contratada,
+    pregão a pregão (% do CDI e CDI + pela série longa `historico/precos/CDI.json`; IPCA + pelo IPCA do mês em
+    `historico/indices.json`, espalhado nos dias úteis, e o mês sem IPCA pelo último publicado); fundo,
+    previdência, cripto e outros pelo valor informado (cota: "↻" remarca, aporte e resgate mudam as cotas).
+    Resgate e vencimento viram venda; cupom de título com juros semestrais pela queda do PU no dia (mais de
+    1,5%). IR estimado pela tabela regressiva sobre o rendimento (LCI, LCA, CRI, CRA e debênture incentivada
+    isentos; sem IOF e sem come-cotas), e FGC por emissor (R$ 250 mil). A renda fixa fica fora das metas e do
+    IR da renda variável. A importação ainda lista Tesouro e renda fixa da B3 como "não entram".
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`
