@@ -194,7 +194,8 @@ async function linhasDoAviso(id, t) {
   const out = [];
   for (const [, p] of xml.matchAll(/<Provento>([\s\S]*?)<\/Provento>/g)) {
     if (campo(p, 'CodNegociacao') !== t && !cota.test(campo(p, 'CodISIN'))) continue;
-    for (const [, tipo, corpo] of p.matchAll(/<(Rendimento|Amortizacao)>([\s\S]*?)<\/\1>/g)) {
+    // A amortização vem com atributo (<Amortizacao tipo="Parcial">, KOPA11 em out/2026: 2,2 de rendimento e 9,5).
+    for (const [, tipo, corpo] of p.matchAll(/<(Rendimento|Amortizacao)\b[^>]*>([\s\S]*?)<\/\1>/g)) {
       const bruto = campo(corpo, 'ValorProvento');
       const v = Number(/,/.test(bruto) && !/\./.test(bruto) ? bruto.replace(',', '.') : bruto);
       const dc = campo(corpo, 'DataBase');
