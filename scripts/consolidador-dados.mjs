@@ -276,6 +276,31 @@ function combinarComB3(linhasF, linhasB3) {
   return { linhas: out.sort((a, b) => a[0].localeCompare(b[0])), trocadas, novas, divergentes };
 }
 /**
+ * O Fundamentus guarda o aviso reenviado junto do cancelado: mesma data-com, tipo e valor, com o pagamento
+ * de 1 a 7 dias depois (FIIB11 em fev/2025: 3,75 pago em 10/03 e em 11/03; a FundosNet mostra o primeiro
+ * como cancelado no BCIA11) ou com o ano trocado (FGAA11: 13/06/2025 e 13/06/2026). Fica um, o de pagamento
+ * mais cedo a partir da data-com. Parcela de verdade (mesmo valor, um mês ou mais depois) fica.
+ */
+function semReenvio(linhas) {
+  const grupos = new Map();
+  for (const l of linhas) {
+    const k = `${l[0]}|${/amort/i.test(l[1]) ? 'a' : 'r'}|${l[3]}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(l);
+  }
+  const out = [];
+  for (const ls of grupos.values()) {
+    const ord = [...ls].sort((a, b) => String(a[2] || '').localeCompare(String(b[2] || '')));
+    const ficam = [];
+    for (const l of ord) {
+      const igual = ficam.find((f) => f[2] && l[2] && (Math.abs(diasEntre(f[2], l[2])) <= 7 || (f[2].slice(5) === l[2].slice(5) && f[2] >= l[0])));
+      if (!igual) ficam.push(l);
+    }
+    out.push(...ficam);
+  }
+  return out.sort((a, b) => a[0].localeCompare(b[0]));
+}
+/**
  * O que a B3 já mostrou fica: ela só publica 12 meses, e o mês que sai da janela dela continua valendo
  * pelo número exato que ela deu. Dentro da janela nova vale só o que ela lista agora (o que sumiu foi
  * cancelado ou corrigido).
@@ -350,9 +375,10 @@ async function principal() {
         b3.consultas++;
         try { const novas = await rendimentosB3(t, x?.isin); e = cacheB3[t] = { em: hojeIso, linhas: novas ? unirB3(e?.linhas, novas) : (e?.linhas ?? null) }; } catch (err) { b3.parou = `${t}: ${err.message}`; }
       }
-      let linhas = c.linhas;
+      const doF = semReenvio(c.linhas);
+      let linhas = doF;
       if (e?.linhas?.length) {
-        const j = combinarComB3(c.linhas, e.linhas);
+        const j = combinarComB3(doF, e.linhas);
         linhas = j.linhas;
         b3.fundos++; b3.trocadas += j.trocadas; b3.novas += j.novas;
         for (const d of j.divergentes) b3.divergentes.push(`${t} ${d}`);
@@ -360,7 +386,7 @@ async function principal() {
       // O buraco entre o último rendimento do Fundamentus (ou, sem nenhum, o primeiro pregão da janela) e
       // o primeiro da B3: os Fiagros desde 2025, e o BTAG11, que o Fundamentus nunca teve.
       if (e?.linhas?.length) {
-        const fimF = c.linhas.length ? c.linhas.reduce((m, [dc]) => (dc > m ? dc : m), '') : new Date(Date.parse(rz[0][0]) - 86400000).toISOString().slice(0, 10);
+        const fimF = doF.length ? doF.reduce((m, [dc]) => (dc > m ? dc : m), '') : new Date(Date.parse(rz[0][0]) - 86400000).toISOString().slice(0, 10);
         const iniB3 = e.linhas.reduce((m, [dc]) => (dc < m ? dc : m), '9999-12-31');
         if (diasEntre(fimF, iniB3) > 40) {
           const g = await tapaBuraco(t, fimF, iniB3, e.linhas.length >= 10, cacheFnet, fnet);

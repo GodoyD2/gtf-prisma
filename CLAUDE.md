@@ -2904,6 +2904,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     `cache/consolidador-fundosnet.json` para sempre. Em 16/11/2026: 70 rendimentos em 19 Fiagros, 37 meses
     seguidos no BTAG11. A busca às vezes leva 30 s (prazo de 60 s e uma nova tentativa). Buraco que nem
     ela fecha tira o fundo da cobertura com o motivo, em vez de mostrar provento faltando.
+    A B3 é filtrada pelo ISIN do ticker no COTAHIST (`isin` em `cache/consolidador-tipos.json`): o GZIT11
+    tem duas séries de cota `CTF` na mesma lista e o mês saía somado. O Fundamentus guarda aviso cancelado
+    ao lado do reenviado (BCIA11 em 30/12/2025: 0,90 cancelado na FundosNet e 0,86 valendo): mesma data, tipo
+    e valor com pagamento até 7 dias depois, ou com o ano trocado, é um aviso só (`semReenvio`); valor
+    diferente na mesma data fica até a B3 decidir (MANA11 em jan/2026, 1,13 e 0,11, ainda sem a B3).
     `CONSOLIDADOR_SAIDA=<arquivo>` ensaia sem tocar no que vai ao ar.
   - **Compliance:** `MOSTRAR_EQUIPE` no topo do `meu-prisma.js` tira a coluna Equipe (recomendação e alvo
     do Guia ao lado da posição de cada pessoa) se o compliance não aprovar; o aviso legal das posições é o
