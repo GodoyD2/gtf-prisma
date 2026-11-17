@@ -123,7 +123,7 @@ async function tiposDoCotahist(faltam) {
       if (!linha.startsWith('01') || linha.slice(24, 27) !== '010') continue;
       const t = linha.slice(12, 24).trim();
       if (!faltam.has(t)) continue;
-      achados[t] = { bdi: linha.slice(10, 12), nome: linha.slice(27, 39).trim(), especi: linha.slice(39, 49).trim(), ano: a };
+      achados[t] = { bdi: linha.slice(10, 12), nome: linha.slice(27, 39).trim(), especi: linha.slice(39, 49).trim(), ano: a, isin: linha.slice(230, 242).trim() || null };
     }
     for (const t of Object.keys(achados)) faltam.delete(t);
   }
@@ -156,11 +156,12 @@ async function rendimentosFundamentus(t) {
 }
 /**
  * Os 12 meses de rendimento que a B3 publica para o fundo, no mesmo formato das linhas do Fundamentus.
- * Só a cota (ISIN BR<código>CTF): a resposta traz junto o que foi pago aos recibos de subscrição, com outro
- * ISIN e outro valor (MXRF11 em jul/2026: 0,10 na cota, 0,06 e 0,02 em dois recibos). Fundo que a B3 não
+ * Só a cota negociada (o ISIN do ticker no COTAHIST; sem ele, BR<código>CTF): a resposta traz junto o que foi
+ * pago aos recibos de subscrição e a outras séries de cota, com outro ISIN e outro valor (MXRF11 em jul/2026:
+ * 0,10 na cota, 0,06 e 0,02 em dois recibos). Fundo que a B3 não
  * conhece volta null; falha de rede ou resposta que não é JSON (o corte de IP) sobe como erro.
  */
-async function rendimentosB3(t) {
+async function rendimentosB3(t, isin) {
   const codigo = t.slice(0, 4);
   const pedido = Buffer.from(JSON.stringify({ cnpj: '0', identifierFund: codigo, typeFund: 7 })).toString('base64');
   const r = await buscar(`https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/${pedido}`, { 'User-Agent': UA }, 30000);
@@ -168,9 +169,12 @@ async function rendimentosB3(t) {
   const d = await r.json();
   if (!d || typeof d !== 'object') throw new Error('resposta vazia');
   if (!d.code) return null;
+  // Pelo ISIN do ticker no COTAHIST: o GZIT11 tem duas séries de cota CTF na mesma lista (jan/2026: 0,78 na
+  // negociada e 0,2569 na outra), e somar as duas inflava o mês. Sem o ISIN, o padrão da cota.
   const cota = new RegExp(`^BR${codigo}CTF`);
+  const daCota = (x) => (isin ? (x.isinCode || x.assetIssued) === isin : cota.test(x.isinCode || x.assetIssued || ''));
   return (Array.isArray(d.cashDividends) ? d.cashDividends : [])
-    .filter((x) => cota.test(x.isinCode || x.assetIssued || ''))
+    .filter(daCota)
     .map((x) => [paraData(x.lastDatePrior), /AMORT/i.test(x.label || '') ? 'Amortização' : 'Rendimento', paraData(x.paymentDate), paraNumero(x.rate)])
     .filter(([dc, , , v]) => dc && fin(v) && v > 0);
 }
@@ -291,8 +295,11 @@ const NATUREZA_FICHA = { DIVIDENDO: 'dividendo', JCP: 'jcp', 'REST CAP DIN': 're
 // ------------------------------------------------------------------ montagem
 async function principal() {
   const tipos = lerJson(CACHE_TIPOS, {});
-  const faltam = new Set(fora.filter((t) => !tipos[t] && !/3[1-9]$/.test(t)));
+  // O ISIN entrou depois (16/11/2026): quem está no cache sem ele é relido uma vez; não achado fica null.
+  const faltam = new Set(fora.filter((t) => (!tipos[t] || !('isin' in tipos[t])) && !/3[1-9]$/.test(t)));
+  const semIsin = [...faltam].filter((t) => tipos[t]);
   if (faltam.size) Object.assign(tipos, await tiposDoCotahist(faltam));
+  for (const t of semIsin) if (!('isin' in tipos[t])) tipos[t].isin = null;
   if (!SO_RELATORIO) fs.writeFileSync(CACHE_TIPOS, JSON.stringify(tipos));
 
   const cacheFii = lerJson(CACHE_FII, {});
@@ -341,7 +348,7 @@ async function principal() {
       if ((!e || diasEntre(e.em, hojeIso) >= DIAS_CACHE_B3) && !b3.parou && b3.consultas < MAX_B3 && !SO_RELATORIO) {
         if (b3.consultas) await espera(2000);
         b3.consultas++;
-        try { const novas = await rendimentosB3(t); e = cacheB3[t] = { em: hojeIso, linhas: novas ? unirB3(e?.linhas, novas) : (e?.linhas ?? null) }; } catch (err) { b3.parou = `${t}: ${err.message}`; }
+        try { const novas = await rendimentosB3(t, x?.isin); e = cacheB3[t] = { em: hojeIso, linhas: novas ? unirB3(e?.linhas, novas) : (e?.linhas ?? null) }; } catch (err) { b3.parou = `${t}: ${err.message}`; }
       }
       let linhas = c.linhas;
       if (e?.linhas?.length) {
