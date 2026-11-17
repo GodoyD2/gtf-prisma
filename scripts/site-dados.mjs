@@ -389,16 +389,26 @@ for (const f of fs.readdirSync(path.join(RAIZ, 'dados/agenda')).filter((n) => /^
 }
 const balancoDe = new Map(agenda.filter((e) => e.tipo === 'balanco' && e.ticker && e.data >= DATA).sort((a, b) => a.data.localeCompare(b.data)).map((e) => [e.ticker, e]).reverse());
 
-// CVM (base aberta IPE do ano): baixada de novo quando passa de 6 dias. Fatos relevantes,
-// comunicados e avisos aos acionistas, dos últimos 25 dias.
+/*
+ * CVM (base aberta IPE do ano): fatos relevantes, comunicados e avisos aos acionistas, dos últimos 25
+ * dias. A CVM remonta o arquivo uma vez por semana (domingo, 7h, com a entrega até a sexta). A cada 6
+ * horas o site confere a data da versão dela (Last-Modified) e baixa quando é mais nova que a nossa.
+ * Antes baixava só com a cópia passando de 6 dias: a de 13/11 era a versão de 08/11, e o card ficou
+ * "atualizado até 06/11" até 19/11, com a de 15/11 (até 13/11) já publicada.
+ */
 const CATS = { 'Fato Relevante': 'Fato relevante', 'Comunicado ao Mercado': 'Comunicado', 'Aviso aos Acionistas': 'Aviso aos acionistas' };
 const zipCvm = path.join(RAIZ, `cache/cvm_ipe_${ANO}.zip`);
 try {
-  const idade = fs.existsSync(zipCvm) ? (Date.now() - fs.statSync(zipCvm).mtimeMs) / 864e5 : 99;
-  if (idade > 6) {
-    const r = await fetch(`https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/IPE/DADOS/ipe_cia_aberta_${ANO}.zip`, { signal: AbortSignal.timeout(60000) });
-    if (!r.ok) throw new Error(`CVM HTTP ${r.status}`);
-    fs.writeFileSync(zipCvm, Buffer.from(await r.arrayBuffer()));
+  const local = fs.existsSync(zipCvm) ? fs.statSync(zipCvm).mtimeMs : 0;
+  if (Date.now() - local > 6 * 3600e3) {
+    const urlCvm = `https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/IPE/DADOS/ipe_cia_aberta_${ANO}.zip`;
+    const cab = await fetch(urlCvm, { method: 'HEAD', signal: AbortSignal.timeout(20000) }).catch(() => null);
+    const daCvm = Date.parse(cab?.ok ? cab.headers.get('last-modified') || '' : '') || null;
+    if (!local || !daCvm || daCvm > local) {
+      const r = await fetch(urlCvm, { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error(`CVM HTTP ${r.status}`);
+      fs.writeFileSync(zipCvm, Buffer.from(await r.arrayBuffer()));
+    } else fs.utimesSync(zipCvm, new Date(), new Date()); // conferida agora: a próxima conferência é daqui a 6 horas
   }
 } catch (e) { avisar(`base de comunicados da CVM não baixou (${e.message})`); }
 const cvmPorCnpj = new Map();
