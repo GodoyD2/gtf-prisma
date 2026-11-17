@@ -867,11 +867,19 @@
     const titulo = ` ${norm(x.titulo).replace(/[^a-z0-9]+/g, ' ')} `;
     return norm(e.n).split(/[^a-z0-9]+/).some((w) => w.length >= 4 && !GENERICAS.has(w) && titulo.includes(` ${w} `)) ? x.t : null;
   }
-  // A abertura e o fechamento da casa primeiro (o mais novo na frente: no domingo, a abertura de segunda),
-  // depois até quatro manchetes de empresas diferentes e os fatos relevantes, tudo dos últimos 4 dias.
+  /*
+   * A abertura e o fechamento da casa primeiro, depois até quatro manchetes de empresas diferentes e os
+   * fatos relevantes, tudo dos últimos 4 dias. Na frente vai o mais novo (no domingo, a abertura de
+   * segunda), menos à noite (pedido do dono, 16/11/2026): do fechamento do pregão até as 7h do dia
+   * seguinte, pelo relógio de Brasília, o fechamento lidera. O pacote da noite já traz a abertura do dia
+   * seguinte ("Agenda do dia", das 8h30), e ela tomava a frente às 18h20.
+   */
   function slidesDaHome() {
     const corte = diasDepois(P.hoje, -4);
-    const posts = [ABER, FECH].filter(Boolean).sort((a, b) => `${b.data} ${b.hora}`.localeCompare(`${a.data} ${a.hora}`));
+    const agora = agoraSp();
+    const fechamentoDaNoite = FECH && ABER && `${ABER.data} ${ABER.hora}` > `${FECH.data} ${FECH.hora}`
+      && (agora.dia === FECH.data || (agora.dia === diasDepois(FECH.data, 1) && agora.min < 7 * 60));
+    const posts = fechamentoDaNoite ? [FECH, ABER] : [ABER, FECH].filter(Boolean).sort((a, b) => `${b.data} ${b.hora}`.localeCompare(`${a.data} ${a.hora}`));
     const usadas = new Set();
     const imprensa = [];
     for (const x of [...P.imprensa].sort((a, b) => String(b.em).localeCompare(String(a.em)))) {
