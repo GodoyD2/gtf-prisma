@@ -106,6 +106,38 @@ test('variante B: sem o SPY e com R$ 400 mil num CDB Itaú de liquidez diária',
   assert.equal(r.dor.primaria.id, 'T-CRED-01', 'Itaú em Tier 1 é Médio e não entra na comparação de Críticos');
 });
 
+test('régua única (D3, 12/11/2026): caso 01 na carta de 10 classes e na de 11, T-ALO pela SAA do Moderado', () => {
+  // Antes e depois, para a revisão do gabarito com o dono do caso (pendência P8; nenhum ID esperado foi mudado
+  // para o teste passar: a régua mudou por decisão do Comitê).
+  // ANTES, bandas de mandato da skill v2 (gabarito de agosto): T-ALO-02 em RF Pós-fixada (25% contra 30-50) e
+  //   RF Inflação (10% contra 15-30); T-ALO-04 com RF Pré 12,5% contra o teto fixo de 10%.
+  // DEPOIS, SAA do Moderado na versão da carta usada:
+  //   2026-11-04 (10 classes): RF Exterior 0% contra 8-12, RV Agressiva 3,44% contra 9,5-15,5 e Alternativos
+  //   12,19% contra 3-7 (os três FIIs sem sub-classe ficam em Alternativos);
+  //   2026-12 (11 classes): só RF Exterior; os FIIs vão para Fundos Imobiliários (7,5%, dentro de 5-10).
+  //   T-ALO-04 nas duas: 12,5% contra o teto de 12% do Moderado.
+  const t = (r) => doId(r, 'T-ALO-02').map((g) => g.aids[0]).sort();
+  const nov = analisarCarteira(copia(), { politica: '2026-11-04' });
+  const dez = analisarCarteira(copia(), { politica: '2026-12' });
+  assert.deepEqual([nov.politica.id, nov.politica.classes.length, dez.politica.id, dez.politica.classes.length], ['2026-11-04', 10, '2026-12', 11]);
+  assert.deepEqual(t(nov), ['Alternativos', 'RF Exterior', 'RV Agressiva']);
+  assert.deepEqual(t(dez), ['RF Exterior']);
+  for (const r of [nov, dez]) assert.match(doId(r, 'T-ALO-04')[0].formula, /RF Pré 12,5% contra teto de 12% do perfil Moderado/);
+  const fii = dez.alocacao.classes.find((c) => c.classe === 'Fundos Imobiliários');
+  assert.deepEqual([fii.valor, fii.pct, fii.min, fii.max, fii.desvio], [240000, 7.5, 5, 10, 0]);
+  assert.deepEqual(['A13', 'A14', 'A15'].map((aid) => [nov.classeNaCarta[aid], dez.classeNaCarta[aid]]), Array(3).fill(['Alternativos', 'Fundos Imobiliários']), 'o dossiê não muda: a classe é a da carta usada');
+  // Fora do T-ALO-02, a análise é a mesma nas duas versões, e a Dor Primária também.
+  const semAlo02 = (r) => r.gatilhos.filter((g) => g.id !== 'T-ALO-02').map((g) => `${g.id}:${(g.aids || []).join(',')}`).sort();
+  assert.deepEqual(semAlo02(dez), semAlo02(nov));
+  assert.equal(nov.dor.primaria.id, 'T-CRED-01'); assert.equal(dez.dor.primaria.id, 'T-CRED-01');
+  // Com a sub-classe informada, a carta de 10 classes segue a regra de transição (D5): papel em RV Agressiva.
+  const comSub = copia();
+  for (const x of comSub.posicoes.filter((y) => ['A13', 'A14'].includes(y.aid))) x.subclasseFii = 'Papel High Grade';
+  const nov2 = analisarCarteira(comSub, { politica: '2026-11-04' });
+  assert.deepEqual([nov2.classeNaCarta.A13, nov2.classeNaCarta.A14, nov2.classeNaCarta.A15], ['RV Agressiva', 'RV Agressiva', 'Alternativos']);
+  assert.ok(!doId(nov2, 'T-PROD-09').some((g) => g.aids.includes('A13')), 'FII de papel em RV Agressiva tem cartão: não é "sem universo"');
+});
+
 test('tier pelo lookup do cartão e gestora de FII por palavra-chave', () => {
   assert.equal(tierDoEmissor('Banco Genial'), 3);
   assert.equal(tierDoEmissor('C6 Bank'), 2);

@@ -71,7 +71,9 @@ function classeDaSecao(categoria, sub, nome, taxa) {
     if (/cambial|exterior|internacional/.test(s)) return { ...base, classe: /acoes|equity/.test(n) ? 'RV Exterior' : 'RF Exterior' };
     return null;
   }
-  if (/^fundos imobiliarios|^fii/.test(c)) return { subclasse: 'FII', classe: 'Alternativos', emissorTipo: 'gestora' };
+  // Classe própria desde a Revisão 2 (a análise reclassifica pela carta usada, D5). A planilha da XP não diz a
+  // sub-classe (Tijolo, Papel...): fica a confirmar, e a Fase 1 pergunta (Regras da casa §3).
+  if (/^fundos imobiliarios|^fii/.test(c)) return { subclasse: 'FII', classe: 'Fundos Imobiliários', subclasseFii: '[A CONFIRMAR]', emissorTipo: 'gestora' };
   if (/^acoes|^renda variavel/.test(c) && !/fii|imobili/.test(s)) return { subclasse: 'Ação', classe: 'RV Conservadora', emissorTipo: 'empresa' };
   if (/^previdencia/.test(c)) return { subclasse: 'Prev', classe: 'Previdência', emissorTipo: 'gestora', emissor: nome };
   if (/^coe/.test(c)) return { subclasse: 'COE', classe: 'Alternativos', emissorTipo: 'banco' };

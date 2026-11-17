@@ -9,11 +9,13 @@
 // revisão de 03/11/2026): o efeito cruzado da normalização e o peso final fora da banda.
 
 import { catalogoDoPainel } from './_bw-fatos.js';
-import { bandasDa, POLITICA_ANTERIOR } from './_bw-motor.js';
+import { bandasDa, POLITICA_ANTERIOR, politicaDaEdicao } from './_bw-motor.js';
+import { CLASSES as CLASSES_11 } from '../app/js/bw-classes.js';
 
 const fin = Number.isFinite;
 const PERFIS = ['Conservador', 'Moderado', 'Arrojado', 'Agressivo'];
-const CLASSES = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'Multimercados', 'RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos', 'Previdência'];
+// As classes de cada carta são as da versão dela (10 até novembro/2026, 11 desde a Revisão 2), na ordem canônica.
+const classesDaCarta = (carta) => { const tem = new Set((carta?.grade?.classes || []).map((l) => l.classe)); return CLASSES_11.filter((cl) => tem.has(cl)); };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const assimetrica = (cl) => cl === 'Multimercados' || cl === 'Previdência';
 const br = (v, c = 2) => (fin(v) ? v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : 'n.d.');
@@ -38,7 +40,7 @@ export function efeitoCruzado(carta, limiar = 0.05) {
   const grade = new Map((carta?.grade?.classes || []).map((l) => [l.classe, l]));
   const v = carta?.alocacao?.variacoes;
   if (!v) return [];
-  return CLASSES.flatMap((cl) => {
+  return classesDaCarta(carta).flatMap((cl) => {
     const l = grade.get(cl);
     if (!l || !fin(l.anterior) || l.score !== l.anterior) return [];
     const mov = PERFIS.map((p) => v[p]?.[cl]).filter(fin);
@@ -57,9 +59,9 @@ export function fraseDoEfeitoCruzado(itens) {
 /** Peso final fora da banda [mín, máx] da política (a normalização pode empurrar para fora). */
 export function foraDaBanda(carta) {
   const pesos = carta?.alocacao?.pesos;
-  const bandas = carta?.alocacao?.bandas || bandasDa(carta?.alocacao?.politica);
+  const bandas = carta?.alocacao?.bandas || bandasDa(politicaDaEdicao(carta));
   if (!pesos || !bandas) return [];
-  return PERFIS.flatMap((p, i) => CLASSES.flatMap((cl) => {
+  return PERFIS.flatMap((p, i) => classesDaCarta(carta).filter((cl) => bandas[cl]?.[i]).flatMap((cl) => {
     const [mn, , mx] = bandas[cl][i];
     const w = pesos[p]?.[cl];
     return fin(w) && (w < mn - 0.005 || w > mx + 0.005) ? [{ perfil: p, classe: cl, peso: w, min: mn, max: mx }] : [];
@@ -87,7 +89,7 @@ export function contextPackDaCarta(carta, grupos = {}) {
   const nome = `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
   const cat = catalogoDoPainel(carta.painel);
   const ultimo = (pref) => cat.filter((x) => x.id === pref || x.id.startsWith(`${pref}@`)).sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))[0];
-  const grade = CLASSES.map((cl) => (carta.grade?.classes || []).find((l) => l.classe === cl)).filter(Boolean);
+  const grade = classesDaCarta(carta).map((cl) => (carta.grade?.classes || []).find((l) => l.classe === cl)).filter(Boolean);
   const pesos = carta.alocacao?.pesos || {};
   const variacoes = carta.alocacao?.variacoes || {};
   const politica = carta.alocacao?.politica || POLITICA_ANTERIOR;
@@ -117,7 +119,7 @@ export function contextPackDaCarta(carta, grupos = {}) {
   L.push('| R4 | Destino do rebalanceamento de RF: carrego em CDI e IPCA+ de qualidade, nos pesos da §2 | — | Ver `offshore.md` e `emissores-bancarios.md` para o veículo |', '');
 
   L.push('## 2. ALVO POR PERFIL (peso do motor, % do PL)', '', `| Classe | ${PERFIS.join(' | ')} |`, `|---|${PERFIS.map(() => '---:').join('|')}|`);
-  for (const cl of CLASSES) L.push(`| ${cl} | ${PERFIS.map((p) => `${br(pesos[p]?.[cl])}${fin(variacoes[p]?.[cl]) && Math.abs(variacoes[p][cl]) >= 0.005 ? ` (${variacoes[p][cl] > 0 ? '+' : '−'}${br(Math.abs(variacoes[p][cl]))})` : ''}`).join(' | ')} |`);
+  for (const cl of classesDaCarta(carta)) L.push(`| ${cl} | ${PERFIS.map((p) => `${br(pesos[p]?.[cl])}${fin(variacoes[p]?.[cl]) && Math.abs(variacoes[p][cl]) >= 0.005 ? ` (${variacoes[p][cl] > 0 ? '+' : '−'}${br(Math.abs(variacoes[p][cl]))})` : ''}`).join(' | ')} |`);
   L.push('', 'Entre parênteses, a variação em pp contra a edição anterior. Para cliente com liquidez de 12 meses, a liquidez entra inteira em RF Pós e as demais classes encolhem na proporção: RF Pós acima da banda é desenho, não erro.');
   const cruz = fraseDoEfeitoCruzado(efeitoCruzado(carta));
   if (cruz) L.push('', cruz);

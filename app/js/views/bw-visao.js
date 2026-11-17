@@ -92,29 +92,23 @@ function blocoRegras(r) {
   if (!r) return `<section class="bv-bloco"><h2>Regras do motor</h2><p class="bv-mudo">Não deu para ler as regras agora.</p><a class="btn" href="#/bw-regras">Abrir as regras</a></section>`;
   const hoje = new Date().toISOString().slice(0, 10);
   const itens = [];
-  // Metas da política da carta (SAA): cada perfil precisa fechar em 100%.
+  // Metas da política SAA: o Arrojado soma 104,5% nas três versões e o motor normaliza (decisão D2, 12/11/2026).
   const bandas = r.politicaSaa?.bandas || {};
-  const somaSaa = (k) => Object.values(bandas).reduce((s, f) => s + (Array.isArray(f?.[k]) ? f[k][1] : 0), 0);
-  const saaFora = PERFIS.filter((_, k) => Math.abs(somaSaa(k) - 100) > 0.001);
-  itens.push(saaFora.length
-    ? ['aviso', `Política de alocação ${esc(r.politicaSaa?.id || '')} com metas fora de 100%`, `${saaFora.join(', ')}. A carta não fecha a alocação assim.`]
-    : ['ok', `Política de alocação ${esc(r.politicaSaa?.id || '')} em vigor`, 'Metas dos quatro perfis fecham em 100%.']);
-  // Validade dos cartões de universo: vencido vale como preliminar por 45 dias, depois suspende compra.
+  const classes = r.politicaSaa?.classes || Object.keys(bandas);
+  const somaSaa = (k) => classes.reduce((s, cl) => s + (Array.isArray(bandas[cl]?.[k]) ? bandas[cl][k][1] : 0), 0);
+  const fora = PERFIS.map((p, k) => [p, somaSaa(k)]).filter(([, s]) => Math.abs(s - 100) > 0.001);
+  itens.push(['ok', `Política de alocação ${esc(r.politicaSaa?.id || '')} em vigor, ${classes.length} classes`,
+    fora.length ? `${fora.map(([p, s]) => `${p}: metas somam ${fmt.numero(s, 1)}%`).join('; ')}. O motor normaliza (decisão do Comitê). A mesma régua vale para a carta e para a proposta.` : 'Metas dos quatro perfis fecham em 100%. A mesma régua vale para a carta e para a proposta.']);
+  // Cartão de universo vencido NÃO suspende compra (D13, 17/11/2026): a proposta usa a última versão publicada e
+  // alerta o consultor; passados 45 dias, o alerta fica alto, com o pedido de republicação à The Link Research.
   const vig = Object.values(r.universo?.vigencias || {}).filter((x) => x?.vigenciaAte);
   const primeiro = vig.map((x) => x.vigenciaAte).sort()[0];
   if (primeiro) {
     const limite = new Date(`${primeiro}T00:00:00Z`); limite.setUTCDate(limite.getUTCDate() + 45);
     const lim = limite.toISOString().slice(0, 10);
-    if (primeiro >= hoje) itens.push(['ok', `Cartões de universo valem até ${dt(primeiro)}`, 'Depois disso entram como preliminares por 45 dias.']);
-    else if (lim >= hoje) itens.push(['aviso', `Cartões de universo valem até ${dt(lim)}`, `Venceram em ${dt(primeiro)}. Depois, o motor suspende compra nas classes deles.`]);
-    else itens.push(['erro', `Cartões de universo vencidos desde ${dt(primeiro)}`, 'O motor não recomenda compra nas classes deles até a atualização.']);
-  }
-  // Metas do mandato (skill de carteira): soma diferente de 100 é aviso para o Comitê.
-  const mand = r.mandato?.bandas || {};
-  const somas = PERFIS.map((p) => [p, (mand[p] || []).reduce((s, f) => s + (Array.isArray(f) ? f[1] : 0), 0)]).filter(([, s]) => Math.abs(s - 100) > 0.001);
-  if (somas.length) {
-    const valores = [...new Set(somas.map(([, s]) => fmt.numero(s, s % 1 ? 1 : 0)))];
-    itens.push(['aviso', `Metas do mandato somam ${valores.join('% e ')}%`, `${somas.map(([p]) => p).join(' e ')}. Decisão do Comitê.`]);
+    if (primeiro >= hoje) itens.push(['ok', `Cartões de universo valem até ${dt(primeiro)}`, 'Depois disso a proposta continua com a última versão e alerta o consultor.']);
+    else if (lim >= hoje) itens.push(['aviso', `Cartões de universo vencidos desde ${dt(primeiro)}`, `A proposta usa a última versão e alerta o consultor. A partir de ${dt(lim)}, alerta alto e pedido de republicação à The Link Research.`]);
+    else itens.push(['erro', `Cartões de universo vencidos há mais de 45 dias (desde ${dt(primeiro)})`, 'A compra não fica suspensa: a proposta usa a última versão publicada. Pedir a republicação à The Link Research.']);
   }
   return `<section class="bv-bloco bv-regras">
     <h2>Regras do motor</h2>

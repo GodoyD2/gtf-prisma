@@ -310,7 +310,7 @@ export async function executarBwProposta({ method = 'GET', query = {}, body = {}
       const analise = p.selo && selo.status === 'FECHA' ? await analisar(p, carta) : null;
       const movimentos = analise ? movimentosPropostos(p, analise, carta) : [];
       const trocas = analise ? trocasDeterminadas(p, analise) : [];
-      return { status: 200, body: { proposta: p, versao: r.atualizado_em, selo, movimentos, trocas, temChave: temChave(), gastoUsd: gastoDa(p), tetoUsd: TETO_LEITURA_USD(), perguntas: perguntasDaFase1(p), analise, carta, dominios: { classes: CLASSES, subclasses: SUBCLASSES, tiposEmissor: TIPOS_EMISSOR, perfis: PERFIS, objetivos: OBJETIVOS } } };
+      return { status: 200, body: { proposta: p, versao: r.atualizado_em, selo, movimentos, trocas, temChave: temChave(), gastoUsd: gastoDa(p), tetoUsd: TETO_LEITURA_USD(), perguntas: perguntasDaFase1(p), analise, carta, dominios: { classes: CLASSES, subclasses: SUBCLASSES, subclassesFii: [...SUBCLASSES_FII, SUBCLASSE_A_CONFIRMAR], tiposEmissor: TIPOS_EMISSOR, perfis: PERFIS, objetivos: OBJETIVOS } } };
     }
     if (method === 'PUT' && acao === 'proposta-bloco0') {
       const s = await salvar(id, body.versao, (p) => {

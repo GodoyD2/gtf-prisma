@@ -78,3 +78,22 @@ test('regras: grava versão, guarda histórico, recusa conflito e regra errada, 
     (await import('../api/_bw-regras.js')).esquecerRegras();
   }
 });
+
+test('regras gravadas antes da Revisão 2: política sem a lista de classes cai na vigente; bandas de mandato somem', async () => {
+  const { normalizarRegras, regrasPadrao, conferirRegras } = await import('../api/_bw-regras.js');
+  const padrao = regrasPadrao();
+  const antiga = structuredClone(padrao);
+  antiga.politicaSaa = { id: '2026b', bandas: { 'RF Pós-fixada': [[35.5, 40.5, 45.5], [20, 25, 30], [12, 15, 18], [2.5, 5, 7.5]] } };
+  antiga.mandato = { bandas: { Conservador: [[55, 65, 75]] }, reservaMinima: { Conservador: 20, Moderado: 10, Arrojado: 8, Agressivo: 8 } };
+  const n = normalizarRegras(antiga, padrao);
+  assert.equal(n.politicaSaa.id, '2026-12', 'a política de 10 classes (sem classes gravadas) não vale para carta nova');
+  assert.equal(n.politicaSaa.classes.length, 11);
+  assert.equal(n.mandato.bandas, undefined);
+  assert.equal(n.mandato.reservaMinima.Conservador, 20, 'o resto do mandato (reserva mínima) fica como estava gravado');
+  assert.equal(antiga.mandato.bandas.Conservador.length, 1, 'não mexe no objeto de entrada');
+  // Política editada já no formato novo (com as classes) continua valendo.
+  const editada = structuredClone(padrao);
+  editada.politicaSaa = { ...editada.politicaSaa, id: 'regras-v3' };
+  assert.equal(normalizarRegras(editada, padrao).politicaSaa.id, 'regras-v3');
+  assert.deepEqual(conferirRegras(n).problemas, []);
+});
