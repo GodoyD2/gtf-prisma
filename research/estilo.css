@@ -358,15 +358,18 @@ a.emp:hover .emp-t, tr.link:hover .emp-t, a:hover > .emp .emp-t { color: var(--c
 .legenda-cor i { width: 20px; height: 9px; border-radius: 2px; display: block; }
 
 /* ------------------------------------------------------------------ posts (abertura e fechamento) */
-.post-card { display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+/* Coluna explícita: na implícita (auto), a fileira de botões do pé, que não quebra linha, ditava a
+   largura mínima da grade, e no celular e no tablet a arte e o texto passavam do cartão e saíam cortados. */
+.post-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; overflow: hidden; }
 .post-capa { position: relative; aspect-ratio: 1200 / 630; background: var(--escuro); }
 .post-capa svg { width: 100%; height: 100%; }
 .post-corpo { padding: 18px 22px 20px; display: flex; flex-direction: column; gap: 8px; }
 .post-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tinta-3); }
 .post-titulo { font: 750 20px/1.2 var(--f-display); font-stretch: 104%; letter-spacing: -0.015em; margin: 0; text-wrap: balance; }
 .post-dek { font: 400 15px/1.5 var(--f-texto); color: var(--tinta-2); margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-/* No pé do cartão: lado a lado, o post de título mais curto não fica com o branco embaixo dos botões. */
-.post-acoes { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+/* No pé do cartão: lado a lado, o post de título mais curto não fica com o branco embaixo dos botões.
+   Sem espaço para os dois na mesma linha, o segundo desce. */
+.post-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
 .post-acoes .btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
 
 /* listas de notícia */
