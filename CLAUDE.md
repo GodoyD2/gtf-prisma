@@ -2879,7 +2879,9 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       próprio no Supabase (pago) ou o botão do Google no próprio site com `grant_type=id_token`.
     - **Vercel:** `MEUPRISMA_SUPABASE_URL` e `MEUPRISMA_SUPABASE_ANON` (a chave pública; quem cadastra é o
       dono, pelo `vercel env add`), lidas por `api/meu-prisma-config.js`. Sem as duas a página fica sem login
-      e guarda só no navegador. Variável nova só vale a partir do deploy seguinte.
+      e guarda só no navegador. Variável nova só vale a partir do deploy seguinte. A rota entrega a chave a
+      qualquer visitante, então só sai `sb_publishable_` ou JWT de papel `anon`: a secreta ou a `service_role`
+      colada por engano passaria por cima do RLS; aí a página fica sem login e a rota responde `semLogin`.
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`
