@@ -565,8 +565,8 @@
     return svgArte(m, rotulo, `${esquerda}
       <line class="an" style="--d:400ms" x1="${XE}" x2="${XE + LE}" y1="490" y2="490" stroke="rgba(255,255,255,0.08)"/>
       ${statArte(64, rotIbov, num(M.ibovNivel, 0), pctArte(M.ibovD1, 2), corArte(M.ibovD1), 420)}
-      ${statArte(244, 'DI jan/31', `${num(M.di31, 2)}%`, bp(M.di31D).replace('-', '−'), corArte(-M.di31D), 480)}
-      ${statArte(424, 'Dólar', brl(M.usd, 2), pctArte(M.usdD1, 2), corArte(M.usdD1), 540)}
+      ${statArte(268, 'DI jan/31', `${num(M.di31, 2)}%`, bp(M.di31D).replace('-', '−'), corArte(-M.di31D), 480)}
+      ${statArte(448, 'Dólar', brl(M.usd, 2), pctArte(M.usdD1, 2), corArte(M.usdD1), 540)}
       ${direita}`);
   }
   /*
