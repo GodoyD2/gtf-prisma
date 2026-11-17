@@ -3010,6 +3010,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     mil cruzado, e o destaque de hoje ou dos próximos dias), e a linha fina diz o que acontece hoje e
     nos próximos dias, sem repetir os números da arte; o corpo ganhou os próximos dias e os proventos.
     O pacote do Claude também recebe os próximos dias, o dia sem pregão e os proventos.
+    **Os números da capa são os do pregão do post (`post.mercado`, 17/11/2026),** nunca `M`: no pregão, as
+    rodadas do site (`aplicarCotacaoDoDia`) e o navegador (cotação de 5 em 5 minutos) trocam `M` pelo de
+    hoje, ao vivo, e a capa do fechamento de segunda saiu com o Ibovespa de terça (+0,46%) debaixo do título
+    "Ibovespa cai 1,83%". `numerosDoPregao()` guarda Ibovespa, DI, dólar, amplitude e os últimos 60 pregões
+    da série na hora em que cada post é montado; pacote sem isso cai no `M`.
     Fechamento: a variação grande, 50 pregões, ações que subiram e caíram,
     DI, dólar e as maiores altas e baixas. Com `marca` (padrão: a imagem de baixar, a página do
     texto e Notícias) leva a assinatura do Prisma; no quadro da home, `marca: false` e a barra de
