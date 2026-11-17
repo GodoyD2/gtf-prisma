@@ -15,11 +15,18 @@ function chavePublica(k) {
   try { return JSON.parse(Buffer.from(partes[1], 'base64url').toString('utf8'))?.role === 'anon'; } catch { return false; }
 }
 
+// Login em teste (17/11/2026): o app do Google está em modo de teste e só aceita os usuários de teste. Até ele
+// ser publicado, a configuração só sai para quem pede (`?teste=1`, que a página manda depois de aberta uma vez
+// com `?login=1`); os demais ficam sem o botão, em vez de cair no "acesso bloqueado" do Google.
+// MEUPRISMA_LOGIN_ABERTO=1 na Vercel abre para todos.
 export default function handler(req, res) {
   const url = (process.env.MEUPRISMA_SUPABASE_URL || '').trim();
   const anon = (process.env.MEUPRISMA_SUPABASE_ANON || '').trim();
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
   if (!url || !anon) return res.status(200).json({});
+  let teste = false;
+  try { teste = new URL(req.url || '/', 'http://local').searchParams.get('teste') === '1'; } catch { teste = false; }
+  if (process.env.MEUPRISMA_LOGIN_ABERTO !== '1' && !teste) return res.status(200).json({ semLogin: 'login em teste' });
   if (!chavePublica(anon)) return res.status(200).json({ semLogin: 'a chave cadastrada não é a pública' });
   res.status(200).json({ url: url.replace(/\/+$/, ''), anon });
 }

@@ -2897,6 +2897,12 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       e guarda só no navegador. Variável nova só vale a partir do deploy seguinte. A rota entrega a chave a
       qualquer visitante, então só sai `sb_publishable_` ou JWT de papel `anon`: a secreta ou a `service_role`
       colada por engano passaria por cima do RLS; aí a página fica sem login e a rota responde `semLogin`.
+    - **Login em teste (17/11/2026, com o Meu Prisma liberado para todos):** enquanto o app do Google estiver
+      em teste, só quem abriu a página uma vez com `?login=1` (chave `prisma.site.meu-prisma.login-teste` no
+      navegador; `?login=0` desliga) vê o "Entrar com Google": a página pede a configuração com `?teste=1` e
+      a rota só a entrega assim. Os outros veriam o "acesso bloqueado" do Google. Publicado o app no Google
+      (Branding com página inicial e política de privacidade, e "Publicar app"), `MEUPRISMA_LOGIN_ABERTO=1`
+      na Vercel abre para todos, sem mexer no código.
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`

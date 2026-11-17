@@ -770,9 +770,16 @@
     const conta = { cfg: undefined, sessao: null, sinc: null, erro: null };
     const lerSessao = () => { try { return JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null'); } catch (e) { return null; } };
     const gravarSessao = (s) => { try { if (s) localStorage.setItem(CHAVE_SESSAO, JSON.stringify(s)); else localStorage.removeItem(CHAVE_SESSAO); } catch (e) { /* fica só na memória */ } conta.sessao = s; };
+    /*
+     * Login em teste: enquanto o app do Google não for publicado (só os usuários de teste entram), o botão só
+     * aparece para quem abriu a página uma vez com `?login=1` (fica no navegador; `?login=0` desliga). Os
+     * outros veriam o "acesso bloqueado" do Google. Publicado o app, MEUPRISMA_LOGIN_ABERTO=1 na Vercel abre.
+     */
+    const LOGIN_TESTE = `${CHAVE}.login-teste`;
+    const loginTeste = () => { try { const q = /[?&]login=([01])\b/.exec(location.search); if (q) { if (q[1] === '1') localStorage.setItem(LOGIN_TESTE, '1'); else localStorage.removeItem(LOGIN_TESTE); } return localStorage.getItem(LOGIN_TESTE) === '1'; } catch (e) { return false; } };
     async function configConta() {
       if (conta.cfg !== undefined) return conta.cfg;
-      try { const r = await fetch('/api/meu-prisma-config'); const j = r.ok ? await r.json() : {}; conta.cfg = j.url && j.anon ? j : null; } catch (e) { conta.cfg = null; }
+      try { const r = await fetch(`/api/meu-prisma-config${loginTeste() ? '?teste=1' : ''}`); const j = r.ok ? await r.json() : {}; conta.cfg = j.url && j.anon ? j : null; } catch (e) { conta.cfg = null; }
       return conta.cfg;
     }
     const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
