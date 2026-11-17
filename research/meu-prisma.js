@@ -512,79 +512,24 @@
       return card('Posições encerradas', 'resultado já realizado', `<div class="tabela-envolve"><table class="tabela mp-tabela-simples"><thead><tr><th>Ativo</th><th class="num">Comprado</th><th class="num">Vendido</th><th class="num">Resultado</th><th class="num">Proventos</th><th class="num">Total</th><th class="num">Último evento</th></tr></thead><tbody>${f.map((p) => `<tr><td>${ativoCel(p.ticker)}</td><td class="num">${brl(p.comprado)}</td><td class="num">${brl(p.vendido)}</td><td class="num">${brlS(p.realizado)}</td><td class="num">${brl(p.proventos)}</td><td class="num"><b>${brlS(p.realizado + p.proventos)}</b></td><td class="num">${dataBr(p.ultimoEvento)}</td></tr>`).join('')}</tbody></table></div>`);
     }
     /*
-     * Histórico curto (carteira começada hoje ou há poucos pregões): no lugar do gráfico vazio, a carteira de
-     * HOJE no passado, as mesmas quantidades desde o começo do período escolhido, cada ação com os proventos
-     * reinvestidos (o `pv`), contra os índices, com o rótulo dizendo que não é a rentabilidade da pessoa.
+     * Carteira nova: o gráfico começa no dia da primeira posição e cresce a cada pregão. Nada antes disso
+     * (16/11/2026, pedido do dono: a "carteira de hoje no passado" mostrava rentabilidade de antes da
+     * carteira existir e foi retirada).
      */
-    const historicoCurto = () => ctx.pontos.length < 20;
-    function k0DoPeriodo() {
-      if (!ultimoDia) return 0;
-      const de = periodo === 'completo' ? datasPacote[0] : periodo === 'ano' ? `${ultimoDia.slice(0, 4)}-01-01` : menosMeses(ultimoDia, { '3M': 3, '6M': 6, '1A': 12 }[periodo]);
-      let k = 0;
-      for (let i = 0; i < datasPacote.length; i++) if (datasPacote[i] <= de) k = i;
-      return k;
-    }
-    function hojeNoPassado(k0) {
-      const fim = datasPacote.length - 1;
-      const dentro = [];
-      for (const p of ctx.cons.abertas) {
-        const s = serieAlinhada(p.ticker);
-        if (!p.temPreco || !s || !fin(s[k0]) || s[k0] <= 0) continue;
-        const pv = info(p.ticker)?.pv || [];
-        let j = 0;
-        while (j < pv.length && pv[j][0] < datasPacote[k0]) j++;
-        dentro.push({ q: p.qtd * s[k0], s, pv, j, idx: 1 });
-      }
-      if (!dentro.length || fim <= k0) return null;
-      const base = dentro.reduce((t, x) => t + x.q, 0);
-      const valores = [0];
-      for (let d = k0 + 1; d <= fim; d++) {
-        let v = 0;
-        for (const x of dentro) {
-          let div = 0;
-          while (x.j < x.pv.length && x.pv[x.j][0] < datasPacote[d]) { div += x.pv[x.j][1]; x.j++; }
-          const a = x.s[d - 1]; const b = x.s[d];
-          if (fin(a) && a > 0 && fin(b)) x.idx *= (b + div) / a;
-          v += x.q * x.idx;
-        }
-        valores.push(v / base - 1);
-      }
-      return valores;
-    }
-    function benchDesde(k, k0) {
-      const c = P.benchmarks?.[k]?.c;
-      return c && fin(c[k0]) ? c.slice(k0).map((x) => (fin(x) ? x / c[k0] - 1 : null)) : null;
-    }
-    function hojeNoPassadoHtml() {
-      const k0 = k0DoPeriodo();
-      const v = hojeNoPassado(k0);
-      const desde = ctx.lan[0]?.dt;
-      const chips = [`<span class="mp-bench-bt on mp-bench-carteira"><i style="background:var(--cobalto)"></i>A carteira de hoje <b>${v ? pct(ultimoFin(v), 2, true) : '—'}</b></span>`]
-        .concat(BENCH.map(([k, cor]) => { const b = benchDesde(k, k0); return `<button type="button" class="mp-bench-bt${benchLigado.has(k) ? ' on' : ''}" data-bench="${k}" aria-pressed="${benchLigado.has(k)}"><i style="background:var(${cor})"></i>${esc(nomeBench(k))} <b>${b ? pct(ultimoFin(b), 2, true) : '—'}</b></button>`; }));
-      return card('A carteira de hoje no passado', `Ainda não há histórico seu para medir${desde ? ` (a carteira começa em ${dataBr(desde)})` : ''}. Estas são as quantidades de hoje desde ${dataBr(datasPacote[k0])}, com os proventos reinvestidos: não é a sua rentabilidade.`, `<div class="mp-bench">${chips.join('')}</div><div class="grafico" id="mp-g-hoje"></div>`);
-    }
-    function montarHojeNoPassado() {
-      const k0 = k0DoPeriodo();
-      const v = hojeNoPassado(k0);
-      if (!v) { const el = raiz && $('#mp-g-hoje', raiz); if (el) el.innerHTML = vazioTxt('Nenhuma ação da carteira negociava no começo deste período.'); return; }
-      const series = [{ nome: 'A carteira de hoje', cor: css('--cobalto'), valores: v, area: true }];
-      for (const [k, cor] of BENCH) { if (!benchLigado.has(k)) continue; const b = benchDesde(k, k0); if (b) series.push({ nome: nomeBench(k), cor: css(cor), valores: b, tracejada: k === 'CDI' }); }
-      graficoEm('mp-g-hoje', (el) => G.linha(el, { datas: datasPacote.slice(k0), series, altura: 280, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 2, true) }));
-    }
+    const comecoTxt = () => { const d = ctx.lan[0]?.dt; return d ? `A carteira começa em ${dataBr(d)}. ` : ''; };
 
     function resumoHtml() {
       const pts = recorte(ctx.pontos);
       return `${kpisResumo(pts)}
-        ${historicoCurto() ? hojeNoPassadoHtml() : card('Evolução do patrimônio', `${pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · ` : ''}o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia dela)`, '<div class="grafico" id="mp-g-evo"></div>')}
+        ${card('Evolução do patrimônio', `${pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · ` : ''}o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia dela)`, '<div class="grafico" id="mp-g-evo"></div>')}
         ${posicoesHtml()}
         <div class="mp-grade-2">${alocacaoHtml()}${prismaHtml()}</div>
         ${agendaHtml()}
         ${encerradasHtml()}`;
     }
     function montarResumo() {
-      if (historicoCurto()) { montarHojeNoPassado(); return; }
       const pts = recorte(ctx.pontos);
-      if (pts.length < 2) { const el = raiz && $('#mp-g-evo', raiz); if (el) el.innerHTML = vazioTxt('Período curto demais para desenhar. Escolha um período maior.'); return; }
+      if (pts.length < 2) { const el = raiz && $('#mp-g-evo', raiz); if (el) el.innerHTML = vazioTxt(ctx.pontos.length < 2 ? `${comecoTxt()}O gráfico aparece a partir do segundo pregão.` : 'Período curto demais para desenhar. Escolha um período maior.'); return; }
       graficoEm('mp-g-evo', (el) => G.linha(el, {
         datas: pts.map((p) => p.dt),
         series: [{ nome: 'Patrimônio', cor: css('--cobalto'), valores: pts.map((p) => p.patrimonio), area: true }, { nome: 'Aplicado', cor: css('--tinta-4'), valores: pts.map((p) => p.fluxo), tracejada: true }],
@@ -595,7 +540,7 @@
     /* ------------------------------------------------------------ rentabilidade */
     function rentabilidadeHtml() {
       const pts = recorte(ctx.pontos);
-      if (pts.length < 3) return `${hojeNoPassadoHtml()}${card('Rentabilidade', '', vazioTxt('A rentabilidade, os indicadores e o mês a mês precisam de alguns pregões de histórico. Começam a aparecer sozinhos; para ter o passado, lance a posição inicial numa data antiga, ou as compras com a data de cada nota.'))}`;
+      if (pts.length < 3) return card('Rentabilidade', '', vazioTxt(`${comecoTxt()}A rentabilidade, os indicadores e o mês a mês precisam de alguns pregões de histórico e começam a aparecer sozinhos. Para ter o passado, lance a posição inicial numa data antiga, ou as compras com a data de cada nota.`));
       const fim = pts[pts.length - 1].acumulado;
       const chips = [`<span class="mp-bench-bt on mp-bench-carteira"><i style="background:var(--cobalto)"></i>${esc(nomeDaCarteira())} <b class="${cls(fim)}">${pct(fim, 2, true)}</b></span>`]
         .concat(BENCH.map(([k, cor]) => { const v = benchNosPontos(k, pts); const u = v ? ultimoFin(v) : null; return `<button type="button" class="mp-bench-bt${benchLigado.has(k) ? ' on' : ''}" data-bench="${k}" aria-pressed="${benchLigado.has(k)}"><i style="background:var(${cor})"></i>${esc(nomeBench(k))} <b>${pct(u, 2, true)}</b></button>`; }));
@@ -666,7 +611,7 @@
     }
     function montarRentabilidade() {
       const pts = recorte(ctx.pontos);
-      if (pts.length < 3) { montarHojeNoPassado(); return; }
+      if (pts.length < 3) return;
       const series = [{ nome: nomeDaCarteira(), cor: css('--cobalto'), valores: pts.map((p) => p.acumulado), area: true }];
       for (const [k, cor] of BENCH) { if (!benchLigado.has(k)) continue; const v = benchNosPontos(k, pts); if (v) series.push({ nome: nomeBench(k), cor: css(cor), valores: v, tracejada: k === 'CDI' }); }
       graficoEm('mp-g-rent', (el) => G.linha(el, { datas: pts.map((p) => p.dt), series, altura: 300, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 2, true) }));

@@ -2857,8 +2857,9 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     casa (que lança bruto) é a da conta com JCP bruto; (4) datas a partir de
     `P.datas[0]`; (5) o livro inteiro é conferido (`conferirLivro`) ao lançar, editar, excluir e restaurar:
     posição inicial antes de tudo e nenhuma venda além do que a carteira tinha. O `prov` da tela não serve:
-    guarda os 12 últimos, um ano num pagador mensal. Com menos de 20 pregões de histórico, o lugar do gráfico
-    é da "carteira de hoje no passado" (as quantidades de hoje com proventos reinvestidos), dita como tal.
+    guarda os 12 últimos, um ano num pagador mensal. O gráfico começa no dia do primeiro lançamento, mesmo
+    com poucos pregões: nada de rentabilidade de antes da carteira existir (a "carteira de hoje no passado"
+    foi retirada em 16/11/2026 a pedido do dono).
   - **Guarda:** `localStorage` (`prisma.site.meu-prisma`), versão 2 = `lancamentos` (inicial, compra,
     venda) e `nome`; a versão 1 (`movimentos` saldo/compra/venda) é convertida na leitura, e a carteira que
     uma página v1 em cache pôs de lado na chave `.ilegivel` volta sozinha. Cópia em arquivo.
