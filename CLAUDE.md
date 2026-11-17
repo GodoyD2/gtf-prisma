@@ -2834,10 +2834,13 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   título "lucro piorando" saía ao lado de "o lucro subiu 28%". Contagem das abas pelo mesmo
   `sugerido` (`resumoPublico` no `site-dados.mjs`). Armadilha sem trimestre ruim (revisão, leitura
   dos relatórios) diz "a expectativa para o lucro à frente piorou", sem citar casa.
-- **Meu Prisma, o consolidador** (16/11/2026, pedidos do dono: "cadastrar seus preços médios e
-  acompanhar ela no dia a dia... uma feature do research" e, sobre a primeira versão, "tá simples de forma
-  exagerada... tem que ficar algo completo, meio como é o design nas carteiras internas do prisma").
-  `research/meu-prisma.js` e `.css`, rota `#/meu-prisma`. **Liberado para todos em 16/11/2026** (pedido do
+- **Minha Carteira, o consolidador** (era "Meu Prisma" até 17/11/2026, quando o dono pediu o nome novo;
+  pedidos de 16/11/2026: "cadastrar seus preços médios e acompanhar ela no dia a dia... uma feature do
+  research" e, sobre a primeira versão, "tá simples de forma exagerada... tem que ficar algo completo, meio
+  como é o design nas carteiras internas do prisma"). `research/meu-prisma.js` e `.css` (os arquivos, as
+  chaves `prisma.site.meu-prisma*` do navegador, a tabela `meu_prisma_carteiras` e a rota de configuração
+  continuam com o nome antigo: trocar apagaria a carteira de quem já usa), rota `#/minha-carteira`, e o
+  `#/meu-prisma` antigo redireciona (`rotear` no app.js). **Liberado para todos em 16/11/2026** (pedido do
   dono: só aparecia no navegador dele, nem no celular nem em janela anônima). Antes ficava atrás de `?beta=1`
   (chave por navegador em `prisma.site.beta`); `MEU_PRISMA_ABERTO = false` no app.js volta a esconder e a
   chave volta a valer. No celular o item vem logo depois de Mercado (a barra rola de lado e, antes de Planos,
@@ -2910,6 +2913,43 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       a rota só a entrega assim. Os outros veriam o "acesso bloqueado" do Google. Publicado o app no Google
       (Branding com página inicial e política de privacidade, e "Publicar app"), `MEUPRISMA_LOGIN_ABERTO=1`
       na Vercel abre para todos, sem mexer no código.
+  - **Importação (17/11/2026, pedido do dono: "com conexões com open finance talvez, corretoras, b3...
+    deixe completo")**, botão Importar: `research/importar.js` (módulo puro, `import()` na hora, testes em
+    `tests/importar-carteira.test.mjs` com arquivos fictícios montados no próprio teste). Lê no navegador,
+    sem enviar nada: o extrato da Área do Investidor da B3 em Excel (Negociação, Posição e Movimentação, de
+    todas as corretoras), a Posição Consolidada da XP (quantidade e preço médio de renda variável) e planilhas
+    (Status Invest, Investidor10, Kinvo, a do `lancar.mjs`), em .xlsx (zip lido pelo diretório central e
+    inflado com `DecompressionStream`, a leitura do `api/_planilha.js` no navegador) ou CSV/texto colado.
+    Caminho: arquivo → linhas normalizadas → plano por papel → conferência na tela → aplicar → desfazer
+    (`prisma.site.meu-prisma.antes-importacao` guarda a carteira de antes).
+    - **Conexão automática não existe sem contrato**: a B3 licencia as APIs da Área Logada do Investidor a
+      empresas (contrato, certificado, autorização de cada investidor) e o Open Finance de investimentos vem
+      por agregador autorizado (Pluggy, Belvo), pago. Decisão do dono. Nunca pedir a senha da B3 do
+      investidor (há serviços que fazem login com CPF, senha e 2FA no lugar dele: não é o caminho).
+    - **Negócio vira lançamento; evento e provento não** (o `ev` e o `pv` do pacote já aplicam: lançar de
+      novo contaria duas vezes). Na Movimentação, "Transferência - Liquidação" é o mesmo negócio na liquidação;
+      ela só explica diferenças na conferência (bonificação, subscrição, transferência).
+    - **Antes da janela do site** (P.datas[0]): os negócios viram uma posição inicial no primeiro pregão dela,
+      com a quantidade e o custo médio acumulados (taxas no custo), na escala do dia. Por isso o `ev` do
+      pacote leva TODOS os eventos da base (site-dados) e o do consolidador os desde 2018: a conta depende
+      dos eventos entre o negócio e a janela.
+    - **Conferência por papel contra a posição da B3** (até a data dela, que vem do nome do arquivo):
+      venda além do que havia põe o papel em quarentena (não entra); soma diferente da posição, o padrão é
+      não importar (a pessoa pode importar assim mesmo ou entrar só com a posição, com o preço médio que
+      digitar); sobra de menos de uma ação é a fração de bonificação ou grupamento que a B3 vende em leilão
+      (entra, com aviso). Papel só na posição pede o preço médio (o da XP vem preenchido) e entra como
+      posição com data estimada, a mesma regra da posição inicial sem data.
+    - **Nada duplica**: cada negócio conta pelo número de vezes que já está na carteira (dois iguais no mesmo
+      dia valem), e o mesmo negócio em dois arquivos (extratos sobrepostos) conta uma vez. Papel que já
+      tinha lançamento digitado: com a posição da B3 batendo, o padrão é trocar pelos do arquivo; sem ela,
+      manter.
+    - **Códigos**: fracionário (PETR4F) é o papel; código antigo de troca de nome sem relação de troca vem
+      da `SUCESSOES` invertida (`CODIGO_DE_HOJE`; o teste confere que as duas batem); opção, termo, futuro,
+      direito de subscrição, Tesouro e renda fixa ficam de fora, listados com o motivo.
+    - Os lançamentos importados guardam `orig` (b3, xp, planilha) e `inst` (a corretora); a carteira guarda
+      `custodia` (a última posição da B3 por corretora), que dá o cartão "Por corretora" do Resumo, ao lado
+      do "Por classe". Carteira com `v` acima de `VERSAO` (gravada por versão mais nova) não é lida nem
+      sobrescrita, nem no navegador nem na conta.
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`

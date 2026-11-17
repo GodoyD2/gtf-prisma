@@ -72,6 +72,7 @@ function lerPacote() {
 const pacote = lerPacote();
 const doSite = new Set(Object.keys(pacote.empresas));
 const desde = pacote.datas[0];
+const DESDE_EVENTOS = '2018-01-01';
 
 // ------------------------------------------------------------------ preço e fator de evento
 const hist = lerJson(path.join(RAIZ, 'cache', 'historico-precos.json'), null);
@@ -79,14 +80,14 @@ if (!hist?.series || !hist?.datas) { console.error('  falta cache/historico-prec
 const publicos = fs.readdirSync(path.join(RAIZ, 'historico', 'precos')).map((f) => f.replace(/\.json$/, '')).filter((t) => /^[A-Z0-9]{4,6}$/.test(t));
 const fora = publicos.filter((t) => !doSite.has(t));
 
-/** Razão ajustado/bruto por data (o fator acumulado de evento) do papel, na janela do site. */
-function razoes(t) {
+/** Razão ajustado/bruto por data (o fator acumulado de evento) do papel, na janela do site (ou desde `de`). */
+function razoes(t, de = desde) {
   const s = hist.series[t];
   if (!s?.b || !s?.c) return null;
   const out = [];
   for (let k = 0; k < s.c.length; k++) {
     const d = hist.datas[s.i + k];
-    if (!d || d < desde) continue;
+    if (!d || d < de) continue;
     const b = s.b[k]; const c = s.c[k];
     if (fin(b) && b > 0 && fin(c) && c > 0) out.push([d, c / b]);
   }
@@ -406,7 +407,9 @@ async function principal() {
       pv = l.filter((p) => p.dataCom >= desde && NATUREZA_FICHA[p.tipo]).map((p) => [p.dataCom, rd(p.valorAjustado ?? p.valor, 6), p.pagamento || null, NATUREZA_FICHA[p.tipo]]).filter((p) => fin(p[1]) && p[1] > 0);
     }
     // ETF: o preço já leva o que o fundo reinveste; os poucos que distribuem ficam marcados para a tela.
-    papeis[t] = { n: x?.nome || t, tipo, pv: pv.sort((a, b) => a[0].localeCompare(b[0])), ev: eventos(rz) };
+    // Eventos desde 2018, não só os da janela (17/11/2026): a importação da Minha Carteira junta os negócios
+    // de antes da janela numa posição inicial, e a quantidade e o preço médio dependem dos eventos do meio.
+    papeis[t] = { n: x?.nome || t, tipo, pv: pv.sort((a, b) => a[0].localeCompare(b[0])), ev: eventos(razoes(t, DESDE_EVENTOS) || rz) };
   }
   if (!SO_RELATORIO) { fs.writeFileSync(CACHE_FII, JSON.stringify(cacheFii)); fs.writeFileSync(CACHE_B3, JSON.stringify(cacheB3)); fs.writeFileSync(CACHE_FNET, JSON.stringify(cacheFnet)); }
 

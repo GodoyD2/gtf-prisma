@@ -94,8 +94,24 @@
     if (!(qtd > 0) || !(preco > 0) || taxas < 0 || !Number.isFinite(taxas)) return null;
     // `est`: posição inicial sem a data da compra, posta no último pregão em que o papel negociou no preço médio;
     // quantidade e preço médio são os da corretora agora, na escala de hoje.
-    return { n: Number.isInteger(x.n) ? x.n : n, dt, tipo: x.tipo, t, qtd, preco, ...(taxas > 0 ? { taxas } : {}), ...(x.est && x.tipo === 'inicial' ? { est: 1 } : {}) };
+    // `inst` (corretora) e `orig` (de onde veio: extrato da B3, posição da XP, planilha) vêm da importação.
+    const inst = typeof x.inst === 'string' ? x.inst.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    const orig = ORIGENS[x.orig] ? x.orig : null;
+    return { n: Number.isInteger(x.n) ? x.n : n, dt, tipo: x.tipo, t, qtd, preco, ...(taxas > 0 ? { taxas } : {}), ...(x.est && x.tipo === 'inicial' ? { est: 1 } : {}), ...(inst ? { inst } : {}), ...(orig ? { orig } : {}) };
   }
+  const ORIGENS = { b3: 'B3', xp: 'XP', planilha: 'planilha' };
+  /** A última posição da B3 por corretora (importação), para a alocação por corretora. */
+  function custodiaValida(x) {
+    if (!x || typeof x !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.em || '')) || !Array.isArray(x.itens)) return null;
+    const itens = x.itens.map((i) => ({ t: String(i?.t || '').trim().toUpperCase(), inst: String(i?.inst || '').replace(/\s+/g, ' ').trim().slice(0, 80), qtd: Number(i?.qtd) }))
+      .filter((i) => /^[A-Z0-9]{4,7}$/.test(i.t) && i.inst && i.qtd > 0).slice(0, 1000);
+    return itens.length ? { em: x.em, itens } : null;
+  }
+  /*
+   * Carteira gravada por uma versão mais nova do site (com tipos que esta não conhece): não é lida nem
+   * sobrescrita, nem aqui nem na conta. Sem isso, uma aba velha apagaria a carteira nova na nuvem.
+   */
+  const daVersaoNova = (c) => Number(c?.v) > VERSAO;
   /** Versão 1 (a primeira fatia): `movimentos` saldo/compra/venda, data opcional. Saldo vira posição inicial. */
   function daVersao1(c, hoje) {
     const ultimoSaldo = new Map();
@@ -107,7 +123,7 @@
     return [...ultimoSaldo.values(), ...fora];
   }
   function carteiraValida(c, hoje) {
-    if (!c || typeof c !== 'object') return null;
+    if (!c || typeof c !== 'object' || daVersaoNova(c)) return null;
     const brutos = Array.isArray(c.lancamentos) ? c.lancamentos : Array.isArray(c.movimentos) ? daVersao1(c, hoje) : null;
     if (!brutos) return null;
     const lancamentos = brutos.map((x, i) => lancamento(x, i + 1));
@@ -115,7 +131,8 @@
     const nome = limparNome(c.nome);
     // A ordem das posições que a pessoa escolheu (os códigos, do primeiro ao último); sem ela, por valor.
     const ordem = Array.isArray(c.ordem) ? [...new Set(c.ordem.map((t) => String(t || '').trim().toUpperCase()).filter((t) => /^[A-Z0-9]{4,7}$/.test(t)))].slice(0, 300) : [];
-    return { v: VERSAO, n: Math.max(0, ...lancamentos.map((l) => l.n)), lancamentos, ...(nome ? { nome } : {}), ...(ordem.length ? { ordem } : {}) };
+    const custodia = custodiaValida(c.custodia);
+    return { v: VERSAO, n: Math.max(0, ...lancamentos.map((l) => l.n)), lancamentos, ...(nome ? { nome } : {}), ...(ordem.length ? { ordem } : {}), ...(custodia ? { custodia } : {}) };
   }
   const vazia = () => ({ v: VERSAO, n: 0, lancamentos: [] });
 
@@ -143,7 +160,7 @@
   /** Quem quer saber de cada gravação bem-sucedida (a sincronização com a conta). */
   let aoGravar = null;
 
-  let problema = null; // 'sem-armazenamento' | 'ilegivel'
+  let problema = null; // 'sem-armazenamento' | 'ilegivel' | 'versao-nova'
   function ler(hoje) {
     let bruto;
     try { bruto = localStorage.getItem(CHAVE); } catch (e) { problema = 'sem-armazenamento'; return vazia(); }
@@ -158,13 +175,16 @@
       return vazia();
     }
     let c = null;
-    try { c = carteiraValida(JSON.parse(bruto), hoje); } catch (e) { c = null; }
+    let j = null;
+    try { j = JSON.parse(bruto); c = carteiraValida(j, hoje); } catch (e) { c = null; }
     if (c) return c;
+    if (daVersaoNova(j)) { problema = 'versao-nova'; return vazia(); }
     try { localStorage.setItem(`${CHAVE}.ilegivel`, bruto); localStorage.removeItem(CHAVE); } catch (e) { /* fica como estava */ }
     problema = 'ilegivel';
     return vazia();
   }
   function gravar(c) {
+    if (problema === 'versao-nova') return false;
     const txt = JSON.stringify(c);
     try {
       localStorage.setItem(CHAVE, txt);
@@ -410,7 +430,7 @@
     // Pacote sem os campos do Meu Prisma (`pv` e `ev` entraram em 16/11/2026): os números saem sem proventos e
     // sem o ajuste de desdobramento das compras antigas, e a tela diz isso em vez de mostrar conta incompleta calada.
     const pacoteCompleto = () => Object.values(EMP).some((e) => Array.isArray(e.pv) && Array.isArray(e.ev));
-    const avisoHtml = () => (!pacoteCompleto() ?'<div class="mp-aviso">Os proventos e os ajustes de desdobramento chegam com o pacote de dados da noite; até lá, os números estão sem eles.</div>' : '') + (problema === 'sem-armazenamento'
+    const avisoHtml = () => (problema === 'versao-nova' ? '<div class="mp-aviso">A carteira guardada aqui foi salva por uma versão mais nova do site. Recarregue a página para ver e editar.</div>' : '') + (!pacoteCompleto() ?'<div class="mp-aviso">Os proventos e os ajustes de desdobramento chegam com o pacote de dados da noite; até lá, os números estão sem eles.</div>' : '') + (problema === 'sem-armazenamento'
       ? '<div class="mp-aviso">Este navegador não deixou guardar a carteira (modo privado ou sem espaço). O que você lançar some ao fechar a aba: baixe uma cópia antes de sair.</div>'
       : problema === 'ilegivel'
         ? '<div class="mp-aviso">A carteira guardada neste navegador não pôde ser lida e foi posta de lado, sem apagar. Se você tem uma cópia em arquivo, restaure por ela.</div>'
@@ -422,6 +442,7 @@
         <nav class="mp-abas" aria-label="Seções da carteira">${ABAS.map(([k, r]) => `<button type="button" data-aba="${k}" class="${k === aba ? 'on' : ''}" aria-current="${k === aba ? 'page' : 'false'}">${r}</button>`).join('')}</nav>
         <div class="mp-barra-dir">
           ${aba === 'rentabilidade' || aba === 'resumo' ? `<div class="seg" role="group" aria-label="Período">${PERIODOS.map(([k, r]) => `<button type="button" data-periodo="${k}" class="${k === periodo ? 'on' : ''}">${r}</button>`).join('')}</div>` : ''}
+          <button type="button" class="btn mp-novo" data-importar>Importar</button>
           <button type="button" class="btn btn-cobalto mp-novo" data-novo>+ Lançamento</button>
         </div>
       </div>
@@ -437,11 +458,13 @@
         <div class="mp-boas-bts">
           <button type="button" class="btn btn-cobalto btn-g" data-novo="inicial">Lançar o que eu já tenho</button>
           <button type="button" class="btn btn-g" data-novo="compra">Lançar uma compra</button>
+          <button type="button" class="btn btn-g" data-importar>Importar da B3 ou da corretora</button>
         </div>
         <ul class="mp-boas-lista">
           <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o Prisma usa o último pregão em que o papel negociou no seu preço médio, para o gráfico ter história, e avisa que é estimada; com a data real (a partir de ${dataBr(primeiroDia)}), o histórico fica exato.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota. Desdobramento, grupamento e bonificação são ajustados sozinhos.</li>
           <li><b>Proventos:</b> entram sozinhos, pela quantidade que você tinha na data-com.</li>
+          <li><b>Importar:</b> o extrato da Área do Investidor da B3 (todas as corretoras de uma vez), a posição consolidada da XP ou a planilha de outro consolidador. Você confere papel por papel antes de entrar.</li>
         </ul>
         <p class="mp-nota">Entram as ${Object.keys(EMP).length} ações, units e BDRs que o Prisma cobre${Object.keys(OUTROS).length ? ` e mais ${Object.keys(OUTROS).length} FIIs, Fiagros, ETFs e ações com histórico de preço` : ''}. FI-Infra e os BDRs fora da cobertura ainda não.</p>
       </div>${copiaHtml()}`;
@@ -581,6 +604,7 @@
         ${card('Evolução do patrimônio', `${pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · ` : ''}o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia dela)`, '<div class="grafico" id="mp-g-evo"></div>')}
         ${posicoesHtml()}
         <div class="mp-grade-2">${alocacaoHtml()}${prismaHtml()}</div>
+        ${classeECorretoraHtml()}
         ${agendaHtml()}
         ${encerradasHtml()}`;
     }
@@ -749,15 +773,19 @@
         const ajuste = Math.abs(f - 1) > 1e-9 ? `<small class="mp-ajuste" title="Na escala de hoje: ${qtdTxt(l.qtd / f)} a ${brl(l.preco * f)}">ajustado por evento</small>` : '';
         const total = l.qtd * l.preco + (l.tipo === 'venda' ? -(l.taxas || 0) : (l.taxas || 0));
         const data = l.est ? `<span class="mp-data-est" title="Data estimada: o último pregão em que ${l.t} negociou no preço médio. Edite para pôr a data real.">≈ ${dataBr(l.dt)}<small>estimada</small></span>` : dataBr(l.dt);
-        return `<tr><td class="num">${data}</td><td><span class="mp-tipo mp-tipo-${l.tipo}">${TIPOS_LANC[l.tipo]}</span></td><td>${ativoCel(l.t)}</td><td class="num">${qtdTxt(l.qtd)}${ajuste}</td><td class="num">${brl(l.preco)}</td><td class="num">${l.taxas ? brl(l.taxas) : '—'}</td><td class="num"><b>${brl(total)}</b></td><td class="mp-acoes"><button class="mp-icone" type="button" data-editar="${l.n}" aria-label="Editar lançamento" title="Editar">✎</button><button class="mp-icone" type="button" data-excluir="${l.n}" aria-label="Excluir lançamento" title="Excluir">×</button></td></tr>`;
+        const origem = l.orig ? `<small class="mp-orig" title="${esc(`Importado (${ORIGENS[l.orig]})${l.inst ? ` · ${l.inst}` : ''}`)}">${ORIGENS[l.orig]}</small>` : '';
+        return `<tr><td class="num">${data}</td><td><span class="mp-tipo mp-tipo-${l.tipo}">${TIPOS_LANC[l.tipo]}</span>${origem}</td><td>${ativoCel(l.t)}</td><td class="num">${qtdTxt(l.qtd)}${ajuste}</td><td class="num">${brl(l.preco)}</td><td class="num">${l.taxas ? brl(l.taxas) : '—'}</td><td class="num"><b>${brl(total)}</b></td><td class="mp-acoes"><button class="mp-icone" type="button" data-editar="${l.n}" aria-label="Editar lançamento" title="Editar">✎</button><button class="mp-icone" type="button" data-excluir="${l.n}" aria-label="Excluir lançamento" title="Excluir">×</button></td></tr>`;
       }).join('');
+      const antes = lerAntes();
+      const desfazer = antes?.em ? `<div class="mp-aviso mp-aviso-imp">Última importação em ${new Date(antes.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. <button type="button" class="mp-link" data-desfazer-imp>Desfazer a importação</button></div>` : '';
       const filtro = filtroLanc ? `<p class="mp-filtro">Só os lançamentos de <b>${esc(filtroLanc)}</b> · <button type="button" class="mp-link" data-filtro-limpar>mostrar todos</button></p>` : '';
-      return `${card('Lançamentos', `${lan.length} ${lan.length === 1 ? 'lançamento' : 'lançamentos'}${filtroLanc ? ` de ${esc(filtroLanc)}` : ''}; os proventos entram sozinhos e não aparecem aqui`, `${filtro}<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-lanc"><thead><tr><th class="num">Data</th><th>Tipo</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Preço</th><th class="num">Taxas</th><th class="num">Total</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`, '<button type="button" class="btn btn-cobalto" data-novo>+ Lançamento</button>')}
+      return `${card('Lançamentos', `${lan.length} ${lan.length === 1 ? 'lançamento' : 'lançamentos'}${filtroLanc ? ` de ${esc(filtroLanc)}` : ''}; os proventos entram sozinhos e não aparecem aqui`, `${desfazer}${filtro}<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-lanc"><thead><tr><th class="num">Data</th><th>Tipo</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Preço</th><th class="num">Taxas</th><th class="num">Total</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`, '<span class="mp-pos-bts"><button type="button" class="btn" data-importar>Importar</button><button type="button" class="btn btn-cobalto" data-novo>+ Lançamento</button></span>')}
         <div class="mp-regras card"><h4>Como lançar</h4><ul>
           <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o Prisma usa o último pregão em que o papel negociou no seu preço médio e marca a data como estimada; com uma data, é o que você tinha nela, com a quantidade e o preço médio daquele dia. Uma por papel, antes das compras e vendas dele; depois dela, lance só o que mudou.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota de corretagem, como estavam naquele dia. Desdobramento, grupamento e bonificação depois da data são ajustados sozinhos.</li>
           <li><b>Proventos:</b> não precisa lançar. Entram pela quantidade que você tinha no fim de cada data-com.</li>
-          <li><b>Até onde volta:</b> o histórico do site começa em ${dataBr(primeiroDia)}; para antes disso, lance a posição inicial nessa data.</li>
+          <li><b>Até onde volta:</b> o histórico do site começa em ${dataBr(primeiroDia)}; para antes disso, lance a posição inicial nessa data. Na importação, os negócios de antes viram essa posição inicial sozinhos, com o custo médio deles.</li>
+          <li><b>Importar:</b> o extrato da Área do Investidor da B3, a posição consolidada da XP ou uma planilha. Importar de novo não duplica nada: entra só o que ainda não está aqui.</li>
         </ul></div>
         ${copiaHtml()}`;
     }
@@ -850,6 +878,7 @@
       try {
         const nuvem = await baixarDaConta();
         if (nuvem === undefined) { pintarConta(); return; }
+        if (daVersaoNova(nuvem?.dados)) { conta.erro = 'A carteira da sua conta foi salva por uma versão mais nova do site. Recarregue a página.'; aoGravar = null; pintarConta(); return; }
         const naConta = nuvem?.dados ? carteiraValida(nuvem.dados, hojeIso()) : null;
         const igual = naConta && JSON.stringify(naConta.lancamentos) === JSON.stringify(cart.lancamentos) && (naConta.nome || '') === (cart.nome || '');
         if (!naConta) { if (cart.lancamentos.length) await subirParaConta(cart); else conta.sinc = new Date(); }
@@ -884,7 +913,7 @@
     function desenhar() {
       if (!raiz) return;
       parar();
-      raiz.innerHTML = corpoHtml() + modalHtml();
+      raiz.innerHTML = corpoHtml() + modalHtml() + importarHtml();
       pintarNome();
       if (motor && ctx && cart.lancamentos.length) {
         if (aba === 'resumo') montarResumo();
@@ -1195,6 +1224,204 @@
       avisar(ok ? `Cópia restaurada: ${n} ${n === 1 ? 'lançamento' : 'lançamentos'}.` : 'Não deu para guardar neste navegador.');
     }
 
+    /* ------------------------------------------------------------ classe e corretora */
+    const CLASSE_OUTRO = { fii: 'FIIs', fiagro: 'Fiagros', etf: 'ETFs', acao: 'Ações', unit: 'Ações' };
+    const classeDe = (t) => (EMP[t] ? (EMP[t].tipo === 'bdr' ? 'BDRs' : 'Ações') : CLASSE_OUTRO[OUTROS[t]?.tipo] || 'Outros');
+    const PEQUENAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+    /** "XP INVESTIMENTOS CCTVM S/A" → "XP Investimentos". */
+    function nomeInst(s) {
+      const limpo = String(s || '')
+        .replace(/CORRETORA DE (C[AÂ]MBIO,? )?T[IÍ]TULOS E VALORES MOBILI[AÁ]RIOS|DISTRIBUIDORA DE T[IÍ]TULOS E VALORES MOBILI[AÁ]RIOS/gi, ' ')
+        .replace(/(^|\s)(S\.?\/?A\.?|LTDA\.?|CCTVM|DTVM|CTVM)(?=\s|$)/gi, ' ').replace(/[\s,.\-/]+$/, '').replace(/\s{2,}/g, ' ').trim();
+      return limpo.split(' ').map((w, i) => { const l = w.toLowerCase(); if (i > 0 && PEQUENAS.has(l)) return l; if (w.length <= 3 && /^[A-ZÀ-Ú0-9&]+$/.test(w)) return w; return l.charAt(0).toUpperCase() + l.slice(1); }).join(' ') || 'Sem nome';
+    }
+    const barrasLista = (lista, total) => `<div class="mp-barras-h">${lista.map(([nome, v]) => `<div class="mp-bh mp-bh-larga"><span class="mp-bh-t" title="${esc(nome)}">${esc(nome)}</span><span class="mp-bh-trilho"><i class="pos" style="width:${(v / lista[0][1] * 100).toFixed(1)}%"></i></span><b>${pct(v / total, 1)}</b><small class="mudo mp-bh-v">${brl(v)}</small></div>`).join('')}</div>`;
+    function classeECorretoraHtml() {
+      const ab = ctx.cons.abertas.filter((p) => p.valorMercado > 0);
+      const total = ab.reduce((s, p) => s + p.valorMercado, 0);
+      if (!total) return '';
+      const classes = new Map();
+      for (const p of ab) { const k = classeDe(p.ticker); classes.set(k, (classes.get(k) || 0) + p.valorMercado); }
+      // Corretora: a fração de cada uma na última posição da B3 importada; sem ela, a do lançamento mais recente.
+      const porInst = new Map(); let semInfo = 0;
+      for (const p of ab) {
+        const itens = (cart.custodia?.itens || []).filter((x) => x.t === p.ticker);
+        const tot = itens.reduce((s, x) => s + x.qtd, 0);
+        if (tot > 0) { for (const x of itens) { const k = nomeInst(x.inst); porInst.set(k, (porInst.get(k) || 0) + p.valorMercado * x.qtd / tot); } continue; }
+        const ult = cart.lancamentos.filter((l) => l.t === p.ticker && l.inst).sort((a, b) => b.dt.localeCompare(a.dt))[0];
+        if (ult) { const k = nomeInst(ult.inst); porInst.set(k, (porInst.get(k) || 0) + p.valorMercado); } else semInfo += p.valorMercado;
+      }
+      const cards = [];
+      if (classes.size > 1) cards.push(card('Por classe', 'a mercado', barrasLista([...classes.entries()].sort((a, b) => b[1] - a[1]), total)));
+      if (porInst.size) {
+        if (semInfo > 0) porInst.set('Sem corretora informada', semInfo);
+        cards.push(card('Por corretora', cart.custodia ? `pela posição da B3 de ${dataBr(cart.custodia.em)}, a mercado hoje` : 'pela corretora dos lançamentos importados', barrasLista([...porInst.entries()].sort((a, b) => b[1] - a[1]), total)));
+      }
+      if (!cards.length) return '';
+      return cards.length === 2 ? `<div class="mp-grade-2">${cards.join('')}</div>` : cards[0];
+    }
+
+    /* ------------------------------------------------------------ importação (research/importar.js) */
+    // Extratos da B3, posição da corretora e planilhas, lidos no navegador: nada é enviado. O módulo é puro e
+    // testado à parte (tests/importar-carteira.test.mjs); aqui fica a tela: escolher, conferir, aplicar, desfazer.
+    const CHAVE_ANTES = `${CHAVE}.antes-importacao`;
+    let imp = null; // { passo: 'fonte' | 'lendo' | 'revisar', extraidos, erros, plano, escolhas, pms, erro }
+    let impMod = null; let impProm = null;
+    const carregarImp = () => (impProm ||= import('/research/importar.js').then((m) => { impMod = m; return m; }).catch((e) => { impProm = null; throw e; }));
+    const ACAO_TXT = { importar: 'Importar', substituir: 'Trocar pelos do arquivo', acrescentar: 'Acrescentar os novos', manter: 'Manter como está', pular: 'Não importar', posicao: 'Entrar com a posição' };
+    const lerAntes = () => { try { return JSON.parse(localStorage.getItem(CHAVE_ANTES) || 'null'); } catch (e) { return null; } };
+    function abrirImportar() { imp = { passo: 'fonte', extraidos: [], erros: [], plano: null, escolhas: {}, pms: {}, erro: '' }; modal = null; desenhar(); carregarImp().catch(() => {}); }
+    function fecharImportar() { imp = null; desenhar(); }
+    /** Redesenha mantendo a rolagem da janela (a tabela de conferência pode ser longa). */
+    function redesenharImp() {
+      const y = raiz?.querySelector('.mp-modal-imp')?.scrollTop || 0;
+      desenhar();
+      const m = raiz?.querySelector('.mp-modal-imp');
+      if (m) m.scrollTop = y;
+    }
+    async function lerArquivosImp(lista) {
+      if (!imp) return;
+      const arquivos = [...lista];
+      if (!arquivos.length) return;
+      imp.passo = 'lendo'; imp.erro = '';
+      redesenharImp();
+      let mod;
+      try { mod = await carregarImp(); await carregarOutros(); } catch (e) {
+        if (imp) { imp.passo = imp.plano ? 'revisar' : 'fonte'; imp.erro = 'Não deu para carregar o leitor de arquivos. Recarregue a página e tente de novo.'; redesenharImp(); }
+        return;
+      }
+      for (const f of arquivos) {
+        const nome = f.name || 'Texto colado';
+        try {
+          const abas = f.texto != null ? mod.lerCsv(f.texto, nome) : await mod.lerArquivo(nome, new Uint8Array(await f.arrayBuffer()));
+          const x = mod.extrair(nome, abas);
+          if (!x.fontes.length) imp?.erros.push(`${nome}: não reconheci o formato. Use os extratos em Excel da Área do Investidor (negociação, posição ou movimentação), a posição consolidada da XP ou uma planilha com data, ativo, compra ou venda, quantidade e preço.`);
+          else imp?.extraidos.push(x);
+        } catch (e) { imp?.erros.push(`${nome}: ${e.message}`); }
+      }
+      if (imp) await planejarImp();
+    }
+    async function planejarImp() {
+      const mod = await carregarImp();
+      if (!imp) return;
+      if (!imp.extraidos.length) { imp.passo = 'fonte'; redesenharImp(); return; }
+      // Séries dos papéis de fora do pacote, para conferir a cotação nas datas dos negócios.
+      const codigos = imp.extraidos.flatMap((x) => [...x.negocios, ...x.posicoes].map((n) => n.codigo));
+      const tickers = [...new Set(codigos.map((c) => mod.resolverCodigo(c, { conhecido, fora: FORA }).t).filter(Boolean))];
+      await garantirSeries(tickers);
+      if (!imp) return;
+      const plano = mod.planejar({ carteira: cart, extraidos: imp.extraidos, conhecido, fora: FORA, primeiroDia, fatorAte, temPreco: (t, dt) => fin(fechamentoEm(serieDoPacote(t), dt)), hoje: hojeIso() });
+      const antes = imp.escolhas;
+      imp.escolhas = Object.fromEntries(plano.papeis.filter((p) => antes[p.t] && p.acoes.includes(antes[p.t])).map((p) => [p.t, antes[p.t]]));
+      for (const p of plano.papeis) if (p.pmCorretora && imp.pms[p.t] == null) imp.pms[p.t] = num(p.pmCorretora, 2);
+      imp.plano = plano;
+      imp.passo = 'revisar';
+      redesenharImp();
+    }
+    function contagemImp() {
+      let papeis = 0; let lancamentos = 0;
+      for (const p of imp?.plano?.papeis || []) {
+        const a = imp.escolhas[p.t] || p.acao;
+        const n = a === 'importar' || a === 'substituir' ? p.novos.length : a === 'acrescentar' ? p.ineditos.length : a === 'posicao' ? 1 : 0;
+        if (n) { papeis++; lancamentos += n; }
+      }
+      return { papeis, lancamentos };
+    }
+    const entradaArquivo = () => '<input type="file" class="mp-imp-arq" accept=".xlsx,.csv,.txt,.tsv" multiple hidden>';
+    function fonteImpHtml() {
+      return `<p class="mp-imp-intro">O arquivo é lido aqui, no seu navegador: nada é enviado. Antes de entrar na carteira, você confere papel por papel, e dá para desfazer depois.</p>
+        <div class="mp-imp-fontes">
+          <div class="mp-imp-fonte"><span class="mp-rot">Recomendado</span><h4>Área do Investidor da B3</h4><p>Todas as corretoras de uma vez. Entre com o seu CPF na Área do Investidor, vá em <b>Extratos</b> e baixe em Excel:</p><ol><li><b>Negociação</b>, com o período desde a sua primeira compra;</li><li><b>Posição</b>, a de hoje, que confere a conta.</li></ol><p class="mudo">A <b>Movimentação</b> é opcional: explica diferenças (subscrição, bonificação, transferência).</p><a class="btn mp-btn-p" href="https://www.investidor.b3.com.br" target="_blank" rel="noopener">Abrir a Área do Investidor ↗</a></div>
+          <div class="mp-imp-fonte"><h4>Corretora</h4><p><b>XP:</b> a <b>Posição Consolidada</b> em Excel. Entram a quantidade e o preço médio de ações, FIIs e ETFs.</p><p class="mudo">Das outras corretoras, use o extrato da B3: ele já traz o que está custodiado na bolsa, de qualquer corretora.</p></div>
+          <div class="mp-imp-fonte"><h4>Planilha</h4><p>A exportação do Status Invest, do Investidor10, do Kinvo ou a sua: <b>data, ativo, compra ou venda, quantidade e preço</b>, e taxas e corretora se houver.</p><details class="mp-colar"><summary>Colar da planilha</summary><textarea class="mp-entrada" id="mp-colar" rows="5" placeholder="Data;Ativo;Tipo;Quantidade;Preço;Taxas&#10;05/02/2024;WEGE3;C;100;36,50;4,90"></textarea><button type="button" class="btn mp-btn-p" data-imp-colar>Ler o texto</button></details></div>
+        </div>
+        <label class="mp-drop" data-drop>${entradaArquivo()}<b>Escolher os arquivos</b><span>ou arraste para cá. Vários de uma vez, em .xlsx ou .csv.</span></label>
+        ${imp.erros.length ? `<ul class="mp-imp-erros">${imp.erros.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
+        ${imp.erro ? `<p class="mp-erro" role="alert">${esc(imp.erro)}</p>` : ''}
+        <p class="mp-nota mp-imp-nota">A conexão automática com a B3 e com o Open Finance depende de contrato com essas instituições. Por enquanto, a importação é pelo arquivo que você baixa; pode repetir quando quiser, que nada se duplica.</p>`;
+    }
+    function revisarImpHtml() {
+      const pl = imp.plano;
+      const rot = (f) => (impMod ? impMod.rotuloDaFonte(f) : f);
+      const lidos = imp.extraidos.map((x) => `<li><b>${esc(x.arquivo)}</b>: ${x.fontes.map((f) => esc(rot(f))).join(', ')}${x.negocios.length ? ` · ${x.negocios.length} ${x.negocios.length === 1 ? 'negócio' : 'negócios'}` : ''}${x.posicoes.length ? ` · ${x.posicoes.length} ${x.posicoes.length === 1 ? 'posição' : 'posições'}` : ''}${x.movimentos.length ? ` · ${x.movimentos.length} movimentações` : ''}</li>`).join('');
+      const linhas = pl.papeis.map((p) => {
+        const a = imp.escolhas[p.t] || p.acao;
+        const juntou = p.novos[0]?.juntou;
+        const noArquivo = p.soPosicao ? `posição de ${qtdTxt(p.qtdPosicao)}${p.pmCorretora ? `, PM ${brl(p.pmCorretora)}` : ''}`
+          : `${p.novos.length} ${p.novos.length === 1 ? 'lançamento' : 'lançamentos'}${juntou ? `<small class="mudo">${juntou} ${juntou === 1 ? 'negócio' : 'negócios'} de antes de ${dataBr(primeiroDia)} ${juntou === 1 ? 'vira' : 'viram'} a posição inicial</small>` : ''}`;
+        const sel = p.acoes.length > 1 ? `<select class="mp-entrada mp-imp-sel" data-imp-acao="${p.t}" aria-label="O que fazer com ${p.t}">${p.acoes.map((k) => `<option value="${k}"${k === a ? ' selected' : ''}>${ACAO_TXT[k]}</option>`).join('')}</select>` : `<span class="mudo">${ACAO_TXT[p.acoes[0]]}</span>`;
+        const pm = a === 'posicao' ? `<label class="mp-imp-pm"><span>Preço médio de ${qtdTxt(p.qtdPosicao)}</span><input class="mp-entrada" data-imp-pm="${p.t}" inputmode="decimal" value="${esc(imp.pms[p.t] ?? '')}" placeholder="R$ 0,00"></label>` : '';
+        const obs = [p.de.length ? `era ${p.de.join(', ')}` : '', p.motivo || ''].filter(Boolean).join(' · ');
+        const expl = p.explicacao.length ? `<details class="mp-imp-expl"><summary>O que a movimentação da B3 mostra</summary><ul>${p.explicacao.map((m) => `<li>${dataBr(m.dt)} · ${esc(m.mov)} · ${m.sentido === 'credito' ? '+' : '−'}${fin(m.qtd) ? qtdTxt(m.qtd) : '—'}${fin(m.preco) && m.preco > 0 ? ` a ${brl(m.preco)}` : ''}</li>`).join('')}</ul></details>` : '';
+        return `<tr class="${p.quarentena || p.divergencia ? 'mp-imp-alerta' : ''}"><td>${ativoCel(p.t)}</td><td class="mp-imp-arq-col">${noArquivo}${p.existentes ? `<small class="mudo">na carteira: ${p.existentes} ${p.existentes === 1 ? 'lançamento' : 'lançamentos'}</small>` : ''}</td><td>${sel}${pm}</td><td class="mp-imp-obs">${esc(obs)}${expl}</td></tr>`;
+      }).join('');
+      const nFora = pl.ignorados.reduce((s, g) => s + g.linhas, 0);
+      const fora = pl.ignorados.length ? `<details class="mp-imp-fora"><summary>Não entram: ${nFora} ${nFora === 1 ? 'linha' : 'linhas'}</summary><ul>${pl.ignorados.map((g) => `<li><b>${esc(g.motivo)}</b>: ${g.codigos.map(esc).join(', ')}${g.mais ? ` e mais ${g.mais}` : ''}${/tesouro|renda fixa/i.test(g.motivo) ? ' <span class="mudo">(a renda fixa entra numa próxima etapa da Minha Carteira)</span>' : ''}</li>`).join('')}</ul></details>` : '';
+      const c = contagemImp();
+      const soCustodia = !c.lancamentos && pl.custodia;
+      const botao = c.lancamentos ? `Importar ${c.lancamentos} ${c.lancamentos === 1 ? 'lançamento' : 'lançamentos'} em ${c.papeis} ${c.papeis === 1 ? 'papel' : 'papéis'}` : soCustodia ? 'Guardar a posição por corretora' : 'Nada novo para importar';
+      return `<div class="mp-imp-resumo"><ul>${lidos}</ul><p>${pl.periodo ? `Negócios de ${dataBr(pl.periodo.de)} a ${dataBr(pl.periodo.ate)}. ` : ''}${pl.temPosicaoB3 ? `Conta conferida com a posição da B3${pl.dataPosicao ? ` de ${dataBr(pl.dataPosicao)}` : ''}.` : pl.negocios ? 'Sem a posição da B3, a conta não é conferida: inclua o extrato de posição para conferir.' : ''}</p></div>
+        ${imp.erros.length ? `<ul class="mp-imp-erros">${imp.erros.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
+        ${pl.papeis.length ? `<div class="tabela-envolve mp-imp-tab"><table class="tabela mp-tabela-simples"><thead><tr><th>Papel</th><th>No arquivo</th><th>O que fazer</th><th>Observação</th></tr></thead><tbody>${linhas}</tbody></table></div>` : vazioTxt('Nenhum papel que o Prisma acompanha nesses arquivos.')}
+        ${fora}
+        ${imp.erro ? `<p class="mp-erro" role="alert">${esc(imp.erro)}</p>` : ''}
+        <div class="mp-modal-bts mp-imp-bts"><label class="btn mp-btn-p" data-drop>${entradaArquivo()}+ Outro arquivo</label><span class="mp-imp-esp"></span><button type="button" class="btn" data-imp-fechar>Cancelar</button><button type="button" class="btn btn-cobalto" data-imp-aplicar${c.lancamentos || soCustodia ? '' : ' disabled'}>${botao}</button></div>`;
+    }
+    function importarHtml() {
+      if (!imp) return '';
+      const corpo = imp.passo === 'lendo' ? '<p class="mp-imp-lendo">Lendo os arquivos…</p>' : imp.passo === 'revisar' ? revisarImpHtml() : fonteImpHtml();
+      return `<div class="mp-veu" data-imp-fechar></div>
+        <div class="mp-modal mp-modal-imp" role="dialog" aria-modal="true" aria-labelledby="mp-imp-tit">
+          <div class="mp-modal-cab"><h3 id="mp-imp-tit">${imp.passo === 'revisar' ? 'Conferir a importação' : 'Importar para a carteira'}</h3><button type="button" class="mp-icone" data-imp-fechar aria-label="Fechar">×</button></div>
+          ${corpo}
+        </div>`;
+    }
+    function aplicarImportacao() {
+      if (!imp?.plano || !impMod) return;
+      const erro = (txt) => { imp.erro = txt; redesenharImp(); };
+      const pos = {};
+      for (const p of imp.plano.papeis) {
+        if ((imp.escolhas[p.t] || p.acao) !== 'posicao') continue;
+        const pm = lerNumero(imp.pms[p.t] ?? '');
+        if (!fin(pm) || pm <= 0) return erro(`${p.t}: informe o preço médio, ou escolha não importar.`);
+        // Quantidade e preço médio de agora, na escala de hoje: data estimada pelo preço médio, como na posição inicial sem data.
+        const est = estimarData(p.t, pm, null);
+        if (!est) return erro(`${p.t}: o site não tem cotação para estimar a data da posição.`);
+        pos[p.t] = { dt: est.dt, preco: pm, est: 1, orig: p.pmCorretora ? 'xp' : 'b3' };
+      }
+      const { lancamentos, resumo } = impMod.aplicarPlano(cart, imp.plano, imp.escolhas, pos);
+      let n = cart.n;
+      const lista = lancamentos.map((l) => lancamento(Number.isInteger(l.n) ? l : { ...l, n: ++n }, 0));
+      if (!lista.every(Boolean)) return erro('Algum lançamento do arquivo não passou na conferência (data, quantidade ou preço). Nada foi importado.');
+      const erroLivro = conferirLivro(lista);
+      if (erroLivro) return erro(`A importação não fecha: ${erroLivro} Mude o que fazer com esse papel e tente de novo.`);
+      try { localStorage.setItem(CHAVE_ANTES, JSON.stringify({ em: new Date().toISOString(), carteira: cart })); } catch (e) { /* sem desfazer */ }
+      const novo = { ...cart, n: Math.max(cart.n, n), lancamentos: lista };
+      if (imp.plano.custodia) {
+        const c = custodiaValida({ em: imp.plano.custodia.em, itens: imp.plano.custodia.itens.filter((x) => lista.some((l) => l.t === x.t)) });
+        if (c) novo.custodia = c;
+      }
+      const ok = gravar(novo);
+      cart = novo;
+      imp = null;
+      aba = 'resumo';
+      atualizar();
+      avisar(!ok ? 'Não deu para guardar neste navegador: baixe uma cópia antes de sair.'
+        : resumo.lancamentos ? `Importados ${resumo.lancamentos} ${resumo.lancamentos === 1 ? 'lançamento' : 'lançamentos'} em ${resumo.papeis} ${resumo.papeis === 1 ? 'papel' : 'papéis'}. Para voltar atrás, use "Desfazer a importação" na aba Lançamentos.`
+          : 'A posição por corretora foi guardada.');
+    }
+    function desfazerImportacao() {
+      const a = lerAntes();
+      const c = a?.carteira ? carteiraValida(a.carteira, hojeIso()) || (Array.isArray(a.carteira.lancamentos) && !a.carteira.lancamentos.length ? vazia() : null) : null;
+      if (!c) { avisar('Não há importação para desfazer.'); return; }
+      if (!window.confirm(`Voltar a carteira para como estava antes da importação de ${new Date(a.em).toLocaleString('pt-BR')}? O que foi lançado depois dela também sai.`)) return;
+      const ok = gravar(c);
+      try { localStorage.removeItem(CHAVE_ANTES); } catch (e) { /* fica */ }
+      cart = c;
+      atualizar();
+      avisar(ok ? 'A importação foi desfeita.' : 'Não deu para guardar neste navegador.');
+    }
+
     /* ------------------------------------------------------------ montagem */
     const html = () => `<div class="wrap mp">
       <div class="pag-cab mp-cab"><div><p class="sobre">Minha Carteira <span class="mp-beta">beta</span></p><h1 class="pag-titulo mp-titulo" id="mp-titulo">${esc(NOME_PADRAO)}</h1></div></div>
@@ -1203,7 +1430,7 @@
 
     /** Cotação nova do pregão: refaz a conta e o desenho, a não ser com a janela de lançamento aberta. */
     function aoPreco() {
-      if (!raiz || !motor || modal || document.getElementById('mp-nome-campo')) return;
+      if (!raiz || !motor || modal || imp || document.getElementById('mp-nome-campo')) return;
       const y = window.scrollY;
       atualizar();
       window.scrollTo(0, y);
@@ -1219,6 +1446,7 @@
         try { const bruto = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (bruto && !Array.isArray(bruto.lancamentos)) gravar(cart); } catch (e) { /* fica */ }
       }
       modal = null;
+      imp = null;
       desenhar();
       // A lista dos papéis de fora do pacote vem junto: a busca da janela de lançamento usa.
       carregarOutros();
@@ -1243,9 +1471,14 @@
       });
 
       raiz.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc]');
+        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp]');
         if (!b) return;
         const d = b.dataset;
+        if ('importar' in d) { abrirImportar(); return; }
+        if ('impFechar' in d) { fecharImportar(); return; }
+        if ('impAplicar' in d) { aplicarImportacao(); return; }
+        if ('impColar' in d) { const texto = $('#mp-colar', raiz)?.value || ''; if (texto.trim()) lerArquivosImp([{ name: 'Texto colado', texto }]); return; }
+        if ('desfazerImp' in d) { desfazerImportacao(); return; }
         if ('entrar' in d) { entrar(); return; }
         if ('sair' in d) { sair(); return; }
         if ('editarPos' in d) { editandoPos = !editandoPos; desenhar(); raiz.querySelector('[data-editar-pos]')?.focus(); return; }
@@ -1271,10 +1504,13 @@
       });
       raiz.addEventListener('submit', (ev) => { if (ev.target.id === 'mp-form-lanc') { ev.preventDefault(); salvarLancamento(); } });
       raiz.addEventListener('input', (ev) => {
+        if (ev.target.dataset?.impPm && imp) { imp.pms[ev.target.dataset.impPm] = ev.target.value; return; }
         if (ev.target.id === 'mp-ativo') mostrarSugestoes(ev.target.value);
         if (ev.target.closest('#mp-form-lanc')) { const f = $('#mp-form-lanc', raiz); if (f) delete f.dataset.confirmado; const er = $('#mp-erro', raiz); if (er) er.textContent = ''; }
       });
       raiz.addEventListener('change', (ev) => {
+        if (ev.target.classList?.contains('mp-imp-arq') && ev.target.files?.length) { lerArquivosImp(ev.target.files); return; }
+        if (ev.target.dataset?.impAcao && imp) { imp.escolhas[ev.target.dataset.impAcao] = ev.target.value; imp.erro = ''; redesenharImp(); return; }
         if (ev.target.id === 'mp-data' || ev.target.id === 'mp-ativo') sugerirPreco();
         if (ev.target.id === 'mp-arquivo' && ev.target.files?.[0]) { restaurarCopia(ev.target.files[0]); ev.target.value = ''; }
       });
@@ -1284,12 +1520,17 @@
           else if (ev.key === 'ArrowUp') { sel = Math.max(0, sel - 1); raiz.querySelectorAll('.mp-sug-item').forEach((x, i) => x.classList.toggle('on', i === sel)); ev.preventDefault(); }
           else if (ev.key === 'Enter' && sel >= 0) { escolher(sugestoes[sel].t); ev.preventDefault(); }
           else if (ev.key === 'Escape') { fecharSugestoes(); ev.stopPropagation(); }
-        } else if (ev.key === 'Escape' && modal) fecharModal();
+        } else if (ev.key === 'Escape' && imp) fecharImportar();
+        else if (ev.key === 'Escape' && modal) fecharModal();
       });
+      // Arrastar arquivos para a janela de importação.
+      raiz.addEventListener('dragover', (ev) => { const z = ev.target.closest?.('[data-drop]'); if (z && imp) { ev.preventDefault(); z.classList.add('on'); } });
+      raiz.addEventListener('dragleave', (ev) => { ev.target.closest?.('[data-drop]')?.classList.remove('on'); });
+      raiz.addEventListener('drop', (ev) => { const z = ev.target.closest?.('[data-drop]'); if (z && imp) { ev.preventDefault(); lerArquivosImp(ev.dataTransfer?.files || []); } });
       const fora = (ev) => { if (raiz && !ev.target.closest?.('.mp-campo-ativo')) { const c = $('#mp-sug', raiz); if (c && !c.hidden) fecharSugestoes(); } };
       document.addEventListener('click', fora);
       document.addEventListener('prisma:precos', aoPreco);
-      aoSair(() => { document.removeEventListener('click', fora); document.removeEventListener('prisma:precos', aoPreco); parar(); raiz = null; modal = null; });
+      aoSair(() => { document.removeEventListener('click', fora); document.removeEventListener('prisma:precos', aoPreco); parar(); raiz = null; modal = null; imp = null; });
     }
 
     return { titulo: () => 'Minha Carteira', html, montar };

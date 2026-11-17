@@ -700,10 +700,12 @@ for (const l of Object.values(uni.empresas)) {
     // BDR: os proventos da B3; a AURA33 tinha os da ficha e fica com eles se a B3 não trouxer nada.
     prov: bdr && (xb.prov.length || !prov.hist.length) ? xb.prov : prov.hist, provFut: bdr && (xb.provFut.length || !prov.fut.length) ? xb.provFut : prov.fut,
     pv: proventosDaJanela(f, l.ticker, bdr ? sec?.proventosB3 : null),
-    // Desdobramento, grupamento e bonificação da janela, [data-limite, fator, descrição], na regra do
-    // aplicarAjustes: até a data-limite o preço vezes o fator está na escala de hoje (e a quantidade
-    // dividida por ele). O Meu Prisma leva a compra antiga para a escala da série com isso.
-    ev: ajustesDoPapel(eventos.series[l.ticker]).filter((a) => a.ate >= datas[0]).map((a) => [a.ate, a.fator, a.descricao || null]),
+    // Desdobramento, grupamento e bonificação, [data-limite, fator, descrição], na regra do aplicarAjustes:
+    // até a data-limite o preço vezes o fator está na escala de hoje (e a quantidade dividida por ele). A
+    // Minha Carteira leva a compra antiga para a escala da série com isso. Vão TODOS os da base, não só os
+    // da janela (17/11/2026): a importação junta os negócios de antes da janela numa posição inicial no
+    // primeiro pregão dela, e a quantidade e o preço médio dependem dos eventos entre um e outro.
+    ev: ajustesDoPapel(eventos.series[l.ticker]).map((a) => [a.ate, a.fator, a.descricao || null]),
     raioX: (f?.raioX || []).filter((x) => !deTerceiro(x.texto)).slice(0, 7),
     piotroski: f?.piotroski?.criterios ? f.piotroski.criterios.map((c) => ({ rotulo: c.rotulo, ok: !!c.ok })) : null,
     indices: pesoEm[l.ticker] || [],
