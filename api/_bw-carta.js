@@ -25,10 +25,11 @@ import { lerPainel } from './_bw.js';
 import { chamarClaude, pesquisarNaWeb, temChave, MODELO, MODELO_REDACAO } from './_claude.js';
 import { catalogoDoPainel, catalogoEmTexto } from './_bw-fatos.js';
 import { verificarCarta, normalizar, extrairNumeros, verificarVoz, checarScores, distribuicaoDeScores } from './_bw-verificar.js';
-import { pesosPublicaveis, variacoes, agregados, POLITICA_VIGENTE, POLITICAS } from './_bw-motor.js';
+import { pesosPublicaveis, variacoes, agregados, POLITICA_VIGENTE, POLITICA_ANTERIOR, POLITICAS, classesDa, bandasDa } from './_bw-motor.js';
+import { politicaDoMes } from '../app/js/saa.js';
 import { contextPackDaCarta, conferirContextPack, efeitoCruzado, fraseDoEfeitoCruzado } from './_bw-contexto.js';
 import {
-  REGRAS, CLASSES, PERFIS, GRUPOS, faixaDoScore, BANDA_ASSIMETRICA,
+  REGRAS, CLASSES, CLASSES_10, PERFIS, GRUPOS, faixaDoScore,
   ESQUEMA_PROPOSTA, ESQUEMA_SECOES, ESQUEMA_IMPORTACAO, promptProposta, promptSecoes, promptImportacao,
   SISTEMA_LEVANTAMENTO, promptLevantamento, promptCorrecao, cardapioEmTexto, SECOES_FLEXIVEIS,
 } from './_bw-prompts.js';
@@ -149,15 +150,106 @@ export function textoDoDocx(buf) {
  * de outubro imprimiu −0,59 e −1,44 contra esses números impressos. Exportado para o teste.
  */
 export function alocacaoDosScores(classes, politica = POLITICA_VIGENTE, publicadosAntes = null) {
+  // As classes são as da VERSÃO (10 até novembro/2026, 11 desde a Revisão 2), na ordem dela.
+  const lista = classesDa(politica);
   const atual = Object.fromEntries((classes || []).map((c) => [c.classe, c.score]));
   const antes = Object.fromEntries((classes || []).map((c) => [c.classe, c.anterior]));
-  if (!CLASSES.every((c) => Number.isInteger(atual[c]))) return null;
+  if (!lista.every((c) => Number.isInteger(atual[c]))) return null;
   const pesos = pesosPublicaveis(atual, politica);
-  const completos = (t) => t && PERFIS.every((p) => CLASSES.every((c) => fin(t[p]?.[c])));
+  // Pesos impressos da edição anterior: valem completos nas classes que ELA tinha. A primeira carta de 11
+  // classes compara com a de 10, que não tem Fundos Imobiliários: a variação dessa classe sai "nova".
+  const tinha = (t, c) => PERFIS.every((p) => fin(t?.[p]?.[c]));
+  const completos = (t) => t && lista.filter((c) => c !== 'Fundos Imobiliários').every((c) => tinha(t, c));
   const anteriores = completos(publicadosAntes) ? publicadosAntes
-    : CLASSES.every((c) => Number.isInteger(antes[c])) ? pesosPublicaveis(antes, politica) : null;
-  // A política vai gravada com as bandas: regra editada depois não muda a conta de uma carta já feita.
-  return { pesos, anteriores, politica: typeof politica === 'object' ? politica.id : politica, bandas: typeof politica === 'object' ? politica.bandas : POLITICAS[politica], motor: 'BW Híbrido, liquidez zero', variacoes: anteriores ? variacoes(pesos, anteriores) : null, agregados: agregados(pesos), agregadosAntes: agregados(anteriores) };
+    : lista.every((c) => Number.isInteger(antes[c])) ? pesosPublicaveis(antes, politica) : null;
+  // A política vai gravada com as bandas e as classes: regra editada depois não muda a conta de uma carta já feita.
+  return { pesos, anteriores, politica: idDaPolitica(politica), bandas: bandasDa(politica), classes: lista, motor: 'BW Híbrido, liquidez zero', variacoes: anteriores ? variacoes(pesos, anteriores) : null, agregados: agregados(pesos), agregadosAntes: agregados(anteriores) };
+}
+
+const idDaPolitica = (politica) => (politica && typeof politica === 'object' ? politica.id : politica);
+/**
+ * Versão SAA de uma edição: a gravada na alocação (`alocacao.politica`, id do saa.json; versão das regras
+ * editáveis vai com as bandas e as classes); sem nada gravado, a 2026, que é a das cartas de antes de existir a
+ * chave (REGRAS-DA-CASA §4.2, regra 4).
+ */
+export function politicaDaEdicao(carta) {
+  const a = carta?.alocacao || {};
+  if (!a.politica) return POLITICA_ANTERIOR;
+  if (POLITICAS[a.politica]) return a.politica;
+  return { id: a.politica, bandas: a.bandas, classes: a.classes };
+}
+/** Classes de uma edição, na ordem da versão dela. */
+export function classesDaCarta(carta) {
+  try { return classesDa(politicaDaEdicao(carta)); } catch { return CLASSES_10; }
+}
+/**
+ * Versão de uma edição NOVA, escolhida pelo mês (ESPECIFICACAO-CARTA §2.1): até outubro/2026 a 2026, novembro a
+ * 2026-11-04 (a republicada), de dezembro/2026 em diante a vigente das regras (a 2026-12, ou a versão nova que a
+ * tela #/bw-regras gravou a partir dela).
+ */
+export function politicaNova(mes, regras = null) {
+  const p = politicaDoMes(mes);
+  const editada = regras?.politicaSaa;
+  if (p === POLITICA_VIGENTE && editada?.id && editada.id !== POLITICA_VIGENTE && Array.isArray(editada.classes) && editada.classes.length === CLASSES.length) return editada;
+  return p;
+}
+
+/*
+ * Primeira edição com Fundos Imobiliários (dezembro/2026): o score dessa classe não tem anterior e só vale com
+ * toque humano na tela (decisão D11): `confirmadoPor` na linha. Proposta do modelo sozinha não basta.
+ */
+export function fiiConfirmado(carta) {
+  const l = (carta?.grade?.classes || []).find((x) => x.classe === 'Fundos Imobiliários');
+  return !l || fin(l.anterior) || Boolean(l.confirmadoPor);
+}
+
+/*
+ * Grades condicionadas (ESPECIFICACAO-CARTA §2.4 e §2.5): scores que mudam SE um evento datado ocorrer. Cada
+ * grade guarda só as classes que mudam; o motor calcula os pesos da grade inteira (a principal com as trocas).
+ * O Comitê confirma cada uma; passada a data, a tela pede o resultado (materializada ou descartada, com fonte),
+ * que vive no Context Pack. A carta publicada não muda.
+ */
+const RE_DATA = /^\d{4}-\d{2}-\d{2}$/;
+const nomeDeGrade = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+export function sanearGrades(grades, carta, { doModelo = false } = {}) {
+  const lista = classesDaCarta(carta);
+  const antes = new Map((carta?.grades || []).map((g) => [g.nome, g]));
+  const vistos = new Set();
+  const out = [];
+  for (const g of Array.isArray(grades) ? grades : []) {
+    const nome = nomeDeGrade(g?.nome);
+    if (!nome || vistos.has(nome)) continue;
+    vistos.add(nome);
+    const pares = Array.isArray(g.scores) ? g.scores.map((x) => [x.classe, x.score]) : Object.entries(g.scores || {});
+    const scores = Object.fromEntries(pares.filter(([c, v]) => lista.includes(c) && Number.isFinite(Number(v)))
+      .map(([c, v]) => [c, Math.max(0, Math.min(100, Math.round(Number(v))))]));
+    if (!Object.keys(scores).length) continue;
+    const anterior = antes.get(nome) || {};
+    out.push({
+      nome, evento: String(g.evento || '').trim().slice(0, 300), data: RE_DATA.test(g.data || '') ? g.data : null, scores,
+      citacoes: Array.isArray(g.citacoes) ? g.citacoes.map(String).slice(0, 8) : (anterior.citacoes || []),
+      // Do modelo, a grade nasce sem confirmação; a da tela traz a do Comitê.
+      confirmada: doModelo ? false : Boolean(g.confirmada),
+      status: ['pendente', 'materializada', 'descartada'].includes(g.status) ? g.status : (anterior.status || 'pendente'),
+      ...(g.statusFonte || anterior.statusFonte ? { statusFonte: String(g.statusFonte || anterior.statusFonte).slice(0, 300) } : {}),
+      ...(g.statusEm || anterior.statusEm ? { statusEm: g.statusEm || anterior.statusEm } : {}),
+    });
+  }
+  return out;
+}
+/** Pesos por perfil de uma grade: a grade principal com os scores que a grade troca, pelo mesmo motor. */
+export function pesosDaGrade(carta, grade) {
+  const principal = Object.fromEntries((carta?.grade?.classes || []).map((c) => [c.classe, c.score]));
+  const scores = { ...principal, ...(grade?.scores || {}) };
+  const lista = classesDaCarta(carta);
+  if (!lista.every((c) => Number.isInteger(scores[c]))) return null;
+  return pesosPublicaveis(scores, politicaDaEdicao(carta));
+}
+function recalcularGrades(c) {
+  for (const g of c.grades || []) {
+    const pesos = g.confirmada ? pesosDaGrade(c, g) : null;
+    if (pesos) g.pesos = pesos; else delete g.pesos;
+  }
 }
 
 // ------------------------------------------------------------------ insumos para o modelo
@@ -172,9 +264,9 @@ function decisoesEmTexto(carta) {
     linhas.push(`- ${c.classe}: ${fin(c.anterior) ? `${c.anterior} -> ` : ''}${c.score} (${faixaDoScore(c.score, c.classe)})${c.justificativa ? `. Por quê: ${c.justificativa}` : ''}`, `  ids: ${ids.join(' | ')}`);
   }
   if (carta.alocacao?.confirmada) {
-    linhas.push('', `ALOCAÇÃO POR PERFIL calculada pelo motor BW (política SAA ${carta.alocacao.politica || POLITICA_VIGENTE}, cliente Híbrido, liquidez zero, R$ 1 MM), em % do patrimônio. A variação é em pp contra os scores anteriores, pelo mesmo motor. Ids exatos:`)
+    linhas.push('', `ALOCAÇÃO POR PERFIL calculada pelo motor BW (política SAA ${carta.alocacao.politica || POLITICA_ANTERIOR}, cliente Híbrido, liquidez zero, R$ 1 MM), em % do patrimônio. A variação é em pp contra os scores anteriores, pelo mesmo motor. Ids exatos:`)
     for (const p of PERFIS) {
-      for (const c of CLASSES) {
+      for (const c of classesDaCarta(carta)) {
         const v = carta.alocacao.pesos[p][c];
         const a = carta.alocacao.anteriores?.[p]?.[c];
         linhas.push(`- alocacao.${p}.${c} = ${num(v)}${fin(a) ? ` | alocacao_delta.${p}.${c} = ${comSinal(v - a)}` : ''}`);
@@ -187,6 +279,17 @@ function decisoesEmTexto(carta) {
       }
     }
     if (!carta.alocacao.anteriores) linhas.push('(sem alocação anterior: não há variação contra o mês passado)');
+    const novas = classesDaCarta(carta).filter((c) => carta.alocacao.anteriores && !fin(carta.alocacao.anteriores?.[PERFIS[0]]?.[c]));
+    if (novas.length) linhas.push(`(classe nova nesta edição, sem variação contra o mês passado: ${novas.join(', ')})`);
+    const grades = (carta.grades || []).filter((g) => g.confirmada && g.pesos);
+    if (grades.length) {
+      linhas.push('', 'GRADES CONDICIONADAS APROVADAS PELO COMITÊ (scores que mudam SE o evento ocorrer; a grade principal acima vale até lá). Ids exatos:');
+      for (const g of grades) {
+        linhas.push(`- grade.${g.nome}.evento: ${g.evento || '(sem descrição)'}`, `- grade.${g.nome}.data: ${g.data || '(sem data)'}${g.status && g.status !== 'pendente' ? ` · status: ${g.status}` : ''}`);
+        for (const [c, v] of Object.entries(g.scores)) linhas.push(`- grade.${g.nome}.score.${c} = ${v}`);
+        for (const p of PERFIS) for (const c of classesDaCarta(carta)) if (fin(g.pesos?.[p]?.[c]) && g.pesos[p][c] !== carta.alocacao.pesos[p][c]) linhas.push(`- grade.${g.nome}.alocacao.${p}.${c} = ${num(g.pesos[p][c])}`);
+      }
+    }
     const cruz = fraseDoEfeitoCruzado(efeitoCruzado(carta));
     if (cruz) linhas.push('', `efeitoCruzado: ${cruz}`);
   } else {
@@ -339,7 +442,7 @@ export function cartaEmMarkdown(carta, grupos) {
     }
     if (s.id === 'alocacao' && carta.alocacao?.confirmada) {
       linhas.push(`| Classe | ${PERFIS.join(' | ')} |`, `| --- |${PERFIS.map(() => ' --- |').join('')}`);
-      for (const c of CLASSES) linhas.push(`| ${c} | ${PERFIS.map((p) => `${carta.alocacao.pesos[p][c].toFixed(2).replace('.', ',')}%`).join(' | ')} |`);
+      for (const c of classesDaCarta(carta)) linhas.push(`| ${c} | ${PERFIS.map((p) => `${carta.alocacao.pesos[p][c].toFixed(2).replace('.', ',')}%`).join(' | ')} |`);
       for (const nome of Object.keys(carta.alocacao.agregados?.[PERFIS[0]] || {})) linhas.push(`| ${nome} | ${PERFIS.map((p) => `${carta.alocacao.agregados[p][nome].toFixed(2).replace('.', ',')}%`).join(' | ')} |`);
       linhas.push('');
     }
@@ -360,8 +463,11 @@ async function criar({ mes, comite, anteriorMes }) {
   if (await lerRegistro(idDaCarta(mes))) throw erro(409, `Já existe carta de ${nomeDoMes(mes)}.`);
   const painel = await lerPainel();
   if (!painel) throw erro(409, 'O painel macro ainda não foi publicado.');
+  // A versão SAA da edição é escolhida agora, pelo mês, e fica gravada (REGRAS-DA-CASA §4.2, regra 4).
+  const politica = politicaNova(mes, await regrasVigentes());
+  const lista = classesDa(politica);
   let anterior = null;
-  let classes = CLASSES.map((c) => ({ classe: c, anterior: null, score: null, justificativa: '', citacoes: [] }));
+  let classes = lista.map((c) => ({ classe: c, anterior: null, score: null, justificativa: '', citacoes: [] }));
   let projecoes = [];
   if (anteriorMes) {
     const a = (await lerRegistro(idDaCarta(anteriorMes)))?.payload;
@@ -370,18 +476,20 @@ async function criar({ mes, comite, anteriorMes }) {
     const antes = Object.fromEntries((a.grade?.classes || []).map((c) => [c.classe, c.anterior]));
     anterior = {
       mes: a.mes, texto: a.texto || '', dataDados: a.painel?.referencia || null,
-      scoresAntesDela: CLASSES.filter((c) => fin(antes[c])).map((c) => `${c} ${antes[c]}`).join('; ') || null,
+      scoresAntesDela: lista.filter((c) => fin(antes[c])).map((c) => `${c} ${antes[c]}`).join('; ') || null,
       // Base das variações do mês: os pesos como saíram impressos na edição anterior.
       pesos: (a.importada && a.alocacao?.lidaDoPdf) || a.alocacao?.pesos || null,
     };
     const sc = Object.fromEntries((a.grade?.classes || []).map((c) => [c.classe, c.score]));
-    classes = CLASSES.map((c) => ({ classe: c, anterior: fin(sc[c]) ? sc[c] : null, score: fin(sc[c]) ? sc[c] : null, justificativa: '', citacoes: [] }));
+    // Classe que a carta anterior não tinha (Fundos Imobiliários na primeira de 11) nasce sem score e sem anterior.
+    classes = lista.map((c) => ({ classe: c, anterior: fin(sc[c]) ? sc[c] : null, score: fin(sc[c]) ? sc[c] : null, justificativa: '', citacoes: [] }));
     projecoes = (a.projecoes || []).map((p) => ({ ...p, citacao: '' }));
   }
   const carta = {
     mes, status: 'rascunho', comite: comite || null, painel, anterior,
     grade: { classes, confirmada: false, proposta: null },
-    alocacao: { pesos: null, anteriores: null, confirmada: false },
+    alocacao: { pesos: null, anteriores: null, confirmada: false, politica: idDaPolitica(politica), ...(typeof politica === 'object' ? { bandas: politica.bandas, classes: politica.classes } : {}) },
+    grades: [],
     projecoes, transcricao: null, notas: '', revisados: {}, criadaEm: new Date().toISOString(),
   };
   const r = await gravarRegistro(idDaCarta(mes), carta, null);
@@ -398,11 +506,14 @@ async function importar({ mes, nome, pdfBase64 }) {
   });
   const j = r.json;
   const lidos = Object.fromEntries(PERFIS.map((p) => [p, {}]));
-  for (const a of j.alocacao || []) lidos[a.perfil][a.classe] = a.peso;
-  const classes = CLASSES.map((c) => ({ classe: c, anterior: null, score: j.scores.find((s) => s.classe === c)?.score ?? null }));
-  const aloc = alocacaoDosScores(classes);
+  for (const a of j.alocacao || []) if (lidos[a.perfil]) lidos[a.perfil][a.classe] = a.peso;
+  // Versão pelo mês da edição (outubro: 2026; novembro republicada: 2026-11-04; dezembro em diante: 11 classes).
+  const politica = politicaDoMes(mes);
+  const lista = classesDa(politica);
+  const classes = lista.map((c) => ({ classe: c, anterior: null, score: j.scores.find((s) => s.classe === c)?.score ?? null }));
+  const aloc = alocacaoDosScores(classes, politica);
   // O PDF é conferido contra o motor: peso impresso que o motor não reproduz é aviso, não verdade.
-  const divergencias = aloc ? PERFIS.flatMap((p) => CLASSES.filter((c) => fin(lidos[p][c]) && Math.abs(lidos[p][c] - aloc.pesos[p][c]) > 0.011).map((c) => `${p} · ${c}: PDF ${lidos[p][c]}, motor ${aloc.pesos[p][c]}`)) : [];
+  const divergencias = aloc ? PERFIS.flatMap((p) => lista.filter((c) => fin(lidos[p][c]) && Math.abs(lidos[p][c] - aloc.pesos[p][c]) > 0.011).map((c) => `${p} · ${c}: PDF ${lidos[p][c]}, motor ${aloc.pesos[p][c]}`)) : [];
   const carta = {
     mes, status: 'publicada', importada: true, edicao: j.edicao, texto: j.texto, comite: null, painel: null, anterior: null,
     grade: { classes, confirmada: true },
@@ -448,7 +559,6 @@ async function levantar({ mes }) {
 
 async function propor({ mes }) {
   const { carta, versao } = await lerCartaCompleta(mes);
-  const politicaSaa = (await regrasVigentes()).politicaSaa;
   if (!carta.transcricao?.texto) throw erro(409, 'Envie a transcrição do comitê antes.');
   await exigirOrcamento(mes, carta, PREVISAO_USD.proposta);
   const r = await chamarClaude({ rotulo: { origem: 'bw-carta' }, sistema: REGRAS, insumos: montarInsumos(carta), tarefa: `${decisoesParaTarefa(carta, { proposta: true })}\n${cardapioEmTexto(cardapioDeSeries(carta.painel))}\n\n${promptProposta()}${await instrucaoDaCarta()}`, esquema: ESQUEMA_PROPOSTA, esforco: ESFORCO, maxTokens: 16000, modelo: MODELO_REDACAO });
@@ -459,41 +569,46 @@ async function propor({ mes }) {
     c.grade.proposta = { ...j, modelo: r.modelo, em: new Date().toISOString() };
     for (const s of j.scores) {
       const linha = c.grade.classes.find((x) => x.classe === s.classe);
-      const maximo = BANDA_ASSIMETRICA.has(s.classe) ? 10 : 100;
-      if (linha) Object.assign(linha, { score: Math.max(0, Math.min(maximo, Math.round(s.score))), justificativa: s.justificativa, citacoes: s.citacoes });
+      // Score de 0 a 100 em toda classe (Regras da casa §1 e §4.2.3): na banda assimétrica, 50 é metade do teto.
+      if (linha) Object.assign(linha, { score: Math.max(0, Math.min(100, Math.round(s.score))), justificativa: s.justificativa, citacoes: s.citacoes });
     }
     if (j.projecoes?.length) c.projecoes = j.projecoes;
     c.pauta = sanearPauta(j.pauta, c.painel);
     c.tese = j.teses?.[0]?.tese || c.tese || '';
-    c.grade.confirmada = c.grade.classes.every((l) => Number.isInteger(l.score)) && Boolean(c.tese);
+    // Grade condicionada proposta pelo modelo nasce sem confirmação: o Comitê confirma cada uma na tela.
+    c.grades = sanearGrades(j.grades, c, { doModelo: true });
+    // FII na primeira edição só confirma com toque humano (D11).
+    c.grade.confirmada = c.grade.classes.every((l) => Number.isInteger(l.score)) && Boolean(c.tese) && fiiConfirmado(c);
     c.teseConfirmada = Boolean(c.tese);
     c.decisoesPeloModelo = true;
-    const aloc = alocacaoDosScores(c.grade.classes, politicaSaa, c.anterior?.pesos);
-    c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false };
+    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos);
+    c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false, politica: c.alocacao?.politica, bandas: c.alocacao?.bandas, classes: c.alocacao?.classes };
+    recalcularGrades(c);
     registrarCusto(c, 'proposta', r);
   });
   return { status: 200, body: { versao: salvo.atualizado_em, proposta: j } };
 }
 
-async function decidir({ mes, versao, classes, projecoes, tese, confirmarGrade }) {
-  // Bandas SAA das regras vigentes (tela #/bw-regras); gravadas junto da alocação.
-  const politicaSaa = (await regrasVigentes()).politicaSaa;
+async function decidir({ mes, versao, classes, projecoes, tese, confirmarGrade, grades, usuario = null }) {
   const salvo = await salvarCarta(mes, versao, (c) => {
     if (Array.isArray(classes)) {
       for (const x of classes) {
         const linha = c.grade.classes.find((l) => l.classe === x.classe);
         if (!linha) continue;
         const s = Number(x.score);
-        const maximo = BANDA_ASSIMETRICA.has(linha.classe) ? 10 : 100;
-        if (!Number.isInteger(s) || s < 0 || s > maximo) throw erro(400, `${linha.classe}: score ${x.score} fora da banda [0-${maximo}].`);
+        // De 0 a 100 em toda classe (Regras da casa §1): em Multimercados e Previdência, 50 põe ~5% na carteira.
+        if (!Number.isInteger(s) || s < 0 || s > 100) throw erro(400, `${linha.classe}: score ${x.score} fora de 0 a 100.`);
         // A justificativa veio da proposta para OUTRO número: com o score mudado pela equipe, ela mente.
         if (s !== linha.score && typeof x.justificativa !== 'string') { linha.justificativa = ''; linha.citacoes = []; }
+        // FII na primeira edição: mexer no score, ou confirmar a linha explicitamente, é o toque humano (D11).
+        if (linha.classe === 'Fundos Imobiliários' && !fin(linha.anterior) && (x.confirmar === true || s !== linha.score)) linha.confirmadoPor = { email: usuario?.email || 'tela', em: new Date().toISOString() };
         linha.score = s;
         if ('anterior' in x) linha.anterior = x.anterior === null || x.anterior === '' ? null : Number(x.anterior);
         if (typeof x.justificativa === 'string') linha.justificativa = x.justificativa;
       }
-      c.grade.confirmada = Boolean(confirmarGrade) && Boolean((typeof tese === 'string' ? tese : c.tese || '').trim()) && c.grade.classes.every((l) => Number.isInteger(l.score));
+      c.grade.confirmada = Boolean(confirmarGrade) && Boolean((typeof tese === 'string' ? tese : c.tese || '').trim()) && c.grade.classes.every((l) => Number.isInteger(l.score)) && fiiConfirmado(c);
     }
+    if (Array.isArray(grades)) c.grades = sanearGrades(grades, c);
     c.decisoesPeloModelo = false;
     if (typeof tese === 'string') c.tese = tese.trim();
     // Tese só vale com clique explícito (especificação, etapa 2): sem tese escolhida, nada se confirma.
@@ -502,8 +617,9 @@ async function decidir({ mes, versao, classes, projecoes, tese, confirmarGrade }
       c.projecoes = projecoes.filter((p) => p.indicador && p.ano && fin(Number(p.valor))).map((p) => ({ indicador: p.indicador, ano: String(p.ano), valor: Number(p.valor), citacao: p.citacao || '' }));
     }
     // A alocação acompanha os scores, sempre: recalculada a cada gravação e confirmada junto com eles.
-    const aloc = alocacaoDosScores(c.grade.classes, politicaSaa, c.anterior?.pesos);
-    c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false };
+    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos);
+    c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false, politica: c.alocacao?.politica, bandas: c.alocacao?.bandas, classes: c.alocacao?.classes };
+    recalcularGrades(c);
   });
   return { status: 200, body: { versao: salvo.atualizado_em } };
 }
@@ -633,6 +749,32 @@ async function editarGrupo({ mes, grupo, versao, secoes, numeros }) {
   return { status: 200, body: { versao: salvo.atualizado_em } };
 }
 
+/**
+ * Resultado de uma grade condicionada depois do evento (ESPECIFICACAO-CARTA §2.5): materializada ou descartada,
+ * com uma linha de fonte. Vale também com a carta publicada: o texto não muda, muda o status, que vive no
+ * Context Pack (republicado aqui) e é o que a análise de carteira lê.
+ */
+async function statusDaGrade({ mes, versao, nome, status, fonte, usuario }) {
+  if (!['materializada', 'descartada', 'pendente'].includes(status)) throw erro(400, 'Status da grade: materializada, descartada ou pendente.');
+  // Não passa pelo salvarCarta, que recusa carta publicada: aqui só o status da grade e o pack mudam.
+  const { carta: c, versao: v, grupos } = await lerCartaCompleta(mes);
+  if (versao && v !== versao) throw erro(409, 'Esta carta foi alterada em outra sessão. Atualize a página.');
+  const g = (c.grades || []).find((x) => x.nome === nome);
+  if (!g) throw erro(404, `Não existe grade "${nome}" nesta carta.`);
+  if (!g.confirmada) throw erro(409, 'A grade não foi aprovada pelo Comitê.');
+  const hoje = new Date().toISOString().slice(0, 10);
+  if (status !== 'pendente' && g.data && g.data > hoje) throw erro(409, `O evento da grade é em ${g.data.split('-').reverse().join('/')}: o resultado só depois dele.`);
+  if (status !== 'pendente' && !String(fonte || '').trim()) throw erro(400, 'Diga a fonte do resultado, em uma linha.');
+  g.status = status;
+  if (status === 'pendente') delete g.statusFonte; else g.statusFonte = String(fonte).trim().slice(0, 300);
+  g.statusEm = new Date().toISOString();
+  g.statusPor = usuario?.email || null;
+  // O texto publicado não muda; o Context Pack, que é o que a análise de carteira lê, sai de novo.
+  if (c.status === 'publicada' && c.contextPack) c.contextPack = contextPackDaCarta(c, grupos);
+  const salvo = await gravarRegistro(idDaCarta(mes), c, v);
+  return { status: 200, body: { versao: salvo.atualizado_em } };
+}
+
 export async function publicar({ mes, versao, usuario }) {
   const { carta, versao: v, grupos } = await lerCartaCompleta(mes);
   if (versao && v !== versao) throw erro(409, 'Esta carta foi alterada em outra sessão. Atualize a página.');
@@ -689,7 +831,8 @@ export async function executarBwCarta({ method = 'GET', query = {}, body = {}, t
         body: {
           carta: { ...carta, transcricao: carta.transcricao ? { ...transcricao, caracteres: carta.transcricao.texto.length } : null, anterior: carta.anterior ? { mes: carta.anterior.mes, caracteres: carta.anterior.texto.length } : null },
           catalogo: catalogoDoPainel(carta.painel).length, versao, grupos, verificacao, temChave: temChave(),
-          alertasScores: checarScores(carta.grade?.classes, carta.painel), distribuicao: distribuicaoDeScores(carta.grade?.classes),
+          alertasScores: checarScores(carta.grade?.classes, carta.painel, { grades: carta.grades, comite: carta.comite, alocacao: carta.alocacao }), distribuicao: distribuicaoDeScores(carta.grade?.classes),
+          fiiPendente: !fiiConfirmado(carta),
           tetoUsd: tetoUsd(), previsaoUsd: PREVISAO_USD,
           custoTotal: Math.round(((carta.custos || []).reduce((a, x) => a + (x.usd || 0), 0) + Object.values(grupos).reduce((a, g) => a + (g.custo || 0), 0)) * 100) / 100,
         },
@@ -728,7 +871,8 @@ export async function executarBwCarta({ method = 'GET', query = {}, body = {}, t
       return { status: 200, body: { versao: s.atualizado_em, confirmados: ok.size } };
     }
     if (method === 'POST' && acao === 'propor') return await propor({ mes });
-    if (method === 'PUT' && acao === 'decisoes') return await decidir({ ...body, mes });
+    if (method === 'PUT' && acao === 'decisoes') return await decidir({ ...body, mes, usuario });
+    if (method === 'PUT' && acao === 'grade-status') return await statusDaGrade({ ...body, mes, usuario });
     if (method === 'POST' && acao === 'assistente') {
       if (!temChave()) throw erro(503, 'Assistente indisponível: falta a chave da Anthropic no servidor.');
       const aberta = RE_MES.test(mes || '') ? await lerCartaCompleta(mes).catch(() => null) : null;

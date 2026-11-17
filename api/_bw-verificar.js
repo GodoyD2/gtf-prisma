@@ -246,11 +246,25 @@ function conferir(d, n, { porId, comite, transcricaoN, anteriorN, notasN, pesqui
 // Regras da especificação BW Plataforma (seções 5.3 e 8.3), que vêm do `bw-voice-guide`.
 
 // Termos vetados pela voz BW, comparados sem acento e sem caixa.
+// Lista do pacote BW-motores-v3 (3-carta-macro/termos-vetados.js). Sem acento e em minúsculas (a conferência
+// normaliza o texto antes de comparar). Fonte: guia de voz da Brazil Wealth, embutido em REGRAS §6.
+// Fora da trava de propósito (falso positivo): "ancora" ("o BC ancora as expectativas" é técnico),
+// "ponte", "trilho", "motor" (nome do motor de alocação). O prompt continua desencorajando.
 export const TERMOS_VETADOS = [
-  'nossa conviccao', 'acreditamos', 'vemos', 'gostamos', 'traducao:', 'em termos praticos', 'vale notar',
-  'importante notar', 'em outras palavras', 'tabuleiro', 'pulmao', 'abrigo', 'colchao', 'porto seguro',
-  'calcanhar de aquiles', 'elevadissimo', 'extremamente', 'robusto', 'robusta', 'claramente', 'evidentemente',
-  'obviamente', 'materialmente',
+  // primeira pessoa e hedge
+  'nossa conviccao', 'nossa leitura', 'nossa visao', 'nosso cenario', 'acreditamos', 'entendemos que', 'vemos', 'gostamos',
+  'o cenario sugere', 'ha quem argumente',
+  // conectivos retóricos
+  'traducao:', 'em termos praticos', 'operacionalmente', 'vale notar', 'vale observar', 'importante notar',
+  'importante observar', 'a leitura e de que', 'a historia mostra', 'como sabemos', 'em outras palavras',
+  'em sintese', 'para resumir',
+  // metáfora
+  'tabuleiro', 'pulmao', 'abrigo', 'colchao', 'porto seguro', 'calcanhar de aquiles', 'evento estruturante',
+  'canal de transmissao', 'alavanca',
+  // adjetivo enfático
+  'elevadissimo', 'elevadissima', 'extremamente', 'robusto', 'robusta', 'claramente', 'evidentemente', 'obviamente',
+  'materialmente', 'historicamente baixo', 'historicamente baixa', 'historicamente alto', 'historicamente alta',
+  'estruturalmente forte', 'muito alto', 'muito alta', 'muito baixo', 'muito baixa',
 ];
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const RE_VETADOS = new RegExp(`(?<![\\p{L}])(${TERMOS_VETADOS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}])`, 'gu');

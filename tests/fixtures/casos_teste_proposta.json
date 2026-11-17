@@ -1,0 +1,351 @@
+{
+ "_doc": "Casos da proposta (motor.js). Tolerância de R$ 0,01. Gerados por gerar_casos.mjs.",
+ "casos": [
+  {
+   "id": "PR1",
+   "descricao": "Moderado R$ 5 MM, sem restrição, sem posição mantida, liquidez de R$ 360 mil (R$ 30 mil/mês)",
+   "entrada": {
+    "versao": "2026-12",
+    "patrimonio": 5000000,
+    "perfil": "Moderado",
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "Fundos Imobiliários": 50,
+     "RV Exterior": 60,
+     "Alternativos": 20
+    },
+    "necessidadeLiquidez": 360000,
+    "posicoes": [
+     {
+      "aid": "A01",
+      "classe": "RF Pós-fixada",
+      "valor": 3200000
+     },
+     {
+      "aid": "A02",
+      "classe": "RV Conservadora",
+      "valor": 1800000
+     }
+    ]
+   },
+   "esperado": {
+    "alvo": {
+     "RF Pós-fixada": 1695892.52,
+     "RF Inflação": 694664.11,
+     "RF Pré": 409673.7,
+     "RF Exterior": 498733.21,
+     "Multimercados": 0,
+     "RV Conservadora": 445297.5,
+     "RV Agressiva": 289443.38,
+     "Fundos Imobiliários": 333973.13,
+     "RV Exterior": 463109.4,
+     "Alternativos": 169213.05,
+     "Previdência": 0
+    },
+    "fixadas": {},
+    "cenarios": [
+     "Carta integral",
+     "Proposta"
+    ]
+   }
+  },
+  {
+   "id": "PR2",
+   "descricao": "Moderado R$ 5 MM: mantém NTN-B de R$ 1,2 MM (acima do motor), VGBL de R$ 700 mil (tolerado até 10%) e multimercado de R$ 300 mil (tolerado inteiro)",
+   "entrada": {
+    "versao": "2026-12",
+    "patrimonio": 5000000,
+    "perfil": "Moderado",
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "Fundos Imobiliários": 50,
+     "RV Exterior": 60,
+     "Alternativos": 20
+    },
+    "posicoes": [
+     {
+      "aid": "A01",
+      "classe": "RF Inflação",
+      "valor": 1200000
+     },
+     {
+      "aid": "A02",
+      "classe": "Previdência",
+      "valor": 700000
+     },
+     {
+      "aid": "A03",
+      "classe": "Multimercados",
+      "valor": 300000
+     },
+     {
+      "aid": "A04",
+      "classe": "RF Pós-fixada",
+      "valor": 2800000
+     }
+    ],
+    "manter": [
+     "A01"
+    ]
+   },
+   "esperado": {
+    "alvo": {
+     "RF Pós-fixada": 1015801.35,
+     "RF Inflação": 1200000,
+     "RF Pré": 311512.42,
+     "RF Exterior": 379232.51,
+     "Multimercados": 300000,
+     "RV Conservadora": 338600.45,
+     "RV Agressiva": 220090.29,
+     "Fundos Imobiliários": 253950.34,
+     "RV Exterior": 352144.47,
+     "Alternativos": 128668.17,
+     "Previdência": 500000
+    },
+    "fixadas": {
+     "RF Inflação": 1200000,
+     "Multimercados": 300000,
+     "Previdência": 500000
+    },
+    "cenarios": [
+     "Carta integral",
+     "Proposta"
+    ]
+   }
+  },
+  {
+   "id": "PR3",
+   "descricao": "Moderado R$ 5 MM com restrição parcial: Alternativos a 50% e RV Agressiva zerada; gera o cenário \"Restrição total\"",
+   "entrada": {
+    "versao": "2026-12",
+    "patrimonio": 5000000,
+    "perfil": "Moderado",
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "Fundos Imobiliários": 50,
+     "RV Exterior": 60,
+     "Alternativos": 20
+    },
+    "multiplicadores": {
+     "Alternativos": 0.5,
+     "RV Agressiva": 0
+    },
+    "posicoes": [
+     {
+      "aid": "A01",
+      "classe": "RF Pós-fixada",
+      "valor": 5000000
+     }
+    ]
+   },
+   "esperado": {
+    "alvo": {
+     "RF Pós-fixada": 1565762.01,
+     "RF Inflação": 814196.24,
+     "RF Pré": 480167.01,
+     "RF Exterior": 584551.15,
+     "Multimercados": 0,
+     "RV Conservadora": 521920.67,
+     "RV Agressiva": 0,
+     "Fundos Imobiliários": 391440.5,
+     "RV Exterior": 542797.49,
+     "Alternativos": 99164.93,
+     "Previdência": 0
+    },
+    "fixadas": {},
+    "cenarios": [
+     "Restrição total",
+     "Carta integral",
+     "Proposta"
+    ]
+   }
+  },
+  {
+   "id": "PR4",
+   "descricao": "Conservador R$ 3 MM com R$ 450 mil em ações: RV Conservadora fora da SAA, mantida na transição",
+   "entrada": {
+    "versao": "2026-12",
+    "patrimonio": 3000000,
+    "perfil": "Conservador",
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "Fundos Imobiliários": 0,
+     "RV Exterior": 60,
+     "Alternativos": 20
+    },
+    "posicoes": [
+     {
+      "aid": "A01",
+      "classe": "RV Conservadora",
+      "valor": 450000
+     },
+     {
+      "aid": "A02",
+      "classe": "RF Pós-fixada",
+      "valor": 2550000
+     }
+    ]
+   },
+   "esperado": {
+    "alvo": {
+     "RF Pós-fixada": 1622311.83,
+     "RF Inflação": 365591.4,
+     "RF Pré": 246774.19,
+     "RF Exterior": 315322.58,
+     "Multimercados": 0,
+     "RV Conservadora": 450000,
+     "RV Agressiva": 0,
+     "Fundos Imobiliários": 0,
+     "RV Exterior": 0,
+     "Alternativos": 0,
+     "Previdência": 0
+    },
+    "fixadas": {
+     "RV Conservadora": 450000
+    },
+    "cenarios": [
+     "Carta integral",
+     "Proposta"
+    ]
+   }
+  },
+  {
+   "id": "PR5",
+   "descricao": "Mesmo cliente do PR4 com a transição desligada pelo consultor: ações vão a zero",
+   "entrada": {
+    "versao": "2026-12",
+    "patrimonio": 3000000,
+    "perfil": "Conservador",
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "Fundos Imobiliários": 0,
+     "RV Exterior": 60,
+     "Alternativos": 20
+    },
+    "transicao": false,
+    "posicoes": [
+     {
+      "aid": "A01",
+      "classe": "RV Conservadora",
+      "valor": 450000
+     },
+     {
+      "aid": "A02",
+      "classe": "RF Pós-fixada",
+      "valor": 2550000
+     }
+    ]
+   },
+   "esperado": {
+    "alvo": {
+     "RF Pós-fixada": 1908602.15,
+     "RF Inflação": 430107.53,
+     "RF Pré": 290322.58,
+     "RF Exterior": 370967.74,
+     "Multimercados": 0,
+     "RV Conservadora": 0,
+     "RV Agressiva": 0,
+     "Fundos Imobiliários": 0,
+     "RV Exterior": 0,
+     "Alternativos": 0,
+     "Previdência": 0
+    },
+    "fixadas": {},
+    "cenarios": [
+     "Carta integral",
+     "Proposta"
+    ]
+   }
+  },
+  {
+   "id": "PR6",
+   "descricao": "Arrojado R$ 8 MM, Participativo, com grade alternativa da carta (sensibilidade a evento condicionante)",
+   "entrada": {
+    "versao": "2026-12",
+    "patrimonio": 8000000,
+    "perfil": "Arrojado",
+    "discricionariedade": "PARTICIPATIVO",
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "Fundos Imobiliários": 50,
+     "RV Exterior": 60,
+     "Alternativos": 20
+    },
+    "gradesAlternativas": [
+     {
+      "nome": "Grade alternativa: alternância",
+      "scores": {
+       "RF Pós-fixada": 80,
+       "RF Inflação": 60,
+       "RF Pré": 85,
+       "RF Exterior": 50,
+       "RV Conservadora": 50,
+       "RV Agressiva": 65,
+       "Fundos Imobiliários": 50,
+       "RV Exterior": 50,
+       "Alternativos": 20
+      }
+     }
+    ],
+    "posicoes": [
+     {
+      "aid": "A01",
+      "classe": "RF Pós-fixada",
+      "valor": 8000000
+     }
+    ]
+   },
+   "esperado": {
+    "alvo": {
+     "RF Pós-fixada": 1443108.22,
+     "RF Inflação": 1361702.13,
+     "RF Pré": 392229.42,
+     "RF Exterior": 614246.07,
+     "Multimercados": 0,
+     "RV Conservadora": 1036077.71,
+     "RV Agressiva": 888066.6,
+     "Fundos Imobiliários": 555041.63,
+     "RV Exterior": 1361702.13,
+     "Alternativos": 347826.09,
+     "Previdência": 0
+    },
+    "fixadas": {},
+    "cenarios": [
+     "Carta integral",
+     "Proposta",
+     "Grade alternativa: alternância"
+    ]
+   }
+  }
+ ]
+}
