@@ -133,19 +133,21 @@ svg { display: block; }
 .nav a.on::before { content: '/'; color: var(--cobalto-claro); font-weight: 700; margin-right: 5px; }
 .topo-dir { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .busca-gatilho {
-  display: flex; align-items: center; gap: 9px; width: 248px; height: 36px; padding: 0 9px 0 11px; border-radius: 9px; cursor: pointer;
+  display: flex; align-items: center; gap: 9px; width: 248px; min-width: 0; height: 36px; padding: 0 9px 0 11px; border-radius: 9px; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.13); background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.62); font-size: 13px; text-align: left;
 }
 .busca-gatilho:hover { background: rgba(255, 255, 255, 0.1); }
 .busca-gatilho svg { width: 15px; height: 15px; flex: none; }
 .busca-gatilho span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 kbd { font: 500 11px/1 var(--f-ui); padding: 3px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.65); }
-.topo-ic { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.13); background: transparent; color: rgba(255, 255, 255, 0.75); cursor: pointer; }
+/* Botão e avatar de tamanho fixo não encolhem quando o topo aperta (zoom, fonte de sistema, 1.020 a 1.200 px
+   com a navegação inteira): o avatar virava oval, 29 x 34 a 1.060 px. Quem cede é a busca, com reticências. */
+.topo-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.13); background: transparent; color: rgba(255, 255, 255, 0.75); cursor: pointer; }
 .topo-ic:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
 .topo-ic svg { width: 16px; height: 16px; }
 .topo-entrar { font-size: 13.5px; font-weight: 550; color: rgba(255, 255, 255, 0.8); padding: 8px 8px; }
 .topo-entrar:hover { color: #fff; }
-.conta { display: none; width: 34px; height: 34px; border-radius: 50%; place-items: center; background: var(--cobalto); color: #fff; font-size: 12px; font-weight: 700; }
+.conta { display: none; flex: none; width: 34px; height: 34px; border-radius: 50%; place-items: center; background: var(--cobalto); color: #fff; font-size: 12px; font-weight: 700; }
 body.assinante .conta { display: grid; }
 body.assinante .topo-entrar, body.assinante #btn-assinar { display: none; }
 
