@@ -22,6 +22,8 @@
  * - Custo nunca é inventado: papel só na posição, sem negócio e sem preço médio, pede o preço médio.
  * - Importar de novo não duplica: cada negócio conta pelo número de vezes que já está na carteira
  *   (dois negócios iguais no mesmo dia são legítimos), a mesma regra do scripts/lancar.mjs.
+ * - Tesouro Direto e renda fixa saem das abas deles na posição (`rf`, em `rfDaAba`) e o plano é o do
+ *   research/importar-rf.js, que vira aplicação da carteira (cart.rf), não lançamento.
  *
  * Módulo puro (sem DOM), lido por import dinâmico na tela e testado em node
  * (tests/importar-carteira.test.mjs, com arquivos fictícios).
@@ -260,7 +262,20 @@ function motivoDoMercado(m) {
   return `mercado ${String(m).trim()}`;
 }
 const codigoDoProduto = (p) => String(p || '').split(' - ')[0].trim().toUpperCase().replace(/\s+/g, '');
-const dataDoNome = (nome) => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(nome || '')); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; };
+const MESES = { janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
+/**
+ * Data da posição pelo nome do arquivo: "posicao-2026-11-16-...", e os relatórios consolidados da Área do
+ * Investidor, "relatorio-consolidado-mensal-2026-janeiro" (o fim do mês) e "...-anual-2025" (31/12).
+ */
+export function dataDoNome(nome) {
+  const s = norm(nome);
+  let m = /(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = /mensal[-_ ](\d{4})[-_ ]([a-z]+)/.exec(s);
+  if (m && MESES[m[2]]) return new Date(Date.UTC(Number(m[1]), MESES[m[2]], 0)).toISOString().slice(0, 10);
+  m = /anual[-_ ](\d{4})/.exec(s);
+  return m ? `${m[1]}-12-31` : null;
+}
 
 /** Negócios de uma aba da negociação da B3 ou de uma planilha. */
 function negociosDaAba(linhas, iCab, fonte, arquivo, ignorados) {
@@ -295,7 +310,7 @@ function negociosDaAba(linhas, iCab, fonte, arquivo, ignorados) {
   return out;
 }
 
-/** Posição da B3, aba por aba (ações, BDR, ETF, fundos; Tesouro e renda fixa ficam para a etapa deles). */
+/** Posição da B3, aba por aba (ações, BDR, ETF, fundos). Tesouro e renda fixa vão para `rfDaAba`. */
 function posicoesDaAba(aba, iCab, arquivo, ignorados) {
   const cab = aba.linhas[iCab].map((x) => norm(x));
   const iProd = cab.indexOf('produto');
@@ -304,7 +319,6 @@ function posicoesDaAba(aba, iCab, arquivo, ignorados) {
   const iInst = cab.indexOf('instituicao');
   const iVal = cab.findIndex((h) => /^valor atualizado/.test(h));
   const iPreco = cab.indexOf('preco de fechamento');
-  const renda = /tesouro|renda fixa|rf\b|titulo/.test(norm(aba.nome)) || cab.includes('indexador') || cab.includes('vencimento');
   const out = [];
   for (let k = iCab + 1; k < aba.linhas.length; k++) {
     const l = aba.linhas[k];
@@ -313,10 +327,78 @@ function posicoesDaAba(aba, iCab, arquivo, ignorados) {
     const qtd = lerNum(l[iQtd]);
     if (!fin(qtd) || qtd <= 0) continue;
     const inst = iInst >= 0 ? String(l[iInst] ?? '').trim() : '';
-    if (renda || iCod < 0) { ignorados.push({ motivo: 'Tesouro Direto e renda fixa', codigo: produto, arquivo, linha: k + 1 }); continue; }
+    if (iCod < 0) { ignorados.push({ motivo: 'posição sem código de negociação', codigo: produto, arquivo, linha: k + 1 }); continue; }
     const cod = String(l[iCod] ?? '').trim().toUpperCase();
     if (!cod) { ignorados.push({ motivo: 'posição sem código de negociação', codigo: produto, arquivo, linha: k + 1 }); continue; }
     out.push({ codigo: cod, qtd, ...(inst ? { inst } : {}), produto, valor: iVal >= 0 ? lerNum(l[iVal]) : NaN, preco: iPreco >= 0 ? lerNum(l[iPreco]) : NaN, aba: aba.nome, fonte: 'b3-posicao', arquivo, linha: k + 1 });
+  }
+  return out;
+}
+
+/*
+ * Tesouro Direto e renda fixa da posição. Abas "Tesouro Direto" e "Renda Fixa" do extrato de posição, ou
+ * "Posição - Tesouro Direto" e "Posição - Renda Fixa" do relatório consolidado mensal e anual. Cabeçalhos
+ * vistos (17/11/2026, em leitores abertos desses arquivos; o do Tesouro numa planilha real, sem linhas):
+ *   Tesouro: Produto, Instituição, Código ISIN, Indexador, Vencimento, Quantidade, Quantidade Disponível,
+ *            Quantidade Indisponível, Motivo, Valor Aplicado, Valor bruto, Valor líquido, Valor Atualizado
+ *   Renda fixa: Produto ("CDB - ..."), Instituição, Emissor, Código, Indexador, Data de Emissão, Vencimento,
+ *            Quantidade, Valor Atualizado CURVA, Valor Atualizado MTM (e outras)
+ * Nenhuma linha de dado dessas abas foi vista: por isso só produto, quantidade e uma coluna de valor são
+ * exigidas, o resto é opcional e casado por nome tolerante. A posição não traz a taxa contratada nem a data
+ * da compra; se um dia trouxer (ou se a planilha for de outra fonte), as colunas abaixo preenchem.
+ */
+const COL_RF = {
+  produto: ['produto'],
+  inst: ['instituicao', 'corretora', 'custodiante', 'instituicao financeira'],
+  isin: ['codigo isin', 'codigo isin / distribuicao', 'isin'],
+  codigo: ['codigo', 'codigo do titulo', 'codigo do ativo', 'codigo cetip'],
+  emissor: ['emissor', 'emitente'],
+  indexador: ['indexador', 'indice'],
+  venc: ['vencimento', 'data de vencimento', 'data do vencimento'],
+  emissao: ['data de emissao', 'emissao', 'data da emissao'],
+  qtd: ['quantidade'],
+  aplicado: ['valor aplicado', 'valor investido', 'total aplicado'],
+  bruto: ['valor bruto'],
+  atualizado: ['valor atualizado'],
+  curva: ['valor atualizado curva', 'valor na curva', 'valor curva'],
+  mtm: ['valor atualizado mtm', 'valor a mercado', 'valor mtm'],
+  taxa: ['taxa', 'taxa contratada', 'taxa de compra', 'taxa da aplicacao', 'taxa de aplicacao', 'rentabilidade contratada'],
+  aplicacao: ['data de aplicacao', 'data da aplicacao', 'data de compra', 'data da compra', 'data de inicio'],
+};
+/** A aba é de Tesouro ou renda fixa? Pelo nome ou pelas colunas que só elas têm. */
+export function ehAbaRf(nomeAba, cab) {
+  if (/tesouro|renda fixa/.test(norm(nomeAba))) return true;
+  return cab.includes('indexador') || cab.some((h) => /^valor atualizado (curva|mtm)/.test(h)) || (cab.includes('vencimento') && !cab.includes('codigo de negociacao'));
+}
+const ehTesouro = (produto) => /^(tesouro|ltn|lft|ntn)\b/.test(norm(produto));
+function rfDaAba(aba, iCab, arquivo, ignorados) {
+  const cab = aba.linhas[iCab].map((x) => norm(x));
+  const I = Object.fromEntries(Object.entries(COL_RF).map(([k, nomes]) => [k, cab.findIndex((h) => nomes.includes(h))]));
+  const temValor = ['aplicado', 'bruto', 'atualizado', 'curva', 'mtm'].some((k) => I[k] >= 0);
+  const falta = I.qtd < 0 ? 'Quantidade' : !temValor ? 'de valor (Valor Atualizado)' : null;
+  const out = [];
+  for (let k = iCab + 1; k < aba.linhas.length; k++) {
+    const l = aba.linhas[k];
+    const cel = (i) => (i >= 0 ? String(l[i] ?? '').trim() : '');
+    const num = (i) => (i >= 0 ? lerNum(l[i]) : NaN);
+    const produto = cel(I.produto);
+    if (!produto || /^total/i.test(produto) || produto === '-') continue;
+    if (falta) { ignorados.push({ motivo: `Tesouro e renda fixa: a aba ${aba.nome} veio sem a coluna ${falta}`, codigo: produto, arquivo, linha: k + 1 }); continue; }
+    const qtd = num(I.qtd);
+    if (!fin(qtd) || qtd <= 0) continue;
+    const td = ehTesouro(produto) || (/tesouro/.test(norm(aba.nome)) && !/ - /.test(produto));
+    const pos = (...v) => v.find((x) => fin(x) && x > 0) ?? null;
+    const valor = td ? pos(num(I.atualizado), num(I.bruto), num(I.curva), num(I.mtm)) : pos(num(I.curva), num(I.mtm), num(I.atualizado), num(I.bruto));
+    if (!valor) { ignorados.push({ motivo: 'Tesouro e renda fixa sem valor na posição', codigo: produto, arquivo, linha: k + 1 }); continue; }
+    const codigo = (td ? cel(I.isin) || cel(I.codigo) : cel(I.codigo) || cel(I.isin)).toUpperCase().replace(/\s+/g, '');
+    out.push({
+      classe: td ? 'TD' : 'RF', produto, ...(td ? {} : { prefixo: produto.split(' - ')[0].trim().toUpperCase() }),
+      inst: cel(I.inst), cod: codigo && codigo !== '-' ? codigo.slice(0, 40) : null, emissor: cel(I.emissor) || null, indexador: cel(I.indexador) || null,
+      venc: I.venc >= 0 ? lerDataCelula(l[I.venc]) : null, emissao: I.emissao >= 0 ? lerDataCelula(l[I.emissao]) : null,
+      qtd, valor, valorMtm: pos(num(I.mtm)), aplicado: pos(num(I.aplicado)),
+      taxaTxt: cel(I.taxa) || null, aplicacao: I.aplicacao >= 0 ? lerDataCelula(l[I.aplicacao]) : null,
+      aba: aba.nome, arquivo, linha: k + 1,
+    });
   }
   return out;
 }
@@ -381,7 +463,7 @@ function posicoesDaXp(abas, arquivo, ignorados) {
  */
 export function extrair(nome, abas) {
   const ignorados = [];
-  const r = { arquivo: nome, fontes: new Set(), negocios: [], posicoes: [], movimentos: [], ignorados, dataPosicao: dataDoNome(nome) };
+  const r = { arquivo: nome, fontes: new Set(), negocios: [], posicoes: [], movimentos: [], rf: [], ignorados, dataPosicao: dataDoNome(nome) };
   const xp = posicoesDaXp(abas, nome, ignorados);
   if (xp) {
     r.fontes.add('xp-posicao');
@@ -391,12 +473,15 @@ export function extrair(nome, abas) {
   }
   for (const aba of abas) {
     const iCab = acharCabecalho(aba.linhas);
-    if (iCab < 0) continue;
+    // Aba de Tesouro ou renda fixa que não dá para ler aparece em "não entram", com o nome, em vez de sumir.
+    const abaRf = /tesouro|renda fixa/.test(norm(aba.nome));
+    if (iCab < 0) { if (abaRf && aba.linhas.length > 1) ignorados.push({ motivo: `Tesouro e renda fixa: não reconheci o cabeçalho da aba ${aba.nome}`, codigo: aba.nome, arquivo: nome, linha: 1 }); continue; }
     const cab = aba.linhas[iCab].map((x) => norm(x));
-    const tipo = tipoDaAba(cab);
+    const tipo = tipoDaAba(cab) || (abaRf && cab.includes('produto') ? 'b3-posicao' : null);
     if (!tipo) continue;
     r.fontes.add(tipo);
     if (tipo === 'b3-negociacao' || tipo === 'planilha') r.negocios.push(...negociosDaAba(aba.linhas, iCab, tipo, nome, ignorados));
+    else if (tipo === 'b3-posicao' && ehAbaRf(aba.nome, cab)) r.rf.push(...rfDaAba(aba, iCab, nome, ignorados));
     else if (tipo === 'b3-posicao') r.posicoes.push(...posicoesDaAba(aba, iCab, nome, ignorados));
     else if (tipo === 'b3-movimentacao') r.movimentos.push(...movimentosDaAba(aba.linhas, iCab, nome));
   }

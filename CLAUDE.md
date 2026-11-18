@@ -3024,7 +3024,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       manter.
     - **Códigos**: fracionário (PETR4F) é o papel; código antigo de troca de nome sem relação de troca vem
       da `SUCESSOES` invertida (`CODIGO_DE_HOJE`; o teste confere que as duas batem); opção, termo, futuro,
-      direito de subscrição, Tesouro e renda fixa ficam de fora, listados com o motivo.
+      direito de subscrição, Tesouro e renda fixa nos negócios ficam de fora, listados com o motivo (o Tesouro
+      e a renda fixa da Posição entram como aplicação, pelo item da importação de renda fixa abaixo).
     - Os lançamentos importados guardam `orig` (b3, xp, planilha) e `inst` (a corretora); a carteira guarda
       `custodia` (a última posição da B3 por corretora), que dá o cartão "Por corretora" do Resumo, ao lado
       do "Por classe". Carteira com `v` acima de `VERSAO` (gravada por versão mais nova) não é lida nem
@@ -3059,7 +3060,39 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     Resgate e vencimento viram venda; cupom de título com juros semestrais pela queda do PU no dia (mais de
     1,5%). IR estimado pela tabela regressiva sobre o rendimento (LCI, LCA, CRI, CRA e debênture incentivada
     isentos; sem IOF e sem come-cotas), e FGC por emissor (R$ 250 mil). A renda fixa fica fora das metas e do
-    IR da renda variável. A importação ainda lista Tesouro e renda fixa da B3 como "não entram".
+    IR da renda variável. LIG e LCD entraram em 17/11/2026 (isentas; FGC só na LCD, a regra da tabela de tipos
+    da BW). Bancário ou de crédito SEM `ix` anda pelo valor informado, como fundo (`pelaCota`): o modo é decidido
+    por ter ou não indexador, não pelo tipo, para o CDB sem taxa continuar CDB (classe, FGC, isenção).
+  - **Importação do Tesouro e da renda fixa da B3 (17/11/2026, "faz a importação do Tesouro e renda fixa da
+    B3")**: as abas "Tesouro Direto" e "Renda Fixa" da Posição (ou "Posição - Tesouro Direto" e "Posição - Renda
+    Fixa" do relatório consolidado mensal e anual, cuja data é o fim do mês pelo nome do arquivo) saem em `rf` no
+    `research/importar.js` (`rfDaAba`) e o plano é o `research/importar-rf.js` (testes em
+    `tests/importar-rf.test.mjs`, arquivos fictícios montados por `tests/_xlsx-ficticio.mjs`). VERSAO 4 da
+    carteira: `cod` (código da B3, ISIN no Tesouro), `orig: 'b3'`, `qb3` (quantidade na B3) e `est` (Tesouro com
+    data estimada) em cada aplicação.
+    - **O formato não foi visto com dado**: o cabeçalho da aba do Tesouro saiu de uma planilha real sem linhas
+      (fixture de um leitor aberto) e o da renda fixa de um leitor aberto do relatório consolidado. Só produto,
+      quantidade e uma coluna de valor são exigidos; o resto é casado por nome tolerante, e aba de Tesouro ou
+      renda fixa ilegível vai para "não entram" com a coluna que faltou. Com o primeiro arquivo real, conferir.
+    - **A posição é uma fotografia**: sem data da compra e sem taxa contratada. Tesouro: título casado com o
+      preço do Tesouro pelo tipo EXATO e pelo vencimento (Prefixado e Prefixado com Juros Semestrais vencem no
+      mesmo dia); preço médio = Valor Aplicado / quantidade; data estimada pelo último pregão em que o PU de
+      compra cruzou o preço médio (a regra da ação sem data); valor do dia pelo preço do Tesouro contra o da B3,
+      mais de 5% longe = título errado, fica de fora até a pessoa confirmar. Bancários (CDB, LCI, LCA, LC, RDB,
+      LF, LIG, LCD) com a taxa digitada: data = emissão da B3 (suposta, a tela pede para conferir) e o aplicado
+      sai da curva de trás para a frente a partir do "Valor Atualizado CURVA" (MTM na falta). Sem a taxa, e
+      sempre em debênture, CRI e CRA (cupom e amortização não cabem na curva acumulada; compra no secundário),
+      entra pelo valor de hoje, sem `ix`. Prefixo desconhecido (CPR, CCB...) entra como "Outro", igual.
+    - **Importar de novo**: Tesouro com outra quantidade vira compra (custo = Δ do aplicado, o aporte de Tesouro
+      com `qtd` guarda o preço pago) ou resgate na data da posição; pelo valor de hoje, `valor` + resgate ou
+      aporte da diferença de quantidade (quantidade menor é resgate, não perda); pela taxa, resgate da fração e
+      conferência da curva contra o valor novo da B3 (mais de 1% avisa: taxa ou data erradas). Importada e
+      ausente da posição nova: opção de resgatar. Lançada à mão parecida: fica a da pessoa.
+    - **A movimentação não monta nada**: nenhuma linha de Tesouro ou renda fixa dela foi vista para conferir o
+      formato; as linhas aparecem ao lado da aplicação, como informação. Exportação da XP (que traz taxa e data
+      de aplicação da renda fixa) também não entra ainda.
+    - `historico/tesouro.json` dá ao Educa+ e ao Renda+ o ano do nome do mercado (começo dos pagamentos:
+      vencimento menos 4 e menos 19), não o do vencimento.
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`

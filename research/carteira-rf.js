@@ -11,7 +11,10 @@
  *   do CDI vezes o percentual), CDI + taxa, prefixado (taxa ao ano em 252 pregões) e IPCA + taxa (o IPCA do mês
  *   espalhado pelos dias úteis dele; o mês ainda não publicado usa o último IPCA publicado).
  * - Fundos, previdência, cripto e outros: valor informado pela pessoa (cota: as atualizações de valor mudam a
- *   cota; aporte e resgate mudam a quantidade de cotas).
+ *   cota; aporte e resgate mudam a quantidade de cotas). Também o título bancário ou de crédito SEM indexador
+ *   (`ix`): importado da posição da B3 sem a taxa, ele entra pelo valor de hoje e anda pelas atualizações.
+ *   O modo é decidido por ter ou não `ix`, não pelo tipo: assim o CDB sem taxa continua CDB (classe, FGC e
+ *   isenção) em vez de virar "outro".
  * - Resgate e vencimento viram venda; depois do vencimento a aplicação sai da carteira pelo valor na curva.
  * - IR estimado sobre o rendimento, pela tabela regressiva (22,5% até 180 dias, 20% até 360, 17,5% até 720 e
  *   15% depois); LCI, LCA, CRI, CRA e debênture incentivada são isentos para pessoa física. IOF (só nos
@@ -24,6 +27,10 @@ const fin = Number.isFinite;
 export const TIPOS_RF = {
   TD: { nome: 'Tesouro Direto', classe: 'Tesouro Direto', curva: false },
   CDB: { nome: 'CDB', classe: 'Renda fixa', curva: true, fgc: true },
+  // LIG e LCD com a regra da tabela de tipos da BW (api/_bw-regras.js): isentas para pessoa física; a LCD tem
+  // FGC, a LIG não (tem a carteira de garantia).
+  LIG: { nome: 'LIG', classe: 'Renda fixa', curva: true, isento: true },
+  LCD: { nome: 'LCD', classe: 'Renda fixa', curva: true, fgc: true, isento: true },
   LCI: { nome: 'LCI', classe: 'Renda fixa', curva: true, fgc: true, isento: true },
   LCA: { nome: 'LCA', classe: 'Renda fixa', curva: true, fgc: true, isento: true },
   LC: { nome: 'LC', classe: 'Renda fixa', curva: true, fgc: true },
@@ -41,6 +48,8 @@ export const TIPOS_RF = {
 };
 export const INDEXADORES = { cdi: '% do CDI', 'cdi+': 'CDI +', 'ipca+': 'IPCA +', pre: 'Prefixado' };
 export const FGC_LIMITE = 250000;
+/** Aplicação pelo valor informado (cota), sem curva: fundos e afins, e o título sem indexador. */
+export const pelaCota = (item) => item.tipo !== 'TD' && !item.ix;
 
 /** Rótulo da taxa: "110% do CDI", "CDI + 1,50%", "IPCA + 6,20%", "12,30% ao ano". */
 export function rotuloTaxa(item, num = (x, c) => x.toFixed(c).replace('.', ',')) {
@@ -127,7 +136,7 @@ export function motorDaAplicacao(item, { cdi, ipca, tesouro, ate }) {
     serie = { d, u };
     unidades = Number(item.qtd);
     precoCompra = Number(item.preco);
-  } else if (tipo.curva) {
+  } else if (tipo.curva && item.ix) {
     if (!cdi?.datas?.length) return { erro: 'sem a série do CDI' };
     serie = curva(item, { cdi, ipca, ate });
     unidades = Number(item.valor);
@@ -160,11 +169,17 @@ export function motorDaAplicacao(item, { cdi, ipca, tesouro, ate }) {
     custo.push({ ...base, dt, tipo: 'venda', qtd: q, preco }); serieTx.push({ ...base, dt, tipo: 'venda', qtd: q, preco });
     restantes -= q;
   };
-  // Aporte e resgate (fora o valor informado, que já está na cota).
+  // Aporte e resgate (fora o valor informado, que já está na cota). Aporte de Tesouro com a quantidade (a
+  // compra a mais que a posição da B3 mostrou): o custo é o preço pago (valor / quantidade) e a rentabilidade
+  // entra pelo preço do dia, a mesma regra da compra inicial.
   for (const e of [...(item.mov || [])].sort((a, b) => a.dt.localeCompare(b.dt))) {
     const preco = valorEm(serie, e.dt);
     if (!fin(preco) || preco <= 0) continue;
-    if (e.tipo === 'aporte') { const q = e.valor / preco; custo.push({ ...base, dt: e.dt, tipo: 'compra', qtd: q, preco }); serieTx.push({ ...base, dt: e.dt, tipo: 'compra', qtd: q, preco }); restantes += q; }
+    if (e.tipo === 'aporte') {
+      const comQtd = item.tipo === 'TD' && e.qtd > 0;
+      const q = comQtd ? e.qtd : e.valor / preco;
+      custo.push({ ...base, dt: e.dt, tipo: 'compra', qtd: q, preco: comQtd ? e.valor / e.qtd : preco }); serieTx.push({ ...base, dt: e.dt, tipo: 'compra', qtd: q, preco }); restantes += q;
+    }
     else if (e.tipo === 'resgate') vender(e.dt, item.tipo === 'TD' && e.qtd > 0 ? e.qtd : e.valor / preco);
   }
   // Vencimento: sai pelo último valor da série até ele.
@@ -185,9 +200,12 @@ export function motorDaAplicacao(item, { cdi, ipca, tesouro, ate }) {
   return { serie, custo, serieTx, proventos, unidades, vencida };
 }
 
-/** IR estimado sobre o rendimento (bruto − aplicado), pela tabela regressiva; isento conforme o tipo. */
+/**
+ * IR estimado sobre o rendimento (bruto − aplicado), pela tabela regressiva; isento conforme o tipo. Pela cota
+ * (valor informado) não há estimativa: o "aplicado" ali é o valor do dia em que a aplicação entrou.
+ */
 export function irEstimado(item, { bruto, aplicado, ate }) {
-  if (TIPOS_RF[item.tipo]?.isento || TIPOS_RF[item.tipo]?.manual) return 0;
+  if (TIPOS_RF[item.tipo]?.isento || TIPOS_RF[item.tipo]?.manual || pelaCota(item)) return 0;
   const ganho = bruto - aplicado;
   if (!(ganho > 0)) return 0;
   return ganho * aliquotaRegressiva(diasEntre(item.dt, ate));
