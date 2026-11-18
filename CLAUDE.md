@@ -1444,7 +1444,9 @@ data-base anterior, a comparação com o cartão que a proposta usa hoje e o PDF
 - **`tierDoEmissor` não casava chave começando por "banco"** até 17/11/2026: o replace deixava espaço
   duplo ("  banco  do brasil") e "Banco do Brasil" e "Banco do Nordeste" saíam sem dados, com o
   T-CRED-02 falso na proposta. Corrigido em `_bwp-cartoes.js`, com teste.
-- **Agendamento (a instalar, com o aval do dono):** `scripts/emissores-agendado.sh`, todo dia às 10h30,
+- **Agendamento** (instalado em 17/11/2026 com o aval do dono): `~/Library/LaunchAgents/com.gtf.prisma-emissores.plist`
+  roda `scripts/emissores-agendado.sh` todo dia às 10h30 (log em `~/Library/Logs/prisma-emissores.log`;
+  desligar: `launchctl bootout gui/$(id -u)/com.gtf.prisma-emissores`). O script
   roda com `--se-houver-nova`: data-base nova gera tudo; a mais recente é conferida de novo por 60 dias
   (`hashConteudo`), e revisão do Bacen regera, guarda a anterior (`guia-antes-da-revisao-*.json`) e lista as
   mudanças. Guia com cara de resposta parcial não sai (`conferirGuia`: menos de 50 instituições, queda de
