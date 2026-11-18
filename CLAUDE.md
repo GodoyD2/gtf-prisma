@@ -1980,6 +1980,11 @@ código alterado na última hora (essa trava saiu). Consequências:
 Modos: `DRY_RUN=1` faz tudo menos o `vercel` e a marca em `cache/.cotacoes-publicadas`;
 `SO_DEPLOY=1` pula coleta e pacotes e sobe o que já está gerado (republicar depois de um commit);
 `DRY_RUN=1 SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh` monta a cópia e para antes de subir.
+**`SO_DEPLOY` grava a marca do pregão publicado com a data de `cache/cotahist.json`** (`ultima`). Se a rodada
+da noite caiu e alguém rodou o `npm run cotahist` à mão, a base já está no pregão novo: um `SO_DEPLOY` nessa hora
+marcaria o dia como publicado com os pacotes da véspera, e a rodada das 23h30 sairia com "sem pregão novo". Nesse
+caso rode a rodada inteira (`bash scripts/cotacoes-diarias.sh`; o lock impede encavalar). Foi o que se fez em
+17/11/2026, quando a das 21h30 caiu no download do COTAHIST.
 
 **Rodadas do pregão do site público (desde 13/11/2026).** `scripts/site-agendado.sh`, agendado por
 `~/Library/LaunchAgents/com.gtf.prisma-site.plist` de segunda a sexta (8h30 e 8h50 é a manhã, ver "Quem redige" nos textos do site), de 30 em 30 minutos das 10h20 às
