@@ -2924,6 +2924,10 @@ Testes: `tests/guia.test.mjs`.
 - **Universo em produção** vem do pacote `api/_ativo-universo.js` (o mesmo da área de ações, na lista
   `GERADOS` do deploy); local, `cache/universo.json`. Alvos por casa (`guia-casas`) usam
   `consultarAtivo`, que em produção lê o acervo `research:acervo` do Supabase.
+- **Cobertura**: listas fixas por setor (`LISTA_FIXA`) e, nos demais, a regra automática (liquidez,
+  duas casas com alvo, R$ 1 bi de valor de mercado). Para tirar um papel, ele sai da lista fixa e entra
+  em `FORA_DA_COBERTURA`, que barra a regra: a Itaúsa (ITSA4) saiu de Bancos em 18/11/2026, pedido do
+  dono, e só pela lista voltaria como "Holdings Diversificadas" com a segunda casa com alvo.
 - **Três áreas, todas fechadas por padrão** (`api/_permissoes.js`): `guia` vê as edições publicadas
   (sem nota interna, sem registro e sem e-mail de quem editou); `guiaEditar` lê e edita o rascunho;
   `guiaPublicar` congela a edição (e lê o rascunho, sem editar se não tiver `guiaEditar`).

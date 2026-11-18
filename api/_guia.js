@@ -143,7 +143,7 @@ const LISTA_FIXA = {
   'Energia elétrica': ['AXIA3', 'EQTL3', 'CPLE3', 'CMIG4', 'EGIE3', 'CPFE3', 'ENGI11', 'ENEV3', 'AURE3', 'TAEE11', 'ISAE4', 'ALUP11', 'LIGT3'],
   'Construção civil': ['CYRE3', 'EZTC3', 'MRVE3', 'DIRR3', 'CURY3', 'TEND3', 'EVEN3', 'JHSF3', 'MDNE3', 'LAVV3', 'TRIS3', 'PLPL3', 'MELK3'],
   'Material de construção': ['DXCO3'],
-  'Bancos': ['ITUB4', 'BBDC4', 'BBAS3', 'SANB11', 'BPAC11', 'ITSA4', 'ABCB4', 'BRSR6', 'PINE4', 'BMEB4', 'BMGB4', 'INBR34', 'ROXO34'],
+  'Bancos': ['ITUB4', 'BBDC4', 'BBAS3', 'SANB11', 'BPAC11', 'ABCB4', 'BRSR6', 'PINE4', 'BMEB4', 'BMGB4', 'INBR34', 'ROXO34'],
   'Seguradoras': ['BBSE3', 'PSSA3', 'CXSE3', 'IRBR3', 'WIZC3'],
   'Serviços financeiros': ['B3SA3', 'BRBI11', 'XPBR31'],
   'Concessões': ['MOTV3', 'ECOR3'],
@@ -162,6 +162,12 @@ const VALOR_MINIMO = 1e9;
 const MANTIDAS_ABAIXO_DO_CORTE = new Set(['QUAL3', 'CASH3', 'CVCB3', 'JALL3', 'BHIA3', 'SOJA3', 'ANIM3']);
 /** Cobertura pedida pela equipe (11/11/2026): entram mesmo sem 2 casas com alvo em reais ou sem a liquidez mínima. */
 const INCLUIR_SEMPRE = new Set(['VALE3', 'BRAP4', 'RAIZ4', 'AURA33', 'KLBN11', 'EMBJ3']);
+/*
+ * Fora da cobertura, mesmo passando nos cortes da regra automática (pedido do dono, 18/11/2026: "tira
+ * itaúsa do stock guide"). Sair da lista fixa não basta: holding não é faixa substituída, e a Itaúsa
+ * voltaria pela regra assim que uma segunda casa publicasse alvo.
+ */
+const FORA_DA_COBERTURA = new Set(['ITSA4']);
 
 // ---------------------------------------------------------------- universo
 
@@ -207,6 +213,7 @@ function linhasDoUniverso(universo, config) {
   for (const e of empresas) {
     const research = e.research || {};
     if (FAIXA_FIXA[e.ticker] || (e.tickers || []).some((t) => FAIXA_FIXA[t])) continue;
+    if ([e.ticker, ...(e.tickers || [])].some((t) => FORA_DA_COBERTURA.has(t))) continue;
     const forcada = INCLUIR_SEMPRE.has(e.ticker) || (e.tickers || []).some((t) => INCLUIR_SEMPRE.has(t));
     if (!forcada && (!['acao', 'unit'].includes(e.tipo) || !(e.liquidez >= config.liquidezMinima) || !((research.comPrecoAlvo || 0) >= config.casasComAlvo))) continue;
     if (!forcada && !(e.valorDeMercado >= VALOR_MINIMO) && !MANTIDAS_ABAIXO_DO_CORTE.has(e.ticker)) continue;
