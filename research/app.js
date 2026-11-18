@@ -2107,6 +2107,112 @@
     return { html: `<table class="tabela res-tab"><thead><tr><th class="res-rot"></th>${th}</tr></thead><tbody>${tr}</tbody></table>`, cortado: cols.length > corte };
   }
 
+  /* ============================================================ ALUGUEL E OPÇÕES (B3) */
+  /*
+   * historico/derivados/<TICKER>.json, de scripts/derivados.mjs (desde 17/11/2026, pedido do dono):
+   * aluguel de ações do BDI da B3 com o free float da CVM, e a grade de opções (cadastro e posições em
+   * aberto do BDI, preços do COTAHIST). As duas seções entram na página quando o arquivo chega; papel sem
+   * arquivo fica sem elas. Fato de mercado, sem leitura: a seção diz o número e de quando ele é.
+   */
+  const derivados = new Map();
+  const baixarDerivados = (t) => {
+    if (!derivados.has(t)) {
+      // O servidor local devolve a página do site (200, HTML) para arquivo que não existe; a Vercel, 404.
+      derivados.set(t, fetch(`/historico/derivados/${encodeURIComponent(t)}.json`)
+        .then((r) => { if (r.ok && /json/.test(r.headers.get('content-type') || '')) return r.json(); if (!r.ok && r.status !== 404) derivados.delete(t); return null; })
+        .catch(() => { derivados.delete(t); return null; }));
+    }
+    return derivados.get(t);
+  };
+  const taxaAa = (x, c = 2) => (fin(x) ? `${num(x * 100, c)}% a.a.` : '—');
+  function aluguelHtml(t, a, bdr = false) {
+    const tx = a.taxa;
+    const comFloat = fin(a.float?.qtd) && a.float.qtd > 0;
+    return `<section id="s-aluguel" class="secao" style="margin-top:36px">
+      <div class="secao-cab"><div><p class="sobre">Aluguel</p><h2 class="titulo-secao">Ações alugadas</h2><p class="sub-secao">${esc(t)} emprestadas no banco de títulos da B3, posição no fim do pregão de ${dataBr(a.d)}.</p></div></div>
+      <div class="card"><div class="faixa-mini der-kpi">
+        <div>Alugadas<b>${qtdGrande(a.saldo)}</b>${grande(a.valor)}</div>
+        <div>Do free float<b>${comFloat ? pct(a.pctFloat, 1) : '—'}</b>${comFloat ? `de ${qtdGrande(a.float.qtd)}${a.float.equivalente ? ' em ações' : ''}` : bdr ? 'BDR: o free float é o da ação lá fora' : 'sem free float declarado'}</div>
+        <div>Taxa média do dia<b>${tx ? taxaAa(tx.media) : '—'}</b>${tx ? `de ${num(tx.min * 100, 2)}% a ${num(tx.max * 100, 2)}%` : 'sem empréstimo novo no dia'}</div>
+        <div>Dias para cobrir<b>${num(a.diasParaCobrir, 1)}</b>saldo sobre o volume médio</div>
+      </div></div>
+      <div class="grade g-2" style="margin-top:18px">
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">${comFloat ? 'Alugado, em % do free float' : 'Ações alugadas, em milhões'}</h3><p class="card-sub">Desde ${dataBr(a.serie?.[0]?.[0])}, início do arquivo</p></div></div><div class="card-corpo"><div class="grafico" id="g-aluguel"></div></div></div>
+        <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Taxa média do dia</h3><p class="card-sub">% ao ano, nos empréstimos registrados em cada pregão</p></div></div><div class="card-corpo"><div class="grafico" id="g-taxa"></div></div></div>
+      </div>
+      <p class="mudo der-fonte">Fonte: B3, Boletim Diário (empréstimo de ativos). Free float: ações em circulação declaradas à CVM no formulário de referência${a.float?.data ? ` de ${dataBr(a.float.data)}` : ''}${a.float?.equivalente ? ', em ações equivalentes à unit' : ''}. Dias para cobrir: saldo alugado dividido pelo volume médio diário de dois meses.</p>
+    </section>`;
+  }
+  function opcoesHtml(t, o) {
+    const r = o.resumo;
+    return `<section id="s-opcoes" class="secao" style="margin-top:36px">
+      <div class="secao-cab"><div><p class="sobre">Opções</p><h2 class="titulo-secao">Opções sobre ${esc(t)}</h2><p class="sub-secao">Séries com negócio no pregão de ${dataBr(o.d)} ou com posição em aberto${o.dPosicoes ? ` (posições de ${dataBr(o.dPosicoes)})` : ''}.${fin(o.preco) ? ` ${esc(t)} fechou o pregão a ${brl(o.preco)}.` : ''}</p></div></div>
+      <div class="card">
+        <div class="faixa-mini der-kpi">
+          <div>Volume no dia<b>${grande(r.C.volume + r.P.volume)}</b>compra ${grande(r.C.volume)} · venda ${grande(r.P.volume)}</div>
+          <div>Negócios no dia<b>${nf(0).format(r.C.negocios + r.P.negocios)}</b>compra ${nf(0).format(r.C.negocios)} · venda ${nf(0).format(r.P.negocios)}</div>
+          <div>Em aberto, compra<b>${qtdGrande(r.C.emAberto)}</b>${nf(0).format(r.C.series)} séries</div>
+          <div>Em aberto, venda<b>${qtdGrande(r.P.emAberto)}</b>${nf(0).format(r.P.series)} séries</div>
+        </div>
+        <div class="op-ctl">
+          <div class="op-venc" id="op-venc" role="group" aria-label="Vencimento"></div>
+          <div class="seg" id="op-tipo" role="group" aria-label="Tipo"><button type="button" data-tipo="C" class="on">Compra (call)</button><button type="button" data-tipo="P">Venda (put)</button></div>
+          <div class="seg" id="op-faixa" role="group" aria-label="Strikes"><button type="button" data-faixa="perto" class="on">Perto do preço</button><button type="button" data-faixa="todas">Todas</button></div>
+        </div>
+        <div class="tabela-envolve sem-cartoes"><table class="tabela op-tabela"><thead><tr><th>Série</th><th class="num">Strike</th><th class="num">Último</th><th class="num">Var. no dia</th><th class="num">Negócios</th><th class="num">Volume</th><th class="num">Em aberto</th></tr></thead><tbody id="op-tbody"></tbody></table></div>
+        <p class="mudo der-fonte" id="op-pe" style="padding:0 22px 16px"></p>
+      </div>
+    </section>`;
+  }
+  function desenharAluguel(a) {
+    const serie = a.serie || [];
+    const datas = serie.map((x) => x[0]);
+    const comFloat = fin(a.float?.qtd) && a.float.qtd > 0;
+    const valores = serie.map((x) => (fin(x[1]) ? (comFloat ? (x[1] / a.float.qtd) * 100 : x[1] / 1e6) : null));
+    const taxas = serie.map((x) => (fin(x[2]) ? x[2] * 100 : null));
+    return [
+      G.linha($('#g-aluguel'), { datas, series: [{ nome: comFloat ? 'Do free float' : 'Alugadas', cor: css('--cobalto'), valores, area: true }], altura: 220, fmtY: (v) => (comFloat ? `${num(v, 1)}%` : num(v, 1)), fmtDica: (v) => (comFloat ? `${num(v, 2)}%` : `${num(v, 2)} milhões`) }),
+      G.linha($('#g-taxa'), { datas, series: [{ nome: 'Taxa média', cor: css('--e4'), valores: taxas }], altura: 220, fmtY: (v) => `${num(v, 2)}%`, fmtDica: (v) => `${num(v, 2)}% a.a.` }),
+    ];
+  }
+  /** A grade: um vencimento por vez, compra ou venda, com a linha do preço entre os strikes. */
+  function montarOpcoes(t, o) {
+    const C = Object.fromEntries((o.colunas || []).map((k, i) => [k, i]));
+    const venc = o.venc || [];
+    if (!venc.length) return;
+    const volDe = (v) => v.series.reduce((s, x) => s + (x[C.volume] || 0), 0);
+    const st = { tipo: 'C', faixa: 'perto', venc: venc.reduce((m, v) => (volDe(v) > volDe(m) ? v : m), venc[0]).d };
+    const semanal = (v) => v.series.every((x) => /W\d$/.test(x[C.serie]));
+    const anoDe = (d) => (d.slice(0, 4) !== String(P.hoje || '').slice(0, 4) ? `/${d.slice(2, 4)}` : '');
+    $('#op-venc').innerHTML = venc.map((v) => `<button type="button" class="chip-f${v.d === st.venc ? ' on' : ''}" data-v="${v.d}" title="Vencimento em ${dataBr(v.d)}${semanal(v) ? ' (série semanal)' : ''}">${dataDM(v.d)}${anoDe(v.d)}${semanal(v) ? '<small>sem.</small>' : ''}</button>`).join('');
+    const vazio = () => '<span class="mudo">—</span>';
+    const linhaPreco = `<tr class="sep op-preco"><td colspan="7">Fechamento de ${esc(t)} no pregão: ${brl(o.preco)}</td></tr>`;
+    const desenhar = () => {
+      const v = venc.find((x) => x.d === st.venc) || venc[0];
+      const doTipo = v.series.filter((x) => x[C.tipo] === st.tipo);
+      const perto = fin(o.preco) ? doTipo.filter((x) => Math.abs(x[C.strike] / o.preco - 1) <= 0.15) : doTipo;
+      const linhas = st.faixa === 'perto' && perto.length ? perto : doTipo;
+      let html = ''; let marcou = !fin(o.preco);
+      for (const x of linhas) {
+        if (!marcou && x[C.strike] > o.preco) { html += linhaPreco; marcou = true; }
+        const dentro = fin(o.preco) && (st.tipo === 'C' ? x[C.strike] < o.preco : x[C.strike] > o.preco);
+        const ult = x[C.ultimo]; const ant = x[C.anterior];
+        const varia = fin(ult) && fin(ant) && ant > 0 ? ult / ant - 1 : null;
+        html += `<tr${dentro ? ' class="dentro"' : ''}><td><b>${esc(x[C.serie])}</b>${x[C.estilo] === 'A' ? ' <span class="chip op-estilo" title="Americana: pode ser exercida a qualquer momento até o vencimento">A</span>' : ''}</td>`
+          + `<td class="num">${brl(x[C.strike])}</td><td class="num">${fin(ult) ? brl(ult) : vazio()}</td><td class="num">${fin(varia) ? deltaS(varia, 1) : vazio()}</td>`
+          + `<td class="num">${x[C.negocios] ? nf(0).format(x[C.negocios]) : vazio()}</td><td class="num">${x[C.volume] ? grande(x[C.volume]) : vazio()}</td><td class="num">${fin(x[C.emAberto]) ? nf(0).format(x[C.emAberto]) : vazio()}</td></tr>`;
+      }
+      if (!marcou && linhas.length) html += linhaPreco;
+      $('#op-tbody').innerHTML = html || `<tr><td colspan="7" class="mudo">Nenhuma série de ${st.tipo === 'C' ? 'compra' : 'venda'} neste vencimento.</td></tr>`;
+      const fora = doTipo.length - linhas.length;
+      $('#op-pe').innerHTML = `${linhas.length} de ${doTipo.length} séries de ${st.tipo === 'C' ? 'compra' : 'venda'} com vencimento em ${dataBr(v.d)}${fora > 0 ? `; as outras ${fora} têm strike a mais de 15% do preço (em "Todas")` : ''}. Sombreadas: dentro do dinheiro. <b>A</b>: americana; as demais, europeias. Preço por opção, em reais; negócios e posição em aberto em opções. Série sem negócio no pregão fica sem preço. Fonte: B3, COTAHIST e Boletim Diário (cadastro de instrumentos e posições em aberto).`;
+    };
+    $('#op-venc').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-v]'); if (!b) return; st.venc = b.dataset.v; $$('#op-venc button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
+    $('#op-tipo').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-tipo]'); if (!b) return; st.tipo = b.dataset.tipo; $$('#op-tipo button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
+    $('#op-faixa').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-faixa]'); if (!b) return; st.faixa = b.dataset.faixa; $$('#op-faixa button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
+    desenhar();
+  }
+
   /* ============================================================ SOBRE A EMPRESA (CVM) */
   /*
    * historico/empresas/<PREFIXO>.json, de scripts/historico-empresas.mjs: só o que a CVM tem nos
@@ -2613,10 +2719,27 @@
       aoSair(encaixar([$('#acao-pares')], { seletor: 'tbody tr', minimo: 5 }));
       aoSair(encaixar([$('#acao-proventos')], { seletor: 'tbody tr', minimo: 99 }));
       // subnav: seção visível e miniatura presa. As distâncias contam do topo fixo (topoFixo), mais os
-      // ~50 px das próprias abas.
-      const links = $$('#subnav a');
-      links.forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); const alvo = $(a.getAttribute('href')); if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - (topoFixo() + 50), behavior: 'smooth' }); }));
-      const secoes = links.map((a) => $(a.getAttribute('href'))).filter(Boolean);
+      // ~50 px das próprias abas. As abas de Aluguel e Opções chegam depois, com o arquivo: `religar`
+      // liga as novas e refaz a lista de seções.
+      let links = []; let secoes = [];
+      const irPara = (ev) => { ev.preventDefault(); const alvo = $(ev.currentTarget.getAttribute('href')); if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - (topoFixo() + 50), behavior: 'smooth' }); };
+      const religar = () => {
+        links = $$('#subnav a');
+        links.forEach((a) => { if (!a.dataset.ligado) { a.dataset.ligado = '1'; a.addEventListener('click', irPara); } });
+        secoes = links.map((a) => $(a.getAttribute('href'))).filter(Boolean);
+      };
+      religar();
+      // Aluguel e opções (historico/derivados/): as seções entram antes das Notícias quando o arquivo chega.
+      baixarDerivados(t).then((d) => {
+        if (!vivo || !d || !$('#s-noticias')) return;
+        const html = (d.aluguel ? aluguelHtml(t, d.aluguel, e.tipo === 'bdr') : '') + (d.opcoes?.venc?.length ? opcoesHtml(t, d.opcoes) : '');
+        if (!html) return;
+        $('#s-noticias').insertAdjacentHTML('beforebegin', html);
+        $('#subnav a[href="#s-noticias"]')?.insertAdjacentHTML('beforebegin', (d.aluguel ? '<a href="#s-aluguel">Aluguel</a>' : '') + (d.opcoes?.venc?.length ? '<a href="#s-opcoes">Opções</a>' : ''));
+        religar(); marcada = null; marcar();
+        if (d.aluguel) desenharAluguel(d.aluguel).forEach((f) => aoSair(f));
+        if (d.opcoes?.venc?.length) montarOpcoes(t, d.opcoes);
+      });
       let marcada = null;
       const marcar = () => {
         const limite = topoFixo() + 90; let atual = secoes[0]; for (const s of secoes) if (s.getBoundingClientRect().top < limite) atual = s;

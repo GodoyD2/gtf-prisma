@@ -22,6 +22,7 @@
     "indices:simulador": "node scripts/simulador-indices.mjs",
     "aluguel": "node scripts/aluguel.mjs",
     "opcoes": "node scripts/opcoes.mjs",
+    "derivados": "node scripts/derivados.mjs",
     "cotacoes:conferir": "node scripts/conferir-cotacoes.mjs",
     "sellside": "node scripts/sellside.mjs",
     "empresas": "node scripts/empresas-b3.mjs",

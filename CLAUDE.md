@@ -2295,8 +2295,19 @@ papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado públic
   negociadas. Opções de Ibovespa (IBOV*) não estão nesse cadastro e ficam de fora (o aviso de "sem cadastro").
 - `cache/opcoes.json` (gitignored, ~4 MB, colunas em `colunas`); `dados/opcoes/<data>.json` guarda só o total
   em aberto por papel, compra e venda, que a B3 não serve depois de um mês. Ensaio: `OPCOES_SAIDA=<arquivo>`.
-- **Falta (pedido de 17/11/2026)**: os arquivos por papel do site (`historico/derivados/<TICKER>.json`, com o
-  aluguel e as opções) e as seções Aluguel e Opções na página da ação do site.
+
+### No site: seções Aluguel e Opções da página da ação (`npm run derivados`)
+
+- `scripts/derivados.mjs` grava `historico/derivados/<TICKER>.json` (gitignored, sobe pela `GERADOS_PASTAS`)
+  para os papéis do pacote do site (a regra `doSite` do site-dados), com o aluguel (inclusive dias para
+  cobrir = saldo x preço / liquidez média de dois meses do universo) e a grade de opções. Grava ao lado e
+  troca no fim; na tarefa noturna, depois dos perfis das empresas.
+- `research/app.js` (`baixarDerivados`, `aluguelHtml`, `opcoesHtml`, `montarOpcoes`): as duas seções e as
+  abas entram antes das Notícias quando o arquivo chega, e `religar` refaz a lista do subnav (seção
+  escondida no HTML desde o início confundiria a marcação da aba, que mede o topo de cada seção). Papel sem
+  arquivo fica sem elas. Abertas ao visitante. A grade abre no vencimento de maior volume do dia, com os
+  strikes a até 15% do preço ("Todas" mostra o resto), a linha do fechamento entre os strikes e as séries
+  dentro do dinheiro sombreadas.
 
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 

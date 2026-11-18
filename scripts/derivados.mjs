@@ -1,0 +1,71 @@
+// Aluguel e opções de cada papel do site, num arquivo por papel (historico/derivados/<TICKER>.json),
+// que a página da ação baixa só quando abre.
+//
+//   npm run derivados              refaz a pasta a partir de cache/aluguel.json e cache/opcoes.json
+//   DERIVADOS_SAIDA=<pasta>        grava em outra pasta (ensaio)
+//
+// Papéis: os do pacote do site (a regra `doSite` de scripts/site-dados.mjs: ação, unit e BDR com
+// liquidez de R$ 1 milhão por dia). A pasta sobe no deploy pela GERADOS_PASTAS (historico/), e é
+// gravada ao lado e trocada no fim, como a do histórico de preço: rodada que falha deixa a anterior.
+//
+// Dias para cobrir = saldo alugado x preço / liquidez média diária do universo (R$): quantos pregões
+// de volume médio seriam precisos para devolver tudo o que está alugado.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CACHE = path.join(RAIZ, 'cache');
+const PASTA = process.env.DERIVADOS_SAIDA ? path.resolve(process.env.DERIVADOS_SAIDA) : path.join(RAIZ, 'historico', 'derivados');
+const fin = (x) => typeof x === 'number' && Number.isFinite(x);
+const ler = (nome) => { try { return JSON.parse(fs.readFileSync(path.join(CACHE, nome), 'utf8')); } catch { return null; } };
+
+/** A mesma regra do site-dados: só tem página quem entra no pacote do site. */
+export const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit' || l.tipo === 'bdr') && (l.liquidez || 0) >= 1e6;
+
+/** O arquivo de um papel, ou null quando não há nem aluguel nem opções. */
+export function arquivoDoPapel(l, aluguel, opcoes) {
+  const al = aluguel?.papeis?.[l.ticker] || null;
+  const op = opcoes?.papeis?.[l.ticker] || null;
+  if (!al && !op) return null;
+  const dias = al && fin(al.saldo) && fin(l.preco) && fin(l.liquidez) && l.liquidez > 0 ? Math.round((al.saldo * l.preco / l.liquidez) * 10) / 10 : null;
+  return {
+    t: l.ticker,
+    aluguel: al ? {
+      d: al.d, saldo: al.saldo, valor: al.valor, taxa: al.taxa, contratosDia: al.contratosDia, novosDia: al.novosDia,
+      float: al.float, pctFloat: fin(al.pctFloat) ? Math.round(al.pctFloat * 1e5) / 1e5 : null, diasParaCobrir: dias, serie: al.serie,
+    } : null,
+    opcoes: op ? { d: opcoes.d, dPosicoes: opcoes.dPosicoes, dCadastro: opcoes.dCadastro, preco: op.preco, resumo: op.resumo, colunas: opcoes.colunas, venc: op.venc } : null,
+  };
+}
+
+function principal() {
+  const universo = ler('universo.json');
+  if (!universo?.empresas) throw new Error('sem cache/universo.json');
+  const aluguel = ler('aluguel.json');
+  const opcoes = ler('opcoes.json');
+  if (!aluguel && !opcoes) throw new Error('sem cache/aluguel.json nem cache/opcoes.json (rode npm run aluguel e npm run opcoes)');
+  const nova = `${PASTA}.parcial`;
+  fs.rmSync(nova, { recursive: true, force: true });
+  fs.mkdirSync(nova, { recursive: true });
+  let n = 0; let comAluguel = 0; let comOpcoes = 0; let bytes = 0;
+  for (const l of Object.values(universo.empresas)) {
+    if (!doSite(l) || !l.ticker) continue;
+    const arq = arquivoDoPapel(l, aluguel, opcoes);
+    if (!arq) continue;
+    const texto = JSON.stringify({ ...arq, geradoEm: new Date().toISOString() });
+    fs.writeFileSync(path.join(nova, `${l.ticker}.json`), texto);
+    n++; bytes += texto.length; if (arq.aluguel) comAluguel++; if (arq.opcoes) comOpcoes++;
+  }
+  const velha = `${PASTA}.velha`;
+  fs.rmSync(velha, { recursive: true, force: true });
+  if (fs.existsSync(PASTA)) fs.renameSync(PASTA, velha);
+  fs.renameSync(nova, PASTA);
+  fs.rmSync(velha, { recursive: true, force: true });
+  console.log(`\n  Derivados do site: ${n} papéis (${comAluguel} com aluguel de ${aluguel?.ultimo || '—'}, ${comOpcoes} com opções de ${opcoes?.d || '—'}), ${(bytes / 1e6).toFixed(1)} MB em ${path.relative(RAIZ, PASTA)}\n`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { principal(); } catch (erro) { console.error('\n  Falhou:', erro.message, '\n'); process.exit(1); }
+}

@@ -207,6 +207,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # dado da CVM (FCA e FRE). Os zips são rebaixados com mais de 6 dias; uns segundos. Nunca derruba nada.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') empresas"; npm run --silent historico:empresas 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "perfis das empresas não refeitos (segue a pasta anterior; ver prisma-historico.log)"
+  # Aluguel e opções de cada papel do site (historico/derivados/, as seções Aluguel e Opções da página da
+  # ação), dos dois coletores de cima e do universo desta noite; uns segundos. Troca a pasta no fim: falhou,
+  # sobe a anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') derivados"; npm run --silent derivados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "aluguel e opções do site não refeitos (segue a pasta anterior; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"
