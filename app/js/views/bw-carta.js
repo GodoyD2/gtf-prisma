@@ -157,7 +157,7 @@ function insumos(d) {
 /** A alocação vem do motor (servidor): aqui só se mostra. Peso por perfil nunca é editável. */
 function tabelaDeAlocacao(c) {
   const a = c.alocacao;
-  if (!a?.pesos) return '<p class="mudo-2">Calculada pelo motor assim que os dez scores estiverem preenchidos e salvos.</p>';
+  if (!a?.pesos) return '<p class="mudo-2">Calculada pelo motor assim que todos os scores da edição estiverem preenchidos e salvos.</p>';
   const perfis = PERFIS.filter((p) => a.pesos[p]);
   const classes = CLASSES.filter((cl) => fin(a.pesos[perfis[0]]?.[cl]));
   const cel = (p, cl) => {
@@ -648,7 +648,7 @@ export default {
         const fonte = caixa.querySelector('[data-rcampo="fonte"]').value.trim();
         if (!fonte) throw new Error('Diga a fonte do resultado, em uma linha.');
         await api('PUT', 'grade-status', { mes, corpo: { versao: v(), nome: el.dataset.nome, status: caixa.querySelector('[data-rcampo="status"]').value, fonte } });
-        toast('Resultado registrado. O Context Pack foi refeito; o texto da carta não muda.', 'ok');
+        toast(d.carta.status === 'publicada' ? 'Resultado registrado. O Context Pack foi refeito; o texto da carta não muda.' : 'Resultado registrado. Ele entra no Context Pack quando a carta for publicada.', 'ok');
         await recarregar();
       });
       if (acao === 'decidir') executar('Decisões', async () => {

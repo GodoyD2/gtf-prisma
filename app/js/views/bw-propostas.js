@@ -117,8 +117,8 @@ function linhaDePosicao(x, i, dom, aberta, custodias = [], naCarta = null) {
   const inp = (nome, v, extra = '') => `<input class="entrada" name="${nome}" value="${esc(v ?? '')}" ${extra}>`;
   return `<tr data-linha="${i}">
       <td class="txt">${inp('descricao', x.descricao, 'placeholder="Nome da posição"')}</td>
-      <td class="txt">${sel('classe', dom.classes, x.classe)}${naCarta && naCarta !== x.classe ? `<small class="mudo-2" title="A carta usada na análise tem outra régua de classes (fundo imobiliário vai pela sub-classe na carta de 10 classes).">na carta: ${esc(naCarta)}</small>` : ''}</td>
-      <td class="txt">${sel('subclasse', dom.subclasses, x.subclasse)}${eFii && dom.subclassesFii ? sel('subclasseFii', dom.subclassesFii, x.subclasseFii || '[A CONFIRMAR]') : ''}</td>
+      <td class="txt">${sel('classe', dom.classes, x.classe)}${naCarta && naCarta !== x.classe ? `<small class="mudo-2 bwp-na-carta" title="A carta usada na análise tem outra régua de classes (fundo imobiliário vai pela sub-classe na carta de 10 classes).">na carta: ${esc(naCarta)}</small>` : ''}</td>
+      <td class="txt">${sel('subclasse', dom.subclasses, x.subclasse)}${eFii && dom.subclassesFii ? `<span class="bwp-subfii" title="Sub-classe do fundo imobiliário, pela fonte (relatório do fundo)">${sel('subclasseFii', dom.subclassesFii, x.subclasseFii || '[A CONFIRMAR]')}</span>` : ''}</td>
       <td class="txt">${sel('custodia', nomesCust, x.custodia)}</td>
       <td>${inp('quantidade', num(x.quantidade), 'inputmode="decimal"')}</td>
       <td>${inp('precoMedio', num(x.precoMedio), 'inputmode="decimal"')}</td>
