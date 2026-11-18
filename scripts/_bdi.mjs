@@ -29,15 +29,15 @@ export async function tabelaDoDia(nome, data, { filtro = null, fetchFn = fetch }
   const linhas = [];
   for (let pagina = 1; ; pagina++) {
     let corpo = null;
-    for (let tentativa = 0; tentativa < 3 && !corpo; tentativa++) {
+    for (let tentativa = 0; tentativa < 4 && !corpo; tentativa++) {
       try {
         const r = await fetchFn(`${BDI}/${nome}/${data}/${data}/${pagina}/${POR_PAGINA}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (Macintosh) prisma-gtf/0.1' }, body: '{}', signal: AbortSignal.timeout(60000),
         });
         if (r.ok) corpo = await r.json(); else throw new Error(`HTTP ${r.status}`);
       } catch (erro) {
-        if (tentativa === 2) throw new Error(`${nome} ${data} página ${pagina}: ${erro.message}`);
-        await dormir(2000 * (tentativa + 1));
+        if (tentativa === 3) throw new Error(`${nome} ${data} página ${pagina}: ${erro.message}`);
+        await dormir([2000, 8000, 20000][tentativa]);
       }
     }
     const daPagina = linhasDaTabela(corpo.table);

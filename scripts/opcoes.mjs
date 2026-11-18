@@ -189,12 +189,20 @@ async function ultimosPregoes(arquivo) {
   return { d: ultimo, dAnterior: anterior ?? null, pregao: dias.get(ultimo), anterior: anterior ? dias.get(anterior).opcoes : {} };
 }
 
-/** Primeira data, da mais nova para trás, em que a tabela do BDI tem linhas. */
+/**
+ * Primeira data, da mais nova para trás, em que a tabela do BDI tem linhas. Erro do servidor num dia
+ * passa para o dia anterior: em 17/11/2026 o cadastro do dia respondeu 500 às 22h19, depois de ter
+ * respondido às 22h01, e a rodada inteira caía por isso.
+ */
 async function tabelaMaisRecente(nome, datas, opcoes) {
   for (const d of datas) {
-    const linhas = await tabelaDoDia(nome, d, opcoes);
-    if (linhas.length) return { d, linhas };
-    console.log(`  ${nome} de ${d}: ainda sem dados na B3`);
+    try {
+      const linhas = await tabelaDoDia(nome, d, opcoes);
+      if (linhas.length) return { d, linhas };
+      console.log(`  ${nome} de ${d}: ainda sem dados na B3`);
+    } catch (erro) {
+      console.log(`  aviso: ${nome} de ${d} falhou (${erro.message}); vale o pregão anterior`);
+    }
   }
   return { d: null, linhas: [] };
 }
