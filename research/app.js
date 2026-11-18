@@ -3284,9 +3284,13 @@
   const SUGESTOES_CMP = [['Bancos', ['ITUB4', 'BBDC4', 'BBAS3', 'SANB11']], ['Petróleo', ['PETR4', 'PRIO3', 'BRAV3']], ['Mineração e siderurgia', ['VALE3', 'GGBR4', 'CSNA3']], ['Elétricas', ['TAEE11', 'EGIE3', 'CPLE3', 'ISAE4']]];
   const FATORES_CMP = [['valor', 'Valor'], ['qualidade', 'Qualidade'], ['crescimento', 'Crescimento'], ['dividendos', 'Dividendos'], ['momento', 'Momento'], ['risco', 'Risco baixo']];
   // dir: 1 maior é melhor, -1 menor é melhor, sem dir não há melhor. pos: só valor positivo conta
-  // (P/L de prejuízo não é o "menor"). naFin: não se aplica a banco e seguradora.
+  // (P/L de prejuízo não é o "menor"). naFin: não se aplica a banco e seguradora. fim: a empresa está sem o
+  // múltiplo por prejuízo, patrimônio negativo ou EBITDA negativo (o pacote manda nulo nesses casos), e por
+  // isso vai para o fim da fila da linha em vez de ficar fora dela. rank: o grupo entra no ranking das
+  // comparadas (ficam de fora os de assinante e os percentis do Prisma). A regra da fila, do destaque e do
+  // ranking é uma só e mora em research/comparar-ranking.js, com teste em tests/comparar-ranking.test.mjs.
   const GRUPOS_CMP = [
-    { nome: 'Cotação', linhas: [
+    { nome: 'Cotação', rank: true, linhas: [
       { rot: 'Preço', v: (e) => e.preco, f: (x) => brl(x) },
       { rot: 'No dia', v: (e) => e.ret?.d1, f: (x) => deltaS(x, 2) },
       { rot: 'No ano', dir: 1, v: (e) => e.ret?.ytd, f: (x) => deltaS(x) },
@@ -3307,39 +3311,35 @@
       // Sem verde e vermelho: abaixo da própria mediana é mais barato, o que não é bom nem ruim sozinho.
       { rot: 'Contra a mediana de 5 anos', dir: -1, v: (e) => (fin(e.v?.atual) && fin(e.v?.mediana) && e.v.mediana > 0 ? e.v.atual / e.v.mediana - 1 : null), f: (x) => pct(x, 0, true) },
     ] },
-    { nome: 'Múltiplos', linhas: [
-      { rot: 'P/L', dir: -1, pos: true, v: (e) => e.ind?.pl, f: (x) => mult(x) },
-      { rot: 'P/VP', dir: -1, pos: true, v: (e) => e.ind?.pvp, f: (x) => mult(x, 2) },
-      { rot: 'EV/EBITDA', dir: -1, pos: true, naFin: true, v: (e) => e.ind?.evEbitda, f: (x) => mult(x) },
+    { nome: 'Múltiplos', rank: true, linhas: [
+      { rot: 'P/L', dir: -1, pos: true, v: (e) => e.ind?.pl, f: (x) => mult(x), fim: (e) => fin(e.ind?.lucro12m) && e.ind.lucro12m <= 0 },
+      { rot: 'P/VP', dir: -1, pos: true, v: (e) => e.ind?.pvp, f: (x) => mult(x, 2), fim: (e) => fin(e.ind?.vpa) && e.ind.vpa <= 0 },
+      { rot: 'EV/EBITDA', dir: -1, pos: true, naFin: true, v: (e) => e.ind?.evEbitda, f: (x) => mult(x), fim: (e) => fin(e.ind?.ebitda12m) && e.ind.ebitda12m <= 0 },
       { rot: 'Dividend yield 12 meses', dir: 1, v: (e) => e.ind?.dy, f: (x) => pct(x) },
     ] },
-    { nome: 'Rentabilidade', linhas: [
+    { nome: 'Rentabilidade', rank: true, linhas: [
       { rot: 'ROE', dir: 1, v: (e) => e.ind?.roe, f: (x) => pct(x) },
       { rot: 'ROIC', dir: 1, naFin: true, v: (e) => e.ind?.roic, f: (x) => pct(x) },
       { rot: 'Margem EBITDA', dir: 1, naFin: true, v: (e) => e.ind?.mEbitda, f: (x) => pct(x) },
       { rot: 'Margem líquida', dir: 1, v: (e) => e.ind?.mLiq, f: (x) => pct(x) },
     ] },
-    { nome: 'Dívida e crescimento', linhas: [
+    { nome: 'Dívida e crescimento', rank: true, linhas: [
       { rot: 'Dívida líquida/EBITDA', dir: -1, naFin: true, v: (e) => e.ind?.dle, f: (x) => mult(x, 2) },
       { rot: 'Liquidez corrente', dir: 1, naFin: true, v: (e) => e.ind?.liqCorrente, f: (x) => num(x, 2) },
       { rot: 'Receita: crescimento ao ano em 5 anos', dir: 1, v: (e) => e.ind?.cagrR5, f: (x) => pct(x) },
       { rot: 'Lucro: crescimento ao ano em 5 anos', dir: 1, v: (e) => e.ind?.cagrL5, f: (x) => pct(x) },
     ] },
-    { nome: 'Risco', linhas: [
+    { nome: 'Risco', rank: true, linhas: [
       { rot: 'Volatilidade 1 ano', dir: -1, v: (e) => e.risco?.vol1a, f: (x) => pct(x, 0) },
       { rot: 'Beta 1 ano', v: (e) => e.risco?.beta1a, f: (x) => num(x, 2) },
     ] },
     { nome: 'Prisma, percentil no mercado', linhas: FATORES_CMP.map(([k, rot]) => ({ rot, dir: 1, v: (e) => e.fat?.[k], f: (x) => num(x, 0) })) },
   ];
-  /** Quem tem o melhor valor da linha: precisa de dois valores; empate destaca todos, tudo igual não destaca. */
-  function melhoresDaLinha(l, emps) {
-    if (!l.dir) return new Set();
-    const vals = emps.map((e) => [e.t, l.naFin && e.fin ? null : l.v(e)]).filter(([, x]) => fin(x) && (!l.pos || x > 0));
-    if (vals.length < 2) return new Set();
-    const alvo = (l.dir > 0 ? Math.max : Math.min)(...vals.map(([, x]) => x));
-    const ganham = vals.filter(([, x]) => Math.abs(x - alvo) < 1e-9).map(([t]) => t);
-    return ganham.length === vals.length ? new Set() : new Set(ganham);
-  }
+  // Fila de cada linha, destaque e ranking: research/comparar-ranking.js, carregado antes deste arquivo. Sem ele
+  // (index.html antigo em cache com este app.js novo) a tabela sai sem destaque e sem o quadro, mas não quebra.
+  const RK = window.PrismaRanking || null;
+  /** Quem tem o melhor valor da linha: precisa de dois na fila; empate destaca todos, tudo igual não destaca. */
+  const melhoresDaLinha = (l, emps) => (RK ? RK.melhoresDaLinha(l, emps) : new Set());
   const Comparar = {
     titulo: () => 'Comparar',
     estado: { faixa: '1A', ibov: false },
@@ -3359,6 +3359,7 @@
         <section class="secao card"><div class="card-cab"><div><h3 class="card-titulo">Desempenho</h3><p class="card-sub" id="cmp-desde"></p></div>
           <div class="ctl"><div class="seg" id="cmp-faixas">${FAIXAS.map((f) => `<button type="button" data-f="${f}" class="${f === st.faixa ? 'on' : ''}">${rotuloFaixa(f)}</button>`).join('')}</div><button class="comp${st.ibov ? ' on' : ''}" id="cmp-ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button></div></div>
           <div class="card-corpo"><div class="legenda" id="cmp-legenda"></div><div class="grafico" id="cmp-grafico" style="margin-top:12px"></div></div></section>
+        ${Comparar.ranking(emps)}
         <section class="secao card"><div class="card-cab"><div><h3 class="card-titulo">Lado a lado</h3><p class="card-sub">Em destaque, o melhor de cada linha (a seta diz se maior ou menor é melhor). Indicadores dos 12 meses até a última demonstração entregue à CVM; preço de ${dataBr(P.aoVivo?.dia || P.dataPreco)}.</p></div></div>
           <div style="margin-top:10px">${Comparar.tabela(emps)}</div></section>
       </div>`;
@@ -3370,6 +3371,36 @@
       }
       const grupos = SUGESTOES_CMP.map(([nome, ts]) => [nome, ts.filter((t) => EMP[t])]).filter(([, ts]) => ts.length >= 2);
       return `<div class="cmp-sug"><span class="mudo">Comece por:</span>${grupos.map(([nome, ts]) => `<a class="chip-f" href="${linkComparar(ts)}">${esc(nome)}: ${ts.join(', ')}</a>`).join('')}</div>`;
+    },
+    /*
+     * Ranking das comparadas (18/11/2026, pedido do dono: "uma espécie de ranking entre essas empresas comparadas
+     * (talvez puxando dos próprios números que estão na tela)"). A conta está em research/comparar-ranking.js:
+     * em cada indicador com seta dos grupos `rank`, a melhor leva 100, a pior 0 e as do meio ficam em degraus
+     * iguais; a nota é a média. O quadro diz a regra e o que fica de fora, mostra a posição por grupo ao lado
+     * da nota (número sozinho não explica) e não chama a primeira de "melhor ação": quem recomenda é a
+     * equipe, e a recomendação dela não entra na conta. Igual para visitante e assinante, porque só usa linhas
+     * abertas. Com menos de duas empresas com nota, o quadro não aparece.
+     */
+    ranking(emps) {
+      if (!RK) return '';
+      const r = RK.rankingDasComparadas(emps, GRUPOS_CMP);
+      if (r.empresas.filter((x) => x.nota !== null).length < 2) return '';
+      const cor = new Map(emps.map((e, i) => [e.t, COR_CMP[i]]));
+      const ord = (n) => `${n}º`;
+      const item = (x) => {
+        const grupos = r.grupos.map((g) => {
+          const y = x.grupos[g]; const tem = y && y.posicao !== null;
+          const dica = tem ? `${g}: ${y.nota} pontos em ${y.linhas} ${y.linhas === 1 ? 'indicador' : 'indicadores'}` : `${g}: sem número para comparar`;
+          return `<span class="rk-g${tem && y.posicao === 1 ? ' p1' : ''}${tem ? '' : ' sem'}" title="${esc(dica)}"><small>${esc(g)}</small><b>${tem ? ord(y.posicao) : '—'}</b></span>`;
+        }).join('');
+        const nota = x.nota === null
+          ? `<span class="rk-nota sem"><span class="cmp-na">poucos indicadores para comparar</span></span>`
+          : `<span class="rk-nota"><b>${x.nota}</b><span class="rk-barra"><i style="width:${x.nota}%;background:var(${cor.get(x.t)})"></i></span>${x.linhas < r.indicadores ? `<small>em ${x.linhas} dos ${r.indicadores} indicadores</small>` : ''}</span>`;
+        return `<li class="rk-item"><span class="rk-pos${x.posicao === 1 ? ' p1' : ''}">${x.posicao === null ? '—' : ord(x.posicao)}</span><span class="rk-emp"><i style="background:var(${cor.get(x.t)})"></i>${empLink(x.t)}</span>${nota}<span class="rk-grupos">${x.nota === null ? '' : grupos}</span></li>`;
+      };
+      return `<section class="secao card" id="cmp-ranking"><div class="card-cab"><div><h3 class="card-titulo">Ranking pelos indicadores</h3><p class="card-sub">A posição de cada empresa nos ${r.indicadores} indicadores com seta da tabela abaixo. É uma conta sobre os números, não uma recomendação.</p></div></div>
+        <ol class="rk">${r.empresas.map(item).join('')}</ol>
+        <p class="rk-pe">Como é feita: em cada indicador, a melhor das comparadas leva 100 pontos, a pior leva 0 e as do meio ficam em degraus iguais; empate divide. A nota é a média dos indicadores em que a empresa tem número, todos com o mesmo peso. Quem está sem múltiplo por causa de prejuízo fica em último naquele indicador. Entram cotação, múltiplos, rentabilidade, dívida e crescimento e risco; não entram a recomendação da equipe, o Sistema de valor nem os percentis do Prisma.</p></section>`;
     },
     tabela(emps) {
       const n = emps.length + 1;

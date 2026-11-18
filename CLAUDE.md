@@ -3451,6 +3451,29 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   seis cobririam 200 px da tela). Célula de texto (`td.quebra`: selo, régua, "sem recomendação") quebra
   linha em coluna estreita; número não. A "Régua" ("EV/EBITDA 12 meses 7,3x") já vazava com três ações
   no celular.
+- **Comparar: ranking pelos indicadores (18/11/2026, pedido do dono: "uma espécie de ranking entre essas
+  empresas comparadas (talvez puxando dos próprios números que estão na tela)")**. Quadro entre o gráfico
+  e a tabela. A conta mora em `research/comparar-ranking.js`, script comum carregado antes do app.js
+  (`window.PrismaRanking`), sem `import` nem `export` para o teste importá-lo pelo efeito
+  (`tests/comparar-ranking.test.mjs`). Em cada linha com `dir` dos grupos `rank` do `GRUPOS_CMP` (cotação,
+  múltiplos, rentabilidade, dívida e crescimento, risco: 16 linhas), a melhor das comparadas leva 100, a
+  pior 0 e as do meio ficam em degraus iguais; a nota é a média das linhas em que a empresa entrou, todas
+  com o mesmo peso (por grupo, a volatilidade sozinha valeria um quinto). As posições saem da nota já
+  arredondada: duas mostrando 55 dividem o lugar.
+  - **Uma regra só para o verde da tabela e para o ranking** (`filaDaLinha`): o `melhoresDaLinha` do
+    app.js virou casca dela. Mudou um caso com isso: linha de múltiplo em que só uma empresa tem lucro
+    agora destaca essa uma (antes, sem dois valores positivos, não destacava ninguém).
+  - **Prejuízo vai para o fim da fila, não para fora dela.** O pacote manda P/L nulo para quem tem prejuízo
+    (43 das 255 em 18/11/2026); pulando a linha, a empresa no vermelho ficava na frente de quem tem lucro
+    e múltiplo alto. `fim` na linha diz quando o nulo é por prejuízo (`lucro12m <= 0`), patrimônio
+    negativo (`vpa <= 0`) ou EBITDA negativo (`ebitda12m <= 0`); nulo por falta de dado continua fora,
+    sem punição.
+  - **Fica de fora, de propósito:** a recomendação da equipe e o Sistema de valor (são de assinante, e um
+    ranking feito com eles entregaria ao visitante as linhas borradas; além disso só a equipe recomenda)
+    e os percentis do Prisma (repetem os mesmos temas, e o de BDR é medido entre BDRs). O quadro diz a
+    regra, mostra a posição por grupo ao lado da nota e a cobertura ("em 11 dos 16 indicadores" num banco)
+    e não chama a primeira de melhor ação. É igual para visitante e assinante. Menos de 5 indicadores:
+    sem nota; menos de duas empresas com nota: sem quadro.
 - **Preço do dia (`--ao-vivo`, rodadas de 30 em 30 min no pregão, ver "Tarefa automática")**: o último
   negócio da B3 (cotacao.b3.com.br, 15 min de atraso) entra no preço, na variação e nos retornos
   (os de prazo compostos com o dia), no valor de mercado, no potencial do alvo, no mapa do Ibovespa,
