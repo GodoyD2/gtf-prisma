@@ -728,7 +728,7 @@
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
     atualizarAoVivo(true);
-    const ativa = rota === 'acao' || rota === 'comparar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
+    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
@@ -2131,7 +2131,7 @@
     const tx = a.taxa;
     const comFloat = fin(a.float?.qtd) && a.float.qtd > 0;
     return `<section id="s-aluguel" class="secao" style="margin-top:36px">
-      <div class="secao-cab"><div><p class="sobre">Aluguel</p><h2 class="titulo-secao">Ações alugadas</h2><p class="sub-secao">${esc(t)} emprestadas no banco de títulos da B3, posição no fim do pregão de ${dataBr(a.d)}.</p></div></div>
+      <div class="secao-cab"><div><p class="sobre">Aluguel</p><h2 class="titulo-secao">Ações alugadas</h2><p class="sub-secao">${esc(t)} emprestadas no banco de títulos da B3, posição no fim do pregão de ${dataBr(a.d)}.</p></div>${bdr ? '' : `<a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a>`}</div>
       <div class="card"><div class="faixa-mini der-kpi">
         <div>Alugadas<b>${qtdGrande(a.saldo)}</b>${grande(a.valor)}</div>
         <div>Do free float<b>${comFloat ? pct(a.pctFloat, 1) : '—'}</b>${comFloat ? `de ${qtdGrande(a.float.qtd)}${a.float.equivalente ? ' em ações' : ''}` : bdr ? 'BDR: o free float é o da ação lá fora' : 'sem free float declarado'}</div>
@@ -2847,7 +2847,7 @@
     html() {
       const setores = [...new Set(LISTA.map((e) => e.s).filter(Boolean))].sort();
       const nBdr = LISTA.filter((e) => e.tipo === 'bdr').length;
-      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} empresas com liquidez acima de R$ 1 milhão por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div>
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} empresas com liquidez acima de R$ 1 milhão por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><div style="display:flex;gap:20px;flex-wrap:wrap"><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div></div>
         <div class="card"><div class="filtros"><input class="campo" style="width:240px" id="a-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Acoes.estado.busca)}">
           <div class="seg" id="a-tipo" role="group" aria-label="Tipo">${[['', `Todos (${LISTA.length})`], ['acao', `Ações (${LISTA.length - nBdr})`], ['bdr', `BDRs (${nBdr})`]].map(([k, r]) => `<button type="button" data-tipo="${k}"${k === Acoes.estado.tipo ? ' class="on"' : ''}>${r}</button>`).join('')}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap" id="a-setores"><button class="chip-f${!Acoes.estado.setor ? ' on' : ''}" data-s="" type="button">Todos</button>${setores.map((s) => `<button class="chip-f${s === Acoes.estado.setor ? ' on' : ''}" data-s="${esc(s)}" type="button">${esc(nomeSetor(s))}</button>`).join('')}</div></div>
@@ -2868,6 +2868,84 @@
       $('#a-tipo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tipo]'); if (!b) return; st.tipo = b.dataset.tipo; $$('#a-tipo button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
       $('#a-setores').addEventListener('click', (ev) => { const b = ev.target.closest('[data-s]'); if (!b) return; st.setor = b.dataset.s; $$('#a-setores .chip-f').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
       $('#t-acoes').addEventListener('click', (ev) => {
+        const th = ev.target.closest('th.ord');
+        if (th) { if (st.ord === th.dataset.c) st.dir *= -1; else { st.ord = th.dataset.c; st.dir = -1; } desenhar(); return; }
+        const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t);
+      });
+    },
+  };
+
+  /* ============================================================ MAIS ALUGADAS (aluguel de ações, B3) */
+  /*
+   * historico/derivados/ranking-aluguel.json, de scripts/derivados.mjs (desde 18/11/2026, pedido do dono): uma
+   * linha por empresa (ação ou unit do site com free float declarado), nos mesmos números da seção Aluguel da
+   * página da ação. Fato de mercado, sem leitura: número, data e definição. A variação é em pontos do free
+   * float, contra o pregão `ref` (um mês antes, ou o primeiro do arquivo).
+   */
+  let rankingAluguel = null;
+  const baixarRankingAluguel = () => {
+    // Mesma trava da baixarDerivados: o servidor local responde 200 com a página para arquivo que não existe.
+    rankingAluguel ||= fetch('/historico/derivados/ranking-aluguel.json')
+      .then((r) => (r.ok && /json/.test(r.headers.get('content-type') || '') ? r.json() : null))
+      .catch(() => null)
+      .then((x) => { if (!x?.linhas) rankingAluguel = null; return x?.linhas ? x : null; });
+    return rankingAluguel;
+  };
+  const pp = (v) => (fin(v) ? `${v > 0.00005 ? '+' : ''}${nf(1).format(v * 100)} p.p.` : '—');
+  const COLS_ALUGUEL = [
+    { id: 'emp', rot: () => 'Empresa' },
+    { id: 'pct', rot: () => 'Do free float', v: (x) => x.pct, f: (x) => pct(x.pct, 1) },
+    { id: 'var1m', rot: (r) => (r.ref ? `Desde ${dataBr(r.ref).slice(0, 5)}` : 'No mês'), dica: 'Variação do alugado, em pontos percentuais do free float', v: (x) => x.var1m, f: (x) => pp(x.var1m) },
+    { id: 'taxa', rot: () => 'Taxa média do dia', dica: 'Média dos empréstimos registrados no pregão, ao ano', v: (x) => x.taxa, f: (x) => (fin(x.taxa) ? `${nf(2).format(x.taxa * 100)}% a.a.` : '—') },
+    { id: 'dias', rot: () => 'Dias para cobrir', dica: 'Saldo alugado sobre o volume médio diário de dois meses', v: (x) => x.dias, f: (x) => num(x.dias, 1) },
+    { id: 'valor', rot: () => 'Valor alugado', v: (x) => x.valor, f: (x) => grande(x.valor) },
+  ];
+  const Alugadas = {
+    titulo: () => 'Mais alugadas',
+    estado: { setor: '', busca: '', ord: 'pct', dir: -1 },
+    html() {
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Aluguel de ações</p><h1 class="pag-titulo">Mais alugadas</h1><p class="pag-sub" id="alu-sub">Empresas com liquidez acima de R$ 1 milhão por dia, pela fatia das ações em circulação emprestada no banco de títulos da B3.</p></div><a class="mais" href="#/acoes">Busca avançada ${IC.seta}</a></div>
+        <div class="card"><div class="faixa-mini der-kpi" id="alu-kpi" hidden></div>
+          <div class="filtros"><input class="campo" style="width:240px" id="alu-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Alugadas.estado.busca)}"><div style="display:flex;gap:6px;flex-wrap:wrap" id="alu-setores"></div></div>
+          <div class="tabela-envolve" id="t-alugadas"><p class="mudo" style="padding:22px;margin:0">Carregando o ranking…</p></div></div>
+        <p class="mudo der-fonte" id="alu-fonte"></p></div>`;
+    },
+    async montar() {
+      let vivo = true;
+      aoSair(() => { vivo = false; });
+      const r = await baixarRankingAluguel();
+      if (!vivo || !$('#t-alugadas')) return;
+      if (!r) { $('#t-alugadas').innerHTML = '<p class="mudo" style="padding:22px;margin:0">O ranking ainda não saiu. Ele é refeito toda noite, com a posição de aluguel do pregão anterior.</p>'; return; }
+      const st = Alugadas.estado;
+      const linhas = r.linhas.filter((x) => EMP[x.t]).map((x) => ({ ...x, e: EMP[x.t] }));
+      const link = (x) => `<a href="${linkAcao(x.t)}">${esc(x.t)}</a>`;
+      const topo = (lista, v) => lista.filter((x) => fin(v(x))).sort((a, b) => v(b) - v(a))[0];
+      const relevantes = linhas.filter((x) => x.pct >= 0.02);
+      const [kPct, kTaxa, kValor, kVar] = [topo(linhas, (x) => x.pct), topo(relevantes, (x) => x.taxa), topo(linhas, (x) => x.valor), topo(linhas, (x) => x.var1m)];
+      $('#alu-sub').textContent = `As ${linhas.length} empresas com liquidez acima de R$ 1 milhão por dia e free float declarado, pela fatia das ações em circulação emprestada no banco de títulos da B3. Posição no fim do pregão de ${dataBr(r.d)}. Clique numa coluna para ordenar e numa linha para abrir a empresa.`;
+      const kpi = $('#alu-kpi');
+      kpi.innerHTML = [
+        kPct && `<div>Mais alugada<b>${link(kPct)} · ${pct(kPct.pct, 1)}</b>do free float</div>`,
+        kTaxa && `<div>Taxa mais alta<b>${link(kTaxa)} · ${nf(2).format(kTaxa.taxa * 100)}% a.a.</b>entre as com 2% ou mais alugado</div>`,
+        kValor && `<div>Maior valor alugado<b>${link(kValor)} · ${grande(kValor.valor)}</b>${pct(kValor.pct, 1)} do free float</div>`,
+        kVar && `<div>Mais subiu ${r.ref ? `desde ${dataBr(r.ref).slice(0, 5)}` : 'no mês'}<b>${link(kVar)} · ${pp(kVar.var1m)}</b>do free float</div>`,
+      ].filter(Boolean).join('');
+      kpi.hidden = !kpi.innerHTML;
+      const setores = [...new Set(linhas.map((x) => x.e.s).filter(Boolean))].sort();
+      $('#alu-setores').innerHTML = `<button class="chip-f${!st.setor ? ' on' : ''}" data-s="" type="button">Todos</button>${setores.map((s) => `<button class="chip-f${s === st.setor ? ' on' : ''}" data-s="${esc(s)}" type="button">${esc(nomeSetor(s))}</button>`).join('')}`;
+      $('#alu-fonte').textContent = `Fonte: B3, Boletim Diário (empréstimo de ativos), posição no fim do pregão de ${dataBr(r.d)}. Uma linha por empresa, pelo papel principal (a PETR4 não soma a PETR3). Free float: ações em circulação declaradas à CVM no formulário de referência; na unit, em ações equivalentes. Taxa média do dia: dos empréstimos registrados no pregão, ao ano. Dias para cobrir: saldo alugado dividido pelo volume médio diário de dois meses.${r.ref ? ` Desde ${dataBr(r.ref)}: variação do alugado em pontos percentuais do free float.` : ''} BDRs e ETFs ficam de fora, por não terem free float declarado à CVM${r.foraPorEvento ? `; e ${r.foraPorEvento === 1 ? 'uma empresa' : `${r.foraPorEvento} empresas`} com desdobramento ou grupamento depois da data do free float` : ''}.`;
+      const desenhar = () => {
+        const q = norm(st.busca);
+        const col = COLS_ALUGUEL.find((c) => c.id === st.ord);
+        const rows = linhas.filter((x) => !st.setor || x.e.s === st.setor).filter((x) => !q || norm(x.t).includes(q) || norm(x.e.n).includes(q) || norm(x.e.sg).includes(q) || norm(x.e.ss).includes(q))
+          .sort((a, b) => { const p = col.v(a); const s = col.v(b); if (!fin(p)) return 1; if (!fin(s)) return -1; return (p - s) * st.dir; });
+        $('#t-alugadas').innerHTML = `<table class="tabela"><thead><tr>${COLS_ALUGUEL.map((c) => `<th class="${c.v ? 'ord num' : ''}${c.id === st.ord ? ' on' : ''}" data-c="${c.id}"${c.dica ? ` title="${esc(c.dica)}"` : ''}>${c.rot(r)}${c.id === st.ord ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
+          ${rows.length ? rows.map((x) => `<tr class="link" data-t="${x.t}"><td>${empCel(x.e)}</td>${COLS_ALUGUEL.slice(1).map((c) => `<td class="num">${c.f(x)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${COLS_ALUGUEL.length}" class="mudo">Nenhuma empresa com esse filtro.</td></tr>`}</tbody></table>`;
+      };
+      desenhar();
+      $('#alu-busca').addEventListener('input', (ev) => { st.busca = ev.target.value; desenhar(); });
+      $('#alu-setores').addEventListener('click', (ev) => { const b = ev.target.closest('[data-s]'); if (!b) return; st.setor = b.dataset.s; $$('#alu-setores .chip-f').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
+      $('#t-alugadas').addEventListener('click', (ev) => {
         const th = ev.target.closest('th.ord');
         if (th) { if (st.ord === th.dataset.c) st.dir *= -1; else { st.ord = th.dataset.c; st.dir = -1; } desenhar(); return; }
         const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t);
@@ -3197,7 +3275,7 @@
     },
   };
 
-  VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, comparar: Comparar, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos };
+  VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, alugadas: Alugadas, comparar: Comparar, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos };
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {
@@ -3217,7 +3295,7 @@
   /* ============================================================ BUSCA ⌘K */
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
-  const PAGINAS = [['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  const PAGINAS = [['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   function buscar(q) {
     const n = norm(q).trim();

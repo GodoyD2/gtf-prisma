@@ -2370,6 +2370,15 @@ papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado públic
   arquivo fica sem elas. Abertas ao visitante. A grade abre no vencimento de maior volume do dia, com os
   strikes a até 15% do preço ("Todas" mostra o resto), a linha do fechamento entre os strikes e as séries
   dentro do dinheiro sombreadas.
+- **Mais alugadas (`#/alugadas`, desde 18/11/2026, pedido do dono)**: ranking aberto ao visitante, no item Ações
+  do menu, com link no cabeçalho da busca avançada, na seção Aluguel de cada ação, no rodapé e na busca do
+  topo. O `derivados.mjs` grava `historico/derivados/ranking-aluguel.json` (`rankingDoAluguel`, ~19 KB) DENTRO
+  da pasta nova, antes da troca. Uma linha por empresa (ação ou unit do site com free float; BDR e ETF ficam
+  de fora), com os números do `arquivoDoPapel`, os mesmos da página da ação (teste em
+  `tests/derivados.test.mjs`). Papel com evento societário depois da data do free float sai do ranking (o
+  float estaria em outra escala, e o erro iria para o topo). A variação é em PONTOS do free float contra o
+  último pregão até um mês antes (`ref`; sem ele, o primeiro do arquivo): em % do saldo, base pequena explode.
+  Evento no meio da janela deixa a variação em branco. Como a seção da ação, só número, data e definição.
 
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 

@@ -40,11 +40,57 @@ export function arquivoDoPapel(l, aluguel, opcoes) {
   };
 }
 
+/** Mesmo dia do mês anterior, no último dia dele quando não existe (31/03 vira 28/02). */
+export const umMesAntes = (iso) => {
+  const [a, m, d] = iso.split('-').map(Number);
+  const ano = m === 1 ? a - 1 : a;
+  const mes = m === 1 ? 12 : m - 1;
+  const fim = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+  return `${ano}-${String(mes).padStart(2, '0')}-${String(Math.min(d, fim)).padStart(2, '0')}`;
+};
+
+/**
+ * Ranking das mais alugadas (historico/derivados/ranking-aluguel.json, página #/alugadas do site, desde
+ * 18/11/2026, pedido do dono). Ação e unit do site com free float declarado, uma linha por empresa (o papel
+ * principal do universo: a PETR4 não soma a PETR3), com os MESMOS números da seção Aluguel da página da
+ * ação, porque sai de `arquivoDoPapel`.
+ * - Papel com desdobramento, grupamento ou bonificação depois da data do free float fica de fora: o float
+ *   estaria em outra escala, e no ranking o erro sobe para o topo da lista.
+ * - A variação de um mês é em PONTOS do free float (saldo de hoje menos o de um mês antes, sobre o float de
+ *   hoje), não em % do saldo, que explode em base pequena (0,01% para 0,5% daria +4.900%). A referência é o
+ *   último pregão do arquivo até um mês antes; sem ele, o primeiro pregão do arquivo (`ref` diz qual). Evento
+ *   societário entre a referência e hoje deixa a variação em branco.
+ */
+export function rankingDoAluguel(universo, aluguel, eventos = {}) {
+  const d = aluguel?.ultimo;
+  if (!d) return null;
+  const dias = aluguel.dias || [];
+  const alvo = umMesAntes(d);
+  const ref = [...dias].reverse().find((x) => x <= alvo) || dias[0] || null;
+  const linhas = [];
+  let foraPorEvento = 0;
+  for (const l of Object.values(universo?.empresas || {})) {
+    if (!doSite(l) || !l.ticker || l.tipo === 'bdr') continue;
+    const al = aluguel.papeis?.[l.ticker];
+    if (!al || al.d !== d || !fin(al.pctFloat) || !(al.float?.qtd > 0)) continue;
+    const evs = eventos[l.ticker] || [];
+    if (evs.some((e) => e.dt > (al.float.data || '') && e.dt <= d)) { foraPorEvento++; continue; }
+    const a = arquivoDoPapel(l, aluguel, null).aluguel;
+    const base = ref && ref < d ? (al.serie || []).find((x) => x[0] === ref) : null;
+    const semEvento = !evs.some((e) => e.dt > ref && e.dt <= d);
+    const var1m = base && fin(base[1]) && fin(al.saldo) && semEvento ? Math.round(((al.saldo - base[1]) / al.float.qtd) * 1e5) / 1e5 : null;
+    linhas.push({ t: l.ticker, pct: a.pctFloat, taxa: fin(a.taxa?.media) ? Math.round(a.taxa.media * 1e5) / 1e5 : null, saldo: a.saldo, valor: fin(a.valor) ? Math.round(a.valor) : null, dias: a.diasParaCobrir, var1m });
+  }
+  linhas.sort((x, y) => y.pct - x.pct);
+  return { d, ref: ref && ref < d ? ref : null, foraPorEvento, linhas };
+}
+
 function principal() {
   const universo = ler('universo.json');
   if (!universo?.empresas) throw new Error('sem cache/universo.json');
   const aluguel = ler('aluguel.json');
   const opcoes = ler('opcoes.json');
+  const eventos = ler('simulador-eventos.json')?.series || {};
   if (!aluguel && !opcoes) throw new Error('sem cache/aluguel.json nem cache/opcoes.json (rode npm run aluguel e npm run opcoes)');
   const nova = `${PASTA}.parcial`;
   fs.rmSync(nova, { recursive: true, force: true });
@@ -58,12 +104,16 @@ function principal() {
     fs.writeFileSync(path.join(nova, `${l.ticker}.json`), texto);
     n++; bytes += texto.length; if (arq.aluguel) comAluguel++; if (arq.opcoes) comOpcoes++;
   }
+  // O ranking entra na pasta nova, antes da troca: escrito depois, sumiria na rodada seguinte.
+  const ranking = aluguel ? rankingDoAluguel(universo, aluguel, eventos) : null;
+  if (ranking) fs.writeFileSync(path.join(nova, 'ranking-aluguel.json'), JSON.stringify({ ...ranking, geradoEm: new Date().toISOString() }));
   const velha = `${PASTA}.velha`;
   fs.rmSync(velha, { recursive: true, force: true });
   if (fs.existsSync(PASTA)) fs.renameSync(PASTA, velha);
   fs.renameSync(nova, PASTA);
   fs.rmSync(velha, { recursive: true, force: true });
-  console.log(`\n  Derivados do site: ${n} papéis (${comAluguel} com aluguel de ${aluguel?.ultimo || '—'}, ${comOpcoes} com opções de ${opcoes?.d || '—'}), ${(bytes / 1e6).toFixed(1)} MB em ${path.relative(RAIZ, PASTA)}\n`);
+  console.log(`\n  Derivados do site: ${n} papéis (${comAluguel} com aluguel de ${aluguel?.ultimo || '—'}, ${comOpcoes} com opções de ${opcoes?.d || '—'}), ${(bytes / 1e6).toFixed(1)} MB em ${path.relative(RAIZ, PASTA)}`);
+  console.log(`  Ranking das mais alugadas: ${ranking ? `${ranking.linhas.length} empresas, variação contra ${ranking.ref || '—'}${ranking.foraPorEvento ? `, ${ranking.foraPorEvento} fora por evento depois do free float` : ''}` : 'sem cache/aluguel.json'}\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
