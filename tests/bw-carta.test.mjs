@@ -770,3 +770,89 @@ test('IFIX no painel: catálogo com ids ifix@data, cardápio de gráficos e linh
   const md = contextPackDaCarta({ mes: '2026-11', comite: '2026-10-28', status: 'rascunho', painel: comFii, grade: { classes }, alocacao: alocacaoDosScores(classes, '2026-11-04') }, {});
   assert.match(md, /\| IFIX \| 3\.646,62 pts \| 30\/10\/2026 \|/);
 });
+
+test('pronto da Etapa 2: carta de dezembro com 11 classes gera, para no FII, confere, publica e sai com o Context Pack completo', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prisma-bw-'));
+  const fetchOriginal = globalThis.fetch;
+  process.env.PRISMA_BW_ARQUIVO = path.join(dir, 'bw.json');
+  process.env.PRISMA_BW_PAINEL = PAINEL_3010;
+  process.env.ANTHROPIC_API_KEY = 'teste-sem-valor';
+  const DEZ = { ...NOVEMBRO, 'Fundos Imobiliários': 50 };
+  // API simulada: nenhuma chamada sai da máquina.
+  globalThis.fetch = async (url, req) => {
+    assert.equal(url, 'https://api.anthropic.com/v1/messages');
+    const tarefa = JSON.parse(req.body).messages[0].content.at(-1).text;
+    if (/PROPOR/.test(tarefa)) {
+      assert.match(tarefa, /11 classes/, 'a proposta pede os 11 scores');
+      return sse({
+        teses: [{ tese: 'Carrego e inflação.', quandoVale: 'Continuidade.' }], fatos: [], pendencias: ['Score de Fundos Imobiliários sem decisão do Comitê na transcrição: confirmar.'], projecoes: [],
+        scores: CLASSES_11.map((c) => ({ classe: c, score: DEZ[c], justificativa: 'teste', citacoes: [] })),
+        grades: [{ nome: 'Alternância', evento: 'Copom de janeiro corta a Selic', data: '2027-01-27', scores: [{ classe: 'RF Pré', score: 50 }], citacoes: ['se o Copom cortar em janeiro, a pré volta'] }],
+      });
+    }
+    const ids = (tarefa.match(/- id "([a-z]+)"/g) || []).map((x) => x.slice(6, -1));
+    const secao = (s) => (s === 'classes'
+      ? { id: s, titulo: 'Visão por Classe de Ativo', manchete: 'Carrego e inflação.', blocos: CLASSES_11.flatMap((c) => [{ tipo: 'classe', titulo: c, texto: `Leitura de ${c}: sem mudança de tese.` }, { tipo: 'diretriz', titulo: c, texto: c === 'Fundos Imobiliários' ? 'Preferência por Papel High Grade, depois Tijolo; no Conservador, só Papel High Grade.' : `Implementação de ${c} por título público e emissor de primeira linha.` }]) }
+      : { id: s, titulo: s, manchete: 'Selic em 13,75%.', blocos: [{ tipo: 'paragrafo', titulo: '', texto: 'Carrego em CDI.' }] });
+    return sse({ secoes: ids.map(secao), numeros: [{ trecho: '13,75%', origem: 'painel', ref: 'selic', conta: '', citacao: '' }], pendencias: [] });
+  };
+  try {
+    const { lerRegistro, gravarRegistro } = await import('../api/_bw-registros.js');
+    const { conferirContextPack } = await import('../api/_bw-contexto.js');
+    // Novembro republicado (2026-11-04), como a carta anterior de dezembro.
+    const nov = CLASSES.map((c) => ({ classe: c, score: NOVEMBRO[c], anterior: OUTUBRO[c] }));
+    await gravarRegistro('bw:carta:2026-11', { mes: '2026-11', status: 'publicada', publicadaEm: '2026-11-05T12:00:00Z', comite: '2026-10-28', tese: 'Liquidez no teto.', texto: 'Carta de novembro.', painel, grade: { classes: nov, confirmada: true }, alocacao: { ...alocacaoDosScores(nov, '2026-11-04'), confirmada: true }, projecoes: [], custos: [] }, null);
+    const chamar = (method, acao, body = {}) => executarBwCarta({ method, query: { acao, mes: '2026-12' }, body });
+    let r = await chamar('POST', 'criar', { mes: '2026-12', comite: '2026-11-26', anteriorMes: '2026-11' });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    r = await chamar('PUT', 'transcricao', { versao: r.body.versao, nome: 'comite.txt', texto: 'Comitê de dezembro. '.repeat(40) + 'Se o Copom cortar em janeiro, a pré volta.' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    r = await chamar('POST', 'propor');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    let d = (await chamar('GET', 'carta')).body;
+    assert.equal(d.carta.grade.confirmada, false, 'D11: score de FII só do modelo não confirma');
+    assert.equal(d.fiiPendente, true);
+    assert.equal(d.carta.grades[0].confirmada, false, 'grade proposta pelo modelo nasce sem aprovação');
+    assert.equal((await chamar('POST', 'redigir', { grupo: 'abertura' })).status, 409, 'sem a confirmação, não redige (nem cobra)');
+    // O Comitê confirma o FII na tela e aprova a grade.
+    r = await chamar('PUT', 'decisoes', { versao: d.versao, classes: [{ classe: 'Fundos Imobiliários', score: 50, confirmar: true }], tese: 'Carrego e inflação.', confirmarGrade: true, grades: d.carta.grades.map((g) => ({ ...g, confirmada: true })) });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    d = (await chamar('GET', 'carta')).body;
+    assert.equal(d.carta.grade.confirmada, true);
+    assert.equal(d.carta.alocacao.politica, '2026-12');
+    assert.equal(d.carta.alocacao.pesos.Conservador['Fundos Imobiliários'], 2.19);
+    assert.equal(d.carta.alocacao.anteriores.Conservador['RF Pós-fixada'], 63.61, 'variação contra novembro republicado');
+    assert.ok(d.carta.grades[0].pesos, 'o motor calcula a grade aprovada');
+    assert.deepEqual(Object.keys(d.definicoes), CLASSES_11, 'a tela recebe as definições das 11 classes');
+    for (const grupo of ['abertura', 'posicionamento', 'internacional', 'domestico', 'economia', 'politica']) {
+      r = await chamar('POST', 'redigir', { grupo });
+      assert.equal(r.status, 200, `${grupo}: ${JSON.stringify(r.body)}`);
+    }
+    d = (await chamar('GET', 'carta')).body;
+    assert.equal(d.verificacao.podePublicar, true, JSON.stringify(d.verificacao.resumo));
+    r = await chamar('POST', 'publicar', { versao: d.versao });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const pub = (await lerRegistro('bw:carta:2026-12')).payload;
+    assert.equal(pub.status, 'publicada');
+    assert.match(pub.texto, /\| Fundos Imobiliários \|/, 'o texto publicado traz as 11 classes');
+    const pack = pub.contextPack;
+    assert.deepEqual(conferirContextPack(pack), [], 'Context Pack completo: JSON, 11 linhas na §2 e §2d preenchida');
+    const json = JSON.parse(pack.match(/```json\n([\s\S]*?)\n```/)[1]);
+    assert.equal(Object.keys(json.scores).length, 11);
+    assert.deepEqual(json.grades.map((g) => [g.nome, g.status, g.scores]), [['Alternância', 'pendente', { 'RF Pré': 50 }]]);
+    assert.match(pack, /\| Fundos Imobiliários \| Preferência por Papel High Grade, depois Tijolo; no Conservador, só Papel High Grade\. \|/);
+    // O documento em PDF sai com as 11 linhas, a tabela de definições e o quadro da grade.
+    const { documentoDaCarta } = await import('../app/js/bw-documento.js').catch(() => ({}));
+    if (documentoDaCarta) {
+      const html = documentoDaCarta({ ...pub, definicoes: d.definicoes }, (await chamar('GET', 'carta')).body.grupos, ['abertura', 'posicionamento', 'internacional', 'domestico', 'economia', 'politica']);
+      assert.match(html, /O que entra em cada classe/);
+      assert.match(html, /Grade condicionada · Alternância/);
+      assert.match(html, /Renda variável total \(RV Brasil \+ FII \+ RV Exterior\)/);
+      assert.match(html, /Conservador: banda 0 · 0 · 5, só Papel High Grade/);
+    }
+  } finally {
+    globalThis.fetch = fetchOriginal;
+    delete process.env.PRISMA_BW_ARQUIVO; delete process.env.PRISMA_BW_PAINEL; delete process.env.ANTHROPIC_API_KEY;
+    fs.rmSync(dir, { recursive: true });
+  }
+});
