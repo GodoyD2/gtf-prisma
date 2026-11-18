@@ -2125,6 +2125,8 @@
     return derivados.get(t);
   };
   const taxaAa = (x, c = 2) => (fin(x) ? `${num(x * 100, c)}% a.a.` : '—');
+  /** Grade que vale uma seção: 5 séries ou mais, ou negócio no dia. A de 1 ou 2 séries paradas (BDRs) era só ruído. */
+  const opcoesValem = (o) => !!o?.venc?.length && (o.venc.reduce((n, v) => n + v.series.length, 0) >= 5 || (o.resumo?.C?.volume || 0) + (o.resumo?.P?.volume || 0) > 0);
   function aluguelHtml(t, a, bdr = false) {
     const tx = a.taxa;
     const comFloat = fin(a.float?.qtd) && a.float.qtd > 0;
@@ -2149,7 +2151,7 @@
       <div class="secao-cab"><div><p class="sobre">Opções</p><h2 class="titulo-secao">Opções sobre ${esc(t)}</h2><p class="sub-secao">Séries com negócio no pregão de ${dataBr(o.d)} ou com posição em aberto${o.dPosicoes ? ` (posições de ${dataBr(o.dPosicoes)})` : ''}.${fin(o.preco) ? ` ${esc(t)} fechou o pregão a ${brl(o.preco)}.` : ''}</p></div></div>
       <div class="card">
         <div class="faixa-mini der-kpi">
-          <div>Volume no dia<b>${grande(r.C.volume + r.P.volume)}</b>compra ${grande(r.C.volume)} · venda ${grande(r.P.volume)}</div>
+          <div>Volume no dia<b>${r.C.volume + r.P.volume > 0 ? grande(r.C.volume + r.P.volume) : 'Sem negócios'}</b>${r.C.volume + r.P.volume > 0 ? `compra ${grande(r.C.volume)} · venda ${grande(r.P.volume)}` : 'só posições em aberto'}</div>
           <div>Negócios no dia<b>${nf(0).format(r.C.negocios + r.P.negocios)}</b>compra ${nf(0).format(r.C.negocios)} · venda ${nf(0).format(r.P.negocios)}</div>
           <div>Em aberto, compra<b>${qtdGrande(r.C.emAberto)}</b>${nf(0).format(r.C.series)} séries</div>
           <div>Em aberto, venda<b>${qtdGrande(r.P.emAberto)}</b>${nf(0).format(r.P.series)} séries</div>
@@ -2732,13 +2734,13 @@
       // Aluguel e opções (historico/derivados/): as seções entram antes das Notícias quando o arquivo chega.
       baixarDerivados(t).then((d) => {
         if (!vivo || !d || !$('#s-noticias')) return;
-        const html = (d.aluguel ? aluguelHtml(t, d.aluguel, e.tipo === 'bdr') : '') + (d.opcoes?.venc?.length ? opcoesHtml(t, d.opcoes) : '');
+        const html = (d.aluguel ? aluguelHtml(t, d.aluguel, e.tipo === 'bdr') : '') + (opcoesValem(d.opcoes) ? opcoesHtml(t, d.opcoes) : '');
         if (!html) return;
         $('#s-noticias').insertAdjacentHTML('beforebegin', html);
-        $('#subnav a[href="#s-noticias"]')?.insertAdjacentHTML('beforebegin', (d.aluguel ? '<a href="#s-aluguel">Aluguel</a>' : '') + (d.opcoes?.venc?.length ? '<a href="#s-opcoes">Opções</a>' : ''));
+        $('#subnav a[href="#s-noticias"]')?.insertAdjacentHTML('beforebegin', (d.aluguel ? '<a href="#s-aluguel">Aluguel</a>' : '') + (opcoesValem(d.opcoes) ? '<a href="#s-opcoes">Opções</a>' : ''));
         religar(); marcada = null; marcar();
         if (d.aluguel) desenharAluguel(d.aluguel).forEach((f) => aoSair(f));
-        if (d.opcoes?.venc?.length) montarOpcoes(t, d.opcoes);
+        if (opcoesValem(d.opcoes)) montarOpcoes(t, d.opcoes);
       });
       let marcada = null;
       const marcar = () => {
