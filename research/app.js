@@ -123,8 +123,9 @@
   const chipV = (v, g) => (v ? `<span class="chip-v v-${v}${g ? ' g' : ''}">${VER[v]}</span>` : '');
   const REC = { compra: 'Compra', neutro: 'Neutro', venda: 'Venda' };
   const recChip = (r, g) => (r ? `<span class="rec rec-${r}${g ? ' g' : ''}">${REC[r]}</span>` : '');
-  const trava = (titulo, texto) => `<div class="pro-trava"><div class="pro-caixa"><span class="pill-pro">${IC.cadeado} Assinantes</span><h4>${esc(titulo)}</h4><p>${esc(texto)}</p><a class="btn btn-cobalto" href="#/planos">Ver planos</a></div></div>`;
-  const pro = (html, titulo, texto = 'Disponível nos planos Investidor e Pro.') => `<div data-pro><div class="pro-conteudo">${html}</div>${trava(titulo, texto)}</div>`;
+  // Trava de assinante. nivel 'investidor' (padrão): Investidor e Pro veem; 'pro': só o Pro (carteiras recomendadas).
+  const trava = (titulo, texto, nivel) => `<div class="pro-trava"><div class="pro-caixa"><span class="pill-pro">${IC.cadeado} ${nivel === 'pro' ? 'Plano Pro' : 'Assinantes'}</span><h4>${esc(titulo)}</h4><p>${esc(texto)}</p><a class="btn btn-cobalto" href="#/planos">Ver planos</a></div></div>`;
+  const pro = (html, titulo, texto, nivel = 'investidor') => `<div data-pro${nivel === 'pro' ? '="pro"' : ''}><div class="pro-conteudo">${html}</div>${trava(titulo, texto || (nivel === 'pro' ? 'Disponível no plano Pro.' : 'Disponível nos planos Investidor e Pro.'), nivel)}</div>`;
   const serieDe = (t) => P.series[t] || null;
   const ultimos = (arr, n) => arr.slice(Math.max(0, arr.length - n));
   const variacaoDe = (arr, k0) => { const a = arr.slice(k0).filter(fin); return a.length > 1 ? a[a.length - 1] / a[0] - 1 : null; };
@@ -3125,7 +3126,7 @@
           <div class="card encher" style="--grafico-min:200px"><div class="card-cab"><div><h3 class="card-titulo">Proventos em 12 meses</h3><p class="card-sub">Dividendos e JCP pela data com, de ${dataBr(pv.de)} a ${dataBr(pv.ate)}; * mês incompleto</p></div></div>
             <div class="card-corpo"><div style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px"><div><div class="mudo" style="font-size:12px">Dividend yield</div><b style="font:750 34px var(--f-display);color:${c.cor}">${pct(pv.dy, 1)}</b></div><div><div class="mudo" style="font-size:12px">Média por mês</div><b style="font:750 20px var(--f-display)">${brl(total / 12, 0)}</b></div></div>
             <div class="grafico" id="g-prov"></div></div></div>
-          ${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Quem pagou</h3><p class="card-sub">${pv.papeis.length} ${pv.papeis.length === 1 ? 'empresa' : 'empresas'}, inclusive as que já saíram da carteira</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Papel</th><th class="num">Proventos</th><th>Do total</th></tr></thead><tbody>${topo.map(linhaPapel).join('')}${outras}</tbody></table></div></div>`, 'Proventos por empresa', 'Quanto cada empresa pagou à carteira fica com os assinantes.')}
+          ${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Quem pagou</h3><p class="card-sub">${pv.papeis.length} ${pv.papeis.length === 1 ? 'empresa' : 'empresas'}, inclusive as que já saíram da carteira</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Papel</th><th class="num">Proventos</th><th>Do total</th></tr></thead><tbody>${topo.map(linhaPapel).join('')}${outras}</tbody></table></div></div>`, 'Proventos por empresa', 'Quanto cada empresa pagou à carteira fica com o plano Pro.', 'pro')}
         </section>`;
       }
       const linhas = c.composicao.map((p, i) => { const e = EMP[p.t]; return `<tr class="${e ? 'link' : ''}" data-t="${e ? p.t : ''}"><td class="pos">${i + 1}</td><td>${e ? empCel(e) : `<span class="emp">${logo(p.t, 's')}<span class="emp-txt"><span class="emp-t">${esc(p.t)}</span><span class="emp-n">BDR</span></span></span>`}</td><td><span style="display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:70px;height:6px;border-radius:3px;background:var(--fundo-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, (p.peso / c.composicao[0].peso) * 100)}%;background:${c.cor}"></i></span><b class="tn" style="width:44px;text-align:right">${pct(p.peso, 1)}</b></span></td><td class="num ${cls(p.resultado)}">${pct(p.resultado, 1, true)}</td><td>${recChip(e?.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e?.v?.veredito) || '<span class="mudo" style="font-size:12px">—</span>'}</td><td class="num">${e ? pct(e.ind?.dy) : '—'}</td></tr>`; }).join('');
@@ -3134,7 +3135,7 @@
         <div class="card" style="padding:24px 24px 10px"><div style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-end"><div><div class="mudo" style="font-size:12px">Retorno total desde ${dataBr(c.desde)}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:52px;margin-top:6px">${pct(c.acumulado, 2, true)}</div></div>${bs.map((b) => `<div><div class="mudo" style="font-size:12px">${esc(b.nome)} no período</div><b style="font:750 20px var(--f-display)" class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 2, true)}</b></div>`).join('')}<div><div class="mudo" style="font-size:12px">R$ 100 mil viraram</div><b style="font:750 20px var(--f-display)">${brl(c.patrimonio, 0)}</b></div><div><div class="mudo" style="font-size:12px">Proventos em 12 meses</div><b style="font:750 20px var(--f-display)">${brl(c.proventos12m, 0)}</b></div></div>
           <div class="grafico" id="g-cart" style="margin-top:18px"></div><div class="legenda" style="padding:6px 0 12px"><span><i style="background:${c.cor}"></i>${esc(c.nome)}</span>${bs.map((b) => `<span><i style="background:var(${COR_BENCH[b.nome] || '--tinta-4'})"></i>${esc(b.nome)}</span>`).join('')}</div></div>
         ${provHtml}
-        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`, 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com os assinantes.')}</section>
+        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`, 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com o plano Pro.', 'pro')}</section>
         <section class="secao card" style="margin-top:22px"><div class="card-cab"><div><h3 class="card-titulo">Retorno mês a mês</h3><p class="card-sub">Retorno total, com proventos; o mês corrente vai até ${dataBr(P.dataPreco)}</p></div></div><div class="card-corpo">${mensais}</div></section>
       </div>`;
     },
@@ -3548,10 +3549,15 @@
     guardar('prisma.site.tema', escuro ? 'escuro' : 'claro');
     rolar = false; const y = window.scrollY; rotear(); window.scrollTo(0, y);
   });
+  // Modos do "Ver como": gratuito (Visitante, o Essencial), investidor e pro.
+  const MODOS_VER = ['gratuito', 'investidor', 'pro'];
   const verComo = (modo, lembrar) => {
+    if (!MODOS_VER.includes(modo)) modo = 'pro';
     fecharEvo?.();
     document.body.classList.toggle('gratuito', modo === 'gratuito');
     document.body.classList.toggle('assinante', modo !== 'gratuito');
+    document.body.classList.toggle('nivel-investidor', modo === 'investidor');
+    document.body.classList.toggle('nivel-pro', modo === 'pro');
     $$('#ver-como button').forEach((x) => x.classList.toggle('on', x.dataset.v === modo));
     if (lembrar) guardar('prisma.site.ver', modo);
   };
@@ -3591,7 +3597,7 @@
   });
 
   const verLembrado = (() => { try { return localStorage.getItem('prisma.site.ver'); } catch (e) { return null; } })();
-  verComo(/ver=gratuito/.test(location.search) ? 'gratuito' : /ver=pro/.test(location.search) ? 'pro' : verLembrado === 'gratuito' ? 'gratuito' : 'pro');
+  verComo((/[?&]ver=(gratuito|investidor|pro)\b/.exec(location.search) || [])[1] || (MODOS_VER.includes(verLembrado) ? verLembrado : 'pro'));
   desenharFita();
   carregarCriptos();
   window.addEventListener('hashchange', rotear);

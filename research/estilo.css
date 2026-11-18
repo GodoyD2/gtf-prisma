@@ -580,9 +580,11 @@ a.noticia:hover .n-tit { color: var(--cobalto-texto); }
 
 /* bloqueio de assinatura (prévia "visitante") */
 [data-pro] { position: relative; }
-body.gratuito [data-pro] > .pro-conteudo { filter: blur(8px); user-select: none; pointer-events: none; }
+/* Três níveis (18/11/2026): Visitante (body.gratuito) vê travado tudo que é de assinante; Investidor
+   (body.nivel-investidor) vê travado só o que é do Pro ([data-pro="pro"]). */
+body.gratuito [data-pro] > .pro-conteudo, body.nivel-investidor [data-pro='pro'] > .pro-conteudo { filter: blur(8px); user-select: none; pointer-events: none; }
 .pro-trava { display: none; }
-body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset: 0; z-index: 3; align-items: center; justify-content: center; padding: 18px; background: color-mix(in srgb, var(--papel) 30%, transparent); border-radius: inherit; }
+body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > .pro-trava { display: flex; position: absolute; inset: 0; z-index: 3; align-items: center; justify-content: center; padding: 18px; background: color-mix(in srgb, var(--papel) 30%, transparent); border-radius: inherit; }
 .pro-caixa { text-align: center; max-width: 360px; background: var(--papel); border: 1px solid var(--linha); box-shadow: var(--sombra-2); border-radius: 16px; padding: 18px 20px; }
 .pro-caixa h4 { margin: 10px 0 4px; font: 700 16px/1.3 var(--f-display); }
 .pro-caixa p { margin: 0 0 14px; font-size: 13px; color: var(--tinta-2); }
