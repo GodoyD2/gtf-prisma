@@ -96,7 +96,9 @@ export const FGC = { tetoPorInstituicao: 250000 };
 
 /** Tier pelo lookup do cartão; fora dele, pela regra R1-R4 com o dado do IF.data, se vier. */
 export function tierDoEmissor(nome, ifdata = null, tiers = TIERS) {
-  const n = ` ${norm(nome).replace(/\bbanco\b/g, ' banco ')} `;
+  // Espaço duplo nunca: o replace de "banco" deixava "  banco  do brasil", e chave de mais de uma palavra
+  // começando por "banco" não casava ("Banco do Brasil" saía sem dados até 17/11/2026).
+  const n = ` ${norm(nome).replace(/\bbanco\b/g, ' banco ').replace(/\s+/g, ' ').trim()} `;
   for (const [tier, nomes] of tiers) if (nomes.some((x) => n.includes(` ${norm(x)} `))) return tier;
   if (ifdata && Number.isFinite(ifdata.basileia)) {
     if (ifdata.basileia < 11 || ifdata.imobilizacao > 50) return 3;

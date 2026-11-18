@@ -102,6 +102,10 @@ test('tier pelo lookup do cartão e gestora de FII por palavra-chave', () => {
   assert.equal(tierDoEmissor('Banco Genial'), 3);
   assert.equal(tierDoEmissor('C6 Bank'), 2);
   assert.equal(tierDoEmissor('Itaú Unibanco'), 1);
+  // Chave de mais de uma palavra começando por "banco" (até 17/11/2026 o espaço duplo a fazia nunca casar).
+  assert.equal(tierDoEmissor('Banco do Brasil'), 1);
+  assert.equal(tierDoEmissor('BANCO DO BRASIL S.A.'), 1);
+  assert.equal(tierDoEmissor('Banco do Nordeste'), 2);
   assert.equal(tierDoEmissor('BRB'), 'sem dados');
   assert.equal(tierDoEmissor('Banco Qualquer'), 'sem dados', 'fora do lookup e sem IF.data: sem dados, nunca chute');
   assert.equal(tierDoEmissor('Banco Qualquer', { basileia: 10.5, imobilizacao: 20 }), 3);
