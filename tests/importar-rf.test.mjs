@@ -301,29 +301,35 @@ const XP = {
   cpr: () => xpRf('CPR FAZENDA FICTICIA - MAI/2027', '2025-05-12', '2027-05-10', '13,00%', 2000, 2200),
   pre: (dt) => ['Tesouro Prefixado 2031', '15/04/2025', '01/01/2031', '2,00', reais(2 * puC(PRE, '2025-04-15')), reais(2 * puEm(tesouro.titulos[PRE], DIAS, dt, 'v'))],
 };
-async function arquivoXp({ data = D, pos, infl, pre, td: tdx } = {}) {
+const numBr = (v) => v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const CAB_FUNDO_XP = ['Data cota', 'Valor cota', 'Qtd. cotas', 'Em cotização', 'Posição', 'Valor líquido'];
+const xpFundo = (nome, dtCota, cota, cotas, emCotizacao = 0) => [nome, dBr(dtCota), reais(cota), numBr(cotas), reais(emCotizacao), reais(cota * cotas), reais(cota * cotas * 0.99)];
+async function arquivoXp({ data = D, pos, infl, pre, td: tdx, fundos, cabFundo = CAB_FUNDO_XP } = {}) {
   pos ??= [XP.cdb(data), XP.lci(data), XP.lft(data)];
   infl ??= [XP.ipca(data), XP.igpm(), XP.deb()];
   pre ??= [XP.lca(data), XP.cpr()];
   tdx ??= [XP.pre(data)];
+  fundos ??= [xpFundo('Fundo Fictício FIC FIM', data, 1.5, 100)];
   const L = [['XP', '', '', '', '', `Conta: 000000 | ${dBr(data)}, 10:00`], ['Este é o seu patrimônio', 'Total investido', 'Saldo Disponível', 'Saldo projetado'], [1, 1, 0, 0], ['80,0%|Renda Fixa', '', '', '', '', '', 'R$ 1,00']];
   if (pos.length) L.push(['40,00%|Pós-Fixada', ...CAB_XP], ...pos);
   if (infl.length) L.push(['20,00%|Inflação', ...CAB_XP], ...infl);
   if (pre.length) L.push(['20,00%|Prefixada', ...CAB_XP], ...pre);
   if (tdx.length) L.push(['10,00%|Tesouro Direto', 'Aplicação', 'Vencimento', 'Quantidade', 'Valor aplicado', 'Posição'], ...tdx);
-  L.push(['10,0%|Fundos de Investimento', '', '', '', '', 'R$ 150,00'], ['10,00%|Fundos Multimercado', 'Data cota', 'Valor cota', 'Qtd. cotas', 'Em cotização', 'Posição', 'Valor líquido'], ['Fundo Fictício FIC FIM', dBr(data), 'R$ 1,50', '100,00', 'R$ 0,00', 'R$ 150,00', 'R$ 149,00']);
+  if (fundos.length) L.push(['10,0%|Fundos de Investimento', '', '', '', '', 'R$ 150,00'], ['10,00%|Fundos Multimercado', ...cabFundo], ...fundos);
   L.push(['Saldo projetado', '', '', '', '', '', '', '', '', '', 'R$ 0,00']);
   return xlsx({ 'Carteira Distribuída': L });
 }
 const lerXp = async (o) => ler('PosicaoConsolidada.xlsx', await arquivoXp(o));
 const porTipo = (lista) => Object.fromEntries(lista.map((i) => [`${i.tipo}${i.ix ? `:${i.ix}` : ''}${i.td ? `:${i.td}` : ''}`, i]));
 
-test('XP: a renda fixa vira `rf` com a data, a taxa e o valor aplicado; o indexador sem texto vem da subseção; fundos ficam de fora', async () => {
+test('XP: a renda fixa vira `rf` com a data, a taxa e o valor aplicado; o indexador sem texto vem da subseção; o fundo, com as cotas', async () => {
   const x = await lerXp();
   assert.deepEqual(x.fontes, ['xp-posicao']);
   assert.equal(x.dataPosicao, D);
-  assert.equal(x.rf.length, 9);
-  assert.deepEqual(x.ignorados.map((i) => i.codigo), ['Fundo Fictício FIC FIM']);
+  assert.equal(x.rf.length, 10);
+  assert.deepEqual(x.ignorados, []);
+  const fd = x.rf.find((r) => r.tipo === 'FUNDO');
+  assert.deepEqual([fd.produto, fd.cotas, fd.qtd, fd.valorCota, fd.dataCota, fd.valor, fd.emCotizacao], ['Fundo Fictício FIC FIM', 100, 100, 1.5, D, 150, null]);
   const cdb = x.rf.find((r) => r.produto.startsWith('CDB BANCO FICTICIO S.A. - JAN'));
   assert.deepEqual([cdb.fonte, cdb.classe, cdb.prefixo, cdb.emissor, cdb.aplicacao, cdb.venc, cdb.aplicado, cdb.taxaTxt, cdb.indexador, cdb.inst],
     ['xp', 'RF', 'CDB', 'BANCO FICTICIO', '2025-01-02', '2028-01-02', 10000, '110,00% CDI', 'DI', 'XP Investimentos']);
@@ -356,7 +362,7 @@ test('XP: entra com a data, a taxa e o valor aplicado; curva longe da XP entra p
 
   const r = aplicarRf({ rf: [] }, p, {}, {}, { fontes });
   assert.deepEqual(r.erros, []);
-  assert.equal(r.resumo.novas, 9);
+  assert.equal(r.resumo.novas, 10);
   const it = porTipo(r.rf);
   const c = r.rf.find((i) => i.tipo === 'CDB' && i.ix === 'cdi');
   assert.deepEqual([c.dt, c.taxa, c.valor, c.orig, c.inst, c.emissor, c.venc, c.cod, c.qb3], ['2025-01-02', 110, 10000, 'xp', 'XP Investimentos', 'BANCO FICTICIO', '2028-01-02', undefined, undefined]);
@@ -379,7 +385,7 @@ test('XP de novo: o mesmo arquivo não muda nada; o mais novo traz o resgate par
   const D1 = '2026-10-15';
   const x1 = await lerXp({ data: D1 });
   const { rf: carteira } = aplicarRf({ rf: [] }, plano({ rf: [] }, [x1]), {}, {}, { fontes });
-  assert.equal(carteira.length, 9);
+  assert.equal(carteira.length, 10);
   const p1 = plano({ rf: carteira }, [x1]);
   for (const L of p1.linhas) assert.equal(L.acao, 'manter', L.nome);
   assert.deepEqual(aplicarRf({ rf: carteira }, p1, {}, {}, { fontes }).rf, carteira);
@@ -415,7 +421,7 @@ const posicaoNaXp = ({ cdb = 10000 * fatorCdb, selic = 0.5, extraRf = [] } = {})
   'Tesouro Direto': [CAB_TD, td('Tesouro Selic 2029', 'BRSTNCLF1XX1', 'SELIC', '01/03/2029', selic, 6600, valorSelic(selic), XP_INST)],
   'Renda Fixa': [CAB_RF, rf('CDB - CDB0FICT0001', 'BANCO FICTICIO S.A.', 'CDB0FICT0001', 'DI', '02/01/2025', '02/01/2028', 10, +cdb.toFixed(2), XP_INST), ...extraRf],
 });
-const soCdbELft = (o = {}) => lerXp({ pos: [XP.cdb(D), XP.lft(D)], infl: [], pre: [], td: [], ...o });
+const soCdbELft = (o = {}) => lerXp({ pos: [XP.cdb(D), XP.lft(D)], infl: [], pre: [], td: [], fundos: [], ...o });
 
 test('XP e B3: a mesma aplicação conta uma vez só, primeiro a XP e depois a B3', async () => {
   const { rf: carteira } = aplicarRf({ rf: [] }, plano({ rf: [] }, [await soCdbELft()]), {}, {}, { fontes });
@@ -460,7 +466,7 @@ test('XP e B3 no mesmo envio: fica a linha da XP, com o código da B3; várias d
 
   // Duas aplicações da XP no mesmo CDB, que a B3 mostra numa linha só (a soma).
   const outra = xpRf('CDB BANCO FICTICIO S.A. - JAN/2028', '2025-06-02', '2028-01-02', '110,00% CDI', 4000, 4000 * vCurva('2025-06-02', 'cdi', 110, '2028-01-02'));
-  const duas = await lerXp({ pos: [XP.cdb(D), outra], infl: [], pre: [], td: [] });
+  const duas = await lerXp({ pos: [XP.cdb(D), outra], infl: [], pre: [], td: [], fundos: [] });
   const soma = 10000 * fatorCdb + 4000 * vCurva('2025-06-02', 'cdi', 110, '2028-01-02');
   const pSoma = plano({ rf: [] }, [await ler(`posicao-${D}.xlsx`, await posicaoNaXp({ cdb: soma })), duas]);
   assert.deepEqual(pSoma.linhas.filter((L) => L.classe === 'RF').map((L) => L.fonte), ['xp', 'xp']);
@@ -476,7 +482,7 @@ test('XP e B3 no mesmo envio: fica a linha da XP, com o código da B3; várias d
 
 test('XP de novo: dois CDBs do mesmo dia e vencimento em bancos diferentes não trocam de lugar (nem com o arquivo em outra ordem)', async () => {
   const cdbDe = (banco, aplicado) => xpRf(`CDB BANCO ${banco} S.A. - FEV/2028`, '2025-02-03', '2028-02-01', '110,00% CDI', aplicado, aplicado * vCurva('2025-02-03', 'cdi', 110, '2028-02-01'));
-  const x = await lerXp({ pos: [cdbDe('ZETA', 5000), cdbDe('ALFA', 20000)], infl: [], pre: [], td: [] });
+  const x = await lerXp({ pos: [cdbDe('ZETA', 5000), cdbDe('ALFA', 20000)], infl: [], pre: [], td: [], fundos: [] });
   const { rf: carteira } = aplicarRf({ rf: [] }, plano({ rf: [] }, [x]), {}, {}, { fontes });
   assert.deepEqual(carteira.map((i) => [i.emissor, i.valor]), [['BANCO ALFA', 20000], ['BANCO ZETA', 5000]]);
   const p = plano({ rf: carteira }, [x]);
@@ -495,4 +501,58 @@ test('XP: a subseção do Tesouro dentro da Renda Fixa vale só para as linhas d
     ['70,00%|Pós-Fixada', ...CAB_XP], XP.cdb(D)];
   const x = await ler('PosicaoConsolidada.xlsx', await xlsx({ 'Carteira Distribuída': L }));
   assert.deepEqual(x.rf.map((r) => [r.classe, r.produto.slice(0, 18)]), [['TD', 'Tesouro Prefixado '], ['RF', 'CDB BANCO FICTICIO']]);
+});
+
+test('XP, fundos: entram pelo valor de hoje com as cotas; depois, cota nova remarca e cota a mais ou a menos é aplicação ou resgate', async () => {
+  const D1 = '2026-10-15';
+  const so = (fundos, data, o = {}) => lerXp({ data, pos: [], infl: [], pre: [], td: [], fundos, ...o });
+  const x1 = await so([xpFundo('Fundo Alfa FIC FIM', '2026-10-14', 1.5, 1000), xpFundo('Fundo Beta RF Simples', '2026-10-14', 10, 200), xpFundo('Fundo Gama Ações FIA', '2026-10-14', 2, 500, 300)], D1);
+  const p1 = plano({ rf: [] }, [x1]);
+  const L1 = Object.fromEntries(p1.linhas.map((y) => [y.produto, y]));
+  assert.deepEqual([L1['Fundo Alfa FIC FIM'].tipo, L1['Fundo Alfa FIC FIM'].acao, L1['Fundo Alfa FIC FIM'].cotas, L1['Fundo Alfa FIC FIM'].dataCota], ['FUNDO', 'importar', 1000, '2026-10-14']);
+  assert.match(L1['Fundo Alfa FIC FIM'].motivo, /fundo: entra pelo valor de hoje da XP \(cota de 14\/10\/2026\)/);
+  assert.match(L1['Fundo Gama Ações FIA'].motivo, /em cotização na XP/);
+  const { rf: carteira, erros } = aplicarRf({ rf: [] }, p1, {}, {}, { fontes });
+  assert.deepEqual(erros, []);
+  const a = carteira.find((i) => i.nome === 'Fundo Alfa FIC FIM');
+  assert.deepEqual([a.tipo, a.dt, a.valor, a.qxp, a.orig, a.inst, a.ix, a.venc], ['FUNDO', D1, 1500, 1000, 'xp', 'XP Investimentos', undefined, undefined]);
+  assert.equal(pelaCota(a), true);
+  // O mesmo arquivo de novo: nada.
+  const p2 = plano({ rf: carteira }, [x1]);
+  for (const L of p2.linhas) assert.equal(L.acao, 'manter', L.nome);
+  // Um mês depois: Alfa com cota 1,60 e 200 cotas a mais, Beta com cota 10,20 e 50 a menos, Gama fora.
+  const x3 = await so([xpFundo('Fundo Beta RF Simples', '2026-11-13', 10.2, 150), xpFundo('Fundo Alfa FIC FIM', '2026-11-13', 1.6, 1200)], D);
+  const p3 = plano({ rf: carteira }, [x3]);
+  const L3 = Object.fromEntries(p3.linhas.map((y) => [y.fora ? `fora:${y.nome}` : y.produto, y]));
+  assert.deepEqual(L3['Fundo Alfa FIC FIM'].movsNovos, [{ dt: D, tipo: 'valor', valor: 1600 }, { dt: D, tipo: 'aporte', valor: 320 }]);
+  assert.match(L3['Fundo Alfa FIC FIM'].motivo, /as cotas foram de 1000 para 1200/);
+  assert.deepEqual(L3['Fundo Beta RF Simples'].movsNovos, [{ dt: D, tipo: 'valor', valor: 2040 }, { dt: D, tipo: 'resgate', valor: 510 }]);
+  assert.deepEqual([L3['fora:Fundo Gama Ações FIA'].acao, L3['fora:Fundo Gama Ações FIA'].acoes], ['manter', ['manter', 'resgatar']]);
+  const r = aplicarRf({ rf: carteira }, p3, { [L3['fora:Fundo Gama Ações FIA'].k]: 'resgatar' }, {}, { fontes });
+  const v = (nome) => valorDoItemEm(r.rf.find((i) => i.nome === nome), D, fontes);
+  perto(v('Fundo Alfa FIC FIM').valor, 1920, 1e-6, 'cotas novas a cota nova');
+  perto(v('Fundo Beta RF Simples').valor, 1530, 1e-6);
+  perto(v('Fundo Gama Ações FIA').qtd, 0, 1e-9);
+  assert.deepEqual(r.rf.filter((i) => i.qxp).map((i) => [i.nome, i.qxp]), [['Fundo Alfa FIC FIM', 1200], ['Fundo Beta RF Simples', 150], ['Fundo Gama Ações FIA', 500]]);
+  // A valorização não vira aplicação: rendimento de 6,7% no Alfa (1,50 para 1,60), sem perda nem ganho no Beta além da cota.
+  const m = motorDaAplicacao(r.rf.find((i) => i.nome === 'Fundo Alfa FIC FIM'), { ate: D });
+  perto(valorEm(m.serie, D) / valorEm(m.serie, D1), 1.6 / 1.5, 1e-12);
+});
+
+test('XP, fundos: o lançado à mão com nome parecido fica o da pessoa; sem a coluna de cotas, só o valor anda', async () => {
+  const aMao = { id: 'rf1', tipo: 'FUNDO', dt: '2026-01-05', valor: 1000, nome: 'Alfa' };
+  const x = await lerXp({ pos: [], infl: [], pre: [], td: [], fundos: [xpFundo('Fundo Alfa FIC FIM', D, 1.5, 1000), xpFundo('Fundo Ômega Multimercado', D, 3, 10)] });
+  const p = plano({ rf: [aMao] }, [x]);
+  const L = Object.fromEntries(p.linhas.map((y) => [y.produto, y]));
+  assert.deepEqual([L['Fundo Alfa FIC FIM'].acao, L['Fundo Alfa FIC FIM'].existente], ['manter', 'rf1']);
+  assert.match(L['Fundo Alfa FIC FIM'].motivo, /parece ser o fundo lançado à mão/);
+  assert.equal(L['Fundo Ômega Multimercado'].acao, 'importar'); // "Fundo" e "Multimercado" sozinhos não fazem dois fundos parecidos
+
+  const semCotas = ['Data cota', 'Valor cota', 'Em cotização', 'Posição', 'Valor líquido'];
+  const linhaSem = (dt, cota) => [`Fundo Delta FIC FIM`, dBr(dt), reais(cota), 'R$ 0,00', reais(cota * 100), reais(cota * 99)];
+  const x1 = await lerXp({ data: '2026-10-15', pos: [], infl: [], pre: [], td: [], fundos: [linhaSem('2026-10-14', 2)], cabFundo: semCotas });
+  const { rf: carteira } = aplicarRf({ rf: [] }, plano({ rf: [] }, [x1]), {}, {}, { fontes });
+  assert.deepEqual([carteira[0].valor, carteira[0].qxp], [200, undefined]);
+  const x2 = await lerXp({ pos: [], infl: [], pre: [], td: [], fundos: [linhaSem('2026-11-13', 2.5)], cabFundo: semCotas });
+  assert.deepEqual(plano({ rf: carteira }, [x2]).linhas[0].movsNovos, [{ dt: D, tipo: 'valor', valor: 250 }]);
 });

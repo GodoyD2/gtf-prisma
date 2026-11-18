@@ -3199,7 +3199,18 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       por padrão quando a XP melhora a data ou a taxa e a aplicação não tem resgate lançado), e a aplicação da
       XP com o código da B3 é achada pelo código na posição seguinte. Valor que não fecha vira aviso e "não
       importar", nunca some calado. Testado nas três ordens (XP e depois B3, B3 e depois XP, as duas juntas).
-    - Fundos da XP continuam em "não entram".
+    - **Fundos da XP (18/11/2026, "faz os fundos da XP também")**: `fundoDaLinhaXp` lê a seção "Fundos de
+      Investimento" (cabeçalho do arquivo real: Data cota, Valor cota, Qtd. cotas, Em cotização, Posição, Valor
+      líquido; dois fundos). Sem data da aplicação, sem valor aplicado e sem CNPJ: tipo FUNDO pelo valor de hoje
+      (`pelaCota`), com o nome do fundo e as cotas em `qxp`. Na importação seguinte, a cota nova remarca o valor das
+      cotas que havia e a diferença de cotas é aplicação ou resgate: a alta da cota vira rendimento, não aporte
+      (conferido na tela: 115,73 cotas de 162,29 para 162,40 dão R$ 12,73 de rendimento, e as 14,27 cotas novas
+      entram como aplicação). Sem a coluna de cotas, só o valor anda. Achado pelo nome (60 letras); lançado à mão
+      com nome parecido, sem as palavras de todo fundo ("FIC", "Multimercado", "RF"...), fica o da pessoa. "Em
+      cotização" não entra e vira nota. No arquivo real da XP em Downloads, a conta inteira entra (renda fixa e
+      fundos somam R$ 34,79 a menos que o patrimônio da XP, a curva dos dois títulos) e "não entram" fica vazio.
+      Renda fixa sem o "Valor aplicado" não leva quantidade (`qxp`): o valor de hoje no lugar dela faria a
+      valorização virar aplicação na importação seguinte. Previdência, COE e cripto da XP continuam em "não entram".
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`

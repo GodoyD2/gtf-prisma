@@ -226,6 +226,8 @@ body.gratuito .mp-renomear { display: none; }
 .mp-imp-rf-campos input[type="date"] { grid-column: 1 / -1; }
 .mp-imp-rf-campos .mp-entrada { height: 34px; font-size: 13px; min-width: 0; }
 .mp-imp-tab td small.mp-imp-rf-nota { margin-top: 5px; max-width: 240px; line-height: 1.4; white-space: normal; }
+/* Nome de fundo é longo ("... CIC de Classes RF Simples RL"): quebra a linha em vez de alargar a coluna. */
+.mp-imp-tab .mp-rf-cel .emp-t { white-space: normal; max-width: 230px; }
 .mp-orig { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; margin-left: 6px; border-radius: 4px; background: var(--papel-2); color: var(--tinta-3); font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; vertical-align: 1px; }
 .mp-aviso-imp .mp-link { color: inherit; }
 .mp-bh-larga { grid-template-columns: minmax(90px, 160px) 1fr 52px 96px; }

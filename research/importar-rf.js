@@ -41,6 +41,10 @@
  * - Importar de novo: a aplicação é achada pelo tipo, pelo vencimento e pela data da aplicação (o emissor como
  *   a XP escreve, na que entrou pelo valor de hoje). Valor aplicado menor, com a posição nova ainda na curva, é
  *   resgate da fração; fora da curva, aviso. O que sumiu de um arquivo da XP mais novo pode ser resgatado.
+ * - Fundos de investimento da XP (18/11/2026, "faz os fundos da XP também"): sem a data da aplicação, o valor
+ *   aplicado e o CNPJ, entram pelo valor de hoje (tipo FUNDO, pelaCota), com a quantidade de cotas em `qxp`: na
+ *   importação seguinte, cota nova remarca o valor e cota a mais ou a menos é aplicação ou resgate, não
+ *   rendimento. Achados pelo nome do fundo; o lançado à mão com nome parecido fica o da pessoa.
  * - As duas fontes juntas: a B3 traz o que está custodiado na XP. A mesma aplicação é reconhecida pelo tipo e
  *   vencimento (o título, no Tesouro), pela custódia na XP e pelo valor perto na mesma data, nunca pelo texto do
  *   emissor (a XP escreve "CEF", a B3 "CAIXA ECONOMICA FEDERAL"); várias aplicações da XP podem somar um título
@@ -202,6 +206,16 @@ function emissorParecido(a, b) {
   return menor.length === 1 && maior.length >= 2 && maior.map((w) => w[0]).join('') === menor[0];
 }
 
+// Palavras de qualquer nome de fundo, que não distinguem um do outro.
+const GENERICOS_FUNDO = new Set(['fundo', 'fundos', 'investimento', 'investimentos', 'fi', 'fic', 'fim', 'fia', 'fii', 'cic', 'classe', 'classes', 'cotas', 'renda', 'fixa', 'rf', 'multimercado', 'acoes', 'credito', 'privado', 'simples', 'rl', 'longo', 'prazo', 'referenciado', 'di', 'cp', 'lp', 'responsabilidade', 'limitada', 'em']);
+/** Fundo lançado à mão com nome parecido ("Trend Cash" e "Trend Cash CIC de Classes RF Simples RL"). */
+function nomeDeFundoParecido(a, b) {
+  const x = palavras(a).filter((w) => !GENERICOS_FUNDO.has(w)); const y = palavras(b).filter((w) => !GENERICOS_FUNDO.has(w));
+  if (!x.length || !y.length) return false;
+  const [menor, maior] = x.length <= y.length ? [x, y] : [y, x];
+  return menor.every((w) => maior.includes(w));
+}
+
 /* ------------------------------------------------------------ a mesma aplicação nas duas fontes */
 
 const mesesEntre = (a, b) => Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / (30.44 * 86400000);
@@ -322,7 +336,7 @@ export function planejarRf({
       if (r.fonte === 'xp') Object.assign(r, qtdDoTdXp(r)); else r.qtdTd = r.qtd;
       continue;
     }
-    r.tipo = TIPO_DO_PREFIXO[norm(r.prefixo).toUpperCase().replace(/[^A-Z]/g, '')] || 'OUTRO';
+    r.tipo = r.tipo === 'FUNDO' ? 'FUNDO' : TIPO_DO_PREFIXO[norm(r.prefixo).toUpperCase().replace(/[^A-Z]/g, '')] || 'OUTRO';
     if (r.fonte !== 'xp') continue;
     const ix = BANCARIOS.has(r.tipo) ? ixDoIndexador(r.indexador) : null;
     r.taxaLida = ix ? taxaDaColuna(r.taxaTxt, ix) : null;
@@ -383,14 +397,16 @@ export function planejarRf({
   // hoje (data = a da importação) e a de data editada são achadas pelo emissor, na última passada.
   const daXp = (it) => !usados.has(it.id) && it.orig === 'xp';
   const mesmoVenc = (it, r) => (it.venc || null) === (r.venc || null);
-  const mesmoEmissor = (it, r) => norm(it.emissor) === norm(r.emissor);
+  const mesmoEmissor = (it, r) => !!norm(r.emissor) && norm(it.emissor) === norm(r.emissor);
+  // O fundo e o "Outro" guardam o nome do arquivo (até 60 letras): é por ele que se acham.
+  const mesmoNome = (it, r) => !!it.nome && norm(it.nome) === norm(String(r.produto).slice(0, 60));
   const mesmaTaxa = (it, r) => !r.taxaLida || (it.ix === r.taxaLida.ix && Math.abs(Number(it.taxa) - r.taxaLida.taxa) < 1e-9);
   const naData = (it, r) => !!r.aplicacao && it.dt === r.aplicacao;
   const PASSADAS_RF = [
     (it, r) => it.ix && naData(it, r) && mesmoEmissor(it, r) && mesmaTaxa(it, r),
     (it, r) => it.ix && naData(it, r) && mesmoEmissor(it, r),
     (it, r) => it.ix && naData(it, r),
-    (it, r) => mesmoEmissor(it, r),
+    (it, r) => mesmoEmissor(it, r) || mesmoNome(it, r),
   ];
   const PASSADAS_TD = [naData, () => true];
   const maisPerto = (r, cands) => {
@@ -566,12 +582,15 @@ export function planejarRf({
     const tipo = r.tipo;
     const ix = BANCARIOS.has(tipo) ? ixDoIndexador(r.indexador) : null;
     const podeTaxa = !!ix;
-    const nome = tipo === 'OUTRO' ? r.produto : [TIPOS_RF[tipo].nome, r.emissor].filter(Boolean).join(' ');
+    const fundo = tipo === 'FUNDO';
+    const nome = tipo === 'OUTRO' || fundo ? r.produto : [TIPOS_RF[tipo].nome, r.emissor].filter(Boolean).join(' ');
     const base = {
       k: r.k, fonte: 'xp', classe: 'RF', tipo, nome, produto: r.produto, inst: r.inst, cod: null, emissor: r.emissor, venc: r.venc,
       qtd: r.qtd, valorArq: r.valor, aplicado: r.aplicado, valorLiq: r.valorLiq, D: r.D, ix: r.taxaLida?.ix || ix, taxa: r.taxaLida?.taxa ?? null,
       dtAplicacao: r.aplicacao && r.aplicacao < r.D ? r.aplicacao : null, taxaTxt: r.taxaTxt, podeTaxa, porCurva: !!r.curvaXp, movs: [], ...herdarDoEnvio(r),
+      ...(fundo ? { cotas: r.cotas, valorCota: r.valorCota, dataCota: r.dataCota, emCotizacao: r.emCotizacao } : {}),
     };
+    const notaCotizacao = r.emCotizacao ? `${brl(r.emCotizacao)} em cotização na XP (aplicação ou resgate em andamento) não entram: aparecem na importação seguinte` : null;
     if (r.venc && r.venc <= r.D) return { ...base, acoes: ['pular'], acao: 'pular', motivo: `venceu em ${dataBr(r.venc)}` };
     const desvio = r.conf?.desvio;
     const curvaOk = !!r.curvaXp && Math.abs(desvio) <= 0.01;
@@ -596,19 +615,25 @@ export function planejarRf({
         if (Math.abs(atual.valor / r.valor - 1) <= 0.01) return { ...comum, acoes: ['manter', 'substituir'], acao: 'manter', motivo: 'já está na carteira, e a curva daqui bate com a XP' };
         return { ...comum, alerta: true, acoes: ['manter', 'substituir'], acao: 'manter', motivo: `pela taxa daqui vale ${brl(atual.valor)} e a XP mostra ${brl(r.valor)} em ${dataBr(r.D)}${r.aplicado > 0 ? `, com ${brl(r.aplicado)} aplicados` : ''}: confira a taxa e a data da aplicação (no ✎ do cartão)` };
       }
-      // Pelo valor de hoje: o valor aplicado da XP faz o papel da quantidade (`qxp`).
-      const q1 = ex.qxp > 0 ? ex.qxp : r.qtd;
-      const unit = r.valor / r.qtd;
-      const movs = [{ dt: r.D, tipo: 'valor', valor: r2(q1 * unit) }];
-      if (r.qtd < q1 * (1 - 1e-6)) movs.push({ dt: r.D, tipo: 'resgate', valor: r2((q1 - r.qtd) * unit) });
-      else if (r.qtd > q1 * (1 + 1e-6)) movs.push({ dt: r.D, tipo: 'aporte', valor: r2((r.qtd - q1) * unit) });
-      const extra = movs[1] ? `, com ${movs[1].tipo === 'resgate' ? 'resgate' : 'aplicação'} de ${brl(movs[1].valor)} (o valor aplicado foi de ${brl(q1)} para ${brl(r.qtd)})` : '';
-      return { ...comum, movsNovos: movs, qxpNovo: r.qtd, acoes: ['atualizar', 'substituir', 'manter'], acao: 'atualizar', motivo: `pelo valor de hoje: vai para ${brl(r.valor)}, o da XP de ${dataBr(r.D)}${extra}` };
+      // Pelo valor de hoje: a quantidade da XP (`qxp`: as cotas, no fundo; o valor aplicado, na renda fixa) separa
+      // aplicação e resgate da variação de preço. Sem ela de um dos lados, só o valor muda.
+      const q1 = ex.qxp > 0 && r.qtd > 0 ? ex.qxp : null;
+      const unit = q1 ? r.valor / r.qtd : null;
+      const movs = [{ dt: r.D, tipo: 'valor', valor: r2(q1 ? q1 * unit : r.valor) }];
+      if (q1 && r.qtd < q1 * (1 - 1e-6)) movs.push({ dt: r.D, tipo: 'resgate', valor: r2((q1 - r.qtd) * unit) });
+      else if (q1 && r.qtd > q1 * (1 + 1e-6)) movs.push({ dt: r.D, tipo: 'aporte', valor: r2((r.qtd - q1) * unit) });
+      const extra = movs[1] ? `, com ${movs[1].tipo === 'resgate' ? 'resgate' : 'aplicação'} de ${brl(movs[1].valor)} (${fundo ? 'as cotas foram' : 'o valor aplicado foi'} de ${fundo ? qtdTxt(q1) : brl(q1)} para ${fundo ? qtdTxt(r.qtd) : brl(r.qtd)})` : '';
+      return { ...comum, movsNovos: movs, ...(r.qtd > 0 ? { qxpNovo: r.qtd } : {}), acoes: ['atualizar', 'substituir', 'manter'], acao: 'atualizar', motivo: comNota(`pelo valor de hoje: vai para ${brl(r.valor)}, o da XP de ${dataBr(r.D)}${extra}`, { nota: notaCotizacao }) };
     }
     const c = cruzXp.get(r);
     if (c) return { ...base, ...daCruzXp(c, r, curvaOk) };
-    const manual = lista.find((it) => !usados.has(it.id) && !it.orig && it.tipo === tipo && it.emissor && emissorParecido(it.emissor, r.emissor) && (!r.venc || !it.venc || it.venc === r.venc) && mesmaInst(it.inst, r.inst));
-    if (manual) { usados.add(manual.id); return { ...base, existente: manual.id, acoes: ['manter', 'substituir', 'acrescentar'], acao: 'manter', motivo: 'parece ser a aplicação lançada à mão: fica a sua, para não contar duas vezes' }; }
+    const manual = fundo ? lista.find((it) => !usados.has(it.id) && !it.orig && it.tipo === 'FUNDO' && nomeDeFundoParecido(it.nome, r.produto))
+      : lista.find((it) => !usados.has(it.id) && !it.orig && it.tipo === tipo && it.emissor && emissorParecido(it.emissor, r.emissor) && (!r.venc || !it.venc || it.venc === r.venc) && mesmaInst(it.inst, r.inst));
+    if (manual) { usados.add(manual.id); return { ...base, existente: manual.id, acoes: ['manter', 'substituir', 'acrescentar'], acao: 'manter', motivo: fundo ? 'parece ser o fundo lançado à mão: fica o seu, para não contar duas vezes' : 'parece ser a aplicação lançada à mão: fica a sua, para não contar duas vezes' }; }
+    if (fundo) {
+      const txt = `fundo: entra pelo valor de hoje da XP${r.dataCota ? ` (cota de ${dataBr(r.dataCota)})` : ''} e é atualizado a cada importação${r.cotas ? '; aplicação e resgate pela quantidade de cotas' : ''}`;
+      return { ...base, acoes: ['importar', 'pular'], acao: 'importar', motivo: [txt, notaCotizacao].filter(Boolean).join('; ') };
+    }
 
     if (!podeTaxa) {
       const porValor = ['DEB', 'CRI', 'CRA'].includes(tipo) ? 'debênture, CRI e CRA entram pelo valor de hoje da XP: pagam juros e amortizam no caminho, o que a curva daqui não acompanha'
@@ -688,7 +713,7 @@ function montarItem(L, ent, fontes, acao) {
     if (!(aplicado > 0)) return { erro: 'não deu para fazer a conta da curva' };
     return { item: { tipo: L.tipo, dt, ix, taxa, valor: r2(aplicado), ...extra } };
   }
-  return { item: { tipo: L.tipo, dt: L.D, valor: r2(L.valorArq), ...(xp && L.qtd > 0 ? { qxp: L.qtd } : {}), ...(L.tipo === 'OUTRO' ? { nome: L.produto.slice(0, 60) } : {}), ...extra } };
+  return { item: { tipo: L.tipo, dt: L.D, valor: r2(L.valorArq), ...(xp && L.qtd > 0 ? { qxp: L.qtd } : {}), ...(L.tipo === 'OUTRO' || L.tipo === 'FUNDO' ? { nome: L.produto.slice(0, 60) } : {}), ...extra } };
 }
 
 /**

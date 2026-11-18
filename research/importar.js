@@ -422,7 +422,8 @@ function movimentosDaAba(linhas, iCab, arquivo) {
  * Posição Consolidada da XP (Excel). Formato conferido em 05/11/2026 (api/_bwp-xp.js): "XP" na primeira
  * célula, "Este é o seu patrimônio" com o total embaixo, blocos "98,4%|Ações" seguidos de "x%|Sub<TAB>
  * colunas" e as linhas. Daqui sai a renda variável com quantidade e preço médio e, desde 18/11/2026, a renda
- * fixa (`rfDaLinhaXp`); fundos e o resto vão para a lista do que não entrou.
+ * fixa (`rfDaLinhaXp`) e os fundos (`fundoDaLinhaXp`); previdência, COE, cripto e o resto vão para a lista do
+ * que não entrou.
  */
 const RE_SECAO_XP = /^\s*[\d.,]+\s*%\s*\|\s*(.+)$/;
 /*
@@ -475,9 +476,40 @@ function rfDaLinhaXp(l, cab, { categoria, sub, nome, aba, arquivo, linha }, igno
     inst: 'XP Investimentos', cod: null, emissor: td ? null : emissor || null, indexador: indexadorXp(taxaTxt, sub),
     venc: I.venc >= 0 ? lerDataCelula(l[I.venc]) : null, emissao: null, aplicacao: I.aplicacao >= 0 ? lerDataCelula(l[I.aplicacao]) : null,
     // Tesouro: a quantidade, só se a XP trouxer a coluna (senão o importar-rf.js calcula pelo valor aplicado). Renda
-    // fixa: o valor aplicado faz o papel de quantidade (cai na mesma proporção num resgate parcial).
-    qtd: td ? pos(num(I.qtd)) : aplicado || valor, valor, valorMtm: null, aplicado, valorLiq: pos(num(I.liquido)),
+    // fixa: o valor aplicado faz o papel de quantidade (cai na mesma proporção num resgate parcial); sem ele, nenhuma
+    // (o valor de hoje não serve: a valorização viraria aplicação na importação seguinte).
+    qtd: td ? pos(num(I.qtd)) : aplicado, valor, valorMtm: null, aplicado, valorLiq: pos(num(I.liquido)),
     taxaTxt: taxaTxt || null, sub, aba, arquivo, linha,
+  };
+}
+/*
+ * Fundos de investimento da XP (pedido do dono, 18/11/2026: "faz os fundos da XP também"): cada linha é um fundo.
+ * Cabeçalho visto no arquivo real (05/11/2026, subseção "Fundos de Renda Fixa Pós-Fixado", dois fundos):
+ *   Data cota, Valor cota, Qtd. cotas, Em cotização, Posição, Valor líquido
+ * Sem a data da aplicação, sem o valor aplicado e sem o CNPJ: o fundo entra pelo valor de hoje, e a quantidade de
+ * cotas separa, na importação seguinte, aplicação e resgate da variação da cota (research/importar-rf.js).
+ */
+const COL_FUNDO_XP = {
+  dataCota: ['data cota', 'data da cota'],
+  valorCota: ['valor cota', 'valor da cota'],
+  cotas: ['qtd. cotas', 'qtd cotas', 'quantidade de cotas', 'cotas'],
+  cotizacao: ['em cotizacao'],
+  posicao: ['posicao', 'posicao a mercado', 'valor bruto', 'saldo bruto'],
+  liquido: ['valor liquido', 'saldo liquido'],
+};
+function fundoDaLinhaXp(l, cab, { sub, nome, aba, arquivo, linha }, ignorados) {
+  const I = Object.fromEntries(Object.entries(COL_FUNDO_XP).map(([k, nomes]) => [k, cab.findIndex((h, i) => i > 0 && nomes.includes(h))]));
+  const num = (i) => (i >= 0 ? lerNum(l[i]) : NaN);
+  const pos = (x) => (fin(x) && x > 0 ? x : null);
+  const valor = pos(num(I.posicao));
+  const emCotizacao = pos(num(I.cotizacao));
+  if (!valor) { ignorados.push({ motivo: emCotizacao ? 'fundo da XP sem posição, só com valor em cotização' : 'fundo da XP sem a posição', codigo: nome, arquivo, linha }); return null; }
+  const cotas = pos(num(I.cotas));
+  return {
+    classe: 'RF', fonte: 'xp', tipo: 'FUNDO', produto: nome, inst: 'XP Investimentos', cod: null, emissor: null, indexador: null,
+    venc: null, emissao: null, aplicacao: null, qtd: cotas, cotas, valorCota: pos(num(I.valorCota)),
+    dataCota: I.dataCota >= 0 ? lerDataCelula(l[I.dataCota]) : null, emCotizacao, valor, valorMtm: null, aplicado: null,
+    valorLiq: pos(num(I.liquido)), taxaTxt: null, sub, aba, arquivo, linha,
   };
 }
 function posicoesDaXp(abas, arquivo, ignorados) {
@@ -506,10 +538,15 @@ function posicoesDaXp(abas, arquivo, ignorados) {
       if (r) rf.push(r);
       continue;
     }
+    if (/^fundos de investimento|^fundos$/.test(categoria)) {
+      const r = fundoDaLinhaXp(l, cab, { sub, nome, aba: aba.nome, arquivo, linha: k + 1 }, ignorados);
+      if (r) rf.push(r);
+      continue;
+    }
     const rv = /acoes|renda variavel|fundos imobiliarios|fii|etf|bdr|fiagro/.test(categoria);
     const iQtd = cab.findIndex((h) => /^(qtd|quantidade)/.test(h));
     const iPm = cab.findIndex((h) => /^preco medio/.test(h));
-    if (!rv || iQtd < 0) { ignorados.push({ motivo: rv ? 'linha da XP sem quantidade' : `${categoria || 'seção da XP'} (fora da renda variável)`, codigo: nome, arquivo, linha: k + 1 }); continue; }
+    if (!rv || iQtd < 0) { ignorados.push({ motivo: rv ? 'linha da XP sem quantidade' : `${categoria || 'seção da XP'}: ainda não entra`, codigo: nome, arquivo, linha: k + 1 }); continue; }
     const cod = nome.split(/\s/)[0].toUpperCase();
     const qtd = lerNum(l[iQtd]);
     if (!fin(qtd) || qtd <= 0) continue;

@@ -1865,8 +1865,9 @@
         const n = a === 'importar' || a === 'substituir' ? p.novos.length : a === 'acrescentar' ? p.ineditos.length : a === 'posicao' ? 1 : 0;
         if (n) { papeis++; lancamentos += n; }
       }
-      for (const L of imp?.planoRf?.linhas || []) { const a = imp.rfEscolhas[L.k] || L.acao; if (L.acoes.includes(a) && a !== 'manter' && a !== 'pular') rf++; }
-      return { papeis, lancamentos, rf };
+      let fundos = 0;
+      for (const L of imp?.planoRf?.linhas || []) { const a = imp.rfEscolhas[L.k] || L.acao; if (L.acoes.includes(a) && a !== 'manter' && a !== 'pular') { rf++; if (L.tipo === 'FUNDO') fundos++; } }
+      return { papeis, lancamentos, rf, fundos };
     }
     /** A parte do Tesouro e da renda fixa na conferência: uma linha por aplicação da posição da B3 ou da XP. */
     function rfImpHtml() {
@@ -1881,14 +1882,15 @@
         const txtAcao = (x) => (x === 'substituir' ? `Trocar pelo da ${fonte}` : RF_ACAO_TXT[x]);
         const sel = L.acoes.length > 1 ? `<select class="mp-entrada mp-imp-sel" data-imp-rf-acao="${k}" aria-label="O que fazer com ${esc(L.nome)}">${L.acoes.map((x) => `<option value="${x}"${x === a ? ' selected' : ''}>${txtAcao(x)}</option>`).join('')}</select>` : `<span class="mudo">${txtAcao(L.acoes[0])}</span>`;
         const inf = RF_INFO[L.tipo] || RF_INFO.OUTRO;
-        const css = { 'Tesouro Direto': 'td', 'Renda fixa': 'rf', Outros: 'ot' }[inf[1]] || 'rf';
+        const css = rfClasseCss({ tipo: L.tipo });
         const det = [L.classe === 'TD' ? null : inf[0], L.venc ? `vence ${dataBr(L.venc)}` : null, L.inst ? nomeInst(L.inst) : null].filter(Boolean).join(' · ');
         const cel = `<span class="emp mp-rf-cel"><span class="mp-rf-ico mp-rf-${css}">${esc(inf[2])}</span><span class="emp-txt"><span class="emp-t">${esc(L.nome)}</span><span class="emp-n">${esc(det)}</span></span></span>`;
         const aplic = L.aplicado ? ` · aplicado ${brl(L.aplicado)}` : '';
         const qTd = L.qtd > 0 ? `${qtdTxtRf(L.qtd)} ${L.qtd === 1 ? 'título' : 'títulos'}` : 'sem a quantidade';
         const noArq = L.fora ? '<span class="mudo">fora da posição</span>'
           : L.classe === 'TD' ? `<span class="mp-duas">${brl(L.valorArq)}<small>${fonte} · ${qTd}${aplic}</small></span>`
-            : `<span class="mp-duas">${brl(L.valorArq)}<small>${xp ? `XP, em ${dataBr(L.D)}` : `B3, na curva, em ${dataBr(L.D)}`}</small></span>`;
+            : L.tipo === 'FUNDO' ? `<span class="mp-duas">${brl(L.valorArq)}<small>XP${L.cotas ? ` · ${num(L.cotas, L.cotas % 1 ? 2 : 0)} cotas` : ''}${L.dataCota ? ` · cota de ${dataBr(L.dataCota)}` : ''}</small></span>`
+              : `<span class="mp-duas">${brl(L.valorArq)}<small>${xp ? `XP, em ${dataBr(L.D)}` : `B3, na curva, em ${dataBr(L.D)}`}</small></span>`;
         let dados = '';
         if (entraRf(a) && L.classe === 'TD') {
           dados = L.precisaPm ? `<label class="mp-imp-pm"><span>Preço médio por título</span><input class="mp-entrada" data-imp-rf-pm="${k}" inputmode="decimal" value="${esc(ent.pm ?? '')}" placeholder="R$ 0,00"></label>`
@@ -1913,12 +1915,14 @@
       }).join('');
       const data = pr.semData ? `<label class="mp-imp-pm mp-imp-rf-data"><span>Data da posição <span class="mudo">(o arquivo não traz)</span></span><input class="mp-entrada" type="date" data-imp-rf-data value="${esc(imp.rfData || hojeIso())}" max="${esc(hojeIso())}"></label>` : '';
       const deB3 = pr.linhas.some((L) => L.fonte !== 'xp'); const daXp = pr.linhas.some((L) => L.fonte === 'xp');
+      const temFundo = pr.linhas.some((L) => L.tipo === 'FUNDO'); const soFundo = pr.linhas.every((L) => L.tipo === 'FUNDO');
       const notas = [
         deB3 ? 'A posição da B3 é uma fotografia: não traz a data da compra nem a taxa contratada. No Tesouro, o preço médio é o valor aplicado dividido pela quantidade, e a data é estimada pelo último dia em que o preço do título passou por ele. Nos bancários, com a taxa o valor aplicado sai da curva, a partir do valor da B3; sem ela, e em debêntures, CRI e CRA, a aplicação entra pelo valor de hoje e é atualizada a cada importação da posição.' : '',
-        daXp ? 'A posição da XP traz a data, a taxa e o valor aplicado de cada aplicação: ela entra com os três, e a curva daqui é conferida contra o valor da XP. Debêntures, CRI e CRA entram pelo valor de hoje e são atualizados a cada importação.' : '',
+        daXp && !soFundo ? 'A posição da XP traz a data, a taxa e o valor aplicado de cada aplicação: ela entra com os três, e a curva daqui é conferida contra o valor da XP. Debêntures, CRI e CRA entram pelo valor de hoje e são atualizados a cada importação.' : '',
+        temFundo ? 'Os fundos entram pelo valor de hoje da XP, que não mostra a data da aplicação nem o valor aplicado, e são atualizados a cada importação: a quantidade de cotas separa aplicação e resgate do rendimento.' : '',
         deB3 && daXp ? 'O que a B3 mostra custodiado na XP é reconhecido pelo título e pelo valor, e não conta duas vezes.' : '',
       ].filter(Boolean).join(' ');
-      return `<h4 class="mp-imp-sub">Tesouro Direto e renda fixa</h4>${data}
+      return `<h4 class="mp-imp-sub">${soFundo ? 'Fundos' : temFundo ? 'Tesouro Direto, renda fixa e fundos' : 'Tesouro Direto e renda fixa'}</h4>${data}
         <div class="tabela-envolve mp-imp-tab"><table class="tabela mp-tabela-simples"><thead><tr><th>Aplicação</th><th>No arquivo</th><th>O que fazer</th><th>Observação</th></tr></thead><tbody>${linhas}</tbody></table></div>
         <p class="mp-nota mp-imp-nota">${notas} Tudo se corrige depois, no ✎ do cartão de renda fixa.</p>`;
     }
@@ -1927,7 +1931,7 @@
       return `<p class="mp-imp-intro">O arquivo é lido aqui, no seu navegador: nada é enviado. Antes de entrar na carteira, você confere papel por papel, e dá para desfazer depois.</p>
         <div class="mp-imp-fontes">
           <div class="mp-imp-fonte"><span class="mp-rot">Recomendado</span><h4>Área do Investidor da B3</h4><p>Todas as corretoras de uma vez. Entre com o seu CPF na Área do Investidor, vá em <b>Extratos</b> e baixe em Excel:</p><ol><li><b>Negociação</b>, com o período desde a sua primeira compra;</li><li><b>Posição</b>, a de hoje, que confere a conta e traz o Tesouro Direto e a renda fixa.</li></ol><p class="mudo">A <b>Movimentação</b> é opcional: explica diferenças (subscrição, bonificação, transferência).</p><a class="btn mp-btn-p" href="https://www.investidor.b3.com.br" target="_blank" rel="noopener">Abrir a Área do Investidor ↗</a></div>
-          <div class="mp-imp-fonte"><h4>Corretora</h4><p><b>XP:</b> a <b>Posição Consolidada</b> em Excel. Entram a quantidade e o preço médio de ações, FIIs e ETFs, e a renda fixa com a data da aplicação, a taxa e o valor aplicado.</p><p class="mudo">Das outras corretoras, use o extrato da B3: ele já traz o que está custodiado na bolsa, de qualquer corretora.</p></div>
+          <div class="mp-imp-fonte"><h4>Corretora</h4><p><b>XP:</b> a <b>Posição Consolidada</b> em Excel. Entram a quantidade e o preço médio de ações, FIIs e ETFs, a renda fixa com a data da aplicação, a taxa e o valor aplicado, e os fundos pelo valor de hoje.</p><p class="mudo">Das outras corretoras, use o extrato da B3: ele já traz o que está custodiado na bolsa, de qualquer corretora.</p></div>
           <div class="mp-imp-fonte"><h4>Planilha</h4><p>A exportação do Status Invest, do Investidor10, do Kinvo ou a sua: <b>data, ativo, compra ou venda, quantidade e preço</b>, e taxas e corretora se houver.</p><details class="mp-colar"><summary>Colar da planilha</summary><textarea class="mp-entrada" id="mp-colar" rows="5" placeholder="Data;Ativo;Tipo;Quantidade;Preço;Taxas&#10;05/02/2024;WEGE3;C;100;36,50;4,90"></textarea><button type="button" class="btn mp-btn-p" data-imp-colar>Ler o texto</button></details></div>
         </div>
         <label class="mp-drop" data-drop>${entradaArquivo()}<b>Escolher os arquivos</b><span>ou arraste para cá. Vários de uma vez, em .xlsx ou .csv.</span></label>
@@ -1938,7 +1942,7 @@
     function revisarImpHtml() {
       const pl = imp.plano;
       const rot = (f) => (impMod ? impMod.rotuloDaFonte(f) : f);
-      const lidos = imp.extraidos.map((x) => `<li><b>${esc(x.arquivo)}</b>: ${x.fontes.map((f) => esc(rot(f))).join(', ')}${x.negocios.length ? ` · ${x.negocios.length} ${x.negocios.length === 1 ? 'negócio' : 'negócios'}` : ''}${x.posicoes.length ? ` · ${x.posicoes.length} ${x.posicoes.length === 1 ? 'posição' : 'posições'}` : ''}${x.movimentos.length ? ` · ${x.movimentos.length} movimentações` : ''}${x.rf?.length ? ` · ${x.rf.length} ${x.rf.length === 1 ? 'título' : 'títulos'} de Tesouro e renda fixa` : ''}</li>`).join('');
+      const lidos = imp.extraidos.map((x) => `<li><b>${esc(x.arquivo)}</b>: ${x.fontes.map((f) => esc(rot(f))).join(', ')}${x.negocios.length ? ` · ${x.negocios.length} ${x.negocios.length === 1 ? 'negócio' : 'negócios'}` : ''}${x.posicoes.length ? ` · ${x.posicoes.length} ${x.posicoes.length === 1 ? 'posição' : 'posições'}` : ''}${x.movimentos.length ? ` · ${x.movimentos.length} movimentações` : ''}${(() => { const nF = (x.rf || []).filter((r) => r.tipo === 'FUNDO').length; const nT = (x.rf || []).length - nF; return `${nT ? ` · ${nT} ${nT === 1 ? 'título' : 'títulos'} de Tesouro e renda fixa` : ''}${nF ? ` · ${nF} ${nF === 1 ? 'fundo' : 'fundos'}` : ''}`; })()}</li>`).join('');
       const linhas = pl.papeis.map((p) => {
         const a = imp.escolhas[p.t] || p.acao;
         const juntou = p.novos[0]?.juntou;
@@ -1956,7 +1960,7 @@
       const soCustodia = !c.lancamentos && !c.rf && pl.custodia?.itens?.length > 0;
       const partes = [];
       if (c.lancamentos) partes.push(`${c.lancamentos} ${c.lancamentos === 1 ? 'lançamento' : 'lançamentos'} em ${c.papeis} ${c.papeis === 1 ? 'papel' : 'papéis'}`);
-      if (c.rf) partes.push(`${c.rf} ${c.rf === 1 ? 'aplicação' : 'aplicações'} de renda fixa`);
+      if (c.rf) partes.push(`${c.rf} ${c.rf === 1 ? 'aplicação' : 'aplicações'} de ${c.fundos === c.rf ? (c.rf === 1 ? 'fundo' : 'fundos') : c.fundos ? 'renda fixa e fundos' : 'renda fixa'}`);
       const botao = partes.length ? `Importar ${partes.join(' e ')}` : soCustodia ? 'Guardar a posição por corretora' : 'Nada novo para importar';
       const temRfImp = !!imp.planoRf?.linhas.length;
       return `<div class="mp-imp-resumo"><ul>${lidos}</ul><p>${pl.periodo ? `Negócios de ${dataBr(pl.periodo.de)} a ${dataBr(pl.periodo.ate)}. ` : ''}${pl.temPosicaoB3 ? `Conta conferida com a posição da B3${pl.dataPosicao ? ` de ${dataBr(pl.dataPosicao)}` : ''}.` : pl.negocios ? 'Sem a posição da B3, a conta não é conferida: inclua o extrato de posição para conferir.' : ''}</p></div>
@@ -2015,13 +2019,14 @@
         if (c) novo.custodia = c;
       }
       const ok = gravar(novo);
+      const nFundos = Math.min(nRf, contagemImp().fundos);
       cart = novo;
       imp = null;
       aba = 'resumo';
       atualizar();
       const feito = [];
       if (resumo.lancamentos) feito.push(`${resumo.lancamentos} ${resumo.lancamentos === 1 ? 'lançamento' : 'lançamentos'} em ${resumo.papeis} ${resumo.papeis === 1 ? 'papel' : 'papéis'}`);
-      if (nRf) feito.push(`${nRf} ${nRf === 1 ? 'aplicação' : 'aplicações'} de renda fixa`);
+      if (nRf) feito.push(`${nRf} ${nRf === 1 ? 'aplicação' : 'aplicações'} de ${nFundos === nRf ? (nRf === 1 ? 'fundo' : 'fundos') : nFundos ? 'renda fixa e fundos' : 'renda fixa'}`);
       avisar(!ok ? 'Não deu para guardar neste navegador: baixe uma cópia antes de sair.'
         : feito.length ? `Importado: ${feito.join(' e ')}. Para voltar atrás, use "Desfazer a importação" na aba Lançamentos.`
           : 'A posição por corretora foi guardada.');
