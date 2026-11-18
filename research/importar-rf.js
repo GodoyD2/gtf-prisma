@@ -376,19 +376,34 @@ export function planejarRf({
     if (r.classe === 'TD') { if (r.td) usar(r, lista.find((it) => daB3(it) && it.tipo === 'TD' && (it.cod && r.cod ? it.cod === r.cod : it.td === r.td))); }
     else usar(r, lista.find((it) => daB3(it) && it.tipo !== 'TD' && (it.cod && r.cod ? it.cod === r.cod : it.tipo === r.tipo && norm(it.emissor) === norm(r.emissor) && it.venc === r.venc)));
   }
-  // XP: o tipo, o vencimento e a data da aplicação (no Tesouro, o título e a data); na que entrou pelo valor de hoje, o
-  // emissor como a XP escreve. Primeiro todas pela data, para duas aplicações do mesmo título não trocarem de lugar.
+  // XP: o tipo e o vencimento (no Tesouro, o título), e então a data da aplicação, o emissor como a XP escreve e a taxa,
+  // afrouxando nessa ordem, cada passada em todas as linhas antes da seguinte; com mais de uma candidata, a de valor
+  // mais perto do da linha na data. Dois CDBs do mesmo dia e vencimento em bancos diferentes (dividir pelo FGC) não
+  // podem trocar de lugar: um resgate falso sairia de uma reimportação do mesmo arquivo. A que entrou pelo valor de
+  // hoje (data = a da importação) e a de data editada são achadas pelo emissor, na última passada.
   const daXp = (it) => !usados.has(it.id) && it.orig === 'xp';
   const mesmoVenc = (it, r) => (it.venc || null) === (r.venc || null);
-  for (const r of linhasXp) {
-    if (!r.aplicacao) continue;
-    if (r.classe === 'TD') { if (r.td) usar(r, lista.find((it) => daXp(it) && it.tipo === 'TD' && it.td === r.td && it.dt === r.aplicacao)); }
-    else usar(r, lista.find((it) => daXp(it) && it.ix && it.tipo === r.tipo && mesmoVenc(it, r) && it.dt === r.aplicacao));
-  }
-  for (const r of linhasXp) {
-    if (exato.has(r)) continue;
-    if (r.classe === 'TD') { if (r.td) usar(r, lista.find((it) => daXp(it) && it.tipo === 'TD' && it.td === r.td)); }
-    else usar(r, lista.find((it) => daXp(it) && it.tipo === r.tipo && mesmoVenc(it, r) && norm(it.emissor) === norm(r.emissor)));
+  const mesmoEmissor = (it, r) => norm(it.emissor) === norm(r.emissor);
+  const mesmaTaxa = (it, r) => !r.taxaLida || (it.ix === r.taxaLida.ix && Math.abs(Number(it.taxa) - r.taxaLida.taxa) < 1e-9);
+  const naData = (it, r) => !!r.aplicacao && it.dt === r.aplicacao;
+  const PASSADAS_RF = [
+    (it, r) => it.ix && naData(it, r) && mesmoEmissor(it, r) && mesmaTaxa(it, r),
+    (it, r) => it.ix && naData(it, r) && mesmoEmissor(it, r),
+    (it, r) => it.ix && naData(it, r),
+    (it, r) => mesmoEmissor(it, r),
+  ];
+  const PASSADAS_TD = [naData, () => true];
+  const maisPerto = (r, cands) => {
+    if (cands.length < 2) return cands[0];
+    const dist = (it) => { const v = valorDoItemEm(it, r.D, fontes)?.valor; return fin(v) ? Math.abs(v - r.valor) : Infinity; };
+    return cands.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+  };
+  for (let k = 0; k < PASSADAS_RF.length; k++) {
+    for (const r of linhasXp) {
+      if (exato.has(r)) continue;
+      if (r.classe === 'TD') { if (r.td && PASSADAS_TD[k]) usar(r, maisPerto(r, lista.filter((it) => daXp(it) && it.tipo === 'TD' && it.td === r.td && PASSADAS_TD[k](it, r)))); }
+      else usar(r, maisPerto(r, lista.filter((it) => daXp(it) && it.tipo === r.tipo && mesmoVenc(it, r) && PASSADAS_RF[k](it, r))));
+    }
   }
   // Entre as fontes, na carteira: a linha da XP com a aplicação que veio da posição da B3 (custodiada na XP), e a
   // linha da B3 (custodiada na XP) com a aplicação que veio da XP.

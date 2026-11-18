@@ -3172,7 +3172,7 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       bancário com a taxa lida entra com os três, sem conta de trás para a frente. "Disponível" NÃO é a
       quantidade (no CDB vinha igual ao aplicado; na LCI, 1,00) e não é usado. As subseções Inflação e Prefixada
       e as linhas de título público não foram vistas: colunas por nome, e o indexador sai da taxa ou, sem ele no
-      texto ("12,50%"), da subseção. Taxa por `taxaDaColuna` (IGP-M e Selic ficam fora; % do CDI abaixo de 10 é
+      texto ("12,50%"), da subseção. Subseção de Tesouro vale só para as linhas dela, não para as que vêm depois. Taxa por `taxaDaColuna` (IGP-M e Selic ficam fora; % do CDI abaixo de 10 é
       leitura errada).
     - Curva daqui a mais de 1% da posição da XP (outra convenção no IPCA+ ou no prefixado, taxa lida errado): a
       linha nasce "Importar pelo valor de hoje" (`pelovalor`), com aviso, e a pessoa pode escolher a taxa. Sem a
@@ -3180,8 +3180,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     - **Tesouro na XP** (formato suposto): quantidade da coluna, se houver; senão o valor aplicado dividido pelo
       PU de compra do dia da aplicação, e a conferência dos 5% decide. A data é a da aplicação (sem `est`). "LFT"
       e "NTN-B" mostram o nome do título no Tesouro; nome que já começa por "Tesouro" fica o da XP.
-    - **Importar de novo**: achada pelo tipo, vencimento e data da aplicação (a que entrou pelo valor de hoje,
-      pelo emissor como a XP escreve). Valor aplicado menor com a posição nova ainda na curva é resgate da
+    - **Importar de novo**: achada pelo tipo e vencimento e então pela data da aplicação, pelo emissor como a XP
+      escreve e pela taxa, afrouxando nessa ordem (cada passada em todas as linhas), com desempate pelo valor. Só
+      pela data, dois CDBs do mesmo dia e vencimento em bancos diferentes (dividir pelo FGC) trocavam de lugar e a
+      reimportação do MESMO arquivo dava resgate falso (pego na revisão, 18/11/2026, corrigido no mesmo dia; teste
+      com o arquivo em ordem diferente da carteira). Valor aplicado menor com a posição nova ainda na curva é resgate da
       fração (a suposição: a XP baixa o aplicado na proporção do resgate); fora da curva, aviso. O arquivo da XP
       é a conta inteira: o que veio da XP e sumiu de um arquivo mais novo pode ser resgatado (padrão: manter).
     - **XP e B3 juntas sem contar duas vezes**: a B3 traz o que está custodiado na XP. A mesma aplicação é casada

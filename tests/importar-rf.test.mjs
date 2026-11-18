@@ -473,3 +473,26 @@ test('XP e B3 no mesmo envio: fica a linha da XP, com o código da B3; várias d
   assert.match(daB3.motivo, /a posição da XP deste envio traz aplicação do mesmo tipo e vencimento com outro valor/);
   assert.equal(pDuvida.linhas.find((L) => L.fonte === 'xp' && L.classe === 'RF').acao, 'importar');
 });
+
+test('XP de novo: dois CDBs do mesmo dia e vencimento em bancos diferentes não trocam de lugar (nem com o arquivo em outra ordem)', async () => {
+  const cdbDe = (banco, aplicado) => xpRf(`CDB BANCO ${banco} S.A. - FEV/2028`, '2025-02-03', '2028-02-01', '110,00% CDI', aplicado, aplicado * vCurva('2025-02-03', 'cdi', 110, '2028-02-01'));
+  const x = await lerXp({ pos: [cdbDe('ZETA', 5000), cdbDe('ALFA', 20000)], infl: [], pre: [], td: [] });
+  const { rf: carteira } = aplicarRf({ rf: [] }, plano({ rf: [] }, [x]), {}, {}, { fontes });
+  assert.deepEqual(carteira.map((i) => [i.emissor, i.valor]), [['BANCO ALFA', 20000], ['BANCO ZETA', 5000]]);
+  const p = plano({ rf: carteira }, [x]);
+  for (const L of p.linhas) assert.equal(L.acao, 'manter', L.nome);
+  assert.deepEqual(p.linhas.map((L) => [L.emissor, carteira.find((i) => i.id === L.existente).emissor]), [['BANCO ALFA', 'BANCO ALFA'], ['BANCO ZETA', 'BANCO ZETA']]);
+  // Sem o emissor (editado na carteira), o desempate é pelo valor.
+  const editada = carteira.map((i) => ({ ...i, emissor: i.emissor === 'BANCO ZETA' ? 'Zeta (meu nome)' : i.emissor }));
+  const p2 = plano({ rf: editada }, [x]);
+  assert.deepEqual(p2.linhas.map((L) => [L.emissor, L.acao, editada.find((i) => i.id === L.existente).valor]), [['BANCO ALFA', 'manter', 20000], ['BANCO ZETA', 'manter', 5000]]);
+});
+
+test('XP: a subseção do Tesouro dentro da Renda Fixa vale só para as linhas dela', async () => {
+  const L = [['XP', '', '', '', '', `Conta: 000000 | ${dBr(D)}, 10:00`], ['Este é o seu patrimônio', 'Total investido', 'Saldo Disponível', 'Saldo projetado'], [1, 1, 0, 0],
+    ['80,0%|Renda Fixa', '', '', '', '', '', 'R$ 1,00'],
+    ['10,00%|Tesouro Direto', 'Aplicação', 'Vencimento', 'Quantidade', 'Valor aplicado', 'Posição'], XP.pre(D),
+    ['70,00%|Pós-Fixada', ...CAB_XP], XP.cdb(D)];
+  const x = await ler('PosicaoConsolidada.xlsx', await xlsx({ 'Carteira Distribuída': L }));
+  assert.deepEqual(x.rf.map((r) => [r.classe, r.produto.slice(0, 18)]), [['TD', 'Tesouro Prefixado '], ['RF', 'CDB BANCO FICTICIO']]);
+});

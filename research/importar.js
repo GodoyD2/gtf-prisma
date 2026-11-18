@@ -463,7 +463,7 @@ function rfDaLinhaXp(l, cab, { categoria, sub, nome, aba, arquivo, linha }, igno
   const pos = (x) => (fin(x) && x > 0 ? x : null);
   const valor = pos(num(I.posicao));
   if (!valor) { ignorados.push({ motivo: 'renda fixa da XP sem a posição', codigo: nome, arquivo, linha }); return null; }
-  const td = ehTituloPublico(nome) || /^tesouro/.test(categoria);
+  const td = ehTituloPublico(nome) || /^tesouro/.test(categoria) || /^tesouro/.test(sub);
   const aplicado = pos(num(I.aplicado));
   const taxaTxt = I.taxa >= 0 ? String(l[I.taxa] ?? '').trim() : '';
   // "CDB BANCO XP S.A. - MAI/2028": o tipo é a primeira palavra; o emissor, o resto até o " - " do vencimento.
@@ -494,16 +494,14 @@ function posicoesDaXp(abas, arquivo, ignorados) {
     const secao = RE_SECAO_XP.exec(String(l[0] || ''));
     if (secao) {
       const titulos = l.slice(1).filter((x) => x && !/^R\$/.test(String(x)));
-      if (titulos.length) {
-        cab = l.map((x) => norm(x)); sub = norm(secao[1]);
-        // Tesouro Direto com as colunas na própria linha da seção, sem subseção: a seção é a categoria.
-        if (/^tesouro/.test(sub)) categoria = sub;
-      } else { categoria = norm(secao[1]); sub = ''; cab = null; }
+      if (titulos.length) { cab = l.map((x) => norm(x)); sub = norm(secao[1]); } else { categoria = norm(secao[1]); sub = ''; cab = null; }
       continue;
     }
     if (!cab || !l[0]) continue;
     const nome = String(l[0]).trim();
-    if (/^(renda fixa|tesouro|titulos publicos)/.test(categoria)) {
+    // Tesouro pode vir como categoria ou como subseção com as colunas na própria linha, dentro ou fora da Renda Fixa:
+    // a subseção vale só para as linhas dela (não muda a categoria das subseções que vêm depois).
+    if (/^(renda fixa|tesouro|titulos publicos)/.test(categoria) || /^tesouro/.test(sub)) {
       const r = rfDaLinhaXp(l, cab, { categoria, sub, nome, aba: aba.nome, arquivo, linha: k + 1 }, ignorados);
       if (r) rf.push(r);
       continue;
