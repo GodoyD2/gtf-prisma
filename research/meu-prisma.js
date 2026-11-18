@@ -454,8 +454,12 @@
       const txSerie = [...serie, ...prov];
       // Lançamento com a data de hoje antes da primeira rodada (ou no fim de semana) fica depois do último
       // pregão do pacote: a série vai até ele, senão o motor põe as datas fora de ordem ou deixa a compra de fora.
+      // A renda fixa também: a posição da B3 baixada no fim de semana traz a data do download, e a aplicação
+      // pelo valor de hoje, o ajuste e o resgate da importação ficam nela.
       const ultimoLanc = lan.length ? lan[lan.length - 1].dt : null;
-      const ate = ultimoLanc && ultimoDia && ultimoLanc > ultimoDia ? ultimoLanc : ultimoDia;
+      const ultimoRf = Object.values(rf).flatMap((r) => [...r.serieTx.map((x) => x.dt), r.serie.d[r.serie.d.length - 1]]).filter(Boolean).sort().pop() || null;
+      const ultimoMov = [ultimoLanc, ultimoRf].filter(Boolean).sort().pop() || null;
+      const ate = ultimoMov && ultimoDia && ultimoMov > ultimoDia ? ultimoMov : ultimoDia;
       const pontos = (lan.length || Object.keys(rf).length) && ate ? E.serieDiaria(txSerie, series, { ate, precosAtuais }).pontos : [];
       let tir = null;
       try { tir = pontos.length > 20 ? M.xirr(M.fluxosParaXirr(txSerie, cons.patrimonio, ate)) : null; } catch (e) { tir = null; }

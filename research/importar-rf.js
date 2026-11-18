@@ -181,6 +181,7 @@ export function planejarRf({
   let semData = false;
   const datasTd = []; const datasRf = [];
   extraidos.forEach((x, ordem) => {
+    for (const c of x.abasRf || []) (c === 'TD' ? datasTd : datasRf).push(x.dataPosicao || dataPadrao || hoje);
     for (const r of x.rf || []) {
       if (!x.dataPosicao) semData = true;
       const D = x.dataPosicao || dataPadrao || hoje;
@@ -192,7 +193,7 @@ export function planejarRf({
         continue;
       }
       if (!atual || D > atual.D || (D === atual.D && ordem > atual.ordem)) porChave.set(k, { ...r, D, ordem, k });
-      (r.classe === 'TD' ? datasTd : datasRf).push(D);
+      if (!x.abasRf) (r.classe === 'TD' ? datasTd : datasRf).push(D);
     }
   });
   const movsRf = extraidos.flatMap((x) => x.movimentos || []).filter((m) => ehProdutoRf(m.produto));

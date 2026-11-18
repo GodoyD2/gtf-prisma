@@ -1,6 +1,7 @@
 // Tesouro Direto e renda fixa da posição da B3 (research/importar-rf.js, com a leitura em research/importar.js).
-// Tudo FICTÍCIO: títulos, emissores, códigos, preços e o CDI são inventados aqui; o cabeçalho é o das abas
-// da B3, na ordem em que elas vêm.
+// Tudo FICTÍCIO: títulos, emissores, códigos, preços e o CDI são inventados aqui. O cabeçalho do Tesouro é o
+// de uma planilha real da B3 (sem linhas); o da renda fixa é o lembrado e o de leitores abertos do relatório
+// consolidado: nenhuma linha de dado dessas abas foi vista.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -237,6 +238,19 @@ test('aplicação importada que sumiu da posição pode ser resgatada; a lançad
   perto(v.qtd, 0, 1e-9);
   // O Tesouro lançado à mão continua sozinho (o da B3 não foi acrescentado).
   assert.equal(r.rf.filter((i) => i.tipo === 'TD').length, 1);
+});
+
+test('aba do Tesouro presente e vazia (tudo vendido): o título importado antes pode ser resgatado', async () => {
+  const antes = { id: 'rf3', tipo: 'TD', td: 'Tesouro Selic|2029-03-01', dt: '2025-06-02', qtd: 0.5, preco: 13500, venc: '2029-03-01', cod: 'BRSTNCLF1XX1', orig: 'b3', inst: INST, est: 1 };
+  const x = await ler(`posicao-${D}.xlsx`, await xlsx({ 'Tesouro Direto': [CAB_TD] }));
+  assert.deepEqual(x.abasRf, ['TD']);
+  const p = plano({ rf: [antes] }, [x]);
+  assert.equal(p.linhas.length, 1);
+  assert.equal(p.linhas[0].fora, true);
+  assert.deepEqual(p.linhas[0].movsNovos, [{ dt: D, tipo: 'resgate', qtd: 0.5, valor: valorSelic(0.5) }]);
+  // Sem a aba no arquivo, nada é oferecido: a posição pode ter vindo só com ações.
+  const soAcoes = await ler(`posicao-${D}.xlsx`, await xlsx({ Acoes: [['Produto', 'Instituição', 'Código de Negociação', 'Quantidade'], ['WEGE3 - WEG', INST, 'WEGE3', 10]] }));
+  assert.equal(plano({ rf: [antes] }, [soAcoes]).linhas.length, 0);
 });
 
 test('dois arquivos de posição: vale a linha mais nova de cada aplicação', async () => {

@@ -3091,8 +3091,12 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     - **A movimentação não monta nada**: nenhuma linha de Tesouro ou renda fixa dela foi vista para conferir o
       formato; as linhas aparecem ao lado da aplicação, como informação. Exportação da XP (que traz taxa e data
       de aplicação da renda fixa) também não entra ainda.
-    - `historico/tesouro.json` dá ao Educa+ e ao Renda+ o ano do nome do mercado (começo dos pagamentos:
-      vencimento menos 4 e menos 19), não o do vencimento.
+    - **Data da posição depois do último pregão do pacote** (arquivo baixado no fim de semana): a série da
+      carteira vai até a última data da renda fixa também (`calcular`), senão a aplicação e o ajuste ficavam
+      fora da rentabilidade e da TIR. Aba de Tesouro ou renda fixa presente e vazia (`abasRf`) também oferece o
+      resgate do que foi importado antes.
+    - O nome do Educa+ e do Renda+ em `historico/tesouro.json` leva o ano do VENCIMENTO ("Educa+ 2033" é o
+      Educa+ 2029 do mercado); a importação casa pelo vencimento e guarda o nome da B3, então não depende disso.
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`

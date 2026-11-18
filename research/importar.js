@@ -463,13 +463,15 @@ function posicoesDaXp(abas, arquivo, ignorados) {
  */
 export function extrair(nome, abas) {
   const ignorados = [];
-  const r = { arquivo: nome, fontes: new Set(), negocios: [], posicoes: [], movimentos: [], rf: [], ignorados, dataPosicao: dataDoNome(nome) };
+  // `abasRf`: as abas de Tesouro ('TD') e de renda fixa ('RF') que o arquivo tem, mesmo vazias (tudo vendido): a
+  // aplicação importada antes que não está nelas pode ser resgatada (research/importar-rf.js).
+  const r = { arquivo: nome, fontes: new Set(), negocios: [], posicoes: [], movimentos: [], rf: [], abasRf: new Set(), ignorados, dataPosicao: dataDoNome(nome) };
   const xp = posicoesDaXp(abas, nome, ignorados);
   if (xp) {
     r.fontes.add('xp-posicao');
     r.posicoes.push(...xp.posicoes);
     if (xp.dataPosicao) r.dataPosicao = xp.dataPosicao;
-    return { ...r, fontes: [...r.fontes] };
+    return { ...r, fontes: [...r.fontes], abasRf: [] };
   }
   for (const aba of abas) {
     const iCab = acharCabecalho(aba.linhas);
@@ -481,11 +483,17 @@ export function extrair(nome, abas) {
     if (!tipo) continue;
     r.fontes.add(tipo);
     if (tipo === 'b3-negociacao' || tipo === 'planilha') r.negocios.push(...negociosDaAba(aba.linhas, iCab, tipo, nome, ignorados));
-    else if (tipo === 'b3-posicao' && ehAbaRf(aba.nome, cab)) r.rf.push(...rfDaAba(aba, iCab, nome, ignorados));
+    else if (tipo === 'b3-posicao' && ehAbaRf(aba.nome, cab)) {
+      const linhas = rfDaAba(aba, iCab, nome, ignorados);
+      r.rf.push(...linhas);
+      const n = norm(aba.nome);
+      if (/tesouro/.test(n)) r.abasRf.add('TD'); else if (/renda fixa/.test(n)) r.abasRf.add('RF');
+      for (const l of linhas) r.abasRf.add(l.classe);
+    }
     else if (tipo === 'b3-posicao') r.posicoes.push(...posicoesDaAba(aba, iCab, nome, ignorados));
     else if (tipo === 'b3-movimentacao') r.movimentos.push(...movimentosDaAba(aba.linhas, iCab, nome));
   }
-  return { ...r, fontes: [...r.fontes] };
+  return { ...r, fontes: [...r.fontes], abasRf: [...r.abasRf] };
 }
 
 /* ------------------------------------------------------------ códigos */
