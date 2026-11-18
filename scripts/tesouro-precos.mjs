@@ -24,6 +24,13 @@ const fin = Number.isFinite;
 const num = (s) => { const n = Number(String(s ?? '').trim().replace(/\./g, '').replace(',', '.')); return fin(n) ? n : null; };
 const deBr = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
+/*
+ * Nome do título como o investidor vê: tipo e ano. No Educa+ e no Renda+ o ano do nome é o do começo dos
+ * pagamentos, não o do vencimento: o Educa+ paga 60 meses (o 2026 vence em 15/12/2030) e o Renda+ 240 (o 2030
+ * vence em 15/12/2049). Até 17/11/2026 o nome levava o ano do vencimento ("Educa+ 2033" era o Educa+ 2029).
+ */
+const ANOS_ATE_VENCER = { 'Tesouro Educa+': 4, 'Tesouro Renda+ Aposentadoria Extra': 19 };
+const nomeDoTitulo = (tipo, venc) => `${tipo} ${Number(venc.slice(0, 4)) - (ANOS_ATE_VENCER[tipo] || 0)}`;
 
 async function pegar(url, { texto = false, tentativas = 3 } = {}) {
   let erro;
@@ -92,7 +99,7 @@ async function principal() {
     const i0 = indice.get(ds[0]); const i1 = indice.get(ds[ds.length - 1]);
     const v = []; const c = [];
     for (let i = i0; i <= i1; i++) { const x = mapa.get(datas[i]); v.push(x ? x[0] : null); c.push(x ? x[1] : null); }
-    titulos[k] = { nome: `${tipo} ${venc.slice(0, 4)}`, tipo, venc, i: i0, v, c };
+    titulos[k] = { nome: nomeDoTitulo(tipo, venc), tipo, venc, i: i0, v, c };
   }
   const saida = path.join(RAIZ, 'historico', 'tesouro.json');
   fs.mkdirSync(path.dirname(saida), { recursive: true });
