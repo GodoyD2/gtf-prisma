@@ -3320,6 +3320,24 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     texto e Notícias) leva a assinatura do Prisma; no quadro da home, `marca: false` e a barra de
     64°, porque o cabeçalho do site já assina. Cor do dólar e do DI segue a faixa de cotações:
     dólar subindo em verde, juro caindo em verde.
+  - **Foto do assunto no quadro da home (18/11/2026, pedido do dono: "uma que comunique com a notícia;
+    por exemplo do Fed, uma nota de dólar").** No quadro, abertura e fechamento saem com `capaFoto`; a
+    `capa` com a agenda continua na página do texto e na imagem de baixar. A foto ocupa a arte inteira, sem
+    escurecer, com o selo no alto e uma legenda embaixo: na abertura, o evento que puxa o dia
+    (`principalDoDia`); no fechamento, o Ibovespa. O tema sai de `TEMAS_FOTO` pelo evento principal ou pelo
+    título: Copom, Fed, inflação, emprego, petróleo, minério, China, agro, atividade, fiscal, dólar,
+    balanços e proventos; nada casando, a tela de cotações.
+    As 13 fotos são do Unsplash (licença livre, inclusive comercial, sem atribuição obrigatória). Ficam em
+    `research/fotos/<tema>.jpg`, em 1600 x 840, recortadas pelo centro; os ids estão em `FOTOS`. O recorte
+    por detalhe deixou a nota de 100 dólares só com os olhos do Franklin, e o dono pediu outro enquadramento.
+    Foto nova precisa se ler em qualquer corte, com a legenda no canto de baixo à esquerda.
+    Duas opções foram recusadas antes desta: a foto no lugar do quadro "Próximos dias", e a foto escurecida
+    ao fundo com a agenda por cima.
+  - **Linha fina mais longa (18/11/2026, mesmo pedido).** O quadro mostra 4 linhas (6 no celular).
+    - A automática da abertura vai até cerca de 380 caracteres: o pregão anterior com dólar e DI, o dia,
+      e os próximos dias em ordem de data.
+    - A do fechamento ganhou a amplitude e as maiores alta e queda.
+    - O Claude escreve de 260 a 380 caracteres; a conferência aceita até 440.
   - **Movimento**: nada de zoom na imagem (o dono achou o logo "dando zoom" estranho). Quando a
     notícia abre, a ilustração se monta: classes `an` (sobe e aparece em sequência, `--d` é o
     atraso), `an-logo`, `an-traco` (a linha se desenha, `pathLength="1"`), `an-area` e `an-ponto`

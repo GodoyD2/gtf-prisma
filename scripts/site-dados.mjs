@@ -1001,7 +1001,8 @@ const fechamento = {
   id: `fechamento-${DIA}`, tipo: 'Fechamento', data: DIA, hora: '18:30', mercado: numerosDoPregao(),
   titulo: `Ibovespa ${sobeOuCai(ibovD1, 'avança', 'recua')} ${pctT(ibovD1, 1)}${fin(di31D) && Math.abs(di31D) >= 0.1 ? (di31D > 0 ? ' com juros em alta' : ' com juros em queda') : ''}; ${lider.n} ${lider.ret.d1 >= 0.08 ? 'dispara' : 'sobe'} ${pctT(lider.ret.d1, 0)}`,
   // A PTAX do dia sai por volta das 13h; sem ela (fechamento ao vivo com o BCB fora), o dólar fica de fora.
-  linhaFina: `O índice fechou aos ${numT(ibovNivel)} pontos.${fin(di31D) ? ` O DI de janeiro de 2031 ${sobeOuCai(di31D, 'subiu', 'caiu')} ${numT(Math.abs(di31D) * 100)} pontos-base, para ${nf(2).format(di31)}%${fin(usdD1) ? ',' : '.'}` : ''}${fin(usdD1) ? `${fin(di31D) ? ' e o dólar' : ' O dólar'} ${sobeOuCai(usdD1, 'avançou', 'recuou')} ${pctT(usdD1, 2)}, a ${brlT(usd, 2)}.` : ''}`,
+  // Até 18/11/2026 eram só nível, juros e dólar; com as quatro linhas do quadro da home, a amplitude e os extremos do dia.
+  linhaFina: `O índice fechou aos ${numT(ibovNivel)} pontos${amp.altas || amp.baixas ? `, com ${amp.altas} ações em alta e ${amp.baixas} em queda` : ''}.${fin(di31D) ? ` O DI de janeiro de 2031 ${sobeOuCai(di31D, 'subiu', 'caiu')} ${numT(Math.abs(di31D) * 100)} pontos-base, para ${nf(2).format(di31)}%${fin(usdD1) ? ',' : '.'}` : ''}${fin(usdD1) ? `${fin(di31D) ? ' e o dólar' : ' O dólar'} ${sobeOuCai(usdD1, 'avançou', 'recuou')} ${pctT(usdD1, 2)}, a ${brlT(usd, 2)}.` : ''}${altas.length && baixas.length ? ` A maior alta foi de ${altas[0].n} (${pctS(altas[0].ret.d1, 1)}), e a maior queda, de ${baixas[0].n} (${pctS(baixas[0].ret.d1, 1)}).` : ''}`,
   corpo: [
     `${amp.baixas > amp.altas * 1.5 ? 'A bolsa teve um dia de queda espalhada' : amp.altas > amp.baixas * 1.5 ? 'A bolsa teve um dia de alta espalhada' : 'A bolsa teve um dia dividido'}: ${amp.altas} ações subiram e ${amp.baixas} caíram, entre as ${amp.papeis} com liquidez acima de R$ 1 milhão por dia. ${fraseSetores()}`,
     `${fin(di31D) ? `Nos juros, o DI de janeiro de 2031 fechou em ${nf(2).format(di31)}%, ${numT(Math.abs(di31D) * 100)} pontos ${di31D >= 0 ? 'acima' : 'abaixo'} da véspera.` : ''}${frasePrecos()} A Selic segue em ${nf(2).format(mercado.selic)}%.`.trim(),
@@ -1063,16 +1064,29 @@ const tituloAbertura = depois.length
   ? `Mercado digere resultados de ${listaE(depois.slice(0, 3).map((e) => e.titulo))}${noRadar.length ? `; ${listaE(noRadar)} no radar` : ''}`
   : noRadar.length ? `${listaE(noRadar)} no radar; ${fatoIbov}`
   : `${fatoIbov}${destaqueSemana ? `; ${fraseDoEvento(destaqueSemana, naDia(destaqueSemana.data))}` : feriadoProx ? `; B3 não abre ${naDia(feriadoProx.data)}` : ''}`;
-// Linha fina: frases em ordem de importância, até caber nas duas linhas do quadro da home (~190 caracteres).
+// Linha fina: frases em ordem de importância, até ~380 caracteres, as quatro linhas do quadro da home (eram
+// duas e ~190 até 18/11/2026, pedido do dono: "aumentar um pouco essa parte do texto"). O pregão anterior com
+// dólar e juros, o dia (indicadores, balanços e o provento pago hoje) e os próximos dias. Chamada depois dos
+// proventos do dia (`pagaHoje`), que são montados mais abaixo.
 const eventoCurto = (e) => `${minusculo(e.titulo)}${hora(e.hora) ? ` às ${hora(e.hora)}` : ''} (${ondeE(e)})`;
-const frasesAbertura = [
-  depois.length || noRadar.length ? `O ${fatoIbov}.` : null,
-  macroProx.length ? `Hoje: ${macroProx.slice(0, 3).map(eventoCurto).join('; ')}.` : 'Nenhum indicador na agenda de hoje.',
-  [destaqueSemana && destaqueSemana.tipo !== 'balanco' ? `${naDia(destaqueSemana.data)}, ${eventoCurto(destaqueSemana)}` : null,
-    feriadoProx ? `${naDia(feriadoProx.data)}, ${feriadoNaFrase(feriadoProx.nome)}, a B3 não abre` : null].filter(Boolean).map((s, i) => (i ? s : capPrim(s))).join('; ').replace(/^(.+)$/, '$1.'),
-].filter((s) => s && s !== '.');
-let linhaFinaAbertura = '';
-for (const f of frasesAbertura) if (!linhaFinaAbertura || `${linhaFinaAbertura} ${f}`.length <= 190) linhaFinaAbertura = linhaFinaAbertura ? `${linhaFinaAbertura} ${f}` : f;
+function linhaFinaDaAbertura() {
+  const mercadoAnterior = `O Ibovespa ${Math.abs(ibovD1) < 0.0005 ? 'ficou estável' : `${sobeOuCai(ibovD1, 'subiu', 'caiu')} ${pctT(ibovD1, 2)}`} ${quandoPregao}, aos ${numT(ibovNivel)} pontos`
+    + `${fin(usdD1) ? `; o dólar ${sobeOuCai(usdD1, 'subiu', 'caiu')} ${pctT(usdD1, 2)}, a ${brlT(usd, 2)}` : ''}`
+    + `${fin(di31D) ? `${fin(usdD1) ? ',' : ';'} e o DI de janeiro de 2031 ${di31D > 0 ? 'subiu' : 'recuou'} ${numT(Math.abs(di31D) * 100)} pontos-base` : ''}.`;
+  const hoje = [
+    ...macroProx.slice(0, 2).map(eventoCurto),
+    balProx.length ? `resultado de ${listaE(balProx.slice(0, 2).map((e) => e.titulo))}${balProx.length > 2 ? ` e mais ${balProx.length - 2}` : ''}` : null,
+    pagaHoje.length ? `${pagaHoje[0].n} paga ${valorProv(pagaHoje[0].valor)} por ação em ${nomeProv(pagaHoje[0].tipo)}` : null,
+  ].filter(Boolean);
+  // Em ordem de data: "na sexta, feriado; na segunda, Focus", não o contrário.
+  const proximos = [destaqueSemana && destaqueSemana.tipo !== 'balanco' ? [destaqueSemana.data, `${naDia(destaqueSemana.data)}, ${eventoCurto(destaqueSemana)}`] : null,
+    feriadoProx ? [feriadoProx.data, `${naDia(feriadoProx.data)}, ${feriadoNaFrase(feriadoProx.nome)}, a B3 não abre`] : null]
+    .filter(Boolean).sort((a, b) => a[0].localeCompare(b[0])).map(([, s], i) => (i ? s : capPrim(s))).join('; ');
+  const frases = [mercadoAnterior, hoje.length ? `Hoje: ${hoje.join('; ')}.` : 'Nenhum indicador na agenda de hoje.', proximos ? `${proximos}.` : null].filter(Boolean);
+  let linha = '';
+  for (const f of frases) if (!linha || `${linha} ${f}`.length <= 380) linha = linha ? `${linha} ${f}` : f;
+  return linha;
+}
 // Proventos do dia e dos próximos dias, das empresas daqui, pelo giro na bolsa.
 const valorProv = (v) => brlT(v, v >= 0.1 ? 2 : 4);
 const nomeProv = (tp) => (/JCP|JUROS/i.test(tp || '') ? 'JCP' : /REST/i.test(tp || '') ? 'restituição de capital' : /REND/i.test(tp || '') ? 'rendimento' : 'dividendo');
@@ -1167,7 +1181,7 @@ const corpoAbertura = [
 const abertura = {
   id: `abertura-${PROX}`, tipo: 'Abertura', data: PROX, hora: '08:30', mercado: numerosDoPregao(),
   titulo: tituloAbertura,
-  linhaFina: linhaFinaAbertura,
+  linhaFina: linhaFinaDaAbertura(),
   corpo: corpoAbertura,
   agenda: agendaProx,
 };

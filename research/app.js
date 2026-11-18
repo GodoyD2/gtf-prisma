@@ -572,6 +572,78 @@
       ${direita}`);
   }
   /*
+   * Foto do assunto no quadro da home, para a abertura e o fechamento (pedido do dono, 18/11/2026: uma foto
+   * "que comunique com a notícia; por exemplo do Fed, uma nota de dólar"). As fotos são do Unsplash (licença
+   * de uso livre, inclusive comercial, sem atribuição obrigatória), baixadas para research/fotos/ e servidas
+   * pelo próprio site; o id de cada uma está em FOTOS. Recorte 1600 x 840 pelo centro (o de Brasília, um pouco
+   * acima, para as torres caberem): o recorte por detalhe deixava a nota de dólar só com os olhos do Franklin, e o
+   * dono pediu outro enquadramento. Foto nova tem de se ler em qualquer corte e com a legenda no canto de baixo. O assunto sai do evento principal do dia (abertura) ou
+   * do título (fechamento): o primeiro tema da lista que casa; nada casando, a tela de cotações. A arte com a
+   * agenda continua na página do texto e na imagem para baixar; aqui a foto leva só o selo e uma legenda.
+   */
+  const FOTOS = {
+    dolar: 'photo-1568581357391-c71a1675ef93', copom: 'photo-1740592910131-b604d790061a', inflacao: 'photo-1583258292688-d0213dc5a3a8',
+    petroleo: 'photo-1516199423456-1f1e91b06f25', minerio: 'photo-1517089152318-42ec560349c0', bolsa: 'photo-1649003515353-c58a239cf662',
+    atividade: 'photo-1590497008432-598f04441de8', emprego: 'photo-1759272548449-7b689a81c8fb', china: 'photo-1545893835-abaa50cbe628',
+    agro: 'photo-1788295876990-3c21b361100a', proventos: 'photo-1762884613665-43e760bb15b2', balancos: 'photo-1762427354397-854a52e0ded7',
+    brasilia: 'photo-1749092042994-618ea2d25c87',
+  };
+  const TEMAS_FOTO = [
+    ['copom', /\bCopom\b|\bSelic\b|Banco Central|Gal[ií]polo/i],
+    ['dolar', /\bFOMC\b|\bFed\b|Powell|Federal Reserve|Treasur/i],
+    ['inflacao', /\bIPCA|\bIGP|\bINPC\b|\bCPI\b|\bPCE\b|infla[çc]/i],
+    ['emprego', /\bCaged\b|\bPNAD|payroll|desemprego|\bemprego/i],
+    ['petroleo', /Petrobras|\bPETR[34]\b|petr[óo]leo|\bBrent\b|\bOpep\b|\bPRIO3\b/i],
+    ['minerio', /\bVale\b|\bVALE3\b|min[ée]rio|siderurg|\bCSN\b|Usiminas|Gerdau/i],
+    ['china', /\bChina\b|chin[eê]s|chinesa|Pequim/i],
+    ['agro', /\bsoja\b|\bmilho\b|\bsafra\b|\bConab\b|\bagro/i],
+    ['atividade', /\bPIB\b|IBC-Br|produ[çc][ãa]o industrial|\bvarejo\b|balan[çc]a comercial|\bPMI\b/i],
+    ['brasilia', /fiscal|arcabou[çc]o|Congresso|\bC[âa]mara\b|\bSenado\b|or[çc]amento|elei[çc]|\bHaddad\b/i],
+    ['dolar', /d[óo]lar|c[âa]mbio/i],
+    ['balancos', /\bbalan[çc]os?\b|\bresultados?\b|\blucro\b/i],
+    ['proventos', /dividendo|\bJCP\b|provento|data-com/i],
+  ];
+  const temaDe = (...textos) => { for (const s of textos) for (const [tema, re] of TEMAS_FOTO) if (s && re.test(s)) return tema; return null; };
+  /** O evento que puxa o dia da abertura: banco central, depois indicador em destaque, depois o maior balanço. */
+  function principalDoDia(d) {
+    const bc = (e) => (e.tipo === 'banco-central' || /Copom|FOMC|\bFed\b/i.test(e.titulo || '') ? 1 : 0);
+    const hh = (h) => (/^\d{1,2}:\d{2}$/.test(h || '') ? `${Number(h.slice(0, 2))}H${h.slice(3) === '00' ? '' : h.slice(3)}` : '');
+    const macro = (P.agenda || []).filter((e) => e.data === d && e.tipo !== 'balanco')
+      .sort((a, b) => bc(b) - bc(a) || (b.destaque ? 1 : 0) - (a.destaque ? 1 : 0) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
+    if (macro.length) return { kicker: ['HOJE', hh(macro[0].hora), macro[0].pais === 'US' ? 'EUA' : 'BRASIL'].filter(Boolean).join(' · '), titulo: macro[0].titulo };
+    const bal = (P.agenda || []).filter((e) => e.data === d && e.tipo === 'balanco' && e.ticker && e.pais === 'BR').sort((a, b) => (EMP[b.ticker]?.vm || 0) - (EMP[a.ticker]?.vm || 0));
+    if (bal.length) return { kicker: 'HOJE · BALANÇO', titulo: `${bal[0].titulo}${bal.length > 1 ? ` e mais ${bal.length - 1} empresas` : ''}` };
+    return null;
+  }
+  function capaFoto(post) {
+    const k = `cf${++nCapa}`;
+    const abertura = post.tipo !== 'Fechamento';
+    const m = moldura(k, { rotulo: abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, luz: false });
+    const N = post.mercado || M;
+    const princ = abertura ? principalDoDia(post.data) : null;
+    const tema = (abertura ? temaDe(princ?.titulo, post.titulo) : temaDe(post.titulo, post.linhaFina)) || 'bolsa';
+    // A etiqueta da legenda é maior que a das outras artes: no celular a foto inteira tem 375 px de largura.
+    const etiqueta = (txt) => `<text class="an" style="--d:220ms" x="64" y="494" ${FONTE_T} font-size="21" font-weight="700" fill="#d5dbea" letter-spacing="2.4">${txt}</text>`;
+    let legenda = '';
+    if (princ) {
+      legenda = `${etiqueta(esc(princ.kicker))}
+        <text class="an" style="--d:280ms" x="62" y="560" ${FONTE_D} font-size="50" letter-spacing="-1" fill="#fff">${esc(curtoArte(princ.titulo, 34))}</text>`;
+    } else if (!abertura && fin(N.ibovD1)) {
+      legenda = `${etiqueta('IBOVESPA')}
+        <text class="an" style="--d:280ms" x="60" y="566" ${FONTE_D} font-size="62" letter-spacing="-2" fill="${corArte(N.ibovD1)}">${pctArte(N.ibovD1, 2)}<tspan dx="18" ${FONTE_T} font-size="28" font-weight="600" fill="#fff" letter-spacing="0">${num(N.ibovNivel, 0)} pontos</tspan></text>`;
+    }
+    const svg = `<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(`${post.tipo} de ${dataBr(post.data)}`)}"><defs>${m.defs}
+      <linearGradient id="${k}-alto" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${k}-pe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0D12" stop-opacity="0"/><stop offset=".5" stop-color="#0B0D12" stop-opacity=".55"/><stop offset="1" stop-color="#0B0D12" stop-opacity=".94"/></linearGradient></defs>
+      <rect width="1200" height="630" fill="#0B0D12"/>
+      <image class="an-foto" href="/research/fotos/${tema}.jpg" x="0" y="0" width="1200" height="630" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="1200" height="210" fill="url(#${k}-alto)"/>
+      ${legenda ? `<rect y="300" width="1200" height="330" fill="url(#${k}-pe)"/>` : ''}
+      <rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>
+      ${m.topo}${legenda}</svg>`;
+    return svg;
+  }
+  /*
    * Ilustração da manchete e do fato relevante no quadro da home: a empresa citada, o preço do pregão e
    * os 3 meses de preço com o dia da notícia marcado, para a pessoa ver como a ação andou em volta dela.
    */
@@ -1046,7 +1118,7 @@
     if (s.tipo === 'post') {
       const p = s.p;
       href = `#/post/${p.id}`;
-      arte = capa(p, { marca: false });
+      arte = capaFoto(p);
       meta = `<span class="hn-fonte">The Link Research</span><span>${quandoCurto(p.data, p.hora)}</span>`;
       titulo = p.titulo;
       corpo = `<p class="hn-dek">${semQuebra(esc(p.linhaFina))}</p>`;

@@ -950,7 +950,11 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hn-fonte + span::before { content: '·'; margin-right: 10px; color: var(--escuro-tinta-3); }
 .hn-tit { margin: 0; font: 750 23px/1.22 var(--f-display); font-stretch: 104%; letter-spacing: -0.015em; color: #fff; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hn-tit a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.hn-dek { margin: 0; font: 400 15px/1.5 var(--f-texto); color: var(--escuro-tinta-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hn-dek { margin: 0; font: 400 15px/1.5 var(--f-texto); color: var(--escuro-tinta-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+/* Foto do assunto (capaFoto, 18/11/2026): só aparece, sem zoom (o dono não gosta de imagem "dando zoom"). */
+.hn-slide.on .hn-arte .an-foto { animation: an-foto 0.9s ease both; }
+@keyframes an-foto { from { opacity: 0; } }
+@media (max-width: 640px) { .hn-dek { -webkit-line-clamp: 6; } }
 .hn-dados { display: flex; flex-wrap: wrap; gap: 8px; }
 .hn-dado { display: inline-flex; align-items: baseline; gap: 7px; height: 30px; line-height: 28px; padding: 0 11px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.05); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hn-dado small { font-size: 11.5px; color: var(--escuro-tinta-3); }
@@ -1114,7 +1118,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .hn-slide, .hn-slide.on, .hn-txt > * { transition: none; }
-  .hn-slide.on .hn-arte .an, .hn-slide.on .hn-arte .an-logo, .hn-slide.on .hn-arte .an-traco, .hn-slide.on .hn-arte .an-area, .hn-slide.on .hn-arte .an-ponto { animation: none; }
+  .hn-slide.on .hn-arte .an, .hn-slide.on .hn-arte .an-logo, .hn-slide.on .hn-arte .an-traco, .hn-slide.on .hn-arte .an-area, .hn-slide.on .hn-arte .an-ponto, .hn-slide.on .hn-arte .an-foto { animation: none; }
   .home-faixa::after, .g-traco, .g-area, .g-ponto, .hi-amp-barra i { animation: none; }
   .hn-prog button.on i { animation: none; width: 100%; }
 }

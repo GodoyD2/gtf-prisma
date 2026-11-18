@@ -204,7 +204,7 @@ Regras que não podem ser quebradas:
 
 Formato:
 - titulo: manchete informativa de até 110 caracteres, com o fato principal do dia (não uma lista de assuntos).
-- linhaFina: uma ou duas frases, até 260 caracteres, com o segundo e o terceiro fatos mais importantes.
+- linhaFina: duas ou três frases, de 260 a 380 caracteres, com os fatos mais importantes depois do título (é o texto do quadro da home, em quatro linhas).
 - corpo: de 4 a 6 parágrafos, cada um com um assunto (de 2 a 4 frases). Na abertura: exterior e commodities agora; notícias de empresas (balanços da noite, fatos relevantes, manchetes); agenda do dia com horários; juros e câmbio de onde partem. No fechamento: o índice e o que o explicou; as maiores empresas; as maiores altas e baixas com causa quando houver; juros, dólar e exterior; o que vem depois do fechamento e no próximo pregão.
 - Focus: quando o boletim do pacote é da semana (a abertura de segunda, ou o fechamento do dia em que saiu), diga o que mudou contra uma semana antes nas projeções de IPCA, Selic, câmbio e PIB do ano e do seguinte, com os números do pacote. Não escreva só que o boletim foi divulgado.
 - fontes: os ids ([N1], [G3], [C2]...) das manchetes e comunicados que você usou, em ordem de importância.`;
@@ -234,7 +234,7 @@ export function conferir(texto, pacoteTexto, fontes) {
   for (const nome of nomes) if (!pacoteTexto.includes(nome) && !pacoteMin.includes(nome.toLowerCase())) erros.push(`nome que não está no pacote: ${nome}`);
   if (VETADO.test(todo)) erros.push(`termo de recomendação ou previsão: "${todo.match(VETADO)[0]}"`);
   if (!texto.titulo || texto.titulo.length > 140) erros.push('título vazio ou com mais de 140 caracteres');
-  if (!texto.linhaFina || texto.linhaFina.length > 340) erros.push('linha fina vazia ou com mais de 340 caracteres');
+  if (!texto.linhaFina || texto.linhaFina.length > 440) erros.push('linha fina vazia ou com mais de 440 caracteres');
   if (!Array.isArray(texto.corpo) || texto.corpo.length < 3 || texto.corpo.length > 7) erros.push('o corpo precisa ter de 4 a 6 parágrafos');
   for (const f of texto.fontes || []) if (!fontes.has(f.replace(/[[\]]/g, ''))) erros.push(`fonte que não existe no pacote: ${f}`);
   return erros;
