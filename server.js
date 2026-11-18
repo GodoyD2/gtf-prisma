@@ -240,6 +240,15 @@ const servidor = http.createServer(async (req, res) => {
       );
     }
 
+    // Assinaturas do site público (api/assinatura.js na Vercel). Sem as variáveis da cobrança no .env.local, a
+    // configuração diz "cobrança desligada" e o resto responde 503 ou 401, como em produção sem elas.
+    if (rota === '/api/assinatura') {
+      const { executarAssinatura } = await import('./api/_assinaturas.js');
+      const corpo = req.method === 'POST' ? await lerCorpo(req).catch(() => null) : null;
+      const r = await executarAssinatura({ metodo: req.method, url: req.url, cabecalhos: req.headers, corpo });
+      return responderJson(res, r.status, r.corpo);
+    }
+
     if (rota.startsWith('/api/')) return responderJson(res, 404, { erro: 'Rota não encontrada' });
 
     // ------------------------------------------------------------ estático
