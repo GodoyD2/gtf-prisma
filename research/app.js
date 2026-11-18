@@ -3398,9 +3398,9 @@
           : `<span class="rk-nota"><b>${x.nota}</b><span class="rk-barra"><i style="width:${x.nota}%;background:var(${cor.get(x.t)})"></i></span>${x.linhas < r.indicadores ? `<small>em ${x.linhas} dos ${r.indicadores} indicadores</small>` : ''}</span>`;
         return `<li class="rk-item"><span class="rk-pos${x.posicao === 1 ? ' p1' : ''}">${x.posicao === null ? '—' : ord(x.posicao)}</span><span class="rk-emp"><i style="background:var(${cor.get(x.t)})"></i>${empLink(x.t)}</span>${nota}<span class="rk-grupos">${x.nota === null ? '' : grupos}</span></li>`;
       };
-      return `<section class="secao card" id="cmp-ranking"><div class="card-cab"><div><h3 class="card-titulo">Ranking pelos indicadores</h3><p class="card-sub">A posição de cada empresa nos ${r.indicadores} indicadores com seta da tabela abaixo. É uma conta sobre os números, não uma recomendação.</p></div></div>
+      return `<section class="secao card" id="cmp-ranking"><div class="card-cab"><div><h3 class="card-titulo">Ranking pelos indicadores</h3><p class="card-sub">A posição de cada empresa em ${r.indicadores} indicadores da tabela abaixo: cotação, múltiplos, rentabilidade, dívida e crescimento e risco. É uma conta sobre os números, não uma recomendação.</p></div></div>
         <ol class="rk">${r.empresas.map(item).join('')}</ol>
-        <p class="rk-pe">Como é feita: em cada indicador, a melhor das comparadas leva 100 pontos, a pior leva 0 e as do meio ficam em degraus iguais; empate divide. A nota é a média dos indicadores em que a empresa tem número, todos com o mesmo peso. Quem está sem múltiplo por causa de prejuízo fica em último naquele indicador. Entram cotação, múltiplos, rentabilidade, dívida e crescimento e risco; não entram a recomendação da equipe, o Sistema de valor nem os percentis do Prisma.</p></section>`;
+        <p class="rk-pe">Como é feita: em cada indicador, a melhor das comparadas leva 100 pontos, a pior leva 0 e as do meio ficam em degraus iguais; empate divide. A nota é a média dos indicadores em que a empresa tem número, todos com o mesmo peso. Quem está sem múltiplo por causa de prejuízo fica em último naquele indicador. Não entram a recomendação da equipe, o Sistema de valor nem os percentis do Prisma, mesmo tendo seta na tabela.</p></section>`;
     },
     tabela(emps) {
       const n = emps.length + 1;
