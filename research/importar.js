@@ -421,29 +421,93 @@ function movimentosDaAba(linhas, iCab, arquivo) {
 /*
  * Posição Consolidada da XP (Excel). Formato conferido em 05/11/2026 (api/_bwp-xp.js): "XP" na primeira
  * célula, "Este é o seu patrimônio" com o total embaixo, blocos "98,4%|Ações" seguidos de "x%|Sub<TAB>
- * colunas" e as linhas. Daqui sai só renda variável com quantidade e preço médio; o resto vai para a lista
- * do que não entrou.
+ * colunas" e as linhas. Daqui sai a renda variável com quantidade e preço médio e, desde 18/11/2026, a renda
+ * fixa (`rfDaLinhaXp`); fundos e o resto vão para a lista do que não entrou.
  */
 const RE_SECAO_XP = /^\s*[\d.,]+\s*%\s*\|\s*(.+)$/;
+/*
+ * Renda fixa da XP: cada linha é uma aplicação, com a data, a taxa contratada, o vencimento, o valor aplicado e
+ * a posição. Cabeçalho visto num arquivo real (05/11/2026, só a subseção Pós-Fixada, com uma LCI e um CDB):
+ *   Aplicação, Carência, Vencimento, Taxa ("85,00% CDI"), Disponível, Garantia, Valor aplicado, Posição, Valor líquido
+ * "Disponível" não é a quantidade (no CDB vinha igual ao valor aplicado; na LCI, 1,00) e não é usado. As
+ * subseções Inflação e Prefixada e as linhas de título público (NTN-B, LTN, LFT, Tesouro...) não foram vistas:
+ * as colunas são casadas por nome, e o indexador sai da taxa ou, sem ele no texto ("12,50%"), da subseção.
+ */
+const COL_XP = {
+  aplicacao: ['aplicacao', 'data aplicacao', 'data da aplicacao', 'data de aplicacao', 'data de compra', 'data da compra'],
+  venc: ['vencimento', 'data de vencimento', 'data do vencimento'],
+  taxa: ['taxa', 'taxa contratada', 'taxa de compra', 'taxa da aplicacao'],
+  aplicado: ['valor aplicado', 'total aplicado', 'valor investido'],
+  posicao: ['posicao', 'posicao a mercado', 'valor bruto', 'saldo bruto', 'valor atual'],
+  liquido: ['valor liquido', 'saldo liquido'],
+  qtd: ['quantidade', 'qtd', 'qtd.', 'qtd. total', 'quantidade total'],
+};
+const ehTituloPublico = (nome) => /^(tesouro|ltn|lft|ntn-?[bcf]?)\b/.test(norm(nome));
+/** Indexador da linha, em texto que o `ixDoIndexador` do importar-rf.js lê: o da taxa, senão o da subseção. */
+function indexadorXp(taxa, sub) {
+  const t = norm(taxa);
+  if (/igp/.test(t)) return 'IGP-M';
+  if (/ipca|ipc-a/.test(t)) return 'IPCA';
+  if (/selic/.test(t)) return 'SELIC';
+  if (/cdi|\bdi\b/.test(t)) return 'DI';
+  if (/\bpre\b|pre-?fix/.test(t)) return 'PREFIXADO';
+  const s = norm(sub);
+  if (/infla|ipca/.test(s)) return 'IPCA';
+  if (/pos/.test(s)) return 'DI';
+  if (/pre/.test(s)) return 'PREFIXADO';
+  return null;
+}
+function rfDaLinhaXp(l, cab, { categoria, sub, nome, aba, arquivo, linha }, ignorados) {
+  const I = Object.fromEntries(Object.entries(COL_XP).map(([k, nomes]) => [k, cab.findIndex((h, i) => i > 0 && nomes.includes(h))]));
+  const num = (i) => (i >= 0 ? lerNum(l[i]) : NaN);
+  const pos = (x) => (fin(x) && x > 0 ? x : null);
+  const valor = pos(num(I.posicao));
+  if (!valor) { ignorados.push({ motivo: 'renda fixa da XP sem a posição', codigo: nome, arquivo, linha }); return null; }
+  const td = ehTituloPublico(nome) || /^tesouro/.test(categoria);
+  const aplicado = pos(num(I.aplicado));
+  const taxaTxt = I.taxa >= 0 ? String(l[I.taxa] ?? '').trim() : '';
+  // "CDB BANCO XP S.A. - MAI/2028": o tipo é a primeira palavra; o emissor, o resto até o " - " do vencimento.
+  const semVenc = nome.split(/\s+-\s+/)[0].trim();
+  const prefixo = (norm(nome).match(/^[a-z]+/) || [''])[0].toUpperCase();
+  const emissor = semVenc.replace(/^\S+\s*/, '').replace(/\s+S\.?\/?A\.?$/i, '').trim();
+  return {
+    classe: td ? 'TD' : 'RF', fonte: 'xp', produto: nome, ...(td ? { titulo: semVenc } : { prefixo }),
+    inst: 'XP Investimentos', cod: null, emissor: td ? null : emissor || null, indexador: indexadorXp(taxaTxt, sub),
+    venc: I.venc >= 0 ? lerDataCelula(l[I.venc]) : null, emissao: null, aplicacao: I.aplicacao >= 0 ? lerDataCelula(l[I.aplicacao]) : null,
+    // Tesouro: a quantidade, só se a XP trouxer a coluna (senão o importar-rf.js calcula pelo valor aplicado). Renda
+    // fixa: o valor aplicado faz o papel de quantidade (cai na mesma proporção num resgate parcial).
+    qtd: td ? pos(num(I.qtd)) : aplicado || valor, valor, valorMtm: null, aplicado, valorLiq: pos(num(I.liquido)),
+    taxaTxt: taxaTxt || null, sub, aba, arquivo, linha,
+  };
+}
 function posicoesDaXp(abas, arquivo, ignorados) {
   const aba = abas.find((a) => norm(a.linhas[0]?.[0]) === 'xp' && a.linhas.some((l) => norm(l[0]) === 'este e o seu patrimonio'));
   if (!aba) return null;
   const L = aba.linhas;
   const iTot = L.findIndex((l) => norm(l[0]) === 'este e o seu patrimonio');
   const dataPosicao = (() => { const c = L[0].find((x) => /Conta:/i.test(String(x))); const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(String(c || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; })();
-  const out = [];
-  let categoria = ''; let cab = null;
+  const out = []; const rf = [];
+  let categoria = ''; let sub = ''; let cab = null;
   for (let k = iTot + 2; k < L.length; k++) {
     const l = L[k];
     if (/^saldo (projetado|disponivel)/.test(norm(l[0]))) { cab = null; continue; }
     const secao = RE_SECAO_XP.exec(String(l[0] || ''));
     if (secao) {
       const titulos = l.slice(1).filter((x) => x && !/^R\$/.test(String(x)));
-      if (titulos.length) cab = l.map((x) => norm(x)); else { categoria = norm(secao[1]); cab = null; }
+      if (titulos.length) {
+        cab = l.map((x) => norm(x)); sub = norm(secao[1]);
+        // Tesouro Direto com as colunas na própria linha da seção, sem subseção: a seção é a categoria.
+        if (/^tesouro/.test(sub)) categoria = sub;
+      } else { categoria = norm(secao[1]); sub = ''; cab = null; }
       continue;
     }
     if (!cab || !l[0]) continue;
     const nome = String(l[0]).trim();
+    if (/^(renda fixa|tesouro|titulos publicos)/.test(categoria)) {
+      const r = rfDaLinhaXp(l, cab, { categoria, sub, nome, aba: aba.nome, arquivo, linha: k + 1 }, ignorados);
+      if (r) rf.push(r);
+      continue;
+    }
     const rv = /acoes|renda variavel|fundos imobiliarios|fii|etf|bdr|fiagro/.test(categoria);
     const iQtd = cab.findIndex((h) => /^(qtd|quantidade)/.test(h));
     const iPm = cab.findIndex((h) => /^preco medio/.test(h));
@@ -454,7 +518,7 @@ function posicoesDaXp(abas, arquivo, ignorados) {
     const pm = iPm >= 0 ? lerNum(l[iPm]) : NaN;
     out.push({ codigo: cod, qtd, inst: 'XP Investimentos', produto: nome, ...(pm > 0 ? { pm } : {}), fonte: 'xp-posicao', arquivo, linha: k + 1 });
   }
-  return { posicoes: out, dataPosicao };
+  return { posicoes: out, rf, dataPosicao };
 }
 
 /**
@@ -470,7 +534,9 @@ export function extrair(nome, abas) {
   if (xp) {
     r.fontes.add('xp-posicao');
     r.posicoes.push(...xp.posicoes);
+    r.rf.push(...xp.rf);
     if (xp.dataPosicao) r.dataPosicao = xp.dataPosicao;
+    // `abasRf` é da posição da B3; o arquivo da XP é a conta inteira, e o importar-rf.js o reconhece pela fonte.
     return { ...r, fontes: [...r.fontes], abasRf: [] };
   }
   for (const aba of abas) {

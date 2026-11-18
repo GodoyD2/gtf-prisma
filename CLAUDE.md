@@ -3155,14 +3155,44 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       conferência da curva contra o valor novo da B3 (mais de 1% avisa: taxa ou data erradas). Importada e
       ausente da posição nova: opção de resgatar. Lançada à mão parecida: fica a da pessoa.
     - **A movimentação não monta nada**: nenhuma linha de Tesouro ou renda fixa dela foi vista para conferir o
-      formato; as linhas aparecem ao lado da aplicação, como informação. Exportação da XP (que traz taxa e data
-      de aplicação da renda fixa) também não entra ainda.
+      formato; as linhas aparecem ao lado da aplicação, como informação.
     - **Data da posição depois do último pregão do pacote** (arquivo baixado no fim de semana): a série da
       carteira vai até a última data da renda fixa também (`calcular`), senão a aplicação e o ajuste ficavam
       fora da rentabilidade e da TIR. Aba de Tesouro ou renda fixa presente e vazia (`abasRf`) também oferece o
       resgate do que foi importado antes.
     - O nome do Educa+ e do Renda+ em `historico/tesouro.json` leva o ano do VENCIMENTO ("Educa+ 2033" é o
       Educa+ 2029 do mercado); a importação casa pelo vencimento e guarda o nome da B3, então não depende disso.
+  - **Importação da renda fixa da Posição Consolidada da XP (18/11/2026, "faz a importação da renda fixa da XP
+    agora")**: `rfDaLinhaXp` no `research/importar.js` (seções "Renda Fixa" e "Tesouro" do Excel da XP) e
+    `linhaXpRf`/`linhaXpTd` no `research/importar-rf.js`. VERSAO 5 da carteira: `orig: 'xp'` e `qxp` (o valor
+    aplicado na XP, que faz o papel da quantidade na aplicação que entrou pelo valor de hoje).
+    - **Conferido num arquivo real** (05/11/2026, só a subseção Pós-Fixada: uma LCI de 85% e um CDB de 100% do
+      CDI): com a data ("Aplicação"), a taxa e o "Valor aplicado" da XP, a curva daqui chega à "Posição" da XP a
+      0,003%, e o IR estimado do CDB fica a R$ 2 da diferença entre a posição e o valor líquido dela. Então o
+      bancário com a taxa lida entra com os três, sem conta de trás para a frente. "Disponível" NÃO é a
+      quantidade (no CDB vinha igual ao aplicado; na LCI, 1,00) e não é usado. As subseções Inflação e Prefixada
+      e as linhas de título público não foram vistas: colunas por nome, e o indexador sai da taxa ou, sem ele no
+      texto ("12,50%"), da subseção. Taxa por `taxaDaColuna` (IGP-M e Selic ficam fora; % do CDI abaixo de 10 é
+      leitura errada).
+    - Curva daqui a mais de 1% da posição da XP (outra convenção no IPCA+ ou no prefixado, taxa lida errado): a
+      linha nasce "Importar pelo valor de hoje" (`pelovalor`), com aviso, e a pessoa pode escolher a taxa. Sem a
+      data da aplicação, também. Debênture, CRI, CRA, IGP-M e o tipo desconhecido: pelo valor de hoje, como na B3.
+    - **Tesouro na XP** (formato suposto): quantidade da coluna, se houver; senão o valor aplicado dividido pelo
+      PU de compra do dia da aplicação, e a conferência dos 5% decide. A data é a da aplicação (sem `est`). "LFT"
+      e "NTN-B" mostram o nome do título no Tesouro; nome que já começa por "Tesouro" fica o da XP.
+    - **Importar de novo**: achada pelo tipo, vencimento e data da aplicação (a que entrou pelo valor de hoje,
+      pelo emissor como a XP escreve). Valor aplicado menor com a posição nova ainda na curva é resgate da
+      fração (a suposição: a XP baixa o aplicado na proporção do resgate); fora da curva, aviso. O arquivo da XP
+      é a conta inteira: o que veio da XP e sumiu de um arquivo mais novo pode ser resgatado (padrão: manter).
+    - **XP e B3 juntas sem contar duas vezes**: a B3 traz o que está custodiado na XP. A mesma aplicação é casada
+      pelo tipo e vencimento (título, no Tesouro), custódia na XP e valor perto na mesma data (`casar`: 2%, mais
+      1,5% por mês quando o valor é foto), NUNCA pelo texto do emissor ("CEF" contra "CAIXA ECONOMICA FEDERAL").
+      Várias da XP podem somar uma linha da B3. No mesmo envio, a linha da B3 sai e a da XP leva o código, a
+      instituição e a quantidade da B3; na carteira, a que entrou primeiro fica (a da B3 é trocada pela da XP
+      por padrão quando a XP melhora a data ou a taxa e a aplicação não tem resgate lançado), e a aplicação da
+      XP com o código da B3 é achada pelo código na posição seguinte. Valor que não fecha vira aviso e "não
+      importar", nunca some calado. Testado nas três ordens (XP e depois B3, B3 e depois XP, as duas juntas).
+    - Fundos da XP continuam em "não entram".
   - **Papéis fora das 254 do pacote** (FIIs, Fiagros, ETFs e ações menos líquidas): `historico/consolidador.json`,
     de `scripts/consolidador-dados.mjs`, que a rodada da noite roda logo depois do `historico:precos` (pasta
     `historico/`, que o deploy leva inteira; o `historico-precos.mjs`

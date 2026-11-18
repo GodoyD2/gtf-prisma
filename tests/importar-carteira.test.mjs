@@ -204,7 +204,7 @@ test('falta de coluna essencial é dita pelo nome', () => {
   assert.deepEqual(extrair('x.csv', [aba]).fontes, []);
 });
 
-test('posição consolidada da XP: renda variável com preço médio; o resto fica de fora', () => {
+test('posição consolidada da XP: renda variável com preço médio; a renda fixa vai para `rf`', () => {
   const abas = [{ nome: 'Posição', linhas: [
     ['XP', 'Conta: 000000 | 14/11/2026'],
     ['Este é o seu patrimônio'],
@@ -220,7 +220,10 @@ test('posição consolidada da XP: renda variável com preço médio; o resto fi
   assert.deepEqual(x.fontes, ['xp-posicao']);
   assert.equal(x.dataPosicao, '2026-11-14');
   assert.deepEqual(x.posicoes.map((p) => [p.codigo, p.qtd, p.pm]), [['WEGE3', 150, 36.5]]);
-  assert.ok(x.ignorados.some((i) => /renda fixa/.test(i.motivo)));
+  // A renda fixa sai como aplicação (research/importar-rf.js), não mais na lista do que não entra.
+  assert.deepEqual(x.ignorados, []);
+  assert.deepEqual(x.rf.map((r) => [r.fonte, r.classe, r.prefixo, r.emissor, r.venc, r.valor, r.aplicado, r.taxaTxt, r.indexador]),
+    [['xp', 'RF', 'CDB', 'BANCO FICTICIO', '2028-11-10', 4000, 3800, '102% CDI', 'DI']]);
   const plano = planejar({ ...base, carteira: { lancamentos: [] }, extraidos: [x] });
   assert.equal(plano.papeis[0].pmCorretora, 36.5);
   assert.equal(plano.papeis[0].acao, 'posicao');

@@ -38,7 +38,7 @@
   // 3 (17/11/2026): a renda fixa (`rf`). 4 (17/11/2026): a importação do Tesouro e da renda fixa da B3, com
   // aplicação sem indexador (pelo valor de hoje), LIG e LCD, e o código e a quantidade da B3 em cada aplicação.
   // Uma aba velha não lê nem sobrescreve a carteira de versão mais nova (ela apagaria o que não conhece).
-  const VERSAO = 4;
+  const VERSAO = 5;
   /*
    * Compliance: a coluna Equipe (recomendação e alvo do Guia ao lado da posição de cada pessoa) depende do
    * aval do compliance da casa. `false` tira a coluna e o alvo da tela, sem mexer no resto.
@@ -115,7 +115,9 @@
    * pela quantidade; bancários e crédito privado pela taxa contratada; fundos, previdência, cripto e outros
    * pelo valor informado. `mov`: resgates, aportes e atualizações de valor. Bancário ou de crédito sem `ix` é
    * pelo valor informado também (importado da B3 sem a taxa). Da importação: `cod` (código da B3, o ISIN no
-   * Tesouro), `orig` ('b3'), `qb3` (a quantidade na B3) e `est` (Tesouro com a data da compra estimada).
+   * Tesouro), `orig` ('b3' ou 'xp': de que posição veio), `qb3` (a quantidade na B3), `qxp` (o valor aplicado na XP,
+   * da que entrou pelo valor de hoje) e `est` (Tesouro com a data da compra estimada). A versão 5 da carteira é a
+   * que conhece `orig` 'xp' e `qxp`: a 4 os jogaria fora ao regravar.
    */
   const TIPOS_RF_VALIDOS = new Set(['TD', 'CDB', 'LCI', 'LCA', 'LC', 'RDB', 'LF', 'LIG', 'LCD', 'CRI', 'CRA', 'DEB', 'DEBINC', 'CONTA', 'FUNDO', 'PREV', 'CRIPTO', 'OUTRO']);
   const RF_MANUAL = new Set(['FUNDO', 'PREV', 'CRIPTO', 'OUTRO']);
@@ -145,8 +147,9 @@
       }
       const cod = texto(x.cod, 40).toUpperCase();
       if (/^[A-Z0-9][A-Z0-9.\-/]{2,39}$/.test(cod)) it.cod = cod;
-      if (x.orig === 'b3') it.orig = 'b3';
+      if (x.orig === 'b3' || x.orig === 'xp') it.orig = x.orig;
       if (Number(x.qb3) > 0 && Number.isFinite(Number(x.qb3))) it.qb3 = Number(x.qb3);
+      if (Number(x.qxp) > 0 && Number.isFinite(Number(x.qxp))) it.qxp = Number(x.qxp);
       const mov = (Array.isArray(x.mov) ? x.mov : []).filter((m) => m && ehData(m.dt) && ['aporte', 'resgate', 'valor'].includes(m.tipo) && Number(m.valor) > 0)
         .slice(0, 500).map((m) => ({ dt: m.dt, tipo: m.tipo, valor: Number(m.valor), ...(Number(m.qtd) > 0 ? { qtd: Number(m.qtd) } : {}) }));
       if (mov.length) it.mov = mov;
@@ -1473,7 +1476,7 @@
       if (it.tipo !== 'TD' && RF_INFO[it.tipo] && !RF_MANUAL.has(it.tipo)) partes.push(rfTipoNome(it));
       if (it.venc) partes.push(`vence ${dataBr(it.venc)}`);
       else if (it.liq === 'diaria') partes.push('liquidez diária');
-      if (rfCota(it)) partes.push(it.orig === 'b3' ? 'pelo valor da B3' : 'valor informado');
+      if (rfCota(it)) partes.push(it.orig === 'b3' ? 'pelo valor da B3' : it.orig === 'xp' ? 'pelo valor da XP' : 'valor informado');
       if (it.est) partes.push('data da compra estimada');
       return partes.join(' · ');
     }
@@ -1615,8 +1618,8 @@
       if (!dt) return erroRf('Data: escolha o dia.');
       if (dt > hojeIso()) return erroRf('Data no futuro.');
       const inst = $('#rf-inst', raiz)?.value || '';
-      // O que veio da importação continua (código, origem e quantidade da B3), para a próxima não duplicar.
-      const it = { id: it0?.id || proximoIdRf(), tipo, dt, ...(inst.trim() ? { inst } : {}), ...(it0?.mov ? { mov: it0.mov } : {}), ...(it0?.cod ? { cod: it0.cod } : {}), ...(it0?.orig ? { orig: it0.orig } : {}), ...(it0?.qb3 ? { qb3: it0.qb3 } : {}) };
+      // O que veio da importação continua (código, origem e quantidade da B3, valor aplicado na XP), para a próxima não duplicar.
+      const it = { id: it0?.id || proximoIdRf(), tipo, dt, ...(inst.trim() ? { inst } : {}), ...(it0?.mov ? { mov: it0.mov } : {}), ...(it0?.cod ? { cod: it0.cod } : {}), ...(it0?.orig ? { orig: it0.orig } : {}), ...(it0?.qb3 ? { qb3: it0.qb3 } : {}), ...(it0?.qxp ? { qxp: it0.qxp } : {}) };
       if (tipo === 'TD') {
         await garantirRf(true);
         const td = $('#rf-td', raiz)?.value;
@@ -1791,8 +1794,8 @@
     let impRfMod = null; let impRfProm = null;
     const carregarImpRf = () => (impRfProm ||= import('/research/importar-rf.js').then((m) => { impRfMod = m; return m; }).catch((e) => { impRfProm = null; throw e; }));
     const ACAO_TXT = { importar: 'Importar', substituir: 'Trocar pelos do arquivo', acrescentar: 'Acrescentar os novos', manter: 'Manter como está', pular: 'Não importar', posicao: 'Entrar com a posição' };
-    const RF_ACAO_TXT = { importar: 'Importar', pular: 'Não importar', manter: 'Manter como está', substituir: 'Trocar pelo da B3', acrescentar: 'Importar como outra aplicação', ajustar: 'Ajustar a quantidade', atualizar: 'Atualizar o valor', resgatar: 'Resgatar na data da posição' };
-    const entraRf = (a) => a === 'importar' || a === 'substituir' || a === 'acrescentar';
+    const RF_ACAO_TXT = { importar: 'Importar', pelovalor: 'Importar pelo valor de hoje', pular: 'Não importar', manter: 'Manter como está', substituir: 'Trocar pelo do arquivo', acrescentar: 'Importar como outra aplicação', ajustar: 'Ajustar a quantidade', atualizar: 'Atualizar o valor', resgatar: 'Resgatar na data da posição' };
+    const entraRf = (a) => a === 'importar' || a === 'pelovalor' || a === 'substituir' || a === 'acrescentar';
     const lerAntes = () => { try { return JSON.parse(localStorage.getItem(CHAVE_ANTES) || 'null'); } catch (e) { return null; } };
     function abrirImportar() { imp = { passo: 'fonte', extraidos: [], erros: [], plano: null, escolhas: {}, pms: {}, erro: '', planoRf: null, rfEscolhas: {}, rfEntradas: {}, rfData: null }; modal = null; desenhar(); carregarImp().catch(() => {}); }
     function fecharImportar() { imp = null; desenhar(); }
@@ -1865,7 +1868,7 @@
       for (const L of imp?.planoRf?.linhas || []) { const a = imp.rfEscolhas[L.k] || L.acao; if (L.acoes.includes(a) && a !== 'manter' && a !== 'pular') rf++; }
       return { papeis, lancamentos, rf };
     }
-    /** A parte do Tesouro e da renda fixa na conferência: uma linha por aplicação da posição da B3. */
+    /** A parte do Tesouro e da renda fixa na conferência: uma linha por aplicação da posição da B3 ou da XP. */
     function rfImpHtml() {
       const pr = imp.planoRf;
       if (!pr?.linhas.length) return '';
@@ -1873,40 +1876,58 @@
         const a = imp.rfEscolhas[L.k] || L.acao;
         const ent = imp.rfEntradas[L.k] || {};
         const k = esc(L.k);
-        const sel = L.acoes.length > 1 ? `<select class="mp-entrada mp-imp-sel" data-imp-rf-acao="${k}" aria-label="O que fazer com ${esc(L.nome)}">${L.acoes.map((x) => `<option value="${x}"${x === a ? ' selected' : ''}>${RF_ACAO_TXT[x]}</option>`).join('')}</select>` : `<span class="mudo">${RF_ACAO_TXT[L.acoes[0]]}</span>`;
+        const xp = L.fonte === 'xp';
+        const fonte = xp ? 'XP' : 'B3';
+        const txtAcao = (x) => (x === 'substituir' ? `Trocar pelo da ${fonte}` : RF_ACAO_TXT[x]);
+        const sel = L.acoes.length > 1 ? `<select class="mp-entrada mp-imp-sel" data-imp-rf-acao="${k}" aria-label="O que fazer com ${esc(L.nome)}">${L.acoes.map((x) => `<option value="${x}"${x === a ? ' selected' : ''}>${txtAcao(x)}</option>`).join('')}</select>` : `<span class="mudo">${txtAcao(L.acoes[0])}</span>`;
         const inf = RF_INFO[L.tipo] || RF_INFO.OUTRO;
         const css = { 'Tesouro Direto': 'td', 'Renda fixa': 'rf', Outros: 'ot' }[inf[1]] || 'rf';
         const det = [L.classe === 'TD' ? null : inf[0], L.venc ? `vence ${dataBr(L.venc)}` : null, L.inst ? nomeInst(L.inst) : null].filter(Boolean).join(' · ');
         const cel = `<span class="emp mp-rf-cel"><span class="mp-rf-ico mp-rf-${css}">${esc(inf[2])}</span><span class="emp-txt"><span class="emp-t">${esc(L.nome)}</span><span class="emp-n">${esc(det)}</span></span></span>`;
-        const naB3 = L.fora ? '<span class="mudo">fora da posição</span>'
-          : L.classe === 'TD' ? `<span class="mp-duas">${brl(L.valorB3)}<small>${qtdTxtRf(L.qtd)} ${L.qtd === 1 ? 'título' : 'títulos'}${L.aplicado ? ` · aplicado ${brl(L.aplicado)}` : ''}</small></span>`
-            : `<span class="mp-duas">${brl(L.valorB3)}<small>na curva, em ${dataBr(L.D)}</small></span>`;
+        const aplic = L.aplicado ? ` · aplicado ${brl(L.aplicado)}` : '';
+        const qTd = L.qtd > 0 ? `${qtdTxtRf(L.qtd)} ${L.qtd === 1 ? 'título' : 'títulos'}` : 'sem a quantidade';
+        const noArq = L.fora ? '<span class="mudo">fora da posição</span>'
+          : L.classe === 'TD' ? `<span class="mp-duas">${brl(L.valorArq)}<small>${fonte} · ${qTd}${aplic}</small></span>`
+            : `<span class="mp-duas">${brl(L.valorArq)}<small>${xp ? `XP, em ${dataBr(L.D)}` : `B3, na curva, em ${dataBr(L.D)}`}</small></span>`;
         let dados = '';
         if (entraRf(a) && L.classe === 'TD') {
           dados = L.precisaPm ? `<label class="mp-imp-pm"><span>Preço médio por título</span><input class="mp-entrada" data-imp-rf-pm="${k}" inputmode="decimal" value="${esc(ent.pm ?? '')}" placeholder="R$ 0,00"></label>`
-            : L.estimada ? `<small class="mudo mp-imp-rf-nota">Compra em ${dataBr(L.estimada.dt)}, estimada pelo preço médio de ${brl(L.pm)}${L.estimada.cruzou ? '' : ' (antes do começo da série do Tesouro)'}.</small>` : '';
-        } else if (entraRf(a) && L.podeTaxa) {
+            : L.dtCompra ? `<small class="mudo mp-imp-rf-nota">Compra em ${dataBr(L.dtCompra)}, a ${brl(L.pm)} por título, como na XP.</small>`
+              : L.estimada ? `<small class="mudo mp-imp-rf-nota">Compra em ${dataBr(L.estimada.dt)}, estimada pelo preço médio de ${brl(L.pm)}${L.estimada.cruzou ? '' : ' (antes do começo da série do Tesouro)'}.</small>` : '';
+        } else if (entraRf(a) && a !== 'pelovalor' && L.podeTaxa && xp && L.porCurva && !L.alerta) {
+          // A XP trouxe tudo e a curva bate: não há o que digitar (o ✎ do cartão corrige depois, se for preciso).
+          const tx = rfMod ? rfMod.rotuloTaxa({ ix: L.ix, taxa: L.taxa }, fmtTaxa) : '';
+          dados = `<small class="mudo mp-imp-rf-nota">Aplicação em ${dataBr(L.dtAplicacao)}${tx ? `, a ${esc(tx)}` : ''}, com ${brl(L.aplicado)} aplicados, como na XP.</small>`;
+        } else if (entraRf(a) && a !== 'pelovalor' && L.podeTaxa) {
           const ix = ent.ix || L.ix;
+          const nota = xp ? 'Com a taxa, entra com a data e o valor aplicado da XP. Sem ela, entra pelo valor de hoje.'
+            : `Com a taxa contratada, o valor aplicado sai da curva${L.emissao ? '; a data é a de emissão na B3, confira' : ''}. Sem ela, entra pelo valor de hoje.`;
           dados = `<div class="mp-imp-rf-campos">
               <select class="mp-entrada" data-imp-rf-ix="${k}" aria-label="Rendimento de ${esc(L.nome)}">${[['cdi', '% do CDI'], ['cdi+', 'CDI +'], ['ipca+', 'IPCA +'], ['pre', 'Prefixado']].map(([v, r]) => `<option value="${v}"${v === ix ? ' selected' : ''}>${r}</option>`).join('')}</select>
               <input class="mp-entrada" data-imp-rf-taxa="${k}" inputmode="decimal" value="${esc(ent.taxa ?? (L.taxa != null ? num(L.taxa, 2) : ''))}" placeholder="taxa" aria-label="Taxa contratada de ${esc(L.nome)}">
               <input class="mp-entrada" type="date" data-imp-rf-dt="${k}" value="${esc(ent.dt ?? L.dtAplicacao ?? '')}" max="${esc(L.D)}" aria-label="Data da aplicação de ${esc(L.nome)}">
-            </div><small class="mudo mp-imp-rf-nota">Com a taxa contratada, o valor aplicado sai da curva${L.emissao ? '; a data é a de emissão na B3, confira' : ''}. Sem ela, entra pelo valor de hoje.</small>`;
-        } else if (entraRf(a)) dados = '<small class="mudo mp-imp-rf-nota">Entra pelo valor de hoje da B3.</small>';
+            </div><small class="mudo mp-imp-rf-nota">${nota}</small>`;
+        } else if (entraRf(a)) dados = `<small class="mudo mp-imp-rf-nota">Entra pelo valor de hoje da ${fonte}.</small>`;
         const movs = L.movs?.length ? `<details class="mp-imp-expl"><summary>O que a movimentação da B3 mostra</summary><ul>${L.movs.map((m) => `<li>${dataBr(m.dt)} · ${esc(m.mov)} · ${m.sentido === 'credito' ? '+' : '−'}${fin(m.qtd) ? qtdTxtRf(m.qtd) : '—'}${fin(m.preco) && m.preco > 0 ? ` a ${brl(m.preco)}` : ''}${fin(m.valor) && m.valor > 0 ? ` (${brl(m.valor)})` : ''}</li>`).join('')}</ul></details>` : '';
-        return `<tr class="${L.alerta ? 'mp-imp-alerta' : ''}"><td>${cel}</td><td class="mp-imp-arq-col">${naB3}</td><td>${sel}${dados}</td><td class="mp-imp-obs">${esc(L.motivo || '')}${movs}</td></tr>`;
+        return `<tr class="${L.alerta ? 'mp-imp-alerta' : ''}"><td>${cel}</td><td class="mp-imp-arq-col">${noArq}</td><td>${sel}${dados}</td><td class="mp-imp-obs">${esc(L.motivo || '')}${movs}</td></tr>`;
       }).join('');
-      const data = pr.semData ? `<label class="mp-imp-pm mp-imp-rf-data"><span>Data da posição da B3 <span class="mudo">(o nome do arquivo não traz)</span></span><input class="mp-entrada" type="date" data-imp-rf-data value="${esc(imp.rfData || hojeIso())}" max="${esc(hojeIso())}"></label>` : '';
+      const data = pr.semData ? `<label class="mp-imp-pm mp-imp-rf-data"><span>Data da posição <span class="mudo">(o arquivo não traz)</span></span><input class="mp-entrada" type="date" data-imp-rf-data value="${esc(imp.rfData || hojeIso())}" max="${esc(hojeIso())}"></label>` : '';
+      const deB3 = pr.linhas.some((L) => L.fonte !== 'xp'); const daXp = pr.linhas.some((L) => L.fonte === 'xp');
+      const notas = [
+        deB3 ? 'A posição da B3 é uma fotografia: não traz a data da compra nem a taxa contratada. No Tesouro, o preço médio é o valor aplicado dividido pela quantidade, e a data é estimada pelo último dia em que o preço do título passou por ele. Nos bancários, com a taxa o valor aplicado sai da curva, a partir do valor da B3; sem ela, e em debêntures, CRI e CRA, a aplicação entra pelo valor de hoje e é atualizada a cada importação da posição.' : '',
+        daXp ? 'A posição da XP traz a data, a taxa e o valor aplicado de cada aplicação: ela entra com os três, e a curva daqui é conferida contra o valor da XP. Debêntures, CRI e CRA entram pelo valor de hoje e são atualizados a cada importação.' : '',
+        deB3 && daXp ? 'O que a B3 mostra custodiado na XP é reconhecido pelo título e pelo valor, e não conta duas vezes.' : '',
+      ].filter(Boolean).join(' ');
       return `<h4 class="mp-imp-sub">Tesouro Direto e renda fixa</h4>${data}
-        <div class="tabela-envolve mp-imp-tab"><table class="tabela mp-tabela-simples"><thead><tr><th>Aplicação</th><th>Na B3</th><th>O que fazer</th><th>Observação</th></tr></thead><tbody>${linhas}</tbody></table></div>
-        <p class="mp-nota mp-imp-nota">A posição da B3 é uma fotografia: não traz a data da compra nem a taxa contratada. No Tesouro, o preço médio é o valor aplicado dividido pela quantidade, e a data é estimada pelo último dia em que o preço do título passou por ele. Nos bancários, com a taxa o valor aplicado sai da curva, a partir do valor da B3; sem ela, e em debêntures, CRI e CRA, a aplicação entra pelo valor de hoje e é atualizada a cada importação da posição. Tudo se corrige depois, no ✎ do cartão de renda fixa.</p>`;
+        <div class="tabela-envolve mp-imp-tab"><table class="tabela mp-tabela-simples"><thead><tr><th>Aplicação</th><th>No arquivo</th><th>O que fazer</th><th>Observação</th></tr></thead><tbody>${linhas}</tbody></table></div>
+        <p class="mp-nota mp-imp-nota">${notas} Tudo se corrige depois, no ✎ do cartão de renda fixa.</p>`;
     }
     const entradaArquivo = () => '<input type="file" class="mp-imp-arq" accept=".xlsx,.csv,.txt,.tsv" multiple hidden>';
     function fonteImpHtml() {
       return `<p class="mp-imp-intro">O arquivo é lido aqui, no seu navegador: nada é enviado. Antes de entrar na carteira, você confere papel por papel, e dá para desfazer depois.</p>
         <div class="mp-imp-fontes">
           <div class="mp-imp-fonte"><span class="mp-rot">Recomendado</span><h4>Área do Investidor da B3</h4><p>Todas as corretoras de uma vez. Entre com o seu CPF na Área do Investidor, vá em <b>Extratos</b> e baixe em Excel:</p><ol><li><b>Negociação</b>, com o período desde a sua primeira compra;</li><li><b>Posição</b>, a de hoje, que confere a conta e traz o Tesouro Direto e a renda fixa.</li></ol><p class="mudo">A <b>Movimentação</b> é opcional: explica diferenças (subscrição, bonificação, transferência).</p><a class="btn mp-btn-p" href="https://www.investidor.b3.com.br" target="_blank" rel="noopener">Abrir a Área do Investidor ↗</a></div>
-          <div class="mp-imp-fonte"><h4>Corretora</h4><p><b>XP:</b> a <b>Posição Consolidada</b> em Excel. Entram a quantidade e o preço médio de ações, FIIs e ETFs.</p><p class="mudo">Das outras corretoras, use o extrato da B3: ele já traz o que está custodiado na bolsa, de qualquer corretora.</p></div>
+          <div class="mp-imp-fonte"><h4>Corretora</h4><p><b>XP:</b> a <b>Posição Consolidada</b> em Excel. Entram a quantidade e o preço médio de ações, FIIs e ETFs, e a renda fixa com a data da aplicação, a taxa e o valor aplicado.</p><p class="mudo">Das outras corretoras, use o extrato da B3: ele já traz o que está custodiado na bolsa, de qualquer corretora.</p></div>
           <div class="mp-imp-fonte"><h4>Planilha</h4><p>A exportação do Status Invest, do Investidor10, do Kinvo ou a sua: <b>data, ativo, compra ou venda, quantidade e preço</b>, e taxas e corretora se houver.</p><details class="mp-colar"><summary>Colar da planilha</summary><textarea class="mp-entrada" id="mp-colar" rows="5" placeholder="Data;Ativo;Tipo;Quantidade;Preço;Taxas&#10;05/02/2024;WEGE3;C;100;36,50;4,90"></textarea><button type="button" class="btn mp-btn-p" data-imp-colar>Ler o texto</button></details></div>
         </div>
         <label class="mp-drop" data-drop>${entradaArquivo()}<b>Escolher os arquivos</b><span>ou arraste para cá. Vários de uma vez, em .xlsx ou .csv.</span></label>
@@ -1930,7 +1951,7 @@
         return `<tr class="${p.quarentena || p.divergencia ? 'mp-imp-alerta' : ''}"><td>${ativoCel(p.t)}</td><td class="mp-imp-arq-col">${noArquivo}${p.existentes ? `<small class="mudo">na carteira: ${p.existentes} ${p.existentes === 1 ? 'lançamento' : 'lançamentos'}</small>` : ''}</td><td>${sel}${pm}</td><td class="mp-imp-obs">${esc(obs)}${expl}</td></tr>`;
       }).join('');
       const nFora = pl.ignorados.reduce((s, g) => s + g.linhas, 0);
-      const fora = pl.ignorados.length ? `<details class="mp-imp-fora"><summary>Não entram: ${nFora} ${nFora === 1 ? 'linha' : 'linhas'}</summary><ul>${pl.ignorados.map((g) => `<li><b>${esc(g.motivo)}</b>: ${g.codigos.map(esc).join(', ')}${g.mais ? ` e mais ${g.mais}` : ''}${g.motivo === 'Tesouro Direto e renda fixa' ? ' <span class="mudo">(o Tesouro e a renda fixa entram pela posição da B3)</span>' : ''}</li>`).join('')}</ul></details>` : '';
+      const fora = pl.ignorados.length ? `<details class="mp-imp-fora"><summary>Não entram: ${nFora} ${nFora === 1 ? 'linha' : 'linhas'}</summary><ul>${pl.ignorados.map((g) => `<li><b>${esc(g.motivo)}</b>: ${g.codigos.map(esc).join(', ')}${g.mais ? ` e mais ${g.mais}` : ''}${g.motivo === 'Tesouro Direto e renda fixa' ? ' <span class="mudo">(o Tesouro e a renda fixa entram pela posição da B3 ou da XP)</span>' : ''}</li>`).join('')}</ul></details>` : '';
       const c = contagemImp();
       const soCustodia = !c.lancamentos && !c.rf && pl.custodia?.itens?.length > 0;
       const partes = [];
