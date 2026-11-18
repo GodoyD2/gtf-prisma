@@ -249,7 +249,7 @@ function recalcularGrades(c) {
 
 // ------------------------------------------------------------------ insumos para o modelo
 
-function decisoesEmTexto(carta) {
+export function decisoesEmTexto(carta) {
   const num = (v) => (Math.round(v * 100) / 100).toString().replace('.', ',');
   const comSinal = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v))}`;
   const linhas = [`TESE APROVADA PELO COMITÊ: ${carta.tese || '(não definida)'}`, '', 'SCORES CONFIRMADOS. Cada linha traz os ids exatos para a origem "comite".'];

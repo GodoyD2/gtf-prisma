@@ -127,6 +127,18 @@ export function fatosDoComite(carta) {
     }
   }
   for (const p of carta?.projecoes || []) if (fin(p.valor)) mapa.set(`projecao.${p.indicador}.${p.ano}`, p.valor);
+  // Grades condicionadas aprovadas pelo Comitê (ESPECIFICACAO-CARTA §2.4): os mesmos ids que vão nas decisões.
+  for (const g of carta?.grades || []) {
+    if (!g.confirmada) continue;
+    for (const [classe, v] of Object.entries(g.scores || {})) if (fin(v)) mapa.set(`grade.${g.nome}.score.${classe}`, v);
+    for (const [perfil, classes] of Object.entries(g.pesos || {})) {
+      for (const [classe, v] of Object.entries(classes)) {
+        mapa.set(`grade.${g.nome}.alocacao.${perfil}.${classe}`, v);
+        const principal = carta?.alocacao?.pesos?.[perfil]?.[classe];
+        if (fin(principal)) mapa.set(`grade.${g.nome}.alocacao_delta.${perfil}.${classe}`, v - principal);
+      }
+    }
+  }
   return mapa;
 }
 
@@ -300,10 +312,22 @@ const BANDAS_DE_SCORE = [['0-10', 0, 10], ['11-39', 11, 39], ['40-59', 40, 59], 
  * As checagens automáticas dos scores (especificação, 5.3). Não bloqueiam: o
  * Comitê pode seguir, e a tela mostra o alerta ao lado do grid.
  */
-export function checarScores(classes, painel) {
+export function checarScores(classes, painel, { grades = [], comite = null, alocacao = null } = {}) {
   const s = Object.fromEntries((classes || []).map((c) => [c.classe, c.score]));
-  if (!Object.values(s).every(Number.isInteger)) return [];
+  // Grades condicionadas (ESPECIFICACAO-CARTA §3): alertam, não bloqueiam, mesmo antes de todo score fechar.
+  const alertasDeGrade = [];
+  for (const g of grades || []) {
+    if (g.data && comite && g.data < comite) alertasDeGrade.push(`Grade "${g.nome}": o evento (${g.data.split('-').reverse().join('/')}) é anterior ao comitê (${comite.split('-').reverse().join('/')}). Evento já ocorreu: é grade ou é decisão?`);
+    const n = Object.keys(g.scores || {}).length;
+    if (n > 5) alertasDeGrade.push(`Grade "${g.nome}" muda ${n} classes: é grade ou é outra carta?`);
+  }
+  if (!Object.values(s).every(Number.isInteger)) return alertasDeGrade;
   const alertas = [];
+  // Fundos Imobiliários com score acima de zero põe peso no Conservador (banda 0 · 0 · 5, só Papel High Grade).
+  if (s['Fundos Imobiliários'] > 0) {
+    const peso = alocacao?.pesos?.Conservador?.['Fundos Imobiliários'];
+    alertas.push(`Fundos Imobiliários com score ${s['Fundos Imobiliários']}: ${fin(peso) ? `${peso.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% do Conservador` : 'parte do Conservador'} vai para a classe (banda 0 · 0 · 5, só Papel High Grade). Confirme.`);
+  }
   const ipca12 = painel?.inflacao?.ipca12?.valor;
   const selic = painel?.juros?.selic?.valor;
   const vs = painel?.juros?.curvaAtual?.vertices || [];
@@ -320,7 +344,7 @@ export function checarScores(classes, painel) {
     const n = Object.values(s).filter((v) => v >= de && v <= ate).length;
     if (n > 4) alertas.push(`${n} classes na faixa extrema ${rotulo}: convicção concentrada demais para uma faixa extrema.`);
   }
-  return alertas;
+  return [...alertas, ...alertasDeGrade];
 }
 
 /** Contagem de classes por faixa de convicção (gráfico 3 da especificação). */
