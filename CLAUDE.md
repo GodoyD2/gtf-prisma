@@ -3442,6 +3442,13 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   na coluna (`.cmp-cel` é o container da medida): nome com reticências e, em coluna com menos de
   134 px (quatro ações no celular), só a cor e o ticker; antes vazava para baixo da coluna vizinha e
   saía cortado no celular ("CM" no lugar de CMIN3).
+- **Comparar: o título do grupo também fica parado na rolagem lateral (18/11/2026, pedido do dono)**. A
+  linha `tr.sep` é uma célula só, com `colspan` da tabela inteira: o sticky da primeira coluna não a
+  segura, e no celular "Múltiplos", "Rentabilidade" e os outros sumiam para a esquerda com a tabela. O
+  texto vai num `span.cmp-grupo` com `position: sticky; left: 22px` (o recuo da primeira coluna), junto
+  com a pílula "Assinantes" do visitante. Largura máxima de `100vw - 68px`, para a pílula descer de linha
+  em celular de 320 px; os 68 incluem os 12 px do espaço à direita da célula: com 64, o título mais
+  largo escorregava 4 px no fim da rolagem, preso ao limite da célula.
 - **Comparar com cinco e seis ações (18/11/2026)**. A 5ª e a 6ª cor (`--cmp-5` magenta, `--cmp-6` oliva)
   ficam fora do espectro da marca de propósito: violeta e azul-céu, as duas que sobravam nele, estão a 10
   e 13 de ΔE (CIEDE2000) do cobalto e se confundem com ele num gráfico de seis linhas; as escolhidas

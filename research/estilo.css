@@ -874,6 +874,13 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .tabela.comparar col.cmp-rot { width: 26%; }
 /* A coluna dos rótulos fica parada quando a tabela rola de lado no celular. */
 .tabela.comparar td:first-child, .tabela.comparar th:first-child { position: sticky; left: 0; z-index: 2; background: var(--papel); white-space: normal; }
+/* O título de cada grupo (Múltiplos, Rentabilidade) também fica parado na rolagem lateral (18/11/2026, pedido do
+   dono): no celular ele sumia para a esquerda junto com a tabela. A célula dele ocupa a tabela inteira, então o
+   sticky de cima não a segura; quem gruda é o texto de dentro, no recuo de 22 px da primeira coluna. A largura
+   máxima só morde em celular bem estreito (320 px), onde a pílula "Assinantes" desce de linha: 68 = 32 de margem
+   da página + 2 de borda do cartão + 22 do recuo + 12 do espaço à direita da célula. */
+.cmp-grupo { position: sticky; left: 22px; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; max-width: calc(100vw - 68px); }
+.cmp-grupo .cmp-trava { margin-left: 0; }   /* o espaço vem do gap, para a pílula não ficar recuada quando desce de linha em tela estreita */
 /* Cabeçalho das empresas parado embaixo do topo enquanto a tabela desce (18/11/2026, pedido do dono: "temos que
    subir tudo de novo pra conferir qual é a empresa daquela coluna"). Mora numa faixa FORA da .tabela-envolve:
    ela rola de lado, e um sticky lá dentro se prende a ela e não à página. A rolagem lateral vem do JS. */

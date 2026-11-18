@@ -3411,7 +3411,9 @@
         const x = l.v(e);
         return `<td class="num${melhores.has(e.t) ? ' melhor' : ''}">${fin(x) ? l.f(x) : '—'}</td>`;
       };
-      const corpo = GRUPOS_CMP.map((g) => `<tr class="sep"><td colspan="${n}">${esc(g.nome)}${g.pro ? `<a class="pill-pro cmp-trava" href="#/planos">${IC.cadeado} Assinantes</a>` : ''}</td></tr>${g.linhas.map((l) => {
+      // O título do grupo vai num span (.cmp-grupo) que fica parado quando a tabela rola de lado: a célula ocupa a
+      // tabela inteira, e o sticky dela não tem para onde ir.
+      const corpo = GRUPOS_CMP.map((g) => `<tr class="sep"><td colspan="${n}"><span class="cmp-grupo">${esc(g.nome)}${g.pro ? `<a class="pill-pro cmp-trava" href="#/planos">${IC.cadeado} Assinantes</a>` : ''}</span></td></tr>${g.linhas.map((l) => {
         const melhores = melhoresDaLinha(l, emps);
         return `<tr${g.pro ? ' class="so-pro"' : ''}><td>${esc(l.rot)}${seta(l)}</td>${emps.map((e) => celula(l, e, melhores)).join('')}</tr>`;
       }).join('')}`).join('');
