@@ -44,7 +44,9 @@
  * - Fundos de investimento da XP (18/11/2026, "faz os fundos da XP também"): sem a data da aplicação, o valor
  *   aplicado e o CNPJ, entram pelo valor de hoje (tipo FUNDO, pelaCota), com a quantidade de cotas em `qxp`: na
  *   importação seguinte, cota nova remarca o valor e cota a mais ou a menos é aplicação ou resgate, não
- *   rendimento. Achados pelo nome do fundo; o lançado à mão com nome parecido fica o da pessoa.
+ *   rendimento. Cotas a menos (até 3%) com um come-cotas no meio são o imposto: o valor cai, sem resgate. Achados
+ *   pelo nome, pelo nome parecido e pelas mesmas cotas (nome mudado no ✎ ou pela XP); o lançado à mão com nome
+ *   parecido fica o da pessoa.
  * - As duas fontes juntas: a B3 traz o que está custodiado na XP. A mesma aplicação é reconhecida pelo tipo e
  *   vencimento (o título, no Tesouro), pela custódia na XP e pelo valor perto na mesma data, nunca pelo texto do
  *   emissor (a XP escreve "CEF", a B3 "CAIXA ECONOMICA FEDERAL"); várias aplicações da XP podem somar um título
@@ -214,6 +216,20 @@ function nomeDeFundoParecido(a, b) {
   if (!x.length || !y.length) return false;
   const [menor, maior] = x.length <= y.length ? [x, y] : [y, x];
   return menor.every((w) => maior.includes(w));
+}
+
+/** O come-cotas mais recente depois de `de` e até `ate`: o último dia de semana de maio e de novembro (sem feriado). */
+export function comeCotasEntre(de, ate) {
+  let achou = null;
+  for (let a = Number(de.slice(0, 4)); a <= Number(ate.slice(0, 4)); a++) {
+    for (const m of [5, 11]) {
+      const d = new Date(Date.UTC(a, m, 0));
+      while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+      const iso = d.toISOString().slice(0, 10);
+      if (iso > de && iso <= ate && (!achou || iso > achou)) achou = iso;
+    }
+  }
+  return achou;
 }
 
 /* ------------------------------------------------------------ a mesma aplicação nas duas fontes */
@@ -407,6 +423,9 @@ export function planejarRf({
     (it, r) => it.ix && naData(it, r) && mesmoEmissor(it, r),
     (it, r) => it.ix && naData(it, r),
     (it, r) => mesmoEmissor(it, r) || mesmoNome(it, r),
+    // Fundo com o nome mudado (no ✎ do cartão, ou pela XP): o nome parecido e, por último, a mesma quantidade de cotas.
+    (it, r) => r.tipo === 'FUNDO' && nomeDeFundoParecido(it.nome, r.produto),
+    (it, r) => r.tipo === 'FUNDO' && r.qtd > 0 && it.qxp > 0 && Math.abs(it.qxp - r.qtd) < 0.005,
   ];
   const PASSADAS_TD = [naData, () => true];
   const maisPerto = (r, cands) => {
@@ -622,7 +641,16 @@ export function planejarRf({
       const movs = [{ dt: r.D, tipo: 'valor', valor: r2(q1 ? q1 * unit : r.valor) }];
       if (q1 && r.qtd < q1 * (1 - 1e-6)) movs.push({ dt: r.D, tipo: 'resgate', valor: r2((q1 - r.qtd) * unit) });
       else if (q1 && r.qtd > q1 * (1 + 1e-6)) movs.push({ dt: r.D, tipo: 'aporte', valor: r2((r.qtd - q1) * unit) });
-      const extra = movs[1] ? `, com ${movs[1].tipo === 'resgate' ? 'resgate' : 'aplicação'} de ${brl(movs[1].valor)} (${fundo ? 'as cotas foram' : 'o valor aplicado foi'} de ${fundo ? qtdTxt(q1) : brl(q1)} para ${fundo ? qtdTxt(r.qtd) : brl(r.qtd)})` : '';
+      const ate = fundo && movs[1]?.tipo === 'resgate' ? comeCotasEntre(ultimoEvento(ex), r.D) : null;
+      // Come-cotas (último dia útil de maio e de novembro, menos no fundo de ações): o imposto sai em cotas. Queda de
+      // até 3% das cotas com um come-cotas no meio é imposto: o valor cai e o rendimento sai líquido, sem resgate (que
+      // contaria como dinheiro devolvido). Lançar como resgate continua na lista.
+      const queda = q1 ? 1 - r.qtd / q1 : 0;
+      if (ate && queda <= 0.03 && !/acoes|\bfia\b/.test(`${norm(r.sub)} ${norm(r.produto)}`)) {
+        return { ...comum, movsNovos: [{ dt: r.D, tipo: 'valor', valor: r2(r.valor) }], movsPorAcao: { ajustar: movs }, comeCotas: ate, qxpNovo: r.qtd, acoes: ['atualizar', 'ajustar', 'substituir', 'manter'], acao: 'atualizar',
+          motivo: comNota(`as cotas foram de ${qtdTxt(q1)} para ${qtdTxt(r.qtd)} (${(queda * 100).toFixed(1).replace('.', ',')}% a menos) com o come-cotas de ${dataBr(ate)} no meio: é o imposto, e o valor vai para ${brl(r.valor)}, o da XP de ${dataBr(r.D)}, sem resgate. Se você resgatou, escolha lançar como resgate`, { nota: notaCotizacao }) };
+      }
+      const extra = movs[1] ? `, com ${movs[1].tipo === 'resgate' ? 'resgate' : 'aplicação'} de ${brl(movs[1].valor)} (${fundo ? 'as cotas foram' : 'o valor aplicado foi'} de ${fundo ? qtdTxt(q1) : brl(q1)} para ${fundo ? qtdTxt(r.qtd) : brl(r.qtd)}${ate ? `; o come-cotas de ${dataBr(ate)} entra junto` : ''})` : '';
       return { ...comum, movsNovos: movs, ...(r.qtd > 0 ? { qxpNovo: r.qtd } : {}), acoes: ['atualizar', 'substituir', 'manter'], acao: 'atualizar', motivo: comNota(`pelo valor de hoje: vai para ${brl(r.valor)}, o da XP de ${dataBr(r.D)}${extra}`, { nota: notaCotizacao }) };
     }
     const c = cruzXp.get(r);
@@ -632,7 +660,10 @@ export function planejarRf({
     if (manual) { usados.add(manual.id); return { ...base, existente: manual.id, acoes: ['manter', 'substituir', 'acrescentar'], acao: 'manter', motivo: fundo ? 'parece ser o fundo lançado à mão: fica o seu, para não contar duas vezes' : 'parece ser a aplicação lançada à mão: fica a sua, para não contar duas vezes' }; }
     if (fundo) {
       const txt = `fundo: entra pelo valor de hoje da XP${r.dataCota ? ` (cota de ${dataBr(r.dataCota)})` : ''} e é atualizado a cada importação${r.cotas ? '; aplicação e resgate pela quantidade de cotas' : ''}`;
-      return { ...base, acoes: ['importar', 'pular'], acao: 'importar', motivo: [txt, notaCotizacao].filter(Boolean).join('; ') };
+      // Fundo da XP na carteira que nenhuma linha achou: pode ser este, com outro nome e outra quantidade de cotas.
+      const sobra = lista.filter((it) => !usados.has(it.id) && it.orig === 'xp' && it.tipo === 'FUNDO');
+      const aviso = sobra.length ? `a carteira tem ${sobra.length === 1 ? 'um fundo' : 'fundos'} da XP que não ${sobra.length === 1 ? 'aparece' : 'aparecem'} neste arquivo (${sobra.map((it) => it.nome).join(', ')}): se for o mesmo com outro nome, deixe sem importar e atualize o da carteira` : null;
+      return { ...base, ...(aviso ? { alerta: true } : {}), acoes: ['importar', 'pular'], acao: 'importar', motivo: [aviso, txt, notaCotizacao].filter(Boolean).join('; ') };
     }
 
     if (!podeTaxa) {
@@ -736,7 +767,8 @@ export function aplicarRf(carteira, plano, escolhas = {}, entradas = {}, { fonte
       continue;
     }
     // ajustar, atualizar, resgatar: os movimentos da linha entram na aplicação que já está na carteira.
-    lista = lista.map((x) => (x.id === L.existente ? { ...x, mov: [...(x.mov || []), ...L.movsNovos], ...(L.qb3Novo ? { qb3: L.qb3Novo } : {}), ...(L.qxpNovo ? { qxp: L.qxpNovo } : {}) } : x));
+    const movs = L.movsPorAcao?.[a] || L.movsNovos;
+    lista = lista.map((x) => (x.id === L.existente ? { ...x, mov: [...(x.mov || []), ...movs], ...(L.qb3Novo ? { qb3: L.qb3Novo } : {}), ...(L.qxpNovo ? { qxp: L.qxpNovo } : {}) } : x));
     if (a === 'resgatar') resumo.resgatadas++; else resumo.atualizadas++;
   }
   return { rf: lista, resumo, erros };

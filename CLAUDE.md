@@ -3205,9 +3205,16 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       (`pelaCota`), com o nome do fundo e as cotas em `qxp`. Na importação seguinte, a cota nova remarca o valor das
       cotas que havia e a diferença de cotas é aplicação ou resgate: a alta da cota vira rendimento, não aporte
       (conferido na tela: 115,73 cotas de 162,29 para 162,40 dão R$ 12,73 de rendimento, e as 14,27 cotas novas
-      entram como aplicação). Sem a coluna de cotas, só o valor anda. Achado pelo nome (60 letras); lançado à mão
-      com nome parecido, sem as palavras de todo fundo ("FIC", "Multimercado", "RF"...), fica o da pessoa. "Em
-      cotização" não entra e vira nota. No arquivo real da XP em Downloads, a conta inteira entra (renda fixa e
+      entram como aplicação). Sem a coluna de cotas, só o valor anda. Achado pelo nome (60 letras), depois pelo
+      nome parecido (sem as palavras de todo fundo: "FIC", "Multimercado", "RF"...) e por último pelas mesmas cotas:
+      o nome editado no ✎ (que o exige) ou trocado pela XP não pode virar fundo novo com o velho "fora" (dupla
+      contagem nos padrões). Sem achar e com fundo da XP sobrando na carteira, o novo vem com aviso. O lançado à mão
+      com nome parecido fica o da pessoa. "Em cotização" não entra e vira nota.
+      - **Come-cotas** (último dia de semana de maio e de novembro, `comeCotasEntre`; o próximo é 30/11/2026): o
+        imposto sai em cotas. Até 3% de cotas a menos com um come-cotas entre a última importação e a posição, fora
+        fundo de ações (subseção ou nome com "Ações"/"FIA"), é imposto: só o valor muda, e o rendimento sai líquido.
+        Lançado como resgate, o imposto contaria como dinheiro devolvido e inflaria a TIR. "Lançar como resgate"
+        continua na lista (`movsPorAcao`). Queda maior com o come-cotas no meio é resgate, com nota. No arquivo real da XP em Downloads, a conta inteira entra (renda fixa e
       fundos somam R$ 34,79 a menos que o patrimônio da XP, a curva dos dois títulos) e "não entram" fica vazio.
       Renda fixa sem o "Valor aplicado" não leva quantidade (`qxp`): o valor de hoje no lugar dela faria a
       valorização virar aplicação na importação seguinte. Previdência, COE e cripto da XP continuam em "não entram".

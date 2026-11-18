@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abasDoXlsx, extrair, dataDoNome } from '../research/importar.js';
-import { tituloDoTesouro, estimarCompraTd, planejarRf, aplicarRf, valorDoItemEm, ixDoIndexador, puEm } from '../research/importar-rf.js';
+import { tituloDoTesouro, estimarCompraTd, planejarRf, aplicarRf, valorDoItemEm, ixDoIndexador, puEm, comeCotasEntre } from '../research/importar-rf.js';
 import { motorDaAplicacao, irEstimado, pelaCota, valorEm, curva } from '../research/carteira-rf.js';
 import { xlsx } from './_xlsx-ficticio.mjs';
 
@@ -555,4 +555,49 @@ test('XP, fundos: o lançado à mão com nome parecido fica o da pessoa; sem a c
   assert.deepEqual([carteira[0].valor, carteira[0].qxp], [200, undefined]);
   const x2 = await lerXp({ pos: [], infl: [], pre: [], td: [], fundos: [linhaSem('2026-11-13', 2.5)], cabFundo: semCotas });
   assert.deepEqual(plano({ rf: carteira }, [x2]).linhas[0].movsNovos, [{ dt: D, tipo: 'valor', valor: 250 }]);
+});
+
+test('XP, fundos: nome mudado no ✎ ainda é achado (nome parecido ou mesmas cotas); sem achar, o fundo novo vem com aviso', async () => {
+  const so = (fundos, data = D) => lerXp({ data, pos: [], infl: [], pre: [], td: [], fundos });
+  const D1 = '2026-10-15';
+  const x = await so([xpFundo('Fundo Fictício Caixa CIC de Classes RF Simples RL', D1, 162.29, 115.73), xpFundo('Fundo Fictício Macro FIC FIM', D1, 1.13, 5012.64)], D1);
+  const { rf: carteira } = aplicarRf({ rf: [] }, plano({ rf: [] }, [x]), {}, {}, { fontes });
+  // Um nome encurtado pela pessoa (parecido) e outro trocado de vez (acha pelas cotas).
+  const renomeada = carteira.map((i) => ({ ...i, nome: /Caixa/.test(i.nome) ? 'Caixa' : 'Meu multimercado' }));
+  const p = plano({ rf: renomeada }, [x]);
+  assert.deepEqual(p.linhas.map((L) => [L.acao, !!L.fora]), [['manter', false], ['manter', false]]);
+  // Nome trocado e cotas diferentes: não dá para saber; entra com aviso, e o antigo aparece como fora da posição.
+  const outra = await so([xpFundo('Fundo Fictício Caixa CIC de Classes RF Simples RL', D, 162.29, 115.73), xpFundo('Fundo Fictício Macro FIC FIM', D, 1.13, 6000)]);
+  const p2 = plano({ rf: renomeada }, [outra]);
+  const novo = p2.linhas.find((L) => L.produto === 'Fundo Fictício Macro FIC FIM');
+  assert.deepEqual([novo.acao, novo.alerta], ['importar', true]);
+  assert.match(novo.motivo, /fundo da XP que não aparece neste arquivo \(Meu multimercado\): se for o mesmo com outro nome/);
+  assert.ok(p2.linhas.find((L) => L.fora && L.nome === 'Meu multimercado'));
+});
+
+test('XP, fundos: cotas a menos com o come-cotas no meio são imposto, não resgate (fundo de ações e queda grande, resgate)', async () => {
+  assert.equal(comeCotasEntre('2026-05-15', '2026-06-15'), '2026-05-29');
+  assert.equal(comeCotasEntre('2026-10-15', '2026-12-10'), '2026-11-30');
+  assert.equal(comeCotasEntre('2026-06-01', '2026-11-27'), null);
+  const D1 = '2026-05-15'; const D2 = '2026-06-15';
+  const so = (fundos, data) => lerXp({ data, pos: [], infl: [], pre: [], td: [], fundos });
+  const x1 = await so([xpFundo('Fundo Alfa FIC FIM', D1, 1.5, 1000), xpFundo('Fundo Beta Ações FIA', D1, 2, 1000), xpFundo('Fundo Gama RF Simples', D1, 10, 100)], D1);
+  const { rf: carteira } = aplicarRf({ rf: [] }, plano({ rf: [] }, [x1]), {}, {}, { fontes });
+  const x2 = await so([xpFundo('Fundo Alfa FIC FIM', D2, 1.52, 990), xpFundo('Fundo Beta Ações FIA', D2, 2.02, 990), xpFundo('Fundo Gama RF Simples', D2, 10.1, 90)], D2);
+  const p = plano({ rf: carteira }, [x2]);
+  const L = Object.fromEntries(p.linhas.map((y) => [y.produto, y]));
+  const alfa = L['Fundo Alfa FIC FIM'];
+  assert.deepEqual([alfa.acao, alfa.comeCotas, alfa.movsNovos], ['atualizar', '2026-05-29', [{ dt: D2, tipo: 'valor', valor: 1504.8 }]]);
+  assert.deepEqual(alfa.movsPorAcao.ajustar, [{ dt: D2, tipo: 'valor', valor: 1520 }, { dt: D2, tipo: 'resgate', valor: 15.2 }]);
+  assert.match(alfa.motivo, /come-cotas de 29\/05\/2026 no meio: é o imposto/);
+  assert.equal(L['Fundo Beta Ações FIA'].movsNovos[1].tipo, 'resgate', 'fundo de ações não tem come-cotas');
+  assert.match(L['Fundo Gama RF Simples'].motivo, /resgate de .*o come-cotas de 29\/05\/2026 entra junto/);
+  // Padrão: o imposto reduz o rendimento (a cota da carteira cai junto), sem dinheiro devolvido.
+  const r = aplicarRf({ rf: carteira }, p, {}, {}, { fontes });
+  const a = r.rf.find((i) => i.nome === 'Fundo Alfa FIC FIM');
+  assert.deepEqual([a.mov, a.qxp], [[{ dt: D2, tipo: 'valor', valor: 1504.8 }], 990]);
+  perto(valorDoItemEm(a, D2, fontes).valor, 1504.8, 1e-6);
+  // Escolhendo "lançar como resgate".
+  const r2 = aplicarRf({ rf: carteira }, p, { [alfa.k]: 'ajustar' }, {}, { fontes });
+  assert.equal(r2.rf.find((i) => i.nome === 'Fundo Alfa FIC FIM').mov.length, 2);
 });

@@ -1879,7 +1879,7 @@
         const k = esc(L.k);
         const xp = L.fonte === 'xp';
         const fonte = xp ? 'XP' : 'B3';
-        const txtAcao = (x) => (x === 'substituir' ? `Trocar pelo da ${fonte}` : RF_ACAO_TXT[x]);
+        const txtAcao = (x) => (x === 'substituir' ? `Trocar pelo da ${fonte}` : L.comeCotas && x === 'atualizar' ? 'Atualizar o valor (come-cotas)' : L.comeCotas && x === 'ajustar' ? 'Lançar como resgate' : RF_ACAO_TXT[x]);
         const sel = L.acoes.length > 1 ? `<select class="mp-entrada mp-imp-sel" data-imp-rf-acao="${k}" aria-label="O que fazer com ${esc(L.nome)}">${L.acoes.map((x) => `<option value="${x}"${x === a ? ' selected' : ''}>${txtAcao(x)}</option>`).join('')}</select>` : `<span class="mudo">${txtAcao(L.acoes[0])}</span>`;
         const inf = RF_INFO[L.tipo] || RF_INFO.OUTRO;
         const css = rfClasseCss({ tipo: L.tipo });
