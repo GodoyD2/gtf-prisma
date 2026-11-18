@@ -50,6 +50,8 @@
   --ambar: #d98a1c;    --ambar-fundo: #fdf3e2;    --ambar-texto: #a8640c;
 
   --e1: #7a5af0; --e2: #2450f0; --e3: #1e9bf0; --e4: #12a89d; --e5: #e8a23a; --e6: #ef6b4d;
+  /* 5ª e 6ª linhas do comparador: fora do espectro de propósito, longe das quatro primeiras e da linha do Ibovespa nos dois temas. */
+  --cmp-5: #d6409f; --cmp-6: #6b8e23;
   --espectro: linear-gradient(90deg, var(--e1), var(--e2) 22%, var(--e3) 42%, var(--e4) 62%, var(--e5) 82%, var(--e6));
 
   --sombra-1: 0 1px 2px rgba(11, 13, 18, 0.05);
@@ -861,7 +863,14 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .cmp-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 22px 18px; font-size: 12.5px; }
 .cmp-sug .chip-f { display: inline-flex; align-items: center; }
 .cmp-cab { display: inline-flex; align-items: center; gap: 8px; }
-.tabela.comparar { table-layout: fixed; }
+/* A largura mínima cresce com o número de empresas (--cmp-n, posto pelo JS nas duas tabelas): cada coluna com
+   pelo menos 104 px, que é o que a de quatro ações já tinha no celular; passou disso, rola de lado. Aqui os
+   rótulos levam 26% da tabela, daí 140,6 px por empresa (104 / 0,74); no celular a conta é outra, lá embaixo. */
+.tabela.comparar { table-layout: fixed; min-width: calc(var(--cmp-n, 4) * 140.6px); }
+/* Célula de texto (selo, régua, "sem recomendação") quebra linha em coluna estreita em vez de vazar para a
+   vizinha; número continua numa linha só. O selo vira duas linhas ("Sem" / "desconto") quando não cabe. */
+.tabela.comparar td.quebra { white-space: normal; padding-left: 6px; }
+.tabela.comparar td.quebra .chip-v, .tabela.comparar td.quebra .rec { height: auto; min-height: 24px; max-width: 100%; padding: 3px 8px 3px 7px; border-radius: 12px; white-space: normal; text-align: left; line-height: 1.2; }
 .tabela.comparar col.cmp-rot { width: 26%; }
 /* A coluna dos rótulos fica parada quando a tabela rola de lado no celular. */
 .tabela.comparar td:first-child, .tabela.comparar th:first-child { position: sticky; left: 0; z-index: 2; background: var(--papel); white-space: normal; }
@@ -892,7 +901,9 @@ body.gratuito .cmp-trava { display: inline-flex; }
 body.gratuito .tabela.comparar tr.so-pro td:not(:first-child) { filter: blur(6px); user-select: none; pointer-events: none; }
 @media (max-width: 640px) {
   .cmp-add, .cmp-add .campo, .cmp-lista { width: 100%; }
-  .tabela.comparar { min-width: 560px; }
+  .tabela.comparar { min-width: max(560px, calc(146px + var(--cmp-n, 4) * 104px)); }
+  /* A coluna dos rótulos fica parada e tem largura fixa: em 26% de uma tabela de seis ela cobriria 200 px da tela. */
+  .tabela.comparar col.cmp-rot { width: 146px; }
 }
 
 .visao > [data-pro] > .pro-conteudo { height: 100%; }

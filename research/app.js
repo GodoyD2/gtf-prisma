@@ -231,7 +231,7 @@
       return { e, sc, peso: Math.log10(e.vm || 1) };
     }).filter((x) => x.sc > 0).sort((x, y) => y.sc - x.sc || y.peso - x.peso).slice(0, n).map((x) => x.e);
   }
-  const MAX_CMP = 4;
+  const MAX_CMP = 6;   // eram 4 até 18/11/2026 (pedido do dono: "também desse pra adicionar mais 2 empresas")
   /** "petr4,PRIO3,XXXX,PETR4" vira ['PETR4', 'PRIO3']: só ação que o site tem, sem repetir, até quatro. */
   const listaComparar = (arg) => [...new Set(String(arg || '').toUpperCase().split(',').map((x) => x.trim()).filter((t) => EMP[t]))].slice(0, MAX_CMP);
   const linkComparar = (lista) => `#/comparar/${lista.map(encodeURIComponent).join(',')}`;
@@ -3273,12 +3273,14 @@
 
   /* ============================================================ COMPARAR */
   /*
-   * #/comparar/PETR4,PRIO3,VALE3: até quatro ações lado a lado, com o que o pacote do site tem de cada
+   * #/comparar/PETR4,PRIO3,VALE3: até seis ações (MAX_CMP) lado a lado, com o que o pacote do site tem de cada
    * uma. Valem as regras do site: alvo só o do Guia (sem consenso ou alvo de casa fora dele), e recomendação, alvo e
    * veredito do Sistema de valor ficam com os assinantes (a trava é visual, como no resto). A lista
    * mora no endereço para o link ser compartilhável; mexer nela redesenha sem voltar ao topo.
    */
-  const COR_CMP = ['--cobalto', '--e6', '--e4', '--e5'];
+  // Uma cor por posição na lista (MAX_CMP). A 5ª e a 6ª não são do espectro da marca: violeta e azul-céu, as duas
+  // que sobravam nele, ficam a 10 e 13 de ΔE do cobalto e se confundem com ele no gráfico de seis linhas.
+  const COR_CMP = ['--cobalto', '--e6', '--e4', '--e5', '--cmp-5', '--cmp-6'];
   const SUGESTOES_CMP = [['Bancos', ['ITUB4', 'BBDC4', 'BBAS3', 'SANB11']], ['Petróleo', ['PETR4', 'PRIO3', 'BRAV3']], ['Mineração e siderurgia', ['VALE3', 'GGBR4', 'CSNA3']], ['Elétricas', ['TAEE11', 'EGIE3', 'CPLE3', 'ISAE4']]];
   const FATORES_CMP = [['valor', 'Valor'], ['qualidade', 'Qualidade'], ['crescimento', 'Crescimento'], ['dividendos', 'Dividendos'], ['momento', 'Momento'], ['risco', 'Risco baixo']];
   // dir: 1 maior é melhor, -1 menor é melhor, sem dir não há melhor. pos: só valor positivo conta
@@ -3349,7 +3351,7 @@
       const campo = lista.length < MAX_CMP
         ? `<div class="cmp-add"><input class="campo" id="cmp-campo" placeholder="${lista.length ? 'Adicionar ação' : 'Ticker ou nome da empresa'}" autocomplete="off" spellcheck="false" aria-label="Adicionar ação à comparação"><div class="cmp-lista" id="cmp-lista"></div></div>`
         : `<span class="mudo" style="font-size:12.5px">Até ${MAX_CMP} ações por vez: tire uma para trocar.</span>`;
-      const cab = `<div class="pag-cab"><div><p class="sobre">Comparar</p><h1 class="pag-titulo">Ações lado a lado</h1><p class="pag-sub">Até quatro empresas com preço, recomendação da equipe, Sistema de valor e indicadores, com o melhor de cada linha em destaque.</p></div></div>`;
+      const cab = `<div class="pag-cab"><div><p class="sobre">Comparar</p><h1 class="pag-titulo">Ações lado a lado</h1><p class="pag-sub">Até seis empresas com preço, recomendação da equipe, Sistema de valor e indicadores, com o melhor de cada linha em destaque.</p></div></div>`;
       const escolha = `<div class="card"><div class="cmp-escolha">${chips}${campo}</div>${lista.length < 2 ? Comparar.sugestoes(emps) : ''}</div>`;
       if (lista.length < 2) return `<div class="wrap">${cab}${escolha}</div>`;
       const st = Comparar.estado;
@@ -3374,7 +3376,7 @@
       const seta = (l) => (l.dir ? `<span class="cmp-dir" title="${l.dir > 0 ? 'Maior é melhor' : 'Menor é melhor'}">${l.dir > 0 ? '↑' : '↓'}</span>` : '');
       const celula = (l, e, melhores) => {
         if (l.naFin && e.fin) return '<td class="num"><span class="cmp-na" title="Não se aplica a banco e seguradora">n/a</span></td>';
-        if (l.html) return `<td class="num">${l.html(e)}</td>`;
+        if (l.html) return `<td class="num quebra">${l.html(e)}</td>`;
         const x = l.v(e);
         return `<td class="num${melhores.has(e.t) ? ' melhor' : ''}">${fin(x) ? l.f(x) : '—'}</td>`;
       };
@@ -3387,9 +3389,9 @@
       // tabelas têm as mesmas classes e o mesmo colgroup, então as colunas batem; o montar() copia a rolagem
       // lateral do corpo para a faixa. O thead de dentro fica só para leitor de tela, com altura zero.
       const cols = `<colgroup><col class="cmp-rot">${emps.map(() => '<col>').join('')}</colgroup>`;
-      return `<div class="cmp-topo" id="cmp-topo"><table class="tabela comparar" role="presentation">${cols}
+      return `<div class="cmp-topo" id="cmp-topo"><table class="tabela comparar" role="presentation" style="--cmp-n:${emps.length}">${cols}
           <thead><tr><th></th>${emps.map((e, i) => `<th class="num"><div class="cmp-cel"><span class="cmp-cab"><i style="background:var(${COR_CMP[i]})"></i>${empLink(e.t)}</span></div></th>`).join('')}</tr></thead></table></div>
-        <div class="tabela-envolve" id="cmp-corpo"><table class="tabela comparar">${cols}
+        <div class="tabela-envolve" id="cmp-corpo"><table class="tabela comparar" style="--cmp-n:${emps.length}">${cols}
           <thead class="cmp-leitor"><tr><th scope="col"><span class="sr">Indicador</span></th>${emps.map((e) => `<th scope="col"><span class="sr">${esc(e.t)}</span></th>`).join('')}</tr></thead>
           <tbody>${corpo}</tbody></table></div>`;
     },

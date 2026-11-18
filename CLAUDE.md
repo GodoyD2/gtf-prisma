@@ -3419,7 +3419,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   que ficaria sem desenho sai e o vizinho ocupa a linha (`semCartao`). Botões dos posts no pé;
   notícias da ação numa lista só, em duas colunas. Conferir medindo, em 1440 px, a distância do
   último conteúdo ao pé de cada `.card` nas páginas todas, inclusive as 187 de ação.
-- **Comparar (`#/comparar/A,B,C`, desde 14/11/2026)**: até quatro ações do site lado a lado, com a
+- **Comparar (`#/comparar/A,B,C`, desde 14/11/2026)**: até seis ações do site lado a lado (`MAX_CMP`; eram
+  quatro até 18/11/2026, pedido do dono: "também desse pra adicionar mais 2 empresas"), com a
   lista no endereço (ticker que o site não tem ou repetido sai, e o endereço é regravado). Chegam
   pelo botão Comparar da ação (ela e dois pares), pelo link do cartão Pares (ela e três), pelo
   cabeçalho da página Ações e pela busca. Gráfico de desempenho com todas a partir do primeiro
@@ -3441,6 +3442,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   na coluna (`.cmp-cel` é o container da medida): nome com reticências e, em coluna com menos de
   134 px (quatro ações no celular), só a cor e o ticker; antes vazava para baixo da coluna vizinha e
   saía cortado no celular ("CM" no lugar de CMIN3).
+- **Comparar com cinco e seis ações (18/11/2026)**. A 5ª e a 6ª cor (`--cmp-5` magenta, `--cmp-6` oliva)
+  ficam fora do espectro da marca de propósito: violeta e azul-céu, as duas que sobravam nele, estão a 10
+  e 13 de ΔE (CIEDE2000) do cobalto e se confundem com ele num gráfico de seis linhas; as escolhidas
+  ficam a 28 ou mais de todas as outras e da linha do Ibovespa, nos dois temas. A largura mínima da
+  tabela cresce com a conta (`--cmp-n`, posto pelo JS nas duas tabelas): cada coluna com pelo menos
+  104 px, e passou disso rola de lado (no celular os rótulos têm 146 px fixos: em 26% de uma tabela de
+  seis cobririam 200 px da tela). Célula de texto (`td.quebra`: selo, régua, "sem recomendação") quebra
+  linha em coluna estreita; número não. A "Régua" ("EV/EBITDA 12 meses 7,3x") já vazava com três ações
+  no celular.
 - **Preço do dia (`--ao-vivo`, rodadas de 30 em 30 min no pregão, ver "Tarefa automática")**: o último
   negócio da B3 (cotacao.b3.com.br, 15 min de atraso) entra no preço, na variação e nos retornos
   (os de prazo compostos com o dia), no valor de mercado, no potencial do alvo, no mapa do Ibovespa,
