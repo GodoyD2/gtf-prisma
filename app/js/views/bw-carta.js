@@ -115,6 +115,9 @@ const linhaDaPauta = (x) => [x.titulo, x.foco, (x.graficos || []).map((g) => `${
 function gerar(d, andamento) {
   const c = d.carta;
   const feitos = Object.keys(d.grupos).length;
+  // Proposta feita e scores sem confirmação, sem texto ainda (primeira edição com FII, D11): o formulário de
+  // ajustes vem para cá, porque o passo "Revisar" só abre quando há texto.
+  const parouNaConfirmacao = Boolean(c.grade?.proposta) && !c.grade?.confirmada && !feitos && !andamento?.rodando;
   const pronta = !d.verificacao?.gruposFaltando?.length;
   const etapas = andamento?.etapas || [];
   const lista = etapas.length ? `<ol class="bw-andamento">${etapas.map((e) => `<li class="${e.estado}">${esc(e.rotulo)}${e.detalhe ? ` <small>${esc(e.detalhe)}</small>` : ''}</li>`).join('')}</ol>` : '';
@@ -127,9 +130,10 @@ function gerar(d, andamento) {
     ${lista}
     <div class="bw-linha">
       <button class="btn btn-primario" data-bw="gerar-tudo" ${!c.transcricao || !d.temChave || andamento?.rodando ? 'disabled' : ''}>${andamento?.rodando ? 'Gerando…' : feitos ? 'Gerar tudo de novo' : 'Gerar carta'}</button>
-      ${feitos ? `<button class="btn" data-bw="refazer-redacao" ${andamento?.rodando ? 'disabled' : ''}>Refazer só a redação</button>` : ''}
+      ${feitos || (c.grade?.proposta && c.grade?.confirmada) ? `<button class="btn" data-bw="refazer-redacao" ${andamento?.rodando ? 'disabled' : ''}>Refazer só a redação</button>` : ''}
     </div>
-    ${d.temChave ? '' : '<div class="bw-aviso">Sem a chave da Anthropic no servidor.</div>'}`, { feita: pronta });
+    ${d.temChave ? '' : '<div class="bw-aviso">Sem a chave da Anthropic no servidor.</div>'}
+    ${parouNaConfirmacao ? `<div class="bw-aviso"><b>A geração parou antes da redação.</b> ${d.fiiPendente ? 'O score de Fundos Imobiliários é novo nesta edição e só vale confirmado na tela (decisão do Comitê).' : 'Os scores ainda não estão confirmados.'} Confira abaixo, marque o que falta e salve: a redação roda em seguida, sem repetir a pesquisa e a proposta.</div>${decisoes(d, { aberto: true })}` : ''}`, { feita: pronta });
 }
 
 function insumos(d) {
@@ -214,7 +218,7 @@ function resultadoDasGrades(c) {
   return `<div class="bw-aviso"><b>Grades condicionadas.</b> O texto publicado não muda; o resultado vai para o Context Pack, que é o que a proposta lê.<ul>${grades.map(linha).join('')}</ul></div>`;
 }
 
-function decisoes(d) {
+function decisoes(d, { aberto = false } = {}) {
   const c = d.carta;
   const prop = c.grade?.proposta;
   const linhas = CLASSES.map((cl) => (c.grade?.classes || []).find((l) => l.classe === cl)).filter(Boolean).map((l) => {
@@ -235,7 +239,7 @@ function decisoes(d) {
       <td><input class="entrada bw-curto" data-pcampo="ano" value="${esc(p.ano)}"></td>
       <td><input class="entrada bw-curto" data-pcampo="valor" value="${fin(p.valor) ? String(p.valor).replace('.', ',') : ''}"></td>
       <td class="txt bw-just">${p.citacao ? `<blockquote>${esc(p.citacao)}</blockquote>` : '<span class="mudo-2">mantida da carta anterior</span>'}</td></tr>`).join('');
-  return `<details class="cartao bw-ajustes"><summary><b>Ajustar tese, scores, projeções e fontes</b> <span class="mudo-2">${c.decisoesPeloModelo ? '· aplicados pelo modelo a partir da transcrição, ainda não revisados' : c.grade?.confirmada ? '· revisados pela equipe' : ''}</span></summary><div class="cartao-corpo">${pesquisa(d)}<hr class="bw-hr">` + `
+  return `<details class="cartao bw-ajustes"${aberto ? ' open' : ''}><summary><b>Ajustar tese, scores, projeções e fontes</b> <span class="mudo-2">${c.decisoesPeloModelo ? '· aplicados pelo modelo a partir da transcrição, ainda não revisados' : c.grade?.confirmada ? '· revisados pela equipe' : ''}</span></summary><div class="cartao-corpo">${pesquisa(d)}<hr class="bw-hr">` + `
     <div class="bw-linha">
       <div>${prop ? `<b>Proposta de ${dt(prop.em)}</b>` : '<small>O modelo lê a transcrição e propõe teses, scores e projeções, com o trecho que sustenta cada movimento.</small>'}</div>
       <button class="btn ${prop ? '' : 'btn-primario'}" data-bw="propor" ${!c.transcricao || !d.temChave ? 'disabled' : ''}>${prop ? 'Propor de novo' : 'Propor a partir da transcrição'}</button>
@@ -340,6 +344,7 @@ function publicacao(d) {
   }
   return etapa(4, 'Publicar', 'trava a edição e a torna a carta anterior da próxima', `
     ${resultadoDasGrades(c)}
+    ${(d.packFalhas || []).length ? `<div class="bw-aviso"><b>Context Pack incompleto</b> (a versão que a análise de carteira lê). Publicar não trava, mas a proposta vai ler isto: <ul>${d.packFalhas.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
     ${v?.podePublicar ? '<p class="bw-ok">Pronta para publicar.</p>' : `<div class="bw-aviso">Ainda não dá para publicar: ${[
       v?.gruposFaltando?.length ? `faltam ${v.gruposFaltando.length} parte(s) da redação` : '',
       v?.resumo?.bloqueado ? `${v.resumo.bloqueado} item(ns) sem fonte na carta` : '',
@@ -658,7 +663,8 @@ export default {
         await api('PUT', 'decisoes', { mes, corpo: { versao: v(), classes, projecoes, tese, confirmarGrade: confirmar, grades } });
         toast('Ajustes salvos. A alocação foi recalculada pelo motor; refazendo a redação.', 'ok');
         await recarregar();
-        if (confirmar && Object.keys(d.grupos).length) { gerarTudo({ soRedacao: true }); return; }
+        // Com texto, ou com a proposta pronta e a redação ainda por fazer (parada na confirmação do FII): só a redação.
+        if (confirmar && (Object.keys(d.grupos).length || d.carta.grade?.proposta)) { gerarTudo({ soRedacao: true }); return; }
         await recarregar();
       });
       if (acao === 'redigir') redigir(el.dataset.grupo);

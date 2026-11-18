@@ -216,7 +216,7 @@ export function sanearGrades(grades, carta, { doModelo = false } = {}) {
     vistos.add(nome);
     const pares = Array.isArray(g.scores) ? g.scores.map((x) => [x.classe, x.score]) : Object.entries(g.scores || {});
     const scores = Object.fromEntries(pares.filter(([c, v]) => lista.includes(c) && Number.isFinite(Number(v)))
-      .map(([c, v]) => [c, Math.max(0, Math.min(100, Math.round(Number(v))))]));
+      .map(([c, v]) => [c, Math.max(0, Math.min(scoreMaximo(c), Math.round(Number(v))))]));
     if (!Object.keys(scores).length) continue;
     const anterior = antes.get(nome) || {};
     out.push({
@@ -285,7 +285,7 @@ export function decisoesEmTexto(carta) {
         for (const p of PERFIS) for (const c of classesDaCarta(carta)) if (fin(g.pesos?.[p]?.[c]) && g.pesos[p][c] !== carta.alocacao.pesos[p][c]) linhas.push(`- grade.${g.nome}.alocacao.${p}.${c} = ${num(g.pesos[p][c])}`);
       }
     }
-    const cruz = fraseDoEfeitoCruzado(efeitoCruzado(carta));
+    const cruz = fraseDoEfeitoCruzado(efeitoCruzado(carta), carta);
     if (cruz) linhas.push('', `efeitoCruzado: ${cruz}`);
   } else {
     linhas.push('', 'ALOCAÇÃO DO MOTOR: ainda não confirmada.');
@@ -475,6 +475,9 @@ async function criar({ mes, comite, anteriorMes }) {
       scoresAntesDela: lista.filter((c) => fin(antes[c])).map((c) => `${c} ${antes[c]}`).join('; ') || null,
       // Base das variações do mês: os pesos como saíram impressos na edição anterior.
       pesos: (a.importada && a.alocacao?.lidaDoPdf) || a.alocacao?.pesos || null,
+      // Versão SAA da anterior: quando muda (novembro 2026-11-04, dezembro 2026-12), a variação de peso mistura
+      // a troca de bandas com a normalização, e a leitura do motor precisa dizer isso.
+      politica: idDaPolitica(politicaDaEdicao(a)),
     };
     const sc = Object.fromEntries((a.grade?.classes || []).map((c) => [c.classe, c.score]));
     // Classe que a carta anterior não tinha (Fundos Imobiliários na primeira de 11) nasce sem score, sem
@@ -595,6 +598,11 @@ async function decidir({ mes, versao, classes, projecoes, tese, confirmarGrade, 
       for (const x of classes) {
         const linha = c.grade.classes.find((l) => l.classe === x.classe);
         if (!linha) continue;
+        // Campo vazio é "sem score", não zero (Number('') é 0): a linha fica como estava, sem confirmação.
+        if (x.score === '' || x.score === null || x.score === undefined) {
+          if ('anterior' in x && !linha.nova) linha.anterior = x.anterior === null || x.anterior === '' ? null : Number(x.anterior);
+          continue;
+        }
         const s = Number(x.score);
         const maximo = scoreMaximo(linha.classe);
         if (!Number.isInteger(s) || s < 0 || s > maximo) throw erro(400, `${linha.classe}: score ${x.score} fora da banda [0-${maximo}].`);
@@ -603,7 +611,7 @@ async function decidir({ mes, versao, classes, projecoes, tese, confirmarGrade, 
         // FII na primeira edição: mexer no score, ou confirmar a linha explicitamente, é o toque humano (D11).
         if (linha.nova && (x.confirmar === true || s !== linha.score)) linha.confirmadoPor = { email: usuario?.email || 'tela', em: new Date().toISOString() };
         linha.score = s;
-        if ('anterior' in x) linha.anterior = x.anterior === null || x.anterior === '' ? null : Number(x.anterior);
+        if ('anterior' in x && !linha.nova) linha.anterior = x.anterior === null || x.anterior === '' ? null : Number(x.anterior);
         if (typeof x.justificativa === 'string') linha.justificativa = x.justificativa;
       }
       c.grade.confirmada = Boolean(confirmarGrade) && Boolean((typeof tese === 'string' ? tese : c.tese || '').trim()) && c.grade.classes.every((l) => Number.isInteger(l.score)) && fiiConfirmado(c);
@@ -829,10 +837,12 @@ export async function executarBwCarta({ method = 'GET', query = {}, body = {}, t
       return {
         status: 200,
         body: {
-          carta: { ...carta, transcricao: carta.transcricao ? { ...transcricao, caracteres: carta.transcricao.texto.length } : null, anterior: carta.anterior ? { mes: carta.anterior.mes, caracteres: carta.anterior.texto.length } : null },
+          carta: { ...carta, transcricao: carta.transcricao ? { ...transcricao, caracteres: carta.transcricao.texto.length } : null, anterior: carta.anterior ? { mes: carta.anterior.mes, caracteres: carta.anterior.texto.length, politica: carta.anterior.politica || null } : null },
           catalogo: catalogoDoPainel(carta.painel).length, versao, grupos, verificacao, temChave: temChave(),
           alertasScores: checarScores(carta.grade?.classes, carta.painel, { grades: carta.grades, comite: carta.comite, alocacao: carta.alocacao }), distribuicao: distribuicaoDeScores(carta.grade?.classes),
           fiiPendente: !fiiConfirmado(carta),
+          // O Context Pack é o contrato com a análise de carteira: falha da conferência aparece na publicação.
+          packFalhas: carta.status === 'publicada' && carta.contextPack ? conferirContextPack(carta.contextPack) : conferirContextPack(contextPackDaCarta(carta, grupos)),
           // "O que entra em cada classe" (PDF e tela): texto fixo do sistema, das classes desta edição.
           definicoes: Object.fromEntries(classesDaCarta(carta).map((cl) => [cl, DEFINICOES_CLASSES[cl]]).filter(([, t]) => t)),
           tetoUsd: tetoUsd(), previsaoUsd: PREVISAO_USD,

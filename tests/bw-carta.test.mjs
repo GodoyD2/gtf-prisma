@@ -856,3 +856,25 @@ test('pronto da Etapa 2: carta de dezembro com 11 classes gera, para no FII, con
     fs.rmSync(dir, { recursive: true });
   }
 });
+
+test('campo vazio não vira score zero confirmado, e a grade respeita o teto de score da classe', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prisma-bw-'));
+  process.env.PRISMA_BW_ARQUIVO = path.join(dir, 'bw.json');
+  process.env.PRISMA_BW_PAINEL = PAINEL_3010;
+  try {
+    const chamar = (method, acao, body = {}) => executarBwCarta({ method, query: { acao, mes: '2026-12' }, body });
+    let r = await chamar('POST', 'criar', { mes: '2026-12', comite: '2026-11-26' });
+    // A tela manda '' no campo de score vazio (e na confirmação da classe nova, se marcada sem número).
+    r = await chamar('PUT', 'decisoes', { versao: r.body.versao, classes: [{ classe: 'Fundos Imobiliários', score: '', anterior: null, confirmar: true }, { classe: 'RF Pré', score: 30 }],
+      grades: [{ nome: 'Larga', evento: 'x', data: '2027-01-15', scores: { Multimercados: 50, 'RF Pré': 120 }, confirmada: false }] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const c = (await chamar('GET', 'carta')).body.carta;
+    const fii = c.grade.classes.find((l) => l.classe === 'Fundos Imobiliários');
+    assert.deepEqual([fii.score, fii.confirmadoPor], [null, undefined], 'vazio fica sem score e sem confirmação (Number("") é 0)');
+    assert.equal(c.grade.classes.find((l) => l.classe === 'RF Pré').score, 30);
+    assert.deepEqual(c.grades[0].scores, { Multimercados: 10, 'RF Pré': 100 }, 'mesmo teto da grade principal (scoreMaximo)');
+  } finally {
+    delete process.env.PRISMA_BW_ARQUIVO; delete process.env.PRISMA_BW_PAINEL;
+    fs.rmSync(dir, { recursive: true });
+  }
+});

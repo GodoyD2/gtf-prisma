@@ -270,3 +270,6 @@
 .bwd.sem-caixas .bwd-pag { break-before: page; }
 .bwd.sem-caixas .bwd-pag.continua { break-before: auto; }
 .bwd.sem-caixas .bwd-pag.continua > .bwd-cab { display: none; }
+/* "O que entra em cada classe" (pacote BW-motores-v3): texto corrido, à esquerda. */
+.bwd-tab.definicoes td { text-align: left; white-space: normal; }
+.bwd-tab.definicoes td:first-child { white-space: nowrap; }

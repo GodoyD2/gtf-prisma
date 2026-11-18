@@ -50,10 +50,14 @@ export function efeitoCruzado(carta, limiar = 0.05) {
   });
 }
 
-export function fraseDoEfeitoCruzado(itens) {
+export function fraseDoEfeitoCruzado(itens, carta = null) {
   if (!itens.length) return '';
   const pp = (v) => (Math.abs(v) < 0.005 ? '0,00' : `${v > 0 ? '+' : '−'}${br(Math.abs(v))}`);
   const partes = itens.map((x) => `${x.classe} (score ${x.score} mantido) variou de ${pp(x.de)} a ${pp(x.ate)} pp entre os perfis`);
+  // Versão SAA diferente da anterior (Revisão 2 em dezembro/2026): a variação não é só normalização.
+  const antes = carta?.anterior?.politica;
+  const agora = carta?.alocacao?.politica;
+  if (antes && agora && antes !== agora) return `Mudança de política, não de visão: a SAA passou de ${antes} para ${agora}, com bandas novas, então os pesos das classes com score mantido também mudaram: ${partes.join('; ')}. Ler a visão pelo score, não pela variação do peso.`;
   return `Efeito da normalização, não mudança de visão: ${partes.join('; ')}. O motor divide os pesos pela soma das posições na banda, então mexer no score de uma classe move as demais.`;
 }
 
@@ -169,7 +173,7 @@ export function contextPackDaCarta(carta, grupos = {}) {
     L.push(`| **${rotulo}** | ${PERFIS.map((p) => br(carta.alocacao.agregados[p][chave])).join(' | ')} |`);
   }
   L.push('', 'Para o cliente, o alvo **não** é esta tabela: é o motor rodado com a liquidez de 12 meses, a discricionariedade, as restrições e as posições mantidas dele. Esta tabela é o caso Híbrido com liquidez zero, que a carta publica.');
-  const cruz = fraseDoEfeitoCruzado(efeitoCruzado(carta));
+  const cruz = fraseDoEfeitoCruzado(efeitoCruzado(carta), carta);
   if (cruz) L.push('', cruz);
   const fora = foraDaBanda(carta);
   if (fora.length) L.push('', `Peso final fora da banda da política (efeito da normalização): ${fora.map((f) => `${f.classe} no ${f.perfil} em ${br(f.peso)}% contra [${br(f.min, 1)}-${br(f.max, 1)}]`).join('; ')}.`);

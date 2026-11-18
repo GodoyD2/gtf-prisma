@@ -210,7 +210,12 @@ function efeitoCruzadoDoc(c) {
     const mov = PERFIS.map((p) => v[p]?.[l.classe]).filter(fin);
     return mov.length && Math.max(...mov.map(Math.abs)) >= 0.05 ? `${l.classe} (score ${l.score} mantido) variou de ${pp(Math.min(...mov))} a ${pp(Math.max(...mov))} pp entre os perfis` : '';
   }).filter(Boolean);
-  return itens.length ? `Efeito da normalização, não mudança de visão: ${itens.join('; ')}. O motor divide os pesos pela soma das posições na banda, então mexer no score de uma classe move as demais.` : '';
+  if (!itens.length) return '';
+  // Versão SAA diferente da anterior (Revisão 2 em dezembro/2026): a variação não é só normalização.
+  const antes = c.anterior?.politica;
+  const agora = c.alocacao?.politica;
+  if (antes && agora && antes !== agora) return `Mudança de política, não de visão: a SAA passou de ${antes} para ${agora}, com bandas novas, então os pesos das classes com score mantido também mudaram: ${itens.join('; ')}. Ler a visão pelo score, não pela variação do peso.`;
+  return `Efeito da normalização, não mudança de visão: ${itens.join('; ')}. O motor divide os pesos pela soma das posições na banda, então mexer no score de uma classe move as demais.`;
 }
 
 function rosca(pesos) {
@@ -591,7 +596,7 @@ function definicoes(c) {
   const def = c.definicoes || {};
   const lista = classesDaCarta(c).filter((cl) => def[cl]);
   if (!lista.length) return '';
-  return `<p class="bwd-graf-rot">O que entra em cada classe</p>${tabelaPreta(['Classe', 'Definição'], lista.map((cl, i) => ({ classe: i % 2 ? 'z' : '', c: [`<b>${esc(cl)}</b>`, esc(def[cl])] })), { classe: 'classes' })}`;
+  return `<p class="bwd-graf-rot">O que entra em cada classe</p>${tabelaPreta(['Classe', 'Definição'], lista.map((cl, i) => ({ classe: i % 2 ? 'z' : '', c: [`<b>${esc(cl)}</b>`, esc(def[cl])] })), { classe: 'definicoes' })}`;
 }
 
 function classes(c, sec) {
