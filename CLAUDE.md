@@ -3306,7 +3306,13 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     empilhadas na mesma célula (o quadro tem a altura da maior e não pula). Ordem: abertura e
     fechamento da casa, o mais novo na frente (no domingo, a abertura de segunda, com data
     adiante); até quatro manchetes de empresas diferentes e até dois fatos relevantes, dos últimos
-    4 dias. **A empresa da manchete é a citada no título** (`empresaDaManchete`: primeiro ticker
+    4 dias. **A frente segue um ciclo pelo relógio de Brasília**: do fechamento até as 7h do dia
+    seguinte, o fechamento (o pacote da noite já traz a abertura do dia seguinte); das 7h ao
+    meio-dia, o post mais novo; do meio-dia até sair o fechamento do dia (sem pregão, até a
+    meia-noite), as notícias de HOJE, na ordem em que estavam, com as de dias anteriores no fim
+    (pedido do dono, 18/11/2026). Na prática, à tarde quem vai para a frente são as manchetes: o
+    fato relevante do dia vem do plantão da B3 sem assunto, e o quadro só mostra fato relevante com
+    assunto. **A empresa da manchete é a citada no título** (`empresaDaManchete`: primeiro ticker
     escrito, ou o nome da empresa marcada pela coleta, sem palavra genérica), porque a marcação da
     coleta é larga ("Inteligência climática..." vinha com CPLE3; a manchete da Magazine Luiza, com
     BBAS3) e a ilustração é da empresa. Toda notícia tem ilustração: abertura e fechamento usam a

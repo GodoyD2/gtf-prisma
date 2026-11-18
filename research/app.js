@@ -1075,10 +1075,14 @@
   }
   /*
    * A abertura e o fechamento da casa primeiro, depois até quatro manchetes de empresas diferentes e os
-   * fatos relevantes, tudo dos últimos 4 dias. Na frente vai o mais novo (no domingo, a abertura de
-   * segunda), menos à noite (pedido do dono, 16/11/2026): do fechamento do pregão até as 7h do dia
-   * seguinte, pelo relógio de Brasília, o fechamento lidera. O pacote da noite já traz a abertura do dia
-   * seguinte ("Agenda do dia", das 8h30), e ela tomava a frente às 18h20.
+   * fatos relevantes, tudo dos últimos 4 dias. A frente segue um ciclo pelo relógio de Brasília:
+   * - do fechamento do pregão até as 7h do dia seguinte, o fechamento lidera (pedido do dono, 16/11/2026).
+   *   O pacote da noite já traz a abertura do dia seguinte ("Agenda do dia", das 8h30), e ela tomava a
+   *   frente às 18h20;
+   * - das 7h ao meio-dia, o post mais novo da casa (no domingo, a abertura de segunda);
+   * - do meio-dia até sair o fechamento do dia (sem pregão, até a meia-noite), as notícias de HOJE vão para
+   *   a frente, na ordem em que já estavam; as dos dias anteriores continuam no fim (pedido do dono,
+   *   18/11/2026: "depois de meio dia ... as notícias que surgem ao decorrer do dia ... na frente").
    */
   // As até quatro manchetes que viram notícia própria no quadro da home: a mais nova de cada empresa
   // citada no título, dos últimos 4 dias, com preço para a ilustração.
@@ -1106,7 +1110,19 @@
     const usadas = new Set(imprensa.map((x) => x.t));
     const cvm = [...P.cvm].sort((a, b) => String(b.dt).localeCompare(String(a.dt)))
       .filter((c) => c.cat === 'Fato relevante' && c.assunto && c.link && c.dt >= corte && EMP[c.t] && !usadas.has(c.t)).slice(0, 2);
-    return [...posts.map((p) => ({ tipo: 'post', p })), ...imprensa.map((x) => ({ tipo: 'imprensa', x })), ...cvm.map((x) => ({ tipo: 'cvm', x }))];
+    const casa = posts.map((p) => ({ tipo: 'post', p }));
+    const noticias = [...imprensa.map((x) => ({ tipo: 'imprensa', x, dia: diaSp(x.em) })), ...cvm.map((x) => ({ tipo: 'cvm', x, dia: x.dt }))];
+    const tarde = agora.min >= 12 * 60 && FECH?.data !== agora.dia;
+    if (!tarde) return [...casa, ...noticias];
+    const deHoje = (s) => s.dia === agora.dia;
+    return [...noticias.filter(deHoje), ...casa, ...noticias.filter((s) => !deHoje(s))];
+  }
+  // Dia de Brasília de um instante ISO: a manchete vem em UTC, e depois das 21h o dia em UTC já é o seguinte.
+  function diaSp(iso) {
+    const t = Date.parse(iso);
+    if (!Number.isFinite(t)) return '';
+    const p = Object.fromEntries(SP.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
   }
   const semQuebra = (s) => s.replace(/R\$ /g, 'R$\u00a0').replace(/ (pontos|pts|bp)\b/g, '\u00a0$1');
   const quandoCurto = (iso, hora) => { const d = dia(iso); return `${cap(SEM_CURTA[d.getDay()])}, ${d.getDate()} ${MES_C[d.getMonth()]}${hora ? ` · ${hora}` : ''}`; };
