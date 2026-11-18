@@ -31,7 +31,7 @@ import { scoreMaximo } from '../app/js/bw-classes.js';
 import { contextPackDaCarta, conferirContextPack, efeitoCruzado, fraseDoEfeitoCruzado } from './_bw-contexto.js';
 import {
   REGRAS, CLASSES, CLASSES_10, PERFIS, GRUPOS, faixaDoScore,
-  ESQUEMA_PROPOSTA, ESQUEMA_SECOES, ESQUEMA_IMPORTACAO, promptProposta, promptSecoes, promptImportacao,
+  ESQUEMA_PROPOSTA, ESQUEMA_SECOES, ESQUEMA_IMPORTACAO, promptProposta, promptSecoes, promptImportacao, DEFINICOES_CLASSES,
   SISTEMA_LEVANTAMENTO, promptLevantamento, promptCorrecao, cardapioEmTexto, SECOES_FLEXIVEIS,
 } from './_bw-prompts.js';
 import { cardapioDeSeries, conferirGrafico } from '../app/js/bw-series.js';
@@ -833,6 +833,8 @@ export async function executarBwCarta({ method = 'GET', query = {}, body = {}, t
           catalogo: catalogoDoPainel(carta.painel).length, versao, grupos, verificacao, temChave: temChave(),
           alertasScores: checarScores(carta.grade?.classes, carta.painel, { grades: carta.grades, comite: carta.comite, alocacao: carta.alocacao }), distribuicao: distribuicaoDeScores(carta.grade?.classes),
           fiiPendente: !fiiConfirmado(carta),
+          // "O que entra em cada classe" (PDF e tela): texto fixo do sistema, das classes desta edição.
+          definicoes: Object.fromEntries(classesDaCarta(carta).map((cl) => [cl, DEFINICOES_CLASSES[cl]]).filter(([, t]) => t)),
           tetoUsd: tetoUsd(), previsaoUsd: PREVISAO_USD,
           custoTotal: Math.round(((carta.custos || []).reduce((a, x) => a + (x.usd || 0), 0) + Object.values(grupos).reduce((a, g) => a + (g.custo || 0), 0)) * 100) / 100,
         },

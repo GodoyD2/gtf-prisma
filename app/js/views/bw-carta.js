@@ -177,14 +177,53 @@ function tabelaDeAlocacao(c) {
     ${a.divergencias?.length ? `<div class="bw-aviso">O motor não reproduz estes pesos do PDF importado: ${a.divergencias.map(esc).join(' · ')}</div>` : ''}`;
 }
 
+const hojeIso = () => new Date().toISOString().slice(0, 10);
+const scoresEmTexto = (sc) => Object.entries(sc || {}).map(([cl, v]) => `${cl} = ${v}`).join('\n');
+
+/**
+ * Grades condicionadas (ESPECIFICACAO-CARTA §2.4): scores que mudam SE um evento datado ocorrer. A equipe
+ * escreve ou ajusta cada uma (nome, evento, data, classes que mudam) e aprova; o motor calcula os pesos.
+ */
+function editorDeGrades(c) {
+  const grades = c.grades || [];
+  const linhas = grades.map((g, i) => `<tr data-grade="${i}">
+      <td class="txt"><input class="entrada" data-gcampo="nome" value="${esc(g.nome || '')}" placeholder="Alternância"></td>
+      <td class="txt"><input class="entrada" data-gcampo="evento" value="${esc(g.evento || '')}" placeholder="O que precisa acontecer"></td>
+      <td><input class="entrada bw-curto" type="date" data-gcampo="data" value="${esc(g.data || '')}"></td>
+      <td class="txt"><textarea class="entrada bw-area" rows="2" data-gcampo="scores" placeholder="RF Pré = 50">${esc(scoresEmTexto(g.scores))}</textarea>${(g.citacoes || []).length ? `<details><summary>${g.citacoes.length} trecho(s) da transcrição</summary>${g.citacoes.map((t) => `<blockquote>${esc(t)}</blockquote>`).join('')}</details>` : ''}</td>
+      <td><label class="bw-check"><input type="checkbox" data-gcampo="confirmada" ${g.confirmada ? 'checked' : ''}> aprovada</label></td>
+      <td class="txt mudo-2">${g.status && g.status !== 'pendente' ? esc(g.status) : g.confirmada && g.pesos ? 'pesos calculados' : g.confirmada ? 'salve para calcular' : 'proposta, não aprovada'}</td>
+    </tr>`).join('');
+  return `<h4 class="bw-sub">Grades condicionadas</h4>
+    <p class="mudo-2">Scores que mudam se um evento datado ocorrer; até lá vale a grade principal. Uma classe por linha (“RF Pré = 50”). Só a grade aprovada vai ao texto, ao PDF e ao Context Pack.</p>
+    <div class="tabela-envolve"><table class="tabela sem-cartoes bw-grades"><thead><tr><th class="txt">Nome</th><th class="txt">Evento</th><th>Data</th><th class="txt">Classes que mudam</th><th>Comitê</th><th class="txt">Situação</th></tr></thead><tbody>${linhas || '<tr><td colspan="6" class="txt mudo-2">Nenhuma grade nesta edição.</td></tr>'}</tbody></table></div>
+    <button class="btn btn-fantasma" data-bw="mais-grade">Acrescentar grade</button>`;
+}
+
+/** Depois da data do evento, a tela pede o resultado de cada grade aprovada (vale com a carta publicada). */
+function resultadoDasGrades(c) {
+  const grades = (c.grades || []).filter((g) => g.confirmada);
+  if (!grades.length) return '';
+  const linha = (g) => {
+    if (g.status && g.status !== 'pendente') return `<li><b>${esc(g.nome)}</b>: ${esc(g.status)}${g.statusFonte ? ` (fonte: ${esc(g.statusFonte)})` : ''}${g.statusEm ? `, em ${dt(g.statusEm)}` : ''}.</li>`;
+    if (g.data && g.data > hojeIso()) return `<li><b>${esc(g.nome)}</b>: pendente; o resultado se registra depois de ${dt(g.data)}.</li>`;
+    return `<li><b>${esc(g.nome)}</b>: o evento (${g.data ? dt(g.data) : 'sem data'}) já passou. Resultado:
+      <span class="bw-linha" data-resultado="${esc(g.nome)}"><select class="entrada bw-curto" data-rcampo="status"><option value="materializada">materializada</option><option value="descartada">descartada</option></select>
+      <input class="entrada" data-rcampo="fonte" placeholder="Fonte, em uma linha"><button class="btn btn-p" data-bw="grade-status" data-nome="${esc(g.nome)}">Registrar</button></span></li>`;
+  };
+  return `<div class="bw-aviso"><b>Grades condicionadas.</b> O texto publicado não muda; o resultado vai para o Context Pack, que é o que a proposta lê.<ul>${grades.map(linha).join('')}</ul></div>`;
+}
+
 function decisoes(d) {
   const c = d.carta;
   const prop = c.grade?.proposta;
   const linhas = CLASSES.map((cl) => (c.grade?.classes || []).find((l) => l.classe === cl)).filter(Boolean).map((l) => {
     const delta = fin(l.score) && fin(l.anterior) ? l.score - l.anterior : null;
-    return `<tr>
-      <td class="txt">${esc(l.classe)}</td>
-      <td><input class="entrada bw-score" data-classe="${esc(l.classe)}" data-campo="anterior" value="${fin(l.anterior) ? l.anterior : ''}" inputmode="numeric"></td>
+    // Classe nova nesta edição (Fundos Imobiliários em dezembro/2026): o score só vale com toque humano (D11).
+    const nova = l.nova ? `<label class="bw-check bw-nova"><input type="checkbox" class="bw-confirma-nova" data-classe="${esc(l.classe)}" ${l.confirmadoPor ? 'checked disabled' : ''}> ${l.confirmadoPor ? `confirmado por ${esc(l.confirmadoPor.email || 'tela')}` : 'classe nova: confirmo o score'}</label>` : '';
+    return `<tr${l.nova && !l.confirmadoPor ? ' class="bw-pendente"' : ''}>
+      <td class="txt">${esc(l.classe)}${nova}</td>
+      <td><input class="entrada bw-score" data-classe="${esc(l.classe)}" data-campo="anterior" value="${fin(l.anterior) ? l.anterior : ''}" inputmode="numeric"${l.nova ? ' disabled title="Classe nova: não tem score anterior"' : ''}></td>
       <td><input class="entrada bw-score" data-classe="${esc(l.classe)}" data-campo="score" value="${fin(l.score) ? l.score : ''}" inputmode="numeric"></td>
       <td class="${delta > 0 ? 'alta' : delta < 0 ? 'baixa' : ''}">${fin(delta) ? `${delta > 0 ? '+' : ''}${delta}` : '–'}</td>
       <td>${faixa(l.score, l.classe)}</td>
@@ -208,6 +247,7 @@ function decisoes(d) {
       <textarea id="bw-tese" class="entrada bw-area" rows="2">${esc(c.tese || '')}</textarea></div>
     ${(d.alertasScores || []).length ? `<div class="bw-aviso"><b>Checagens de coerência.</b> O Comitê pode seguir; a justificativa fica registrada.<ul>${d.alertasScores.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
     <div class="tabela-envolve"><table class="tabela sem-cartoes bw-grade"><thead><tr><th class="txt">Classe</th><th>Anterior</th><th>Score</th><th>Δ</th><th>Posição</th><th class="txt">Por quê</th></tr></thead><tbody>${linhas}</tbody></table></div>
+    ${editorDeGrades(c)}
     <h4 class="bw-sub">Projeções BW</h4>
     <div class="tabela-envolve"><table class="tabela sem-cartoes bw-proj"><thead><tr><th class="txt">Indicador</th><th>Ano</th><th>Valor</th><th class="txt">Origem</th></tr></thead><tbody>${projecoes || '<tr><td colspan="4" class="txt mudo-2">Sem projeções. Proponha a partir da transcrição ou acrescente.</td></tr>'}</tbody></table></div>
     <button class="btn btn-fantasma" data-bw="mais-projecao">Acrescentar projeção</button>
@@ -296,9 +336,10 @@ function publicacao(d) {
   const v = d.verificacao;
   const c = d.carta;
   if (c.status === 'publicada') {
-    return etapa(4, 'Publicada', `${dt(c.publicadaEm)}${c.publicadaPor ? ` por ${esc(c.publicadaPor)}` : ''}`, '<p>Esta edição é a carta anterior da próxima.</p><div class="bw-linha"><button class="btn btn-primario" data-bw="pdf">Baixar PDF</button><button class="btn" data-bw="markdown">Baixar texto (Markdown)</button><button class="btn" data-bw="contexto">Context Pack (macro-vigente.md)</button></div>', { feita: true });
+    return etapa(4, 'Publicada', `${dt(c.publicadaEm)}${c.publicadaPor ? ` por ${esc(c.publicadaPor)}` : ''}`, `${resultadoDasGrades(c)}` + '<p>Esta edição é a carta anterior da próxima.</p><div class="bw-linha"><button class="btn btn-primario" data-bw="pdf">Baixar PDF</button><button class="btn" data-bw="markdown">Baixar texto (Markdown)</button><button class="btn" data-bw="contexto">Context Pack (macro-vigente.md)</button></div>', { feita: true });
   }
   return etapa(4, 'Publicar', 'trava a edição e a torna a carta anterior da próxima', `
+    ${resultadoDasGrades(c)}
     ${v?.podePublicar ? '<p class="bw-ok">Pronta para publicar.</p>' : `<div class="bw-aviso">Ainda não dá para publicar: ${[
       v?.gruposFaltando?.length ? `faltam ${v.gruposFaltando.length} parte(s) da redação` : '',
       v?.resumo?.bloqueado ? `${v.resumo.bloqueado} item(ns) sem fonte na carta` : '',
@@ -378,7 +419,18 @@ export default {
         const orig = d.carta.projecoes[Number(tr.dataset.proj)] || {};
         return { indicador: campo('indicador'), ano: campo('ano'), valor: fmt.lerNumero(campo('valor')), citacao: orig.citacao || '' };
       });
-      return { classes: Object.values(classes), projecoes, tese: raiz.querySelector('#bw-tese').value };
+      raiz.querySelectorAll('.bw-confirma-nova').forEach((i) => { if (i.checked && !i.disabled && classes[i.dataset.classe]) classes[i.dataset.classe].confirmar = true; });
+      const grades = [...raiz.querySelectorAll('[data-grade]')].map((tr) => {
+        const campo = (n) => tr.querySelector(`[data-gcampo="${n}"]`);
+        const scores = {};
+        for (const l of campo('scores').value.split('\n')) {
+          const m = l.match(/^\s*(.+?)\s*[=:]\s*(\d+)\s*$/);
+          if (m) scores[m[1]] = Number(m[2]);
+        }
+        const orig = d.carta.grades?.[Number(tr.dataset.grade)] || {};
+        return { nome: campo('nome').value.trim(), evento: campo('evento').value.trim(), data: campo('data').value, scores, confirmada: campo('confirmada').checked, citacoes: orig.citacoes || [] };
+      }).filter((g) => g.nome);
+      return { classes: Object.values(classes), projecoes, tese: raiz.querySelector('#bw-tese').value, grades };
     };
 
     const redigir = async (grupo) => {
@@ -590,11 +642,20 @@ export default {
         await recarregar();
       });
       if (acao === 'mais-projecao') { d.carta.projecoes = [...(d.carta.projecoes || []), { indicador: '', ano: '', valor: null, citacao: '' }]; desenhar(); }
+      if (acao === 'mais-grade') { d.carta.grades = [...(d.carta.grades || []), { nome: '', evento: '', data: '', scores: {}, confirmada: false }]; desenhar(); }
+      if (acao === 'grade-status') executar('Resultado da grade', async () => {
+        const caixa = raiz.querySelector(`[data-resultado="${CSS.escape(el.dataset.nome)}"]`);
+        const fonte = caixa.querySelector('[data-rcampo="fonte"]').value.trim();
+        if (!fonte) throw new Error('Diga a fonte do resultado, em uma linha.');
+        await api('PUT', 'grade-status', { mes, corpo: { versao: v(), nome: el.dataset.nome, status: caixa.querySelector('[data-rcampo="status"]').value, fonte } });
+        toast('Resultado registrado. O Context Pack foi refeito; o texto da carta não muda.', 'ok');
+        await recarregar();
+      });
       if (acao === 'decidir') executar('Decisões', async () => {
-        const { classes, projecoes, tese } = coletarDecisoes();
+        const { classes, projecoes, tese, grades } = coletarDecisoes();
         const confirmar = raiz.querySelector('#bw-conf-grade').checked;
         if (confirmar && !tese.trim()) throw new Error('Escolha ou escreva a tese do mês antes de aprovar.');
-        await api('PUT', 'decisoes', { mes, corpo: { versao: v(), classes, projecoes, tese, confirmarGrade: confirmar } });
+        await api('PUT', 'decisoes', { mes, corpo: { versao: v(), classes, projecoes, tese, confirmarGrade: confirmar, grades } });
         toast('Ajustes salvos. A alocação foi recalculada pelo motor; refazendo a redação.', 'ok');
         await recarregar();
         if (confirmar && Object.keys(d.grupos).length) { gerarTudo({ soRedacao: true }); return; }
@@ -659,7 +720,7 @@ export default {
       });
       if (acao === 'pdf') {
         if (!Object.keys(d.grupos).length) { toast('Gere a carta antes de baixar.', 'alerta'); return; }
-        imprimirPaginas({ classe: 'bwd-folha', html: documentoDaCarta(d.carta, d.grupos, GRUPOS_NA_ORDEM, { semCaixasDeMargem: navegadorSemCaixasDeMargem() }), page: 'A4', margem: '19mm 15mm 17mm', dentroDaPagina: rodapeDaCarta(d.carta), depoisDaPagina: `${paginasNomeadas(d.carta)} ${PAGINA_ESCURA}`, titulo: `Carta Macro Brazil Wealth - ${nomeDoMes(mes)}` });
+        imprimirPaginas({ classe: 'bwd-folha', html: documentoDaCarta({ ...d.carta, definicoes: d.definicoes }, d.grupos, GRUPOS_NA_ORDEM, { semCaixasDeMargem: navegadorSemCaixasDeMargem() }), page: 'A4', margem: '19mm 15mm 17mm', dentroDaPagina: rodapeDaCarta(d.carta), depoisDaPagina: `${paginasNomeadas(d.carta)} ${PAGINA_ESCURA}`, titulo: `Carta Macro Brazil Wealth - ${nomeDoMes(mes)}` });
         return;
       }
       if (acao === 'contexto') executar('Context Pack', async () => {

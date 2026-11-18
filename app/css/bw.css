@@ -303,3 +303,9 @@
 body:has(.bwr-barra) .bwi-assist-abrir { bottom: 92px; }
 .bwr .cartao-cabeca h2 { white-space: nowrap; }
 .bwr-lista select.entrada { min-width: 150px; }
+
+/* Carta de 11 classes (pacote BW-motores-v3): classe nova pede confirmação humana (D11) e grades condicionadas. */
+.bw-grade tr.bw-pendente td { background: color-mix(in srgb, var(--alerta, #c9a227) 10%, transparent); }
+.bw-nova { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 12px; font-weight: 400; }
+.bw-grades td { vertical-align: top; }
+.bw-grades textarea.bw-area { min-width: 180px; }

@@ -239,7 +239,7 @@ function alocacao(c, sec) {
   linhas.push({ classe: 'total', c: ['Total', ...PERFIS.map(() => '100,00%')] });
   for (const nome of AGREGADOS) {
     if (!fin(a.agregados?.[PERFIS[0]]?.[nome])) continue;
-    linhas.push({ c: [`<b>${esc(nome)}</b>`, ...PERFIS.map((p) => cel(a.agregados[p][nome], fin(a.agregadosAntes?.[p]?.[nome]) ? Math.round((a.agregados[p][nome] - a.agregadosAntes[p][nome]) * 100) / 100 : null))] });
+    linhas.push({ c: [`<b>${esc(ROTULO_AGREGADO[nome] || nome)}</b>`, ...PERFIS.map((p) => cel(a.agregados[p][nome], fin(a.agregadosAntes?.[p]?.[nome]) ? Math.round((a.agregados[p][nome] - a.agregadosAntes[p][nome]) * 100) / 100 : null))] });
   }
   const notas = (sec?.blocos || []).map((b) => `<p>${b.titulo ? `<b>${esc(b.titulo)}</b> ` : ''}${corpo(b.texto)}</p>`).join('');
   const cruz = efeitoCruzadoDoc(c);
@@ -258,7 +258,28 @@ function alocacao(c, sec) {
     </div>
     ${tabelaPreta(['Classe', ...PERFIS], linhas, { classe: 'num' })}
     ${fonte(`Motor de alocação BW · scores de ${dt(c.comite) || 'n.d.'} · patrimônio de referência R$ 1 MM`)}
-    ${notas || cruz ? `<div class="bwd-caixa cinza compacta">${notas}${cruz ? `<p><b>Leitura do motor.</b> ${esc(cruz)}</p>` : ''}</div>` : ''}`, 'bwd-alocacao');
+    ${notas || cruz ? `<div class="bwd-caixa cinza compacta">${notas}${cruz ? `<p><b>Leitura do motor.</b> ${esc(cruz)}</p>` : ''}</div>` : ''}
+    ${quadroDasGrades(c)}`, 'bwd-alocacao');
+}
+
+const ROTULO_AGREGADO = { 'Renda variável total': 'Renda variável total (RV Brasil + FII + RV Exterior)' };
+
+/**
+ * Quadro "Grade condicionada": evento, data, status e os pesos que mudam em cada perfil, para cada grade
+ * aprovada pelo Comitê. Linhas: as classes que a grade troca e as que mudam de peso por causa delas.
+ */
+function quadroDasGrades(c) {
+  const grades = (c.grades || []).filter((g) => g.confirmada && g.pesos);
+  if (!grades.length) return '';
+  const principal = Object.fromEntries((c.grade?.classes || []).map((l) => [l.classe, l.score]));
+  return grades.map((g) => {
+    const cls = classesDaCarta(c).filter((cl) => cl in (g.scores || {}) || PERFIS.some((p) => fin(g.pesos?.[p]?.[cl]) && Math.abs(g.pesos[p][cl] - (c.alocacao.pesos?.[p]?.[cl] ?? 0)) >= 0.005));
+    const linhas = cls.map((cl, i) => ({ classe: i % 2 ? 'z' : '', c: [`<b>${esc(cl)}</b>`, `${g.scores?.[cl] ?? principal[cl]}`, ...PERFIS.map((p) => p2(g.pesos[p][cl]))] }));
+    const status = g.status && g.status !== 'pendente' ? ` · ${g.status === 'materializada' ? 'materializada' : 'descartada'}` : '';
+    return `<div class="bwd-caixa azul"><span>Grade condicionada · ${esc(g.nome)}${status}</span>
+      <p><b>Evento:</b> ${esc(g.evento || 'n.d.')}${g.data ? ` · <b>data:</b> ${dt(g.data)}` : ''}. Até lá vale a grade principal; se o evento ocorrer, os scores abaixo substituem os da tabela.</p>
+      ${tabelaPreta(['Classe', 'Score', ...PERFIS], linhas, { classe: 'num' })}</div>`;
+  }).join('');
 }
 
 // ------------------------------------------------------------------ gráficos de linha
@@ -481,7 +502,7 @@ function caixa(b) {
   if (b.tipo === 'projecao') return `<div class="bwd-caixa azul"><span>${esc(b.titulo || 'Projeção BW')}</span><p>${corpo(b.texto)}</p></div>`;
   if (b.tipo === 'implicacao') {
     const l = (GRADE || []).find((x) => new RegExp(`\\b${x.classe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(`${b.titulo || ''}`));
-    const sc = l ? (() => { const p = posicao(l.score, l.classe); return `<div class="bwd-selo-score"><b>${l.score}</b><span style="color:${p.cor}">${esc(p.nome)}</span>${fin(l.anterior) && l.anterior !== l.score ? `<small>era ${l.anterior}</small>` : '<small>mantido</small>'}</div>`; })() : '';
+    const sc = l ? (() => { const p = posicao(l.score, l.classe); return `<div class="bwd-selo-score"><b>${l.score}</b><span style="color:${p.cor}">${esc(p.nome)}</span>${l.nova ? '<small>classe nova</small>' : fin(l.anterior) && l.anterior !== l.score ? `<small>era ${l.anterior}</small>` : '<small>mantido</small>'}${l.classe === 'Fundos Imobiliários' ? `<small>${NOTA_FII_CONSERVADOR}</small>` : ''}</div>`; })() : '';
     const miolo = `<span>Implicação de alocação${b.titulo ? ` · ${esc(b.titulo)}` : ''}</span><p>${corpo(b.texto)}</p>`;
     return sc ? `<div class="bwd-caixa amarela com-score">${sc}<div>${miolo}</div></div>` : `<div class="bwd-caixa amarela">${miolo}</div>`;
   }
@@ -562,6 +583,17 @@ function tesouro(td) {
 
 // ------------------------------------------------------------------ visão por classe, riscos, fechamento
 
+// Banda de Fundos Imobiliários no Conservador (Revisão 2): assimétrica e só uma sub-classe.
+const NOTA_FII_CONSERVADOR = 'Conservador: banda 0 · 0 · 5, só Papel High Grade';
+
+/** "O que entra em cada classe": texto fixo do sistema (DEFINICOES_CLASSES), nunca do modelo. */
+function definicoes(c) {
+  const def = c.definicoes || {};
+  const lista = classesDaCarta(c).filter((cl) => def[cl]);
+  if (!lista.length) return '';
+  return `<p class="bwd-graf-rot">O que entra em cada classe</p>${tabelaPreta(['Classe', 'Definição'], lista.map((cl, i) => ({ classe: i % 2 ? 'z' : '', c: [`<b>${esc(cl)}</b>`, esc(def[cl])] })), { classe: 'classes' })}`;
+}
+
 function classes(c, sec) {
   if (!sec) return '';
   const leitura = Object.fromEntries((sec.blocos || []).filter((b) => b.tipo === 'classe').map((b) => [b.titulo, b.texto]));
@@ -570,9 +602,10 @@ function classes(c, sec) {
   const linhas = ordenadas(c).map((l, i) => {
     const p = posicao(l.score, l.classe);
     const d = fin(l.anterior) ? l.score - l.anterior : 0;
-    return { classe: i % 2 ? 'z' : '', c: [`<b>${esc(l.classe)}</b><small style="color:${p.cor}">${esc(p.nome)}</small>`, `<span class="sc">${l.score}</span><span class="seta ${d > 0 ? 'sobe' : d < 0 ? 'desce' : ''}">${d > 0 ? '▲' : d < 0 ? '▼' : '='}</span>`, corpo(leitura[l.classe] || ''), esc(String(diretriz[l.classe] || '').replace(/\*/g, ''))] };
+    return { classe: i % 2 ? 'z' : '', c: [`<b>${esc(l.classe)}</b><small style="color:${p.cor}">${esc(p.nome)}</small>${l.classe === 'Fundos Imobiliários' ? `<small>${NOTA_FII_CONSERVADOR}</small>` : ''}`, `<span class="sc">${l.score}</span><span class="seta ${d > 0 ? 'sobe' : d < 0 ? 'desce' : ''}">${d > 0 ? '▲' : d < 0 ? '▼' : '='}</span>`, corpo(leitura[l.classe] || ''), esc(String(diretriz[l.classe] || '').replace(/\*/g, ''))] };
   });
   return pagina('s06', `${sobretitulo('06 · Visão por classe de ativo')}<h2>${titulo(sec.manchete)}</h2>
+    ${definicoes(c)}
     ${tabelaPreta(['Classe', 'Score', `Leitura de ${nomeMes(c.mes)}`, 'Diretriz de implementação'], linhas, { classe: 'classes' })}
     ${fonte(`Comitê de Investimentos BW${c.comite ? ` · ${dt(c.comite)}` : ''}`)}
     ${extras.map((b) => `<div class="bwd-caixa azul"><span>${esc(b.titulo || '')}</span><p>${corpo(b.texto)}</p></div>`).join('')}`);

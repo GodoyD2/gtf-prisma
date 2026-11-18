@@ -7,6 +7,7 @@ const fin = Number.isFinite;
 /** id → caminho no painel, rótulo, unidade. `campo` lê outra chave do ponto (Treasuries). */
 export const SERIES = {
   ibov: { rotulo: 'Ibovespa', caminho: ['bolsa'], casas: 0, unidade: 'pontos' },
+  ifix: { rotulo: 'IFIX (fundos imobiliários)', caminho: ['fii'], casas: 2, unidade: 'pontos' },
   dolar: { rotulo: 'Dólar (PTAX)', caminho: ['cambio'], casas: 2, unidade: 'R$ por US$' },
   sp500: { rotulo: 'S&P 500', caminho: ['internacional', 'sp500'], casas: 0, unidade: 'pontos' },
   nasdaq: { rotulo: 'Nasdaq', caminho: ['internacional', 'nasdaq'], casas: 0, unidade: 'pontos' },

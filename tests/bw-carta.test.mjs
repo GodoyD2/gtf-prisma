@@ -753,3 +753,20 @@ test('grades condicionadas: saneadas, pesos pelo motor, ids nas decisões, statu
     fs.rmSync(dir, { recursive: true });
   }
 });
+
+test('IFIX no painel: catálogo com ids ifix@data, cardápio de gráficos e linha no Context Pack', async () => {
+  const { serieDoPainel, cardapioDeSeries } = await import('../app/js/bw-series.js');
+  const serie = Array.from({ length: 40 }, (_, i) => ({ data: `2026-10-${String(i % 30 + 1).padStart(2, '0')}`, valor: 3500 + i })).filter((p, i, a) => a.findIndex((x) => x.data === p.data) === i);
+  const comFii = { ...painel, fii: { ifix: { data: '2026-10-30', valor: 3646.62, fonte: 'B3 · IFIX, fechamento diário' }, serie, fonte: 'B3 · IFIX, fechamento diário' } };
+  const cat = catalogoDoPainel(comFii);
+  const f = cat.find((x) => x.id === 'ifix@2026-10-30');
+  assert.ok(f, 'o último fechamento entra no catálogo da carta');
+  assert.equal(f.valor, 3646.62);
+  assert.ok(serieDoPainel(comFii, 'ifix'), 'série disponível para gráfico');
+  assert.ok(cardapioDeSeries(comFii).some((x) => x.id === 'ifix'));
+  assert.equal(serieDoPainel(painel, 'ifix'), null, 'painel antigo, sem IFIX: fica de fora, sem erro');
+  const { contextPackDaCarta } = await import('../api/_bw-contexto.js');
+  const classes = CLASSES.map((c) => ({ classe: c, score: NOVEMBRO[c], anterior: OUTUBRO[c] }));
+  const md = contextPackDaCarta({ mes: '2026-11', comite: '2026-10-28', status: 'rascunho', painel: comFii, grade: { classes }, alocacao: alocacaoDosScores(classes, '2026-11-04') }, {});
+  assert.match(md, /\| IFIX \| 3\.646,62 pts \| 30\/10\/2026 \|/);
+});

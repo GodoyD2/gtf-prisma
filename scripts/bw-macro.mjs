@@ -265,8 +265,11 @@ async function brentFuturo(ref, dias = 420) {
 
 // ------------------------------------------------------------------ B3
 
-async function ibovespaAno(ano) {
-  const pedido = Buffer.from(JSON.stringify({ index: 'IBOV', language: 'pt-br', year: String(ano) })).toString('base64');
+// Índice da B3 dia a dia (arquivo anual do indexStatisticsProxy, o mesmo do Ibovespa): IBOV e, desde o
+// pacote BW-motores-v3 (classe Fundos Imobiliários), o IFIX.
+const ibovespaAno = (ano) => indiceDaB3Ano('IBOV', ano);
+async function indiceDaB3Ano(indice, ano) {
+  const pedido = Buffer.from(JSON.stringify({ index: indice, language: 'pt-br', year: String(ano) })).toString('base64');
   const b64 = await pegar(`https://sistemaswebb3-listados.b3.com.br/indexStatisticsProxy/IndexCall/GetDownloadPortfolioDay/${pedido}`, { tipo: 'texto' });
   const texto = Buffer.from(b64.replace(/"/g, ''), 'base64').toString('latin1');
   const linhas = texto.split(/\r?\n/);
@@ -512,6 +515,7 @@ async function principal() {
 
   const anoRef = Number(ref.slice(0, 4));
   const ibov = await tentar('B3 Ibovespa', async () => [...(await ibovespaAno(anoRef - 1)), ...(await ibovespaAno(anoRef))].filter((x) => x.data <= ref));
+  const ifix = await tentar('B3 IFIX', async () => [...(await indiceDaB3Ano('IFIX', anoRef - 1)), ...(await indiceDaB3Ano('IFIX', anoRef))].filter((x) => x.data <= ref));
 
   // Curvas: a data de referência e o fim do mês anterior, como na carta (30/10 contra 29/09).
   const curvaAtual = await tentar('ANBIMA ETTJ', () => ettjAte(ref));
@@ -608,6 +612,13 @@ async function principal() {
       maxima: ibov.reduce((m, x) => (x.valor > m.valor ? x : m), ibov[0]),
       serie: ibov.slice(-300),
       valuation: valuationIbov,
+    } : null,
+    // Classe Fundos Imobiliários (Revisão 2): o IFIX entra no painel, no catálogo (ifix@AAAA-MM-DD) e no cardápio
+    // de gráficos. P/VP de FII não tem fonte oficial gratuita: lacuna declarada, entra pela pesquisa.
+    fii: ifix?.length ? {
+      ifix: { ...ifix.at(-1), fonte: 'B3 · IFIX, fechamento diário' },
+      semana: variacao(ifix, ref, 7), mesAnterior: fimDoMesAnterior(ifix, ifix.at(-1).data),
+      serie: ifix.slice(-300), fonte: 'B3 · IFIX, fechamento diário',
     } : null,
     internacional: {
       treasuries: ust,
