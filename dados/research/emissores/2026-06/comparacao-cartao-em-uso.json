@@ -1,0 +1,67 @@
+[
+ {
+  "nome": "Safra",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "Bco Cooperativo Sicredi",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "Banco Sicoob",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "Banrisul",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "Citibank",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "Votorantim",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "Bco Do Nordeste Do Brasil S.A.",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "PagSeguro",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "ABC-Brasil",
+  "cartaoEmUso": 2,
+  "guia": 1
+ },
+ {
+  "nome": "Banco Paulista",
+  "cartaoEmUso": 3,
+  "guia": 2
+ },
+ {
+  "nome": "Caixa Geral",
+  "cartaoEmUso": 1,
+  "guia": 2
+ },
+ {
+  "nome": "Bco Induscred De Investim. S/A",
+  "cartaoEmUso": "sem dados",
+  "guia": 2
+ },
+ {
+  "nome": "Original",
+  "cartaoEmUso": 2,
+  "guia": "sem dados"
+ }
+]

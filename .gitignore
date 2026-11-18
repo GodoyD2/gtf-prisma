@@ -102,3 +102,8 @@ data/ia-uso.json
 cache/aluguel.json
 # Grade de opções de cada papel (scripts/opcoes.mjs, ~4 MB): refeita toda noite; o que não volta fica em dados/opcoes/.
 cache/opcoes.json
+
+# Guia de emissores bancários (scripts/research-emissores.mjs): o PDF e o HTML se refazem do guia.json;
+# o guia.json, o cartão e as mudanças ficam versionados, para a data-base seguinte comparar.
+dados/research/emissores/*/*.pdf
+dados/research/emissores/*/*.html

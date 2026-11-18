@@ -1402,6 +1402,61 @@ veredito sai de lucro, juros e da leitura dos relatórios.
 - Testes: `tests/valor.test.mjs` (réguas, desconto composto, sinais, cenários, regras) e
   `tests/valor-sinais.test.mjs` (revisão por casa, trimestre, regressão, conferência dos números).
 
+## Guia de emissores bancários (The Link Research, desde 17/11/2026)
+
+De quem comprar CDB, LCI, LCA e LF: cada banco b1 e b2 do IF.data em Tier 1 (comprar), Tier 2 (comprar até
+o limite do FGC), Tier 3 (não comprar) ou sem dados. Metodologia do Felipe Corleta (skill
+`guia-emissores-bancarios`, 17/11/2026), passada para cá sem mudar regra: Tier 3 com Basileia abaixo de
+11% ou imobilização acima de 50%; Tier 1 se S1, ou ativo de R$ 50 bi ou mais com Basileia de 13% ou mais;
+Tier 2 o resto com dado; sem dados sem Basileia. Cortes em `CORTES` (`api/_emissores.js`), calibráveis
+pela mesa. Pedido do dono: virar produto do Research, rodando a cada atualização do IF.data.
+
+```bash
+node scripts/research-emissores.mjs                      # a data-base mais recente da API
+node scripts/research-emissores.mjs --data-base 2026-06  # uma exata (--refazer gera de novo)
+EMISSORES_ARQUIVO=tests/fixtures/ifdata-resumo-2026-06.json EMISSORES_SAIDA=/tmp/x node scripts/research-emissores.mjs  # ensaio sem a API
+```
+
+Sai em `dados/research/emissores/<AAAA-MM>/`: `guia.json`, o cartão `emissores-bancarios` no formato do
+contrato da The Link Research (`status: rascunho`: publicar é do Research), as mudanças contra a
+data-base anterior, a comparação com o cartão que a proposta usa hoje e o PDF (Chrome headless, marca
+"PRÉVIA · NÃO DISTRIBUIR" até `--final`, que espera o jurídico, pendência P7 do pacote BW-motores-v3).
+
+- **Fonte: a API do IF.data (Olinda), sem o CSV do portal** que a skill pedia para baixar à mão.
+  Conglomerados Prudenciais e Instituições Independentes (TipoInstituicao 1), relatório Resumo, e o
+  cadastro da data-base. Reproduz o PDF de 06/2026 do Corleta exatamente: 129 instituições, 23/97/5/4.
+- **Na API, reais e fração**: o CSV traz R$ mil e percentual (0,1535 é Basileia de 15,35%).
+- **O lucro do IF.data é o acumulado no SEMESTRE** (COSIF): três meses em março e setembro, seis em
+  junho e dezembro. Itaú: R$ 12,15 bi em 03/2026 e R$ 24,67 bi em 06/2026. O PDF de 06/2026 chamava
+  de "lucro tri." o semestre; o daqui diz o período ("lucro no semestre", "prejuízo no semestre").
+- **O `fetch` do Node não serve para a Olinda**: ele codifica a aspa de `@Relatorio='1'` (`%27`) e a
+  API responde 500, sempre (o curl, com a aspa crua, passa). O pedido sai por `node:https` com o
+  caminho como está (`obterCru`). Com `$select` a resposta voltou 500 nas tentativas de 17/11/2026, mas a
+  API estava instável naquela noite (o cadastro sem `$select` também caiu): por ora a resposta vai inteira
+  (~6 MB, uns 15 MB na de setembro de 2025).
+- **A Olinda cai e responde erro dentro do corpo** (`/*{"codigo":500,...}*/`, às vezes com HTTP 200):
+  é erro, nunca "data-base sem dado", e guia vazio não sai. Cinco tentativas; a rodada agendada tenta
+  de novo no dia seguinte.
+- **Nome do extrato contra o guia**: cada instituição leva chaves (`chavesDoEmissor`: apelidos da casa,
+  como "bb", "banco do brasil", "bv", "pagbank", e o núcleo do nome sem "Bco", "S.A.", "Brasil").
+  `tierPeloGuia` usa a chave MAIS LONGA que aparece no nome; o `tierDoEmissor` de hoje pega a primeira
+  que casar, e "Banco Caixa Geral" sai como a Caixa Econômica (Tier 1).
+- **`tierDoEmissor` não casava chave começando por "banco"** até 17/11/2026: o replace deixava espaço
+  duplo ("  banco  do brasil") e "Banco do Brasil" e "Banco do Nordeste" saíam sem dados, com o
+  T-CRED-02 falso na proposta. Corrigido em `_bwp-cartoes.js`, com teste.
+- **Agendamento (a instalar, com o aval do dono):** `scripts/emissores-agendado.sh`, todo dia às 10h30,
+  roda com `--se-houver-nova`: data-base nova gera tudo; a mais recente é conferida de novo por 60 dias
+  (`hashConteudo`), e revisão do Bacen regera, guarda a anterior (`guia-antes-da-revisao-*.json`) e lista as
+  mudanças. Guia com cara de resposta parcial não sai (`conferirGuia`: menos de 50 instituições, queda de
+  10% contra a data-base anterior, mais de 20% sem Basileia, código sem cadastro). Batimento
+  `saude:emissores` e aviso no Mac quando sai data-base nova ou revisada. Não publica cartão nem faz deploy.
+- **Período do lucro conferido em quatro data-bases** (Itaú): 11,77 bi em 09/2025, 24,09 bi em 12/2025,
+  12,15 bi em 03/2026 e 24,67 bi em 06/2026. Setembro e março: trimestre; junho e dezembro: semestre.
+- Basileia e imobilização sem dado vêm `null` na API (os quatro "sem dados" de 06/2026). Imobilização de
+  PagSeguro e PicPay vem 0 (no CSV do portal, NI): o guia mostra 0,00%; o nível não muda.
+- Testes: `tests/emissores.test.mjs`, com o IF.data de 06/2026 das 129 instituições em
+  `tests/fixtures/ifdata-resumo-2026-06.json`.
+
 ## Aprender (#/aprender, desde 04/11/2026)
 
 Item próprio da seção Estudo do menu (nasceu como aba de Ações e saiu dela no mesmo dia), com 40 tópicos em 10 módulos (demonstrativos, margens, rentabilidade,
