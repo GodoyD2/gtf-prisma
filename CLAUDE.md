@@ -3430,6 +3430,17 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   site. Alvo só o do Guia, como no resto do site. Mexer na lista redesenha sem voltar ao topo
   (`history.replaceState` + `rotear()`). As janelas 1M, 6M e 1A dos gráficos (comparar e página da
   ação) são de calendário (`inicioDaJanela`): contar 253 pregões levava o "1 ano" a uma semana antes.
+- **Comparar: o cabeçalho das empresas fica parado (18/11/2026, pedido do dono: "temos que subir tudo
+  de novo pra conferir qual é a empresa daquela coluna")**. Ele mora numa faixa própria (`#cmp-topo`,
+  sticky em `top: var(--fixo)`) FORA da `.tabela-envolve`: ela rola de lado, e um sticky lá dentro se
+  prende a ela e nunca à página (era por isso que o cabeçalho sumia ao descer). Faixa e corpo são duas
+  tabelas com as mesmas classes e o mesmo colgroup, então as colunas batem; o `montar()` copia o
+  `scrollLeft` do corpo para a faixa (celular). O `thead` de dentro ficou só para leitor de tela, com
+  altura zero. A sombra de "grudado" vem de um IntersectionObserver no próprio cabeçalho, com limites
+  0 e 1: uma linha-vigia acima dele não via o pulo direto para o meio da tabela. O conteúdo cabe sempre
+  na coluna (`.cmp-cel` é o container da medida): nome com reticências e, em coluna com menos de
+  134 px (quatro ações no celular), só a cor e o ticker; antes vazava para baixo da coluna vizinha e
+  saía cortado no celular ("CM" no lugar de CMIN3).
 - **Preço do dia (`--ao-vivo`, rodadas de 30 em 30 min no pregão, ver "Tarefa automática")**: o último
   negócio da B3 (cotacao.b3.com.br, 15 min de atraso) entra no preço, na variação e nos retornos
   (os de prazo compostos com o dia), no valor de mercado, no potencial do alvo, no mapa do Ibovespa,

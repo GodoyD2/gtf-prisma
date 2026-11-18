@@ -3382,9 +3382,16 @@
         const melhores = melhoresDaLinha(l, emps);
         return `<tr${g.pro ? ' class="so-pro"' : ''}><td>${esc(l.rot)}${seta(l)}</td>${emps.map((e) => celula(l, e, melhores)).join('')}</tr>`;
       }).join('')}`).join('');
-      return `<div class="tabela-envolve"><table class="tabela comparar"><colgroup><col class="cmp-rot">${emps.map(() => '<col>').join('')}</colgroup>
-        <thead><tr><th></th>${emps.map((e, i) => `<th class="num"><span class="cmp-cab"><i style="background:var(${COR_CMP[i]})"></i>${empLink(e.t)}</span></th>`).join('')}</tr></thead>
-        <tbody>${corpo}</tbody></table></div>`;
+      // O cabeçalho com as empresas mora numa faixa própria, FORA da caixa que rola de lado: dentro dela o sticky
+      // se prende à caixa e nunca enxerga a página, e era por isso que ele sumia ao descer a tabela. As duas
+      // tabelas têm as mesmas classes e o mesmo colgroup, então as colunas batem; o montar() copia a rolagem
+      // lateral do corpo para a faixa. O thead de dentro fica só para leitor de tela, com altura zero.
+      const cols = `<colgroup><col class="cmp-rot">${emps.map(() => '<col>').join('')}</colgroup>`;
+      return `<div class="cmp-topo" id="cmp-topo"><table class="tabela comparar" role="presentation">${cols}
+          <thead><tr><th></th>${emps.map((e, i) => `<th class="num"><div class="cmp-cel"><span class="cmp-cab"><i style="background:var(${COR_CMP[i]})"></i>${empLink(e.t)}</span></div></th>`).join('')}</tr></thead></table></div>
+        <div class="tabela-envolve" id="cmp-corpo"><table class="tabela comparar">${cols}
+          <thead class="cmp-leitor"><tr><th scope="col"><span class="sr">Indicador</span></th>${emps.map((e) => `<th scope="col"><span class="sr">${esc(e.t)}</span></th>`).join('')}</tr></thead>
+          <tbody>${corpo}</tbody></table></div>`;
     },
     montar(arg) {
       const lista = listaComparar(arg);
@@ -3396,6 +3403,18 @@
       if (lista.length && decodeURIComponent(location.hash) !== decodeURIComponent(linkComparar(lista))) history.replaceState(null, '', linkComparar(lista));
       $('.cmp-escolha').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tirar]'); if (b) ir(lista.filter((t) => t !== b.dataset.tirar)); });
       $('.cmp-sug')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-por]'); if (b) ir([...lista, b.dataset.por]); });
+      // Cabeçalho das empresas parado no topo: acompanha a rolagem lateral do corpo (celular) e ganha sombra
+      // enquanto está grudado. Quem diz que grudou é o próprio cabeçalho: a área observada começa 1 px abaixo
+      // do topo fixo, então grudado ele fica com 1 px de fora. Os dois limites (0 e 1) pegam também o pulo
+      // direto para o meio da tabela, que uma linha-vigia acima dele não via (ela nunca passava pela tela).
+      const topoCmp = $('#cmp-topo'); const corpoCmp = $('#cmp-corpo');
+      if (topoCmp && corpoCmp) {
+        corpoCmp.addEventListener('scroll', () => { topoCmp.scrollLeft = corpoCmp.scrollLeft; }, { passive: true });
+        if ('IntersectionObserver' in window) {
+          new IntersectionObserver(([r]) => topoCmp.classList.toggle('grudado', r.intersectionRatio < 1 && r.boundingClientRect.top <= (r.rootBounds?.top ?? 0)),
+            { rootMargin: `-${topoFixo() + 1}px 0px 0px 0px`, threshold: [0, 1] }).observe(topoCmp);
+        }
+      }
       const campo = $('#cmp-campo'); const caixa = $('#cmp-lista');
       if (campo) {
         let achados = [];

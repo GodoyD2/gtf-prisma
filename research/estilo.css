@@ -865,6 +865,24 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .tabela.comparar col.cmp-rot { width: 26%; }
 /* A coluna dos rótulos fica parada quando a tabela rola de lado no celular. */
 .tabela.comparar td:first-child, .tabela.comparar th:first-child { position: sticky; left: 0; z-index: 2; background: var(--papel); white-space: normal; }
+/* Cabeçalho das empresas parado embaixo do topo enquanto a tabela desce (18/11/2026, pedido do dono: "temos que
+   subir tudo de novo pra conferir qual é a empresa daquela coluna"). Mora numa faixa FORA da .tabela-envolve:
+   ela rola de lado, e um sticky lá dentro se prende a ela e não à página. A rolagem lateral vem do JS. */
+.cmp-topo { position: sticky; top: var(--fixo); z-index: 6; overflow: hidden; background: var(--papel); transition: box-shadow 0.18s ease; }
+.cmp-topo.grudado { box-shadow: 0 14px 18px -16px rgba(10, 14, 30, 0.38); }
+/* O conteúdo do cabeçalho cabe sempre na coluna: no celular ele vazava para baixo da vizinha e saía cortado ("CM"
+   no lugar de CMIN3), e agora é ele que diz de quem é cada coluna. O nome encolhe com reticências; em coluna
+   estreita demais para cor + logo + ticker (quatro ações no celular e no tablet em pé) ficam a cor e o ticker.
+   Quem mede é a célula inteira (.cmp-cel, sem espaço em volta: o espaço mora no .cmp-cab), para as colunas
+   trocarem de modo juntas; a última tem 10 px a menos por dentro, por causa da borda do cartão. */
+.cmp-topo th { overflow: hidden; }
+.cmp-topo th.num { padding: 0; }
+.cmp-cel { container-type: inline-size; }
+.cmp-topo .cmp-cab { display: flex; justify-content: flex-end; min-width: 0; padding: 10px 12px 10px 6px; }
+.cmp-topo th:last-child .cmp-cab { padding-right: 22px; }
+@container (max-width: 150px) { .cmp-topo .cmp-cab { gap: 6px; } .cmp-topo .emp { gap: 8px; } }
+@container (max-width: 133px) { .cmp-topo .logo, .cmp-topo .emp-n { display: none; } }
+.tabela.comparar thead.cmp-leitor th { height: 0; padding: 0; border: 0; line-height: 0; }
 .tabela.comparar td.melhor { background: var(--alta-fundo); color: var(--alta); font-weight: 700; }
 .cmp-dir { margin-left: 6px; font-size: 11px; color: var(--tinta-4); cursor: help; }
 .cmp-na { color: var(--tinta-4); font-size: 12px; }
