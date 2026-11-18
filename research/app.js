@@ -104,6 +104,9 @@
   const LISTA = Object.values(EMP);
   // Quantas ações têm recomendação da equipe no Guia (edição publicada ou, sem nenhuma, o rascunho).
   const COM_REC = LISTA.filter((e) => e.guia?.rec).length;
+  // Preço mensal de cada plano (decisão do dono, 18/11/2026). A página Planos e a faixa de assinatura da
+  // home leem daqui.
+  const PRECO_PLANO = { investidor: '48,90', pro: '348,90' };
   /** "Novembro 2026" vira " de novembro de 2026", para "Guia de Ações de novembro de 2026". */
   const MES_DO_GUIA = P.guia?.mes ? ` de ${P.guia.mes.toLowerCase().replace(/ (\d{4})$/, ' de $1')}` : '';
   const M = P.mercado;
@@ -1451,8 +1454,8 @@
           </section>
 
           <section class="secao home-cta">
-            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, o Sistema de valor para a bolsa inteira e a composição das carteiras.</span></div>
-            <a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ 29,90</a>
+            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No Pro, as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</span></div>
+            <a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ ${PRECO_PLANO.investidor}</a>
           </section>
         </div>`;
     },
@@ -3151,19 +3154,102 @@
   };
 
   /* ============================================================ PLANOS */
+  /*
+   * Os planos (decisão do dono, 18/11/2026): Essencial grátis, Investidor a R$ 48,90 e Pro a R$ 348,90, por mês.
+   * A Minha Carteira é do Essencial, sem a leitura da equipe e sem a análise com IA; as carteiras recomendadas
+   * são só do Pro. Os cartões mostram os destaques e a tabela de comparação, tudo: item novo de plano entra em
+   * RECURSOS_PLANOS (e no cartão, se merecer destaque). O preço mora em PRECO_PLANO.
+   */
+  const PLANOS = [
+    {
+      id: 'essencial', nome: 'Essencial', ciclo: 'Sem cartão e sem prazo',
+      lema: 'Para acompanhar o mercado e organizar a sua carteira.',
+      itens: ['Minha Carteira: importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda', 'Página de todas as empresas, com cotação, indicadores e 5 anos de resultados', 'Abertura e fechamento do mercado todo dia', 'Notícias, comunicados à CVM, agenda e proventos'],
+      botao: 'Montar minha carteira', href: '#/minha-carteira', classe: '',
+    },
+    {
+      id: 'investidor', nome: 'Investidor', preco: PRECO_PLANO.investidor, ciclo: 'por mês · cancele quando quiser',
+      lema: 'Para quem decide sozinho e quer o porquê de cada ideia.',
+      itens: ['Tudo do Essencial', `Recomendação e preço-alvo da equipe para ${COM_REC} ações`, 'Relatórios de ações e setoriais, Stock Guide e Guia de BDRs', 'Sistema de valor para a bolsa inteira', 'Aluguel de ações e opções', 'Balanços desde 2010, com planilha', 'A visão da equipe em cada papel da sua carteira'],
+      botao: 'Assinar o Investidor', assinar: 'investidor', classe: 'btn-cobalto',
+    },
+    {
+      id: 'pro', nome: 'Pro', preco: PRECO_PLANO.pro, ciclo: 'por mês · cancele quando quiser', selo: 'Com o Desafio de opções',
+      lema: 'Para quem opera: o research inteiro, o Desafio e a sala ao vivo.',
+      itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Desafio e curso de opções do Rafael Ferri', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
+      botao: 'Assinar o Pro', assinar: 'pro', classe: 'btn-claro',
+    },
+  ];
+  // Cada linha: rótulo e o que Essencial, Investidor e Pro têm (1 tem, 0 não tem, texto quando é em parte).
+  const RECURSOS_PLANOS = [
+    ['Sua carteira', [
+      ['Minha Carteira: importação da B3 e da XP, rentabilidade, proventos e imposto de renda', 1, 1, 1],
+      ['Recomendação, alvo e Sistema de valor em cada papel da sua carteira', 0, 1, 1],
+      ['Alertas por e-mail: recomendação, alvo, data-com e balanço', 0, 1, 1],
+      ['Análise da sua carteira com IA', 0, 0, 1],
+    ]],
+    ['Research da equipe', [
+      [`Recomendação e preço-alvo para ${COM_REC} ações`, 0, 1, 1],
+      ['Relatórios de ações e setoriais', 0, 1, 1],
+      ['Stock Guide e Guia de BDRs', 0, 1, 1],
+      ['Sistema de valor: desconto, lucro e juro de cada ação', 0, 1, 1],
+      ['Guia de emissores bancários: de quem comprar CDB, LCI e LCA', 0, 1, 1],
+      ['Carteiras recomendadas', 'Rentabilidade', 'Rentabilidade', 'Completas'],
+      ['Aviso no dia do rebalanceamento das carteiras', 0, 0, 1],
+      ['Contato direto com os analistas', 0, 0, 1],
+    ]],
+    ['Empresas e mercado', [
+      ['Página de cada empresa, com cotação, indicadores e notícias', 1, 1, 1],
+      ['Balanços e múltiplos', '5 anos', 'Desde 2010', 'Desde 2010'],
+      ['Planilha dos balanços para o Excel', 0, 1, 1],
+      ['Abertura e fechamento do mercado, todo dia', 1, 1, 1],
+      ['Comunicados à CVM, agenda e proventos', 1, 1, 1],
+      ['Aluguel de ações e grade de opções', 0, 1, 1],
+    ]],
+    ['Opções e ao vivo', [
+      ['Desafio de opções do Rafael Ferri', 0, 0, 1],
+      ['Curso de opções do Rafael Ferri', 0, 0, 1],
+      ['Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia, no Zoom', 0, 0, 1],
+      ['Aula mensal com Sérgio Sanita, no Zoom', 0, 0, 1],
+    ]],
+  ];
+  const PERGUNTAS_PLANOS = [
+    ['A Minha Carteira é grátis mesmo?', 'É. Importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda sem pagar nada. A recomendação, o alvo e o Sistema de valor em cada papel ficam com os planos Investidor e Pro, e a análise com IA, com o Pro.'],
+    ['Como entro no Desafio e no curso de opções?', 'No Pro, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
+    ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, só para quem assina o Pro.'],
+    ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do mês já pago.'],
+    ['E se eu me arrepender?', 'Em até 7 dias da compra, você pede o reembolso e recebe o valor inteiro de volta.'],
+  ];
   const Planos = {
     titulo: () => 'Planos',
     html() {
       const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
+      const preco = (p) => (p.preco ? `<span class="pl-moeda">R$</span>${p.preco}<small>/mês</small>` : 'Grátis');
+      const cartao = (p) => `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'pro' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo pill-pro">${p.selo}</span>` : ''}
+        <span class="plano-nome">${p.nome}</span>
+        <div><div class="plano-preco">${preco(p)}</div><span class="pl-ciclo">${p.ciclo}</span></div>
+        <p>${p.lema}</p>
+        <ul>${p.itens.map(item).join('')}</ul>
+        <a class="btn btn-g ${p.classe}" href="${p.href || '#/planos'}"${p.assinar ? ` data-assinar="${p.assinar}"` : ''}>${p.botao}</a>
+      </div>`;
+      const celula = (v) => (v === 1 ? `<td class="pl-sim">${IC.check}<span class="sr">Incluído</span></td>`
+        : v === 0 ? '<td class="pl-nao"><span aria-hidden="true">—</span><span class="sr">Não incluído</span></td>'
+          : `<td class="pl-txt">${v}</td>`);
+      const tabela = `<table class="pl-tabela">
+        <thead><tr><th scope="col"><span class="sr">O que tem</span></th>${PLANOS.map((p) => `<th scope="col" class="pl-th-${p.id}"><b>${p.nome}</b><small>${p.preco ? `R$ ${p.preco}` : 'Grátis'}</small></th>`).join('')}</tr></thead>
+        <tbody>${RECURSOS_PLANOS.map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="4" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
+      </table>`;
       return `<div class="wrap">
-        <div class="pag-cab" style="justify-content:center;text-align:center"><div style="margin:0 auto"><p class="sobre" style="justify-content:center">Planos</p><h1 class="pag-titulo" style="font-size:44px">O research da The Link, todo dia</h1><p class="pag-sub" style="margin:12px auto 0">Recomendações e alvos da equipe, o Sistema de valor para a bolsa inteira, abertura e fechamento do mercado e as carteiras da casa. Cancele quando quiser.</p></div></div>
-        <div class="planos">
-          <div class="card plano"><span class="plano-nome" style="color:var(--tinta-3)">Essencial</span><div class="plano-preco">Grátis</div><p>Para acompanhar o mercado e estudar qualquer empresa da bolsa.</p><ul>${item('Página de todas as empresas, com cotação, indicadores e resultados')}${item('Abertura e fechamento do mercado todo dia')}${item('Comunicados à CVM, agenda e proventos')}${item('Raio-X ilustrado e o Prisma de cada ação')}</ul><a class="btn btn-g" href="#/">Começar grátis</a></div>
-          <div class="card plano destaque"><span class="selo pill-pro">Mais escolhido</span><span class="plano-nome">Investidor</span><div class="plano-preco">R$ 29,90 <small>/mês no anual</small></div><p>Para quem decide sozinho e quer o porquê de cada ideia.</p><ul>${item('Tudo do Essencial')}${item(`Recomendação e preço-alvo da equipe para ${COM_REC} ações`)}${item('Sistema de valor: desconto, lucro e juro de cada ação')}${item('Carteiras da casa com composição e rebalanceamento')}${item('Alerta quando a recomendação ou o veredito mudar')}</ul><a class="btn btn-cobalto btn-g" href="#/planos" data-assinar>Assinar o Investidor</a></div>
-          <div class="card plano"><span class="plano-nome">Pro</span><div class="plano-preco">R$ 79,90 <small>/mês no anual</small></div><p>Para quem vive de mercado e quer tudo, sem limite.</p><ul>${item('Tudo do Investidor')}${item('Cenários de juros e dólar ação por ação')}${item('Pergunte ao Prisma sem limite')}${item('Exportar para Excel e PDF')}${item('Imagens da abertura e do fechamento com a sua marca')}</ul><a class="btn btn-g" href="#/planos" data-assinar>Assinar o Pro</a></div>
-        </div>
+        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">Comece grátis com a sua carteira. Assine para ter a recomendação, o alvo e os relatórios da equipe, ou leve no Pro as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</p></div></div>
+        <div class="planos">${PLANOS.map(cartao).join('')}</div>
+        <p class="pl-nota">As assinaturas abrem em breve. Por enquanto, todo o conteúdo está liberado.</p>
+        <section class="secao"><div class="secao-cab"><div><p class="sobre">Compare</p><h2 class="titulo-secao">O que cada plano tem</h2></div></div>
+          <div class="card pl-cmp"><div class="tabela-envolve">${tabela}</div></div>
+        </section>
+        <section class="secao"><div class="secao-cab"><div><p class="sobre">Dúvidas</p><h2 class="titulo-secao">Perguntas frequentes</h2></div></div>
+          <div class="pl-faq">${PERGUNTAS_PLANOS.map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</div>
+        </section>
         <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>O Prisma com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
-        <p class="mudo" style="text-align:center;font-size:12px;margin-top:18px">Valores de referência. As assinaturas abrem em breve; por enquanto, todo o conteúdo está liberado.</p>
       </div>`;
     },
   };

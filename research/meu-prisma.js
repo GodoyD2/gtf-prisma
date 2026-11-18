@@ -45,6 +45,12 @@
    */
   const MOSTRAR_EQUIPE = true;
   /*
+   * Planos (decisão do dono, 18/11/2026): a Minha Carteira é do plano grátis, "mas sem análise de AI nem
+   * análise dos analistas". A recomendação e o alvo da equipe e a leitura do Sistema de valor em cada papel
+   * são do Investidor e do Pro: no modo visitante as duas colunas saem desfocadas, com o selo no título.
+   */
+  const CADEADO_PAGO = '<a class="mp-cad pill-pro" href="#/planos" title="Disponível nos planos Investidor e Pro">Assinantes</a>';
+  /*
    * IR retido na fonte sobre o JCP: 15% até 2025 e 17,5% desde 1º/01/2026 (Lei Complementar 224/2025, art. 8º,
    * que deu nova redação ao § 2º do art. 9º da Lei 9.249/1995; conferido no Planalto em 16/11/2026). A lei
    * retém na data do pagamento ou do crédito; o crédito costuma ser na deliberação, perto da data-com, que é
@@ -620,8 +626,8 @@
           <td class="num mp-c-cot">${!p.temPreco ? '<span class="mudo">sem cotação</span>' : e ? `<span class="mp-duas"><span data-vp="${p.ticker}">${brl(p.preco)}</span><small data-vds="${p.ticker}">${deltaS(p.variacaoDia, 2)}</small></span>` : `<span class="mp-duas">${brl(p.preco)}<small>fechamento ${info(p.ticker)?.dataPreco ? dataBr(info(p.ticker).dataPreco).slice(0, 5) : ''}</small></span>`}</td>
           <td class="num mp-c-valor"><b>${brl(p.valorMercado)}</b></td>
           <td class="num mp-c-res"><span class="mp-res">${deltaS(p.naoRealizadoPct, 1)}<small>${brlS(p.naoRealizado)}</small></span></td>
-          ${MOSTRAR_EQUIPE ? `<td class="mp-c-eq">${equipe}</td>` : ''}
-          <td class="mp-c-sis">${sistema}</td>
+          ${MOSTRAR_EQUIPE ? `<td class="mp-c-eq mp-so-pago">${equipe}</td>` : ''}
+          <td class="mp-c-sis mp-so-pago">${sistema}</td>
           <td class="mp-acoes">${acoes}</td>
         </tr>`;
       }).join('');
@@ -629,7 +635,7 @@
       const sub = editandoPos ? 'Mude a ordem com as setas, edite a posição (quantidade, preço médio e data) ou exclua o papel da carteira.'
         : `${ab.length} ${ab.length === 1 ? 'papel' : 'papéis'}, a mercado${cart.ordem?.length ? ', na sua ordem' : ''}.${MOSTRAR_EQUIPE ? ' A recomendação e o alvo são da equipe da The Link Research;' : ''} o Sistema de valor lê só os números.`;
       return `<section class="card mp-card mp-pos-card${editandoPos ? ' mp-editando' : ''}"><div class="card-cab"><div><h3 class="card-titulo">Posições</h3><p class="card-sub">${sub}</p></div><div class="mp-pos-bts">${botoes}</div></div>
-        <div class="tabela-envolve"><table class="tabela mp-tabela mp-pos"><thead><tr><th>Ativo</th><th>Peso</th><th class="num">Quantidade</th><th class="num">Cotação</th><th class="num">Valor</th><th class="num">Resultado</th>${MOSTRAR_EQUIPE ? '<th>Equipe</th>' : ''}<th>Sistema de valor</th><th></th></tr></thead><tbody id="mp-linhas">${linhas}</tbody></table></div>
+        <div class="tabela-envolve"><table class="tabela mp-tabela mp-pos"><thead><tr><th>Ativo</th><th>Peso</th><th class="num">Quantidade</th><th class="num">Cotação</th><th class="num">Valor</th><th class="num">Resultado</th>${MOSTRAR_EQUIPE ? `<th>Equipe${CADEADO_PAGO}</th>` : ''}<th>Sistema de valor${CADEADO_PAGO}</th><th></th></tr></thead><tbody id="mp-linhas">${linhas}</tbody></table></div>
         <p class="mp-aviso-legal">${MOSTRAR_EQUIPE ? 'A recomendação e o alvo são os que a equipe publica para todos no Guia de Ações, não uma recomendação para a sua carteira. ' : ''}Conteúdo informativo, preparado pela equipe de análise. Não constitui oferta nem recomendação individual de investimento; rentabilidade passada não garante resultado futuro.</p></section>`;
     }
     function alocacaoHtml() {
@@ -2046,7 +2052,7 @@
     /* ------------------------------------------------------------ montagem */
     const html = () => `<div class="wrap mp">
       <div class="pag-cab mp-cab"><div><p class="sobre">Minha Carteira <span class="mp-beta">beta</span></p><h1 class="pag-titulo mp-titulo" id="mp-titulo">${esc(NOME_PADRAO)}</h1></div></div>
-      ${pro('<div id="mp-raiz"></div>', 'Minha Carteira é dos assinantes', 'Cadastre a sua carteira e acompanhe com o research da The Link nos planos Investidor e Pro.')}
+      <div id="mp-raiz"></div>
     </div>`;
 
     /** Cotação nova do pregão: refaz a conta e o desenho, a não ser com a janela de lançamento aberta. */

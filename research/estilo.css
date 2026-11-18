@@ -638,6 +638,60 @@ body.gratuito [data-pro] > .pro-trava { display: flex; position: absolute; inset
 .plano li { display: flex; gap: 10px; }
 .plano li svg { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--alta-viva); }
 .plano .btn { margin-top: auto; }
+/* Página Planos (18/11/2026): Essencial claro, Investidor com o contorno cobalto, Pro escuro com a barra da marca. */
+.pl-cab { justify-content: center; text-align: center; }
+.pl-cab > div { margin: 0 auto; max-width: 780px; }
+.pl-cab .sobre { justify-content: center; }
+.pl-cab .pag-titulo { font-size: 44px; }
+.pl-cab .pag-sub { margin: 12px auto 0; }
+.plano-preco .pl-moeda { display: inline-block; vertical-align: top; margin: 5px 5px 0 0; font: 700 17px/1 var(--f-ui); letter-spacing: 0; }
+.plano-preco small { margin-left: 3px; }
+.pl-ciclo { display: block; margin-top: 8px; font-size: 12.5px; color: var(--tinta-3); }
+.plano.pl-essencial .plano-nome { color: var(--tinta-3); }
+.plano.pl-pro { background: var(--escuro); color: #fff; border-color: color-mix(in srgb, var(--cobalto-claro) 32%, transparent); isolation: isolate; box-shadow: 0 30px 60px -30px rgba(11, 13, 18, 0.55); }
+.pl-deco { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.pl-deco::before { content: ''; position: absolute; right: -58px; top: -20px; width: 118px; height: 92px; background: var(--cobalto); transform: skewX(-26deg); opacity: 0.9; }
+.pl-deco::after { content: ''; position: absolute; right: 74px; top: -20px; width: 5px; height: 92px; background: var(--espectro); transform: skewX(-26deg); opacity: 0.9; }
+.plano.pl-pro .plano-nome { color: var(--cobalto-claro); }
+.plano.pl-pro p, .plano.pl-pro ul, .plano.pl-pro .pl-ciclo, .plano.pl-pro .plano-preco small { color: var(--escuro-tinta-2); }
+.plano.pl-pro li svg { color: var(--cobalto-claro); }
+.pl-nota { text-align: center; font-size: 12.5px; color: var(--tinta-3); margin: 18px 0 0; }
+.pl-cmp { overflow: hidden; }
+.pl-tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+.pl-tabela th, .pl-tabela td { padding: 12px 16px; border-bottom: 1px solid var(--linha-2); text-align: center; vertical-align: middle; }
+.pl-tabela thead th { padding: 20px 16px 14px; border-bottom: 1px solid var(--linha); vertical-align: bottom; }
+.pl-tabela thead th:not(:first-child) { width: 15%; }
+.pl-tabela thead th b { display: block; font: 700 11.5px/1 var(--f-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--cobalto-texto); }
+.pl-tabela thead th.pl-th-essencial b { color: var(--tinta-3); }
+.pl-tabela thead th small { display: block; margin-top: 7px; font: 750 18px/1 var(--f-display); letter-spacing: -0.01em; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.pl-tabela tbody th[scope='row'] { text-align: left; font-weight: 500; color: var(--tinta-2); padding-left: 22px; }
+.pl-tabela .pl-grupo th { text-align: left; padding: 22px 16px 8px 22px; font: 700 11px/1 var(--f-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta-3); border-bottom: 1px solid var(--linha); }
+.pl-tabela tbody tr:last-child th, .pl-tabela tbody tr:last-child td { border-bottom: 0; }
+.pl-sim svg { display: inline-block; width: 18px; height: 18px; vertical-align: middle; color: var(--alta-viva); }
+.pl-nao { color: var(--tinta-4); }
+.pl-txt { font-size: 12.5px; font-weight: 600; color: var(--tinta-2); }
+.pl-tabela td:nth-child(4), .pl-tabela thead th:nth-child(4) { background: color-mix(in srgb, var(--cobalto) 4%, transparent); }
+.pl-faq { display: grid; gap: 10px; }
+.pl-faq details { background: var(--papel); border: 1px solid var(--linha); border-radius: 14px; padding: 0 20px; }
+.pl-faq summary { cursor: pointer; list-style: none; padding: 17px 0; font: 650 15px/1.35 var(--f-ui); display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.pl-faq summary::-webkit-details-marker { display: none; }
+.pl-faq summary::after { content: '+'; flex: none; font: 400 22px/1 var(--f-ui); color: var(--tinta-3); transition: transform 0.2s; }
+.pl-faq details[open] summary::after { transform: rotate(45deg); }
+.pl-faq details p { margin: 0 0 17px; max-width: 760px; color: var(--tinta-2); font-size: 14px; }
+@media (max-width: 640px) {
+  .pl-cab { align-items: center; }
+  .pl-cab .pag-titulo { font-size: 31px; }
+  .pl-tabela { font-size: 12.5px; table-layout: fixed; }
+  .pl-tabela th, .pl-tabela td { padding: 10px 4px; }
+  .pl-tabela thead th { padding: 16px 2px 12px; }
+  .pl-tabela thead th:first-child { width: 46%; }
+  .pl-tabela thead th:not(:first-child) { width: 18%; }
+  .pl-tabela thead th b { font-size: 9px; letter-spacing: 0.04em; }
+  .pl-tabela thead th small { font-size: 11px; white-space: nowrap; }
+  .pl-tabela tbody th[scope='row'], .pl-tabela .pl-grupo th { padding-left: 14px; padding-right: 8px; }
+  .pl-txt { font-size: 10.5px; }
+  .pl-faq details { padding: 0 16px; }
+}
 
 /* filtros */
 .filtros { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 22px; border-bottom: 1px solid var(--linha-2); }
