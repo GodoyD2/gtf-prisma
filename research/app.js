@@ -1427,7 +1427,7 @@
 
           <section class="secao">
             ${secao('Explorar', 'Listas da bolsa', `<a class="mais" href="#/acoes">Busca avançada ${IC.seta}</a>`)}
-            <div class="grade g-3" id="home-listas">${LISTAS_HOME.map(cardLista).join('')}</div>
+            <div class="grade g-3" id="home-listas">${LISTAS_HOME.map(cardLista).join('')}<div class="card home-lista hl-larga" id="home-alugadas" style="--c:var(--e3)" hidden><div class="card-cab"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></span><div class="hl-tit"><h3 class="card-titulo">Mais alugadas</h3><p class="card-sub" id="home-alugadas-sub">Fatia das ações em circulação emprestada no banco de títulos da B3</p></div></div><ol class="home-rank hl-rank" id="home-alugadas-ol"></ol><a class="mais home-pe" href="#/alugadas">Ver o ranking completo ${IC.seta}</a></div></div>
           </section>
 
           <section class="secao">
@@ -1458,6 +1458,16 @@
     },
     montar() {
       const st = Mercado.estado;
+      // Mais alugadas (18/11/2026, pedido do dono): o ranking chega depois do resto; sem ele o quadro fica escondido.
+      baixarRankingAluguel().then((r) => {
+        const el = $('#home-alugadas');
+        const itens = (r?.linhas || []).filter((x) => EMP[x.t]).slice(0, 5);
+        if (!el || !itens.length) return;
+        const escala = itens[0].pct || 1;
+        $('#home-alugadas-ol').innerHTML = itens.map((x, i) => `<li><a href="${linkAcao(x.t)}"><span class="home-rank-n">${i + 1}</span>${empCel(EMP[x.t], 's')}<span class="hl-barra" aria-hidden="true"><i style="width:${Math.max(6, (x.pct / escala) * 100).toFixed(0)}%"></i></span><span class="home-rank-v"><b>${pct(x.pct, 1)}</b><small>do free float</small></span></a></li>`).join('');
+        $('#home-alugadas-sub').textContent = `Fatia das ações em circulação emprestada no banco de títulos da B3, no pregão de ${dataBr(r.d).slice(0, 5)}`;
+        el.hidden = false;
+      });
       aoSair(ligarCarrossel($('#hf-noticias')));
       // Ibovespa na janela escolhida, com a variação dela ao lado do número.
       let pararIbov = null;

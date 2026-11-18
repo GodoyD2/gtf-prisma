@@ -2379,6 +2379,10 @@ papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado públic
   float estaria em outra escala, e o erro iria para o topo). A variação é em PONTOS do free float contra o
   último pregão até um mês antes (`ref`; sem ele, o primeiro do arquivo): em % do saldo, base pequena explode.
   Evento no meio da janela deixa a variação em branco. Como a seção da ação, só número, data e definição.
+  Na home, o quadro "Mais alugadas" (as cinco primeiras) é o sétimo das Listas da bolsa (`#home-alugadas`,
+  preenchido no `montar` do Mercado; escondido enquanto o arquivo não chega ou se ele faltar). Acima de
+  1.020 px, onde a grade tem três colunas, vira faixa na largura toda (`.hl-larga`), para não sobrar um
+  quadro sozinho na última linha; abaixo, é um quadro como os outros (coluna única ou carrossel).
 
 ## Conferir cotação de fora (`npm run cotacoes:conferir`)
 

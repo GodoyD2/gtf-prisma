@@ -1086,6 +1086,16 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .home-rank-v { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-variant-numeric: tabular-nums; font-size: 13.5px; }
 .home-rank-v small { font-size: 11.5px; color: var(--tinta-3); white-space: nowrap; }
 .home-lista .emp-n { max-width: 140px; }
+/* Mais alugadas (18/11/2026): o sétimo quadro das listas. Com a grade em três colunas (acima de 1.020 px) vira
+   faixa na largura toda, com os cinco lado a lado, para não sobrar um quadro sozinho na última linha; abaixo
+   disso é um quadro como os outros (uma coluna, ou o carrossel do celular). Escondido até o ranking chegar. */
+.hl-larga[hidden] { display: none; }
+@media (min-width: 1021px) {
+  .hl-larga { grid-column: 1 / -1; }
+  .hl-larga .hl-rank { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 32px; margin: 8px 0 4px; }
+  .hl-larga .hl-rank li a { grid-template-columns: 14px minmax(0, 1fr) auto; row-gap: 10px; min-height: 0; padding: 6px 0; border-top: 0; }
+  .hl-larga .hl-barra { grid-column: 2 / -1; grid-row: 2; }
+}
 
 .home-cal { flex: 1; display: flex; flex-direction: column; justify-content: space-between; list-style: none; margin: 8px 0 0; padding: 0 22px 12px; }
 .home-cal li > a, .home-cal li > div { display: grid; grid-template-columns: 42px 26px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 62px; padding: 8px 0; border-top: 1px solid var(--linha-2); }
