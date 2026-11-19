@@ -2317,10 +2317,12 @@ aberto por empresa: `IBOV_MES=AAAA-MM`; a cobertura de cada mês: `IBOV_COBERTUR
   - A conta por peso de preço com lucro/valor de cada empresa (a primeira versão) punha a Eletrobras de 2013 com
     −147% (o valor de mercado do passado sai da quantidade de ações no tempo, e onde ela erra o lucro/valor erra
     junto) e um papel de 1% mexia o P/L do mês em um terço; na soma, o erro de quantidade só mexe no peso.
-  - **Trava**: empresa com mais de 3 vezes o peso de hoje no mês (e mais de 15%) sai. A Eneva sai de mar/2011 a
-    out/2015: a quantidade de ações no tempo dela está errada antes de 2016 (12 a 30 vezes a de hoje; ela emitiu
-    ações aos bilhões em 2014 e 2015 e agrupou 25 para 1 em 2016). **Isso também afeta os múltiplos no tempo da
-    ENEV3 no site e no Prisma interno: pendência fora deste trabalho.**
+  - **Trava**: empresa com mais de 3 vezes o peso de hoje num mês com P/L (e mais de 15%) sai, contra erro de
+    quantidade de ações no tempo. Pegava a Eneva até 2015, cujo formulário da CVM tinha erro em 2013 e 2015 (8,5 a
+    30 vezes as ações de hoje); corrigida no mesmo dia em `_acoes-no-tempo.mjs` (`FORMULARIO_CONFERIDO`, main
+    fd4df5a), a trava não dispara mais em mês nenhum, e a Eneva entra com o prejuízo dela (P/L de 2012 a 2014 de
+    0,1 a 0,5 ponto acima). Mês com pouca cobertura não conta: sem os bancos a fatia da Vale passa de 3 vezes a de
+    hoje sem erro nenhum, e o mês já fica sem P/L.
   - **Troca de CNPJ** (`ANTECESSOR_COM_OUTRO_CNPJ`: Ambev, TIM, Rumo, Natura, Petz): a empresa fica fora até seis
     meses depois da troca, porque antes dela o lucro do CNPJ de hoje é o da casca (a Ambev S.A. de 2012 lucrou quase
     nada e levava o P/L de abr/2013 de 12,8 para 20,5).

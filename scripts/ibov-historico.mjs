@@ -29,9 +29,11 @@
 //   na quantidade de ações de uma empresa mexe só no peso dela, não no lucro: a conta anterior, Σ peso × lucro/
 //   valor com o peso pela quantidade de hoje, punha a Eletrobras de 2013 com −147% de lucro sobre valor (o dobro
 //   do real) e um papel de 1% mudava o P/L do mês em um terço.
-//   TRAVA: empresa com mais de 3 vezes o peso de hoje no mês (e mais de 15%) fica fora. A Eneva, que emitiu ações
-//   aos bilhões em 2014 e 2015 e agrupou 25 para 1 em 2016, saía com 84% do índice antes de 2016, porque a
-//   quantidade de ações no tempo dela está errada até lá (12 a 30 vezes a de hoje, quando era bem menor).
+//   TRAVA: empresa com mais de 3 vezes o peso de hoje num mês com P/L (e mais de 15%) fica fora, contra erro de
+//   quantidade de ações no tempo. Foi o caso da Eneva até 18/11/2026: o formulário da CVM dela tinha erro em 2013 e
+//   2015 e ela saía com 84% do índice antes de 2016 (corrigido em scripts/_acoes-no-tempo.mjs, FORMULARIO_CONFERIDO;
+//   desde então a trava não dispara em mês nenhum da série). Mês com pouca cobertura não conta: sem os bancos, a fatia
+//   da Vale passa de 3 vezes a de hoje sem erro nenhum, e o mês já fica sem P/L.
 //   Empresa que trocou de CNPJ (ANTECESSOR_COM_OUTRO_CNPJ: Ambev, TIM, Rumo, Natura, Petz) fica fora até seis
 //   meses depois da troca: antes dela o lucro do CNPJ de hoje é o da casca, não o da empresa listada (a Ambev
 //   S.A. de 2012 lucrou quase nada e punha o P/L de abr/2013 de 12,8 em 20,5).
@@ -265,9 +267,9 @@ async function principal() {
     const itens = Object.entries(porEmp).filter(([, x]) => x.vm[mes] > 0 && fin(x.lucro[mes]))
       .map(([emp, x]) => ({ emp, W: pesoHojeEmp[emp], a: x.phi * x.vm[mes], e: x.phi * x.lucro[mes] }));
     const r = plAgregado(itens);
-    for (const x of r.fora) (travadas[x.emp] ||= []).push(mes);
     const cobHoje = r.usados.reduce((s2, x) => s2 + x.W, 0);
     const v = cobHoje >= COBERTURA_MINIMA ? r.pl : null;
+    if (v != null) for (const x of r.fora) (travadas[x.emp] ||= []).push(mes);
     if (process.env.IBOV_MES === mes) {
       const somaA = r.usados.reduce((s2, x) => s2 + x.a, 0) || 1;
       console.log(`  ${mes}: P/L ${v?.toFixed(2) ?? '—'} (cobertura ${(cobHoje * 100).toFixed(0)}%), lucro sobre valor ${((r.lucroSobreValor || 0) * 100).toFixed(2)}%${r.fora.length ? `; fora: ${r.fora.map((x) => x.emp).join(', ')}` : ''}`);
