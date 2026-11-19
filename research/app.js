@@ -2247,8 +2247,42 @@
       <p class="mudo der-fonte">Fonte: B3, Boletim Diário (empréstimo de ativos). Free float: ações em circulação declaradas à CVM no formulário de referência${a.float?.data ? ` de ${dataBr(a.float.data)}` : ''}${a.float?.equivalente ? ', em ações equivalentes à unit' : ''}. Dias para cobrir: saldo alugado dividido pelo volume médio diário de dois meses.</p>
     </section>`;
   }
+  /*
+   * Coberto, travado e descoberto (pedido do dono, 18/11/2026). A B3 separa a posição em aberto pelo lado de
+   * quem VENDEU (lançou) a opção: coberto é o lançador com a ação depositada em garantia, travado é o lançador
+   * com opções compradas do mesmo ativo que travam o risco, descoberto é sem nenhum dos dois. Quem comprou não
+   * tem essa divisão. As três partes somam o em aberto de cada série (conferido nas 1.924 séries da PETR4 em
+   * 18/11/2026), e a venda (put) nunca tem posição coberta (zero nos 175 papéis): ela aparece só com travado e
+   * descoberto. Os números vêm das colunas `coberto`, `travado` e `descoberto` de scripts/opcoes.mjs.
+   */
+  const PARTES_LANCADAS = [['coberto', 'Coberto'], ['travado', 'Travado'], ['descoberto', 'Descoberto']];
+  function posicaoLancada(o) {
+    const C = Object.fromEntries((o.colunas || []).map((k, i) => [k, i]));
+    if (C.coberto === undefined) return null;
+    const r = { C: { total: 0, coberto: 0, travado: 0, descoberto: 0 }, P: { total: 0, coberto: 0, travado: 0, descoberto: 0 } };
+    for (const v of o.venc || []) for (const x of v.series) {
+      const t = r[x[C.tipo]];
+      if (!t || !fin(x[C.emAberto])) continue;
+      t.total += x[C.emAberto];
+      for (const [k] of PARTES_LANCADAS) t[k] += x[C[k]] || 0;
+    }
+    return r.C.total + r.P.total > 0 ? r : null;
+  }
+  function lancadasHtml(pl) {
+    const linha = (tipo, rot) => {
+      const t = pl[tipo];
+      if (!(t.total > 0)) return '';
+      const partes = PARTES_LANCADAS.filter(([k]) => !(tipo === 'P' && k === 'coberto'));
+      const desc = partes.map(([k, nome]) => `${nome} ${pct(t[k] / t.total, 0)}`).join(', ');
+      return `<div class="op-lanc-linha"><div class="op-lanc-rot"><b>${rot}</b><span>${qtdGrande(t.total)} em aberto</span></div>
+        <div class="op-lanc-barra" role="img" aria-label="${rot}: ${desc}">${partes.map(([k, nome]) => (t[k] > 0 ? `<i class="op-l-${k}" style="flex:${t[k]}" title="${nome}: ${nf(0).format(t[k])} opções (${pct(t[k] / t.total, 1)})"></i>` : '')).join('')}</div>
+        <div class="op-lanc-leg">${partes.map(([k, nome]) => `<span><i class="op-l-${k}" aria-hidden="true"></i>${nome} <b>${qtdGrande(t[k])}</b> <small>${pct(t[k] / t.total, 0)}</small></span>`).join('')}</div></div>`;
+    };
+    return `<div class="op-lanc"><div><h3 class="card-titulo">Em aberto, pelo lado de quem vendeu</h3><p class="card-sub">A B3 separa as opções vendidas (lançadas) em <b>coberto</b>, com a ação depositada em garantia; <b>travado</b>, com opções compradas do mesmo ativo que travam o risco; e <b>descoberto</b>, sem nenhum dos dois. Na venda (put) não existe posição coberta.</p></div>${linha('C', 'Compra (call)')}${linha('P', 'Venda (put)')}</div>`;
+  }
   function opcoesHtml(t, o) {
     const r = o.resumo;
+    const pl = posicaoLancada(o);
     return `<section id="s-opcoes" class="secao" style="margin-top:36px">
       <div class="secao-cab"><div><p class="sobre">Opções</p><h2 class="titulo-secao">Opções sobre ${esc(t)}</h2><p class="sub-secao">Séries com negócio no pregão de ${dataBr(o.d)} ou com posição em aberto${o.dPosicoes ? ` (posições de ${dataBr(o.dPosicoes)})` : ''}.${fin(o.preco) ? ` ${esc(t)} fechou o pregão a ${brl(o.preco)}.` : ''}</p></div></div>
       <div class="card">
@@ -2258,12 +2292,13 @@
           <div>Em aberto, compra<b>${qtdGrande(r.C.emAberto)}</b>${nf(0).format(r.C.series)} séries</div>
           <div>Em aberto, venda<b>${qtdGrande(r.P.emAberto)}</b>${nf(0).format(r.P.series)} séries</div>
         </div>
+        ${pl ? lancadasHtml(pl) : ''}
         <div class="op-ctl">
           <div class="op-venc" id="op-venc" role="group" aria-label="Vencimento"></div>
           <div class="seg" id="op-tipo" role="group" aria-label="Tipo"><button type="button" data-tipo="C" class="on">Compra (call)</button><button type="button" data-tipo="P">Venda (put)</button></div>
           <div class="seg" id="op-faixa" role="group" aria-label="Strikes"><button type="button" data-faixa="perto" class="on">Perto do preço</button><button type="button" data-faixa="todas">Todas</button></div>
         </div>
-        <div class="tabela-envolve sem-cartoes"><table class="tabela op-tabela"><thead><tr><th>Série</th><th class="num">Strike</th><th class="num">Último</th><th class="num">Var. no dia</th><th class="num">Negócios</th><th class="num">Volume</th><th class="num">Em aberto</th></tr></thead><tbody id="op-tbody"></tbody></table></div>
+        <div class="tabela-envolve sem-cartoes"><table class="tabela op-tabela"><thead><tr><th>Série</th><th class="num">Strike</th><th class="num">Último</th><th class="num">Var. no dia</th><th class="num">Negócios</th><th class="num">Volume</th><th class="num">Em aberto</th>${pl ? '<th class="num" title="Vendidas com a ação depositada em garantia">Coberto</th><th class="num" title="Vendidas com opções compradas do mesmo ativo que travam o risco">Travado</th><th class="num" title="Vendidas sem a ação e sem opções que travem o risco">Descoberto</th>' : ''}</tr></thead><tbody id="op-tbody"></tbody></table></div>
         <p class="mudo der-fonte" id="op-pe" style="padding:0 22px 16px"></p>
       </div>
     </section>`;
@@ -2290,7 +2325,11 @@
     const anoDe = (d) => (d.slice(0, 4) !== String(P.hoje || '').slice(0, 4) ? `/${d.slice(2, 4)}` : '');
     $('#op-venc').innerHTML = venc.map((v) => `<button type="button" class="chip-f${v.d === st.venc ? ' on' : ''}" data-v="${v.d}" title="Vencimento em ${dataBr(v.d)}${semanal(v) ? ' (série semanal)' : ''}">${dataDM(v.d)}${anoDe(v.d)}${semanal(v) ? '<small>sem.</small>' : ''}</button>`).join('');
     const vazio = () => '<span class="mudo">—</span>';
-    const linhaPreco = `<tr class="sep op-preco"><td colspan="7">Fechamento de ${esc(t)} no pregão: ${brl(o.preco)}</td></tr>`;
+    // Coberto, travado e descoberto de cada série (ver posicaoLancada); a put não tem coberto.
+    const temLanc = C.coberto !== undefined;
+    const colunas = temLanc ? 10 : 7;
+    const lanc = (x) => (!temLanc ? '' : PARTES_LANCADAS.map(([k]) => `<td class="num">${(k === 'coberto' && x[C.tipo] === 'P') || !fin(x[C[k]]) || !(x[C.emAberto] > 0) ? vazio() : nf(0).format(x[C[k]])}</td>`).join(''));
+    const linhaPreco = `<tr class="sep op-preco"><td colspan="${colunas}">Fechamento de ${esc(t)} no pregão: ${brl(o.preco)}</td></tr>`;
     const desenhar = () => {
       const v = venc.find((x) => x.d === st.venc) || venc[0];
       const doTipo = v.series.filter((x) => x[C.tipo] === st.tipo);
@@ -2304,10 +2343,10 @@
         const varia = fin(ult) && fin(ant) && ant > 0 ? ult / ant - 1 : null;
         html += `<tr${dentro ? ' class="dentro"' : ''}><td><b>${esc(x[C.serie])}</b>${x[C.estilo] === 'A' ? ' <span class="chip op-estilo" title="Americana: pode ser exercida a qualquer momento até o vencimento">A</span>' : ''}</td>`
           + `<td class="num">${brl(x[C.strike])}</td><td class="num">${fin(ult) ? brl(ult) : vazio()}</td><td class="num">${fin(varia) ? deltaS(varia, 1) : vazio()}</td>`
-          + `<td class="num">${x[C.negocios] ? nf(0).format(x[C.negocios]) : vazio()}</td><td class="num">${x[C.volume] ? grande(x[C.volume]) : vazio()}</td><td class="num">${fin(x[C.emAberto]) ? nf(0).format(x[C.emAberto]) : vazio()}</td></tr>`;
+          + `<td class="num">${x[C.negocios] ? nf(0).format(x[C.negocios]) : vazio()}</td><td class="num">${x[C.volume] ? grande(x[C.volume]) : vazio()}</td><td class="num">${fin(x[C.emAberto]) ? nf(0).format(x[C.emAberto]) : vazio()}</td>${lanc(x)}</tr>`;
       }
       if (!marcou && linhas.length) html += linhaPreco;
-      $('#op-tbody').innerHTML = html || `<tr><td colspan="7" class="mudo">Nenhuma série de ${st.tipo === 'C' ? 'compra' : 'venda'} neste vencimento.</td></tr>`;
+      $('#op-tbody').innerHTML = html || `<tr><td colspan="${colunas}" class="mudo">Nenhuma série de ${st.tipo === 'C' ? 'compra' : 'venda'} neste vencimento.</td></tr>`;
       const fora = doTipo.length - linhas.length;
       $('#op-pe').innerHTML = `${linhas.length} de ${doTipo.length} séries de ${st.tipo === 'C' ? 'compra' : 'venda'} com vencimento em ${dataBr(v.d)}${fora > 0 ? `; as outras ${fora} têm strike a mais de 15% do preço (em "Todas")` : ''}. Sombreadas: dentro do dinheiro. <b>A</b>: americana; as demais, europeias. Preço por opção, em reais; negócios e posição em aberto em opções. Série sem negócio no pregão fica sem preço. Fonte: B3, COTAHIST e Boletim Diário (cadastro de instrumentos e posições em aberto).`;
     };
