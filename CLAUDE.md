@@ -2273,7 +2273,32 @@ os proventos da base começam em 2020.
     contagem já na escala do grupamento de 100 para 1 de 2016: a escala de milhar ganhava a continuidade e a
     série dava 8 a 30 vezes as ações de hoje de 2009 a 2015 (P/VP de 1.892 em jun/2013, 84% do Ibovespa no
     P/L do índice); corrigida, 0,9% a 1,8% até 2014, e o P/VP de jun/2013 é 1,9. Teste em
-    `tests/acoes-no-tempo.test.mjs`.
+    `tests/acoes-no-tempo.test.mjs`. Data que o formulário não tem entra como linha nova (a Oi de 2014).
+  - **Composição com erro** (`COMPOSICAO_CONFERIDA`, mesma forma, por data de referência do ITR/DFP): `null`
+    tira o trimestre; `{ diluicao: true }` diz que o salto contra o trimestre anterior aconteceu, e o de antes
+    fica na escala em que veio, sem a escolha de unidade ou milhar pela continuidade.
+  - **Âncora da B3**: o trimestre mais novo com o total igual ao da B3 de hoje (0,2%, escala de hoje) diz que o
+    capital não mudou desde ele, e trimestre posterior a mais de 3 vezes dela sai. Sem isso, um trimestre
+    errado no fim da série decidia a escala de todos os de antes (a IMC, abaixo). A faixa aceita desceu para
+    1e-5 das ações de hoje (a Sequoia tinha 0,0001 em 2021, e é verdade).
+  - **Varredura de 19/11/2026 (pedido do dono, "as outras empresas com o mesmo problema")**, nas 215 do
+    histórico: ações implícitas no LPA da DFP contra a média da série em cada ano, P/VP mês a mês fora de 0,08
+    a 25 ou saltando 2,5 vezes num mês, formulário aprovado até 10 dias antes de um evento com a série na
+    escala da aprovação, trimestre da composição a 3 vezes dos dois vizinhos, e escala de milhar onde o
+    formulário confirma a unidade. Oito corrigidas, cada uma conferida no dado bruto: Technos 2011-13 (a linha
+    de 2012 era só uma emissão de 268 mil ações: 4,5 contra 1,3 vez as de hoje), Usiminas 2010-16 e Trisul
+    2018-19 (contagem já com o desdobramento de 2 para 1 e a aprovação na véspera da data ex: o dobro), Oi de
+    maio de 2014 a fevereiro de 2015 (o aumento de capital de R$ 13,96 bilhões sem linha: um quinto), IMC
+    desde 2015 (ITRs desde dez/2025 com 10 a 110 vezes as ações, o milhar descia a série: 2%, P/VP de 0,005),
+    Sequoia até 2025 (diluição real de 521 vezes lida como milhar: mil vezes acima, P/VP de 53 mil), BTG no 3T21
+    (ITR com o desdobramento antes da data ex e a contagem antiga como tesouraria: 4 vezes, P/VP de 17,6) e
+    Infracommerce no 3T26 (um décimo). No histórico longo só essas oito mudaram; no Ibovespa, os meses de
+    Usiminas e BTG (P/L de jun/2021 de 14,6 para 13,9; o de hoje igual). O LPA não decide sozinho: ele também vem errado (mil vezes
+    num ano em ITUB, ENGI, EVEN; a metade das ações da MPX em 2013 e 2014 contra o formulário; GMAT, CBAV), e o
+    que sobra de P/VP absurdo é balanço, não ação: o mês do IPO ou do aumento de capital usa o patrimônio de
+    antes com as ações de depois (OBTC a 20.637 em out/2025, IFCM e Méliuz em 2021), e patrimônio perto de
+    zero (Recrusul, Braskem, Marisa). A Irani tem fator de 30 no desdobramento de 2012 e o formulário dá 20
+    nas duas classes, mas preço e contagem usam o mesmo fator e o valor de mercado sai certo.
   - Conferido contra as ações implícitas no LPA básico da DFP (lucro do controlador ÷ LPA, na base de
     ações da publicação, porque a IAS 33 refaz o LPA para desdobramento até ela): dentro de 20% em
     91,8% dos anos antes de 2020 e 93,9% depois, contra 86,2% e 92,5% da versão anterior da série.

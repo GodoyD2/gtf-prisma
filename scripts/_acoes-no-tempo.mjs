@@ -35,7 +35,8 @@ function tabela(texto) {
 
 /*
  * Contagem do formulário de referência conferida à mão, como a ANTECESSOR_COM_OUTRO_CNPJ: cnpj → data de
- * aprovação → null (a linha sai) ou { total, diluicao }. `total` vai na escala de ações da DATA DE APROVAÇÃO.
+ * aprovação → null (a linha sai) ou { total, diluicao }. `total` vai na escala de ações da DATA DE APROVAÇÃO,
+ * e a data que não está no formulário entra como linha nova (o aumento de capital da Oi de 2014).
  * `diluicao` marca o salto de mais de 10 vezes contra o ponto anterior que aconteceu de verdade: a regra geral
  * (ver `acoesNoTempo`) descarta o formulário mais velho que fica a mais de dez vezes do seguinte, como a Rumo
  * Logística de 2015, e com uma diluição real isso jogava fora todo o passado da empresa.
@@ -56,19 +57,98 @@ export const FORMULARIO_CONFERIDO = {
     // depois do grupamento e de mais um aumento, 239.128.430.
     '2015-11-05': { total: 16176982000, diluicao: true },
   },
+  /*
+   * As de 19/11/2026 saíram da varredura das 215 empresas do histórico contra as ações implícitas no LPA da DFP
+   * (lucro do controlador ÷ LPA básico) e contra o P/VP de cada mês. O LPA não decide sozinho: ele também vem
+   * errado (mil vezes em um ano, ou a metade das ações da MPX em 2013 e 2014, contra o formulário).
+   *
+   * Technos (TECN3). O "capital integralizado" de 10/05/2012 traz só a emissão daquela data (268.565 ações de
+   * opções exercidas, R$ 874 mil), não o total. Na escala do milhar viravam 268,6 milhões, e a série dava 4,5
+   * vezes as ações de hoje até abril de 2013, quando eram 1,3 (o LPA de 2011 e 2012 dá 77 milhões de ações).
+   */
+  '09295063000197': { '2012-05-10': null },
+  /*
+   * Usiminas (USIM5). 1.013.786.190 ações já com o desdobramento de 2 para 1 de 28/09/2010 e a aprovação de
+   * 27/09/2010: na escala da véspera, 506.893.095. A troca para a data ex não passava porque o aumento de capital
+   * de 2016 (24%) afasta o ponto seguinte, e a série saía com o dobro das ações de 2010 a 2016 (o LPA de 2013 e
+   * de 2015 confere a metade).
+   */
+  '60894730000105': { '2010-09-27': { total: 506893095 } },
+  /*
+   * Trisul (TRIS3). 146.117.538 ações já com o desdobramento de 2 para 1 de 30/04/2018 e a aprovação de
+   * 27/04/2018: na escala da véspera, 73.058.769. O caso da Usiminas, com o aumento de capital de 2019 no meio; a
+   * série dava o dobro de abril de 2018 a setembro de 2019 (o LPA de 2018 e de 2019 confere).
+   */
+  '08811643000127': { '2018-04-27': { total: 73058769 } },
+  /*
+   * Oi (OIBR3). O aumento de capital de maio de 2014 (a oferta e os ativos da Portugal Telecom, R$ 13,96
+   * bilhões) não está em formulário nenhum com a data: o de 2014 só traz a contagem de 25/02/2015, depois do
+   * grupamento de 10 para 1 de 22/12/2014 (858.472.010). Na escala da época, 8.584.720.100, contra 1.797.086.404
+   * antes (R$ 2,06 por ação nova, o preço da oferta). Sem a linha, de maio de 2014 a fevereiro de 2015 a série
+   * ficava com um quinto das ações; com ela, a média de 2014 bate com a do LPA (0,0195 contra 0,0191 vez as
+   * ações de hoje). Data da liquidação da oferta.
+   */
+  '76535764000143': { '2014-05-05': { total: 8584720100 } },
 };
 
-/** Aplica a FORMULARIO_CONFERIDO ao mapa do formulário (cnpj → aprovação → { total, ref, v }). */
-export function aplicarConferido(formulario, conferido = FORMULARIO_CONFERIDO) {
+/*
+ * A mesma conferência na composição do capital do ITR e da DFP: cnpj → data de referência → null (o trimestre
+ * sai) ou { diluicao: true }, o salto contra o trimestre anterior que aconteceu de verdade: o trimestre de antes
+ * fica na escala em que veio, sem a escolha de unidade ou milhar pela continuidade (ver `acoesNoTempo`).
+ */
+export const COMPOSICAO_CONFERIDA = {
+  /*
+   * BTG Pactual (BPAC11). O ITR de jun/2021 já traz as ações do desdobramento de 4 para 1 de 01/07/2021
+   * (11.476.985.724), e o de set/2021 lança a contagem antiga (2.712.706.972) como tesouraria. A série dava 4
+   * vezes as ações de hoje em julho, agosto e setembro de 2021 (P/VP de 17,6, contra 4).
+   */
+  '30306294000145': { '2021-06-30': null, '2021-09-30': null },
+  /*
+   * Infracommerce (IFCM3). ITR de jun/2026 com 2.410.393.229 ações, entre 130.861.748 em mar/2026 (antes do
+   * grupamento de 5 para 1 de 30/06/2026) e 27.896.164 em set/2026: o trimestre saía com um décimo.
+   */
+  '38456921000136': { '2026-06-30': null },
+  /*
+   * IMC (MEAL3). Do ITR de dez/2025 em diante a companhia preenche as ordinárias com 10 e depois 100 vezes a
+   * contagem e as preferenciais, que ela não tem, com 10 vezes (5,73 e 31,5 bilhões contra 286.676.540, a
+   * contagem da B3). Pela continuidade o erro descia a série inteira na escala do milhar, e a IMC saía com 2%
+   * das ações de hoje desde 2015 (P/VP de 0,005). Os trimestres seguintes, se vierem iguais, caem pela âncora
+   * da B3 (ver `acoesNoTempo`).
+   */
+  '17314329000120': { '2025-12-31': null, '2026-03-31': null, '2026-06-30': null, '2026-09-30': null },
+  /*
+   * Sequoia (SEQL3). A conversão de dívida da recuperação judicial levou as ações de 11.984.556 (dez/2025) a
+   * 6.249.033.484 (mar/2026), 521 vezes, e a continuidade lia o salto como unidade contra milhar: tudo antes de
+   * 2026 saía mil vezes acima (P/VP de 53 mil em 2021). O formulário confere a escala dos dois lados (35.361.107
+   * em 14/03/2025, 6.370.488.672 em 25/06/2026), e a B3 de hoje também (42.840.688, depois do grupamento de 150
+   * para 1 de 03/11/2026). Desde 2020 as ações se multiplicaram por dez mil: em 2021 eram 0,01% das de hoje.
+   */
+  '01599101000193': { '2026-03-31': { diluicao: true } },
+};
+
+/**
+ * Aplica uma tabela conferida (FORMULARIO_CONFERIDO ou COMPOSICAO_CONFERIDA) ao mapa da CVM (cnpj → data →
+ * { total, ref, v } no formulário, { total, tesouro, v } na composição). null tira a data; o objeto troca
+ * `total` e `tesouro` quando os traz e marca a diluição; data que não existe entra, se vier com `total`.
+ */
+export function aplicarConferido(mapa, conferido = FORMULARIO_CONFERIDO) {
   for (const [cnpj, porData] of Object.entries(conferido || {})) {
-    const m = formulario.get(cnpj);
-    if (!m) continue;
     for (const [data, x] of Object.entries(porData)) {
-      if (x === null) m.delete(data);
-      else if (m.has(data)) m.set(data, { ...m.get(data), total: x.total, diluicao: !!x.diluicao, conferido: true });
+      const m = mapa.get(cnpj) || (x?.total > 0 ? mapa.set(cnpj, new Map()).get(cnpj) : null);
+      if (!m) continue;
+      if (x === null) { m.delete(data); continue; }
+      const atual = m.get(data);
+      if (!atual && !(x.total > 0)) continue;
+      m.set(data, {
+        ...(atual || { ref: data, v: 0, tesouro: 0 }),
+        ...(x.total > 0 ? { total: x.total } : {}),
+        ...(x.tesouro >= 0 ? { tesouro: x.tesouro } : {}),
+        diluicao: !!x.diluicao,
+        conferido: true,
+      });
     }
   }
-  return formulario;
+  return mapa;
 }
 
 /**
@@ -76,7 +156,7 @@ export function aplicarConferido(formulario, conferido = FORMULARIO_CONFERIDO) {
  * `composicao` cnpj → data → { total, tesouro } e `formulario` cnpj → aprovação → { total, ref }.
  * Zip ausente é ano sem contagem, não erro.
  */
-export function contagensDaCvm({ cache, desde = 2010, ate = new Date().getFullYear(), conferido = FORMULARIO_CONFERIDO } = {}) {
+export function contagensDaCvm({ cache, desde = 2010, ate = new Date().getFullYear(), conferido = FORMULARIO_CONFERIDO, composicaoConferida = COMPOSICAO_CONFERIDA } = {}) {
   const composicao = new Map();
   for (const doc of ['dfp', 'itr']) for (let a = 2020; a <= ate; a++) {
     const t = csvDoZip(path.join(cache, `cvm_${doc}_${a}.zip`), `${doc}_cia_aberta_composicao_capital_${a}.csv`);
@@ -110,7 +190,7 @@ export function contagensDaCvm({ cache, desde = 2010, ate = new Date().getFullYe
       if (!atual || ref > atual.ref || (ref === atual.ref && v >= atual.v)) m.set(data, { total, ref, v });
     }
   }
-  return { composicao, formulario: aplicarConferido(formulario, conferido) };
+  return { composicao: aplicarConferido(composicao, composicaoConferida), formulario: aplicarConferido(formulario, conferido) };
 }
 
 /*
@@ -196,7 +276,7 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
     const primeira = comp[0][0];
     const ultima = comp[comp.length - 1][0];
     return [
-      ...comp.map(([data, x]) => ({ data, n: x.total - x.tesouro })),
+      ...comp.map(([data, x]) => ({ data, n: x.total - x.tesouro, total: x.total, diluicao: !!x.diluicao })),
       // Formulário antes da primeira composição e depois da última: o capital que mudou depois do
       // último ITR (a Gafisa aumentou o capital em 30/09/2026 com o ITR de março ainda como último).
       ...formularioComDataEx(cvm.formulario.get(doc), eventos).filter((p) => p.data < primeira || p.aprovacao > ultima),
@@ -222,6 +302,20 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
   // Contagem de antes da estreia na bolsa não é valor de mercado de ninguém (a Smart Fit antes do IPO).
   const estreia = d.find((_, k) => positivo(k));
   crus = crus.filter((p) => estreia && p.data >= estreia).sort(porData);
+  /*
+   * Âncora da B3: o trimestre mais novo da composição com o total igual ao da B3 de hoje (0,2%, na escala de
+   * hoje) diz que o capital não mudou desde ele, e trimestre posterior a mais de 3 vezes dela é erro de
+   * preenchimento. Sem isso, um trimestre errado no fim da série decide a escala de todos os de antes (a IMC,
+   * COMPOSICAO_CONFERIDA). Se a B3 atrasar um aumento de capital, a série fica com a contagem dela até ela
+   * atualizar, que é a mesma do valor de mercado de hoje.
+   */
+  {
+    const totalHoje = acoesHoje / (fatorEm(ref) || 1);
+    const naEscalaDeHoje = (p) => { const f = p.formulario || !(p.total > 0) ? null : fatorEm(p.data); return f ? p.total / f / totalHoje : null; };
+    let ancora = -1;
+    crus.forEach((p, k) => { const r = naEscalaDeHoje(p); if (r && Math.abs(Math.log(r)) < 0.002) ancora = k; });
+    if (ancora >= 0) crus = crus.filter((p, k) => { const r = k > ancora ? naEscalaDeHoje(p) : null; return !r || Math.abs(Math.log(r)) <= Math.log(3); });
+  }
 
   /*
    * Escala, do ponto mais novo para o mais velho, pela continuidade com o seguinte; o primeiro da fila
@@ -231,11 +325,11 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
    */
   const fRef = fatorEm(ref) || 1;
   let alvo = acoesHoje / fRef;
-  const melhorEm = (n, dt) => {
+  const melhorEm = (n, dt, escalas = [1, 1000, 1 / 1000]) => {
     const f = fatorEm(dt);
     if (!f) return null;
     let m = null;
-    for (const s of [1, 1000, 1 / 1000]) {
+    for (const s of escalas) {
       const aj = (n * s) / f;
       const dist = Math.abs(Math.log(aj / alvo));
       if (!m || dist < m.dist - 1e-9) m = { data: dt, aj, dist };
@@ -243,11 +337,14 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
     return m;
   };
   const pontos = [];
-  // O ponto mais novo já aceito (o que deu o `alvo`) é uma diluição conferida (FORMULARIO_CONFERIDO)?
+  // O ponto mais novo já aceito (o que deu o `alvo`) é uma diluição conferida (FORMULARIO_CONFERIDO ou COMPOSICAO_CONFERIDA)?
   let saltoReal = false;
   for (let k = crus.length - 1; k >= 0; k--) {
     const p = crus[k];
-    let melhor = melhorEm(p.n, p.data);
+    // Logo antes de uma diluição conferida, a continuidade enganaria: a Sequoia diluiu 521 vezes num trimestre, e
+    // o milhar parecia mais perto do ponto seguinte do que a contagem que veio, que era a certa.
+    const escalas = saltoReal ? [1] : undefined;
+    let melhor = melhorEm(p.n, p.data, escalas);
     if (!melhor) continue;
     /*
      * Formulário com a contagem de depois de um desdobramento e a data de aprovação de antes (a
@@ -260,7 +357,7 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
       const daAprovacao = melhor.dist;
       for (const e of eventos) {
         if (!(e.ex > p.data && e.ex <= p.ate)) continue;
-        const m = melhorEm(p.n, e.ex);
+        const m = melhorEm(p.n, e.ex, escalas);
         if (m && m.dist < melhor.dist && ((m.dist < 0.02 && daAprovacao - m.dist > 0.05) || (m.dist < 0.1 && daAprovacao - m.dist > 0.2))) melhor = m;
       }
     }
@@ -268,7 +365,8 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
      * Formulário que nem com escala e data ex chega a dez vezes do ponto seguinte não é contagem em que
      * se confie: a Rumo Logística de 2015 trazia as ações de depois do grupamento de 10 para 1 com a
      * data de antes, e o aumento de capital de 4,5 vezes de 2016 no meio. Fica o ponto seguinte. A exceção é
-     * o ponto logo antes de uma diluição conferida à mão (FORMULARIO_CONFERIDO: a Eneva de 2015, 19 vezes).
+     * o ponto logo antes de uma diluição conferida à mão (FORMULARIO_CONFERIDO: a Eneva de 2015, 19 vezes; e
+     * COMPOSICAO_CONFERIDA: a Sequoia de 2026, 521 vezes).
      */
     if (p.formulario && melhor.dist > Math.log(10) && !saltoReal) continue;
     pontos.unshift({ data: melhor.data, aj: melhor.aj, dataOriginal: p.data, formulario: !!p.formulario });
@@ -339,8 +437,9 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
   }
   const saida = [];
   for (const p of pontos) {
-    // Sem faixa estreita: a Azevedo & Travassos tinha 0,0024 vez as ações de hoje em 2019, e é verdade.
-    if (fora.has(p) || !(p.r > 1e-3 && p.r < 1e3)) continue;
+    // Sem faixa estreita: a Azevedo & Travassos tinha 0,0024 vez as ações de hoje em 2019 e a Sequoia, 0,0001 em
+    // 2021, e as duas são verdade.
+    if (fora.has(p) || !(p.r > 1e-5 && p.r < 1e3)) continue;
     const anteriorR = saida[saida.length - 1]?.[1];
     if (anteriorR == null || Math.abs(Math.log(p.r / anteriorR)) > 0.001) saida.push([p.data, Number(p.r.toPrecision(4))]);
   }

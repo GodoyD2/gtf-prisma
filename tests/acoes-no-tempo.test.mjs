@@ -206,3 +206,62 @@ test('formulário conferido à mão (Eneva): linha errada sai, contagem na escal
   // A tabela de verdade tem a Eneva pelo CNPJ.
   assert.equal(FORMULARIO_CONFERIDO['04423567000121']['2015-11-05'].diluicao, true);
 });
+
+test('diluição de 521 vezes na composição conferida (Sequoia): o trimestre de antes fica na escala em que veio', async () => {
+  const { aplicarConferido, COMPOSICAO_CONFERIDA } = await import('../scripts/_acoes-no-tempo.mjs');
+  // Grupamentos de 20 para 1 (2024), 10 para 1 (2025) e 150 para 1 (2026): antes de 2024, 30 mil ações antigas por ação de hoje.
+  const p = preco({ eventos: [{ ex: '2024-05-31', q: 0.05 }, { ex: '2025-12-02', q: 0.1 }, { ex: '2026-11-03', q: 1 / 150 }] });
+  const base = () => cvm({ S: [['2020-12-31', 127150021], ['2023-06-30', 140702013], ['2024-03-31', 389648916], ['2024-06-30', 20039539],
+    ['2025-03-31', 35361107], ['2025-12-31', 11984556], ['2026-03-31', 6249033484], ['2026-09-30', 6370488672]] });
+  const sem = acoesNoTempo({ cnpj: 'S', preco: p, acoesHoje: 42840688, ref: REF, cvm: base() });
+  assert.ok(razaoDeAcoes(sem, '2021-06-30') > 0.05, 'sem a marca, o passado sai mil vezes acima (o erro que havia)');
+  const certo = base();
+  aplicarConferido(certo.composicao, { S: { '2026-03-31': { diluicao: true } } });
+  const s = acoesNoTempo({ cnpj: 'S', preco: p, acoesHoje: 42840688, ref: REF, cvm: certo });
+  const ultimo = 6370488672 / 150;
+  perto(razaoDeAcoes(s, '2021-06-30'), 127150021 / 30000 / ultimo, 0.01, '2021: 0,01% das ações de hoje');
+  perto(razaoDeAcoes(s, '2025-12-31'), 11984556 / 150 / ultimo, 0.01, 'dez/2025');
+  perto(razaoDeAcoes(s, '2026-06-30'), 6249033484 / 150 / ultimo, 0.01, 'depois da conversão');
+  assert.equal(COMPOSICAO_CONFERIDA['01599101000193']['2026-03-31'].diluicao, true);
+});
+
+test('âncora da B3 (IMC): trimestres novos a 20 e 110 vezes da contagem de hoje saem, e o passado não desce no milhar', () => {
+  const s = acoesNoTempo({
+    cnpj: 'M', preco: preco({ de: '2015-03-31' }), acoesHoje: 286676540, ref: REF,
+    cvm: cvm(
+      { M: [['2020-03-31', 195919530, 925600], ['2020-09-30', 286369530, 926500], ['2025-06-30', 286676540], ['2025-09-30', 286676540],
+        ['2025-12-31', 5727390600, 18530000], ['2026-03-31', 5733530800], ['2026-06-30', 31534419400], ['2026-09-30', 31534419400]] },
+      { M: [['2015-11-27', 166531600], ['2019-08-28', 195919530]] },
+    ),
+  });
+  perto(razaoDeAcoes(s, '2026-08-31'), 1, 0.001, 'set/2026');
+  perto(razaoDeAcoes(s, '2018-01-31'), 166531600 / 286676540, 0.01, '2018');
+  assert.ok(s.every(([, r]) => r > 0.5 && r < 1.01), JSON.stringify(s));
+});
+
+test('linha conferida que o formulário não tem entra (o aumento de capital da Oi de 2014)', async () => {
+  const { aplicarConferido, FORMULARIO_CONFERIDO } = await import('../scripts/_acoes-no-tempo.mjs');
+  const p = preco({ eventos: [{ ex: '2014-12-22', q: 0.1 }] });
+  const base = () => cvm({ O: [['2020-03-31', 858472010]] }, { O: [['2013-03-21', 1797086404], ['2015-02-25', 858472010]] });
+  const sem = acoesNoTempo({ cnpj: 'O', preco: p, acoesHoje: 858472010, ref: REF, cvm: base() });
+  perto(razaoDeAcoes(sem, '2014-06-30'), 0.2093, 0.01, 'sem a linha, o aumento de maio só aparece em 2015');
+  const certo = base();
+  aplicarConferido(certo.formulario, { O: { '2014-05-05': { total: 8584720100 } } });
+  const s = acoesNoTempo({ cnpj: 'O', preco: p, acoesHoje: 858472010, ref: REF, cvm: certo });
+  perto(razaoDeAcoes(s, '2014-03-31'), 1797086404 / 8584720100, 0.01, 'antes do aumento');
+  perto(razaoDeAcoes(s, '2014-06-30'), 1, 0.01, 'depois do aumento');
+  assert.equal(FORMULARIO_CONFERIDO['76535764000143']['2014-05-05'].total, 8584720100);
+});
+
+test('as tabelas conferidas têm CNPJ, data e valor no formato', async () => {
+  const { FORMULARIO_CONFERIDO, COMPOSICAO_CONFERIDA } = await import('../scripts/_acoes-no-tempo.mjs');
+  for (const tabelaConferida of [FORMULARIO_CONFERIDO, COMPOSICAO_CONFERIDA]) {
+    for (const [cnpj, porData] of Object.entries(tabelaConferida)) {
+      assert.match(cnpj, /^\d{14}$/);
+      for (const [data, x] of Object.entries(porData)) {
+        assert.match(data, /^\d{4}-\d{2}-\d{2}$/, `${cnpj} ${data}`);
+        assert.ok(x === null || x.total > 0 || x.diluicao === true, `${cnpj} ${data}`);
+      }
+    }
+  }
+});
