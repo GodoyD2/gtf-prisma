@@ -51,7 +51,11 @@ export function dataGuru(v) {
 }
 const maisTarde = (a, b) => (!a ? b : !b ? a : (a > b ? a : b));
 
-/** Os produtos (ou ofertas) da Guru de cada plano, da Vercel: GURU_PRODUTOS_INVESTIDOR e GURU_PRODUTOS_PRO. */
+/**
+ * Os produtos (ou ofertas) da Guru de cada plano, da Vercel: GURU_PRODUTOS_INVESTIDOR e GURU_PRODUTOS_PRO. O Pro
+ * sem o Desafio entra na lista do Pro: para o Prisma é o mesmo nível (o Edu e o app são do webhook do Diogo, que
+ * não libera para esse produto).
+ */
 export function produtosConfigurados(env = process.env) {
   const lista = (v) => texto(v).split(/[\s,;]+/).filter(Boolean);
   return { investidor: new Set(lista(env.GURU_PRODUTOS_INVESTIDOR)), pro: new Set(lista(env.GURU_PRODUTOS_PRO)) };
@@ -288,7 +292,7 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
       cache: 'public, max-age=300, s-maxage=300',
       corpo: {
         cobranca: env.PRISMA_COBRANCA === '1',
-        checkout: { investidor: texto(env.GURU_CHECKOUT_INVESTIDOR) || null, pro: texto(env.GURU_CHECKOUT_PRO) || null },
+        checkout: { investidor: texto(env.GURU_CHECKOUT_INVESTIDOR) || null, pro: texto(env.GURU_CHECKOUT_PRO) || null, proSemDesafio: texto(env.GURU_CHECKOUT_PRO_SEM_DESAFIO) || null },
         portal: PORTAL_GURU,
       },
     };

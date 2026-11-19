@@ -106,7 +106,9 @@
   const COM_REC = LISTA.filter((e) => e.guia?.rec).length;
   // Preço mensal de cada plano (decisão do dono, 18/11/2026). A página Planos e a faixa de assinatura da
   // home leem daqui.
-  const PRECO_PLANO = { investidor: '48,90', pro: '348,90' };
+  // Pro sem o Desafio e o curso (18/11/2026, decisão do dono): tudo do Pro menos o Desafio, pela diferença entre
+  // o Pro e o Desafio (R$ 200). Aparece só dentro do cartão do Pro, discreta, para quem já é aluno do Desafio.
+  const PRECO_PLANO = { investidor: '48,90', pro: '348,90', proSemDesafio: '148,90' };
   /** "Novembro 2026" vira " de novembro de 2026", para "Guia de Ações de novembro de 2026". */
   const MES_DO_GUIA = P.guia?.mes ? ` de ${P.guia.mes.toLowerCase().replace(/ (\d{4})$/, ' de $1')}` : '';
   const M = P.mercado;
@@ -3528,6 +3530,7 @@
       lema: 'Para quem opera: o research inteiro, o Desafio e a sala ao vivo.',
       itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Desafio e curso de opções do Rafael Ferri', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
       botao: 'Assinar o Pro', assinar: 'pro', classe: 'btn-claro',
+      alternativa: { pergunta: 'Já é aluno do Desafio?', texto: `Leve o Pro sem o Desafio e o curso por R$ ${PRECO_PLANO.proSemDesafio}/mês`, assinar: 'pro-sem-desafio' },
     },
   ];
   // Cada linha: rótulo e o que Essencial, Investidor e Pro têm (1 tem, 0 não tem, texto quando é em parte).
@@ -3566,6 +3569,7 @@
   const PERGUNTAS_PLANOS = [
     ['A Minha Carteira é grátis mesmo?', 'É. Importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda sem pagar nada. A recomendação, o alvo e o Sistema de valor em cada papel ficam com os planos Investidor e Pro, e a análise com IA, com o Pro.'],
     ['Como entro no Desafio e no curso de opções?', 'No Pro, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
+    ['Já sou aluno do Desafio. Pago o Desafio duas vezes?', `Não. O Pro sem o Desafio e o curso sai por R$ ${PRECO_PLANO.proSemDesafio} por mês, com todo o resto do Pro: carteiras recomendadas, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
     ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, só para quem assina o Pro.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do mês já pago.'],
     ['E se eu me arrepender?', 'Em até 7 dias da compra, você pede o reembolso e recebe o valor inteiro de volta.'],
@@ -3581,6 +3585,7 @@
         <p>${p.lema}</p>
         <ul>${p.itens.map(item).join('')}</ul>
         <a class="btn btn-g ${p.classe}" href="${p.href || '#/planos'}"${p.assinar ? ` data-assinar="${p.assinar}"` : ''}>${p.botao}</a>
+        ${p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}">${p.alternativa.texto}</a></p>` : ''}
       </div>`;
       const celula = (v) => (v === 1 ? `<td class="pl-sim">${IC.check}<span class="sr">Incluído</span></td>`
         : v === 0 ? '<td class="pl-nao"><span aria-hidden="true">—</span><span class="sr">Não incluído</span></td>'

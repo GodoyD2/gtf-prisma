@@ -715,6 +715,10 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .plano.pl-pro p, .plano.pl-pro ul, .plano.pl-pro .pl-ciclo, .plano.pl-pro .plano-preco small { color: var(--escuro-tinta-2); }
 .plano.pl-pro li svg { color: var(--cobalto-claro); }
 .pl-nota { text-align: center; font-size: 12.5px; color: var(--tinta-3); margin: 18px 0 0; }
+/* Pro sem o Desafio: a opção discreta embaixo do botão do Pro. */
+.plano .pl-alt { margin: -4px 0 0; text-align: center; font-size: 12.5px; line-height: 1.45; }
+.plano.pl-pro .pl-alt a { color: #fff; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, #fff 45%, transparent); }
+.plano.pl-pro .pl-alt a:hover { text-decoration-color: #fff; }
 .pl-cmp { overflow: hidden; }
 .pl-tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
 .pl-tabela th, .pl-tabela td { padding: 12px 16px; border-bottom: 1px solid var(--linha-2); text-align: center; vertical-align: middle; }
