@@ -2305,6 +2305,44 @@ indicadores e um resumo de cada empresa. Seção `#s-indicadores` e bloco "Sobre
   do FRE é o fim do exercício do formulário (31/12/2026 em novembro), não a data da posição: vale a última
   `Data_Ultima_Alteracao`. BDR fica de fora das duas seções (o prefixo cruza com o daqui: JBSS32 x JBSS3).
 
+## Marcas de evento no gráfico de cotação (`npm run historico:eventos`, desde 18/11/2026)
+
+Pedido do dono: as marquinhas do TradingView, "com o quarto tipo e empilhando". Faixa própria embaixo do
+gráfico da página da ação, botão "Eventos" ao lado de Ibovespa e CDI (ligado de saída), dica com os eventos
+quando o ponteiro passa NA faixa (no gráfico a dica do preço não muda) e, ao clicar ou tocar, a lista no pé
+do cartão com o documento na CVM.
+
+- **Tipos, só dado oficial:** F fato relevante (base IPE da CVM, desde 2003); R resultado (primeira entrega
+  do ITR e da DFP, desde 2010; o release da IPE com a mesma data de referência dá o link e a data, quando sai
+  até 15 dias antes); C evento de capital (aumento de capital em aviso aos acionistas ou comunicado ao
+  mercado da IPE, e desdobramento, grupamento e bonificação na data ex); D data com (base do simulador, valor
+  na escala de ações de hoje). Imprensa fica de fora (dias de histórico e manchete com recomendação de outra
+  casa), e comunicado ao mercado também (mediana de 19 por empresa por ano; PETR4, 99).
+- **Arquivo:** `scripts/historico-eventos.mjs` grava `historico/eventos/<PREFIXO>.json` (gitignored, sobe
+  pela `GERADOS_PASTAS`), toda noite depois dos perfis; pasta de troca em `cache/.historico-eventos-*`, e o
+  `geradoEm` fica o de antes quando nada mudou. ~2 s, 7 MB, 227 empresas; BDR fica de fora (não entrega à
+  CVM, e o prefixo cruza com o daqui). Lê só zips que já estão em `cache/`: não baixa nada.
+- **Desdobramento, grupamento e bonificação saem do AJUSTE do histórico de preço** (`cache/historico-precos.json`:
+  o preço ajustado sobre o negociado salta no dia ex). É o evento que o gráfico aplicou, desde 1995, com o
+  fator certo, e marca o dia ex (a lista da B3 dá a MGLU3 em 13/10/2020; o ajuste, em 14/10). Razão que não é
+  redonda (inteiro ou meio no desdobramento, meio ponto percentual na bonificação) fica fora, e salto a menos
+  de 10 dias do fim de um trecho herdado também: é a relação de troca com o papel antigo (ABEV3 e AMBV4 em 2013).
+- **Data em fim de semana vai para o primeiro pregão seguinte**: o pedido de recuperação da Casas Bahia saiu
+  no domingo 16/08/2026 e marca 17/08; a dica e a lista mostram a data de entrega.
+- **O site completa o arquivo da noite** com o pacote: comunicados depois da base semanal da IPE (`e.cvm`,
+  com o plantão da B3: fato relevante, e aviso com "aumento de capital" no assunto) e datas com de `e.prov`
+  que a noite ainda não pegou.
+- **Desenho** (`G.linha` com `marcas` e `aoMarca`, `research/graficos.js`): grupo por proximidade (22 px a
+  partir da primeira marca do grupo, sem encadear), uma marca por tipo empilhada na ordem F, R, C, D, com a
+  conta ao lado quando o tipo se repete; a faixa cresce com a pilha mais alta da janela (PETR4 no Máx: quatro
+  andares). `marcas: []` reserva a faixa enquanto o arquivo carrega, para o gráfico não mudar de altura.
+  Cores: F `--e5` com letra escura, R `--e1`, C `--cmp-5`, D `--e4`; verde e vermelho ficam para variação.
+- Medido na Casas Bahia em 18/11/2026: das quatro maiores quedas de 10 pregões no ano, três têm marca dentro
+  (1T26 em 13/05, pedido de recuperação em 16/08, deferimento em 21/10). A de julho (−29%) só tinha o aviso de
+  aumento de capital de 17/07, e é por ela que o tipo C existe. Em maio a queda começou uma semana antes do
+  balanço: marca é "o que saiu no período", nunca causa.
+- Testes: `tests/historico-eventos.test.mjs` (rótulos, ajuste, emenda).
+
 ## Aluguel de ações e opções (desde 17/11/2026)
 
 Pedido do dono: cotação de opções "de forma automática, como fazemos das cotações", e "uma análise de

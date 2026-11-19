@@ -11,6 +11,7 @@
     "historico:precos": "node --max-old-space-size=8192 scripts/historico-precos.mjs",
     "historico:balancos": "node --max-old-space-size=8192 scripts/historico-balancos.mjs",
     "historico:empresas": "node scripts/historico-empresas.mjs",
+    "historico:eventos": "node scripts/historico-eventos.mjs",
     "bdrs:sec": "node scripts/bdrs-sec.mjs",
     "eventos:simulador": "node scripts/simulador-eventos.mjs",
     "fundos:simulador": "node scripts/simulador-fundos.mjs",

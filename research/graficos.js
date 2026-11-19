@@ -29,20 +29,69 @@
     return longo ? `${MESES[m]}/${iso.slice(2, 4)}` : `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   }
 
+  /*
+   * Marcas de evento (página da ação, pedido do dono, 18/11/2026: "como no TradingView", com o quarto tipo e
+   * empilhando). `opts.marcas: [{ data, tipo, titulo, link }]` numa faixa própria entre o gráfico e as datas.
+   * A data vai para o primeiro pregão nela ou depois dela: o pedido de recuperação da Casas Bahia saiu num
+   * domingo e marca a segunda. Marcas a menos de um passo da primeira do grupo viram um grupo; no grupo, uma
+   * marca por tipo, empilhadas nesta ordem, com a conta ao lado quando o tipo se repete. `marcas: []` reserva
+   * a faixa enquanto o arquivo carrega, para o gráfico não mudar de altura quando ele chega.
+   */
+  G.MARCAS = {
+    fr: { letra: 'F', cor: '--e5', escura: true, nome: 'Fato relevante' },
+    res: { letra: 'R', cor: '--e1', nome: 'Resultado' },
+    cap: { letra: 'C', cor: '--cmp-5', nome: 'Evento de capital' },
+    prov: { letra: 'D', cor: '--e4', nome: 'Provento' },
+  };
+  const ORDEM_MARCAS = ['fr', 'res', 'cap', 'prov'];
+  const R_MARCA = 7.5;
+  const PASSO_MARCA = 2 * R_MARCA + 7; // na horizontal: folga para a bolinha da conta não encostar na vizinha
+  const PASSO_PILHA = 18;
+  const escH = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function gruposDeMarcas(marcas, datas, x) {
+    const n = datas.length;
+    const indice = (d) => {
+      if (!n || !d || d < datas[0] || d > datas[n - 1]) return -1;
+      let lo = 0; let hi = n - 1; let r = -1;
+      while (lo <= hi) { const md = (lo + hi) >> 1; if (datas[md] >= d) { r = md; hi = md - 1; } else lo = md + 1; }
+      return r;
+    };
+    const evs = marcas.filter((ev) => G.MARCAS[ev.tipo]).map((ev) => ({ ...ev, i: indice(ev.data) })).filter((ev) => ev.i >= 0)
+      .sort((a, b) => a.i - b.i || a.data.localeCompare(b.data) || ORDEM_MARCAS.indexOf(a.tipo) - ORDEM_MARCAS.indexOf(b.tipo));
+    const grupos = [];
+    for (const ev of evs) {
+      const g = grupos[grupos.length - 1];
+      if (g && x(ev.i) - x(g.i0) < PASSO_MARCA) { g.itens.push(ev); g.i1 = ev.i; } else grupos.push({ i0: ev.i, i1: ev.i, itens: [ev] });
+    }
+    for (const g of grupos) { g.x = (x(g.i0) + x(g.i1)) / 2; g.tipos = ORDEM_MARCAS.filter((t) => g.itens.some((e) => e.tipo === t)); }
+    return grupos;
+  }
+  /** O texto de uma marca na dica e na lista: o fato relevante leva o nome do tipo; os outros já dizem o que são. */
+  G.textoDaMarca = (e) => (e.tipo === 'fr' ? (e.titulo && e.titulo !== 'Fato relevante' ? `Fato relevante: ${e.titulo}` : 'Fato relevante') : e.titulo || G.MARCAS[e.tipo]?.nome || '');
+
   /* ---------------------------------------------------------------- linha */
   /**
    * opts = { datas, series: [{nome, cor, valores, area, tracejada, largura}], altura,
-   *          fmtY(v), fmtDica(v, serie), linhaRef: {valor, rotulo, cor}, faixa: {de, ate} }
+   *          fmtY(v), fmtDica(v, serie), linhaRef: {valor, rotulo, cor}, faixa: {de, ate},
+   *          marcas: [{data, tipo, titulo, link}], aoMarca(grupo) }
    */
   G.linha = function (el, opts) {
     const desenhar = () => {
       const W = Math.max(280, el.clientWidth);
       // 'encher': a altura que o cartão deixou (classe .encher no cartão), com piso.
-      const H = opts.altura === 'encher' ? Math.max(opts.alturaMin || 220, el.clientHeight) : opts.altura || 280;
+      const H0 = opts.altura === 'encher' ? Math.max(opts.alturaMin || 220, el.clientHeight) : opts.altura || 280;
       const m = { t: 12, r: 56, b: 26, l: 8 };
       const iw = W - m.l - m.r;
-      const ih = H - m.t - m.b;
       const n = opts.datas.length;
+      const x = (i) => m.l + (n <= 1 ? iw / 2 : (i / (n - 1)) * iw);
+      const comMarcas = Array.isArray(opts.marcas);
+      const grupos = comMarcas ? gruposDeMarcas(opts.marcas, opts.datas, x) : [];
+      const pilha = comMarcas ? Math.max(1, ...grupos.map((g) => g.tipos.length)) : 0;
+      const FAIXA = comMarcas ? 27 + (pilha - 1) * PASSO_PILHA : 0;
+      // Na altura fixa a faixa soma; no 'encher' ela sai de dentro, senão o cartão cresceria a cada desenho.
+      const H = opts.altura === 'encher' ? H0 : H0 + FAIXA;
+      m.b += FAIXA;
+      const ih = H - m.t - m.b;
       let min = Infinity; let max = -Infinity;
       for (const s of opts.series) for (const v of s.valores) if (fin(v)) { if (v < min) min = v; if (v > max) max = v; }
       if (opts.linhaRef && fin(opts.linhaRef.valor)) { min = Math.min(min, opts.linhaRef.valor); max = Math.max(max, opts.linhaRef.valor); }
@@ -53,7 +102,6 @@
       if (!(opts.zero && min === 0)) min -= folga;
       max += folga;
       const tk = G.ticks(min, max, 4).filter((v) => v >= min && v <= max);
-      const x = (i) => m.l + (n <= 1 ? iw / 2 : (i / (n - 1)) * iw);
       const y = (v) => m.t + ih - ((v - min) / (max - min)) * ih;
       const fmtY = opts.fmtY || ((v) => v.toFixed(2));
       const grade = css('--grade', el);
@@ -115,9 +163,34 @@
         for (const t of trechos) if (t.length === 1 && t[0] !== fim) s += `<circle cx="${x(t[0]).toFixed(1)}" cy="${y(se.valores[t[0]]).toFixed(1)}" r="${largura}" fill="${se.cor}"/>`;
         if (k === 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${fundo}" stroke-width="2"${opts.animar ? ' class="g-ponto"' : ''}/>`;
       });
+      if (comMarcas) {
+        const y0 = m.t + ih;
+        const yPrim = y0 + 6 + R_MARCA + 2;
+        const escura = css('--escuro', el);
+        s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${(y0 + 0.5).toFixed(1)}" y2="${(y0 + 0.5).toFixed(1)}" stroke="${grade}" stroke-width="1"/>`;
+        for (const g of grupos) {
+          const cx = g.x.toFixed(1);
+          s += `<line x1="${cx}" x2="${cx}" y1="${y0}" y2="${(yPrim - R_MARCA).toFixed(1)}" stroke="${css(G.MARCAS[g.tipos[0]].cor, el)}" stroke-width="1" opacity=".6"/>`;
+          g.tipos.forEach((tp, k) => {
+            const T = G.MARCAS[tp];
+            const cor = css(T.cor, el);
+            const yc = yPrim + k * PASSO_PILHA;
+            const qt = g.itens.filter((e) => e.tipo === tp).length;
+            s += `<circle cx="${cx}" cy="${yc.toFixed(1)}" r="${R_MARCA}" fill="${cor}" stroke="${fundo}" stroke-width="1.5"/>`;
+            s += `<text x="${cx}" y="${(yc + 3.4).toFixed(1)}" font-size="9.5" font-weight="700" fill="${T.escura ? escura : '#fff'}" text-anchor="middle" font-family="Inter, sans-serif">${T.letra}</text>`;
+            if (qt > 1) {
+              const bx = (g.x + R_MARCA * 0.9).toFixed(1);
+              const by = yc - R_MARCA * 0.9;
+              s += `<circle cx="${bx}" cy="${by.toFixed(1)}" r="5.6" fill="${fundo}" stroke="${cor}" stroke-width="1.2"/>`;
+              s += `<text x="${bx}" y="${(by + 2.7).toFixed(1)}" font-size="7.5" font-weight="700" fill="${cor}" text-anchor="middle" font-family="Inter, sans-serif">${qt > 9 ? '9+' : qt}</text>`;
+            }
+          });
+        }
+      }
       s += `<line class="cursor" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="${eixo}" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>`;
       s += opts.series.map((se, k) => `<circle class="ponto p${k}" r="4" fill="${se.cor}" stroke="${fundo}" stroke-width="2" style="display:none"/>`).join('');
-      s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" class="captura" style="touch-action:pan-y"/>`;
+      // Com marcas, a área de captura desce até a faixa delas: o ponteiro e o dedo alcançam as marcas.
+      s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih + FAIXA}" fill="transparent" class="captura" style="touch-action:pan-y"/>`;
       s += '</svg><div class="dica"></div>';
       el.innerHTML = s;
       const svg = el.querySelector('svg');
@@ -125,25 +198,37 @@
       const cursor = svg.querySelector('.cursor');
       const pontos = [...svg.querySelectorAll('.ponto')];
       const cap = svg.querySelector('.captura');
+      // O grupo de marcas sob o ponteiro: só na faixa delas, para a dica do preço não mudar no gráfico.
+      const grupoEm = (ev, r) => (comMarcas && ev.clientY - r.top > m.t + ih - 2 ? grupos.find((g) => Math.abs(ev.clientX - r.left - g.x) <= PASSO_MARCA / 2) || null : null);
       const mover = (ev) => {
         const r = svg.getBoundingClientRect();
         const px = ev.clientX - r.left;
-        const i = Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / iw) * (n - 1))));
-        const xx = x(i);
+        const g = grupoEm(ev, r);
+        const i = g ? g.i0 : Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / iw) * (n - 1))));
+        const xx = g ? g.x : x(i);
         cursor.setAttribute('x1', xx); cursor.setAttribute('x2', xx); cursor.style.display = '';
+        cap.style.cursor = g && opts.aoMarca ? 'pointer' : '';
         let topo = Infinity;
         const linhas = [];
         opts.series.forEach((se, k) => {
           const v = se.valores[i];
           if (!fin(v)) { pontos[k].style.display = 'none'; return; }
-          pontos[k].setAttribute('cx', xx); pontos[k].setAttribute('cy', y(v)); pontos[k].style.display = '';
+          pontos[k].setAttribute('cx', x(i)); pontos[k].setAttribute('cy', y(v)); pontos[k].style.display = '';
           topo = Math.min(topo, y(v));
           linhas.push(`<span style="color:${se.cor}">●</span> ${se.nome ? se.nome + ' ' : ''}<b>${(opts.fmtDica || fmtY)(v, se)}</b>`);
         });
-        dica.innerHTML = `<div style="opacity:.7;margin-bottom:2px">${opts.datas[i].split('-').reverse().join('/')}</div>${linhas.join('<br>')}`;
+        let evHtml = '';
+        if (g) {
+          const linha = (e) => { const T = G.MARCAS[e.tipo]; return `<div class="ev-linha"><i style="background:var(${T.cor});color:${T.escura ? 'var(--escuro)' : '#fff'}">${T.letra}</i><span><b>${e.data.slice(8, 10)}/${e.data.slice(5, 7)}/${e.data.slice(2, 4)}</b> ${escH(G.textoDaMarca(e))}</span></div>`; };
+          evHtml = `<div class="ev">${g.itens.slice(0, 6).map(linha).join('')}${g.itens.length > 6 ? `<div class="ev-mais">e mais ${g.itens.length - 6}${opts.aoMarca ? '; toque para ver todos' : ''}</div>` : ''}</div>`;
+        }
+        dica.innerHTML = `<div style="opacity:.7;margin-bottom:2px">${opts.datas[i].split('-').reverse().join('/')}</div>${linhas.join('<br>')}${evHtml}`;
+        dica.classList.toggle('com-ev', !!g);
         dica.style.display = 'block';
-        dica.style.left = `${Math.min(Math.max(xx, 70), W - 70)}px`;
-        dica.style.top = `${Math.max(topo, 40)}px`;
+        const meia = g ? Math.min(150, W / 2) : 70;
+        dica.style.left = `${Math.min(Math.max(xx, meia), W - meia)}px`;
+        // Com eventos a dica é alta: nasce do pé do gráfico, logo acima das marcas, e não sai do cartão por cima.
+        dica.style.top = g ? `${m.t + ih - 4}px` : `${Math.max(topo, 40)}px`;
       };
       const sair = () => { cursor.style.display = 'none'; pontos.forEach((p) => (p.style.display = 'none')); dica.style.display = 'none'; };
       // Ponteiro cobre mouse, toque e caneta: no celular, tocar mostra o valor e arrastar na
@@ -151,6 +236,7 @@
       cap.addEventListener('pointermove', mover);
       cap.addEventListener('pointerdown', mover);
       cap.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') sair(); });
+      if (comMarcas && opts.aoMarca) cap.addEventListener('click', (ev) => { const g = grupoEm(ev, svg.getBoundingClientRect()); if (g) opts.aoMarca(g); });
     };
     desenhar();
     return observar(el, desenhar);

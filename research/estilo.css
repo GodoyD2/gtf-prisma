@@ -627,6 +627,30 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .grafico svg { overflow: visible; }
 .grafico .dica { position: absolute; pointer-events: none; z-index: 5; background: var(--escuro); color: #fff; border-radius: 8px; padding: 7px 9px; font-size: 12px; line-height: 1.35; white-space: nowrap; box-shadow: var(--sombra-2); transform: translate(-50%, -100%); margin-top: -10px; display: none; }
 :root[data-tema='escuro'] .grafico .dica { background: #fff; color: #050608; }
+/* Marcas de evento no gráfico de cotação (página da ação): a dica com os eventos e o pé com a legenda ou a lista. */
+.grafico .dica.com-ev { white-space: normal; width: min(300px, calc(100vw - 48px)); }
+.grafico .dica .ev { margin-top: 7px; padding-top: 7px; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); display: grid; gap: 6px; }
+.grafico .dica .ev-linha { display: flex; align-items: flex-start; gap: 7px; }
+.grafico .dica .ev-linha i, .mk { display: inline-grid; place-items: center; flex: none; width: 15px; height: 15px; border-radius: 50%; font: 700 9px/1 var(--f-ui); font-style: normal; }
+.grafico .dica .ev-linha i { margin-top: 1px; }
+.grafico .dica .ev-mais { opacity: 0.7; }
+.marcas-pe { margin-top: 6px; font-size: 12px; color: var(--tinta-3); }
+.mk-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.mk-legenda > span:not(.mk-recado) { display: inline-flex; align-items: center; gap: 6px; }
+.mk-recado { flex-basis: 100%; font-size: 11.5px; color: var(--tinta-4); }
+.mk-aberto { border: 1px solid var(--linha); border-radius: var(--r-s); background: var(--papel-2); padding: 10px 12px; }
+.mk-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; color: var(--tinta); }
+.mk-fechar { border: 0; background: none; padding: 2px 4px; font-size: 12px; font-weight: 600; color: var(--cobalto); cursor: pointer; }
+.mk-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 260px; overflow-y: auto; }
+.mk-lista li { display: grid; grid-template-columns: 15px 78px minmax(0, 1fr) auto; align-items: start; gap: 8px; color: var(--tinta-2); line-height: 1.4; }
+.mk-lista .mk { margin-top: 1px; }
+.mk-data { font-variant-numeric: tabular-nums; color: var(--tinta-3); }
+.mk-lista a { color: var(--cobalto); font-weight: 600; white-space: nowrap; }
+@media (max-width: 600px) {
+  .mk-lista li { grid-template-columns: 15px minmax(0, 1fr); gap: 2px 8px; }
+  .mk-lista .mk { grid-row: span 3; }
+  .mk-lista .mk-data, .mk-lista .mk-tit, .mk-lista a { grid-column: 2; }
+}
 .legenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--tinta-2); }
 .legenda span { display: inline-flex; align-items: center; gap: 6px; }
 .legenda i { width: 10px; height: 3px; border-radius: 2px; display: block; }

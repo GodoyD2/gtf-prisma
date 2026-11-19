@@ -2426,6 +2426,61 @@
     }
     return perfis.get(prefixo);
   };
+  /*
+   * Marcas de evento no gráfico de cotação (pedido do dono, 18/11/2026: "como no TradingView", com o quarto
+   * tipo e empilhando). historico/eventos/<PREFIXO>.json, de scripts/historico-eventos.mjs: fatos relevantes,
+   * resultados (entrega do ITR e da DFP), aumentos de capital e, por papel, desdobramentos, grupamentos,
+   * bonificações e datas com. Os dias depois da base semanal da CVM vêm do pacote (e.cvm, com o plantão da
+   * B3), e as datas com que a noite ainda não pegou, de e.prov.
+   */
+  const eventosDe = new Map();
+  const baixarEventos = (prefixo) => {
+    if (!eventosDe.has(prefixo)) {
+      eventosDe.set(prefixo, fetch(`/historico/eventos/${encodeURIComponent(prefixo)}.json`)
+        .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) eventosDe.delete(prefixo); return null; })
+        .catch(() => { eventosDe.delete(prefixo); return null; }));
+    }
+    return eventosDe.get(prefixo);
+  };
+  const NOME_PROVENTO = (tipo) => (/JRS|JCP|JUROS/i.test(tipo || '') ? 'JCP' : /REST/i.test(tipo || '') ? 'Restituição de capital' : /REND/i.test(tipo || '') ? 'Rendimento' : 'Dividendo');
+  const AUMENTO_DE_CAPITAL = /aumento d[eo] capital|aumento do capital social/i;
+  function marcasDaAcao(arq, e, t) {
+    const out = [];
+    for (const [d, titulo, link] of arq?.f || []) out.push({ data: d, tipo: 'fr', titulo, link });
+    for (const [d, titulo, link] of arq?.r || []) out.push({ data: d, tipo: 'res', titulo, link });
+    for (const [d, titulo, link] of arq?.c || []) out.push({ data: d, tipo: 'cap', titulo, link });
+    const doPapel = arq?.papeis?.[t] || {};
+    for (const [d, titulo] of doPapel.c || []) out.push({ data: d, tipo: 'cap', titulo, link: null });
+    let ultimaDataCom = '';
+    for (const [d, v, nome] of doPapel.d || []) {
+      out.push({ data: d, tipo: 'prov', titulo: `${nome} de ${brl(v, 4)} por ação (data com)`, link: null });
+      if (d > ultimaDataCom) ultimaDataCom = d;
+    }
+    const ateIpe = arq?.ate?.ipe || '';
+    for (const x of e.cvm || []) {
+      if (!x.dt || x.dt <= ateIpe) continue;
+      if (x.cat === 'Fato relevante') out.push({ data: x.dt, tipo: 'fr', titulo: x.assunto || 'Fato relevante', link: x.link || null });
+      else if (AUMENTO_DE_CAPITAL.test(x.assunto || '')) out.push({ data: x.dt, tipo: 'cap', titulo: x.assunto, link: x.link || null });
+    }
+    for (const p of e.prov || []) {
+      if (p.dataCom && p.dataCom > ultimaDataCom && fin(p.valor)) out.push({ data: p.dataCom, tipo: 'prov', titulo: `${NOME_PROVENTO(p.tipo)} de ${brl(p.valor, 4)} por ação (data com)`, link: null });
+    }
+    return out;
+  }
+  const marcaHtml = (tipo) => { const T = G.MARCAS[tipo]; return `<i class="mk" style="background:var(${T.cor});color:${T.escura ? 'var(--escuro)' : '#fff'}">${T.letra}</i>`; };
+  /** O pé do gráfico: a legenda, ou a lista do grupo clicado, com o documento na CVM. */
+  function marcasPeHtml(pe) {
+    if (pe.aberto) {
+      const itens = pe.aberto.itens;
+      const d0 = itens[0].data; const d1 = itens[itens.length - 1].data;
+      const quando = d0 === d1 ? `em ${dataBr(d0)}` : `de ${dataBr(d0)} a ${dataBr(d1)}`;
+      return `<div class="mk-aberto"><div class="mk-cab"><b>${itens.length === 1 ? 'Evento' : `${itens.length} eventos`} ${quando}</b><button type="button" class="mk-fechar" data-mk-fechar>Fechar</button></div>
+        <ul class="mk-lista">${itens.map((x) => `<li>${marcaHtml(x.tipo)}<span class="mk-data">${dataBr(x.data)}</span><span class="mk-tit">${esc(G.textoDaMarca(x))}</span>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Documento na CVM</a>` : ''}</li>`).join('')}</ul></div>`;
+    }
+    const noPeriodo = pe.marcas.filter((x) => x.data >= pe.datas[0] && x.data <= pe.datas[pe.datas.length - 1]).length;
+    const recado = pe.carregando ? 'Carregando os eventos…' : noPeriodo ? 'Passe o mouse numa marca para ver o que aconteceu; clique ou toque para abrir a lista com os documentos.' : 'Nenhum evento neste período.';
+    return `<div class="mk-legenda">${Object.keys(G.MARCAS).map((tp) => `<span>${marcaHtml(tp)}${G.MARCAS[tp].nome}</span>`).join('')}<span class="mk-recado">${recado} Fonte: CVM e B3.</span></div>`;
+  }
   const CONTROLE = { Privado: 'Privado', 'Privado Holding': 'Privado (holding)', Estatal: 'Estatal', 'Estatal Holding': 'Estatal (holding)', Estrangeiro: 'Estrangeiro', 'Estrangeiro Holding': 'Estrangeiro (holding)' };
   /** A tabela de acionistas, num cartão de largura inteira: nome de holding não cabe na coluna da empresa. */
   function acionistasHtml(f) {
@@ -2459,7 +2514,7 @@
 
   const Acao = {
     titulo: (t) => String(t || '').toUpperCase(),
-    estado: { faixa: '1A', ibov: false, cdi: false, dem: 'dre', per: 'anual', mult: '5A', ia: '5' },
+    estado: { faixa: '1A', ibov: false, cdi: false, ev: true, dem: 'dre', per: 'anual', mult: '5A', ia: '5' },
     html(tk) {
       const t = String(tk || '').toUpperCase();
       const e = EMP[t];
@@ -2512,8 +2567,8 @@
 
       <section id="s-cotacao" class="card">
         <div class="cot-cab"><div class="cot-ret">${[['1 mês', e.ret?.m1], ['6 meses', e.ret?.m6], ['No ano', e.ret?.ytd], ['12 meses', e.ret?.a1], ['5 anos', e.ret?.a5]].filter(([, x]) => !bdr || fin(x)).map(([k, x]) => `<span>${k}<b class="${cls(x)}">${pct(x, 1, true)}</b></span>`).join('')}</div>
-          <div class="ctl"><button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="faixas">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === Acao.estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
-        <div class="card-corpo" style="padding-top:10px"><p class="mudo" id="ret-periodo" style="margin:0 0 8px;font-size:13px"></p><div class="grafico" id="g-preco"></div></div>
+          <div class="ctl">${bdr ? '' : '<button class="comp" data-comp="ev" type="button" title="Fatos relevantes, resultados, eventos de capital e proventos"><i style="background:var(--e5)"></i>Eventos</button>'}<button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="faixas">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === Acao.estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
+        <div class="card-corpo" style="padding-top:10px"><p class="mudo" id="ret-periodo" style="margin:0 0 8px;font-size:13px"></p><div class="grafico" id="g-preco"></div><div class="marcas-pe" id="marcas-pe"></div></div>
         <div class="faixa-mini"><div>Mínima de 52 semanas<b>${brl(r.min52)}</b></div><div>Máxima de 52 semanas<b>${brl(r.max52)}</b></div><div>Valor de mercado<b>${grande(e.vm)}</b></div><div>Liquidez média diária<b>${grande(e.liq)}</b></div></div>
       </section>
 
@@ -2635,6 +2690,13 @@
       // Cada desenho tem a sua vez: o 5A que ainda baixa não pode desenhar por cima do 1M clicado
       // depois, nem na página seguinte.
       let vez = 0; let vivo = true;
+      // Marcas de evento: a faixa fica reservada enquanto o arquivo carrega; BDR não tem arquivo.
+      const comEventos = e.tipo !== 'bdr' && !!e.p;
+      let eventos;
+      const pe = { marcas: null, datas: null, aberto: null, carregando: false };
+      const desenharPe = () => { const el = $('#marcas-pe'); if (el) el.innerHTML = pe.marcas ? marcasPeHtml(pe) : ''; };
+      $('#marcas-pe')?.addEventListener('click', (ev) => { if (ev.target.closest('[data-mk-fechar]')) { pe.aberto = null; desenharPe(); } });
+      if (comEventos) baixarEventos(e.p).then((d) => { if (!vivo) return; eventos = d; if (est.ev) desenharPreco(); });
       const desenharPreco = async () => {
         const minha = ++vez;
         const curta = serieDe(t);
@@ -2665,7 +2727,13 @@
         // Um observador de tamanho por vez: cada clique criava outro, e os velhos redesenhavam a série
         // antiga quando a janela mudava de largura.
         pararPreco?.();
-        pararPreco = G.linha($('#g-preco'), { datas: datas.slice(kc), series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x) });
+        const dt = datas.slice(kc);
+        // undefined: o arquivo ainda carrega (faixa reservada); null: sem arquivo, só o que o pacote trouxer.
+        let marcas = comEventos && est.ev ? (eventos === undefined ? [] : marcasDaAcao(eventos, e, t)) : null;
+        if (marcas && eventos === null && !marcas.length) marcas = null;
+        Object.assign(pe, { marcas, datas: dt, aberto: null, carregando: eventos === undefined });
+        desenharPe();
+        pararPreco = G.linha($('#g-preco'), { datas: dt, series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x), marcas, aoMarca: (g) => { pe.aberto = g; desenharPe(); } });
       };
       let pararPreco = null;
       aoSair(() => { vivo = false; pararPreco?.(); });
