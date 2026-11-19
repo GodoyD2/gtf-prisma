@@ -1271,7 +1271,11 @@ receberia R$ 160 mil de dividendos onde o certo é R$ 111 mil. Subscrição (CEB
 **Múltiplos no tempo** usam o valor de mercado de hoje vezes a razão de preço ajustado vezes a razão
 de ações (a quantidade da época, desde 15/11/2026: ver "Quantidade de ações no tempo" no histórico longo)
 e só demonstrações já PUBLICÁVEIS em cada mês: fim + 45 dias no ITR e + 90 na DFP. Sem isso a
-Petrobras aparecia a 70x lucro em 2021, lendo o exercício de 2020.
+Petrobras aparecia a 70x lucro em 2021, lendo o exercício de 2020. **O ponto de hoje é a exceção**
+(17/11/2026): usa toda demonstração da base, que já foi entregue, como o P/L de 12 meses da tela. Com o
+prazo também nele, entre a entrega e o prazo o último ponto lia o trimestre anterior: simulando 06/11/2026
+com a base de hoje, o "atual" da série discordava do P/L da tela em 153 das 186 líquidas (nenhuma depois),
+e o teste de fumaça da ITUB falhou até 14/11. Com a DFP, a janela iria até 31/03. Nenhum mês passado muda.
 
 **Interface** (`app/js/ativo/`): `comum.js` (fetch com cache, favoritos, recentes, busca,
 setores por caminho de slug), `catalogo.js` (TODO rótulo, formato, direção e explicação de
