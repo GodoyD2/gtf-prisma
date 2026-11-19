@@ -1177,6 +1177,19 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hi-ctx { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 13px; color: var(--escuro-tinta-2); }
 .hi-quando { color: var(--escuro-tinta-3); }
 .hf-ibov .grafico { position: relative; flex: 1; min-height: 200px; }
+.hi-mais { display: inline-flex; align-items: center; gap: 4px; color: #9fb3ff; font-weight: 600; text-decoration: none; }
+.hi-mais:hover { color: #fff; }
+.hi-mais svg { width: 12px; height: 12px; }
+/* Ibovespa no tempo (#/ibovespa, 18/11/2026): a linha "sem as maiores" em âmbar, validada com o cobalto no dataviz. */
+:root { --ib-sem: #e8a23a; }
+:root[data-tema='escuro'] { --ib-sem: #c07a1f; }
+.ib-card .card-cab { flex-wrap: wrap; align-items: center; }
+.ib-tirar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.ib-rot { font-size: 12.5px; font-weight: 600; color: var(--tinta-3); }
+.ib-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ib-chips .chip-f small { margin-left: 4px; font-weight: 500; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.ib-kpis { border-radius: 12px; border: 1px solid var(--linha-2); }
+.ib-nota { font-size: 12px; line-height: 1.55; margin: 14px 0 0; max-width: 980px; }
 .hf-ibov .grafico > svg { position: absolute; left: 0; top: 0; }
 .hf-ibov .grafico path[fill='none'] { filter: drop-shadow(0 0 8px rgba(120, 150, 255, 0.55)); }
 .g-traco { stroke-dasharray: 1; animation: an-traco 1.4s cubic-bezier(0.45, 0.05, 0.2, 1) both; }

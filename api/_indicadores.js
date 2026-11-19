@@ -1015,7 +1015,7 @@ export function razaoDeAcoes(serie, data) {
  * até 2025 (9,7 com a quantidade da época); a Odontoprev, a 61,6 com o valor de mercado da Bradesco
  * Saúde sobre o lucro da empresa antiga (13,7).
  */
-export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, proventos, anos = 5, comDistorcao = false, acoes = null } = {}) {
+export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, proventos, anos = 5, comDistorcao = false, acoes = null, comBases = false } = {}) {
   const d = precoAjustado?.d || [];
   const c = precoAjustado?.c || [];
   const serieDeAcoes = Array.isArray(acoes) && acoes.length ? acoes : null;
@@ -1026,6 +1026,12 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
    * (scripts/historico-balancos.mjs) pede; a ficha fica como era.
    */
   if (comDistorcao) saida.distorcaoPl = [];
+  /*
+   * `comBases` (18/11/2026, P/L do Ibovespa no tempo, scripts/ibov-historico.mjs): devolve também, mês a
+   * mês, o valor de mercado (`vm`) e o lucro de 12 meses da base do P/L (`lucro`), inclusive NEGATIVO, que o
+   * P/L não mostra (prejuízo não produz P/L). Desligado, nada muda.
+   */
+  if (comBases) { saida.vm = []; saida.lucro = []; }
   /*
    * O P/L de cada mês usa o lucro dos controladores quando TODA a janela o tem,
    * senão o consolidado (`campoDoLucro`), e a base troca no meio da série sem
@@ -1111,6 +1117,7 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
     let evEbitda = null;
     let basePl = null;
     let distorcao = null;
+    let lucroDaBase = null;
     if (vm != null) {
       const plc = patrimonioDosControladores(balanco);
       if (positivo(plc)) pvp = vm / plc;
@@ -1118,6 +1125,7 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
     if (vm != null && base) {
       const campo = campoDoLucro(base.periodos);
       const lucro = somaEstrita(base.periodos, campo);
+      if (fin(lucro)) lucroDaBase = lucro;
       if (positivo(lucro)) { pl = vm / lucro; basePl = campo === 'lucroControladores' ? 'controladores' : 'consolidado'; }
       if (comDistorcao && pl != null && base.tipo === '12 meses') {
         const dom = trimestreDominante(base.periodos, campo);
@@ -1138,6 +1146,7 @@ export function multiplosNoTempo({ fundamentos, mercadoHoje, precoAjustado, prov
     saida.evEbitda.push(arred(evEbitda, 4));
     saida.dy.push(arred(dy, 6));
     if (comDistorcao) saida.distorcaoPl.push(distorcao);
+    if (comBases) { saida.vm.push(vm != null ? Math.round(vm) : null); saida.lucro.push(lucroDaBase != null ? Math.round(lucroDaBase) : null); }
   }
   return fechar();
 }

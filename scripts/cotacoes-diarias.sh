@@ -203,6 +203,12 @@ if [ -z "$SO_DEPLOY" ]; then
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') balanços"; npm run --silent historico:balancos -- $([ "$idade_balancos" -gt 6 ] && echo --coletar) 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "balanços longos não refeitos (segue a pasta anterior; ver prisma-historico.log)"
 
+  # Ibovespa no tempo (historico/ibov/ibov.json, página #/ibovespa do site): o índice oficial desde 1995, a linha
+  # estimada "sem as maiores" e o P/L mês a mês da carteira de hoje, do histórico de preço e do bruto dos balanços
+  # acima; ~1 s. Grava ao lado e troca no fim: falhou, sobe o arquivo da noite anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ibovespa"; npm run --silent ibov:historico 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "Ibovespa no tempo não refeito (segue o arquivo anterior; ver prisma-historico.log)"
+
   # Perfil das empresas do site (historico/empresas/): fundação, atividade, controle e acionistas, só
   # dado da CVM (FCA e FRE). Os zips são rebaixados com mais de 6 dias; uns segundos. Nunca derruba nada.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') empresas"; npm run --silent historico:empresas 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \

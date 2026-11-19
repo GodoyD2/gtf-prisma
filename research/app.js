@@ -1413,7 +1413,7 @@
               <div class="hi-cab">
                 <div class="hi-num"><span class="hi-rot">Ibovespa</span>
                   <div class="hi-valor"><span class="tn" data-vp="IBOV">${num(M.ibovNivel, 0)}</span><span class="hi-pill ${cls(M.ibovD1)}" data-vpill="IBOV">${delta(M.ibovD1, 2)}</span></div>
-                  <div class="hi-ctx"><span id="home-ibov-ctx"></span><span class="hi-quando" data-vq>${esc(ROTULO_PRECO)}</span></div></div>
+                  <div class="hi-ctx"><span id="home-ibov-ctx"></span><span class="hi-quando" data-vq>${esc(ROTULO_PRECO)}</span><a class="hi-mais" href="#/ibovespa">Desde 1995 e o P/L ${IC.seta}</a></div></div>
                 <div class="seg" id="home-ibov-jan">${Object.keys(JANELAS_IBOV).map((f) => `<button type="button" data-f="${f}"${f === st.ibov ? ' class="on"' : ''}>${f}</button>`).join('')}</div>
               </div>
               <div class="grafico" id="home-ibov-g"></div>
@@ -3139,6 +3139,173 @@
     },
   };
 
+  /* ============================================================ IBOVESPA NO TEMPO */
+  /*
+   * historico/ibov/ibov.json, de scripts/ibov-historico.mjs (pedido do dono, 18/11/2026: "um gráfico de ibov,
+   * podendo tirar as maiores, como petro, vale, e também gráfico de P/L do ibov, com média ou mediana; ambos com
+   * o máximo de tempo possível"). O Ibovespa é o oficial da B3, desde 1995. A linha "sem" é ESTIMADA desde
+   * `sem.inicio` (jan/2019, onde a conferência dos pesos contra as carteiras publicadas fecha): tira do retorno de
+   * cada pregão a parte das empresas escolhidas, pelo peso estimado no fechamento anterior, a mesma conta de
+   * `retornoSem` no script, a partir do começo da janela (as duas linhas saem do mesmo ponto). O P/L é o da
+   * carteira de hoje, mês a mês: soma do valor de mercado sobre soma do lucro contábil de 12 meses (prejuízo
+   * negativo), as duas no free float de hoje. Acima de TETO_PL vezes (lucro perto de zero) fica fora da escala, e
+   * os meses sem número dizem por quê (`pl.motivo`: lucro somado negativo ou pouca empresa com lucro na CVM).
+   */
+  const TETO_PL = 70;
+  let ibovHist = null;
+  const baixarIbovHist = () => {
+    ibovHist ||= fetch('/historico/ibov/ibov.json')
+      .then((r) => (r.ok && /json/.test(r.headers.get('content-type') || '') ? r.json() : null))
+      .catch(() => null)
+      .then((x) => { if (!x?.oficial) ibovHist = null; return x?.oficial ? x : null; });
+    return ibovHist;
+  };
+  /**
+   * O Ibovespa sem as empresas escolhidas, em pontos, saindo do mesmo ponto do Ibovespa no pregão `desde` (ou em
+   * `sem.k0`, onde a estimativa começa, se `desde` vem antes). Antes disso, vazio.
+   */
+  function ibovSem(h, ids, desde = 0) {
+    const v = new Array(h.datas.length).fill(null);
+    const emps = h.sem.empresas.filter((e) => ids.includes(e.id));
+    const k0 = Math.max(h.sem.k0, desde);
+    if (!emps.length || !(h.sem.k0 >= 0) || !fin(h.oficial[k0])) return v;
+    v[k0] = h.oficial[k0];
+    for (let k = k0 + 1; k < h.datas.length; k++) {
+      const a = h.oficial[k - 1]; const b = h.oficial[k];
+      if (!fin(a) || !fin(b) || !fin(v[k - 1])) { v[k] = v[k - 1]; continue; }
+      const j = k - h.sem.k0;
+      let peso = 0; let contrib = 0;
+      for (const e of emps) { const w = e.w[j - 1]; const r = e.r[j]; if (fin(w) && fin(r)) { peso += w / 1e5; contrib += (w / 1e5) * (r / 1e6); } }
+      const rIbov = b / a - 1;
+      v[k] = v[k - 1] * (1 + (peso < 0.95 ? (rIbov - contrib) / (1 - peso) : rIbov));
+    }
+    return v;
+  }
+  const listaNomes = (n) => (n.length <= 2 ? n.join(' e ') : `${n.slice(0, -1).join(', ')} e ${n[n.length - 1]}`);
+  const mesAnoLongo = (d) => { const [a, m] = String(d).split('-'); return `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(m) - 1]}/${a}`; };
+  const JANELAS_HIST = ['1A', '5A', '10A', 'Máx'];
+  const Ibovespa = {
+    titulo: () => 'Ibovespa',
+    estado: { janela: 'Máx', sem: ['PETR', 'VALE'], ref: 'media' },
+    html() {
+      const st = Ibovespa.estado;
+      return `<div class="wrap">
+        <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">Ibovespa no tempo</h1><p class="pag-sub">O índice da B3 desde 1995, com a opção de tirar as maiores empresas, e o P/L do Ibovespa mês a mês.</p></div></div>
+        <section class="card ib-card">
+          <div class="card-cab"><div><h3 class="card-titulo">Ibovespa</h3><p class="card-sub" id="ib-sub">Em pontos</p></div>
+            <div class="seg" id="ib-jan">${JANELAS_HIST.map((f) => `<button type="button" data-f="${f}"${f === st.janela ? ' class="on"' : ''}>${f}</button>`).join('')}</div></div>
+          <div class="card-corpo">
+            <div class="ib-tirar"><span class="ib-rot">Tirar do índice</span><div class="ib-chips" id="ib-chips"></div></div>
+            <div class="faixa-mini ib-kpis" id="ib-kpis"></div>
+            <div class="legenda" id="ib-leg" style="margin-top:14px"></div>
+            <div class="grafico" id="g-ib" style="margin-top:10px"></div>
+            <p class="mudo ib-nota" id="ib-nota"></p>
+          </div>
+        </section>
+        <section class="card ib-card" style="margin-top:18px">
+          <div class="card-cab"><div><h3 class="card-titulo">P/L do Ibovespa</h3><p class="card-sub" id="ib-pl-sub"></p></div>
+            <div class="seg" id="ib-ref" role="group" aria-label="Linha de referência"><button type="button" data-r="media"${st.ref === 'media' ? ' class="on"' : ''}>Média</button><button type="button" data-r="mediana"${st.ref === 'mediana' ? ' class="on"' : ''}>Mediana</button></div></div>
+          <div class="card-corpo">
+            <div class="faixa-mini ib-kpis" id="ib-pl-kpis"></div>
+            <div class="grafico" id="g-ib-pl" style="margin-top:14px"></div>
+            <p class="mudo ib-nota" id="ib-pl-nota"></p>
+          </div>
+        </section>
+      </div>`;
+    },
+    async montar() {
+      let vivo = true;
+      aoSair(() => { vivo = false; });
+      const h = await baixarIbovHist();
+      if (!vivo || !$('#g-ib')) return;
+      if (!h) {
+        for (const id of ['#g-ib', '#g-ib-pl']) $(id).innerHTML = '<p class="mudo" style="margin:0">O histórico do Ibovespa ainda não saiu. Ele é refeito toda noite.</p>';
+        return;
+      }
+      const st = Ibovespa.estado;
+      const n = h.datas.length;
+      const ultimo = n - 1;
+      const corSem = css('--ib-sem');
+      const corIbov = css('--cobalto');
+      let pararIb = null; let pararPl = null;
+      aoSair(() => { pararIb?.(); pararPl?.(); });
+      const empresas = h.sem.empresas;
+      $('#ib-chips').innerHTML = empresas.map((e) => `<button type="button" class="chip-f${st.sem.includes(e.id) ? ' on' : ''}" data-e="${esc(e.id)}" aria-pressed="${st.sem.includes(e.id)}">${esc(e.nome)} <small>${num(e.pesoHoje, 1)}%</small></button>`).join('');
+      const desenharIb = () => {
+        pararIb?.();
+        const ids = st.sem.filter((id) => empresas.some((e) => e.id === id));
+        const nomes = listaNomes(empresas.filter((e) => ids.includes(e.id)).map((e) => e.nome));
+        const ini = st.janela === 'Máx' ? 0 : inicioDaJanela(st.janela, h.datas);
+        const sem = ids.length ? ibovSem(h, ids, ini) : null;
+        const datas = h.datas.slice(ini);
+        const series = [{ nome: 'Ibovespa', cor: corIbov, valores: h.oficial.slice(ini), area: !sem }];
+        if (sem) series.push({ nome: `Sem ${nomes}`, cor: corSem, valores: sem.slice(ini) });
+        pararIb = G.linha($('#g-ib'), { datas, series, altura: 300, fmtY: (v) => num(v, 0), fmtDica: (v) => `${num(v, 0)} pontos` });
+        $('#ib-sub').textContent = `Em pontos, desde ${dataBr(datas[0])}`;
+        $('#ib-leg').innerHTML = series.map((s) => `<span><i style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('');
+        // Retornos: o Ibovespa na janela e, com empresas fora, os dois no mesmo período (a linha estimada começa em sem.k0).
+        const ret = (arr, a, b) => (fin(arr[a]) && fin(arr[b]) && arr[a] > 0 ? arr[b] / arr[a] - 1 : null);
+        const kpis = [`<div>Ibovespa<b>${deltaS(ret(h.oficial, ini, ultimo), 1)}</b>desde ${dataBr(h.datas[ini])}</div>`];
+        if (sem) {
+          const a = Math.max(ini, h.sem.k0);
+          kpis.push(`<div>Sem ${esc(nomes)}<b>${deltaS(ret(sem, a, ultimo), 1)}</b>desde ${dataBr(h.datas[a])}</div>`);
+          if (a !== ini) kpis.push(`<div>Ibovespa no mesmo período<b>${deltaS(ret(h.oficial, a, ultimo), 1)}</b>desde ${dataBr(h.datas[a])}</div>`);
+          const dif = ret(sem, a, ultimo) - ret(h.oficial, a, ultimo);
+          if (fin(dif)) kpis.push(`<div>Diferença<b>${dif > 0.00005 ? '+' : ''}${nf(1).format(dif * 100)} p.p.</b>${dif < 0 ? 'as empresas fora puxaram o índice para cima' : 'as empresas fora puxaram o índice para baixo'}</div>`);
+        }
+        $('#ib-kpis').innerHTML = kpis.join('');
+        $('#ib-nota').textContent = `O Ibovespa é o oficial da B3, um ponto por pregão desde ${dataBr(h.datas[0])}.${sem ? ` A linha sem ${nomes} é estimada desde ${dataBr(h.sem.inicio)}: tira do retorno de cada pregão a parte dessas empresas, com proventos, pelo peso de cada uma no fechamento anterior. O peso vem da carteira teórica de hoje levada ao passado pelo preço; conferido contra as carteiras publicadas pela B3, ficou a até 1,4 ponto do peso real de 2019 em diante, e por isso a linha não vai antes disso.` : ''}`;
+      };
+      const pl = h.pl;
+      const est = pl.estatisticas || {};
+      const desenharPl = () => {
+        pararPl?.();
+        const valores = pl.v.map((v) => (fin(v) && v <= TETO_PL ? v : null));
+        const ref = st.ref === 'media' ? est.media : est.mediana;
+        const rotRef = st.ref === 'media' ? 'Média' : 'Mediana';
+        pararPl = G.linha($('#g-ib-pl'), { datas: pl.d, series: [{ nome: 'P/L', cor: corIbov, valores, area: true }], altura: 280, linhaRef: fin(ref) ? { valor: ref, rotulo: `${rotRef} ${num(ref, 1)}` } : null, fmtY: (v) => num(v, 0), fmtDica: (v) => `${num(v, 1)} vezes o lucro` });
+      };
+      const kAtual = pl.v.length - 1;
+      $('#ib-pl-sub').textContent = `Preço sobre o lucro de 12 meses das empresas do índice, mês a mês, desde ${mesAnoLongo(pl.d[0])}`;
+      const barato = fin(est.percentil) ? Math.round(100 - est.percentil) : null;
+      $('#ib-pl-kpis').innerHTML = [
+        `<div>Hoje<b>${num(pl.v[kAtual], 1)}</b>vezes o lucro, em ${dataBr(pl.d[kAtual])}</div>`,
+        `<div>Média<b>${num(est.media, 1)}</b>harmônica, desde ${mesAnoLongo(pl.d[0])}</div>`,
+        `<div>Mediana<b>${num(est.mediana, 1)}</b>dos meses com P/L</div>`,
+        barato != null ? `<div>Mais barato que hoje<b>${num(est.percentil, 0)}%</b>dos meses; ${barato}% foram mais caros</div>` : '',
+      ].join('');
+      // Trechos sem número no gráfico, pelo motivo: lucro somado negativo, pouca empresa com lucro na CVM ou acima do teto.
+      const motivoDe = (k) => (fin(pl.v[k]) ? (pl.v[k] > TETO_PL ? 'escala' : null) : (pl.motivo?.[k] || 'negativo'));
+      const trechos = { negativo: [], cobertura: [], escala: [] };
+      const primeiro = {};
+      let iniT = null;
+      for (let k = 0; k <= pl.v.length; k++) {
+        const m = k < pl.v.length ? motivoDe(k) : null;
+        if (iniT != null && m !== motivoDe(iniT)) { const mo = motivoDe(iniT); primeiro[mo] ??= iniT; trechos[mo].push(iniT === k - 1 ? mesAnoLongo(pl.d[iniT]) : `de ${mesAnoLongo(pl.d[iniT])} a ${mesAnoLongo(pl.d[k - 1])}`); iniT = null; }
+        if (m && iniT == null) iniT = k;
+      }
+      const TEXTO = {
+        negativo: (t) => `Sem P/L ${t}: o lucro somado das empresas foi negativo (as baixas contábeis de 2015 e 2016).`,
+        cobertura: (t) => `Sem P/L ${t}: menos de 70% da carteira de hoje tem o lucro de 12 meses na base da CVM nesses meses (faltam os bancos).`,
+        escala: (t) => `Fora da escala, acima de ${TETO_PL} vezes (lucro somado perto de zero): ${t}.`,
+      };
+      // Em ordem de data: o primeiro trecho de cada motivo decide a posição da frase.
+      const notas = Object.keys(trechos).filter((mo) => trechos[mo].length).sort((x, y) => primeiro[x] - primeiro[y]).map((mo) => TEXTO[mo](listaNomes(trechos[mo])));
+      $('#ib-pl-nota').textContent = `Carteira teórica de hoje: a soma do valor de mercado sobre a soma do lucro contábil de 12 meses das empresas (prejuízo entra negativo), as duas no free float de hoje. Começa em ${mesAnoLongo(pl.d[0])}, quando a base da CVM passa a ter o lucro de 12 meses de pelo menos 70% da carteira. ${notas.join(' ')} O último ponto é o P/L de hoje com os pesos oficiais da B3.`;
+      $('#ib-jan').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.janela = b.dataset.f; $$('#ib-jan button').forEach((x) => x.classList.toggle('on', x === b)); desenharIb(); });
+      $('#ib-chips').addEventListener('click', (ev) => {
+        const b = ev.target.closest('button[data-e]'); if (!b) return;
+        const id = b.dataset.e;
+        st.sem = st.sem.includes(id) ? st.sem.filter((x) => x !== id) : [...st.sem, id];
+        b.classList.toggle('on', st.sem.includes(id)); b.setAttribute('aria-pressed', st.sem.includes(id));
+        desenharIb();
+      });
+      $('#ib-ref').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-r]'); if (!b) return; st.ref = b.dataset.r; $$('#ib-ref button').forEach((x) => x.classList.toggle('on', x === b)); desenharPl(); });
+      desenharIb();
+      desenharPl();
+    },
+  };
+
   /* ============================================================ MAIS ALUGADAS (aluguel de ações, B3) */
   /*
    * historico/derivados/ranking-aluguel.json, de scripts/derivados.mjs (desde 18/11/2026, pedido do dono): uma
@@ -3676,7 +3843,7 @@
     },
   };
 
-  VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, alugadas: Alugadas, comparar: Comparar, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos };
+  VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, alugadas: Alugadas, comparar: Comparar, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos, ibovespa: Ibovespa };
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {
@@ -3696,7 +3863,7 @@
   /* ============================================================ BUSCA ⌘K */
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
-  const PAGINAS = [['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   function buscar(q) {
     const n = norm(q).trim();
