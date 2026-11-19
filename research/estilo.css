@@ -596,10 +596,15 @@ a.noticia:hover .n-tit { color: var(--cobalto-texto); }
 .op-lanc-leg b { color: var(--tinta); font-variant-numeric: tabular-nums; }
 .op-lanc-leg small { color: var(--tinta-3); font-size: 12px; }
 .op-lanc-leg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-.op-l-coberto { background: #12a89d; }
-.op-l-travado { background: #7a5af0; }
-.op-l-descoberto { background: #e8a23a; }
-:root[data-tema='escuro'] .op-l-descoberto { background: #c07a1f; }
+:root { --op-coberto: #12a89d; --op-travado: #7a5af0; --op-descoberto: #e8a23a; }
+:root[data-tema='escuro'] { --op-descoberto: #c07a1f; }
+.op-l-coberto { background: var(--op-coberto); }
+.op-l-travado { background: var(--op-travado); }
+.op-l-descoberto { background: var(--op-descoberto); }
+/* Seção Opções em três cartões: números do dia e divisão, o gráfico do em aberto e a grade. */
+.op-hist-card, .op-grade-card { margin-top: 18px; }
+.op-grade-card .op-ctl { border-top: 0; }
+.op-hist-card .card-cab { flex-wrap: wrap; align-items: center; }
 @media (max-width: 640px) {
   .op-lanc { padding: 16px; }
   .op-lanc-linha { grid-template-columns: minmax(0, 1fr); }

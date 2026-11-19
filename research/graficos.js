@@ -47,8 +47,11 @@
       for (const s of opts.series) for (const v of s.valores) if (fin(v)) { if (v < min) min = v; if (v > max) max = v; }
       if (opts.linhaRef && fin(opts.linhaRef.valor)) { min = Math.min(min, opts.linhaRef.valor); max = Math.max(max, opts.linhaRef.valor); }
       if (!fin(min)) { el.innerHTML = '<p class="mudo">Sem dados.</p>'; return; }
+      // opts.zero: o eixo começa no zero (quantidade que se compara em proporção, como o em aberto e o descoberto).
+      if (opts.zero && min >= 0) min = 0;
       const folga = (max - min) * 0.08 || Math.abs(max) * 0.05 || 1;
-      min -= folga; max += folga;
+      if (!(opts.zero && min === 0)) min -= folga;
+      max += folga;
       const tk = G.ticks(min, max, 4).filter((v) => v >= min && v <= max);
       const x = (i) => m.l + (n <= 1 ? iw / 2 : (i / (n - 1)) * iw);
       const y = (v) => m.t + ih - ((v - min) / (max - min)) * ih;

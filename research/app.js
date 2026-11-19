@@ -2280,6 +2280,58 @@
     };
     return `<div class="op-lanc"><div><h3 class="card-titulo">Em aberto, pelo lado de quem vendeu</h3><p class="card-sub">A B3 separa as opções vendidas (lançadas) em <b>coberto</b>, com a ação depositada em garantia; <b>travado</b>, com opções compradas do mesmo ativo que travam o risco; e <b>descoberto</b>, sem nenhum dos dois. Na venda (put) não existe posição coberta.</p></div>${linha('C', 'Compra (call)')}${linha('P', 'Venda (put)')}</div>`;
   }
+  /*
+   * Em aberto e descoberto, dia a dia (pedido do dono, 18/11/2026: "como o de ações alugadas", com a troca entre
+   * call e put). Vem de o.hist (scripts/derivados.mjs, do arquivo diário dados/opcoes/), uma linha por pregão:
+   * [data, em aberto da compra, descoberto da compra, em aberto da venda, descoberto da venda]. Os dias antes de
+   * 18/11/2026 foram reconstituídos da B3 (scripts/opcoes-historico.mjs). Dia sem o descoberto quebra a linha.
+   */
+  const histOpcoesValido = (o) => (o.hist?.linhas || []).filter((x) => fin(x[1]) || fin(x[3])).length >= 2;
+  function historicoOpcoesHtml(o) {
+    if (!histOpcoesValido(o)) return '';
+    return `<div class="card op-hist-card"><div class="card-cab"><div><h3 class="card-titulo">Em aberto e descoberto</h3><p class="card-sub" id="op-hist-sub"></p></div>
+        <div class="seg" id="op-hist-tipo" role="group" aria-label="Compra ou venda"><button type="button" data-tipo="C" class="on">Compra (call)</button><button type="button" data-tipo="P">Venda (put)</button></div></div>
+      <div class="card-corpo"><div class="legenda" id="op-hist-leg"></div><div class="grafico" id="g-op-hist" style="margin-top:10px"></div></div></div>`;
+  }
+  function desenharHistOpcoes(o) {
+    const el = $('#g-op-hist');
+    if (!el || !histOpcoesValido(o)) return null;
+    const H = Object.fromEntries((o.hist.colunas || []).map((k, i) => [k, i]));
+    const linhas = o.hist.linhas;
+    const datas = linhas.map((x) => x[H.d]);
+    let tipo = 'C';
+    let parar = null;
+    const desenhar = () => {
+      parar?.();
+      const tot = linhas.map((x) => x[H[`emAberto${tipo}`]]);
+      const desc = linhas.map((x) => x[H[`descoberto${tipo}`]]);
+      // Milhões quando o em aberto passa de um milhão; senão milhares (papel com pouca opção ficaria em 0,1).
+      const maior = Math.max(0, ...tot.filter(fin));
+      const [escala, unidade] = maior >= 1e6 ? [1e6, 'milhões'] : [1e3, 'mil'];
+      const em = (v) => (fin(v) ? v / escala : null);
+      const corT = css('--cobalto');
+      const corD = css('--op-descoberto');
+      $('#op-hist-sub').textContent = `${tipo === 'C' ? 'Calls' : 'Puts'} em aberto e a parte vendida a descoberto, em ${unidade === 'mil' ? 'milhares' : 'milhões'} de opções, desde ${dataBr(datas[0])}, início do arquivo`;
+      $('#op-hist-leg').innerHTML = `<span><i style="background:${corT}"></i>Em aberto</span><span><i style="background:${corD}"></i>Descoberto</span>`;
+      parar = G.linha(el, {
+        datas,
+        series: [{ nome: 'Em aberto', cor: corT, valores: tot.map(em), area: true }, { nome: 'Descoberto', cor: corD, valores: desc.map(em) }],
+        altura: 240,
+        zero: true,
+        fmtY: (v) => num(v, unidade === 'mil' ? 0 : 1),
+        fmtDica: (v) => `${num(v, unidade === 'mil' ? 0 : 1)} ${unidade}`,
+      });
+    };
+    $('#op-hist-tipo').addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-tipo]');
+      if (!b || b.dataset.tipo === tipo) return;
+      tipo = b.dataset.tipo;
+      $$('#op-hist-tipo button').forEach((x) => x.classList.toggle('on', x === b));
+      desenhar();
+    });
+    desenhar();
+    return () => parar?.();
+  }
   function opcoesHtml(t, o) {
     const r = o.resumo;
     const pl = posicaoLancada(o);
@@ -2293,6 +2345,9 @@
           <div>Em aberto, venda<b>${qtdGrande(r.P.emAberto)}</b>${nf(0).format(r.P.series)} séries</div>
         </div>
         ${pl ? lancadasHtml(pl) : ''}
+      </div>
+      ${historicoOpcoesHtml(o)}
+      <div class="card op-grade-card">
         <div class="op-ctl">
           <div class="op-venc" id="op-venc" role="group" aria-label="Vencimento"></div>
           <div class="seg" id="op-tipo" role="group" aria-label="Tipo"><button type="button" data-tipo="C" class="on">Compra (call)</button><button type="button" data-tipo="P">Venda (put)</button></div>
@@ -2881,7 +2936,7 @@
         $('#subnav a[href="#s-noticias"]')?.insertAdjacentHTML('beforebegin', (d.aluguel ? '<a href="#s-aluguel">Aluguel</a>' : '') + (opcoesValem(d.opcoes) ? '<a href="#s-opcoes">Opções</a>' : ''));
         religar(); marcada = null; marcar();
         if (d.aluguel) desenharAluguel(d.aluguel).forEach((f) => aoSair(f));
-        if (opcoesValem(d.opcoes)) montarOpcoes(t, d.opcoes);
+        if (opcoesValem(d.opcoes)) { montarOpcoes(t, d.opcoes); aoSair(desenharHistOpcoes(d.opcoes)); }
       });
       let marcada = null;
       const marcar = () => {

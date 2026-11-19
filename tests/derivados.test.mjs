@@ -70,3 +70,17 @@ test('ranking: arquivo mais curto que um mês compara com o primeiro pregão del
   assert.equal(r.linhas[0].var1m, 0.1);
   assert.equal(rankingDoAluguel(universo, { papeis: {} }, {}), null);
 });
+
+test('histórico das opções: em aberto e descoberto por dia; o formato antigo fica sem o descoberto', async () => {
+  const { historicoDasOpcoes } = await import('../scripts/derivados.mjs');
+  const dias = [
+    { data: '2026-11-17', colunas: ['emAberto', 'series', 'coberto', 'travado', 'descoberto'], papeis: { PETR4: { C: [100, 3, 10, 50, 40], P: [80, 2, 0, 60, 20] } } },
+    { data: '2026-11-16', colunas: ['emAberto', 'series'], papeis: { PETR4: { C: [90, 3], P: [70, 2] } } },
+    { data: 'lixo', colunas: ['emAberto'], papeis: { PETR4: { C: [1] } } },
+  ];
+  assert.deepEqual(historicoDasOpcoes(dias).PETR4, [['2026-11-16', 90, null, 70, null], ['2026-11-17', 100, 40, 80, 20]]);
+  const l = { ticker: 'PETR4', preco: 44, liquidez: 2e9 };
+  const opcoes = { d: '2026-11-17', colunas: ['serie'], papeis: { PETR4: { preco: 44, resumo: {}, venc: [] } } };
+  assert.equal(arquivoDoPapel(l, null, opcoes, historicoDasOpcoes(dias)).opcoes.hist.linhas.length, 2);
+  assert.equal(arquivoDoPapel(l, null, opcoes).opcoes.hist, undefined);
+});

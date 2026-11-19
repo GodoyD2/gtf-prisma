@@ -140,13 +140,18 @@ export function montarGrades({ cadastro, pregao, anterior = {}, posicoes = {}, d
 }
 
 /** O que vai para o arquivo diário: o total em aberto por papel, compra e venda (a parte que não volta). */
+// Colunas do arquivo diário. Desde 18/11/2026 (gráfico do em aberto e do descoberto, pedido do dono) o dia
+// guarda também a divisão pelo lado de quem vendeu; o arquivo de 16/11/2026 tinha só as duas primeiras.
+export const COLUNAS_DIA = ['emAberto', 'series', 'coberto', 'travado', 'descoberto'];
 export function totaisEmAberto(cadastro, posicoes) {
   const por = {};
   for (const [serie, p] of Object.entries(posicoes)) {
     const c = cadastro[serie];
     if (!c || !(p.total > 0)) continue;
-    const t = (por[c.objeto] ||= { C: [0, 0], P: [0, 0] });
-    t[c.tipo][0] += p.total; t[c.tipo][1]++;
+    const t = (por[c.objeto] ||= { C: [0, 0, 0, 0, 0], P: [0, 0, 0, 0, 0] });
+    const linha = t[c.tipo];
+    linha[0] += p.total; linha[1]++;
+    linha[2] += p.coberto || 0; linha[3] += p.travado || 0; linha[4] += p.descoberto || 0;
   }
   return por;
 }
@@ -238,7 +243,7 @@ async function principal() {
   }));
   if (!ENSAIO && pos.d) {
     fs.mkdirSync(PASTA_DIAS, { recursive: true });
-    fs.writeFileSync(path.join(PASTA_DIAS, `${pos.d}.json`), JSON.stringify({ data: pos.d, colunas: ['emAberto', 'series'], papeis: totaisEmAberto(cadastro, posicoes) }));
+    fs.writeFileSync(path.join(PASTA_DIAS, `${pos.d}.json`), JSON.stringify({ data: pos.d, colunas: COLUNAS_DIA, papeis: totaisEmAberto(cadastro, posicoes) }));
   }
   console.log(`  ${Object.keys(papeis).length} papéis com opções, ${nSeries} séries na grade (vencem depois de ${d}, com negócio ou posição)`);
   if (conferencia.semCadastro.length) console.log(`  aviso: ${conferencia.semCadastro.length} séries negociadas sem cadastro (${conferencia.semCadastro.slice(0, 6).join(', ')})`);

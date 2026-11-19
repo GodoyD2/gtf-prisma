@@ -24,8 +24,28 @@ const ler = (nome) => { try { return JSON.parse(fs.readFileSync(path.join(CACHE,
 /** A mesma regra do site-dados: só tem página quem entra no pacote do site. */
 export const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit' || l.tipo === 'bdr') && (l.liquidez || 0) >= 1e6;
 
+/**
+ * Em aberto e descoberto de cada papel, dia a dia, do arquivo dados/opcoes/<data>.json (pedido do dono,
+ * 18/11/2026: o gráfico da seção Opções, com a troca entre compra e venda). Uma linha por pregão:
+ * [data, em aberto da compra, descoberto da compra, em aberto da venda, descoberto da venda]. O dia que só tem
+ * o formato antigo (sem o descoberto) entra com o descoberto vazio, e o gráfico quebra a linha nele.
+ */
+export const COLUNAS_HIST_OPCOES = ['d', 'emAbertoC', 'descobertoC', 'emAbertoP', 'descobertoP'];
+export function historicoDasOpcoes(dias) {
+  const por = {};
+  for (const dia of [...dias].sort((a, b) => String(a.data).localeCompare(String(b.data)))) {
+    const I = Object.fromEntries((dia.colunas || []).map((k, i) => [k, i]));
+    if (I.emAberto === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(String(dia.data))) continue;
+    for (const [objeto, t] of Object.entries(dia.papeis || {})) {
+      const de = (tipo, k) => (I[k] === undefined || !Array.isArray(t[tipo]) || !fin(t[tipo][I[k]]) ? null : t[tipo][I[k]]);
+      (por[objeto] ||= []).push([dia.data, de('C', 'emAberto'), de('C', 'descoberto'), de('P', 'emAberto'), de('P', 'descoberto')]);
+    }
+  }
+  return por;
+}
+
 /** O arquivo de um papel, ou null quando não há nem aluguel nem opções. */
-export function arquivoDoPapel(l, aluguel, opcoes) {
+export function arquivoDoPapel(l, aluguel, opcoes, histOpcoes = null) {
   const al = aluguel?.papeis?.[l.ticker] || null;
   const op = opcoes?.papeis?.[l.ticker] || null;
   if (!al && !op) return null;
@@ -36,7 +56,10 @@ export function arquivoDoPapel(l, aluguel, opcoes) {
       d: al.d, saldo: al.saldo, valor: al.valor, taxa: al.taxa, contratosDia: al.contratosDia, novosDia: al.novosDia,
       float: al.float, pctFloat: fin(al.pctFloat) ? Math.round(al.pctFloat * 1e5) / 1e5 : null, diasParaCobrir: dias, serie: al.serie,
     } : null,
-    opcoes: op ? { d: opcoes.d, dPosicoes: opcoes.dPosicoes, dCadastro: opcoes.dCadastro, preco: op.preco, resumo: op.resumo, colunas: opcoes.colunas, venc: op.venc } : null,
+    opcoes: op ? {
+      d: opcoes.d, dPosicoes: opcoes.dPosicoes, dCadastro: opcoes.dCadastro, preco: op.preco, resumo: op.resumo, colunas: opcoes.colunas, venc: op.venc,
+      ...(histOpcoes?.[l.ticker]?.length ? { hist: { colunas: COLUNAS_HIST_OPCOES, linhas: histOpcoes[l.ticker] } } : {}),
+    } : null,
   };
 }
 
@@ -92,13 +115,17 @@ function principal() {
   const opcoes = ler('opcoes.json');
   const eventos = ler('simulador-eventos.json')?.series || {};
   if (!aluguel && !opcoes) throw new Error('sem cache/aluguel.json nem cache/opcoes.json (rode npm run aluguel e npm run opcoes)');
+  const pastaDias = path.join(RAIZ, 'dados', 'opcoes');
+  const dias = fs.existsSync(pastaDias) ? fs.readdirSync(pastaDias).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n))
+    .map((n) => { try { return JSON.parse(fs.readFileSync(path.join(pastaDias, n), 'utf8')); } catch { return null; } }).filter(Boolean) : [];
+  const histOpcoes = historicoDasOpcoes(dias);
   const nova = `${PASTA}.parcial`;
   fs.rmSync(nova, { recursive: true, force: true });
   fs.mkdirSync(nova, { recursive: true });
   let n = 0; let comAluguel = 0; let comOpcoes = 0; let bytes = 0;
   for (const l of Object.values(universo.empresas)) {
     if (!doSite(l) || !l.ticker) continue;
-    const arq = arquivoDoPapel(l, aluguel, opcoes);
+    const arq = arquivoDoPapel(l, aluguel, opcoes, histOpcoes);
     if (!arq) continue;
     const texto = JSON.stringify({ ...arq, geradoEm: new Date().toISOString() });
     fs.writeFileSync(path.join(nova, `${l.ticker}.json`), texto);

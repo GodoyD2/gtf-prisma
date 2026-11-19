@@ -2376,6 +2376,17 @@ papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado públic
   todos os vencimentos (`posicaoLancada`, `lancadasHtml`) e três colunas na grade. As partes somam o em aberto de cada
   série (1.924 séries da PETR4 conferidas); a put nunca tem coberto (zero nos 175 papéis) e mostra só travado e
   descoberto. Vem das colunas que o `opcoes.mjs` já gravava; nenhum script mudou.
+- **Gráfico do em aberto e do descoberto (18/11/2026, pedido do dono: "como o de ações alugadas", com a troca call
+  ou put)**: cartão entre a divisão do dia e a grade, duas linhas (em aberto, com área, e descoberto), em milhões ou
+  milhares conforme o papel (`historicoOpcoesHtml`, `desenharHistOpcoes`). Vem de `opcoes.hist` no arquivo do papel
+  (`historicoDasOpcoes` no derivados.mjs: [data, em aberto e descoberto da compra, em aberto e descoberto da venda]),
+  que lê o arquivo diário `dados/opcoes/<data>.json`. Desde 18/11/2026 o dia guarda `COLUNAS_DIA` (em aberto,
+  séries, coberto, travado, descoberto), gravado pelo `opcoes.mjs` com o cadastro do próprio dia (exato).
+  **O passado foi reconstituído** por `scripts/opcoes-historico.mjs` (a B3 serve cerca de um mês): a tabela de
+  posições traz só a raiz do ativo (`Asst` = PETR), então a classe vem do cadastro de hoje e a série já vencida vai
+  para a classe dominante da raiz (só importa nas nove raízes com duas classes; em 18/11/2026 a menor era PETR3 com
+  2,3%, BBDC3 com 8,5%). O dia reconstituído leva `origem: 'reconstituido'` e `pelaRaiz`; o script nunca passa por
+  cima de um dia exato, e o `opcoes.mjs` passa por cima do reconstituído. Roda à mão (`--refazer` refaz a janela).
 - **Mais alugadas (`#/alugadas`, desde 18/11/2026, pedido do dono)**: ranking aberto ao visitante, no item Ações
   do menu, com link no cabeçalho da busca avançada, na seção Aluguel de cada ação, no rodapé e na busca do
   topo. O `derivados.mjs` grava `historico/derivados/ranking-aluguel.json` (`rankingDoAluguel`, ~19 KB) DENTRO
