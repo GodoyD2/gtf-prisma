@@ -2390,6 +2390,8 @@ do cartão com o documento na CVM.
   conta ao lado quando o tipo se repete; a faixa cresce com a pilha mais alta da janela (PETR4 no Máx: quatro
   andares). `marcas: []` reserva a faixa enquanto o arquivo carrega, para o gráfico não mudar de altura.
   Cores: F `--e5` com letra escura, R `--e1`, C `--cmp-5`, D `--e4`; verde e vermelho ficam para variação.
+- **De 5 anos para cima, só F e C** (pedido do dono, 18/11/2026, depois de ver o Máx da PETR4 com quatro andares):
+  resultado e provento, quatro ou mais por ano cada, aparecem até 3 anos; a legenda diz isso nas janelas longas.
 - Medido na Casas Bahia em 18/11/2026: das quatro maiores quedas de 10 pregões no ano, três têm marca dentro
   (1T26 em 13/05, pedido de recuperação em 16/08, deferimento em 21/10). A de julho (−29%) só tinha o aviso de
   aumento de capital de 17/07, e é por ela que o tipo C existe. Em maio a queda começou uma semana antes do

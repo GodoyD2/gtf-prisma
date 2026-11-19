@@ -2479,7 +2479,8 @@
     }
     const noPeriodo = pe.marcas.filter((x) => x.data >= pe.datas[0] && x.data <= pe.datas[pe.datas.length - 1]).length;
     const recado = pe.carregando ? 'Carregando os eventos…' : noPeriodo ? 'Passe o mouse numa marca para ver o que aconteceu; clique ou toque para abrir a lista com os documentos.' : 'Nenhum evento neste período.';
-    return `<div class="mk-legenda">${Object.keys(G.MARCAS).map((tp) => `<span>${marcaHtml(tp)}${G.MARCAS[tp].nome}</span>`).join('')}<span class="mk-recado">${recado} Fonte: CVM e B3.</span></div>`;
+    const longa = pe.tipos ? ' De 5 anos para cima, só fatos relevantes e eventos de capital; resultados e proventos aparecem até 3 anos.' : '';
+    return `<div class="mk-legenda">${(pe.tipos || Object.keys(G.MARCAS)).map((tp) => `<span>${marcaHtml(tp)}${G.MARCAS[tp].nome}</span>`).join('')}<span class="mk-recado">${recado}${longa} Fonte: CVM e B3.</span></div>`;
   }
   const CONTROLE = { Privado: 'Privado', 'Privado Holding': 'Privado (holding)', Estatal: 'Estatal', 'Estatal Holding': 'Estatal (holding)', Estrangeiro: 'Estrangeiro', 'Estrangeiro Holding': 'Estrangeiro (holding)' };
   /** A tabela de acionistas, num cartão de largura inteira: nome de holding não cabe na coluna da empresa. */
@@ -2729,9 +2730,12 @@
         pararPreco?.();
         const dt = datas.slice(kc);
         // undefined: o arquivo ainda carrega (faixa reservada); null: sem arquivo, só o que o pacote trouxer.
-        let marcas = comEventos && est.ev ? (eventos === undefined ? [] : marcasDaAcao(eventos, e, t)) : null;
+        // De 5 anos para cima, só fato relevante e evento de capital (pedido do dono, 18/11/2026): resultado e
+        // provento, quatro ou mais por ano cada, punham a faixa em quatro andares no Máx da PETR4.
+        const tipos = LONGAS.has(est.faixa) ? ['fr', 'cap'] : null;
+        let marcas = comEventos && est.ev ? (eventos === undefined ? [] : marcasDaAcao(eventos, e, t).filter((x) => !tipos || tipos.includes(x.tipo))) : null;
         if (marcas && eventos === null && !marcas.length) marcas = null;
-        Object.assign(pe, { marcas, datas: dt, aberto: null, carregando: eventos === undefined });
+        Object.assign(pe, { marcas, datas: dt, aberto: null, carregando: eventos === undefined, tipos });
         desenharPe();
         pararPreco = G.linha($('#g-preco'), { datas: dt, series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x), marcas, aoMarca: (g) => { pe.aberto = g; desenharPe(); } });
       };
