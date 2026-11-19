@@ -2361,7 +2361,9 @@ aberto por empresa: `IBOV_MES=AAAA-MM`; a cobertura de cada mês: `IBOV_COBERTUR
   φ = peso oficial de hoje / valor de hoje). Valor e lucro de cada mês são os do P/L de cada ação: `multiplosNoTempo`
   com a opção `comBases` (devolve `vm` e `lucro`, inclusive negativo; desligada, nada muda). Hoje é o mesmo número do
   painel da BW (Σ peso × lucro/valor com os pesos oficiais): 9,78 com o fechamento de 18/11/2026, 9,95 no painel com
-  o de 17/11. A base estruturada da CVM começa no exercício de 2010: antes disso não há como fazer a conta.
+  o de 17/11. O piso é do coletor, não do dado: `fundamentos.mjs` lê a DFP desde 2010 e pula o comparativo
+  (PENÚLTIMO) dela, que traz o exercício de 2009; com ele o P/L iria a abr/2010 (oferecido ao dono em 19/11/2026).
+  Antes de 2009 não há balanço estruturado na CVM.
   - **Último exercício quando falta a base de 12 meses** (`lucroDoUltimoExercicio`, 19/11/2026, pedido do dono: "pq
     tem tanto buraco?"): a conta de cada ação só aceita base de até 6 meses, e Bradesco e Banco do Brasil (até 2023),
     Itaú (até 2013) e BTG (2017 a 2023) entregavam o trimestre só na demonstração individual, sem o 4T, que nasce do
