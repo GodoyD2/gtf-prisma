@@ -1,27 +1,70 @@
-// Ibovespa no tempo (scripts/ibov-historico.mjs): peso com a quantidade de hoje, proventos no pregão ex, retorno
-// "sem" as empresas escolhidas e o P/L agregado. Dados fictícios.
+// Ibovespa no tempo (scripts/ibov-historico.mjs e scripts/ibov-carteiras.mjs): carteiras publicadas, peso rolado,
+// proventos no pregão ex, retorno "sem" as empresas escolhidas e o P/L agregado. Dados fictícios.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  pesosComQuantidadeDeHoje, proventosPorPregao, retornoSem, plAgregado, foraPorTroca, somarMeses, inicioDoPl, indiceAte,
+  proventosPorPregao, retornoSem, plAgregado, foraPorTroca, somarMeses, inicioDoPl, indiceAte,
+  quadrimestreDe, pregaoDaCarteira, planoDasCarteiras, rolarPeso, lucroDoUltimoExercicio,
 } from '../scripts/ibov-historico.mjs';
+import { lerPagina, lerApi, textoDaPagina, empresaDoPapel } from '../scripts/ibov-carteiras.mjs';
 
 const perto = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) < tol, `${a} != ${b}`);
 
-test('peso com a quantidade de hoje: exato no dia da carteira, pelo preço antes dele', () => {
-  // Papel A estreia no pregão 1; B tem preço desde o 0. Hoje (T = 3): A 60%, B 40%.
-  const papeis = [
-    { W: 0.6, i0: 1, c: [10, 12, 20] },
-    { W: 0.4, i0: 0, c: [5, 5, 5, 10] },
-  ];
-  const { pesos, cobertura } = pesosComQuantidadeDeHoje(papeis, 3);
-  perto(pesos[0][3], 0.6); perto(pesos[1][3], 0.4);
-  // Quantidades: A 0,6/20 = 0,03; B 0,4/10 = 0,04. No pregão 1: A 0,03×10 = 0,3; B 0,04×5 = 0,2.
-  perto(pesos[0][1], 0.6); perto(pesos[1][1], 0.4);
-  // No pregão 0 só B tem preço: 100%, e a cobertura é o peso de hoje de quem tinha preço.
-  assert.ok(Number.isNaN(pesos[0][0]));
-  perto(pesos[1][0], 1);
-  perto(cobertura[0], 0.4); perto(cobertura[3], 1);
+test('carteira publicada: pregão do peso, quadrimestre e plano entre carteiras', () => {
+  const datas = ['2003-12-30', '2004-01-02', '2004-01-05', '2004-04-30', '2004-05-03', '2004-05-04', '2004-09-01', '2004-09-02'];
+  assert.equal(quadrimestreDe('2004-04-30'), '2004-1');
+  assert.equal(quadrimestreDe('2004-05-03'), '2004-2');
+  assert.equal(quadrimestreDe('2004-12-30'), '2004-3');
+  // Quadrimestre: o fechamento antes do primeiro pregão do mês; dia: o fechamento antes da abertura daquele pregão.
+  assert.equal(pregaoDaCarteira(datas, { tipo: 'quadrimestre', ref: '2004-01' }), 0);
+  assert.equal(pregaoDaCarteira(datas, { tipo: 'dia', ref: '2004-01-05' }), 1);
+  assert.equal(pregaoDaCarteira(datas, { tipo: 'quadrimestre', ref: '2004-09' }), 5);
+  // Carteiras em 0 (jan-abr) e 5 (set-dez); o quadrimestre mai-ago (pregões 3 e 4) não tem: as duas vizinhas, pela distância.
+  const quad = (k) => quadrimestreDe(datas[Math.min(k + 1, datas.length - 1)]);
+  const plano = planoDasCarteiras([0, 5], [quad(0), quad(5)], quad, 0, 7);
+  assert.deepEqual(plano[0], [[0, 1]]);
+  // O fechamento de 05/01 vale para a abertura de 30/04 (jan-abr); o de 30/04, para a de 03/05 (mai-ago, sem carteira).
+  assert.deepEqual(plano[2], [[0, 1]]);
+  assert.equal(quad(2), '2004-1'); assert.equal(quad(3), '2004-2');
+  assert.deepEqual(plano[3], [[0, 1 - 3 / 5], [1, 3 / 5]]);
+  assert.deepEqual(plano[5], [[1, 1]]);
+  assert.deepEqual(plano[7], [[1, 1]]);
+});
+
+test('peso rolado: participação vezes o retorno do papel sobre o do índice', () => {
+  // Papel subiu 10% e o índice 5%: 10% vira 10 × 1,10 / 1,05.
+  const X = [1, 1.1]; const I = [100, 105];
+  assert.ok(Math.abs(rolarPeso(0.1, X, I, 0, 1) - 0.1 * 1.1 / 1.05) < 1e-12);
+  assert.equal(rolarPeso(0, X, I, 0, 1), 0, 'fora da carteira, peso zero');
+  assert.equal(rolarPeso(0.1, [NaN, 1.1], I, 0, 1), null, 'sem preço numa ponta, sem peso');
+});
+
+test('lucro do último exercício publicável: prazo da DFP e idade máxima', () => {
+  const anuais = [{ fim: '2010-12-31', lucroLiquido: 100 }, { fim: '2011-12-31', lucroLiquido: 120, lucroControladores: 110, lucroNaoControladores: 10 }];
+  assert.equal(lucroDoUltimoExercicio(anuais, '2011-03-15'), null, 'o de 2010 só vale 90 dias depois do fim');
+  assert.deepEqual(lucroDoUltimoExercicio(anuais, '2011-08-31'), { fim: '2010-12-31', lucro: 100 });
+  assert.deepEqual(lucroDoUltimoExercicio(anuais, '2012-04-30'), { fim: '2011-12-31', lucro: 110 }, 'controladores quando a identidade fecha');
+  assert.equal(lucroDoUltimoExercicio([{ fim: '2010-12-31', lucroLiquido: 100 }], '2012-05-31'), null, 'mais de 15 meses: velho demais');
+});
+
+test('página da carteira (cópia do Internet Archive) e resposta da API da B3', () => {
+  const linhas = (n0) => Array.from({ length: 40 }, (_, i) => `PAP${String.fromCharCode(65 + (i % 26))}${i < 26 ? 3 : 4} EMPRESA ${i} ON NM ${n0 + i}.000.000 2,500`).join(' ');
+  const quad = textoDaPagina(Buffer.from(`<html><p>Carteira Te&oacute;rica para o Quadrimestre Jan./Abr. 2004</p><table>C&oacute;digo A&ccedil;&atilde;o Tipo Qtde. Te&oacute;rica Part. (%) ${linhas(10)}</table></html>`, 'latin1'));
+  const pq = lerPagina(quad);
+  assert.equal(pq.tipo, 'quadrimestre'); assert.equal(pq.ref, '2004-01'); assert.equal(Object.keys(pq.pesos).length, 40); assert.equal(pq.pesos.PAPA3, 2.5);
+  const dia = lerPagina(textoDaPagina(Buffer.from(`Carteira Teórica do Ibovespa válida para 05/09/11 Código Ação Tipo Qtde. Teórica Part. (%) ${linhas(5)}`, 'utf8')));
+  assert.equal(dia.tipo, 'dia'); assert.equal(dia.ref, '2011-09-05');
+  assert.equal(lerPagina(textoDaPagina(Buffer.from(`válida para 05/09/11 Part. ${linhas(5).replace(/2,500/g, '2,000')}`))), null, 'soma longe de 100: fora');
+  // API: JSON em português (DD/MM/AA, vírgula) e em inglês (MM/DD/AA, ponto); download em CSV base64.
+  const res = Array.from({ length: 40 }, (_, i) => ({ cod: `PAP${String.fromCharCode(65 + (i % 26))}${i < 26 ? 3 : 4}`, part: '2,500' }));
+  assert.equal(lerApi(JSON.stringify({ header: { date: '15/08/24', text: 'Quantidade Teórica Total' }, results: res })).ref, '2024-08-15');
+  const en = lerApi(JSON.stringify({ header: { date: '03/31/25', text: 'Total Theoretical Quantity' }, results: res.map((r) => ({ ...r, part: '2.500' })) }));
+  assert.equal(en.ref, '2025-03-31'); assert.equal(en.pesos.PAPB3, 2.5);
+  const csv = `IBOV - Carteira do Dia 24/04/23\r\nCódigo;Ação;Tipo;Qtde. Teórica;Part. (%)\r\n${res.map((r) => `${r.cod};EMPRESA;ON;1.000;2,500;`).join('\r\n')}\r\nQuantidade Teórica Total;;;40.000;100,000;`;
+  const dl = lerApi(Buffer.from(csv, 'latin1').toString('base64'));
+  assert.equal(dl.ref, '2023-04-24'); assert.equal(Object.keys(dl.pesos).length, 40);
+  // Papel antigo vai para a empresa de hoje.
+  assert.equal(empresaDoPapel('VALE5'), 'VALE'); assert.equal(empresaDoPapel('ITAU4'), 'ITUB'); assert.equal(empresaDoPapel('ELET6'), 'AXIA'); assert.equal(empresaDoPapel('PETR4'), 'PETR');
 });
 
 test('proventos no pregão ex, na escala de hoje; JCP líquido; subscrição fora', () => {

@@ -2321,45 +2321,72 @@ os proventos da base começam em 2020.
 
 Pedido do dono: "um gráfico de ibov, podendo tirar as maiores, como petro, vale, e também gráfico de P/L do ibov, com
 média ou mediana; ambos com o máximo de tempo possível". `scripts/ibov-historico.mjs` grava `historico/ibov/ibov.json`
-(~390 KB, na GERADOS_PASTAS por estar em `historico/`), toda noite no `cotacoes-diarias.sh` depois do
+(~790 KB, na GERADOS_PASTAS por estar em `historico/`), toda noite no `cotacoes-diarias.sh` depois do
 `historico:balancos`. A página (`research/app.js`, bloco "IBOVESPA NO TEMPO", CSS `.ib-*`) funciona sem o arquivo
 (aviso) e tem link no cartão do Ibovespa da home e na busca (PAGINAS). Ensaio: `IBOV_SAIDA=<arquivo>`; um mês do P/L
 aberto por empresa: `IBOV_MES=AAAA-MM`; a cobertura de cada mês: `IBOV_COBERTURA=1`.
 
 - **O Ibovespa é o oficial da B3**, um ponto por pregão desde 02/01/1995 (`historico/precos/IBOV.json`).
-- **"Sem as maiores" é ESTIMADO**, desde `INICIO_SEM` (02/01/2019): r_sem = (r_ibov − Σ peso × r) / (1 − Σ peso), com
-  o peso no fechamento anterior e r de retorno total (o Ibovespa é índice de retorno total; proventos do
-  `simulador-proventos.json` no pregão ex, na escala de hoje, JCP líquido). O erro fica só no peso das empresas
-  tiradas. **Peso = carteira teórica de hoje com a quantidade de hoje**, pelo preço de cada dia
-  (`pesosComQuantidadeDeHoje`). Conferido contra três carteiras publicadas pela B3 (`CONFERENCIA`): erro médio de 0,68
-  ponto; o pior, a Vale em ago/2018 (15,3% contra 12,9%, com o bloco de controle fora do free float); de jan/2019 em
-  diante tudo a até 1,4 ponto, e por isso a linha começa ali. Três contas que pareciam melhores erraram mais e
-  ficaram de fora (o porquê no cabeçalho do script): a quantidade de cada ano pelo formulário de referência da CVM
-  (bancos até 3,1 pontos acima, porque as empresas que saíram do índice não entram na soma), por empresa com as ações
-  no tempo vezes o percentual em circulação (erro médio 1,2) e o formulário só no numerador (0,94).
-  Conferido de ponta a ponta: de 02/01/2019 a 18/11/2026, Ibovespa +84,1% e sem Petrobras e Vale +46,8%.
-- **P/L do Ibovespa, mês a mês desde mar/2012**: soma do valor de mercado sobre soma do lucro contábil de 12 meses
-  (prejuízo negativo) das empresas da carteira de hoje, as duas no free float de hoje (`plAgregado`; φ = peso oficial
-  de hoje / valor de hoje). Valor e lucro de cada mês são os do P/L de cada ação: `multiplosNoTempo` com a opção
-  `comBases` (devolve `vm` e `lucro`, inclusive negativo; desligada, nada muda). Hoje é o mesmo número do painel da BW
-  (Σ peso × lucro/valor com os pesos oficiais): 9,78 com o fechamento de 18/11/2026, 9,95 no painel com o de 17/11.
+- **"Sem as maiores" é o resto do índice, desde 30/12/2003** (pedido do dono em 19/11/2026: "sem a valorização da
+  petrobras, pq às vezes um papel puxa muito a bolsa enquanto os outros ficaram parados"; e "puxe dados mais antigos
+  possíveis"): r_sem = (r_ibov − Σ peso × r) / (1 − Σ peso), com o peso no fechamento anterior e r de retorno total
+  (o Ibovespa é índice de retorno total; proventos do `simulador-proventos.json` no pregão ex, na escala de hoje, JCP
+  líquido). É o "S&P 493" daqui: o que as outras empresas fizeram. Em 2022 o Ibovespa subiu 4,7% e sem a Petrobras
+  caiu 0,8%; em 2007, 43,6% contra 33,7%.
+  - **Peso das CARTEIRAS PUBLICADAS pela B3** (até 18/11/2026 era a carteira de hoje levada ao passado, e a linha só
+    começava em 2019). `scripts/ibov-carteiras.mjs` (roda à mão; `IBOV_CARTEIRAS_SEM_REDE=1` relê sem rede) lê as
+    cópias do Internet Archive da página da carteira teórica (Bovespa até 2008, BM&FBovespa até mar/2021, quando a B3
+    congelou a página; depois, cinco respostas da API da página nova com a carteira inteira, de 2023 a 2025) e grava
+    `dados/ibov-carteiras.json` (66 carteiras em 44 de 69 quadrimestres; as cópias brutas em
+    `cache/ibov-carteiras/`, fora do git) e `dados/ibov-papeis-antigos.json` (preço do COTAHIST de VALE5, ELET6,
+    EMBR4 e outros papéis de empresa de hoje sem série no histórico longo: a VALE5 chegou a valer 0,80 da VALE3 e a
+    ELET6 1,75 da ELET3). A rodada da noite nunca chama o Internet Archive. Antes de 2004 não sobrou cópia.
+  - **Página de quadrimestre x página do dia**: a do quadrimestre (2004 a 2009 só há ela) dá a participação no
+    começo da carteira, mas de 0 a 5 pregões depois (a de jan/2019 bate com 04/01, não com 28/12; a nota "(2)" dela
+    traz data envelhecida, como 02/05/2007 numa carteira de 2008); a do dia dá a da abertura do pregão. Onde o
+    quadrimestre tem a do dia, fica só ela.
+  - **Rolagem** (`rolarPeso`): participação × retorno do papel / retorno do índice, de cada carteira até o pregão.
+    Retorno TOTAL até 2013 (a B3 reinvestia o provento na própria ação: "quantidade teórica sujeita a alterações no
+    caso de distribuição de proventos") e PREÇO de 2014 em diante (o provento vai para o redutor). Escolhido medindo
+    pares de páginas do mesmo quadrimestre: Vale 2012 publicada 10,38, pelo total 10,23, pelo preço 9,91; Itaú 2016
+    publicado 11,36, pelo preço 11,25, pelo total 11,56. Quadrimestre sem carteira (`planoDasCarteiras`): as vizinhas,
+    a anterior para a frente e a seguinte para trás, com fração pela distância. Conferência a cada rodada
+    (`sem.conferencia`, no log): no mesmo quadrimestre, mediana de 0,00 ponto e máximo de 0,19; quadrimestre que tem
+    carteira previsto como se não tivesse, mediana de 0,14, p90 de 0,89 e até 5 pontos antes de 2014, quando a B3
+    pesava pela liquidez (a Petrobras foi de ~23% para 16% na troca de jan/2008). Contra as notícias (`CONFERENCIA`):
+    ago/2018 e jan/2019 a até 0,5 ponto; jan/2026, num quadrimestre sem carteira, Vale 12,55 contra 11,42.
+  - De 30/12/2003 a 18/11/2026: Ibovespa +653%, sem Petrobras +514%, sem Petrobras e Vale +442%.
+- **P/L do Ibovespa, mês a mês desde mar/2011** (era mar/2012): soma do valor de mercado sobre soma do lucro contábil
+  de 12 meses (prejuízo negativo) das empresas da carteira de hoje, as duas no free float de hoje (`plAgregado`;
+  φ = peso oficial de hoje / valor de hoje). Valor e lucro de cada mês são os do P/L de cada ação: `multiplosNoTempo`
+  com a opção `comBases` (devolve `vm` e `lucro`, inclusive negativo; desligada, nada muda). Hoje é o mesmo número do
+  painel da BW (Σ peso × lucro/valor com os pesos oficiais): 9,78 com o fechamento de 18/11/2026, 9,95 no painel com
+  o de 17/11. A base estruturada da CVM começa no exercício de 2010: antes disso não há como fazer a conta.
+  - **Último exercício quando falta a base de 12 meses** (`lucroDoUltimoExercicio`, 19/11/2026, pedido do dono: "pq
+    tem tanto buraco?"): a conta de cada ação só aceita base de até 6 meses, e Bradesco e Banco do Brasil (até 2023),
+    Itaú (até 2013) e BTG (2017 a 2023) entregavam o trimestre só na demonstração individual, sem o 4T, que nasce do
+    exercício consolidado menos os trimestres. Eles ficavam FORA do P/L de julho a fevereiro de todo ano, o que fazia
+    o buraco de jul/2013 a fev/2014 e metade do de nov/2015 a fev/2017 (sem o lucro dos bancos, a soma dava
+    negativa). Agora entram com o lucro do último exercício publicável (até 15 meses depois do fim dele), e todas as
+    empresas de jul/2011 a fev/2012, quando o ITR de 2011 ainda não fechava quatro trimestres. `pl.exercicio` diz
+    quanto da carteira entrou assim. Medido: trocar os 12 meses pelo último exercício em TODAS as empresas muda o P/L
+    2,3% na mediana dos meses (p90 de 18,8%).
   - A conta por peso de preço com lucro/valor de cada empresa (a primeira versão) punha a Eletrobras de 2013 com
     −147% (o valor de mercado do passado sai da quantidade de ações no tempo, e onde ela erra o lucro/valor erra
     junto) e um papel de 1% mexia o P/L do mês em um terço; na soma, o erro de quantidade só mexe no peso.
-  - **Trava**: empresa com mais de 3 vezes o peso de hoje num mês com P/L (e mais de 15%) sai, contra erro de
-    quantidade de ações no tempo. Pegava a Eneva até 2015, cujo formulário da CVM tinha erro em 2013 e 2015 (8,5 a
-    30 vezes as ações de hoje); corrigida no mesmo dia em `_acoes-no-tempo.mjs` (`FORMULARIO_CONFERIDO`, main
-    fd4df5a), a trava não dispara mais em mês nenhum, e a Eneva entra com o prejuízo dela (P/L de 2012 a 2014 de
-    0,1 a 0,5 ponto acima). Mês com pouca cobertura não conta: sem os bancos a fatia da Vale passa de 3 vezes a de
-    hoje sem erro nenhum, e o mês já fica sem P/L.
+  - **Trava**: empresa com mais de 5 vezes o peso de hoje no mês (e mais de 30%) sai, contra erro de quantidade de
+    ações no tempo (a Eneva até 2015 saía com 84%, formulário da CVM corrigido em `_acoes-no-tempo.mjs`,
+    `FORMULARIO_CONFERIDO`). Era de 3 vezes e 15% e tirava a Vale de jul/2011 sem erro nenhum (28% da carteira de
+    hoje a preço de 2011); com 5 vezes e 30% não dispara em mês nenhum.
   - **Troca de CNPJ** (`ANTECESSOR_COM_OUTRO_CNPJ`: Ambev, TIM, Rumo, Natura, Petz): a empresa fica fora até seis
     meses depois da troca, porque antes dela o lucro do CNPJ de hoje é o da casca (a Ambev S.A. de 2012 lucrou quase
     nada e levava o P/L de abr/2013 de 12,8 para 20,5).
-  - Mês sem número: lucro somado negativo (nov/2015 a fev/2017) ou menos de 70% da carteira de hoje com lucro de 12
-    meses na base da CVM (jul/2013 a fev/2014: faltam os bancos). `pl.motivo` diz qual, e a nota da página lê de lá.
-    Acima de 70 vezes (jul a out/2015, de 134 a 151) fica fora da escala do gráfico. Começa no primeiro mês em que
-    nove dos doze seguintes passam de 70% de cobertura (`inicioDoPl`).
-  - "Média ou mediana" virou uma linha de referência com troca: média HARMÔNICA (12,1) e mediana (13,6), pela mesma
+  - Mês sem número: só mar a out/2016, com o lucro somado negativo (as baixas da Petrobras, da Vale e da Eletrobras);
+    de nov/2016 a fev/2017 o P/L passa de 70 vezes (119 a 133) e fica fora da escala. Na página os dois trechos são
+    faixas com o porquê escrito (`faixas` com `rotulo` no `G.linha`), em vez de espaço em branco. `pl.motivo` diz o
+    motivo de cada mês. Começa no primeiro mês em que nove dos doze seguintes passam de 70% de cobertura
+    (`inicioDoPl`).
+  - "Média ou mediana" virou uma linha de referência com troca: média HARMÔNICA (12,4) e mediana (13,8), pela mesma
     `estatisticas` do P/L de cada ação, e o percentil de hoje.
 - Testes em `tests/ibov-historico.test.mjs`, com dados fictícios.
 

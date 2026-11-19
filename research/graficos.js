@@ -129,6 +129,8 @@
         const x0 = Math.max(m.l, x(f.de) - meio);
         const x1 = Math.min(m.l + iw, x(f.ate) + meio);
         s += `<rect x="${x0.toFixed(1)}" y="${m.t}" width="${Math.max(1, x1 - x0).toFixed(1)}" height="${ih}" fill="${f.cor}" opacity="${f.opacidade ?? 0.18}">${f.dica ? `<title>${f.dica}</title>` : ''}</rect>`;
+        // `rotulo`: o porquê do trecho, escrito em pé dentro dele (o P/L do Ibovespa nos meses sem número).
+        if (f.rotulo && x1 - x0 >= 12) s += `<text transform="translate(${((x0 + x1) / 2 + 3.5).toFixed(1)},${m.t + 8}) rotate(90)" font-size="10.5" fill="${eixo}" font-family="Inter, sans-serif">${f.rotulo}</text>`;
       }
       if (opts.linhaRef && fin(opts.linhaRef.valor)) {
         const yy = y(opts.linhaRef.valor).toFixed(1);

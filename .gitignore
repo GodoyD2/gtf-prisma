@@ -107,3 +107,7 @@ cache/opcoes.json
 # o guia.json, o cartão e as mudanças ficam versionados, para a data-base seguinte comparar.
 dados/research/emissores/*/*.pdf
 dados/research/emissores/*/*.html
+
+# Cópias do Internet Archive da carteira teórica do Ibovespa (scripts/ibov-carteiras.mjs): o que vale vai lido para
+# dados/ibov-carteiras.json; as páginas brutas (~20 MB) se baixam de novo.
+cache/ibov-carteiras/

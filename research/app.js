@@ -3149,13 +3149,15 @@
   /*
    * historico/ibov/ibov.json, de scripts/ibov-historico.mjs (pedido do dono, 18/11/2026: "um gráfico de ibov,
    * podendo tirar as maiores, como petro, vale, e também gráfico de P/L do ibov, com média ou mediana; ambos com
-   * o máximo de tempo possível"). O Ibovespa é o oficial da B3, desde 1995. A linha "sem" é ESTIMADA desde
-   * `sem.inicio` (jan/2019, onde a conferência dos pesos contra as carteiras publicadas fecha): tira do retorno de
-   * cada pregão a parte das empresas escolhidas, pelo peso estimado no fechamento anterior, a mesma conta de
-   * `retornoSem` no script, a partir do começo da janela (as duas linhas saem do mesmo ponto). O P/L é o da
-   * carteira de hoje, mês a mês: soma do valor de mercado sobre soma do lucro contábil de 12 meses (prejuízo
-   * negativo), as duas no free float de hoje. Acima de TETO_PL vezes (lucro perto de zero) fica fora da escala, e
-   * os meses sem número dizem por quê (`pl.motivo`: lucro somado negativo ou pouca empresa com lucro na CVM).
+   * o máximo de tempo possível"; em 19/11/2026: "sem petrobras seria sem a valorização da petrobras, pq às vezes um
+   * papel puxa muito a bolsa enquanto os outros ficaram parados" e "puxe dados mais antigos possíveis"). O Ibovespa é
+   * o oficial da B3, desde 1995. A linha "sem" é o resto do índice, desde `sem.inicio` (dez/2003, a primeira carteira
+   * publicada que sobrou): tira do retorno de cada pregão a parte das empresas escolhidas, pelo peso delas no
+   * fechamento anterior (das carteiras publicadas pela B3, `sem.carteiras`), a mesma conta de `retornoSem` no
+   * script, a partir do começo da janela (as duas linhas saem do mesmo ponto). O P/L é o da carteira de hoje, mês a
+   * mês: soma do valor de mercado sobre soma do lucro contábil de 12 meses (prejuízo negativo), as duas no free
+   * float de hoje. Acima de TETO_PL vezes (lucro perto de zero) fica fora da escala, e os meses sem número viram
+   * faixa com o porquê escrito (`pl.motivo`: lucro somado negativo ou pouca empresa com lucro na CVM).
    */
   const TETO_PL = 70;
   let ibovHist = null;
@@ -3260,16 +3262,28 @@
           if (fin(dif)) kpis.push(`<div>Diferença<b>${dif > 0.00005 ? '+' : ''}${nf(1).format(dif * 100)} p.p.</b>${dif < 0 ? 'as empresas fora puxaram o índice para cima' : 'as empresas fora puxaram o índice para baixo'}</div>`);
         }
         $('#ib-kpis').innerHTML = kpis.join('');
-        $('#ib-nota').textContent = `O Ibovespa é o oficial da B3, um ponto por pregão desde ${dataBr(h.datas[0])}.${sem ? ` A linha sem ${nomes} é estimada desde ${dataBr(h.sem.inicio)}: tira do retorno de cada pregão a parte dessas empresas, com proventos, pelo peso de cada uma no fechamento anterior. O peso vem da carteira teórica de hoje levada ao passado pelo preço; conferido contra as carteiras publicadas pela B3, ficou a até 1,4 ponto do peso real de 2019 em diante, e por isso a linha não vai antes disso.` : ''}`;
+        const ct = h.sem.carteiras; const cf = h.sem.conferencia?.semCarteira;
+        const origem = ct ? ` O peso de cada empresa vem das carteiras que a B3 publicou (${ct.publicadas} cópias guardadas pelo Internet Archive, de ${mesAnoLongo(ct.de)} a ${mesAnoLongo(ct.ateCopia)}, e a de hoje), levado de uma à outra pelo preço; nos quadrimestres sem cópia (${ct.semCarteira.length} de ${ct.quadrimestres}), pelas carteiras vizinhas${cf ? `, que, testadas onde há cópia, erram ${nf(2).format(cf.mediana)} ponto na mediana` : ''}. Antes de 2004 não sobrou carteira publicada.` : '';
+        $('#ib-nota').textContent = `O Ibovespa é o oficial da B3, um ponto por pregão desde ${dataBr(h.datas[0])}.${sem ? ` A linha sem ${nomes} é o que o resto do índice fez: tira do retorno de cada pregão a parte dessas empresas, com proventos, pelo peso de cada uma no fechamento anterior. Abaixo do Ibovespa, as empresas tiradas puxaram a bolsa para cima; acima, seguraram.${origem}` : ''}`;
       };
       const pl = h.pl;
       const est = pl.estatisticas || {};
+      // Trechos sem número no gráfico, pelo motivo: lucro somado negativo, pouca empresa com lucro na CVM ou acima do teto.
+      const motivoDe = (k) => (fin(pl.v[k]) ? (pl.v[k] > TETO_PL ? 'escala' : null) : (pl.motivo?.[k] || 'negativo'));
+      const ROTULO_FAIXA = { negativo: 'Lucro negativo', escala: `Acima de ${TETO_PL}x`, cobertura: 'Sem dados' };
+      const faixasPl = [];
+      for (let k = 0; k < pl.v.length; k++) {
+        const mo = motivoDe(k); if (!mo) continue;
+        const ult = faixasPl[faixasPl.length - 1];
+        if (ult && ult.mo === mo && ult.ate === k - 1) ult.ate = k; else faixasPl.push({ mo, de: k, ate: k });
+      }
       const desenharPl = () => {
         pararPl?.();
         const valores = pl.v.map((v) => (fin(v) && v <= TETO_PL ? v : null));
         const ref = st.ref === 'media' ? est.media : est.mediana;
         const rotRef = st.ref === 'media' ? 'Média' : 'Mediana';
-        pararPl = G.linha($('#g-ib-pl'), { datas: pl.d, series: [{ nome: 'P/L', cor: corIbov, valores, area: true }], altura: 280, linhaRef: fin(ref) ? { valor: ref, rotulo: `${rotRef} ${num(ref, 1)}` } : null, fmtY: (v) => num(v, 0), fmtDica: (v) => `${num(v, 1)} vezes o lucro` });
+        const faixas = faixasPl.map((f) => ({ de: f.de, ate: f.ate, cor: css('--tinta-4'), opacidade: 0.14, rotulo: ROTULO_FAIXA[f.mo], dica: `${ROTULO_FAIXA[f.mo]}: ${f.de === f.ate ? mesAnoLongo(pl.d[f.de]) : `${mesAnoLongo(pl.d[f.de])} a ${mesAnoLongo(pl.d[f.ate])}`}` }));
+        pararPl = G.linha($('#g-ib-pl'), { datas: pl.d, series: [{ nome: 'P/L', cor: corIbov, valores, area: true }], altura: 280, faixas, linhaRef: fin(ref) ? { valor: ref, rotulo: `${rotRef} ${num(ref, 1)}` } : null, fmtY: (v) => num(v, 0), fmtDica: (v) => `${num(v, 1)} vezes o lucro` });
       };
       const kAtual = pl.v.length - 1;
       $('#ib-pl-sub').textContent = `Preço sobre o lucro de 12 meses das empresas do índice, mês a mês, desde ${mesAnoLongo(pl.d[0])}`;
@@ -3280,8 +3294,6 @@
         `<div>Mediana<b>${num(est.mediana, 1)}</b>dos meses com P/L</div>`,
         barato != null ? `<div>Mais barato que hoje<b>${num(est.percentil, 0)}%</b>dos meses; ${barato}% foram mais caros</div>` : '',
       ].join('');
-      // Trechos sem número no gráfico, pelo motivo: lucro somado negativo, pouca empresa com lucro na CVM ou acima do teto.
-      const motivoDe = (k) => (fin(pl.v[k]) ? (pl.v[k] > TETO_PL ? 'escala' : null) : (pl.motivo?.[k] || 'negativo'));
       const trechos = { negativo: [], cobertura: [], escala: [] };
       const primeiro = {};
       let iniT = null;
@@ -3291,13 +3303,14 @@
         if (m && iniT == null) iniT = k;
       }
       const TEXTO = {
-        negativo: (t) => `Sem P/L ${t}: o lucro somado das empresas foi negativo (as baixas contábeis de 2015 e 2016).`,
-        cobertura: (t) => `Sem P/L ${t}: menos de 70% da carteira de hoje tem o lucro de 12 meses na base da CVM nesses meses (faltam os bancos).`,
-        escala: (t) => `Fora da escala, acima de ${TETO_PL} vezes (lucro somado perto de zero): ${t}.`,
+        negativo: (t) => `Sem P/L ${t}: o lucro somado das empresas foi negativo (as baixas contábeis da Petrobras, da Vale e da Eletrobras em 2015 e 2016), e P/L de lucro negativo não existe.`,
+        cobertura: (t) => `Sem P/L ${t}: menos de 70% da carteira de hoje tem o lucro na base da CVM nesses meses.`,
+        escala: (t) => `Acima de ${TETO_PL} vezes ${t}, com o lucro somado perto de zero: fora da escala do gráfico.`,
       };
       // Em ordem de data: o primeiro trecho de cada motivo decide a posição da frase.
       const notas = Object.keys(trechos).filter((mo) => trechos[mo].length).sort((x, y) => primeiro[x] - primeiro[y]).map((mo) => TEXTO[mo](listaNomes(trechos[mo])));
-      $('#ib-pl-nota').textContent = `Carteira teórica de hoje: a soma do valor de mercado sobre a soma do lucro contábil de 12 meses das empresas (prejuízo entra negativo), as duas no free float de hoje. Começa em ${mesAnoLongo(pl.d[0])}, quando a base da CVM passa a ter o lucro de 12 meses de pelo menos 70% da carteira. ${notas.join(' ')} O último ponto é o P/L de hoje com os pesos oficiais da B3.`;
+      const porExercicio = Array.isArray(pl.exercicio) && pl.exercicio.some((x) => x > 0) ? ' Empresa sem o lucro de 12 meses no mês entra com o do último exercício publicado: quase todas de jul/2011 a fev/2012, quando o ITR de 2011 ainda não fechava quatro trimestres, e os bancos que entregavam o trimestre só na demonstração individual.' : '';
+      $('#ib-pl-nota').textContent = `Carteira teórica de hoje: a soma do valor de mercado sobre a soma do lucro contábil de 12 meses das empresas (prejuízo entra negativo), as duas no free float de hoje. Começa em ${mesAnoLongo(pl.d[0])}: a base estruturada da CVM começa no exercício de 2010, e antes disso não há balanço para fazer a conta.${porExercicio} ${notas.join(' ')} O último ponto é o P/L de hoje com os pesos oficiais da B3.`;
       $('#ib-jan').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.janela = b.dataset.f; $$('#ib-jan button').forEach((x) => x.classList.toggle('on', x === b)); desenharIb(); });
       $('#ib-chips').addEventListener('click', (ev) => {
         const b = ev.target.closest('button[data-e]'); if (!b) return;
