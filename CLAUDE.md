@@ -2370,6 +2370,12 @@ papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado públic
   arquivo fica sem elas. Abertas ao visitante. A grade abre no vencimento de maior volume do dia, com os
   strikes a até 15% do preço ("Todas" mostra o resto), a linha do fechamento entre os strikes e as séries
   dentro do dinheiro sombreadas.
+- **Coberto, travado e descoberto (18/11/2026, pedido do dono)**: a seção Opções mostra o em aberto pelo lado de quem
+  VENDEU a opção (é assim que a B3 divide: coberto com a ação em garantia, travado com opções compradas do mesmo ativo,
+  descoberto sem nenhum dos dois; quem comprou não tem essa divisão). Quadro com barras de compra e venda somadas em
+  todos os vencimentos (`posicaoLancada`, `lancadasHtml`) e três colunas na grade. As partes somam o em aberto de cada
+  série (1.924 séries da PETR4 conferidas); a put nunca tem coberto (zero nos 175 papéis) e mostra só travado e
+  descoberto. Vem das colunas que o `opcoes.mjs` já gravava; nenhum script mudou.
 - **Mais alugadas (`#/alugadas`, desde 18/11/2026, pedido do dono)**: ranking aberto ao visitante, no item Ações
   do menu, com link no cabeçalho da busca avançada, na seção Aluguel de cada ação, no rodapé e na busca do
   topo. O `derivados.mjs` grava `historico/derivados/ranking-aluguel.json` (`rankingDoAluguel`, ~19 KB) DENTRO
