@@ -33,12 +33,50 @@ function tabela(texto) {
   return { i, linhas: linhas.map((l) => l.split(';')).filter((c) => c.length > 4) };
 }
 
+/*
+ * Contagem do formulário de referência conferida à mão, como a ANTECESSOR_COM_OUTRO_CNPJ: cnpj → data de
+ * aprovação → null (a linha sai) ou { total, diluicao }. `total` vai na escala de ações da DATA DE APROVAÇÃO.
+ * `diluicao` marca o salto de mais de 10 vezes contra o ponto anterior que aconteceu de verdade: a regra geral
+ * (ver `acoesNoTempo`) descarta o formulário mais velho que fica a mais de dez vezes do seguinte, como a Rumo
+ * Logística de 2015, e com uma diluição real isso jogava fora todo o passado da empresa.
+ */
+export const FORMULARIO_CONFERIDO = {
+  /*
+   * Eneva (ENEV3, a MPX Energia até 2013). Conferido em 18/11/2026 pelo valor de mercado de cada época: a série
+   * dava de 8 a 30 vezes as ações de hoje de 2009 a 2015, quando eram menos de 2%, e a Eneva saía com 84% do
+   * Ibovespa em 2013 no P/L do índice. O número de 2015 levava a escala do milhar e, dali para trás, tudo.
+   */
+  '04423567000121': {
+    // Capital emitido, subscrito e integralizado com a quantidade igual ao valor em reais (1.458.659.593 nas
+    // duas colunas): erro de preenchimento. O formulário seguinte, de 01/08/2014, tem 840.106.107 ações.
+    '2013-10-30': null,
+    // 161.769.820 ações já na escala do grupamento de 100 para 1 de 12/05/2016 (o formulário de 2015 saiu
+    // depois dele), com a data de aprovação do aumento de capital da recuperação judicial: na escala da época,
+    // 16.176.982.000. De 840 milhões para 16,2 bilhões, a diluição de 19 vezes que aconteceu; em 03/10/2016,
+    // depois do grupamento e de mais um aumento, 239.128.430.
+    '2015-11-05': { total: 16176982000, diluicao: true },
+  },
+};
+
+/** Aplica a FORMULARIO_CONFERIDO ao mapa do formulário (cnpj → aprovação → { total, ref, v }). */
+export function aplicarConferido(formulario, conferido = FORMULARIO_CONFERIDO) {
+  for (const [cnpj, porData] of Object.entries(conferido || {})) {
+    const m = formulario.get(cnpj);
+    if (!m) continue;
+    for (const [data, x] of Object.entries(porData)) {
+      if (x === null) m.delete(data);
+      else if (m.has(data)) m.set(data, { ...m.get(data), total: x.total, diluicao: !!x.diluicao, conferido: true });
+    }
+  }
+  return formulario;
+}
+
 /**
  * As contagens da CVM, lidas uma vez por rodada (uns 3 segundos com os zips em `cache`):
  * `composicao` cnpj → data → { total, tesouro } e `formulario` cnpj → aprovação → { total, ref }.
  * Zip ausente é ano sem contagem, não erro.
  */
-export function contagensDaCvm({ cache, desde = 2010, ate = new Date().getFullYear() } = {}) {
+export function contagensDaCvm({ cache, desde = 2010, ate = new Date().getFullYear(), conferido = FORMULARIO_CONFERIDO } = {}) {
   const composicao = new Map();
   for (const doc of ['dfp', 'itr']) for (let a = 2020; a <= ate; a++) {
     const t = csvDoZip(path.join(cache, `cvm_${doc}_${a}.zip`), `${doc}_cia_aberta_composicao_capital_${a}.csv`);
@@ -72,7 +110,7 @@ export function contagensDaCvm({ cache, desde = 2010, ate = new Date().getFullYe
       if (!atual || ref > atual.ref || (ref === atual.ref && v >= atual.v)) m.set(data, { total, ref, v });
     }
   }
-  return { composicao, formulario };
+  return { composicao, formulario: aplicarConferido(formulario, conferido) };
 }
 
 /*
@@ -113,7 +151,7 @@ function formularioComDataEx(formulario, eventos) {
       if (ev) { data = ev.ex; movido = true; }
     }
     previo = x.total;
-    saida.push({ data, aprovacao, n: x.total, formulario: true, movido, ate: somaDias(aprovacao > x.ref ? aprovacao : x.ref, 548) });
+    saida.push({ data, aprovacao, n: x.total, formulario: true, movido, diluicao: !!x.diluicao, ate: somaDias(aprovacao > x.ref ? aprovacao : x.ref, 548) });
   }
   return saida;
 }
@@ -205,6 +243,8 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
     return m;
   };
   const pontos = [];
+  // O ponto mais novo já aceito (o que deu o `alvo`) é uma diluição conferida (FORMULARIO_CONFERIDO)?
+  let saltoReal = false;
   for (let k = crus.length - 1; k >= 0; k--) {
     const p = crus[k];
     let melhor = melhorEm(p.n, p.data);
@@ -227,11 +267,13 @@ export function acoesNoTempo({ cnpj, preco, acoesHoje, cvm, ref, antecessor = nu
     /*
      * Formulário que nem com escala e data ex chega a dez vezes do ponto seguinte não é contagem em que
      * se confie: a Rumo Logística de 2015 trazia as ações de depois do grupamento de 10 para 1 com a
-     * data de antes, e o aumento de capital de 4,5 vezes de 2016 no meio. Fica o ponto seguinte.
+     * data de antes, e o aumento de capital de 4,5 vezes de 2016 no meio. Fica o ponto seguinte. A exceção é
+     * o ponto logo antes de uma diluição conferida à mão (FORMULARIO_CONFERIDO: a Eneva de 2015, 19 vezes).
      */
-    if (p.formulario && melhor.dist > Math.log(10)) continue;
+    if (p.formulario && melhor.dist > Math.log(10) && !saltoReal) continue;
     pontos.unshift({ data: melhor.data, aj: melhor.aj, dataOriginal: p.data, formulario: !!p.formulario });
     alvo = melhor.aj;
+    saltoReal = !!p.diluicao;
   }
   const ordem = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
   pontos.sort((p, q) => ordem(p.data, q.data) || ordem(p.dataOriginal, q.dataOriginal));

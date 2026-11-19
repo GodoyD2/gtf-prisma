@@ -184,3 +184,25 @@ test('tabela de antecessores: CNPJ de 14 algarismos e datas ISO', () => {
     if (e.de) assert.ok(e.de < e.ate, t);
   }
 });
+
+test('formulário conferido à mão (Eneva): linha errada sai, contagem na escala certa e diluição de 19 vezes que é real', async () => {
+  const { aplicarConferido, FORMULARIO_CONFERIDO } = await import('../scripts/_acoes-no-tempo.mjs');
+  // Desdobramento de 3 para 1 (2012), grupamento de 100 para 1 (2016) e desdobramento de 4 para 1 (2021).
+  const p = preco({ eventos: [{ ex: '2012-08-16', q: 3 }, { ex: '2016-05-12', q: 0.01 }, { ex: '2021-03-12', q: 4 }] });
+  const base = () => cvm(
+    { E: [['2020-03-31', 315483], ['2021-03-31', 1265094], ['2026-09-30', 1944391]] },
+    { E: [['2012-07-25', 192747244], ['2012-08-15', 578241732], ['2013-10-30', 1458659593], ['2014-08-01', 840106107], ['2015-11-05', 161769820], ['2016-10-03', 239128430], ['2017-10-05', 314990499]] },
+  );
+  const sem = acoesNoTempo({ cnpj: 'E', preco: p, acoesHoje: 1944391265, ref: REF, cvm: base() });
+  assert.ok(razaoDeAcoes(sem, '2014-09-30') > 5, 'sem a correção, o passado sai mil vezes acima (o erro que havia)');
+  const certo = base();
+  aplicarConferido(certo.formulario, { E: { '2013-10-30': null, '2015-11-05': { total: 16176982000, diluicao: true } } });
+  const s = acoesNoTempo({ cnpj: 'E', preco: p, acoesHoje: 1944391265, ref: REF, cvm: certo });
+  // Escala de hoje: antes de 2016, ações × 4 / 100.
+  perto(razaoDeAcoes(s, '2014-09-30'), (840106107 * 0.04) / 1944391265, 0.01, '2014');
+  perto(razaoDeAcoes(s, '2016-01-29'), (16176982000 * 0.04) / 1944391265, 0.01, 'depois da conversão de 2015');
+  perto(razaoDeAcoes(s, '2017-01-31'), (239128430 * 4) / 1944391265, 0.01, 'depois do grupamento');
+  assert.ok(!s.some(([d]) => d === '2013-10-30'), 'a linha errada de 2013 sai');
+  // A tabela de verdade tem a Eneva pelo CNPJ.
+  assert.equal(FORMULARIO_CONFERIDO['04423567000121']['2015-11-05'].diluicao, true);
+});

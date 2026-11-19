@@ -2265,6 +2265,15 @@ os proventos da base começam em 2020.
     NATU3 de 2019 a 2025 era a Natura Cosméticos, subsidiária integral da holding (P/L histórico 32%
     abaixo, artificial), a AUAU3 antes da fusão era um veículo e não a Petz, a TIMS3 dava 17,8 vezes
     antes de incorporar a TIM Participações. Sucessão nova com outro CNPJ precisa de linha ali.
+  - **Formulário com erro de preenchimento** (`FORMULARIO_CONFERIDO`, escrita à mão como a de cima, aplicada
+    em `contagensDaCvm`): linha que sai (`null`) ou contagem certa na escala da data de aprovação, com
+    `diluicao: true` quando o salto de mais de 10 vezes contra o ponto anterior aconteceu (a regra que
+    descarta o formulário mais velho a mais de dez vezes do seguinte jogaria fora todo o passado). A Eneva
+    (18/11/2026, pedido do dono) tinha em 2013 a quantidade igual ao valor do capital em reais e em 2015 a
+    contagem já na escala do grupamento de 100 para 1 de 2016: a escala de milhar ganhava a continuidade e a
+    série dava 8 a 30 vezes as ações de hoje de 2009 a 2015 (P/VP de 1.892 em jun/2013, 84% do Ibovespa no
+    P/L do índice); corrigida, 0,9% a 1,8% até 2014, e o P/VP de jun/2013 é 1,9. Teste em
+    `tests/acoes-no-tempo.test.mjs`.
   - Conferido contra as ações implícitas no LPA básico da DFP (lucro do controlador ÷ LPA, na base de
     ações da publicação, porque a IAS 33 refaz o LPA para desdobramento até ela): dentro de 20% em
     91,8% dos anos antes de 2020 e 93,9% depois, contra 86,2% e 92,5% da versão anterior da série.
