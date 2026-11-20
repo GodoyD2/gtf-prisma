@@ -391,3 +391,116 @@ test('a página: os dois índices, o título de cada um e a casca sem campo vazi
   assert.doesNotMatch(html, /undefined|NaN|\[object/);
   assert.match(pg.html('sp500'), /data-i="sp500" class="on"/);
 });
+
+// O laço de cotação (`ligar`, o mesmo da página do mapa e do cartão da home) com a rede e a página de mentira: a
+// base e a CNBC respondem o que cada teste mandar (objeto, null para 404, Error para rede fora).
+function ambiente({ base, cnbc }) {
+  const pedidos = []; const ouvintes = new Set(); const desenhos = []; const pinturas = [];
+  let paradas = 0; let falhas = 0;
+  const antes = { fetch: globalThis.fetch, document: globalThis.document };
+  globalThis.document = { hidden: false, addEventListener: (tipo, f) => ouvintes.add(f), removeEventListener: (tipo, f) => ouvintes.delete(f) };
+  globalThis.fetch = async (url) => {
+    pedidos.push(String(url).startsWith('/historico/mapas/') ? String(url) : new URL(url).host);
+    const r = String(url).startsWith('/historico/mapas/') ? base() : cnbc();
+    if (r instanceof Error) throw r;
+    return { ok: r !== null, status: r === null ? 404 : 200, json: async () => r };
+  };
+  const pg = M.pagina({
+    G: { mapa: (el, grupos) => { desenhos.push(grupos); return () => { paradas += 1; }; }, corVariacao: () => 'rgb(0,0,0)' },
+    $: () => null, $$: () => [], esc: (s) => String(s), num: (v) => String(v), pct: (v) => String(v), deltaS: (v) => String(v), cls: () => '',
+    EMP: {}, LOGOS: new Set(), logoSrc: () => '', linkAcao: (t) => `#/acao/${t}`, aoSair: () => {},
+  });
+  return {
+    pg, pedidos, ouvintes, desenhos, pinturas,
+    ligar: (id = 'sp500') => pg.ligar({}, id, { aoPintar: (x) => pinturas.push(x), aoFalhar: () => { falhas += 1; } }),
+    paradas: () => paradas,
+    falhas: () => falhas,
+    assentar: () => new Promise((r) => setTimeout(r, 15)),
+    desfazer() { globalThis.fetch = antes.fetch; if (antes.document === undefined) delete globalThis.document; else globalThis.document = antes.document; },
+  };
+}
+const baseDoFechamento = () => JSON.parse(JSON.stringify(montarBase('sp500', { carteira: '2026-11-19', empresas: EMPRESAS, cot: cotacoesDaCnbc(DEPOIS_DO_FECHAMENTO), fonte: 'Fonte fictícia' })));
+const RETRATO = 'Retrato de 20/11 às 18h00 (Brasília): a cotação ao vivo não respondeu';
+
+test('o laço de cotação: pinta o retrato da base, depois a cotação ao vivo, e desliga tudo quando mandam', async () => {
+  const a = ambiente({ base: baseDoFechamento, cnbc: () => RESPOSTA_CNBC });
+  let parar = null;
+  try {
+    parar = a.ligar();
+    await a.assentar();
+    assert.deepEqual(a.pedidos, ['/historico/mapas/sp500.json', 'quote.cnbc.com']);
+    assert.equal(a.pinturas.length, 2);
+    // Antes da resposta ao vivo a frase não diz que a fonte falhou: ela ainda nem tinha sido consultada.
+    assert.deepEqual([a.pinturas[0].aoVivo, a.pinturas[0].frase], [false, 'Buscando as cotações de agora…']);
+    assert.deepEqual(a.pinturas[0].empresas.map((e) => [e.t, e.p]), [['UM', 342.85], ['ALFA', 484.97], ['BET.B', 125.84]]);
+    assert.equal(a.pinturas[1].aoVivo, true);
+    assert.deepEqual(a.pinturas[1].empresas.map((e) => [e.t, e.p]), [['UM', 344.26], ['ALFA', 1250.5], ['BET.B', 50]]);
+    assert.equal(a.pinturas[1].frase, M.fraseDasCotacoes(a.pinturas[1].cot, true));
+    assert.equal(a.pinturas[1].id, 'sp500');
+    assert.equal(a.pinturas[1].def.titulo, 'Mapa do S&P 500');
+    assert.equal(a.pinturas[1].resumo.altas, 1);
+    // O mapa é redesenhado quando a cotação muda: uma vez com o retrato, outra com a cotação do dia.
+    assert.equal(a.desenhos.length, 2);
+    assert.deepEqual(a.desenhos[1].flatMap((g) => g.itens.map((i) => i.href)).sort(), ['#/mapa/sp500/ALFA', '#/mapa/sp500/BET.B', '#/mapa/sp500/UM']);
+    assert.equal(a.ouvintes.size, 1);
+    parar();
+    parar = null;
+    assert.equal(a.ouvintes.size, 0);
+    assert.ok(a.paradas() >= 1);
+  } finally { if (parar) parar(); a.desfazer(); }
+});
+
+test('o laço de cotação desligado antes de a base chegar não pinta nem pede cotação (troca rápida de índice na home)', async () => {
+  const a = ambiente({ base: baseDoFechamento, cnbc: () => RESPOSTA_CNBC });
+  try {
+    const parar = a.ligar('nasdaq100');
+    parar();
+    await a.assentar();
+    assert.deepEqual(a.pedidos, ['/historico/mapas/nasdaq100.json']);
+    assert.equal(a.pinturas.length, 0);
+    assert.equal(a.desenhos.length, 0);
+    assert.equal(a.ouvintes.size, 0);
+    assert.equal(a.falhas(), 0);
+  } finally { a.desfazer(); }
+});
+
+test('o laço de cotação sem a CNBC, ou com a resposta pela metade: fica o retrato da base, com a data dele', async () => {
+  const metade = { FormattedQuoteResult: { FormattedQuote: RESPOSTA_CNBC.FormattedQuoteResult.FormattedQuote.filter((x) => x.symbol === 'UM' || x.symbol === '.SPX') } };
+  for (const cnbc of [() => new Error('rede fora'), () => null, () => metade, () => ({ erro: 'resposta que não é cotação' })]) {
+    const a = ambiente({ base: baseDoFechamento, cnbc });
+    let parar = null;
+    try {
+      parar = a.ligar();
+      await a.assentar();
+      assert.deepEqual(a.pinturas.map((x) => [x.aoVivo, x.frase]), [[false, 'Buscando as cotações de agora…'], [false, RETRATO]]);
+      assert.deepEqual(a.pinturas[1].empresas.map((e) => e.p), [342.85, 484.97, 125.84]);
+      // A cotação não mudou: o mapa não é redesenhado.
+      assert.equal(a.desenhos.length, 1);
+    } finally { if (parar) parar(); a.desfazer(); }
+  }
+});
+
+test('o laço de cotação sem a base: avisa quem chamou, não pede cotação, e a tentativa seguinte busca a base de novo', async () => {
+  const a = ambiente({ base: () => null, cnbc: () => RESPOSTA_CNBC });
+  const parar = [];
+  try {
+    parar.push(a.ligar());
+    await a.assentar();
+    assert.equal(a.falhas(), 1);
+    assert.equal(a.pinturas.length, 0);
+    parar.push(a.ligar());
+    await a.assentar();
+    assert.deepEqual(a.pedidos, ['/historico/mapas/sp500.json', '/historico/mapas/sp500.json']);
+    assert.equal(a.falhas(), 2);
+    assert.equal(a.ouvintes.size, 0);
+  } finally { parar.forEach((f) => f()); a.desfazer(); }
+});
+
+test('a página entrega o laço e a legenda ao cartão da home', () => {
+  const a = ambiente({ base: baseDoFechamento, cnbc: () => RESPOSTA_CNBC });
+  try {
+    assert.equal(typeof a.pg.ligar, 'function');
+    assert.match(a.pg.legenda(), /^<span>.*<i style="background:rgb\(0,0,0\)"><\/i>.*<\/span>$/);
+    assert.equal((a.pg.legenda().match(/<i /g) || []).length, 7);
+  } finally { a.desfazer(); }
+});

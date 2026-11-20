@@ -1295,6 +1295,11 @@
     }
     return [...m.values()].map((g) => { g.classes.sort((a, b) => b.peso - a.peso); const r = g.classes[0]; return { ...g, t: r.t, n: r.n, s: r.s }; });
   }
+  // O mapa da home é o do Ibovespa ou, no lugar dele, o do S&P 500 ou o do Nasdaq-100 (research/mapas.js; desde
+  // 20/11/2026, pedido do dono: "substituir pelo do ibov, apertando um botão"). Sem o arquivo dos mapas dos EUA,
+  // a lista vem vazia e o cartão fica só com o do Ibovespa, sem o seletor.
+  const SUB_MAPA_IBOV = 'Uma empresa por bloco, do tamanho do peso dela no índice';
+  const mapasEua = () => (VIEWS.mapa?.ligar && window.PrismaMapas?.INDICES) || {};
   // A cor de cada período tem o seu limite: ±3% num dia é muito, num ano é nada.
   const PERIODOS_MAPA = {
     d1: { rot: 'Dia', nome: 'no dia', lim: 0.03 },
@@ -1417,10 +1422,12 @@
 
   const Mercado = {
     titulo: () => 'Mercado',
-    estado: { ibov: '6M', mov: 'altas', mapa: 'd1' },
+    estado: { ibov: '6M', mov: 'altas', mapa: 'd1', mapaDe: 'ibov' },
     html() {
       const st = Mercado.estado;
       if (!MOVERS[st.mov]) st.mov = 'altas';
+      if (!mapasEua()[st.mapaDe]) st.mapaDe = 'ibov';
+      const mapaEua = mapasEua()[st.mapaDe] || null;
       const seguidos = lerSeguindo();
       const vistos = lerVistos().filter((t) => !seguidos.includes(t)).slice(0, Math.max(0, 8 - seguidos.length));
       const slides = slidesDaHome();
@@ -1469,10 +1476,11 @@
         <div class="wrap home">
           <section class="home-pregao">
             <div class="card home-mapa encher">
-              <div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Uma empresa por bloco, do tamanho do peso dela no índice</p></div>
-                <div class="seg" id="mapa-per">${Object.entries(PERIODOS_MAPA).map(([k, x]) => `<button type="button" data-p="${k}"${k === st.mapa ? ' class="on"' : ''}>${x.rot}</button>`).join('')}</div></div>
+              <div class="card-cab"><div><h3 class="card-titulo" id="mapa-titulo">${mapaEua ? esc(mapaEua.titulo) : 'Mapa do Ibovespa'}</h3><p class="card-sub" id="mapa-sub">${mapaEua ? 'Carregando as cotações…' : SUB_MAPA_IBOV}</p></div>
+                <div class="home-mapa-seg">${Object.keys(mapasEua()).length ? `<div class="seg" id="mapa-de" role="group" aria-label="Índice do mapa">${[['ibov', 'Ibovespa'], ...Object.entries(mapasEua()).map(([k, x]) => [k, x.rot])].map(([k, rot]) => `<button type="button" data-m="${k}"${k === st.mapaDe ? ' class="on"' : ''}>${esc(rot)}</button>`).join('')}</div>` : ''}
+                  <div class="seg" id="mapa-per"${mapaEua ? ' hidden' : ''}>${Object.entries(PERIODOS_MAPA).map(([k, x]) => `<button type="button" data-p="${k}"${k === st.mapa ? ' class="on"' : ''}>${x.rot}</button>`).join('')}</div></div></div>
               <div class="card-corpo"><div class="treemap" id="mapa"></div>
-                <div class="home-mapa-pe"><div class="legenda-cor" id="mapa-leg"></div><span class="home-mapa-ibov" id="mapa-ibov"></span>${window.PrismaMapas?.pagina ? `<a class="home-mapa-mais" href="#/mapa/sp500">Mapas do S&amp;P 500 e do Nasdaq ${IC.seta}</a>` : ''}</div></div>
+                <div class="home-mapa-pe"><div class="legenda-cor" id="mapa-leg"></div><span class="home-mapa-ibov" id="mapa-ibov"></span><a class="home-mapa-mais" id="mapa-mais" href="#/mapa/${mapaEua ? st.mapaDe : 'sp500'}"${mapaEua ? '' : ' hidden'}>Abrir a página do mapa ${IC.seta}</a></div></div>
             </div>
             <div class="card home-movers">
               <div class="card-cab"><div><h3 class="card-titulo">Destaques do pregão</h3><p class="card-sub">Ações que giram mais de R$ 5 milhões por dia</p></div></div>
@@ -1561,18 +1569,45 @@
         const a = ev.target.closest('a[data-ord]'); if (!a) return;
         Object.assign(Acoes.estado, { ord: a.dataset.ord, dir: Number(a.dataset.dir) || -1, setor: '', busca: '' });
       });
-      // Mapa no período escolhido: refeito do zero, com a legenda e a variação do índice no mesmo período.
+      // Mapa: o do Ibovespa no período escolhido, refeito do zero com a legenda e a variação do índice no mesmo
+      // período, ou, no lugar dele, o do S&P 500 ou do Nasdaq-100 (só o dia). Cada troca desliga o anterior antes
+      // de ligar o novo: o dos EUA tem um laço de cotação (VIEWS.mapa.ligar) que não passa pela limpeza do
+      // roteador, e a base dele pode chegar depois de a pessoa já ter voltado ao Ibovespa. Enquanto ninguém
+      // escolhe um índice de lá, a home não pede nada dos mapas dos EUA.
       let pararMapa = null;
       aoSair(() => pararMapa?.());
       const pintarMapa = () => {
         pararMapa?.();
-        pararMapa = G.mapa($('#mapa'), gruposDoMapa(st.mapa));
-        $('#mapa-leg').innerHTML = legendaMapa(st.mapa);
-        const vi = ibovNoPeriodo(st.mapa);
-        $('#mapa-ibov').innerHTML = fin(vi) ? `Ibovespa ${deltaS(vi, 2)} ${PERIODOS_MAPA[st.mapa].nome}` : '';
+        pararMapa = null;
+        const def = mapasEua()[st.mapaDe] || null;
+        $('#mapa-per').hidden = !!def;
+        $('#mapa-mais').hidden = !def;
+        $('#mapa-titulo').textContent = def ? def.titulo : 'Mapa do Ibovespa';
+        if (!def) {
+          $('#mapa-sub').textContent = SUB_MAPA_IBOV;
+          pararMapa = G.mapa($('#mapa'), gruposDoMapa(st.mapa));
+          $('#mapa-leg').innerHTML = legendaMapa(st.mapa);
+          const vi = ibovNoPeriodo(st.mapa);
+          $('#mapa-ibov').innerHTML = fin(vi) ? `Ibovespa ${deltaS(vi, 2)} ${PERIODOS_MAPA[st.mapa].nome}` : '';
+          return;
+        }
+        $('#mapa-sub').textContent = 'Carregando as cotações…';
+        $('#mapa-mais').setAttribute('href', `#/mapa/${st.mapaDe}`);
+        $('#mapa-leg').innerHTML = VIEWS.mapa.legenda();
+        $('#mapa-ibov').innerHTML = '';
+        $('#mapa').innerHTML = '<p class="mudo me-espera">Carregando o mapa…</p>';
+        pararMapa = VIEWS.mapa.ligar($('#mapa'), st.mapaDe, {
+          aoFalhar() { $('#mapa').innerHTML = '<p class="mudo me-espera">O mapa não carregou. Tente de novo em instantes.</p>'; $('#mapa-sub').textContent = 'Sem cotação no momento'; },
+          aoPintar({ cot, resumo, frase }) {
+            $('#mapa-sub').textContent = frase;
+            const vi = cot?.indice?.[1];
+            $('#mapa-ibov').innerHTML = fin(vi) ? `${esc(def.rot)} ${deltaS(vi, 2)} no dia` : fin(resumo.media) ? `Média do mapa ${deltaS(resumo.media, 2)} no dia` : '';
+          },
+        });
       };
       pintarMapa();
       $('#mapa-per').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-p]'); if (!b) return; st.mapa = b.dataset.p; $$('#mapa-per button').forEach((x) => x.classList.toggle('on', x === b)); pintarMapa(); });
+      $('#mapa-de')?.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-m]'); if (!b || b.dataset.m === st.mapaDe) return; st.mapaDe = b.dataset.m; $$('#mapa-de button').forEach((x) => x.classList.toggle('on', x === b)); pintarMapa(); });
       // Proventos e agenda na mesma altura: cada um mostra os itens que cabem na altura do mais curto.
       aoSair(encaixar([$('#home-prov'), $('#home-agenda')], { seletor: 'li', minimo: 4 }));
     },

@@ -1,5 +1,7 @@
 /* Mapas do S&P 500 e do Nasdaq-100 (research/#/mapa/sp500 e #/mapa/nasdaq100). Pedido do dono em 20/11/2026:
- * "adicionar um SP500 heatmap também, e um da nasdaq".
+ * "adicionar um SP500 heatmap também, e um da nasdaq". No mesmo dia ele pediu para trocar o mapa do Ibovespa
+ * da home por um destes, "apertando um botão": o cartão do mapa da home (research/app.js) usa o `ligar` e a
+ * `legenda` daqui, e a página própria continua sendo o lugar do quadro da empresa e das maiores altas e baixas.
  *
  * Duas peças:
  * - A BASE de cada índice (historico/mapas/<índice>.json, de scripts/mapas-eua.mjs, refeita toda noite): as
@@ -15,15 +17,21 @@
  *   carteira dele não está disponível). O subtítulo diz qual.
  * - Só a variação do dia: as fontes não dão semana, mês e ano para 500 empresas.
  * - A hora que aparece é a da cotação (`last_time` da CNBC), nunca a de agora. A página só diz que o pregão
- *   está aberto com o estado REG_MKT e a cotação do índice com menos de meia hora; fora disso, mostra o pregão
- *   da data da cotação. (Os estados de pré-abertura e de depois do fechamento não foram vistos: 20/11/2026
- *   foi escrito com o pregão aberto. Por isso a idade da cotação entra na conta.)
+ *   está aberto com as AÇÕES em REG_MKT e a cotação mais nova delas com menos de meia hora; fora disso, mostra o
+ *   pregão da data da cotação. O estado e a hora do ÍNDICE não servem: depois do fechamento de 20/11/2026 a CNBC
+ *   seguiu dando o S&P 500 e o Nasdaq-100 como REG_MKT, com a hora andando junto com o relógio, e as ações já
+ *   em POST_MKT com a hora do fechamento (os estados de antes da abertura e do fim de semana ainda não foram
+ *   vistos; qualquer um que não seja REG_MKT é bolsa fechada).
  * - Se a CNBC não responder, fica o retrato da base, com a data dele à vista.
  * - Clicar ou tocar num bloco não sai da página: mostra a empresa no quadro embaixo do mapa (no celular não
  *   há balão). Empresa com BDR no site ganha o logo, o nome que o site usa e o botão para a página do BDR.
  *
- * As contas ficam em funções sem tela (testadas em tests/mapas-eua.test.mjs); `pagina` recebe do app.js as
- * peças dele. Este arquivo não tem export: carrega como script comum e deixa tudo em PrismaMapas.
+ * - Um laço de cotação só (`ligar`), para a página e para o cartão da home: quem troca de índice ou sai da
+ *   tela desliga o anterior, e a home não pede nada daqui enquanto o mapa escolhido for o do Ibovespa.
+ *
+ * As contas ficam em funções sem tela e o laço roda com a rede de mentira (tests/mapas-eua.test.mjs); `pagina`
+ * recebe do app.js as peças dele. Este arquivo não tem export: carrega como script comum e deixa tudo em
+ * PrismaMapas.
  */
 (function (raiz) {
   'use strict';
@@ -183,6 +191,69 @@
     };
     const legenda = () => `<span>${pct(-LIMITE, 0)}</span>${[-1, -2 / 3, -1 / 3, 0, 1 / 3, 2 / 3, 1].map((k) => `<i style="background:${G.corVariacao(k * LIMITE, LIMITE)}"></i>`).join('')}<span>+${pct(LIMITE, 0)}</span>`;
 
+    /**
+     * Liga o mapa de um índice a um elemento: pinta o retrato da base, busca a cotação do dia na CNBC e refaz de 2
+     * em 2 minutos com a aba visível. É o ÚNICO laço de cotação: a página do mapa e o cartão do mapa da home
+     * chamam este. `aoPintar` recebe a cada pintura { id, def, base, cot, aoVivo, empresas, resumo, frase } (a
+     * frase, o número do índice e as listas são de quem chama); `aoFalhar` é chamada se a base não carregar.
+     * Devolve a função que desliga tudo: depois dela nada mais é pedido nem pintado, nem a base que chegar
+     * atrasada (na home dá para trocar de índice antes de ela chegar).
+     */
+    function ligar(el, arg, opcoes) {
+      const { aoPintar, aoFalhar } = opcoes || {};
+      const id = idDe(arg);
+      const def = INDICES[id];
+      let vivo = true; let pararMapa = null; let relogio = null; let assinatura = '';
+      let base = null; let cot = null; let aoVivo = false; let tentou = false; let buscando = false; let url = '';
+      const pintar = () => {
+        const empresas = empresasDoMapa(base, cot).map(comBdr);
+        // O mapa só é refeito quando a cotação muda: com a bolsa fechada a resposta é a mesma a cada volta.
+        const nova = `${cot && cot.em}|${Object.keys((cot && cot.q) || {}).length}|${aoVivo}`;
+        if (nova !== assinatura) {
+          assinatura = nova;
+          if (pararMapa) pararMapa();
+          pararMapa = G.mapa(el, gruposDe(empresas, id, def));
+        }
+        // Antes da primeira resposta ao vivo a frase não pode dizer que a fonte falhou: ela ainda nem foi consultada.
+        const frase = aoVivo || tentou ? fraseDasCotacoes(cot, aoVivo) : 'Buscando as cotações de agora…';
+        if (aoPintar) aoPintar({ id, def, base, cot, aoVivo, empresas, resumo: resumoDoMapa(empresas), frase });
+      };
+      async function buscar() {
+        if (buscando || !vivo || !url) return;
+        buscando = true;
+        try {
+          const resp = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const nova = lerCotacoes(await resp.json(), base.simbolo);
+          // Resposta pela metade não troca o que está na tela.
+          if (Object.keys(nova.q).length < base.empresas.length * 0.8) throw new Error('resposta parcial');
+          if (!vivo) return;
+          cot = nova; aoVivo = true; tentou = true;
+          pintar();
+        } catch (e) {
+          // Sem resposta: fica o que está na tela. Na primeira vez a frase passa a dizer que é o retrato da base.
+          const primeira = !tentou;
+          tentou = true;
+          if (vivo && !aoVivo && primeira) pintar();
+        } finally { buscando = false; }
+      }
+      const aoVoltar = () => { if (!document.hidden) buscar(); };
+      baixarBase(id).then((b) => {
+        if (!vivo) return;
+        if (!b) { if (aoFalhar) aoFalhar(); return; }
+        base = b;
+        cot = base.cotacoes || { q: {} };
+        const C = {};
+        (base.colunas || []).forEach((k, i) => { C[k] = i; });
+        url = urlDasCotacoes([...base.empresas.map((l) => l[C.t]), base.simbolo]);
+        pintar();
+        buscar();
+        relogio = setInterval(() => { if (!document.hidden) buscar(); }, INTERVALO_MS);
+        document.addEventListener('visibilitychange', aoVoltar);
+      });
+      return () => { vivo = false; if (pararMapa) pararMapa(); clearInterval(relogio); document.removeEventListener('visibilitychange', aoVoltar); };
+    }
+
     return {
       titulo: (arg) => INDICES[idDe(arg)].titulo,
       html(arg) {
@@ -203,21 +274,14 @@
           <p class="mudo der-fonte" id="me-fonte"></p>
         </div>`;
       },
-      async montar(arg, extra) {
+      montar(arg, extra) {
         const id = idDe(arg);
         const def = INDICES[id];
-        let vivo = true; let parar = null; let relogio = null; let assinatura = '';
         let sel = extra ? tickerPadrao(extra) : null;
-        let cot = null; let aoVivo = false; let empresas = [];
+        let empresas = [];
         const estilo = document.createElement('style');
         document.head.appendChild(estilo);
-        const aoVoltar = () => { if (!document.hidden) buscar(); };
-        aoSair(() => { vivo = false; if (parar) parar(); clearInterval(relogio); document.removeEventListener('visibilitychange', aoVoltar); estilo.remove(); });
         $('#me-ind').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-i]'); if (b && b.dataset.i !== id) location.hash = `#/mapa/${b.dataset.i}`; });
-
-        const base = await baixarBase(id);
-        if (!vivo || !$('#me-mapa')) return;
-        if (!base) { $('#me-mapa').innerHTML = '<p class="mudo me-espera">O mapa não carregou. Recarregue a página em instantes.</p>'; return; }
 
         const pintarSel = () => {
           const cx = $('#me-sel');
@@ -241,27 +305,6 @@
           try { history.replaceState(null, '', `${location.pathname}${location.search}#/mapa/${id}/${encodeURIComponent(t)}`); } catch (e) { /* o endereço fica como está */ }
           pintarSel();
         };
-        const pintar = () => {
-          empresas = empresasDoMapa(base, cot).map(comBdr);
-          const r = resumoDoMapa(empresas);
-          $('#me-sub').textContent = fraseDasCotacoes(cot, aoVivo);
-          const idx = cot && cot.indice;
-          $('#me-idx').innerHTML = idx ? `<b>${num(idx[0], 2)}</b><small>pontos</small>${fin(idx[1]) ? deltaS(idx[1], 2) : ''}` : fin(r.media) ? `<small>Média do mapa</small>${deltaS(r.media, 2)}` : '';
-          $('#me-leg').innerHTML = legenda();
-          $('#me-amp').innerHTML = `<b class="baixa">${r.baixas}</b> em queda · <b class="alta">${r.altas}</b> em alta${r.estaveis ? ` · ${r.estaveis === 1 ? '1 estável' : `${r.estaveis} estáveis`}` : ''}`;
-          // O mapa só é refeito quando a cotação muda: com a bolsa fechada a resposta é a mesma a cada volta.
-          const nova = `${cot && cot.em}|${Object.keys((cot && cot.q) || {}).length}|${aoVivo}`;
-          if (nova !== assinatura) {
-            assinatura = nova;
-            if (parar) parar();
-            parar = G.mapa($('#me-mapa'), gruposDe(empresas, id, def));
-          }
-          const lista = (titulo, sub, itens) => `<div class="card me-lista"><div class="card-cab"><div><h3 class="card-titulo">${titulo}</h3><p class="card-sub">${sub}</p></div></div>
-            <ol>${itens.map((e) => `<li><button type="button" data-t="${esc(e.t)}"><b>${esc(e.t)}</b><span>${esc(e.nome)}</span>${deltaS(e.v, 2)}</button></li>`).join('') || '<li class="mudo me-vazio">Nenhuma no momento.</li>'}</ol></div>`;
-          $('#me-listas').innerHTML = lista('Maiores altas', `As cinco que mais sobem no ${def.rot}`, r.maioresAltas) + lista('Maiores baixas', `As cinco que mais caem no ${def.rot}`, r.maioresBaixas);
-          $('#me-fonte').textContent = `Fonte: ${base.fonte}.${base.carteira ? ` Carteira do índice de ${base.carteira.slice(8, 10)}/${base.carteira.slice(5, 7)}/${base.carteira.slice(0, 4)}.` : ''} Uma empresa por bloco: as classes de ação da mesma empresa, como as da Alphabet, ficam juntas.`;
-          pintarSel();
-        };
         // Clique e toque: não sai da página, mostra a empresa embaixo do mapa.
         $('#me-mapa').addEventListener('click', (ev) => {
           const a = ev.target.closest('a.tm-no');
@@ -271,34 +314,31 @@
           if (t) selecionar(t);
         });
         $('#me-listas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-t]'); if (b) { selecionar(b.dataset.t); $('#me-sel').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+        const lista = (titulo, sub, itens) => `<div class="card me-lista"><div class="card-cab"><div><h3 class="card-titulo">${titulo}</h3><p class="card-sub">${sub}</p></div></div>
+          <ol>${itens.map((e) => `<li><button type="button" data-t="${esc(e.t)}"><b>${esc(e.t)}</b><span>${esc(e.nome)}</span>${deltaS(e.v, 2)}</button></li>`).join('') || '<li class="mudo me-vazio">Nenhuma no momento.</li>'}</ol></div>`;
 
-        cot = base.cotacoes || { q: {} };
-        pintar();
-        $('#me-sub').textContent = 'Buscando as cotações de agora…';
-        const C = {};
-        (base.colunas || []).forEach((k, i) => { C[k] = i; });
-        const url = urlDasCotacoes([...base.empresas.map((l) => l[C.t]), base.simbolo]);
-        let buscando = false;
-        async function buscar() {
-          if (buscando || !vivo) return;
-          buscando = true;
-          try {
-            const resp = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const nova = lerCotacoes(await resp.json(), base.simbolo);
-            // Resposta pela metade não troca o que está na tela.
-            if (Object.keys(nova.q).length < base.empresas.length * 0.8) throw new Error('resposta parcial');
-            if (!vivo) return;
-            cot = nova; aoVivo = true;
-            pintar();
-          } catch (e) {
-            if (vivo && !aoVivo) $('#me-sub').textContent = fraseDasCotacoes(cot, false);
-          } finally { buscando = false; }
-        }
-        buscar();
-        relogio = setInterval(() => { if (!document.hidden) buscar(); }, INTERVALO_MS);
-        document.addEventListener('visibilitychange', aoVoltar);
+        const parar = ligar($('#me-mapa'), id, {
+          aoFalhar() { const m = $('#me-mapa'); if (m) m.innerHTML = '<p class="mudo me-espera">O mapa não carregou. Recarregue a página em instantes.</p>'; },
+          aoPintar(x) {
+            if (!$('#me-sub')) return;
+            empresas = x.empresas;
+            const r = x.resumo;
+            const base = x.base;
+            $('#me-sub').textContent = x.frase;
+            const idx = x.cot && x.cot.indice;
+            $('#me-idx').innerHTML = idx ? `<b>${num(idx[0], 2)}</b><small>pontos</small>${fin(idx[1]) ? deltaS(idx[1], 2) : ''}` : fin(r.media) ? `<small>Média do mapa</small>${deltaS(r.media, 2)}` : '';
+            $('#me-leg').innerHTML = legenda();
+            $('#me-amp').innerHTML = `<b class="baixa">${r.baixas}</b> em queda · <b class="alta">${r.altas}</b> em alta${r.estaveis ? ` · ${r.estaveis === 1 ? '1 estável' : `${r.estaveis} estáveis`}` : ''}`;
+            $('#me-listas').innerHTML = lista('Maiores altas', `As cinco que mais sobem no ${def.rot}`, r.maioresAltas) + lista('Maiores baixas', `As cinco que mais caem no ${def.rot}`, r.maioresBaixas);
+            $('#me-fonte').textContent = `Fonte: ${base.fonte}.${base.carteira ? ` Carteira do índice de ${base.carteira.slice(8, 10)}/${base.carteira.slice(5, 7)}/${base.carteira.slice(0, 4)}.` : ''} Uma empresa por bloco: as classes de ação da mesma empresa, como as da Alphabet, ficam juntas.`;
+            pintarSel();
+          },
+        });
+        aoSair(() => { parar(); estilo.remove(); });
       },
+      // Para o cartão do mapa da home, que troca o mapa do Ibovespa por um destes no lugar.
+      ligar,
+      legenda,
     };
   }
 

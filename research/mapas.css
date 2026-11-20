@@ -30,6 +30,14 @@
 .me-lista li button > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tinta-2); }
 .me-lista li button > span:last-child { font-weight: 650; font-variant-numeric: tabular-nums; }
 .me-vazio { padding: 12px; }
+/* Na home o cartão do mapa troca de índice (Ibovespa, S&P 500 ou Nasdaq-100; research/app.js). Os seletores ficam
+   numa linha só deles, embaixo do título, em todas as larguras: ao lado do título, o do índice mudava de lugar
+   quando o do período sumia (os mapas dos EUA só têm o dia), bem embaixo do dedo de quem acabou de clicar. No
+   celular o do período desce para a linha seguinte. O atributo hidden precisa de regra: .seg e o link têm
+   display próprio. */
+.home-mapa .card-cab { flex-direction: column; align-items: stretch; gap: 10px; }
+.home-mapa-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.home-mapa .seg[hidden], .home-mapa-mais[hidden] { display: none; }
 .home-mapa-mais { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--cobalto-texto); }
 .home-mapa-mais:hover { text-decoration: underline; text-underline-offset: 4px; }
 .home-mapa-mais svg { width: 13px; height: 13px; }

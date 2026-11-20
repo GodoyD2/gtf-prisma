@@ -3836,8 +3836,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   dela rola para dentro da tela (as abas rolam de lado no celular).
 - **Mapas do S&P 500 e do Nasdaq-100 (`#/mapa/sp500` e `#/mapa/nasdaq100`, desde 20/11/2026, pedido do
   dono: "adicionar um SP500 heatmap também, e um da nasdaq")**: `research/mapas.js` e `research/mapas.css`
-  (prefixo `me-`), desenhados pelo `G.mapa` do Ibovespa, sem mudança nele. Chega-se pelo link no pé do
-  mapa da home e pela busca. São duas peças:
+  (prefixo `me-`), desenhados pelo `G.mapa` do Ibovespa, sem mudança nele. Chega-se pelo seletor do
+  mapa da home (ver abaixo) e pela busca. São duas peças:
   - **A base** (`scripts/mapas-eua.mjs`, `npm run mapas:eua`, na rodada da noite depois dos derivados,
     ~10 s): `historico/mapas/<índice>.json` com empresa, setor, tamanho do bloco e um retrato das
     cotações. S&P 500: carteira diária do ETF SPY da State Street (o PESO no índice) e o setor pelos onze
@@ -3868,17 +3868,34 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     respondeu 429).
   - Formato da CNBC: `change_pct` vem "UNCH" para quem não mexeu, os números têm vírgula de milhar e a
     hora vem com o fuso sem dois-pontos ("-0500"), que a página normaliza antes de ler.
-  - Só o estado `REG_MKT` foi visto (20/11/2026, com o pregão aberto): a página diz "Pregão aberto" só
-    com ele e "Bolsa fechada · pregão de DD/MM" em qualquer outro. A hora é sempre a da cotação, nunca
-    a de agora.
+  - **O estado e a hora do pregão vêm das AÇÕES, não do índice.** Cinco minutos depois do fechamento de
+    20/11/2026 a CNBC ainda dava o S&P 500 e o Nasdaq-100 como `REG_MKT`, com a hora andando junto com o
+    relógio, e a página dizia "Pregão aberto"; as ações já estavam em `POST_MKT`, com a hora do
+    fechamento. Vale o estado mais comum e a cotação mais nova das ações (`lerCotacoes` na página,
+    `cotacoesDaCnbc` no script, que por isso grava "Retrato de 20/11 às 18h00" e não a hora em que
+    rodou). "Pregão aberto" pede `REG_MKT` e cotação com menos de meia hora; qualquer outro estado é
+    "Bolsa fechada · pregão de DD/MM". Os estados de antes da abertura e do fim de semana ainda não
+    foram vistos. A hora é sempre a da cotação, nunca a de agora.
   - Clicar num bloco não sai da página: mostra a empresa no quadro embaixo do mapa (no celular não há
     balão) e troca o endereço para `#/mapa/<índice>/<TICKER>`. Empresa com BDR no site (`e.us`) ganha o
     logo, o nome daqui e o botão "Ver o BDR".
+  - **Na home, o cartão do mapa troca de índice** (20/11/2026, pedido do dono: "substituir pelo do ibov,
+    apertando um botão"): seletor Ibovespa | S&P 500 | Nasdaq-100 no cartão do mapa
+    (`Mercado.estado.mapaDe`, que vale enquanto a página não é recarregada; o padrão é sempre o
+    Ibovespa). Com um índice de lá somem os períodos (só há o dia), o subtítulo vira a frase das
+    cotações e o pé ganha a variação do índice e o link para a página do mapa; o clique num bloco leva
+    a essa página, com a empresa escolhida. O que não pode quebrar: há um laço de cotação só
+    (`VIEWS.mapa.ligar`, o mesmo da página), e cada troca desliga o anterior antes de ligar o seguinte,
+    porque o seletor não passa pela limpeza do roteador; a base que chega depois de a pessoa voltar ao
+    Ibovespa não pinta nada; a home não pede a base nem a CNBC enquanto ninguém escolhe um índice de
+    lá; e os seletores ficam numa linha só deles, embaixo do título, porque ao lado dele o do índice
+    mudava de lugar quando o do período sumia, embaixo do dedo de quem tinha acabado de clicar.
   - **Em feriado da B3 a base não é refeita**: a rodada da noite sai em "sem pregão novo" antes do
     passo, e o retrato fica o da última noite com pregão aqui. A cotação ao vivo não depende disso.
   - Pendência de lançamento, junto com a B3 e os logos: o uso dos nomes dos índices, das carteiras e
     das cotações (S&P, Nasdaq, State Street, CNBC) entra na conferência jurídica.
-  - Testes: `tests/mapas-eua.test.mjs`, com dado fictício e sem rede.
+  - Testes: `tests/mapas-eua.test.mjs`, com dado fictício e sem rede (as contas, a base e o laço de
+    cotação, que roda com a rede e a página de mentira).
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As
