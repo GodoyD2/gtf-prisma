@@ -1472,7 +1472,7 @@
               <div class="card-cab"><div><h3 class="card-titulo">Mapa do Ibovespa</h3><p class="card-sub">Uma empresa por bloco, do tamanho do peso dela no índice</p></div>
                 <div class="seg" id="mapa-per">${Object.entries(PERIODOS_MAPA).map(([k, x]) => `<button type="button" data-p="${k}"${k === st.mapa ? ' class="on"' : ''}>${x.rot}</button>`).join('')}</div></div>
               <div class="card-corpo"><div class="treemap" id="mapa"></div>
-                <div class="home-mapa-pe"><div class="legenda-cor" id="mapa-leg"></div><span class="home-mapa-ibov" id="mapa-ibov"></span></div></div>
+                <div class="home-mapa-pe"><div class="legenda-cor" id="mapa-leg"></div><span class="home-mapa-ibov" id="mapa-ibov"></span>${window.PrismaMapas?.pagina ? `<a class="home-mapa-mais" href="#/mapa/sp500">Mapas do S&amp;P 500 e do Nasdaq ${IC.seta}</a>` : ''}</div></div>
             </div>
             <div class="card home-movers">
               <div class="card-cab"><div><h3 class="card-titulo">Destaques do pregão</h3><p class="card-sub">Ações que giram mais de R$ 5 milhões por dia</p></div></div>
@@ -3922,6 +3922,9 @@
   };
 
   VIEWS = { '': Mercado, acao: Acao, acoes: Acoes, alugadas: Alugadas, comparar: Comparar, ideias: Ideias, carteiras: Carteiras, carteira: Carteira, noticias: Noticias, post: Post, planos: Planos, ibovespa: Ibovespa };
+  // Mapas do S&P 500 e do Nasdaq-100 (research/mapas.js, #/mapa/<índice>, desde 20/11/2026): se o arquivo não
+  // vier, o site segue sem a página e sem os links para ela.
+  if (window.PrismaMapas?.pagina) VIEWS.mapa = window.PrismaMapas.pagina({ G, $, $$, esc, num, pct, deltaS, cls, EMP, LOGOS, logoSrc, linkAcao, aoSair });
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {
@@ -3942,6 +3945,7 @@
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
   const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  if (VIEWS.mapa) PAGINAS.push(['Mapa do S&P 500', '#/mapa/sp500', 'As 500 empresas do índice americano, pela variação do dia'], ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', 'As 100 maiores da Nasdaq, pela variação do dia']);
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   function buscar(q) {
     const n = norm(q).trim();

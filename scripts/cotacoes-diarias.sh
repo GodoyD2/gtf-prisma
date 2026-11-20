@@ -223,6 +223,12 @@ if [ -z "$SO_DEPLOY" ]; then
   # sobe a anterior.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') derivados"; npm run --silent derivados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "aluguel e opções do site não refeitos (segue a pasta anterior; ver prisma-historico.log)"
+  # Mapas do S&P 500 e do Nasdaq-100 do site (historico/mapas/, página #/mapa/sp500): as empresas de cada
+  # índice, o setor, o tamanho do bloco e um retrato das cotações, que a esta hora é o fechamento de lá. A
+  # cotação do dia a página busca sozinha no navegador de quem abre; ~10 s. Cada arquivo é gravado ao lado e
+  # trocado no fim, e base com cara de resposta parcial não sai: falhou, sobe a da noite anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') mapas dos EUA"; npm run --silent mapas:eua 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "mapas dos EUA não refeitos (segue a base anterior; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

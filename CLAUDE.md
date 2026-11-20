@@ -3832,6 +3832,49 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   página da ação grudavam a 100 px e ficavam escondidas atrás dele. Se alguma faixa voltar a ser fixa
   numa largura, é o `--fixo` dessa largura que muda, e o resto acompanha. Quando a seção muda, a aba
   dela rola para dentro da tela (as abas rolam de lado no celular).
+- **Mapas do S&P 500 e do Nasdaq-100 (`#/mapa/sp500` e `#/mapa/nasdaq100`, desde 20/11/2026, pedido do
+  dono: "adicionar um SP500 heatmap também, e um da nasdaq")**: `research/mapas.js` e `research/mapas.css`
+  (prefixo `me-`), desenhados pelo `G.mapa` do Ibovespa, sem mudança nele. Chega-se pelo link no pé do
+  mapa da home e pela busca. São duas peças:
+  - **A base** (`scripts/mapas-eua.mjs`, `npm run mapas:eua`, na rodada da noite depois dos derivados,
+    ~10 s): `historico/mapas/<índice>.json` com empresa, setor, tamanho do bloco e um retrato das
+    cotações. S&P 500: carteira diária do ETF SPY da State Street (o PESO no índice) e o setor pelos onze
+    ETFs setoriais da mesma casa, que juntos têm exatamente as empresas do índice. Nasdaq-100: lista e
+    valor de mercado da própria Nasdaq (`api.nasdaq.com/api/quote/list-type/nasdaq100`), e o bloco é o
+    VALOR DE MERCADO, não o peso (o índice limita o peso das maiores, e a carteira do QQQ da Invesco
+    respondeu 406). Por isso a média do mapa do Nasdaq fica a uns décimos do índice (-4,03% contra -4,25%
+    em 20/11/2026) e a do S&P 500 bate (-2,47% contra -2,48%): é a conferência que o script imprime.
+    Base com cara de resposta parcial não é gravada (`conferirBase`), e fica a da noite anterior.
+  - **A cotação do dia** vem da CNBC direto no navegador de quem abre (`quote.cnbc.com`, as 503 do S&P
+    500 numa chamada de 53 KB, `access-control-allow-origin: *`), de 2 em 2 minutos com a aba visível.
+    As rodadas do site não servem para isso: sobem só o pacote da B3, e em feriado daqui rodam três
+    vezes com a bolsa de lá aberta (o pedido nasceu num feriado assim). Sem resposta, ou com menos de
+    80% das empresas, fica o retrato da base, com a data dele na frase.
+  - **A CNBC devolve 403 ao navegador do preview do Claude** (User-Agent com `Claude/`) e ao curl sem
+    User-Agent de navegador, e o console mostra isso como erro de CORS. Não é: Chrome, Safari, Firefox e
+    os navegadores de dentro do Instagram, do Facebook e do Telegram recebem 200. Para ver a cotação ao
+    vivo no preview, use o tamanho de celular (preset `mobile`), que troca o User-Agent.
+  - **O pedido tem de continuar simples** (GET sem cabeçalho próprio): a CNBC responde 403 ao OPTIONS.
+  - **Classes da mesma empresa viram um bloco** (Alphabet, Fox, News Corp). No S&P 500 os pesos somam;
+    na lista da Nasdaq cada classe já vem com o valor de mercado da empresa INTEIRA, e vale o maior,
+    nunca a soma.
+  - **O setor da tabela de ações da Nasdaq não é o GICS** (dava 42,5% do S&P 500 em tecnologia): só
+    entra para as ~15 empresas do Nasdaq-100 que não estão no S&P 500.
+  - **Só a variação do dia**: semana, mês e ano de 500 empresas não têm fonte gratuita (o Yahoo
+    respondeu 429).
+  - Formato da CNBC: `change_pct` vem "UNCH" para quem não mexeu, os números têm vírgula de milhar e a
+    hora vem com o fuso sem dois-pontos ("-0500"), que a página normaliza antes de ler.
+  - Só o estado `REG_MKT` foi visto (20/11/2026, com o pregão aberto): a página diz "Pregão aberto" só
+    com ele e "Bolsa fechada · pregão de DD/MM" em qualquer outro. A hora é sempre a da cotação, nunca
+    a de agora.
+  - Clicar num bloco não sai da página: mostra a empresa no quadro embaixo do mapa (no celular não há
+    balão) e troca o endereço para `#/mapa/<índice>/<TICKER>`. Empresa com BDR no site (`e.us`) ganha o
+    logo, o nome daqui e o botão "Ver o BDR".
+  - **Em feriado da B3 a base não é refeita**: a rodada da noite sai em "sem pregão novo" antes do
+    passo, e o retrato fica o da última noite com pregão aqui. A cotação ao vivo não depende disso.
+  - Pendência de lançamento, junto com a B3 e os logos: o uso dos nomes dos índices, das carteiras e
+    das cotações (S&P, Nasdaq, State Street, CNBC) entra na conferência jurídica.
+  - Testes: `tests/mapas-eua.test.mjs`, com dado fictício e sem rede.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As
