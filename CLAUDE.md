@@ -3747,10 +3747,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     impostos, negócios, ferrovia, pagamentos e a bolsa em queda e em alta. Foto nova entra no catálogo E na pasta,
     com o mesmo nome (`tests/fotos-capa.test.mjs` confere os dois lados); o nome tem hífen, e o "Baixar imagem"
     casa `[a-z0-9-]`.
-  - A redação escolhe junto com o texto: abertura, fechamento e panorama devolvem `fotos` (três ids, da mais
-    específica para a mais geral; o prompt leva o catálogo, uns 1.500 tokens a mais por chamada). A abertura devolve
-    também `capaKicker` e `capaTitulo`, a legenda da foto na home, para foto e legenda contarem o mesmo fato; sem
-    eles, a legenda é o evento principal da agenda (`principalDoDia`), como antes.
+  - A foto é escolhida numa chamada À PARTE, depois de o texto passar na conferência (`escolherFotos` em
+    `site-textos.mjs`: título, legenda, linha fina e primeiro parágrafo mais o catálogo; Sonnet em esforço baixo;
+    medido US$ 0,002 a 0,009 e 3 s): `fotos`, três ids, da mais específica para a mais geral. Falhou, sai sem `fotos`.
+    **Não volte o catálogo para o prompt da redação**: na primeira versão ele ia junto, e o panorama da noite de
+    20/11/2026 foi recusado duas vezes pela conferência, a segunda por "Washington", nome que só estava na descrição
+    da foto da Casa Branca (US$ 0,29 sem texto novo; ficou a versão das 18h20).
+  - A abertura devolve também `capaKicker` e `capaTitulo`, a legenda da foto na home, para foto e legenda contarem o
+    mesmo fato. A legenda é conferida à parte (`legendaDaCapa`): recusada, o texto fica e a legenda volta a ser o
+    evento principal da agenda (`principalDoDia`), como antes.
   - Sem `fotos` (texto de antes, automático): `porTexto`, pelas palavras da legenda, do título e da linha fina:
     assunto específico primeiro, na ordem em que aparece, e só depois o genérico (bolsa, dólar). Sigla e nome que
     em minúscula são palavra comum (IA, Vale, Lula, STF) só casam em maiúscula. No fechamento, a foto da bolsa

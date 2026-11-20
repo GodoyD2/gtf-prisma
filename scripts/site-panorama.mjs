@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chamarClaude, MODELO_REDACAO, temChave } from '../api/_claude.js';
-import { conferir, cotarYahoo, manchetesGerais, lerCache, gravarCache, num, pct, brl, pb, horaSp, FOTOS, regraDasFotos, catalogoDasFotos, esquemaDasFotos } from './site-textos.mjs';
+import { conferir, cotarYahoo, manchetesGerais, lerCache, gravarCache, num, pct, brl, pb, horaSp, FOTOS, escolherFotos } from './site-textos.mjs';
 import { temPregao, feriadosB3, proximoPregao } from './_feriados-b3.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -168,8 +168,9 @@ export function pacotePanorama({ ctx, ext, gerais, turno, dia, agoraIso = new Da
 }
 
 // ------------------------------------------------------------------ redação
-// Fotos da capa: as do catálogo do site (research/fotos-capa.js), as mesmas da abertura e do fechamento. Até
-// 20/11/2026 era `tema`, uma de 13; agora `fotos`, três de 54, da mais específica para a mais geral.
+// Fotos da capa: as do catálogo do site (research/fotos-capa.js), escolhidas numa chamada à parte depois de o texto
+// passar na conferência (`escolherFotos`, em site-textos.mjs). Até 20/11/2026 era `tema`, uma de 13 fotos, pedida na
+// própria redação.
 const SISTEMA = `Você é editor de mercado da The Link Research e escreve, em português do Brasil, o PANORAMA do site Prisma: a NOTÍCIA dos dias em que a B3 não abre (feriado em dia útil ou fim de semana). O texto conta os acontecimentos que importam para quem investe: o que aconteceu, onde, quem disse o quê e por que importa. Os mercados entram como consequência e apoio, nunca como lista de cotações. No sábado, os acontecimentos da semana e o balanço dela; no domingo, o que saiu no fim de semana e a semana que vem.
 
 Leitor: investidor pessoa física qualificado, que quer entender o dia em dois minutos. Texto de jornal de economia: direto, concreto, frases curtas, sem jargão gratuito.
@@ -193,16 +194,13 @@ Formato:
 - destaques: de 3 a 5 acontecimentos do dia, os mais importantes, cada um com titulo (até 70 caracteres, em palavras suas), texto (uma ou duas frases, até 240 caracteres, com o fato e o efeito que a própria manchete aponta; sem leitura sua, como "serve de alerta" ou "mostra que") e fontes (os ids das manchetes que o sustentam).
 - capaKicker: até 26 caracteres em caixa alta, onde e o quê (ex.: "NOVA YORK · TECNOLOGIA", "BRASÍLIA · FISCAL").
 - capaTitulo: até 34 caracteres, o acontecimento principal para a foto da capa.
-- fontes: os ids ([G3], [N1]...) de todas as manchetes que você usou, em ordem de importância.
-${regraDasFotos('o acontecimento principal (o da legenda da capa)')}
-
-${catalogoDasFotos()}`;
+- fontes: os ids ([G3], [N1]...) de todas as manchetes que você usou, em ordem de importância.`;
 const ESQUEMA = {
-  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'destaques', 'capaKicker', 'capaTitulo', 'fotos', 'fontes'],
+  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'destaques', 'capaKicker', 'capaTitulo', 'fontes'],
   properties: {
     titulo: { type: 'string' }, linhaFina: { type: 'string' }, corpo: { type: 'array', items: { type: 'string' } },
     destaques: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['titulo', 'texto', 'fontes'], properties: { titulo: { type: 'string' }, texto: { type: 'string' }, fontes: { type: 'array', items: { type: 'string' } } } } },
-    capaKicker: { type: 'string' }, capaTitulo: { type: 'string' }, fotos: esquemaDasFotos(),
+    capaKicker: { type: 'string' }, capaTitulo: { type: 'string' },
     fontes: { type: 'array', items: { type: 'string' } },
   },
 };
@@ -251,7 +249,10 @@ async function redigir(pac, turno, avisar) {
       const fonteDe = (f) => pac.fontes.get(String(f).replace(/[[\]]/g, ''));
       const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map(fonteDe).filter((x) => x?.url).slice(0, 10);
       const destaques = t.destaques.map((d) => ({ titulo: d.titulo.trim(), texto: d.texto.trim(), fontes: (d.fontes || []).map(fonteDe).filter((x) => x?.url).slice(0, 2) }));
-      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, destaques, capaKicker: t.capaKicker.trim().toUpperCase(), capaTitulo: t.capaTitulo.trim(), fotos: FOTOS.validas(t.fotos), custo, tentativas: tentativa };
+      const capaKicker = t.capaKicker.trim().toUpperCase(); const capaTitulo = t.capaTitulo.trim();
+      const f = await escolherFotos({ tipo: 'panorama', titulo: t.titulo, linhaFina: t.linhaFina, legenda: `${capaKicker} · ${capaTitulo}`, corpo: t.corpo, avisar });
+      custo += f.custo;
+      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, destaques, capaKicker, capaTitulo, fotos: f.fotos, custo, tentativas: tentativa };
     }
     avisar(`panorama: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
   }

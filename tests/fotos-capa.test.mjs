@@ -10,7 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import '../research/fotos-capa.js';
-import { esquemaDasFotos, catalogoDasFotos, legendaDaCapa } from '../scripts/site-textos.mjs';
+import { esquemaDasFotos, catalogoDasFotos, legendaDaCapa, escolherFotos } from '../scripts/site-textos.mjs';
+import { MODELO } from '../api/_claude.js';
 
 const F = globalThis.FotosSite;
 const PASTA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'research', 'fotos');
@@ -71,6 +72,23 @@ test('legenda da abertura: conferida à parte; recusada, sai sem ela e o texto f
   assert.deepEqual(legendaDaCapa({ capaKicker: 'HOJE · EUA', capaTitulo: 'Powell fala em Washington' }, pac, (e) => avisos.push(e)), {});
   assert.match(avisos[0], /nome que não está no pacote: Powell/);
   assert.deepEqual(legendaDaCapa({ capaKicker: 'HOJE · EUA', capaTitulo: 'Um título longo demais para caber na legenda da foto' }, pac), {});
+});
+
+test('escolha das fotos: chamada à parte, com o texto pronto; id fora do catálogo sai; erro devolve vazio', async () => {
+  let pedido = null;
+  const chamar = async (p) => { pedido = p; return { json: { fotos: ['petroleiro', 'inventada', 'petroleiro', 'plataforma'] }, custo: 0.004 }; };
+  const r = await escolherFotos({ tipo: 'panorama', titulo: 'Petróleo dispara', linhaFina: 'O Irã fechou o estreito.', legenda: 'IRÃ · PETRÓLEO · Estreito fechado', corpo: ['Primeiro.', 'Segundo.'], chamar });
+  assert.deepEqual(r, { fotos: ['petroleiro', 'plataforma'], custo: 0.004 });
+  assert.equal(pedido.modelo, MODELO, 'Sonnet, não o modelo da redação');
+  assert.equal(pedido.esforco, 'low');
+  assert.deepEqual(pedido.esquema.properties.fotos.items.enum, F.IDS);
+  assert.match(pedido.insumos, /Legenda da capa: IRÃ · PETRÓLEO · Estreito fechado\nTítulo: Petróleo dispara/);
+  assert.ok(!pedido.insumos.includes('Segundo.'), 'só o primeiro parágrafo');
+  assert.ok(pedido.sistema.includes('\npetroleiro: '), 'o catálogo vai no prompt da escolha');
+  const avisos = [];
+  const falha = await escolherFotos({ tipo: 'abertura', titulo: 't', linhaFina: 'l', avisar: (e) => avisos.push(e), chamar: async () => { throw new Error('rede caiu'); } });
+  assert.deepEqual(falha, { fotos: [], custo: 0 });
+  assert.match(avisos[0], /fotos abertura: escolha falhou \(rede caiu\)/);
 });
 
 test('opções: a escolha da redação primeiro, sem id que não existe, e a bolsa no fim', () => {

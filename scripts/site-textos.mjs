@@ -26,7 +26,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chamarClaude, MODELO_REDACAO, temChave } from '../api/_claude.js';
+import { chamarClaude, MODELO, MODELO_REDACAO, temChave } from '../api/_claude.js';
 import { extrairNumeros } from '../api/_bw-verificar.js';
 // O catálogo das fotos da capa é o mesmo que o site carrega (research/fotos-capa.js, script comum, sem export).
 import '../research/fotos-capa.js';
@@ -195,15 +195,38 @@ function pacote(tipo, ctx, ext, gerais) {
 }
 
 // ------------------------------------------------------------------ fotos da capa
-// O redator escolhe a foto junto com o texto (pedido do dono, 20/11/2026: "seja mais criativo nas fotos das
-// matérias"): três ids do catálogo, da mais específica para a mais geral; o site usa a primeira que outra matéria da
-// home ainda não usou. Custa cerca de 1.500 tokens de entrada a mais por chamada (o catálogo vai no prompt).
-/** A regra das fotos no prompt (abertura, fechamento e panorama): `foco` diz de que fato é a foto. */
-export function regraDasFotos(foco) {
-  return `- fotos: as três fotos da capa na home, da que mais combina com ${foco} para a menos, pelo id do catálogo de fotos abaixo. Seja específico e criativo: a foto do assunto (o petroleiro para Irã e Oriente Médio, os chips ou o data center para inteligência artificial e Nvidia, o gado para frigoríficos, o martelo para STF e investigações, o Congresso para votação e fiscal, a Casa Branca para Trump), não a da bolsa em geral; bolsa, bolsa-queda e bolsa-alta só quando o assunto é o índice e nada se destaca. Com mais de um fato forte, as três de assuntos diferentes.`;
-}
+// A foto de cada texto (pedido do dono, 20/11/2026: "seja mais criativo nas fotos das matérias"): três ids do
+// catálogo do site (research/fotos-capa.js), da que mais combina com o fato principal para a menos; o site usa a
+// primeira que outra matéria da home ainda não usou.
+// É uma chamada À PARTE, curta, depois de o texto passar na conferência, e não um campo da redação: com o catálogo no
+// prompt do texto, o panorama da noite de 20/11/2026 foi recusado por "Washington", nome que só estava na descrição
+// da foto da Casa Branca. Aqui o texto já está pronto e o catálogo não tem onde vazar. Sonnet em esforço baixo, uns
+// 2.000 tokens de entrada: menos de um centavo de dólar. Falhou, sai sem `fotos` e o site escolhe pelas palavras.
 export const catalogoDasFotos = () => `Catálogo de fotos, uma por linha (id: o que a foto mostra (quando usar)):\n${FOTOS.textoDoCatalogo()}`;
 export const esquemaDasFotos = () => ({ type: 'array', items: { type: 'string', enum: FOTOS.IDS } });
+const SISTEMA_FOTOS = `Você é editor de fotografia do site de mercado Prisma, da The Link Research, e escolhe a foto da capa de uma matéria pronta, entre as do catálogo.
+
+Escolha três fotos, da que mais combina com o fato principal da matéria (o da legenda da capa, quando houver, ou o do título) para a menos. Seja específico e criativo: a foto do assunto (o petroleiro para Irã e Oriente Médio, os chips ou o data center para inteligência artificial, o gado para frigoríficos, o martelo para STF e investigações, o Congresso para votação e fiscal, a Casa Branca para o governo americano), não a da bolsa em geral; bolsa, bolsa-queda e bolsa-alta só quando o assunto é o índice e nada se destaca (a queda e a alta, só em dia de movimento forte). Com mais de um fato forte, as três de assuntos diferentes.
+
+${catalogoDasFotos()}`;
+const ESQUEMA_FOTOS = { type: 'object', additionalProperties: false, required: ['fotos'], properties: { fotos: esquemaDasFotos() } };
+
+/**
+ * As fotos da capa de um texto já conferido: `{ fotos, custo }`. Nunca lança: erro de rede ou de API devolve
+ * `fotos` vazio (o site escolhe pelas palavras do texto). `chamar` troca a API nos testes.
+ */
+export async function escolherFotos({ tipo, titulo, linhaFina, legenda = '', corpo = [], avisar = () => {}, chamar = chamarClaude }) {
+  const insumos = [`Matéria: ${tipo}`, legenda ? `Legenda da capa: ${legenda}` : null, `Título: ${titulo}`, `Linha fina: ${linhaFina}`, corpo[0] ? `Primeiro parágrafo: ${corpo[0]}` : null].filter(Boolean).join('\n');
+  try {
+    const r = await chamar({ rotulo: { origem: 'site-textos' }, sistema: SISTEMA_FOTOS, insumos, tarefa: 'Escolha as três fotos da capa desta matéria.', esquema: ESQUEMA_FOTOS, esforco: 'low', maxTokens: 2000, modelo: MODELO });
+    const fotos = FOTOS.validas(r.json?.fotos);
+    if (!fotos.length) avisar(`fotos ${tipo}: a escolha veio vazia; o site escolhe pelas palavras do texto`);
+    return { fotos, custo: r.custo || 0 };
+  } catch (e) {
+    avisar(`fotos ${tipo}: escolha falhou (${String(e.message).split('\n')[0]}); o site escolhe pelas palavras do texto`);
+    return { fotos: [], custo: 0 };
+  }
+}
 
 // ------------------------------------------------------------------ redação e conferência
 const SISTEMA = `Você é editor de mercado da The Link Research e escreve, em português do Brasil, os textos diários do site Prisma: a ABERTURA (antes do pregão: o que vai mover a bolsa hoje) e o FECHAMENTO (depois do pregão: o que aconteceu e por quê).
@@ -226,15 +249,12 @@ Formato:
 - corpo: de 4 a 6 parágrafos, cada um com um assunto (de 2 a 4 frases). Na abertura: exterior e commodities agora; notícias de empresas (balanços da noite, fatos relevantes, manchetes); agenda do dia com horários; juros e câmbio de onde partem. No fechamento: o índice e o que o explicou; as maiores empresas; as maiores altas e baixas com causa quando houver; juros, dólar e exterior; o que vem depois do fechamento e no próximo pregão.
 - Focus: quando o boletim do pacote é da semana (a abertura de segunda, ou o fechamento do dia em que saiu), diga o que mudou contra uma semana antes nas projeções de IPCA, Selic, câmbio e PIB do ano e do seguinte, com os números do pacote. Não escreva só que o boletim foi divulgado.
 - fontes: os ids ([N1], [G3], [C2]...) das manchetes e comunicados que você usou, em ordem de importância.
-${regraDasFotos('o fato principal do texto')}
-- capaKicker e capaTitulo (só na abertura): a legenda da foto da capa na home, com o fato principal do dia, o mesmo da foto. capaKicker: até 26 caracteres em caixa alta, quando ou onde e o quê (ex.: "HOJE · 10H30 · EUA", "PETRÓLEO · ORIENTE MÉDIO"). capaTitulo: até 34 caracteres, o fato em palavras.
+- capaKicker e capaTitulo (só na abertura): a legenda da foto da capa na home, com o fato principal do dia. capaKicker: até 26 caracteres em caixa alta, quando ou onde e o quê, com palavras do pacote (ex.: "HOJE · 10H30 · EUA"). capaTitulo: até 34 caracteres, o fato em palavras.`;
 
-${catalogoDasFotos()}`;
-
-const BASE = { titulo: { type: 'string' }, linhaFina: { type: 'string' }, corpo: { type: 'array', items: { type: 'string' } }, fontes: { type: 'array', items: { type: 'string' } }, fotos: esquemaDasFotos() };
+const BASE = { titulo: { type: 'string' }, linhaFina: { type: 'string' }, corpo: { type: 'array', items: { type: 'string' } }, fontes: { type: 'array', items: { type: 'string' } } };
 const ESQUEMA = {
-  fechamento: { type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'fontes', 'fotos'], properties: BASE },
-  abertura: { type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'fontes', 'fotos', 'capaKicker', 'capaTitulo'], properties: { ...BASE, capaKicker: { type: 'string' }, capaTitulo: { type: 'string' } } },
+  fechamento: { type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'fontes'], properties: BASE },
+  abertura: { type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'fontes', 'capaKicker', 'capaTitulo'], properties: { ...BASE, capaKicker: { type: 'string' }, capaTitulo: { type: 'string' } } },
 };
 
 const arred = (v, c) => Math.round(v * 10 ** c) / 10 ** c;
@@ -306,7 +326,10 @@ async function redigir(tipo, ctx, avisar) {
     if (!erros.length) {
       const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map((f) => pac.fontes.get(f)).filter((x) => x?.url).slice(0, 8);
       const capa = tipo === 'abertura' ? legendaDaCapa(t, pac, (e) => avisar(`texto ${tipo}: legenda da capa recusada (${e}); a home usa a da agenda`)) : {};
-      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, fotos: FOTOS.validas(t.fotos), ...capa, custo, tentativas: tentativa, modelo: r.modelo || MODELO_REDACAO };
+      const legenda = capa.capaTitulo ? `${capa.capaKicker} · ${capa.capaTitulo}` : '';
+      const f = await escolherFotos({ tipo, titulo: t.titulo, linhaFina: t.linhaFina, legenda, corpo: t.corpo, avisar });
+      custo += f.custo;
+      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, fotos: f.fotos, ...capa, custo, tentativas: tentativa, modelo: r.modelo || MODELO_REDACAO };
     }
     avisar(`texto ${tipo}: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
   }
