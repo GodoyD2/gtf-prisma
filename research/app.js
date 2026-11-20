@@ -614,11 +614,17 @@
    * mesmo fato; sem ela, o evento principal da agenda, como antes.
    */
   // Sem o catálogo (página guardada de antes dele, com o app.js novo), a home não pode quebrar: fica a foto da bolsa.
-  const FS = window.FotosSite || { opcoes: () => ['bolsa'], escolher: (lista) => lista[0] || 'bolsa' };
+  const FS = window.FotosSite || { opcoes: () => ['bolsa'], escolher: (lista) => lista[0] || 'bolsa', porTexto: () => [] };
   function opcoesDeFoto(post) {
     const N = post.mercado || M;
-    const textos = post.tipo === 'Panorama' || post.capaTitulo ? [post.capaKicker, post.capaTitulo, post.titulo, post.linhaFina]
-      : [post.tipo === 'Abertura' ? principalDoDia(post.data)?.titulo : null, post.titulo, post.linhaFina];
+    // Abertura sem a legenda da redação (texto de antes ou legenda recusada na conferência): a legenda na foto é o
+    // evento da agenda, e a foto vai com ela, antes da escolhida pela redação (um petroleiro sob "Boletim Focus", não).
+    if (post.tipo === 'Abertura' && !post.capaTitulo) {
+      const princ = principalDoDia(post.data);
+      const daLegenda = princ ? FS.porTexto([princ.titulo]) : [];
+      return FS.opcoes({ escolhidas: [...daLegenda, ...(post.fotos || [])], textos: [post.titulo, post.linhaFina], legado: post.tema });
+    }
+    const textos = [post.capaKicker, post.capaTitulo, post.titulo, post.linhaFina];
     return FS.opcoes({ escolhidas: post.fotos, textos, legado: post.tema, ibovD1: post.tipo === 'Fechamento' ? N.ibovD1 : null });
   }
   /** O evento que puxa o dia da abertura: banco central, depois indicador em destaque, depois o maior balanço. */

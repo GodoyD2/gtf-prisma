@@ -202,6 +202,8 @@ function pacote(tipo, ctx, ext, gerais) {
 // prompt do texto, o panorama da noite de 20/11/2026 foi recusado por "Washington", nome que só estava na descrição
 // da foto da Casa Branca. Aqui o texto já está pronto e o catálogo não tem onde vazar. Sonnet em esforço baixo, uns
 // 2.000 tokens de entrada: menos de um centavo de dólar. Falhou, sai sem `fotos` e o site escolhe pelas palavras.
+// Prazo próprio de 30 s (`tempoMs`): o texto só é gravado depois desta chamada, e o prazo padrão daqui é de 7 minutos
+// (em 17/11/2026 a API levou mais de 290 s numa abertura).
 export const catalogoDasFotos = () => `Catálogo de fotos, uma por linha (id: o que a foto mostra (quando usar)):\n${FOTOS.textoDoCatalogo()}`;
 export const esquemaDasFotos = () => ({ type: 'array', items: { type: 'string', enum: FOTOS.IDS } });
 const SISTEMA_FOTOS = `Você é editor de fotografia do site de mercado Prisma, da The Link Research, e escolhe a foto da capa de uma matéria pronta, entre as do catálogo.
@@ -218,7 +220,7 @@ const ESQUEMA_FOTOS = { type: 'object', additionalProperties: false, required: [
 export async function escolherFotos({ tipo, titulo, linhaFina, legenda = '', corpo = [], avisar = () => {}, chamar = chamarClaude }) {
   const insumos = [`Matéria: ${tipo}`, legenda ? `Legenda da capa: ${legenda}` : null, `Título: ${titulo}`, `Linha fina: ${linhaFina}`, corpo[0] ? `Primeiro parágrafo: ${corpo[0]}` : null].filter(Boolean).join('\n');
   try {
-    const r = await chamar({ rotulo: { origem: 'site-textos' }, sistema: SISTEMA_FOTOS, insumos, tarefa: 'Escolha as três fotos da capa desta matéria.', esquema: ESQUEMA_FOTOS, esforco: 'low', maxTokens: 2000, modelo: MODELO });
+    const r = await chamar({ rotulo: { origem: 'site-textos' }, sistema: SISTEMA_FOTOS, insumos, tarefa: 'Escolha as três fotos da capa desta matéria.', esquema: ESQUEMA_FOTOS, esforco: 'low', maxTokens: 2000, modelo: MODELO, tempoMs: 30000 });
     const fotos = FOTOS.validas(r.json?.fotos);
     if (!fotos.length) avisar(`fotos ${tipo}: a escolha veio vazia; o site escolhe pelas palavras do texto`);
     return { fotos, custo: r.custo || 0 };

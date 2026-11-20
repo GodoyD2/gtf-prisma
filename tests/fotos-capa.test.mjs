@@ -81,6 +81,7 @@ test('escolha das fotos: chamada à parte, com o texto pronto; id fora do catál
   assert.deepEqual(r, { fotos: ['petroleiro', 'plataforma'], custo: 0.004 });
   assert.equal(pedido.modelo, MODELO, 'Sonnet, não o modelo da redação');
   assert.equal(pedido.esforco, 'low');
+  assert.equal(pedido.tempoMs, 30000, 'prazo próprio: a escolha não segura o texto');
   assert.deepEqual(pedido.esquema.properties.fotos.items.enum, F.IDS);
   assert.match(pedido.insumos, /Legenda da capa: IRÃ · PETRÓLEO · Estreito fechado\nTítulo: Petróleo dispara/);
   assert.ok(!pedido.insumos.includes('Segundo.'), 'só o primeiro parágrafo');

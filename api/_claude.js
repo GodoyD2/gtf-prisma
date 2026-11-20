@@ -86,7 +86,7 @@ export async function lerStream(corpo) {
  * anterior): vai com cache_control para as seções da mesma rodada reaproveitarem.
  * `esquema` liga a saída estruturada: o texto devolvido é JSON válido nesse formato.
  */
-async function chamarClaudeBruto({ sistema, insumos, tarefa, esquema = null, esforco = 'high', maxTokens = 32000, documentos = [], modelo = MODELO, fetchFn = fetch }) {
+async function chamarClaudeBruto({ sistema, insumos, tarefa, esquema = null, esforco = 'high', maxTokens = 32000, documentos = [], modelo = MODELO, fetchFn = fetch, tempoMs = null }) {
   if (!temChave()) throw erroIa(503, 'Falta a chave da Anthropic. Cadastre ANTHROPIC_API_KEY na Vercel (vercel env add) e no .env.local para uso local.');
   const conteudo = [
     ...documentos,
@@ -115,7 +115,8 @@ async function chamarClaudeBruto({ sistema, insumos, tarefa, esquema = null, esf
         'anthropic-beta': BETA_FALLBACK,
       },
       body: JSON.stringify(corpo),
-      signal: AbortSignal.timeout(Number(process.env.PRISMA_CLAUDE_TEMPO_MS || 290000)),
+      // `tempoMs`: prazo da própria chamada, para a que não pode segurar as outras (a escolha das fotos do site, 30 s).
+      signal: AbortSignal.timeout(Number(tempoMs || process.env.PRISMA_CLAUDE_TEMPO_MS || 290000)),
     });
     // 429 e 5xx (529 é sobrecarga) antes de o stream abrir: espera e tenta de novo.
     if (resposta.ok || !(resposta.status === 429 || resposta.status >= 500) || tentativa === 2) break;
