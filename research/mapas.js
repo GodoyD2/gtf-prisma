@@ -212,7 +212,9 @@
           const cx = $('#me-sel');
           const e = sel ? empresas.find((x) => x.t === sel || (x.cls || []).includes(sel)) : null;
           // O bloco escolhido ganha o contorno por uma regra de estilo, que vale mesmo quando o mapa é redesenhado.
-          estilo.textContent = e ? `#me-mapa a.tm-no[href="#/mapa/${id}/${encodeURIComponent(e.t)}"]{box-shadow:inset 0 0 0 2px #fff;z-index:3}` : '';
+          // Dois anéis, o de fora na cor do texto e o de dentro branco: só o branco sumia no tema claro, em que o
+          // vão entre os blocos também é branco.
+          estilo.textContent = e ? `#me-mapa a.tm-no[href="#/mapa/${id}/${encodeURIComponent(e.t)}"]{box-shadow:inset 0 0 0 2px var(--tinta),inset 0 0 0 4px #fff;z-index:3}` : '';
           if (!e) { cx.innerHTML = '<p class="me-sel-vazio">Passe o mouse ou toque num bloco para ver a empresa.</p>'; return; }
           cx.innerHTML = `<div class="me-sel-cx">
             <div class="me-sel-nome">${e.logo ? `<img src="${e.logo}" alt="">` : ''}<span><b>${esc(e.t)}${e.cls ? ` <small>e ${esc(e.cls.join(', '))}</small>` : ''}</b><span>${esc(e.nome)} · ${esc(e.s)}</span></span></div>
