@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import '../research/fotos-capa.js';
-import { esquemaDasFotos, catalogoDasFotos } from '../scripts/site-textos.mjs';
+import { esquemaDasFotos, catalogoDasFotos, legendaDaCapa } from '../scripts/site-textos.mjs';
 
 const F = globalThis.FotosSite;
 const PASTA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'research', 'fotos');
@@ -52,6 +52,25 @@ test('pelo texto: a foto da bolsa segue o dia, e palavra comum não vira assunto
   assert.ok(!F.porTexto(['Investidor avalia se vale a pena']).includes('mineracao'), '"vale" minúsculo não é a Vale');
   assert.ok(F.porTexto(['Vale sobe com minério']).includes('mineracao'));
   assert.ok(!F.porTexto(['O dia da bolsa']).includes('chips'), '"dia" não é IA');
+  // O \b do JavaScript não conhece letra acentuada: "Irã" e "café" nunca casavam, e "IRÃ" casava com o IR do imposto.
+  assert.equal(F.porTexto(['Tensão no Irã eleva o petróleo'])[0], 'petroleiro');
+  assert.deepEqual(F.porTexto(['IRÃ · PETRÓLEO']).slice(0, 2), ['petroleiro', 'petroleo']);
+  assert.ok(!F.porTexto(['IRÃ · PETRÓLEO']).includes('impostos'));
+  assert.ok(F.porTexto(['Receita muda o IR das empresas']).includes('impostos'));
+  assert.deepEqual(F.porTexto(['a ira do mercado']), []);
+  assert.equal(F.porTexto(['Preço do café dispara'])[0], 'colheita');
+  // "Rumo" só a empresa, com maiúscula; "sem rumo" é a bolsa.
+  assert.ok(!F.porTexto(['Bolsa segue sem rumo']).includes('ferrovia'));
+  assert.equal(F.porTexto(['Rumo (RAIL3) sobe'])[0], 'ferrovia');
+});
+
+test('legenda da abertura: conferida à parte; recusada, sai sem ela e o texto fica', () => {
+  const pac = { texto: '## Próximos dias (agenda)\n- 25/11/2026 10:30 · EUA · PCE e renda pessoal de outubro · BEA\nA agenda de hoje traz o Focus.', fontes: new Map() };
+  assert.deepEqual(legendaDaCapa({ capaKicker: 'hoje · 10h30 · eua', capaTitulo: 'PCE de outubro' }, pac), { capaKicker: 'HOJE · 10H30 · EUA', capaTitulo: 'PCE de outubro' });
+  const avisos = [];
+  assert.deepEqual(legendaDaCapa({ capaKicker: 'HOJE · EUA', capaTitulo: 'Powell fala em Washington' }, pac, (e) => avisos.push(e)), {});
+  assert.match(avisos[0], /nome que não está no pacote: Powell/);
+  assert.deepEqual(legendaDaCapa({ capaKicker: 'HOJE · EUA', capaTitulo: 'Um título longo demais para caber na legenda da foto' }, pac), {});
 });
 
 test('opções: a escolha da redação primeiro, sem id que não existe, e a bolsa no fim', () => {

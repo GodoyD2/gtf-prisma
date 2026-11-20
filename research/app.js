@@ -613,7 +613,8 @@
    * Na abertura, a legenda da foto é a da redação (`capaKicker`/`capaTitulo`), para a foto e a legenda contarem o
    * mesmo fato; sem ela, o evento principal da agenda, como antes.
    */
-  const FS = window.FotosSite;
+  // Sem o catálogo (página guardada de antes dele, com o app.js novo), a home não pode quebrar: fica a foto da bolsa.
+  const FS = window.FotosSite || { opcoes: () => ['bolsa'], escolher: (lista) => lista[0] || 'bolsa' };
   function opcoesDeFoto(post) {
     const N = post.mercado || M;
     const textos = post.tipo === 'Panorama' || post.capaTitulo ? [post.capaKicker, post.capaTitulo, post.titulo, post.linhaFina]

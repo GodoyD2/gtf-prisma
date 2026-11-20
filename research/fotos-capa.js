@@ -105,7 +105,8 @@
   /*
    * Palavras do texto -> fotos, para o post sem `fotos`. Cada regra: [padrão sem caixa, padrão com caixa (siglas e
    * nomes que em minúscula são palavra comum: IA, Vale, Lula, STF), fotos, genérica]. A ordem só desempata duas
-   * regras que casam na mesma posição (Banco Central é Copom antes de ser banco).
+   * regras que casam na mesma posição (Banco Central é Copom antes de ser banco). O `\b` do JavaScript só conhece
+   * letra sem acento: depois de "Irã" e "café" ele nunca casa, e o fim da palavra é `(?!\p{L})`, com a flag u.
    */
   const REGRAS = [
     [/banco central|gal[ií]polo|\bselic\b|\bcopom\b|boletim focus/i, /\bFocus\b/, ['copom', 'real']],
@@ -114,8 +115,8 @@
     [/wall street|nova york|\bnyse\b|s&p ?500|nasdaq|dow jones|bolsas? (?:americanas?|dos eua|de nova york)/i, /\bNY\b/, ['wall-street', 'wall-street-placa']],
     [/casa branca|\btrump\b|governo americano|washington/i, null, ['casa-branca']],
     [/tarifas? (?:de importa|comercia|americana|de trump)|guerra comercial|exporta[çc]|importa[çc]|balan[çc]a comercial|\bportos?\b(?! seguro)/i, null, ['conteineres', 'atividade']],
-    [/ferrovi|\bfrete\b|log[íi]stic|\brumo\b/i, null, ['ferrovia', 'conteineres']],
-    [/\bir[ãa]\b|israel|oriente m[ée]dio|ormuz|\bopep\b|petroleiro|\bnavios?\b/i, null, ['petroleiro', 'petroleo']],
+    [/ferrovi|\bfrete\b|log[íi]stic/i, /\bRumo\b|\bRAIL3\b/, ['ferrovia', 'conteineres']],
+    [/\birã(?!\p{L})|\biran\b|israel|oriente m[ée]dio|ormuz|\bopep\b|petroleiro|\bnavios?\b/iu, null, ['petroleiro', 'petroleo']],
     [/petrobras|\bpetr[34]\b|pr[ée]-sal|\bprio3?\b|plataforma de petr/i, null, ['plataforma', 'petroleo']],
     [/petr[óo]leo|\bbrent\b|\bwti\b/i, null, ['petroleo', 'petroleiro', 'plataforma']],
     [/gasolina|diesel|combust[íi]ve/i, null, ['combustivel']],
@@ -129,7 +130,7 @@
     [/supremo|justi[çc]a|julgament|pol[íi]cia federal|investiga[çc]|pris[ãa]o|\bpres[oa]s?\b|den[úu]ncia|tribunal/i, /\bSTF\b|\bSTJ\b|\bTCU\b|\bPF\b/, ['justica']],
     [/planalto|presid[êe]ncia|governo federal|minist[ée]rio|ministr[oa]\b/i, /\bLula\b/, ['tres-poderes', 'brasilia']],
     [/fiscal|arcabou[çc]o|congresso|c[âa]mara dos|senado|or[çc]amento|elei[çc]|haddad|fazenda|d[íi]vida p[úu]blica|gastos p[úu]blicos/i, null, ['brasilia', 'tres-poderes']],
-    [/impostos?|tribut[áa]ri|tributa[çc]|receita federal|arrecada/i, /\bIR\b|\bIOF\b/, ['impostos']],
+    [/impostos?|tribut[áa]ri|tributa[çc]|receita federal|arrecada/i, /\bIR(?![\p{L}\p{N}])|\bIOF\b/u, ['impostos']],
     [/infla[çc]/i, /\bIPCA|\bIGP|\bINPC\b|\bCPI\b|\bPCE\b/, ['inflacao', 'supermercado']],
     [/varejo|varejista|vendas no|consumo|shopping|black friday|\bnatal\b/i, null, ['varejo', 'supermercado']],
     [/cart[ãa]o|cart[õo]es|maquininha|meios de pagamento|\bpix\b|cr[ée]dito|inadimpl/i, null, ['pagamentos']],
@@ -144,7 +145,7 @@
     [/frigor[íi]fic|\bcarnes?\b|\bboi\b|\bgado\b|arroba|minerva|marfrig/i, /\bJBS\b|\bBRF\b|\bMBRF3\b|\bBEEF3\b/, ['gado']],
     [/a[çc][úu]car|etanol|\bcana\b|ra[íi]zen|s[ãa]o martinho/i, null, ['cana']],
     [/celulose|suzano|klabin|eucalipto/i, null, ['celulose']],
-    [/\bsoja\b|\bmilho\b|\bsafra\b|\bconab\b|gr[ãa]os|colheita|\btrigo\b|\bcaf[ée]\b/i, null, ['colheita', 'agro']],
+    [/\bsoja\b|\bmilho\b|\bsafra\b|\bconab\b|gr[ãa]os|colheita|\btrigo\b|\bcaf[ée](?!\p{L})/iu, null, ['colheita', 'agro']],
     [/\bagro|agr[íi]col|agropecu/i, null, ['agro', 'colheita']],
     [/fus[ãa]o|fus[õo]es|aquisi[çc]|incorpora[çc][ãa]o d|joint venture|oferta p[úu]blica de aquisi/i, /\bOPA\b/, ['negocios']],
     [/atividade econ[ôo]mica|crescimento econ[ôo]mico|recess[ãa]o/i, /\bPIB\b|\bPMI\b|IBC-Br/, ['atividade', 'industria']],

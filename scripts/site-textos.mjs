@@ -242,7 +242,7 @@ const VETADO = /\b(recomendamos|recomenda(?:mos)? a compra|vale a pena comprar|c
 export function conferir(texto, pacoteTexto, fontes) {
   const erros = [];
   const permitidos = extrairNumeros(pacoteTexto);
-  const todo = [texto.titulo, texto.linhaFina, ...(texto.corpo || []), texto.capaKicker, texto.capaTitulo].filter(Boolean).join('\n');
+  const todo = [texto.titulo, texto.linhaFina, ...(texto.corpo || [])].join('\n');
   for (const n of extrairNumeros(todo)) {
     const achou = permitidos.some((p) => p.casas >= n.casas && Math.abs(arred(p.absoluto, n.casas) - n.absoluto) < 1e-9);
     if (!achou) erros.push(`número que não está no pacote: "${n.bruto}"`);
@@ -261,6 +261,22 @@ export function conferir(texto, pacoteTexto, fontes) {
   if (!Array.isArray(texto.corpo) || texto.corpo.length < 3 || texto.corpo.length > 7) erros.push('o corpo precisa ter de 4 a 6 parágrafos');
   for (const f of texto.fontes || []) if (!fontes.has(f.replace(/[[\]]/g, ''))) erros.push(`fonte que não existe no pacote: ${f}`);
   return erros;
+}
+
+/**
+ * A legenda da foto da abertura (`capaKicker`, `capaTitulo`), conferida à parte, com as regras do texto (número e
+ * nome do pacote) e os tamanhos. Recusada, sai sem ela e o texto fica: a home cai na legenda da agenda, como antes de
+ * 20/11/2026. Recusar o texto inteiro por uma palavra da legenda custaria uma segunda chamada ou o automático.
+ */
+export function legendaDaCapa(t, pac, avisar = () => {}) {
+  const kicker = String(t.capaKicker || '').trim().toUpperCase(); const titulo = String(t.capaTitulo || '').trim();
+  // Em linhas depois de '-', como os extras do panorama: no começo do texto a primeira palavra (o "Powell" de "Powell
+  // fala...") passaria sem conferir, por ser começo de frase.
+  const erros = conferir({ titulo: '-', linhaFina: '-', corpo: ['-', '-', '-', titulo, kicker].filter(Boolean), fontes: [] }, pac.texto, pac.fontes);
+  if (!titulo || titulo.length > 40) erros.push('capaTitulo vazio ou com mais de 40 caracteres');
+  if (!kicker || kicker.length > 32) erros.push('capaKicker vazio ou com mais de 32 caracteres');
+  if (erros.length) { avisar(erros.slice(0, 3).join('; ')); return {}; }
+  return { capaKicker: kicker, capaTitulo: titulo };
 }
 
 async function redigir(tipo, ctx, avisar) {
@@ -286,13 +302,10 @@ async function redigir(tipo, ctx, avisar) {
     custo += r.custo || 0;
     const t = r.json;
     t.corpo = (t.corpo || []).map((p) => String(p).trim()).filter(Boolean);
-    if (tipo !== 'abertura') { delete t.capaKicker; delete t.capaTitulo; }
     erros = conferir(t, pac.texto, pac.fontes);
-    if (tipo === 'abertura' && (!t.capaTitulo || t.capaTitulo.length > 40)) erros.push('capaTitulo vazio ou com mais de 40 caracteres');
-    if (tipo === 'abertura' && (!t.capaKicker || t.capaKicker.length > 32)) erros.push('capaKicker vazio ou com mais de 32 caracteres');
     if (!erros.length) {
       const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map((f) => pac.fontes.get(f)).filter((x) => x?.url).slice(0, 8);
-      const capa = tipo === 'abertura' ? { capaKicker: t.capaKicker.trim().toUpperCase(), capaTitulo: t.capaTitulo.trim() } : {};
+      const capa = tipo === 'abertura' ? legendaDaCapa(t, pac, (e) => avisar(`texto ${tipo}: legenda da capa recusada (${e}); a home usa a da agenda`)) : {};
       return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, fotos: FOTOS.validas(t.fotos), ...capa, custo, tentativas: tentativa, modelo: r.modelo || MODELO_REDACAO };
     }
     avisar(`texto ${tipo}: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
