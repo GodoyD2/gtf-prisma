@@ -144,7 +144,9 @@ test('cotações da CNBC no script: UNCH é zero, variação que falta sai do fe
   assert.equal('SEMPRECO' in c.q, false);
   assert.equal(c.nomes.UM, 'Empresa Um Inc');
   assert.equal(c.status['.SPX'], 'REG_MKT');
-  assert.equal(c.em, '2026-11-20T14:14:05.000-0500');
+  // A hora e o estado são os das ações (a cotação mais nova, o estado mais comum), não os do índice.
+  assert.equal(c.em, '2026-11-20T14:14:03.572-0500');
+  assert.equal(c.estado, 'REG_MKT');
   // Uma cotação só vem como objeto, não como lista; resposta vazia não quebra.
   assert.deepEqual(cotacoesDaCnbc({ FormattedQuoteResult: { FormattedQuote: RESPOSTA_CNBC.FormattedQuoteResult.FormattedQuote[0] } }).q, { UM: [344.26, -0.0142] });
   assert.deepEqual(cotacoesDaCnbc({}).q, {});
@@ -185,7 +187,7 @@ test('base do S&P 500: da maior para a menor, peso como veio, valor de mercado e
   assert.deepEqual(Object.keys(base.cotacoes.q).sort(), ['ALFA', 'BET.B', 'UM']);
   assert.deepEqual(base.cotacoes.indice, [6998.06, -0.0248]);
   assert.equal(base.cotacoes.status, 'REG_MKT');
-  assert.equal(base.cotacoes.em, '2026-11-20T14:14:05.000-0500');
+  assert.equal(base.cotacoes.em, '2026-11-20T14:14:03.572-0500');
   assert.ok(!Number.isNaN(Date.parse(base.geradoEm)));
   // Sem as cotações a base ainda sai (a conferência é que decide se grava), com o nome da carteira.
   const seca = montarBase('sp500', { carteira: null, empresas: EMPRESAS, cot: null, fonte: 'Fonte fictícia' });
@@ -241,7 +243,7 @@ test('cotações da CNBC na página: o índice sai da lista e dá a hora e o est
   perto(c.q['BET.B'][1], 0.25);
   assert.equal(c.indice[0], 6998.06);
   perto(c.indice[1], -0.0248);
-  assert.equal(c.em, '2026-11-20T14:14:05.000-0500');
+  assert.equal(c.em, '2026-11-20T14:14:03.572-0500');
   assert.equal(c.status, 'REG_MKT');
   // Sem o índice na resposta: a cotação mais nova e o estado mais comum.
   const s = M.lerCotacoes(semIndice(RESPOSTA_CNBC), '.SPX');
@@ -257,6 +259,38 @@ test('cotações da CNBC na página: o índice sai da lista e dá a hora e o est
   assert.equal(misto.em, null);
   assert.deepEqual(M.lerCotacoes(null, '.SPX'), { q: {}, em: null, status: null, indice: null });
   assert.deepEqual(M.lerCotacoes({ erro: 'fora do ar' }, '.SPX').q, {});
+});
+
+// O que a CNBC respondia às 18h05 de Brasília de 20/11/2026, cinco minutos depois do fechamento de Nova York: o
+// índice ainda como REG_MKT, com a hora andando junto com o relógio, e as ações em POST_MKT, na hora do fechamento.
+const DEPOIS_DO_FECHAMENTO = { FormattedQuoteResult: { FormattedQuote: [
+  { symbol: '.SPX', name: 'Índice fictício', last: '6,910.39', change_pct: '-3.70%', curmktstatus: 'REG_MKT', last_time: '2026-11-20T16:05:59.000-0500' },
+  { symbol: 'UM', name: 'Empresa Um Inc', last: '342.85', change_pct: '-1.82%', curmktstatus: 'POST_MKT', last_time: '2026-11-20T16:00:00.000-0500' },
+  { symbol: 'ALFA', name: 'Alfa Inc', last: '484.97', change_pct: '-2.68%', curmktstatus: 'POST_MKT', last_time: '2026-11-20T16:00:00.000-0500' },
+  { symbol: 'BET.B', name: 'Beta Holdings Inc', last: '125.84', change_pct: '-13.80%', curmktstatus: 'POST_MKT', last_time: '2026-11-20T16:00:00.000-0500' },
+] } };
+
+test('depois do fechamento o índice segue "aberto" na CNBC: valem o estado e a hora das ações', () => {
+  const agora = Date.parse('2026-11-20T16:06:00-05:00');
+  const c = M.lerCotacoes(DEPOIS_DO_FECHAMENTO, '.SPX');
+  assert.equal(c.status, 'POST_MKT');
+  assert.equal(c.em, '2026-11-20T16:00:00.000-0500');
+  assert.equal(c.indice[0], 6910.39);
+  assert.equal(M.fraseDasCotacoes(c, true, agora), 'Bolsa fechada · pregão de 20/11');
+  // O retrato da base leva a mesma hora e o mesmo estado: "Retrato de 20/11 às 18h00", não a hora em que o script rodou.
+  const s = cotacoesDaCnbc(DEPOIS_DO_FECHAMENTO);
+  assert.equal(s.estado, 'POST_MKT');
+  assert.equal(s.em, '2026-11-20T16:00:00.000-0500');
+  const base = montarBase('sp500', { carteira: '2026-11-19', empresas: EMPRESAS, cot: s, fonte: 'Fonte fictícia' });
+  assert.equal(base.cotacoes.status, 'POST_MKT');
+  assert.equal(base.cotacoes.em, '2026-11-20T16:00:00.000-0500');
+  assert.equal(M.fraseDasCotacoes(base.cotacoes, false), 'Retrato de 20/11 às 18h00 (Brasília): a cotação ao vivo não respondeu');
+  // Só o índice na resposta: aí valem os dele.
+  const soIndice = { FormattedQuoteResult: { FormattedQuote: [DEPOIS_DO_FECHAMENTO.FormattedQuoteResult.FormattedQuote[0]] } };
+  assert.equal(M.lerCotacoes(soIndice, '.SPX').status, 'REG_MKT');
+  assert.equal(M.lerCotacoes(soIndice, '.SPX').em, '2026-11-20T16:05:59.000-0500');
+  assert.equal(cotacoesDaCnbc(soIndice).estado, 'REG_MKT');
+  assert.equal(cotacoesDaCnbc(soIndice).em, '2026-11-20T16:05:59.000-0500');
 });
 
 test('a página lê a base que o script grava, e a média dela é a que o script confere contra o índice', () => {

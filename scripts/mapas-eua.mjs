@@ -133,12 +133,17 @@ export function juntarClasses(itens, { somar }) {
   return [...por.values()].map(({ maiorClasse, ...x }) => x);
 }
 
-/** As cotações da CNBC: { q: { T: [último, variação] }, nomes, em, status }. Linha sem preço fica de fora. */
+/**
+ * As cotações da CNBC: { q: { T: [último, variação] }, nomes, status (por código), em, estado }. Linha sem preço
+ * fica de fora. `em` e `estado` são os das AÇÕES (a cotação mais nova e o estado mais comum): o índice (código
+ * com ponto na frente) segue como REG_MKT depois do fechamento, com a hora andando junto com o relógio, e só
+ * vale se não vier ação nenhuma.
+ */
 export function cotacoesDaCnbc(json) {
   const bruto = json?.FormattedQuoteResult?.FormattedQuote;
   const lista = Array.isArray(bruto) ? bruto : bruto ? [bruto] : [];
-  const q = {}; const nomes = {}; const status = {};
-  let em = null;
+  const q = {}; const nomes = {}; const status = {}; const estados = {};
+  let em = null; let emDoIndice = null; let estadoDoIndice = null;
   for (const x of lista) {
     const t = tickerPadrao(x?.symbol);
     const ultimo = numeroUs(x?.last);
@@ -150,9 +155,12 @@ export function cotacoesDaCnbc(json) {
     if (x.name) nomes[t] = String(x.name);
     if (x.curmktstatus) status[t] = String(x.curmktstatus);
     const quando = x.last_time && !Number.isNaN(Date.parse(x.last_time)) ? String(x.last_time) : null;
+    if (t.startsWith('.')) { emDoIndice = emDoIndice || quando; estadoDoIndice = estadoDoIndice || status[t] || null; continue; }
+    if (status[t]) estados[status[t]] = (estados[status[t]] || 0) + 1;
     if (quando && (!em || Date.parse(quando) > Date.parse(em))) em = quando;
   }
-  return { q, nomes, status, em };
+  const comum = Object.keys(estados).sort((a, b) => estados[b] - estados[a])[0] || null;
+  return { q, nomes, status, em: em || emDoIndice, estado: comum || estadoDoIndice };
 }
 
 /** O endereço das cotações na CNBC, sem os campos de balanço (fica com 53 KB comprimidos nas 503 do S&P 500). */
@@ -184,7 +192,7 @@ export function montarBase(indice, { carteira, empresas, cot, fonte }) {
     fonte,
     colunas: ['t', 'n', 's', 'w', 'cap', 'cls'],
     empresas: linhas,
-    cotacoes: { em: cot?.em || null, status: cot?.status?.[def.simbolo] || null, indice: idx, q },
+    cotacoes: { em: cot?.em || null, status: cot?.estado || null, indice: idx, q },
   };
 }
 

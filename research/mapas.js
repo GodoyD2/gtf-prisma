@@ -63,7 +63,10 @@
 
   /**
    * A resposta da CNBC no formato do retrato da base: { q: { T: [último, variação] }, em, status, indice }.
-   * A hora e o estado são os do índice (`simbolo`); sem ele, a cotação mais nova e o estado mais comum.
+   * A hora e o estado são os das AÇÕES (a cotação mais nova e o estado mais comum), nunca os do índice (`simbolo`),
+   * que só valem se não vier ação nenhuma: depois do fechamento a CNBC segue dando o índice como REG_MKT, com a
+   * hora andando junto com o relógio, enquanto as ações já estão em POST_MKT com a hora do fechamento (visto em
+   * 20/11/2026, das 18h00 às 18h06 de Brasília: a página dizia "Pregão aberto" com a bolsa fechada).
    */
   function lerCotacoes(json, simbolo) {
     const bruto = json && json.FormattedQuoteResult && json.FormattedQuoteResult.FormattedQuote;
@@ -84,7 +87,7 @@
       if (quando && (!em || instante(quando) > instante(em))) em = quando;
     }
     const comum = Object.keys(estados).sort((a, b) => estados[b] - estados[a])[0] || null;
-    return { q, em: (doIndice && doIndice.em) || em, status: (doIndice && doIndice.status) || comum, indice: doIndice ? doIndice.v : null };
+    return { q, em: em || (doIndice && doIndice.em) || null, status: comum || (doIndice && doIndice.status) || null, indice: doIndice ? doIndice.v : null };
   }
 
   /** As empresas da base com a cotação: [{ t, n, s, w, cap, cls, p, v }], da maior para a menor. */
