@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chamarClaude, MODELO_REDACAO, temChave } from '../api/_claude.js';
-import { conferir, cotarYahoo, manchetesGerais, lerCache, gravarCache, num, pct, brl, pb, horaSp } from './site-textos.mjs';
+import { conferir, cotarYahoo, manchetesGerais, lerCache, gravarCache, num, pct, brl, pb, horaSp, FOTOS, regraDasFotos, catalogoDasFotos, esquemaDasFotos } from './site-textos.mjs';
 import { temPregao, feriadosB3, proximoPregao } from './_feriados-b3.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -168,8 +168,8 @@ export function pacotePanorama({ ctx, ext, gerais, turno, dia, agoraIso = new Da
 }
 
 // ------------------------------------------------------------------ redação
-// Fotos do site (research/fotos/, as mesmas da abertura e do fechamento): o modelo escolhe a do acontecimento principal.
-export const TEMAS = ['bolsa', 'dolar', 'copom', 'inflacao', 'petroleo', 'minerio', 'china', 'agro', 'atividade', 'emprego', 'brasilia', 'balancos', 'proventos'];
+// Fotos da capa: as do catálogo do site (research/fotos-capa.js), as mesmas da abertura e do fechamento. Até
+// 20/11/2026 era `tema`, uma de 13; agora `fotos`, três de 54, da mais específica para a mais geral.
 const SISTEMA = `Você é editor de mercado da The Link Research e escreve, em português do Brasil, o PANORAMA do site Prisma: a NOTÍCIA dos dias em que a B3 não abre (feriado em dia útil ou fim de semana). O texto conta os acontecimentos que importam para quem investe: o que aconteceu, onde, quem disse o quê e por que importa. Os mercados entram como consequência e apoio, nunca como lista de cotações. No sábado, os acontecimentos da semana e o balanço dela; no domingo, o que saiu no fim de semana e a semana que vem.
 
 Leitor: investidor pessoa física qualificado, que quer entender o dia em dois minutos. Texto de jornal de economia: direto, concreto, frases curtas, sem jargão gratuito.
@@ -193,14 +193,16 @@ Formato:
 - destaques: de 3 a 5 acontecimentos do dia, os mais importantes, cada um com titulo (até 70 caracteres, em palavras suas), texto (uma ou duas frases, até 240 caracteres, com o fato e o efeito que a própria manchete aponta; sem leitura sua, como "serve de alerta" ou "mostra que") e fontes (os ids das manchetes que o sustentam).
 - capaKicker: até 26 caracteres em caixa alta, onde e o quê (ex.: "NOVA YORK · TECNOLOGIA", "BRASÍLIA · FISCAL").
 - capaTitulo: até 34 caracteres, o acontecimento principal para a foto da capa.
-- tema: a foto da capa, a que mais combina com o acontecimento principal: bolsa (bolsas, ações, tecnologia), dolar (dólar, Fed, juros americanos), copom (Banco Central do Brasil, Selic), inflacao, petroleo, minerio, china, agro, atividade (PIB, indústria, varejo), emprego, brasilia (governo, Congresso, fiscal, política), balancos, proventos.
-- fontes: os ids ([G3], [N1]...) de todas as manchetes que você usou, em ordem de importância.`;
+- fontes: os ids ([G3], [N1]...) de todas as manchetes que você usou, em ordem de importância.
+${regraDasFotos('o acontecimento principal (o da legenda da capa)')}
+
+${catalogoDasFotos()}`;
 const ESQUEMA = {
-  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'destaques', 'capaKicker', 'capaTitulo', 'tema', 'fontes'],
+  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'destaques', 'capaKicker', 'capaTitulo', 'fotos', 'fontes'],
   properties: {
     titulo: { type: 'string' }, linhaFina: { type: 'string' }, corpo: { type: 'array', items: { type: 'string' } },
     destaques: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['titulo', 'texto', 'fontes'], properties: { titulo: { type: 'string' }, texto: { type: 'string' }, fontes: { type: 'array', items: { type: 'string' } } } } },
-    capaKicker: { type: 'string' }, capaTitulo: { type: 'string' }, tema: { type: 'string', enum: TEMAS },
+    capaKicker: { type: 'string' }, capaTitulo: { type: 'string' }, fotos: esquemaDasFotos(),
     fontes: { type: 'array', items: { type: 'string' } },
   },
 };
@@ -249,7 +251,7 @@ async function redigir(pac, turno, avisar) {
       const fonteDe = (f) => pac.fontes.get(String(f).replace(/[[\]]/g, ''));
       const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map(fonteDe).filter((x) => x?.url).slice(0, 10);
       const destaques = t.destaques.map((d) => ({ titulo: d.titulo.trim(), texto: d.texto.trim(), fontes: (d.fontes || []).map(fonteDe).filter((x) => x?.url).slice(0, 2) }));
-      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, destaques, capaKicker: t.capaKicker.trim().toUpperCase(), capaTitulo: t.capaTitulo.trim(), tema: TEMAS.includes(t.tema) ? t.tema : 'bolsa', custo, tentativas: tentativa };
+      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, destaques, capaKicker: t.capaKicker.trim().toUpperCase(), capaTitulo: t.capaTitulo.trim(), fotos: FOTOS.validas(t.fotos), custo, tentativas: tentativa };
     }
     avisar(`panorama: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
   }
@@ -295,7 +297,9 @@ export function automatico({ ext, dia, turno, ibovSemana, ctx, gerais = [] }) {
   const destaques = gerais.slice(0, 3).map((x) => ({ titulo: x.titulo, texto: x.resumo ? `${x.resumo.slice(0, 200)}${x.resumo.length > 200 ? '…' : ''}` : '', fontes: [{ titulo: x.titulo, url: x.url, fonte: x.fonte, em: x.em }] }));
   return {
     ok: true, titulo: titulo.slice(0, 140), linhaFina: linhaFina.slice(0, 440), corpo, fontes: destaques.flatMap((d) => d.fontes), destaques,
-    capaKicker: fimDeSemana ? 'FIM DE SEMANA' : 'LÁ FORA', capaTitulo: fimDeSemana ? 'A semana nos mercados' : 'Bolsas lá fora com a B3 fechada', tema: 'bolsa',
+    capaKicker: fimDeSemana ? 'FIM DE SEMANA' : 'LÁ FORA', capaTitulo: fimDeSemana ? 'A semana nos mercados' : 'Bolsas lá fora com a B3 fechada',
+    // A foto pelo assunto das manchetes do dia; sem nenhum, Wall Street no feriado e a bolsa no fim de semana.
+    fotos: FOTOS.opcoes({ textos: gerais.slice(0, 3).map((x) => x.titulo), legado: fimDeSemana ? 'bolsa' : 'wall-street' }).slice(0, 3),
   };
 }
 
@@ -353,7 +357,10 @@ export async function panoramaDoDia({ ctx, avisar = console.log, forcar = false,
       id, tipo: 'Panorama', data: dia, hora: horaSp(agora.toISOString()).slice(-5), turno, motivo: motivoSemPregao(dia),
       titulo: texto.titulo, linhaFina: texto.linhaFina, corpo: texto.corpo, fontes: texto.fontes || [], redacao: texto.redacao,
       // Os fatos do dia (cartões com o link da reportagem) e a foto da capa com o acontecimento principal.
-      destaques: texto.destaques || [], capaKicker: texto.capaKicker || 'LÁ FORA', capaTitulo: texto.capaTitulo || '', tema: texto.tema || 'bolsa',
+      destaques: texto.destaques || [], capaKicker: texto.capaKicker || 'LÁ FORA', capaTitulo: texto.capaTitulo || '',
+      // As fotos (o site usa a primeira que outra matéria da home não usou) e, para a versão do site anterior a
+      // 20/11/2026, `tema` com a primeira.
+      fotos: texto.fotos || [], tema: (texto.fotos || [])[0] || 'bolsa',
       capa: capaDo(ext, dia, turno, pac.ibovSemana),
       exterior: ext.map((e) => ({ g: e.g, nome: e.nome, s: e.s, v: e.preco, c: e.casas, d1: fin(e.d1) ? Math.round(e.d1 * 1e5) / 1e5 : null, d5: fin(e.d5) ? Math.round(e.d5 * 1e5) / 1e5 : null, dia: e.dia,
         ...(TAXAS.has(e.s) && fin(e.d1) ? { bp: Math.round(variacaoEmPontos(e) * 1000) / 10 } : {}) })),

@@ -1,0 +1,75 @@
+// Fotos das capas do site (research/fotos-capa.js): o catálogo contra a pasta research/fotos/, a escolha pelas
+// palavras do texto e a regra de não repetir foto na home. O arquivo não tem export: carrega como script comum no
+// site e aqui entra só pelo efeito (globalThis.FotosSite).
+//
+// Rodar: node --test tests/fotos-capa.test.mjs
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import '../research/fotos-capa.js';
+import { esquemaDasFotos, catalogoDasFotos } from '../scripts/site-textos.mjs';
+
+const F = globalThis.FotosSite;
+const PASTA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'research', 'fotos');
+
+test('catálogo e pasta batem: toda foto do catálogo tem arquivo, e todo arquivo está no catálogo', () => {
+  const arquivos = fs.readdirSync(PASTA).filter((f) => f.endsWith('.jpg')).map((f) => f.slice(0, -4)).sort();
+  assert.deepEqual([...F.IDS].sort(), arquivos);
+  assert.equal(new Set(F.IDS).size, F.IDS.length, 'id repetido no catálogo');
+  for (const f of F.CATALOGO) {
+    assert.match(f.id, /^[a-z0-9-]+$/, `${f.id}: o nome do arquivo vai na URL e na imagem para baixar`);
+    assert.match(f.unsplash, /^\d{10,13}-[0-9a-f]{12}$/, `${f.id}: id do Unsplash`);
+    assert.ok(f.mostra && f.usar && f.grupo, `${f.id}: descrição e grupo`);
+  }
+});
+
+test('o prompt e o esquema da redação levam o catálogo inteiro', () => {
+  assert.deepEqual(esquemaDasFotos().items.enum, F.IDS);
+  const texto = catalogoDasFotos();
+  for (const id of F.IDS) assert.ok(texto.includes(`\n${id}: `), `${id} fora do catálogo do prompt`);
+});
+
+test('pelo texto: o assunto específico vem antes da bolsa e do dólar, na ordem em que aparece', () => {
+  // O panorama do feriado de 20/11/2026 e o fechamento de 19/11/2026, que saíam os dois com a tela de cotações.
+  const pano = F.porTexto(['NOVA YORK · TECNOLOGIA', 'Ações de IA derrubam Wall Street']);
+  assert.deepEqual(pano.slice(0, 4), ['wall-street', 'wall-street-placa', 'chips', 'datacenter']);
+  const fech = F.porTexto(['Ibovespa cai 0,69% e dólar fecha a R$ 5,93 com indefinição na Fazenda e tombo em Nova York'], { ibovD1: -0.0069 });
+  assert.equal(fech[0], 'brasilia');
+  // Específicas na ordem do título (Fazenda, Nova York); depois as genéricas, também na ordem (Ibovespa, dólar).
+  assert.deepEqual(fech, ['brasilia', 'tres-poderes', 'wall-street', 'wall-street-placa', 'bolsa-queda', 'bolsa', 'dolar', 'dolar-nota', 'real']);
+  assert.deepEqual(F.porTexto(['Petróleo sobe com tensão no Irã']).slice(0, 2), ['petroleo', 'petroleiro']);
+  assert.deepEqual(F.porTexto(['Boletim Focus']), ['copom', 'real']);
+});
+
+test('pelo texto: a foto da bolsa segue o dia, e palavra comum não vira assunto', () => {
+  assert.deepEqual(F.porTexto(['Ibovespa sobe 1,2% no dia'], { ibovD1: 0.012 }), ['bolsa-alta', 'bolsa']);
+  assert.deepEqual(F.porTexto(['Ibovespa cai 0,8%'], { ibovD1: -0.008 }), ['bolsa-queda', 'bolsa']);
+  assert.deepEqual(F.porTexto(['Ibovespa fica estável'], { ibovD1: 0.001 }), ['bolsa']);
+  assert.ok(!F.porTexto(['Porto Seguro lucra mais no 3T26']).includes('conteineres'), 'Porto Seguro não é porto');
+  assert.ok(!F.porTexto(['Investidor avalia se vale a pena']).includes('mineracao'), '"vale" minúsculo não é a Vale');
+  assert.ok(F.porTexto(['Vale sobe com minério']).includes('mineracao'));
+  assert.ok(!F.porTexto(['O dia da bolsa']).includes('chips'), '"dia" não é IA');
+});
+
+test('opções: a escolha da redação primeiro, sem id que não existe, e a bolsa no fim', () => {
+  const o = F.opcoes({ escolhidas: ['gado', 'nao-existe', 'gado', 'cana'], textos: ['Petróleo cai'], legado: 'china' });
+  assert.deepEqual(o.slice(0, 2), ['gado', 'cana']);
+  assert.ok(!o.includes('nao-existe'));
+  assert.ok(o.indexOf('petroleo') > 1 && o.indexOf('china') > o.indexOf('petroleo') && o.at(-1) === 'bolsa', o.join(', '));
+  assert.deepEqual(F.validas(['a', 'chips', 'chips', 'fed', 'ouro', 'gado']), ['chips', 'fed', 'ouro']);
+});
+
+test('escolher: a home não repete foto; depois da lista, o grupo da primeira opção; tudo ocupado, repete', () => {
+  const usadas = new Set();
+  const pega = (ops) => { const f = F.escolher(ops, usadas); usadas.add(f); return f; };
+  assert.equal(pega(['bolsa', 'dolar']), 'bolsa');
+  assert.equal(pega(['bolsa', 'dolar']), 'dolar');
+  assert.equal(pega(['bolsa']), 'bolsa-queda', 'outra do grupo da bolsa');
+  assert.equal(pega(['chips']), 'chips');
+  assert.equal(pega(['chips']), 'datacenter');
+  assert.equal(pega(['chips']), 'sao-paulo', 'grupo ocupado: uma das gerais que sobrou');
+  assert.equal(F.escolher(['chips'], new Set(F.IDS)), 'chips');
+});

@@ -3724,10 +3724,10 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     pacote começa pelas manchetes; o prompt manda cada parágrafo abrir por um acontecimento, com um ou dois números de
     apoio e nada de cotações em série; a redação devolve também `destaques` (3 a 5 fatos do dia, cada um com título,
     texto e as manchetes que o sustentam, conferidos como o texto), `capaKicker` e `capaTitulo` (a legenda da foto) e
-    `tema` (a foto, uma das de `research/fotos/`). "Por que importa" só quando a manchete diz: a primeira redação
+    `fotos` (três ids do catálogo, ver "Fotos das capas" abaixo; até as 18h20 de 20/11/2026 era `tema`, uma de 13). "Por que importa" só quando a manchete diz: a primeira redação
     escreveu "serve de alerta para o setor de IA", leitura dela.
   - Na tela: tipo `Panorama` em `P.posts` (o mais novo do cache, se for de depois do último pregão, vai em toda
-    rodada), selo PANORAMA, a FOTO do tema com o acontecimento por cima (como a abertura), na home e na página
+    rodada), selo PANORAMA, a FOTO com o acontecimento por cima (como a abertura), na home e na página
     (`capaFoto`; o "Baixar imagem" leva a foto dentro do SVG), "Ler o panorama"; o de hoje abre o quadro da home a
     qualquer hora, o de antes vai depois da abertura e do fechamento. Na página, "Os fatos do dia" logo depois da capa
     (cartões com veículo, hora e o link da reportagem) e, ao lado, 12 cotações da hora do texto e a agenda do próximo
@@ -3735,6 +3735,28 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   - Ensaio sem API: `SITE_TEXTOS_PREVIA=1 SITE_SAIDA=<arquivo> node scripts/site-dados.mjs --panorama` (pacote em
     `cache/site-textos-pacote-panorama.txt`); refazer o turno à mão: `SITE_PANORAMA_FORCAR=1`. Testes em
     `tests/site-panorama.test.mjs`.
+- **Fotos das capas: 54, escolhidas pela redação (desde 20/11/2026, pedido do dono: "seja mais criativo nas fotos
+  das matérias")**. Eram 13, uma por tema, escolhidas por palavra do título; quase todo dia caía na tela de cotações
+  ("bolsa"), e a home mostrava a mesma foto em duas ou três matérias seguidas.
+  - Catálogo em `research/fotos-capa.js` (script comum: `window.FotosSite` no site, carregado antes do app.js, e
+    `globalThis.FotosSite` nos scripts de Node, como o `comparar-ranking.js`): id, foto do Unsplash, o que mostra,
+    quando usar e grupo. As 41 novas foram baixadas do Unsplash em 20/11/2026 com o aval do dono (licença livre,
+    1600 x 840, 8,1 MB): Wall Street, Fed, Casa Branca, chips, data center, ouro, bitcoin, petroleiro, plataforma,
+    posto, contêineres, Europa, Japão, real, São Paulo, bancos, Três Poderes, STF, siderurgia, celulose, gado, cana,
+    energia, hidrelétrica, construção, aviação, varejo, saúde, indústria, supermercado, mineração, colheita,
+    impostos, negócios, ferrovia, pagamentos e a bolsa em queda e em alta. Foto nova entra no catálogo E na pasta,
+    com o mesmo nome (`tests/fotos-capa.test.mjs` confere os dois lados); o nome tem hífen, e o "Baixar imagem"
+    casa `[a-z0-9-]`.
+  - A redação escolhe junto com o texto: abertura, fechamento e panorama devolvem `fotos` (três ids, da mais
+    específica para a mais geral; o prompt leva o catálogo, uns 1.500 tokens a mais por chamada). A abertura devolve
+    também `capaKicker` e `capaTitulo`, a legenda da foto na home, para foto e legenda contarem o mesmo fato; sem
+    eles, a legenda é o evento principal da agenda (`principalDoDia`), como antes.
+  - Sem `fotos` (texto de antes, automático): `porTexto`, pelas palavras da legenda, do título e da linha fina:
+    assunto específico primeiro, na ordem em que aparece, e só depois o genérico (bolsa, dólar). Sigla e nome que
+    em minúscula são palavra comum (IA, Vale, Lula, STF) só casam em maiúscula. No fechamento, a foto da bolsa
+    segue o dia: velas vermelhas na queda de 0,5% ou mais, verdes na alta.
+  - A home não repete foto: o carrossel passa as já usadas (`usadas`), e cada matéria fica com a primeira opção
+    livre, depois outra do grupo (as três da bolsa, as quatro do petróleo), depois uma das gerais.
 - **Seguir, Focus do dia, hora real e feriados (16/11/2026, pedido do dono)**: "Seguir" (ação) e
   "Seguir carteira" guardam no navegador (`prisma.seguindo`, `prisma.seguindo.carteiras`); as ações
   seguidas abrem a faixa do topo da home, antes das vistas. "Alerta" e "Avisar no rebalanceamento"
