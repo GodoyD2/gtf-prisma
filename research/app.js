@@ -268,6 +268,8 @@
   const POSTS = Object.fromEntries(P.posts.map((p) => [p.id, p]));
   const FECH = P.posts.find((p) => p.tipo === 'Fechamento');
   const ABER = P.posts.find((p) => p.tipo === 'Abertura');
+  // Panorama: o texto do dia sem pregão na B3 (feriado ou fim de semana, scripts/site-panorama.mjs, desde 20/11/2026).
+  const PANO = P.posts.find((p) => p.tipo === 'Panorama');
 
   /*
    * Criptomoedas da faixa: as dez maiores por valor de mercado, sem stablecoin (preço fixo em dólar
@@ -388,8 +390,46 @@
     const nome = SEMANA[dia(iso).getDay()].replace('-feira', '');
     return `${/^(sábado|domingo)$/.test(nome) ? 'no' : 'na'} ${nome}`;
   }
+  /*
+   * Arte do panorama (20/11/2026): o número da capa grande à esquerda (o S&P 500 no feriado, o Ibovespa da semana
+   * no fim de semana) e o exterior à direita, com os números da hora do texto (`post.exterior`), não os de agora.
+   * No fim de semana as variações são as da semana (cinco sessões).
+   */
+  const NOME_CURTO = { '^GSPC': 'S&P 500', '^IXIC': 'Nasdaq', '^DJI': 'Dow Jones', '^VIX': 'VIX', '^TNX': 'Treasury 10 anos', '^STOXX50E': 'Euro Stoxx 50', '^N225': 'Nikkei', '^HSI': 'Hang Seng', 'BZ=F': 'Petróleo Brent', 'GC=F': 'Ouro', 'BTC-USD': 'Bitcoin', 'BRL=X': 'Dólar lá fora', EWZ: 'EWZ (Brasil em NY)' };
+  const semanaDoPanorama = (post) => post.turno === 'sabado' || post.turno === 'domingo';
+  function varPanorama(e, semana) {
+    if (!e) return { txt: '—', v: null };
+    // Treasury: em pontos-base, e a cor ao contrário (juro subindo é queda para a bolsa), como o VIX.
+    if (e.s === '^TNX') return { txt: semana ? '' : bp(fin(e.bp) ? e.bp / 100 : null).replace('-', '−'), v: fin(e.bp) && !semana ? -e.bp : null };
+    const v = semana ? e.d5 : e.d1;
+    return { txt: fin(v) ? pctArte(v, 2) : '—', v };
+  }
+  function capaPanorama(post, k, marca) {
+    const m = moldura(k, { rotulo: 'PANORAMA', data: post.data, marca, luz: true });
+    const c = post.capa || {};
+    const ext = post.exterior || [];
+    const de = (s) => ext.find((e) => e.s === s);
+    const semana = semanaDoPanorama(post);
+    const linhas = ['^GSPC', '^IXIC', '^DJI', '^VIX', '^STOXX50E', '^N225', 'BZ=F', 'GC=F', 'BTC-USD', 'BRL=X', 'EWZ'].map(de).filter(Boolean).slice(0, 11);
+    const direita = `${m.painel}${kickerArte(680, 182, semana ? 'LÁ FORA, NA SEMANA' : `LÁ FORA, ÀS ${esc(post.hora).replace(':', 'H')}`, 120)}${linhas.map((e, i) => {
+      const y = 222 + i * 31; const d = 160 + i * 45; const vr = varPanorama(e, semana);
+      return `<g class="an" style="--d:${d}ms"><text x="680" y="${y}" ${FONTE_T} font-size="17" fill="#d5dbea">${esc(NOME_CURTO[e.s] || e.nome)}</text><text x="986" y="${y}" text-anchor="end" ${FONTE_T} font-size="17" fill="#8d94aa">${num(e.v, e.c > 2 ? 2 : e.c)}</text><text x="1104" y="${y}" text-anchor="end" ${FONTE_D} font-size="18" fill="${corArte(e.s === '^VIX' && fin(vr.v) ? -vr.v : vr.v)}">${vr.txt}</text></g>`;
+    }).join('')}`;
+    const dolar = de('BRL=X'); const ewz = de('EWZ'); const terceiro = semana ? de('BTC-USD') : de('^VIX');
+    const vD = varPanorama(dolar, semana); const vE = varPanorama(ewz, semana); const vT = varPanorama(terceiro, semana);
+    return svgArte(m, `Panorama de ${dataBr(post.data)}`, `${kickerArte(64, 168, esc(c.rotulo || 'LÁ FORA'), 80)}
+      ${fin(c.d1) ? `<text class="an" style="--d:140ms" x="58" y="280" ${FONTE_D} font-size="116" letter-spacing="-4" fill="${corArte(c.d1)}">${pctArte(c.d1, 2)}</text>` : ''}
+      <text class="an" style="--d:200ms" x="64" y="324" ${FONTE_T} font-size="26" font-weight="600" fill="#fff">${esc(c.sub || '')}</text>
+      <text class="an" style="--d:260ms" x="64" y="404" ${FONTE_T} font-size="22" fill="#8d94aa">${esc(post.motivo === 'fim de semana' ? 'Fim de semana, sem pregão na B3' : `B3 fechada: ${post.motivo || 'feriado'}`)}</text>
+      <line class="an" style="--d:300ms" x1="64" x2="600" y1="490" y2="490" stroke="rgba(255,255,255,0.08)"/>
+      ${statArte(64, 'Dólar lá fora', dolar ? brl(dolar.v, 2) : '—', vD.txt, corArte(vD.v), 340)}
+      ${statArte(268, 'EWZ', ewz ? `US$ ${num(ewz.v, 2)}` : '—', vE.txt, corArte(vE.v), 400)}
+      ${terceiro ? statArte(448, semana ? 'Bitcoin' : 'VIX', num(terceiro.v, semana ? 0 : 2), vT.txt, corArte(semana ? vT.v : -vT.v), 460) : ''}
+      ${direita}`);
+  }
   function capa(post, { marca = true } = {}) {
     const k = `cp${++nCapa}`;
+    if (post.tipo === 'Panorama') return capaPanorama(post, k, marca);
     const abertura = post.tipo !== 'Fechamento';
     const m = moldura(k, { rotulo: abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, marca, luz: !abertura });
     const rotulo = `${post.tipo} de ${dataBr(post.data)}`;
@@ -623,15 +663,19 @@
   }
   function capaFoto(post) {
     const k = `cf${++nCapa}`;
-    const abertura = post.tipo !== 'Fechamento';
-    const m = moldura(k, { rotulo: abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, luz: false });
+    const panorama = post.tipo === 'Panorama';
+    const abertura = post.tipo === 'Abertura';
+    const m = moldura(k, { rotulo: panorama ? 'PANORAMA' : abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, luz: false });
     const N = post.mercado || M;
     const princ = abertura ? principalDoDia(post.data) : null;
     const tema = (abertura ? temaDe(princ?.titulo, post.titulo) : temaDe(post.titulo, post.linhaFina)) || 'bolsa';
     // A etiqueta da legenda é maior que a das outras artes: no celular a foto inteira tem 375 px de largura.
     const etiqueta = (txt) => `<text class="an" style="--d:220ms" x="64" y="494" ${FONTE_T} font-size="21" font-weight="700" fill="#d5dbea" letter-spacing="2.4">${txt}</text>`;
     let legenda = '';
-    if (princ) {
+    if (panorama && fin(post.capa?.d1)) {
+      legenda = `${etiqueta(esc(post.capa.rotulo))}
+        <text class="an" style="--d:280ms" x="60" y="566" ${FONTE_D} font-size="62" letter-spacing="-2" fill="${corArte(post.capa.d1)}">${pctArte(post.capa.d1, 2)}<tspan dx="18" ${FONTE_T} font-size="28" font-weight="600" fill="#fff" letter-spacing="0">${esc(post.capa.sub || '')}</tspan></text>`;
+    } else if (princ) {
       legenda = `${etiqueta(esc(princ.kicker))}
         <text class="an" style="--d:280ms" x="62" y="560" ${FONTE_D} font-size="50" letter-spacing="-1" fill="#fff">${esc(curtoArte(princ.titulo, 34))}</text>`;
     } else if (!abertura && fin(N.ibovD1)) {
@@ -1112,12 +1156,16 @@
     const usadas = new Set(imprensa.map((x) => x.t));
     const cvm = [...P.cvm].sort((a, b) => String(b.dt).localeCompare(String(a.dt)))
       .filter((c) => c.cat === 'Fato relevante' && c.assunto && c.link && c.dt >= corte && EMP[c.t] && !usadas.has(c.t)).slice(0, 2);
-    const casa = posts.map((p) => ({ tipo: 'post', p }));
+    // Panorama (dia sem pregão na B3): o de hoje abre o quadro a qualquer hora, porque é o texto da casa sobre o
+    // dia; o de antes (o do feriado ou do fim de semana, já com pregão) vai depois da abertura e do fechamento.
+    const panoHoje = PANO && PANO.data === agora.dia ? [{ tipo: 'post', p: PANO }] : [];
+    const panoAntes = PANO && PANO.data !== agora.dia && PANO.data >= corte ? [{ tipo: 'post', p: PANO }] : [];
+    const casa = [...posts.map((p) => ({ tipo: 'post', p })), ...panoAntes];
     const noticias = [...imprensa.map((x) => ({ tipo: 'imprensa', x, dia: diaSp(x.em) })), ...cvm.map((x) => ({ tipo: 'cvm', x, dia: x.dt }))];
     const tarde = agora.min >= 12 * 60 && FECH?.data !== agora.dia;
-    if (!tarde) return [...casa, ...noticias];
+    if (!tarde) return [...panoHoje, ...casa, ...noticias];
     const deHoje = (s) => s.dia === agora.dia;
-    return [...noticias.filter(deHoje), ...casa, ...noticias.filter((s) => !deHoje(s))];
+    return [...panoHoje, ...noticias.filter(deHoje), ...casa, ...noticias.filter((s) => !deHoje(s))];
   }
   // Dia de Brasília de um instante ISO: a manchete vem em UTC, e depois das 21h o dia em UTC já é o seguinte.
   function diaSp(iso) {
@@ -1144,7 +1192,7 @@
       meta = `<span class="hn-fonte">The Link Research</span><span>${quandoCurto(p.data, p.hora)}</span>`;
       titulo = p.titulo;
       corpo = `<p class="hn-dek">${semQuebra(esc(p.linhaFina))}</p>`;
-      pe = `<a class="hn-cta" href="${href}">Ler ${p.tipo === 'Abertura' ? 'a abertura' : 'o fechamento'} ${IC.seta}</a>`;
+      pe = `<a class="hn-cta" href="${href}">Ler ${p.tipo === 'Abertura' ? 'a abertura' : p.tipo === 'Panorama' ? 'o panorama' : 'o fechamento'} ${IC.seta}</a>`;
     } else {
       const x = s.x;
       const cvm = s.tipo === 'cvm';
@@ -3424,6 +3472,17 @@
       ligarPosts($('#posts'));
     },
   };
+  // Ao lado do panorama: o exterior da hora do texto, em grupos, e a agenda do próximo pregão.
+  function panoramaAside(p) {
+    const semana = semanaDoPanorama(p);
+    const grupos = [...new Set((p.exterior || []).map((e) => e.g))];
+    const linhas = grupos.map((g) => `<tr><th colspan="3" style="padding-top:12px">${esc(g)}</th></tr>${p.exterior.filter((e) => e.g === g).map((e) => {
+      const vr = varPanorama(e, semana);
+      return `<tr><td>${esc(NOME_CURTO[e.s] || e.nome.split(',')[0].replace(/ \(.*\)$/, ''))}</td><td class="num">${num(e.v, e.c > 2 ? 2 : e.c)}</td><td class="num" style="color:${vr.v == null ? 'var(--tinta-3)' : (e.s === '^VIX' ? -vr.v : vr.v) > 0 ? 'var(--alta)' : 'var(--baixa)'}">${vr.txt}</td></tr>`;
+    }).join('')}`).join('');
+    return `<div class="card"><div class="card-cab"><h3 class="card-titulo">${semana ? 'Lá fora, na semana' : `Lá fora, às ${esc(p.hora)}`}</h3></div><div class="tabela-envolve"><table class="tabela"><tbody>${linhas}</tbody></table></div></div>
+      <div class="card"><div class="card-cab"><h3 class="card-titulo">Próximo pregão da B3</h3></div>${agendaHtml(P.agenda.filter((e) => e.data === P.proximoPregao))}</div>`;
+  }
   const Post = {
     titulo: (id) => POSTS[id]?.tipo || 'Notícia',
     html(id) {
@@ -3437,10 +3496,10 @@
         <div class="compartilhar" id="posts" style="margin-top:14px"><button class="btn" type="button" data-baixar="${p.id}">${IC.baixar}Baixar imagem</button><button class="btn" type="button" data-whats="${p.id}">${IC.zap}Copiar para o WhatsApp</button></div>
         <div class="artigo-grade">
           <div class="artigo-corpo">${p.corpo.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
-          ${(p.fontes || []).length ? `<div class="artigo-fontes"><h4>Fontes</h4><ul>${p.fontes.map((f) => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo)}</a><span>${esc(f.fonte)}</span></li>`).join('')}</ul><p>Texto redigido com inteligência artificial a partir dos números da B3 e do Banco Central, da agenda, dos comunicados à CVM e destas reportagens. Cada número foi conferido automaticamente contra as fontes.</p></div>` : ''}
+          ${(p.fontes || []).length ? `<div class="artigo-fontes"><h4>Fontes</h4><ul>${p.fontes.map((f) => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo)}</a><span>${esc(f.fonte)}</span></li>`).join('')}</ul><p>Texto redigido com inteligência artificial a partir ${p.tipo === 'Panorama' ? 'das cotações do exterior, do último pregão da B3, da agenda' : 'dos números da B3 e do Banco Central, da agenda, dos comunicados à CVM'} e destas reportagens. Cada número foi conferido automaticamente contra as fontes.</p></div>` : ''}
           <aside style="display:flex;flex-direction:column;gap:18px">
             ${p.tipo === 'Fechamento' ? `<div class="card"><div class="card-cab"><h3 class="card-titulo">Ibovespa, 60 pregões</h3></div><div class="card-corpo"><div class="grafico" id="g-ibov"></div></div></div>
-            <div class="card"><div class="card-cab"><h3 class="card-titulo">Citadas no texto</h3></div><ul class="noticias" style="margin-top:8px">${tickers.filter((t) => EMP[t]).map((t) => `<li><a class="noticia" style="grid-template-columns:minmax(0,1fr) auto" href="${linkAcao(t)}">${empCel(EMP[t])}<span class="n-dir">${deltaS(EMP[t].ret?.d1, 1)}</span></a></li>`).join('')}</ul></div>` : `<div class="card"><div class="card-cab"><h3 class="card-titulo">Agenda de hoje</h3></div>${agendaHtml(P.agenda.filter((e) => e.data === P.hoje))}</div>`}
+            <div class="card"><div class="card-cab"><h3 class="card-titulo">Citadas no texto</h3></div><ul class="noticias" style="margin-top:8px">${tickers.filter((t) => EMP[t]).map((t) => `<li><a class="noticia" style="grid-template-columns:minmax(0,1fr) auto" href="${linkAcao(t)}">${empCel(EMP[t])}<span class="n-dir">${deltaS(EMP[t].ret?.d1, 1)}</span></a></li>`).join('')}</ul></div>` : p.tipo === 'Panorama' ? panoramaAside(p) : `<div class="card"><div class="card-cab"><h3 class="card-titulo">Agenda de hoje</h3></div>${agendaHtml(P.agenda.filter((e) => e.data === P.hoje))}</div>`}
             <a class="card" href="#/post/${outro.id}" style="overflow:hidden"><div class="post-capa">${capa(outro)}</div><div style="padding:14px 16px"><span class="tag tag-post">${outro.tipo}</span><div style="font-weight:650;margin-top:8px">${esc(outro.titulo)}</div></div></a>
           </aside>
         </div>

@@ -2063,7 +2063,8 @@ sem pacote, sem `reset` para o main. Commit e pacote regerado de dia continuam e
 - Não grava `cache/.cotacoes-publicadas`: os pacotes no ar continuam os da última noite, e gravar
   faria a noite seguinte achar que já publicou o pregão.
 - Sem cotação do dia (fim de semana, antes das 10h, feriado, base local sem o pregão anterior), o
-  `site-dados.mjs` sai com código 3 sem gravar nada e a rodada termina sem deploy.
+  `site-dados.mjs` sai com código 3 sem gravar nada e a rodada termina sem deploy. Dia sem pregão tem o
+  PANORAMA no lugar (`SO_SITE=panorama`, ver "Panorama" nos textos do site, desde 20/11/2026).
 - Ensaio: `DRY_RUN=1 bash scripts/site-agendado.sh` gera o pacote, confere a marca e para antes de
   subir, sem tocar na cópia. Desligar: `launchctl bootout gui/$(id -u)/com.gtf.prisma-site`.
 - **Comunicados à CVM no site** (card de Notícias, home e página da ação, desde 17/11/2026): a base
@@ -3694,6 +3695,35 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   empresas (balanços, último dia com direito a provento, pagamentos), o Sistema de valor e as maiores altas e
   baixas. `SITE_SEM_TEXTOS=1` ensaia o automático sem trocar pelo texto do cache.
   Feriado da B3 em dia útil: a rodada da manhã ainda redige uma abertura (não há lista de feriados aqui).
+- **Panorama: um texto novo também em dia sem pregão (desde 20/11/2026, pedido do dono no feriado da Consciência
+  Negra: "lá fora o mercado tá sendo massacrado.. dólar subindo... e n estamos noticiando isso. O ideal seria ter
+  uma notícia nova todos os dias")**: `scripts/site-panorama.mjs`. Até ali, dia sem pregão não tinha rodada e a home
+  ficava com a abertura do pregão seguinte, escrita na véspera. Agora o `site-agendado.sh` pergunta
+  `node scripts/site-panorama.mjs --turno` e roda `SO_SITE=panorama` (`site-dados.mjs --panorama`, sem cotação do
+  dia, publica só o `research/dados.js` como as rodadas do pregão): no feriado em dia útil, manhã (8h30), tarde
+  (13h) e noite (18h20, depois do fechamento de Nova York); no sábado a partir das 10h (a semana que passou) e no
+  domingo a partir das 17h (a semana que vem). Uma vez por turno (`turno` em `cache/site-textos.json`, id
+  `panorama-AAAA-MM-DD`): cada turno REESCREVE o texto do dia com o que surgiu, e as outras rodadas do launchd saem
+  sem fazer nada. O plist ganhou sábado 10h05 e 12h e domingo 17h30, 18h20 e 20h; para tirar o fim de semana,
+  apague as cinco entradas de Weekday 6 e 0 e recarregue (`launchctl bootout` e `bootstrap`).
+  - Pacote: o último pregão da B3, o exterior do Yahoo na hora em grupos (Nova York com os futuros e o VIX, Europa,
+    Ásia, Treasury em pontos-base, DXY, commodities, bitcoin) e o **Brasil lá fora**: dólar negociado no exterior
+    (`BRL=X`), EWZ e os ADRs (PBR, VALE, ITUB, BBD, NU, EMBJ, ABEV, SBS; o da Embraer é EMBJ, ERJ não responde mais),
+    as notícias das 40 maiores empresas e as manchetes gerais de 30 horas, a agenda de hoje e do próximo pregão. No
+    fim de semana, a semana na B3 (Ibovespa e maiores altas e baixas em cinco pregões) e cinco sessões lá fora. O
+    pacote diz se Nova York está aberta, fechada ou ainda não abriu, e o prompt só deixa escrever "fechou" com ela
+    fechada. Mesma conferência da abertura (número, ticker e nome do pacote).
+  - Falhou duas vezes: fica a versão anterior do dia; sem nenhuma, um texto automático só com os números
+    (`automatico`). Medido no primeiro: US$ 0,25 (uma recusa por "Frankfurt", nome fora do pacote). Uns US$ 3 por
+    mês com os fins de semana.
+  - Na tela: tipo `Panorama` em `P.posts` (o mais novo do cache, se for de depois do último pregão, vai em toda
+    rodada), selo PANORAMA, foto com o S&P 500 (o futuro antes de Nova York abrir) ou o Ibovespa da semana, "Ler o
+    panorama"; o de hoje abre o quadro da home a qualquer hora, o de antes vai depois da abertura e do fechamento.
+    Arte da página (`capaPanorama`) com o exterior da hora do texto; ao lado, a tabela "Lá fora" e a agenda do
+    próximo pregão. VIX e Treasury com a cor ao contrário (subir é ruim para a bolsa).
+  - Ensaio sem API: `SITE_TEXTOS_PREVIA=1 SITE_SAIDA=<arquivo> node scripts/site-dados.mjs --panorama` (pacote em
+    `cache/site-textos-pacote-panorama.txt`); refazer o turno à mão: `SITE_PANORAMA_FORCAR=1`. Testes em
+    `tests/site-panorama.test.mjs`.
 - **Seguir, Focus do dia, hora real e feriados (16/11/2026, pedido do dono)**: "Seguir" (ação) e
   "Seguir carteira" guardam no navegador (`prisma.seguindo`, `prisma.seguindo.carteiras`); as ações
   seguidas abrem a faixa do topo da home, antes das vistas. "Alerta" e "Avisar no rebalanceamento"

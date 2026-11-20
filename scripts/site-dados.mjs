@@ -25,6 +25,7 @@ import { NOMES_BDR, mencionaMetaEmpresa } from '../api/_noticias-bdrs.js';
 import { aplicarTextos } from './site-textos.mjs';
 import { focusDoBcb } from './_focus.mjs';
 import { proximoPregao, temPregao, feriadosB3 } from './_feriados-b3.mjs';
+import { panoramaDoDia, panoramaGuardado } from './site-panorama.mjs';
 import { coberturaPublica } from '../api/_guia.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
@@ -64,6 +65,10 @@ const PROXIMO = proximoDiaUtil(DATA);
 // base local sem o pregão anterior, sai com código 3 sem gravar nada, e a rodada não publica.
 const MODO = (process.argv.find((a) => a.startsWith('--ao-vivo=')) || '').slice('--ao-vivo='.length) || null;
 if (MODO && !['abertura', 'fechamento'].includes(MODO)) { console.error(`--ao-vivo=${MODO}: use abertura ou fechamento`); process.exit(2); }
+// Dia sem pregão na B3 (scripts/site-panorama.mjs, desde 20/11/2026): `--panorama` faz o texto do dia, uma vez por
+// turno; sem panorama a fazer agora, sai com código 3 sem gravar nada.
+const PANORAMA = process.argv.includes('--panorama');
+if (PANORAMA && MODO) { console.error('--panorama não vai com --ao-vivo'); process.exit(2); }
 // O pregão que os textos e o preço descrevem: o do COTAHIST, ou hoje no fechamento ao vivo.
 let DIA = DATA;
 let PROX = PROXIMO;
@@ -1203,6 +1208,14 @@ if (vivo && MODO === 'abertura') aplicarCotacaoDoDia();
   });
 }
 
+// Panorama (dia sem pregão): o de hoje, feito agora com `--panorama`, ou o mais novo do cache, se for de depois do
+// último pregão. Vai antes da abertura e do fechamento na lista: é o texto mais novo da casa.
+let panorama = null;
+if (PANORAMA) {
+  panorama = await panoramaDoDia({ ctx: { mercado, empresas, agenda, DIA, PROX, somaDias, series: seriesPorTicker, datas }, avisar, forcar: process.env.SITE_PANORAMA_FORCAR === '1' });
+  if (!panorama) { console.log('sem panorama a fazer agora (dia com pregão, antes do horário ou turno já feito); nada gravado'); process.exit(3); }
+} else if (process.env.SITE_SEM_TEXTOS !== '1') panorama = panoramaGuardado({ depoisDe: DIA, ate: HOJE });
+
 // ------------------------------------------------------------------ proventos, CVM, saída
 const proventosAVista = [];
 for (const e of Object.values(empresas)) for (const p of e.provFut) proventosAVista.push({ t: e.t, ...p, dy: e.preco > 0 && fin(p.valor) ? rd(p.valor / e.preco, 4) : null });
@@ -1220,7 +1233,7 @@ const saida = {
   semPregao,
   proventos: proventosAVista, cvm: cvm.slice(0, 80), cvmAte, plantaoAte,
   imprensa: (imprensa.itens || []).filter((x) => empresas[x.t]).sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 60),
-  posts: [abertura, fechamento],
+  posts: [panorama, abertura, fechamento].filter(Boolean),
   // De onde vêm as recomendações: a edição publicada do Guia ou, enquanto não houver, o rascunho.
   guia: { fonte: guia.fonte || null, mes: guia.mes || null, em: guia.em || null, cobertas: [...guiaPor.values()].filter((x) => x.livro === 'acoes').length },
   guiaBdrs: { fonte: guiaBdrs.fonte || null, mes: guiaBdrs.mes || null, em: guiaBdrs.em || null, cobertas: [...guiaPor.values()].filter((x) => x.livro === 'bdrs').length },

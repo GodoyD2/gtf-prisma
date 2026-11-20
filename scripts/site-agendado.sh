@@ -17,10 +17,19 @@
 # vem com 15 minutos de atraso) e os textos passam a ser os do dia. Fim de semana, feriado ou base
 # sem o pregão anterior terminam sem publicar.
 
-# Dia sem pregão na B3 (feriado em dia útil, calendário em scripts/_feriados-b3.mjs): nenhuma rodada,
-# nem a abertura redigida da manhã (16/11/2026).
+# Dia sem pregão na B3 (feriado em dia útil e fim de semana, calendário em scripts/_feriados-b3.mjs): nem
+# abertura nem cotação do dia (16/11/2026), mas o PANORAMA (scripts/site-panorama.mjs, desde 20/11/2026, pedido do
+# dono: "lá fora o mercado tá sendo massacrado... e n estamos noticiando isso"): no feriado, manhã (8h30), tarde
+# (13h) e noite (18h20); no sábado a partir das 10h e no domingo a partir das 17h. Uma vez por turno: as outras
+# rodadas do dia saem sem fazer nada.
 export PATH="$HOME/.local/node/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-if ! sem=$(node "$HOME/gtf-prisma/scripts/_feriados-b3.mjs"); then echo "$(date '+%Y-%m-%d %H:%M:%S') $sem: rodada do site pulada"; exit 0; fi
+if ! sem=$(node "$HOME/gtf-prisma/scripts/_feriados-b3.mjs"); then
+  if turno=$(node "$HOME/gtf-prisma/scripts/site-panorama.mjs" --turno); then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $sem: panorama ($turno)"
+    SO_SITE=panorama exec /bin/bash "$HOME/gtf-prisma/scripts/cotacoes-diarias.sh"
+  fi
+  echo "$(date '+%Y-%m-%d %H:%M:%S') $sem: rodada do site pulada ($turno)"; exit 0
+fi
 
 # Antes das 10h é a manhã: sem cotação do dia, o pacote do pregão anterior com a abertura redigida pelo
 # Claude (scripts/site-textos.mjs), com o exterior da madrugada e as notícias da noite. Às 8h30, com

@@ -52,7 +52,7 @@ GERADOS_PASTAS="api/_relatorios historico"
 # esperando a rodada da noite, como antes.
 JOB=cotacoes
 if [ -n "$SO_SITE" ]; then
-  case "$SO_SITE" in abertura|fechamento|manha) ;; *) echo "SO_SITE=$SO_SITE: use abertura, fechamento ou manha"; exit 2;; esac
+  case "$SO_SITE" in abertura|fechamento|manha|panorama) ;; *) echo "SO_SITE=$SO_SITE: use abertura, fechamento, manha ou panorama"; exit 2;; esac
   SO_DEPLOY=1
   JOB=site
 fi
@@ -263,6 +263,8 @@ if [ -z "$SO_DEPLOY" ] || [ -n "$SO_SITE" ]; then
   # ainda não existe), o fechamento e a noite redigem o fechamento (a noite só se o das 18h20 faltou).
   case "$SO_SITE" in
     manha) ARGS_SITE="--redigir=abertura" ;;
+    # Dia sem pregão (scripts/site-panorama.mjs): o panorama do turno, com o exterior na hora.
+    panorama) ARGS_SITE="--panorama" ;;
     abertura) ARGS_SITE="--ao-vivo=abertura" ;;
     fechamento) ARGS_SITE="--ao-vivo=fechamento --redigir=fechamento" ;;
     *) ARGS_SITE="--redigir=fechamento" ;;
@@ -363,7 +365,7 @@ if [ -n "$publicou" ]; then
   if [ -n "$SO_SITE" ]; then
     # Só o site subiu: os pacotes no ar são os da última rodada da noite, e a marca do pregão
     # publicado fica com ela (gravar aqui faria a noite achar que já publicou).
-    RESUMO="site publicado ($SO_SITE, cotação do dia) sobre a cópia no ar (main $commit)"
+    RESUMO="site publicado ($SO_SITE$([ "$SO_SITE" = panorama ] || echo ', cotação do dia')) sobre a cópia no ar (main $commit)"
   else
     echo "$depois" > "$PUBLICADA_ARQ"
     RESUMO="publicado em produção (main $commit) com cotações até $depois"

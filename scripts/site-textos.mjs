@@ -40,16 +40,16 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const NF = {};
 const nf = (c) => (NF[c] ||= new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }));
 const sinal = (v, c) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf(c).format(Math.abs(v))}`;
-const pct = (v, c = 2) => (fin(v) ? `${sinal(v * 100, c)}%` : 's/d');
-const num = (v, c = 2) => (fin(v) ? nf(c).format(v) : 's/d');
-const brl = (v, c = 2) => (fin(v) ? `R$ ${nf(c).format(v)}` : 's/d');
+export const pct = (v, c = 2) => (fin(v) ? `${sinal(v * 100, c)}%` : 's/d');
+export const num = (v, c = 2) => (fin(v) ? nf(c).format(v) : 's/d');
+export const brl = (v, c = 2) => (fin(v) ? `R$ ${nf(c).format(v)}` : 's/d');
 const bi = (v) => (fin(v) ? `R$ ${nf(1).format(v / 1e9)} bi` : 's/d');
 // `v` em pontos percentuais (o di31D do mercado): 0,09 vira +9 pontos-base.
-const pb = (v) => (fin(v) ? `${sinal(v * 100, 0)} pontos-base` : 's/d');
-const horaSp = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+export const pb = (v) => (fin(v) ? `${sinal(v * 100, 0)} pontos-base` : 's/d');
+export const horaSp = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
-function lerCache() { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch { return {}; } }
-function gravarCache(c) {
+export function lerCache() { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch { return {}; } }
+export function gravarCache(c) {
   // Só os 30 posts mais novos.
   const ids = Object.keys(c).sort((a, b) => String(c[b].em || '').localeCompare(String(c[a].em || ''))).slice(0, 30);
   const fino = Object.fromEntries(ids.map((k) => [k, c[k]]));
@@ -65,7 +65,7 @@ const EXTERIOR = [
   ['GC=F', 'Ouro (US$/onça)', 0], ['HG=F', 'Cobre (US$/libra)', 3], ['^STOXX50E', 'Euro Stoxx 50', 0], ['^GDAXI', 'DAX (Alemanha)', 0],
   ['^N225', 'Nikkei (Japão)', 0], ['^HSI', 'Hang Seng (Hong Kong)', 0], ['000001.SS', 'Xangai', 0],
 ];
-async function cotarYahoo(simbolo) {
+export async function cotarYahoo(simbolo) {
   for (const host of ['query1', 'query2']) {
     try {
       const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?range=10d&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh)' }, signal: AbortSignal.timeout(10000) });
@@ -80,7 +80,10 @@ async function cotarYahoo(simbolo) {
       const ts = res.timestamp || []; const c = res.indicators?.quote?.[0]?.close || [];
       let ant = null;
       for (let i = ts.length - 1; i >= 0; i--) if (fin(c[i]) && new Date(ts[i] * 1000).toISOString().slice(0, 10) < diaUlt) { ant = c[i]; break; }
-      return { preco, d1: fin(ant) && ant > 0 ? preco / ant - 1 : null, em: quando.toISOString() };
+      // Na semana (o panorama do fim de semana, scripts/site-panorama.mjs): contra o fechamento de cinco sessões antes.
+      const fechamentos = ts.map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), c[i]]).filter(([d, v]) => fin(v) && d < diaUlt);
+      const ant5 = fechamentos.length >= 5 ? fechamentos[fechamentos.length - 5][1] : null;
+      return { preco, d1: fin(ant) && ant > 0 ? preco / ant - 1 : null, d5: fin(ant5) && ant5 > 0 ? preco / ant5 - 1 : null, em: quando.toISOString(), dia: diaUlt };
     } catch { /* tenta o outro host */ }
   }
   return null;
@@ -104,7 +107,7 @@ const RSS = [
 ];
 const limpar = (s) => String(s || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
   .replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#0?39;|&apos;/g, "'").replace(/&[a-z]+;/gi, ' ').replace(/\s+/g, ' ').trim();
-async function manchetesGerais(desde) {
+export async function manchetesGerais(desde) {
   const itens = []; const vistos = new Set();
   await Promise.all(RSS.map(async ([fonte, url]) => {
     try {
