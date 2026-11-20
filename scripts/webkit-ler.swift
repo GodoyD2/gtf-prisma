@@ -8,6 +8,10 @@
 //   /tmp/webkit-ler 'https://prismabythelink.vercel.app/research/#/mapa/sp500' 9 390 \
 //     "JSON.stringify({ frase: document.querySelector('#me-sub')?.textContent })"
 //
+// A expressão pode devolver uma promessa, para clicar, esperar e só então ler:
+//   "(async () => { document.querySelector('#mapa-de [data-m=sp500]').click();
+//      await new Promise((r) => setTimeout(r, 4000)); return document.querySelector('#mapa-sub').textContent; })()"
+//
 // Por que existe: o navegador do preview do Claude manda "Claude/" no User-Agent, e há fonte que recusa isso
 // (a CNBC, de onde vêm as cotações dos mapas do S&P 500 e do Nasdaq-100, responde 403). Aqui o User-Agent
 // padrão é o do Safari do iPhone; para o do computador, passe o texto no quinto argumento. A sessão é sempre
@@ -40,9 +44,13 @@ func ler(_ webView: WKWebView, _ motivo: String) {
   if lido { return }
   lido = true
   if motivo != "carregada" { print("aviso: lida sem o carregamento terminar (\(motivo))") }
-  webView.evaluateJavaScript(expressao) { resultado, erro in
-    if let erro = erro { print("ERRO: \(erro.localizedDescription)") }
-    else if let r = resultado { print(r) } else { print("null") }
+  // A expressão vai como corpo de função assíncrona: se devolver uma promessa (clicar, esperar e só então
+  // ler), o resultado é o que ela resolver.
+  webView.callAsyncJavaScript("return (\(expressao));", arguments: [:], in: nil, in: .page) { resposta in
+    switch resposta {
+    case .failure(let erro): print("ERRO: \(erro.localizedDescription)")
+    case .success(let r): print(r is NSNull ? "null" : r)
+    }
     guard let foto = foto else { app.terminate(nil); return }
     // A foto sai um instante depois, para a rolagem pedida na expressão já ter acontecido.
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
