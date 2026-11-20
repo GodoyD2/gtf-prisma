@@ -14,9 +14,10 @@
  *   carteira do ETF SPY); no Nasdaq-100, do VALOR DE MERCADO (o índice limita o peso das maiores, e a
  *   carteira dele não está disponível). O subtítulo diz qual.
  * - Só a variação do dia: as fontes não dão semana, mês e ano para 500 empresas.
- * - A hora que aparece é a da cotação (`last_time` da CNBC), nunca a de agora. Só com o estado REG_MKT a
- *   página diz que o pregão está aberto; fora disso, mostra o pregão da data da cotação. (Os estados de
- *   pré-abertura e de depois do fechamento não foram vistos: 20/11/2026 foi escrito com o pregão aberto.)
+ * - A hora que aparece é a da cotação (`last_time` da CNBC), nunca a de agora. A página só diz que o pregão
+ *   está aberto com o estado REG_MKT e a cotação do índice com menos de meia hora; fora disso, mostra o pregão
+ *   da data da cotação. (Os estados de pré-abertura e de depois do fechamento não foram vistos: 20/11/2026
+ *   foi escrito com o pregão aberto. Por isso a idade da cotação entra na conta.)
  * - Se a CNBC não responder, fica o retrato da base, com a data dele à vista.
  * - Clicar ou tocar num bloco não sai da página: mostra a empresa no quadro embaixo do mapa (no celular não
  *   há balão). Empresa com BDR no site ganha o logo, o nome que o site usa e o botão para a página do BDR.
@@ -34,6 +35,7 @@
   const idDe = (arg) => (INDICES[arg] ? arg : arg === 'nasdaq' ? 'nasdaq100' : 'sp500');
   const LIMITE = 0.03; // a cor satura em ±3% no dia, como no mapa do Ibovespa
   const INTERVALO_MS = 120000;
+  const RECENTE_MS = 30 * 60000; // cotação do índice com menos de meia hora: o pregão está mesmo aberto
 
   /** "7,041.37", "$344.53", "-1.87%" e "UNCH" em número (percentual vira fração). */
   function numeroUs(v) {
@@ -127,12 +129,18 @@
     return { dia: `${partes.day}/${partes.month}`, hora: `${partes.hour === '24' ? '00' : partes.hour}h${partes.minute}`, pregao: m ? `${m[3]}/${m[2]}` : `${partes.day}/${partes.month}` };
   }
 
-  /** A frase de quando são as cotações. `aoVivo` falso é o retrato da base (a CNBC não respondeu). */
-  function fraseDasCotacoes(cot, aoVivo) {
+  /**
+   * A frase de quando são as cotações. `aoVivo` falso é o retrato da base (a CNBC não respondeu). "Pregão
+   * aberto" pede duas coisas: o estado REG_MKT e a cotação do índice com menos de meia hora. Só o estado não
+   * basta: se ele ficar parado depois do fechamento, a página diria "aberto" o fim de semana inteiro. `agora`
+   * (milissegundos) é a hora de quem abre a página; só entra nos testes.
+   */
+  function fraseDasCotacoes(cot, aoVivo, agora) {
     const q = quandoEmBrasilia(cot && cot.em);
     if (!q) return 'Sem cotação no momento';
     if (!aoVivo) return `Retrato de ${q.dia} às ${q.hora} (Brasília): a cotação ao vivo não respondeu`;
-    if (cot.status === 'REG_MKT') return `Pregão aberto · ${q.dia} às ${q.hora} (Brasília), atualiza a cada 2 minutos`;
+    const idade = (fin(agora) ? agora : Date.now()) - instante(cot.em);
+    if (cot.status === 'REG_MKT' && idade < RECENTE_MS) return `Pregão aberto · ${q.dia} às ${q.hora} (Brasília), atualiza a cada 2 minutos`;
     return `Bolsa fechada · pregão de ${q.pregao}`;
   }
 

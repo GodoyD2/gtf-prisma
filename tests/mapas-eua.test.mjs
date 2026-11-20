@@ -316,13 +316,26 @@ test('a hora da cotação em Brasília, com o dia do pregão tirado da hora de N
   for (const ruim of [null, undefined, '', 'ontem']) assert.equal(M.quandoEmBrasilia(ruim), null);
 });
 
-test('a frase de quando são as cotações: pregão aberto só com o estado dele, retrato quando a fonte não respondeu', () => {
+test('a frase de quando são as cotações: pregão aberto só com o estado dele e cotação recente, retrato quando a fonte não respondeu', () => {
   const em = '2026-11-20T14:14:03.572-0500';
-  assert.equal(M.fraseDasCotacoes({ em, status: 'REG_MKT' }, true), 'Pregão aberto · 20/11 às 16h14 (Brasília), atualiza a cada 2 minutos');
-  for (const status of ['POST_MKT', 'PRE_MKT', 'CLOSED', null]) assert.equal(M.fraseDasCotacoes({ em, status }, true), 'Bolsa fechada · pregão de 20/11', String(status));
-  assert.equal(M.fraseDasCotacoes({ em, status: 'REG_MKT' }, false), 'Retrato de 20/11 às 16h14 (Brasília): a cotação ao vivo não respondeu');
-  assert.equal(M.fraseDasCotacoes({ em: null, status: 'REG_MKT' }, true), 'Sem cotação no momento');
+  const t = Date.parse('2026-11-20T14:14:03.572-05:00');
+  const MIN = 60000;
+  const aberto = 'Pregão aberto · 20/11 às 16h14 (Brasília), atualiza a cada 2 minutos';
+  const fechada = 'Bolsa fechada · pregão de 20/11';
+  assert.equal(M.fraseDasCotacoes({ em, status: 'REG_MKT' }, true, t + MIN), aberto);
+  assert.equal(M.fraseDasCotacoes({ em, status: 'REG_MKT' }, true, t + 29 * MIN), aberto);
+  // O estado parado em "aberto" com a cotação velha: a bolsa fechou (depois do fechamento, fim de semana, feriado de lá).
+  assert.equal(M.fraseDasCotacoes({ em, status: 'REG_MKT' }, true, t + 31 * MIN), fechada);
+  assert.equal(M.fraseDasCotacoes({ em, status: 'REG_MKT' }, true, t + 2 * 24 * 60 * MIN), fechada);
+  // Relógio de quem abre atrasado não fecha a bolsa.
+  assert.equal(M.fraseDasCotacoes({ em, status: 'REG_MKT' }, true, t - 5 * MIN), aberto);
+  for (const status of ['POST_MKT', 'PRE_MKT', 'CLOSED', null]) assert.equal(M.fraseDasCotacoes({ em, status }, true, t + MIN), fechada, String(status));
+  assert.equal(M.fraseDasCotacoes({ em, status: 'REG_MKT' }, false, t + MIN), 'Retrato de 20/11 às 16h14 (Brasília): a cotação ao vivo não respondeu');
+  assert.equal(M.fraseDasCotacoes({ em: null, status: 'REG_MKT' }, true, t), 'Sem cotação no momento');
   assert.equal(M.fraseDasCotacoes(null, false), 'Sem cotação no momento');
+  // Sem `agora`, vale a hora de quem abre a página.
+  assert.match(M.fraseDasCotacoes({ em: new Date().toISOString(), status: 'REG_MKT' }, true), /^Pregão aberto · /);
+  assert.match(M.fraseDasCotacoes({ em: new Date(Date.now() - 3 * 60 * MIN).toISOString(), status: 'REG_MKT' }, true), /^Bolsa fechada · pregão de /);
 });
 
 test('a página: os dois índices, o título de cada um e a casca sem campo vazio', () => {
