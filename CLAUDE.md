@@ -3868,14 +3868,18 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     respondeu 429).
   - Formato da CNBC: `change_pct` vem "UNCH" para quem não mexeu, os números têm vírgula de milhar e a
     hora vem com o fuso sem dois-pontos ("-0500"), que a página normaliza antes de ler.
-  - **O estado e a hora do pregão vêm das AÇÕES, não do índice.** Cinco minutos depois do fechamento de
-    20/11/2026 a CNBC ainda dava o S&P 500 e o Nasdaq-100 como `REG_MKT`, com a hora andando junto com o
-    relógio, e a página dizia "Pregão aberto"; as ações já estavam em `POST_MKT`, com a hora do
-    fechamento. Vale o estado mais comum e a cotação mais nova das ações (`lerCotacoes` na página,
-    `cotacoesDaCnbc` no script, que por isso grava "Retrato de 20/11 às 18h00" e não a hora em que
-    rodou). "Pregão aberto" pede `REG_MKT` e cotação com menos de meia hora; qualquer outro estado é
-    "Bolsa fechada · pregão de DD/MM". Os estados de antes da abertura e do fim de semana ainda não
-    foram vistos. A hora é sempre a da cotação, nunca a de agora.
+  - **O estado e a hora do pregão vêm das AÇÕES, não do índice.** Depois do fechamento de 20/11/2026 a
+    CNBC seguiu dando o S&P 500 e o Nasdaq-100 como `REG_MKT` (25 minutos depois ainda dava), com a
+    hora andando junto com o relógio, e a página dizia "Pregão aberto"; as ações já estavam em
+    `POST_MKT`, com a hora do fechamento. Vale o estado mais comum das ações e a cotação mais nova do
+    dia mais comum entre elas (`lerCotacoes` na página, `cotacoesDaCnbc` no script, que por isso grava
+    "Retrato de 20/11 às 18h05" e não a hora em que rodou; o dia mais comum é para uma ação com
+    negócio fora de hora não mudar o pregão das outras). "Pregão aberto" pede `REG_MKT` e cotação com
+    menos de meia hora; qualquer outro estado é "Bolsa fechada · pregão de DD/MM". Os estados de antes
+    da abertura e do fim de semana ainda não foram vistos. A hora é sempre a da cotação, nunca a de
+    agora. O preço das ações ainda muda uns 15 minutos depois do fechamento (a Apple foi de 342,85 às
+    16h00 de lá para 342,56 às 16h15, o fechamento oficial): retrato tirado antes disso fica a
+    centésimos do número final.
   - Clicar num bloco não sai da página: mostra a empresa no quadro embaixo do mapa (no celular não há
     balão) e troca o endereço para `#/mapa/<índice>/<TICKER>`. Empresa com BDR no site (`e.us`) ganha o
     logo, o nome daqui e o botão "Ver o BDR".
