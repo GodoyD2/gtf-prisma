@@ -254,7 +254,9 @@ valor nenhum.
 
 **Conferir no motor do Safari sem Xcode:** um WKWebView em Swift com user agent de iPhone
 renderiza a página a 390 px e tira print (`swiftc` das ferramentas de linha de comando basta).
-O simulador de iOS exige o Xcode completo, que este Mac não tem.
+O simulador de iOS exige o Xcode completo, que este Mac não tem. Desde 20/11/2026 isso é o
+`scripts/webkit-ler.swift`: abre uma URL (local ou no ar) com o User-Agent que se quiser, espera,
+devolve o que uma expressão JavaScript ler na página e, se pedida, salva a foto da tela.
 
 ## Identidade: a entrada pública e o que ela NÃO pode tocar
 
@@ -3853,7 +3855,9 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   - **A CNBC devolve 403 ao navegador do preview do Claude** (User-Agent com `Claude/`) e ao curl sem
     User-Agent de navegador, e o console mostra isso como erro de CORS. Não é: Chrome, Safari, Firefox e
     os navegadores de dentro do Instagram, do Facebook e do Telegram recebem 200. Para ver a cotação ao
-    vivo no preview, use o tamanho de celular (preset `mobile`), que troca o User-Agent.
+    vivo no preview, use o tamanho de celular (preset `mobile`), que troca o User-Agent; para conferir
+    no motor do Safari, com User-Agent de iPhone ou de computador, `scripts/webkit-ler.swift` (foi
+    assim que o site no ar foi conferido em 20/11/2026, nas duas larguras).
   - **O pedido tem de continuar simples** (GET sem cabeçalho próprio): a CNBC responde 403 ao OPTIONS.
   - **Classes da mesma empresa viram um bloco** (Alphabet, Fox, News Corp). No S&P 500 os pesos somam;
     na lista da Nasdaq cada classe já vem com o valor de mercado da empresa INTEIRA, e vale o maior,
