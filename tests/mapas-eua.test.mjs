@@ -293,6 +293,25 @@ test('depois do fechamento o índice segue "aberto" na CNBC: valem o estado e a 
   assert.equal(cotacoesDaCnbc(soIndice).em, '2026-11-20T16:05:59.000-0500');
 });
 
+test('uma ação com negócio fora de hora não muda o dia do pregão das outras', () => {
+  // Segunda de manhã, antes da abertura: três ações com o fechamento de sexta e uma com um negócio da madrugada.
+  const cot = (symbol, last_time) => ({ symbol, last: '10', change_pct: '1%', curmktstatus: 'PRE_MKT', last_time });
+  const resposta = { FormattedQuoteResult: { FormattedQuote: [
+    cot('UM', '2026-11-20T16:00:00.000-0500'), cot('ALFA', '2026-11-20T16:00:00.000-0500'), cot('BET.B', '2026-11-20T15:59:58.000-0500'),
+    cot('MADRUGA', '2026-11-23T04:05:00.000-0500'),
+    { symbol: '.SPX', last: '6,910.39', change_pct: '-3.70%', curmktstatus: 'REG_MKT', last_time: '2026-11-23T08:10:00.000-0500' },
+  ] } };
+  const c = M.lerCotacoes(resposta, '.SPX');
+  assert.equal(c.em, '2026-11-20T16:00:00.000-0500');
+  assert.equal(c.status, 'PRE_MKT');
+  assert.equal(M.fraseDasCotacoes(c, true, Date.parse('2026-11-23T08:10:00-05:00')), 'Bolsa fechada · pregão de 20/11');
+  assert.equal(cotacoesDaCnbc(resposta).em, '2026-11-20T16:00:00.000-0500');
+  // Com o mesmo número de ações em cada dia, vale o dia mais novo.
+  const empate = { FormattedQuoteResult: { FormattedQuote: [cot('UM', '2026-11-20T16:00:00.000-0500'), cot('ALFA', '2026-11-23T09:31:00.000-0500')] } };
+  assert.equal(M.lerCotacoes(empate, '.SPX').em, '2026-11-23T09:31:00.000-0500');
+  assert.equal(cotacoesDaCnbc(empate).em, '2026-11-23T09:31:00.000-0500');
+});
+
 test('a página lê a base que o script grava, e a média dela é a que o script confere contra o índice', () => {
   const base = JSON.parse(JSON.stringify(baseFicticia()));
   const empresas = M.empresasDoMapa(base, base.cotacoes);

@@ -70,6 +70,19 @@
   }
 
   /**
+   * A hora das cotações: a mais nova entre as do dia mais comum. Uma ação com negócio fora de hora (antes da
+   * abertura de segunda, por exemplo) não muda o dia do pregão das outras 499.
+   */
+  function horaDoPregao(horas) {
+    const dias = {};
+    for (const h of horas) { const d = String(h).slice(0, 10); dias[d] = (dias[d] || 0) + 1; }
+    const dia = Object.keys(dias).sort((a, b) => dias[b] - dias[a] || (a < b ? 1 : -1))[0];
+    let em = null;
+    for (const h of horas) if (String(h).slice(0, 10) === dia && (!em || instante(h) > instante(em))) em = h;
+    return em;
+  }
+
+  /**
    * A resposta da CNBC no formato do retrato da base: { q: { T: [último, variação] }, em, status, indice }.
    * A hora e o estado são os das AÇÕES (a cotação mais nova e o estado mais comum), nunca os do índice (`simbolo`),
    * que só valem se não vier ação nenhuma: depois do fechamento a CNBC segue dando o índice como REG_MKT, com a
@@ -79,8 +92,8 @@
   function lerCotacoes(json, simbolo) {
     const bruto = json && json.FormattedQuoteResult && json.FormattedQuoteResult.FormattedQuote;
     const lista = Array.isArray(bruto) ? bruto : bruto ? [bruto] : [];
-    const q = {}; const estados = {};
-    let em = null; let doIndice = null;
+    const q = {}; const estados = {}; const horas = [];
+    let doIndice = null;
     for (const x of lista) {
       const t = tickerPadrao(x && x.symbol);
       const ultimo = numeroUs(x && x.last);
@@ -92,10 +105,10 @@
       if (t === simbolo) { doIndice = { v: [ultimo, fin(v) ? v : null], em: quando, status: x.curmktstatus || null }; continue; }
       q[t] = [ultimo, fin(v) ? v : null];
       if (x.curmktstatus) estados[x.curmktstatus] = (estados[x.curmktstatus] || 0) + 1;
-      if (quando && (!em || instante(quando) > instante(em))) em = quando;
+      if (quando) horas.push(quando);
     }
     const comum = Object.keys(estados).sort((a, b) => estados[b] - estados[a])[0] || null;
-    return { q, em: em || (doIndice && doIndice.em) || null, status: comum || (doIndice && doIndice.status) || null, indice: doIndice ? doIndice.v : null };
+    return { q, em: horaDoPregao(horas) || (doIndice && doIndice.em) || null, status: comum || (doIndice && doIndice.status) || null, indice: doIndice ? doIndice.v : null };
   }
 
   /** As empresas da base com a cotação: [{ t, n, s, w, cap, cls, p, v }], da maior para a menor. */
