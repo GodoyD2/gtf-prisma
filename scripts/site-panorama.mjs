@@ -103,7 +103,7 @@ export function pacotePanorama({ ctx, ext, gerais, turno, dia, agoraIso = new Da
   const motivo = motivoSemPregao(dia);
   const prox = proximoPregao(dia);
   const fontes = [];
-  const fonte = (x, prefixo) => { const id = `${prefixo}${fontes.length + 1}`; fontes.push([id, { titulo: x.titulo || x.assunto, url: x.url || x.link, fonte: x.fonte || 'CVM' }]); return id; };
+  const fonte = (x, prefixo) => { const id = `${prefixo}${fontes.length + 1}`; fontes.push([id, { titulo: x.titulo || x.assunto, url: x.url || x.link, fonte: x.fonte || 'CVM', em: x.em || null }]); return id; };
   const bloco = (titulo, linhas) => (linhas.filter(Boolean).length ? [`## ${titulo}`, ...linhas.filter(Boolean), ''] : []);
   const aberta = nyAberta(ext, dia);
   const linhaExt = (e) => {
@@ -149,6 +149,10 @@ export function pacotePanorama({ ctx, ext, gerais, turno, dia, agoraIso = new Da
     `Gerado em ${horaSp(agoraIso)} (horário de Brasília). Tudo o que pode ir para o texto está aqui; o que não está, não existe.`,
     situacao,
     '',
+    // As notícias vêm primeiro (20/11/2026, o dono leu a primeira versão: "tem que ter as notícias e acontecimentos.
+    // Não só tacação de número"). Os ids [G] valem em toda a lista; as cotações vêm depois, como apoio.
+    ...bloco('Manchetes gerais da imprensa (mais novas primeiro)', gerais.map((x) => `- [${fonte(x, 'G')}] ${x.titulo} (${x.fonte}, ${horaSp(x.em)})${x.resumo ? ` · ${x.resumo}` : ''}`)),
+    ...bloco('Notícias das empresas da bolsa', comNoticia.flatMap(({ e, n }) => [`- ${e.n} (${e.t})`, ...n.map((x) => `    [${fonte(x, 'N')}] ${x.titulo} (${x.fonte}, ${horaSp(x.em)})`)])),
     ...bloco(`Último pregão da B3 (${naSemana(ctx.DIA)}, ${dataBr(ctx.DIA)})`, [
       fin(M.ibovNivel) ? `- Ibovespa: ${num(M.ibovNivel, 0)} pontos, ${pct(M.ibovD1, 2)} no dia` : null,
       fin(M.usd) ? `- Dólar (PTAX do Banco Central): ${brl(M.usd, 4)}, ${pct(M.usdD1, 2)} no dia` : null,
@@ -157,40 +161,64 @@ export function pacotePanorama({ ctx, ext, gerais, turno, dia, agoraIso = new Da
     ]),
     ...bloco('A semana na B3', semanaB3),
     ...GRUPOS.flatMap((g) => bloco(g === 'Brasil lá fora' ? 'Brasil lá fora: o dólar e as ações brasileiras negociadas no exterior (sem a B3)' : g === 'Nova York' ? 'Bolsas de Nova York (Wall Street)' : g, ext.filter((e) => e.g === g).map(linhaExt))),
-    ...bloco('Notícias das empresas da bolsa', comNoticia.flatMap(({ e, n }) => [`- ${e.n} (${e.t})`, ...n.map((x) => `    [${fonte(x, 'N')}] ${x.titulo} (${x.fonte}, ${horaSp(x.em)})`)])),
     ...bloco(`Agenda de hoje (${dataBr(dia)})`, agendaHoje.map(agendaLinha)),
     ...bloco(`Agenda do próximo pregão e dos dias seguintes (a partir de ${dataBr(prox)})`, agendaFrente.map(agendaLinha)),
-    ...bloco('Manchetes gerais da imprensa (mais novas primeiro)', gerais.map((x) => `- [${fonte(x, 'G')}] ${x.titulo} (${x.fonte}, ${horaSp(x.em)})${x.resumo ? ` · ${x.resumo}` : ''}`)),
   ];
   return { texto: linhas.join('\n'), fontes: new Map(fontes), ibovSemana };
 }
 
 // ------------------------------------------------------------------ redação
-const SISTEMA = `Você é editor de mercado da The Link Research e escreve, em português do Brasil, o PANORAMA do site Prisma: o texto dos dias em que a B3 não abre (feriado em dia útil ou fim de semana). No feriado, ele conta o que está acontecendo lá fora (Nova York, Europa, Ásia, juros americanos, dólar, petróleo) e com o Brasil negociado fora (o dólar no exterior, o EWZ e os ADRs); no sábado, o balanço da semana; no domingo, a semana que vem e o que saiu no fim de semana. Em todos, as notícias do dia.
+// Fotos do site (research/fotos/, as mesmas da abertura e do fechamento): o modelo escolhe a do acontecimento principal.
+export const TEMAS = ['bolsa', 'dolar', 'copom', 'inflacao', 'petroleo', 'minerio', 'china', 'agro', 'atividade', 'emprego', 'brasilia', 'balancos', 'proventos'];
+const SISTEMA = `Você é editor de mercado da The Link Research e escreve, em português do Brasil, o PANORAMA do site Prisma: a NOTÍCIA dos dias em que a B3 não abre (feriado em dia útil ou fim de semana). O texto conta os acontecimentos que importam para quem investe: o que aconteceu, onde, quem disse o quê e por que importa. Os mercados entram como consequência e apoio, nunca como lista de cotações. No sábado, os acontecimentos da semana e o balanço dela; no domingo, o que saiu no fim de semana e a semana que vem.
 
 Leitor: investidor pessoa física qualificado, que quer entender o dia em dois minutos. Texto de jornal de economia: direto, concreto, frases curtas, sem jargão gratuito.
 
 Regras que não podem ser quebradas:
 1. Use SÓ os fatos do pacote. Não traga nada da sua memória: nem número, nem evento, nem declaração, nem contexto histórico, nem nome completo ou cargo de pessoa que a manchete não traz. Se o pacote não diz, o texto não diz.
-2. Números: escreva exatamente como estão no pacote (pode arredondar porcentagem para uma casa). Não faça contas próprias: nada de somar, subtrair, converter moeda ou comparar números para criar um novo. Não escreva número por extenso.
-3. Causa: só atribua um movimento a um fato quando uma manchete do pacote sustentar a ligação. Sem fato que explique, descreva o movimento sem inventar motivo. "Em meio a" e "após" também são atribuição de causa.
-4. A B3 não abre hoje: diga isso uma vez, com o motivo, sem drama. Não preveja a abertura do próximo pregão ("a bolsa deve abrir em queda" é previsão): o dólar no exterior, o EWZ e os ADRs são o que são, a cotação de hoje lá fora.
-5. Cotação "na hora" ainda muda: com a bolsa aberta, "cai", "sobe", "opera em queda"; "fechou" só quando o pacote diz que o pregão de lá terminou. No fim de semana, as cotações são do último fechamento: diga de quando.
-6. Hierarquia: comece pelo que mais importa (o maior movimento lá fora e o que ele significa para os ativos brasileiros), não pela ordem do pacote.
-7. Sem recomendação de compra ou venda, sem previsão de preço, sem "pode ser uma oportunidade".
-8. O leitor não sabe que existe um pacote: nunca escreva "pacote" ou "segundo os dados". Sem primeira pessoa, sem clichê ("investidores de olho", "dia agitado", "no radar dos investidores"), sem pergunta retórica, sem exclamação.
-9. Ticker da B3 entre parênteses na primeira menção de cada empresa, com o ticker exato do pacote; ADR é "o ADR da Petrobras em Nova York", sem inventar código.
-10. Horários como no pacote ("às 10h30"). Datas por extenso curto ("nesta sexta", "na segunda").
+2. É notícia, não boletim: cada parágrafo começa por um acontecimento (uma decisão, uma declaração, uma operação, uma estreia, um dado). Use só os números que contam a história: o movimento principal e um ou dois de apoio por parágrafo. Nunca encadeie cotações ("o Nasdaq caiu X%, o S&P Y% e o Dow Z%"): escolha a que importa.
+3. Números: escreva exatamente como estão no pacote (pode arredondar porcentagem para uma casa). Não faça contas próprias. Não escreva número por extenso.
+4. Causa: só ligue um movimento a um fato quando uma manchete do pacote sustentar a ligação. "Em meio a" e "após" também são atribuição de causa.
+5. A B3 não abre hoje: diga isso uma vez, com o motivo, sem drama. Não preveja a abertura do próximo pregão: o dólar no exterior, o EWZ e os ADRs são a cotação de hoje lá fora, e entram em uma ou duas frases.
+6. Cotação "na hora" ainda muda: com a bolsa aberta, "cai", "sobe"; "fechou" só quando o pacote diz que o pregão de lá terminou. No fim de semana, as cotações são do último fechamento: diga de quando.
+7. Hierarquia: comece pelo acontecimento mais importante para o investidor brasileiro, não pela ordem do pacote. Notícia do Brasil (economia, política com efeito em mercado, empresas) tem lugar próprio no texto.
+8. Sem recomendação de compra ou venda, sem previsão de preço, sem "pode ser uma oportunidade". Nada de notícia sem relação com economia, mercado ou empresas (crime comum, celebridade, esporte).
+9. O leitor não sabe que existe um pacote: nunca escreva "pacote" ou "segundo os dados". Sem primeira pessoa, sem clichê ("investidores de olho", "dia agitado", "no radar dos investidores"), sem pergunta retórica, sem exclamação.
+10. Ticker da B3 entre parênteses na primeira menção de cada empresa, com o ticker exato do pacote; ADR é "o ADR da Petrobras em Nova York", sem inventar código. Horários e datas como no pacote ("às 10h30", "nesta sexta").
 
 Formato:
-- titulo: manchete informativa de até 110 caracteres, com o fato principal (não uma lista de assuntos).
-- linhaFina: duas ou três frases, de 260 a 380 caracteres, com os fatos mais importantes depois do título.
-- corpo: de 4 a 6 parágrafos, cada um com um assunto (de 2 a 4 frases): o exterior e o que o move, o Brasil lá fora, empresas e notícias do dia, e o que vem no próximo pregão (agenda com datas e horários).
-- fontes: os ids ([N1], [G3]...) das manchetes que você usou, em ordem de importância.`;
+- titulo: manchete de até 100 caracteres com o acontecimento principal, em palavras (pode ter um número, não uma lista).
+- linhaFina: duas ou três frases, de 220 a 340 caracteres, com os dois ou três acontecimentos do dia; no máximo dois números.
+- corpo: de 4 a 6 parágrafos, cada um com um acontecimento ou tema (de 2 a 4 frases): o principal e o efeito nos mercados; os outros acontecimentos lá fora; o Brasil (economia, política com efeito em mercado, empresas); o Brasil negociado lá fora em poucas frases; e o que vem no próximo pregão (agenda com datas e horários).
+- destaques: de 3 a 5 acontecimentos do dia, os mais importantes, cada um com titulo (até 70 caracteres, em palavras suas), texto (uma ou duas frases, até 240 caracteres, com o fato e o efeito que a própria manchete aponta; sem leitura sua, como "serve de alerta" ou "mostra que") e fontes (os ids das manchetes que o sustentam).
+- capaKicker: até 26 caracteres em caixa alta, onde e o quê (ex.: "NOVA YORK · TECNOLOGIA", "BRASÍLIA · FISCAL").
+- capaTitulo: até 34 caracteres, o acontecimento principal para a foto da capa.
+- tema: a foto da capa, a que mais combina com o acontecimento principal: bolsa (bolsas, ações, tecnologia), dolar (dólar, Fed, juros americanos), copom (Banco Central do Brasil, Selic), inflacao, petroleo, minerio, china, agro, atividade (PIB, indústria, varejo), emprego, brasilia (governo, Congresso, fiscal, política), balancos, proventos.
+- fontes: os ids ([G3], [N1]...) de todas as manchetes que você usou, em ordem de importância.`;
 const ESQUEMA = {
-  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'fontes'],
-  properties: { titulo: { type: 'string' }, linhaFina: { type: 'string' }, corpo: { type: 'array', items: { type: 'string' } }, fontes: { type: 'array', items: { type: 'string' } } },
+  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'destaques', 'capaKicker', 'capaTitulo', 'tema', 'fontes'],
+  properties: {
+    titulo: { type: 'string' }, linhaFina: { type: 'string' }, corpo: { type: 'array', items: { type: 'string' } },
+    destaques: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['titulo', 'texto', 'fontes'], properties: { titulo: { type: 'string' }, texto: { type: 'string' }, fontes: { type: 'array', items: { type: 'string' } } } } },
+    capaKicker: { type: 'string' }, capaTitulo: { type: 'string' }, tema: { type: 'string', enum: TEMAS },
+    fontes: { type: 'array', items: { type: 'string' } },
+  },
 };
+/** Conferência dos campos novos (fatos do dia e capa) com as mesmas regras do texto, sem as de tamanho do corpo. */
+function conferirExtras(t, pac) {
+  const extras = [t.capaKicker, t.capaTitulo, ...(t.destaques || []).flatMap((d) => [d.titulo, d.texto])].filter(Boolean);
+  const erros = conferir({ titulo: '-', linhaFina: '-', corpo: ['-', '-', '-', ...extras], fontes: (t.destaques || []).flatMap((d) => d.fontes || []) }, pac.texto, pac.fontes)
+    .filter((e) => !/^(o corpo precisa|título vazio|linha fina vazia)/.test(e));
+  if (!Array.isArray(t.destaques) || t.destaques.length < 3 || t.destaques.length > 5) erros.push('destaques: de 3 a 5 acontecimentos');
+  for (const d of t.destaques || []) {
+    if (!d.titulo || d.titulo.length > 90) erros.push(`destaque com título vazio ou longo demais: "${String(d.titulo).slice(0, 60)}"`);
+    if (!d.texto || d.texto.length > 320) erros.push(`destaque com texto vazio ou longo demais: "${String(d.titulo).slice(0, 60)}"`);
+    if (!(d.fontes || []).length) erros.push(`destaque sem fonte: "${String(d.titulo).slice(0, 60)}"`);
+  }
+  if (!t.capaTitulo || t.capaTitulo.length > 40) erros.push('capaTitulo vazio ou com mais de 40 caracteres');
+  if (!t.capaKicker || t.capaKicker.length > 32) erros.push('capaKicker vazio ou com mais de 32 caracteres');
+  return erros;
+}
 const FOCO = {
   manha: 'Versão da MANHÃ do feriado: Ásia e Europa já negociaram, Nova York ainda não abriu (o futuro do S&P 500 e do Nasdaq diz como vem).',
   tarde: 'Versão da TARDE do feriado: Nova York aberta; o texto substitui o da manhã, então conte o dia até agora.',
@@ -216,10 +244,12 @@ async function redigir(pac, turno, avisar) {
     custo += r.custo || 0;
     const t = r.json;
     t.corpo = (t.corpo || []).map((p) => String(p).trim()).filter(Boolean);
-    erros = conferir(t, pac.texto, pac.fontes);
+    erros = [...conferir(t, pac.texto, pac.fontes), ...conferirExtras(t, pac)];
     if (!erros.length) {
-      const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map((f) => pac.fontes.get(f)).filter((x) => x?.url).slice(0, 8);
-      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, custo, tentativas: tentativa };
+      const fonteDe = (f) => pac.fontes.get(String(f).replace(/[[\]]/g, ''));
+      const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map(fonteDe).filter((x) => x?.url).slice(0, 10);
+      const destaques = t.destaques.map((d) => ({ titulo: d.titulo.trim(), texto: d.texto.trim(), fontes: (d.fontes || []).map(fonteDe).filter((x) => x?.url).slice(0, 2) }));
+      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, destaques, capaKicker: t.capaKicker.trim().toUpperCase(), capaTitulo: t.capaTitulo.trim(), tema: TEMAS.includes(t.tema) ? t.tema : 'bolsa', custo, tentativas: tentativa };
     }
     avisar(`panorama: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
   }
@@ -231,7 +261,7 @@ const verbo = (v, passado = false) => (v > 0 ? (passado ? 'subiu' : 'sobe') : v 
 const pct1 = (v) => pct(Math.abs(v), 1).replace(/^[+−]/, '');
 const maiuscula = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 /** Texto feito só com os números, para quando a redação falha e não há versão anterior do dia. */
-export function automatico({ ext, dia, turno, ibovSemana, ctx }) {
+export function automatico({ ext, dia, turno, ibovSemana, ctx, gerais = [] }) {
   const de = (s) => ext.find((e) => e.s === s);
   const fimDeSemana = turno === 'sabado' || turno === 'domingo';
   const prox = proximoPregao(dia);
@@ -261,7 +291,12 @@ export function automatico({ ext, dia, turno, ibovSemana, ctx }) {
   const ag = (ctx.agenda || []).filter((e) => e.data >= prox && e.data <= ctx.somaDias(prox, 2)).slice(0, 4);
   if (ag.length) corpo.push(`No próximo pregão da B3, ${naSemana(prox)}: ${ag.map((e) => `${e.titulo}${/^\d{2}:\d{2}$/.test(e.hora || '') ? ` às ${e.hora.replace(':', 'h').replace('h00', 'h')}` : ''}`).join('; ')}.`);
   while (corpo.length < 3) corpo.push('As cotações são do exterior, na hora ou do último fechamento de cada bolsa, e mudam até o fim do dia.');
-  return { ok: true, titulo: titulo.slice(0, 140), linhaFina: linhaFina.slice(0, 440), corpo, fontes: [] };
+  // Os fatos do dia, sem redação: as três manchetes gerais mais novas, como o veículo escreveu.
+  const destaques = gerais.slice(0, 3).map((x) => ({ titulo: x.titulo, texto: x.resumo ? `${x.resumo.slice(0, 200)}${x.resumo.length > 200 ? '…' : ''}` : '', fontes: [{ titulo: x.titulo, url: x.url, fonte: x.fonte, em: x.em }] }));
+  return {
+    ok: true, titulo: titulo.slice(0, 140), linhaFina: linhaFina.slice(0, 440), corpo, fontes: destaques.flatMap((d) => d.fontes), destaques,
+    capaKicker: fimDeSemana ? 'FIM DE SEMANA' : 'LÁ FORA', capaTitulo: fimDeSemana ? 'A semana nos mercados' : 'Bolsas lá fora com a B3 fechada', tema: 'bolsa',
+  };
 }
 
 // ------------------------------------------------------------------ o post
@@ -313,10 +348,12 @@ export async function panoramaDoDia({ ctx, avisar = console.log, forcar = false,
       avisar(`panorama ${id}: turno ${turno} sem texto novo, fica a versão das ${atual.post.hora}`);
       return atual.post;
     }
-    if (!texto) texto = { ...automatico({ ext, dia, turno, ibovSemana: pac.ibovSemana, ctx }), redacao: 'auto' };
+    if (!texto) texto = { ...automatico({ ext, dia, turno, ibovSemana: pac.ibovSemana, ctx, gerais }), redacao: 'auto' };
     const post = {
       id, tipo: 'Panorama', data: dia, hora: horaSp(agora.toISOString()).slice(-5), turno, motivo: motivoSemPregao(dia),
       titulo: texto.titulo, linhaFina: texto.linhaFina, corpo: texto.corpo, fontes: texto.fontes || [], redacao: texto.redacao,
+      // Os fatos do dia (cartões com o link da reportagem) e a foto da capa com o acontecimento principal.
+      destaques: texto.destaques || [], capaKicker: texto.capaKicker || 'LÁ FORA', capaTitulo: texto.capaTitulo || '', tema: texto.tema || 'bolsa',
       capa: capaDo(ext, dia, turno, pac.ibovSemana),
       exterior: ext.map((e) => ({ g: e.g, nome: e.nome, s: e.s, v: e.preco, c: e.casas, d1: fin(e.d1) ? Math.round(e.d1 * 1e5) / 1e5 : null, d5: fin(e.d5) ? Math.round(e.d5 * 1e5) / 1e5 : null, dia: e.dia,
         ...(TAXAS.has(e.s) && fin(e.d1) ? { bp: Math.round(variacaoEmPontos(e) * 1000) / 10 } : {}) })),

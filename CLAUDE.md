@@ -3714,13 +3714,22 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     pacote diz se Nova York está aberta, fechada ou ainda não abriu, e o prompt só deixa escrever "fechou" com ela
     fechada. Mesma conferência da abertura (número, ticker e nome do pacote).
   - Falhou duas vezes: fica a versão anterior do dia; sem nenhuma, um texto automático só com os números
-    (`automatico`). Medido no primeiro: US$ 0,25 (uma recusa por "Frankfurt", nome fora do pacote). Uns US$ 3 por
-    mês com os fins de semana.
+    (`automatico`, com os fatos do dia tirados das três manchetes mais novas). Medido: US$ 0,25 no primeiro (uma recusa
+    por "Frankfurt", nome fora do pacote) e US$ 0,18 no de notícia. Uns US$ 3 por mês com os fins de semana.
+  - **É notícia, não boletim de cotações (mesmo dia; o dono leu a primeira versão: "tem que ter alguma imagem.. tem
+    que ter as notícias e acontecimentos. Não só tacação de número.. tá louco?")**. A primeira tinha capa de números
+    (o S&P 500 grande e o exterior em lista), a tabela "Lá fora" com 36 linhas e uma linha fina de cotações. Agora o
+    pacote começa pelas manchetes; o prompt manda cada parágrafo abrir por um acontecimento, com um ou dois números de
+    apoio e nada de cotações em série; a redação devolve também `destaques` (3 a 5 fatos do dia, cada um com título,
+    texto e as manchetes que o sustentam, conferidos como o texto), `capaKicker` e `capaTitulo` (a legenda da foto) e
+    `tema` (a foto, uma das de `research/fotos/`). "Por que importa" só quando a manchete diz: a primeira redação
+    escreveu "serve de alerta para o setor de IA", leitura dela.
   - Na tela: tipo `Panorama` em `P.posts` (o mais novo do cache, se for de depois do último pregão, vai em toda
-    rodada), selo PANORAMA, foto com o S&P 500 (o futuro antes de Nova York abrir) ou o Ibovespa da semana, "Ler o
-    panorama"; o de hoje abre o quadro da home a qualquer hora, o de antes vai depois da abertura e do fechamento.
-    Arte da página (`capaPanorama`) com o exterior da hora do texto; ao lado, a tabela "Lá fora" e a agenda do
-    próximo pregão. VIX e Treasury com a cor ao contrário (subir é ruim para a bolsa).
+    rodada), selo PANORAMA, a FOTO do tema com o acontecimento por cima (como a abertura), na home e na página
+    (`capaFoto`; o "Baixar imagem" leva a foto dentro do SVG), "Ler o panorama"; o de hoje abre o quadro da home a
+    qualquer hora, o de antes vai depois da abertura e do fechamento. Na página, "Os fatos do dia" logo depois da capa
+    (cartões com veículo, hora e o link da reportagem) e, ao lado, 12 cotações da hora do texto e a agenda do próximo
+    pregão. VIX e Treasury com a cor ao contrário (subir é ruim para a bolsa).
   - Ensaio sem API: `SITE_TEXTOS_PREVIA=1 SITE_SAIDA=<arquivo> node scripts/site-dados.mjs --panorama` (pacote em
     `cache/site-textos-pacote-panorama.txt`); refazer o turno à mão: `SITE_PANORAMA_FORCAR=1`. Testes em
     `tests/site-panorama.test.mjs`.

@@ -72,3 +72,18 @@ test('texto automático: manchete com o S&P 500 e o dólar no feriado, a semana 
   assert.equal(s.titulo, 'Ibovespa cai 2,9% na semana; S&P 500 caiu 5,1% em cinco sessões');
   assert.match(s.linhaFina, /O próximo pregão da B3 é na segunda, 23\/11\/2026\.$/);
 });
+
+test('texto automático leva os fatos do dia das manchetes, com o link, e a capa com a foto da bolsa', () => {
+  const gerais = [
+    { titulo: 'Bolsas de NY ampliam perdas', url: 'https://exemplo.com/a', fonte: 'Valor', em: '2026-11-20T14:52:00Z', resumo: 'As bolsas de Nova York ampliaram as perdas.' },
+    { titulo: 'Cook pede urgência no Fed', url: 'https://exemplo.com/b', fonte: 'Money Times', em: '2026-11-20T18:18:00Z', resumo: '' },
+    { titulo: 'Petróleo cai', url: 'https://exemplo.com/c', fonte: 'Valor', em: '2026-11-20T11:32:00Z' },
+    { titulo: 'Quarta manchete', url: 'https://exemplo.com/d', fonte: 'Valor', em: '2026-11-20T10:00:00Z' },
+  ];
+  const f = automatico({ ext: ext('2026-11-20'), dia: '2026-11-20', turno: 'tarde', ibovSemana: null, ctx, gerais });
+  assert.equal(f.destaques.length, 3);
+  assert.equal(f.destaques[0].fontes[0].url, 'https://exemplo.com/a');
+  assert.equal(f.destaques[0].texto, 'As bolsas de Nova York ampliaram as perdas.');
+  assert.equal(f.tema, 'bolsa');
+  assert.equal(f.capaKicker, 'LÁ FORA');
+});
