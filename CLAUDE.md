@@ -3933,7 +3933,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     empresas aí"); ticker em 85% deu 36 a 84, com um bloco em sete sem nome ("eu preciso saber AO MENOS, o nome de
     todos os quadrados.. se n, n tem lógica colocar"); ficou ticker em todos. A conta não piora sempre com N, por
     isso a busca vai de 1 em 1 e para depois de 15 tentativas seguidas sem todos os nomes. A página do mapa continua
-    com todas, e o mapa do Ibovespa não passa `legivel`.
+    com todas. **O mapa do Ibovespa do cartão também** ("o mesmo se aplica ao ibov", mesma data): 27 das 74 empresas
+    em tela larga, 23 na intermediária e 13 no celular, em todos os períodos; ele não tem página com todas.
   - **Logo no cartão da home**: com `legivel`, logo de 16 px nos blocos médios, onde o de 22 não cabe, e, se o logo
     não cabe junto com a variação, o bloco fica com logo e nome (a variação segue na cor e no balão); o dono pediu
     "nome e logo da grande maioria". **Logos das maiores sem página de BDR no site** (`LOGO_LA_FORA` em

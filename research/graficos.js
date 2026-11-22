@@ -439,7 +439,7 @@
     return { setores, blocos };
   }
   /*
-   * `legivel` (o cartão do mapa dos EUA na home, pedidos do dono em 22/11/2026): só as N maiores, com N o maior em
+   * `legivel` (o cartão do mapa da home, do Ibovespa, do S&P 500 e do Nasdaq-100, pedidos do dono em 22/11/2026): só as N maiores, com N o maior em
    * que TODOS os blocos mostram o ticker, pela mesma régua do desenho e no tamanho de agora (muda com a tela). Logo e
    * variação, onde couberem. A régua mudou três vezes no mesmo dia, pelo que o dono viu:
    *   1. variação em 90% dos blocos e logo em 80% dos que têm: 12 a 23 empresas ("aí eu acho que vc aloprou.. dá pra

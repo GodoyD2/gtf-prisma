@@ -1583,26 +1583,27 @@
         $('#mapa-per').hidden = !!def;
         $('#mapa-mais').hidden = !def;
         $('#mapa-titulo').textContent = def ? def.titulo : 'Mapa do Ibovespa';
+        // No cartão da home, só as maiores empresas, até onde todo quadrado mostra o nome (pedidos do dono, 22/11/2026:
+        // "remova as que tenha pouco peso", "o nome de todos os quadrados", e "o mesmo se aplica ao ibov"); o subtítulo
+        // diz quantas. A página do mapa dos EUA tem todas.
+        let frase = def ? 'Carregando as cotações…' : SUB_MAPA_IBOV; let nota = '';
+        const sub = () => { $('#mapa-sub').textContent = `${frase}${nota}`; };
+        const aoDesenhar = ({ mostrados, total }) => { nota = mostrados < total ? ` · as ${mostrados} maiores de ${total}` : ''; sub(); };
+        sub();
         if (!def) {
-          $('#mapa-sub').textContent = SUB_MAPA_IBOV;
-          pararMapa = G.mapa($('#mapa'), gruposDoMapa(st.mapa));
+          pararMapa = G.mapa($('#mapa'), gruposDoMapa(st.mapa), { legivel: true, aoDesenhar });
           $('#mapa-leg').innerHTML = legendaMapa(st.mapa);
           const vi = ibovNoPeriodo(st.mapa);
           $('#mapa-ibov').innerHTML = fin(vi) ? `Ibovespa ${deltaS(vi, 2)} ${PERIODOS_MAPA[st.mapa].nome}` : '';
           return;
         }
-        // Na home, só as maiores empresas, as que cabem com nome e logo (pedido do dono, 22/11/2026: "remova as que
-        // tenha pouco peso"); o subtítulo diz quantas, e a página do mapa tem todas.
-        let frase = 'Carregando as cotações…'; let nota = '';
-        const sub = () => { $('#mapa-sub').textContent = `${frase}${nota}`; };
-        sub();
         $('#mapa-mais').setAttribute('href', `#/mapa/${st.mapaDe}`);
         $('#mapa-leg').innerHTML = VIEWS.mapa.legenda();
         $('#mapa-ibov').innerHTML = '';
         $('#mapa').innerHTML = '<p class="mudo me-espera">Carregando o mapa…</p>';
         pararMapa = VIEWS.mapa.ligar($('#mapa'), st.mapaDe, {
           legivel: true,
-          aoDesenhar({ mostrados, total }) { nota = mostrados < total ? ` · as ${mostrados} maiores de ${total}` : ''; sub(); },
+          aoDesenhar,
           aoFalhar() { $('#mapa').innerHTML = '<p class="mudo me-espera">O mapa não carregou. Tente de novo em instantes.</p>'; frase = 'Sem cotação no momento'; nota = ''; sub(); },
           aoPintar({ cot, resumo, frase: f }) {
             frase = f; sub();
