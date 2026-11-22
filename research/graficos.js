@@ -386,46 +386,87 @@
     { c: '', area: 0, t: 12, s: 11, logo: 22 },
     { c: 'p', area: 0, t: 9.5, s: 9, logo: 0 },
   ];
-  G.mapa = function (el, grupos) {
+  /** Um bloco do mapa: o degrau de texto que cabe, se a variação cabe e o lado do logo (0: sem logo). */
+  function arrumarBloco(f, w, h) {
+    // Tipografia que cabe: o maior degrau em que o ticker cabe na largura e o texto na altura.
+    // Ticker que não cabe nem no menor some (fica na dica), em vez de aparecer cortado.
+    const area = w * h;
+    const rot = String(f.rotulo || '');
+    // Primeiro o degrau em que cabem o ticker e a variação; sem nenhum, o que cabe só o ticker. A variação também
+    // na largura (22/11/2026): sem isso o "-13,3%" da AMD saía cortado no bloco estreito do celular.
+    const cabeTicker = (d) => area >= d.area && rot.length * d.t * 0.68 + 8 <= w && d.t * 1.2 + 4 <= h;
+    const cabeSub = (d) => !!(f.sub && d.s && h >= d.t * 1.2 + d.s * 1.2 + 10 && String(f.sub).length * d.s * 0.62 + 8 <= w);
+    const deg = DEGRAUS_MAPA.find((d) => cabeTicker(d) && cabeSub(d)) || DEGRAUS_MAPA.find(cabeTicker) || null;
+    const altTexto = deg ? deg.t * 1.2 : 0;
+    const sub = !!deg && cabeSub(deg);
+    const altTotal = altTexto + (sub ? deg.s * 1.2 + 2 : 0);
+    // Logo em dois tamanhos só, e só com folga em volta: o do degrau, ou o menor quando o bloco é
+    // largo e baixo (B3SA3 ao lado de ITSA4). Pedido do dono (16/11/2026): logo também nos blocos menores.
+    const lado = !f.logo || !deg ? 0 : [deg.logo, deg.logo && 22].find((l) => l && h >= altTotal + l + 18 && w >= l + 20) || 0;
+    // Sem altura para o logo em cima, mas com largura: logo ao lado do texto.
+    const largTexto = deg ? Math.max(rot.length * deg.t * 0.68, sub ? String(f.sub).length * deg.s * 0.62 : 0) : 0;
+    const lin = !lado && !!f.logo && !!deg?.logo && h >= Math.max(22, altTotal) + 10 && w >= largTexto + 22 + 7 + 14;
+    return { deg, sub, lin, logo: lado || (lin ? 22 : 0) };
+  }
+  /** Os setores e, dentro de cada um, os blocos, com o que cabe em cada bloco (`arrumarBloco`). */
+  function arranjar(grupos, W, H) {
+    const setores = []; const blocos = [];
+    for (const b of quadricular(grupos.map((g) => ({ ...g, valor: g.itens.reduce((a, r) => a + r.valor, 0) })), 0, 0, W, H)) {
+      const gx = b.x + 3; const gy = b.y + 3; const gw = b.w - 6; const gh = b.h - 6;
+      if (gw < 4 || gh < 4) continue;
+      const cab = gw > 92 && gh > 74 ? 22 : 0;
+      const st = { nome: b.nome, sub: b.sub, gx, gy, gw, cab, blocos: [] };
+      setores.push(st);
+      for (const f of quadricular(b.itens, gx, gy + cab, gw, gh - cab)) {
+        const x = f.x + 1; const y = f.y + 1; const w = f.w - 2; const h = f.h - 2;
+        if (w < 2 || h < 2) continue;
+        const bloco = { f, x, y, w, h, ...arrumarBloco(f, w, h) };
+        st.blocos.push(bloco); blocos.push(bloco);
+      }
+    }
+    return { setores, blocos };
+  }
+  /*
+   * `legivel` (o cartão do mapa dos EUA na home, pedido do dono em 22/11/2026: "metade disso aí n dá p nem p ler o
+   * nome... remova as que tenha pouco peso"): só as N maiores, com N o maior em que 85% dos blocos mostram o ticker,
+   * pela mesma régua do desenho e no tamanho de agora (muda com a tela). Logo e variação, onde couberem. A primeira
+   * versão exigia também a variação em 90% dos blocos e o logo em 80% dos que têm, e o cartão ficava com 12 a 23
+   * empresas; o dono: "aí eu acho que vc aloprou.. dá pra colocar mais empresas aí". Agora são de 35 a 80.
+   * A conta não cresce sempre junto com N (o arranjo muda a cada empresa a mais), então a busca é de 5 em 5 até a
+   * fatia com nome cair abaixo de 60%, e depois de 1 em 1 em volta do melhor.
+   */
+  function soOsLegiveis(grupos, W, H) {
+    const todos = grupos.flatMap((g) => g.itens).sort((a, b) => b.valor - a.valor);
+    const comAs = (n) => { const fica = new Set(todos.slice(0, n)); return grupos.map((g) => ({ ...g, itens: g.itens.filter((f) => fica.has(f)) })).filter((g) => g.itens.length); };
+    const comNome = (n) => { const { blocos } = arranjar(comAs(n), W, H); return blocos.length < n ? 0 : blocos.filter((x) => x.deg).length / n; };
+    if (comNome(todos.length) >= 0.85) return grupos;
+    let melhor = 1; let ruins = 0;
+    for (let n = 5; n < todos.length && ruins < 2; n += 5) {
+      const f = comNome(n);
+      if (f >= 0.85) melhor = n;
+      ruins = f < 0.6 ? ruins + 1 : 0;
+    }
+    for (let n = melhor + 1; n < Math.min(todos.length, melhor + 5); n++) if (comNome(n) >= 0.85) melhor = n;
+    return comAs(melhor);
+  }
+  G.mapa = function (el, grupos, { legivel = false, aoDesenhar = null } = {}) {
     let itens = [];
+    const total = grupos.reduce((a, g) => a + g.itens.length, 0);
     const desenhar = () => {
       const W = el.clientWidth;
       const H = el.clientHeight || 380;
-      const blocos = quadricular(grupos.map((g) => ({ ...g, valor: g.itens.reduce((a, r) => a + r.valor, 0) })), 0, 0, W, H);
+      const { setores, blocos } = arranjar(legivel ? soOsLegiveis(grupos, W, H) : grupos, W, H);
       let html = '';
       itens = [];
-      for (const b of blocos) {
-        const gx = b.x + 3; const gy = b.y + 3; const gw = b.w - 6; const gh = b.h - 6;
-        if (gw < 4 || gh < 4) continue;
-        const cab = gw > 92 && gh > 74 ? 22 : 0;
-        if (cab) html += `<div class="tm-cab" style="left:${gx.toFixed(1)}px;top:${gy.toFixed(1)}px;width:${gw.toFixed(1)}px"><span>${b.nome}</span>${b.sub || ''}</div>`;
-        for (const f of quadricular(b.itens, gx, gy + cab, gw, gh - cab)) {
-          const x = f.x + 1; const y = f.y + 1; const w = f.w - 2; const h = f.h - 2;
-          if (w < 2 || h < 2) continue;
-          // Tipografia que cabe: o maior degrau em que o ticker cabe na largura e o texto na altura.
-          // Ticker que não cabe nem no menor some (fica na dica), em vez de aparecer cortado.
-          const area = w * h;
-          const rot = String(f.rotulo || '');
-          // Primeiro o degrau em que cabem o ticker e a variação; sem nenhum, o que cabe só o ticker.
-          const cabeTicker = (d) => area >= d.area && rot.length * d.t * 0.68 + 8 <= w && d.t * 1.2 + 4 <= h;
-          const deg = DEGRAUS_MAPA.find((d) => cabeTicker(d) && f.sub && d.s && h >= d.t * 1.2 + d.s * 1.2 + 10) || DEGRAUS_MAPA.find(cabeTicker);
-          const tam = deg ? deg.c : 'p';
-          const rotulo = !!deg;
-          const altTexto = deg ? deg.t * 1.2 : 0;
-          const sub = !!(deg && deg.s && f.sub && h >= altTexto + deg.s * 1.2 + 10);
-          const altTotal = altTexto + (sub ? deg.s * 1.2 + 2 : 0);
-          // Logo em dois tamanhos só, e só com folga em volta: o do degrau, ou o menor quando o bloco é
-          // largo e baixo (B3SA3 ao lado de ITSA4). Pedido do dono (16/11/2026): logo também nos blocos menores.
-          const lado = !f.logo || !deg ? 0 : [deg.logo, deg.logo && 22].find((l) => l && h >= altTotal + l + 18 && w >= l + 20) || 0;
-          // Sem altura para o logo em cima, mas com largura: logo ao lado do texto.
-          const largTexto = deg ? Math.max(rot.length * deg.t * 0.68, sub ? String(f.sub).length * deg.s * 0.62 : 0) : 0;
-          const lin = !lado && f.logo && deg?.logo && h >= Math.max(22, altTotal) + 10 && w >= largTexto + 22 + 7 + 14;
-          const ladoFinal = lado || (lin ? 22 : 0);
-          html += `<a class="tm-no ${tam}${lin ? ' lin' : ''}" data-k="${itens.length}" href="${f.href || '#'}" aria-label="${f.titulo || f.rotulo || ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;background:${f.cor}">${ladoFinal ? `<img src="${f.logo}" alt="" loading="lazy" style="width:${ladoFinal}px;height:${ladoFinal}px;border-radius:${Math.round(ladoFinal * 0.26)}px">` : ''}${rotulo ? `<div class="tm-txt"><b>${f.rotulo}</b>${sub ? `<span>${f.sub}</span>` : ''}</div>` : ''}</a>`;
+      for (const st of setores) {
+        if (st.cab) html += `<div class="tm-cab" style="left:${st.gx.toFixed(1)}px;top:${st.gy.toFixed(1)}px;width:${st.gw.toFixed(1)}px"><span>${st.nome}</span>${st.sub || ''}</div>`;
+        for (const { f, x, y, w, h, deg, sub, lin, logo } of st.blocos) {
+          html += `<a class="tm-no ${deg ? deg.c : 'p'}${lin ? ' lin' : ''}" data-k="${itens.length}" href="${f.href || '#'}" aria-label="${f.titulo || f.rotulo || ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;background:${f.cor}">${logo ? `<img src="${f.logo}" alt="" loading="lazy" style="width:${logo}px;height:${logo}px;border-radius:${Math.round(logo * 0.26)}px">` : ''}${deg ? `<div class="tm-txt"><b>${f.rotulo}</b>${sub ? `<span>${f.sub}</span>` : ''}</div>` : ''}</a>`;
           itens.push(f);
         }
       }
       el.innerHTML = `${html}<div class="tm-dica" role="tooltip"></div>`;
+      if (aoDesenhar) aoDesenhar({ mostrados: blocos.length, total });
     };
     const mover = (ev) => {
       const dica = el.querySelector('.tm-dica');

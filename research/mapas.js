@@ -211,9 +211,11 @@
      * frase, o número do índice e as listas são de quem chama); `aoFalhar` é chamada se a base não carregar.
      * Devolve a função que desliga tudo: depois dela nada mais é pedido nem pintado, nem a base que chegar
      * atrasada (na home dá para trocar de índice antes de ela chegar).
+     * `legivel` e `aoDesenhar` vão para o G.mapa: o cartão da home mostra só as maiores, as que cabem com nome e
+     * logo (22/11/2026), e recebe { mostrados, total } a cada desenho; a página do mapa continua com todas.
      */
     function ligar(el, arg, opcoes) {
-      const { aoPintar, aoFalhar } = opcoes || {};
+      const { aoPintar, aoFalhar, legivel = false, aoDesenhar = null } = opcoes || {};
       const id = idDe(arg);
       const def = INDICES[id];
       let vivo = true; let pararMapa = null; let relogio = null; let assinatura = '';
@@ -225,7 +227,7 @@
         if (nova !== assinatura) {
           assinatura = nova;
           if (pararMapa) pararMapa();
-          pararMapa = G.mapa(el, gruposDe(empresas, id, def));
+          pararMapa = G.mapa(el, gruposDe(empresas, id, def), { legivel, aoDesenhar });
         }
         // Antes da primeira resposta ao vivo a frase não pode dizer que a fonte falhou: ela ainda nem foi consultada.
         const frase = aoVivo || tentou ? fraseDasCotacoes(cot, aoVivo) : 'Buscando as cotações de agora…';

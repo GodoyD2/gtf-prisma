@@ -3923,6 +3923,19 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     Ibovespa não pinta nada; a home não pede a base nem a CNBC enquanto ninguém escolhe um índice de
     lá; e os seletores ficam numa linha só deles, embaixo do título, porque ao lado dele o do índice
     mudava de lugar quando o do período sumia, embaixo do dedo de quem tinha acabado de clicar.
+  - **No cartão da home, só as maiores** (22/11/2026, pedido do dono, com o print das 500: "metade disso aí n dá p
+    nem p ler o nome... remova as que tenha pouco peso"): `legivel` no `ligar` e no `G.mapa`
+    (research/graficos.js, `soOsLegiveis`) desenha as N maiores, com N o maior em que 85% dos blocos mostram o
+    ticker, pela régua do próprio desenho (`arrumarBloco`) e no tamanho de agora; logo e variação onde couberem.
+    Medido com os pesos de 20/11/2026: 84 empresas no cartão de 660 x 512 (tela de 1440), 41 no de 501 x 461
+    (1024) e 36 no celular; o subtítulo diz "as 84 maiores de 500". A primeira versão exigia também a variação
+    em 90% dos blocos e o logo em 80% dos que têm, e ficava com 12 a 23 empresas: "aí eu acho que vc aloprou.. dá
+    pra colocar mais empresas aí". A conta não cresce sempre com N, por isso a busca é de 5 em 5 e depois de 1 em
+    1. A página do mapa continua com todas, e o mapa do Ibovespa não passa `legivel`. Logo só tem quem tem BDR no
+    site (66 SVGs): com o corte, os grandes ganham logo; JNJ, Costco, P&G, Cisco e outras não têm arquivo.
+  - **A variação só aparece se couber na largura do bloco** (`cabeSub`, mesma data): o "-13,3%" da AMD saía
+    cortado no bloco estreito do celular. Conferido com os dados do Ibovespa de 20/11/2026 nos três tamanhos:
+    nenhum bloco do mapa dele mudou. Testes: `tests/mapa-legivel.test.mjs` (o graficos.js num contexto do vm).
   - **Em feriado da B3 a base não é refeita**: a rodada da noite sai em "sem pregão novo" antes do
     passo, e o retrato fica o da última noite com pregão aqui. A cotação ao vivo não depende disso.
   - Pendência de lançamento, junto com a B3 e os logos: o uso dos nomes dos índices, das carteiras e

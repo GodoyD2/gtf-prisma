@@ -1591,15 +1591,21 @@
           $('#mapa-ibov').innerHTML = fin(vi) ? `Ibovespa ${deltaS(vi, 2)} ${PERIODOS_MAPA[st.mapa].nome}` : '';
           return;
         }
-        $('#mapa-sub').textContent = 'Carregando as cotações…';
+        // Na home, só as maiores empresas, as que cabem com nome e logo (pedido do dono, 22/11/2026: "remova as que
+        // tenha pouco peso"); o subtítulo diz quantas, e a página do mapa tem todas.
+        let frase = 'Carregando as cotações…'; let nota = '';
+        const sub = () => { $('#mapa-sub').textContent = `${frase}${nota}`; };
+        sub();
         $('#mapa-mais').setAttribute('href', `#/mapa/${st.mapaDe}`);
         $('#mapa-leg').innerHTML = VIEWS.mapa.legenda();
         $('#mapa-ibov').innerHTML = '';
         $('#mapa').innerHTML = '<p class="mudo me-espera">Carregando o mapa…</p>';
         pararMapa = VIEWS.mapa.ligar($('#mapa'), st.mapaDe, {
-          aoFalhar() { $('#mapa').innerHTML = '<p class="mudo me-espera">O mapa não carregou. Tente de novo em instantes.</p>'; $('#mapa-sub').textContent = 'Sem cotação no momento'; },
-          aoPintar({ cot, resumo, frase }) {
-            $('#mapa-sub').textContent = frase;
+          legivel: true,
+          aoDesenhar({ mostrados, total }) { nota = mostrados < total ? ` · as ${mostrados} maiores de ${total}` : ''; sub(); },
+          aoFalhar() { $('#mapa').innerHTML = '<p class="mudo me-espera">O mapa não carregou. Tente de novo em instantes.</p>'; frase = 'Sem cotação no momento'; nota = ''; sub(); },
+          aoPintar({ cot, resumo, frase: f }) {
+            frase = f; sub();
             const vi = cot?.indice?.[1];
             $('#mapa-ibov').innerHTML = fin(vi) ? `${esc(def.rot)} ${deltaS(vi, 2)} no dia` : fin(resumo.media) ? `Média do mapa ${deltaS(resumo.media, 2)} no dia` : '';
           },
