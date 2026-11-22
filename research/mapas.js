@@ -63,6 +63,18 @@
   const instante = (iso) => (iso ? Date.parse(String(iso).trim().replace(/([+-]\d{2})(\d{2})$/, '$1:$2')) : NaN);
   /** BRK.B, BRK-B e BRKB são o mesmo papel na hora de procurar o BDR. */
   const chaveDoTicker = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  /*
+   * Logo das maiores empresas SEM página de BDR no site (pedido do dono, 22/11/2026: "pode baixar os logos que faltam"):
+   * o ícone da brapi pelo código do BDR na B3 (icons.brapi.dev, o mesmo lugar dos outros logos de research/logos/),
+   * conferido um a um. As que faltavam entre as 60 maiores do S&P 500 e as 40 maiores do Nasdaq-100, abaixo disso o
+   * bloco do cartão da home não tem lugar para logo. Ficaram de fora: a PepsiCo (o ícone do PEPB34 é um globo que não
+   * é o logo dela), a Linde (o L1NE34 é outra empresa) e a ARM (sem ícone). Quem tem página de BDR usa o logo de lá.
+   */
+  const LOGO_LA_FORA = {
+    JNJ: 'JNJB34', ABBV: 'ABBV34', COST: 'COWC34', PG: 'PGCO34', CSCO: 'CSCO34', HD: 'HOME34', GE: 'GEOO34', MRK: 'MRCK34', UNH: 'UNHH34',
+    PM: 'PHMO34', TXN: 'TEXA34', RTX: 'RYTT34', TMO: 'TMOS34', WFC: 'WFCO34', AMGN: 'AMGN34', IBM: 'IBMB34', MS: 'MSBR34', GILD: 'GILD34',
+    GEV: 'G2EV34', APH: 'A1PH34', ADI: 'A1DI34', ABT: 'ABTT34', TMUS: 'T1MU34', SHOP: 'S2HO34', PDD: 'P1DD34', APP: 'A1PP34', SPCX: 'SPCX34',
+  };
 
   /** O endereço das cotações na CNBC, sem os campos de balanço. */
   function urlDasCotacoes(tickers) {
@@ -183,7 +195,8 @@
     const capTxt = (bi) => (!fin(bi) ? '—' : bi >= 1000 ? `US$ ${num(bi / 1000, 2)} tri` : `US$ ${num(bi, 1)} bi`);
     const comBdr = (e) => {
       const b = bdrDe.get(chaveDoTicker(e.t)) || (e.cls || []).map((c) => bdrDe.get(chaveDoTicker(c))).find(Boolean) || null;
-      return { ...e, bdr: b ? b.t : null, nome: (b && b.n) || e.n, logo: b && LOGOS.has(b.t) ? logoSrc(b.t) : null };
+      const deFora = !b && LOGO_LA_FORA[chaveDoTicker(e.t)];
+      return { ...e, bdr: b ? b.t : null, nome: (b && b.n) || e.n, logo: b && LOGOS.has(b.t) ? logoSrc(b.t) : deFora ? logoSrc(deFora) : null };
     };
     const dica = (e, def) => `<div class="tmd-cab">${e.logo ? `<img src="${e.logo}" alt="">` : ''}<span><b>${esc(e.t)}</b><small>${esc(e.nome)}</small></span></div>
       <div class="tmd-lin"><span>Variação no dia</span>${fin(e.v) ? deltaS(e.v, 2) : '<b>—</b>'}</div>
@@ -357,5 +370,5 @@
     };
   }
 
-  raiz.PrismaMapas = { INDICES, numeroUs, urlDasCotacoes, lerCotacoes, empresasDoMapa, resumoDoMapa, quandoEmBrasilia, fraseDasCotacoes, pagina };
+  raiz.PrismaMapas = { INDICES, LOGO_LA_FORA, numeroUs, urlDasCotacoes, lerCotacoes, empresasDoMapa, resumoDoMapa, quandoEmBrasilia, fraseDasCotacoes, pagina };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -523,3 +523,17 @@ test('a página entrega o laço e a legenda ao cartão da home', () => {
     assert.equal((a.pg.legenda().match(/<i /g) || []).length, 7);
   } finally { a.desfazer(); }
 });
+
+test('logos das maiores sem página de BDR no site: todo código da tabela tem o arquivo, SVG sem script', async () => {
+  const fs = await import('node:fs');
+  const codigos = Object.values(M.LOGO_LA_FORA);
+  assert.ok(codigos.length >= 20);
+  assert.equal(new Set(codigos).size, codigos.length, 'código repetido');
+  for (const [us, bdr] of Object.entries(M.LOGO_LA_FORA)) {
+    const svg = fs.readFileSync(new URL(`../research/logos/${bdr}.svg`, import.meta.url), 'utf8');
+    assert.match(svg, /^<svg[\s>]/, `${us}: ${bdr}.svg`);
+    assert.doesNotMatch(svg, /<script|javascript:|\son[a-z]+=|href="http/i, `${us}: ${bdr}.svg com script ou endereço externo`);
+  }
+  // Os que a conferência visual barrou não podem voltar sem conferir de novo.
+  for (const fora of ['PEP', 'LIN', 'ARM']) assert.equal(M.LOGO_LA_FORA[fora], undefined, fora);
+});

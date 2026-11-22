@@ -3923,16 +3923,25 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     Ibovespa não pinta nada; a home não pede a base nem a CNBC enquanto ninguém escolhe um índice de
     lá; e os seletores ficam numa linha só deles, embaixo do título, porque ao lado dele o do índice
     mudava de lugar quando o do período sumia, embaixo do dedo de quem tinha acabado de clicar.
-  - **No cartão da home, só as maiores** (22/11/2026, pedido do dono, com o print das 500: "metade disso aí n dá p
-    nem p ler o nome... remova as que tenha pouco peso"): `legivel` no `ligar` e no `G.mapa`
-    (research/graficos.js, `soOsLegiveis`) desenha as N maiores, com N o maior em que 85% dos blocos mostram o
-    ticker, pela régua do próprio desenho (`arrumarBloco`) e no tamanho de agora; logo e variação onde couberem.
-    Medido com os pesos de 20/11/2026: 84 empresas no cartão de 660 x 512 (tela de 1440), 41 no de 501 x 461
-    (1024) e 36 no celular; o subtítulo diz "as 84 maiores de 500". A primeira versão exigia também a variação
-    em 90% dos blocos e o logo em 80% dos que têm, e ficava com 12 a 23 empresas: "aí eu acho que vc aloprou.. dá
-    pra colocar mais empresas aí". A conta não cresce sempre com N, por isso a busca é de 5 em 5 e depois de 1 em
-    1. A página do mapa continua com todas, e o mapa do Ibovespa não passa `legivel`. Logo só tem quem tem BDR no
-    site (66 SVGs): com o corte, os grandes ganham logo; JNJ, Costco, P&G, Cisco e outras não têm arquivo.
+  - **No cartão da home, só as maiores, e todo quadrado com o nome** (22/11/2026, pedidos do dono, com o print das
+    500: "metade disso aí n dá p nem p ler o nome... remova as que tenha pouco peso"): `legivel` no `ligar` e no
+    `G.mapa` (research/graficos.js, `soOsLegiveis`) desenha as N maiores, com N o maior em que TODOS os blocos mostram
+    o ticker, pela régua do próprio desenho (`arrumarBloco`) e no tamanho de agora; o subtítulo diz "as 38 maiores de
+    500". Medido com os pesos de 20/11/2026: S&P 500 com 38 empresas no cartão de 660 x 512 (tela de 1440), 23 no de
+    501 x 461 (1024) e 18 no celular; Nasdaq-100 com 25 e 18. A régua mudou três vezes no dia, pelo que ele viu:
+    variação em 90% dos blocos e logo em 80% deu 12 a 23 empresas ("aí eu acho que vc aloprou.. dá pra colocar mais
+    empresas aí"); ticker em 85% deu 36 a 84, com um bloco em sete sem nome ("eu preciso saber AO MENOS, o nome de
+    todos os quadrados.. se n, n tem lógica colocar"); ficou ticker em todos. A conta não piora sempre com N, por
+    isso a busca vai de 1 em 1 e para depois de 15 tentativas seguidas sem todos os nomes. A página do mapa continua
+    com todas, e o mapa do Ibovespa não passa `legivel`.
+  - **Logo no cartão da home**: com `legivel`, logo de 16 px nos blocos médios, onde o de 22 não cabe, e, se o logo
+    não cabe junto com a variação, o bloco fica com logo e nome (a variação segue na cor e no balão); o dono pediu
+    "nome e logo da grande maioria". **Logos das maiores sem página de BDR no site** (`LOGO_LA_FORA` em
+    research/mapas.js, "pode baixar os logos que faltam", mesma data): 27 ícones da brapi pelo código do BDR
+    (JNJB34, COWC34, PGCO34, CSCO34, HOME34...), conferidos um a um numa folha renderizada; ficaram de fora a
+    PepsiCo (o PEPB34 da brapi é um globo que não é o logo dela), a Linde (o L1NE34 é outra empresa) e a ARM (sem
+    ícone). São as que faltavam entre as 60 maiores do S&P 500 e as 40 do Nasdaq-100; abaixo disso o bloco do
+    cartão não tem lugar para logo. Teste em `tests/mapas-eua.test.mjs` (arquivo existe, SVG sem script).
   - **A variação só aparece se couber na largura do bloco** (`cabeSub`, mesma data): o "-13,3%" da AMD saía
     cortado no bloco estreito do celular. Conferido com os dados do Ibovespa de 20/11/2026 nos três tamanhos:
     nenhum bloco do mapa dele mudou. Testes: `tests/mapa-legivel.test.mjs` (o graficos.js num contexto do vm).
@@ -3943,7 +3952,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   - Testes: `tests/mapas-eua.test.mjs`, com dado fictício e sem rede (as contas, a base e o laço de
     cotação, que roda com a rede e a página de mentira).
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
-  e NATU3 o da NTCO3) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
+  e NATU3 o da NTCO3; 27 de empresas americanas sem página de BDR aqui, pelo código do BDR, para o mapa dos EUA:
+  `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As
   demais rotas desconhecidas continuam caindo no app.
 - Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).
