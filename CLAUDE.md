@@ -3716,22 +3716,24 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     pacote diz se Nova York está aberta, fechada ou ainda não abriu, e o prompt só deixa escrever "fechou" com ela
     fechada. Mesma conferência da abertura (número, ticker e nome do pacote).
   - Falhou duas vezes: fica a versão anterior do dia; sem nenhuma, um texto automático só com os números
-    (`automatico`, com os fatos do dia tirados das três manchetes mais novas). Medido: US$ 0,25 no primeiro (uma recusa
+    (`automatico`, com as três manchetes mais novas como fontes). Medido: US$ 0,25 no primeiro (uma recusa
     por "Frankfurt", nome fora do pacote) e US$ 0,18 no de notícia. Uns US$ 3 por mês com os fins de semana.
   - **É notícia, não boletim de cotações (mesmo dia; o dono leu a primeira versão: "tem que ter alguma imagem.. tem
     que ter as notícias e acontecimentos. Não só tacação de número.. tá louco?")**. A primeira tinha capa de números
     (o S&P 500 grande e o exterior em lista), a tabela "Lá fora" com 36 linhas e uma linha fina de cotações. Agora o
     pacote começa pelas manchetes; o prompt manda cada parágrafo abrir por um acontecimento, com um ou dois números de
-    apoio e nada de cotações em série; a redação devolve também `destaques` (3 a 5 fatos do dia, cada um com título,
-    texto e as manchetes que o sustentam, conferidos como o texto), `capaKicker` e `capaTitulo` (a legenda da foto) e
+    apoio e nada de cotações em série; a redação devolve também `capaKicker` e `capaTitulo` (a legenda da foto) e
     `fotos` (três ids do catálogo, ver "Fotos das capas" abaixo; até as 18h20 de 20/11/2026 era `tema`, uma de 13). "Por que importa" só quando a manchete diz: a primeira redação
     escreveu "serve de alerta para o setor de IA", leitura dela.
   - Na tela: tipo `Panorama` em `P.posts` (o mais novo do cache, se for de depois do último pregão, vai em toda
     rodada), selo PANORAMA, a FOTO com o acontecimento por cima (como a abertura), na home e na página
     (`capaFoto`; o "Baixar imagem" leva a foto dentro do SVG), "Ler o panorama"; o de hoje abre o quadro da home a
-    qualquer hora, o de antes vai depois da abertura e do fechamento. Na página, "Os fatos do dia" logo depois da capa
-    (cartões com veículo, hora e o link da reportagem) e, ao lado, 12 cotações da hora do texto e a agenda do próximo
-    pregão. VIX e Treasury com a cor ao contrário (subir é ruim para a bolsa).
+    qualquer hora, o de antes vai depois da abertura e do fechamento. Na página, ao lado do texto, 12 cotações da hora
+    dele e a agenda do próximo pregão. VIX e Treasury com a cor ao contrário (subir é ruim para a bolsa).
+  - **Sem "Os fatos do dia"** (22/11/2026, pedido do dono: "n precisa colocar essas coisas nas nossas notícias"): de
+    20 a 22/11 a página do panorama abria com 3 a 5 cartões de acontecimentos, cada um com o veículo, a hora e o link
+    "Ler a reportagem". Saíram da página e da redação (`destaques` no esquema, na conferência e no automático); o
+    panorama guardado de antes ainda tem o campo, e o site o ignora. A lista "Fontes" no pé do texto continua.
   - Ensaio sem API: `SITE_TEXTOS_PREVIA=1 SITE_SAIDA=<arquivo> node scripts/site-dados.mjs --panorama` (pacote em
     `cache/site-textos-pacote-panorama.txt`); refazer o turno à mão: `SITE_PANORAMA_FORCAR=1`. Testes em
     `tests/site-panorama.test.mjs`.

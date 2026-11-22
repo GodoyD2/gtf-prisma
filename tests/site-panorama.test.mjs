@@ -73,7 +73,7 @@ test('texto automático: manchete com o S&P 500 e o dólar no feriado, a semana 
   assert.match(s.linhaFina, /O próximo pregão da B3 é na segunda, 23\/11\/2026\.$/);
 });
 
-test('texto automático leva os fatos do dia das manchetes, com o link, e as fotos pelo assunto delas', () => {
+test('texto automático leva as manchetes como fontes, com o link, e as fotos pelo assunto delas; sem fatos do dia', () => {
   const gerais = [
     { titulo: 'Bolsas de NY ampliam perdas', url: 'https://exemplo.com/a', fonte: 'Valor', em: '2026-11-20T14:52:00Z', resumo: 'As bolsas de Nova York ampliaram as perdas.' },
     { titulo: 'Cook pede urgência no Fed', url: 'https://exemplo.com/b', fonte: 'Money Times', em: '2026-11-20T18:18:00Z', resumo: '' },
@@ -81,9 +81,9 @@ test('texto automático leva os fatos do dia das manchetes, com o link, e as fot
     { titulo: 'Quarta manchete', url: 'https://exemplo.com/d', fonte: 'Valor', em: '2026-11-20T10:00:00Z' },
   ];
   const f = automatico({ ext: ext('2026-11-20'), dia: '2026-11-20', turno: 'tarde', ibovSemana: null, ctx, gerais });
-  assert.equal(f.destaques.length, 3);
-  assert.equal(f.destaques[0].fontes[0].url, 'https://exemplo.com/a');
-  assert.equal(f.destaques[0].texto, 'As bolsas de Nova York ampliaram as perdas.');
+  assert.equal(f.fontes.length, 3);
+  assert.equal(f.fontes[0].url, 'https://exemplo.com/a');
+  assert.equal(f.destaques, undefined, 'os fatos do dia saíram em 22/11/2026');
   assert.deepEqual(f.fotos, ['wall-street', 'wall-street-placa', 'fed'], 'bolsas de NY, depois o Fed');
   assert.equal(f.capaKicker, 'LÁ FORA');
   // Sem manchete: Wall Street no feriado, a bolsa no fim de semana.

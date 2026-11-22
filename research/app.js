@@ -3501,14 +3501,6 @@
       ligarPosts($('#posts'));
     },
   };
-  // Os fatos do dia do panorama: um cartão por acontecimento, com o veículo, a hora e o link da reportagem.
-  function fatosDoDia(p) {
-    return `<section class="fatos-dia" aria-label="Os fatos do dia"><h2>Os fatos do dia</h2><div class="fatos">${p.destaques.map((d) => {
-      const f = (d.fontes || [])[0];
-      const abre = f?.url ? `href="${esc(f.url)}" target="_blank" rel="noopener noreferrer"` : '';
-      return `<a class="fato" ${abre}><small>${esc(f?.fonte || 'The Link Research')}${f?.em ? ` · ${haQuanto(f.em)}` : ''}</small><b>${esc(d.titulo)}</b><p>${esc(d.texto)}</p>${f?.url ? `<span class="fato-ir">Ler a reportagem ${IC.ext}</span>` : ''}</a>`;
-    }).join('')}</div></section>`;
-  }
   // Ao lado do panorama: as cotações que contam (as da hora do texto) e a agenda do próximo pregão. Era a lista
   // inteira do exterior em grupos, 36 linhas, e o dono pediu notícia em vez de "tacação de número".
   const LA_FORA = ['^GSPC', '^IXIC', '^DJI', '^VIX', '^TNX', '^STOXX50E', '^N225', 'BZ=F', 'GC=F', 'BTC-USD', 'BRL=X', 'EWZ'];
@@ -3532,7 +3524,6 @@
           <div class="artigo-autor"><span class="av"><img src="/research/marca/the-link-research_simbolo_negativo.svg" alt=""></span><span><b style="color:var(--tinta)">The Link Research</b><br>Equipe de análise · ${p.redacao === 'claude' ? 'redigido com inteligência artificial a partir dos fatos do dia, com os números conferidos' : 'texto automático, montado a partir dos números do dia'}</span></div></div>
         <div class="artigo-capa" id="capa">${capa(p)}</div>
         <div class="compartilhar" id="posts" style="margin-top:14px"><button class="btn" type="button" data-baixar="${p.id}">${IC.baixar}Baixar imagem</button><button class="btn" type="button" data-whats="${p.id}">${IC.zap}Copiar para o WhatsApp</button></div>
-        ${p.tipo === 'Panorama' && (p.destaques || []).length ? fatosDoDia(p) : ''}
         <div class="artigo-grade">
           <div class="artigo-corpo">${p.corpo.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
           ${(p.fontes || []).length ? `<div class="artigo-fontes"><h4>Fontes</h4><ul>${p.fontes.map((f) => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo)}</a><span>${esc(f.fonte)}</span></li>`).join('')}</ul><p>Texto redigido com inteligência artificial a partir ${p.tipo === 'Panorama' ? 'das cotações do exterior, do último pregão da B3, da agenda' : 'dos números da B3 e do Banco Central, da agenda, dos comunicados à CVM'} e destas reportagens. Cada número foi conferido automaticamente contra as fontes.</p></div>` : ''}

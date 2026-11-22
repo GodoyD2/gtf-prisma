@@ -191,30 +191,26 @@ Formato:
 - titulo: manchete de até 100 caracteres com o acontecimento principal, em palavras (pode ter um número, não uma lista).
 - linhaFina: duas ou três frases, de 220 a 340 caracteres, com os dois ou três acontecimentos do dia; no máximo dois números.
 - corpo: de 4 a 6 parágrafos, cada um com um acontecimento ou tema (de 2 a 4 frases): o principal e o efeito nos mercados; os outros acontecimentos lá fora; o Brasil (economia, política com efeito em mercado, empresas); o Brasil negociado lá fora em poucas frases; e o que vem no próximo pregão (agenda com datas e horários).
-- destaques: de 3 a 5 acontecimentos do dia, os mais importantes, cada um com titulo (até 70 caracteres, em palavras suas), texto (uma ou duas frases, até 240 caracteres, com o fato e o efeito que a própria manchete aponta; sem leitura sua, como "serve de alerta" ou "mostra que") e fontes (os ids das manchetes que o sustentam).
 - capaKicker: até 26 caracteres em caixa alta, onde e o quê (ex.: "NOVA YORK · TECNOLOGIA", "BRASÍLIA · FISCAL").
 - capaTitulo: até 34 caracteres, o acontecimento principal para a foto da capa.
 - fontes: os ids ([G3], [N1]...) de todas as manchetes que você usou, em ordem de importância.`;
 const ESQUEMA = {
-  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'destaques', 'capaKicker', 'capaTitulo', 'fontes'],
+  type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'corpo', 'capaKicker', 'capaTitulo', 'fontes'],
   properties: {
     titulo: { type: 'string' }, linhaFina: { type: 'string' }, corpo: { type: 'array', items: { type: 'string' } },
-    destaques: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['titulo', 'texto', 'fontes'], properties: { titulo: { type: 'string' }, texto: { type: 'string' }, fontes: { type: 'array', items: { type: 'string' } } } } },
     capaKicker: { type: 'string' }, capaTitulo: { type: 'string' },
     fontes: { type: 'array', items: { type: 'string' } },
   },
 };
-/** Conferência dos campos novos (fatos do dia e capa) com as mesmas regras do texto, sem as de tamanho do corpo. */
+/**
+ * Conferência da legenda da capa com as mesmas regras do texto, sem as de tamanho do corpo. Os "fatos do dia" (3 a 5
+ * cartões com o link da reportagem de cada um) saíram em 22/11/2026, pedido do dono: "n precisa colocar essas coisas
+ * nas nossas notícias". A redação deixou de escrevê-los.
+ */
 function conferirExtras(t, pac) {
-  const extras = [t.capaKicker, t.capaTitulo, ...(t.destaques || []).flatMap((d) => [d.titulo, d.texto])].filter(Boolean);
-  const erros = conferir({ titulo: '-', linhaFina: '-', corpo: ['-', '-', '-', ...extras], fontes: (t.destaques || []).flatMap((d) => d.fontes || []) }, pac.texto, pac.fontes)
+  const extras = [t.capaKicker, t.capaTitulo].filter(Boolean);
+  const erros = conferir({ titulo: '-', linhaFina: '-', corpo: ['-', '-', '-', ...extras], fontes: [] }, pac.texto, pac.fontes)
     .filter((e) => !/^(o corpo precisa|título vazio|linha fina vazia)/.test(e));
-  if (!Array.isArray(t.destaques) || t.destaques.length < 3 || t.destaques.length > 5) erros.push('destaques: de 3 a 5 acontecimentos');
-  for (const d of t.destaques || []) {
-    if (!d.titulo || d.titulo.length > 90) erros.push(`destaque com título vazio ou longo demais: "${String(d.titulo).slice(0, 60)}"`);
-    if (!d.texto || d.texto.length > 320) erros.push(`destaque com texto vazio ou longo demais: "${String(d.titulo).slice(0, 60)}"`);
-    if (!(d.fontes || []).length) erros.push(`destaque sem fonte: "${String(d.titulo).slice(0, 60)}"`);
-  }
   if (!t.capaTitulo || t.capaTitulo.length > 40) erros.push('capaTitulo vazio ou com mais de 40 caracteres');
   if (!t.capaKicker || t.capaKicker.length > 32) erros.push('capaKicker vazio ou com mais de 32 caracteres');
   return erros;
@@ -248,11 +244,10 @@ async function redigir(pac, turno, avisar) {
     if (!erros.length) {
       const fonteDe = (f) => pac.fontes.get(String(f).replace(/[[\]]/g, ''));
       const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map(fonteDe).filter((x) => x?.url).slice(0, 10);
-      const destaques = t.destaques.map((d) => ({ titulo: d.titulo.trim(), texto: d.texto.trim(), fontes: (d.fontes || []).map(fonteDe).filter((x) => x?.url).slice(0, 2) }));
       const capaKicker = t.capaKicker.trim().toUpperCase(); const capaTitulo = t.capaTitulo.trim();
       const f = await escolherFotos({ tipo: 'panorama', titulo: t.titulo, linhaFina: t.linhaFina, legenda: `${capaKicker} · ${capaTitulo}`, corpo: t.corpo, avisar });
       custo += f.custo;
-      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, destaques, capaKicker, capaTitulo, fotos: f.fotos, custo, tentativas: tentativa };
+      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, capaKicker, capaTitulo, fotos: f.fotos, custo, tentativas: tentativa };
     }
     avisar(`panorama: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
   }
@@ -294,10 +289,10 @@ export function automatico({ ext, dia, turno, ibovSemana, ctx, gerais = [] }) {
   const ag = (ctx.agenda || []).filter((e) => e.data >= prox && e.data <= ctx.somaDias(prox, 2)).slice(0, 4);
   if (ag.length) corpo.push(`No próximo pregão da B3, ${naSemana(prox)}: ${ag.map((e) => `${e.titulo}${/^\d{2}:\d{2}$/.test(e.hora || '') ? ` às ${e.hora.replace(':', 'h').replace('h00', 'h')}` : ''}`).join('; ')}.`);
   while (corpo.length < 3) corpo.push('As cotações são do exterior, na hora ou do último fechamento de cada bolsa, e mudam até o fim do dia.');
-  // Os fatos do dia, sem redação: as três manchetes gerais mais novas, como o veículo escreveu.
-  const destaques = gerais.slice(0, 3).map((x) => ({ titulo: x.titulo, texto: x.resumo ? `${x.resumo.slice(0, 200)}${x.resumo.length > 200 ? '…' : ''}` : '', fontes: [{ titulo: x.titulo, url: x.url, fonte: x.fonte, em: x.em }] }));
+  // As fontes, sem redação: as três manchetes gerais mais novas, como o veículo escreveu.
+  const fontes = gerais.slice(0, 3).map((x) => ({ titulo: x.titulo, url: x.url, fonte: x.fonte, em: x.em }));
   return {
-    ok: true, titulo: titulo.slice(0, 140), linhaFina: linhaFina.slice(0, 440), corpo, fontes: destaques.flatMap((d) => d.fontes), destaques,
+    ok: true, titulo: titulo.slice(0, 140), linhaFina: linhaFina.slice(0, 440), corpo, fontes,
     capaKicker: fimDeSemana ? 'FIM DE SEMANA' : 'LÁ FORA', capaTitulo: fimDeSemana ? 'A semana nos mercados' : 'Bolsas lá fora com a B3 fechada',
     // A foto pelo assunto das manchetes do dia; sem nenhum, Wall Street no feriado e a bolsa no fim de semana.
     fotos: FOTOS.opcoes({ textos: gerais.slice(0, 3).map((x) => x.titulo), legado: fimDeSemana ? 'bolsa' : 'wall-street' }).slice(0, 3),
@@ -357,8 +352,8 @@ export async function panoramaDoDia({ ctx, avisar = console.log, forcar = false,
     const post = {
       id, tipo: 'Panorama', data: dia, hora: horaSp(agora.toISOString()).slice(-5), turno, motivo: motivoSemPregao(dia),
       titulo: texto.titulo, linhaFina: texto.linhaFina, corpo: texto.corpo, fontes: texto.fontes || [], redacao: texto.redacao,
-      // Os fatos do dia (cartões com o link da reportagem) e a foto da capa com o acontecimento principal.
-      destaques: texto.destaques || [], capaKicker: texto.capaKicker || 'LÁ FORA', capaTitulo: texto.capaTitulo || '',
+      // A legenda da foto da capa, com o acontecimento principal.
+      capaKicker: texto.capaKicker || 'LÁ FORA', capaTitulo: texto.capaTitulo || '',
       // As fotos (o site usa a primeira que outra matéria da home não usou) e, para a versão do site anterior a
       // 20/11/2026, `tema` com a primeira.
       fotos: texto.fotos || [], tema: (texto.fotos || [])[0] || 'bolsa',
