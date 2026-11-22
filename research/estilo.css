@@ -347,6 +347,8 @@ a.emp:hover .emp-t, tr.link:hover .emp-t, a:hover > .emp .emp-t { color: var(--c
 .tm-no.p { border-radius: 3px; }
 .tm-no.p b { font-size: 9.5px; }
 .tm-no.p span { font-size: 9px; }
+/* Ticker em pé, de baixo para cima, no bloco alto e estreito do cartão do mapa da home (research/graficos.js). */
+.tm-txt.em-pe { writing-mode: vertical-rl; transform: rotate(180deg); }
 .tm-cab { position: absolute; display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tinta-3); white-space: nowrap; overflow: hidden; }
 .tm-cab > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tm-cab > span:last-child { letter-spacing: 0; flex: none; }

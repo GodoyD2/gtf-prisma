@@ -3933,8 +3933,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     empresas aí"); ticker em 85% deu 36 a 84, com um bloco em sete sem nome ("eu preciso saber AO MENOS, o nome de
     todos os quadrados.. se n, n tem lógica colocar"); ficou ticker em todos. A conta não piora sempre com N, por
     isso a busca vai de 1 em 1 e para depois de 15 tentativas seguidas sem todos os nomes. A página do mapa continua
-    com todas. **O mapa do Ibovespa do cartão também** ("o mesmo se aplica ao ibov", mesma data): 27 das 74 empresas
-    em tela larga, 23 na intermediária e 13 no celular, em todos os períodos; ele não tem página com todas.
+    com todas. **O mapa do Ibovespa do cartão também** ("o mesmo se aplica ao ibov", mesma data), em todos os
+    períodos; ele não tem página com todas.
+  - **Ticker em pé** (mesma data, "n mas aí da pra colocar mais ações.. bote um pouco mais"): com todo quadrado com
+    nome, o limite era o bloco alto e estreito (o RAIL3 com 30 x 94 px, e o ticker deitado pede 40 de largura). No
+    cartão (`logoPequeno`), bloco mais alto que largo em que o ticker deitado não cabe leva o ticker de lado, de baixo
+    para cima (`.tm-txt.em-pe`, writing-mode vertical e giro de 180°), sem variação nem logo. Medido com os dados de
+    20/11/2026: Ibovespa de 26 para 41 empresas em tela larga, de 23 para 32 na intermediária e de 13 para 25 no
+    celular; em tela larga, S&P 500 de 38 para 72 e Nasdaq-100 de 25 para 35. Letra de 8 px e menos folga entre os
+    setores também foram medidas e não mudavam a tela larga: o que segurava era a largura do bloco, não a letra.
   - **Logo no cartão da home**: com `legivel`, logo de 16 px nos blocos médios, onde o de 22 não cabe, e, se o logo
     não cabe junto com a variação, o bloco fica com logo e nome (a variação segue na cor e no balão); o dono pediu
     "nome e logo da grande maioria". **Logos das maiores sem página de BDR no site** (`LOGO_LA_FORA` em

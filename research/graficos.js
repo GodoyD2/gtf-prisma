@@ -401,6 +401,13 @@
     const cabeTicker = (d) => area >= d.area && rot.length * d.t * 0.68 + 8 <= w && d.t * 1.2 + 4 <= h;
     const cabeSub = (d) => !!(f.sub && d.s && h >= d.t * 1.2 + d.s * 1.2 + 10 && String(f.sub).length * d.s * 0.62 + 8 <= w);
     const deg = DEGRAUS_MAPA.find((d) => cabeTicker(d) && cabeSub(d)) || DEGRAUS_MAPA.find(cabeTicker) || null;
+    // Em pé (só no cartão da home, 22/11/2026, "bote um pouco mais"): bloco alto e estreito em que o ticker deitado não
+    // cabe leva o ticker de lado, de baixo para cima, sem variação nem logo. Era o que segurava o mapa do Ibovespa em 26
+    // empresas na tela larga: o RAIL3 ficava com 30 x 94 px, e o ticker deitado pede 40 de largura.
+    if (!deg && logoPequeno && h > w) {
+      const emPe = DEGRAUS_MAPA.find((d) => area >= d.area && rot.length * d.t * 0.68 + 8 <= h && d.t * 1.2 + 4 <= w);
+      if (emPe) return { deg: emPe, sub: false, lin: false, logo: 0, emPe: true };
+    }
     const altTexto = deg ? deg.t * 1.2 : 0;
     let sub = !!deg && cabeSub(deg);
     // Logo em dois tamanhos só, e só com folga em volta: o do degrau, ou o menor quando o bloco é
@@ -472,8 +479,8 @@
       itens = [];
       for (const st of setores) {
         if (st.cab) html += `<div class="tm-cab" style="left:${st.gx.toFixed(1)}px;top:${st.gy.toFixed(1)}px;width:${st.gw.toFixed(1)}px"><span>${st.nome}</span>${st.sub || ''}</div>`;
-        for (const { f, x, y, w, h, deg, sub, lin, logo } of st.blocos) {
-          html += `<a class="tm-no ${deg ? deg.c : 'p'}${lin ? ' lin' : ''}" data-k="${itens.length}" href="${f.href || '#'}" aria-label="${f.titulo || f.rotulo || ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;background:${f.cor}">${logo ? `<img src="${f.logo}" alt="" loading="lazy" style="width:${logo}px;height:${logo}px;border-radius:${Math.round(logo * 0.26)}px">` : ''}${deg ? `<div class="tm-txt"><b>${f.rotulo}</b>${sub ? `<span>${f.sub}</span>` : ''}</div>` : ''}</a>`;
+        for (const { f, x, y, w, h, deg, sub, lin, logo, emPe } of st.blocos) {
+          html += `<a class="tm-no ${deg ? deg.c : 'p'}${lin ? ' lin' : ''}" data-k="${itens.length}" href="${f.href || '#'}" aria-label="${f.titulo || f.rotulo || ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;background:${f.cor}">${logo ? `<img src="${f.logo}" alt="" loading="lazy" style="width:${logo}px;height:${logo}px;border-radius:${Math.round(logo * 0.26)}px">` : ''}${deg ? `<div class="tm-txt${emPe ? ' em-pe' : ''}"><b>${f.rotulo}</b>${sub ? `<span>${f.sub}</span>` : ''}</div>` : ''}</a>`;
           itens.push(f);
         }
       }

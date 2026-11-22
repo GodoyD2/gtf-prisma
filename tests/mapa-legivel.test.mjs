@@ -16,7 +16,7 @@ function desenhar(grupos, w, h, opcoes) {
   const el = { clientWidth: w, clientHeight: h, innerHTML: '', addEventListener() {}, removeEventListener() {}, querySelector: () => null };
   G.mapa(el, grupos, opcoes);
   return [...el.innerHTML.matchAll(/<a class="tm-no[^"]*"[^>]*aria-label="([^"]*)"[^>]*>(.*?)<\/a>/g)]
-    .map((m) => ({ t: m[1], ticker: m[2].includes('<b>'), variacao: m[2].includes('<span>'), logo: m[2].includes('<img') }));
+    .map((m) => ({ t: m[1], ticker: m[2].includes('<b>'), variacao: m[2].includes('<span>'), logo: m[2].includes('<img'), emPe: m[2].includes('em-pe') }));
 }
 
 // 500 empresas em 6 setores, peso caindo como no índice (as 10 maiores com 38%, a 500ª com 0,02%); metade com logo.
@@ -45,8 +45,21 @@ test('legível: só as maiores, até onde todos os blocos mostram o ticker', () 
   assert.ok(desenhar(grupos, 660, 512, { legivel: true }).length > desenhar(grupos, 297, 520, { legivel: true }).length);
 });
 
-test('sem `legivel` o mapa desenha todas, como o do Ibovespa e a página do mapa', () => {
-  assert.equal(desenhar(grupos, 660, 512).length, 500);
+test('sem `legivel` o mapa desenha todas e nenhum ticker em pé, como na página do mapa', () => {
+  const todos = desenhar(grupos, 660, 512);
+  assert.equal(todos.length, 500);
+  assert.ok(!todos.some((b) => b.emPe));
+});
+
+test('no cartão, o bloco alto e estreito leva o ticker em pé (o RAIL3 tinha 30 x 94 px)', () => {
+  const dois = [{ nome: 'Bens', sub: '', itens: [
+    { valor: 9, rotulo: 'WEGE3', titulo: 'WEGE3', sub: '-0,5%', cor: '#888' },
+    { valor: 1, rotulo: 'RAIL3', titulo: 'RAIL3', sub: '+0,4%', cor: '#888' },
+  ] }];
+  const [wege, rail] = desenhar(dois, 300, 120, { legivel: true });
+  assert.ok(wege.ticker && !wege.emPe);
+  assert.ok(rail.ticker && rail.emPe && !rail.variacao, 'em pé, só o ticker');
+  assert.ok(!desenhar(dois, 300, 120)[1].ticker, 'fora do cartão, o mesmo bloco fica sem nome');
 });
 
 test('a variação só aparece quando cabe na largura do bloco (o "-13,3%" da AMD saía cortado)', () => {
