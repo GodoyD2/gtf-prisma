@@ -3380,7 +3380,7 @@
       $('#ib-pl-kpis').innerHTML = [
         `<div>Hoje<b>${num(pl.v[kAtual], 1)}</b>vezes o lucro, em ${dataBr(pl.d[kAtual])}</div>`,
         `<div>Média<b>${num(est.media, 1)}</b>harmônica, desde ${mesAnoLongo(pl.estatisticasDesde || pl.d[0])}</div>`,
-        `<div>Mediana<b>${num(est.mediana, 1)}</b>dos meses com P/L</div>`,
+        `<div>Mediana<b>${num(est.mediana, 1)}</b>dos meses com P/L desde ${mesAnoLongo(pl.estatisticasDesde || pl.d[0])}</div>`,
         barato != null ? `<div>Mais barato que hoje<b>${num(est.percentil, 0)}%</b>dos meses; ${barato}% foram mais caros</div>` : '',
       ].join('');
       const trechos = { negativo: [], cobertura: [], escala: [] };

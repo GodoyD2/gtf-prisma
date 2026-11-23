@@ -129,14 +129,19 @@
         const x0 = Math.max(m.l, x(f.de) - meio);
         const x1 = Math.min(m.l + iw, x(f.ate) + meio);
         s += `<rect x="${x0.toFixed(1)}" y="${m.t}" width="${Math.max(1, x1 - x0).toFixed(1)}" height="${ih}" fill="${f.cor}" opacity="${f.opacidade ?? 0.18}">${f.dica ? `<title>${f.dica}</title>` : ''}</rect>`;
-        // `rotulo`: o porquê do trecho, escrito em pé dentro dele (o P/L do Ibovespa nos meses sem número).
-        if (f.rotulo && x1 - x0 >= 10) s += `<text transform="translate(${((x0 + x1) / 2 + 3.5).toFixed(1)},${m.t + 8}) rotate(90)" font-size="10.5" fill="${eixo}" font-family="Inter, sans-serif">${f.rotulo}</text>`;
+        // `rotulo`: o porquê do trecho, escrito em pé dentro dele (o P/L do Ibovespa nos meses sem número). Girado
+        // 90°, o corpo da letra fica à DIREITA da linha de base, então a base vai 3,5 px à ESQUERDA do meio; com
+        // +3,5 o texto saía metade fora da faixa no celular, onde os 12 meses de 2010 têm 14 px. A letra tem ~8 px.
+        if (f.rotulo && x1 - x0 >= 8) s += `<text transform="translate(${((x0 + x1) / 2 - 3.5).toFixed(1)},${m.t + 8}) rotate(90)" font-size="10.5" fill="${eixo}" font-family="Inter, sans-serif">${f.rotulo}</text>`;
       }
+      let rotuloRef = '';
       if (opts.linhaRef && fin(opts.linhaRef.valor)) {
         const yy = y(opts.linhaRef.valor).toFixed(1);
         const cor = opts.linhaRef.cor || eixo;
         s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${yy}" y2="${yy}" stroke="${cor}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-        if (opts.linhaRef.rotulo) s += `<text x="${m.l + 6}" y="${(Number(yy) - 6).toFixed(1)}" font-size="11" font-weight="600" fill="${cor}" font-family="Inter, sans-serif">${opts.linhaRef.rotulo}</text>`;
+        // O rótulo vai POR CIMA das séries, contornado com a cor do fundo: embaixo delas, a série que cruza o
+        // começo do gráfico riscava o texto (o P/L do Ibovespa caindo de 17 para 12 em 2010 cortava "Média 12,4").
+        if (opts.linhaRef.rotulo) rotuloRef = `<text x="${m.l + 6}" y="${(Number(yy) - 6).toFixed(1)}" font-size="11" font-weight="600" fill="${cor}" stroke="${fundo}" stroke-width="3" stroke-linejoin="round" paint-order="stroke" font-family="Inter, sans-serif">${opts.linhaRef.rotulo}</text>`;
       }
       opts.series.forEach((se, k) => {
         /*
@@ -165,6 +170,7 @@
         for (const t of trechos) if (t.length === 1 && t[0] !== fim) s += `<circle cx="${x(t[0]).toFixed(1)}" cy="${y(se.valores[t[0]]).toFixed(1)}" r="${largura}" fill="${se.cor}"/>`;
         if (k === 0) s += `<circle cx="${x(fim).toFixed(1)}" cy="${y(se.valores[fim]).toFixed(1)}" r="3.5" fill="${se.cor}" stroke="${fundo}" stroke-width="2"${opts.animar ? ' class="g-ponto"' : ''}/>`;
       });
+      s += rotuloRef;
       if (comMarcas) {
         const y0 = m.t + ih;
         const yPrim = y0 + 6 + R_MARCA + 2;
