@@ -109,12 +109,14 @@
   // Pro sem o Desafio e o curso (18/11/2026, decisão do dono): tudo do Pro menos o Desafio, pela diferença entre
   // o Pro e o Desafio (R$ 200). Aparece só dentro do cartão do Pro, discreta, para quem já é aluno do Desafio.
   const PRECO_MENSAL = { investidor: 6790, pro: 34890, proSemDesafio: 14890 };
-  // Trimestral e anual (pedido do dono, 23/11/2026): o período inteiro pago de uma vez, com 15% e 25% de desconto
-  // sobre o mensal; a página Planos abre no anual. O total é arredondado ao centavo e o "por mês" sai do total.
+  // Trimestral e anual (pedido do dono, 23/11/2026): o período inteiro pago de uma vez, com 15% e 35% de desconto
+  // sobre o mensal (o anual começou com 25% e foi para 35% no mesmo dia: "no anual, coloque 35% de desconto,
+  // melhor"); a página Planos abre no anual. O total é arredondado ao centavo e o "por mês" sai do total. Os textos
+  // da página leem o desconto daqui.
   const PERIODOS = {
     mensal: { nome: 'Mensal', meses: 1, desconto: 0 },
     trimestral: { nome: 'Trimestral', meses: 3, desconto: 15 },
-    anual: { nome: 'Anual', meses: 12, desconto: 25 },
+    anual: { nome: 'Anual', meses: 12, desconto: 35 },
   };
   const PERIODO_PADRAO = 'anual';
   /** O plano no período, em centavos: o total cobrado de uma vez, o equivalente por mês e o total sem desconto. */
@@ -3688,8 +3690,8 @@
   const PERGUNTAS_PLANOS = [
     ['A Minha Carteira é grátis mesmo?', 'É. Importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda sem pagar nada. A recomendação, o alvo e o Sistema de valor em cada papel ficam com os planos Investidor e Pro, e a análise com IA, com o Pro.'],
     ['Como entro no Desafio e no curso de opções?', 'No Pro, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
-    ['Já sou aluno do Desafio. Pago o Desafio duas vezes?', `Não. O Pro sem o Desafio e o curso sai por R$ ${reais(PRECO_MENSAL.proSemDesafio)} por mês no mensal, com 15% de desconto no trimestral e 25% no anual, e com todo o resto do Pro: carteiras recomendadas, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
-    ['Como funcionam o trimestral e o anual?', 'Você paga o período inteiro de uma vez: o trimestral com 15% de desconto e o anual com 25% sobre o preço do mensal. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.'],
+    ['Já sou aluno do Desafio. Pago o Desafio duas vezes?', `Não. O Pro sem o Desafio e o curso sai por R$ ${reais(PRECO_MENSAL.proSemDesafio)} por mês no mensal, com ${PERIODOS.trimestral.desconto}% de desconto no trimestral e ${PERIODOS.anual.desconto}% no anual, e com todo o resto do Pro: carteiras recomendadas, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
+    ['Como funcionam o trimestral e o anual?', `Você paga o período inteiro de uma vez: o trimestral com ${PERIODOS.trimestral.desconto}% de desconto e o anual com ${PERIODOS.anual.desconto}% sobre o preço do mensal. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
     ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, só para quem assina o Pro.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
     ['E se eu me arrepender?', 'Em até 7 dias da compra, você pede o reembolso e recebe o valor inteiro de volta.'],
