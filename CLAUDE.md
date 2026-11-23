@@ -4017,6 +4017,13 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     As rodadas do site não servem para isso: sobem só o pacote da B3, e em feriado daqui rodam três
     vezes com a bolsa de lá aberta (o pedido nasceu num feriado assim). Sem resposta, ou com menos de
     80% das empresas, fica o retrato da base, com a data dele na frase.
+  - **O retrato da base não aparece antes da cotação de agora** (pedido do dono, 23/11/2026: o mapa mostrava
+    as cotações de dias anteriores e, segundos depois, as novas; "tem que mostrar apenas o corrente"). O
+    `ligar` segura o "Carregando" até a primeira resposta da CNBC; o retrato só entra se ela falhar ou passar
+    do prazo (10 s, `prazoMs`, que vale para toda consulta: antes uma CNBC pendurada travava o laço com
+    `buscando` verdadeiro). A última cotação ao vivo de cada índice fica guardada: voltar a ele em menos de
+    2 minutos (a home e a página do mapa usam o mesmo `ligar`) mostra a de agora na hora. Medido no Chrome
+    em 23/11/2026: menos de 1 s de "Carregando" e, na volta ao mesmo índice, 31 ms.
   - **A CNBC devolve 403 ao navegador do preview do Claude** (User-Agent com `Claude/`) e ao curl sem
     User-Agent de navegador, e o console mostra isso como erro de CORS. Não é: Chrome, Safari, Firefox e
     os navegadores de dentro do Instagram, do Facebook e do Telegram recebem 200. Para ver a cotação ao
