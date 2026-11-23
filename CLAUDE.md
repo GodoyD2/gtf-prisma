@@ -2307,7 +2307,8 @@ o primeiro pregão com preço de todas. Parte dos papéis "novos" é sucessão q
 
 Etapa 2 do histórico longo: resultados e balanço desde 2010 (DFP) e 2011 (ITR), que é o começo dos
 dados abertos estruturados da CVM. Duas peças:
-- **Bruto**: `node scripts/fundamentos.mjs 2010 <ano> --saida=cache/historico-balancos.json`, o
+- **Bruto**: `node scripts/fundamentos.mjs 2010 <ano> --saida=cache/historico-balancos.json` (o exercício de 2009, que só
+  existe como comparativo da DFP de 2010, fica de fora e vai à parte com `--so-anterior`, só para o P/L do Ibovespa), o
   MESMO coletor do app com as mesmas regras (conta por descrição, plano de banco e seguradora,
   escala conferida, consolidado ou individual, comparativo reapresentado). `--saida` existe para isso:
   o `cache/fundamentos.json` do app fica com os anos dele (DFP 2020+, ITR 2023+) e não muda. São
@@ -2481,14 +2482,25 @@ aberto por empresa: `IBOV_MES=AAAA-MM`; a cobertura de cada mês: `IBOV_COBERTUR
     pesava pela liquidez (a Petrobras foi de ~23% para 16% na troca de jan/2008). Contra as notícias (`CONFERENCIA`):
     ago/2018 e jan/2019 a até 0,5 ponto; jan/2026, num quadrimestre sem carteira, Vale 12,55 contra 11,42.
   - De 30/12/2003 a 18/11/2026: Ibovespa +653%, sem Petrobras +514%, sem Petrobras e Vale +442%.
-- **P/L do Ibovespa, mês a mês desde mar/2011** (era mar/2012): soma do valor de mercado sobre soma do lucro contábil
+- **P/L do Ibovespa, mês a mês desde mar/2010** (era mar/2012; mar/2011 de 19 a 23/11/2026): soma do valor de mercado sobre soma do lucro contábil
   de 12 meses (prejuízo negativo) das empresas da carteira de hoje, as duas no free float de hoje (`plAgregado`;
   φ = peso oficial de hoje / valor de hoje). Valor e lucro de cada mês são os do P/L de cada ação: `multiplosNoTempo`
   com a opção `comBases` (devolve `vm` e `lucro`, inclusive negativo; desligada, nada muda). Hoje é o mesmo número do
   painel da BW (Σ peso × lucro/valor com os pesos oficiais): 9,78 com o fechamento de 18/11/2026, 9,95 no painel com
-  o de 17/11. O piso é do coletor, não do dado: `fundamentos.mjs` lê a DFP desde 2010 e pula o comparativo
-  (PENÚLTIMO) dela, que traz o exercício de 2009; com ele o P/L iria a abr/2010 (oferecido ao dono em 19/11/2026).
-  Antes de 2009 não há balanço estruturado na CVM.
+  o de 17/11. Antes de 2009 não há balanço estruturado na CVM.
+  - **O exercício de 2009** (pedido do dono em 23/11/2026: "leve o P/L até abr/2010"): só existe como o comparativo
+    (PENÚLTIMO) da DFP de 2010. `fundamentos.mjs 2010 <ano> --so-anterior --saida=cache/historico-balancos-anterior.json`
+    lê esse comparativo com as regras de sempre (escala contra os documentos vizinhos, identidade do controlador sobre
+    a lista inteira) e grava SÓ 2009 (~0,6 MB, 315 prefixos; gerado uma vez em ~75 s, e o `ibov-historico` o refaz se
+    faltar). `comExercicioAnterior` o junta à base por prefixo e CNPJ. Fica FORA do histórico longo de propósito: com
+    2009 dentro dele, `controladorPelaIndividual` e `unificarFonteDoDividendo`, que olham a lista inteira, podiam
+    mudar números de 2010 em diante nas telas, e o "Desde 2010" está escrito no app, no site e no texto dos planos.
+    Conferido: nenhum mês de mar/2011 em diante mudou.
+  - **Até fev/2011 o índice inteiro está sobre o lucro de 2009**: a base não tem o ITR de 2010, e o exercício de 2009
+    chega a 14 meses de idade num ano de lucro muito maior (Vale R$ 10,3 bi em 2009 e R$ 30,1 bi em 2010). O P/L
+    desses 12 meses (14,5 a 17,8) cai para 11,8 em mar/2011, quando o lucro de 2010 entra. Eles ficam marcados no
+    gráfico (faixa "Lucro de 2009") e FORA da média, da mediana e do percentil (`pl.lucroAnterior`, quantos meses do
+    começo; `pl.estatisticasDesde`): com eles, a mediana ia de 13,8 para 14,4.
   - **Último exercício quando falta a base de 12 meses** (`lucroDoUltimoExercicio`, 19/11/2026, pedido do dono: "pq
     tem tanto buraco?"): a conta de cada ação só aceita base de até 6 meses, e Bradesco e Banco do Brasil (até 2023),
     Itaú (até 2013) e BTG (2017 a 2023) entregavam o trimestre só na demonstração individual, sem o 4T, que nasce do

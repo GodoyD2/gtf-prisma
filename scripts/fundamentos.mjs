@@ -6,6 +6,9 @@
 //   node scripts/fundamentos.mjs 2010 2026 --saida=cache/historico-balancos.json
 //                                        -> o histórico longo (`npm run historico:balancos`), em outro arquivo:
 //                                           o cache/fundamentos.json do app fica como está
+//   node scripts/fundamentos.mjs 2010 2026 --so-anterior --saida=cache/historico-balancos-anterior.json
+//                                        -> só o exercício ANTERIOR à primeira DFP (o de 2009, que a DFP de 2010
+//                                           traz como comparativo), para o P/L do Ibovespa (scripts/ibov-historico.mjs)
 //
 // Por que a CVM e não uma API pronta: é a fonte primária, auditada, gratuita e
 // sem token, e é a mesma que a corretora usa. Traz DFP (anual) e ITR
@@ -32,6 +35,16 @@ const SAIDA = (() => {
   return a ? path.resolve(RAIZ, a.slice('--saida='.length)) : path.join(CACHE, 'fundamentos.json');
 })();
 const CATALOGO = path.join(CACHE, 'empresas-b3.json');
+/*
+ * `--so-anterior` (pedido do dono em 23/11/2026: "leve o P/L até abr/2010"). A base estruturada da CVM
+ * começa na DFP de 2010, e o exercício de 2009 só existe como o comparativo (PENÚLTIMO) dela, refeito em IFRS para a
+ * transição. Com a opção, esse comparativo da PRIMEIRA DFP lida entra como período comum, todas as regras valem igual
+ * (escala conferida contra os documentos vizinhos, identidade do controlador sobre a lista inteira da empresa) e só os
+ * períodos de antes dela vão para a saída. Fica num arquivo à parte de propósito: com 2009 dentro do histórico longo,
+ * `controladorPelaIndividual` e `unificarFonteDoDividendo`, que olham a lista inteira, poderiam mudar números de 2010
+ * em diante nas telas, e o "Desde 2010" está escrito no app, no site e no texto dos planos.
+ */
+const SO_ANTERIOR = process.argv.includes('--so-anterior');
 
 const anos = process.argv.slice(2).filter((a) => /^\d{4}$/.test(a)).map(Number).sort();
 const ANO_CORRENTE = new Date().getFullYear();
@@ -1136,7 +1149,9 @@ async function principal() {
          * não tinha, nem troca a forma (consolidado por individual).
          */
         const reapresentado = l.ORDEM_EXERC === 'PENÚLTIMO' && doc === 'ITR' && REAPRESENTAVEIS.has(grupo);
-        if (l.ORDEM_EXERC !== 'ÚLTIMO' && !reapresentado) continue;
+        // `--so-anterior`: o comparativo da primeira DFP é o exercício anterior a ela, que nenhum outro arquivo traz.
+        const anterior = SO_ANTERIOR && doc === 'DFP' && ano === DFP_DESDE && l.ORDEM_EXERC === 'PENÚLTIMO';
+        if (l.ORDEM_EXERC !== 'ÚLTIMO' && !reapresentado && !anterior) continue;
         // Na DVA só vale a linha do plano padrão; o resto é texto livre da empresa.
         if (grupo === 'DVA' && l.ST_CONTA_FIXA !== 'S') continue;
         const cnpj = chaveCnpj(l.CNPJ_CIA);
@@ -1430,10 +1445,13 @@ async function principal() {
       });
     controladorPelaIndividual(lista, internos, diagnostico);
     unificarFonteDoDividendo(lista, internos, diagnostico);
-    periodos += lista.length;
-    listas.push(lista);
+    // Com `--so-anterior`, depois das passadas sobre a lista inteira, só o que é de antes da primeira DFP.
+    const gravar = SO_ANTERIOR ? lista.filter((p) => p.fim < `${DFP_DESDE}-01-01`) : lista;
+    if (SO_ANTERIOR && !gravar.length) continue;
+    periodos += gravar.length;
+    listas.push(gravar);
     for (const prefixo of emp.prefixos) {
-      saida[prefixo] = { cnpj: emp.cnpj, codeCVM: emp.codeCVM, razao: emp.razao, periodos: lista };
+      saida[prefixo] = { cnpj: emp.cnpj, codeCVM: emp.codeCVM, razao: emp.razao, periodos: gravar };
     }
   }
 
@@ -1445,8 +1463,9 @@ async function principal() {
   fs.writeFileSync(temporario, JSON.stringify({
     geradoEm: new Date().toISOString(),
     fonte: 'CVM, dados abertos de companhias abertas (DFP e ITR), demonstrações consolidadas (individual quando não há consolidado; dividendo pago sempre do DFC da controladora; trimestre do ano anterior pelo comparativo reapresentado no ITR seguinte, quando existe)',
-    de: DFP_DESDE,
-    ate: ANO_FIM,
+    de: SO_ANTERIOR ? DFP_DESDE - 1 : DFP_DESDE,
+    ate: SO_ANTERIOR ? DFP_DESDE - 1 : ANO_FIM,
+    ...(SO_ANTERIOR ? { soAnterior: `só o exercício anterior à DFP de ${DFP_DESDE}, lido do comparativo (PENÚLTIMO) dela` } : {}),
     itrDesde: ITR_DESDE,
     empresas: saida,
   }));

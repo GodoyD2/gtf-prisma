@@ -52,6 +52,7 @@
 //   mesma `estatisticas` do P/L de cada ação.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { multiplosNoTempo, estatisticas, lucroDoAcionista, somarDias, PRAZO_DFP_DIAS } from '../api/_indicadores.js';
@@ -117,6 +118,24 @@ export function lucroDoUltimoExercicio(anuais, data, idadeMaxima = IDADE_MAXIMA_
     if (fin(lucro) && (!escolhido || p.fim > escolhido.fim)) escolhido = { fim: p.fim, lucro };
   }
   return escolhido && mesesEntre(escolhido.fim, data) <= idadeMaxima ? escolhido : null;
+}
+
+/**
+ * O exercício anterior à base estruturada da CVM (o de 2009, que a DFP de 2010 traz como comparativo) somado à base do
+ * histórico longo, por prefixo e só com o mesmo CNPJ: os períodos de antes vêm na frente. Pura. Fica fora do histórico
+ * longo de propósito (ver `--so-anterior` em scripts/fundamentos.mjs): só o P/L do Ibovespa o lê.
+ */
+export function comExercicioAnterior(bruto, anterior) {
+  if (!anterior?.empresas || !bruto?.empresas) return bruto;
+  const empresas = { ...bruto.empresas };
+  for (const [prefixo, e] of Object.entries(bruto.empresas)) {
+    const ant = anterior.empresas[prefixo];
+    if (!ant?.periodos?.length || ant.cnpj !== e.cnpj) continue;
+    const primeiro = e.periodos?.[0]?.fim || '9999-12-31';
+    const antes = ant.periodos.filter((p) => p.fim < primeiro);
+    if (antes.length) empresas[prefixo] = { ...e, periodos: [...antes, ...e.periodos] };
+  }
+  return { ...bruto, empresas };
 }
 
 /** Índice do último pregão até a data (ou -1). */
@@ -387,7 +406,15 @@ async function principal() {
   };
 
   // P/L do índice, mês a mês: o lucro de 12 meses de cada empresa (o mesmo multiplosNoTempo do P/L de cada ação).
-  const bruto = ler(path.join(CACHE, 'historico-balancos.json'));
+  // O exercício de 2009 (o P/L vai a mar/2010): `fundamentos.mjs --so-anterior`, uma vez só, porque ele não muda.
+  const BRUTO_ANTERIOR = path.join(CACHE, 'historico-balancos-anterior.json');
+  if (!fs.existsSync(BRUTO_ANTERIOR)) {
+    try {
+      execFileSync(process.execPath, ['--max-old-space-size=8192', path.join(RAIZ, 'scripts', 'fundamentos.mjs'), '2010', String(ANO), '--so-anterior', `--saida=${path.relative(RAIZ, BRUTO_ANTERIOR)}`], { cwd: RAIZ, stdio: ['ignore', 'ignore', 'inherit'] });
+    } catch (e) { console.error(`  aviso: o exercício de 2009 não foi lido (${String(e.message).split('\n')[0]}); o P/L começa em 2011`); }
+  }
+  const anterior = fs.existsSync(BRUTO_ANTERIOR) ? ler(BRUTO_ANTERIOR) : null;
+  const bruto = comExercicioAnterior(ler(path.join(CACHE, 'historico-balancos.json')), anterior);
   const catalogo = ler(path.join(CACHE, 'empresas-b3.json'));
   const cnpjDe = {};
   for (const e of catalogo.empresas || []) if (e.cnpj && e.prefixo) cnpjDe[e.prefixo] = chaveCnpj(e.cnpj);
@@ -454,7 +481,17 @@ async function principal() {
   let kPl = inicioDoPl(pl.cobertura);
   while (kPl >= 0 && kPl < pl.v.length && pl.v[kPl] == null) kPl++;
   for (const k of ['d', 'v', 'cobertura', 'motivo', 'exercicio']) pl[k] = pl[k].slice(Math.max(0, kPl));
-  pl.estatisticas = estatisticas(pl.v, { harmonica: true });
+  /*
+   * Até a DFP de 2010 valer (fim + prazo da DFP, 31/03/2011), o índice inteiro está sobre o lucro de 2009: a base
+   * estruturada não tem o ITR de 2010, e o exercício de 2009 chega a ficar 14 meses velho num ano de lucro muito maior
+   * (a Vale lucrou R$ 10,3 bi em 2009 e R$ 30,1 bi em 2010). O P/L desses meses sai alto (17 em fev/2011 contra 11,8 em
+   * mar/2011, quando o lucro de 2010 entra), e eles ficam marcados no gráfico (`lucroAnterior`, quantos meses do começo)
+   * e FORA da média, da mediana e do percentil (`estatisticasDesde`).
+   */
+  const valeDfpDe2010 = somarDias('2010-12-31', PRAZO_DFP_DIAS);
+  pl.lucroAnterior = pl.d.filter((d) => d < valeDfpDe2010).length;
+  pl.estatisticasDesde = pl.d[pl.lucroAnterior] || null;
+  pl.estatisticas = estatisticas(pl.v.map((v, k) => (k < pl.lucroAnterior ? null : v)), { harmonica: true });
   pl.travadas = Object.fromEntries(Object.entries(travadas).filter(([, m]) => m.some((x) => x >= pl.d[0]?.slice(0, 7))).map(([emp, m]) => [emp, [m[0], m[m.length - 1], m.length]]));
 
   const bw = (() => { try { return ler(path.join(CACHE, 'bw-macro.json')).bolsa?.valuation || null; } catch { return null; } })();
@@ -483,7 +520,7 @@ async function principal() {
   console.log(`  Contra as notícias: ${conferencia.map((c) => `${c.d} ${Object.entries(c.empresas).map(([e, x]) => `${e} ${x.oficial.toFixed(2)} x ${x.estimado?.toFixed(2) ?? '—'}`).join(' · ')}`).join(' | ')}`);
   if (falhas.size) console.log(`  aviso: sem preço para rolar o peso de ${[...falhas].join(', ')}`);
   const ult = pl.v.length - 1;
-  console.log(`  P/L: ${pl.d[0]} a ${pl.d[ult]}, ${pl.v.filter(fin).length} de ${pl.v.length} meses com P/L; hoje ${pl.v[ult]?.toFixed(2)} (painel da BW: ${bw?.pl?.toFixed(2) ?? '—'}); média harmônica ${pl.estatisticas?.media?.toFixed(2)}, mediana ${pl.estatisticas?.mediana?.toFixed(2)}`);
+  console.log(`  P/L: ${pl.d[0]} a ${pl.d[ult]}, ${pl.v.filter(fin).length} de ${pl.v.length} meses com P/L; hoje ${pl.v[ult]?.toFixed(2)} (painel da BW: ${bw?.pl?.toFixed(2) ?? '—'}); média harmônica ${pl.estatisticas?.media?.toFixed(2)}, mediana ${pl.estatisticas?.mediana?.toFixed(2)} (desde ${pl.estatisticasDesde}; os ${pl.lucroAnterior} meses antes, sobre o lucro de 2009, ficam fora)`);
   if (conferenciaExercicio.length) {
     const ord = [...conferenciaExercicio].map(Math.abs).sort((a, b) => a - b);
     const q = (p) => (ord[Math.min(ord.length - 1, Math.floor(p * ord.length))] * 100).toFixed(1);

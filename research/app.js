@@ -3370,6 +3370,8 @@
         const ref = st.ref === 'media' ? est.media : est.mediana;
         const rotRef = st.ref === 'media' ? 'Média' : 'Mediana';
         const faixas = faixasPl.map((f) => ({ de: f.de, ate: f.ate, cor: css('--tinta-4'), opacidade: 0.14, rotulo: ROTULO_FAIXA[f.mo], dica: `${ROTULO_FAIXA[f.mo]}: ${f.de === f.ate ? mesAnoLongo(pl.d[f.de]) : `${mesAnoLongo(pl.d[f.de])} a ${mesAnoLongo(pl.d[f.ate])}`}` }));
+        // Os meses sobre o lucro de 2009 (antes de valer a DFP de 2010): linha desenhada, faixa mais clara, fora das estatísticas.
+        if (pl.lucroAnterior > 0) faixas.unshift({ de: 0, ate: pl.lucroAnterior - 1, cor: css('--tinta-4'), opacidade: 0.07, rotulo: 'Lucro de 2009', dica: `Lucro de 2009: ${mesAnoLongo(pl.d[0])} a ${mesAnoLongo(pl.d[pl.lucroAnterior - 1])}, fora da média e da mediana` });
         pararPl = G.linha($('#g-ib-pl'), { datas: pl.d, series: [{ nome: 'P/L', cor: corIbov, valores, area: true }], altura: 280, faixas, linhaRef: fin(ref) ? { valor: ref, rotulo: `${rotRef} ${num(ref, 1)}` } : null, fmtY: (v) => num(v, 0), fmtDica: (v) => `${num(v, 1)} vezes o lucro` });
       };
       const kAtual = pl.v.length - 1;
@@ -3377,7 +3379,7 @@
       const barato = fin(est.percentil) ? Math.round(100 - est.percentil) : null;
       $('#ib-pl-kpis').innerHTML = [
         `<div>Hoje<b>${num(pl.v[kAtual], 1)}</b>vezes o lucro, em ${dataBr(pl.d[kAtual])}</div>`,
-        `<div>Média<b>${num(est.media, 1)}</b>harmônica, desde ${mesAnoLongo(pl.d[0])}</div>`,
+        `<div>Média<b>${num(est.media, 1)}</b>harmônica, desde ${mesAnoLongo(pl.estatisticasDesde || pl.d[0])}</div>`,
         `<div>Mediana<b>${num(est.mediana, 1)}</b>dos meses com P/L</div>`,
         barato != null ? `<div>Mais barato que hoje<b>${num(est.percentil, 0)}%</b>dos meses; ${barato}% foram mais caros</div>` : '',
       ].join('');
@@ -3397,7 +3399,7 @@
       // Em ordem de data: o primeiro trecho de cada motivo decide a posição da frase.
       const notas = Object.keys(trechos).filter((mo) => trechos[mo].length).sort((x, y) => primeiro[x] - primeiro[y]).map((mo) => TEXTO[mo](listaNomes(trechos[mo])));
       const porExercicio = Array.isArray(pl.exercicio) && pl.exercicio.some((x) => x > 0) ? ' Empresa sem o lucro de 12 meses no mês entra com o do último exercício publicado: quase todas de jul/2011 a fev/2012, quando o ITR de 2011 ainda não fechava quatro trimestres, e os bancos que entregavam o trimestre só na demonstração individual.' : '';
-      $('#ib-pl-nota').textContent = `Carteira teórica de hoje: a soma do valor de mercado sobre a soma do lucro contábil de 12 meses das empresas (prejuízo entra negativo), as duas no free float de hoje. Começa em ${mesAnoLongo(pl.d[0])}, quando vale o exercício de 2010, o primeiro que a base estruturada da CVM traz como exercício do documento (o de 2009 vem só como comparativo dentro dele).${porExercicio} ${notas.join(' ')} O último ponto é o P/L de hoje com os pesos oficiais da B3.`;
+      $('#ib-pl-nota').textContent = `Carteira teórica de hoje: a soma do valor de mercado sobre a soma do lucro contábil de 12 meses das empresas (prejuízo entra negativo), as duas no free float de hoje. ${pl.lucroAnterior > 0 ? `Começa em ${mesAnoLongo(pl.d[0])}, com o exercício de 2009, que a CVM traz como comparativo na DFP de 2010, a primeira da base estruturada; antes disso não há balanço estruturado. Até ${mesAnoLongo(pl.d[pl.lucroAnterior - 1])} o lucro de todas é o de 2009 (o ITR de 2010 não está na base), que chega a ficar 14 meses velho num ano de lucro bem maior (a Vale lucrou R$ 10 bi em 2009 e R$ 30 bi em 2010): o P/L desses meses sai alto, fica marcado no gráfico e fora da média, da mediana e do percentil.` : `Começa em ${mesAnoLongo(pl.d[0])}, com o exercício de 2010, o primeiro da base estruturada da CVM.`}${porExercicio} ${notas.join(' ')} O último ponto é o P/L de hoje com os pesos oficiais da B3.`;
       $('#ib-jan').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.janela = b.dataset.f; $$('#ib-jan button').forEach((x) => x.classList.toggle('on', x === b)); desenharIb(); });
       $('#ib-chips').addEventListener('click', (ev) => {
         const b = ev.target.closest('button[data-e]'); if (!b) return;

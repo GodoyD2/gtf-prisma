@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   proventosPorPregao, retornoSem, plAgregado, foraPorTroca, somarMeses, inicioDoPl, indiceAte,
-  quadrimestreDe, pregaoDaCarteira, planoDasCarteiras, rolarPeso, lucroDoUltimoExercicio,
+  quadrimestreDe, pregaoDaCarteira, planoDasCarteiras, rolarPeso, lucroDoUltimoExercicio, comExercicioAnterior,
 } from '../scripts/ibov-historico.mjs';
 import { lerPagina, lerApi, textoDaPagina, empresaDoPapel } from '../scripts/ibov-carteiras.mjs';
 
@@ -119,4 +119,15 @@ test('troca de CNPJ, meses e começo do P/L', () => {
   assert.equal(inicioDoPl([0.5, 0.5]), -1);
   assert.equal(indiceAte(['2026-01-02', '2026-01-05'], '2026-01-04'), 0);
   assert.equal(indiceAte(['2026-01-02'], '2025-12-31'), -1);
+});
+
+test('exercício de 2009 entra na frente da base, só com o mesmo CNPJ e sem mexer na original', () => {
+  const bruto = { empresas: { AAAA: { cnpj: '1', periodos: [{ fim: '2010-12-31', tipo: 'DFP' }] }, BBBB: { cnpj: '2', periodos: [{ fim: '2010-12-31' }] }, CCCC: { cnpj: '3', periodos: [{ fim: '2010-12-31' }] } } };
+  const anterior = { empresas: { AAAA: { cnpj: '1', periodos: [{ fim: '2009-12-31', tipo: 'DFP' }] }, BBBB: { cnpj: '9', periodos: [{ fim: '2009-12-31' }] } } };
+  const r = comExercicioAnterior(bruto, anterior);
+  assert.deepEqual(r.empresas.AAAA.periodos.map((p) => p.fim), ['2009-12-31', '2010-12-31']);
+  assert.deepEqual(r.empresas.BBBB.periodos.map((p) => p.fim), ['2010-12-31'], 'outro CNPJ no mesmo prefixo: fica de fora');
+  assert.equal(r.empresas.CCCC, bruto.empresas.CCCC);
+  assert.equal(bruto.empresas.AAAA.periodos.length, 1, 'a base original não muda');
+  assert.equal(comExercicioAnterior(bruto, null), bruto, 'sem o arquivo de 2009, a base como está');
 });
