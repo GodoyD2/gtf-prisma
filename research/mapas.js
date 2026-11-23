@@ -43,6 +43,7 @@
   const idDe = (arg) => (INDICES[arg] ? arg : arg === 'nasdaq' ? 'nasdaq100' : 'sp500');
   const LIMITE = 0.03; // a cor satura em ±3% no dia, como no mapa do Ibovespa
   const INTERVALO_MS = 120000;
+  const PRAZO_MS = 10000; // a primeira consulta à CNBC: sem resposta nesse prazo, entra o retrato da base
   const RECENTE_MS = 30 * 60000; // cotação do índice com menos de meia hora: o pregão está mesmo aberto
 
   /** "7,041.37", "$344.53", "-1.87%" e "UNCH" em número (percentual vira fração). */
@@ -217,18 +218,25 @@
     };
     const legenda = () => `<span>${pct(-LIMITE, 0)}</span>${[-1, -2 / 3, -1 / 3, 0, 1 / 3, 2 / 3, 1].map((k) => `<i style="background:${G.corVariacao(k * LIMITE, LIMITE)}"></i>`).join('')}<span>+${pct(LIMITE, 0)}</span>`;
 
+    // A última cotação AO VIVO de cada índice: quem volta ao mesmo índice antes da volta seguinte do laço (2 minutos)
+    // vê a de agora na hora, sem esperar a CNBC de novo.
+    const guardadas = {};
     /**
-     * Liga o mapa de um índice a um elemento: pinta o retrato da base, busca a cotação do dia na CNBC e refaz de 2
-     * em 2 minutos com a aba visível. É o ÚNICO laço de cotação: a página do mapa e o cartão do mapa da home
-     * chamam este. `aoPintar` recebe a cada pintura { id, def, base, cot, aoVivo, empresas, resumo, frase } (a
-     * frase, o número do índice e as listas são de quem chama); `aoFalhar` é chamada se a base não carregar.
-     * Devolve a função que desliga tudo: depois dela nada mais é pedido nem pintado, nem a base que chegar
-     * atrasada (na home dá para trocar de índice antes de ela chegar).
+     * Liga o mapa de um índice a um elemento: busca a cotação do dia na CNBC, pinta e refaz de 2 em 2 minutos com a
+     * aba visível. É o ÚNICO laço de cotação: a página do mapa e o cartão do mapa da home chamam este. `aoPintar`
+     * recebe a cada pintura { id, def, base, cot, aoVivo, empresas, resumo, frase } (a frase, o número do índice e
+     * as listas são de quem chama); `aoFalhar` é chamada se a base não carregar. Devolve a função que desliga
+     * tudo: depois dela nada mais é pedido nem pintado, nem a base que chegar atrasada (na home dá para trocar de
+     * índice antes de ela chegar).
+     * **O retrato da base não é pintado antes da resposta ao vivo** (pedido do dono, 23/11/2026: o mapa mostrava as
+     * cotações de dias anteriores e, segundos depois, as novas; "tem que mostrar apenas o corrente"). Quem chama
+     * segura o "Carregando" até a CNBC responder; o retrato só entra se ela falhar ou passar do prazo (`prazoMs`,
+     * 10 s), e aí a frase diz de quando ele é.
      * `legivel` e `aoDesenhar` vão para o G.mapa: o cartão da home mostra só as maiores, as que cabem com nome e
      * logo (22/11/2026), e recebe { mostrados, total } a cada desenho; a página do mapa continua com todas.
      */
     function ligar(el, arg, opcoes) {
-      const { aoPintar, aoFalhar, legivel = false, aoDesenhar = null } = opcoes || {};
+      const { aoPintar, aoFalhar, legivel = false, aoDesenhar = null, prazoMs = PRAZO_MS } = opcoes || {};
       const id = idDe(arg);
       const def = INDICES[id];
       let vivo = true; let pararMapa = null; let relogio = null; let assinatura = '';
@@ -242,28 +250,33 @@
           if (pararMapa) pararMapa();
           pararMapa = G.mapa(el, gruposDe(empresas, id, def), { legivel, aoDesenhar });
         }
-        // Antes da primeira resposta ao vivo a frase não pode dizer que a fonte falhou: ela ainda nem foi consultada.
-        const frase = aoVivo || tentou ? fraseDasCotacoes(cot, aoVivo) : 'Buscando as cotações de agora…';
-        if (aoPintar) aoPintar({ id, def, base, cot, aoVivo, empresas, resumo: resumoDoMapa(empresas), frase });
+        // Só se pinta depois da primeira consulta (ou com a cotação ao vivo guardada): a frase é sempre a de quando
+        // as cotações são, e o retrato diz que a fonte não respondeu.
+        if (aoPintar) aoPintar({ id, def, base, cot, aoVivo, empresas, resumo: resumoDoMapa(empresas), frase: fraseDasCotacoes(cot, aoVivo) });
       };
       async function buscar() {
         if (buscando || !vivo || !url) return;
         buscando = true;
+        // Toda consulta tem prazo: com a CNBC pendurada, a primeira deixaria o mapa no "Carregando" para sempre, e as
+        // seguintes travariam o laço (`buscando` não voltaria a falso).
+        const prazo = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const fimDoPrazo = prazo ? setTimeout(() => prazo.abort(), prazoMs) : null;
         try {
-          const resp = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' });
+          const resp = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer', ...(prazo ? { signal: prazo.signal } : {}) });
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           const nova = lerCotacoes(await resp.json(), base.simbolo);
           // Resposta pela metade não troca o que está na tela.
           if (Object.keys(nova.q).length < base.empresas.length * 0.8) throw new Error('resposta parcial');
           if (!vivo) return;
           cot = nova; aoVivo = true; tentou = true;
+          guardadas[id] = { cot: nova, em: Date.now() };
           pintar();
         } catch (e) {
-          // Sem resposta: fica o que está na tela. Na primeira vez a frase passa a dizer que é o retrato da base.
+          // Sem resposta: fica o que está na tela. Na primeira vez entra o retrato da base, com a data dele na frase.
           const primeira = !tentou;
           tentou = true;
           if (vivo && !aoVivo && primeira) pintar();
-        } finally { buscando = false; }
+        } finally { clearTimeout(fimDoPrazo); buscando = false; }
       }
       const aoVoltar = () => { if (!document.hidden) buscar(); };
       baixarBase(id).then((b) => {
@@ -274,7 +287,10 @@
         const C = {};
         (base.colunas || []).forEach((k, i) => { C[k] = i; });
         url = urlDasCotacoes([...base.empresas.map((l) => l[C.t]), base.simbolo]);
-        pintar();
+        // O retrato da base (a noite anterior) espera a resposta ao vivo; a cotação ao vivo guardada há menos de
+        // uma volta do laço já é a de agora e vale na hora.
+        const g = guardadas[id];
+        if (g && Date.now() - g.em < INTERVALO_MS) { cot = g.cot; aoVivo = true; tentou = true; pintar(); }
         buscar();
         relogio = setInterval(() => { if (!document.hidden) buscar(); }, INTERVALO_MS);
         document.addEventListener('visibilitychange', aoVoltar);

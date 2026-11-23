@@ -412,15 +412,18 @@ test('a página: os dois índices, o título de cada um e a casca sem campo vazi
 });
 
 // O laço de cotação (`ligar`, o mesmo da página do mapa e do cartão da home) com a rede e a página de mentira: a
-// base e a CNBC respondem o que cada teste mandar (objeto, null para 404, Error para rede fora).
+// base e a CNBC respondem o que cada teste mandar (objeto, null para 404, Error para rede fora, PENDURADA para a
+// resposta que não vem até o prazo abortar o pedido).
+const PENDURADA = Symbol('pendurada');
 function ambiente({ base, cnbc }) {
   const pedidos = []; const ouvintes = new Set(); const desenhos = []; const pinturas = [];
   let paradas = 0; let falhas = 0;
   const antes = { fetch: globalThis.fetch, document: globalThis.document };
   globalThis.document = { hidden: false, addEventListener: (tipo, f) => ouvintes.add(f), removeEventListener: (tipo, f) => ouvintes.delete(f) };
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, init) => {
     pedidos.push(String(url).startsWith('/historico/mapas/') ? String(url) : new URL(url).host);
     const r = String(url).startsWith('/historico/mapas/') ? base() : cnbc();
+    if (r === PENDURADA) return new Promise((ok, falha) => init?.signal?.addEventListener('abort', () => falha(new Error('abortada'))));
     if (r instanceof Error) throw r;
     return { ok: r !== null, status: r === null ? 404 : 200, json: async () => r };
   };
@@ -431,7 +434,7 @@ function ambiente({ base, cnbc }) {
   });
   return {
     pg, pedidos, ouvintes, desenhos, pinturas,
-    ligar: (id = 'sp500') => pg.ligar({}, id, { aoPintar: (x) => pinturas.push(x), aoFalhar: () => { falhas += 1; } }),
+    ligar: (id = 'sp500', extra = {}) => pg.ligar({}, id, { aoPintar: (x) => pinturas.push(x), aoFalhar: () => { falhas += 1; }, ...extra }),
     paradas: () => paradas,
     falhas: () => falhas,
     assentar: () => new Promise((r) => setTimeout(r, 15)),
@@ -441,26 +444,23 @@ function ambiente({ base, cnbc }) {
 const baseDoFechamento = () => JSON.parse(JSON.stringify(montarBase('sp500', { carteira: '2026-11-19', empresas: EMPRESAS, cot: cotacoesDaCnbc(DEPOIS_DO_FECHAMENTO), fonte: 'Fonte fictícia' })));
 const RETRATO = 'Retrato de 20/11 às 18h00 (Brasília): a cotação ao vivo não respondeu';
 
-test('o laço de cotação: pinta o retrato da base, depois a cotação ao vivo, e desliga tudo quando mandam', async () => {
+test('o laço de cotação: espera a cotação ao vivo, sem pintar antes o retrato da base, e desliga tudo quando mandam', async () => {
   const a = ambiente({ base: baseDoFechamento, cnbc: () => RESPOSTA_CNBC });
   let parar = null;
   try {
     parar = a.ligar();
     await a.assentar();
     assert.deepEqual(a.pedidos, ['/historico/mapas/sp500.json', 'quote.cnbc.com']);
-    assert.equal(a.pinturas.length, 2);
-    // Antes da resposta ao vivo a frase não diz que a fonte falhou: ela ainda nem tinha sido consultada.
-    assert.deepEqual([a.pinturas[0].aoVivo, a.pinturas[0].frase], [false, 'Buscando as cotações de agora…']);
-    assert.deepEqual(a.pinturas[0].empresas.map((e) => [e.t, e.p]), [['UM', 342.85], ['ALFA', 484.97], ['BET.B', 125.84]]);
-    assert.equal(a.pinturas[1].aoVivo, true);
-    assert.deepEqual(a.pinturas[1].empresas.map((e) => [e.t, e.p]), [['UM', 344.26], ['ALFA', 1250.5], ['BET.B', 50]]);
-    assert.equal(a.pinturas[1].frase, M.fraseDasCotacoes(a.pinturas[1].cot, true));
-    assert.equal(a.pinturas[1].id, 'sp500');
-    assert.equal(a.pinturas[1].def.titulo, 'Mapa do S&P 500');
-    assert.equal(a.pinturas[1].resumo.altas, 1);
-    // O mapa é redesenhado quando a cotação muda: uma vez com o retrato, outra com a cotação do dia.
-    assert.equal(a.desenhos.length, 2);
-    assert.deepEqual(a.desenhos[1].flatMap((g) => g.itens.map((i) => i.href)).sort(), ['#/mapa/sp500/ALFA', '#/mapa/sp500/BET.B', '#/mapa/sp500/UM']);
+    // Pedido do dono, 23/11/2026: o retrato da noite anterior aparecia antes e era trocado segundos depois.
+    assert.equal(a.pinturas.length, 1);
+    assert.equal(a.pinturas[0].aoVivo, true);
+    assert.deepEqual(a.pinturas[0].empresas.map((e) => [e.t, e.p]), [['UM', 344.26], ['ALFA', 1250.5], ['BET.B', 50]]);
+    assert.equal(a.pinturas[0].frase, M.fraseDasCotacoes(a.pinturas[0].cot, true));
+    assert.equal(a.pinturas[0].id, 'sp500');
+    assert.equal(a.pinturas[0].def.titulo, 'Mapa do S&P 500');
+    assert.equal(a.pinturas[0].resumo.altas, 1);
+    assert.equal(a.desenhos.length, 1);
+    assert.deepEqual(a.desenhos[0].flatMap((g) => g.itens.map((i) => i.href)).sort(), ['#/mapa/sp500/ALFA', '#/mapa/sp500/BET.B', '#/mapa/sp500/UM']);
     assert.equal(a.ouvintes.size, 1);
     parar();
     parar = null;
@@ -491,12 +491,43 @@ test('o laço de cotação sem a CNBC, ou com a resposta pela metade: fica o ret
     try {
       parar = a.ligar();
       await a.assentar();
-      assert.deepEqual(a.pinturas.map((x) => [x.aoVivo, x.frase]), [[false, 'Buscando as cotações de agora…'], [false, RETRATO]]);
-      assert.deepEqual(a.pinturas[1].empresas.map((e) => e.p), [342.85, 484.97, 125.84]);
-      // A cotação não mudou: o mapa não é redesenhado.
+      assert.deepEqual(a.pinturas.map((x) => [x.aoVivo, x.frase]), [[false, RETRATO]]);
+      assert.deepEqual(a.pinturas[0].empresas.map((e) => e.p), [342.85, 484.97, 125.84]);
       assert.equal(a.desenhos.length, 1);
     } finally { if (parar) parar(); a.desfazer(); }
   }
+});
+
+test('o laço de cotação com a CNBC pendurada: nada na tela até o prazo, depois o retrato com a data dele', async () => {
+  const a = ambiente({ base: baseDoFechamento, cnbc: () => PENDURADA });
+  let parar = null;
+  try {
+    parar = a.ligar('sp500', { prazoMs: 30 });
+    await a.assentar();
+    assert.equal(a.pinturas.length, 0);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.deepEqual(a.pinturas.map((x) => [x.aoVivo, x.frase]), [[false, RETRATO]]);
+  } finally { if (parar) parar(); a.desfazer(); }
+});
+
+test('voltar ao mesmo índice antes da volta seguinte do laço mostra a cotação ao vivo guardada, nunca o retrato', async () => {
+  let resposta = RESPOSTA_CNBC;
+  const a = ambiente({ base: baseDoFechamento, cnbc: () => resposta });
+  const parar = [];
+  try {
+    parar.push(a.ligar());
+    await a.assentar();
+    parar.pop()();
+    // Na segunda visita a CNBC fica pendurada: o que aparece é a cotação ao vivo da primeira, na hora.
+    resposta = PENDURADA;
+    parar.push(a.ligar('sp500', { prazoMs: 30 }));
+    await a.assentar();
+    assert.deepEqual(a.pinturas.map((x) => x.aoVivo), [true, true]);
+    assert.deepEqual(a.pinturas[1].empresas.map((e) => e.p), [344.26, 1250.5, 50]);
+    await new Promise((r) => setTimeout(r, 60));
+    // O prazo da segunda consulta passou sem resposta: fica a ao vivo, o retrato não entra.
+    assert.ok(a.pinturas.every((x) => x.aoVivo));
+  } finally { parar.forEach((f) => f()); a.desfazer(); }
 });
 
 test('o laço de cotação sem a base: avisa quem chamou, não pede cotação, e a tentativa seguinte busca a base de novo', async () => {
