@@ -28,7 +28,7 @@ const ABAS = [
   ['debentures', 'Debêntures'],
   ['emissoras', 'Emissoras'],
 ];
-const ui = { aba: null, janela: 'semana', busca: '', indice: '', ordem: 'premio', limite: 60 };
+const ui = { aba: null, janela: 'semana', busca: '', indice: '', ordem: 'premio', limite: 60, prat: 'credito', indPrat: '', isento: '', loja: '', ordemPrat: 'vencimento' };
 
 const secao = (titulo, sub, corpo, nota = '') => `<section class="cartao bw-secao">
   <div class="cartao-cabeca"><div><h3>${esc(titulo)}</h3>${sub ? `<span class="rotulo">${esc(sub)}</span>` : ''}</div></div>
@@ -40,6 +40,95 @@ const grupoCurto = (g) => (g?.ticker ? `<span class="rf-grupo" title="${g.relaca
 
 // ------------------------------------------------------------- Prateleira (runs dos distribuidores)
 
+const NOME_DO_TIPO = { 'credito_privado.pdf': 'crédito privado', 'credito_privado.xlsx': 'crédito privado', 'bancarios_terceiros.xlsx': 'bancários de terceiros', 'bancarios_safra.xlsx': 'emissões do Safra', 'bancarios.xlsx': 'bancários', 'semanal.csv': 'semanal' };
+const NIVEL = (n) => (n === 'sem dados' || n === null || n === undefined ? 'sem dados' : `Tier ${n}`);
+const anos = (dias) => (fin(dias) ? `${fmt.numero(dias / 365, 1)} anos` : '–');
+const indiceDaLoja = (o) => o.indexador || '–';
+
+function filtrarOfertas(p, categoria) {
+  const q = ui.busca.trim().toUpperCase();
+  let xs = p.ofertas.filter((o) => (categoria === 'Bancário' ? o.categoria === 'Bancário' : o.categoria !== 'Bancário'));
+  if (ui.indPrat) xs = xs.filter((o) => o.indexador === ui.indPrat);
+  if (ui.isento) xs = xs.filter((o) => (ui.isento === 'sim' ? o.isento_ir === 'Sim' : o.isento_ir === 'Não'));
+  if (ui.loja) xs = xs.filter((o) => o.distribuidor === ui.loja);
+  if (q) xs = xs.filter((o) => [o.codigo, o.ativo, o.emissor, o.banco?.nome, o.grupo?.ticker, o.setor].some((v) => String(v || '').toUpperCase().includes(q)));
+  const chave = {
+    vencimento: (o) => o.vencimento || (fin(o.prazo_dias) ? String(o.prazo_dias).padStart(6, '0') : '9999'),
+    taxa: (o) => (fin(o.taxa) ? -o.taxa : Infinity),
+    anbima: (o) => (fin(o.precoAnbima) ? o.precoAnbima : Infinity),
+    premio: (o) => { const v = fin(o.anbima?.premio) ? o.anbima.premio : o.premioCurva; return fin(v) ? -v : Infinity; },
+  }[ui.ordemPrat];
+  return xs.slice().sort((a, b) => { const x = chave(a), y = chave(b); return x < y ? -1 : x > y ? 1 : 0; });
+}
+
+function filtrosDaPrateleira(p, categoria) {
+  const lojas = [...new Set(p.ofertas.map((o) => o.distribuidor))].sort();
+  const indices = ['IPCA+', 'CDI+', '%CDI', 'Pré'];
+  return `<div class="rf-filtros">
+    <input class="entrada rf-busca" id="rf-busca" type="search" placeholder="${categoria === 'Bancário' ? 'Banco ou produto' : 'Código, papel, devedor ou ticker do grupo'}" value="${esc(ui.busca)}">
+    <div class="segmento rf-seg">${[['', 'Todos'], ...indices.map((i) => [i, i])].map(([k, n]) => `<button class="${ui.indPrat === k ? 'ativo' : ''}" data-rf-indprat="${esc(k)}">${esc(n)}</button>`).join('')}</div>
+    <div class="segmento rf-seg">${[['', 'Isento ou não'], ['sim', 'Isento'], ['nao', 'Tributado']].map(([k, n]) => `<button class="${ui.isento === k ? 'ativo' : ''}" data-rf-isento="${k}">${n}</button>`).join('')}</div>
+    <div class="segmento rf-seg">${[['', 'Todas as lojas'], ...lojas.map((l) => [l, l])].map(([k, n]) => `<button class="${ui.loja === k ? 'ativo' : ''}" data-rf-loja="${esc(k)}">${esc(n)}</button>`).join('')}</div>
+    <select class="entrada rf-ordem" id="rf-ordem-prat">${[['vencimento', 'Prazo'], ['taxa', 'Taxa'], ['anbima', 'Preço contra a ANBIMA'], ['premio', 'Prêmio']].map(([k, n]) => `<option value="${k}"${ui.ordemPrat === k ? ' selected' : ''}>Ordem: ${n}</option>`).join('')}</select>
+  </div>`;
+}
+
+const lojaDaOferta = (o) => `${esc(o.distribuidor)} <small>${fmt.dataCurta(o.data_run)}${o.finalidade && !/^(Primário|Emissão própria|FGC|Semanal|Secundário)/.test(o.finalidade) ? ` · ${esc(o.finalidade)} (classificação da loja)` : ''}</small>`;
+
+function linhaCredito(o) {
+  const a = o.anbima;
+  const premio = fin(a?.premio) ? a.premio : o.premioCurva;
+  const ondePremio = fin(a?.premio) ? 'sobre a referência da ANBIMA' : fin(o.premioCurva) ? `sobre a curva (${pp(o.curva)})` : '';
+  const g = o.grupo;
+  return `<tr>
+    <td class="txt"><b>${esc(o.codigo || '–')}</b> ${g?.ticker ? grupoCurto(g) : ''}<br><small>${esc(o.ativo)}</small>${o.alertas ? `<br><small class="rf-alerta">${o.alertas.map(esc).join(' · ')}</small>` : ''}</td>
+    <td class="txt">${lojaDaOferta(o)}</td>
+    <td class="txt">${esc(indiceDaLoja(o))}${o.isento_ir === 'Sim' ? ' <small>isento</small>' : ''}</td>
+    <td>${taxa(o.taxa)}${fin(o.taxa_sugerida) ? `<br><small>sugerida ${taxa(o.taxa_sugerida)}</small>` : ''}</td>
+    <td>${a ? `${taxa(a.taxa)}<br><small>${fmt.dataCurta(a.data)}</small>` : '–'}</td>
+    <td class="${fin(o.precoAnbima) ? (o.precoAnbima > 0 ? 'rf-cai' : 'rf-sobe') : ''}">${fin(o.difAnbima) ? `${bps(o.difAnbima)}<br><small>preço ${preco(o.precoAnbima)}</small>` : '–'}</td>
+    <td title="${esc(ondePremio)}">${fin(premio) ? `${pp(premio)}` : '–'}</td>
+    <td>${o.vencimento ? dt(o.vencimento) : anos(o.prazo_dias)}${fin(o.duration) ? `<br><small>duration ${fmt.numero(o.duration, 1)}</small>` : ''}</td>
+    <td>${g?.ticker ? (g.financeira ? 'financeira' : fin(g.divLiqEbitda) ? `${fmt.numero(g.divLiqEbitda, 1)}x${g.balanco ? ` <small>${fmt.mesAno(g.balanco)}</small>` : ''}` : '–') : '–'}</td>
+  </tr>`;
+}
+
+function linhaBanco(o) {
+  const b = o.banco || {};
+  return `<tr>
+    <td class="txt"><b>${esc(b.nome || o.emissor)}</b>${b.traduzido === false && b.nome === o.emissor ? '' : `<br><small>${esc(o.emissor)} na loja</small>`}</td>
+    <td class="txt">${esc(NIVEL(b.casa))}<br><small>guia IF.data: ${esc(NIVEL(b.guia))}</small></td>
+    <td class="txt">${esc(o.produto)}${o.fgc === true ? ' <small>FGC</small>' : o.fgc === false ? ' <small>sem FGC</small>' : ''}</td>
+    <td class="txt">${esc(indiceDaLoja(o))}</td>
+    <td>${taxa(o.taxa)}${fin(o.equivalente) ? `<br><small>tributado: ${taxa(o.equivalente)}</small>` : fin(o.taxa_eq_cdb) ? `<br><small>eq. CDB da loja: ${taxa(o.taxa_eq_cdb)}</small>` : ''}</td>
+    <td>${o.vencimento ? dt(o.vencimento) : esc(o.prazo_texto || anos(o.prazo_dias))}</td>
+    <td class="txt">${lojaDaOferta(o)}</td>
+    <td>${o.rating ? esc(o.rating) : '–'}</td>
+    <td>${fin(o.aplicacao_minima) ? fmt.moeda(o.aplicacao_minima, true) : '–'}</td>
+  </tr>`;
+}
+
+function tabelaOfertas(p, categoria, xs) {
+  const mostrar = xs.slice(0, ui.limite);
+  const mais = xs.length > ui.limite ? `<button class="btn rf-mais" data-rf-mais>Mostrar mais (${fmt.numero(xs.length - ui.limite, 0)})</button>` : '';
+  const cab = categoria === 'Bancário'
+    ? '<th class="txt">Banco</th><th class="txt">Nível na regra da casa</th><th class="txt">Produto</th><th class="txt">Índice</th><th>Taxa</th><th>Vencimento</th><th class="txt">Loja</th><th>Rating (da loja)</th><th>Mínimo</th>'
+    : '<th class="txt">Papel</th><th class="txt">Loja</th><th class="txt">Índice</th><th>Taxa da loja</th><th>ANBIMA na véspera</th><th>Loja contra a ANBIMA</th><th>Prêmio (pp)</th><th>Vencimento</th><th>Dív. líq./EBITDA do grupo</th>';
+  return `${filtrosDaPrateleira(p, categoria)}<div class="tabela-envolve"><table class="tabela rf-tabela"><thead><tr>${cab}</tr></thead><tbody>${mostrar.map(categoria === 'Bancário' ? linhaBanco : linhaCredito).join('') || '<tr><td colspan="9">Nada com esse filtro.</td></tr>'}</tbody></table></div>${mais}`;
+}
+
+function mesmoPapel(p) {
+  const linhas = p.mesmoPapel.slice(0, ui.limite).map((m) => `<tr>
+    <td class="txt"><b>${esc(m.codigo)}</b><br><small>${esc(m.ativo)}</small></td>
+    <td class="txt">${esc(m.indexador || '–')}</td>
+    <td class="txt">${m.ofertas.map((x) => `${esc(x.distribuidor)} <small>${fmt.dataCurta(x.data)}</small>: <b>${taxa(x.taxa)}</b>${fin(x.taxa_sugerida) ? ` <small>(sugerida ${taxa(x.taxa_sugerida)})</small>` : ''}`).join('<br>')}</td>
+    <td>${bps(m.diferenca)}</td>
+  </tr>`).join('');
+  return p.mesmoPapel.length
+    ? `<div class="tabela-envolve"><table class="tabela rf-tabela"><thead><tr><th class="txt">Papel</th><th class="txt">Índice</th><th class="txt">Ofertas, da maior taxa para a menor</th><th>Diferença</th></tr></thead><tbody>${linhas}</tbody></table></div>`
+    : '<p class="bw-sub">Nenhum papel apareceu em mais de uma loja nos últimos 7 dias.</p>';
+}
+
 function prateleira(base) {
   const p = base.prateleira;
   if (!p) {
@@ -49,7 +138,23 @@ function prateleira(base) {
         <p>Enquanto isso, as outras abas já mostram o mercado inteiro pela ANBIMA.</p>
       </div>`);
   }
-  return '';
+  const r = p.resumo;
+  const frescor = p.frescor.map((f) => `<span class="rf-loja"><b>${esc(f.distribuidor)}</b> ${esc(NOME_DO_TIPO[f.tipo] || f.tipo)} · ${fmt.dataCurta(f.data)} · ${fmt.numero(f.linhas, 0)}</span>`).join('');
+  const avisos = [...(p.avisos || []), ...(p.bancosSemNome?.length ? [`Bancos sem tradução de nome (o nível fica "sem dados" até entrarem em api/_rf-nomes.js): ${p.bancosSemNome.join(', ')}`] : [])];
+  const cartoes = `<div class="bw-destaques">
+    ${cartao('Ofertas', fmt.numero(r.ofertas, 0), `${fmt.numero(r.comAnbima, 0)} com taxa da ANBIMA para comparar`)}
+    ${cartao('Loja contra a ANBIMA, mediana', fin(r.medianaDif) ? bps(r.medianaDif) : '–', fin(r.medianaPreco) ? `preço ${preco(r.medianaPreco)} contra a tabela da véspera` : 'sem papel comparável')}
+    ${cartao('Abaixo da tabela', fmt.numero(r.abaixoDaTabela, 0), 'ofertas com taxa acima da ANBIMA, ou seja, preço menor que o justo')}
+  </div>`;
+  const sub = `<div class="segmento rf-seg">${[['credito', 'Crédito privado'], ['bancarios', 'Bancários'], ['mesmo', 'Mesmo papel, lojas diferentes'], ['abaixo', 'Abaixo da tabela']].map(([k, n]) => `<button class="${ui.prat === k ? 'ativo' : ''}" data-rf-prat="${k}">${n}</button>`).join('')}</div>`;
+  let corpoSub = '';
+  if (ui.prat === 'bancarios') corpoSub = tabelaOfertas(p, 'Bancário', filtrarOfertas(p, 'Bancário'));
+  else if (ui.prat === 'mesmo') corpoSub = mesmoPapel(p);
+  else if (ui.prat === 'abaixo') corpoSub = tabelaOfertas(p, 'Crédito', filtrarOfertas(p, 'Crédito').filter((o) => fin(o.difAnbima) && o.difAnbima > 0).sort((a, b) => a.precoAnbima - b.precoAnbima));
+  else corpoSub = tabelaOfertas(p, 'Crédito', filtrarOfertas(p, 'Crédito'));
+  return secao('Prateleira do dia', `os runs das lojas, cada uma com a data da última entrega`,
+    `<div class="rf-lojas">${frescor}</div>${avisos.length ? `<div class="bw-aviso">${avisos.map(esc).join('<br>')}</div>` : ''}${cartoes}${sub}${corpoSub}`,
+    'Material de uso interno dos distribuidores: não sai daqui para cliente. A taxa é a da loja; a da ANBIMA é a indicativa do fechamento da VÉSPERA, o último que existia quando o run saiu de manhã. "Loja contra a ANBIMA" negativo é a loja pagando menos que a tabela, ou seja, cobrando mais caro; o preço sai pela duration. Só se compara quando o índice confere. O prêmio é sobre a referência da ANBIMA ou, para o que ela não marca (CRI, CRA), sobre a curva no prazo. O nível do banco é o da lista que a proposta da BW usa; o do guia do IF.data vai embaixo, como segunda opinião. No BTG a taxa é a máxima do material; a sugerida tem o ROA do canal embutido.');
 }
 
 // ------------------------------------------------------------- Termômetro
@@ -209,11 +314,15 @@ export default {
       limpar = ui.aba === 'termometro' ? montarTermometro(raiz, base.mercado) : () => {};
     };
     const aoClicar = (ev) => {
-      const b = ev.target.closest('[data-rf-aba],[data-rf-janela],[data-rf-indice],[data-rf-mais]');
+      const b = ev.target.closest('[data-rf-aba],[data-rf-janela],[data-rf-indice],[data-rf-mais],[data-rf-prat],[data-rf-indprat],[data-rf-isento],[data-rf-loja]');
       if (!b) return;
       if (b.dataset.rfAba) { ui.aba = b.dataset.rfAba; ui.limite = 60; ui.busca = ''; }
       else if (b.dataset.rfJanela) ui.janela = b.dataset.rfJanela;
       else if (b.dataset.rfIndice !== undefined) { ui.indice = b.dataset.rfIndice; ui.limite = 60; }
+      else if (b.dataset.rfPrat) { ui.prat = b.dataset.rfPrat; ui.limite = 60; ui.busca = ''; }
+      else if (b.dataset.rfIndprat !== undefined) { ui.indPrat = b.dataset.rfIndprat; ui.limite = 60; }
+      else if (b.dataset.rfIsento !== undefined) { ui.isento = b.dataset.rfIsento; ui.limite = 60; }
+      else if (b.dataset.rfLoja !== undefined) { ui.loja = b.dataset.rfLoja; ui.limite = 60; }
       else if (b.hasAttribute('data-rf-mais')) ui.limite += 120;
       desenhar();
     };
@@ -229,7 +338,10 @@ export default {
         if (novo) { novo.focus(); try { novo.setSelectionRange(pos, pos); } catch { /* campo search sem seleção */ } }
       }, 220);
     };
-    const aoMudar = (ev) => { if (ev.target.id === 'rf-ordem') { ui.ordem = ev.target.value; ui.limite = 60; desenhar(); } };
+    const aoMudar = (ev) => {
+      if (ev.target.id === 'rf-ordem') { ui.ordem = ev.target.value; ui.limite = 60; desenhar(); }
+      if (ev.target.id === 'rf-ordem-prat') { ui.ordemPrat = ev.target.value; ui.limite = 60; desenhar(); }
+    };
     raiz.addEventListener('click', aoClicar);
     raiz.addEventListener('input', aoDigitar);
     raiz.addEventListener('change', aoMudar);

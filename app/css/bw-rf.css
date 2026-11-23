@@ -37,3 +37,12 @@
 @media (max-width: 600px) {
   .rf-busca, .rf-ordem { min-width: 0; width: 100%; max-width: none; font-size: 16px; }
 }
+
+.rf-lojas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.rf-loja {
+  font-size: 12px; color: var(--txt-2); padding: 4px 9px; border-radius: 6px;
+  background: var(--fundo-2); border: 1px solid var(--linha);
+}
+.rf-loja b { color: var(--txt); font-weight: 600; }
+.rf-alerta { color: var(--ouro); }
+.rf .bw-aviso { margin-bottom: 12px; }

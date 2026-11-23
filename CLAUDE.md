@@ -1507,8 +1507,37 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
   linhas do universo são emissoras só de dívida, sem ação (AEGP, TUPW, CDGS): têm balanço da CVM e sem preço.
 - **CRI e CRA não têm referência da ANBIMA aqui.** A ANBIMA publica a taxa deles, mas só no ANBIMA Data (aplicativo em
   JavaScript sobre Firebase), sem arquivo diário como o de debêntures; o ANBIMA Feed é pago. Não raspar o aplicativo.
-- **`cache/rf/` está no `.gitignore`** (e `cache/` no `.vercelignore`): quando entrarem os runs, nem o derivado deles
-  pode ir para o repositório. Testes: `tests/rf-anbima.test.mjs`.
+- **`cache/rf/` está no `.gitignore`** (e `cache/` no `.vercelignore`): nem o run nem o derivado dele vão para o
+  repositório. Testes: `tests/rf-anbima.test.mjs` e `tests/rf-runs.test.mjs` (este com arquivos FICTÍCIOS no formato dos
+  reais: o run é material de uso interno dos distribuidores, "Uso interno e exclusivo" no rodapé do PDF da Safra).
+
+### Prateleira: os runs dos distribuidores
+
+| arquivo | faz |
+| --- | --- |
+| `api/_rf-runs.js` | PURO: porte do `_sistema/parse_runs.py` do Corleta, com o MESMO esquema de colunas (o CSV dele vira o gabarito) |
+| `scripts/rf-runs.mjs` | lê `Meu Drive/Runs de Crédito/Originais/AAAA-MM/` SOMENTE LEITURA; `node scripts/rf-runs.mjs` mostra o que leu |
+| `api/_rf-prateleira.js` | PURO: cada oferta contra a ANBIMA da véspera, a curva, o nível do banco, o FGC e o balanço do grupo |
+| `api/_rf-nomes.js` | `BANCOS` (nome da Cetip -> nome que o lookup entende) e `DEVEDORES` (devedor de CRI/CRA -> ticker), à mão |
+
+- **A pasta só aparece no Mac com o atalho no Meu Drive** (pasta só compartilhada não sincroniza; o Gmail do Arthur é
+  EDITOR dela, então a garantia de não escrever é o código: só `readdirSync`/`readFileSync`). Com o Google Drive para
+  Desktop fechado a leitura nem começa (a pasta mostraria a lista velha). Sem a pasta, fica a prateleira da rodada
+  anterior com o aviso, ou a tela explica o atalho.
+- **PDF pelo PDFKit** (`scripts/sellside-extrair.swift`, compilado em `cache/rf/extrair-pdf`), não pelo `pdftotext -layout`
+  do Corleta, que não existe neste Mac: o texto vem com espaço simples. O nome do papel vai até o ano do vencimento
+  ("CRA BRF 2029") e o setor vem depois; em Tributados e Curto Prazo o índice vem no fim do setor. **Cada seção do PDF
+  diz quantos ativos tem ("◆ IPCA Isento 97 ativos"), e é a conferência**: seção que não fecha vira aviso na tela.
+- **ANBIMA da VÉSPERA**: o run sai de manhã, e o último fechamento que existia era o do dia útil anterior. Só se compara
+  com índice igual; diferente vira alerta (em 19/11/2026 a CESE11 estava na seção "PRE Isento" a 8,50%, seis pontos
+  abaixo da curva pré: prefixado muito abaixo da curva também vira alerta).
+- **Nível do banco: a MESMA lista que a proposta da BW usa** (`regrasVigentes().universo.emissores`, com `tierDoEmissor`),
+  para a prateleira e a proposta não discordarem do mesmo banco; o guia do IF.data vai embaixo como segunda opinião. A
+  Safra escreve o emissor no código da Cetip (PARANABM, PACTUALBM) e nenhum casava: `BANCOS` traduz. Banco sem tradução
+  aparece listado no aviso da tela para alguém acrescentar.
+- **Cada loja com a data da última entrega** (a Ágora não manda todo dia; o BTG é semanal). No BTG a `taxa` é a máxima;
+  a sugerida tem o ROA do canal, e (máxima − sugerida) × duration bate com o ROA do material.
+- `cache/rf/runs-base.json` guarda todas as linhas lidas, nas colunas do CSV do Corleta, para conferir uma base contra a outra.
 
 ## Aprender (#/aprender, desde 04/11/2026)
 
