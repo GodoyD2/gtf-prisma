@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   guiaDoIfData, classificar, cartaoDoGuia, tierPeloGuia, mudancasDeTier, nomeLegivel, periodoDoLucro,
-  trimestresAte, ultimaDataBase, buscarIfData, CORTES,
+  trimestresAte, ultimaDataBase, buscarIfData, conglomeradoPelosMembros, linhasDoIfData, conferirGuia, CORTES,
 } from '../api/_emissores.js';
 import { tierDoEmissor } from '../api/_bwp-cartoes.js';
 
@@ -142,6 +142,61 @@ test('API do IF.data: erro dentro de um 200 é erro, nunca "sem dado"; vazio é 
   assert.deepEqual(trimestresAte(new Date('2026-11-17T12:00:00Z'), 3), ['202609', '202606', '202603']);
   assert.deepEqual(trimestresAte(new Date('2027-01-05T12:00:00Z'), 2), ['202612', '202609']);
   assert.throws(() => guiaDoIfData({ anoMes: '202609', valores: [], cadastro: [] }), /nenhuma instituição/, 'guia vazio não sai');
+});
+
+// O cadastro como a Olinda entrega desde 19/11/2026: sem a linha do conglomerado (código C...), só as
+// instituições, cada uma com o código do grupo e o CNPJ do líder. Os membros aqui são FICTÍCIOS, feitos das
+// linhas antigas da fixture: um líder com o tipo, o controle, o segmento e a UF do grupo, e uma financeira.
+function cadastroSemConglomerados(antigo) {
+  return antigo.flatMap((c, k) => [
+    { CodInst: c.CnpjInstituicaoLider, NomeInstituicao: `LIDER ${k}`, Tcb: c.Tcb, Tc: c.Tc, Sr: c.Sr, Uf: c.Uf, CodConglomeradoPrudencial: c.CodInst, CnpjInstituicaoLider: c.CnpjInstituicaoLider },
+    { CodInst: `F${String(k).padStart(7, '0')}`, NomeInstituicao: `FINANCEIRA ${k}`, Tcb: 'N1', Tc: 1, Sr: 'S5', Uf: 'AC', CodConglomeradoPrudencial: c.CodInst, CnpjInstituicaoLider: c.CnpjInstituicaoLider },
+  ]);
+}
+
+test('cadastro sem a linha do conglomerado (API desde 19/11/2026): a linha sai dos membros e o guia fica igual', () => {
+  assert.equal(guia.cadastroPelosMembros, 0, 'com a linha do conglomerado no cadastro, ela vale');
+  const cadastro = cadastroSemConglomerados(IFDATA.cadastro);
+  assert.equal(cadastro.filter((c) => /^C/.test(c.CodInst)).length, 0);
+  const nomesConhecidos = Object.fromEntries(guia.instituicoes.map((i) => [i.cod, i.nomeIfData]));
+  const novo = guiaDoIfData({ ...IFDATA, cadastro, nomesConhecidos });
+  assert.equal(novo.total, 129);
+  assert.deepEqual(novo.contagem, guia.contagem);
+  assert.equal(novo.semCadastro, 0);
+  assert.equal(novo.cadastroPelosMembros, 129);
+  assert.equal(novo.hashConteudo, guia.hashConteudo, 'a rodada agendada não vê revisão onde não houve');
+  const campos = (i) => [i.cod, i.nome, i.nomeIfData, i.tcb, i.controle, i.sr, i.uf, i.cnpjLider, i.tier, i.chaves.join('|')];
+  assert.deepEqual(novo.instituicoes.map(campos), guia.instituicoes.map(campos));
+  assert.deepEqual(conferirGuia(novo, guia), []);
+  // Grupo que nunca entrou num guia fica com o nome do líder; nível e números não dependem do nome.
+  const semNomes = guiaDoIfData({ ...IFDATA, cadastro });
+  assert.ok(semNomes.instituicoes.every((i) => i.nomeIfData.startsWith('LIDER ')));
+  assert.equal(semNomes.hashConteudo, guia.hashConteudo);
+});
+
+test('tipo do conglomerado pelos membros: B1 se algum membro é B1, mesmo com financeira na liderança', () => {
+  const m = (CodInst, Tcb, grupo, lider, extra = {}) => ({ CodInst, NomeInstituicao: `INST ${CodInst}`, Tcb, Tc: 2, Sr: 'S5', Uf: 'RJ', CodConglomeradoPrudencial: grupo, CnpjInstituicaoLider: lider, ...extra });
+  // Como a Crefisa e a PicPay de 06/2026: a financeira (ou a instituição de pagamento) lidera e o banco está dentro.
+  const membros1 = [m('11111111', 'N1', 'C0000001', '11111111', { Tc: 3, Sr: 'S3', Uf: 'SP' }), m('22222222', 'B1', 'C0000001', '11111111')];
+  const g1 = conglomeradoPelosMembros('C0000001', membros1);
+  assert.deepEqual([g1.Tcb, g1.Tc, g1.Sr, g1.Uf, g1.CnpjInstituicaoLider], ['B1', 3, 'S3', 'SP', '11111111'], 'tipo pelo grupo, o resto pelo líder');
+  assert.equal(g1.NomeInstituicao, 'INST 11111111', 'sem nome conhecido, o do líder');
+  assert.equal(conglomeradoPelosMembros('C0000001', membros1, 'CREFISA S.A. CFI - PRUDENCIAL').NomeInstituicao, 'CREFISA S.A. CFI - PRUDENCIAL');
+  const membros2 = [m('33333333', 'N1', 'C0000002', '33333333'), m('44444444', 'N4', 'C0000002', '33333333')];
+  assert.equal(conglomeradoPelosMembros('C0000002', membros2).Tcb, 'N1', 'sem banco dentro, o tipo do líder (fica fora do guia)');
+  const membros3 = [m('55555555', 'B2', 'C0000003', '55555555'), m('66666666', 'N2', 'C0000003', '55555555')];
+  assert.equal(conglomeradoPelosMembros('C0000003', membros3).Tcb, 'B2');
+  const membros4 = [m('77777777', 'B1', 'C0000004', '99999999')];
+  assert.equal(conglomeradoPelosMembros('C0000004', membros4), null, 'líder fora do cadastro: não adivinha');
+  assert.equal(conglomeradoPelosMembros('C0000005', []), null);
+  // No guia: só os grupos com banco entram, e o grupo sem líder é contado como sem cadastro (conferirGuia recusa).
+  const valores = ['C0000001', 'C0000002', 'C0000003', 'C0000004'].flatMap((CodInst) => [
+    { CodInst, NomeColuna: 'Ativo Total', Saldo: 1e9 }, { CodInst, NomeColuna: 'Índice de Basileia', Saldo: 0.15 },
+  ]);
+  const linhas = linhasDoIfData(valores, [...membros1, ...membros2, ...membros3, ...membros4]);
+  assert.deepEqual(linhas.map((l) => [l.cod, l.tcb]), [['C0000001', 'b1'], ['C0000003', 'b2']]);
+  assert.equal(linhas.semCadastro, 1);
+  assert.equal(linhas.pelosMembros, 2);
 });
 
 test('guia com cara de resposta parcial não sai; o hash percebe revisão do Bacen', async () => {

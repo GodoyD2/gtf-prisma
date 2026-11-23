@@ -548,6 +548,19 @@ fechado e cerca de 800 relatórios (de 22/10 a 03/11) ficaram fora do Prisma, e 
 fechado, e o `sincronizar-sellside.mjs` recusa rodar sem o processo `Google Drive` vivo.
 Antes de dizer que a pasta não tem nada novo, confira `pgrep -x "Google Drive"`.
 
+**Tarefa do launchd só lê o Drive com `MaterializeDatalessFiles` no plist (23/11/2026).** No modo
+streaming, pasta e arquivo novos chegam ao Mac só com o nome (`dataless`) e o conteúdo desce quando alguém
+lê. Processo do launchd segue a política padrão do sistema (`man setiopolicy_np`), que NÃO manda baixar: a
+leitura volta com o erro 11, EDEADLK, que o Node mostra como "Unknown system error -11". De 20 a 23/11/2026 a
+rodada das 7h morreu assim nas subpastas "Macro" que apareceram nas casas em 19/11, e 1.554 PDFs ficaram de
+fora; antes passava porque as pastas já tinham sido abertas por uma rodada feita à mão, e numa sessão aberta
+à mão o download acontece. Provado com duas tarefas de teste lendo o mesmo PDF que estava só na nuvem: sem a
+chave, -11; com ela, o arquivo inteiro. A chave está em `com.gtf.prisma-sellside` e em
+`com.gtf.prisma-cotacoes`, a da noite, que também lê o Drive (os textos do acervo no `valor-analises`, que já
+tinha caído com o -11, e os runs no `bw-rf`); `launchctl print gui/$(id -u)/<label>` mostra "dataless file
+mode" nas propriedades. Plist novo que leia o Drive leva a mesma chave. `ls -lO` mostra `dataless` na coluna
+de flags de pasta ou arquivo que ainda não desceu.
+
 **Nome com acento estragado vindo do Drive.** Em outubro de 2026 quem alimenta a pasta criou
 `SellSide-Texto/2026-10/ItaÃº BBA` ao lado de `Itaú BBA`, e 168 textos de vários meses têm nome
 assim ("AssaÃ­", "dâ€™"). O PDF tem o nome certo. `consertarMojibake` (`_sellside-arquivos.mjs`)
@@ -1468,6 +1481,17 @@ data-base anterior, a comparação com o cartão que a proposta usa hoje e o PDF
   mudanças. Guia com cara de resposta parcial não sai (`conferirGuia`: menos de 50 instituições, queda de
   10% contra a data-base anterior, mais de 20% sem Basileia, código sem cadastro). Batimento
   `saude:emissores` e aviso no Mac quando sai data-base nova ou revisada. Não publica cartão nem faz deploy.
+- **Desde 19/11/2026 o cadastro da Olinda não traz a linha dos conglomerados prudenciais** (código C...,
+  onde estão todos os b1 e b2 do guia), em nenhuma data-base (conferido em 06/2026, 03/2026 e 12/2025); os
+  valores do Resumo continuam chaveados por eles. De 19 a 23/11 a rodada caiu em "nenhuma instituição b1 ou
+  b2". `conglomeradoPelosMembros` monta a linha pelos membros (`CodConglomeradoPrudencial` e
+  `CnpjInstituicaoLider` de cada instituição): tipo B1 se algum membro é B1, senão B2 se algum é B2, senão o
+  do líder (só pelo líder, 7 das 129 de 06/2026 saíam, grupos liderados por financeira, instituição de
+  pagamento ou corretora com banco dentro); controle, segmento, UF e CNPJ do líder; nome do último guia
+  (`nomesDosGuias` no script), porque é dele que saem as chaves e os apelidos do extrato, e o do líder para
+  grupo que nunca entrou num guia. Conferido com a API de 23/11/2026: o guia de 06/2026 sai idêntico ao
+  gerado em 18/11, mesmo hash e nenhuma diferença em 15 campos das 129. Se a Olinda voltar a trazer a linha,
+  ela vale (o cadastro direto vem antes). `cadastroPelosMembros` no guia diz quantas foram montadas.
 - **Período do lucro conferido em quatro data-bases** (Itaú): 11,77 bi em 09/2025, 24,09 bi em 12/2025,
   12,15 bi em 03/2026 e 24,67 bi em 06/2026. Setembro e março: trimestre; junho e dezembro: semestre.
 - Basileia e imobilização sem dado vêm `null` na API (os quatro "sem dados" de 06/2026). Imobilização de

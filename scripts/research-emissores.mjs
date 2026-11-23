@@ -54,6 +54,21 @@ function gerados() {
   return fs.readdirSync(SAIDA).filter((d) => /^\d{4}-\d{2}$/.test(d) && fs.existsSync(path.join(SAIDA, d, 'guia.json'))).map((d) => d.replace('-', '')).sort().reverse();
 }
 
+/**
+ * Nome de cada código nos guias já gerados, o do mais novo valendo. Desde 19/11/2026 a API não traz mais o
+ * cadastro dos conglomerados e a linha é montada pelos membros (api/_emissores.js); o nome que a API dava
+ * ("ABC-BRASIL - PRUDENCIAL", e não o do banco líder) continua sendo o do guia, porque é dele que saem as
+ * chaves e os apelidos com que o extrato é casado.
+ */
+function nomesDosGuias() {
+  const nomes = {};
+  for (const am of gerados()) {
+    const g = JSON.parse(fs.readFileSync(path.join(pasta(am), 'guia.json'), 'utf8'));
+    for (const i of g.instituicoes || []) if (i.cod && i.nomeIfData && !nomes[i.cod]) nomes[i.cod] = i.nomeIfData;
+  }
+  return nomes;
+}
+
 // ------------------------------------------------------------------ documento
 
 function documento(guia, mudancas, { final }) {
@@ -254,7 +269,8 @@ async function principal() {
   console.log(`IF.data ${anoMes.slice(4)}/${anoMes.slice(0, 4)}: ${arquivo ? `lendo ${process.env.EMISSORES_ARQUIVO}` : 'baixando o Resumo e o cadastro pela API do Bacen'}...`);
   const dados = arquivo || await buscarIfData(anoMes);
   if (!dados.valores.length) throw new Error(`A data-base ${anoMes} ainda não está publicada na API.`);
-  const guia = guiaDoIfData(dados);
+  const guia = guiaDoIfData({ ...dados, nomesConhecidos: nomesDosGuias() });
+  if (guia.cadastroPelosMembros) console.log(`  cadastro de ${guia.cadastroPelosMembros} conglomerado(s) montado pelos membros: a API do Bacen não traz a linha deles desde 19/11/2026.`);
   if (revisao && revisao.hashConteudo === guia.hashConteudo) {
     console.log(`IF.data ${guia.dataBase} conferida de novo: igual à gerada em ${String(revisao.geradoEm).slice(0, 10)}.`);
     console.log('RESULTADO: sem-novidade');

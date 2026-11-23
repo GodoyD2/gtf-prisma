@@ -23,6 +23,10 @@
 // - O `fetch` do Node codifica a aspa do parâmetro (`@Relatorio='1'` vira `%271%27`) e a Olinda
 //   responde 500, sempre; o curl manda a aspa crua e funciona. Por isso o pedido sai por `node:https`
 //   com o caminho como está (`obterCru`). Conferido em 17/11/2026, três rodadas: curl 200, fetch 500.
+// - Desde 19/11/2026 o cadastro (IfDataCadastro) não traz mais a linha dos conglomerados prudenciais
+//   (código C...), em nenhuma data-base, e os valores continuam chaveados por eles: sem a linha nenhum
+//   banco tinha tipo, e de 19 a 23/11 a rodada agendada caiu em "nenhuma instituição b1 ou b2". A linha
+//   agora é montada pelos membros (`conglomeradoPelosMembros`), e reproduz as 129 de 06/2026.
 //
 // Reproduz o PDF de 06/2026 do Corleta exatamente: 129 instituições b1 e b2, 23 no Tier 1, 97 no
 // Tier 2, 5 no Tier 3 e 4 sem dados (tests/emissores.test.mjs).
@@ -144,21 +148,67 @@ export function chavesDoEmissor(nomeIfData) {
   return [...new Set(chaves)];
 }
 
-/** Linhas do universo coberto (b1 e b2), a partir da API: valores do Resumo e o cadastro da data-base. */
-export function linhasDoIfData(valores, cadastro) {
+/**
+ * A linha de cadastro de um conglomerado prudencial, montada pelos membros dele.
+ *
+ * Até 18/11/2026 o IfDataCadastro trazia uma linha por conglomerado (código C..., "ITAU - PRUDENCIAL",
+ * tipo B1, segmento S1). Desde 19/11/2026 a Olinda devolve só as instituições, em todas as data-bases
+ * (conferido em 06/2026, 03/2026 e 12/2025), e os valores do Resumo continuam chaveados pelo
+ * conglomerado: os 640 códigos C de 06/2026 ficavam sem tipo e o guia saía vazio. Cada instituição
+ * ainda diz a que conglomerado pertence (`CodConglomeradoPrudencial`) e quem o lidera
+ * (`CnpjInstituicaoLider`), e é daí que a linha sai:
+ * - tipo: B1 se algum membro é B1, senão B2 se algum é B2, senão o do líder. Só pelo líder, 7 das 129
+ *   de 06/2026 ficavam de fora (Crefisa, Omni, PagSeguro, PicPay e StoneX entre elas) e 2 trocavam
+ *   de tipo: são grupos liderados por financeira, instituição de pagamento ou corretora, com um banco
+ *   dentro;
+ * - controle, segmento, UF e CNPJ: os do líder, o membro cujo código é o CNPJ líder;
+ * - nome: o do último guia gerado aqui para o mesmo código (`nomeConhecido`, o nome que a API dava,
+ *   de onde saem as chaves e os apelidos do extrato) ou, para grupo que nunca entrou num guia, o do líder.
+ * Contra o cadastro antigo de 06/2026: as mesmas 129 instituições b1 e b2, com tipo, controle,
+ * segmento, UF e CNPJ iguais nas 129. Sem membro ou sem líder no cadastro devolve null: o código fica
+ * "sem cadastro" e `conferirGuia` recusa o guia, em vez de adivinhar o tipo.
+ */
+export function conglomeradoPelosMembros(cod, membros, nomeConhecido = null) {
+  if (!membros?.length) return null;
+  const cnpj = membros.map((m) => m.CnpjInstituicaoLider).find(Boolean) || null;
+  const lider = membros.find((m) => m.CodInst === cnpj);
+  if (!lider) return null;
+  const tipos = new Set(membros.map((m) => String(m.Tcb || '').toUpperCase()));
+  const Tcb = tipos.has('B1') ? 'B1' : tipos.has('B2') ? 'B2' : lider.Tcb;
+  return {
+    CodInst: cod, NomeInstituicao: nomeConhecido || lider.NomeInstituicao, Tcb, Tc: lider.Tc, Sr: lider.Sr, Uf: lider.Uf,
+    CnpjInstituicaoLider: cnpj, pelosMembros: true,
+  };
+}
+
+/**
+ * Linhas do universo coberto (b1 e b2), a partir da API: valores do Resumo e o cadastro da data-base.
+ * `nomesConhecidos` (código -> nome no último guia) só entra quando o cadastro não traz a linha do
+ * conglomerado e ela é montada pelos membros (`conglomeradoPelosMembros`).
+ */
+export function linhasDoIfData(valores, cadastro, { nomesConhecidos = {} } = {}) {
   const porCod = new Map();
   for (const v of valores || []) {
     if (!porCod.has(v.CodInst)) porCod.set(v.CodInst, {});
     porCod.get(v.CodInst)[String(v.NomeColuna || '').replace(/\s+/g, ' ').trim()] = Number.isFinite(v.Saldo) ? v.Saldo : null;
   }
   const cad = new Map((cadastro || []).map((c) => [c.CodInst, c]));
+  const membros = new Map();
+  for (const c of cadastro || []) {
+    const g = c.CodConglomeradoPrudencial;
+    if (!g) continue;
+    if (!membros.has(g)) membros.set(g, []);
+    membros.get(g).push(c);
+  }
   const linhas = [];
   linhas.semCadastro = 0;
+  linhas.pelosMembros = 0;
   for (const [cod, x] of porCod) {
-    const c = cad.get(cod);
+    const c = cad.get(cod) || (/^C/.test(cod) ? conglomeradoPelosMembros(cod, membros.get(cod), nomesConhecidos?.[cod]) : null);
     // Instituição com valor e sem cadastro não tem tipo: não dá para saber se é banco. Fica contada.
     if (!c) { linhas.semCadastro++; continue; }
     if (!TIPOS_COBERTOS.includes(String(c.Tcb || '').toLowerCase())) continue;
+    if (c.pelosMembros) linhas.pelosMembros++;
     const pl = x['Patrimônio Líquido'];
     const lucro = x['Lucro Líquido'];
     linhas.push({
@@ -175,10 +225,10 @@ export function linhasDoIfData(valores, cadastro) {
 }
 
 /** O guia de uma data-base: cada instituição com o nível, os sinais e as chaves para o motor da proposta. */
-export function guiaDoIfData({ anoMes, valores, cadastro, cortes = CORTES }) {
+export function guiaDoIfData({ anoMes, valores, cadastro, cortes = CORTES, nomesConhecidos = {} }) {
   if (!/^\d{6}$/.test(String(anoMes))) throw new Error(`Data-base AAAAMM inválida: ${anoMes}.`);
   const periodo = periodoDoLucro(anoMes);
-  const linhas = linhasDoIfData(valores, cadastro);
+  const linhas = linhasDoIfData(valores, cadastro, { nomesConhecidos });
   const instituicoes = linhas.map((i) => ({ ...i, tier: classificar(i, cortes), sinais: sinaisDeAtencao(i, periodo, cortes), chaves: chavesDoEmissor(i.nomeIfData) }));
   if (!instituicoes.length) throw new Error(`IF.data ${anoMes}: nenhuma instituição b1 ou b2. Resposta vazia ou com erro; o guia não sai sem dado.`);
   instituicoes.sort((a, b) => ORDEM_DOS_TIERS.indexOf(a.tier) - ORDEM_DOS_TIERS.indexOf(b.tier) || (b.ativo ?? -1) - (a.ativo ?? -1));
@@ -186,6 +236,7 @@ export function guiaDoIfData({ anoMes, valores, cadastro, cortes = CORTES }) {
   return {
     anoMes: String(anoMes), dataBase: `${String(anoMes).slice(4, 6)}/${String(anoMes).slice(0, 4)}`, dataCorte: fimDoMes(anoMes),
     periodoDoLucro: periodo, cortes, total: instituicoes.length, contagem, instituicoes, semCadastro: linhas.semCadastro,
+    cadastroPelosMembros: linhas.pelosMembros,
     hashConteudo: hashDoGuia(instituicoes),
     fonte: 'Banco Central do Brasil, IF.data: Conglomerados Prudenciais e Instituições Independentes, relatório Resumo',
   };
