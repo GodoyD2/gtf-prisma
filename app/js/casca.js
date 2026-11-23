@@ -85,6 +85,7 @@ export const AREAS = [
       { rota: 'bw', rotulo: 'Painel macro', aba: 'bw' },
       { rota: 'bw-carta', rotulo: 'Carta Macro', aba: 'bw' },
       { rota: 'bw-propostas', rotulo: 'Propostas', aba: 'bw' },
+      { rota: 'bw-rf', rotulo: 'Renda fixa', aba: 'bw' },
       { rota: 'bw-regras', rotulo: 'Regras do motor', aba: 'bw' },
     ],
   },
@@ -652,7 +653,7 @@ const paraOCelular = {
 
 // ------------------------------------------------------ cabeçalho da tela
 
-const TITULO_DA_ROTA = { agenda: 'Agenda', ativo: 'Mercado', acoes: 'Encontrar ações', setores: 'Encontrar ações', comparar: 'Comparar', research: 'Research', valor: 'Sistema de valor', 'bw-regras': 'Regras do motor' };
+const TITULO_DA_ROTA = { agenda: 'Agenda', ativo: 'Mercado', acoes: 'Encontrar ações', setores: 'Encontrar ações', comparar: 'Comparar', research: 'Research', valor: 'Sistema de valor', 'bw-regras': 'Regras do motor', 'bw-rf': 'Renda fixa' };
 
 function ultimoGiro(carteiraId) {
   let ultimo = null;

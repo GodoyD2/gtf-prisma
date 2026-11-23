@@ -17,6 +17,12 @@ export default async function handler(req, res) {
     const r = await executarBwMacro({ token: tokenDoCabecalho(req.headers) });
     return res.status(r.status).json(r.body);
   }
+  // Brazil Wealth: renda fixa (ANBIMA e runs dos distribuidores), mesma área fechada.
+  if (req.query?.acao === 'bw-rf') {
+    const { executarBwRf } = await import('./_bw-rf.js');
+    const r = await executarBwRf({ token: tokenDoCabecalho(req.headers) });
+    return res.status(r.status).json(r.body);
+  }
   // Casca nova (prévia v5): Hoje vale aqui; saúde e Guia respondem 404 (api/_casca.js).
   if (ACOES_DA_CASCA.has(req.query?.acao)) {
     const corpo = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;

@@ -1,0 +1,39 @@
+/* Brazil Wealth · Renda fixa (#/bw-rf, app/js/views/bw-rf.js). Prefixo rf-; o resto vem do bw.css. */
+
+.rf-abas { align-self: flex-start; flex-wrap: wrap; }
+.rf-seg { align-self: flex-start; margin-bottom: 12px; flex-wrap: wrap; }
+.rf-sub { margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--txt-2); }
+
+/* A cor diz para onde foi o PREÇO: prêmio que sobe derruba o preço. */
+.rf .rf-cai { color: var(--baixa); }
+.rf .rf-sobe { color: var(--alta); }
+
+/* O número em destaque do cartão é o `b` direto; o `b` dentro da nota é só ênfase. */
+.rf .bw-cartao small b { font-size: inherit; font-family: inherit; font-weight: 600; color: var(--txt-2); }
+.rf .bw-cartao small b.rf-cai { color: var(--baixa); }
+.rf .bw-cartao small b.rf-sobe { color: var(--alta); }
+
+.rf-tabela td small, .rf-tabela th small { color: var(--txt-3); font-weight: 400; }
+.rf-tabela td.txt { white-space: normal; min-width: 180px; }
+.rf-grupo {
+  display: inline-block; margin-top: 2px; padding: 1px 6px; border-radius: 4px;
+  font-size: 10.5px; font-family: var(--mono); letter-spacing: 0.02em;
+  color: var(--txt-2); background: var(--fundo-2); border: 1px solid var(--linha);
+}
+
+.rf-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.rf-filtros .segmento { margin-bottom: 0; }
+.rf-busca { min-width: 240px; flex: 1; max-width: 420px; }
+.rf-ordem { min-width: 220px; }
+.rf-mais { margin-top: 12px; }
+
+.rf-grafico-caixa { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.rf-grafico { min-height: 240px; }
+
+.rf-espera { max-width: 760px; }
+.rf-espera p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.6; color: var(--txt-2); }
+.rf-espera b { color: var(--txt); }
+
+@media (max-width: 600px) {
+  .rf-busca, .rf-ordem { min-width: 0; width: 100%; max-width: none; font-size: 16px; }
+}

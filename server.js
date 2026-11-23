@@ -183,6 +183,11 @@ const servidor = http.createServer(async (req, res) => {
         const r = await executarBwMacro({ token: tokenDoCabecalho(req.headers) });
         return responderJson(res, r.status, r.body);
       }
+      if (acao === 'bw-rf') {
+        const { executarBwRf } = await import('./api/_bw-rf.js');
+        const r = await executarBwRf({ token: tokenDoCabecalho(req.headers) });
+        return responderJson(res, r.status, r.body);
+      }
       if (acao === 'relatorios' || acao === 'relatorio-pdf') {
         if (req.method !== 'GET') return responderJson(res, 405, { erro: 'Método não permitido' });
         const { executarRelatoriosPdf, cabecalhosDoPdf } = await import('./api/_relatorios-pdf.js');

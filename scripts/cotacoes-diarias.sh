@@ -100,6 +100,9 @@ if [ -z "$SO_DEPLOY" ]; then
   # dia que não for guardado aqui some do histórico para sempre.
   node scripts/bw-anbima-arquivo.mjs >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 || aviso "arquivo diário da ANBIMA falhou (ver prisma-bw.log)"
   node scripts/bw-macro.mjs --publicar >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 && log "BW: painel macro publicado" || aviso "painel macro BW não publicou (ver prisma-bw.log)"
+  # Renda fixa da BW (#/bw-rf): termômetro, radar e emissoras pela ANBIMA guardada acima e, com a pasta do Drive
+  # sincronizada, a prateleira dos runs. Publica a linha bw:rf no Supabase; não faz deploy.
+  node scripts/bw-rf.mjs --publicar >>"$HOME/Library/Logs/prisma-bw.log" 2>&1 && log "BW: renda fixa publicada" || aviso "renda fixa BW não publicou (ver prisma-bw.log)"
 
   npm run --silent cotahist >/dev/null 2>&1 || erro "no npm run cotahist"
   npm run --silent cotahist:simulador >/dev/null 2>&1 || erro "no npm run cotahist:simulador"

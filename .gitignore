@@ -111,3 +111,7 @@ dados/research/emissores/*/*.html
 # Cópias do Internet Archive da carteira teórica do Ibovespa (scripts/ibov-carteiras.mjs): o que vale vai lido para
 # dados/ibov-carteiras.json; as páginas brutas (~20 MB) se baixam de novo.
 cache/ibov-carteiras/
+
+# Renda fixa da BW (#/bw-rf): os runs da Safra, da Ágora e do BTG são material de uso interno dos distribuidores,
+# lido da pasta do Drive. Nem o bruto nem o derivado entram no repositório; a produção lê a linha `bw:rf` do Supabase.
+cache/rf/

@@ -1475,6 +1475,41 @@ data-base anterior, a comparação com o cartão que a proposta usa hoje e o PDF
 - Testes: `tests/emissores.test.mjs`, com o IF.data de 06/2026 das 129 instituições em
   `tests/fixtures/ifdata-resumo-2026-06.json`.
 
+## Renda fixa da BW (#/bw-rf, desde 23/11/2026)
+
+Menu Brazil Wealth · Renda fixa, área `bw` (fechada). Pedido do dono depois de o Corleta passar a guardar os runs de
+crédito privado (Safra, Ágora, BTG) numa pasta do Drive: "faça isso tudo aí". A tela mostra fato, nunca veredito: taxa,
+prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
+
+| arquivo | faz |
+| --- | --- |
+| `api/_rf-anbima.js` | PURO: lê os arquivos da ANBIMA (debêntures, títulos públicos, curva zero) e faz termômetro, radar e emissoras |
+| `api/_rf-grupos.js` | emissora da ANBIMA -> papel do grupo na bolsa, conferido à mão (147 em 23/11/2026) |
+| `scripts/bw-rf.mjs` | monta `cache/rf/bw-rf.json` e, com `--publicar`, a linha `bw:rf` do sx_base; roda na tarefa noturna depois do arquivo da ANBIMA |
+| `api/_bw-rf.js` | `/api/data?acao=bw-rf`: confere a área `bw` e entrega (local o arquivo, na Vercel o Supabase) |
+| `app/js/views/bw-rf.js` + `app/css/bw-rf.css` | tela: Prateleira, Termômetro, Radar, Debêntures, Emissoras (prefixo `rf-`) |
+
+- **Fonte: o arquivo que `bw-anbima-arquivo.mjs` guarda desde 26/10/2026.** A ANBIMA só serve seis dias úteis;
+  tudo aqui depende desse arquivo continuar sendo guardado toda noite.
+- **Prêmio.** IPCA+: taxa indicativa menos a NTN-B de referência que a PRÓPRIA ANBIMA indica na linha do papel (coluna
+  "Referência NTN-B"), lida no arquivo de títulos públicos do mesmo dia; sem ela, a ETTJ IPCA na duration (2 papéis em
+  19/11). DI+: a própria taxa. % do DI: taxa menos 100. Prefixado: contra a ETTJ pré na duration. A duration da ANBIMA é
+  em DIAS ÚTEIS. Preço estimado por -Dmod·Δy, Dmod = (du/252)/(1+y): estimativa, não o PU da ANBIMA.
+- **Variação é sempre da MESMA amostra** (mediana da mudança de cada papel presente nos dois dias). A mediana do dia
+  mistura papel que entra e sai do arquivo. O termômetro não diz "caro" nem "barato": 18 dias não são história.
+- **A marcação das debêntures anda menos que a NTN-B.** Em 06/11/2026 a NTN-B caiu 10 bps, as debêntures ficaram e o
+  prêmio mediano subiu 10. O prêmio mexe ao contrário da NTN-B por um ou dois dias em dia de movimento forte; a tela diz.
+- **Radar mede o PRÊMIO, não a taxa**: com a NTN-B subindo, toda IPCA+ sobe junto e isso não diz nada da empresa.
+- **Emissoras: só fatos, sem nível de risco.** Os cortes de um guia de emissoras corporativas ficam com o Research.
+- **Grupo só pela tabela conferida à mão, nunca por semelhança de nome.** 81 são a própria companhia listada (razão social
+  igual depois de normalizar, conferidas uma a uma) e 66 são subsidiárias (Energisa Mato Grosso -> ENGI11, Corsan ->
+  AEGP). O balanço mostrado é o do GRUPO, e a tela marca "grupo". Emissora fora da tabela fica com traço. Algumas
+  linhas do universo são emissoras só de dívida, sem ação (AEGP, TUPW, CDGS): têm balanço da CVM e sem preço.
+- **CRI e CRA não têm referência da ANBIMA aqui.** A ANBIMA publica a taxa deles, mas só no ANBIMA Data (aplicativo em
+  JavaScript sobre Firebase), sem arquivo diário como o de debêntures; o ANBIMA Feed é pago. Não raspar o aplicativo.
+- **`cache/rf/` está no `.gitignore`** (e `cache/` no `.vercelignore`): quando entrarem os runs, nem o derivado deles
+  pode ir para o repositório. Testes: `tests/rf-anbima.test.mjs`.
+
 ## Aprender (#/aprender, desde 04/11/2026)
 
 Item próprio da seção Estudo do menu (nasceu como aba de Ações e saiu dela no mesmo dia), com 40 tópicos em 10 módulos (demonstrativos, margens, rentabilidade,
