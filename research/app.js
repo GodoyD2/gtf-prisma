@@ -104,11 +104,26 @@
   const LISTA = Object.values(EMP);
   // Quantas ações têm recomendação da equipe no Guia (edição publicada ou, sem nenhuma, o rascunho).
   const COM_REC = LISTA.filter((e) => e.guia?.rec).length;
-  // Preço mensal de cada plano (decisão do dono, 18/11/2026). A página Planos e a faixa de assinatura da
-  // home leem daqui.
+  // Preço do mensal de cada plano, em centavos (decisão do dono, 18/11/2026; o Investidor, o plano pago mais básico,
+  // foi de R$ 48,90 para R$ 67,90 em 23/11/2026). A página Planos e a faixa de assinatura da home leem daqui.
   // Pro sem o Desafio e o curso (18/11/2026, decisão do dono): tudo do Pro menos o Desafio, pela diferença entre
   // o Pro e o Desafio (R$ 200). Aparece só dentro do cartão do Pro, discreta, para quem já é aluno do Desafio.
-  const PRECO_PLANO = { investidor: '48,90', pro: '348,90', proSemDesafio: '148,90' };
+  const PRECO_MENSAL = { investidor: 6790, pro: 34890, proSemDesafio: 14890 };
+  // Trimestral e anual (pedido do dono, 23/11/2026): o período inteiro pago de uma vez, com 15% e 25% de desconto
+  // sobre o mensal; a página Planos abre no anual. O total é arredondado ao centavo e o "por mês" sai do total.
+  const PERIODOS = {
+    mensal: { nome: 'Mensal', meses: 1, desconto: 0 },
+    trimestral: { nome: 'Trimestral', meses: 3, desconto: 15 },
+    anual: { nome: 'Anual', meses: 12, desconto: 25 },
+  };
+  const PERIODO_PADRAO = 'anual';
+  /** O plano no período, em centavos: o total cobrado de uma vez, o equivalente por mês e o total sem desconto. */
+  function precoNoPeriodo(plano, periodo) {
+    const { meses, desconto } = PERIODOS[periodo];
+    const total = Math.round((PRECO_MENSAL[plano] * meses * (100 - desconto)) / 100);
+    return { total, porMes: Math.round(total / meses), cheio: PRECO_MENSAL[plano] * meses };
+  }
+  const reais = (centavos) => num(centavos / 100, 2);
   /** "Novembro 2026" vira " de novembro de 2026", para "Guia de Ações de novembro de 2026". */
   const MES_DO_GUIA = P.guia?.mes ? ` de ${P.guia.mes.toLowerCase().replace(/ (\d{4})$/, ' de $1')}` : '';
   const M = P.mercado;
@@ -1517,7 +1532,7 @@
 
           <section class="secao home-cta">
             <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No Pro, as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</span></div>
-            <a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ ${PRECO_PLANO.investidor}</a>
+            <a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} por mês</a>
           </section>
         </div>`;
     },
@@ -3609,10 +3624,12 @@
 
   /* ============================================================ PLANOS */
   /*
-   * Os planos (decisão do dono, 18/11/2026): Essencial grátis, Investidor a R$ 48,90 e Pro a R$ 348,90, por mês.
-   * A Minha Carteira é do Essencial, sem a leitura da equipe e sem a análise com IA; as carteiras recomendadas
-   * são só do Pro. Os cartões mostram os destaques e a tabela de comparação, tudo: item novo de plano entra em
-   * RECURSOS_PLANOS (e no cartão, se merecer destaque). O preço mora em PRECO_PLANO.
+   * Os planos (decisão do dono, 18/11/2026): Essencial grátis, Investidor e Pro pagos (no mensal, R$ 67,90 e R$ 348,90
+   * desde 23/11/2026). A Minha Carteira é do Essencial, sem a leitura da equipe e sem a análise com IA; as carteiras
+   * recomendadas são só do Pro. Os cartões mostram os destaques e a tabela de comparação, tudo: item novo de plano
+   * entra em RECURSOS_PLANOS (e no cartão, se merecer destaque). O preço mora em PRECO_MENSAL e os períodos em PERIODOS:
+   * o seletor em cima dos cartões abre no anual (pedido do dono, 23/11/2026: "deixe o anual na parte de assinatura por
+   * default, obviamente dando a opção de trocar") e troca o preço dos cartões, da tabela e do Pro sem o Desafio.
    */
   const PLANOS = [
     {
@@ -3622,17 +3639,17 @@
       botao: 'Montar minha carteira', href: '#/minha-carteira', classe: '',
     },
     {
-      id: 'investidor', nome: 'Investidor', preco: PRECO_PLANO.investidor, ciclo: 'por mês · cancele quando quiser',
+      id: 'investidor', nome: 'Investidor', plano: 'investidor',
       lema: 'Para quem decide sozinho e quer o porquê de cada ideia.',
       itens: ['Tudo do Essencial', `Recomendação e preço-alvo da equipe para ${COM_REC} ações`, 'Relatórios de ações e setoriais, Stock Guide e Guia de BDRs', 'Sistema de valor para a bolsa inteira', 'Aluguel de ações e opções', 'Balanços desde 2010, com planilha', 'A visão da equipe em cada papel da sua carteira'],
       botao: 'Assinar o Investidor', assinar: 'investidor', classe: 'btn-cobalto',
     },
     {
-      id: 'pro', nome: 'Pro', preco: PRECO_PLANO.pro, ciclo: 'por mês · cancele quando quiser', selo: 'Com o Desafio de opções',
+      id: 'pro', nome: 'Pro', plano: 'pro', selo: 'Com o Desafio de opções',
       lema: 'Para quem opera: o research inteiro, o Desafio e a sala ao vivo.',
       itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Desafio e curso de opções do Rafael Ferri', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
       botao: 'Assinar o Pro', assinar: 'pro', classe: 'btn-claro',
-      alternativa: { pergunta: 'Já é aluno do Desafio?', texto: `Leve o Pro sem o Desafio e o curso por R$ ${PRECO_PLANO.proSemDesafio}/mês`, assinar: 'pro-sem-desafio' },
+      alternativa: { pergunta: 'Já é aluno do Desafio?', plano: 'proSemDesafio', assinar: 'pro-sem-desafio' },
     },
   ];
   // Cada linha: rótulo e o que Essencial, Investidor e Pro têm (1 tem, 0 não tem, texto quando é em parte).
@@ -3671,34 +3688,57 @@
   const PERGUNTAS_PLANOS = [
     ['A Minha Carteira é grátis mesmo?', 'É. Importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda sem pagar nada. A recomendação, o alvo e o Sistema de valor em cada papel ficam com os planos Investidor e Pro, e a análise com IA, com o Pro.'],
     ['Como entro no Desafio e no curso de opções?', 'No Pro, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
-    ['Já sou aluno do Desafio. Pago o Desafio duas vezes?', `Não. O Pro sem o Desafio e o curso sai por R$ ${PRECO_PLANO.proSemDesafio} por mês, com todo o resto do Pro: carteiras recomendadas, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
+    ['Já sou aluno do Desafio. Pago o Desafio duas vezes?', `Não. O Pro sem o Desafio e o curso sai por R$ ${reais(PRECO_MENSAL.proSemDesafio)} por mês no mensal, com 15% de desconto no trimestral e 25% no anual, e com todo o resto do Pro: carteiras recomendadas, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
+    ['Como funcionam o trimestral e o anual?', 'Você paga o período inteiro de uma vez: o trimestral com 15% de desconto e o anual com 25% sobre o preço do mensal. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.'],
     ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, só para quem assina o Pro.'],
-    ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do mês já pago.'],
+    ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
     ['E se eu me arrepender?', 'Em até 7 dias da compra, você pede o reembolso e recebe o valor inteiro de volta.'],
   ];
-  const Planos = {
-    titulo: () => 'Planos',
-    html() {
-      const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
-      const preco = (p) => (p.preco ? `<span class="pl-moeda">R$</span>${p.preco}<small>/mês</small>` : 'Grátis');
-      const cartao = (p) => `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'pro' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo pill-pro">${p.selo}</span>` : ''}
+  // O preço de um plano pago no período: o "por mês" grande, o mensal riscado quando há desconto e, embaixo, quanto
+  // sai de uma vez e quanto se economiza.
+  function precoDoCartao(plano, periodo) {
+    const v = precoNoPeriodo(plano, periodo);
+    const per = PERIODOS[periodo];
+    return {
+      de: per.desconto ? `<s class="pl-de">R$ ${reais(PRECO_MENSAL[plano])}/mês</s>` : '',
+      preco: `<span class="pl-moeda">R$</span>${reais(v.porMes)}<small>/mês</small>`,
+      ciclo: periodo === 'mensal' ? 'por mês · cancele quando quiser'
+        : `R$ ${reais(v.total)} ${periodo === 'anual' ? 'por ano' : 'a cada 3 meses'} · economia de R$ ${reais(v.cheio - v.total)}`,
+    };
+  }
+  function cartoesDosPlanos(periodo) {
+    const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
+    const noPeriodo = periodo === 'mensal' ? '' : ` no ${PERIODOS[periodo].nome.toLowerCase()}`;
+    return PLANOS.map((p) => {
+      const pr = p.plano ? precoDoCartao(p.plano, periodo) : { de: '', preco: 'Grátis', ciclo: p.ciclo };
+      const alt = p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}" data-periodo="${periodo}">Leve o Pro sem o Desafio e o curso por R$ ${reais(precoNoPeriodo(p.alternativa.plano, periodo).porMes)}/mês${noPeriodo}</a></p>` : '';
+      return `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'pro' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo pill-pro">${p.selo}</span>` : ''}
         <span class="plano-nome">${p.nome}</span>
-        <div><div class="plano-preco">${preco(p)}</div><span class="pl-ciclo">${p.ciclo}</span></div>
+        <div>${pr.de}<div class="plano-preco">${pr.preco}</div><span class="pl-ciclo">${pr.ciclo}</span></div>
         <p>${p.lema}</p>
         <ul>${p.itens.map(item).join('')}</ul>
-        <a class="btn btn-g ${p.classe}" href="${p.href || '#/planos'}"${p.assinar ? ` data-assinar="${p.assinar}"` : ''}>${p.botao}</a>
-        ${p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}">${p.alternativa.texto}</a></p>` : ''}
+        <a class="btn btn-g ${p.classe}" href="${p.href || '#/planos'}"${p.assinar ? ` data-assinar="${p.assinar}" data-periodo="${periodo}"` : ''}>${p.botao}</a>
+        ${alt}
       </div>`;
+    }).join('');
+  }
+  const cabecaDaTabelaDosPlanos = (periodo) => `<tr><th scope="col"><span class="sr">O que tem</span></th>${PLANOS.map((p) => `<th scope="col" class="pl-th-${p.id}"><b>${p.nome}</b><small>${p.plano ? `R$ ${reais(precoNoPeriodo(p.plano, periodo).porMes)}<em>/mês</em>` : 'Grátis'}</small></th>`).join('')}</tr>`;
+  const Planos = {
+    estado: { periodo: PERIODO_PADRAO },
+    titulo: () => 'Planos',
+    html() {
+      const st = Planos.estado;
       const celula = (v) => (v === 1 ? `<td class="pl-sim">${IC.check}<span class="sr">Incluído</span></td>`
         : v === 0 ? '<td class="pl-nao"><span aria-hidden="true">—</span><span class="sr">Não incluído</span></td>'
           : `<td class="pl-txt">${v}</td>`);
       const tabela = `<table class="pl-tabela">
-        <thead><tr><th scope="col"><span class="sr">O que tem</span></th>${PLANOS.map((p) => `<th scope="col" class="pl-th-${p.id}"><b>${p.nome}</b><small>${p.preco ? `R$ ${p.preco}` : 'Grátis'}</small></th>`).join('')}</tr></thead>
+        <thead id="pl-cab-tabela">${cabecaDaTabelaDosPlanos(st.periodo)}</thead>
         <tbody>${RECURSOS_PLANOS.map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="4" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
       </table>`;
       return `<div class="wrap">
         <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">Comece grátis com a sua carteira. Assine para ter a recomendação, o alvo e os relatórios da equipe, ou leve no Pro as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</p></div></div>
-        <div class="planos">${PLANOS.map(cartao).join('')}</div>
+        <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-per="${k}" aria-pressed="${k === st.periodo}"${k === st.periodo ? ' class="on"' : ''}>${per.nome}${per.desconto ? `<em>−${per.desconto}%</em>` : ''}</button>`).join('')}</div></div>
+        <div class="planos" id="pl-cartoes">${cartoesDosPlanos(st.periodo)}</div>
         <p class="pl-nota">As assinaturas abrem em breve. Por enquanto, todo o conteúdo está liberado.</p>
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Compare</p><h2 class="titulo-secao">O que cada plano tem</h2></div></div>
           <div class="card pl-cmp"><div class="tabela-envolve">${tabela}</div></div>
@@ -3708,6 +3748,17 @@
         </section>
         <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>O Prisma com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
       </div>`;
+    },
+    montar() {
+      $('#pl-periodo')?.addEventListener('click', (ev) => {
+        const b = ev.target.closest('button[data-per]');
+        if (!b || b.dataset.per === Planos.estado.periodo) return;
+        Planos.estado.periodo = b.dataset.per;
+        $$('#pl-periodo button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+        $('#pl-cartoes').innerHTML = cartoesDosPlanos(Planos.estado.periodo);
+        $('#pl-cab-tabela').innerHTML = cabecaDaTabelaDosPlanos(Planos.estado.periodo);
+        ajustarSelos($('#pl-cartoes'));
+      });
     },
   };
 

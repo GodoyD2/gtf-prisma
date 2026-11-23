@@ -709,6 +709,14 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .plano-preco .pl-moeda { display: inline-block; vertical-align: top; margin: 5px 5px 0 0; font: 700 17px/1 var(--f-ui); letter-spacing: 0; }
 .plano-preco small { margin-left: 3px; }
 .pl-ciclo { display: block; margin-top: 8px; font-size: 12.5px; color: var(--tinta-3); }
+/* Período da assinatura (23/11/2026): o seletor em cima dos cartões, o mensal riscado e o "/mês" na tabela. */
+.pl-periodo { display: flex; justify-content: center; margin: 0 0 30px; }
+.pl-periodo .seg { padding: 4px; border-radius: 12px; }
+.pl-periodo .seg button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; font-size: 14px; border-radius: 9px; }
+.pl-periodo .seg em { font-style: normal; font-size: 11.5px; font-weight: 750; color: var(--alta-viva); }
+.pl-de { display: block; margin-bottom: 6px; font-size: 13px; color: var(--tinta-3); }
+.plano.pl-pro .pl-de { color: var(--escuro-tinta-2); }
+.pl-tabela thead th small em { font: 500 11px var(--f-ui); font-style: normal; color: var(--tinta-3); margin-left: 1px; }
 .plano.pl-essencial .plano-nome { color: var(--tinta-3); }
 .plano.pl-pro { background: var(--escuro); color: #fff; border-color: color-mix(in srgb, var(--cobalto-claro) 32%, transparent); isolation: isolate; box-shadow: 0 30px 60px -30px rgba(11, 13, 18, 0.55); }
 .pl-deco { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
@@ -747,6 +755,7 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 @media (max-width: 640px) {
   .pl-cab { align-items: center; }
   .pl-cab .pag-titulo { font-size: 31px; }
+  .pl-periodo .seg button { padding: 7px 11px; font-size: 13px; gap: 5px; }
   .pl-tabela { font-size: 12.5px; table-layout: fixed; }
   .pl-tabela th, .pl-tabela td { padding: 10px 4px; }
   .pl-tabela thead th { padding: 16px 2px 12px; }

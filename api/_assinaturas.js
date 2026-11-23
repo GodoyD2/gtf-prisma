@@ -293,6 +293,11 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
       corpo: {
         cobranca: env.PRISMA_COBRANCA === '1',
         checkout: { investidor: texto(env.GURU_CHECKOUT_INVESTIDOR) || null, pro: texto(env.GURU_CHECKOUT_PRO) || null, proSemDesafio: texto(env.GURU_CHECKOUT_PRO_SEM_DESAFIO) || null },
+        // Trimestral e anual (23/11/2026): um link de compra por período, com o sufixo _TRIMESTRAL ou _ANUAL na mesma
+        // variável (GURU_CHECKOUT_INVESTIDOR_ANUAL...). O `checkout` de cima continua sendo o do mensal. As ofertas
+        // novas entram nas mesmas listas GURU_PRODUTOS_INVESTIDOR e GURU_PRODUTOS_PRO, sem mudar nada aqui.
+        checkoutPorPeriodo: Object.fromEntries([['investidor', 'GURU_CHECKOUT_INVESTIDOR'], ['pro', 'GURU_CHECKOUT_PRO'], ['proSemDesafio', 'GURU_CHECKOUT_PRO_SEM_DESAFIO']]
+          .map(([plano, nome]) => [plano, { mensal: texto(env[nome]) || null, trimestral: texto(env[`${nome}_TRIMESTRAL`]) || null, anual: texto(env[`${nome}_ANUAL`]) || null }])),
         portal: PORTAL_GURU,
       },
     };

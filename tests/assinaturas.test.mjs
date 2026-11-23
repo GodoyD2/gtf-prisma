@@ -193,8 +193,17 @@ test('rota: reembolso de assinatura já guardada corta o acesso', async () => {
 });
 
 test('rota: configuração pública e plano de quem está logado', async () => {
-  const cfg = await executarAssinatura({ url: '/api/assinatura?acao=config' }, { env: { ...ENV, PRISMA_COBRANCA: '1', GURU_CHECKOUT_PRO: 'https://pay.exemplo/pro' } });
-  assert.deepEqual(cfg.corpo, { cobranca: true, checkout: { investidor: null, pro: 'https://pay.exemplo/pro', proSemDesafio: null }, portal: 'https://digitalmanager.guru/myorders' });
+  const cfg = await executarAssinatura({ url: '/api/assinatura?acao=config' }, { env: { ...ENV, PRISMA_COBRANCA: '1', GURU_CHECKOUT_PRO: 'https://pay.exemplo/pro', GURU_CHECKOUT_INVESTIDOR_ANUAL: 'https://pay.exemplo/inv-anual' } });
+  assert.deepEqual(cfg.corpo, {
+    cobranca: true,
+    checkout: { investidor: null, pro: 'https://pay.exemplo/pro', proSemDesafio: null },
+    checkoutPorPeriodo: {
+      investidor: { mensal: null, trimestral: null, anual: 'https://pay.exemplo/inv-anual' },
+      pro: { mensal: 'https://pay.exemplo/pro', trimestral: null, anual: null },
+      proSemDesafio: { mensal: null, trimestral: null, anual: null },
+    },
+    portal: 'https://digitalmanager.guru/myorders',
+  });
   assert.equal((await executarAssinatura({ url: '/api/assinatura' }, { env: ENV })).status, 401);
   const banco = bancoFalso({ linhas: [{ plano: 'pro', status: 'active', produto: { nome: 'Prisma Pro' } }] });
   const r = await executarAssinatura({ url: '/api/assinatura', cabecalhos: { authorization: 'Bearer token-bom' } }, { env: ENV, fetch: banco.fetch });
