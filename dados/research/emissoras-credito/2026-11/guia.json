@@ -1,0 +1,7095 @@
+{
+  "card_id": "emissoras-credito",
+  "status": "rascunho",
+  "dataCorte": "2026-11-19",
+  "periodo": {
+    "de": "2026-10-26",
+    "ate": "2026-11-19"
+  },
+  "diasNoArquivo": 18,
+  "total": 388,
+  "series": 1258,
+  "comGrupoListado": 147,
+  "metodologia": {
+    "premio": "IPCA+: taxa indicativa da ANBIMA menos a da NTN-B de referência que a própria ANBIMA indica para o papel, no mesmo dia. DI+: a taxa indicativa, que já é o prêmio sobre o DI. Mediana das séries da emissora.",
+    "desdeInicio": "Mediana da mudança do prêmio das MESMAS séries entre o primeiro e o último dia do arquivo, em pontos percentuais.",
+    "alavancagem": "Dívida líquida sobre EBITDA de 12 meses do grupo listado, pela CVM (universo do Prisma). Subsidiária (\"grupo\") leva o balanço do grupo, não o dela. Financeira não tem essa conta.",
+    "grupo": "Tabela conferida à mão (api/_rf-grupos.js), sem casamento por semelhança de nome; emissora fora dela fica sem grupo.",
+    "nivel": "Este rascunho NÃO classifica: os cortes (o que é Tier 1, 2 ou 3) são decisão do Research."
+  },
+  "emissoras": [
+    {
+      "emissora": "ISA ENERGIA BRASIL S.A.",
+      "series": 23,
+      "grupo": {
+        "ticker": "ISAE4",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5651,
+          "series": 15,
+          "desdeInicio": 0.1495,
+          "duracaoAnos": 7.6935
+        },
+        "DI": {
+          "mediana": 0.5526,
+          "series": 8,
+          "desdeInicio": -0.0155,
+          "duracaoAnos": 2.6957
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.165,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENERGISA MATO GROSSO - DISTRIBUIDORA DE ENERGIA S.A.",
+      "series": 21,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7697,
+          "series": 14,
+          "desdeInicio": 0.0717,
+          "duracaoAnos": 6.0884
+        },
+        "DI": {
+          "mediana": 0.6504,
+          "series": 6,
+          "desdeInicio": -0.0306,
+          "duracaoAnos": 2.3459
+        },
+        "PRE": {
+          "mediana": 0.1201,
+          "series": 1,
+          "desdeInicio": 1.3846,
+          "duracaoAnos": 3.9815
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENERGISA S/A",
+      "series": 21,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6512,
+          "series": 11,
+          "desdeInicio": 0.0891,
+          "duracaoAnos": 3.4508
+        },
+        "DI": {
+          "mediana": 0.6002,
+          "series": 10,
+          "desdeInicio": 0.0045,
+          "duracaoAnos": 1.8691
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CIA. DE SANEAMENTO BÁSICO DO ESTADO DE SP - SABESP",
+      "series": 19,
+      "grupo": {
+        "ticker": "SBSP3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4609,
+          "series": 10,
+          "desdeInicio": 0.3142,
+          "duracaoAnos": 6.3234
+        },
+        "DI": {
+          "mediana": 0.6867,
+          "series": 9,
+          "desdeInicio": -0.0125,
+          "duracaoAnos": 3.8539
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.2728,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "REDE DOR SÃO LUIZ S/A",
+      "series": 18,
+      "grupo": {
+        "ticker": "RDOR3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.0187,
+          "series": 18,
+          "desdeInicio": -0.0282,
+          "duracaoAnos": 3.7685
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.5323,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENEVA S.A.",
+      "series": 17,
+      "grupo": {
+        "ticker": "ENEV3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8948,
+          "series": 14,
+          "desdeInicio": 0.1874,
+          "duracaoAnos": 5.7839
+        },
+        "DI": {
+          "mediana": 0.75,
+          "series": 3,
+          "desdeInicio": -0.0214,
+          "duracaoAnos": 2.986
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.0028,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "LOCALIZA RENT A CAR",
+      "series": 17,
+      "grupo": {
+        "ticker": "RENT3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8198,
+          "series": 2,
+          "desdeInicio": 0.3647,
+          "duracaoAnos": 4.2159
+        },
+        "DI": {
+          "mediana": 1.314,
+          "series": 15,
+          "desdeInicio": -0.0057,
+          "duracaoAnos": 3.1246
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.1719,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CENTRAIS ELETRICAS BRASILEIRAS S/A ELETROBRAS",
+      "series": 16,
+      "grupo": {
+        "ticker": "AXIA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4907,
+          "series": 10,
+          "desdeInicio": 0.177,
+          "duracaoAnos": 5.6914
+        },
+        "DI": {
+          "mediana": 0.7193,
+          "series": 6,
+          "desdeInicio": -0.0377,
+          "duracaoAnos": 4.2475
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.1777,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENGIE BRASIL ENERGIA S.A.",
+      "series": 16,
+      "grupo": {
+        "ticker": "EGIE3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3415,
+          "series": 10,
+          "desdeInicio": 0.0993,
+          "duracaoAnos": 5.1864
+        },
+        "DI": {
+          "mediana": 0.6819,
+          "series": 1,
+          "desdeInicio": 0.0424,
+          "duracaoAnos": 2.7842
+        },
+        "PRE": {
+          "mediana": -0.3651,
+          "series": 5,
+          "desdeInicio": 1.0859,
+          "duracaoAnos": 2.9256
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.0768,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CEMIG DISTRIBUIÇÃO S/A",
+      "series": 14,
+      "grupo": {
+        "ticker": "CMIG4",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8017,
+          "series": 7,
+          "desdeInicio": 0.2984,
+          "duracaoAnos": 7.1031
+        },
+        "DI": {
+          "mediana": 0.5831,
+          "series": 7,
+          "desdeInicio": -0.0188,
+          "duracaoAnos": 3.2095
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.0312,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "EQUATORIAL GOIAS DISTRIBUIDORA DE ENERGIA S.A.",
+      "series": 13,
+      "grupo": {
+        "ticker": "EQTL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8756,
+          "series": 8,
+          "desdeInicio": 0.2638,
+          "duracaoAnos": 6.2128
+        },
+        "DI": {
+          "mediana": 0.7688,
+          "series": 5,
+          "desdeInicio": 0.0073,
+          "duracaoAnos": 2.2884
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.6333,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "TRANSMISSORA ALIANÇA DE ENERGIA ELÉTRICA S.A.",
+      "series": 13,
+      "grupo": {
+        "ticker": "TAEE11",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0075,
+          "series": 8,
+          "desdeInicio": -0.0264,
+          "duracaoAnos": 6.9206
+        },
+        "DI": {
+          "mediana": 0.368,
+          "series": 5,
+          "desdeInicio": -0.0435,
+          "duracaoAnos": 3.2141
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.3163,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CIA DE SANEAMENTO DE M.GERAIS COPASA MG",
+      "series": 12,
+      "grupo": {
+        "ticker": "CSMG3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9459,
+          "series": 6,
+          "desdeInicio": 0.1118,
+          "duracaoAnos": 3.7041
+        },
+        "DI": {
+          "mediana": 0.7161,
+          "series": 6,
+          "desdeInicio": -0.0278,
+          "duracaoAnos": 3.1601
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.6591,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COSAN S.A.",
+      "series": 12,
+      "grupo": {
+        "ticker": "CSAN3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 2.4856,
+          "series": 1,
+          "desdeInicio": 0.4283,
+          "duracaoAnos": 3.276
+        },
+        "DI": {
+          "mediana": 2.6313,
+          "series": 11,
+          "desdeInicio": 0.7264,
+          "duracaoAnos": 2.7169
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 6.9604,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "NOVA TRANSPORTE DO SUDESTE S.A. - NTS",
+      "series": 12,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4593,
+          "series": 2,
+          "desdeInicio": 0.2978,
+          "duracaoAnos": 8.4856
+        },
+        "DI": {
+          "mediana": 2.822,
+          "series": 10,
+          "desdeInicio": 1.5512,
+          "duracaoAnos": 3.0049
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VLI MULTIMODAL S/A",
+      "series": 12,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6185,
+          "series": 11,
+          "desdeInicio": -0.0351,
+          "duracaoAnos": 6.0958
+        },
+        "PRE": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COPEL DISTRIBUICAO S/A",
+      "series": 11,
+      "grupo": {
+        "ticker": "CPLE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3095,
+          "series": 6,
+          "desdeInicio": -0.058,
+          "duracaoAnos": 4.7538
+        },
+        "DI": {
+          "mediana": 0.5546,
+          "series": 5,
+          "desdeInicio": 0.0016,
+          "duracaoAnos": 2.1703
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.65,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "LOCALIZA FLEET S.A.",
+      "series": 11,
+      "grupo": {
+        "ticker": "RENT3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.2051,
+          "series": 11,
+          "desdeInicio": -0.0406,
+          "duracaoAnos": 2.6296
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.1719,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "RUMO MALHA PAULISTA S/A",
+      "series": 11,
+      "grupo": {
+        "ticker": "RAIL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.4514,
+          "series": 11,
+          "desdeInicio": 0.0528,
+          "duracaoAnos": 6.7961
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": null,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA ESTADUAL DE DISTRIBUICAO DE ENERGIA ELETRICA - CEEE D",
+      "series": 10,
+      "grupo": {
+        "ticker": "EQTL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7971,
+          "series": 6,
+          "desdeInicio": 0.1398,
+          "duracaoAnos": 4.4695
+        },
+        "DI": {
+          "mediana": 0.8317,
+          "series": 4,
+          "desdeInicio": -0.0056,
+          "duracaoAnos": 3.0547
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.6333,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA PIRATININGA DE FORÇA E LUZ",
+      "series": 10,
+      "grupo": {
+        "ticker": "CPFE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2783,
+          "series": 7,
+          "desdeInicio": -0.1757,
+          "duracaoAnos": 5.5361
+        },
+        "DI": {
+          "mediana": 0.4892,
+          "series": 3,
+          "desdeInicio": 0.0135,
+          "duracaoAnos": 1.927
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.9858,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COPEL GERAÇÃO E TRANSMISSÃO S/A",
+      "series": 10,
+      "grupo": {
+        "ticker": "CPLE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5641,
+          "series": 4,
+          "desdeInicio": 0.1134,
+          "duracaoAnos": 5.7478
+        },
+        "DI": {
+          "mediana": 0.575,
+          "series": 6,
+          "desdeInicio": -0.0204,
+          "duracaoAnos": 2.7022
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.65,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "RUMO S/A",
+      "series": 10,
+      "grupo": {
+        "ticker": "RAIL3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.2951,
+          "series": 10,
+          "desdeInicio": 0.1841,
+          "duracaoAnos": 2.6596
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": null,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "SMARTFIT ESCOLA DE GINASTICA E DANCA S/A",
+      "series": 10,
+      "grupo": {
+        "ticker": "SMFT3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.7813,
+          "series": 10,
+          "desdeInicio": -0.0102,
+          "duracaoAnos": 3.0288
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.1733,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "VAMOS LOCACAO DE CAMINHOES, MAQUINAS E EQUIPAMENTOS S.A.",
+      "series": 10,
+      "grupo": {
+        "ticker": "VAMO3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 6.6502,
+          "series": 2,
+          "desdeInicio": 0.3991,
+          "duracaoAnos": 3.1604
+        },
+        "DI": {
+          "mediana": 4.3925,
+          "series": 8,
+          "desdeInicio": 1.0661,
+          "duracaoAnos": 1.425
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.996,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "AEGEA SANEAMENTO E PARTICIPAÇÕES S/A",
+      "series": 9,
+      "grupo": {
+        "ticker": "AEGP",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 4.1724,
+          "series": 7,
+          "desdeInicio": 1.3263,
+          "duracaoAnos": 1.299
+        },
+        "PRE": {
+          "mediana": 3.1351,
+          "series": 2,
+          "desdeInicio": 1.9285,
+          "duracaoAnos": 2.5442
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.3584,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CIA DE ELETRICIDADE DO ESTADO DA BAHIA - COELBA",
+      "series": 9,
+      "grupo": {
+        "ticker": "NEOE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3936,
+          "series": 6,
+          "desdeInicio": -0.0402,
+          "duracaoAnos": 3.7443
+        },
+        "DI": {
+          "mediana": 0.6627,
+          "series": 1,
+          "desdeInicio": 0.0036,
+          "duracaoAnos": 2.9248
+        },
+        "PRE": {
+          "mediana": -0.0122,
+          "series": 2,
+          "desdeInicio": 1.0847,
+          "duracaoAnos": 4.3425
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.3761,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA DE GAS DE SÃO PAULO - COMGAS",
+      "series": 9,
+      "grupo": {
+        "ticker": "PASS3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3241,
+          "series": 7,
+          "desdeInicio": -0.1085,
+          "duracaoAnos": 7.0085
+        },
+        "DI": {
+          "mediana": 0.6702,
+          "series": 2,
+          "desdeInicio": -0.0005,
+          "duracaoAnos": 1.6734
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.5434,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ELEKTRO REDES S.A.",
+      "series": 9,
+      "grupo": {
+        "ticker": "NEOE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5628,
+          "series": 6,
+          "desdeInicio": 0.0663,
+          "duracaoAnos": 4.4487
+        },
+        "DI": {
+          "mediana": 0.6096,
+          "series": 2,
+          "desdeInicio": -0.005,
+          "duracaoAnos": 3.3003
+        },
+        "PRE": {
+          "mediana": 0.1612,
+          "series": 1,
+          "desdeInicio": 1.2598,
+          "duracaoAnos": 3.9279
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.3761,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENERGISA MATO GROSSO DO SUL - DISTRIBUIDORA DE ENERGIA S.A.",
+      "series": 9,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9468,
+          "series": 6,
+          "desdeInicio": 0.2696,
+          "duracaoAnos": 6.1119
+        },
+        "DI": {
+          "mediana": 0.6125,
+          "series": 2,
+          "desdeInicio": -0.0768,
+          "duracaoAnos": 2.3463
+        },
+        "PRE": {
+          "mediana": 0.0644,
+          "series": 1,
+          "desdeInicio": 0.6975,
+          "duracaoAnos": 3.983
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENERGISA PARAIBA - DISTR.DE ENERGIA S/A",
+      "series": 9,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9125,
+          "series": 6,
+          "desdeInicio": -0.0377,
+          "duracaoAnos": 6.6307
+        },
+        "DI": {
+          "mediana": 0.6901,
+          "series": 3,
+          "desdeInicio": -0.0751,
+          "duracaoAnos": 2.6582
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "MRS LOGÍSTICA S/A",
+      "series": 9,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.541,
+          "series": 9,
+          "desdeInicio": 0.1764,
+          "duracaoAnos": 6.5871
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "RGE SUL DISTRIBUIDORA DE ENERGIA S/A",
+      "series": 9,
+      "grupo": {
+        "ticker": "CPFE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3278,
+          "series": 8,
+          "desdeInicio": -0.1164,
+          "duracaoAnos": 5.5704
+        },
+        "DI": {
+          "mediana": 0.488,
+          "series": 1,
+          "desdeInicio": 0.0312,
+          "duracaoAnos": 1.927
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.9858,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "TRANS. ALIANÇA DE ENERGIA ELÉTRICA S/A",
+      "series": 9,
+      "grupo": {
+        "ticker": "TAEE11",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": -0.097,
+          "series": 6,
+          "desdeInicio": -0.0355,
+          "duracaoAnos": 5.8675
+        },
+        "DI": {
+          "mediana": 0.4114,
+          "series": 3,
+          "desdeInicio": -0.0094,
+          "duracaoAnos": 1.3645
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.3163,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA PAULISTA DE FORÇA E LUZ",
+      "series": 8,
+      "grupo": {
+        "ticker": "CPFE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4329,
+          "series": 5,
+          "desdeInicio": -0.0656,
+          "duracaoAnos": 5.5319
+        },
+        "DI": {
+          "mediana": 0.4851,
+          "series": 3,
+          "desdeInicio": -0.0092,
+          "duracaoAnos": 1.927
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.9858,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CPFL TRANSMISSAO S.A",
+      "series": 8,
+      "grupo": {
+        "ticker": "CPFE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3384,
+          "series": 6,
+          "desdeInicio": -0.0776,
+          "duracaoAnos": 5.397
+        },
+        "DI": {
+          "mediana": 0.5194,
+          "series": 2,
+          "desdeInicio": 0.0048,
+          "duracaoAnos": 2.3392
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.9858,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "MOVIDA PARTICIPACOES S/A",
+      "series": 8,
+      "grupo": {
+        "ticker": "MOVI3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 6.0524,
+          "series": 2,
+          "desdeInicio": 0.3004,
+          "duracaoAnos": 2.7373
+        },
+        "DI": {
+          "mediana": 2.245,
+          "series": 6,
+          "desdeInicio": 0.168,
+          "duracaoAnos": 0.584
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.1321,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "OMEGA GERAÇÃO S/A",
+      "series": 8,
+      "grupo": {
+        "ticker": "SRNA3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9599,
+          "series": 3,
+          "desdeInicio": 0.0338,
+          "duracaoAnos": 1.7488
+        },
+        "DI": {
+          "mediana": 1.7682,
+          "series": 5,
+          "desdeInicio": 0.1374,
+          "duracaoAnos": 2.8593
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.862,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "PRIO FORTE S.A",
+      "series": 8,
+      "grupo": {
+        "ticker": "PRIO3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8989,
+          "series": 3,
+          "desdeInicio": 0.0266,
+          "duracaoAnos": 5.039
+        },
+        "DI": {
+          "mediana": 1.1945,
+          "series": 5,
+          "desdeInicio": -0.0183,
+          "duracaoAnos": 2.4378
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.1114,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "SENDAS DISTRIBUIDORA S/A",
+      "series": 8,
+      "grupo": {
+        "ticker": "ASAI3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 2.3657,
+          "series": 8,
+          "desdeInicio": 0.3995,
+          "duracaoAnos": 1.7228
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.7128,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "VALE S/A",
+      "series": 8,
+      "grupo": {
+        "ticker": "VALE3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": -0.1716,
+          "series": 7,
+          "desdeInicio": 0.1657,
+          "duracaoAnos": 6.5126
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.5546,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CEMIG GERAÇÃO E TRANSMISSÃO S/A",
+      "series": 7,
+      "grupo": {
+        "ticker": "CMIG4",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8992,
+          "series": 3,
+          "desdeInicio": 0.3076,
+          "duracaoAnos": 7.0928
+        },
+        "DI": {
+          "mediana": 0.5587,
+          "series": 4,
+          "desdeInicio": -0.0227,
+          "duracaoAnos": 2.6261
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.0312,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CENTRAIS ELETRICAS DO NORTE DO BRASIL S/A - ELETRONORTE",
+      "series": 7,
+      "grupo": {
+        "ticker": "AXIA3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2845,
+          "series": 3,
+          "desdeInicio": 0.1637,
+          "duracaoAnos": 4.5801
+        },
+        "DI": {
+          "mediana": 0.6687,
+          "series": 3,
+          "desdeInicio": 0.0028,
+          "duracaoAnos": 4.0819
+        },
+        "PRE": {
+          "mediana": -0.4601,
+          "series": 1,
+          "desdeInicio": 1.0488,
+          "duracaoAnos": 3.9258
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.1777,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA DE SANEAMENTO DO PARANA - SANEPAR",
+      "series": 7,
+      "grupo": {
+        "ticker": "SAPR11",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0267,
+          "series": 4,
+          "desdeInicio": 0.1876,
+          "duracaoAnos": 3.0388
+        },
+        "DI": {
+          "mediana": 0.7299,
+          "series": 3,
+          "desdeInicio": -0.0013,
+          "duracaoAnos": 1.2909
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.8433,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA ENERGÉTICA DE PERNAMBUCO - CELPE",
+      "series": 7,
+      "grupo": {
+        "ticker": "NEOE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4764,
+          "series": 6,
+          "desdeInicio": -0.0074,
+          "duracaoAnos": 4.4136
+        },
+        "PRE": {
+          "mediana": 0.0938,
+          "series": 1,
+          "desdeInicio": 0.7382,
+          "duracaoAnos": 3.9298
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.3761,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA ENERGÉTICA DO R. G. N. - COSERN",
+      "series": 7,
+      "grupo": {
+        "ticker": "NEOE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4022,
+          "series": 6,
+          "desdeInicio": -0.0477,
+          "duracaoAnos": 2.8188
+        },
+        "DI": {
+          "mediana": 0.719,
+          "series": 1,
+          "desdeInicio": -0.025,
+          "duracaoAnos": 2.9136
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.3761,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA SIDERÚRGICA NACIONAL",
+      "series": 7,
+      "grupo": {
+        "ticker": "CSNA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 5,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        },
+        "DI": {
+          "mediana": 18.1668,
+          "series": 2,
+          "desdeInicio": 0.4579,
+          "duracaoAnos": 0.8953
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 7.6253,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ECORODOVIAS CONCESSÕES E SERVIÇOS S/A",
+      "series": 7,
+      "grupo": {
+        "ticker": "ECOR3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8389,
+          "series": 4,
+          "desdeInicio": 0.5812,
+          "duracaoAnos": 4.9341
+        },
+        "DI": {
+          "mediana": 1.45,
+          "series": 3,
+          "desdeInicio": 0.1052,
+          "duracaoAnos": 2.3348
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.4539,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "LM TRANSPORTES INTERESTADUAIS SERVIÇOS E COMÉRCIOS S.A.",
+      "series": 7,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.7629,
+          "series": 7,
+          "desdeInicio": 0.0834,
+          "duracaoAnos": 1.6321
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SUZANO S.A.",
+      "series": 7,
+      "grupo": {
+        "ticker": "SUZB3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": -0.0299,
+          "series": 5,
+          "desdeInicio": -0.093,
+          "duracaoAnos": 6.8803
+        },
+        "DI": {
+          "mediana": 0.5498,
+          "series": 2,
+          "desdeInicio": -0.0313,
+          "duracaoAnos": 4.0305
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.4132,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "UNIPAR CARBOCLORO S/A",
+      "series": 7,
+      "grupo": {
+        "ticker": "UNIP6",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.8894,
+          "series": 7,
+          "desdeInicio": 0.3618,
+          "duracaoAnos": 3.4798
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.9142,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "VERO S.A.",
+      "series": 7,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 6,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        },
+        "DI": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ALGAR TELECOM S/A",
+      "series": 6,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.4633,
+          "series": 3,
+          "desdeInicio": 0.3508,
+          "duracaoAnos": 3.5836
+        },
+        "DI": {
+          "mediana": 1.0138,
+          "series": 3,
+          "desdeInicio": -0.1859,
+          "duracaoAnos": 3.2991
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ARTERIS S/A",
+      "series": 6,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 4.0006,
+          "series": 3,
+          "desdeInicio": 0.7051,
+          "duracaoAnos": 4.3271
+        },
+        "DI": {
+          "mediana": 3.4201,
+          "series": 3,
+          "desdeInicio": 0.7416,
+          "duracaoAnos": 1.1238
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BRK AMBIENTAL PARTICIPACOES S/A",
+      "series": 6,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.781,
+          "series": 1,
+          "desdeInicio": 0.0457,
+          "duracaoAnos": 4.9671
+        },
+        "DI": {
+          "mediana": 2.58,
+          "series": 5,
+          "desdeInicio": -0.0557,
+          "duracaoAnos": 1.8679
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CELESC DISTRIBUIÇÃO S/A",
+      "series": 6,
+      "grupo": {
+        "ticker": "CLSC4",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0659,
+          "series": 2,
+          "desdeInicio": 0.115,
+          "duracaoAnos": 3.9023
+        },
+        "DI": {
+          "mediana": 0.7863,
+          "series": 4,
+          "desdeInicio": -0.0041,
+          "duracaoAnos": 2.0067
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.6259,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CENTRAIS ELETRICAS DE RONDONIA S/A CERON",
+      "series": 6,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.0228,
+          "series": 2,
+          "desdeInicio": -0.0355,
+          "duracaoAnos": 7.3957
+        },
+        "DI": {
+          "mediana": 0.8184,
+          "series": 3,
+          "desdeInicio": -0.0331,
+          "duracaoAnos": 2.3882
+        },
+        "PRE": {
+          "mediana": 0.1258,
+          "series": 1,
+          "desdeInicio": 0.6405,
+          "duracaoAnos": 3.9813
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA RIOGRANDENSE DE SANEAMENTO - CORSAN",
+      "series": 6,
+      "grupo": {
+        "ticker": "AEGP",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 2.0948,
+          "series": 4,
+          "desdeInicio": 0.2394,
+          "duracaoAnos": 3.6438
+        },
+        "DI": {
+          "mediana": 2.355,
+          "series": 2,
+          "desdeInicio": -0.0072,
+          "duracaoAnos": 0.8556
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.3584,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "DIAGNÓSTICOS DA AMÉRICA S/A",
+      "series": 6,
+      "grupo": {
+        "ticker": "DASA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 2.724,
+          "series": 6,
+          "desdeInicio": 0.1285,
+          "duracaoAnos": 1.9636
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.2584,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "EDP ESPIRITO SANTO DISTRIBUICAO DE ENERGIA SA",
+      "series": 6,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2627,
+          "series": 1,
+          "desdeInicio": -0.047,
+          "duracaoAnos": 6.4887
+        },
+        "DI": {
+          "mediana": 0.5179,
+          "series": 5,
+          "desdeInicio": -0.0605,
+          "duracaoAnos": 2.1859
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EDP SÃO PAULO DISTRIBUIÇÃO DE ENERGIA S.A.",
+      "series": 6,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.186,
+          "series": 1,
+          "desdeInicio": -0.1391,
+          "duracaoAnos": 6.4959
+        },
+        "DI": {
+          "mediana": 0.6587,
+          "series": 5,
+          "desdeInicio": -0.0087,
+          "duracaoAnos": 2.4115
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ENAUTA PARTICIPACOES S.A.",
+      "series": 6,
+      "grupo": {
+        "ticker": "BRAV3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.7422,
+          "series": 6,
+          "desdeInicio": 0.2436,
+          "duracaoAnos": 3.0349
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.8316,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENERGISA SUL-SUDESTE - DISTRIBUICAO DE ENERGIA S.A",
+      "series": 6,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8743,
+          "series": 4,
+          "desdeInicio": 0.0826,
+          "duracaoAnos": 6.1642
+        },
+        "DI": {
+          "mediana": 0.5335,
+          "series": 2,
+          "desdeInicio": -0.0095,
+          "duracaoAnos": 1.5067
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "FLEURY S/A",
+      "series": 6,
+      "grupo": {
+        "ticker": "FLRY3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.5528,
+          "series": 6,
+          "desdeInicio": -0.0045,
+          "duracaoAnos": 2.5804
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.4618,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "HAPVIDA PARTICIPACOES E INVESTIMENTOS S/A",
+      "series": 6,
+      "grupo": {
+        "ticker": "HAPV3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 6,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.4082,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "HYPERA S/A",
+      "series": 6,
+      "grupo": {
+        "ticker": "HYPE3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.7001,
+          "series": 6,
+          "desdeInicio": 0.0371,
+          "duracaoAnos": 2.3454
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.9467,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "JALLES MACHADO S.A.",
+      "series": 6,
+      "grupo": {
+        "ticker": "JALL3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.5856,
+          "series": 6,
+          "desdeInicio": 0.0732,
+          "duracaoAnos": 3.6031
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.265,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "LIGHT SERVIÇOS DE ELETRICIDADE S/A",
+      "series": 6,
+      "grupo": {
+        "ticker": "LIGT3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 11.8066,
+          "series": 6,
+          "desdeInicio": null,
+          "duracaoAnos": 3.0919
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.3189,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "MILLS ESTR. E SERVIÇOS DE ENGENHARIA S/A",
+      "series": 6,
+      "grupo": {
+        "ticker": "MILS3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.1696,
+          "series": 6,
+          "desdeInicio": 0.0488,
+          "duracaoAnos": 2.2755
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.0663,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "PETRÓLEO BRASILEIRO S/A - PETROBRAS",
+      "series": 6,
+      "grupo": {
+        "ticker": "PETR4",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": -0.1363,
+          "series": 6,
+          "desdeInicio": 0.2134,
+          "duracaoAnos": 6.5023
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.0347,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "PETRORECONCAVO S.A.",
+      "series": 6,
+      "grupo": {
+        "ticker": "RECV3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.1565,
+          "series": 3,
+          "desdeInicio": 0.1901,
+          "duracaoAnos": 4.4511
+        },
+        "DI": {
+          "mediana": 0.8109,
+          "series": 2,
+          "desdeInicio": -0.0395,
+          "duracaoAnos": 2.6365
+        },
+        "PRE": {
+          "mediana": 0.6952,
+          "series": 1,
+          "desdeInicio": 1.3067,
+          "duracaoAnos": 2.833
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.1443,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "VIBRA ENERGIA S.A",
+      "series": 6,
+      "grupo": {
+        "ticker": "VBBR3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4357,
+          "series": 1,
+          "desdeInicio": 0.2014,
+          "duracaoAnos": 5.6036
+        },
+        "DI": {
+          "mediana": 0.8986,
+          "series": 5,
+          "desdeInicio": -0.024,
+          "duracaoAnos": 2.986
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.1837,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "YDUQS PARTICIPACOES S.A",
+      "series": 6,
+      "grupo": {
+        "ticker": "YDUQ3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.7817,
+          "series": 6,
+          "desdeInicio": -0.2112,
+          "duracaoAnos": 2.5916
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.4303,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "AES TIETE ENERGIA S/A",
+      "series": 5,
+      "grupo": {
+        "ticker": "AURE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6795,
+          "series": 4,
+          "desdeInicio": 0.1677,
+          "duracaoAnos": 1.6539
+        },
+        "DI": {
+          "mediana": 0.5701,
+          "series": 1,
+          "desdeInicio": 0.0135,
+          "duracaoAnos": 0.3056
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 5.6706,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ARMAC LOCACAO LOGISTICA E SERVICOS S.A.",
+      "series": 5,
+      "grupo": {
+        "ticker": "ARML3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 5.4927,
+          "series": 5,
+          "desdeInicio": 1.5408,
+          "duracaoAnos": 3.0354
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.861,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "BRASIL TECNOLOGIA E PARTICIPACAO S.A.",
+      "series": 5,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 3,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        },
+        "DI": {
+          "mediana": 4.4454,
+          "series": 1,
+          "desdeInicio": 0.2302,
+          "duracaoAnos": 1.9574
+        },
+        "PRE": {
+          "mediana": 10.9731,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": 2.763
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA CATARINENSE DE AGUAS E SANEAMENTO - CASAN",
+      "series": 5,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.6739,
+          "series": 3,
+          "desdeInicio": 0.4161,
+          "duracaoAnos": 3.077
+        },
+        "DI": {
+          "mediana": 2.2939,
+          "series": 2,
+          "desdeInicio": -0.1508,
+          "duracaoAnos": 1.2539
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONÁRIA ROTA DAS BANDEIRAS S/A",
+      "series": 5,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5925,
+          "series": 4,
+          "desdeInicio": 0.0151,
+          "duracaoAnos": 3.8387
+        },
+        "DI": {
+          "mediana": 0.8908,
+          "series": 1,
+          "desdeInicio": -0.0773,
+          "duracaoAnos": 2.8934
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ELETROPAULO METROP. ELETRIC. DE S.P. S/A",
+      "series": 5,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 4.4627,
+          "series": 3,
+          "desdeInicio": 0.3723,
+          "duracaoAnos": 3.0769
+        },
+        "DI": {
+          "mediana": 2.4562,
+          "series": 2,
+          "desdeInicio": -0.2287,
+          "duracaoAnos": 1.3045
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ENERGISA SERGIPE - DIST.DE ENERGIA S/A",
+      "series": 5,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.0192,
+          "series": 5,
+          "desdeInicio": 0.0868,
+          "duracaoAnos": 6.7381
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "EQUATORIAL PARA DISTRIBUIDORA DE ENERGIA S.A.",
+      "series": 5,
+      "grupo": {
+        "ticker": "EQTL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8567,
+          "series": 3,
+          "desdeInicio": 0.1181,
+          "duracaoAnos": 6.4523
+        },
+        "DI": {
+          "mediana": 0.8114,
+          "series": 2,
+          "desdeInicio": 0.0275,
+          "duracaoAnos": 2.7756
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.6333,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "GIGA MAIS FIBRA TELECOMUNICACOES S.A.",
+      "series": 5,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 8.5381,
+          "series": 4,
+          "desdeInicio": 0.715,
+          "duracaoAnos": 3.7112
+        },
+        "DI": {
+          "mediana": 4.8615,
+          "series": 1,
+          "desdeInicio": -0.1444,
+          "duracaoAnos": 1.8723
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "IOCHPE-MAXION S/A",
+      "series": 5,
+      "grupo": {
+        "ticker": "MYPK3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.4363,
+          "series": 5,
+          "desdeInicio": 0.0045,
+          "duracaoAnos": 2.1798
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.5026,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "MULTIPLAN EMPREENDIMENTOS IMOBILIÁRIOS S/A",
+      "series": 5,
+      "grupo": {
+        "ticker": "MULT3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.5769,
+          "series": 5,
+          "desdeInicio": 0.0009,
+          "duracaoAnos": 2.9959
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.7632,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "RAIA DROGASIL S/A",
+      "series": 5,
+      "grupo": {
+        "ticker": "RADL3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.5003,
+          "series": 4,
+          "desdeInicio": -0.0188,
+          "duracaoAnos": 3.2833
+        },
+        "%DI": {
+          "mediana": 3.5011,
+          "series": 1,
+          "desdeInicio": -0.1283,
+          "duracaoAnos": 0.5306
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.5796,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "RANDON S.A. IMPLEMENTOS E PARTICIPACOES",
+      "series": 5,
+      "grupo": {
+        "ticker": "RAPT4",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.8682,
+          "series": 5,
+          "desdeInicio": -0.0128,
+          "duracaoAnos": 2.7746
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.4619,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "UNIDAS LOCACOES E SERVICOS S.A.",
+      "series": 5,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.6022,
+          "series": 5,
+          "desdeInicio": 0.2329,
+          "duracaoAnos": 1.6692
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "USINAS SIDERURGICAS DE MINAS GERAIS S/A - USIMINAS",
+      "series": 5,
+      "grupo": {
+        "ticker": "USIM5",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.373,
+          "series": 5,
+          "desdeInicio": 0.0052,
+          "duracaoAnos": 2.3194
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": -0.2264,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "VIX LOGÍSTICA S/A",
+      "series": 5,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.1214,
+          "series": 5,
+          "desdeInicio": -0.0252,
+          "duracaoAnos": 1.3002
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AGUAS DO RIO 4 SPE S.A",
+      "series": 4,
+      "grupo": {
+        "ticker": "AEGP",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 7.2495,
+          "series": 4,
+          "desdeInicio": 0.7778,
+          "duracaoAnos": 5.3624
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.3584,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ALIANCA GERACAO DE ENERGIA S.A",
+      "series": 4,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0946,
+          "series": 4,
+          "desdeInicio": 0.0324,
+          "duracaoAnos": 4.1737
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "B3 S/A - BRASIL, BOLSA, BALCÃO",
+      "series": 4,
+      "grupo": {
+        "ticker": "B3SA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.4121,
+          "series": 4,
+          "desdeInicio": 0.0105,
+          "duracaoAnos": 2.5549
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": -0.3625,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "BRASKEM S/A",
+      "series": 4,
+      "grupo": {
+        "ticker": "BRKM5",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 4,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.7981,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CIELO S/A",
+      "series": 4,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.3969,
+          "series": 4,
+          "desdeInicio": -0.0038,
+          "duracaoAnos": 1.9178
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CLARO S/A",
+      "series": 4,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0806,
+          "series": 2,
+          "desdeInicio": -0.1011,
+          "duracaoAnos": 4.1328
+        },
+        "DI": {
+          "mediana": 0.3009,
+          "series": 2,
+          "desdeInicio": -0.0393,
+          "duracaoAnos": 0.9671
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA DE AGUA E ESGOTO DO CEARA - CAGECE",
+      "series": 4,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5577,
+          "series": 1,
+          "desdeInicio": -0.2833,
+          "duracaoAnos": 6.076
+        },
+        "DI": {
+          "mediana": 1.2438,
+          "series": 3,
+          "desdeInicio": -0.0077,
+          "duracaoAnos": 2.7478
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA DE ELETRICIDADE DO AMAPA - CEA",
+      "series": 4,
+      "grupo": {
+        "ticker": "EQTL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7266,
+          "series": 4,
+          "desdeInicio": -0.0079,
+          "duracaoAnos": 5.4613
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.6333,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA DE GERACAO E TRANSMISSAO DE ENERGIA ELETRICA DO SUL DO BRASIL ELETROSUL",
+      "series": 4,
+      "grupo": {
+        "ticker": "AXIA3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2019,
+          "series": 3,
+          "desdeInicio": -0.0351,
+          "duracaoAnos": 2.6107
+        },
+        "DI": {
+          "mediana": 0.75,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": 1.2056
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.1777,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA HIDRO ELETRICA DO SAO FRANCISCO - CHESF",
+      "series": 4,
+      "grupo": {
+        "ticker": "AXIA3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3271,
+          "series": 1,
+          "desdeInicio": 0.0458,
+          "duracaoAnos": 3.8464
+        },
+        "DI": {
+          "mediana": 0.664,
+          "series": 3,
+          "desdeInicio": 0.0185,
+          "duracaoAnos": 3.4592
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.1777,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CSN MINERACAO S.A.",
+      "series": 4,
+      "grupo": {
+        "ticker": "CMIN3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 7.282,
+          "series": 4,
+          "desdeInicio": 0.038,
+          "duracaoAnos": 5.1722
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.6556,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENERGISA MINAS RIO - DISTRIBUIDORA DE ENERGIA S.A.",
+      "series": 4,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9998,
+          "series": 2,
+          "desdeInicio": 0.0165,
+          "duracaoAnos": 7.4101
+        },
+        "DI": {
+          "mediana": 0.6766,
+          "series": 2,
+          "desdeInicio": 0.0242,
+          "duracaoAnos": 1.5542
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "EQUATORIAL PIAUI DISTRIBUIDORA DE ENERGIA S.A",
+      "series": 4,
+      "grupo": {
+        "ticker": "EQTL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9966,
+          "series": 4,
+          "desdeInicio": 0.0954,
+          "duracaoAnos": 6.6216
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.6333,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "HIDROVIAS DO BRASIL S.A.",
+      "series": 4,
+      "grupo": {
+        "ticker": "HBSA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.0106,
+          "series": 2,
+          "desdeInicio": 0.6042,
+          "duracaoAnos": 2.6263
+        },
+        "DI": {
+          "mediana": 0.5512,
+          "series": 2,
+          "desdeInicio": 0.0054,
+          "duracaoAnos": 2.2832
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.6696,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "MATA DE SANTA GENEBRA TRANSMISSÃO S/A",
+      "series": 4,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7185,
+          "series": 4,
+          "desdeInicio": 0.0418,
+          "duracaoAnos": 4.567
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "MOTIVA INFRAESTRUTURA DE MOBILIDADE S.A.",
+      "series": 4,
+      "grupo": {
+        "ticker": "MOTV3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6101,
+          "series": 4,
+          "desdeInicio": 0.1825,
+          "duracaoAnos": 5.068
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.2267,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "RAIZEN ENERGIA S/A",
+      "series": 4,
+      "grupo": {
+        "ticker": "RAIZ4",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 4,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 14.6703,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "SANEAMENTO DE GOIÁS - SANEAGO",
+      "series": 4,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.4863,
+          "series": 4,
+          "desdeInicio": -0.0023,
+          "duracaoAnos": 0.9977
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SANTOS BRASIL PARTICIPAÇÕES S/A",
+      "series": 4,
+      "grupo": {
+        "ticker": "STBP3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1867,
+          "series": 2,
+          "desdeInicio": 0.0051,
+          "duracaoAnos": 6.6935
+        },
+        "DI": {
+          "mediana": 0.7209,
+          "series": 2,
+          "desdeInicio": 0.0129,
+          "duracaoAnos": 2.6843
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.7059,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "SAO MARTINHO S/A",
+      "series": 4,
+      "grupo": {
+        "ticker": "SMTO3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.1366,
+          "series": 4,
+          "desdeInicio": -0.0788,
+          "duracaoAnos": 4.3438
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.0629,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "SPE SANEAMENTO RIO 1 S.A",
+      "series": 4,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 7.2862,
+          "series": 4,
+          "desdeInicio": 0.8951,
+          "duracaoAnos": 5.3662
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "USINA TERMELETRICA PAMPA SUL S.A.",
+      "series": 4,
+      "grupo": {
+        "ticker": "EGIE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.564,
+          "series": 4,
+          "desdeInicio": 0.2146,
+          "duracaoAnos": 3.0144
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.0768,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "VOTORANTIM CIMENTOS S/A",
+      "series": 4,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.6543,
+          "series": 4,
+          "desdeInicio": 0.0224,
+          "duracaoAnos": 3.9631
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "3R PETROLEUM OLEO E GAS S.A.",
+      "series": 3,
+      "grupo": {
+        "ticker": "BRAV3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.7639,
+          "series": 1,
+          "desdeInicio": 0.2662,
+          "duracaoAnos": 3.6142
+        },
+        "PRE": {
+          "mediana": 1.0925,
+          "series": 2,
+          "desdeInicio": 2.0857,
+          "duracaoAnos": 2.5503
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.8316,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ANIMA HOLDING S/A",
+      "series": 3,
+      "grupo": {
+        "ticker": "ANIM3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.7335,
+          "series": 3,
+          "desdeInicio": -0.1391,
+          "duracaoAnos": 1.7409
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.6263,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "AZZAS 2154 S.A.",
+      "series": 3,
+      "grupo": {
+        "ticker": "AZZA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.684,
+          "series": 3,
+          "desdeInicio": 0.0885,
+          "duracaoAnos": 2.3218
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.376,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "BRISANET SERVICOS DE TELECOMUNICACOES S.A.",
+      "series": 3,
+      "grupo": {
+        "ticker": "BRST3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.3404,
+          "series": 2,
+          "desdeInicio": 0.1769,
+          "duracaoAnos": 2.4315
+        },
+        "DI": {
+          "mediana": 1.5918,
+          "series": 1,
+          "desdeInicio": 0.0873,
+          "duracaoAnos": 2.7352
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.1915,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CESP-COMPANHIA ENERGETICA DE SAO PAULO",
+      "series": 3,
+      "grupo": {
+        "ticker": "AURE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7617,
+          "series": 2,
+          "desdeInicio": 0.2603,
+          "duracaoAnos": 3.8793
+        },
+        "DI": {
+          "mediana": 1.0165,
+          "series": 1,
+          "desdeInicio": 0.1394,
+          "duracaoAnos": 3.6526
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 5.6706,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CM HOSPITALAR S.A.",
+      "series": 3,
+      "grupo": {
+        "ticker": "VVEO3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 3,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.7781,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COGNA EDUCACAO S.A",
+      "series": 3,
+      "grupo": {
+        "ticker": "COGN3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.2729,
+          "series": 3,
+          "desdeInicio": -0.1544,
+          "duracaoAnos": 1.7423
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.4797,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA DE LOCAÇÃO DAS AMÉRICAS",
+      "series": 3,
+      "grupo": {
+        "ticker": "RENT3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.7999,
+          "series": 2,
+          "desdeInicio": 0.0643,
+          "duracaoAnos": 2.772
+        },
+        "DI": {
+          "mediana": 1.7239,
+          "series": 1,
+          "desdeInicio": 0.0786,
+          "duracaoAnos": 2.5222
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.1719,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA ENERGÉTICA DO CEARÁ - COELCE",
+      "series": 3,
+      "grupo": {
+        "ticker": "COCE5",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8556,
+          "series": 2,
+          "desdeInicio": 0.1527,
+          "duracaoAnos": 3.4795
+        },
+        "DI": {
+          "mediana": 1.9268,
+          "series": 1,
+          "desdeInicio": 0.3345,
+          "duracaoAnos": 2.1249
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.7791,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPASS GAS E ENERGIA S.A",
+      "series": 3,
+      "grupo": {
+        "ticker": "PASS3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.8219,
+          "series": 3,
+          "desdeInicio": -0.0357,
+          "duracaoAnos": 2.6525
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.5434,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CONCESSIONÁRIA DO SISTEMA ANHANGUERA-BANDEIRANTES S/A",
+      "series": 3,
+      "grupo": {
+        "ticker": "MOTV3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5108,
+          "series": 1,
+          "desdeInicio": 0.3474,
+          "duracaoAnos": 6.3034
+        },
+        "DI": {
+          "mediana": 0.5529,
+          "series": 2,
+          "desdeInicio": -0.0657,
+          "duracaoAnos": 3.1585
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.2267,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "DESKTOP S/A",
+      "series": 3,
+      "grupo": {
+        "ticker": "DESK3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6297,
+          "series": 3,
+          "desdeInicio": 0.1564,
+          "duracaoAnos": 4.0958
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.9656,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ECHOENERGIA PARTICIPACOES S/A",
+      "series": 3,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6635,
+          "series": 3,
+          "desdeInicio": -0.0357,
+          "duracaoAnos": 1.5888
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ENERGISA TOCANTINS - DISTRIBUIDORA DE ENERGIA S.A",
+      "series": 3,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7836,
+          "series": 2,
+          "desdeInicio": -0.0389,
+          "duracaoAnos": 6.2639
+        },
+        "DI": {
+          "mediana": 0.8746,
+          "series": 1,
+          "desdeInicio": -0.0986,
+          "duracaoAnos": 2.5767
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENERGISA TRANSMISSAO DE ENERGIA S.A",
+      "series": 3,
+      "grupo": {
+        "ticker": "ENGI11",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9899,
+          "series": 3,
+          "desdeInicio": -0.0707,
+          "duracaoAnos": 1.0113
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.5697,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "EQUATORIAL MARANHAO DISTRIBUIDORA DE ENERGIA S.A",
+      "series": 3,
+      "grupo": {
+        "ticker": "EQTL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8225,
+          "series": 2,
+          "desdeInicio": 0.0241,
+          "duracaoAnos": 4.873
+        },
+        "DI": {
+          "mediana": 0.6813,
+          "series": 1,
+          "desdeInicio": -0.0278,
+          "duracaoAnos": 2.0967
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.6333,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "EUROFARMA LABORATÓRIOS S/A",
+      "series": 3,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.2407,
+          "series": 3,
+          "desdeInicio": -0.005,
+          "duracaoAnos": 2.5923
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "GERDAU S/A",
+      "series": 3,
+      "grupo": {
+        "ticker": "GGBR4",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.4091,
+          "series": 3,
+          "desdeInicio": -0.0065,
+          "duracaoAnos": 2.035
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.7852,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ORIGEM ENERGIA S.A",
+      "series": 3,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 3.674,
+          "series": 2,
+          "desdeInicio": -0.0746,
+          "duracaoAnos": 4.5766
+        },
+        "PRE": {
+          "mediana": 3.6687,
+          "series": 1,
+          "desdeInicio": 2.0624,
+          "duracaoAnos": 3.8038
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ORIZON MEIO AMBIENTE S.A.",
+      "series": 3,
+      "grupo": {
+        "ticker": "ORVR3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.1259,
+          "series": 1,
+          "desdeInicio": 0.5882,
+          "duracaoAnos": 3.9738
+        },
+        "DI": {
+          "mediana": 1.403,
+          "series": 2,
+          "desdeInicio": 0.0407,
+          "duracaoAnos": 4.0044
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.6134,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "QUALICORP S/A",
+      "series": 3,
+      "grupo": {
+        "ticker": "QUAL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 5.6541,
+          "series": 3,
+          "desdeInicio": -0.4322,
+          "duracaoAnos": 0.7526
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.4366,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "RAIZEN S.A.",
+      "series": 3,
+      "grupo": {
+        "ticker": "RAIZ4",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 2,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        },
+        "DI": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 14.6703,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "SIMPAR S.A.",
+      "series": 3,
+      "grupo": {
+        "ticker": "SIMH3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 5.5886,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": 3.2179
+        },
+        "DI": {
+          "mediana": 5.6144,
+          "series": 2,
+          "desdeInicio": 2.1344,
+          "duracaoAnos": 2.3042
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.2862,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "SOLVI ESSENCIS AMBIENTAL S.A.",
+      "series": 3,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.332,
+          "series": 3,
+          "desdeInicio": 0.1756,
+          "duracaoAnos": 2.1979
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TRANSPORTADORA ASSOCIADA DE GAS S.A. - TAG",
+      "series": 3,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0386,
+          "series": 1,
+          "desdeInicio": -0.0453,
+          "duracaoAnos": 4.9513
+        },
+        "DI": {
+          "mediana": 0.4467,
+          "series": 2,
+          "desdeInicio": -0.0282,
+          "duracaoAnos": 1.9583
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TUPY S/A",
+      "series": 3,
+      "grupo": {
+        "ticker": "TUPY3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.9758,
+          "series": 3,
+          "desdeInicio": -0.2004,
+          "duracaoAnos": 3.0033
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": null,
+        "financeira": false,
+        "balanco": null
+      }
+    },
+    {
+      "emissora": "USINA SANTA ADÉLIA S.A.",
+      "series": 3,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.4535,
+          "series": 3,
+          "desdeInicio": 0.27,
+          "duracaoAnos": 3.611
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "V.TAL - REDE NEUTRA DE TELECOMUNICACOES S.A.",
+      "series": 3,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 3.1683,
+          "series": 2,
+          "desdeInicio": 0.2498,
+          "duracaoAnos": 4.7422
+        },
+        "PRE": {
+          "mediana": 2.1461,
+          "series": 1,
+          "desdeInicio": 1.3549,
+          "duracaoAnos": 3.5307
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AERIS INDUSTRIA E COMERCIO DE EQUIPAMENTOS PARA GERACAO DE ENERGIA S.A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 2,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AGUAS DE TERESINA SANEAMENTO SPE S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 4.1522,
+          "series": 2,
+          "desdeInicio": -0.0492,
+          "duracaoAnos": 4.9632
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AMERICA NET S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 2,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AUREN ENERGIA S.A.",
+      "series": 2,
+      "grupo": {
+        "ticker": "AURE3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6839,
+          "series": 1,
+          "desdeInicio": 0.1753,
+          "duracaoAnos": 5.2277
+        },
+        "DI": {
+          "mediana": 0.9212,
+          "series": 1,
+          "desdeInicio": 0.0425,
+          "duracaoAnos": 2.9806
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 5.6706,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "AUREN PARTICIPACOES S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7887,
+          "series": 2,
+          "desdeInicio": 0.2439,
+          "duracaoAnos": 6.2602
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AUTOPISTA LITORAL SUL S/A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.6143,
+          "series": 1,
+          "desdeInicio": 0.1772,
+          "duracaoAnos": 2.6562
+        },
+        "DI": {
+          "mediana": 1.4342,
+          "series": 1,
+          "desdeInicio": 0.0665,
+          "duracaoAnos": 1.0588
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AUTOPISTA PLANALTO SUL S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.4065,
+          "series": 1,
+          "desdeInicio": 0.1035,
+          "duracaoAnos": 2.9439
+        },
+        "DI": {
+          "mediana": 1.5326,
+          "series": 1,
+          "desdeInicio": -0.0315,
+          "duracaoAnos": 0.9734
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AUTOPISTA REGIS BITTENCOURT S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.3161,
+          "series": 1,
+          "desdeInicio": 0.1265,
+          "duracaoAnos": 2.7355
+        },
+        "DI": {
+          "mediana": 0.6612,
+          "series": 1,
+          "desdeInicio": -0.0251,
+          "duracaoAnos": 0.371
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BK BRASIL OPERAÇÃO E ASSESSORIA A RESTAURANTES S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.0067,
+          "series": 2,
+          "desdeInicio": 0.0466,
+          "duracaoAnos": 1.7765
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BR MALLS PARTICIPAÇÕES S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.55,
+          "series": 2,
+          "desdeInicio": -0.0374,
+          "duracaoAnos": 3.6817
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BRISANET PARTICIPACOES S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.2559,
+          "series": 2,
+          "desdeInicio": 0.0553,
+          "duracaoAnos": 1.4041
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "C E A MODAS S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.9225,
+          "series": 2,
+          "desdeInicio": 0.0477,
+          "duracaoAnos": 1.2668
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CALAMO DISTRIBUIDORA DE PRODUTOS DE BELEZA S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.7139,
+          "series": 2,
+          "desdeInicio": -0.0317,
+          "duracaoAnos": 3.1145
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CAMIL ALIMENTOS S/A",
+      "series": 2,
+      "grupo": {
+        "ticker": "CAML3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 4.0171,
+          "series": 2,
+          "desdeInicio": 0.1683,
+          "duracaoAnos": 1.3092
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 5.0424,
+        "financeira": false,
+        "balanco": "2026-08-31"
+      }
+    },
+    {
+      "emissora": "CLI SUL S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3638,
+          "series": 1,
+          "desdeInicio": 0.1548,
+          "duracaoAnos": 4.7632
+        },
+        "DI": {
+          "mediana": 1.9074,
+          "series": 1,
+          "desdeInicio": 0.0924,
+          "duracaoAnos": 2.5303
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COLOMBO AGROINDUSTRIA SA",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.103,
+          "series": 2,
+          "desdeInicio": 1.016,
+          "duracaoAnos": 2.7398
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMERC PARTICIPACOES S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.0637,
+          "series": 2,
+          "desdeInicio": 0.048,
+          "duracaoAnos": 5.3117
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESS. ROD. A. S. E C. PINTO S/A - ECOPISTAS",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.3517,
+          "series": 2,
+          "desdeInicio": 0.4054,
+          "duracaoAnos": 3.4485
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA AGUAS DE JUTURNAIBA S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.0375,
+          "series": 2,
+          "desdeInicio": -0.2806,
+          "duracaoAnos": 5.0808
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONÁRIA AUTO RAPOSO TAVARES S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.7675,
+          "series": 2,
+          "desdeInicio": 0.2489,
+          "duracaoAnos": 4.2648
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA DA LINHA 4 DO METRO DE SAO PAULO S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.6665,
+          "series": 2,
+          "desdeInicio": -0.043,
+          "duracaoAnos": 3.3154
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA DE RODOVIAS NOROESTE PAULISTA S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.9864,
+          "series": 2,
+          "desdeInicio": 0.2173,
+          "duracaoAnos": 7.9911
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONÁRIA ECOVIAS DOS IMIGRANTES S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9972,
+          "series": 1,
+          "desdeInicio": -0.1149,
+          "duracaoAnos": 4.0271
+        },
+        "DI": {
+          "mediana": 0.8815,
+          "series": 1,
+          "desdeInicio": -0.0628,
+          "duracaoAnos": 3.1073
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CRUZEIRO DO SUL EDUCACIONAL S/A",
+      "series": 2,
+      "grupo": {
+        "ticker": "CSED3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.9301,
+          "series": 2,
+          "desdeInicio": 0.0441,
+          "duracaoAnos": 2.3122
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.7552,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "EDP TRANSMISSAO GOIAS S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.6731,
+          "series": 2,
+          "desdeInicio": 0.0027,
+          "duracaoAnos": 2.8347
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EMPREENDIMENTOS PAGUE MENOS S/A",
+      "series": 2,
+      "grupo": {
+        "ticker": "PGMN3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.9439,
+          "series": 2,
+          "desdeInicio": 0.1475,
+          "duracaoAnos": 2.0738
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.9738,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ENEL GREEN POWER VOLTA GRANDE S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1998,
+          "series": 2,
+          "desdeInicio": -0.165,
+          "duracaoAnos": 1.8093
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ENTREVIAS CONCESSIONARIA DE RODOVIAS S.A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.4625,
+          "series": 2,
+          "desdeInicio": 0.219,
+          "duracaoAnos": 3.7074
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL ALAGOAS DISTRIBUIDORA DE ENERGIA S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8671,
+          "series": 2,
+          "desdeInicio": 0.1355,
+          "duracaoAnos": 5.7041
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL TRANSMISSORA 3 SPE S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6939,
+          "series": 2,
+          "desdeInicio": 0.0785,
+          "duracaoAnos": 3.0207
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL TRANSMISSORA 8 SPE S.A.",
+      "series": 2,
+      "grupo": {
+        "ticker": "EQTL3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9337,
+          "series": 2,
+          "desdeInicio": 0.1475,
+          "duracaoAnos": 5.9213
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.6333,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "EQUIPAV SANEAMENTO S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 7.6772,
+          "series": 2,
+          "desdeInicio": 1.4105,
+          "duracaoAnos": 3.284
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "FERRARI AGROINDUSTRIA S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9304,
+          "series": 2,
+          "desdeInicio": -0.0566,
+          "duracaoAnos": 3.424
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "FRAS-LE S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.0492,
+          "series": 2,
+          "desdeInicio": 0.0005,
+          "duracaoAnos": 3.241
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "GRUPO CASAS BAHIA S.A.",
+      "series": 2,
+      "grupo": {
+        "ticker": "BHIA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "%DI": {
+          "mediana": null,
+          "series": 2,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": null,
+        "financeira": false,
+        "balanco": "2026-06-30"
+      }
+    },
+    {
+      "emissora": "GSH CORP PARTICIPACOES S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.3416,
+          "series": 2,
+          "desdeInicio": 0.1696,
+          "duracaoAnos": 1.4711
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "HIGHLINE DO BRASIL II INFRAESTRUTURA DE TELECOMUNICACOES S.A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 6.3815,
+          "series": 1,
+          "desdeInicio": 1.691,
+          "duracaoAnos": 4.0491
+        },
+        "DI": {
+          "mediana": 3.1526,
+          "series": 1,
+          "desdeInicio": 0.0182,
+          "duracaoAnos": 3.4793
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "HOSPITAL MATER DEI S.A.",
+      "series": 2,
+      "grupo": {
+        "ticker": "MATD3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.7073,
+          "series": 2,
+          "desdeInicio": -0.0402,
+          "duracaoAnos": 3.2958
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.323,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "IGUA RIO DE JANEIRO S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 5.3445,
+          "series": 2,
+          "desdeInicio": 0.611,
+          "duracaoAnos": 6.3044
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "IGUA SERGIPE S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.6504,
+          "series": 2,
+          "desdeInicio": 0.0689,
+          "duracaoAnos": 1.9867
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "IGUATEMI EMPRESA DE SHOPPING CENTERS S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.3873,
+          "series": 2,
+          "desdeInicio": 0.0115,
+          "duracaoAnos": 1.7346
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "IPIRANGA PRODUTOS DE PETRÓLEO S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1106,
+          "series": 1,
+          "desdeInicio": -0.1567,
+          "duracaoAnos": 6.0866
+        },
+        "DI": {
+          "mediana": 0.519,
+          "series": 1,
+          "desdeInicio": -0.0052,
+          "duracaoAnos": 2.8054
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ITAPOA TERMINAIS PORTUÁRIOS S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3975,
+          "series": 2,
+          "desdeInicio": 0.0034,
+          "duracaoAnos": 5.2942
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ITAUSA S/A",
+      "series": 2,
+      "grupo": {
+        "ticker": "ITSA4",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.4631,
+          "series": 2,
+          "desdeInicio": -0.0152,
+          "duracaoAnos": 4.4867
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.1701,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "JANAUBA TRANSMISSORA DE ENERGIA ELETRICA S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0598,
+          "series": 2,
+          "desdeInicio": 0.0284,
+          "duracaoAnos": 4.8595
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "JHSF PARTICIPAÇÕES S/A",
+      "series": 2,
+      "grupo": {
+        "ticker": "JHSF3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.8971,
+          "series": 2,
+          "desdeInicio": 0.053,
+          "duracaoAnos": 0.3349
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.9459,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "KLABIN S/A",
+      "series": 2,
+      "grupo": {
+        "ticker": "KLBN11",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0498,
+          "series": 1,
+          "desdeInicio": 0.329,
+          "duracaoAnos": 8.141
+        },
+        "%DI": {
+          "mediana": 3.3808,
+          "series": 1,
+          "desdeInicio": 0.2446,
+          "duracaoAnos": 1.1758
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.4681,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "LIVETECH DA BAHIA INDUSTRIA E COMERCIO S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 4.8697,
+          "series": 2,
+          "desdeInicio": 0.8442,
+          "duracaoAnos": 0.6811
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "MATRINCHA TRANSMISSORA DE ENERGIA TP NORTE SA",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": -0.1078,
+          "series": 2,
+          "desdeInicio": -0.3323,
+          "duracaoAnos": 3.7873
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "NEOENERGIA S/A",
+      "series": 2,
+      "grupo": {
+        "ticker": "NEOE3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4333,
+          "series": 2,
+          "desdeInicio": 0.1403,
+          "duracaoAnos": 2.2838
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.3761,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "OCEANPACT SERVICOS MARITIMOS S.A.",
+      "series": 2,
+      "grupo": {
+        "ticker": "OPCT3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.498,
+          "series": 2,
+          "desdeInicio": 0.0947,
+          "duracaoAnos": 1.9611
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 6.7176,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ONCOCLINICAS DO BRASIL SERVICOS MEDICOS S.A.",
+      "series": 2,
+      "grupo": {
+        "ticker": "ONCO3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 2,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": null,
+        "financeira": false,
+        "balanco": "2026-06-30"
+      }
+    },
+    {
+      "emissora": "PARSAN S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.425,
+          "series": 2,
+          "desdeInicio": -0.0205,
+          "duracaoAnos": 2.42
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "PAX INVESTIMENTOS EM AEROPORTOS S.A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.3192,
+          "series": 2,
+          "desdeInicio": 0.1529,
+          "duracaoAnos": 6.0454
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "POTENGI HOLDINGS S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7962,
+          "series": 2,
+          "desdeInicio": -0.0887,
+          "duracaoAnos": 5.5665
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "RIALMA TRANSMISSORA DE ENERGIA V S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8953,
+          "series": 2,
+          "desdeInicio": 0.4071,
+          "duracaoAnos": 7.7704
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TIGRE S.A PARTICIPACOES",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.346,
+          "series": 2,
+          "desdeInicio": 0.0904,
+          "duracaoAnos": 1.8852
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TIM BRASIL SERVICOS E PARTICIPACOES S.A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.5952,
+          "series": 2,
+          "desdeInicio": -0.0508,
+          "duracaoAnos": 3.0635
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TOTVS SA",
+      "series": 2,
+      "grupo": {
+        "ticker": "TOTS3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.6571,
+          "series": 2,
+          "desdeInicio": 0.0775,
+          "duracaoAnos": 3.5912
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.8282,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "TRIPLE PLAY BRASIL PARTICIPACOES S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 5.1765,
+          "series": 2,
+          "desdeInicio": null,
+          "duracaoAnos": 2.6773
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TUPI ENERGIAS RENOVAVEIS S.A",
+      "series": 2,
+      "grupo": {
+        "ticker": "TUPW",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 5.8956,
+          "series": 1,
+          "desdeInicio": 0.829,
+          "duracaoAnos": 4.4887
+        },
+        "DI": {
+          "mediana": 7.4194,
+          "series": 1,
+          "desdeInicio": 0.7678,
+          "duracaoAnos": 2.9231
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.1803,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "USINA SANTA FE S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 3.4982,
+          "series": 2,
+          "desdeInicio": 0.2017,
+          "duracaoAnos": 3.6656
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VALID SOLUCOES S/A",
+      "series": 2,
+      "grupo": {
+        "ticker": "VLID3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.666,
+          "series": 2,
+          "desdeInicio": -0.0847,
+          "duracaoAnos": 2.8625
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.2628,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "VPORTS AUTORIDADE PORTUARIA S/A",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2841,
+          "series": 1,
+          "desdeInicio": -0.2111,
+          "duracaoAnos": 6.126
+        },
+        "DI": {
+          "mediana": 1.4821,
+          "series": 1,
+          "desdeInicio": 0.035,
+          "duracaoAnos": 3.0567
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VRENTAL LOCACAO DE MAQUINAS E EQUIPAMENTOS S.A.",
+      "series": 2,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 2,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ACO VERDE DO BRASIL S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.7885,
+          "series": 1,
+          "desdeInicio": 0.0842,
+          "duracaoAnos": 2.2331
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ACUCAREIRA QUATA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.4017,
+          "series": 1,
+          "desdeInicio": 0.4773,
+          "duracaoAnos": 3.3113
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AES CAJUINA AB1 HOLDINGS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.0845,
+          "series": 1,
+          "desdeInicio": -0.0838,
+          "duracaoAnos": 6.9846
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AES TUCANO HOLDING II S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AGEO TERMINAIS E ARMAZENS GERAIS S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0298,
+          "series": 1,
+          "desdeInicio": -0.31,
+          "duracaoAnos": 6.6966
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AGUAS DA IMPERATRIZ S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AGUAS DO PARA A SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.9277,
+          "series": 1,
+          "desdeInicio": 0.0996,
+          "duracaoAnos": 0.9473
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AGUAS DO SERTAO S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 4.4433,
+          "series": 1,
+          "desdeInicio": -0.1753,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AGUAS GUARIROBA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.256,
+          "series": 1,
+          "desdeInicio": 0.006,
+          "duracaoAnos": 2.2207
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ALPARGATAS S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "ALPA4",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.6739,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": 3.9536
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.3571,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ALUPAR INVESTIMENTO S/A",
+      "series": 1,
+      "grupo": {
+        "ticker": "ALUP11",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2942,
+          "series": 1,
+          "desdeInicio": 0.1458,
+          "duracaoAnos": 5.541
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.0584,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "AMBIENTAL CEARA 1 SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 6.2048,
+          "series": 1,
+          "desdeInicio": 0.7293,
+          "duracaoAnos": 6.6015
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AMBIENTAL CEARA 2 SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 6.2029,
+          "series": 1,
+          "desdeInicio": 0.6948,
+          "duracaoAnos": 6.5823
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ARGO TRANSMISSAO DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4613,
+          "series": 1,
+          "desdeInicio": -0.0162,
+          "duracaoAnos": 2.3479
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ASA BRANCA HOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 3.8034,
+          "series": 1,
+          "desdeInicio": 0.3034,
+          "duracaoAnos": 2.9324
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ASSURUA 5 ENERGIA S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.862,
+          "series": 1,
+          "desdeInicio": 0.3568,
+          "duracaoAnos": 5.9751
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ATHON GERACAO DISTRIBUIDA II S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6686,
+          "series": 1,
+          "desdeInicio": -0.2826,
+          "duracaoAnos": 5.6111
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ATHON GERACAO DISTRIBUIDA III S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7445,
+          "series": 1,
+          "desdeInicio": -0.2219,
+          "duracaoAnos": 5.6
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ATHON GERACAO DISTRIBUIDA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6634,
+          "series": 1,
+          "desdeInicio": -0.261,
+          "duracaoAnos": 5.6118
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ATLAS LUIZ CARLOS COMERCIALIZADORA DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7281,
+          "series": 1,
+          "desdeInicio": -0.2845,
+          "duracaoAnos": 6.5535
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AURA ALMAS MINERACAO S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.9008,
+          "series": 1,
+          "desdeInicio": -0.0217,
+          "duracaoAnos": 1.9617
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AUTOPISTA FERNAO DIAS S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5444,
+          "series": 1,
+          "desdeInicio": -0.494,
+          "duracaoAnos": 2.5393
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "AUTOPISTA FLUMINENSE S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.3653,
+          "series": 1,
+          "desdeInicio": -0.2498,
+          "duracaoAnos": 1.7973
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BARREIRAS HOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9516,
+          "series": 1,
+          "desdeInicio": -0.0211,
+          "duracaoAnos": 7.1034
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BARUERI ENERGIA RENOVAVEL S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.5938,
+          "series": 1,
+          "desdeInicio": 0.673,
+          "duracaoAnos": 6.8885
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BCBF PARTICIPAÇÕES S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BELO MONTE TRANSMISSORA DE ENERGIA SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1481,
+          "series": 1,
+          "desdeInicio": 0.1957,
+          "duracaoAnos": 2.0037
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BIOENERGETICA VALE DO PARACATU S/A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BLOCO DE ONZE AEROPORTOS DO BRASIL S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8422,
+          "series": 1,
+          "desdeInicio": -0.0949,
+          "duracaoAnos": 7.7711
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BRAZIL TOWER CESSAO DE INFRA-ESTRUTURAS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.5984,
+          "series": 1,
+          "desdeInicio": -0.0013,
+          "duracaoAnos": 5.276
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BRK AMBIENTAL - REGIAO METROPOLITANA DE MACEIO S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 3.0638,
+          "series": 1,
+          "desdeInicio": 0.0665,
+          "duracaoAnos": 6.4886
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "BTG PACTUAL HOLDING S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.2085,
+          "series": 1,
+          "desdeInicio": 0.016,
+          "duracaoAnos": 1.6696
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CACHOEIRA PAULISTA TRANS. DE ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.721,
+          "series": 1,
+          "desdeInicio": -0.2903,
+          "duracaoAnos": 2.0258
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CANTAREIRA TRANSMISSORA DE ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0288,
+          "series": 1,
+          "desdeInicio": 0.3807,
+          "duracaoAnos": 2.5902
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CBO HOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.576,
+          "series": 1,
+          "desdeInicio": 0.0321,
+          "duracaoAnos": 1.2372
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CEA II CENTRAIS EOLICAS ASSURUA II SPE S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.0958,
+          "series": 1,
+          "desdeInicio": -0.0912,
+          "duracaoAnos": 1.6328
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CELSE - CENTRAIS ELETRICAS DE SERGIPE S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "ENEV3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.7055,
+          "series": 1,
+          "desdeInicio": 0.2585,
+          "duracaoAnos": 2.9347
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.0028,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CERRADINHO BIOENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 3.1332,
+          "series": 1,
+          "desdeInicio": 0.5057,
+          "duracaoAnos": 5.1306
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CHINA THREE GORGES BRASIL ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.4753,
+          "series": 1,
+          "desdeInicio": 0.0353,
+          "duracaoAnos": 2.0744
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CICLUS AMBIENTAL DO BRASIL S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 7.8622,
+          "series": 1,
+          "desdeInicio": 0.8583,
+          "duracaoAnos": 3.4859
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CIMED & CO S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.4716,
+          "series": 1,
+          "desdeInicio": -0.1038,
+          "duracaoAnos": 1.7146
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA AGUAS DE ITAPEMA",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9357,
+          "series": 1,
+          "desdeInicio": -0.126,
+          "duracaoAnos": 7.3448
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA BRASILEIRA DE DISTRIBUIÇÃO",
+      "series": 1,
+      "grupo": {
+        "ticker": "PCAR3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 5.9366,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA DE GÁS DE MINAS GERAIS - GASMIG",
+      "series": 1,
+      "grupo": {
+        "ticker": "CMIG4",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2127,
+          "series": 1,
+          "desdeInicio": -0.0262,
+          "duracaoAnos": 2.4965
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.0312,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA DO METROPOLITANO DE SAO PAULO",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.9213,
+          "series": 1,
+          "desdeInicio": 0.0821,
+          "duracaoAnos": 0.2104
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA ENERGÉTICA JAGUARA",
+      "series": 1,
+      "grupo": {
+        "ticker": "EGIE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.4247,
+          "series": 1,
+          "desdeInicio": 0.6004,
+          "duracaoAnos": 0.3046
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.0768,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA ENERGÉTICA MIRANDA",
+      "series": 1,
+      "grupo": {
+        "ticker": "EGIE3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.7506,
+          "series": 1,
+          "desdeInicio": 1.0195,
+          "duracaoAnos": 0.3044
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.0768,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "COMPANHIA ENERGÉTICA SINOP S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4921,
+          "series": 1,
+          "desdeInicio": 0.0466,
+          "duracaoAnos": 2.6198
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA ESTADUAL DE GERACAO DE ENERGIA ELETRICA - CEEE-G",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 8.5907,
+          "series": 1,
+          "desdeInicio": 0.0044,
+          "duracaoAnos": 4.9021
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA JAGUARI DE ENERGIA",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4142,
+          "series": 1,
+          "desdeInicio": 0.0691,
+          "duracaoAnos": 6.3436
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COMPANHIA PARANAENSE DE GAS COMPAGAS",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6491,
+          "series": 1,
+          "desdeInicio": 0.0451,
+          "duracaoAnos": 8.4499
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONC. RODOV. INTERI. PAULISTA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.4931,
+          "series": 1,
+          "desdeInicio": 0.5464,
+          "duracaoAnos": 5.4556
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSÃO METROVIÁRIA DO R. JANEIRO S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8948,
+          "series": 1,
+          "desdeInicio": 0.474,
+          "duracaoAnos": 7.2381
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONÁRIA DA RODOVIA MG-050 S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2279,
+          "series": 1,
+          "desdeInicio": 0.6168,
+          "duracaoAnos": 2.336
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA DA RODOVIA MS 306 S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.0747,
+          "series": 1,
+          "desdeInicio": 0.5369,
+          "duracaoAnos": 6.7378
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA DAS LINHAS 8 E 9 DO SISTEMA DE TRENS METROPOLITANOS DE SAO PAULO S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.7291,
+          "series": 1,
+          "desdeInicio": 0.2552,
+          "duracaoAnos": 5.2694
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA DAS RODOVIAS DO LESTE MS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.0731,
+          "series": 1,
+          "desdeInicio": -0.092,
+          "duracaoAnos": 7.3016
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA DE RODOVIA SUL - MATOGROSSENSE S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4464,
+          "series": 1,
+          "desdeInicio": -0.2264,
+          "duracaoAnos": 3.4579
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA DE RODOVIAS PRVIAS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4249,
+          "series": 1,
+          "desdeInicio": -0.07,
+          "duracaoAnos": 3.0383
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONÁRIA DO RODOANEL OESTE S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3357,
+          "series": 1,
+          "desdeInicio": 0.2496,
+          "duracaoAnos": 3.0509
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA ECOVIAS DAS GERAIS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.7002,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": 1.6043
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA ECOVIAS DO CERRADO S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "ECOR3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8183,
+          "series": 1,
+          "desdeInicio": 0.4876,
+          "duracaoAnos": 0.8135
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.4539,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "CONCESSIONARIA ECOVIAS RAPOSO-CASTELO S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.1264,
+          "series": 1,
+          "desdeInicio": 0.0611,
+          "duracaoAnos": 2.2937
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA PONTE RIO-NITEROI S.A. - ECOPONTE",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.3268,
+          "series": 1,
+          "desdeInicio": 0.5854,
+          "duracaoAnos": 4.4683
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA RODOVIAS DO CAFE SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8962,
+          "series": 1,
+          "desdeInicio": 0.2516,
+          "duracaoAnos": 7.1929
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA RODOVIAS DO SUL DE MINAS SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8943,
+          "series": 1,
+          "desdeInicio": 0.287,
+          "duracaoAnos": 7.3729
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA RODOVIAS DO TRIANGULO SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.6465,
+          "series": 1,
+          "desdeInicio": 0.052,
+          "duracaoAnos": 6.305
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA ROTA DO ATLANTICO S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6787,
+          "series": 1,
+          "desdeInicio": 0.6623,
+          "duracaoAnos": 4.9065
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA ROTA DO OESTE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.0208,
+          "series": 1,
+          "desdeInicio": 0.7064,
+          "duracaoAnos": 7.4715
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONCESSIONARIA ROTA SOROCABANA SA",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2731,
+          "series": 1,
+          "desdeInicio": -0.125,
+          "duracaoAnos": 3.7289
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CONFLUENCIA ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5985,
+          "series": 1,
+          "desdeInicio": -0.1086,
+          "duracaoAnos": 6.2208
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "COPA ENERGIA S A",
+      "series": 1,
+      "grupo": {
+        "ticker": "CDGS",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.781,
+          "series": 1,
+          "desdeInicio": -0.0442,
+          "duracaoAnos": 3.1195
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": null,
+        "financeira": false,
+        "balanco": null
+      }
+    },
+    {
+      "emissora": "CORPOREOS SERVICOS TERAPEUTICOS SA",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CORREDOR LOGISTICA E INFRAESTRUTURA S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.9342,
+          "series": 1,
+          "desdeInicio": -0.0532,
+          "duracaoAnos": 2.4762
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CPFL ENERGIAS RENOVÁVEIS",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.4935,
+          "series": 1,
+          "desdeInicio": 0.0177,
+          "duracaoAnos": 1.7213
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CPFL GERAÇÃO DE ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.6,
+          "series": 1,
+          "desdeInicio": 0,
+          "duracaoAnos": 3.137
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CUTIA EMPREENDIMENTOS EÓLICOS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3765,
+          "series": 1,
+          "desdeInicio": 0.1248,
+          "duracaoAnos": 2.3663
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "CVC BRASIL OPERADORA E AGENCIA DE VIAGENS S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "CVCB3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 6.7155,
+          "series": 1,
+          "desdeInicio": -0.0907,
+          "duracaoAnos": 0.8257
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.4894,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "DEXCO S.A",
+      "series": 1,
+      "grupo": {
+        "ticker": "DXCO3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.75,
+          "series": 1,
+          "desdeInicio": -0.0046,
+          "duracaoAnos": 3.2873
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.0755,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "ECO101 CONCESSIONARIA DE RODOVIAS S/A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.3496,
+          "series": 1,
+          "desdeInicio": 0.0384,
+          "duracaoAnos": 3.5357
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ECORIOMINAS CONCESSIONARIA DE RODOVIAS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.1884,
+          "series": 1,
+          "desdeInicio": 0.507,
+          "duracaoAnos": 8.27
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EDF OITI TRANSMISSORA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5354,
+          "series": 1,
+          "desdeInicio": -0.2108,
+          "duracaoAnos": 7.6962
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EDGE COMERCIALIZACAO S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.0556,
+          "series": 1,
+          "desdeInicio": 0.0078,
+          "duracaoAnos": 1.9764
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EDP TRANSMISSAO ALIANCA SC S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3703,
+          "series": 1,
+          "desdeInicio": 0.3924,
+          "duracaoAnos": 6.4859
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EDP TRANSMISSAO NORTE NORDESTE 2 S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1294,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": 7.9794
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EDP TRANSMISSÃO S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5552,
+          "series": 1,
+          "desdeInicio": 0.5152,
+          "duracaoAnos": 3.3193
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EDP TRANSMISSAO SP-MG S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4031,
+          "series": 1,
+          "desdeInicio": 0.304,
+          "duracaoAnos": 5.1382
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EDTE - EMPRESA DIAMANTINA DE TRANSMISSAO DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0174,
+          "series": 1,
+          "desdeInicio": -0.0433,
+          "duracaoAnos": 1.3822
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EKTT 9 SERV DE TRANS DE E E SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6551,
+          "series": 1,
+          "desdeInicio": 0.0356,
+          "duracaoAnos": 5.1121
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ELDORADO BRASIL CELULOSE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.9371,
+          "series": 1,
+          "desdeInicio": 0.3914,
+          "duracaoAnos": 5.8597
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ELFA MEDICAMENTOS SA",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EMPRESA BAIANA DE AGUAS E SANEAMENTO SA",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6582,
+          "series": 1,
+          "desdeInicio": -0.3111,
+          "duracaoAnos": 3.7913
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EMPRESA DE ENERGIA SÃO MANOEL S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.259,
+          "series": 1,
+          "desdeInicio": 0.0465,
+          "duracaoAnos": 2.8434
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EMPRESA LITORANEA DE TRANSMISSAO DE ENERGIA S.A. - ELTE",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1772,
+          "series": 1,
+          "desdeInicio": 0.0011,
+          "duracaoAnos": 5.2509
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ENGIE SOLUCOES CIDADES INTELIGENTES E INFRAESTRUTURA DE UBERLANDIA S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0965,
+          "series": 1,
+          "desdeInicio": -0.1436,
+          "duracaoAnos": 3.256
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EPR LITORAL PIONEIRO S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.1172,
+          "series": 1,
+          "desdeInicio": 0.4463,
+          "duracaoAnos": 8.3687
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL ENERGIA S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.7282,
+          "series": 1,
+          "desdeInicio": -0.0083,
+          "duracaoAnos": 1.9407
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL TRANSMISSAO S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6363,
+          "series": 1,
+          "desdeInicio": -0.0574,
+          "duracaoAnos": 3.8809
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL TRANSMISSORA 1 SPE S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6181,
+          "series": 1,
+          "desdeInicio": 0.0234,
+          "duracaoAnos": 2.7966
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL TRANSMISSORA 2 SPE S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6355,
+          "series": 1,
+          "desdeInicio": 0.0236,
+          "duracaoAnos": 2.7561
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL TRANSMISSORA 5 SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.932,
+          "series": 1,
+          "desdeInicio": 0.0582,
+          "duracaoAnos": 5.9215
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EQUATORIAL TRANSMISSORA 7 SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9213,
+          "series": 1,
+          "desdeInicio": -0.0479,
+          "duracaoAnos": 5.9229
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ESPERANZA TRANSMISSORA DE ENERGIA S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6528,
+          "series": 1,
+          "desdeInicio": 0.0511,
+          "duracaoAnos": 1.7448
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ESSENTIA PCHS S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.8526,
+          "series": 1,
+          "desdeInicio": -0.0349,
+          "duracaoAnos": 2.8592
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ETB - EMPRESA DE TRANSMISSAO BAIANA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1855,
+          "series": 1,
+          "desdeInicio": 0.0922,
+          "duracaoAnos": 1.7318
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "EXTREMOZ TRANSMISSORA DO NORDESTE ETN S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2507,
+          "series": 1,
+          "desdeInicio": -0.8536,
+          "duracaoAnos": 1.3538
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "FERREIRA GOMES ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3227,
+          "series": 1,
+          "desdeInicio": -0.3582,
+          "duracaoAnos": 0.5533
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "FERROVIA NORTE SUL S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.4606,
+          "series": 1,
+          "desdeInicio": -0.0909,
+          "duracaoAnos": 3.2644
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "FIBRASIL INFRAESTRUTURA FIBRA OTICA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0236,
+          "series": 1,
+          "desdeInicio": 0.1172,
+          "duracaoAnos": 4.4425
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "FISIA COMERCIO DE PRODUTOS ESPORTIVOS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.6291,
+          "series": 1,
+          "desdeInicio": 0.345,
+          "duracaoAnos": 2.1127
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "FS I INDUSTRIA DE ETANOL S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 4.2292,
+          "series": 1,
+          "desdeInicio": 1.1955,
+          "duracaoAnos": 4.0809
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "FURNAS CENTRAIS ELETRICAS S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5249,
+          "series": 1,
+          "desdeInicio": 0.3549,
+          "duracaoAnos": 1.6378
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "GUARARAPES CONFECCOES S/A",
+      "series": 1,
+      "grupo": {
+        "ticker": "RIAA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.2045,
+          "series": 1,
+          "desdeInicio": -0.1187,
+          "duracaoAnos": 1.2779
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.4209,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "HAZTEC INVESTIMENTOS E PARTICIPAÇÕES S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.6623,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": 6.1171
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "HELIO VALGAS SOLAR PARTICIPACOES S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.2467,
+          "series": 1,
+          "desdeInicio": 0.285,
+          "duracaoAnos": 4.5165
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "HOLDING DO ARAGUAIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.771,
+          "series": 1,
+          "desdeInicio": 0.3357,
+          "duracaoAnos": 4.9514
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "HOSPITAL ESPERANÇA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.2151,
+          "series": 1,
+          "desdeInicio": -0.0086,
+          "duracaoAnos": 4.4178
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "IGUA SANEAMENTO S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 5.8678,
+          "series": 1,
+          "desdeInicio": 1.4434,
+          "duracaoAnos": 3.341
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "INSPIRALI EDUCACAO S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.25,
+          "series": 1,
+          "desdeInicio": -0.0077,
+          "duracaoAnos": 1.3215
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "INTERLIGACAO ELETRICA AIMORES S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "INTERLIGACAO ELETRICA PARAGUACU S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "INTERNATIONAL MEAL COMPANY ALIMENTAÇÃO S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "MEAL3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 5.0197,
+          "series": 1,
+          "desdeInicio": 0.1454,
+          "duracaoAnos": 1.7142
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.9662,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "JSL S/A",
+      "series": 1,
+      "grupo": {
+        "ticker": "JSLG3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 2.6468,
+          "series": 1,
+          "desdeInicio": 0.1146,
+          "duracaoAnos": 1.2794
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.463,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "LAGOA 1 ENERGIA RENOVAVEL S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8751,
+          "series": 1,
+          "desdeInicio": -0.0898,
+          "duracaoAnos": 1.0213
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "LETS RENT A CAR S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.3605,
+          "series": 1,
+          "desdeInicio": -0.0424,
+          "duracaoAnos": 2.9606
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "LINHAS DE TAUBATE TRANS.DE ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8204,
+          "series": 1,
+          "desdeInicio": 0.6774,
+          "duracaoAnos": 5.1567
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "LOG COMMERCIAL PROPERTIES E PARTICIPAÇÕES S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.0217,
+          "series": 1,
+          "desdeInicio": 0.0199,
+          "duracaoAnos": 0.5967
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "MANTIQUEIRA HOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.8057,
+          "series": 1,
+          "desdeInicio": 0.0153,
+          "duracaoAnos": 3.2133
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "MARFRIG GLOBAL FOODS S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "MBRF3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.2684,
+          "series": 1,
+          "desdeInicio": 0.0478,
+          "duracaoAnos": 0.9333
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.0111,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "NATURA COSMÉTICOS S/A",
+      "series": 1,
+      "grupo": {
+        "ticker": "NATU3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 2.4594,
+          "series": 1,
+          "desdeInicio": 0.4478,
+          "duracaoAnos": 2.0531
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 1.871,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "NEOENERGIA MORRO DO CHAPEU TRANSMISSAO E ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4262,
+          "series": 1,
+          "desdeInicio": -0.0188,
+          "duracaoAnos": 4.4819
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "NORTE ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 5.4373,
+          "series": 1,
+          "desdeInicio": 0.5858,
+          "duracaoAnos": 1.8585
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "OMEGA ENERGIA E IMPLANTACAO 2 S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.2408,
+          "series": 1,
+          "desdeInicio": 0.0911,
+          "duracaoAnos": 1.4127
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "OZN HEALTH SPE S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.8277,
+          "series": 1,
+          "desdeInicio": -0.1803,
+          "duracaoAnos": 2.071
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "PARANAGUA SANEAMENTO S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.9753,
+          "series": 1,
+          "desdeInicio": 0.4156,
+          "duracaoAnos": 1.7013
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "PARANAIBA TRANSMISSORA DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8369,
+          "series": 1,
+          "desdeInicio": -0.176,
+          "duracaoAnos": 0.8749
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "PARINTINS AMAZONAS TRANSMISSORA DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.867,
+          "series": 1,
+          "desdeInicio": 0.4758,
+          "duracaoAnos": 8.2977
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "PIRAPORA II SOLAR HOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.509,
+          "series": 1,
+          "desdeInicio": 0.2542,
+          "duracaoAnos": 2.5144
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "PIRAPORA SOLAR HOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1367,
+          "series": 1,
+          "desdeInicio": 0.1326,
+          "duracaoAnos": 3.655
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "PROLAGOS S/A - C.S.PUBL. DE ÁGUA E ESGOTO",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.1656,
+          "series": 1,
+          "desdeInicio": 0.0802,
+          "duracaoAnos": 2.6873
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "QMC TELECOM DO BRASIL CESSAO DE INFRAESTRUTURA S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.4273,
+          "series": 1,
+          "desdeInicio": 0.3076,
+          "duracaoAnos": 4.7
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "QUANTUM PARTICIPACOES S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.8931,
+          "series": 1,
+          "desdeInicio": 0.0385,
+          "duracaoAnos": 2.9847
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "RDVE SUBHOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.303,
+          "series": 1,
+          "desdeInicio": -0.2338,
+          "duracaoAnos": 4.6307
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "RIO PARANA ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.026,
+          "series": 1,
+          "desdeInicio": -0.0509,
+          "duracaoAnos": 3.1904
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "RODOVIAS DAS COLINAS S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 0.9421,
+          "series": 1,
+          "desdeInicio": -0.0102,
+          "duracaoAnos": 2.8252
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "RODOVIAS DO BRASIL HOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.2538,
+          "series": 1,
+          "desdeInicio": -0.0818,
+          "duracaoAnos": 2.3314
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "RODOVIAS INTEGRADAS DO OESTE S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.309,
+          "series": 1,
+          "desdeInicio": 0.0246,
+          "duracaoAnos": 3.3651
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "S/A USINA CORURIPE ACUCAR E ALCOOL",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": null,
+          "series": 1,
+          "desdeInicio": null,
+          "duracaoAnos": null
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SANTA VITÓRIA DO PALMAR ENERGIAS RENOVÁVEIS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5858,
+          "series": 1,
+          "desdeInicio": 0.0154,
+          "duracaoAnos": 2.619
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SBF COMERCIO DE PRODUTOS ESPORTIVOS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.1771,
+          "series": 1,
+          "desdeInicio": 0.1487,
+          "duracaoAnos": 0.4286
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SERENA ENERGIA S.A",
+      "series": 1,
+      "grupo": {
+        "ticker": "SRNA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.675,
+          "series": 1,
+          "desdeInicio": -0.116,
+          "duracaoAnos": 5.4703
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 4.862,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "SERRA DE IBIAPABA TRANSMISSORA DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3303,
+          "series": 1,
+          "desdeInicio": 0.046,
+          "duracaoAnos": 5.8528
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SERRA DO SERIDO F2 HOLDING S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.6159,
+          "series": 1,
+          "desdeInicio": -0.1788,
+          "duracaoAnos": 5.0036
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SERTÃO I SOLAR ENERGIA SPE S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.2272,
+          "series": 1,
+          "desdeInicio": -0.1613,
+          "duracaoAnos": 2.7197
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SPE NOVO NORTE AEROPORTOS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.6264,
+          "series": 1,
+          "desdeInicio": 0.3015,
+          "duracaoAnos": 5.3359
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "SRBT SUBHOLDING S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.287,
+          "series": 1,
+          "desdeInicio": 0.2038,
+          "duracaoAnos": 7.728
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TCC - TRANSMISSORA CAMINHO DO CAFÉ S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0167,
+          "series": 1,
+          "desdeInicio": -0.0068,
+          "duracaoAnos": 1.5016
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TECP - TRANSMISSORA DE ENERGIA CENTRAL PAULISTANA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.699,
+          "series": 1,
+          "desdeInicio": 0.2822,
+          "duracaoAnos": 7.3537
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TELEFÔNICA BRASIL S/A",
+      "series": 1,
+      "grupo": {
+        "ticker": "VIVT3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.6501,
+          "series": 1,
+          "desdeInicio": -0.0231,
+          "duracaoAnos": 0.5974
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.5229,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "TESC-TERMINAL SANTA CATARINA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.8912,
+          "series": 1,
+          "desdeInicio": 1.6104,
+          "duracaoAnos": 3.7008
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TIBAGI ENERGIA SPE S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.2158,
+          "series": 1,
+          "desdeInicio": 0.0813,
+          "duracaoAnos": 3.9431
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TIM S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "TIMS3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 1.1034,
+          "series": 1,
+          "desdeInicio": 0.9231,
+          "duracaoAnos": 1.0225
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": -0.2321,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "TPE - TRANSMISSORA PARAÍSO DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.0282,
+          "series": 1,
+          "desdeInicio": -0.0467,
+          "duracaoAnos": 1.5015
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TRES TENTOS AGROINDUSTRIAL S.A",
+      "series": 1,
+      "grupo": {
+        "ticker": "TTEN3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 1.7,
+          "series": 1,
+          "desdeInicio": -0.0469,
+          "duracaoAnos": 2.005
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 3.1262,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "TRSP - TERMINAL DE REGASEIFICACAO DE GNL DE SAO PAULO S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "PASS3",
+        "relacao": "grupo"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": -0.0163,
+          "series": 1,
+          "desdeInicio": -0.5204,
+          "duracaoAnos": 3.8652
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 2.5434,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "TUCANO HOLDING III S.A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.9521,
+          "series": 1,
+          "desdeInicio": -0.0345,
+          "duracaoAnos": 5.5208
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "TVV TERMINAL DE VILA VELHA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.4087,
+          "series": 1,
+          "desdeInicio": -0.031,
+          "duracaoAnos": 3.3888
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "UHE SAO SIMAO ENERGIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.3386,
+          "series": 1,
+          "desdeInicio": -0.05,
+          "duracaoAnos": 6.5204
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "ULTRAFERTIL S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.669,
+          "series": 1,
+          "desdeInicio": 0.0122,
+          "duracaoAnos": 6.0926
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "UNIÃO QUÍMICA FARMACÊUTICA NACIONAL S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 2.4147,
+          "series": 1,
+          "desdeInicio": 0.0782,
+          "duracaoAnos": 2.6081
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "UNIDAS LOCADORA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.6201,
+          "series": 1,
+          "desdeInicio": 0.0708,
+          "duracaoAnos": 0.81
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "UNIDAS S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "%DI": {
+          "mediana": 8.461,
+          "series": 1,
+          "desdeInicio": 0.2336,
+          "duracaoAnos": 1.6531
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "UNIFIQUE TELECOMUNICACOES S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "FIQE3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "IPCA": {
+          "mediana": 0.8382,
+          "series": 1,
+          "desdeInicio": 0.023,
+          "duracaoAnos": 0.7906
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.5199,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "UTE GNA I GERACAO DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 2.2955,
+          "series": 1,
+          "desdeInicio": 0.4996,
+          "duracaoAnos": 6.1568
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VDB F2 GERACAO DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.1927,
+          "series": 1,
+          "desdeInicio": -0.1574,
+          "duracaoAnos": 3.3967
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VENTOS DE SANTA TEREZA 07 ENERGIAS RENOVAVEIS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 0.5778,
+          "series": 1,
+          "desdeInicio": -0.2271,
+          "duracaoAnos": 5.2231
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VIA BRASIL BR 163 CONCESSIONARIA DE RODOVIAS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 5.8564,
+          "series": 1,
+          "desdeInicio": 0.7229,
+          "duracaoAnos": 2.1644
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VIAPAULISTA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.3799,
+          "series": 1,
+          "desdeInicio": -0.2534,
+          "duracaoAnos": 0.386
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VIARONDON CONCESSIONÁRIA DE RODOVIA S/A",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": 1.9098,
+          "series": 1,
+          "desdeInicio": 0.2937,
+          "duracaoAnos": 3.4989
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "VIVARA PARTICIPACOES S.A.",
+      "series": 1,
+      "grupo": {
+        "ticker": "VIVA3",
+        "relacao": "emissora"
+      },
+      "premio": {
+        "DI": {
+          "mediana": 0.7221,
+          "series": 1,
+          "desdeInicio": 0.0278,
+          "duracaoAnos": 2.5813
+        }
+      },
+      "alavancagem": {
+        "divLiqEbitda": 0.1345,
+        "financeira": false,
+        "balanco": "2026-09-30"
+      }
+    },
+    {
+      "emissora": "WINDEPAR HOLDING S. A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": -0.0681,
+          "series": 1,
+          "desdeInicio": 0.122,
+          "duracaoAnos": 1.0525
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "WIZ SOLUCOES E CORRETAGEM DE SEGUROS S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "DI": {
+          "mediana": 1.7499,
+          "series": 1,
+          "desdeInicio": -0.1463,
+          "duracaoAnos": 1.4096
+        }
+      },
+      "alavancagem": null
+    },
+    {
+      "emissora": "XINGU RIO TRANSMISSORA DE ENERGIA S.A.",
+      "series": 1,
+      "grupo": null,
+      "premio": {
+        "IPCA": {
+          "mediana": -0.0737,
+          "series": 1,
+          "desdeInicio": -0.1444,
+          "duracaoAnos": 3.8483
+        }
+      },
+      "alavancagem": null
+    }
+  ]
+}

@@ -1572,6 +1572,14 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
 - **Carlos: ferramenta `renda_fixa`** (área `bw`, `consultarRendaFixa` no `_bw-rf.js`): mercado pela ANBIMA e a
   prateleira filtrada, com o risco em cada linha (nível do banco na casa e no guia, ANBIMA, grupo) e a nota de uso interno.
 
+### Guia de emissoras de crédito (rascunho para o Research, desde 23/11/2026)
+
+`node scripts/research-emissoras-credito.mjs` grava `dados/research/emissoras-credito/<AAAA-MM>/` (`guia.json` e o
+cartão `emissoras-credito`, `status: rascunho`, no formato do de bancos). SÓ FATOS: séries, prêmio mediano (IPCA+
+sobre a NTN-B, DI+ sobre o DI), mudança nas mesmas séries desde o início do arquivo e a alavancagem do grupo listado.
+**Nenhum nível de risco**: os cortes são do Research (Corleta), como foram os do guia de bancos. Só dado público (ANBIMA e
+CVM pelo universo); o script NÃO importa nada dos runs. Antes de distribuir, conferir os termos de uso da ANBIMA.
+
 ## Aprender (#/aprender, desde 04/11/2026)
 
 Item próprio da seção Estudo do menu (nasceu como aba de Ações e saiu dela no mesmo dia), com 40 tópicos em 10 módulos (demonstrativos, margens, rentabilidade,

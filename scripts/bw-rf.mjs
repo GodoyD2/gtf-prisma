@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { carregarEnv } from '../api/_core.js';
 import { montarDia, termometro, radar, emissoras } from '../api/_rf-anbima.js';
-import { GRUPOS } from '../api/_rf-grupos.js';
+import { GRUPOS, fundamentosDe } from '../api/_rf-grupos.js';
 import { DEVEDORES, nomeDoBanco, bancoTraduzido } from '../api/_rf-nomes.js';
 import { montarPrateleira, grupoDaOferta } from '../api/_rf-prateleira.js';
 import { tierDoEmissor } from '../api/_bwp-cartoes.js';
@@ -37,24 +37,10 @@ function diasDaAnbima() {
     .map((d) => montarDia({ data: d, db: ler(`db-${d}.txt`), ms: ler(`ms-${d}.txt`), ettj: ler(`ettj-${d}.csv`) }));
 }
 
-/** O balanço do grupo, do universo das ações: só o que a tela de crédito mostra, com a data. */
+/** O balanço dos grupos (tabelas de emissoras e de devedores), do universo das ações. */
 function fundamentosDosGrupos() {
   if (!fs.existsSync(UNIVERSO)) return new Map();
-  const u = JSON.parse(fs.readFileSync(UNIVERSO, 'utf8'));
-  const linhas = Array.isArray(u.empresas) ? u.empresas : Object.values(u.empresas || {});
-  const tickers = new Set([...GRUPOS.values(), ...DEVEDORES.values()].map((g) => g.ticker));
-  const out = new Map();
-  for (const l of linhas) {
-    if (!tickers.has(l.ticker)) continue;
-    const i = l.indicadores || {};
-    out.set(l.ticker, {
-      ticker: l.ticker, nome: l.nome || l.razao, setor: l.setor || null, financeira: !!l.financeira,
-      divLiqEbitda: r4(i.divLiqEbitda), dividaLiquida: fin(i.dividaLiquida) ? i.dividaLiquida : null,
-      margemEbitda: r4(i.margemEbitda), liquidezCorrente: r4(i.liquidezCorrente),
-      balanco: l.baseIndicadores?.fim || null, baseBalanco: l.baseIndicadores?.tipo || null,
-    });
-  }
-  return out;
+  return fundamentosDe(JSON.parse(fs.readFileSync(UNIVERSO, "utf8")), new Set([...GRUPOS.values(), ...DEVEDORES.values()].map((g) => g.ticker)));
 }
 
 /** O guia de emissores bancários mais recente (rascunho do Research, IF.data), para a segunda opinião sobre o banco. */

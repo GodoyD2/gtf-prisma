@@ -162,3 +162,22 @@ export const GRUPOS = new Map([
   ["CM HOSPITALAR S A", { ticker: 'VVEO3', relacao: 'emissora' }],
   ["YDUQS PARTICIPACOES S A", { ticker: 'YDUQ3', relacao: 'emissora' }],
 ]);
+
+const r4 = (x) => (Number.isFinite(x) ? Math.round(x * 1e4) / 1e4 : null);
+
+/** O balanço de cada ticker pedido, do cache/universo.json já lido: só o que as telas de crédito mostram, com a data. */
+export function fundamentosDe(universo, tickers) {
+  const linhas = Array.isArray(universo?.empresas) ? universo.empresas : Object.values(universo?.empresas || {});
+  const out = new Map();
+  for (const l of linhas) {
+    if (!tickers.has(l.ticker)) continue;
+    const i = l.indicadores || {};
+    out.set(l.ticker, {
+      ticker: l.ticker, nome: l.nome || l.razao, setor: l.setor || null, financeira: !!l.financeira,
+      divLiqEbitda: r4(i.divLiqEbitda), dividaLiquida: Number.isFinite(i.dividaLiquida) ? i.dividaLiquida : null,
+      margemEbitda: r4(i.margemEbitda), liquidezCorrente: r4(i.liquidezCorrente),
+      balanco: l.baseIndicadores?.fim || null, baseBalanco: l.baseIndicadores?.tipo || null,
+    });
+  }
+  return out;
+}
