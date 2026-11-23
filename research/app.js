@@ -3391,15 +3391,17 @@
         if (iniT != null && m !== motivoDe(iniT)) { const mo = motivoDe(iniT); primeiro[mo] ??= iniT; trechos[mo].push(iniT === k - 1 ? mesAnoLongo(pl.d[iniT]) : `de ${mesAnoLongo(pl.d[iniT])} a ${mesAnoLongo(pl.d[k - 1])}`); iniT = null; }
         if (m && iniT == null) iniT = k;
       }
+      // A nota é curta de propósito (pedido do dono, 23/11/2026: no celular ela dava 27 linhas); o porquê de cada
+      // regra fica no CLAUDE.md e no scripts/ibov-historico.mjs.
       const TEXTO = {
-        negativo: (t) => `Sem P/L ${t}: o lucro somado das empresas foi negativo (as baixas contábeis da Petrobras, da Vale e da Eletrobras em 2015 e 2016), e P/L de lucro negativo não existe.`,
-        cobertura: (t) => `Sem P/L ${t}: menos de 70% da carteira de hoje tem o lucro na base da CVM nesses meses.`,
-        escala: (t) => `Acima de ${TETO_PL} vezes ${t}, com o lucro somado perto de zero: fora da escala do gráfico.`,
+        negativo: (t) => `Sem P/L ${t}: o lucro somado foi negativo, com as baixas contábeis da Petrobras, da Vale e da Eletrobras.`,
+        cobertura: (t) => `Sem P/L ${t}: menos de 70% da carteira tem o lucro na base da CVM.`,
+        escala: (t) => `Acima de ${TETO_PL} vezes ${t}, com o lucro perto de zero: fora da escala.`,
       };
       // Em ordem de data: o primeiro trecho de cada motivo decide a posição da frase.
       const notas = Object.keys(trechos).filter((mo) => trechos[mo].length).sort((x, y) => primeiro[x] - primeiro[y]).map((mo) => TEXTO[mo](listaNomes(trechos[mo])));
-      const porExercicio = Array.isArray(pl.exercicio) && pl.exercicio.some((x) => x > 0) ? ' Empresa sem o lucro de 12 meses no mês entra com o do último exercício publicado: quase todas de jul/2011 a fev/2012, quando o ITR de 2011 ainda não fechava quatro trimestres, e os bancos que entregavam o trimestre só na demonstração individual.' : '';
-      $('#ib-pl-nota').textContent = `Carteira teórica de hoje: a soma do valor de mercado sobre a soma do lucro contábil de 12 meses das empresas (prejuízo entra negativo), as duas no free float de hoje. ${pl.lucroAnterior > 0 ? `Começa em ${mesAnoLongo(pl.d[0])}, com o exercício de 2009, que a CVM traz como comparativo na DFP de 2010, a primeira da base estruturada; antes disso não há balanço estruturado. Até ${mesAnoLongo(pl.d[pl.lucroAnterior - 1])} o lucro de todas é o de 2009 (o ITR de 2010 não está na base), que chega a ficar 14 meses velho num ano de lucro bem maior (a Vale lucrou R$ 10 bi em 2009 e R$ 30 bi em 2010): o P/L desses meses sai alto, fica marcado no gráfico e fora da média, da mediana e do percentil.` : `Começa em ${mesAnoLongo(pl.d[0])}, com o exercício de 2010, o primeiro da base estruturada da CVM.`}${porExercicio} ${notas.join(' ')} O último ponto é o P/L de hoje com os pesos oficiais da B3.`;
+      const porExercicio = Array.isArray(pl.exercicio) && pl.exercicio.some((x) => x > 0) ? ' Empresa sem lucro de 12 meses no mês usa o do último exercício (quase todas de jul/2011 a fev/2012).' : '';
+      $('#ib-pl-nota').textContent = `Carteira teórica de hoje: o valor de mercado somado sobre o lucro de 12 meses somado (prejuízo entra negativo), no free float de hoje. ${pl.lucroAnterior > 0 ? `Começa em ${mesAnoLongo(pl.d[0])}, com o lucro de 2009, o mais antigo nos dados da CVM. Até ${mesAnoLongo(pl.d[pl.lucroAnterior - 1])} é ele que vale, bem menor que o de 2010, e o P/L sai alto: esses meses ficam marcados e fora da média, da mediana e do percentil.` : `Começa em ${mesAnoLongo(pl.d[0])}, com o lucro de 2010.`}${porExercicio} ${notas.join(' ')}`;
       $('#ib-jan').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.janela = b.dataset.f; $$('#ib-jan button').forEach((x) => x.classList.toggle('on', x === b)); desenharIb(); });
       $('#ib-chips').addEventListener('click', (ev) => {
         const b = ev.target.closest('button[data-e]'); if (!b) return;

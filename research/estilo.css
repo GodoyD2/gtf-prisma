@@ -890,8 +890,8 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
   .logo.xl { width: 60px; height: 60px; border-radius: 16px; }
   .acao-nome h1 { font-size: 26px; }
   .faixa-mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* Em duas colunas o 2º número fica na borda da caixa, e o filete dele virava uma linha a mais no canto. */
-  .ib-kpis > div:nth-child(2n) { border-right: 0; }
+  /* Em duas colunas o número par fica na borda do cartão, e o filete dele virava uma linha a mais no canto. */
+  .faixa-mini > div:nth-child(2n) { border-right: 0; }
   .treemap { height: 520px; }
   .artigo-cab h1 { font-size: 30px; }
   .artigo-corpo p { font-size: 17px; }
