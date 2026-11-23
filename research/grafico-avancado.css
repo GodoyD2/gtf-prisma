@@ -1,0 +1,83 @@
+/* Gráfico avançado da página da ação (research/grafico-avancado.js). Carregado só quando alguém liga o
+ * botão "Gráfico avançado"; cores e fontes são as variáveis do site, então os dois temas saem iguais. */
+.ga { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.ga-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ga-barra .comp svg { width: 15px; height: 15px; }
+.ga-menu { position: relative; }
+.ga-painel {
+  position: absolute; top: 34px; left: 0; z-index: 30; width: 300px; padding: 6px; border-radius: var(--r);
+  background: var(--papel); border: 1px solid var(--linha); box-shadow: var(--sombra-2);
+}
+.ga-painel[hidden] { display: none; }
+.ga-painel-tit { color: var(--tinta-3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 8px 8px 4px; }
+.ga-painel label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--r-s); cursor: pointer; color: var(--tinta); font-size: 13px; }
+.ga-painel label:hover { background: var(--papel-2); }
+.ga-painel input { accent-color: var(--cobalto); margin: 0; }
+.ga-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.ga-sw-mk { width: 15px; height: 15px; border-radius: 50%; background: var(--e5); color: #0b0d12; font: 700 9px/15px var(--f-ui); text-align: center; font-style: normal; }
+
+.ga-corpo { display: grid; grid-template-columns: 40px minmax(0, 1fr); border: 1px solid var(--linha); border-radius: var(--r-s); overflow: hidden; background: var(--papel); }
+.ga-ferr { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-right: 1px solid var(--linha); background: var(--papel-2); }
+.ga-ferr button { width: 32px; height: 32px; border: 0; border-radius: var(--r-s); background: none; color: var(--tinta-2); cursor: pointer; display: grid; place-items: center; }
+.ga-ferr button svg { width: 18px; height: 18px; }
+.ga-ferr button:hover { background: var(--fundo-2); color: var(--tinta); }
+.ga-ferr button[aria-pressed="true"] { color: var(--cobalto); background: var(--cobalto-fundo); }
+.ga-sep { width: 22px; height: 1px; background: var(--linha); margin: 6px 0; }
+
+.ga-area { position: relative; height: 540px; min-width: 0; }
+/* O gráfico numa camada própria: os canvas dele usam z-index 1 e 2 e cobririam a legenda. */
+.ga-grafico { position: absolute; inset: 0; z-index: 0; }
+.ga-desenhando .ga-grafico { cursor: crosshair; }
+.ga-legendas { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ga-lg { position: absolute; left: 10px; right: 64px; display: flex; flex-direction: column; gap: 2px; font: 12px/1.4 var(--f-ui); color: var(--tinta); text-shadow: 0 0 3px var(--papel), 0 0 2px var(--papel); }
+.ga-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
+.ga-cab b { font-size: 14px; font-weight: 700; }
+.ga-lg b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ga-item { display: inline-flex; align-items: center; gap: 5px; }
+.ga-mudo { color: var(--tinta-3); }
+.ga-alta { color: var(--alta); }
+.ga-baixa { color: var(--baixa); }
+.ga-dica {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none; white-space: nowrap;
+  background: var(--papel); border: 1px solid var(--cobalto); color: var(--tinta); border-radius: var(--r-s); padding: 5px 10px; font-size: 12px;
+}
+.ga-dica[hidden] { display: none; }
+.ga-eventos {
+  position: absolute; left: 10px; right: 70px; top: 60px; transform: translateY(-100%); z-index: 6; max-height: 45%; overflow: auto;
+  background: var(--papel); border: 1px solid var(--linha); border-radius: var(--r-s); box-shadow: var(--sombra-2); padding: 8px 10px; font-size: 12.5px;
+}
+.ga-eventos[hidden] { display: none; }
+.ga-eventos-cab { display: flex; align-items: center; justify-content: space-between; color: var(--tinta-3); margin-bottom: 4px; }
+.ga-eventos-cab button { border: 0; background: none; color: var(--tinta-3); cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; }
+.ga-eventos ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ga-eventos li { display: flex; gap: 8px; align-items: baseline; }
+.ga-eventos a { color: var(--cobalto-texto); white-space: nowrap; }
+.ga-eventos .mk { display: inline-block; width: 16px; height: 16px; border-radius: 50%; font: 700 9px/16px var(--f-ui); text-align: center; flex: none; font-style: normal; }
+.ga-estado { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--tinta-3); background: var(--papel); z-index: 8; font-size: 13px; }
+.ga-estado[hidden] { display: none; }
+
+.ga-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ga-pe .seg { flex-wrap: wrap; }
+.ga-pe .seg button, .ga-barra .seg button { white-space: nowrap; }
+.ga-fonte { color: var(--tinta-3); font-size: 11.5px; flex: 1 1 260px; text-align: right; }
+.ga-fonte a { color: var(--tinta-2); }
+
+/* Tela cheia: o gráfico ocupa a tela, com a barra e o pé. */
+.ga:fullscreen { background: var(--papel); padding: 14px; margin: 0; }
+.ga:fullscreen .ga-corpo { flex: 1 1 auto; min-height: 0; }
+.ga:fullscreen .ga-area { height: 100%; }
+.ga::backdrop { background: var(--papel); }
+
+@media (max-width: 700px) {
+  .ga-area { height: 440px; }
+  .ga-fonte { text-align: left; }
+}
+@media (max-width: 600px) {
+  /* No celular a linha das médias cobria as velas: fica o papel, o preço e a variação. */
+  .ga-medias { display: none; }
+  .ga-lg { font-size: 11px; }
+  .ga-corpo { grid-template-columns: 36px minmax(0, 1fr); }
+  .ga-ferr button { width: 30px; height: 30px; }
+  .ga-eventos { right: 10px; }
+  .ga-painel { width: min(300px, calc(100vw - 48px)); }
+}

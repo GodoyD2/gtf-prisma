@@ -1,0 +1,110 @@
+// Gráfico avançado da página da ação: as contas da página (research/grafico-avancado.js, que entra só pelo
+// efeito e deixa tudo em globalThis.PrismaGraficoAvancado) e as do gerador das velas (scripts/historico-velas.mjs).
+// Dado fictício e nenhuma chamada à rede.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { arredondar, lerLinha, velaDoDia } from '../scripts/historico-velas.mjs';
+import '../research/grafico-avancado.js';
+
+const GA = globalThis.PrismaGraficoAvancado;
+const perto = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} devia ser ${b}`);
+
+test('médias: simples e exponencial começando pela simples dos n primeiros', () => {
+  assert.deepEqual(GA.sma([1, 2, 3, 4, 5], 3), [null, null, 2, 3, 4]);
+  assert.deepEqual(GA.ema([1, 2, 3, 4, 5], 3), [null, null, 2, 3, 4]);
+  // Nulos no começo (o sinal do MACD) não entram na semente.
+  assert.deepEqual(GA.ema([null, null, 2, 4, 6], 2), [null, null, null, 3, 5]);
+});
+
+test('IFR de Wilder: o exemplo clássico (70,53 no 15º fechamento e a sequência da tabela)', () => {
+  const c = [44.3389, 44.0902, 44.1497, 43.6124, 44.3278, 44.8264, 45.0955, 45.4245, 45.8433, 46.0826, 45.8931, 46.0328, 45.6140, 46.2820, 46.2820, 46.0028, 46.0328, 46.4116, 46.2222, 45.6439];
+  const r = GA.rsi(c, 14);
+  assert.equal(r[13], null);
+  [70.53, 66.32, 66.55, 69.41, 66.36, 57.97].forEach((x, k) => perto(r[14 + k], x, 0.005));
+  assert.equal(GA.rsi([1, 2, 3, 4, 5, 6], 3)[5], 100, 'só alta: 100');
+});
+
+test('Bollinger e MACD de uma série parada: bandas no preço, MACD zero', () => {
+  const c = new Array(40).fill(10);
+  const bb = GA.bollinger(c, 20, 2);
+  assert.equal(bb.m[19], 10); assert.equal(bb.sup[19], 10); assert.equal(bb.inf[19], 10); assert.equal(bb.m[18], null);
+  const m = GA.macd(c);
+  assert.equal(m.linha[25], 0); assert.equal(m.linha[24], null);
+  assert.equal(m.sinal[33], 0); assert.equal(m.hist[33], 0); assert.equal(m.sinal[32], null);
+});
+
+test('semana começa na segunda; vela semanal e mensal com abertura, máxima, mínima, fechamento e volume', () => {
+  assert.equal(GA.inicioDaSemana('2026-11-19'), '2026-11-16'); // quinta
+  assert.equal(GA.inicioDaSemana('2026-11-16'), '2026-11-16');
+  assert.equal(GA.inicioDaSemana('2026-11-22'), '2026-11-16'); // domingo fica na semana que começou na segunda
+  const v = {
+    d: ['2026-10-29', '2026-10-30', '2026-11-03', '2026-11-04', '2026-11-10'],
+    o: [10, 11, 12, 13, 14], h: [11, 13, 12.5, 16, 15], l: [9, 10, 11, 12, 13], c: [11, 12, 12, 15, 14], v: [100, 200, 300, 400, 500],
+  };
+  const s = GA.agregar(v, 'S');
+  assert.deepEqual(s.map((x) => x.time), ['2026-10-29', '2026-11-03', '2026-11-10'], 'a vela leva a data do primeiro pregão da semana');
+  assert.deepEqual(s[0], { time: '2026-10-29', open: 10, high: 13, low: 9, close: 12, v: 300 });
+  assert.deepEqual(s[1], { time: '2026-11-03', open: 12, high: 16, low: 11, close: 15, v: 700 });
+  const m = GA.agregar(v, 'M');
+  assert.deepEqual(m.map((x) => [x.time, x.open, x.high, x.low, x.close, x.v]), [['2026-10-29', 10, 13, 9, 12, 300], ['2026-11-03', 12, 16, 11, 14, 1200]]);
+  assert.equal(GA.agregar(v, 'D').length, 5);
+});
+
+test('arquivo de velas no calendário: dia sem negócio sai, máxima e mínima cobrem abertura e fechamento', () => {
+  const datas = ['2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18'];
+  const arq = { t: 'TEST3', i: 1, o: [10, null, 11, 12.5], h: [10.5, null, 11.2, 12], l: [9.8, null, 10.9, 12.2], c: [10.2, null, 11.1, 12.4], v: [1000, null, 2000, null] };
+  const v = GA.velasDoArquivo(arq, datas);
+  assert.deepEqual(v.d, ['2026-11-13', '2026-11-17', '2026-11-18']);
+  assert.deepEqual(v.h, [10.5, 11.2, 12.5], 'máxima nunca abaixo da abertura');
+  assert.deepEqual(v.l, [9.8, 10.9, 12.2]);
+  assert.deepEqual(v.v, [1000, 2000, null]);
+  assert.equal(v.soFechamento, false);
+  assert.equal(GA.velasDoArquivo(null, datas), null, 'sem arquivo: o site cai no fechamento');
+  assert.equal(GA.velasDoArquivo({ i: 0, c: [null, null] }, datas), null);
+  const f = GA.fechamentoDoArquivo({ i: 0, c: [9, null, 10, 0, 11] }, datas, '2026-11-13');
+  assert.deepEqual(f.d, ['2026-11-16', '2026-11-18']);
+  assert.deepEqual([f.o, f.h, f.l, f.c], [[10, 11], [10, 11], [10, 11], [10, 11]]);
+  assert.equal(f.soFechamento, true); assert.equal(f.v, null);
+});
+
+/** Uma linha de cotação do COTAHIST (layout da B3, 245 posições), com dado fictício. */
+function linhaCotahist({ data, cod, o, h, l, m, c, vf, fat = 1 }) {
+  const n = (x, tam) => String(Math.round(x)).padStart(tam, '0');
+  const p = (x) => n(x * 100, 13);
+  return ['01', data.replace(/-/g, ''), '02', cod.padEnd(12, ' '), '010', 'EMPRESA TESTE'.padEnd(12).slice(0, 12), 'PN N2'.padEnd(10), '   ', 'R$  ',
+    p(o), p(h), p(l), p(m), p(c), p(c), p(c), n(100, 5), n(0, 18), n(vf * 100, 18), n(0, 13), '0', '99991231', n(fat, 7), n(0, 13), 'BRTESTACNPR1', '123'].join('');
+}
+
+test('linha do COTAHIST: preço por ação divide pelo fator de cotação (lote de mil em 2000)', () => {
+  const l = linhaCotahist({ data: '2026-11-19', cod: 'TEST4', o: 10.5, h: 11, l: 10, m: 10.6, c: 10.8, vf: 1234567.89 });
+  assert.equal(l.length, 245);
+  const x = lerLinha(l);
+  assert.deepEqual([x.data, x.cod, x.mercado, x.o, x.h, x.l, x.m, x.c, x.vf], ['2026-11-19', 'TEST4', '010', 10.5, 11, 10, 10.6, 10.8, 1234567.89]);
+  const lote = lerLinha(linhaCotahist({ data: '2000-03-01', cod: 'TEST4', o: 50, h: 52, l: 49, m: 51, c: 51.5, vf: 1000, fat: 1000 }));
+  perto(lote.c, 0.0515); perto(lote.o, 0.05);
+});
+
+test('vela do dia: fechamento que bate com o bruto do site, fator do ajuste e relação de troca do antecessor', () => {
+  // Desdobramento de 2 para 1 depois do dia: ajustado é a metade do bruto; o volume em ações dobra.
+  const hoje = { atual: true, mult: 1, o: 20, h: 22, l: 19, m: 21, c: 21, vf: 2100 };
+  const v = velaDoDia([hoje], { b: 21, c: 10.5 });
+  assert.deepEqual([v.o, v.h, v.l, v.c, v.v, v.antecessor], [10, 11, 9.5, 10.5, 200, false]);
+  // Antecessor com troca de 1 para 5 (AMBV4 virou ABEV3): o preço velho entra multiplicado por 0,2.
+  const velho = { atual: false, mult: 0.2, o: 100, h: 110, l: 95, m: 105, c: 105, vf: 10500 };
+  const a = velaDoDia([velho], { b: 21, c: 21 });
+  assert.deepEqual([a.o, a.h, a.l, a.c, a.v, a.antecessor], [20, 22, 19, 21, 500, true]);
+  // Nenhuma linha bate com o bruto (0,5%): sem vela, para não desenhar preço errado.
+  assert.equal(velaDoDia([{ ...hoje, c: 22 }], { b: 21, c: 21 }), null);
+  // Dois códigos no mesmo dia: vale o de hoje, que bate.
+  const dois = velaDoDia([velho, { ...hoje, c: 21.05 }], { b: 21.05, c: 21.05 });
+  assert.equal(dois.antecessor, false);
+  // Abertura zerada no arquivo (acontece) vira o fechamento, e a máxima e a mínima cobrem os dois.
+  const semAbertura = velaDoDia([{ ...hoje, o: 0, h: 20.9, l: 21.2 }], { b: 21, c: 21 });
+  assert.deepEqual([semAbertura.o, semAbertura.h, semAbertura.l], [21, 21, 21]);
+});
+
+test('arredondamento: duas casas de 1 real para cima, quatro abaixo (preço ajustado antigo)', () => {
+  assert.equal(arredondar(12.3456), 12.35);
+  assert.equal(arredondar(0.012345), 0.0123);
+  assert.equal(arredondar(1), 1);
+});

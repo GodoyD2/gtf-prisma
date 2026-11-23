@@ -9,6 +9,7 @@
     "cotahist": "node scripts/cotahist.mjs",
     "cotahist:simulador": "node scripts/simulador-cotahist.mjs 2020 2026",
     "historico:precos": "node --max-old-space-size=8192 scripts/historico-precos.mjs",
+    "historico:velas": "node --max-old-space-size=6144 scripts/historico-velas.mjs",
     "historico:balancos": "node --max-old-space-size=8192 scripts/historico-balancos.mjs",
     "ibov:historico": "node --max-old-space-size=4096 scripts/ibov-historico.mjs",
     "historico:empresas": "node scripts/historico-empresas.mjs",

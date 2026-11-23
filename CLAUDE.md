@@ -2595,6 +2595,49 @@ do cartão com o documento na CVM.
   balanço: marca é "o que saiu no período", nunca causa.
 - Testes: `tests/historico-eventos.test.mjs` (rótulos, ajuste, emenda).
 
+## Gráfico avançado da página da ação (botão no cartão de cotação, desde 23/11/2026)
+
+Pedido do dono: "leva pra dentro do site, na página de cada ação (sendo ativável, não por default)", depois do
+protótipo em `prototipo/grafico/` (fora do git e do deploy). Velas no diário, semanal e mensal, volume, médias
+(MME 9 e 21, MMS 50 e 200), Bollinger, IFR 14, MACD, escala log, janelas de 1M a Tudo, as marcas F/R/C/D da
+página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; Alt+T, Alt+H, Alt+F, Esc, Cmd/Ctrl+Z).
+
+- **Desligado por padrão.** O botão "Gráfico avançado" do `.ctl` do cartão troca o gráfico de linha pelo
+  avançado e esconde os botões que são do de linha (Eventos, Ibovespa, CDI, janela). A escolha fica no
+  navegador de quem clicou (`prisma.site.graficoAvancado`); as preferências do gráfico em `prisma.site.ga.prefs`
+  e os desenhos em `prisma.site.ga.desenhos:<PAPEL>`. Na conta do assinante, só quando houver login.
+- **Nada desce sem o clique**: `carregarGraficoAvancado` (app.js) põe o CSS, o motor e
+  `research/grafico-avancado.js`; quem não liga não baixa nenhum dos três.
+- **Motor: TradingView Lightweight Charts 5.2.1**, a primeira biblioteca de fora do site, COPIADA para
+  `research/vendor/` (do pacote npm, integridade sha512 conferida com a do registro), com a LICENSE (Apache 2.0)
+  e o NOTICE ao lado. A licença pede o aviso e um link para o tradingview.com numa página pública: o logo
+  (`attributionLogo`) fica no gráfico e o link no pé do cartão. Não tirar nenhum dos dois.
+- **Velas: `historico/velas/<PAPEL>.json`** (`npm run historico:velas`, `scripts/historico-velas.mjs`, na tarefa
+  da noite logo depois do `historico:precos`; ~10 s, 662 papéis, ~45 MB, vai pelo GERADOS_PASTAS). O ajuste NÃO
+  é refeito: o fator de cada dia é o fechamento ajustado dividido pelo bruto da série do site
+  (`cache/historico-precos.json`), e abertura, máxima e mínima levam o mesmo fator (o volume, o inverso). A
+  linha do COTAHIST é a do código de hoje ou a do antecessor de `_sucessoes.mjs`, a que bater com o bruto a 0,5%
+  (com a relação de troca, 1 AMBV4 = 5 ABEV3). Papel com mais de 1% de pregões sem linha que bata fica sem
+  arquivo e o site cai na linha do fechamento (historico/precos/); em 23/11/2026, nenhum. Formato igual ao de
+  historico/precos/ (`i` no `datas.json`, null no dia sem negócio).
+- **`grep -F -f` com centenas de códigos é lento demais no macOS** (minutos POR ANO, medido): o gerador filtra
+  as linhas do mercado à vista com uma expressão só (`^01.{22}010`) e o código no Node.
+- **Armadilhas do motor, todas tratadas no grafico-avancado.js:** `setData` dentro do evento do mouse dispara
+  o evento de novo (a prévia do desenho virou laço sem fim; agora vai para o quadro seguinte e só quando o ponto
+  muda); painel criado depois herda a escala log do primeiro (o MACD virou onda quadrada; o modo vai painel a
+  painel, `aplicarEscala`); a janela pedida só vale no quadro seguinte e a largura chega depois
+  (`lockVisibleTimeRangeOnResize` e janela, marcas e legendas refeitas depois do primeiro desenho); dois cliques
+  rápidos viram duplo clique e o segundo some (o duplo clique vale como clique e o clique engolido é refeito
+  com a última posição do mouse); `minBarSpacing` padrão não deixava ver os 26 anos no "Tudo"; os canvas usam
+  z-index 1 e 2 (a legenda precisa de camada acima).
+- **`.comp` e `.seg` têm display próprio, e o atributo `hidden` não os esconde**: o liga e desliga usa
+  `style.display`. E o `$$('.comp')` dos botões de comparação passou a `$$('.comp[data-comp]')`: o botão novo
+  também é `.comp` e ganhava o clique deles.
+- Cores e fontes saem das variáveis do site, relidas quando o tema muda (MutationObserver no `data-tema`).
+  No celular o diário abre em 6 meses e a linha das médias da legenda some.
+- Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
+  MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
+
 ## Aluguel de ações e opções (desde 17/11/2026)
 
 Pedido do dono: cotação de opções "de forma automática, como fazemos das cotações", e "uma análise de

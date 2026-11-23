@@ -185,6 +185,10 @@ if [ -z "$SO_DEPLOY" ]; then
   # derruba a publicação: o script só troca a pasta no fim, e falhou, sobe a da noite anterior.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S')"; npm run --silent historico:precos 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "histórico longo não refeito (segue o da noite anterior; ver prisma-historico.log)"
+  # Velas do gráfico avançado do site (historico/velas/): abertura, máxima, mínima e volume desde 2000, no
+  # ajuste da série que o passo de cima acabou de refazer; uns 10 segundos. Falhou, fica a pasta anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') velas"; npm run --silent historico:velas 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "velas do gráfico avançado não refeitas (segue a pasta anterior; ver prisma-historico.log)"
 
   # Meu Prisma (research/meu-prisma.js): FIIs, Fiagros, ETFs e ações fora do pacote do site, em
   # historico/consolidador.json, lidos da série que o passo de cima acabou de refazer; o rendimento de FII

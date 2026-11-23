@@ -1,0 +1,6 @@
+TradingView Lightweight Charts™
+Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
+
+Aviso de atribuição do arquivo NOTICE do repositório oficial (github.com/tradingview/lightweight-charts),
+exigido pela licença Apache 2.0. Arquivo usado: lightweight-charts-5.2.1.standalone.production.js, do pacote
+npm lightweight-charts@5.2.1 (integridade sha512 conferida com a do registro em 23/11/2026).

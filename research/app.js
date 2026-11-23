@@ -76,6 +76,7 @@
   /* ------------------------------------------------------------ ícones */
   const IC = {
     evo: '<svg class="evo-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M12 20V8M19 20V4"/></svg>',
+    velas: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 3v4M7 17v4M17 5v3M17 16v3"/><rect x="4.5" y="7" width="5" height="10" rx="1"/><rect x="14.5" y="8" width="5" height="8" rx="1"/></svg>',
     seta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     ext: '<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
     estrela: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
@@ -192,6 +193,48 @@
     }
     return longos.get(nome);
   };
+  /*
+   * Gráfico avançado da página da ação (research/grafico-avancado.js): motor, código e CSS só descem quando
+   * alguém liga o botão, e as velas vêm de historico/velas/ (scripts/historico-velas.mjs). Sem o arquivo do
+   * papel, a linha do fechamento de historico/precos/. Arquivo que não existe chega na Vercel como a página
+   * do site com status 200: o JSON que não lê vale como "não tem".
+   */
+  const scriptsCarregados = new Map();
+  const carregarScript = (src) => {
+    if (!scriptsCarregados.has(src)) {
+      scriptsCarregados.set(src, new Promise((ok, falha) => {
+        const el = document.createElement('script');
+        el.src = src; el.async = true;
+        el.onload = () => ok();
+        el.onerror = () => { scriptsCarregados.delete(src); el.remove(); falha(new Error(`não carregou ${src}`)); };
+        document.head.appendChild(el);
+      }));
+    }
+    return scriptsCarregados.get(src);
+  };
+  let cssDoGrafico = null;
+  function carregarGraficoAvancado() {
+    if (!cssDoGrafico) {
+      cssDoGrafico = new Promise((ok) => {
+        const l = document.createElement('link');
+        l.rel = 'stylesheet'; l.href = '/research/grafico-avancado.css';
+        l.onload = ok; l.onerror = ok; // sem o CSS o gráfico abre do mesmo jeito, só sem o acabamento
+        document.head.appendChild(l);
+      });
+    }
+    return Promise.all([cssDoGrafico, carregarScript('/research/vendor/lightweight-charts-5.2.1.standalone.production.js').then(() => carregarScript('/research/grafico-avancado.js'))]);
+  }
+  const velasBaixadas = new Map();
+  async function velasDoPapel(t) {
+    const GA = window.PrismaGraficoAvancado;
+    if (!velasBaixadas.has(t)) {
+      velasBaixadas.set(t, fetch(`/historico/velas/${encodeURIComponent(t)}.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => { velasBaixadas.delete(t); return null; }));
+    }
+    const [cal, arq] = await Promise.all([baixarLongo('datas'), velasBaixadas.get(t)]);
+    return GA.velasDoArquivo(arq, cal?.datas) || GA.fechamentoDoArquivo(await baixarLongo(t), cal?.datas);
+  }
   let calendarioLongo = null;
   /** Os pregões do arquivo antes do primeiro de P.datas, seguidos dos de P.datas. */
   async function calendario() {
@@ -2657,8 +2700,9 @@
 
       <section id="s-cotacao" class="card">
         <div class="cot-cab"><div class="cot-ret">${[['1 mês', e.ret?.m1], ['6 meses', e.ret?.m6], ['No ano', e.ret?.ytd], ['12 meses', e.ret?.a1], ['5 anos', e.ret?.a5]].filter(([, x]) => !bdr || fin(x)).map(([k, x]) => `<span>${k}<b class="${cls(x)}">${pct(x, 1, true)}</b></span>`).join('')}</div>
-          <div class="ctl">${bdr ? '' : '<button class="comp" data-comp="ev" type="button" title="Fatos relevantes, resultados, eventos de capital e proventos"><i style="background:var(--e5)"></i>Eventos</button>'}<button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="faixas">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === Acao.estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
-        <div class="card-corpo" style="padding-top:10px"><p class="mudo" id="ret-periodo" style="margin:0 0 8px;font-size:13px"></p><div class="grafico" id="g-preco"></div><div class="marcas-pe" id="marcas-pe"></div></div>
+          <div class="ctl"><button class="comp" id="btn-ga" type="button" aria-pressed="false" title="Velas, volume, indicadores e ferramentas de desenho, no estilo do TradingView">${IC.velas}Gráfico avançado</button>${bdr ? '' : '<button class="comp" data-comp="ev" type="button" title="Fatos relevantes, resultados, eventos de capital e proventos"><i style="background:var(--e5)"></i>Eventos</button>'}<button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="faixas">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === Acao.estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
+        <div class="card-corpo" id="cot-corpo" style="padding-top:10px"><p class="mudo" id="ret-periodo" style="margin:0 0 8px;font-size:13px"></p><div class="grafico" id="g-preco"></div><div class="marcas-pe" id="marcas-pe"></div></div>
+        <div class="card-corpo" id="ga-casa" style="padding-top:10px;display:none"></div>
         <div class="faixa-mini"><div>Mínima de 52 semanas<b>${brl(r.min52)}</b></div><div>Máxima de 52 semanas<b>${brl(r.max52)}</b></div><div>Valor de mercado<b>${grande(e.vm)}</b></div><div>Liquidez média diária<b>${grande(e.liq)}</b></div></div>
       </section>
 
@@ -2832,7 +2876,44 @@
       aoSair(() => { vivo = false; pararPreco?.(); });
       desenharPreco();
       $('#faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; est.faixa = b.dataset.f; $$('#faixas button').forEach((x) => x.classList.toggle('on', x === b)); desenharPreco(); });
-      $$('.comp').forEach((b) => { b.classList.toggle('on', !!est[b.dataset.comp]); b.addEventListener('click', () => { est[b.dataset.comp] = !est[b.dataset.comp]; b.classList.toggle('on', est[b.dataset.comp]); desenharPreco(); }); });
+      $$('.comp[data-comp]').forEach((b) => { b.classList.toggle('on', !!est[b.dataset.comp]); b.addEventListener('click', () => { est[b.dataset.comp] = !est[b.dataset.comp]; b.classList.toggle('on', est[b.dataset.comp]); desenharPreco(); }); });
+      /*
+       * Gráfico avançado (pedido do dono, 23/11/2026: "na página de cada ação, sendo ativável, não por
+       * default"): o botão troca o gráfico de linha por velas, volume, indicadores e desenhos
+       * (research/grafico-avancado.js). A escolha fica no navegador de quem clicou; quem nunca clicou vê
+       * sempre o gráfico de linha. Os botões de Eventos, Ibovespa, CDI e janela são do gráfico de linha e
+       * somem enquanto o avançado está ligado (ele tem os dele).
+       */
+      const ga = { ligado: false, parar: null };
+      const ligarGa = async (ligar) => {
+        ga.ligado = ligar;
+        try { localStorage.setItem('prisma.site.graficoAvancado', ligar ? '1' : '0'); } catch { /* sem armazenamento: vale só agora */ }
+        const btn = $('#btn-ga');
+        btn.classList.toggle('on', ligar); btn.setAttribute('aria-pressed', String(ligar));
+        $$('#s-cotacao .ctl > :not(#btn-ga)').forEach((x) => { x.style.display = ligar ? 'none' : ''; });
+        $('#cot-corpo').style.display = ligar ? 'none' : '';
+        const casa = $('#ga-casa');
+        casa.style.display = ligar ? '' : 'none';
+        if (!ligar) { ga.parar?.(); ga.parar = null; desenharPreco(); return; }
+        if (ga.parar) return;
+        casa.innerHTML = '<p class="mudo" style="margin:14px 0;font-size:13px">Carregando o gráfico avançado…</p>';
+        try { await carregarGraficoAvancado(); } catch {
+          if (vivo && ga.ligado) casa.innerHTML = '<p class="mudo" style="margin:14px 0;font-size:13px">Não deu para carregar o gráfico avançado agora. Tente de novo em instantes.</p>';
+          return;
+        }
+        if (!vivo || !ga.ligado || ga.parar) return;
+        casa.innerHTML = '';
+        ga.parar = window.PrismaGraficoAvancado.montar(casa, {
+          t,
+          carregar: () => velasDoPapel(t),
+          eventos: comEventos ? () => baixarEventos(e.p).then((d) => marcasDaAcao(d, e, t)) : null,
+        });
+      };
+      $('#btn-ga').addEventListener('click', () => ligarGa(!ga.ligado));
+      aoSair(() => { ga.parar?.(); ga.parar = null; });
+      let gaPreferido = false;
+      try { gaPreferido = localStorage.getItem('prisma.site.graficoAvancado') === '1'; } catch { /* ok */ }
+      if (gaPreferido) ligarGa(true);
       const reg = { pl: 'pl', pvp: 'pvp', evEbitda: 'evEbitda' }[v.regua] || 'pl';
       // Cartão sem desenho (sem histórico do múltiplo, receita que não se aplica, sem proventos) sai da
       // linha e o vizinho fica com a largura toda: vazio ao lado de uma tabela era só branco.
