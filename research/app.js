@@ -6,6 +6,8 @@
   'use strict';
   const P = window.PRISMA;
   const G = window.Graficos;
+  // Mês, ano e trimestre de cada período de balanço e a grade de colunas dos resultados (research/periodos.js).
+  const PP = window.PrismaPeriodos;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const fin = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -61,12 +63,7 @@
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   // Trimestre de calendário do fim do período. Data completa com o dia até 10 é o trimestre anterior: o
   // ano de 52 ou 53 semanas da Seagate fecha o terceiro trimestre em 02/10. Sem dia, como antes.
-  const trim = (iso) => {
-    const s = String(iso || '');
-    let ano = Number(s.slice(0, 4)); let mes = Number(s.slice(5, 7));
-    if (/^\d{4}-\d{2}-\d{2}/.test(s) && Number(s.slice(8, 10)) <= 10) { mes -= 1; if (mes < 1) { mes = 12; ano -= 1; } }
-    return `${Math.ceil(mes / 3)}T${String(ano).slice(2)}`;
-  };
+  const trim = (iso) => PP.trimestreDoPeriodo(iso);
   const haQuanto = (iso) => {
     const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
     if (min < 60) return `há ${Math.max(1, min)} min`;
@@ -1968,11 +1965,6 @@
   const FOTOS_RES = ['ativoTotal', 'ativoCirculante', 'caixa', 'aplicacoesCurto', 'contasReceber', 'estoques', 'ativoNaoCirculante', 'investimentos',
     'imobilizado', 'intangivel', 'passivoCirculante', 'fornecedores', 'dividaCurto', 'passivoNaoCirculante', 'dividaLongo', 'patrimonioLiquido',
     'naoControladores', 'dividaBruta', 'dividaLiquida'];
-  const mesesDe = (iso) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
-  const fimDoMes = (m) => {
-    const ano = Math.floor((m - 1) / 12); const mes = m - ano * 12;
-    return `${ano}-${String(mes).padStart(2, '0')}-${String(new Date(Date.UTC(ano, mes, 0)).getUTCDate()).padStart(2, '0')}`;
-  };
   const planoDe = (d) => d.anual?.at(-1)?.plano || d.trimestral?.at(-1)?.plano || 'industrial';
 
   /** Os últimos doze meses: os quatro trimestres mais recentes somados, com o balanço do último. Só se há trimestre depois do último exercício. */
@@ -1981,8 +1973,9 @@
     const ultAnual = (dados.anual || []).map((a) => a.fim).sort().pop();
     const q = tri.slice(-4);
     if (q.length < 4 || !ultAnual || q[3].fim <= ultAnual) return null;
-    // Os quatro têm de ser seguidos: buraco no meio somaria três trimestres com cara de quatro.
-    for (let i = 1; i < 4; i++) if (mesesDe(q[i].fim) - mesesDe(q[i - 1].fim) !== 3) return null;
+    // Os quatro têm de ser seguidos: buraco no meio somaria três trimestres com cara de quatro. Pelo mês do período,
+    // com folga de um mês: o trimestre de 14 semanas da Dell (01/05) e o de 12 da Coca-Cola (03/04) não são buraco.
+    for (let i = 1; i < 4; i++) if (!PP.trimestresSeguidos(q[i - 1].fim, q[i].fim)) return null;
     const p = { fim: q[3].fim, plano: q[3].plano, consolidado: q.every((x) => x.consolidado !== false) };
     for (const c of FLUXOS_RES) { const vs = q.map((x) => x[c]); p[c] = vs.every(fin) ? vs.reduce((a, x) => a + x, 0) : null; }
     for (const c of FOTOS_RES) p[c] = fin(q[3][c]) ? q[3][c] : null;
@@ -2002,22 +1995,15 @@
    * As colunas da tabela, do período mais novo para o mais velho. A grade é contínua (de 3 em 3 ou de 12
    * em 12 meses, a partir do último período): trimestre que a companhia não entregou vira coluna vazia, em
    * vez de o 3T sair colado no 1T do ano seguinte. Período fora da grade (troca de exercício social) entra
-   * mesmo assim. Trimestre que não deu para isolar (`mesesDoFluxo` diferente de 3) fica de fora.
+   * mesmo assim. Trimestre que não deu para isolar (`mesesDoFluxo` diferente de 3) fica de fora. A grade é a
+   * de `PP.gradeDePeriodos`, pelo mês que o período representa: o exercício da Micron que fechou em 03/09/2026
+   * é o de agosto, como os outros, e não ganha uma coluna vazia ao lado de cada ano.
    */
   function colunasRes(dados, per) {
     const anual = per === 'anual';
     const lista = anual ? (dados.anual || []) : (dados.trimestral || []).filter((x) => x.mesesDoFluxo === 3);
-    if (!lista.length) return [];
-    const porMes = new Map(lista.map((x) => [mesesDe(x.fim), x]));
-    const meses = new Set(porMes.keys());
-    const passo = anual ? 12 : 3;
-    const ult = Math.max(...meses); const pri = Math.min(...meses);
-    for (let m = ult; m >= pri; m -= passo) meses.add(m);
-    const cols = [...meses].sort((a, b) => b - a).map((m) => {
-      const x = porMes.get(m) || { fim: fimDoMes(m), falta: true };
-      return { p: x, rot: anual ? x.fim.slice(0, 4) : trim(x.fim) };
-    });
-    if (anual) { const doze = ultimos12(dados); if (doze) cols.unshift(doze); }
+    const cols = PP.gradeDePeriodos(lista, anual ? 12 : 3).map(({ p }) => ({ p, rot: anual ? PP.anoDoPeriodo(p.fim) : trim(p.fim) }));
+    if (anual && cols.length) { const doze = ultimos12(dados); if (doze) cols.unshift(doze); }
     return cols;
   }
   const linhasRes = (dem, per, cols, plano) => DEMONSTRACOES[dem].linhas.filter(([campo, , , op = {}]) => (!op.so || op.so === per) && !(op.nao || []).includes(plano)
@@ -2951,7 +2937,7 @@
         const a = dadosRes.periodo?.anual; const q = dadosRes.periodo?.trimestral;
         $('#res-sub').innerHTML = bdrSemBalanco ? `BDR: o balanço que vale é o da companhia lá fora${usRes}.`
           : dadosRes.fonte === 'SEC'
-          ? `Balanço da companhia lá fora${usRes}, entregue à SEC, ${emMoeda(dadosRes)}${dadosRes.anual.length ? `: exercícios de ${dadosRes.anual[0].fim.slice(0, 4)} a ${dadosRes.anual[dadosRes.anual.length - 1].fim.slice(0, 4)}` : ''}${dadosRes.trimestral.length ? ` e trimestres do ${trim(dadosRes.trimestral[0].fim)} ao ${trim(dadosRes.trimestral[dadosRes.trimestral.length - 1].fim)}` : ''}.`
+          ? `Balanço da companhia lá fora${usRes}, entregue à SEC, ${emMoeda(dadosRes)}${dadosRes.anual.length ? `: exercícios de ${PP.anoDoPeriodo(dadosRes.anual[0].fim)} a ${PP.anoDoPeriodo(dadosRes.anual[dadosRes.anual.length - 1].fim)}` : ''}${dadosRes.trimestral.length ? ` e trimestres do ${trim(dadosRes.trimestral[0].fim)} ao ${trim(dadosRes.trimestral[dadosRes.trimestral.length - 1].fim)}` : ''}.`
           : `Demonstrações entregues à CVM${a?.de && q?.de ? `: exercícios de ${a.de.slice(0, 4)} a ${a.ate.slice(0, 4)} e trimestres do ${trim(q.de)} ao ${trim(q.ate)}` : ''}${fraseDoTrimestre(v)}.`;
         // Gráficos: do período mais velho para o mais novo, sem a coluna de 12 meses.
         const serie = cols.filter((c) => !c.doze).reverse();

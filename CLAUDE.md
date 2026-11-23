@@ -1154,6 +1154,15 @@ calcularmos também quantas x lucro".
   O prisma compara valor, qualidade, crescimento e dividendos entre os BDRs com balanço
   (`fatoresEntre: 'bdrs'` no universo). Varredura das 67 páginas em 16/11/2026: 206 traços (eram
   3.315 no ar), nenhuma frase quebrada, nenhum cartão em branco, nenhum erro de JavaScript.
+- **Resultados do BDR no site: o período vale pelo mês que ele representa** (`research/periodos.js`, 23/11/2026,
+  pedido do dono no gráfico da Micron: "aparece 2 barras pra cada ano"). Exercício de 52 ou 53 semanas fecha nos
+  primeiros dias do mês seguinte (Micron em 03/09/2026 depois de três agostos, Disney em 01 a 03/10, Cadence em
+  02/01/2021): com o dia até 10, vale o mês anterior, a regra que o rótulo do trimestre (`trim`) já usava. Pelo mês da
+  data, a grade de colunas (`colunasRes`) desencontrava e cada ano ganhava uma coluna vazia ao lado, com o rótulo
+  repetido ("2025" e "2025 sem dado"); 13 dos 102 BDRs das fichas tinham isso. Período a um mês da grade entra nela
+  (trimestre de 12 semanas da PepsiCo em 06/09, de 16 da Costco em 01/09); o "12 meses" aceita de 2 a 4 meses entre
+  trimestres (Coca-Cola, Dell e Marvell ficavam sem ele). As demonstrações da CVM fecham no último dia do mês e saem
+  iguais: conferido nos 226 arquivos de `historico/balancos/`. Testes em `tests/periodos.test.mjs`.
 - **Nasdaq fora do ar**: a contagem de ações e a tabela anual dela ficam em
   `cache/sec/nasdaq-guardado.json` e valem até 30 dias quando a consulta falha; fora do dólar, sem
   contagem da Nasdaq nem guardada, o BDR fica sem indicador (nunca com a contagem da SEC, que pode
