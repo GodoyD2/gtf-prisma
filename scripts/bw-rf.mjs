@@ -25,6 +25,7 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PASTA_ANBIMA = process.env.RF_ANBIMA || path.join(RAIZ, 'dados', 'bw-anbima');
 const SAIDA = process.env.RF_SAIDA || path.join(RAIZ, 'cache', 'rf', 'bw-rf.json');
 const UNIVERSO = path.join(RAIZ, 'cache', 'universo.json');
+const MARCADOR = path.join(RAIZ, 'cache', 'rf', 'prateleira-conferida');
 const publicar = process.argv.includes('--publicar');
 const fin = Number.isFinite;
 const r4 = (x) => (fin(x) ? Math.round(x * 1e4) / 1e4 : null);
@@ -55,6 +56,7 @@ function guiaMaisRecente() {
  * A prateleira dos runs. Sem a pasta (ou com o Drive fechado), fica a da rodada anterior, com a data dela e o aviso:
  * a tela mostra de quando é cada loja, e apagar a prateleira por um dia de Drive fechado seria pior.
  */
+let emEnsaio = false;
 async function prateleiraDosRuns({ dias, fund }) {
   const runs = await lerRunsDaPasta();
   if (!runs.linhas) {
@@ -77,6 +79,19 @@ async function prateleiraDosRuns({ dias, fund }) {
   fs.mkdirSync(path.dirname(SAIDA), { recursive: true });
   fs.writeFileSync(path.join(path.dirname(SAIDA), 'runs-base.json'), JSON.stringify(runs.linhas));
   const p = montarPrateleira({ linhas: runs.linhas, dias, nivelDoBanco, fgcDoProduto, grupoDe, avisos: runs.avisos });
+  // A PRIMEIRA prateleira real só vai ao ar depois de alguém conferir: nenhum arquivo de verdade tinha passado pelo leitor
+  // quando ele foi escrito (23/11/2026, só com arquivos fictícios), e um erro de escala (a Ágora em fração, a Safra em
+  // pontos) ou de layout do PDF iria direto para a tela de escolher produto. Sem o marcador, grava o ensaio e mantém o
+  // que estava publicado. Conferir as contagens por arquivo e algumas taxas contra a planilha do Corleta, e só então:
+  //   touch cache/rf/prateleira-conferida
+  if (!fs.existsSync(MARCADOR)) {
+    const ensaio = path.join(path.dirname(SAIDA), "prateleira-ensaio.json");
+    fs.writeFileSync(ensaio, JSON.stringify({ arquivos: runs.arquivos, prateleira: p }, null, 1));
+    const antes = fs.existsSync(SAIDA) ? JSON.parse(fs.readFileSync(SAIDA, "utf8")).prateleira : null;
+    console.log(`  runs: ${runs.linhas.length} linhas de ${runs.arquivos.length} arquivos, EM ENSAIO (${path.relative(RAIZ, ensaio)}): falta conferir e criar cache/rf/prateleira-conferida`);
+    emEnsaio = true;
+    return antes;
+  }
   console.log(`  runs: ${runs.linhas.length} linhas de ${runs.arquivos.length} arquivos; prateleira com ${p.ofertas.length} ofertas até ${p.ate}${runs.avisos.length ? ` · ${runs.avisos.length} aviso(s)` : ''}`);
   return p;
 }
@@ -121,6 +136,7 @@ async function principal() {
     },
     prateleira: await prateleiraDosRuns({ dias, fund }),
   };
+  if (emEnsaio) saida.prateleiraEmEnsaio = true;
 
   fs.mkdirSync(path.dirname(SAIDA), { recursive: true });
   fs.writeFileSync(SAIDA, JSON.stringify(saida));

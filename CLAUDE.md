@@ -1562,6 +1562,11 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
 - **Cada loja com a data da última entrega** (a Ágora não manda todo dia; o BTG é semanal). No BTG a `taxa` é a máxima;
   a sugerida tem o ROA do canal, e (máxima − sugerida) × duration bate com o ROA do material.
 - `cache/rf/runs-base.json` guarda todas as linhas lidas, nas colunas do CSV do Corleta, para conferir uma base contra a outra.
+- **A primeira prateleira real só vai ao ar depois de conferida.** O leitor foi escrito sem nenhum arquivo real (só
+  fictícios) e um erro de escala (a Ágora em fração, a Safra em pontos) ou de layout do PDF iria direto à tela de escolher
+  produto. Sem o marcador `cache/rf/prateleira-conferida`, a rodada grava `cache/rf/prateleira-ensaio.json` (contagem por
+  arquivo e ofertas), publica a prateleira ANTERIOR (ou nenhuma) e a tela diz que os runs estão em conferência. Conferir
+  as contagens e algumas taxas contra a planilha do Corleta e só então `touch cache/rf/prateleira-conferida`.
 - **Na proposta da BW, só no "Detalhe técnico para a mesa"** (`app/js/rf-comparar.js`, chamado por `preencherPrateleira`
   no `bw-propostas.js`): cada posição de renda fixa contra o mesmo índice, isenção e prazo (um ano para cada lado) da
   prateleira, com a data dela. FORA do `analisarCarteira` de propósito: a análise é selada e conferida contra o gabarito,
@@ -1570,7 +1575,9 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
   é referência para a mesa, porque a casa não tem universo de crédito. A taxa da posição sem `taxa` gravada sai do nome
   pelo mesmo `lerTaxa` da proposta; vencimento só com mês ("2028-06") vale o dia 15.
 - **Carlos: ferramenta `renda_fixa`** (área `bw`, `consultarRendaFixa` no `_bw-rf.js`): mercado pela ANBIMA e a
-  prateleira filtrada, com o risco em cada linha (nível do banco na casa e no guia, ANBIMA, grupo) e a nota de uso interno.
+  prateleira filtrada, com o risco em cada linha (nível do banco na casa e no guia, ANBIMA, grupo) e a nota de uso interno. Banco vem só de Tier 1 e 2 da lista
+  da casa (com `incluirBancoSemNivel` a pedido) e pela taxa; crédito vem pelo VENCIMENTO, nunca pela taxa; a resposta diz
+  quantas ficaram de fora (`foraPorNivel`, `cortadas`).
 
 ### Guia de emissoras de crédito (rascunho para o Research, desde 23/11/2026)
 

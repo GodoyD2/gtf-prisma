@@ -75,8 +75,18 @@ export async function consultarRendaFixa(e = {}) {
   if (fin(e.prazoAnosMin)) xs = xs.filter((o) => fin(anos(o)) && anos(o) >= e.prazoAnosMin);
   if (fin(e.prazoAnosMax)) xs = xs.filter((o) => fin(anos(o)) && anos(o) <= e.prazoAnosMax);
   if (q) xs = xs.filter((o) => [o.codigo, o.ativo, o.emissor, o.banco?.nome, o.grupo?.ticker].some((v) => String(v || '').toUpperCase().includes(q)));
+  // Banco: só Tier 1 e 2 da lista da casa, salvo pedido explícito; a regra da casa é não comprar de banco sem nível.
+  let foraPorNivel = 0;
+  if (!e.incluirBancoSemNivel) {
+    const antes = xs.length;
+    xs = xs.filter((o) => o.categoria !== 'Bancário' || [1, 2].includes(o.banco?.casa));
+    foraPorNivel = antes - xs.length;
+  }
   const limite = Math.min(20, Math.max(1, Number(e.limite) || 8));
-  const ofertas = xs.slice().sort((a, b) => (b.taxa ?? -Infinity) - (a.taxa ?? -Infinity)).slice(0, limite).map((o) => ({
+  // Banco (já filtrado pelo nível) vai pela taxa; crédito vai pelo vencimento, porque pela taxa os primeiros seriam os
+  // devedores que o mercado acha mais arriscados (o mesmo cuidado do detalhe da proposta, app/js/rf-comparar.js).
+  const ordem = (a, b) => (a.categoria === 'Bancário' && b.categoria === 'Bancário' ? (b.taxa ?? -Infinity) - (a.taxa ?? -Infinity) : String(a.vencimento || '9999').localeCompare(String(b.vencimento || '9999')));
+  const ofertas = xs.slice().sort(ordem).slice(0, limite).map((o) => ({
     loja: o.distribuidor, data: o.data_run, ativo: o.ativo, codigo: o.codigo, indexador: o.indexador, taxa: o.taxa, isento: o.isento_ir,
     vencimento: o.vencimento, prazoAnos: fin(anos(o)) ? Math.round(anos(o) * 10) / 10 : null,
     banco: o.banco ? { nome: o.banco.nome, nivelNaCasa: o.banco.casa, nivelNoGuiaIfData: o.banco.guia } : undefined,
@@ -86,7 +96,7 @@ export async function consultarRendaFixa(e = {}) {
     alertas: o.alertas,
   }));
   return {
-    prateleiraAte: p.ate, lojas: p.frescor, encontradas: xs.length, ofertas, mercado,
+    prateleiraAte: p.ate, lojas: p.frescor, encontradas: xs.length, mostradas: ofertas.length, cortadas: Math.max(0, xs.length - ofertas.length), foraPorNivel, ordem: "banco pela taxa (só Tier 1 e 2 da casa); crédito pelo vencimento", ofertas, mercado,
     nota: 'Uso interno: o run é material dos distribuidores e não se repassa ao cliente. Nível do banco é o da lista da casa (o mesmo da proposta); "sem dados" quer dizer que a casa não compra até alguém classificar. No BTG a taxa é a máxima do material.',
   };
 }

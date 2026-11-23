@@ -28,7 +28,7 @@ const ABAS = [
   ['debentures', 'Debêntures'],
   ['emissoras', 'Emissoras'],
 ];
-const ui = { aba: null, janela: 'semana', busca: '', indice: '', ordem: 'premio', limite: 60, prat: 'credito', indPrat: '', isento: '', loja: '', ordemPrat: 'vencimento' };
+const ui = { aba: null, janela: 'semana', busca: '', indice: '', ordem: 'vencimento', limite: 60, prat: 'credito', indPrat: '', isento: '', loja: '', ordemPrat: 'vencimento' };
 
 const secao = (titulo, sub, corpo, nota = '') => `<section class="cartao bw-secao">
   <div class="cartao-cabeca"><div><h3>${esc(titulo)}</h3>${sub ? `<span class="rotulo">${esc(sub)}</span>` : ''}</div></div>
@@ -131,6 +131,9 @@ function mesmoPapel(p) {
 
 function prateleira(base) {
   const p = base.prateleira;
+  if (!p && base.prateleiraEmEnsaio) {
+    return secao('Prateleira do dia', 'os runs da Safra, da Ágora e do BTG', '<div class="rf-espera"><p><b>Os runs já estão sendo lidos</b> e passam por uma conferência antes de ir ao ar: a primeira leitura de cada formato é comparada com a planilha do Corleta. Enquanto isso, as outras abas mostram o mercado inteiro pela ANBIMA.</p></div>');
+  }
   if (!p) {
     return secao('Prateleira do dia', 'os runs da Safra, da Ágora e do BTG',
       `<div class="rf-espera">
@@ -234,7 +237,7 @@ function debentures(m) {
   const filtros = `<div class="rf-filtros">
     <input class="entrada rf-busca" id="rf-busca" type="search" placeholder="Código, emissora ou ticker do grupo" value="${esc(ui.busca)}">
     <div class="segmento rf-seg">${[['', 'Todos'], ['IPCA', 'IPCA+'], ['DI', 'DI+'], ['PRE', 'Prefixado'], ['%DI', '% do DI']].map(([k, n]) => `<button class="${ui.indice === k ? 'ativo' : ''}" data-rf-indice="${k}">${n}</button>`).join('')}</div>
-    <select class="entrada rf-ordem" id="rf-ordem">${[['premio', 'Maior prêmio'], ['mudanca', 'Maior alta do prêmio em 5 dias'], ['vencimento', 'Vencimento'], ['codigo', 'Código']].map(([k, n]) => `<option value="${k}"${ui.ordem === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
+    <select class="entrada rf-ordem" id="rf-ordem">${[['vencimento', 'Vencimento'], ['premio', 'Maior prêmio'], ['mudanca', 'Maior alta do prêmio em 5 dias'], ['codigo', 'Código']].map(([k, n]) => `<option value="${k}"${ui.ordem === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
   </div>`;
   const linhas = xs.slice(0, ui.limite).map((p) => `<tr>
     <td class="txt"><b>${esc(p.codigo)}</b> ${grupoCurto(p.grupo ? { ticker: p.grupo } : null)}<br><small>${esc(p.emissor)}</small></td>

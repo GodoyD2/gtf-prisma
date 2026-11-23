@@ -194,18 +194,24 @@ test('Carlos: a consulta de renda fixa filtra e leva o risco em cada linha', asy
     prateleira: { ate: '2026-11-19', frescor: [], ofertas: [
       { categoria: 'Bancário', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'LCA A', indexador: '%CDI', isento_ir: 'Sim', taxa: 93, prazo_dias: 730, banco: { nome: 'Banco A', casa: 2, guia: 1 }, fgc: true },
       { categoria: 'Bancário', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'CDB B', indexador: '%CDI', isento_ir: 'Não', taxa: 110, prazo_dias: 730, banco: { nome: 'Banco B', casa: 'sem dados' } },
-      { categoria: 'Crédito Privado', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'CRA Z', indexador: 'IPCA+', isento_ir: 'Sim', taxa: 14.9, prazo_dias: 1400, grupo: { ticker: 'BEEF3', divLiqEbitda: 3.2 } },
+      { categoria: 'Crédito Privado', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'CRA Z', indexador: 'IPCA+', isento_ir: 'Sim', taxa: 14.9, prazo_dias: 1400, vencimento: '2030-09-16', grupo: { ticker: 'BEEF3', divLiqEbitda: 3.2 } },
+      { categoria: 'Crédito Privado', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'DEB W', indexador: 'IPCA+', isento_ir: 'Sim', taxa: 7.1, prazo_dias: 900, vencimento: '2029-05-15' },
     ] },
   }));
   process.env.PRISMA_BW_RF = f;
   try {
     const { consultarRendaFixa } = await import('../api/_bw-rf.js');
+    const todos = await consultarRendaFixa({ categoria: 'bancario' });
+    assert.equal(todos.encontradas, 1, 'banco sem nível na casa fica de fora por padrão');
+    assert.equal(todos.foraPorNivel, 1);
+    assert.equal((await consultarRendaFixa({ categoria: 'bancario', incluirBancoSemNivel: true })).encontradas, 2);
     const r = await consultarRendaFixa({ categoria: 'bancario', isento: true });
     assert.equal(r.encontradas, 1);
     assert.equal(r.ofertas[0].banco.nivelNaCasa, 2);
     assert.equal(r.ofertas[0].fgc, true);
     const c = await consultarRendaFixa({ categoria: 'credito', indexador: 'IPCA+' });
-    assert.equal(c.ofertas[0].grupo.ticker, 'BEEF3');
+    assert.deepEqual(c.ofertas.map((o) => o.ativo), ['DEB W', 'CRA Z'], 'crédito pelo vencimento, não pela taxa');
+    assert.equal(c.ofertas[1].grupo.ticker, 'BEEF3');
     const m = await consultarRendaFixa({ categoria: 'mercado' });
     assert.equal(m.mercado.premioMedianoPp.ipcaSobreNtnb, 0.7);
     assert.equal(m.ofertas, undefined);
