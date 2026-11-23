@@ -1973,8 +1973,9 @@
     const ultAnual = (dados.anual || []).map((a) => a.fim).sort().pop();
     const q = tri.slice(-4);
     if (q.length < 4 || !ultAnual || q[3].fim <= ultAnual) return null;
-    // Os quatro têm de ser seguidos: buraco no meio somaria três trimestres com cara de quatro. Pelo mês do período,
-    // com folga de um mês: o trimestre de 14 semanas da Dell (01/05) e o de 12 da Coca-Cola (03/04) não são buraco.
+    // Os quatro têm de ser seguidos: buraco no meio somaria três trimestres com cara de quatro. Pelo mês do período:
+    // o trimestre da Dell que fechou em 01/05 e o da Coca-Cola em 03/04 são os de abril e março, não buraco. A folga
+    // de um mês é para calendário de trimestres de 12 e 16 semanas (PepsiCo, Costco).
     for (let i = 1; i < 4; i++) if (!PP.trimestresSeguidos(q[i - 1].fim, q[i].fim)) return null;
     const p = { fim: q[3].fim, plano: q[3].plano, consolidado: q.every((x) => x.consolidado !== false) };
     for (const c of FLUXOS_RES) { const vs = q.map((x) => x[c]); p[c] = vs.every(fin) ? vs.reduce((a, x) => a + x, 0) : null; }

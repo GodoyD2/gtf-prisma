@@ -28,7 +28,7 @@ test('Cadence: o exercício que fechou em 02/01/2021 é o de 2020, e o de 01/01/
   assert.equal(trimestreDoPeriodo('2021-01-02'), '4T20');
 });
 
-test('trimestres de 12 e 16 semanas (PepsiCo, Costco) e de 14 (Dell) entram cada um na sua coluna', () => {
+test('trimestres de 12 e 16 semanas (PepsiCo, Costco) e exercício que fecha em fevereiro (Dell) entram cada um na sua coluna', () => {
   // PepsiCo: o terceiro trimestre fecha em 05 a 07/09, e o último período é um deles.
   assert.deepEqual(tri(['2023-12-30', '2024-03-23', '2024-06-15', '2024-09-07', '2024-12-28', '2025-03-22', '2025-06-14', '2025-09-06', '2025-12-27', '2026-03-21', '2026-06-13', '2026-09-05']),
     ['3T26', '2T26', '1T26', '4T25', '3T25', '2T25', '1T25', '4T24', '3T24', '2T24', '1T24', '4T23']);

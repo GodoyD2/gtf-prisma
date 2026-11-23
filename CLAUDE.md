@@ -1160,8 +1160,9 @@ calcularmos também quantas x lucro".
   02/01/2021): com o dia até 10, vale o mês anterior, a regra que o rótulo do trimestre (`trim`) já usava. Pelo mês da
   data, a grade de colunas (`colunasRes`) desencontrava e cada ano ganhava uma coluna vazia ao lado, com o rótulo
   repetido ("2025" e "2025 sem dado"); 13 dos 102 BDRs das fichas tinham isso. Período a um mês da grade entra nela
-  (trimestre de 12 semanas da PepsiCo em 06/09, de 16 da Costco em 01/09); o "12 meses" aceita de 2 a 4 meses entre
-  trimestres (Coca-Cola, Dell e Marvell ficavam sem ele). As demonstrações da CVM fecham no último dia do mês e saem
+  (trimestre de 12 semanas da PepsiCo em 06/09, de 16 da Costco em 01/09). O "12 meses" também conta os trimestres
+  seguidos pelo mês do período, com a mesma folga: Coca-Cola (03/04), Dell (01/05) e Marvell ficavam sem ele, porque o
+  fim do trimestre cruzava para o mês seguinte e parecia buraco. As demonstrações da CVM fecham no último dia do mês e saem
   iguais: conferido nos 226 arquivos de `historico/balancos/`. Testes em `tests/periodos.test.mjs`.
 - **Nasdaq fora do ar**: a contagem de ações e a tabela anual dela ficam em
   `cache/sec/nasdaq-guardado.json` e valem até 30 dias quando a consulta falha; fora do dólar, sem
