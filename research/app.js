@@ -2050,7 +2050,13 @@
   function notaRes(dem, per, cols, dados) {
     const t = [];
     // "Último trimestre do exercício", não "4º trimestre": em quem fecha o ano em março (São Martinho, Camil) o derivado é o 1T.
-    if (per === 'trimestral') t.push('Trimestre isolado. <sup>*</sup> Trimestre derivado: o exercício menos os três trimestres anteriores, porque a CVM não recebe ITR do último trimestre do exercício.');
+    // Balanço da SEC: sem a marca de derivado na coluna, e o nome é o trimestre do calendário (o 4º do exercício da
+    // Micron, até 03/09/2026, sai 3T26). O trimestre que a companhia não informa à parte vem da diferença de acumulados.
+    if (per === 'trimestral') {
+      t.push(dados?.fonte === 'SEC'
+        ? 'Trimestre isolado, com o nome do trimestre do calendário em que termina, que nem sempre é o do exercício da companhia. A SEC não recebe 10-Q do último trimestre do exercício: quando a companhia não informa esse trimestre à parte, ele é o exercício menos os nove meses anteriores.'
+        : 'Trimestre isolado. <sup>*</sup> Trimestre derivado: o exercício menos os três trimestres anteriores, porque a CVM não recebe ITR do último trimestre do exercício.');
+    }
     if (cols.some((c) => c.doze)) t.push('12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
     if (dem === 'caixa' || dem === 'indicadores') t.push('Capex, dividendos pagos e fluxo de caixa livre (sublinhados) são somas de linhas do fluxo de caixa feitas pelo Prisma.');
     if (cols.some((c) => c.p.consolidado === false)) t.push('<sup>i</sup> Demonstração individual: a companhia não publicou consolidado no período.');
