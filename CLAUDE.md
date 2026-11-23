@@ -1562,6 +1562,15 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
 - **Cada loja com a data da última entrega** (a Ágora não manda todo dia; o BTG é semanal). No BTG a `taxa` é a máxima;
   a sugerida tem o ROA do canal, e (máxima − sugerida) × duration bate com o ROA do material.
 - `cache/rf/runs-base.json` guarda todas as linhas lidas, nas colunas do CSV do Corleta, para conferir uma base contra a outra.
+- **Na proposta da BW, só no "Detalhe técnico para a mesa"** (`app/js/rf-comparar.js`, chamado por `preencherPrateleira`
+  no `bw-propostas.js`): cada posição de renda fixa contra o mesmo índice, isenção e prazo (um ano para cada lado) da
+  prateleira, com a data dela. FORA do `analisarCarteira` de propósito: a análise é selada e conferida contra o gabarito,
+  e a prateleira muda todo dia. Banco só de Tier 1 e 2 da lista da casa (os outros são contados). Crédito privado vai por
+  prazo mais próximo, nunca pela maior taxa (que poria no topo o devedor mais arriscado), com o grupo e a alavancagem;
+  é referência para a mesa, porque a casa não tem universo de crédito. A taxa da posição sem `taxa` gravada sai do nome
+  pelo mesmo `lerTaxa` da proposta; vencimento só com mês ("2028-06") vale o dia 15.
+- **Carlos: ferramenta `renda_fixa`** (área `bw`, `consultarRendaFixa` no `_bw-rf.js`): mercado pela ANBIMA e a
+  prateleira filtrada, com o risco em cada linha (nível do banco na casa e no guia, ANBIMA, grupo) e a nota de uso interno.
 
 ## Aprender (#/aprender, desde 04/11/2026)
 

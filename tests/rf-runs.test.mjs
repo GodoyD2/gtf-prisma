@@ -155,3 +155,59 @@ test('prateleira: ANBIMA da véspera, índice conferido, curva, nível do banco,
   assert.equal(p.resumo.comAnbima, 1);
   assert.deepEqual(p.frescor.map((f) => `${f.distribuidor} ${f.tipo} ${f.data}`), ['BTG semanal.csv 2026-11-16', 'Safra bancarios_terceiros.xlsx 2026-11-19', 'Safra credito_privado.pdf 2026-11-19']);
 });
+
+test('proposta contra a prateleira: mesmo índice, isenção e prazo; banco sem nível na casa fica de fora e é contado', async () => {
+  const { comparaveis } = await import('../app/js/rf-comparar.js');
+  const prateleira = {
+    ate: '2026-11-19',
+    ofertas: [
+      { categoria: 'Bancário', produto: 'CDB', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'CDB A', emissor: 'ABM', banco: { nome: 'Banco A', casa: 2 }, indexador: '%CDI', isento_ir: 'Não', taxa: 105, prazo_dias: 760 },
+      { categoria: 'Bancário', produto: 'CDB', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'CDB B', emissor: 'BBM', banco: { nome: 'Banco B', casa: 'sem dados' }, indexador: '%CDI', isento_ir: 'Não', taxa: 112, prazo_dias: 730 },
+      { categoria: 'Bancário', produto: 'LCA', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'LCA C', emissor: 'CBM', banco: { nome: 'Banco C', casa: 1 }, indexador: '%CDI', isento_ir: 'Sim', taxa: 93, prazo_dias: 730 },
+      { categoria: 'Bancário', produto: 'CDB', distribuidor: 'Ágora', data_run: '2026-11-18', ativo: 'CDB D', emissor: 'D', banco: { nome: 'Banco D', casa: 1 }, indexador: '%CDI', isento_ir: 'Não', taxa: 101, prazo_dias: 3000 },
+      { categoria: 'Crédito Privado', produto: 'DEB', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'DEB X 2030', codigo: 'XPTO11', indexador: 'IPCA+', isento_ir: 'Sim', taxa: 8.2, vencimento: '2030-11-15', difAnbima: -0.3 },
+    ],
+  };
+  const r = comparaveis([
+    { aid: 'A01', descricao: 'CDB Banco Antigo', classe: 'RF Pós-fixada', subclasse: 'CDB', indexador: 'CDI%', taxa: 100, vencimento: '2028-11-20' },
+    { aid: 'A02', descricao: 'Debênture Y', classe: 'RF Inflação', subclasse: 'Deb incentivada', emissorTipo: 'empresa', indexador: 'IPCA+', taxa: 7.5, vencimento: '2030-06-15' },
+    { aid: 'A03', descricao: 'Ação', classe: 'RV Conservadora', subclasse: 'Ação' },
+  ], prateleira, { hoje: '2026-11-19' });
+  assert.equal(r.length, 2, 'ação não entra');
+  const cdb = r.find((x) => x.aid === 'A01');
+  assert.deepEqual(cdb.ofertas.map((o) => o.emissor), ['Banco A'], 'LCA (isenta) e o CDB de 8 anos ficam fora; o de 112% é de banco sem nível');
+  assert.equal(cdb.semNivel, 1);
+  assert.equal(cdb.diferenca, 5);
+  const deb = r.find((x) => x.aid === 'A02');
+  assert.equal(deb.credito, true);
+  assert.deepEqual(deb.ofertas.map((o) => o.ativo), ['DEB X 2030']);
+});
+
+test('Carlos: a consulta de renda fixa filtra e leva o risco em cada linha', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const f = path.join(os.tmpdir(), `bw-rf-teste-${process.pid}.json`);
+  const serie = [{ data: '2026-11-19', IPCA: { mediana: 0.7 }, DI: { mediana: 1 } }];
+  fs.writeFileSync(f, JSON.stringify({
+    mercado: { ultimoDia: '2026-11-19', datas: ['2026-11-19'], termometro: { serie, mudancas: {} }, radar: { semana: { piora: [] } } },
+    prateleira: { ate: '2026-11-19', frescor: [], ofertas: [
+      { categoria: 'Bancário', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'LCA A', indexador: '%CDI', isento_ir: 'Sim', taxa: 93, prazo_dias: 730, banco: { nome: 'Banco A', casa: 2, guia: 1 }, fgc: true },
+      { categoria: 'Bancário', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'CDB B', indexador: '%CDI', isento_ir: 'Não', taxa: 110, prazo_dias: 730, banco: { nome: 'Banco B', casa: 'sem dados' } },
+      { categoria: 'Crédito Privado', distribuidor: 'Safra', data_run: '2026-11-19', ativo: 'CRA Z', indexador: 'IPCA+', isento_ir: 'Sim', taxa: 14.9, prazo_dias: 1400, grupo: { ticker: 'BEEF3', divLiqEbitda: 3.2 } },
+    ] },
+  }));
+  process.env.PRISMA_BW_RF = f;
+  try {
+    const { consultarRendaFixa } = await import('../api/_bw-rf.js');
+    const r = await consultarRendaFixa({ categoria: 'bancario', isento: true });
+    assert.equal(r.encontradas, 1);
+    assert.equal(r.ofertas[0].banco.nivelNaCasa, 2);
+    assert.equal(r.ofertas[0].fgc, true);
+    const c = await consultarRendaFixa({ categoria: 'credito', indexador: 'IPCA+' });
+    assert.equal(c.ofertas[0].grupo.ticker, 'BEEF3');
+    const m = await consultarRendaFixa({ categoria: 'mercado' });
+    assert.equal(m.mercado.premioMedianoPp.ipcaSobreNtnb, 0.7);
+    assert.equal(m.ofertas, undefined);
+  } finally { delete process.env.PRISMA_BW_RF; fs.unlinkSync(f); }
+});

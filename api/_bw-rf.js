@@ -45,3 +45,48 @@ export async function executarBwRf({ token }) {
     return { status: 502, body: { erro: `Não consegui ler a renda fixa: ${e.message}` } };
   }
 }
+
+const fin = Number.isFinite;
+
+/**
+ * Consulta do Carlos (ferramenta `renda_fixa` do api/_assistente.js): o mercado pela ANBIMA e, se houver, a prateleira
+ * dos runs filtrada, só fatos e compacta. A ordem é pela taxa DENTRO do filtro pedido; o risco vai junto em cada linha
+ * (nível do banco, ANBIMA, balanço do grupo), para a resposta nunca ser só "a maior taxa".
+ */
+export async function consultarRendaFixa(e = {}) {
+  const base = await lerRendaFixa();
+  if (!base) return { aviso: 'Renda fixa ainda não publicada.' };
+  const m = base.mercado;
+  const t = m.termometro.serie[m.termometro.serie.length - 1];
+  const mercado = {
+    anbimaDe: m.ultimoDia, diasGuardados: m.datas.length,
+    premioMedianoPp: { ipcaSobreNtnb: t.IPCA.mediana, diSobreDi: t.DI.mediana },
+    mudancaMesmaAmostra: m.termometro.mudancas,
+    radarSemana: (m.radar.semana.piora || []).slice(0, 5).map((x) => ({ codigo: x.codigo, emissor: x.emissor, premioAntes: x.spreadAntes, premio: x.spread, precoEstimado: x.precoPeloPremio })),
+  };
+  const p = base.prateleira;
+  if (e.categoria === 'mercado') return { mercado };
+  if (!p) return { mercado, prateleira: 'Sem os runs ainda: a pasta "Runs de Crédito" do Drive não está sincronizada no Mac.' };
+  const q = String(e.busca || '').toUpperCase();
+  let xs = p.ofertas.filter((o) => (e.categoria === 'bancario' ? o.categoria === 'Bancário' : e.categoria === 'credito' ? o.categoria !== 'Bancário' : true));
+  if (e.indexador) xs = xs.filter((o) => o.indexador === e.indexador);
+  if (typeof e.isento === 'boolean') xs = xs.filter((o) => (o.isento_ir === 'Sim') === e.isento);
+  const anos = (o) => (fin(o.prazo_dias) ? o.prazo_dias / 365 : null);
+  if (fin(e.prazoAnosMin)) xs = xs.filter((o) => fin(anos(o)) && anos(o) >= e.prazoAnosMin);
+  if (fin(e.prazoAnosMax)) xs = xs.filter((o) => fin(anos(o)) && anos(o) <= e.prazoAnosMax);
+  if (q) xs = xs.filter((o) => [o.codigo, o.ativo, o.emissor, o.banco?.nome, o.grupo?.ticker].some((v) => String(v || '').toUpperCase().includes(q)));
+  const limite = Math.min(20, Math.max(1, Number(e.limite) || 8));
+  const ofertas = xs.slice().sort((a, b) => (b.taxa ?? -Infinity) - (a.taxa ?? -Infinity)).slice(0, limite).map((o) => ({
+    loja: o.distribuidor, data: o.data_run, ativo: o.ativo, codigo: o.codigo, indexador: o.indexador, taxa: o.taxa, isento: o.isento_ir,
+    vencimento: o.vencimento, prazoAnos: fin(anos(o)) ? Math.round(anos(o) * 10) / 10 : null,
+    banco: o.banco ? { nome: o.banco.nome, nivelNaCasa: o.banco.casa, nivelNoGuiaIfData: o.banco.guia } : undefined,
+    fgc: o.fgc, equivalenteTributado: o.equivalente,
+    anbimaVespera: o.anbima ? { taxa: o.anbima.taxa, data: o.anbima.data } : undefined, lojaMenosAnbimaPp: o.difAnbima, precoContraAnbimaPct: o.precoAnbima,
+    premioPp: o.anbima?.premio ?? o.premioCurva, grupo: o.grupo ? { ticker: o.grupo.ticker, relacao: o.grupo.relacao, divLiqEbitda: o.grupo.divLiqEbitda } : undefined,
+    alertas: o.alertas,
+  }));
+  return {
+    prateleiraAte: p.ate, lojas: p.frescor, encontradas: xs.length, ofertas, mercado,
+    nota: 'Uso interno: o run é material dos distribuidores e não se repassa ao cliente. Nível do banco é o da lista da casa (o mesmo da proposta); "sem dados" quer dizer que a casa não compra até alguém classificar. No BTG a taxa é a máxima do material.',
+  };
+}

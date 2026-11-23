@@ -11,6 +11,7 @@ import { taxaEmTexto, equivalenteBruto } from '../taxa.js';
 import { imprimirPaginas, prepararNavegador } from '../impressao.js';
 import { ganchosDoAssistente } from '../assistente.js';
 import { nomeDoAchado, temaDoAchado, PRIORIDADE, nomesDasPosicoes, SO_PARA_A_MESA } from '../bwp-linguagem.js';
+import { comparaveis } from '../rf-comparar.js';
 
 const fin = Number.isFinite;
 const R = (v) => fmt.moeda(v, true);
@@ -228,7 +229,7 @@ function resumoDiagnostico(d) {
     ${dor.primaria ? `<div class="bwp-principal"><span>Ponto principal · ${esc(temaDoAchado(dor.primaria.id))}</span><b>${esc(nomeDoAchado(dor.primaria.id))}</b><small>${R(dor.primaria.magnitude)} · ${P((dor.primaria.magnitude / a.pl) * 100, 1)} do patrimônio · ${esc(nomes(dor.primaria.aids))}</small></div>` : '<p class="bw-ok">Nenhum ponto crítico na carteira.</p>'}
     ${achados.length ? `<ul class="bwp-achados">${achados.slice(0, 8).map((g) => `<li><span class="bwp-sev s-${g.sev}">${PRIORIDADE[g.sev]}</span><b>${esc(nomeDoAchado(g.id))}</b><small>${esc(nomes(g.aids))}</small></li>`).join('')}</ul>${achados.length > 8 ? `<small class="mudo-2">Mais ${achados.length - 8} no detalhe técnico.</small>` : ''}` : ''}
     ${alertasDosCartoesHtml(a)}
-    <details class="bwp-tecnico"><summary>Detalhe técnico para a mesa</summary>${blocoDiagnostico(d)}</details>
+    <details class="bwp-tecnico"><summary>Detalhe técnico para a mesa</summary>${blocoDiagnostico(d)}<div class="bwp-prateleira" data-rf-prateleira></div></details>
   </div></div>`;
 }
 
@@ -347,6 +348,32 @@ function passosHtml(etapas, atual) {
   return `<nav class="bw-passos">${etapas.map((e, i) => `<button type="button" class="${e.id === atual ? 'atual' : ''} ${e.feita ? 'feita' : ''}" data-passo="${e.id}" ${e.pode ? '' : 'disabled title="Confira a carteira primeiro"'}><span class="bw-num">${e.feita ? '✓' : i + 1}</span>${esc(e.rotulo)}</button>`).join('')}</nav>`;
 }
 
+// ---------------------------------------------------------------- prateleira de renda fixa (detalhe da mesa)
+
+// A prateleira dos runs (#/bw-rf) contra a renda fixa da carteira: consulta datada, só para a mesa, fora da análise
+// selada. Um pedido por sessão; sem ela (área sem a base, runs ainda não sincronizados) o detalhe fica como era.
+let prateleiraRf = null;
+const taxaRf = (idx, v) => (Number.isFinite(v) ? (idx === "%CDI" ? `${fmt.numero(v, 2)}% do CDI` : idx === "CDI+" ? `CDI + ${fmt.numero(v, 2)}%` : idx === "IPCA+" ? `IPCA + ${fmt.numero(v, 2)}%` : `${fmt.numero(v, 2)}%`) : "–");
+
+function htmlDaPrateleira(lista, p) {
+  if (!p) return "<h4>Renda fixa contra a prateleira</h4><p class=\"mudo-2\">Sem a prateleira dos runs por enquanto (Brazil Wealth · Renda fixa).</p>";
+  if (!lista.length) return `<h4>Renda fixa contra a prateleira de ${fmt.data(p.ate)}</h4><p class="mudo-2">Nenhuma posição de renda fixa com índice e taxa para comparar.</p>`;
+  const item = (x) => `<li><b>${esc(x.descricao)}</b> · ${esc(taxaRf(x.indexador, x.taxa))}${Number.isFinite(x.prazoDias) ? ` · vence em ${fmt.numero(x.prazoDias / 365, 1)} anos` : ""}
+    ${x.ofertas.length ? `<br><small>${x.ofertas.map((o) => `${esc(o.emissor)}${o.nivel ? ` (Tier ${o.nivel})` : ""} ${esc(taxaRf(x.indexador, o.taxa))}${Number.isFinite(o.prazoDias) ? `, ${fmt.numero(o.prazoDias / 365, 1)} anos` : ""} · ${esc(o.distribuidor)} ${fmt.dataCurta(o.data)}${Number.isFinite(o.difAnbima) ? ` · ${o.difAnbima > 0 ? "+" : ""}${fmt.numero(o.difAnbima * 100, 0)} bps contra a ANBIMA` : ""}${o.grupo?.ticker ? ` · grupo ${esc(o.grupo.ticker)}${Number.isFinite(o.grupo.divLiqEbitda) ? ` (dív. líq./EBITDA ${fmt.numero(o.grupo.divLiqEbitda, 1)}x)` : ""}` : ""}`).join("<br>")}</small>` : `<br><small class="mudo-2">Nada no mesmo índice, isenção e prazo${x.credito ? "" : " entre bancos de Tier 1 e 2 da casa"}.</small>`}
+    ${x.semNivel ? `<br><small class="mudo-2">${x.semNivel} oferta(s) de banco sem nível na lista da casa ficaram de fora.</small>` : ""}
+    ${x.credito ? "<br><small class=\"mudo-2\">Crédito privado: a casa não tem universo para ele; é referência para a mesa.</small>" : ""}</li>`;
+  return `<h4>Renda fixa contra a prateleira de ${fmt.data(p.ate)}</h4><p class="mudo-2">Uso interno: o run é material dos distribuidores e não vai ao cliente. Mesmo índice, mesma isenção e prazo até um ano para cada lado.</p><ul class="bwp-lista">${lista.map(item).join("")}</ul>`;
+}
+
+async function preencherPrateleira(raiz, d) {
+  const alvo = raiz.querySelector("[data-rf-prateleira]");
+  if (!alvo || !d?.proposta?.posicoes?.length) return;
+  if (!prateleiraRf) prateleiraRf = cabecalho().then((h) => fetch("/api/data?acao=bw-rf", { headers: h })).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const base = await prateleiraRf;
+  if (!alvo.isConnected) return;
+  alvo.innerHTML = htmlDaPrateleira(comparaveis(d.proposta.posicoes, base?.prateleira), base?.prateleira);
+}
+
 export default {
   precisaCarteira: false,
   titulo: () => '<h1>Propostas</h1><span class="rotulo">Brazil Wealth</span>',
@@ -383,6 +410,7 @@ export default {
       }[passo]();
       const rodape = prox && prox.pode && passo !== 'cliente' ? `<div class="bw-linha bwp-seguir"><span></span><button class="btn" data-passo="${prox.id}">Seguir para ${esc(prox.rotulo.toLowerCase())}</button></div>` : '';
       raiz.innerHTML = `<div class="bw bwp">${topo}${d.proposta.exemplo ? '<div class="bw-aviso">Caso de teste da casa, com dados fictícios.</div>' : ''}${passosHtml(etapas, passo)}${corpo}${rodape}</div>`;
+      preencherPrateleira(raiz, d);
     };
 
     const carregar = async () => {

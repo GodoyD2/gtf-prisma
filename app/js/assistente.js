@@ -25,6 +25,7 @@ const EXEMPLOS = {
   'bw-propostas': ['Muda a classe do CDB do C6 para RF Pré', 'Como é calculado o spread de renda fixa deste CDB?', 'Por que o ponto principal é esse?'],
   'bw-carta': ['Encurta a manchete do cenário internacional', 'Sobe o score de RF Exterior para 85', 'Como o peso por perfil sai do score?'],
   'bw-macro': ['O que a carta vigente diz de RF Pré?', 'Como está o juro real hoje?'],
+  'bw-rf': ['O que mudou no crédito nesta semana?', 'Qual a melhor LCA de 2 anos de banco Tier 1 ou 2 hoje?'],
   'bw-regras': ['Como o motor classifica um Fiagro?', 'Muda o spread de balcão para 0,5%', 'Quais tipos de fundo o motor conhece?'],
   'trade-ideas': ['Quais operações estão abertas?', 'Como foram as últimas encerradas?'],
   padrao: ['Como foi a Dividendos em outubro?', 'O que é EV/EBITDA?', 'Quais trade ideas estão abertas?'],
