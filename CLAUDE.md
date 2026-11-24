@@ -1543,22 +1543,40 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
 | `scripts/rf-runs.mjs` | lê `Meu Drive/Runs de Crédito/Originais/AAAA-MM/` SOMENTE LEITURA; `node scripts/rf-runs.mjs` mostra o que leu |
 | `api/_rf-prateleira.js` | PURO: cada oferta contra a ANBIMA da véspera, a curva, o nível do banco, o FGC e o balanço do grupo |
 | `api/_rf-nomes.js` | `BANCOS` (nome da Cetip -> nome que o lookup entende) e `DEVEDORES` (devedor de CRI/CRA -> ticker), à mão |
+| `api/_pdf-texto.js` | PURO: texto de PDF pela posição de cada letra, sem dependência (o leitor do PDF da Safra) |
 
 - **A pasta só aparece no Mac com o atalho no Meu Drive** (pasta só compartilhada não sincroniza; o Gmail do Arthur é
   EDITOR dela, então a garantia de não escrever é o código: só `readdirSync`/`readFileSync`). Com o Google Drive para
   Desktop fechado a leitura nem começa (a pasta mostraria a lista velha). Sem a pasta, fica a prateleira da rodada
-  anterior com o aviso, ou a tela explica o atalho.
-- **PDF pelo PDFKit** (`scripts/sellside-extrair.swift`, compilado em `cache/rf/extrair-pdf`), não pelo `pdftotext -layout`
-  do Corleta, que não existe neste Mac: o texto vem com espaço simples. O nome do papel vai até o ano do vencimento
-  ("CRA BRF 2029") e o setor vem depois; em Tributados e Curto Prazo o índice vem no fim do setor. **Cada seção do PDF
-  diz quantos ativos tem ("◆ IPCA Isento 97 ativos"), e é a conferência**: seção que não fecha vira aviso na tela.
+  anterior com o aviso, ou a tela explica o atalho. O atalho foi posto em 23/11/2026 (aponta para
+  `.shortcut-targets-by-id/<id da pasta>/`) e os originais começam em 13/11; a base da planilha do Corleta vai a 03/11.
+- **PDF pelo leitor próprio (`api/_pdf-texto.js`), NÃO pelo PDFKit.** O run da Safra vem do Chrome (Skia/PDF) com fontes
+  Type3: cada letra é um `Td`/`Tj` próprio e a fonte troca no meio da palavra. O PDFKit devolvia as letras fora de ordem
+  ("Imobi / iario", "2 / 0 / 29"), a posição que ele dá a cada letra também não batia (`characterBounds` e
+  `selectionsByLine` saem igualmente embaralhados) e a primeira leitura real deu ZERO linhas nos cinco PDFs. O leitor
+  posiciona cada letra pela matriz de texto e remonta a linha pela altura; é estreito de propósito (xref clássica,
+  FlateDecode, Type3, fontes de um byte, Type0 Identity-H, ToUnicode) e o que ele não cobre vira aviso, nunca texto fora
+  do lugar. Teste com PDF fictício montado no próprio teste (`tests/pdf-texto.test.mjs`). O nome do papel vai até o ano
+  do vencimento ("CRA BRF 2029") e o setor vem depois; em Tributados e Curto Prazo o índice vem no fim do setor. **Cada
+  seção do PDF diz quantos ativos tem ("◆ IPCA Isento 97 ativos"), e é a conferência**: seção que não fecha vira aviso.
 - **ANBIMA da VÉSPERA**: o run sai de manhã, e o último fechamento que existia era o do dia útil anterior. Só se compara
   com índice igual; diferente vira alerta (em 19/11/2026 a CESE11 estava na seção "PRE Isento" a 8,50%, seis pontos
   abaixo da curva pré: prefixado muito abaixo da curva também vira alerta).
 - **Nível do banco: a MESMA lista que a proposta da BW usa** (`regrasVigentes().universo.emissores`, com `tierDoEmissor`),
   para a prateleira e a proposta não discordarem do mesmo banco; o guia do IF.data vai embaixo como segunda opinião. A
-  Safra escreve o emissor no código da Cetip (PARANABM, PACTUALBM) e nenhum casava: `BANCOS` traduz. Banco sem tradução
-  aparece listado no aviso da tela para alguém acrescentar.
+  Safra escreve o emissor no código da Cetip (PARANABM, PACTUALBM) e nenhum casava: `BANCOS` traduz (INTERMEDIUMBM é o
+  Banco Inter, OURINVEST é o Ouribank). O aviso da tela lista só o nome que ninguém entende: sem tradução, sem nível na
+  casa E sem instituição no guia; banco que o guia reconhece e a casa não classificou ("Banco Fator") é decisão da casa.
+  **"Banco Caixa Geral Brasil" (Ágora) saía Tier 1**: o `tierDoEmissor` devolve a PRIMEIRA chave que aparece no nome, e
+  "caixa" é a da Caixa Econômica; o guia o põe em Tier 2. Na prateleira `tiersSemFalsos` (`FALSOS_DA_CASA` no
+  `_rf-nomes.js`) tira essa chave para esse nome. A proposta da BW ainda tem o comportamento antigo: o motor dela é selado
+  e a correção é decisão do dono.
+- **A planilha do Corleta é o gabarito, e bate.** Em 23/11/2026 as 6.502 linhas dos 24 arquivos (13 a 23/11) foram
+  comparadas com a aba Base da "Runs RF 2026-11", arquivo por arquivo e campo a campo (produto, emissor, código, índice,
+  taxa, isenção, vencimento, duration, prazo): iguais. Diferenças só de forma: o emissor do CPR sem o "CPR F" (de
+  propósito, para ligar ao grupo), a duration "ND" da Ágora vira vazio, e o prazo em dias arredonda meio para o PAR como o
+  `round()` do Python dele ("2,5 anos" = 912, não 913). A planilha pelo conector do Drive só devolve uma amostra; a
+  comparação inteira foi feita no navegador, pela exportação gviz da própria planilha, sem baixar arquivo.
 - **Cada loja com a data da última entrega** (a Ágora não manda todo dia; o BTG é semanal). No BTG a `taxa` é a máxima;
   a sugerida tem o ROA do canal, e (máxima − sugerida) × duration bate com o ROA do material.
 - `cache/rf/runs-base.json` guarda todas as linhas lidas, nas colunas do CSV do Corleta, para conferir uma base contra a outra.
@@ -1566,7 +1584,10 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
   fictícios) e um erro de escala (a Ágora em fração, a Safra em pontos) ou de layout do PDF iria direto à tela de escolher
   produto. Sem o marcador `cache/rf/prateleira-conferida`, a rodada grava `cache/rf/prateleira-ensaio.json` (contagem por
   arquivo e ofertas), publica a prateleira ANTERIOR (ou nenhuma) e a tela diz que os runs estão em conferência. Conferir
-  as contagens e algumas taxas contra a planilha do Corleta e só então `touch cache/rf/prateleira-conferida`.
+  as contagens e algumas taxas contra a planilha do Corleta e só então criar `cache/rf/prateleira-conferida`. **A trava
+  pegou o que devia**: na primeira leitura real (23/11/2026) o PDF da Safra saiu com zero linhas, e nada foi ao ar. Com o
+  leitor novo e a conferência acima, o marcador foi criado em 23/11/2026 (o arquivo diz o que foi conferido) e a
+  prateleira publicada: 1.595 ofertas. Apagar o marcador põe a prateleira de volta em ensaio.
 - **Na proposta da BW, só no "Detalhe técnico para a mesa"** (`app/js/rf-comparar.js`, chamado por `preencherPrateleira`
   no `bw-propostas.js`): cada posição de renda fixa contra o mesmo índice, isenção e prazo (um ano para cada lado) da
   prateleira, com a data dela. FORA do `analisarCarteira` de propósito: a análise é selada e conferida contra o gabarito,

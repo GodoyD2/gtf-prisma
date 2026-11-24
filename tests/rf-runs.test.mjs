@@ -5,6 +5,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normIdx, prazoDias, dataDaCelula, lerSafraCreditoPrivado, lerSafraTerceiros, lerSafraProprio, lerAgoraBancarios, lerAgoraCreditoPrivado, lerBtgSemanal, tipoDoArquivo } from '../api/_rf-runs.js';
 import { montarPrateleira, aliquotaIr, equivalenteTributado } from '../api/_rf-prateleira.js';
+import { tiersSemFalsos, nomeDoBanco } from '../api/_rf-nomes.js';
+import { tierDoEmissor } from '../api/_bwp-cartoes.js';
+
+test('prateleira: "Banco Caixa Geral" não herda o nível da Caixa Econômica, e o código da Cetip vira nome', () => {
+  const tiers = [[1, ['caixa', 'itau']], [2, ['abc brasil', 'daycoval']]];
+  const nivel = (n) => tierDoEmissor(nomeDoBanco(n), null, tiersSemFalsos(nomeDoBanco(n), tiers));
+  assert.equal(nivel('Banco Caixa Geral Brasil'), 'sem dados');
+  assert.equal(nivel('Caixa Econômica Federal'), 1);
+  assert.equal(nivel('ABCBRASILBM'), 2);
+  assert.equal(nivel('DAYCOVALBM'), 2);
+  assert.equal(nomeDoBanco('OURINVEST'), 'Banco Ouribank');
+});
 
 const PDF = `Run | Crédito Privado
 Safra Wealth Services — Secondary Market
@@ -35,6 +47,10 @@ test('indexador, prazo escrito e data de célula do Excel', () => {
   assert.equal(prazoDias('2 anos'), 730);
   assert.equal(prazoDias('18 meses'), 540);
   assert.equal(prazoDias('Liquidez diária'), 1);
+  // Meio para o par, como o round() do Python do Corleta (a planilha dele é o gabarito): 912,5 -> 912, 547,5 -> 548.
+  assert.equal(prazoDias('2,5 anos'), 912);
+  assert.equal(prazoDias('1,5 anos'), 548);
+  assert.equal(prazoDias('4,5 anos'), 1642);
   assert.equal(dataDaCelula('45658'), '2025-01-01', 'série do Excel');
   assert.equal(dataDaCelula('15/09/2039'), '2039-09-15');
   assert.deepEqual(tipoDoArquivo('safra_2026-11-19_credito_privado.pdf'), { fonte: 'safra', data: '2026-11-19', tipo: 'credito_privado.pdf' });

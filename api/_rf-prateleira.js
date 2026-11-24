@@ -39,7 +39,7 @@ function diasDeReferencia(dias, data) {
  * @param {object} p
  * @param {object[]} p.linhas       linhas dos runs (todas as datas)
  * @param {object[]} p.dias         dias da ANBIMA (montarDia), em ordem
- * @param {(nome:string)=>{casa:any, guia:any, nome:string, traduzido:boolean}} p.nivelDoBanco
+ * @param {(nome:string)=>{casa:any, guia:any, guiaInstituicao?:string|null, nome:string, traduzido:boolean}} p.nivelDoBanco
  * @param {(produto:string)=>boolean|null} p.fgcDoProduto
  * @param {(o:object, emissorAnbima:string|null)=>object|null} p.grupoDe
  */
@@ -129,7 +129,9 @@ export function montarPrateleira({ linhas, dias, nivelDoBanco, fgcDoProduto, gru
     abaixoDaTabela: comAnbima.filter((o) => o.difAnbima > 0).length,
     acimaDaTabela: comAnbima.filter((o) => o.difAnbima < 0).length,
   };
-  const bancosSemNome = [...new Set(ofertas.filter((o) => o.banco && !o.banco.traduzido && o.banco.casa === 'sem dados').map((o) => o.emissor))].sort();
+  // Só o nome que ninguém entende: sem tradução, sem nível na casa E sem instituição no guia do IF.data. Banco que o
+  // guia reconhece e a casa só não classificou ("Banco Fator") não é problema de nome, é decisão da casa.
+  const bancosSemNome = [...new Set(ofertas.filter((o) => o.banco && !o.banco.traduzido && o.banco.casa === 'sem dados' && !o.banco.guiaInstituicao).map((o) => o.emissor))].sort();
   return { ate, frescor, resumo, ofertas, mesmoPapel, bancosSemNome, avisos };
 }
 

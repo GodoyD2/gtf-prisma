@@ -5,8 +5,13 @@
 //   RF_PASTA=<pasta> node scripts/rf-runs.mjs   -> outra pasta (teste)
 //
 // SOMENTE LEITURA, como o acervo de research: nada aqui cria, move, renomeia ou apaga arquivo na pasta do Drive (a
-// conta do Arthur é editora dela, então a garantia é o código). As únicas escritas são em cache/rf/ (fora do git e do
-// deploy): o texto extraído dos PDFs e as linhas lidas de cada arquivo, para não reler o que não mudou.
+// conta do Arthur é editora dela, então a garantia é o código). Este script não escreve nada; quem grava a base lida
+// (cache/rf/runs-base.json, fora do git e do deploy) é o scripts/bw-rf.mjs.
+//
+// O PDF de crédito privado da Safra é lido por api/_pdf-texto.js (posição de cada letra), NÃO pelo PDFKit: o arquivo
+// vem do Chrome com fontes Type3 e o PDFKit devolve as letras fora de ordem, com zero linha lida (conferido em
+// 23/11/2026 nos cinco PDFs da pasta). Com o leitor próprio as seções fecham e as 6.502 linhas dos 24 arquivos batem
+// campo a campo com a planilha do Corleta.
 //
 // A pasta precisa estar no "Meu Drive" (atalho) para o Google Drive para Desktop sincronizar: pasta só compartilhada
 // não aparece em ~/Library/CloudStorage. E com o app fechado a pasta fica congelada na última lista que ele conhecia,
@@ -15,13 +20,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { abasDoXlsx } from '../api/_planilha.js';
+import { textoDoPdf } from '../api/_pdf-texto.js';
 import { tipoDoArquivo, lerSafraTerceiros, lerSafraProprio, lerSafraCreditoPrivado, lerAgoraBancarios, lerAgoraCreditoPrivado, lerBtgSemanal } from '../api/_rf-runs.js';
 
-const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TRABALHO = path.join(RAIZ, 'cache', 'rf');
 const NOME_DA_PASTA = 'Runs de Crédito';
 
 /** A pasta sincronizada, em qualquer conta do Drive para Desktop; nunca pela camada interna `.Encrypted`. */
@@ -41,31 +45,6 @@ export function acharPasta() {
 
 const driveVivo = () => spawnSync('/usr/bin/pgrep', ['-x', 'Google Drive']).status === 0;
 
-/** Texto dos PDFs pelo PDFKit (scripts/sellside-extrair.swift), compilado uma vez em cache/rf/. */
-async function textosDosPdfs(pdfs) {
-  if (!pdfs.length) return new Map();
-  const binario = path.join(TRABALHO, 'extrair-pdf');
-  const fonte = path.join(RAIZ, 'scripts', 'sellside-extrair.swift');
-  if (!fs.existsSync(binario) || fs.statSync(binario).mtimeMs < fs.statSync(fonte).mtimeMs) {
-    const c = spawnSync('/usr/bin/swiftc', [fonte, '-o', binario], { encoding: 'utf8' });
-    if (c.status !== 0) throw new Error(`não compilei o extrator de PDF: ${c.stderr || c.status}`);
-  }
-  fs.mkdirSync(path.join(TRABALHO, 'texto'), { recursive: true });
-  const alvo = (f) => path.join(TRABALHO, 'texto', `${path.basename(f)}.txt`);
-  const pendentes = pdfs.filter((f) => !fs.existsSync(alvo(f)) || fs.statSync(alvo(f)).mtimeMs < fs.statSync(f).mtimeMs);
-  if (pendentes.length) {
-    await new Promise((resolve, reject) => {
-      const p = spawn(binario, [], { stdio: ['pipe', 'pipe', 'inherit'] });
-      p.stdout.resume(); // "ok"/"erro" por linha: não interessa, e sem ler o cano encheria
-      p.on('error', reject);
-      p.on('close', resolve);
-      for (const f of pendentes) p.stdin.write(`${JSON.stringify({ source: f, target: alvo(f) })}\n`);
-      p.stdin.end();
-    });
-  }
-  return new Map(pdfs.map((f) => [f, fs.existsSync(alvo(f)) ? fs.readFileSync(alvo(f), 'utf8') : '']));
-}
-
 /** Todas as linhas dos runs da pasta, com os avisos de leitura (seção que não fecha, taxa descartada, arquivo ilegível). */
 export async function lerRunsDaPasta({ pasta = acharPasta() } = {}) {
   if (!pasta) return { pasta: null, linhas: null, avisos: ['A pasta "Runs de Crédito" não está sincronizada neste Mac (falta o atalho no Meu Drive).'] };
@@ -81,7 +60,6 @@ export async function lerRunsDaPasta({ pasta = acharPasta() } = {}) {
       }
     }
   }
-  const textos = await textosDosPdfs(arquivos.filter((a) => a.tipo.endsWith('.pdf')).map((a) => a.caminho));
   const linhas = [];
   const avisos = [];
   const porArquivo = [];
@@ -89,7 +67,9 @@ export async function lerRunsDaPasta({ pasta = acharPasta() } = {}) {
     try {
       let lidas = [];
       if (a.tipo === 'credito_privado.pdf') {
-        const r = lerSafraCreditoPrivado(textos.get(a.caminho), a.data, a.nome);
+        const t = textoDoPdf(fs.readFileSync(a.caminho));
+        avisos.push(...t.avisos.map((x) => `${a.nome}: ${x}`));
+        const r = lerSafraCreditoPrivado(t.texto, a.data, a.nome);
         lidas = r.linhas; avisos.push(...r.avisos);
       } else if (a.tipo === 'semanal.csv') {
         lidas = lerBtgSemanal(fs.readFileSync(a.caminho, 'utf8'), a.data, a.nome);

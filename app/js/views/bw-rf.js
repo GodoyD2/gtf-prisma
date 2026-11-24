@@ -289,7 +289,7 @@ function corpo(base) {
   const m = base.mercado;
   const conteudo = { prateleira: () => prateleira(base), termometro: () => termometro(m), radar: () => radar(m), debentures: () => debentures(m), emissoras: () => emissoras(m) }[ui.aba]();
   const pr = base.prateleira;
-  return `<p class="bw-topo">Mercado: ANBIMA de <b>${dt(m.ultimoDia)}</b>, ${fmt.numero(m.datas.length, 0)} dias guardados desde ${dt(m.datas[0])}. ${pr ? '' : 'Prateleira: aguardando os runs.'} Montado em ${fmt.data(base.geradoEm.slice(0, 10))}.</p>
+  return `<p class="bw-topo">Mercado: ANBIMA de <b>${dt(m.ultimoDia)}</b>, ${fmt.numero(m.datas.length, 0)} dias guardados desde ${dt(m.datas[0])}. ${pr ? '' : 'Prateleira: aguardando os runs.'} Montado em ${new Date(base.geradoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}.</p>
     <div class="segmento rf-abas">${ABAS.map(([k, n]) => `<button class="${ui.aba === k ? 'ativo' : ''}" data-rf-aba="${k}">${n}</button>`).join('')}</div>
     ${conteudo}`;
 }

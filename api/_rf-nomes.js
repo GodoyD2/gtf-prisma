@@ -16,12 +16,33 @@ const BANCOS_BASE = [
   ['TOPAZIOBM', 'Banco Topázio'], ['AGIBANKBC', 'Agibank'], ['PACTUALBM', 'BTG Pactual'], ['HAITONGBI', 'Haitong'],
   ['BANCO BBM S.A', 'Bocom BBM'], ['SAFRA', 'Safra'], ['MIDWAYCFI', 'Midway Financeira'],
   ['CEF', 'Caixa Econômica Federal'], ['BNDES', 'BNDES'],
+  // Os que apareceram na primeira leitura real da pasta (Safra, 16 a 23/11/2026).
+  ['ABCBRASILBM', 'Banco ABC Brasil'], ['DAYCOVALBM', 'Banco Daycoval'], ['VOTORANTIMBM', 'Banco Votorantim'],
+  ['MERCANBRASI', 'Banco Mercantil do Brasil'], ['C6CONSIGNADOBM', 'Banco C6 Consignado'], ['RABOBANKBM', 'Banco Rabobank'],
+  ['RODOBENSBM', 'Banco Rodobens'], ['INDUSTRIALBRBM', 'Banco Industrial do Brasil'], ['BDMGBD', 'Banco BDMG'],
+  ['BRPARTNERSBI', 'Banco BR Partners'], ['STONECFI', 'Stone SCFI'], ['MERCADOCREDITOC', 'Mercado Crédito SCFI'],
+  // Nome que mudou: o Banco Intermedium é o Banco Inter (2017) e o Banco Ourinvest é o Ouribank (2023).
+  ['INTERMEDIUMBM', 'Banco Inter'], ['OURINVEST', 'Banco Ouribank'],
 ];
 export const BANCOS = new Map(BANCOS_BASE.map(([k, v]) => [chaveDeNome(k), v]));
 
 /** Nome do banco no run -> nome legível para o lookup da casa e para o guia; sem tradução, o próprio nome. */
 export const nomeDoBanco = (nome) => BANCOS.get(chaveDeNome(nome)) || String(nome || '').trim();
 export const bancoTraduzido = (nome) => BANCOS.has(chaveDeNome(nome));
+
+// Nome que CONTÉM uma chave curta da lista da casa sem ser aquela instituição. A lista da casa (tierDoEmissor, o mesmo
+// da proposta da BW) devolve a PRIMEIRA chave que aparece no nome, e "Banco Caixa Geral Brasil", da Ágora, saía Tier 1
+// pela chave "caixa" da Caixa Econômica; o guia do IF.data o põe em Tier 2 (23/11/2026). A proposta ainda tem esse
+// comportamento: aqui a chave é tirada só para a prateleira, nome a nome, sem mexer no motor selado da proposta.
+const FALSOS_DA_CASA = [['caixa geral', ['caixa']]];
+const minusculo = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** A lista de níveis da casa sem as chaves que casariam por engano com este nome. */
+export function tiersSemFalsos(nome, tiers) {
+  const n = ` ${minusculo(nome)} `;
+  const fora = new Set(FALSOS_DA_CASA.filter(([padrao]) => n.includes(` ${padrao} `)).flatMap(([, chaves]) => chaves));
+  return fora.size ? tiers.map(([t, nomes]) => [t, nomes.filter((k) => !fora.has(minusculo(k)))]) : tiers;
+}
 
 const DEVEDORES_BASE = [
   // emissora: a própria companhia listada é a devedora.

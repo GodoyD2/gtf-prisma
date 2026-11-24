@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { carregarEnv } from '../api/_core.js';
 import { montarDia, termometro, radar, emissoras } from '../api/_rf-anbima.js';
 import { GRUPOS, fundamentosDe } from '../api/_rf-grupos.js';
-import { DEVEDORES, nomeDoBanco, bancoTraduzido } from '../api/_rf-nomes.js';
+import { DEVEDORES, nomeDoBanco, bancoTraduzido, tiersSemFalsos } from '../api/_rf-nomes.js';
 import { montarPrateleira, grupoDaOferta } from '../api/_rf-prateleira.js';
 import { tierDoEmissor } from '../api/_bwp-cartoes.js';
 import { tierPeloGuia } from '../api/_emissores.js';
@@ -71,7 +71,10 @@ async function prateleiraDosRuns({ dias, fund }) {
   const nivelDoBanco = (emissor) => {
     const nome = nomeDoBanco(emissor);
     const guia = g ? tierPeloGuia(nome, g.guia) : null;
-    return { nome, traduzido: bancoTraduzido(emissor), casa: tierDoEmissor(nome, null, tiers), guia: guia?.tier ?? null, guiaDataBase: g?.dataBase || null };
+    return {
+      nome, traduzido: bancoTraduzido(emissor), casa: tierDoEmissor(nome, null, tiersSemFalsos(nome, tiers)),
+      guia: guia?.tier ?? null, guiaInstituicao: guia?.instituicao || null, guiaDataBase: g?.dataBase || null,
+    };
   };
   const fgc = new Map(TIPOS_PADRAO.map((t) => [t.tipo.toUpperCase(), t.fgc]));
   const fgcDoProduto = (produto) => (fgc.has(String(produto || '').toUpperCase()) ? fgc.get(String(produto).toUpperCase()) : null);

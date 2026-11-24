@@ -42,7 +42,16 @@ export function prazoDias(t) {
   const m = /^(\d+(?:[.,]\d+)?)\s*(dia|mes|mês|meses|ano|anos)/.exec(s);
   if (!m) return null;
   const n = Number(m[1].replace(',', '.'));
-  return Math.round(m[2].startsWith('dia') ? n : m[2].startsWith('m') ? n * 30 : n * 365);
+  return redondoPar(m[2].startsWith('dia') ? n : m[2].startsWith('m') ? n * 30 : n * 365);
+}
+
+/** Meio para o par, como o round() do Python do Corleta: "2,5 anos" = 912,5 dias vira 912 (Math.round daria 913). */
+function redondoPar(x) {
+  const f = Math.floor(x);
+  const d = x - f;
+  if (d > 0.5) return f + 1;
+  if (d < 0.5) return f;
+  return f % 2 === 0 ? f : f + 1;
 }
 
 const somaDias = (iso, dias) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + dias); return d.toISOString().slice(0, 10); };
@@ -115,7 +124,7 @@ export function lerSafraProprio(abas, data, arquivo) {
 const SECAO_IDX = { '%CDI Isento': '%CDI', 'DI+ Isento': 'CDI+', 'PRE Isento': 'Pré', 'IPCA Isento': 'IPCA+' };
 const FINALIDADE = '(Performance|Consist[eê]ncia|Diversifica[cç][aã]o|Radar|N/D)';
 // Finalidade, ticker, o meio (nome, setor e às vezes o índice), estoque, taxa, vencimento, duration e o fluxo.
-// Espaço simples ou múltiplo: o texto do PDFKit não tem o alinhamento do pdftotext -layout que o Corleta usa.
+// Espaço simples ou múltiplo: o texto vem de api/_pdf-texto.js (dois espaços entre colunas), não do pdftotext -layout do Corleta.
 const LINHA_CP = new RegExp(`^${FINALIDADE}\\s+(\\S+)\\s+(.+?)\\s+([\\d.,]+[KM]?)\\s+([+-]{0,2}\\d+,\\d+)%\\s+(\\d{2})\\.(\\w{3})\\.(\\d{4})\\s+(\\d+,\\d+)\\s*(.*)$`, 'i');
 const INDICES_NO_MEIO = ['IPCA', 'DI+', '%CDI', 'PRE', 'CDI'];
 
