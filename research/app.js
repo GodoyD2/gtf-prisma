@@ -296,6 +296,37 @@
     }
     return velasForaBaixadas.get(us);
   }
+  /*
+   * A vela de hoje da ação lá fora (pedido do dono, 24/11/2026: "MU ainda não tá com o preço de agora no gráfico..
+   * não abriu vela hoje"): o arquivo da noite vai até o pregão anterior, e /api/cotacao-b3?fora= traz os últimos
+   * cinco pregões de lá pelo Yahoo, o de hoje aberto (cotacoesLaFora, no api/_core.js). Entra o que vier depois do
+   * último dia do arquivo, e só se o fechamento desse dia bater com o do Yahoo em 1%, a trava da vela do dia da B3:
+   * desdobramento que o arquivo ainda não tem muda a escala. O cache da Vercel (`site=1`) faz cada papel ir ao
+   * Yahoo no máximo uma vez a cada 4 minutos.
+   */
+  async function cotacaoDeFora(us) {
+    try {
+      const r = await fetch(`/api/cotacao-b3?site=1&fora=${encodeURIComponent(us)}`);
+      return r.ok ? (await r.json())?.cotacoes?.[us] || null : null;
+    } catch { return null; }
+  }
+  function comVelaDeFora(dia, q) {
+    const n = dia?.d?.length;
+    if (!n || !q?.velas?.length) return dia;
+    const ult = dia.d[n - 1];
+    const ref = q.velas.find((x) => x.d === ult);
+    if (!ref || !(dia.c[n - 1] > 0) || Math.abs(ref.c / dia.c[n - 1] - 1) > 0.01) return dia;
+    const novas = q.velas.filter((x) => x.d > ult);
+    if (!novas.length) return dia;
+    const col = (k) => novas.map((x) => x[k]);
+    return {
+      ...dia,
+      d: [...dia.d, ...col('d')], o: [...dia.o, ...col('o')], h: [...dia.h, ...col('h')], l: [...dia.l, ...col('l')], c: [...dia.c, ...col('c')],
+      v: dia.v ? [...dia.v, ...novas.map((x) => x.v ?? null)] : dia.v,
+      doDia: { d: novas[novas.length - 1].d, de: ult, n: novas.length, em: q.em, aberta: !!q.aberta },
+    };
+  }
+  const horaBr = (iso) => { const x = new Date(iso); return Number.isNaN(x.getTime()) ? '' : x.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h'); };
   let calendarioLongo = null;
   /** Os pregões do arquivo antes do primeiro de P.datas, seguidos dos de P.datas. */
   async function calendario() {
@@ -2965,8 +2996,21 @@
           let arq = null;
           return {
             t: e.us, sub: `${bolsaFora || 'Lá fora'} · US$`, eventos: null,
-            carregar: async () => { arq = await baixarVelasFora(e.us); return window.PrismaGraficoAvancado.velasForaDoArquivo?.(arq) || null; },
-            pe: (d) => { const b = arq?.bolsa || bolsaFora; return `Velas do fechamento diário de ${esc(e.us)} ${b ? `na ${esc(b)}` : 'lá fora'}, em dólares, até ${dataBr(d.d.at(-1))}, ajustadas por desdobramento e grupamento (Yahoo Finance).`; },
+            carregar: async () => {
+              const [a, q] = await Promise.all([baixarVelasFora(e.us), cotacaoDeFora(e.us)]);
+              arq = a;
+              const dia = comVelaDeFora(window.PrismaGraficoAvancado.velasForaDoArquivo?.(arq) || null, q);
+              ga.ultimaVela = chaveDaUltimaVela(dia);
+              return dia;
+            },
+            pe: (d) => {
+              const b = arq?.bolsa || bolsaFora; const h = d.doDia;
+              const hoje = !h ? '' : h.aberta && h.em
+                ? `; ${h.n > 1 ? `as velas depois de ${dataBr(h.de)} são do Yahoo, e a de ${dataBr(h.d)} está` : `a de ${dataBr(h.d)} está`} aberta, com o último preço das ${horaBr(h.em)} (horário de Brasília)`
+                : `; ${h.n > 1 ? `as velas depois de ${dataBr(h.de)} são` : `a de ${dataBr(h.d)} é`} do Yahoo, até o arquivo da noite`;
+              return `Velas do fechamento diário de ${esc(e.us)} ${b ? `na ${esc(b)}` : 'lá fora'}, em dólares, até ${dataBr(h ? h.de : d.d.at(-1))}, ajustadas por desdobramento e grupamento (Yahoo Finance)${hoje}.`;
+            },
+            controles: (c) => { ga.controles = c; },
           };
         }
         return {
@@ -2981,15 +3025,32 @@
       // janela, os indicadores e os desenhos ficam. Só quando a última vela mudou.
       const aoPreco = async () => {
         const c = ga.controles;
-        if (!c || !ga.ligado) return;
+        if (!c || !ga.ligado || ga.fonte === 'fora') return;
         const dia = comVelaDoDia(await velasDoPapel(t), t);
         const chave = chaveDaUltimaVela(dia);
-        if (!vivo || ga.controles !== c || !chave || chave === ga.ultimaVela) return;
+        if (!vivo || ga.controles !== c || ga.fonte === 'fora' || !chave || chave === ga.ultimaVela) return;
         ga.ultimaVela = chave;
         c.novosDados(dia);
       };
       document.addEventListener('prisma:precos', aoPreco);
       aoSair(() => document.removeEventListener('prisma:precos', aoPreco));
+      // Com a ação lá fora no gráfico, a vela de hoje dela é refeita de 5 em 5 minutos pelo Yahoo, também sem
+      // remontar. O preço de lá anda até as 18h de Brasília, depois do fim do ao vivo da B3, e por isso não espera
+      // o 'prisma:precos'.
+      const aoPrecoFora = async () => {
+        const c = ga.controles;
+        if (!c || !ga.ligado || ga.fonte !== 'fora' || !e.us || document.hidden) return;
+        const [a, q] = await Promise.all([baixarVelasFora(e.us), cotacaoDeFora(e.us)]);
+        const dia = comVelaDeFora(window.PrismaGraficoAvancado.velasForaDoArquivo?.(a) || null, q);
+        const chave = chaveDaUltimaVela(dia);
+        if (!vivo || ga.controles !== c || ga.fonte !== 'fora' || !chave || chave === ga.ultimaVela) return;
+        ga.ultimaVela = chave;
+        c.novosDados(dia);
+      };
+      if (e.tipo === 'bdr' && e.us) {
+        const relogioFora = setInterval(aoPrecoFora, 5 * 60 * 1000);
+        aoSair(() => clearInterval(relogioFora));
+      }
       const ligarGa = async (ligar) => {
         ga.ligado = ligar;
         try { localStorage.setItem('prisma.site.graficoAvancado', ligar ? '1' : '0'); } catch { /* sem armazenamento: vale só agora */ }

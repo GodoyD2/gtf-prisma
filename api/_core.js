@@ -313,6 +313,85 @@ export async function cotacoesDaB3(lista) {
   return { cotacoes, falhas };
 }
 
+/*
+ * A ação lá fora de um BDR no dia (pedido do dono, 24/11/2026: "MU ainda não tá com o preço de agora no
+ * gráfico... não abriu vela hoje"). Na chave da ação lá fora, o gráfico avançado da página do BDR lê
+ * historico/velas-fora (a rodada da noite) e ficava parado no pregão anterior com a bolsa de lá aberta. Aqui
+ * vêm as velas dos últimos cinco pregões de lá pelo gráfico diário do Yahoo (o mesmo do
+ * historico-velas-fora.mjs), a de hoje ainda aberta; quem junta ao arquivo, com a trava do fechamento, é a
+ * página (`comVelaDeFora`, research/app.js). Pela mesma Function do /api/cotacao-b3 (`?fora=MU`).
+ * - O Yahoo responde 429 ao User-Agent completo de navegador e aceita o curto (conferido em 24/11/2026); o
+ *   limite é por host, e os dois se alternam.
+ * - O dia da vela é o da bolsa de lá (`gmtoffset`); duas linhas no mesmo dia viram uma. Vela de hoje sem o
+ *   fechamento (o Yahoo deixa vazio por horas depois do fim) leva o último preço, `regularMarketPrice`.
+ */
+const TICKER_FORA = /^[A-Z][A-Z0-9.-]{0,9}$/;
+const memoriaFora = new Map();
+const VALIDADE_FORA = 60 * 1000;
+
+export function velasDoDiaDoYahoo(json) {
+  const r = json?.chart?.result?.[0];
+  const m = r?.meta; const q = r?.indicators?.quote?.[0];
+  if (!m || !q || !Array.isArray(r.timestamp)) return null;
+  const off = Number.isFinite(m.gmtoffset) ? m.gmtoffset : 0;
+  const diaDe = (s) => new Date((s + off) * 1000).toISOString().slice(0, 10);
+  const ok = (x) => Number.isFinite(x) && x > 0;
+  const diaDoPreco = Number.isFinite(m.regularMarketTime) ? diaDe(m.regularMarketTime) : null;
+  const velas = [];
+  r.timestamp.forEach((s, i) => {
+    const d = diaDe(s);
+    let c = q.close?.[i];
+    if (!ok(c) && d === diaDoPreco && ok(m.regularMarketPrice)) c = m.regularMarketPrice;
+    const o = ok(q.open?.[i]) ? q.open[i] : c; const h = ok(q.high?.[i]) ? q.high[i] : c; const l = ok(q.low?.[i]) ? q.low[i] : c;
+    if (![o, h, l, c].every(ok)) return;
+    const v = Number.isFinite(q.volume?.[i]) ? q.volume[i] : null;
+    const ant = velas[velas.length - 1];
+    if (ant && d < ant.d) return;
+    if (ant && d === ant.d) { Object.assign(ant, { h: Math.max(ant.h, h, c), l: Math.min(ant.l, l, c), c, v: v ?? ant.v }); return; }
+    velas.push({ d, o, h: Math.max(h, o, c), l: Math.min(l, o, c), c, v });
+  });
+  if (!velas.length) return null;
+  const reg = m.currentTradingPeriod?.regular;
+  const agora = Date.now() / 1000;
+  return {
+    moeda: m.currency || null,
+    bolsa: m.fullExchangeName || m.exchangeName || null,
+    em: Number.isFinite(m.regularMarketTime) ? new Date(m.regularMarketTime * 1000).toISOString() : null,
+    aberta: !!reg && agora >= reg.start && agora < reg.end,
+    velas,
+  };
+}
+
+export async function cotacoesLaFora(lista) {
+  const tickers = [...new Set(String(lista || '').toUpperCase().split(',').map((t) => t.trim()))]
+    .filter((t) => TICKER_FORA.test(t)).slice(0, 5);
+  const cotacoes = {};
+  const falhas = [];
+  await Promise.all(tickers.map(async (t) => {
+    const guardada = memoriaFora.get(t);
+    if (guardada && Date.now() - guardada.ts < VALIDADE_FORA) { cotacoes[t] = guardada.dados; return; }
+    let motivo = 'sem resposta';
+    for (const host of ['query1', 'query2']) {
+      try {
+        const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(t)}?interval=1d&range=5d&includePrePost=false`, {
+          headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!r.ok) { motivo = `Yahoo: HTTP ${r.status}`; continue; }
+        const dados = velasDoDiaDoYahoo(await r.json());
+        if (!dados) { motivo = 'Yahoo: resposta sem velas'; continue; }
+        memoriaFora.set(t, { ts: Date.now(), dados });
+        cotacoes[t] = dados;
+        return;
+      } catch (erro) {
+        motivo = `Yahoo: ${erro.message}`;
+      }
+    }
+    falhas.push({ ticker: t, motivo });
+  }));
+  return { cotacoes, falhas };
+}
+
 // ---------------------------------------------------------------------------
 // Banco Central (SGS). Público, sem token. Serve CDI, Selic, IPCA, dólar, Ibovespa.
 // ---------------------------------------------------------------------------

@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  carregarEnv, chamarBrapi, cotacoesDaB3, chamarBcb, lerBase, gravarBase,
+  carregarEnv, chamarBrapi, cotacoesDaB3, cotacoesLaFora, chamarBcb, lerBase, gravarBase,
   lerHistoricoLocal, estadoDoAmbiente, tokenDoCabecalho,
   lerTradeIdeas,
   gravarTradeIdeas,
@@ -98,7 +98,8 @@ const servidor = http.createServer(async (req, res) => {
     }
 
     if (rota === '/api/cotacao-b3') {
-      return responderJson(res, 200, await cotacoesDaB3(url.searchParams.get('tickers') || ''));
+      const fora = url.searchParams.get('fora');
+      return responderJson(res, 200, fora ? await cotacoesLaFora(fora) : await cotacoesDaB3(url.searchParams.get('tickers') || ''));
     }
 
     if (rota === '/api/bcb') {

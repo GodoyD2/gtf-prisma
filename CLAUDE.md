@@ -2808,7 +2808,19 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     mediana 5,5%, NET). Cruzada com a PTAX diária desde 2021, a razão fica na paridade em todos, fora
     poucos dias de BDR sem negócio e duas CISÕES que o Yahoo ajusta no histórico e a série do BDR não: Dell
     (VMware, nov/2021) e WDC (SanDisk, fev/2025). Nelas o gráfico de lá é contínuo e o do BDR tem o degrau.
-  - Testes: `tests/historico-velas-fora.test.mjs`.
+  - **A vela de hoje** (24/11/2026, pedido do dono: "MU ainda não tá com o preço de agora no gráfico.. não abriu vela
+    hoje"). O arquivo é da noite, e com a bolsa de lá aberta o gráfico ficava no pregão anterior. `/api/cotacao-b3?fora=MU`
+    (`cotacoesLaFora` e `velasDoDiaDoYahoo` no `_core.js`, na mesma Function, sem criar outra) devolve as velas dos
+    últimos cinco pregões de lá pelo gráfico diário do Yahoo, a de hoje aberta, com `aberta` e a hora do último preço.
+    O dia é o da bolsa de lá (`gmtoffset`); duas linhas no mesmo dia viram uma; a vela de hoje sem fechamento leva o
+    `regularMarketPrice`. **O Yahoo responde 429 ao User-Agent completo de navegador e aceita o curto (`Mozilla/5.0`,
+    o mesmo da rodada da noite)**; query1 e query2 se alternam. A página (`comVelaDeFora` no app.js) junta ao arquivo
+    o que vier depois do último dia dele, só se o fechamento desse dia bater com o do Yahoo em 1% (a trava da vela do
+    dia da B3), e refaz a vela de 5 em 5 minutos sem remontar (`aoPrecoFora`, por relógio próprio: o preço de lá anda
+    até as 18h de Brasília, depois do fim do ao vivo da B3). O `aoPreco` da B3 não mexe no gráfico com a ação lá fora
+    na tela (sem essa trava, a vela do BDR iria parar no gráfico em dólar). O pé diz que a vela está aberta e o horário
+    do último preço. Cache da Vercel de 4 minutos com `site=1`.
+  - Testes: `tests/historico-velas-fora.test.mjs` e `tests/cotacao-fora.test.mjs`.
 
 ## Aluguel de ações e opções (desde 17/11/2026)
 
