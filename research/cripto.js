@@ -414,7 +414,7 @@
         t: c.s, sub: 'Cripto · US$', eventos: null,
         carregar: async () => { const dia = await diario(); ga.ultima = chaveDoFim(dia); return dia; },
         controles: (x) => { ga.controles = x; },
-        pe: (dia) => `${dia.soFechamento ? 'Fechamento' : 'Velas'} diário${dia.soFechamento ? '' : 's'} em ${arq.moeda === 'USDT' ? 'USDT (dólar digital)' : 'dólares'}, dia UTC (fecha às 21h de Brasília), ${esc(fonteLegivel(arq.fonte || c.fonte))}, até ${dataBr(arq.d[arq.d.length - 1])}${dia.doDia ? '; a última vela é a de hoje até agora (Binance, ou o preço de agora sobre o último fechamento)' : ''}. `,
+        pe: (dia) => `${dia.soFechamento ? 'Fechamento diário' : 'Velas diárias'} em ${arq.moeda === 'USDT' ? 'USDT (dólar digital)' : 'dólares'}, dia UTC (fecha às 21h de Brasília), ${esc(fonteLegivel(arq.fonte || c.fonte))}, até ${dataBr(arq.d[arq.d.length - 1])}${dia.doDia ? '; a última vela é a de hoje até agora (Binance, ou o preço de agora sobre o último fechamento)' : ''}. `,
       });
       const ligarGa = async (ligar) => {
         const btn = $('#cr-btn-ga'); const casa = $('#cr-ga-casa');
