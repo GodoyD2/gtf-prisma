@@ -246,6 +246,12 @@ if [ -z "$SO_DEPLOY" ]; then
   # deixa o arquivo da noite anterior; lista que não vem deixa a lista anterior (saída 3 avisa, sem derrubar nada).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') criptomoedas"; npm run --silent historico:cripto 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "criptomoedas do site não refeitas por inteiro (segue o que havia; ver prisma-historico.log)"
+  # ETFs do site (historico/etfs/lista.json, busca do topo e página #/etf): os das listas oficiais da B3 (renda
+  # variável e cripto) com giro de página, com o cadastro da CVM e os rendimentos da B3, do universo desta noite;
+  # a série é a do historico/precos/ refeito acima. Até 40 consultas de rendimento por noite (guardadas 7 dias), uns
+  # 90 s no máximo. Grava ao lado e troca no fim: falhou, sobe a lista anterior (saída 3 avisa, sem derrubar nada).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs"; npm run --silent etfs:dados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "ETFs do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

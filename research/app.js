@@ -4283,6 +4283,10 @@
   // Criptomoedas (research/cripto.js, #/cripto e #/cripto/<SÍMBOLO>, desde 24/11/2026): as dez maiores por valor de
   // mercado, com o gráfico. Se o arquivo não vier, o site segue sem a página e sem o grupo na busca.
   if (window.PrismaCripto?.pagina) VIEWS.cripto = window.PrismaCripto.pagina({ G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, IC });
+  // ETFs (research/etf.js, #/etf e #/etf/<TICKER>, desde 24/11/2026): os das listas oficiais da B3 (renda variável e
+  // cripto) com giro de página, com o gráfico, o cadastro da CVM e os rendimentos. Se o arquivo não vier, o site segue
+  // sem a página e sem o grupo na busca.
+  if (window.PrismaEtf?.pagina) VIEWS.etf = window.PrismaEtf.pagina({ G, $, $$, esc, num, brl, grande, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, velasDoPapel, baixarLongo, IC });
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {
@@ -4306,6 +4310,7 @@
   if (VIEWS.mapa) PAGINAS.push(['Mapa do S&P 500', '#/mapa/sp500', 'As 500 empresas do índice americano, pela variação do dia'], ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', 'As 100 maiores da Nasdaq, pela variação do dia']);
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As dez maiores por valor de mercado, com o gráfico de cada uma']);
+  if (VIEWS.etf) PAGINAS.push(['ETFs', '#/etf', 'Os fundos de índice negociados na B3, com o gráfico de cada um']);
   function buscar(q) {
     const n = norm(q).trim();
     // Sem nada digitado: o que a pessoa abriu por último e as mais negociadas, que são dado do site.
@@ -4318,16 +4323,24 @@
     const cri = n && window.PrismaCripto ? window.PrismaCripto.achar(q, 10) : [];
     const criAntes = cri.some((c) => c.exata);
     const itensCri = cri.map((c) => ({ href: `#/cripto/${encodeURIComponent(c.s)}` }));
+    // ETFs (research/etf.js): mesma regra, com o código inteiro (BOVA11) ou "etf" pondo o grupo antes das ações.
+    const etf = n && window.PrismaEtf ? window.PrismaEtf.achar(q, 6) : [];
+    const etfAntes = etf.some((x) => x.exata);
+    const itensEtf = etf.map((x) => ({ href: `#/etf/${encodeURIComponent(x.t)}` }));
     const itensAcoes = [...vistos, ...emp].map((e) => ({ href: linkAcao(e.t) }));
-    itens = [...(criAntes ? [...itensCri, ...itensAcoes] : [...itensAcoes, ...itensCri]), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
+    const antes = [...(criAntes ? itensCri : []), ...(etfAntes ? itensEtf : [])];
+    const depois = [...(etfAntes ? [] : itensEtf), ...(criAntes ? [] : itensCri)];
+    itens = [...antes, ...itensAcoes, ...depois, ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
     sel = Math.min(sel, Math.max(0, itens.length - 1));
     let k = 0;
     const it = (html) => `<div class="busca-item${k === sel ? ' on' : ''}" data-k="${k++}">${html}</div>`;
     const acao = (e) => it(`${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(e.guia?.rec)}</span>`);
     const grupoCri = () => (cri.length ? `<div class="busca-grupo">Criptomoedas</div>${cri.map((c) => it(window.PrismaCripto.linhaBusca(c, { esc, num, deltaS }))).join('')}` : '');
-    res.innerHTML = `${criAntes ? grupoCri() : ''}${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
+    const grupoEtf = () => (etf.length ? `<div class="busca-grupo">ETFs</div>${etf.map((x) => it(window.PrismaEtf.linhaBusca(x, { esc, brl, deltaS }))).join('')}` : '');
+    // A ordem dos grupos é a de `itens`: antes, ações, depois.
+    res.innerHTML = `${criAntes ? grupoCri() : ''}${etfAntes ? grupoEtf() : ''}${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
       ${emp.length ? `<div class="busca-grupo">${n ? 'Ações' : 'Mais negociadas'}</div>${emp.map(acao).join('')}` : ''}
-      ${criAntes ? '' : grupoCri()}
+      ${etfAntes ? '' : grupoEtf()}${criAntes ? '' : grupoCri()}
       ${cars.length ? `<div class="busca-grupo">Carteiras da casa</div>${cars.map((c) => it(`<span class="emp"><span class="logo s" style="background:${c.cor}"></span><span class="emp-txt"><span class="emp-t">${esc(c.nome)}</span><span class="emp-n">desde ${dataBr(c.desde)}</span></span></span><span class="dir ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</span>`)).join('')}` : ''}
       ${pags.length ? `<div class="busca-grupo">Páginas</div>${pags.map((p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`)).join('')}` : ''}
       ${!itens.length ? '<div class="busca-grupo" style="text-transform:none;letter-spacing:0">Nada encontrado.</div>' : ''}`;
@@ -4344,6 +4357,8 @@
     caixa.style.left = noCampo ? `${Math.round(r.left + r.width / 2)}px` : '';
     caixa.style.width = noCampo ? `${Math.round(r.width)}px` : '';
     veu.classList.add('aberto'); caixa.classList.add('aberta'); campo.value = ''; sel = 0; buscar(''); setTimeout(() => campo.focus(), 20);
+    // A lista dos ETFs (~100 KB) só desce quando alguém abre a busca; quando chega, os resultados são refeitos (abaixo).
+    window.PrismaEtf?.carregarLista?.();
   }
   function fecharTudo() { veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
   campo.addEventListener('input', () => { sel = 0; buscar(campo.value); });
@@ -4356,6 +4371,7 @@
   $('#abrir-busca').addEventListener('click', abrirBusca);
   // A lista das criptomoedas chega depois da página: com a busca aberta, os resultados são refeitos.
   window.PrismaCripto?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
+  window.PrismaEtf?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
   veu.addEventListener('click', fecharTudo);
   document.addEventListener('keydown', (ev) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();

@@ -1,0 +1,45 @@
+/* ETFs do site (research/etf.js, #/etf e #/etf/<TICKER>), prefixo etf-. O resto é o da página da ação (acao-topo,
+   cot-cab, faixa-mini, tabela) e o da busca avançada (filtros, campo, seg), para o celular herdar o mesmo arranjo. */
+.etf-nota { font-size: 12px; line-height: 1.55; margin: 12px 0 0; }
+.etf-nota-card { margin: 0; padding: 12px 22px 18px; border-top: 1px solid var(--linha-2); }
+.etf-campo { width: 240px; }
+.etf-tabela tr.etf-aberta td { background: var(--cobalto-fundo); }
+.etf-tabela .emp-n { max-width: 300px; }
+
+/* A marca do ETF: o código num quadrado na cor da lista da B3 (renda variável no cobalto, cripto no âmbar). */
+.etf-logo.etf-rv { background: color-mix(in srgb, var(--cobalto) 14%, var(--papel)); }
+.etf-logo.etf-cr { background: color-mix(in srgb, var(--ambar) 20%, var(--papel)); }
+.etf-logo .mono { color: var(--tinta); }
+.logo.xl.etf-logo .mono { font-size: 17px; letter-spacing: 0.03em; }
+.logo.s.etf-logo .mono { font-size: 8.5px; letter-spacing: 0.01em; }
+
+/* Sobre o fundo: rótulo e valor, em duas colunas no computador. */
+.etf-ficha { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; margin: 0; padding: 6px 22px 16px; }
+.etf-ficha > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha-2); font-size: 13px; line-height: 1.45; }
+.etf-ficha dt { color: var(--tinta-3); }
+.etf-ficha dd { margin: 0; color: var(--tinta); overflow-wrap: anywhere; }
+.etf-rend-mini { margin-top: 14px; }
+@media (max-width: 860px) {
+  .etf-ficha { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .etf-campo { width: 100%; }
+}
+/* No celular a lista fica com o ETF, o preço e o dia, que cabem em 320 px: 12 meses, patrimônio, giro e rendimento
+   estão na página de cada um. */
+@media (max-width: 560px) {
+  .etf-tabela .etf-col-a1, .etf-tabela .etf-col-pl, .etf-tabela .etf-col-liq, .etf-tabela .etf-col-dy { display: none; }
+  .etf-tabela td, .etf-tabela th { padding-left: 8px; padding-right: 8px; }
+  .etf-tabela td:first-child, .etf-tabela th:first-child { padding-left: 16px; }
+  .etf-tabela td:nth-child(3), .etf-tabela th:nth-child(3) { padding-right: 16px; }
+  .etf-tabela .emp-n { max-width: 120px; }
+  .etf-ficha { padding: 4px 16px 12px; }
+  .etf-ficha > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+/* Até 360 px (iPhone SE, Galaxy pequeno): os sete períodos somam 291 px e passavam 10 px da tela (o mesmo acontece
+   nas páginas de ação e de cripto); com menos folga em cada botão, cabem. Na lista, sem a marca do ETF, o nome cabe. */
+@media (max-width: 360px) {
+  #etf-faixas button { padding-left: 7px; padding-right: 7px; }
+  .etf-tabela .logo { display: none; }
+  .etf-tabela .emp-n { max-width: 100px; }
+}

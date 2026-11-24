@@ -4407,6 +4407,45 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     (`velaDeHoje`) é a da Binance (`klines` de 1 dia) fechando no preço de agora, e sem ela (Monero) a abertura no
     último fechamento. Refeita sem remontar quando o preço de agora muda. A escolha do botão é a mesma chave da
     página da ação (`prisma.site.graficoAvancado`).
+- **ETFs (`#/etf` e `#/etf/<TICKER>`, desde 24/11/2026, pedido do dono: "conseguimos colocar ETFs não? no Prisma. Os
+  da bolsa do Brasil pelo menos")**: `research/etf.js` e `research/etf.css` (prefixo `etf-`), no molde das criptos; o
+  app.js só registra a rota, a busca e a página na lista. Item ETFs no menu, depois de Ações. O Prisma interno já tinha
+  a página de ETF (a tela Ativo); faltava o site. **Fica fora da regra das ações (`doSite`)** de propósito: ela alimenta
+  o derivados, a rodada da cotação do dia e o `empresas` do pacote, que conta amplitude, destaques, setores e o
+  fechamento (todo filtro `tipo !== 'bdr'` passaria a contar ETF como bolsa).
+  - **Base** (`scripts/etfs-dados.mjs`, `npm run etfs:dados`, na rodada da noite depois das criptos):
+    `historico/etfs/lista.json`. Entra a linha `etf` do universo que está numa lista OFICIAL de ETFs da B3 (renda
+    variável ou cripto, `fundsListedProxy/Search/GetListFunds`, typeFund `ETF` e `ETF-CRIPTO`; páginas de 60, 200 volta
+    vazio) e gira o piso de página (`LIQUIDEZ_DO_SITE`). O tipo `etf` do universo é dedução (BDI 14) e erra: os FI-Infra
+    "ISENTO" e o CDII11 caem nele, e os BDRs de ETF americano (terminação 39) também. Em 24/11/2026: 108 páginas (91 de
+    renda variável, 17 de cripto); de fora, com o motivo em `fora`, 39 BDRs de ETF, 8 FI-Infra, 4 fora das listas da B3
+    (XFIX11, USDB11, BNDX11, GOAT11) e 4 abaixo do piso.
+  - **ETF de renda fixa não tem página**: os 78 da lista `ETF-RF` da B3 não têm uma linha no COTAHIST (B5P211, IMAB11,
+    LFTS11, FIXA11 e BDAP11 conferidos no de 2026, contra 222 pregões do BOVA11). A página diz isso e quantos são.
+  - **Cadastro da CVM** (`cache/cvm_registro.zip`, o que o simulador-fundos rebaixa por semana): CNPJ, gestora,
+    administradora, custodiante, situação e patrimônio com a data. ETF é classe `FIIM` e NÃO entrega o informe diário
+    (nem cota nem patrimônio diário: o `inf_diario_fi` só tem FIF). O casamento é pelo NOME OFICIAL inteiro (o da B3
+    igual ao da classe ou do fundo na CVM, sem acento, pontuação e espaço), nunca por nome parecido: os 108 casaram com
+    um CNPJ só, e o CNPJ que a B3 dá (`GetDetailFund`) bateu em BOVA11, IVVB11, HASH11 e NDIV11. O `Data_Inicio` da
+    classe é a adaptação à CVM 175 (2025), não o começo do fundo: "negocia desde" é o primeiro pregão do
+    `historico/precos/`. O nome de exibição sai do oficial por regra (`nomeDeExibicao`: "iShares Ibovespa", "It Now
+    IDIV"); o oficial da B3 e da CVM vem cortado em 100 letras.
+  - **Rendimentos** (`GetListedSupplementFunds`, os 12 meses que a B3 mostra, só a cota negociada pelo ISIN):
+    `cache/etfs-b3-rendimentos.json`, cada fundo guardado 7 dias, até `ETFS_B3_MAX` (40) consultas por rodada, 2 s
+    entre elas, e a primeira falha para a rodada (é o host que corta o IP). **Com `Accept: application/json` a B3 devolve
+    o JSON dentro de uma string** (o mesmo do suplemento dos BDRs): `pedirJson` lê de novo. Em 24/11/2026, 13 dos 108
+    distribuem (SPYI11, QQQI11, NDIV11, DIVD11, COIN11...). Soma de 12 meses pela data com, a régua do site (365 dias):
+    o SPYI11 pagou 13 vezes nela (25/11/2025 e 17/11/2026 entram). `rend: null` é "ainda não consultado"; consultado e
+    sem pagamento, a ficha diz "nenhum nos 12 meses que a B3 mostra".
+  - **Na tela**: lista com Todos, Renda variável e Cripto (as listas da B3), filtro por código, nome e gestora e colunas
+    que ordenam; a página tem cotação, gráfico com Ibovespa e CDI (os arquivos `IBOV.json` e `CDI.json` do mesmo
+    calendário), gráfico avançado (`velasDoPapel` do app.js e a vela de hoje), giro, volatilidade, rendimentos, o
+    cadastro e os outros ETFs da lista. **O retorno é só do preço** e a página diz isso; o rendimento fica no cartão dele.
+    O preço do dia é o `/api/cotacao-b3?site=1` (até 80 papéis por pedido), com a trava do topo das ações (fechamento
+    anterior da B3 a 1% do último do arquivo, e só depois dele). A lista (~100 KB) desce na primeira busca ou ao abrir a
+    página. A marca é o código num quadrado na cor da lista; logo de gestora espera o aval do dono.
+  - Ensaio: `ETFS_SAIDA=<arquivo>` (os caches da B3 em `cache/` são gravados igual: não vão ao ar) e `ETFS_SEM_B3=1`.
+    Testes: `tests/etfs-dados.test.mjs`.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3; 27 de empresas americanas sem página de BDR aqui, pelo código do BDR, para o mapa dos EUA:
   `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`). O site acha o arquivo
