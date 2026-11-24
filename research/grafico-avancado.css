@@ -70,6 +70,19 @@
 .ga-eventos .mk { display: inline-block; width: 16px; height: 16px; border-radius: 50%; font: 700 9px/16px var(--f-ui); text-align: center; flex: none; font-style: normal; }
 .ga-estado { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--tinta-3); background: var(--papel); z-index: 8; font-size: 13px; }
 .ga-estado[hidden] { display: none; }
+/* Régua de medida (Shift com o mouse no gráfico, ou o botão da régua): a caixa é pintada no canvas, pela camada
+   do motor; este é o rótulo, por cima, com a variação em % na frente. Verde e vermelho fixos nos dois temas, para o
+   texto branco ter sempre o mesmo contraste. */
+.ga-regua {
+  position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 5px 10px; border-radius: 6px; color: #fff; font: 12px/1.3 var(--f-ui); white-space: nowrap; font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.55);
+}
+.ga-regua[hidden] { display: none; }
+.ga-regua b { font-size: 13.5px; font-weight: 700; }
+.ga-regua.sobe { background: #0b8a5c; }
+.ga-regua.desce { background: #cc3940; }
+.ga-medindo .ga-grafico, .ga-medindo .ga-grafico * { cursor: crosshair !important; }
 
 .ga-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .ga-pe .seg { flex-wrap: wrap; }

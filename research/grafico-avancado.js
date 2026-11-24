@@ -211,6 +211,47 @@
     return cor;
   };
 
+  // ---------------------------------------------------------------- régua e camada de desenho (puras)
+  /** Dias corridos entre duas datas ISO, contados em UTC (sem fuso nem horário de verão no meio). */
+  const diasEntre = (d0, d1) => Math.round((Date.parse(`${d1}T00:00:00Z`) - Date.parse(`${d0}T00:00:00Z`)) / 864e5);
+  /**
+   * A medida do ponto a até o ponto b ({ d: data, p: preço, i: índice da vela }): variação em preço e em %, velas e
+   * dias corridos, tudo com sinal no sentido de a para b. null sem os dois preços ou com o de partida não positivo.
+   */
+  function medir(a, b) {
+    if (!a || !b || !fin(a.p) || !fin(b.p) || !(a.p > 0)) return null;
+    return { abs: b.p - a.p, pct: (b.p / a.p - 1) * 100, sobe: b.p >= a.p, velas: fin(a.i) && fin(b.i) ? b.i - a.i : null, dias: a.d && b.d ? diasEntre(a.d, b.d) : null };
+  }
+  const UNIDADE_TF = { D: ['pregão', 'pregões', 'no mesmo pregão'], S: ['semana', 'semanas', 'na mesma semana'], M: ['mês', 'meses', 'no mesmo mês'] };
+  /** As duas linhas do rótulo da régua: a variação em % na frente (é a pergunta de quem mede) e o tempo embaixo. */
+  function rotuloDaMedida(m, tf = 'D', casasDoPreco = 2) {
+    if (!m) return null;
+    const u = UNIDADE_TF[tf] || UNIDADE_TF.D;
+    const n = m.velas == null ? null : Math.abs(m.velas); const dias = m.dias == null ? null : Math.abs(m.dias);
+    const tempo = n == null ? '' : n === 0 ? u[2] : `${nf(0).format(n)} ${n === 1 ? u[0] : u[1]}${dias ? ` · ${nf(0).format(dias)} ${dias === 1 ? 'dia' : 'dias'}` : ''}`;
+    return { variacao: `${pct(m.pct)} (${sinal(m.abs)}${nf(casasDoPreco).format(Math.abs(m.abs))})`, tempo };
+  }
+  /**
+   * O trecho visível, dentro do retângulo de 0 a w por 0 a h (pixels), da reta que passa por p1 e p2: 'frente' é
+   * a semirreta que sai de p1 na direção de p2, 'ambos' a reta inteira. Devolve as duas pontas ou null quando
+   * nada dela cai no retângulo (recorte de Liang-Barsky).
+   */
+  function ateABorda(p1, p2, w, h, modo = 'frente') {
+    const dx = p2.x - p1.x; const dy = p2.y - p1.y;
+    if (!fin(dx) || !fin(dy) || (dx === 0 && dy === 0)) return null;
+    let t0 = modo === 'ambos' ? -Infinity : 0; let t1 = Infinity;
+    for (const [p, q] of [[-dx, p1.x], [dx, w - p1.x], [-dy, p1.y], [dy, h - p1.y]]) {
+      if (p === 0) { if (q < 0) return null; continue; }
+      const r = q / p;
+      if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+    }
+    if (!fin(t0) || !fin(t1)) return null;
+    return [{ x: p1.x + t0 * dx, y: p1.y + t0 * dy }, { x: p1.x + t1 * dx, y: p1.y + t1 * dy }];
+  }
+  // Só para os testes (tests/grafico-desenhos.test.mjs): fica fora do PrismaGraficoAvancado para não dividir a linha
+  // do export com quem mais mexe neste arquivo.
+  raiz.PrismaGraficoDesenho = { diasEntre, medir, rotuloDaMedida, ateABorda };
+
   const MEDIAS = [
     { id: 'mme9', nome: 'MME 9', tipo: 'ema', n: 9, var: '--e3', reserva: '#1e9bf0' },
     { id: 'mme21', nome: 'MME 21', tipo: 'ema', n: 21, var: '--e5', reserva: '#e8a23a' },
@@ -238,6 +279,7 @@
     tendencia: '<path d="M5 19 19 5" stroke="currentColor" stroke-width="1.6"/><circle cx="5" cy="19" r="2" fill="currentColor"/><circle cx="19" cy="5" r="2" fill="currentColor"/>',
     horizontal: '<path d="M2 12h20" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
     fibo: '<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18" stroke="currentColor" stroke-width="1.4"/><path d="M6 19 18 5" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/>',
+    regua: '<path d="M3.5 15.5 15.5 3.5l5 5-12 12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m7.5 12.5 2 2M10.5 9.5l2 2M13.5 6.5l2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
     ima: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 8h4M14 8h4" stroke="currentColor" stroke-width="1.6"/>',
     desfazer: '<path d="M9 7 4 12l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
     lixo: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
@@ -293,6 +335,7 @@
           <button type="button" data-ferr="tendencia" title="Linha de tendência (Alt+T)" aria-label="Linha de tendência">${svg('tendencia')}</button>
           <button type="button" data-ferr="horizontal" title="Linha horizontal (Alt+H)" aria-label="Linha horizontal">${svg('horizontal')}</button>
           <button type="button" data-ferr="fibo" title="Retração de Fibonacci (Alt+F)" aria-label="Retração de Fibonacci">${svg('fibo')}</button>
+          <button type="button" data-ferr="regua" title="Régua: mede a variação entre dois pontos (ou Shift com o mouse no gráfico)" aria-label="Régua de medida">${svg('regua')}</button>
           <span class="ga-sep" aria-hidden="true"></span>
           <button type="button" data-ga="btn-ima" aria-pressed="false" title="Ímã: prende o ponto na abertura, máxima, mínima ou fechamento da vela" aria-label="Ímã">${svg('ima')}</button>
           <button type="button" data-ga="btn-desfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">${svg('desfazer')}</button>
@@ -376,6 +419,7 @@
         s.principal.setData(b.map((x) => ({ time: x.time, open: x.open, high: x.high, low: x.low, close: x.close })));
       }
       s.principal.priceScale().applyOptions({ scaleMargins: { top: 0.12, bottom: 0.08 } });
+      prenderCamada();
       for (const m of MEDIAS) {
         if (!estado.ind[m.id]) continue;
         const v = m.tipo === 'ema' ? ema(fech, m.n) : sma(fech, m.n);
@@ -603,6 +647,7 @@
     function dica(txt) { const d = q('dica'); d.textContent = txt; d.hidden = !txt; }
     function escolherFerramenta(f) {
       cancelarRascunho();
+      if (f !== 'cursor') limparRegua();
       estado.ferramenta = f;
       qq('[data-ferr]').forEach((bt) => bt.setAttribute('aria-pressed', String(bt.dataset.ferr === f)));
       el.classList.toggle('ga-desenhando', f !== 'cursor');
@@ -611,6 +656,7 @@
       if (f === 'tendencia') dica('Clique no primeiro ponto da linha');
       else if (f === 'fibo') dica('Clique no começo do movimento (topo ou fundo)');
       else if (f === 'horizontal') dica('Clique no preço da linha');
+      else if (f === 'regua') dica('Clique no ponto de partida da medida');
       aplicarPendentes();
     }
     function imantar(t, p) {
@@ -631,6 +677,7 @@
     let cliquesTratados = 0; let ultimoMouse = null;
     function tratarClique(param) {
       cliquesTratados++;
+      if (cliqueNaRegua(param.point && (param.paneIndex ?? 0) === 0 ? param.point : null, !!param.sourceEvent?.shiftKey)) return;
       const f = estado.ferramenta;
       // Sem ferramenta, o clique num desenho o seleciona e na marca abre a caixa do evento; em qualquer outro lugar
       // do gráfico, os dois saem.
@@ -668,6 +715,7 @@
       if (!parado) return;
       setTimeout(() => {
         if (!vivo || cliquesTratados !== n) return;
+        if (cliqueNaRegua(pontoDoPonteiro(ev).point, ev.shiftKey)) return;
         if (estado.ferramenta === 'cursor') cliqueSemFerramenta(pontoDoPonteiro(ev)); else if (ultimoMouse) tratarClique(ultimoMouse);
       }, 80);
     };
@@ -782,7 +830,7 @@
       if (dz.tipo === 'horizontal') mostrarSelecao();
     }
     function aoApertarDesenho(ev) {
-      if (estado.ferramenta !== 'cursor' || !estado.desenhos.length || ev.button > 0 || !estado.diario) return;
+      if (estado.ferramenta !== 'cursor' || !estado.desenhos.length || ev.button > 0 || !estado.diario || estado.regua || ev.shiftKey) return;
       const pp = pontoDoPonteiro(ev);
       if (!pp.point) return;
       const alvo = desenhoNoPonto(pp.point.x, pp.point.y, ev.pointerType === 'touch' ? 14 : 7);
@@ -891,6 +939,144 @@
       }
     });
 
+    // -------------------------------------------------------------- camada de desenho e régua de medida
+    /*
+     * Régua de medida (pedido do dono, 23/11/2026: "aquela opção do trading view q vc clica shift e ele ativa um modo
+     * q vc consegue ver a rentabilidade pra cima ou pra baixo, a partir daquele preço q vc estava com o mouse em
+     * cima"). Shift com o mouse no gráfico crava o ponto de partida ali; mexendo o mouse, a caixa mostra a variação
+     * em % e em preço, as velas e os dias; um clique fixa a medida e outro clique (ou Esc) apaga. Shift+clique, o
+     * gesto do TradingView, dá no mesmo: o Shift já cravou o ponto e o clique em cima dele só confirma. Sem teclado,
+     * o botão da régua: dois toques. A medida não é desenho: não é gravada nem entra no desfazer.
+     *
+     * Ela é pintada numa camada do próprio motor (series primitive presa à série principal), que o motor repinta em
+     * todo quadro: acompanha arrastar, zoom, eixo de preço e escala log sem evento nenhum daqui. A série principal é
+     * recriada no montarSeries e a camada vai junto. O rótulo é HTML por cima, reposicionado na mesma pintura, com os
+     * dois pontos nos data-* (é por eles que a conferência refaz a conta).
+     */
+    let camada = null;
+    const pintarCamada = () => camada?.pedir();
+    function criarCamada() {
+      let pedir = () => {};
+      const vista = { zOrder: () => 'top', renderer: () => ({ draw: (alvo) => alvo.useMediaCoordinateSpace(({ context, mediaSize }) => pintarRegua(context, mediaSize.width, mediaSize.height)) }) };
+      return { attached: (p) => { pedir = p.requestUpdate; }, detached: () => { pedir = () => {}; }, updateAllViews: () => {}, paneViews: () => [vista], pedir: () => pedir() };
+    }
+    /** Chamado pelo montarSeries, logo depois de criar a série principal. */
+    function prenderCamada() {
+      camada = criarCamada();
+      s.principal.attachPrimitive(camada);
+      // Trocou o período das velas: os pontos da régua são datas do período antigo.
+      const r = estado.regua;
+      if (r && !(estado.indice.has(r.a.d) && estado.indice.has(r.b.d))) limparRegua();
+    }
+    const rotuloRegua = document.createElement('div');
+    rotuloRegua.className = 'ga-regua'; rotuloRegua.hidden = true; rotuloRegua.dataset.ga = 'regua';
+    el.querySelector('.ga-area').appendChild(rotuloRegua);
+    // Onde o ponteiro está agora no painel das velas ({ x, y } em pixels do gráfico), ou null fora dele. O Shift só
+    // crava a régua com o ponteiro ali: a última posição do evento do motor (ultimoMouse) nunca é apagada.
+    let ponteiro = null;
+    /**
+     * O ponto do gráfico em (x, y): o preço sai só do y e a vela é a mais próxima, presa às que existem. Assim a
+     * régua continua medindo depois da última vela, onde o motor não diz data nenhuma.
+     */
+    function pontoEm(x, y) {
+      if (!s.principal || !estado.barras.length) return null;
+      const p = s.principal.coordinateToPrice(y); const l = chart.timeScale().coordinateToLogical(x);
+      if (p == null || !fin(p) || l == null || !fin(l)) return null;
+      const i = Math.min(estado.barras.length - 1, Math.max(0, Math.round(l)));
+      const d = estado.barras[i].time;
+      return { d, p: estado.ima ? imantar(d, p) : p };
+    }
+    function comecarRegua(x, y, armada) {
+      const pt = pontoEm(x, y);
+      if (!pt) return;
+      fecharEventos();
+      estado.regua = { a: pt, b: pt, fixa: false, moveu: false, armada: !!armada, x0: x, y0: y };
+      el.classList.add('ga-medindo');
+      dica(estado.ferramenta === 'regua' ? 'Agora o ponto final da medida (Esc cancela)' : 'Régua: clique para fixar a medida (Esc sai)');
+      pintarCamada();
+    }
+    function moverRegua(x, y) {
+      const r = estado.regua;
+      if (!r || r.fixa) return;
+      const pt = pontoEm(x, y);
+      if (!pt) return;
+      r.b = pt;
+      if (!r.moveu && Math.hypot(x - r.x0, y - r.y0) >= 4) r.moveu = true;
+      pintarCamada();
+    }
+    function fixarRegua() {
+      const r = estado.regua;
+      if (!r) return;
+      r.fixa = true;
+      el.classList.remove('ga-medindo'); dica('');
+      if (estado.ferramenta === 'regua') escolherFerramenta('cursor');
+      pintarCamada();
+    }
+    function limparRegua() {
+      if (!estado.regua) return;
+      estado.regua = null; rotuloRegua.hidden = true;
+      el.classList.remove('ga-medindo'); dica('');
+      pintarCamada();
+    }
+    /**
+     * O clique quando a régua está em jogo (ferramenta da régua, medida viva ou fixa, ou Shift+clique sem
+     * ferramenta). Devolve true quando o clique era dela: aí ele não seleciona desenho nem abre caixa de evento.
+     * ponto: { x, y } no painel das velas, ou null (clique fora dele).
+     */
+    function cliqueNaRegua(ponto, shift) {
+      const r = estado.regua;
+      if (!(estado.ferramenta === 'regua' || r || (shift && estado.ferramenta === 'cursor'))) return false;
+      if (!ponto) return true;
+      if (r && r.fixa) { limparRegua(); return true; }
+      // Medida viva: o clique fixa. Em cima do ponto de partida (o clique do Shift+clique), só confirma o começo.
+      if (r) { moverRegua(ponto.x, ponto.y); r.armada = true; if (r.moveu) fixarRegua(); return true; }
+      comecarRegua(ponto.x, ponto.y, true);
+      return true;
+    }
+    function pintarRegua(ctx, w, h) {
+      const r = estado.regua;
+      if (!r || !s.principal) { if (!rotuloRegua.hidden) rotuloRegua.hidden = true; return; }
+      const ts = chart.timeScale();
+      const ia = estado.indice.get(r.a.d); const ib = estado.indice.get(r.b.d);
+      const xa = ia == null ? null : ts.logicalToCoordinate(ia); const xb = ib == null ? null : ts.logicalToCoordinate(ib);
+      const ya = s.principal.priceToCoordinate(r.a.p); const yb = s.principal.priceToCoordinate(r.b.p);
+      const m = medir({ ...r.a, i: ia }, { ...r.b, i: ib });
+      if (!m || ![xa, xb, ya, yb].every((v) => v != null && fin(v))) { rotuloRegua.hidden = true; return; }
+      const cor = m.sobe ? C.alta : C.baixa;
+      const x0 = Math.min(xa, xb); const x1 = Math.max(xa, xb); const y0 = Math.min(ya, yb); const y1 = Math.max(ya, yb);
+      ctx.save();
+      ctx.fillStyle = alfa(cor, 0.14); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.strokeStyle = cor; ctx.fillStyle = cor; ctx.lineWidth = 1;
+      // Uma seta do preço de partida ao de chegada e outra da vela de partida à de chegada, pelo meio da caixa.
+      const seta = (ax, ay, bx, by) => {
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        if (Math.hypot(bx - ax, by - ay) < 10) return;
+        const ang = Math.atan2(by - ay, bx - ax);
+        ctx.beginPath(); ctx.moveTo(bx, by);
+        ctx.lineTo(bx - 7 * Math.cos(ang - 0.45), by - 7 * Math.sin(ang - 0.45)); ctx.lineTo(bx - 7 * Math.cos(ang + 0.45), by - 7 * Math.sin(ang + 0.45));
+        ctx.closePath(); ctx.fill();
+      };
+      seta((xa + xb) / 2, ya, (xa + xb) / 2, yb);
+      seta(xa, (ya + yb) / 2, xb, (ya + yb) / 2);
+      ctx.restore();
+      const rot = rotuloDaMedida(m, estado.tf, casas());
+      const chave = `${rot.variacao}|${rot.tempo}|${m.sobe}`;
+      if (rotuloRegua.dataset.chave !== chave) {
+        rotuloRegua.dataset.chave = chave;
+        rotuloRegua.innerHTML = `<b>${rot.variacao}</b>${rot.tempo ? `<span>${rot.tempo}</span>` : ''}`;
+        rotuloRegua.classList.toggle('sobe', m.sobe); rotuloRegua.classList.toggle('desce', !m.sobe);
+      }
+      Object.assign(rotuloRegua.dataset, { da: r.a.d, db: r.b.d, pa: String(r.a.p), pb: String(r.b.p), fixa: r.fixa ? '1' : '0' });
+      rotuloRegua.hidden = false;
+      // Em cima da caixa quando sobe, embaixo quando cai; sem espaço, por dentro. Nunca fora do painel.
+      const lw = rotuloRegua.offsetWidth; const lh = rotuloRegua.offsetHeight;
+      let ly = m.sobe ? y0 - lh - 8 : y1 + 8;
+      if (ly < 4) ly = Math.min(y0 + 8, h - lh - 4);
+      if (ly > h - lh - 4) ly = Math.max(y1 - lh - 8, 4);
+      const lx = Math.min(Math.max((x0 + x1) / 2 - lw / 2, 4), Math.max(4, w - lw - 4));
+      rotuloRegua.style.transform = `translate(${Math.round(lx)}px, ${Math.round(ly)}px)`;
+    }
+
     // -------------------------------------------------------------- controles
     function marcarControles() {
       qq('[data-tf]').forEach((bt) => bt.classList.toggle('on', bt.dataset.tf === estado.tf));
@@ -901,6 +1087,15 @@
     const recalcular = () => { estado.barras = agregar(estado.diario, estado.tf); estado.indice = new Map(estado.barras.map((x, i) => [x.time, i])); };
     const ouvir = (alvo, tipo, f) => { alvo.addEventListener(tipo, f); limpezas.push(() => alvo.removeEventListener(tipo, f)); };
     const limpezas = [];
+    // Régua: onde o ponteiro está, e a medida viva seguindo o ponteiro (também depois da última vela).
+    ouvir(areaGrafico, 'pointermove', (ev) => {
+      ponteiro = pontoDoPonteiro(ev).point;
+      if (ponteiro && estado.regua && !estado.regua.fixa) moverRegua(ponteiro.x, ponteiro.y);
+    });
+    ouvir(areaGrafico, 'pointerleave', () => { ponteiro = null; });
+    // Shift solto sem ter saído do lugar nem clicado: era só um toque na tecla, não fica medida nenhuma.
+    ouvir(document, 'keyup', (ev) => { const r = estado.regua; if (ev.key === 'Shift' && r && !r.fixa && !r.moveu && !r.armada) limparRegua(); });
+    limpezas.push(() => { el.classList.remove('ga-medindo'); });
     ouvir(q('periodos'), 'click', (ev) => {
       const bt = ev.target.closest('[data-tf]');
       if (!bt || bt.dataset.tf === estado.tf || !estado.diario) return;
@@ -926,6 +1121,9 @@
     // Atalhos só com o gráfico na tela e sem campo de texto em foco.
     ouvir(document, 'keydown', (ev) => {
       if (!el.isConnected || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
+      // Régua: Shift com o ponteiro no painel das velas crava o ponto de partida; Esc apaga a medida.
+      if (ev.key === 'Shift' && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && ponteiro && estado.ferramenta === 'cursor' && !estado.rascunho && !(typeof arrasto !== 'undefined' && arrasto) && !(estado.regua && !estado.regua.fixa)) { comecarRegua(ponteiro.x, ponteiro.y, false); return; }
+      if (ev.key === 'Escape' && estado.regua) { limparRegua(); if (estado.ferramenta === 'regua') escolherFerramenta('cursor'); return; }
       if (ev.key === 'Escape' && (estado.ferramenta !== 'cursor' || estado.rascunho)) { escolherFerramenta('cursor'); return; }
       if (ev.key === 'Escape' && estado.selecionado) { selecionar(null); return; }
       if ((ev.key === 'Delete' || ev.key === 'Backspace') && estado.selecionado && estado.ferramenta === 'cursor') { ev.preventDefault(); apagarSelecionado(); return; }

@@ -2704,6 +2704,27 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   `pointerdown` em captura pega o desenho e segura os dois, senão o gráfico andaria junto. Uma ponta não cai na vela
   da outra (a linha sumiria). Gráfico aberto aceita velas novas por `op.controles({ novosDados })` (desenho em curso
   e arrasto esperam; a janela fica).
+- **Régua de medida com Shift** (23/11/2026, pedido do dono: "aquela opção do trading view q vc clica shift e ele
+  ativa um modo q vc consegue ver a rentabilidade pra cima ou pra baixo, a partir daquele preço q vc estava com o
+  mouse em cima"). Shift com o mouse no painel das velas crava o ponto de partida; mexendo o mouse, a caixa (verde
+  subindo, vermelha caindo) e o rótulo mostram a variação em % e em preço, as velas (pregões, semanas ou meses) e
+  os dias corridos; um clique fixa, outro clique ou Esc apaga. Shift+clique, o gesto do TradingView, dá no mesmo,
+  e sem teclado há o botão da régua (dois toques). Não é desenho: não grava nem entra no desfazer, e some ao trocar
+  o período das velas ou o tema (o tema redesenha a página e remonta o gráfico).
+  - **Camada do motor** (`criarCamada`, series primitive presa à série principal em `prenderCamada`, a cada
+    `montarSeries`): o motor a repinta em todo quadro, então a caixa acompanha arrastar, zoom, eixo de preço e
+    log sem evento daqui. O rótulo é HTML (`[data-ga="regua"]`), reposicionado na mesma pintura, com os dois
+    pontos nos `data-*`. É nela que entram os desenhos que o LineSeries não faz.
+  - **O preço sai só do y e a vela é a mais próxima** (`pontoEm`): depois da última vela o motor não dá data, e a
+    régua pararia de medir ali. **O Shift só vale com o ponteiro no painel das velas agora** (`ponteiro`, do
+    `pointermove`): o `ultimoMouse` do motor nunca é apagado e cravaria um ponto velho.
+  - **Dois caminhos de clique**, o do motor e o refeito no `pointerup`: os dois passam por `cliqueNaRegua` antes
+    de tudo, e com a régua em jogo (ou Shift apertado) o `aoApertarDesenho` não pega desenho. Shift solto sem
+    mexer nem clicar não deixa medida; o clique em cima do ponto de partida (o do Shift+clique) só confirma.
+  - **Conferir com mouse e teclado de verdade** (eventos do protocolo do Chrome): `nativeVirtualKeyCode` no
+    `Input.dispatchKeyEvent` do Shift, no macOS, é outra tecla (16 é o Y) e deixa cada evento de mouse seguinte
+    esperando 5 s por um quadro que não vem. Perfil novo do Chrome abre também a aba "Sobre o Chrome": o teste
+    tem de pegar a aba em branco. Contas puras em `tests/grafico-desenhos.test.mjs`.
 - Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
   MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
 - **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas
