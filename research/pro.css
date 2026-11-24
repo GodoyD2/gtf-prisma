@@ -732,6 +732,10 @@ a.agx-l:hover { color: var(--tx); }
 #barra[hidden] { display: none; }
 #grafico.ga { display: flex; flex-direction: column; gap: 0; margin: 0; }
 #grafico .ga-barra { flex: none; padding: 5px 10px; border-bottom: 1px solid var(--ln); }
+/* A chave R$ | US$ do BDR no começo da barra do gráfico (desde 24/11/2026; antes era uma linha só dela, o #barra), com um
+   filete separando-a dos períodos. Em painel estreito a barra quebra linha como sempre quebrou. */
+#grafico .ga-barra > .seg-fonte { margin-right: 4px; position: relative; }
+#grafico .ga-barra > .seg-fonte::after { content: ''; position: absolute; right: -6px; top: 5px; bottom: 5px; width: 1px; background: var(--ln); }
 #grafico .ga-corpo { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); border: 0; border-radius: 0; }
 #grafico .ga-area { height: auto; min-height: 0; }
 #grafico .ga-pe[hidden] { display: none; }

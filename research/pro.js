@@ -198,11 +198,19 @@
     const chave = e?.tipo === 'bdr' && e.us
       ? `<div class="seg seg-fonte" role="group" aria-label="O que o gráfico mostra"><button type="button" data-fonte="b3" class="${fora ? '' : 'on'}" aria-pressed="${!fora}" title="O BDR na B3, em reais">${esc(PP.papel)} <small>R$</small></button><button type="button" data-fonte="fora" class="${fora ? 'on' : ''}" aria-pressed="${fora}" title="A ação ${e.cadastro?.bolsas?.[0] ? `na ${esc(e.cadastro.bolsas[0])}` : 'lá fora'}, em dólares, com a vela de hoje">${esc(e.us)} <small>US$</small></button></div>`
       : '';
-    $('#barra').innerHTML = chave;
-    $('#barra').hidden = !chave;
+    // A chave entra no começo da barra do próprio gráfico, na mesma linha de 5min/1h/D/S/M, Indicadores, Log e Ajustar
+    // (pedido do dono, 24/11/2026: "não dá pra transformar essas últimas 2 linhas em uma?"). O GA.montar refaz a barra a
+    // cada papel e a cada troca R$/US$, e o aoAbrir chama esta função depois de cada montagem; sem a barra do gráfico
+    // (antes da primeira), a chave fica no #barra de cima.
+    const barraGa = $('#grafico .ga-barra');
+    barraGa?.querySelector(':scope > .seg-fonte')?.remove();
+    if (chave && barraGa) barraGa.insertAdjacentHTML('afterbegin', chave);
+    $('#barra').innerHTML = barraGa ? '' : chave;
+    $('#barra').hidden = !!barraGa || !chave;
   }
-  $('#barra').addEventListener('click', (ev) => {
-    const f = ev.target.closest('[data-fonte]');
+  // No #p-grafico, e não no #barra: a chave mora na barra do gráfico.
+  $('#p-grafico').addEventListener('click', (ev) => {
+    const f = ev.target.closest('.seg-fonte [data-fonte]');
     if (f) {
       const e = EMP[PP.papel];
       if ((f.dataset.fonte === 'fora') === (g.fonte === 'fora')) return;
