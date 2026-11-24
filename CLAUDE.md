@@ -4573,7 +4573,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     anterior da B3 a 1% do último do arquivo, e só depois dele) e mais uma: em feriado a B3 devolve o pregão anterior,
     que passa na de 1% quando mexeu menos que isso; preço idêntico ao último fechamento com variação é cotação velha e
     não entra (a regra dos "parados" do site-dados). A lista (~100 KB) desce na primeira busca ou ao abrir a
-    página. A marca é o código num quadrado na cor da lista; logo de gestora espera o aval do dono.
+    página. **Logo da gestora** (24/11/2026, aval do dono: "Sim, coloque"), em `research/logos/etf/` (153 arquivos,
+    210 KB): nos daqui e nos BDRs de ETF, o SVG do icons.brapi.dev do próprio código (já é a marca: iShares, It Now,
+    Trend, Investo, Hashdex...), e os seis sem logo lá (VTBR11, VTUS11, S1BK11, XVAL11, REAL11, TUDO11) levam o mais
+    comum da mesma gestora; nos americanos, um por marca (`marca-<nome>.svg`, pelo começo do nome, `MARCAS_EUA`): iShares,
+    VanEck, Global X, Schwab e State Street do brapi (os dois últimos pelo BDR da empresa, SCHW34 e S1TT34), Invesco e
+    Dimensional do ícone do próprio site num quadrado branco, e a Vanguard com o "V" recortado do logotipo oficial
+    (Wikimedia Commons, File:Vanguard.svg) por uma diagonal rente à perna direita, porque o site dela só tem o favicon
+    de 32 px. Conferidos numa folha, os 234; nenhum tem script nem link externo. Marca nova sem arquivo (um ETF da
+    JPMorgan que entrar entre os maiores, por exemplo) fica com o código num quadrado na cor do grupo.
   - Ensaio: `ETFS_SAIDA=<arquivo>` e `ETFS_FORA_SAIDA=<pasta>` (os caches em `cache/` são gravados igual: não vão ao
     ar), `ETFS_SEM_B3=1` e `ETFS_SEM_REDE=1`. Testes: `tests/etfs-dados.test.mjs` e `tests/etfs-fora.test.mjs`.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3

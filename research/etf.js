@@ -638,12 +638,26 @@
   }
 
   /*
-   * Marca do ETF: o código num quadrado na cor do grupo (renda variável no cobalto, cripto no âmbar, BDR de ETF no
-   * violeta, EUA no verde-azulado). Logo de gestora fica para quando o dono aprovar quais usar.
+   * Logo da gestora (pedido do dono, 24/11/2026: "Sim, coloque"), em research/logos/etf/: nos daqui e nos BDRs de ETF, o
+   * do próprio código (o SVG do icons.brapi.dev, que já é a marca da gestora: iShares, It Now, Trend, Investo...; os seis
+   * sem logo lá levam o mais comum da mesma gestora); nos americanos, um por marca, pelo começo do nome (iShares, VanEck,
+   * Global X, Schwab e State Street do brapi; Invesco e Dimensional do ícone do próprio site; o "V" da Vanguard recortado
+   * do logotipo oficial do Wikimedia Commons, porque o site dela só tem o favicon de 32 px). Conferidos numa folha.
+   * Sem arquivo, o código num quadrado na cor do grupo (renda variável no cobalto, cripto no âmbar, BDR de ETF no violeta,
+   * EUA no verde-azulado).
    */
   const CLASSE_DO_GRUPO = { rv: 'etf-rv', cripto: 'etf-cr', bdr: 'etf-bdr', eua: 'etf-eua' };
+  const MARCAS_EUA = [[/^iShares/i, 'ishares'], [/^Vanguard/i, 'vanguard'], [/^(State Street|SPDR)/i, 'spdr'], [/^Invesco/i, 'invesco'], [/^Schwab/i, 'schwab'], [/^Global X/i, 'globalx'], [/^VanEck/i, 'vaneck'], [/^(DFA|Dimensional)/i, 'dimensional']];
+  const marcaEua = (n) => MARCAS_EUA.find(([re]) => re.test(String(n || '')))?.[1] || null;
+  /** O arquivo do logo: o do código (B3 e BDR de ETF) ou o da marca (EUA); null quando a marca não é conhecida. */
+  const logoDe = (e) => {
+    if (e?.g === 'eua') { const m = marcaEua(e.n); return m ? `/research/logos/etf/marca-${m}.svg` : null; }
+    return e?.t ? `/research/logos/etf/${encodeURIComponent(e.t)}.svg` : null;
+  };
   function logoEtf(e, tam, esc) {
-    return `<span class="logo ${tam || ''} etf-logo ${CLASSE_DO_GRUPO[e.g] || 'etf-rv'}"><span class="mono">${esc(String(e.g === 'eua' ? e.t : e.a || e.t).slice(0, 4))}</span></span>`;
+    const txt = esc(String(e.g === 'eua' ? e.t : e.a || e.t).slice(0, 4));
+    const src = logoDe(e);
+    return `<span class="logo ${tam || ''} etf-logo ${CLASSE_DO_GRUPO[e.g] || 'etf-rv'}">${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mono>${txt}</span>'">` : `<span class="mono">${txt}</span>`}</span>`;
   }
   /** A linha da busca do topo (o app.js põe dentro do item dele). */
   function linhaBusca(e, { esc, brl, deltaS }) {
@@ -652,5 +666,5 @@
     return `<span class="emp">${logoEtf(e, 's', esc)}<span class="emp-txt"><span class="emp-t">${esc(e.t)}</span><span class="emp-n">${esc(e.n)}</span></span></span><span class="dir"><span class="tn">${emDolar(e) ? usd(preco) : brl(preco)}</span>${deltaS(v ? v.d1 : e.ret?.d1, 2)}</span>`;
   }
 
-  raiz.PrismaEtf = { carregarLista, aoChegar, achar, linhaBusca, juntar, serieDoArquivo, serieDasVelas, alinhar, agoraSp, pedirCotacao, vivaValida, vivaDaCnbc, comPrecoDeHoje, comVelaDeHoje, variacaoEm, noAno, cnpjFmt, yieldDe, filtrar, ordenar, paridadeTxt, usd, usdGrande, pagina, _usarLista: (l) => { lista = l; } };
+  raiz.PrismaEtf = { carregarLista, aoChegar, achar, linhaBusca, juntar, marcaEua, logoDe, serieDoArquivo, serieDasVelas, alinhar, agoraSp, pedirCotacao, vivaValida, vivaDaCnbc, comPrecoDeHoje, comVelaDeHoje, variacaoEm, noAno, cnpjFmt, yieldDe, filtrar, ordenar, paridadeTxt, usd, usdGrande, pagina, _usarLista: (l) => { lista = l; } };
 })(typeof window !== 'undefined' ? window : globalThis);

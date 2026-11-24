@@ -102,6 +102,18 @@ test('página: velas dos EUA decodificadas, e a cotação da CNBC só depois do 
   assert.equal(E.vivaDaCnbc(null, '2026-11-24T13:05:00.000-0500', 13, '2026-11-23'), null);
 });
 
+test('página: o logo é o do código nos daqui e o da marca nos americanos', () => {
+  assert.equal(E.marcaEua('iShares Core S&P 500 ETF'), 'ishares');
+  assert.equal(E.marcaEua('State Street SPDR S&P 500 ETF Trust'), 'spdr');
+  assert.equal(E.marcaEua('SPDR Gold Shares'), 'spdr');
+  assert.equal(E.marcaEua('DFA U.S. Core Equity 2 Portfolio-ETF Class Shares'), 'dimensional');
+  assert.equal(E.marcaEua('JPMorgan Equity Premium Income ETF'), null);
+  assert.equal(E.logoDe({ t: 'BOVA11', g: 'rv' }), '/research/logos/etf/BOVA11.svg');
+  assert.equal(E.logoDe({ t: 'BIVB39', g: 'bdr' }), '/research/logos/etf/BIVB39.svg');
+  assert.equal(E.logoDe({ t: 'VOO', g: 'eua', n: 'Vanguard S&P 500 ETF' }), '/research/logos/etf/marca-vanguard.svg');
+  assert.equal(E.logoDe({ t: 'JEPI', g: 'eua', n: 'JPMorgan Equity Premium Income ETF' }), null);
+});
+
 test('página: dinheiro na moeda do grupo, paridade, yield e a busca entre os quatro grupos', () => {
   assert.equal(E.usd(725.49), 'US$ 725,49');
   assert.equal(E.usdGrande(8.7e11), 'US$ 870,0 bi');
