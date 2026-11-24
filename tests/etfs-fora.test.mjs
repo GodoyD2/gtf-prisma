@@ -3,7 +3,7 @@
 // cotação da CNBC), e nenhuma chamada à rede.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chaveDeEtf, mediana, ligacaoPelaParidade, saltoSemEvento, menosMeses, resumoDasVelas, enxutoDoYahoo, escolherEua } from '../scripts/etfs-fora.mjs';
+import { chaveDeEtf, mediana, ligacaoPelaParidade, saltoSemEvento, menosMeses, resumoDasVelas, enxutoDoYahoo, escolherEua, listaDaCotacao } from '../scripts/etfs-fora.mjs';
 import '../research/etf.js';
 
 const E = globalThis.PrismaEtf;
@@ -70,6 +70,32 @@ test('filtro do Yahoo: taxa e yield em fração, e a lista dos maiores com os ET
   assert.equal(enxutoDoYahoo({ symbol: 'X' }).taxa, null);
   const lista = [{ t: 'VTI' }, { t: 'VOO' }, { t: 'IVV' }, { t: 'EWZ' }];
   assert.deepEqual(escolherEua(lista, 2, [{ t: 'IVV', n: 'IVV' }, { t: 'VOO', n: 'VOO' }, { t: 'COPX', n: 'Global X Copper Miners' }]).map((x) => `${x.t}:${x.maiores}`), ['VTI:true', 'VOO:true', 'IVV:false', 'COPX:false']);
+});
+
+test('lista pela cotação: números de hoje na ordem do patrimônio; lote que não veio fica como estava', () => {
+  const guardada = { em: '2026-11-23T20:00:00.000Z', total: 4100, etfs: [
+    { t: 'AAA', n: 'Fundo A', aum: 30e9, taxa: 0.0009, yield: 0.012 }, { t: 'BBB', n: 'Fundo B', aum: 20e9, taxa: 0.0003, yield: 0.011 },
+    { t: 'CCC', n: 'Fundo C', aum: 10e9, taxa: 0.002, yield: 0 }, { t: 'DDD', n: 'Fundo D', aum: 5e9, taxa: 0.0005, yield: 0.02 },
+    { t: 'EEE', n: 'Fundo E', aum: 4e9, taxa: 0.0004, yield: 0.03 },
+  ] };
+  const q = (symbol, netAssets, extra = {}) => ({ symbol, quoteType: 'ETF', currency: 'USD', longName: `Fundo ${symbol[0]}`, netAssets, netExpenseRatio: 0.03, dividendYield: 1.5, ...extra });
+  const lotes = [
+    // BBB passou o AAA; CCC sumiu (saiu da bolsa); o AAA veio sem patrimônio e fica com o guardado.
+    { tickers: ['AAA', 'BBB', 'CCC'], quotes: [q('AAA', undefined), q('BBB', 40e9), { symbol: 'XXX', quoteType: 'EQUITY', currency: 'USD' }] },
+    { tickers: ['DDD', 'EEE'], quotes: null }, // não veio: os dois como estavam
+  ];
+  const l = listaDaCotacao(guardada, lotes, '2026-11-24T21:00:00.000Z');
+  assert.deepEqual(l.etfs.map((x) => x.t), ['BBB', 'AAA', 'DDD', 'EEE']);
+  assert.equal(l.etfs[0].aum, 40e9); perto(l.etfs[0].taxa, 0.0003); perto(l.etfs[0].yield, 0.015);
+  assert.equal(l.etfs[1].aum, 30e9); // vazio hoje: o guardado
+  assert.equal(l.etfs[2].taxa, 0.0005); // lote que não veio
+  assert.equal(l.em, '2026-11-24T21:00:00.000Z'); assert.equal(l.filtroEm, guardada.em); assert.equal(l.total, 4100);
+  // Lote que voltou com menos da metade é resposta pela metade, não ETF fechando: fica como estava.
+  const meia = listaDaCotacao(guardada, [{ tickers: ['AAA', 'BBB', 'CCC'], quotes: [q('BBB', 40e9)] }, { tickers: ['DDD', 'EEE'], quotes: [q('DDD', 6e9), q('EEE', 1e9)] }]);
+  assert.deepEqual(meia.etfs.map((x) => x.t), ['AAA', 'BBB', 'CCC', 'DDD', 'EEE']);
+  assert.equal(meia.etfs[1].aum, 20e9);
+  assert.equal(meia.filtroEm, guardada.em); // a data do filtro passa adiante
+  assert.equal(listaDaCotacao({ ...guardada, filtroEm: '2026-11-20T20:00:00.000Z' }, []).filtroEm, '2026-11-20T20:00:00.000Z');
 });
 
 test('página: as duas listas viram uma, com os grupos certos, e sem a de fora fica a da B3', () => {

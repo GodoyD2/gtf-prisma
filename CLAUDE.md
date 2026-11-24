@@ -3906,9 +3906,10 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     Ensaio sem tocar no que é usado: `BW_MACRO_SAIDA=<arquivo>` com uma data pedida (sem data, o DI do dia ainda vai
     para `dados/bw-di/`; `--publicar` é ignorado) e `SERIES_EXTERNAS_SAIDA=<arquivo>`. Por último, também com o aval
     dele, o S&P 500 da faixa do topo (`sp500` no `site-dados.mjs`, com o FRED do painel de reserva) e o exterior dos
-    textos do site (`cotarYahoo` no `site-textos.mjs`, que o `site-panorama.mjs` também usa). Continuam pelo Node só
-    os ETFs de fora (`etfs-fora.mjs`); as Functions na Vercel (`api/_core.js`) saem de outro IP. CoinGecko e Binance,
-    nas criptos, também seguem pelo Node.
+    textos do site (`cotarYahoo` no `site-textos.mjs`, que o `site-panorama.mjs` também usa). Os ETFs de fora
+    (`etfs-fora.mjs`) também, desde 24/11/2026: gráfico, busca e a cotação que refaz a lista; só o filtro dos maiores, um
+    POST, segue pelo Node (ver ETFs no Site público). As Functions na Vercel (`api/_core.js`) saem de outro IP e
+    continuam pelo Node; CoinGecko e Binance, nas criptos, também.
   - **O 429 do gráfico foi passageiro; o do crumb, não.** O Node voltou a ler o v8/chart às 17h45 de 24/11 (o bloqueio
     durou cerca de uma hora), e o getcrumb pelo Node seguia em 429. Os bancos lá fora precisam do buscador; nos outros
     ele é a garantia contra a próxima vez, e sem ele cada um cai no fetch do Node sozinho (`jsonDoYahoo`).
@@ -4573,12 +4574,17 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       está certa.
     - **ETFs americanos** (grupo `eua`, em DÓLARES): os 60 maiores por patrimônio (`ETFS_EUA_N`) no filtro do Yahoo
       (todos os ETFs dos EUA por `fundnetassets`, 500 guardados em `cache/etfs-eua-lista.json`, refeita com mais de 20
-      horas), mais os que têm BDR ligado: 89 em 24/11/2026. O filtro pede cookie de `fc.yahoo.com` e o "crumb"; com o
-      User-Agent de Chrome inteiro ele deu 429, com `Mozilla/5.0` passou pelo Node em 24/11/2026 (a sessão dos "Bancos lá
-      fora" viu o crumb recusado ao Node e usa o Swift): recusado, fica a lista anterior. Taxa e dividend yield vêm em
-      pontos percentuais do Yahoo e ficam em fração. Velas desde 2000 (`velasDoYahoo`, `codificar` e `emendar` do
-      historico-velas-fora.mjs, sem mexer nele), ~14,7 MB nos 89; a noite emenda 25 dias e a cada 30 baixa tudo; uma
-      consulta por segundo, e o primeiro 429 para o Yahoo na rodada. Cotação do dia: a CNBC no navegador
+      horas), mais os que têm BDR ligado: 89 em 24/11/2026. O filtro é um POST com cookie de `fc.yahoo.com` e o "crumb" e
+      vai pelo Node (com o User-Agent de Chrome inteiro deu 429; com `Mozilla/5.0` passou na tarde de 24/11/2026).
+      **Recusado, a lista guardada é refeita pela cotação de hoje** (`v7/finance/quote`, GET com `{crumb}`, 100 por
+      pedido, pelo buscador do macOS; `listaDaCotacao`): os mesmos campos e, no mesmo dia, os mesmos valores (500 de 500
+      iguais e os mesmos 60 maiores no ensaio de 24/11/2026), na ordem do patrimônio de hoje, com a data do filtro em
+      `filtroEm`; sem as duas, fica a anterior. **O filtro recusado não para o Yahoo da rodada**: o crumb do Node leva 429
+      desde 24/11, e até então isso parava também as velas. Taxa e dividend yield vêm em pontos percentuais do Yahoo e
+      ficam em fração. Velas desde 2000 (`velasDoYahoo`, `codificar` e `emendar` do historico-velas-fora.mjs, sem mexer
+      nele), ~14,7 MB nos 89; a noite emenda 25 dias e a cada 30 baixa tudo. Gráfico e busca vão pelo buscador do macOS
+      (`jsonDoYahoo` do `scripts/_yahoo-apple.mjs`, com o fetch do Node de reserva), uma consulta por segundo, e o 429
+      que sobra das novas tentativas para o Yahoo na rodada (ensaio de 24/11: os 89 em 2 min 30 s). Cotação do dia: a CNBC no navegador
       (`urlDasCotacoes` e `lerCotacoes` do mapas.js), com a trava do último fechamento das velas a 1% (a CNBC devolve 403
       ao preview do Claude; com o tamanho de celular, que troca o User-Agent, responde).
     - **Orçamento da B3 dividido**: os dois scripts somam as consultas do dia (data de Brasília) em
@@ -4602,7 +4608,8 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     de 32 px. Conferidos numa folha, os 234; nenhum tem script nem link externo. Marca nova sem arquivo (um ETF da
     JPMorgan que entrar entre os maiores, por exemplo) fica com o código num quadrado na cor do grupo.
   - Ensaio: `ETFS_SAIDA=<arquivo>` e `ETFS_FORA_SAIDA=<pasta>` (os caches em `cache/` são gravados igual: não vão ao
-    ar), `ETFS_SEM_B3=1` e `ETFS_SEM_REDE=1`. Testes: `tests/etfs-dados.test.mjs` e `tests/etfs-fora.test.mjs`.
+    ar), `ETFS_SEM_B3=1`, `ETFS_SEM_REDE=1` e `ETFS_SEM_FILTRO=1` (a rodada com o filtro do Yahoo recusado). Testes:
+    `tests/etfs-dados.test.mjs` e `tests/etfs-fora.test.mjs`.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3; 27 de empresas americanas sem página de BDR aqui, pelo código do BDR, para o mapa dos EUA:
   `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`). O site acha o arquivo

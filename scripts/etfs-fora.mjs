@@ -6,6 +6,7 @@
 //   ETFS_FORA_SAIDA=<pasta> npm run etfs:fora   ensaio: grava fora.json e eua/ nessa pasta (as rodadas do site sobem
 //                                               historico/); os caches em cache/ são gravados igual (não vão ao ar)
 //   ETFS_SEM_REDE=1                             só o que está guardado
+//   ETFS_SEM_FILTRO=1                           ensaia a rodada com o filtro do Yahoo recusado (a lista pela cotação)
 //   ETFS_EUA_N=60                               quantos dos maiores ETFs americanos (padrão 60)
 //
 // Arquivos à parte da lista dos ETFs da B3 (historico/etfs/lista.json, scripts/etfs-dados.mjs) de propósito: a pasta
@@ -26,10 +27,15 @@
 // ETFS AMERICANOS: os N maiores por patrimônio (o filtro do Yahoo Finance, todos os ETFs dos EUA ordenados por
 // `fundnetassets`, que pede cookie e "crumb" do próprio Yahoo; com o User-Agent de Chrome inteiro ele responde 429),
 // mais os que têm BDR confirmado na B3. Nome, patrimônio, taxa de administração e dividend yield (bruto) do Yahoo, como
-// ele dá. Lista que não vem fica a anterior (cache/etfs-eua-lista.json).
+// ele dá. O filtro é um POST e vai pelo Node; recusado (desde 24/11/2026 o Yahoo responde 429 ao crumb do Node), a lista
+// guardada (cache/etfs-eua-lista.json) é refeita pela cotação de hoje, pelo buscador do macOS (`listaDaCotacao`), e
+// sem as duas fica a anterior.
 // - Velas diárias desde 2000 (gráfico do Yahoo, `velasDoYahoo`, `codificar` e `emendar` do historico-velas-fora.mjs),
 //   em historico/etfs/eua/<TICKER>.json; a noite emenda as últimas semanas, e a cada 30 dias baixa tudo. Uma consulta
 //   por segundo, e o primeiro 429 para as do Yahoo na rodada (o mesmo IP busca o exterior do fechamento das 18h20).
+//   Gráfico e busca vão pelo buscador do macOS (scripts/_yahoo-apple.mjs): o Yahoo passou a responder 429 ao Node deste
+//   Mac na tarde de 24/11/2026. O filtro dos maiores (POST com cookie e crumb) segue pelo Node; recusado, fica a lista
+//   guardada.
 //
 // As contas são funções sem rede, testadas em tests/etfs-fora.test.mjs.
 
@@ -38,6 +44,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LIQUIDEZ_DO_SITE } from './_site-regras.mjs';
 import { velasDoYahoo, codificar, decodificar, emendar } from './historico-velas-fora.mjs';
+import { jsonDoYahoo, pedirPeloMacOS, caminhoDoYahoo } from './_yahoo-apple.mjs';
 import { escalaNaData, diaSp, paraIso, paraNumero, somaDe12Meses, filaDeRendimentos, nomeDeExibicao, lerOrcamento, ORCAMENTO_B3 } from './etfs-dados.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,6 +56,7 @@ const CACHE_LISTA = path.join(CACHE, 'etfs-eua-lista.json');
 const CACHE_PROV = path.join(CACHE, 'etfs-bdr-proventos.json');
 const CACHE_BUSCA = path.join(CACHE, 'etfs-bdr-busca.json');
 const SEM_REDE = process.env.ETFS_SEM_REDE === '1';
+const SEM_FILTRO = process.env.ETFS_SEM_FILTRO === '1';
 const N_EUA = Number(process.env.ETFS_EUA_N ?? 60);
 const MAX_B3 = Number(process.env.ETFS_B3_MAX ?? 40);
 const DESDE = '2000-01-01';
@@ -168,6 +176,29 @@ export function enxutoDoYahoo(q) {
   };
 }
 
+/**
+ * A lista guardada com os números de hoje, pela cotação do Yahoo (v7: os mesmos campos do filtro, e os mesmos valores
+ * no mesmo dia, conferido em QQQ, IVV, VOO, IBIT e SCHD em 24/11/2026), na ordem do patrimônio de hoje. `lotes` é
+ * [{ tickers, quotes }], com `quotes` nulo no lote que não veio, e esse lote fica com os números guardados (também o que
+ * voltou com menos da metade: resposta pela metade não é bolsa fechando ETF). Quem falta num lote que veio saiu da
+ * bolsa, ou deixou de ser ETF em dólar, e sai da lista; campo que veio vazio hoje fica com o guardado.
+ */
+export function listaDaCotacao(guardada, lotes, em = new Date().toISOString()) {
+  const porTicker = new Map((guardada?.etfs || []).map((x) => [x.t, x]));
+  const etfs = [];
+  for (const { tickers, quotes } of lotes) {
+    const hoje = new Map((quotes || []).filter((q) => q?.symbol && q.quoteType === 'ETF' && q.currency === 'USD').map((q) => [q.symbol, enxutoDoYahoo(q)]));
+    if (hoje.size < tickers.length / 2) { for (const t of tickers) if (porTicker.has(t)) etfs.push(porTicker.get(t)); continue; }
+    for (const t of tickers) {
+      const h = hoje.get(t);
+      if (h) etfs.push({ ...porTicker.get(t), ...Object.fromEntries(Object.entries(h).filter(([, v]) => v != null)) });
+    }
+  }
+  const pl = (x) => (fin(x.aum) ? x.aum : -1);
+  etfs.sort((a, b) => pl(b) - pl(a));
+  return { em, filtroEm: guardada?.filtroEm || guardada?.em || null, total: guardada?.total ?? null, pelaCotacao: true, etfs };
+}
+
 /** Os N maiores por patrimônio, mais os ETFs com BDR confirmado (na ordem do patrimônio, os de fora da lista no fim). */
 export function escolherEua(lista, n, comBdr = []) {
   const porTicker = new Map(lista.map((x) => [x.t, x]));
@@ -210,15 +241,42 @@ async function listaDoYahoo(quantos) {
     etfs.push(...(res?.quotes || []).filter((q) => q.symbol && q.quoteType === 'ETF' && q.currency === 'USD' && !String(q.symbol).includes('.')).map(enxutoDoYahoo));
   }
   if (etfs.length < Math.min(quantos, 50)) throw new Error(`filtro do Yahoo com ${etfs.length} ETFs`);
-  return { em: new Date().toISOString(), total, etfs };
+  const em = new Date().toISOString();
+  return { em, filtroEm: em, total, etfs };
 }
+
+/** A lista guardada refeita pela cotação de hoje (GET com crumb, pelo buscador do macOS, numa chamada só), 100 por pedido. */
+function listaPelaCotacao(guardada) {
+  const tickers = (guardada?.etfs || []).map((x) => x.t);
+  if (!tickers.length) throw new Error('sem lista guardada');
+  const lotes = [];
+  for (let i = 0; i < tickers.length; i += 100) lotes.push({ tickers: tickers.slice(i, i + 100) });
+  const r = pedirPeloMacOS(lotes.map((l, k) => ({ nome: `cotacao-${k}`, url: `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${l.tickers.map(encodeURIComponent).join(',')}&formatted=false&lang=en-US&region=US&crumb={crumb}` })), { pausaMs: PAUSA_YAHOO, timeoutMs: 5 * 60e3 });
+  let vieram = 0;
+  lotes.forEach((l, k) => {
+    const x = r.get(`cotacao-${k}`);
+    try { l.quotes = x?.status === 200 && x.corpo ? JSON.parse(x.corpo)?.quoteResponse?.result || null : null; } catch { l.quotes = null; }
+    if (l.quotes?.length) vieram += 1;
+  });
+  if (!vieram) throw new Error(`cotação do Yahoo sem resposta (HTTP ${[...r.values()].map((x) => x.status).join(', ')})`);
+  return listaDaCotacao(guardada, lotes);
+}
+
+/*
+ * O gráfico e a busca vão pelo buscador do macOS (scripts/_yahoo-apple.mjs, o da sessão das velas lá fora): desde a tarde
+ * de 24/11/2026 o Yahoo responde 429 ao Node deste Mac também no gráfico, e as velas da noite ficariam paradas. Sem o
+ * buscador (outra máquina), o módulo cai no fetch do Node. Um 429 que sobra depois das novas tentativas para a rodada.
+ */
+const doYahoo = async (caminho) => {
+  try { return await jsonDoYahoo([`https://query1.finance.yahoo.com${caminho}`, `https://query2.finance.yahoo.com${caminho}`], { tentativas: 2, espera: 3000 }); } catch (e) {
+    if (/429/.test(e.message)) throw limite(new Error(`Yahoo: ${e.message}`));
+    throw e;
+  }
+};
 
 /** ETFs americanos que a busca do Yahoo acha por um nome. */
 async function buscaDoYahoo(q) {
-  const r = await fetch(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0&listsCount=0&enableFuzzyQuery=false`, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
-  if (r.status === 429) throw limite(new Error('Yahoo: 429 na busca'));
-  if (!r.ok) throw new Error(`busca do Yahoo: HTTP ${r.status}`);
-  const j = await r.json();
+  const j = await doYahoo(`/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0&listsCount=0&enableFuzzyQuery=false`);
   return (j?.quotes || []).filter((x) => x.quoteType === 'ETF' && x.symbol && !String(x.symbol).includes('.')).map((x) => ({ t: x.symbol, n: x.longname || x.shortname || x.symbol }));
 }
 
@@ -226,10 +284,7 @@ async function buscaDoYahoo(q) {
 async function velasDoYahooDesde(t, de) {
   const p1 = Math.floor(Date.parse(`${de}T00:00:00Z`) / 1000);
   const p2 = Math.floor(Date.now() / 1000) + 86400;
-  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(t)}?interval=1d&period1=${p1}&period2=${p2}&includePrePost=false`, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(45000) });
-  if (r.status === 429) throw limite(new Error('Yahoo: 429 no gráfico'));
-  if (!r.ok) throw new Error(`gráfico do Yahoo: HTTP ${r.status}`);
-  return velasDoYahoo(await r.json());
+  return velasDoYahoo(await doYahoo(`/v8/finance/chart/${encodeURIComponent(t)}?interval=1d&period1=${p1}&period2=${p2}&includePrePost=false`));
 }
 
 /** Proventos pagos ao BDR na B3 (o complemento do emissor; a mesma consulta do bdrs-sec.mjs). */
@@ -258,12 +313,22 @@ async function main() {
   let yahooParado = SEM_REDE ? 'sem rede' : null;
   const pararYahoo = (e) => { if (e?.limite) yahooParado = e.message; };
 
-  // 1. A lista dos maiores ETFs americanos.
+  // 1. A lista dos maiores ETFs americanos. O filtro vai pelo Node (é um POST, e o buscador do macOS só faz GET); recusado,
+  //    a lista guardada é refeita pela cotação de hoje, pelo buscador. Nenhum dos dois para o Yahoo da rodada: o crumb do
+  //    Node leva 429 desde 24/11/2026 e as velas, que vão pelo buscador, ficariam paradas; o 429 delas as para sozinho.
   let lista = lerJson(CACHE_LISTA);
-  if (!yahooParado && (horasDesde(lista?.em) > 20 || (lista?.etfs?.length || 0) < Math.max(N_EUA, 500) * 0.9 || lista?.etfs?.some((x) => x.taxa > 0.05))) {
-    try { lista = await listaDoYahoo(Math.max(N_EUA, 500)); gravar(CACHE_LISTA, lista); console.log(`  filtro do Yahoo: ${lista.etfs.length} ETFs de ${lista.total} (os maiores por patrimônio)`); } catch (e) {
-      pararYahoo(e);
-      avisos.push(`lista dos ETFs americanos não veio (${e.message})${lista?.em ? `: fica a de ${lista.em.slice(0, 10)}` : ''}`);
+  if (!yahooParado && (SEM_FILTRO || horasDesde(lista?.em) > 20 || (lista?.etfs?.length || 0) < Math.max(N_EUA, 500) * 0.9 || lista?.etfs?.some((x) => x.taxa > 0.05))) {
+    let recusa = SEM_FILTRO ? 'ETFS_SEM_FILTRO' : null;
+    if (!recusa) {
+      try { lista = await listaDoYahoo(Math.max(N_EUA, 500)); gravar(CACHE_LISTA, lista); console.log(`  filtro do Yahoo: ${lista.etfs.length} ETFs de ${lista.total} (os maiores por patrimônio)`); } catch (e) { recusa = e.message; }
+    }
+    if (recusa) {
+      try {
+        lista = listaPelaCotacao(lista); gravar(CACHE_LISTA, lista);
+        console.log(`  filtro do Yahoo recusado (${recusa}): a lista do filtro de ${String(lista.filtroEm).slice(0, 10)} com os números de hoje, ${lista.etfs.length} ETFs, pela cotação no buscador do macOS`);
+      } catch (e) {
+        avisos.push(`lista dos ETFs americanos não veio (filtro: ${recusa}; cotação: ${e.message})${lista?.em ? `: fica a de ${lista.em.slice(0, 10)}` : ''}`);
+      }
     }
     await espera(PAUSA_YAHOO);
   }
@@ -406,7 +471,7 @@ async function main() {
   const porMotivo = {};
   for (const [t, m] of Object.entries(fora)) (porMotivo[m] ||= []).push(t);
   for (const [m, ts] of Object.entries(porMotivo)) console.log(`  de fora, ${m}: ${ts.join(' ')}`);
-  console.log(`  Yahoo: ${baixados} gráficos nesta rodada${yahooParado ? ` (parou: ${yahooParado})` : ''}`);
+  console.log(`  Yahoo: ${baixados} gráficos nesta rodada, pelo ${caminhoDoYahoo()}${yahooParado ? ` (parou: ${yahooParado})` : ''}`);
   console.log(`  B3: ${consultas.feitas} consultas de rendimento de BDR nesta rodada${consultas.parou ? ` (parou em ${consultas.parou})` : ''}; ${saidaBdrs.filter((b) => b.rend?.n12m).length} pagaram nos 12 meses`);
   for (const a of avisos) console.log(`  AVISO: ${a}`);
   return avisos.length || consultas.parou || (yahooParado && !SEM_REDE) ? 3 : 0;
