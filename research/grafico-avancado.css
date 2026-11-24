@@ -83,6 +83,20 @@
 .ga-regua.sobe { background: #0b8a5c; }
 .ga-regua.desce { background: #cc3940; }
 .ga-medindo .ga-grafico, .ga-medindo .ga-grafico * { cursor: crosshair !important; }
+/* Grupos da barra de ferramentas (linhas e formas): o botão mostra a ferramenta da vez, com um canto marcado, e a
+   lista das outras abre por cima do gráfico, dentro da área (o .ga-corpo corta o que sai dele). */
+.ga-grupo { position: relative; }
+.ga-grupo::after { content: ''; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.55; }
+.ga-voo {
+  position: absolute; left: 4px; top: 4px; z-index: 7; display: grid; gap: 1px; min-width: 216px; max-width: calc(100% - 8px); padding: 5px;
+  background: var(--papel); border: 1px solid var(--linha); border-radius: var(--r); box-shadow: var(--sombra-2);
+}
+.ga-voo[hidden] { display: none; }
+.ga-voo button { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border: 0; border-radius: var(--r-s); background: none; color: var(--tinta); font: 13px/1.2 var(--f-ui); text-align: left; cursor: pointer; }
+.ga-voo button:hover { background: var(--papel-2); }
+.ga-voo button[aria-checked="true"] { color: var(--cobalto-texto); background: var(--cobalto-fundo); }
+.ga-voo svg { width: 17px; height: 17px; flex: none; }
+.ga-voo kbd { margin-left: auto; padding-left: 14px; font: 11px var(--f-ui); color: var(--tinta-3); }
 
 .ga-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .ga-pe .seg { flex-wrap: wrap; }

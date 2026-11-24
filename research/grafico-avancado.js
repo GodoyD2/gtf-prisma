@@ -167,14 +167,26 @@
   /**
    * A parte de um desenho sob o ponto (x, y), em pixels: 'a' ou 'b' (as pontas: arrastar muda a inclinação) ou
    * 'corpo' (arrastar move o desenho inteiro), com a distância; null longe dele. geo: { tipo, a: {x, y},
-   * b: {x, y}, niveis: [y] } (a linha horizontal só tem y). A ponta tem uma folga maior que a linha.
+   * b: {x, y}, niveis: [y] } (a linha horizontal só tem y e a vertical só tem x). A ponta tem uma folga maior que a
+   * linha. Os desenhos da camada dizem quais são as alças (pontas: ['a', 'b', 'c']) e os traços do corpo (segs:
+   * [[x1, y1, x2, y2]]), que entram no lugar do segmento de a até b: a semirreta passa de b, o retângulo não tem
+   * diagonal.
    */
   function parteNoPonto(geo, x, y, tol) {
     if (!geo) return null;
     if (geo.tipo === 'horizontal') { const d = Math.abs(y - geo.y); return d <= tol ? { parte: 'corpo', dist: d } : null; }
-    const da = Math.hypot(x - geo.a.x, y - geo.a.y); const db = Math.hypot(x - geo.b.x, y - geo.b.y);
-    if (Math.min(da, db) <= tol + 3) return da <= db ? { parte: 'a', dist: da } : { parte: 'b', dist: db };
-    let d = distanciaAoSegmento(x, y, geo.a.x, geo.a.y, geo.b.x, geo.b.y);
+    if (geo.tipo === 'vertical') { const d = Math.abs(x - geo.x); return d <= tol ? { parte: 'corpo', dist: d } : null; }
+    let ponta = null;
+    for (const k of geo.pontas || ['a', 'b']) {
+      const pt = geo[k];
+      if (!pt) continue;
+      const dp = Math.hypot(x - pt.x, y - pt.y);
+      if (dp <= tol + 3 && (!ponta || dp < ponta.dist)) ponta = { parte: k, dist: dp };
+    }
+    if (ponta) return ponta;
+    let d = Infinity;
+    if (geo.segs) for (const [x1, y1, x2, y2] of geo.segs) d = Math.min(d, distanciaAoSegmento(x, y, x1, y1, x2, y2));
+    else d = distanciaAoSegmento(x, y, geo.a.x, geo.a.y, geo.b.x, geo.b.y);
     for (const ny of geo.niveis || []) d = Math.min(d, Math.abs(y - ny)); // os níveis do Fibonacci cruzam o gráfico
     return d <= tol ? { parte: 'corpo', dist: d } : null;
   }
@@ -248,9 +260,19 @@
     if (!fin(t0) || !fin(t1)) return null;
     return [{ x: p1.x + t0 * dx, y: p1.y + t0 * dy }, { x: p1.x + t1 * dx, y: p1.y + t1 * dy }];
   }
+  /**
+   * A paralela de um canal, em pixels: a base passa por a e b, e a paralela fica à distância vertical (oy) que o
+   * ponto c tem da base no x dele. Vertical e não perpendicular, como no TradingView: é a diferença de preço que
+   * se lê no eixo. null com a base em pé (a e b na mesma vela) ou sem algum ponto.
+   */
+  function paralelaDoCanal(a, b, c) {
+    if (!a || !b || !c || a.x === b.x) return null;
+    const oy = c.y - (a.y + (c.x - a.x) * (b.y - a.y) / (b.x - a.x));
+    return { oy, a: { x: a.x, y: a.y + oy }, b: { x: b.x, y: b.y + oy } };
+  }
   // Só para os testes (tests/grafico-desenhos.test.mjs): fica fora do PrismaGraficoAvancado para não dividir a linha
   // do export com quem mais mexe neste arquivo.
-  raiz.PrismaGraficoDesenho = { diasEntre, medir, rotuloDaMedida, ateABorda };
+  raiz.PrismaGraficoDesenho = { diasEntre, medir, rotuloDaMedida, ateABorda, paralelaDoCanal };
 
   const MEDIAS = [
     { id: 'mme9', nome: 'MME 9', tipo: 'ema', n: 9, var: '--e3', reserva: '#1e9bf0' },
@@ -266,6 +288,25 @@
     prov: { letra: 'D', var: '--e4', reserva: '#12a89d', nome: 'Provento' },
   };
   const FIBO = [[0, '#787b86'], [0.236, '#f23645'], [0.382, '#ff9800'], [0.5, '#4caf50'], [0.618, '#089981'], [0.786, '#2962ff'], [1, '#787b86']];
+  /*
+   * As ferramentas de desenho. pontos: quantos cliques o desenho pede; camada: pintado na camada do motor (os
+   * outros são série de linha e linha de preço); grupo: em qual botão da barra mora; dicas: o que pedir a cada
+   * clique. Tipo novo entra aqui, em formaDaCamada (a forma em pixels) e, se arrastar diferente, em moverDesenho.
+   */
+  const FERRAMENTAS = {
+    tendencia: { nome: 'Linha de tendência', grupo: 'linhas', pontos: 2, atalho: 'Alt+T', dicas: ['Clique no primeiro ponto da linha', 'Agora o segundo ponto (Esc cancela)'] },
+    semirreta: { nome: 'Semirreta', grupo: 'linhas', pontos: 2, camada: true, dicas: ['Clique no ponto de onde a semirreta sai', 'Agora o ponto por onde ela passa (Esc cancela)'] },
+    reta: { nome: 'Reta estendida', grupo: 'linhas', pontos: 2, camada: true, dicas: ['Clique no primeiro ponto da reta', 'Agora o segundo ponto (Esc cancela)'] },
+    seta: { nome: 'Seta', grupo: 'linhas', pontos: 2, camada: true, dicas: ['Clique onde a seta começa', 'Agora para onde ela aponta (Esc cancela)'] },
+    horizontal: { nome: 'Linha horizontal', grupo: 'linhas', pontos: 1, atalho: 'Alt+H', dicas: ['Clique no preço da linha'] },
+    raioh: { nome: 'Semirreta horizontal', grupo: 'linhas', pontos: 1, camada: true, atalho: 'Alt+J', dicas: ['Clique no ponto de onde a linha sai para a direita'] },
+    vertical: { nome: 'Linha vertical', grupo: 'linhas', pontos: 1, camada: true, atalho: 'Alt+V', dicas: ['Clique na vela da linha'] },
+    fibo: { nome: 'Retração de Fibonacci', pontos: 2, atalho: 'Alt+F', dicas: ['Clique no começo do movimento (topo ou fundo)', 'Agora o fim do movimento (Esc cancela)'] },
+    retangulo: { nome: 'Retângulo', grupo: 'formas', pontos: 2, camada: true, dicas: ['Clique num canto do retângulo', 'Agora o canto oposto (Esc cancela)'] },
+    canal: { nome: 'Canal paralelo', grupo: 'formas', pontos: 3, camada: true, dicas: ['Clique no primeiro ponto da base do canal', 'Agora o segundo ponto da base (Esc cancela)', 'Agora a largura: clique por onde passa a paralela (Esc cancela)'] },
+  };
+  const GRUPOS_FERR = { linhas: ['tendencia', 'semirreta', 'reta', 'seta', 'horizontal', 'raioh', 'vertical'], formas: ['retangulo', 'canal'] };
+  const NOME_DO_GRUPO = { linhas: 'Linhas', formas: 'Formas' };
   const NOME_TF = { D: '1D', S: '1S', M: '1M' };
   const JANELA_PADRAO = { D: '1A', S: '5A', M: 'Tudo' };
   const FAIXAS = [['1M', '1M'], ['3M', '3M'], ['6M', '6M'], ['Ano', 'No ano'], ['1A', '1A'], ['5A', '5A'], ['Tudo', 'Tudo']];
@@ -280,6 +321,13 @@
     horizontal: '<path d="M2 12h20" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
     fibo: '<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18" stroke="currentColor" stroke-width="1.4"/><path d="M6 19 18 5" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/>',
     regua: '<path d="M3.5 15.5 15.5 3.5l5 5-12 12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m7.5 12.5 2 2M10.5 9.5l2 2M13.5 6.5l2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+    semirreta: '<path d="M5 18 21 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5" cy="18" r="2" fill="currentColor"/><circle cx="12" cy="11.9" r="2" fill="currentColor"/>',
+    reta: '<path d="M2 21 22 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="15.6" r="2" fill="currentColor"/><circle cx="16" cy="8.4" r="2" fill="currentColor"/>',
+    seta: '<path d="M5 19 18 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M19.5 4.5 18.4 11 13 5.6z" fill="currentColor"/><circle cx="5" cy="19" r="2" fill="currentColor"/>',
+    raioh: '<path d="M6 12h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="6" cy="12" r="2.2" fill="currentColor"/>',
+    vertical: '<path d="M12 2v20" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
+    retangulo: '<rect x="4" y="6.5" width="16" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="4" cy="6.5" r="1.9" fill="currentColor"/><circle cx="20" cy="17.5" r="1.9" fill="currentColor"/>',
+    canal: '<path d="M3 15 17 5M7 20 21 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M5 17.5 19 7.5" stroke="currentColor" stroke-width="1.1" stroke-dasharray="2 2.4"/>',
     ima: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 8h4M14 8h4" stroke="currentColor" stroke-width="1.6"/>',
     desfazer: '<path d="M9 7 4 12l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
     lixo: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
@@ -305,7 +353,11 @@
       diario: null, barras: [], indice: new Map(), calc: {}, eventos: [], eventosPorBarra: new Map(), desenhos: ler(CHAVE_DESENHOS(op.t), []), rascunho: null, panes: [],
     };
     if (!Array.isArray(estado.desenhos)) estado.desenhos = [];
-    const gravarPrefs = () => gravar(PREFS, { tf: estado.tf, log: estado.log, ima: estado.ima, ind: estado.ind });
+    // A ferramenta da vez de cada grupo da barra (a última usada nele) e os pontos do desenho em curso que a camada pinta.
+    estado.grupos = Object.fromEntries(Object.entries(GRUPOS_FERR).map(([g, fs]) => [g, fs.includes(prefs.grupos?.[g]) ? prefs.grupos[g] : fs[0]]));
+    estado.rascunho2 = null; estado.previaPt = null;
+    const gravarPrefs = () => gravar(PREFS, { tf: estado.tf, log: estado.log, ima: estado.ima, ind: estado.ind, grupos: estado.grupos });
+    const botaoDoGrupo = (g) => { const f = estado.grupos[g]; const def = FERRAMENTAS[f]; return `<button type="button" class="ga-grupo" data-grupo="${g}" data-ferr="${f}" aria-haspopup="true" aria-expanded="false" title="${def.nome}${def.atalho ? ` (${def.atalho})` : ''}. Clique para ver ${g === 'linhas' ? 'as outras linhas' : 'as outras formas'}" aria-label="${NOME_DO_GRUPO[g]}: ${def.nome}">${svg(f)}</button>`; };
     const telaCheia = !!(document.fullscreenEnabled && el.requestFullscreen);
 
     el.classList.add('ga');
@@ -332,9 +384,9 @@
       <div class="ga-corpo">
         <div class="ga-ferr" role="toolbar" aria-label="Ferramentas de desenho">
           <button type="button" data-ferr="cursor" title="Cruz (Esc)" aria-label="Cruz">${svg('cruz')}</button>
-          <button type="button" data-ferr="tendencia" title="Linha de tendência (Alt+T)" aria-label="Linha de tendência">${svg('tendencia')}</button>
-          <button type="button" data-ferr="horizontal" title="Linha horizontal (Alt+H)" aria-label="Linha horizontal">${svg('horizontal')}</button>
+          ${botaoDoGrupo('linhas')}
           <button type="button" data-ferr="fibo" title="Retração de Fibonacci (Alt+F)" aria-label="Retração de Fibonacci">${svg('fibo')}</button>
+          ${botaoDoGrupo('formas')}
           <button type="button" data-ferr="regua" title="Régua: mede a variação entre dois pontos (ou Shift com o mouse no gráfico)" aria-label="Régua de medida">${svg('regua')}</button>
           <span class="ga-sep" aria-hidden="true"></span>
           <button type="button" data-ga="btn-ima" aria-pressed="false" title="Ímã: prende o ponto na abertura, máxima, mínima ou fechamento da vela" aria-label="Ímã">${svg('ima')}</button>
@@ -617,6 +669,7 @@
     function desenharUm(dz) {
       const sel = estado.selecionado === dz.id;
       const obj = { series: [], linhas: [] };
+      if (FERRAMENTAS[dz.tipo]?.camada) { objetos.set(dz.id, obj); pintarCamada(); return; }
       if (dz.tipo === 'horizontal') {
         obj.linhas.push(s.principal.createPriceLine({ price: dz.a.p, color: C.ambar, lineWidth: sel ? 3 : 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: '' }));
       } else if (dz.tipo === 'tendencia') {
@@ -637,10 +690,12 @@
       for (const serie of o.series) { try { chart.removeSeries(serie); } catch { /* ok */ } todas = todas.filter((x) => x !== serie); }
       for (const l of o.linhas) { try { s.principal.removePriceLine(l); } catch { /* ok */ } }
       objetos.delete(id);
+      pintarCamada();
     }
     let ultimaPrevia = '';
     function cancelarRascunho() {
-      estado.rascunho = null; ultimaPrevia = '';
+      estado.rascunho = null; estado.rascunho2 = null; estado.previaPt = null; ultimaPrevia = '';
+      pintarCamada();
       if (previa) { try { chart.removeSeries(previa); } catch { /* ok */ } todas = todas.filter((x) => x !== previa); previa = null; }
       dica('');
     }
@@ -649,13 +704,13 @@
       cancelarRascunho();
       if (f !== 'cursor') limparRegua();
       estado.ferramenta = f;
+      const grupo = FERRAMENTAS[f]?.grupo;
+      if (grupo && estado.grupos[grupo] !== f) { estado.grupos[grupo] = f; atualizarGrupo(grupo); gravarPrefs(); }
       qq('[data-ferr]').forEach((bt) => bt.setAttribute('aria-pressed', String(bt.dataset.ferr === f)));
       el.classList.toggle('ga-desenhando', f !== 'cursor');
       el.classList.remove('ga-sobre-ponta', 'ga-sobre-desenho');
       if (f !== 'cursor') selecionar(null); else mostrarSelecao();
-      if (f === 'tendencia') dica('Clique no primeiro ponto da linha');
-      else if (f === 'fibo') dica('Clique no começo do movimento (topo ou fundo)');
-      else if (f === 'horizontal') dica('Clique no preço da linha');
+      if (FERRAMENTAS[f]) dica(FERRAMENTAS[f].dicas[0]);
       else if (f === 'regua') dica('Clique no ponto de partida da medida');
       aplicarPendentes();
     }
@@ -684,12 +739,15 @@
       if (f === 'cursor') { cliqueSemFerramenta(param); return; }
       const pt = precoNoPonto(param);
       if (!pt) return;
-      if (f === 'horizontal') { novoDesenho({ tipo: 'horizontal', a: pt }); escolherFerramenta('cursor'); return; }
-      if (!estado.rascunho) { estado.rascunho = pt; dica(f === 'fibo' ? 'Agora o fim do movimento (Esc cancela)' : 'Agora o segundo ponto (Esc cancela)'); return; }
-      if (estado.rascunho.d === pt.d) return; // a mesma vela: espera o segundo ponto em outra
-      const a = estado.rascunho;
+      const def = FERRAMENTAS[f];
+      if (!def) return;
+      if (def.pontos === 1) { novoDesenho({ tipo: f, a: pt }); escolherFerramenta('cursor'); return; }
+      if (!estado.rascunho) { estado.rascunho = pt; estado.previaPt = pt; dica(def.dicas[1]); pintarCamada(); return; }
+      if (!estado.rascunho2 && estado.rascunho.d === pt.d) return; // a mesma vela: espera o segundo ponto em outra
+      if (def.pontos === 3 && !estado.rascunho2) { estado.rascunho2 = pt; estado.previaPt = pt; dica(def.dicas[2]); pintarCamada(); return; }
+      const a = estado.rascunho; const b = estado.rascunho2;
       cancelarRascunho();
-      novoDesenho({ tipo: f, a, b: pt });
+      novoDesenho(b ? { tipo: f, a, b, c: pt } : { tipo: f, a, b: pt });
       escolherFerramenta('cursor');
     }
     chart.subscribeClick(tratarClique);
@@ -732,7 +790,7 @@
      * desenho pego, os dois param aqui, senão o gráfico andaria junto com o desenho.
      */
     estado.selecionado = null;
-    const NOME_DESENHO = { tendencia: 'Linha de tendência', horizontal: 'Linha horizontal', fibo: 'Retração de Fibonacci' };
+    const NOME_DESENHO = Object.fromEntries(Object.entries(FERRAMENTAS).map(([k, v]) => [k, v.nome]));
     const historico = []; // fotos de estado.desenhos antes de cada mudança
     const registrar = (foto = JSON.stringify(estado.desenhos)) => { historico.push(foto); if (historico.length > 60) historico.shift(); };
     let arrasto = null; let quadroArrasto = 0; let pendentes = null;
@@ -740,6 +798,11 @@
     function geometria(dz) {
       if (!s.principal) return null;
       if (dz.tipo === 'horizontal') { const y = s.principal.priceToCoordinate(dz.a.p); return y == null ? null : { tipo: 'horizontal', y }; }
+      if (FERRAMENTAS[dz.tipo]?.camada) {
+        const { w, h } = painel(); const f = formaDaCamada(dz.tipo, dz, w, h);
+        if (!f) return null;
+        return dz.tipo === 'vertical' ? { tipo: 'vertical', x: f.x } : { tipo: dz.tipo, ...f.pontas, pontas: Object.keys(f.pontas), segs: f.segs };
+      }
       const ts = chart.timeScale();
       const xy = (pt) => { const t = pt && velaDoDia(pt.d); const x = t ? ts.timeToCoordinate(t) : null; const y = pt ? s.principal.priceToCoordinate(pt.p) : null; return x == null || y == null ? null : { x, y }; };
       const a = xy(dz.a); const b = xy(dz.b);
@@ -762,7 +825,8 @@
     function mostrarSelecao() {
       const dz = estado.desenhos.find((x) => x.id === estado.selecionado);
       if (!dz || estado.ferramenta !== 'cursor') { q('sel').hidden = true; return; }
-      q('sel-nome').textContent = dz.tipo === 'horizontal' ? `${NOME_DESENHO.horizontal} em ${num(dz.a.p, casas())}` : NOME_DESENHO[dz.tipo] || 'Desenho';
+      const nome = NOME_DESENHO[dz.tipo] || 'Desenho';
+      q('sel-nome').textContent = dz.tipo === 'horizontal' || dz.tipo === 'raioh' ? `${nome} em ${num(dz.a.p, casas())}` : dz.tipo === 'vertical' ? `${nome} em ${dataBr(velaDoDia(dz.a.d) || dz.a.d)}` : nome;
       q('sel').hidden = false;
     }
     function selecionar(id) {
@@ -808,26 +872,33 @@
         if (p == null) return;
         if (estado.ima && i != null) p = imantar(b[i].time, p);
         dz.a = { d: o.a.d, p };
-      } else if (arrasto.parte === 'a' || arrasto.parte === 'b') {
+      } else if (dz.tipo === 'vertical') {
+        const i = indice(pp.x);
+        if (i == null) return;
+        dz.a = { d: b[i].time, p: o.a.p };
+      } else if (arrasto.parte === 'a' || arrasto.parte === 'b' || arrasto.parte === 'c') {
         const i = indice(pp.x); let p = preco(pp.y);
         if (i == null || p == null) return;
-        const outro = arrasto.parte === 'a' ? dz.b : dz.a;
-        if (velaDoDia(outro.d) === b[i].time) return; // as duas pontas na mesma vela apagariam a linha
+        // As duas pontas de uma linha não caem na mesma vela (a linha sumiria); a ponta sozinha (semirreta horizontal)
+        // e a que dá a largura do canal são livres.
+        const outro = arrasto.parte === 'a' ? dz.b : arrasto.parte === 'b' ? dz.a : null;
+        if (outro && velaDoDia(outro.d) === b[i].time) return;
         if (estado.ima) p = imantar(b[i].time, p);
         dz[arrasto.parte] = { d: b[i].time, p };
       } else {
-        // O desenho inteiro: as duas pontas andam o mesmo número de velas (sem sair do histórico) e a mesma distância na tela.
+        // O desenho inteiro: todos os pontos andam o mesmo número de velas (sem sair do histórico) e a mesma distância na tela.
         const l0 = ts.coordinateToLogical(arrasto.x0); const l1 = ts.coordinateToLogical(pp.x);
-        const ia = estado.indice.get(velaDoDia(o.a.d)); const ib = estado.indice.get(velaDoDia(o.b.d));
-        if (l0 == null || l1 == null || ia == null || ib == null) return;
-        const di = Math.max(-Math.min(ia, ib), Math.min(b.length - 1 - Math.max(ia, ib), Math.round(l1 - l0)));
+        const chaves = ['a', 'b', 'c'].filter((k) => o[k]);
+        const idx = chaves.map((k) => estado.indice.get(velaDoDia(o[k].d)));
+        if (l0 == null || l1 == null || idx.some((i) => i == null)) return;
+        const di = Math.max(-Math.min(...idx), Math.min(b.length - 1 - Math.max(...idx), Math.round(l1 - l0)));
         const novo = (pt, i) => { const y = s.principal.priceToCoordinate(pt.p); const p = y == null ? null : preco(y + dy); return p == null ? null : { d: b[i + di].time, p }; };
-        const na = novo(o.a, ia); const nb = novo(o.b, ib);
-        if (!na || !nb) return;
-        dz.a = na; dz.b = nb;
+        const novos = chaves.map((k, n) => novo(o[k], idx[n]));
+        if (novos.some((x) => !x)) return;
+        chaves.forEach((k, n) => { dz[k] = novos[n]; });
       }
       refazerDesenho(dz);
-      if (dz.tipo === 'horizontal') mostrarSelecao();
+      if (dz.tipo === 'horizontal' || dz.tipo === 'raioh' || dz.tipo === 'vertical') mostrarSelecao();
     }
     function aoApertarDesenho(ev) {
       if (estado.ferramenta !== 'cursor' || !estado.desenhos.length || ev.button > 0 || !estado.diario || estado.regua || ev.shiftKey) return;
@@ -912,6 +983,7 @@
     // A prévia entre o primeiro e o segundo clique: fora do evento do mouse e só quando o ponto muda.
     function pintarPrevia(pt) {
       if (!vivo || !estado.rascunho || estado.ferramenta === 'cursor') return;
+      if (FERRAMENTAS[estado.ferramenta]?.camada) { estado.previaPt = pt; pintarCamada(); return; }
       if (!previa) previa = adicionar(LineSeries, { color: C.acento, lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null, priceFormat: formatoPreco() });
       const ta = velaDoDia(estado.rascunho.d);
       if (!ta || ta === pt.d) { previa.setData([]); return; }
@@ -957,8 +1029,8 @@
     const pintarCamada = () => camada?.pedir();
     function criarCamada() {
       let pedir = () => {};
-      const vista = { zOrder: () => 'top', renderer: () => ({ draw: (alvo) => alvo.useMediaCoordinateSpace(({ context, mediaSize }) => pintarRegua(context, mediaSize.width, mediaSize.height)) }) };
-      return { attached: (p) => { pedir = p.requestUpdate; }, detached: () => { pedir = () => {}; }, updateAllViews: () => {}, paneViews: () => [vista], pedir: () => pedir() };
+      const vista = { zOrder: () => 'top', renderer: () => ({ draw: (alvo) => alvo.useMediaCoordinateSpace(({ context, mediaSize }) => pintarTudo(context, mediaSize.width, mediaSize.height)) }) };
+      return { attached: (p) => { pedir = p.requestUpdate; }, detached: () => { pedir = () => {}; }, updateAllViews: () => {}, paneViews: () => [vista], priceAxisViews: etiquetasDePreco, timeAxisViews: etiquetasDeTempo, pedir: () => pedir() };
     }
     /** Chamado pelo montarSeries, logo depois de criar a série principal. */
     function prenderCamada() {
@@ -1077,6 +1149,123 @@
       rotuloRegua.style.transform = `translate(${Math.round(lx)}px, ${Math.round(ly)}px)`;
     }
 
+    // -------------------------------------------------------------- desenhos da camada (os que o LineSeries não faz)
+    /*
+     * Tipos novos de desenho (pedido do dono, 23/11/2026: "também adicione outros tipos de desenho"): semirreta, reta
+     * estendida, seta, linha vertical, semirreta horizontal, retângulo e canal paralelo. São pintados na camada do
+     * motor (a mesma da régua), porque a série de linha não passa da última vela, não faz vertical nem preenche área.
+     * Entram no mesmo esquema dos outros: gravados por papel, selecionados com um clique, arrastados pelas alças ou
+     * pelo corpo, apagados e desfeitos como os demais (geometria e parteNoPonto recebem a forma em pixels).
+     */
+    const painel = () => { const r = areaGrafico.getBoundingClientRect(); return { w: r.width - (chart.priceScale('right').width() || 0), h: chart.panes()[0]?.getHeight() || 0 }; };
+    /** Um ponto { d, p } de desenho em pixels do painel das velas (null fora das velas carregadas). */
+    function pixel(pt) {
+      if (!pt || !s.principal) return null;
+      const i = estado.indice.get(velaDoDia(pt.d) ?? '');
+      const x = i == null ? null : chart.timeScale().logicalToCoordinate(i); const y = s.principal.priceToCoordinate(pt.p);
+      return x == null || y == null || !fin(x) || !fin(y) ? null : { x, y };
+    }
+    /**
+     * A forma de um desenho da camada em pixels: segs (os traços: o que se pinta e onde o clique acerta), pontas (as
+     * alças de arrastar, por nome do ponto), area (o polígono preenchido), meio (traço fino tracejado), seta e, na
+     * vertical, x. null quando falta vela para algum ponto.
+     */
+    function formaDaCamada(tipo, pts, w, h) {
+      const a = pixel(pts.a);
+      if (!a) return null;
+      if (tipo === 'vertical') return { segs: [[a.x, 0, a.x, h]], pontas: {}, x: a.x };
+      if (tipo === 'raioh') return { segs: [[a.x, a.y, Math.max(w, a.x + 1), a.y]], pontas: { a } };
+      const b = pixel(pts.b);
+      if (!b) return null;
+      if (tipo === 'seta') return { segs: [[a.x, a.y, b.x, b.y]], pontas: { a, b }, seta: true };
+      if (tipo === 'semirreta' || tipo === 'reta') { const r = ateABorda(a, b, w, h, tipo === 'reta' ? 'ambos' : 'frente'); return { segs: r ? [[r[0].x, r[0].y, r[1].x, r[1].y]] : [], pontas: { a, b } }; }
+      if (tipo === 'retangulo') return { segs: [[a.x, a.y, b.x, a.y], [b.x, a.y, b.x, b.y], [b.x, b.y, a.x, b.y], [a.x, b.y, a.x, a.y]], pontas: { a, b }, area: [[a.x, a.y], [b.x, a.y], [b.x, b.y], [a.x, b.y]] };
+      if (tipo === 'canal') {
+        const par = pts.c ? paralelaDoCanal(a, b, pixel(pts.c)) : null;
+        if (!par) return { segs: [[a.x, a.y, b.x, b.y]], pontas: { a, b } }; // ainda sem o terceiro ponto: só a base
+        // A alça da largura fica no meio da paralela; o ponto gravado pode ser qualquer um por onde ela passa.
+        return { segs: [[a.x, a.y, b.x, b.y], [par.a.x, par.a.y, par.b.x, par.b.y]], pontas: { a, b, c: { x: (par.a.x + par.b.x) / 2, y: (par.a.y + par.b.y) / 2 } },
+          area: [[a.x, a.y], [b.x, b.y], [par.b.x, par.b.y], [par.a.x, par.a.y]], meio: [a.x, a.y + par.oy / 2, b.x, b.y + par.oy / 2] };
+      }
+      return null;
+    }
+    const corDoTipo = (tipo) => (tipo === 'raioh' ? C.ambar : C.acento);
+    function pintarForma(ctx, tipo, f, { sel = false, previa = false } = {}) {
+      const cor = corDoTipo(tipo); const fina = tipo === 'vertical' || tipo === 'raioh';
+      ctx.save();
+      ctx.strokeStyle = cor; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.lineWidth = previa ? 1 : sel ? 3 : fina ? 1 : 2;
+      if (previa) ctx.setLineDash([5, 4]);
+      if (f.area) { ctx.fillStyle = alfa(cor, 0.1); ctx.beginPath(); f.area.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); }
+      for (const [x1, y1, x2, y2] of f.segs) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+      if (f.meio) { ctx.save(); ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.meio[0], f.meio[1]); ctx.lineTo(f.meio[2], f.meio[3]); ctx.stroke(); ctx.restore(); }
+      if (f.seta && f.segs[0]) {
+        const [x1, y1, x2, y2] = f.segs[0];
+        if (Math.hypot(x2 - x1, y2 - y1) >= 8) {
+          const ang = Math.atan2(y2 - y1, x2 - x1); const t = sel ? 13 : 11;
+          ctx.setLineDash([]); ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 - t * Math.cos(ang - 0.42), y2 - t * Math.sin(ang - 0.42)); ctx.lineTo(x2 - t * Math.cos(ang + 0.42), y2 - t * Math.sin(ang + 0.42)); ctx.closePath(); ctx.fill();
+        }
+      }
+      // As alças: pequenas e cheias; no selecionado, maiores e vazadas (é por elas que se arrasta).
+      ctx.setLineDash([]);
+      for (const [k, p] of Object.entries(f.pontas)) {
+        if (f.seta && k === 'b' && !sel) continue; // a ponta da seta já é a seta
+        ctx.beginPath(); ctx.arc(p.x, p.y, sel ? 5.5 : 3, 0, Math.PI * 2);
+        ctx.fillStyle = sel ? C.fundo : cor; ctx.fill();
+        if (sel) { ctx.lineWidth = 2; ctx.strokeStyle = cor; ctx.stroke(); }
+      }
+      ctx.restore();
+    }
+    function pintarDesenhosDaCamada(ctx, w, h) {
+      for (const dz of estado.desenhos) {
+        if (!FERRAMENTAS[dz.tipo]?.camada) continue;
+        const f = formaDaCamada(dz.tipo, dz, w, h);
+        if (f) pintarForma(ctx, dz.tipo, f, { sel: estado.selecionado === dz.id });
+      }
+      // A prévia do desenho em curso: os pontos já clicados mais o do mouse.
+      const tipo = estado.ferramenta; const def = FERRAMENTAS[tipo];
+      if (def?.camada && estado.rascunho && estado.previaPt) {
+        const pts = estado.rascunho2 ? { a: estado.rascunho, b: estado.rascunho2, c: estado.previaPt } : { a: estado.rascunho, b: estado.previaPt };
+        const f = formaDaCamada(tipo, pts, w, h);
+        if (f) pintarForma(ctx, tipo, f, { previa: true });
+      }
+    }
+    function pintarTudo(ctx, w, h) { pintarDesenhosDaCamada(ctx, w, h); pintarRegua(ctx, w, h); }
+    // Etiquetas no eixo: o preço da semirreta horizontal e a data da linha vertical, como a linha horizontal já tem.
+    const etiqueta = (coordenada, texto, cor) => ({ coordinate: coordenada, text: texto, textColor: () => '#ffffff', backColor: cor, visible: () => true, tickVisible: () => true });
+    const etiquetasDePreco = () => estado.desenhos.filter((dz) => dz.tipo === 'raioh').map((dz) => etiqueta(() => s.principal?.priceToCoordinate(dz.a.p) ?? -100, () => num(dz.a.p, casas()), () => C.ambar));
+    const etiquetasDeTempo = () => estado.desenhos.filter((dz) => dz.tipo === 'vertical').map((dz) => etiqueta(() => pixel(dz.a)?.x ?? -100, () => dataBr(velaDoDia(dz.a.d) || dz.a.d), () => C.acento));
+
+    // -------------------------------------------------------------- grupos da barra de ferramentas
+    /*
+     * Com sete tipos a mais, a barra não cabe no celular (a área tem 440 px e o .ga-corpo corta o que passa). As
+     * linhas e as formas ficam em dois grupos: o botão do grupo liga a última ferramenta usada nele e abre a lista
+     * das outras, por cima do gráfico; o primeiro clique no gráfico já é o desenho, e a lista fecha.
+     */
+    const voo = document.createElement('div');
+    voo.className = 'ga-voo'; voo.hidden = true; voo.dataset.ga = 'voo'; voo.setAttribute('role', 'menu');
+    el.querySelector('.ga-area').appendChild(voo);
+    function atualizarGrupo(g) {
+      const bt = el.querySelector(`[data-grupo="${g}"]`); const f = estado.grupos[g]; const def = FERRAMENTAS[f];
+      if (!bt || !def) return;
+      bt.dataset.ferr = f; bt.innerHTML = svg(f);
+      bt.title = `${def.nome}${def.atalho ? ` (${def.atalho})` : ''}. Clique para ver ${g === 'linhas' ? 'as outras linhas' : 'as outras formas'}`;
+      bt.setAttribute('aria-label', `${NOME_DO_GRUPO[g]}: ${def.nome}`);
+    }
+    function abrirVoo(g) {
+      const bt = el.querySelector(`[data-grupo="${g}"]`); const area = el.querySelector('.ga-area');
+      voo.innerHTML = GRUPOS_FERR[g].map((f) => `<button type="button" role="menuitemradio" aria-checked="${estado.grupos[g] === f}" data-item="${f}">${svg(f, 17)}<span>${FERRAMENTAS[f].nome}</span>${FERRAMENTAS[f].atalho ? `<kbd>${FERRAMENTAS[f].atalho}</kbd>` : ''}</button>`).join('');
+      voo.dataset.grupo = g; voo.hidden = false;
+      const topo = bt.getBoundingClientRect().top - area.getBoundingClientRect().top - 3;
+      voo.style.top = `${Math.max(4, Math.min(topo, area.clientHeight - voo.offsetHeight - 4))}px`;
+      qq('[data-grupo]').forEach((x) => x.setAttribute('aria-expanded', String(x === bt)));
+    }
+    function fecharVoo() {
+      if (voo.hidden) return;
+      voo.hidden = true; qq('[data-grupo]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+    }
+
     // -------------------------------------------------------------- controles
     function marcarControles() {
       qq('[data-tf]').forEach((bt) => bt.classList.toggle('on', bt.dataset.tf === estado.tf));
@@ -1096,6 +1285,19 @@
     // Shift solto sem ter saído do lugar nem clicado: era só um toque na tecla, não fica medida nenhuma.
     ouvir(document, 'keyup', (ev) => { const r = estado.regua; if (ev.key === 'Shift' && r && !r.fixa && !r.moveu && !r.armada) limparRegua(); });
     limpezas.push(() => { el.classList.remove('ga-medindo'); });
+    // Grupos da barra: o botão do grupo liga a ferramenta (o ouvinte de cima) e abre ou fecha a lista das outras.
+    ouvir(el.querySelector('.ga-ferr'), 'click', (ev) => {
+      const bt = ev.target.closest('[data-grupo]');
+      if (!bt) { fecharVoo(); return; }
+      if (!voo.hidden && voo.dataset.grupo === bt.dataset.grupo) fecharVoo(); else abrirVoo(bt.dataset.grupo);
+    });
+    ouvir(voo, 'click', (ev) => {
+      const it = ev.target.closest('[data-item]');
+      if (!it) return;
+      fecharVoo(); escolherFerramenta(it.dataset.item);
+    });
+    ouvir(areaGrafico, 'pointerdown', fecharVoo);
+    ouvir(document, 'click', (ev) => { if (!ev.target.closest?.('.ga-voo, [data-grupo]')) fecharVoo(); });
     ouvir(q('periodos'), 'click', (ev) => {
       const bt = ev.target.closest('[data-tf]');
       if (!bt || bt.dataset.tf === estado.tf || !estado.diario) return;
@@ -1123,6 +1325,7 @@
       if (!el.isConnected || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
       // Régua: Shift com o ponteiro no painel das velas crava o ponto de partida; Esc apaga a medida.
       if (ev.key === 'Shift' && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && ponteiro && estado.ferramenta === 'cursor' && !estado.rascunho && !(typeof arrasto !== 'undefined' && arrasto) && !(estado.regua && !estado.regua.fixa)) { comecarRegua(ponteiro.x, ponteiro.y, false); return; }
+      if (ev.key === 'Escape') fecharVoo();
       if (ev.key === 'Escape' && estado.regua) { limparRegua(); if (estado.ferramenta === 'regua') escolherFerramenta('cursor'); return; }
       if (ev.key === 'Escape' && (estado.ferramenta !== 'cursor' || estado.rascunho)) { escolherFerramenta('cursor'); return; }
       if (ev.key === 'Escape' && estado.selecionado) { selecionar(null); return; }
@@ -1130,7 +1333,7 @@
       if (ev.key === 'Escape' && !q('eventos').hidden) { fecharEventos(); return; }
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && (historico.length || estado.desenhos.length) && el.matches(':hover, :focus-within')) { ev.preventDefault(); desfazer(); return; }
       if (ev.altKey && !ev.metaKey && !ev.ctrlKey) {
-        const f = { KeyT: 'tendencia', KeyH: 'horizontal', KeyF: 'fibo' }[ev.code];
+        const f = { KeyT: 'tendencia', KeyH: 'horizontal', KeyF: 'fibo', KeyV: 'vertical', KeyJ: 'raioh' }[ev.code];
         if (f) { ev.preventDefault(); escolherFerramenta(f); }
       }
     });
