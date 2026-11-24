@@ -4039,6 +4039,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
 - **Na home eles são notícias** (pedido do dono, 13/11/2026): abertura e fechamento entram no
   quadro de notícias da home junto com a imprensa e os fatos relevantes, com a etiqueta do tipo. Não
   voltar a chamá-los de "Abertura e fechamento" como seção à parte.
+- **Estante de relatórios na home (desde 24/11/2026, pedido do dono: "uma área, perto do início, que tenha um
+  atalho pros nossos relatórios. Como por exemplo o stock guide, guias setoriais")**: dos três cenários do protótipo
+  (`prototipo/relatorios-home/`, fora do git) ele escolheu a estante. `research/estante.js` e `estante.css` (prefixo
+  `est-`), entre a `.home-faixa` e o resto da home, montada pelo `window.PRISMA`: Guia de Ações e Guia de BDRs (mês e
+  cobertura do Guia, para `#/ideias/equipe`), Guias setoriais ("Em breve", sem link: ainda não há arquivo de setorial no
+  site), Carteiras recomendadas e o post da vez, pela MESMA regra do carrossel (`postDaVez` = `slidesDaHome`): a abertura
+  de amanhã sai na véspera com a data de amanhã, e até as 7h vale o fechamento de hoje. Selo "Assinantes" só com
+  `body.gratuito`. No celular a estante rola de lado até a borda, com o recuo do `.wrap` (20 e 16 px): maior que ele, a
+  página rolaria de lado. Testes em `tests/estante.test.mjs`.
 - **Home (desde 15/11/2026, pedido do dono: "o cliente precisa entrar e já ter os gatilhos de
   curiosidade para explorar; tem texto exagerado, com pouca informação útil")**. Referências:
   TradeMap, Investidor10, Status Invest e Google Finance. Segunda versão no mesmo dia ("passa a

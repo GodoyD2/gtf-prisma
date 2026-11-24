@@ -1,0 +1,109 @@
+/* Estante de relatórios da home (research/estante.js, desde 24/11/2026). Prefixo est-. */
+
+/* ------------------------------------------------------------ a capa */
+.est-moldura { position: relative; container-type: inline-size; }
+.est-capa {
+  --ac: #7c97ff; --barra: #2450f0; --marca: #161a24;
+  position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 3 / 4; display: flex; flex-direction: column;
+  padding: 1.25em 1.2em 1.05em 1.45em; border-radius: 0.85em; font-size: 6.4cqw; color: #fff;
+  background: radial-gradient(120% 70% at 100% 0%, rgba(36, 80, 240, 0.28), transparent 60%), #0b0d12;
+  box-shadow: 0 1.6em 2.6em -1.4em rgba(11, 13, 18, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s;
+}
+/* Lombada e brilho de papel impresso. */
+.est-capa::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 0.42em; z-index: 3; background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.35) 55%, transparent); pointer-events: none; }
+.est-capa::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(118deg, rgba(255, 255, 255, 0.11), transparent 32%, transparent 70%, rgba(255, 255, 255, 0.04)); }
+:root[data-tema='escuro'] .est-capa { box-shadow: 0 1.6em 2.6em -1.4em rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.est-capa > * { position: relative; z-index: 1; }
+/* A marca-d'água fica no alto: a barra a 64° termina acima do título, sem cruzar o texto. */
+.est-tl { position: absolute !important; z-index: 0 !important; right: -14%; top: 5%; height: 52%; width: auto; }
+.est-capa-dia .est-tl { height: 42%; top: 4%; }
+.est-capa-setor .est-tl { display: none; }
+.est-tl path { fill: var(--marca); }
+.est-tl .b { fill: var(--barra); }
+.est-capa-topo { display: flex; justify-content: space-between; gap: 0.6em; font: 700 0.4em/1 var(--f-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #8f97ad; }
+.est-capa-meio { margin-top: auto; display: flex; flex-direction: column; }
+.est-capa-kicker { font: 700 0.42em/1 var(--f-ui); letter-spacing: 0.22em; text-transform: uppercase; color: var(--ac); }
+.est-capa-tit { margin: 0.42em 0 0.34em; font: 800 1.5em/0.98 var(--f-display); font-stretch: 118%; letter-spacing: -0.02em; text-wrap: balance; }
+.est-capa-ed { font: italic 400 0.74em/1.2 var(--f-texto); color: #c9cedc; }
+.est-capa-pe { display: flex; flex-wrap: wrap; gap: 0.35em 1em; margin-top: 0.95em; padding-top: 0.8em; border-top: 1px solid rgba(255, 255, 255, 0.13); font: 500 0.46em/1.2 var(--f-ui); letter-spacing: 0.02em; color: #a9b0c4; }
+.est-capa-pe b { color: #fff; font-weight: 750; font-size: 1.3em; margin-right: 0.15em; }
+.est-capa-pe i { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; margin-right: 0.4em; vertical-align: -0.05em; }
+
+/* Guia de BDRs: o mesmo livro, outra tinta. */
+.est-capa-bdrs { --ac: #6cc6ff; --barra: #1e9bf0; background: radial-gradient(120% 70% at 100% 0%, rgba(30, 155, 240, 0.26), transparent 60%), #0a0e14; }
+/* Setoriais: a foto da casa, em tom de tinta. */
+.est-capa-setor { --ac: #9fb3ff; --marca: rgba(255, 255, 255, 0.07); background: #0b0d12; }
+.est-capa-foto { position: absolute !important; z-index: 0 !important; inset: 0; background: url(/research/fotos/bancos.jpg) center / cover; filter: grayscale(1) contrast(1.15) brightness(0.62); }
+.est-capa-foto::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(36, 80, 240, 0.34), rgba(11, 13, 18, 0.55) 38%, #0b0d12 88%); }
+.est-capa-lista { list-style: none; margin: 0.9em 0 0; padding: 0; display: grid; gap: 0.32em; font: 500 0.47em/1.2 var(--f-ui); color: #d7dbe6; }
+.est-capa-lista li { display: flex; justify-content: space-between; gap: 0.8em; padding-bottom: 0.32em; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.est-capa-lista b { color: var(--ac); font-weight: 700; }
+/* Carteiras: três barras, uma por carteira, nas cores do site. */
+.est-capa-cart { --ac: #35d6a4; --barra: #35d6a4; --marca: #13171f; }
+.est-capa-barras { position: absolute !important; right: 1.2em; top: 2.6em; height: 46%; width: 38%; display: flex; align-items: flex-end; gap: 0.35em; }
+.est-capa-barras i { flex: 1; height: var(--h); border-radius: 0.3em 0.3em 0.1em 0.1em; background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 35%, #0b0d12)); box-shadow: 0 0 1.4em -0.4em var(--c); }
+.est-capa-cart .est-tl { opacity: 0.55; }
+/* Abertura e fechamento do dia: âmbar de manhã, índigo à noite. */
+.est-capa-dia { --ac: #f5c26e; --barra: #f0b04a; --marca: #1b1710; background: radial-gradient(120% 80% at 0% 0%, rgba(240, 176, 74, 0.30), transparent 60%), #0f0d0a; }
+.est-capa-dia.est-capa-fech { --ac: #b9a8ff; --barra: #7a5af0; --marca: #15131f; background: radial-gradient(120% 80% at 100% 0%, rgba(122, 90, 240, 0.32), transparent 60%), #0b0b12; }
+.est-capa-manchete { margin: 0.9em 0 0; font: 500 0.62em/1.32 var(--f-texto); color: #e9e2d3; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.est-capa-fech .est-capa-manchete { color: #e0ddf0; }
+
+/* Selos: "Em breve" sempre; "Assinantes" só para quem vê como Visitante. */
+.est-breve { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 999px; font: 700 10px/1 var(--f-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ambar-texto); background: var(--ambar-fundo); }
+.est-cad { display: none; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: 999px; font: 700 10px/1 var(--f-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--cobalto-texto); background: var(--cobalto-fundo); }
+.est-cad svg { width: 11px; height: 11px; flex: none; }
+body.gratuito .est-cad { display: inline-flex; }
+
+/* ------------------------------------------------------------ a estante */
+.est { margin-top: 48px; }
+.est + .wrap.home > .home-pregao:first-child { margin-top: 8px; }
+.est-estante { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px; padding: 6px 0 4px; }
+.est-item { display: flex; flex-direction: column; color: inherit; text-decoration: none; min-width: 0; }
+.est-item .est-moldura::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: -16px; height: 20px; z-index: -1; background: radial-gradient(ellipse at center, rgba(11, 13, 18, 0.32), transparent 70%); filter: blur(3px); transition: opacity 0.45s; }
+:root[data-tema='escuro'] .est-item .est-moldura::after { background: radial-gradient(ellipse at center, rgba(124, 151, 255, 0.18), transparent 70%); }
+a.est-item:hover .est-capa, a.est-item:focus-visible .est-capa { transform: translateY(-8px) rotate(-0.8deg); box-shadow: 0 2.6em 3.4em -1.6em rgba(11, 13, 18, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+a.est-item:hover .est-moldura::after { opacity: 0.55; }
+a.est-item:hover h3, a.est-item:focus-visible h3 { color: var(--cobalto-texto); }
+a.est-item:focus-visible { outline: none; }
+a.est-item:focus-visible .est-capa { outline: 2px solid var(--cobalto-texto); outline-offset: 3px; }
+.est-item-breve { cursor: default; }
+.est-txt { padding-top: 20px; display: flex; flex-direction: column; gap: 6px; }
+.est-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 19px; }
+.est-ed { font: 700 11px/1 var(--f-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta-3); margin-right: 2px; }
+.est-txt h3 { margin: 0; font: 750 17px/1.2 var(--f-display); font-stretch: 106%; letter-spacing: -0.01em; }
+.est-txt p { margin: 0; font: 400 13.5px/1.45 var(--f-ui); color: var(--tinta-3); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .est-capa { transition: none; }
+  a.est-item:hover .est-capa, a.est-item:focus-visible .est-capa { transform: none; }
+}
+
+/* Abaixo de 1180 px a estante vira prateleira que rola de lado, com a próxima capa aparecendo na borda. */
+@media (max-width: 1180px) {
+  .est-estante { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 22px) / 3.4); gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 18px; }
+  .est-estante::-webkit-scrollbar { display: none; }
+  .est-item { scroll-snap-align: start; }
+}
+/* Até a borda da tela, do mesmo tamanho do recuo do .wrap (20 px até 1020, 16 px até 640): maior que ele, a página
+   rolaria de lado. */
+@media (max-width: 1020px) {
+  .est-estante {
+    margin-left: calc(-1 * max(20px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(20px, env(safe-area-inset-right, 0px)));
+    padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+    scroll-padding-left: max(20px, env(safe-area-inset-left, 0px));
+  }
+}
+@media (max-width: 760px) {
+  .est { margin-top: 32px; }
+  .est-estante { grid-auto-columns: 62%; gap: 18px; }
+  .est-txt h3 { font-size: 16px; }
+}
+@media (max-width: 640px) {
+  .est-estante {
+    margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    scroll-padding-left: max(16px, env(safe-area-inset-left, 0px));
+  }
+}

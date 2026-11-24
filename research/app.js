@@ -1606,6 +1606,8 @@
         return `<div class="card home-lista" style="--c:var(${l.cor})"><div class="card-cab"><span class="hl-ic" aria-hidden="true">${l.ic}</span><div class="hl-tit"><h3 class="card-titulo">${l.titulo}</h3><p class="card-sub">${l.sub}</p></div></div>${l.pro ? pro(corpo, l.titulo, 'A recomendação e o preço-alvo da equipe ficam com os assinantes.') : corpo}${pe}</div>`;
       };
       const secao = (sobre, titulo, link) => `<div class="secao-cab"><div><p class="sobre">${sobre}</p><h2 class="titulo-secao">${titulo}</h2></div>${link || ''}</div>`;
+      // Estante de relatórios (research/estante.js), logo depois da faixa escura: se faltar ou falhar, a home segue sem ela.
+      const estante = (() => { try { return window.PrismaEstante?.html ? window.PrismaEstante.html(P, { esc, IC, agora: agoraSp() }) : ''; } catch (err) { console.warn('Estante de relatórios:', err); return ''; } })();
       return `<section class="home-faixa"><div class="wrap">
           ${seguidos.length || vistos.length ? `<div class="hf-vistos">${seguidos.length ? '<span>Seguindo</span>' : ''}${[...seguidos, ...(vistos.length ? ['|'] : []), ...vistos].map((t) => { if (t === '|') return `<span${seguidos.length ? ' class="hf-sep"' : ''}>Vistos por você</span>`; const e = EMP[t]; return `<a class="hf-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn" data-vp="${esc(t)}">${brl(e.preco)}</span><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span></a>`; }).join('')}</div>` : ''}
           <div class="hf-grade${slides.length ? '' : ' so-ibov'}">
@@ -1629,7 +1631,7 @@
             </div>
           </div>
         </div></section>
-
+        ${estante}
         <div class="wrap home">
           <section class="home-pregao">
             <div class="card home-mapa encher">
