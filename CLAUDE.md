@@ -2763,6 +2763,18 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     (`paralelaDoCanal`), como no TradingView, e a alça da largura é desenhada no meio da paralela. O retângulo se
     pega pela borda: o miolo continua sendo do gráfico (arrastar o gráfico por dentro de uma caixa grande). A
     semirreta horizontal e a vertical põem etiqueta no eixo (`priceAxisViews` e `timeAxisViews` da camada).
+- **Arrastar o gráfico nas duas direções** (24/11/2026, pedido do dono: "eu só consigo mexer de forma vertical se eu
+  der um clique uma vez na escala de preços... faça com que eu consiga mexer das duas formas"). O motor só move o
+  preço com a escala fora do automático. E mais: ele só grava o ponto de partida do arrasto do preço se o automático
+  já estava desligado no começo do arrasto (`f_` da escala), e só o encerra com o automático desligado (`v_`):
+  encerrado com ele ligado, o ponto fica velho e o arrasto seguinte pula. Por isso, com o mouse no painel das velas
+  e o automático ligado, o `pointerdown` desliga o automático, e `direcaoDoArrasto` decide no meio do arrasto: para
+  cima ou para baixo (6 px, e pelo menos metade do que andou para o lado) fica livre; para o lado (12 px, quase
+  reto) religa o automático, e as velas seguem encaixadas como antes. Ao soltar sem ter ficado livre, o automático
+  fica desligado até o `mouseup` do motor (que escuta no document) e religa logo depois. Janela, Ajustar, D/S/M e
+  duplo clique na escala religam o automático. O toque não passa por aqui (o dedo na vertical segue como estava),
+  nem o arrasto de desenho ou a régua. O motor só começa a arrastar depois de 5 px (soma das distâncias) do toque
+  do botão.
 - Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
   MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
 - **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas
