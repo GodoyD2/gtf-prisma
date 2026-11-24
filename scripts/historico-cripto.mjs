@@ -23,12 +23,15 @@
 //   para moeda nova, sem arquivo, quando o Yahoo não responde, e com a mesma conferência (o XMRUSDT parou em
 //   fevereiro de 2024, quando a Binance tirou o Monero).
 // - Só dia fechado: a vela do dia UTC ainda aberto sai (o último ponto do Yahoo é o preço de agora).
+// - O Yahoo vai pelo buscador do macOS (scripts/_yahoo-apple.mjs) desde 24/11/2026, quando passou a responder 429 ao
+//   fetch do Node deste Mac, também no gráfico. CoinGecko e Binance continuam pelo Node.
 //
 // As contas são funções sem rede, testadas em tests/historico-cripto.test.mjs.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { jsonDoYahoo, caminhoDoYahoo } from './_yahoo-apple.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PASTA = path.join(RAIZ, 'historico', 'cripto');
@@ -138,23 +141,20 @@ async function stablecoins() {
 }
 
 async function yahooSerie(simbolo) {
-  for (let k = 0; k < 4; k++) {
-    const host = k % 2 ? 'query2' : 'query1';
-    try {
-      return serieDoYahoo(await json(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&period1=0&period2=${Math.floor(Date.now() / 1000) + 86400}&includePrePost=false`, { tentativas: 1 }));
-    } catch (e) {
-      if (e.definitivo) return null;
-      if (k === 3) throw e;
-      await pausa(3000 * (k + 1)); // o limite é por host, e os dois se alternam
-    }
+  const url = (host) => `https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&period1=0&period2=${Math.floor(Date.now() / 1000) + 86400}&includePrePost=false`;
+  try {
+    // Quatro tentativas alternando query1 e query2: o limite é por host.
+    return serieDoYahoo(await jsonDoYahoo([url('query1'), url('query2')], { tentativas: 4, espera: 3000 }));
+  } catch (e) {
+    if (e.definitivo) return null;
+    throw e;
   }
-  return null;
 }
 /** Códigos do Yahoo para a moeda: o guardado, <SÍMBOLO>-USD e os de cripto em dólar da busca pelo nome. */
 async function candidatosYahoo(m, guardado) {
   const c = [guardado, `${m.s}-USD`].filter(Boolean);
   try {
-    const j = await json(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(m.n)}&quotesCount=10&newsCount=0`, { tentativas: 2, espera: 5000 });
+    const j = await jsonDoYahoo(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(m.n)}&quotesCount=10&newsCount=0`, { tentativas: 2, espera: 5000 });
     for (const q of j?.quotes || []) if (q.quoteType === 'CRYPTOCURRENCY' && new RegExp(`^${m.s}\\d*-USD$`).test(q.symbol || '')) c.push(q.symbol);
   } catch { /* sem a busca, ficam os dois primeiros */ }
   return [...new Set(c)];
@@ -252,7 +252,7 @@ async function principal() {
   const ficam = new Set(saida.map((x) => `${x.s}.json`).concat('lista.json'));
   for (const f of fs.readdirSync(PASTA)) if (f.endsWith('.json') && !ficam.has(f)) fs.rmSync(path.join(PASTA, f));
   const semSerie = saida.filter((x) => !x.ate).map((x) => x.s);
-  console.log(`  lista: ${saida.map((x) => x.s).join(', ')}${fora.length ? ` (fora: ${fora.map((x) => `${x.s} ${x.motivo}`).join(', ')})` : ''}`);
+  console.log(`  lista: ${saida.map((x) => x.s).join(', ')}${fora.length ? ` (fora: ${fora.map((x) => `${x.s} ${x.motivo}`).join(', ')})` : ''} · Yahoo pelo ${caminhoDoYahoo()}`);
   if (avisoLista || semSerie.length) { console.error(`  aviso: ${[avisoLista, semSerie.length ? `sem série: ${semSerie.join(', ')}` : null].filter(Boolean).join('; ')}`); process.exitCode = 3; }
 }
 

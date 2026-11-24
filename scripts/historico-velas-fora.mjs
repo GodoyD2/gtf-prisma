@@ -12,7 +12,8 @@
 // Fonte: gráfico diário do Yahoo (v8/finance/chart), o mesmo do Brent, do ouro e do S&P 500 da home. Abertura,
 // máxima, mínima e fechamento de `indicators.quote`, que vêm ajustados por desdobramento e grupamento, como as
 // velas do BDR; o `adjclose` desconta também os dividendos e não é usado. Volume em ações (em ADR, nas que
-// negociam ADR), também na escala de hoje.
+// negociam ADR), também na escala de hoje. Desde 24/11/2026 o pedido vai pelo buscador do macOS
+// (scripts/_yahoo-apple.mjs): o Yahoo passou a responder 429 ao fetch do Node deste Mac, também no gráfico.
 //
 // O calendário de lá não é o da B3 (20/11/2026 foi feriado aqui e pregão lá): cada arquivo leva as próprias
 // datas, a primeira inteira (`d0`) e as seguintes como dias desde a anterior (`dd`).
@@ -34,6 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { arredondar } from './historico-velas.mjs';
+import { jsonDoYahoo, caminhoDoYahoo } from './_yahoo-apple.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
@@ -213,30 +215,15 @@ export function fechamentoDoBdr(velas, datas, dia, guardado) {
   return null;
 }
 
+// Pelo buscador do macOS (scripts/_yahoo-apple.mjs): desde 24/11/2026 o Yahoo responde 429 ao fetch do Node deste Mac
+// também no gráfico. Seis tentativas alternando query1 e query2 (o limite é por host), com espera crescente.
 async function yahoo(ticker, de) {
   const p1 = Math.floor(Date.parse(`${de}T00:00:00Z`) / 1000);
   const p2 = Math.floor(Date.now() / 1000) + 86400;
-  let ultimo = 'sem resposta';
-  for (let k = 0; k < 6; k++) {
-    const host = k % 2 ? 'query2' : 'query1';
-    try {
-      const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&period1=${p1}&period2=${p2}&includePrePost=false`, {
-        headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' }, signal: AbortSignal.timeout(45000),
-      });
-      if (r.status === 404) throw Object.assign(new Error('HTTP 404 (o Yahoo não conhece o ticker)'), { definitivo: true });
-      if (r.ok) {
-        const j = await r.json();
-        if (j?.chart?.error) throw new Error(`Yahoo: ${j.chart.error.description || j.chart.error.code}`);
-        return velasDoYahoo(j);
-      }
-      ultimo = `HTTP ${r.status}`;
-    } catch (e) {
-      if (e.definitivo) throw e;
-      ultimo = e.message;
-    }
-    await pausa(3000 * (k + 1)); // 429 pede espera, não desistência; o limite é por host, e os dois se alternam
-  }
-  throw new Error(ultimo);
+  const url = (host) => `https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&period1=${p1}&period2=${p2}&includePrePost=false`;
+  const j = await jsonDoYahoo([url('query1'), url('query2')], { tentativas: 6, espera: 3000 });
+  if (j?.chart?.error) throw new Error(`Yahoo: ${j.chart.error.description || j.chart.error.code}`);
+  return velasDoYahoo(j);
 }
 
 function lerGuardado(arquivo) {
@@ -321,6 +308,7 @@ async function principal() {
     if (!acoes.has(f.slice(0, -5))) { fs.rmSync(path.join(SAIDA, f), { force: true }); rel.mantidos.push(`removido ${f}`); }
   }
   rel.conferencia.sort((x, y) => Math.abs(y.desvio) - Math.abs(x.desvio));
+  rel.caminho = caminhoDoYahoo();
   fs.writeFileSync(RELATORIO, JSON.stringify(rel, null, 1));
   const pior = rel.conferencia[0];
   console.log(`velas lá fora: ${rel.gravados} de ${rel.total} ações (${rel.completos} com o histórico inteiro, ${rel.emendados} emendadas; ${(bytes / 1e6).toFixed(1)} MB) em ${Math.round((Date.now() - t0) / 1000)} s; ` +

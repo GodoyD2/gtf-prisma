@@ -11,19 +11,19 @@
 // quando alguém a abre: não pesa no research/dados.js de quem nunca abre um BDR.
 //
 // Fonte: Yahoo Finance, o histórico de recomendações (quoteSummary, upgradeDowngradeHistory, com crumb) e o gráfico
-// diário de 400 dias com os desdobramentos (events=split), os dois pela pilha de rede do macOS (scripts/yahoo-apple.swift):
-// o Yahoo recusa o crumb ao Node e ao curl com 429. As regras estão em scripts/_bancos-fora.mjs.
+// diário de 400 dias com os desdobramentos (events=split), os dois pela pilha de rede do macOS (scripts/_yahoo-apple.mjs,
+// que chama o scripts/yahoo-apple.swift): o Yahoo recusa o crumb ao Node e ao curl com 429. As regras estão em
+// scripts/_bancos-fora.mjs.
 //
 // Ação que falhou (resposta, gráfico, lista vazia) fica com o arquivo anterior. Menos da metade das ações respondendo,
 // nada é tocado e o script sai com erro. Relatório em cache/bancos-fora-relatorio.json: as palavras de nota que não estão
 // na tabela, os alvos fora de escala e os desdobramentos da janela, para conferir.
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { bancosDaAcao, desdobramentosDoGrafico, fechamentosDoGrafico, precoDoGrafico, JANELA_DIAS, MUDANCAS_DIAS } from './_bancos-fora.mjs';
+import { pedirPeloMacOS } from './_yahoo-apple.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
@@ -31,25 +31,14 @@ const ENSAIO = process.env.BANCOS_FORA_SAIDA ? path.resolve(process.env.BANCOS_F
 const SAIDA = ENSAIO || path.join(RAIZ, 'historico', 'bancos-fora');
 const RELATORIO = ENSAIO ? path.join(ENSAIO, 'relatorio.json') : path.join(CACHE, 'bancos-fora-relatorio.json');
 const SO = (process.env.BANCOS_FORA_SO || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
-const FONTE_SWIFT = path.join(RAIZ, 'scripts', 'yahoo-apple.swift');
-const BINARIO = path.join(CACHE, 'bin', 'yahoo-apple');
 const DIAS_DO_GRAFICO = 400;
 
 const lerJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const doTexto = (t) => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
 function gravarJson(destino, dados) {
   const tmp = `${destino}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify(dados));
   fs.renameSync(tmp, destino);
-}
-
-/** O buscador do Yahoo compilado (cache/bin, fora do git e do deploy); refeito quando o .swift é mais novo. */
-function binario() {
-  const fonte = fs.statSync(FONTE_SWIFT).mtimeMs;
-  if (fs.existsSync(BINARIO) && fs.statSync(BINARIO).mtimeMs >= fonte) return BINARIO;
-  fs.mkdirSync(path.dirname(BINARIO), { recursive: true });
-  const swiftc = ['/usr/bin/swiftc', 'swiftc'].find((c) => !c.startsWith('/') || fs.existsSync(c));
-  execFileSync(swiftc, ['-O', FONTE_SWIFT, '-o', BINARIO], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 300e3 });
-  return BINARIO;
 }
 
 /** Ticker lá fora -> os BDRs que o usam (o mesmo filtro das velas lá fora). */
@@ -71,21 +60,16 @@ async function principal() {
   const t0 = Date.now();
   const hoje = new Date().toISOString().slice(0, 10);
   const acoes = lista();
-  const bin = binario();
-  const bruto = fs.mkdtempSync(path.join(os.tmpdir(), 'bancos-fora-'));
-  try {
+  {
     const p2 = Math.floor(Date.now() / 1000); const p1 = p2 - DIAS_DO_GRAFICO * 86400;
     const pedidos = [];
     for (const us of acoes.keys()) {
       const u = encodeURIComponent(us);
-      pedidos.push(`${us}.resumo.json\thttps://query2.finance.yahoo.com/v10/finance/quoteSummary/${u}?modules=upgradeDowngradeHistory&crumb={crumb}`);
-      pedidos.push(`${us}.grafico.json\thttps://query1.finance.yahoo.com/v8/finance/chart/${u}?interval=1d&period1=${p1}&period2=${p2}&events=split&includePrePost=false`);
+      pedidos.push({ nome: `${us}.resumo.json`, url: `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${u}?modules=upgradeDowngradeHistory&crumb={crumb}` });
+      pedidos.push({ nome: `${us}.grafico.json`, url: `https://query1.finance.yahoo.com/v8/finance/chart/${u}?interval=1d&period1=${p1}&period2=${p2}&events=split&includePrePost=false` });
     }
-    const r = spawnSync(bin, [bruto], { input: `${pedidos.join('\n')}\n`, encoding: 'utf8', timeout: 20 * 60e3, maxBuffer: 16 * 1024 * 1024 });
-    if (r.error) throw new Error(`buscador do Yahoo: ${r.error.message}`);
-    if (r.status === 2) throw new Error('o Yahoo não abriu a sessão (cookie e crumb): nada é tocado');
-    if (r.status !== 0) throw new Error(`buscador do Yahoo saiu com ${r.status}: ${String(r.stderr || '').trim().slice(0, 300)}`);
-    const status = new Map(String(r.stdout || '').trim().split('\n').filter(Boolean).map((l) => { const [n, st] = l.split('\t'); return [n, Number(st)]; }));
+    // Lança (e nada é tocado) se o buscador não rodar ou a sessão do Yahoo não abrir.
+    const respostas = pedirPeloMacOS(pedidos);
 
     const rel = {
       geradoEm: new Date().toISOString(), fonte: 'Yahoo Finance (quoteSummary upgradeDowngradeHistory e v8/finance/chart, pelo URLSession do macOS)',
@@ -94,9 +78,10 @@ async function principal() {
     };
     const prontos = [];
     for (const [us, bdrs] of acoes) {
-      const stR = status.get(`${us}.resumo.json`); const stG = status.get(`${us}.grafico.json`);
-      const resumo = stR === 200 ? lerJson(path.join(bruto, `${us}.resumo.json`)) : null;
-      const grafico = stG === 200 ? lerJson(path.join(bruto, `${us}.grafico.json`)) : null;
+      const rR = respostas.get(`${us}.resumo.json`); const rG = respostas.get(`${us}.grafico.json`);
+      const stR = rR?.status || null; const stG = rG?.status || null;
+      const resumo = doTexto(rR?.corpo);
+      const grafico = doTexto(rG?.corpo);
       const historico = resumo?.quoteSummary?.result?.[0]?.upgradeDowngradeHistory?.history;
       if (!Array.isArray(historico)) { rel.falhas.push({ us, motivo: `resumo ${stR ?? 'sem resposta'}` }); continue; }
       if (!grafico?.chart?.result?.[0]) { rel.falhas.push({ us, motivo: `gráfico ${stG ?? 'sem resposta'}` }); continue; }
@@ -135,8 +120,6 @@ async function principal() {
       + `${rel.semBancos.length ? ` · ${rel.semBancos.length} sem banco em 12 meses` : ''}`
       + `${rel.foraDeEscala.length ? ` · ${rel.foraDeEscala.length} alvos fora de escala` : ''}`
       + `${semClasse.length ? ` · notas sem classe: ${semClasse.join(', ')}` : ''}`);
-  } finally {
-    fs.rmSync(bruto, { recursive: true, force: true });
   }
 }
 

@@ -3860,7 +3860,14 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     pelo URLSession, 200. A diferença é a pilha TLS/HTTP. Por isso `yahoo-apple.swift`, compilado em `cache/bin/` (fora
     do git; o coletor recompila quando o .swift muda), lê uma lista de "arquivo, url" e grava as respostas. Testado
     rodando pelo launchd, com a compilação. Na mesma tarde o Node passou a levar 429 também no gráfico (v8/chart),
-    que as velas lá fora, as criptos e os ETFs de fora usam: se isso durar, o mesmo buscador serve para eles.
+    e a pedido do dono ("Sim, passe") as **velas lá fora e as criptos também vão pelo buscador** desde 24/11/2026.
+    O módulo comum é `scripts/_yahoo-apple.mjs`: `pedirPeloMacOS` (um lote numa chamada, o crumb aberto uma vez) e
+    `jsonDoYahoo` (um pedido com novas tentativas alternando query1 e query2; 404 é definitivo; sem o buscador, que
+    não compilou ou não rodou, cai no fetch do Node, e `caminhoDoYahoo()` diz por onde foi, no relatório das velas e no
+    log das criptos). Ensaio de 24/11: as velas lá fora pelo buscador, 134 de 134 ações em 108 s. Continuam pelo Node
+    o painel da BW (`bw-macro.mjs`), as séries externas, o S&P 500 do `site-dados.mjs`, o `site-textos.mjs` e os
+    ETFs de fora (`etfs-fora.mjs`); as Functions na Vercel (`api/_core.js`) saem de outro IP. CoinGecko e Binance, nas
+    criptos, também seguem pelo Node.
   - **Regras (`_bancos-fora.mjs`), medidas na MU e na NVDA:** vale a linha MAIS NOVA de cada banco, com até 12
     meses (o histórico do Yahoo tem buracos: a última linha do BNP Paribas na MU era de 2024, com o banco em
     Outperform até 24/11/2026); o alvo é o dessa linha e, sem alvo nela, o banco fica sem alvo, nunca com o de uma
