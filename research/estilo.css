@@ -932,6 +932,19 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 @media (max-width: 360px) {
   .busca-gatilho { font-size: 13px; gap: 7px; padding: 0 10px; }
 }
+/* Página da ação de 320 a 360 px (iPhone SE, Galaxy pequeno): o que passava da tela. Os sete períodos do gráfico
+   somam 291 px (o mesmo arranjo dos ETFs, etf.css); a chave das demonstrações, 305; os três botões do topo, 298
+   (com "Seguindo", de quem segue, 317). Com menos folga em cada botão, cabem. */
+@media (max-width: 360px) {
+  #faixas button, #res-dem button { padding-left: 7px; padding-right: 7px; }
+  .acao-acoes { gap: 6px; }
+  .acao-acoes .btn { padding: 0 6px; gap: 6px; }
+}
+/* "5 anos | 10 anos | Desde 2010" desce para baixo do título no celular: ao lado dele, passava da tela até 360 px
+   e quebrava cada botão em duas linhas. */
+@media (max-width: 640px) {
+  #s-indicadores .secao-cab { flex-wrap: wrap; row-gap: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

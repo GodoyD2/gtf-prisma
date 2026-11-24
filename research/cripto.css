@@ -14,3 +14,8 @@
   .cr-tabela td:first-child, .cr-tabela th:first-child { padding-left: 16px; }
   .cr-tabela td:last-child, .cr-tabela th:last-child { padding-right: 16px; }
 }
+/* Até 360 px (iPhone SE, Galaxy pequeno) os sete períodos do gráfico somam 291 px e passavam da tela; com menos folga
+   em cada botão, cabem (o mesmo dos ETFs, etf.css, e da página da ação, estilo.css). */
+@media (max-width: 360px) {
+  #cr-faixas button { padding-left: 7px; padding-right: 7px; }
+}

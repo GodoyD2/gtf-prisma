@@ -4422,6 +4422,23 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   página da ação grudavam a 100 px e ficavam escondidas atrás dele. Se alguma faixa voltar a ser fixa
   numa largura, é o `--fixo` dessa largura que muda, e o resto acompanha. Quando a seção muda, a aba
   dela rola para dentro da tela (as abas rolam de lado no celular).
+- **Ação e cripto cabem em celular de 320 px (24/11/2026; iPhone SE, Galaxy pequeno)**: a página rolava de lado.
+  Medido no `webkit-ler` a 320, passavam: os sete períodos do gráfico (`#faixas`, `#cr-faixas`: 291 px), a chave
+  "Resultado | Balanço | Fluxo de caixa | Indicadores" (`#res-dem`, 305; 321 num celular de verdade), os três
+  botões do topo (298, e 317 com "Seguindo", de quem segue) e "5 anos | 10 anos | Desde 2010" (`#ia-janela`), que
+  ficava ao lado do título e ia até 357 px também a 360, com cada botão quebrado em duas linhas. Até 360 px os
+  períodos e a chave levam 7 px de cada lado em cada botão (o mesmo do `#etf-faixas`, em `etf.css`), e os botões
+  do topo 6 px de folga e de espaço (`estilo.css`; a fileira da cripto em `cripto.css`); até 640 px o cabeçalho
+  de `#s-indicadores` quebra linha e a janela desce para baixo do título, inteira. Conferido a 320, 360 e 375 em 12
+  páginas de ação (com BDR e segunda classe) e 4 de cripto: nada passa do `clientWidth`, fora o gráfico de linha.
+  - **O gráfico de linha tem no mínimo 280 px** (`Math.max(280, el.clientWidth)` no `G.linha`, `graficos.js`): a
+    320 ele começa em 39 e vai até 319. No `webkit-ler`, com a barra de rolagem fixa de 17 px (`clientWidth` 303),
+    isso marca 16 px a mais; num celular de verdade (320, sem barra) termina dentro da tela, e os números do eixo
+    ficam dentro do cartão. Não é o gráfico desenhado antes de a barra aparecer.
+  - **No `webkit-ler` a regra de até 360 px também vale a 375**: a barra de 17 px entra na conta da `@media`
+    (375 vira 358). Num celular de 375 ela não vale, e tudo cabe sem ela.
+  - O "Fluxo de caixa" continua quebrando em duas linhas abaixo de uns 390 px (três a 320): é como a chave cabe.
+    Grade 2 x 2 ou rolagem de lado são escolha de desenho, não feitas.
 - **Mapas do S&P 500 e do Nasdaq-100 (`#/mapa/sp500` e `#/mapa/nasdaq100`, desde 20/11/2026, pedido do
   dono: "adicionar um SP500 heatmap também, e um da nasdaq")**: `research/mapas.js` e `research/mapas.css`
   (prefixo `me-`), desenhados pelo `G.mapa` do Ibovespa, sem mudança nele. Chega-se pelo seletor do
