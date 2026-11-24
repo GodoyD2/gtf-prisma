@@ -4,6 +4,8 @@
 //   node scripts/sellside.mjs                -> grava o índice
 //   node scripts/sellside.mjs --pasta=/caminho/para/Consolidação SellSide
 //   node scripts/sellside.mjs --casa=BTG     -> só uma casa (útil ao afinar regra)
+//   SELLSIDE_SAIDA=/tmp/ensaio.json node scripts/sellside.mjs --pasta=cache/sellside-sync
+//                                            -> ensaio: grava ao lado de /tmp/ensaio.json, o índice de verdade não muda
 //
 // A fonte é a pasta "SellSide-Texto" do Drive, que guarda o MESMO acervo dos
 // PDFs já convertido em texto: 4% do tamanho, tudo que interessa preservado.
@@ -25,11 +27,20 @@ import { fileURLToPath } from 'node:url';
 
 import { resolverEmpresa } from './empresas-b3.mjs';
 import { consertarMojibake } from './_sellside-arquivos.mjs';
+import { normalizarRating, recomendacaoDoQuadro, tickersDoNome, NOTA_PELO_EXTRATOR } from './_sellside-recomendacao.mjs';
+import { PAPEL_DA_EMPRESA } from '../api/_precos-ativo.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SAIDA = path.join(RAIZ, 'cache', 'sellside.json');
-const REGISTRO = path.join(RAIZ, 'cache', 'sellside-registro.json');
-const PROGRESSO = path.join(RAIZ, 'cache', 'sellside-progresso.txt');
+/*
+ * Ensaio sem tocar no índice de verdade: SELLSIDE_SAIDA=<arquivo.json> grava o índice ali e o registro e o progresso
+ * ao lado dele. O registro de verdade é lido (só relê o que mudou de versão) e nunca gravado: índice e registro
+ * andam juntos, e um registro novo ao lado de um índice velho faria a rodada das 7h achar que já releu tudo.
+ */
+const ENSAIO = process.env.SELLSIDE_SAIDA ? path.resolve(process.env.SELLSIDE_SAIDA) : null;
+const SAIDA = ENSAIO || path.join(RAIZ, 'cache', 'sellside.json');
+const REGISTRO_DE_VERDADE = path.join(RAIZ, 'cache', 'sellside-registro.json');
+const REGISTRO = ENSAIO ? ENSAIO.replace(/(\.json)?$/, '-registro.json') : REGISTRO_DE_VERDADE;
+const PROGRESSO = ENSAIO ? ENSAIO.replace(/(\.json)?$/, '-progresso.txt') : path.join(RAIZ, 'cache', 'sellside-progresso.txt');
 const CATALOGO = path.join(RAIZ, 'cache', 'empresas-b3.json');
 
 const args = process.argv.slice(2);
@@ -44,8 +55,11 @@ const pastaPedida = (args.find((a) => a.startsWith('--pasta=')) || '').replace('
  * relatórios dela na próxima rodada. Sem isso, ou se reprocessa o acervo
  * inteiro toda vez, ou ficam registros antigos gerados por regra que já se
  * sabe errada, e esses não aparecem em lugar nenhum.
+ *
+ * Em 24/11/2026 subiram Safra, UBS, XP, Morgan Stanley, Santander e o genérico: a recomendação passou a vir do quadro
+ * da casa (_sellside-recomendacao.mjs), e não da primeira palavra de recomendação em qualquer lugar do texto.
  */
-const VERSAO = { BTG: 5, 'Itaú BBA': 4, UBS: 6, Santander: 6, BBI: 5, Safra: 5, XP: 5, 'Morgan Stanley': 5, generico: 5 };
+const VERSAO = { BTG: 5, 'Itaú BBA': 4, UBS: 7, Santander: 7, BBI: 5, Safra: 6, XP: 6, 'Morgan Stanley': 6, generico: 6 };
 
 // ---------------------------------------------------------------- localização
 
@@ -129,15 +143,6 @@ const CANONICO = new Map([
 function canonizarCasa(nome) {
   const limpo = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   return CANONICO.get(limpo) || String(nome || '').trim();
-}
-
-/** Recomendação normalizada. Cada casa usa a sua escala. */
-function normalizarRating(bruto) {
-  const t = String(bruto || '').toLowerCase();
-  if (/\b(buy|compra|outperform|overweight|comprar)\b/.test(t)) return 'compra';
-  if (/\b(sell|venda|underperform|underweight|vender)\b/.test(t)) return 'venda';
-  if (/\b(neutral|neutro|market perform|equal ?weight|hold|manter|em linha)\b/.test(t)) return 'neutro';
-  return null;
 }
 
 // ------------------------------------------------------------- projeções
@@ -310,16 +315,17 @@ const EXTRATORES = {
    * valendo 24, que é o alvo do ADR em dólar, contra um preço em real. Aqui a
    * regra procura explicitamente o valor em R$; sem ele, o campo fica vazio em
    * vez de virar um número de outra moeda.
+   *
+   * A recomendação sai do quadro (_sellside-recomendacao.mjs): a primeira
+   * palavra do texto era a do título ("Neutral October 2026 Traffic Figures"
+   * numa Motiva Outperform).
    */
   Santander(t) {
     const alvo = t.match(/Target Price[^\n]{0,60}?R\$\s*([\d.,]+)/i);
     const preco = t.match(/Current Price[^\n]{0,60}?R\$\s*([\d.,]+)/i);
-    const rating = t.match(/\b(Outperform|Neutral|Underperform)\b/);
     const bbg = t.match(/BBG[^\n]{0,40}?([A-Z]{4}\d{1,2})\s+BZ/);
     return {
       ticker: bbg?.[1] || null,
-      rating: normalizarRating(rating?.[1]),
-      ratingBruto: rating?.[1] || null,
       precoAlvo: num(alvo?.[1]),
       preco: num(preco?.[1]),
       upside: null,
@@ -401,7 +407,8 @@ function extratorGenerico(t) {
     // Moeda depois do número, como no BBI: "Target Price: 53.00 (BRL)".
     || t.match(/(?:pre[çc]o[- ]alvo|target price|price target)[:\s][^\n]{0,20}?([\d.,]+)\s*\((?:BRL|R\$)\)/i);
   const preco = t.match(/(?:pre[çc]o (?:atual|da a[çc][ãa]o)|current price|last price|share price)[^\d\n]{0,30}?([\d.,]+)/i);
-  const rating = t.match(/\b(compra|venda|neutro|manter|buy|sell|neutral|outperform|underperform|market perform|overweight|underweight)\b/i);
+  // A recomendação não sai daqui: a primeira palavra em qualquer lugar do texto era "agreed to sell", "Sell Side
+  // Analysts", "Sell-out rose". Ela vem do quadro da casa (_sellside-recomendacao.mjs).
   /*
    * O ticker do genérico só vale ancorado num rótulo.
    *
@@ -414,8 +421,6 @@ function extratorGenerico(t) {
   const tk = t.match(/(?:ticker|BBG|Bloomberg)[^A-Z\n]{0,12}([A-Z]{4}\d{1,2})\b/i);
   return {
     ticker: tk?.[1] || null,
-    rating: normalizarRating(rating?.[1]),
-    ratingBruto: rating?.[1] || null,
     precoAlvo: num(alvo?.[1]),
     preco: num(preco?.[1]),
     upside: null,
@@ -510,7 +515,12 @@ async function principal() {
   console.log('');
 
   let registro = { versao: VERSAO, itens: {} };
-  try { registro = JSON.parse(fs.readFileSync(REGISTRO, 'utf8')); } catch { /* primeira rodada */ }
+  try { registro = JSON.parse(fs.readFileSync(fs.existsSync(REGISTRO) ? REGISTRO : REGISTRO_DE_VERDADE, 'utf8')); } catch { /* primeira rodada */ }
+  if (ENSAIO) console.log(`  Ensaio: grava em ${SAIDA} e ${REGISTRO}; o índice e o registro de verdade não mudam.`);
+
+  // O catálogo da B3 serve à recomendação (relatório de mais de uma empresa) e à dedução do ticker pelo nome.
+  let catalogo = null;
+  try { catalogo = JSON.parse(fs.readFileSync(CATALOGO, 'utf8')); } catch { /* sem catálogo, sem dedução */ }
 
   const itens = [];
   const pendencias = [];
@@ -600,6 +610,20 @@ async function principal() {
         || palavras.some((p) => new RegExp(`(^|[^a-z0-9])${p}`).test(corpo));
 
       /*
+       * A recomendação vem do quadro da casa, nunca de palavra solta no texto
+       * (_sellside-recomendacao.mjs). BTG, BBI e Itaú BBA leem a nota de um
+       * rótulo fixo no próprio extrator. Os tickers só servem para escolher
+       * entre os quadros de um relatório de mais de uma empresa, e o nome do
+       * arquivo só conta quando confere com o conteúdo.
+       */
+      if (!NOTA_PELO_EXTRATOR.has(casa)) {
+        const pistas = [dados.ticker, ...(nomeConfere ? [catalogo ? resolverEmpresa(catalogo, alvo) : null, ...tickersDoNome(alvo)] : [])];
+        // O acervo chama algumas empresas pelo emissor que não negocia (BTGH, MTPN) e o quadro traz o papel (BPAC11, MULT3).
+        for (const t of [...pistas]) { const papel = PAPEL_DA_EMPRESA[String(t || '').replace(/\d+$/, '')]; if (papel) pistas.push(papel); }
+        Object.assign(dados, recomendacaoDoQuadro(casa, texto, { tickers: pistas }));
+      }
+
+      /*
        * O "E" do cabeçalho não é marcador confiável de estimativa.
        *
        * Medido no acervo: caixas que ainda marcam o ano corrente como
@@ -666,8 +690,6 @@ async function principal() {
    * do registro. A origem fica anotada: ticker lido no documento é uma coisa,
    * ticker deduzido do nome é outra, e quem lê a tela tem direito de saber.
    */
-  let catalogo = null;
-  try { catalogo = JSON.parse(fs.readFileSync(CATALOGO, 'utf8')); } catch { /* sem catálogo, sem dedução */ }
   if (catalogo) {
     for (const item of itens) {
       if (item.ticker) { item.tickerDe = 'documento'; continue; }
