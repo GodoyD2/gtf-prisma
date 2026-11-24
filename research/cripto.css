@@ -1,0 +1,16 @@
+/* Criptomoedas do site (research/cripto.js, #/cripto e #/cripto/<SÍMBOLO>), prefixo cr-. O resto é o da página da
+   ação (acao-topo, cot-cab, faixa-mini, tabela), para o celular herdar o mesmo arranjo. */
+.cr-nota { font-size: 12px; line-height: 1.55; margin: 12px 0 0; }
+.cr-nota-card { margin: 0; padding: 12px 22px 18px; border-top: 1px solid var(--linha-2); }
+.cr-corpo-tabela { padding: 6px 0 4px; }
+.cr-tabela .cr-pos { width: 28px; color: var(--tinta-3); font-variant-numeric: tabular-nums; }
+.cr-tabela tr.cr-aberta td { background: var(--cobalto-fundo); }
+.cr-tabela .logo img { object-fit: contain; }
+.acao-topo .logo.xl img[src*="coingecko"] { object-fit: contain; }
+/* No celular a tabela fica com posição, moeda, preço e 24 horas: o valor de mercado está na página de cada uma. */
+@media (max-width: 560px) {
+  .cr-tabela .cr-vm { display: none; }
+  .cr-tabela td, .cr-tabela th { padding-left: 8px; padding-right: 8px; }
+  .cr-tabela td:first-child, .cr-tabela th:first-child { padding-left: 16px; }
+  .cr-tabela td:last-child, .cr-tabela th:last-child { padding-right: 16px; }
+}

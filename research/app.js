@@ -404,6 +404,8 @@
       const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=40&page=1&price_change_percentage=24h');
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const lista = (await r.json()).filter((c) => !FORA_DA_FITA.has(c.symbol) && !/usd|eur|brl/i.test(c.symbol) && fin(c.current_price));
+      // O preço de agora das dez da busca e da página #/cripto (research/cripto.js) sai desta mesma chamada.
+      window.PrismaCripto?.receberVivas?.(lista);
       criptos = lista.filter((c) => NA_FITA.includes(c.symbol.toUpperCase())).map((c) => ({ s: c.symbol.toUpperCase(), n: c.name, preco: c.current_price, d1: fin(c.price_change_percentage_24h) ? c.price_change_percentage_24h / 100 : null, img: c.image }));
     } catch {
       const pares = NA_FITA;
@@ -4216,6 +4218,9 @@
   // Mapas do S&P 500 e do Nasdaq-100 (research/mapas.js, #/mapa/<índice>, desde 20/11/2026): se o arquivo não
   // vier, o site segue sem a página e sem os links para ela.
   if (window.PrismaMapas?.pagina) VIEWS.mapa = window.PrismaMapas.pagina({ G, $, $$, esc, num, pct, deltaS, cls, EMP, LOGOS, logoSrc, linkAcao, aoSair });
+  // Criptomoedas (research/cripto.js, #/cripto e #/cripto/<SÍMBOLO>, desde 24/11/2026): as dez maiores por valor de
+  // mercado, com o gráfico. Se o arquivo não vier, o site segue sem a página e sem o grupo na busca.
+  if (window.PrismaCripto?.pagina) VIEWS.cripto = window.PrismaCripto.pagina({ G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa });
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {
@@ -4238,6 +4243,7 @@
   const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
   if (VIEWS.mapa) PAGINAS.push(['Mapa do S&P 500', '#/mapa/sp500', 'As 500 empresas do índice americano, pela variação do dia'], ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', 'As 100 maiores da Nasdaq, pela variação do dia']);
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
+  if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As dez maiores por valor de mercado, com o gráfico de cada uma']);
   function buscar(q) {
     const n = norm(q).trim();
     // Sem nada digitado: o que a pessoa abriu por último e as mais negociadas, que são dado do site.
@@ -4245,13 +4251,21 @@
     const emp = n ? acharEmpresas(q, 7) : maisNegociadas(5, vistos.map((e) => e.t));
     const cars = P.carteiras.filter((c) => !n || norm(c.nome).includes(n));
     const pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
-    itens = [...[...vistos, ...emp].map((e) => ({ href: linkAcao(e.t) })), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
+    // Criptomoedas (research/cripto.js): o grupo vem antes das ações quando o texto é o símbolo ou o nome inteiro de
+    // uma delas (BTC, bitcoin), para o Enter abrir a moeda. A ordem de `itens` tem de ser a mesma do desenho.
+    const cri = n && window.PrismaCripto ? window.PrismaCripto.achar(q, 10) : [];
+    const criAntes = cri.some((c) => c.exata);
+    const itensCri = cri.map((c) => ({ href: `#/cripto/${encodeURIComponent(c.s)}` }));
+    const itensAcoes = [...vistos, ...emp].map((e) => ({ href: linkAcao(e.t) }));
+    itens = [...(criAntes ? [...itensCri, ...itensAcoes] : [...itensAcoes, ...itensCri]), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
     sel = Math.min(sel, Math.max(0, itens.length - 1));
     let k = 0;
     const it = (html) => `<div class="busca-item${k === sel ? ' on' : ''}" data-k="${k++}">${html}</div>`;
     const acao = (e) => it(`${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(e.guia?.rec)}</span>`);
-    res.innerHTML = `${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
+    const grupoCri = () => (cri.length ? `<div class="busca-grupo">Criptomoedas</div>${cri.map((c) => it(window.PrismaCripto.linhaBusca(c, { esc, num, deltaS }))).join('')}` : '');
+    res.innerHTML = `${criAntes ? grupoCri() : ''}${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
       ${emp.length ? `<div class="busca-grupo">${n ? 'Ações' : 'Mais negociadas'}</div>${emp.map(acao).join('')}` : ''}
+      ${criAntes ? '' : grupoCri()}
       ${cars.length ? `<div class="busca-grupo">Carteiras da casa</div>${cars.map((c) => it(`<span class="emp"><span class="logo s" style="background:${c.cor}"></span><span class="emp-txt"><span class="emp-t">${esc(c.nome)}</span><span class="emp-n">desde ${dataBr(c.desde)}</span></span></span><span class="dir ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</span>`)).join('')}` : ''}
       ${pags.length ? `<div class="busca-grupo">Páginas</div>${pags.map((p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`)).join('')}` : ''}
       ${!itens.length ? '<div class="busca-grupo" style="text-transform:none;letter-spacing:0">Nada encontrado.</div>' : ''}`;
@@ -4278,6 +4292,8 @@
   });
   res.addEventListener('click', (ev) => { const d = ev.target.closest('[data-k]'); if (d) { location.hash = itens[Number(d.dataset.k)].href; fecharTudo(); } });
   $('#abrir-busca').addEventListener('click', abrirBusca);
+  // A lista das criptomoedas chega depois da página: com a busca aberta, os resultados são refeitos.
+  window.PrismaCripto?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
   veu.addEventListener('click', fecharTudo);
   document.addEventListener('keydown', (ev) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();
@@ -4388,6 +4404,7 @@
   verComo((/[?&]ver=(gratuito|investidor|pro)\b/.exec(location.search) || [])[1] || (MODOS_VER.includes(verLembrado) ? verLembrado : 'pro'));
   desenharFita();
   carregarCriptos();
+  window.PrismaCripto?.carregarLista?.();
   window.addEventListener('hashchange', rotear);
   rotear();
   // Link direto para uma seção: ?rolar=<id> desce até ela.

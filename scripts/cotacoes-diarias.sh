@@ -241,6 +241,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # trocado no fim, e base com cara de resposta parcial não sai: falhou, sobe a da noite anterior.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') mapas dos EUA"; npm run --silent mapas:eua 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "mapas dos EUA não refeitos (segue a base anterior; ver prisma-historico.log)"
+  # Criptomoedas do site (historico/cripto/, busca do topo e página #/cripto): as dez maiores por valor de mercado
+  # na CoinGecko, sem stablecoin, e o fechamento diário em dólares de cada uma pelo Yahoo, ~25 s. Fonte que falha
+  # deixa o arquivo da noite anterior; lista que não vem deixa a lista anterior (saída 3 avisa, sem derrubar nada).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') criptomoedas"; npm run --silent historico:cripto 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "criptomoedas do site não refeitas por inteiro (segue o que havia; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

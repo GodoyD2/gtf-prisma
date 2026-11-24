@@ -4330,6 +4330,33 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     das cotações (S&P, Nasdaq, State Street, CNBC) entra na conferência jurídica.
   - Testes: `tests/mapas-eua.test.mjs`, com dado fictício e sem rede (as contas, a base e o laço de
     cotação, que roda com a rede e a página de mentira).
+- **Criptomoedas (`#/cripto` e `#/cripto/<SÍMBOLO>`, desde 24/11/2026, pedido do dono: "adicionar as principais
+  criptos também pra conseguirmos pesquisar e ver gráfico. bota top 10 marketcap")**: `research/cripto.js` e
+  `research/cripto.css` (prefixo `cr-`), no molde dos mapas; o app.js só registra a rota, a busca e a lista.
+  - **Base** (`scripts/historico-cripto.mjs`, `npm run historico:cripto`, na rodada da noite depois dos mapas, ~25 s):
+    `historico/cripto/lista.json` e um `<SÍMBOLO>.json` por moeda (`d`, `c`, `fonte`). A LISTA sai do valor de
+    mercado da CoinGecko (`/coins/markets`), nunca à mão: as dez maiores sem stablecoin (a categoria "stablecoins"
+    da própria CoinGecko, mais as conhecidas para a noite em que ela recusar) e sem token de outro ativo (`FORA`:
+    embrulhado, em staking, ouro, o empréstimo tokenizado Figure Heloc), a regra que a faixa do topo já seguia; a
+    categoria de ativos reais da CoinGecko não serve, tem Chainlink e Stellar. Em 24/11/2026: BTC, ETH, BNB, XRP,
+    SOL, TRX, HYPE, ZEC, XMR, DOGE (fora USDT, USDC e Figure Heloc). A posição é na lista: a Hyperliquid é a 7ª
+    aqui e a 10ª na CoinGecko, e a página diz as duas.
+  - **Série: Yahoo Finance `<SÍMBOLO>-USD`**, em dólares, com o cabeçalho de pedido do `historico-velas-fora.mjs`
+    (`User-Agent: Mozilla/5.0`: o de Chrome completo levou 429). É a mais longa grátis: o bitcoin desde 2014, as
+    outras desde 09/11/2017 (Solana 2020). A CoinGecko grátis só dá 365 dias e a CryptoCompare pede chave. Código
+    que o Yahoo não conhece sai da busca dele (a Hyperliquid é `HYPE32196-USD`; a busca também devolve ETFs
+    tokenizados com o tipo de cripto), e só vale cripto em USD com o preço de agora a 8% do da CoinGecko; o código
+    achado fica na lista. Fonte que falha deixa o arquivo da noite anterior (não troca de fonte no meio: a série
+    viraria USDT e mudaria de começo). A Binance (contra USDT) só para moeda nova sem arquivo: o XMRUSDT parou em
+    20/02/2024, quando ela tirou o Monero, e o HYPEUSDT só existe desde 24/09/2026. Só dia UTC fechado (21h de
+    Brasília): o último ponto do Yahoo é o preço de agora. Em feriado e fim de semana a rodada da noite não chega ao
+    passo, e a série fica até o último dia útil (o gráfico emenda o preço de agora no fim).
+  - **Na tela**: preço de agora pela CoinGecko que a faixa do topo já pede (`receberVivas`), pedida de novo se tiver
+    mais de 3 minutos e de 2 em 2 minutos com a aba visível; sem ela, a Binance da moeda aberta (ticker de hoje, a
+    15% do último fechamento); sem nenhuma, o último fechamento com a data. Mesmos períodos das ações (`FAIXAS`,
+    `inicioDaJanela`); moeda mais nova que a janela diz "desde". Fonte e datas escritas embaixo do gráfico. Busca:
+    símbolo, nome ou id da CoinGecko; "cripto" traz as dez; símbolo ou nome inteiro põe o grupo antes das ações,
+    para o Enter abrir a moeda. Em dólar, como a faixa. Testes: `tests/cripto-site.test.mjs`.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3; 27 de empresas americanas sem página de BDR aqui, pelo código do BDR, para o mapa dos EUA:
   `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`). O site acha o arquivo
