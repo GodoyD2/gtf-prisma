@@ -191,12 +191,25 @@
   const g = new PP.Grafico($('#grafico'), { ind: { mms50: false, mms200: false, mme9: false, mme21: false, alvo: false, faixa52: false, eventos: false, opcoes: false }, aoAbrir: () => { pintarBarra(); pintarDoca(); } });
   const NOMES_TF = { D: 'Uma vela por pregão', S: 'Uma vela por semana', M: 'Uma vela por mês' };
   function pintarBarra() {
-    const e = EMP[g.t];
-    const temOp = !!g.perfilLinhas;
-    const temAlvo = fin(e?.guia?.alvo);
-    const ev = g.eventos?.length > 0;
+    // No BDR, a chave troca o BDR na B3 (R$) pela ação na bolsa de lá (US$), com a vela de hoje ao vivo (pedido do
+    // dono, 24/11/2026). Abre sempre no BDR; trocar de papel volta ao BDR. As marcas do Prisma são do papel da B3.
+    const e = EMP[PP.papel];
+    const fora = g.fonte === 'fora';
+    const temOp = !fora && !!g.perfilLinhas;
+    const temAlvo = !fora && fin(e?.guia?.alvo);
+    const ev = !fora && g.eventos?.length > 0;
     const tg = (k, rot, sw, dica, pode = true) => (pode ? `<button type="button" class="tg${g.ind[k] ? ' on' : ''}" data-k="${k}" title="${esc(dica)}">${sw}${rot}</button>` : '');
+    const chave = e?.tipo === 'bdr' && e.us
+      ? `<div class="seg seg-fonte" role="group" aria-label="O que o gráfico mostra"><button type="button" data-fonte="b3" class="${fora ? '' : 'on'}" aria-pressed="${!fora}" title="O BDR na B3, em reais">${esc(PP.papel)} <small>R$</small></button><button type="button" data-fonte="fora" class="${fora ? 'on' : ''}" aria-pressed="${fora}" title="A ação ${e.cadastro?.bolsas?.[0] ? `na ${esc(e.cadastro.bolsas[0])}` : 'lá fora'}, em dólares, com a vela de hoje">${esc(e.us)} <small>US$</small></button></div>`
+      : '';
+    const marcas = [
+      tg('alvo', 'Alvo', `<i style="background:${PP.CORES.alvo}"></i>`, 'Preço-alvo da equipe', temAlvo),
+      tg('faixa52', '52 sem.', `<i style="background:${PP.CORES.faixa52}"></i>`, 'Máxima e mínima de 52 semanas', !fora),
+      tg('eventos', 'Eventos', '<i class="mk" style="background:#e8a23a;color:#0b0d12;width:13px;height:13px;font-size:8px">F</i>', 'Fatos relevantes, resultados, eventos de capital e proventos (CVM e B3)', ev),
+      tg('opcoes', 'Opções', `<i style="background:${PP.CORES.call};height:6px;width:6px"></i>`, 'Em aberto por strike no eixo de preço', temOp),
+    ].join('');
     $('#barra').innerHTML = `
+      ${chave}
       <div class="seg" id="tf">${['D', 'S', 'M'].map((k) => `<button type="button" data-tf="${k}" class="${k === g.tf ? 'on' : ''}" title="${NOMES_TF[k]}">${k}</button>`).join('')}</div>
       <div class="menu"><button type="button" class="tg" id="btn-ind" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tx">Indicadores</span></button>
         <div class="menu-p" id="menu-ind" hidden>
@@ -212,13 +225,17 @@
           <label><input type="checkbox" data-ind="macd"${g.ind.macd ? ' checked' : ''}><i class="sw" style="background:${PP.CORES.macd}"></i>MACD (12, 26, 9)</label>
         </div></div>
       <button type="button" class="tg${g.log ? ' on' : ''}" id="btn-log" title="Escala logarítmica">Log</button>
-      <span class="sep"></span><span class="rot">Prisma</span>
-      ${tg('alvo', 'Alvo', `<i style="background:${PP.CORES.alvo}"></i>`, 'Preço-alvo da equipe', temAlvo)}
-      ${tg('faixa52', '52 sem.', `<i style="background:${PP.CORES.faixa52}"></i>`, 'Máxima e mínima de 52 semanas')}
-      ${tg('eventos', 'Eventos', '<i class="mk" style="background:#e8a23a;color:#0b0d12;width:13px;height:13px;font-size:8px">F</i>', 'Fatos relevantes, resultados, eventos de capital e proventos (CVM e B3)', ev)}
-      ${tg('opcoes', 'Opções', `<i style="background:${PP.CORES.call};height:6px;width:6px"></i>`, 'Em aberto por strike no eixo de preço', temOp)}`;
+      ${marcas ? `<span class="sep"></span><span class="rot">Prisma</span>${marcas}` : ''}`;
   }
   $('#barra').addEventListener('click', (ev) => {
+    const f = ev.target.closest('[data-fonte]');
+    if (f) {
+      const e = EMP[PP.papel];
+      if ((f.dataset.fonte === 'fora') === (g.fonte === 'fora')) return;
+      if (f.dataset.fonte === 'fora' && e?.us) g.abrirFora(PP.papel, e.us); else g.abrir(PP.papel);
+      pintarBarra();
+      return;
+    }
     const tf = ev.target.closest('[data-tf]'); if (tf) { g.trocarTf(tf.dataset.tf); pintarBarra(); return; }
     const k = ev.target.closest('[data-k]'); if (k) { g.alternar(k.dataset.k); pintarBarra(); return; }
     if (ev.target.closest('#btn-log')) { g.alternarLog(); pintarBarra(); return; }
@@ -242,7 +259,7 @@
   $('#doca-abas').addEventListener('click', (ev) => { const b = ev.target.closest('[data-d]'); if (!b) return; doca = b.dataset.d; pintarDoca(); });
   $('#doca').addEventListener('click', (ev) => { const b = ev.target.closest('[data-v]'); if (!b) return; vencSel = b.dataset.v; pintarDoca(); });
   function pintarDoca() {
-    const e = EMP[g.t]; const der = g.der; const o = der?.opcoes;
+    const e = EMP[PP.papel]; const der = g.der; const o = der?.opcoes;
     const temOp = PP.opcoesValem(o); const temAl = !!der?.aluguel;
     const pode = { op: temOp, al: temAl, res: !!e?.tri?.length, cvm: !!e?.cvm?.length, nt: !!e?.imprensa?.length };
     if (!pode[doca]) doca = DOCA.find(([k]) => pode[k])?.[0] || 'res';
@@ -261,7 +278,7 @@
       el.innerHTML = `<div class="op-dois">
         <div>${PP.resumoOpcoes(o)}
           <div class="venc">${top.map(([x, s]) => `<button type="button" data-v="${x.d}" class="${x.d === vencSel ? 'on' : ''}">${dataDM(x.d)}/${x.d.slice(2, 4)}<small>${qtdCurta(s)} em aberto</small><i style="width:${Math.max(6, (s / mx) * 100).toFixed(0)}%"></i></button>`).join('')}</div>
-          <div class="bl-nota">Os oito vencimentos com mais contratos em aberto. O perfil no gráfico usa o de ${dataDM((g.vencPerfil || v).d)}, o maior.</div>
+          <div class="bl-nota">Os oito vencimentos com mais contratos em aberto.${g.fonte === 'fora' ? '' : ` O perfil no gráfico usa o de ${dataDM((g.vencPerfil || v).d)}, o maior.`}</div>
         </div>
         <div class="op-tab"><div class="og-grupo"><span><i style="background:${PP.alfa(PP.CORES.call, 0.7)}"></i>Compra (call)</span><span>Vencimento ${dataBr(v.d)}</span><span>Venda (put)<i style="background:${PP.alfa(PP.CORES.put, 0.7)}"></i></span></div>${PP.grade(o, v, e.preco, { linhas: 11 })}</div>
       </div>`;

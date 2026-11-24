@@ -414,6 +414,9 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   .tm-cab .cp { flex: 1; }
   .tm-barra { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-bottom: 1px solid var(--ln); flex: none; min-width: 0; overflow: hidden; }
   .tm-barra .rot { font: 650 9px/1 var(--f-d); font-stretch: 110%; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx4); margin-left: 4px; }
+  .seg-fonte button { font-weight: 650; letter-spacing: 0.02em; }
+  .seg-fonte small { font-size: 9.5px; font-weight: 500; color: var(--tx4); }
+  .seg-fonte button.on small { color: var(--tx3); }
   .tm-perfil { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tm-perfil span { display: inline-flex; align-items: center; gap: 6px; }
   .tm-perfil i { width: 10px; height: 8px; border-radius: 2px; }

@@ -4504,6 +4504,15 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   - na edição, a camada de cada painel é um contêiner de consulta (`container-type: size`), e a consulta mede a
     caixa de CONTEÚDO: o painel menos 32 px de margem e borda. Com 330 px de limite, o raio-x de 356 já ficava só
     com os ícones.
+- **A ação lá fora no gráfico** (pedido do dono, 24/11/2026: "põe a vela ao vivo no modo Pro também"). A vela do dia
+  do papel da B3 o Pro já tinha (`comVelaDoDia`, refeita a cada preço ao vivo). No BDR, a chave "MUTC34 R$ | MU US$" na
+  barra do gráfico abre a ação na bolsa de lá (`Grafico.abrirFora`): as velas de `historico/velas-fora` e a de hoje pelo
+  Yahoo (`/api/cotacao-b3?fora=`, as mesmas `cotacaoDeFora` e `comVelaDeFora` do `research/app.js`, copiadas no
+  `pro-base.js`), refeita de 5 em 5 minutos por relógio próprio (o preço de lá anda até as 18h de Brasília). Sem as
+  marcas do Prisma, que são do BDR em reais; a doca e o raio-x continuam os do BDR. Trocar de papel volta ao BDR.
+  Com a ação lá fora na tela, o `atualizarVelaDoDia` do preço ao vivo da B3 refaz a vela de lá (a última cotação do
+  Yahoo), e não a do BDR: sem isso a vela em dólar sumiria a cada atualização. BDR sem o arquivo de lá (26 de 127 em
+  24/11/2026) mostra o aviso no gráfico.
 - **Cores**: médias móveis num tom só por par (simples de 50 e 200 ou exponenciais de 9 e 21, um par por vez),
   calls em azul e puts em âmbar; passaram no verificador de paleta (contraste e daltonismo) contra o fundo do painel.
 

@@ -157,6 +157,35 @@
     }
     return out;
   }
+  /*
+   * A ação lá fora de um BDR, com a vela de hoje (pedido do dono, 24/11/2026: "põe a vela ao vivo no modo Pro
+   * também"), pelas regras do research/app.js (cotacaoDeFora e comVelaDeFora; mudou lá, muda aqui): as velas da rodada
+   * da noite (historico/velas-fora) e, por cima, o que o Yahoo tem depois do último dia delas (/api/cotacao-b3?fora=,
+   * cotacoesLaFora no api/_core.js), a de hoje aberta, só se o fechamento desse dia bater com o do Yahoo em 1%.
+   */
+  async function cotacaoDeFora(us) {
+    try {
+      const r = await fetch(`/api/cotacao-b3?site=1&fora=${encodeURIComponent(us)}`);
+      return r.ok ? (await r.json())?.cotacoes?.[us] || null : null;
+    } catch { return null; }
+  }
+  function comVelaDeFora(dia, q) {
+    const n = dia?.d?.length;
+    if (!n || !q?.velas?.length) return dia;
+    const ult = dia.d[n - 1];
+    const ref = q.velas.find((x) => x.d === ult);
+    if (!ref || !(dia.c[n - 1] > 0) || Math.abs(ref.c / dia.c[n - 1] - 1) > 0.01) return dia;
+    const novas = q.velas.filter((x) => x.d > ult);
+    if (!novas.length) return dia;
+    const col = (k) => novas.map((x) => x[k]);
+    return {
+      ...dia,
+      d: [...dia.d, ...col('d')], o: [...dia.o, ...col('o')], h: [...dia.h, ...col('h')], l: [...dia.l, ...col('l')], c: [...dia.c, ...col('c')],
+      v: dia.v ? [...dia.v, ...novas.map((x) => x.v ?? null)] : dia.v,
+      doDia: { d: novas[novas.length - 1].d, de: ult, n: novas.length, em: q.em, aberta: !!q.aberta },
+    };
+  }
+  const horaBr = (iso) => { const x = new Date(iso); return Number.isNaN(x.getTime()) ? '' : x.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h'); };
   async function diarioDe(t) {
     const [cal, arq] = await Promise.all([baixarJson('/historico/precos/datas.json'), baixarJson(`/historico/velas/${encodeURIComponent(t)}.json`)]);
     let d = velasDoArquivo(arq, cal?.datas);
@@ -433,6 +462,8 @@
     get casas() { return this.diario?.soFechamento && this.diario.c.at(-1) >= 1000 ? 0 : 2; }
     formato() { const c = this.casas; return { type: 'custom', minMove: c ? 0.01 : 1, formatter: (p) => num(p, c) }; }
     async abrir(t) {
+      this.pararFora();
+      this.fonte = 'b3'; this.us = null; this.cotacaoFora = null;
       this.t = t; this.e = EMP[t];
       const estado = this.el.querySelector('.gr-estado');
       estado.hidden = false; estado.textContent = 'Carregando as velas…';
@@ -449,6 +480,43 @@
       estado.hidden = true;
       this.op.aoAbrir?.(this);
     }
+    /**
+     * O BDR `t` pela ação na bolsa de lá (`us`), em dólares. Fica de fora o que é do BDR na B3 (alvo, 52 semanas,
+     * eventos, opções e o preço do pacote, todos em reais). Os desenhos são os da ação lá fora: a chave é o código
+     * dela, a mesma da página do BDR no site.
+     */
+    async abrirFora(t, us) {
+      this.pararFora();
+      this.fonte = 'fora'; this.us = us; this.bdr = t; this.cotacaoFora = null;
+      this.t = us; this.e = null;
+      const estado = this.el.querySelector('.gr-estado');
+      estado.hidden = false; estado.textContent = 'Carregando as velas…';
+      const [arq, q] = await Promise.all([baixarJson(`/historico/velas-fora/${encodeURIComponent(us)}.json`), cotacaoDeFora(us)]);
+      if (this.fonte !== 'fora' || this.t !== us) return;
+      const base = GA.velasForaDoArquivo?.(arq) || null;
+      if (!base) { estado.textContent = `Sem as velas de ${us} lá fora.`; this.limpar(); return; }
+      this.bolsaFora = arq?.bolsa || EMP[t]?.cadastro?.bolsas?.[0] || null;
+      this.cotacaoFora = q;
+      // `der` (opções e aluguel) continua o do BDR, que é o da doca; o perfil de opções sai do gráfico.
+      this.diarioBase = base; this.diario = comVelaDeFora(base, q); this.eventos = [];
+      this.vencPerfil = null; this.perfilLinhas = null;
+      this.recalcular();
+      this.montar();
+      this.aplicarFaixa(this.faixa);
+      estado.hidden = true;
+      // O preço de lá anda até as 18h de Brasília, depois do fim do ao vivo da B3: relógio próprio.
+      this.relogioFora = setInterval(() => this.buscarVelaDeFora(), 5 * 60 * 1000);
+      this.op.aoAbrir?.(this);
+    }
+    async buscarVelaDeFora() {
+      if (this.fonte !== 'fora' || document.hidden) return;
+      const us = this.t;
+      const q = await cotacaoDeFora(us);
+      if (this.fonte !== 'fora' || this.t !== us || !q) return;
+      this.cotacaoFora = q;
+      this.atualizarVelaDoDia();
+    }
+    pararFora() { clearInterval(this.relogioFora); this.relogioFora = null; }
     recalcular() {
       this.barras = agregar(this.diario, this.tf);
       this.indice = new Map(this.barras.map((x, i) => [x.time, i]));
@@ -584,7 +652,7 @@
     atualizarVelaDoDia() {
       if (!this.diarioBase || !this.t) return;
       if (this.dz?.ocupado()) { this.velaPendente = true; return; }
-      const novo = comVelaDoDia(this.diarioBase, this.t);
+      const novo = this.fonte === 'fora' ? comVelaDeFora(this.diarioBase, this.cotacaoFora) : comVelaDoDia(this.diarioBase, this.t);
       if (novo.d.length === this.diario.d.length && novo.c.at(-1) === this.diario.c.at(-1) && novo.h.at(-1) === this.diario.h.at(-1) && novo.l.at(-1) === this.diario.l.at(-1)) return;
       this.diario = novo; this.recalcular(); this.montar({ manterJanela: true });
     }
@@ -623,7 +691,10 @@
       const ev = this.porBarra.get(x.time)?.filter((z) => (this.tiposNaTela || []).includes(z.tipo)) || [];
       const fechou = !P.aoVivo || P.aoVivo.modo === 'fechamento';
       const nota = this.precoForaDaVela && param?.time == null && !this.op.compacto ? `<div class="gl-3"><i class="gl-tr"></i>${fechou ? 'Fechamento' : 'Último preço'} de ${dataDM(this.diaPreco)}${P.aoVivo?.em ? ` (${esc(P.aoVivo.em)})` : ''}: <b>${brl(this.e?.preco)}</b>; a vela desse dia entra com o arquivo da B3</div>` : '';
-      el.innerHTML = `<div class="gl-1"><b class="gl-t">${esc(this.t)}</b><span class="gl-d">${estreito ? dataDM(x.time) : `${nomeTf} · ${dataBr(x.time)}`}</span>${ohlc}<span class="${cls(v)}">${pct(v, 2, true)}</span>${fin(x.v) && x.v && !estreito ? `<span>Vol <b>${qtdCurta(x.v)}</b></span>` : ''}</div>${meds ? `<div class="gl-2">${meds}</div>` : ''}${param?.time == null ? this.infoOpcoes() : ''}${nota}`;
+      const fora = this.fonte === 'fora';
+      const hj = fora && param?.time == null && !this.op.compacto ? this.diario.doDia : null;
+      const notaFora = hj ? `<div class="gl-3">${hj.aberta && hj.em ? `Vela de ${dataDM(hj.d)} aberta: último preço das ${horaBr(hj.em)}, pelo Yahoo Finance` : `Vela de ${dataDM(hj.d)} pelo Yahoo Finance, até o arquivo da noite`}</div>` : '';
+      el.innerHTML = `<div class="gl-1"><b class="gl-t">${esc(this.t)}</b><span class="gl-d">${fora ? `${esc(this.bolsaFora || 'Lá fora')} · US$ · ` : ''}${estreito ? dataDM(x.time) : `${nomeTf} · ${dataBr(x.time)}`}</span>${ohlc}<span class="${cls(v)}">${pct(v, 2, true)}</span>${fin(x.v) && x.v && !estreito ? `<span>Vol <b>${qtdCurta(x.v)}</b></span>` : ''}</div>${meds ? `<div class="gl-2">${meds}</div>` : ''}${param?.time == null ? this.infoOpcoes() : ''}${nota}${notaFora}`;
       const caixa = this.el.querySelector('.gr-ev');
       if (ev.length && param?.time != null) {
         caixa.hidden = false;
@@ -631,6 +702,7 @@
       } else caixa.hidden = true;
     }
     destruir() {
+      this.pararFora();
       try { this.dz?.destruir(); } catch { /* ok */ }
       if (this.teclas) document.removeEventListener('keydown', this.teclas);
       try { this.observador?.disconnect(); this.chart.remove(); } catch { /* ok */ }
