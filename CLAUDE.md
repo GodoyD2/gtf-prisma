@@ -4733,7 +4733,13 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   demais rotas desconhecidas continuam caindo no app.
 - Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).
 
-## Modo Pro do site (research/pro.html, desde 24/11/2026)
+## Modo Pro do site, hoje "Trader" (research/pro.html, desde 24/11/2026)
+
+**O nome na tela é Trader desde 24/11/2026** (pedido do dono: "troque o nome modo Pro por Trader"): o botão "Modo
+Trader" no topo do site, a marca "Prisma Trader" e a chave "Clássico | Trader" no topo do modo, o título da aba e os
+avisos ("O modo Trader é do plano Pro"). O plano de assinatura continua Pro (Ver como, trava, preços). Arquivos,
+classes (`.topo-pro`, `.selo-pro`), chaves guardadas (`prisma.site.pro.*`) e a URL (`/research/pro.html`) continuam
+"pro", para não quebrar link nem escolha guardada; abaixo, "Pro" é o nome antigo do modo.
 
 O terminal em tela cheia do site público, para quem é do plano Pro. Pedido do dono em 23/11/2026 ("um modo
 Pro... uma espécie de TradingView completo, só que com todas as nossas informações complementares... ocupar

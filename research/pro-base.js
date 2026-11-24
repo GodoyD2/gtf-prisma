@@ -820,10 +820,10 @@
   function casca({ rodape = '', dicaBusca = 'Buscar papel ou empresa' } = {}) {
     const topo = document.querySelector('.pro-topo');
     topo.innerHTML = `
-      <a class="marca" href="/research/" title="Prisma by The Link Research"><img src="/research/marca/the-link-research_simbolo_negativo.svg" alt=""><span class="marca-n">Prisma</span><span class="selo-pro">Pro</span></a>
+      <a class="marca" href="/research/" title="Prisma by The Link Research"><img src="/research/marca/the-link-research_simbolo_negativo.svg" alt=""><span class="marca-n">Prisma</span><span class="selo-pro">Trader</span></a>
       <label class="busca"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="busca" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(dicaBusca)}"><kbd>/</kbd><div class="busca-res" id="busca-res" hidden></div></label>
       <div class="fita">${fitaMercado()}</div>
-      <div class="topo-dir"><div class="modo" role="group" aria-label="Modo de visualização"><a href="/research/" title="Voltar ao site">Clássico</a><span class="on">Pro</span></div><span class="carimbo" id="carimbo"><i></i><span>${esc(rotuloPreco)}</span></span></div>`;
+      <div class="topo-dir"><div class="modo" role="group" aria-label="Modo de visualização"><a href="/research/" title="Voltar ao site">Clássico</a><span class="on">Trader</span></div><span class="carimbo" id="carimbo"><i></i><span>${esc(rotuloPreco)}</span></span></div>`;
     const pe = document.querySelector('.pro-pe');
     if (pe) pe.innerHTML = `<span class="pe-fontes">${rodape}</span><span class="pe-tv">Gráfico <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a></span>`;
     const inp = $('#busca'); const res = $('#busca-res');
