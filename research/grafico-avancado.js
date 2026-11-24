@@ -1556,6 +1556,7 @@
     // -------------------------------------------------------------- desenhos (a peça de cima, criarDesenhos)
     const areaGrafico = q('grafico');
     let pendentes = null; // velas que chegaram com um desenho em curso ou um arrasto: entram quando eles acabam
+    let prismaPendente = false; // o mesmo para as marcas do Prisma (definirPrisma)
     desenhos = criarDesenhos({
       raiz: el, area: areaGrafico, barra: el.querySelector('.ga-ferr'), sobre: el.querySelector('.ga-area'), chart,
       principal: () => s.principal, barras: () => estado.barras, indice: () => estado.indice, diario: () => estado.diario, tf: () => estado.tf,
@@ -1569,17 +1570,24 @@
     function trocarDados(diario) {
       if (!vivo || !diario?.d?.length || !estado.diario) return;
       if (desenhos.ocupado()) { pendentes = diario; return; }
-      pendentes = null;
+      pendentes = null; prismaPendente = false;
       estado.diario = diario; recalcular(); montarSeries({ manterJanela: true }); escreverPe();
     }
-    function aplicarPendentes() { if (pendentes && !desenhos.ocupado()) trocarDados(pendentes); }
+    // Chamada também durante a criação da peça dos desenhos (`desenhos` ainda nulo): sem nada pendente, não a toca.
+    function aplicarPendentes() {
+      if (!(pendentes || prismaPendente) || !desenhos || desenhos.ocupado()) return;
+      if (pendentes) trocarDados(pendentes);
+      else if (prismaPendente) { prismaPendente = false; montarSeries({ manterJanela: true }); }
+    }
     // As marcas do Prisma trocadas com o gráfico aberto: o painel de indicadores ganha ou perde a linha, e o que está
-    // ligado é redesenhado na mesma janela.
+    // ligado é redesenhado na mesma janela; com desenho em curso ou arrasto, depois deles, como as velas novas.
     function definirPrisma(novo) {
       if (!vivo) return;
       PR = novo || {};
       q('marcas').innerHTML = htmlMarcas(); marcarControles();
-      if (estado.diario && (estado.ind.alvo || estado.ind.faixa52 || estado.ind.opcoes)) montarSeries({ manterJanela: true });
+      if (!estado.diario || !(estado.ind.alvo || estado.ind.faixa52 || estado.ind.opcoes)) return;
+      if (desenhos.ocupado()) { prismaPendente = true; return; }
+      montarSeries({ manterJanela: true });
     }
     /** O pé com a data das velas; com a vela do dia (comVelaDoDia, research/app.js), diz de onde ela vem. */
     function escreverPe() {
