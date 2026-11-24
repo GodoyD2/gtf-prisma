@@ -469,6 +469,9 @@
 
     function montarSeries({ manterJanela = false } = {}) {
       const janela = manterJanela ? chart.timeScale().getVisibleLogicalRange() : null;
+      // O preço solto (arrastado na vertical) fica onde estava: tirar todas as séries esvazia a escala de preço, e a
+      // série nova voltava ao automático (ligar um indicador, ou a vela do dia que chega no pregão).
+      const precoSolto = manterJanela && s.principal && !autoNoPreco() ? s.principal.priceScale().getVisibleRange() : null;
       for (const serie of todas) { try { chart.removeSeries(serie); } catch { /* já saiu */ } }
       todas = []; for (const k of Object.keys(s)) delete s[k];
       objetos.clear(); previa = null; marcadores = null;
@@ -528,6 +531,7 @@
       panes.forEach((p, i) => ps[i]?.setStretchFactor(p.fator));
       estado.panes = panes.map((p) => p.id);
       aplicarEscala();
+      if (precoSolto) restaurarPreco(precoSolto);
       estado.eventosPorBarra = new Map();
       for (const e of estado.eventos) {
         const t = velaDoDia(e.data);
@@ -1315,10 +1319,32 @@
      * - sem decisão (clique, ou quase parado) e no arrasto para o lado, ao soltar o automático fica desligado só até
      *   o motor encerrar o arrasto (no mouseup) e religa em seguida.
      * Escolher uma janela, o Ajustar, trocar D/S/M ou dar duplo clique na escala de preço religam o automático. O
-     * toque fica como estava (o dedo na vertical é da página), e o arrasto de desenho e a régua não passam por aqui.
+     * toque fica como estava (o dedo na vertical sobre o gráfico não mexe nem o gráfico nem a página), e o arrasto de
+     * desenho e a régua não passam por aqui. Remontar as séries com o preço solto o devolve ao mesmo lugar
+     * (restaurarPreco, no montarSeries).
      */
     function autoNoPreco() { return s.principal?.priceScale().options().autoScale !== false; }
     function ligarAuto(sim) { try { s.principal?.priceScale().setAutoScale(!!sim); } catch { /* sem série ainda */ } }
+    /**
+     * Põe a escala de preço das velas de volta na faixa { from, to } (em preço), fora do automático. O setVisibleRange
+     * do motor grava a faixa como está, sem passar para a escala log (o getVisibleRange devolve em preço): na log ela
+     * vai na conta do motor, log10(preço + Nl) + Ol, com Ol 4 e Nl 0,0001 quando a faixa tem 1 real ou mais (a regra
+     * dele para faixa menor está abaixo). Trocar o modo para normal e voltar não serve: o motor não converte a faixa
+     * de volta, e o eixo saía com números de 30 dígitos. A faixa gravada é conferida pelo próprio motor; não bateu, o
+     * gráfico volta ao automático em vez de ficar errado.
+     */
+    function restaurarPreco(faixa) {
+      const ps = s.principal?.priceScale();
+      if (!ps || !faixa || !fin(faixa.from) || !fin(faixa.to) || !(faixa.to > faixa.from)) return;
+      const vao = faixa.to - faixa.from;
+      if (estado.log) {
+        const ol = vao >= 1 ? 4 : 4 + Math.ceil(Math.abs(Math.log10(vao))); const nl = 1 / 10 ** ol;
+        const paraLog = (p) => { const n = Math.abs(p); if (n < 1e-15) return 0; const v = Math.log10(n + nl) + ol; return p < 0 ? -v : v; };
+        ps.setVisibleRange({ from: paraLog(faixa.from), to: paraLog(faixa.to) });
+      } else ps.setVisibleRange(faixa);
+      const lida = ps.getVisibleRange();
+      if (!lida || Math.abs(lida.from - faixa.from) > vao * 0.01 || Math.abs(lida.to - faixa.to) > vao * 0.01) ps.setAutoScale(true);
+    }
     let pan = null;
     function soltarOuvintesDoPan() {
       window.removeEventListener('pointermove', aoMoverPan, true);
@@ -1379,7 +1405,12 @@
       if (!cb || !estado.diario) return;
       estado.ind[cb.dataset.ind] = cb.checked; montarSeries({ manterJanela: true }); gravarPrefs();
     });
-    ouvir(q('btn-log'), 'click', () => { estado.log = !estado.log; aplicarEscala(); marcarControles(); gravarPrefs(); });
+    ouvir(q('btn-log'), 'click', () => {
+      // Com o preço solto, a faixa à vista vai junto na troca de escala: fora do automático o motor não converte a faixa
+      // (desligar o Log com o gráfico arrastado deixava o eixo de 6,0 a 6,1 numa ação de R$ 100).
+      const solto = s.principal && !autoNoPreco() ? s.principal.priceScale().getVisibleRange() : null;
+      estado.log = !estado.log; aplicarEscala(); if (solto) restaurarPreco(solto); marcarControles(); gravarPrefs();
+    });
     ouvir(q('btn-ajustar'), 'click', () => aplicarFaixa('Tudo'));
     if (q('btn-tela')) ouvir(q('btn-tela'), 'click', () => { if (document.fullscreenElement === el) document.exitFullscreen?.(); else el.requestFullscreen?.().catch(() => {}); });
     ouvir(q('btn-ima'), 'click', () => { estado.ima = !estado.ima; chart.applyOptions({ crosshair: { mode: estado.ima ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal } }); marcarControles(); gravarPrefs(); });

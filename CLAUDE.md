@@ -2775,6 +2775,13 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   duplo clique na escala religam o automático. O toque não passa por aqui (o dedo na vertical segue como estava),
   nem o arrasto de desenho ou a régua. O motor só começa a arrastar depois de 5 px (soma das distâncias) do toque
   do botão.
+  - **Remontar as séries e trocar o Log com o preço solto guardam a faixa à vista** (`restaurarPreco`). Tirar todas
+    as séries esvaziava a escala, e a nova voltava ao automático (ao ligar um indicador; no pregão, a cada vela do
+    dia). Fora do automático o motor não converte a faixa entre normal e log: desligar o Log com o gráfico arrastado
+    deixava o eixo de 6,0 a 6,1 numa ação de R$ 100. E o `setVisibleRange` grava a faixa como está: na log, vai na
+    conta do motor, log10(preço + Nl) + Ol (Ol 4 e Nl 0,0001 com faixa de 1 real ou mais; menor, Ol cresce com os
+    dígitos da faixa). Passar para normal, gravar e voltar para log não serve (o eixo saía com 30 dígitos). A faixa
+    gravada é conferida pelo `getVisibleRange`; não bateu, o gráfico volta ao automático.
 - Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
   MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
 - **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas
