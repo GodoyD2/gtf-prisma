@@ -70,6 +70,9 @@
 .ga-eventos a { color: var(--cobalto-texto); white-space: nowrap; }
 .ga-eventos .mk { display: inline-block; width: 16px; height: 16px; border-radius: 50%; font: 700 9px/16px var(--f-ui); text-align: center; flex: none; font-style: normal; }
 .ga-estado { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--tinta-3); background: var(--papel); z-index: 8; font-size: 13px; }
+/* Aviso curto em cima do gráfico (sem as velas de 5 min ou de 1 h do Yahoo, o gráfico fica no período de antes). */
+.ga-aviso { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 24px); padding: 7px 12px; border-radius: var(--r-s); background: var(--papel); border: 1px solid var(--linha); box-shadow: var(--sombra-2); color: var(--tinta-2); font-size: 12.5px; pointer-events: none; }
+.ga-aviso[hidden] { display: none; }
 .ga-estado[hidden] { display: none; }
 /* Régua de medida (Shift com o mouse no gráfico, ou o botão da régua): a caixa é pintada no canvas, pela camada
    do motor; este é o rótulo, por cima, com a variação em % na frente. Verde e vermelho fixos nos dois temas, para o

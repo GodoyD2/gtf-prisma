@@ -2840,6 +2840,35 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     logo depois de o gráfico abrir e refaz as séries mantendo a janela, que ainda era a do motor (a largura dividida
     pelo espaço padrão entre velas, uns 5 meses) e não o ano pedido. Até valer, vale a pedida (`pedida`,
     `pedirJanela`). E largura zero não é celular: painel ainda sem layout não abre o diário em 6 meses.
+- **Velas de 5 min e de 1 h** (24/11/2026, pedido do dono: "nos gráficos do prisma pro, dê a opção de 60min (1h) e 5min
+  se possível"). Botões "5min" e "1h" antes do D/S/M só onde a página dá `op.intradiario(intervalo)` (hoje, o Pro: o
+  papel da B3 e a ação lá fora do BDR). Fonte: o gráfico do Yahoo pela mesma Function do `/api/cotacao-b3`
+  (`?intradiario=PETR4&intervalo=5m`, ou `60m`; `&lafora=1` para a ação lá fora; `cotacoesIntradiarias` no
+  `_core.js`): 5 min nos últimos 60 pregões, 1 h em uns três anos, com o atraso de uns 15 minutos da B3 (tempo real é
+  contrato de dados com a B3). Erro não entra no cache da Vercel; resposta boa fica 1 minuto na memória e 2 na Vercel.
+  - **O tempo da vela é o número do motor na hora da bolsa escrita como UTC** (`horaDaBolsa`): a vela das 10h00 da B3
+    fica em 10h00 no eixo, e a de Nova York às 9h30 dos dois lados do horário de verão (o `gmtoffset` do Yahoo é só o
+    de hoje; o fuso vem de `exchangeTimezoneName`, por `Intl`). O diário, o semanal e o mensal continuam com a data
+    'AAAA-MM-DD': o que lia data e agora pode ler número passa por `diaDoTempo` e `rotuloDeTempo`, e a chave do evento
+    do motor por `chaveDoTempo` (o `iso()` levava o número ao dia).
+  - **A vela em curso vem fora da grade** (o horário do último negócio): vai para o começo da vela dela e junta com a
+    que já existe; vela sem preço e tempo que não anda para frente saem, senão o motor recusa e o gráfico fica em branco.
+    Depois do fechamento o Yahoo troca a vela das 17h pelo leilão (PETR4 em 24/11/2026: 40,69 virou 40,52, sem volume).
+  - **A escala é conferida contra o diário ajustado** (`cortarPelaEscala`): o Yahoo não ajusta toda bonificação, e as
+    velas de 1 h da CYRE3 de antes de 30/12/2025 (bonificação de 18,96%) ficavam 19% acima. Medido em 24/11/2026 em 14
+    papéis com evento desde 2023 (desdobramentos de 2026 em BDR, SBSP3, ORVR3, bonificações de SLCE3, COGN3, BLAU3,
+    VITT3, MGLU3, ITUB4): só a CYRE3 diverge. O teste é a máxima E a mínima do dia, as duas a mais de 3% e na mesma
+    razão: o fechamento do Yahoo erra o leilão e varia 1% a 2% em BDR e papel pouco líquido, e pelo fechamento o ruído
+    cortaria séries boas. As velas até o último dia fora de escala saem, e a legenda diz desde quando.
+  - Eventos na primeira vela do dia (ou do pregão seguinte), e os de antes da primeira vela baixada ficam de fora; a
+    régua em velas e, no mesmo dia, em horas e minutos; os desenhos das velas de 5 min e de 1 h ficam à parte dos do
+    diário (`prisma.site.ga.desenhos:<PAPEL>@intradiario`, os dois intervalos juntos: o tempo é o mesmo). A janela abre
+    nos últimos 2 pregões (5 min) e 20 (1 h). As velas são baixadas de novo de 5 em 5 minutos com a aba à vista (o relógio
+    para ao trocar de período e ao desmontar); a vela do dia que a página manda no diário só é guardada.
+  - O período fica nas escolhas do Pro: o gráfico abre nele, esperando 350 ms antes de pedir (descer a lista do Pro com
+    as setas monta um gráfico por papel, e só o último vai ao Yahoo). Sem velas, fica no período de antes com um aviso
+    (e, ao abrir, no diário). A página da ação não tem os botões (não passa `op.intradiario`). Testes:
+    `tests/intradiario.test.mjs`.
 - **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas
   também de suas respectivas stocks, no preço lá fora"). Na página de BDR com `us`, a chave `#ga-fontes`, ao lado do
   botão, troca o BDR (B3, R$) pela ação na bolsa de lá (US$). Abre sempre no BDR; a troca remonta o gráfico (`opGa`
@@ -4731,7 +4760,8 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   `novosDados` (a vela do dia). Saíram do Pro: a faixa de eventos embaixo do painel de preço e a caixa de eventos ao
   passar o mouse (as marcas F/R/C/D ficam embaixo das velas e abrem a caixa no clique, como na página) e a linha
   tracejada do preço do pacote (a vela do dia já é desenhada com ele). Os desenhos são os mesmos da página da ação
-  (por papel, no navegador).
+  (por papel, no navegador). Desde a mesma tarde, velas de 5 min e de 1 h (botões antes do D/S/M; ver "Velas de 5 min e de 1 h" na
+  seção do gráfico avançado), do Yahoo, com atraso de uns 15 minutos na B3.
   - **O painel do gráfico corta com `overflow: clip`**, não `hidden` (`#p-grafico`): com `hidden` ele ainda é área de
     rolagem, e o foco na última linha da lista de indicadores, que passava da borda, rolava o painel e escondia o
     cabeçalho sem barra para voltar. A lista também passou a caber: aberta dentro de um ancestral que corta, ela

@@ -392,6 +392,112 @@ export async function cotacoesLaFora(lista) {
   return { cotacoes, falhas };
 }
 
+/*
+ * Velas de 5 minutos e de 1 hora para o gráfico do modo Pro (pedido do dono, 24/11/2026: "nos gráficos do prisma pro,
+ * dê a opção de 60min (1h) e 5min se possível"). Fonte: o gráfico do Yahoo, `interval=5m` (os últimos 60 pregões) e
+ * `60m` (uns três anos), com o atraso de uns 15 minutos da B3; tempo real é contrato de dados com a B3. Pela mesma
+ * Function do /api/cotacao-b3 (`?intradiario=PETR4&intervalo=5m`; a ação lá fora do BDR com `&lafora=1`).
+ * - O tempo de cada vela vai no HORÁRIO DA BOLSA escrito como UTC, que o motor do gráfico desenha como está: a vela
+ *   das 10h00 da B3 fica em 10h00 no eixo. O fuso é o da bolsa (`exchangeTimezoneName`), com o horário de verão de
+ *   Nova York contado vela a vela (o `gmtoffset` do Yahoo é só o de hoje).
+ * - A vela em curso pode vir com o horário do último negócio, fora da grade: ela vai para o começo da vela dela e,
+ *   caindo numa que já existe, as duas viram uma. Vela sem preço sai, e tempo que não anda para frente também (o motor
+ *   recusa tempo repetido ou fora de ordem, e o gráfico sairia em branco).
+ * - O Yahoo não ajusta toda bonificação (a da CYRE3 em 30/12/2025 não): a escala é conferida no navegador, contra o
+ *   diário ajustado do Prisma (`cortarPelaEscala`, research/grafico-avancado.js).
+ */
+export const INTERVALOS_INTRA = { '5m': { faixa: '60d', s: 300 }, '60m': { faixa: '730d', s: 3600 } };
+const memoriaIntra = new Map();
+const VALIDADE_INTRA = 60 * 1000;
+
+/** Função que leva o instante UTC (segundos) à hora da bolsa escrita como UTC; sem o fuso, o deslocamento fixo. */
+export function horaDaBolsa(fuso, reserva = 0) {
+  let fmt = null;
+  try {
+    if (fuso) fmt = new Intl.DateTimeFormat('en-US', { timeZone: fuso, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch { fmt = null; }
+  const desloc = new Map(); // por hora cheia em UTC: a troca de horário de verão cai sempre numa
+  return (s) => {
+    if (!fmt) return s + (Number.isFinite(reserva) ? reserva : 0);
+    const h = s - (((s % 3600) + 3600) % 3600);
+    let d = desloc.get(h);
+    if (d == null) {
+      const p = Object.fromEntries(fmt.formatToParts(new Date(h * 1000)).map((x) => [x.type, x.value]));
+      d = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) / 1000 - h;
+      desloc.set(h, d);
+    }
+    return s + d;
+  };
+}
+
+export function velasIntradiariasDoYahoo(json, intervalo, agora = Date.now() / 1000) {
+  const cfg = INTERVALOS_INTRA[intervalo];
+  const r = json?.chart?.result?.[0];
+  const m = r?.meta; const q = r?.indicators?.quote?.[0];
+  if (!cfg || !m || !q || !Array.isArray(r.timestamp) || !r.timestamp.length) return null;
+  const fuso = m.exchangeTimezoneName || null;
+  const local = horaDaBolsa(fuso, m.gmtoffset);
+  const ok = (x) => Number.isFinite(x) && x > 0;
+  const arred = (x) => { const k = x >= 1 ? 100 : 10000; return Math.round(x * k) / k; };
+  const passo = cfg.s;
+  // A grade das velas em UTC: 5 min e 1 h passam pela troca de horário de verão sem mudar (a hora é múltiplo dos dois).
+  const fase = ((r.timestamp[0] % passo) + passo) % passo;
+  const out = { t: [], o: [], h: [], l: [], c: [], v: [] };
+  r.timestamp.forEach((s0, i) => {
+    const c = q.close?.[i];
+    if (!Number.isFinite(s0) || !ok(c)) return;
+    const o = ok(q.open?.[i]) ? q.open[i] : c; const h = ok(q.high?.[i]) ? q.high[i] : c; const l = ok(q.low?.[i]) ? q.low[i] : c;
+    const t = local(s0 - ((((s0 - fase) % passo) + passo) % passo));
+    const v = Number.isFinite(q.volume?.[i]) && q.volume[i] > 0 ? q.volume[i] : 0;
+    const n = out.t.length;
+    if (n && t === out.t[n - 1]) {
+      out.h[n - 1] = Math.max(out.h[n - 1], arred(Math.max(h, c))); out.l[n - 1] = Math.min(out.l[n - 1], arred(Math.min(l, c)));
+      out.c[n - 1] = arred(c); out.v[n - 1] = Math.max(out.v[n - 1], v);
+      return;
+    }
+    if (n && t < out.t[n - 1]) return;
+    out.t.push(t); out.o.push(arred(o)); out.h.push(arred(Math.max(h, o, c))); out.l.push(arred(Math.min(l, o, c))); out.c.push(arred(c)); out.v.push(v);
+  });
+  if (!out.t.length) return null;
+  const reg = m.currentTradingPeriod?.regular;
+  return {
+    intervalo, fuso, moeda: m.currency || null,
+    bolsa: m.fullExchangeName || m.exchangeName || null,
+    em: Number.isFinite(m.regularMarketTime) ? new Date(m.regularMarketTime * 1000).toISOString() : null,
+    aberta: !!reg && agora >= reg.start && agora < reg.end,
+    ...out,
+  };
+}
+
+/** `papel` da B3 (vira PETR4.SA no Yahoo) ou, com laFora, o código lá fora como está. { erro } quando não deu. */
+export async function cotacoesIntradiarias(papel, intervalo, { laFora = false } = {}) {
+  const t = String(papel || '').toUpperCase().trim();
+  const cfg = INTERVALOS_INTRA[intervalo];
+  if (!TICKER_FORA.test(t) || !cfg) return { erro: 'Papel ou intervalo inválido (intervalo: 5m ou 60m).', status: 400 };
+  const simbolo = laFora ? t : `${t}.SA`;
+  const chave = `${simbolo}|${intervalo}`;
+  const guardada = memoriaIntra.get(chave);
+  if (guardada && Date.now() - guardada.ts < VALIDADE_INTRA) return guardada.dados;
+  let motivo = 'sem resposta';
+  for (const host of ['query1', 'query2']) {
+    try {
+      const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=${intervalo}&range=${cfg.faixa}&includePrePost=false`, {
+        headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) { motivo = `Yahoo: HTTP ${r.status}`; continue; }
+      const velas = velasIntradiariasDoYahoo(await r.json(), intervalo);
+      if (!velas) { motivo = 'Yahoo: resposta sem velas'; continue; }
+      const dados = { papel: t, fonte: 'Yahoo Finance', ...velas };
+      memoriaIntra.set(chave, { ts: Date.now(), dados });
+      return dados;
+    } catch (erro) {
+      motivo = `Yahoo: ${erro.message}`;
+    }
+  }
+  return { erro: motivo, status: 502 };
+}
+
 // ---------------------------------------------------------------------------
 // Banco Central (SGS). Público, sem token. Serve CDI, Selic, IPCA, dólar, Ibovespa.
 // ---------------------------------------------------------------------------

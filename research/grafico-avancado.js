@@ -206,6 +206,10 @@
     return nf(0).format(v);
   };
   const dataBr = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '');
+  /** O dia ('AAAA-MM-DD') de uma vela: a data do diário como está; a vela de 5 min ou de 1 h (número) pela hora da bolsa. */
+  const diaDoTempo = (t) => (typeof t === 'number' ? new Date(t * 1000).toISOString().slice(0, 10) : t);
+  /** O rótulo de uma vela: a data no diário; dia e hora da bolsa na de 5 min ou de 1 h. */
+  const rotuloDeTempo = (t) => (typeof t === 'number' ? `${dataBr(diaDoTempo(t))} ${new Date(t * 1000).toISOString().slice(11, 16)}` : dataBr(t));
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const iso = (t) => {
     if (t == null) return null;
@@ -232,15 +236,19 @@
    */
   function medir(a, b) {
     if (!a || !b || !fin(a.p) || !fin(b.p) || !(a.p > 0)) return null;
-    return { abs: b.p - a.p, pct: (b.p / a.p - 1) * 100, sobe: b.p >= a.p, velas: fin(a.i) && fin(b.i) ? b.i - a.i : null, dias: a.d && b.d ? diasEntre(a.d, b.d) : null };
+    const intra = typeof a.d === 'number' && typeof b.d === 'number'; // velas de 5 min e de 1 h: o tempo também em minutos
+    return { abs: b.p - a.p, pct: (b.p / a.p - 1) * 100, sobe: b.p >= a.p, velas: fin(a.i) && fin(b.i) ? b.i - a.i : null, dias: a.d && b.d ? diasEntre(diaDoTempo(a.d), diaDoTempo(b.d)) : null, minutos: intra ? Math.round((b.d - a.d) / 60) : null };
   }
-  const UNIDADE_TF = { D: ['pregão', 'pregões', 'no mesmo pregão'], S: ['semana', 'semanas', 'na mesma semana'], M: ['mês', 'meses', 'no mesmo mês'] };
+  const UNIDADE_TF = { D: ['pregão', 'pregões', 'no mesmo pregão'], S: ['semana', 'semanas', 'na mesma semana'], M: ['mês', 'meses', 'no mesmo mês'], 5: ['vela', 'velas', 'na mesma vela'], 60: ['vela', 'velas', 'na mesma vela'] };
   /** As duas linhas do rótulo da régua: a variação em % na frente (é a pergunta de quem mede) e o tempo embaixo. */
   function rotuloDaMedida(m, tf = 'D', casasDoPreco = 2) {
     if (!m) return null;
     const u = UNIDADE_TF[tf] || UNIDADE_TF.D;
     const n = m.velas == null ? null : Math.abs(m.velas); const dias = m.dias == null ? null : Math.abs(m.dias);
-    const tempo = n == null ? '' : n === 0 ? u[2] : `${nf(0).format(n)} ${n === 1 ? u[0] : u[1]}${dias ? ` · ${nf(0).format(dias)} ${dias === 1 ? 'dia' : 'dias'}` : ''}`;
+    // No mesmo dia, a vela de 5 min e a de 1 h dizem o tempo em horas e minutos.
+    const min = m.minutos == null ? null : Math.abs(m.minutos);
+    const duracao = dias ? `${nf(0).format(dias)} ${dias === 1 ? 'dia' : 'dias'}` : min ? (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`) : '';
+    const tempo = n == null ? '' : n === 0 ? u[2] : `${nf(0).format(n)} ${n === 1 ? u[0] : u[1]}${duracao ? ` · ${duracao}` : ''}`;
     return { variacao: `${pct(m.pct)} (${sinal(m.abs)}${nf(casasDoPreco).format(Math.abs(m.abs))})`, tempo };
   }
   /**
@@ -318,7 +326,57 @@
   };
   const GRUPOS_FERR = { linhas: ['tendencia', 'semirreta', 'reta', 'seta', 'horizontal', 'raioh', 'vertical'], formas: ['retangulo', 'canal'] };
   const NOME_DO_GRUPO = { linhas: 'Linhas', formas: 'Formas' };
-  const NOME_TF = { D: '1D', S: '1S', M: '1M' };
+  const NOME_TF = { D: '1D', S: '1S', M: '1M', 5: '5min', 60: '1h' };
+  /*
+   * Velas de 5 minutos e de 1 hora (desde 24/11/2026, pedido do dono: "nos gráficos do prisma pro, dê a opção de 60min
+   * (1h) e 5min se possível"). Só onde a página dá op.intradiario (o modo Pro). O tempo da vela é o número do motor
+   * (segundos) na hora da bolsa escrita como UTC (api/_core.js, cotacoesIntradiarias); o diário, o semanal e o mensal
+   * continuam com a data 'AAAA-MM-DD'. sessoes: quantos pregões a janela mostra ao abrir.
+   */
+  const INTRA = {
+    5: { intervalo: '5m', nome: '5min', extenso: '5 minutos', titulo: 'Uma vela a cada 5 minutos (Yahoo Finance; na B3, com atraso de uns 15 min)', sessoes: 2 },
+    60: { intervalo: '60m', nome: '1h', extenso: '1 hora', titulo: 'Uma vela por hora (Yahoo Finance; na B3, com atraso de uns 15 min)', sessoes: 20 },
+  };
+  const ehIntra = (tf) => Object.prototype.hasOwnProperty.call(INTRA, tf);
+  /** As velas do /api/cotacao-b3?intradiario= no formato do gráfico: tempo que não anda para frente e vela sem preço saem. */
+  function velasIntradiarias(dados) {
+    if (!dados || !Array.isArray(dados.t) || !Array.isArray(dados.c)) return [];
+    const out = [];
+    for (let i = 0; i < dados.t.length; i++) {
+      const t = dados.t[i]; const c = dados.c[i];
+      if (!fin(t) || !fin(c) || !(c > 0) || (out.length && t <= out[out.length - 1].time)) continue;
+      const o = fin(dados.o?.[i]) ? dados.o[i] : c; const h = fin(dados.h?.[i]) ? dados.h[i] : c; const l = fin(dados.l?.[i]) ? dados.l[i] : c;
+      out.push({ time: t, open: o, high: Math.max(h, o, c), low: Math.min(l, o, c), close: c, v: fin(dados.v?.[i]) ? dados.v[i] : null });
+    }
+    return out;
+  }
+  /**
+   * A escala das velas intradiárias contra o diário ajustado do Prisma. O Yahoo não ajusta toda bonificação: a da CYRE3
+   * em 30/12/2025 não, e as velas de 1 h de antes ficavam 19% acima (medido em 24/11/2026 em 14 papéis com evento desde
+   * 2023; nos outros, desdobramento e bonificação batem). O teste é a máxima E a mínima do dia, que são negócios (o
+   * fechamento do Yahoo erra o leilão e varia 1% a 2% no papel pouco líquido): as duas a mais de 3% do diário e na mesma
+   * razão (a 2%) é outra escala. Saem as velas até o último dia assim; devolve { barras, desde } (desde: o primeiro dia
+   * que ficou, quando cortou).
+   */
+  function cortarPelaEscala(barras, diario) {
+    if (!barras?.length || !diario?.d?.length || diario.soFechamento || !diario.h || !diario.l) return { barras: barras || [], desde: null };
+    const dia = new Map();
+    for (const b of barras) {
+      const d = diaDoTempo(b.time); const x = dia.get(d);
+      if (x) { x.h = Math.max(x.h, b.high); x.l = Math.min(x.l, b.low); } else dia.set(d, { h: b.high, l: b.low });
+    }
+    let ultimoFora = null;
+    for (let i = 0; i < diario.d.length; i++) {
+      const x = dia.get(diario.d[i]);
+      if (!x || !fin(diario.h[i]) || !fin(diario.l[i]) || !(x.h > 0) || !(x.l > 0)) continue;
+      const rh = diario.h[i] / x.h; const rl = diario.l[i] / x.l;
+      if (Math.abs(rh - 1) > 0.03 && Math.abs(rl - 1) > 0.03 && Math.abs(rh - rl) < 0.02 && (!ultimoFora || diario.d[i] > ultimoFora)) ultimoFora = diario.d[i];
+    }
+    if (!ultimoFora) return { barras, desde: null };
+    const resto = barras.filter((b) => diaDoTempo(b.time) > ultimoFora);
+    return { barras: resto, desde: resto.length ? diaDoTempo(resto[0].time) : null };
+  }
+  const NOME_DO_FUSO = { 'America/Sao_Paulo': 'de Brasília', 'America/New_York': 'de Nova York' };
   const JANELA_PADRAO = { D: '1A', S: '5A', M: 'Tudo' };
   const FAIXAS = [['1M', '1M'], ['3M', '3M'], ['6M', '6M'], ['Ano', 'No ano'], ['1A', '1A'], ['5A', '5A'], ['Tudo', 'Tudo']];
   const PREFS = 'prisma.site.ga.prefs';
@@ -484,13 +542,13 @@
     }
     function imantar(t, p) {
       const i = host.indice().get(t);
-      if (i == null || host.diario().soFechamento) return p;
+      if (i == null || (host.soFechamento ? host.soFechamento() : host.diario().soFechamento)) return p;
       const x = host.barras()[i];
       return [x.open, x.high, x.low, x.close].reduce((m, y) => (Math.abs(y - p) < Math.abs(m - p) ? y : m));
     }
     function precoNoPonto(param) {
       if (!param.point || (param.paneIndex ?? 0) !== 0 || !host.principal()) return null;
-      const t = iso(param.time);
+      const t = host.chave ? host.chave(param.time) : iso(param.time);
       if (!t) return null;
       let p = host.principal().coordinateToPrice(param.point.y);
       if (p == null || !fin(p)) return null;
@@ -585,7 +643,7 @@
       const dz = D.desenhos.find((x) => x.id === D.selecionado);
       if (!dz || D.ferramenta !== 'cursor') { uiSel.hidden = true; return; }
       const nome = NOME_DESENHO[dz.tipo] || 'Desenho';
-      uiSelNome.textContent = dz.tipo === 'horizontal' || dz.tipo === 'raioh' ? `${nome} em ${num(dz.a.p, host.casas())}` : dz.tipo === 'vertical' ? `${nome} em ${dataBr(velaDoDia(dz.a.d) || dz.a.d)}` : nome;
+      uiSelNome.textContent = dz.tipo === 'horizontal' || dz.tipo === 'raioh' ? `${nome} em ${num(dz.a.p, host.casas())}` : dz.tipo === 'vertical' ? `${nome} em ${rotuloDeTempo(velaDoDia(dz.a.d) || dz.a.d)}` : nome;
       uiSel.hidden = false;
     }
     function selecionar(id) {
@@ -719,7 +777,7 @@
     }
     function limparDesenhos() {
       if (!D.desenhos.length) return;
-      if (!confirm(`Apagar os ${D.desenhos.length} desenho(s) de ${host.t()}?`)) return;
+      if (!confirm(`Apagar os ${D.desenhos.length} desenho(s) de ${host.nome ? host.nome() : host.t()}?`)) return;
       registrar();
       for (const dz of D.desenhos) apagarObjetos(dz.id);
       D.desenhos = []; D.selecionado = null; gravarDesenhos(); mostrarSelecao();
@@ -957,7 +1015,7 @@
     // Etiquetas no eixo: o preço da semirreta horizontal e a data da linha vertical, como a linha horizontal já tem.
     const etiqueta = (coordenada, texto, cor) => ({ coordinate: coordenada, text: texto, textColor: () => '#ffffff', backColor: cor, visible: () => true, tickVisible: () => true });
     const etiquetasDePreco = () => D.desenhos.filter((dz) => dz.tipo === 'raioh').map((dz) => etiqueta(() => host.principal()?.priceToCoordinate(dz.a.p) ?? -100, () => num(dz.a.p, host.casas()), () => host.cores().ambar));
-    const etiquetasDeTempo = () => D.desenhos.filter((dz) => dz.tipo === 'vertical').map((dz) => etiqueta(() => pixel(dz.a)?.x ?? -100, () => dataBr(velaDoDia(dz.a.d) || dz.a.d), () => host.cores().acento));
+    const etiquetasDeTempo = () => D.desenhos.filter((dz) => dz.tipo === 'vertical').map((dz) => etiqueta(() => pixel(dz.a)?.x ?? -100, () => rotuloDeTempo(velaDoDia(dz.a.d) || dz.a.d), () => host.cores().acento));
 
     // -------------------------------------------------------------- grupos da barra de ferramentas
     /*
@@ -1207,10 +1265,14 @@
     const prefs = ler(chavePrefs, {});
     let PR = op.prisma || {};
     const estado = {
-      t: op.t, tf: ['D', 'S', 'M'].includes(prefs.tf) ? prefs.tf : 'D', log: !!prefs.log,
+      t: op.t, tf: ['D', 'S', 'M', ...(op.intradiario ? Object.keys(INTRA) : [])].includes(prefs.tf) ? prefs.tf : 'D', log: !!prefs.log,
       ind: { volume: true, rsi: true, macd: false, mme9: true, mme21: false, mms50: false, mms200: true, bb: false, eventos: true, alvo: false, faixa52: false, opcoes: false, ...(op.indPadrao || {}), ...(prefs.ind || {}) },
       diario: null, barras: [], indice: new Map(), calc: {}, eventos: [], eventosPorBarra: new Map(), panes: [],
+      intra: {}, // velas de 5 min e de 1 h já baixadas: { barras, desde, fuso, aberta }
     };
+    const soFechamentoNaTela = () => !ehIntra(estado.tf) && !!estado.diario?.soFechamento;
+    // A chave da vela no evento do motor: a data no diário; o número na vela de 5 min e de 1 h.
+    const chaveDoTempo = (t) => (typeof t === 'number' && ehIntra(estado.tf) ? t : iso(t));
     // Os desenhos, o ímã e os grupos da barra são da peça dos desenhos (criarDesenhos), que grava os dela no mesmo objeto.
     let desenhos = null;
     const gravarPrefs = () => gravar(chavePrefs, { ...ler(chavePrefs, {}), tf: estado.tf, log: estado.log, ind: estado.ind });
@@ -1227,7 +1289,7 @@
     el.classList.add('ga');
     el.innerHTML = `
       <div class="ga-barra">
-        <div class="seg" data-ga="periodos" role="group" aria-label="Período de cada vela">${['D', 'S', 'M'].map((k) => `<button type="button" data-tf="${k}" title="${{ D: 'Uma vela por pregão', S: 'Uma vela por semana', M: 'Uma vela por mês' }[k]}">${k}</button>`).join('')}</div>
+        <div class="seg" data-ga="periodos" role="group" aria-label="Período de cada vela">${[...(op.intradiario ? Object.keys(INTRA) : []), 'D', 'S', 'M'].map((k) => `<button type="button" data-tf="${k}" title="${ehIntra(k) ? INTRA[k].titulo : { D: 'Uma vela por pregão', S: 'Uma vela por semana', M: 'Uma vela por mês' }[k]}">${ehIntra(k) ? INTRA[k].nome : k}</button>`).join('')}</div>
         <div class="ga-menu">
           <button type="button" class="comp" data-ga="btn-ind" aria-haspopup="true" aria-expanded="false">${svg('ind', 15)}Indicadores</button>
           <div class="ga-painel" data-ga="painel-ind" hidden>
@@ -1255,6 +1317,7 @@
           <div class="ga-sel" data-ga="sel" hidden><b data-ga="sel-nome"></b><button type="button" data-ga="sel-apagar" title="Apagar este desenho (Delete)">${svg('lixo', 14)}Apagar</button></div>
           <div class="ga-eventos" data-ga="eventos" hidden></div>
           <div class="ga-estado" data-ga="estado">Carregando as velas…</div>
+          <div class="ga-aviso" data-ga="aviso" role="status" hidden></div>
         </div>
       </div>
       <div class="ga-pe"${op.semPe ? ' hidden' : ''}>
@@ -1300,7 +1363,7 @@
     const s = {};
     let marcadores = null;
     const adicionar = (def, opcoes, pane = 0) => { const serie = chart.addSeries(def, opcoes, pane); todas.push(serie); return serie; };
-    const casas = () => (estado.diario?.soFechamento && estado.diario.c.at(-1) >= 1000 ? 0 : 2);
+    const casas = () => (soFechamentoNaTela() && estado.diario.c.at(-1) >= 1000 ? 0 : 2);
     const formatoPreco = () => ({ type: 'custom', minMove: casas() ? 0.01 : 1, formatter: (p) => num(p, casas()) });
     const linhaSimples = (cor, extra = {}) => ({ color: cor, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: formatoPreco(), ...extra });
     const pontos = (valores) => { const out = []; for (let i = 0; i < valores.length; i++) if (valores[i] != null && fin(valores[i])) out.push({ time: estado.barras[i].time, value: valores[i] }); return out; };
@@ -1328,7 +1391,8 @@
       for (const serie of todas) { try { chart.removeSeries(serie); } catch { /* já saiu */ } }
       todas = []; for (const k of Object.keys(s)) delete s[k];
       marcadores = null;
-      const b = estado.barras; const fech = b.map((x) => x.close); const soF = estado.diario.soFechamento;
+      const b = estado.barras; const fech = b.map((x) => x.close); const soF = soFechamentoNaTela();
+      chart.applyOptions({ timeScale: { timeVisible: ehIntra(estado.tf), secondsVisible: false } });
       estado.calc = {};
       if (soF) {
         s.principal = adicionar(AreaSeries, { lineColor: C.acento, lineWidth: 2, topColor: alfa(C.acento, 0.18), bottomColor: alfa(C.acento, 0.01), priceLineColor: C.acento, priceFormat: formatoPreco() });
@@ -1402,7 +1466,7 @@
       if (precoSolto) restaurarPreco(precoSolto);
       estado.eventosPorBarra = new Map();
       for (const e of estado.eventos) {
-        const t = velaDoDia(e.data);
+        const t = velaDoEvento(e.data);
         if (!t) continue;
         if (!estado.eventosPorBarra.has(t)) estado.eventosPorBarra.set(t, []);
         estado.eventosPorBarra.get(t).push(e);
@@ -1412,7 +1476,7 @@
       // No celular um ano de pregões em 200 px de gráfico vira borrão: o diário abre em 6 meses. Largura zero é painel
       // ainda sem layout (o modo Pro monta o gráfico antes de arrumar as colunas), não celular.
       const padrao = () => (estado.tf === 'D' && el.clientWidth > 0 && el.clientWidth < 500 ? '6M' : JANELA_PADRAO[estado.tf]);
-      const aplicarJanela = () => { if (janela) pedirJanela(janela); else aplicarFaixa(padrao()); };
+      const aplicarJanela = () => { if (janela) pedirJanela(janela); else if (ehIntra(estado.tf)) aplicarSessoes(INTRA[estado.tf].sessoes); else aplicarFaixa(padrao()); };
       aplicarJanela();
       atualizarMarcadores();
       atualizarLegendas(null);
@@ -1429,16 +1493,37 @@
       if (estado.tf === 'D') { const i = indiceDesde(d); return i >= 0 ? estado.barras[i].time : null; }
       const i = indiceAte(d); return i >= 0 ? estado.barras[i].time : null;
     }
+    /** A vela de um evento (data): a do dia no diário; na de 5 min e de 1 h, a primeira vela do dia (ou do pregão seguinte). */
+    function velaDoEvento(d) {
+      if (!ehIntra(estado.tf)) return velaDoDia(d);
+      const b = estado.barras;
+      if (!b.length || !d || d < diaDoTempo(b[0].time)) return null; // antes da primeira vela baixada: fica de fora
+      const i = indiceDesde(Date.parse(`${d}T00:00:00Z`) / 1000);
+      return i >= 0 ? b[i].time : null;
+    }
+    /** A janela das velas de 5 min e de 1 h: os últimos n pregões. */
+    function aplicarSessoes(n) {
+      const b = estado.barras;
+      if (!b.length) return;
+      ligarAuto(true);
+      let i0 = b.length - 1; let pregoes = 0; let dia = diaDoTempo(b[i0].time);
+      for (let i = b.length - 1; i >= 0; i--) {
+        const d = diaDoTempo(b[i].time);
+        if (d !== dia) { pregoes++; dia = d; if (pregoes >= n) break; }
+        i0 = i;
+      }
+      pedirJanela({ from: i0 - 0.5, to: b.length - 1 + 5 });
+    }
     function aplicarFaixa(f) {
       const b = estado.barras;
       if (!b.length) return;
       ligarAuto(true); // a janela nova encaixa as velas na altura, mesmo depois de um arrasto para cima ou para baixo
       qq('[data-ga="faixas"] button').forEach((bt) => bt.classList.toggle('on', bt.dataset.f === f));
       if (f === 'Tudo') { chart.timeScale().fitContent(); marcarPedida({ from: -0.5, to: b.length - 0.5 }); return; }
-      const fim = b[b.length - 1].time;
+      const fim = diaDoTempo(b[b.length - 1].time);
       const menos = (meses) => { const d = new Date(`${fim}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - meses); return d.toISOString().slice(0, 10); };
       const ini = f === '1M' ? menos(1) : f === '3M' ? menos(3) : f === '6M' ? menos(6) : f === 'Ano' ? `${fim.slice(0, 4)}-01-01` : f === '1A' ? menos(12) : menos(60);
-      const i0 = Math.max(0, indiceDesde(ini));
+      const i0 = Math.max(0, indiceDesde(typeof b[0].time === 'number' ? Date.parse(`${ini}T00:00:00Z`) / 1000 : ini));
       pedirJanela({ from: i0 - 0.5, to: b.length - 1 + 5 });
     }
 
@@ -1449,7 +1534,7 @@
       const r = chart.timeScale().getVisibleLogicalRange(); const b = estado.barras;
       if (!r || !b.length) return;
       const d0 = b[Math.max(0, Math.floor(r.from))].time; const d1 = b[Math.min(b.length - 1, Math.ceil(r.to))].time;
-      const dias = (Date.parse(d1) - Date.parse(d0)) / 864e5;
+      const dias = typeof d0 === 'number' ? (d1 - d0) / 86400 : (Date.parse(d1) - Date.parse(d0)) / 864e5;
       const tipos = dias <= 400 ? ['fr', 'res', 'cap', 'prov'] : dias <= 1150 ? ['res', 'cap', 'prov'] : ['cap'];
       const ms = [];
       for (const [t, lista] of estado.eventosPorBarra) {
@@ -1505,7 +1590,7 @@
       const tipos = tiposNaVela(t);
       const lista = (estado.eventosPorBarra.get(t) || []).filter((e) => tipos.includes(e.tipo));
       if (!lista.length) { fecharEventos(); return; }
-      const periodo = estado.tf === 'D' ? `em ${dataBr(t)}` : estado.tf === 'S' ? `na semana de ${dataBr(t)}` : `em ${t.slice(5, 7)}/${t.slice(0, 4)}`;
+      const periodo = ehIntra(estado.tf) ? `em ${dataBr(diaDoTempo(t))}` : estado.tf === 'D' ? `em ${dataBr(t)}` : estado.tf === 'S' ? `na semana de ${dataBr(t)}` : `em ${t.slice(5, 7)}/${t.slice(0, 4)}`;
       caixa.innerHTML = `<div class="ga-eventos-cab"><span>${lista.length === 1 ? 'Evento' : `${lista.length} eventos`} ${periodo}</span><button type="button" aria-label="Fechar" data-fechar>×</button></div>
         <ul>${lista.map((e) => `<li><i class="mk" style="background:${C[`mk-${e.tipo}`]};color:${MARCAS[e.tipo].escura ? '#0b0d12' : '#fff'}">${MARCAS[e.tipo].letra}</i><span class="ga-mudo">${dataBr(e.data)}</span><span>${esc(e.titulo)}</span>${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">documento</a>` : ''}</li>`).join('')}</ul>`;
       caixa.style.top = `${Math.max(60, (chart.panes()[0]?.getHeight() || 0) - 8)}px`;
@@ -1524,7 +1609,7 @@
       const p = (y) => num(y, casas());
       const valor = (arr) => (arr && arr[k] != null ? p(arr[k]) : '—');
       const item = (cor, nome, val) => `<span class="ga-item"><i class="ga-sw" style="background:${cor}"></i>${nome} <b>${val}</b></span>`;
-      const ohlc = estado.diario.soFechamento ? `<span>Fch <b>${p(x.close)}</b></span>` : `<span>Abr <b>${p(x.open)}</b></span><span>Máx <b>${p(x.high)}</b></span><span>Mín <b>${p(x.low)}</b></span><span>Fch <b>${p(x.close)}</b></span>`;
+      const ohlc = soFechamentoNaTela() ? `<span>Fch <b>${p(x.close)}</b></span>` : `<span>Abr <b>${p(x.open)}</b></span><span>Máx <b>${p(x.high)}</b></span><span>Mín <b>${p(x.low)}</b></span><span>Fch <b>${p(x.close)}</b></span>`;
       const medias = MEDIAS.filter((m) => estado.ind[m.id]).map((m) => item(C[m.id], m.nome, valor(estado.calc[m.id])));
       if (estado.ind.bb && estado.calc.bb) medias.push(item(C.bb, 'Bollinger', `${valor(estado.calc.bb.inf)} · ${valor(estado.calc.bb.sup)}`));
       // Sem a cruz sobre o gráfico, duas notas que vieram da legenda do modo Pro: o strike com mais contratos em aberto
@@ -1537,11 +1622,12 @@
         for (const r of L) { if (r.C > mc.C) mc = r; if (r.P > mp.P) mp = r; }
         notaOpcoes = `<div class="ga-linha ga-nota"><span class="ga-item"><i class="ga-sw" style="background:${C.call}"></i>Compra (call)${mc.C ? ` · mais em aberto no strike <b>${p(mc.strike)}</b>` : ''}</span><span class="ga-item"><i class="ga-sw" style="background:${C.put}"></i>Venda (put)${mp.P ? ` · <b>${p(mp.strike)}</b>` : ''}</span><span class="ga-mudo">${PR.opcoes.venc ? `vencimento ${dataBr(PR.opcoes.venc)}, ` : ''}junto da escala</span></div>`;
       }
-      const h = solto && op.semPe ? estado.diario.doDia : null;
-      const notaDia = h ? `<div class="ga-linha ga-nota ga-mudo">${esc(op.notaDoDia ? op.notaDoDia(h) : `A vela de ${dataBr(h.d)} é da cotação do dia na B3, sem o volume, até o arquivo da noite`)}</div>` : '';
+      const h = solto && op.semPe && !ehIntra(estado.tf) ? estado.diario.doDia : null;
+      const notaDia = h ? `<div class="ga-linha ga-nota ga-mudo">${esc(op.notaDoDia ? op.notaDoDia(h) : `A vela de ${dataBr(h.d)} é da cotação do dia na B3, sem o volume, até o arquivo da noite`)}</div>`
+        : solto && op.semPe && ehIntra(estado.tf) ? `<div class="ga-linha ga-nota ga-mudo">${esc(textoIntra())}</div>` : '';
       const blocos = [{
         pane: 'preco',
-        html: `<div class="ga-linha ga-cab"><b>${esc(op.t)}</b><span class="ga-mudo">${op.sub ? `${esc(op.sub)} · ` : ''}${NOME_TF[estado.tf]} · ${dataBr(x.time)}${estado.diario.soFechamento ? ' · só fechamento' : ''}</span></div>
+        html: `<div class="ga-linha ga-cab"><b>${esc(op.t)}</b><span class="ga-mudo">${op.sub ? `${esc(op.sub)} · ` : ''}${NOME_TF[estado.tf]} · ${rotuloDeTempo(x.time)}${soFechamentoNaTela() ? ' · só fechamento' : ''}</span></div>
           <div class="ga-linha">${ohlc}<span class="${cls}">${seta} ${vAbs != null ? `${sinal(vAbs)}${p(Math.abs(vAbs))} (${pct(vPct)})` : ''}</span></div>
           ${medias.length ? `<div class="ga-linha ga-medias">${medias.join('')}</div>` : ''}${notaOpcoes}${notaDia}`,
       }];
@@ -1557,10 +1643,14 @@
     const areaGrafico = q('grafico');
     let pendentes = null; // velas que chegaram com um desenho em curso ou um arrasto: entram quando eles acabam
     let prismaPendente = false; // o mesmo para as marcas do Prisma (definirPrisma)
+    let intraPendente = null; // e para as velas de 5 min e de 1 h que o relógio trouxe
     desenhos = criarDesenhos({
       raiz: el, area: areaGrafico, barra: el.querySelector('.ga-ferr'), sobre: el.querySelector('.ga-area'), chart,
       principal: () => s.principal, barras: () => estado.barras, indice: () => estado.indice, diario: () => estado.diario, tf: () => estado.tf,
-      casas, formatoPreco, cores: () => C, t: () => op.t, adicionar,
+      casas, formatoPreco, cores: () => C, adicionar,
+      // Os desenhos das velas de 5 min e de 1 h ficam à parte dos do diário (o tempo deles é outro: a hora da bolsa).
+      t: () => (ehIntra(estado.tf) ? `${op.t}@intradiario` : op.t), nome: () => op.t,
+      chave: chaveDoTempo, soFechamento: soFechamentoNaTela,
       remover: (serie) => { try { chart.removeSeries(serie); } catch { /* já saiu */ } todas = todas.filter((x) => x !== serie); },
       marcaNoPonto, abrirEventos, fecharEventos, aoLiberar: () => aplicarPendentes(),
     });
@@ -1569,13 +1659,15 @@
     // em curso e o arrasto esperam, e a janela fica onde estava.
     function trocarDados(diario) {
       if (!vivo || !diario?.d?.length || !estado.diario) return;
+      if (ehIntra(estado.tf)) { estado.diario = diario; return; } // na tela, as de 5 min ou 1 h: elas têm relógio próprio
       if (desenhos.ocupado()) { pendentes = diario; return; }
       pendentes = null; prismaPendente = false;
       estado.diario = diario; recalcular(); montarSeries({ manterJanela: true }); escreverPe();
     }
     // Chamada também durante a criação da peça dos desenhos (`desenhos` ainda nulo): sem nada pendente, não a toca.
     function aplicarPendentes() {
-      if (!(pendentes || prismaPendente) || !desenhos || desenhos.ocupado()) return;
+      if (!(pendentes || prismaPendente || intraPendente) || !desenhos || desenhos.ocupado()) return;
+      if (intraPendente) { const x = intraPendente; intraPendente = null; trocarIntra(x.tf, x.dados); return; }
       if (pendentes) trocarDados(pendentes);
       else if (prismaPendente) { prismaPendente = false; montarSeries({ manterJanela: true }); }
     }
@@ -1589,15 +1681,81 @@
       if (desenhos.ocupado()) { prismaPendente = true; return; }
       montarSeries({ manterJanela: true });
     }
+    // -------------------------------------------------------------- velas de 5 min e de 1 h (op.intradiario)
+    let geracaoIntra = 0; let relogioIntra = null; let esperaIntra = null; let relogioAviso = null;
+    function textoIntra() {
+      const x = estado.intra[estado.tf]; const cfg = INTRA[estado.tf];
+      if (!x || !cfg) return '';
+      // O atraso de uns 15 minutos é o da B3; a ação lá fora vem do Yahoo sem ele.
+      return `Velas de ${cfg.extenso} do Yahoo Finance${x.fuso === 'America/Sao_Paulo' ? ', com atraso de uns 15 minutos' : ''}, no horário ${NOME_DO_FUSO[x.fuso] || 'da bolsa'}${x.desde ? `; desde ${dataBr(x.desde)}, porque antes o Yahoo está noutra escala de preço (evento societário que ele não ajustou)` : ''}.`;
+    }
+    function avisar(texto) {
+      const a = q('aviso');
+      a.textContent = texto; a.hidden = false;
+      clearTimeout(relogioAviso); relogioAviso = setTimeout(() => { a.hidden = true; }, 4500);
+    }
+    async function baixarIntra(tf) {
+      let dados = null;
+      try { dados = await op.intradiario(INTRA[tf].intervalo); } catch { dados = null; }
+      const brutas = velasIntradiarias(dados);
+      if (!brutas.length) return null;
+      const { barras, desde } = cortarPelaEscala(brutas, estado.diario);
+      return barras.length ? { barras, desde, fuso: dados.fuso || null, aberta: !!dados.aberta } : null;
+    }
+    function pararIntra() { clearTimeout(relogioIntra); relogioIntra = null; clearTimeout(esperaIntra); esperaIntra = null; }
+    /** De 5 em 5 minutos, com a aba à vista, as velas da vez são baixadas de novo e trocadas sem mexer na janela. */
+    function agendarIntra() {
+      clearTimeout(relogioIntra); relogioIntra = null;
+      if (!vivo || !ehIntra(estado.tf)) return;
+      relogioIntra = setTimeout(async () => {
+        if (!vivo || !ehIntra(estado.tf)) return;
+        if (document.hidden) { agendarIntra(); return; }
+        const tf = estado.tf; const ger = geracaoIntra;
+        const x = await baixarIntra(tf);
+        if (!vivo || tf !== estado.tf || ger !== geracaoIntra) return;
+        if (x) trocarIntra(tf, x);
+        agendarIntra();
+      }, 5 * 60 * 1000);
+    }
+    function trocarIntra(tf, x) {
+      if (!vivo) return;
+      if (desenhos.ocupado()) { intraPendente = { tf, dados: x }; return; }
+      estado.intra[tf] = x;
+      if (tf !== estado.tf) return;
+      recalcular(); montarSeries({ manterJanela: true }); escreverPe();
+    }
+    /**
+     * Troca para as velas de 5 min ou de 1 h: baixa (o gráfico fica no período de antes até elas chegarem) e, sem
+     * velas, fica onde estava, com o aviso. `inicio`: o gráfico abriu nesse período (a escolha guardada) e o diário
+     * ainda não foi desenhado; sem velas, ele abre no diário.
+     */
+    async function irParaIntra(tf, { inicio = false } = {}) {
+      const ger = ++geracaoIntra;
+      pararIntra();
+      if (!inicio) { q('estado').textContent = `Carregando as velas de ${INTRA[tf].extenso}…`; q('estado').hidden = false; }
+      const x = await baixarIntra(tf);
+      if (!vivo || ger !== geracaoIntra) return;
+      q('estado').hidden = true;
+      if (!x) {
+        avisar(`Sem as velas de ${INTRA[tf].extenso} deste papel agora (Yahoo Finance). Tente de novo em instantes.`);
+        if (inicio) { estado.tf = 'D'; recalcular(); montarSeries(); marcarControles(); escreverPe(); }
+        return;
+      }
+      estado.intra[tf] = x;
+      estado.tf = tf; desenhos.cancelar(); recalcular(); montarSeries(); marcarControles(); gravarPrefs(); escreverPe();
+      agendarIntra();
+    }
+
     /** O pé com a data das velas; com a vela do dia (comVelaDoDia, research/app.js), diz de onde ela vem. */
     function escreverPe() {
+      if (ehIntra(estado.tf)) { q('fonte').innerHTML = `${esc(textoIntra())} Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`; return; }
       const d = estado.diario; const h = d.doDia;
       const pe = op.pe ? op.pe(d) : `${d.soFechamento ? 'Fechamento diário (este papel não tem as velas: só a linha do fechamento)' : 'Velas do fechamento diário da B3'} até ${dataBr(h ? d.d[d.d.length - 2] : d.d.at(-1))}, ajustadas por desdobramento e grupamento${h ? `; a de ${dataBr(h.d)} é da cotação do dia na B3, sem o volume, até o arquivo da noite` : ''}.`;
       q('fonte').innerHTML = `${pe} Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`;
     }
     // A legenda e a marca de evento (a cruz sobre os desenhos e a prévia são da peça dos desenhos).
     chart.subscribeCrosshairMove((param) => {
-      const t = iso(param.time);
+      const t = chaveDoTempo(param.time);
       const i = t != null ? estado.indice.get(t) : null;
       atualizarLegendas(i ?? null);
       el.classList.toggle('ga-na-marca', desenhos.ferramenta() === 'cursor' && marcaNoPonto(param) != null);
@@ -1609,7 +1767,10 @@
       qq('[data-ind]').forEach((cb) => { cb.checked = !!estado.ind[cb.dataset.ind]; });
       q('btn-log').classList.toggle('on', estado.log); q('btn-log').setAttribute('aria-pressed', String(estado.log));
     }
-    const recalcular = () => { estado.barras = agregar(estado.diario, estado.tf); estado.indice = new Map(estado.barras.map((x, i) => [x.time, i])); };
+    const recalcular = () => {
+      estado.barras = ehIntra(estado.tf) ? (estado.intra[estado.tf]?.barras || []) : agregar(estado.diario, estado.tf);
+      estado.indice = new Map(estado.barras.map((x, i) => [x.time, i]));
+    };
     const ouvir = (alvo, tipo, f) => { alvo.addEventListener(tipo, f); limpezas.push(() => alvo.removeEventListener(tipo, f)); };
     const limpezas = [];
 
@@ -1729,8 +1890,13 @@
       window.removeEventListener('pointercancel', aoTirarDedo, true);
     });
     function trocarTf(tf) {
-      if (!['D', 'S', 'M'].includes(tf) || tf === estado.tf || !estado.diario) return;
+      if (tf === estado.tf || !estado.diario) return;
+      if (ehIntra(tf)) { if (op.intradiario) irParaIntra(tf); return; }
+      if (!['D', 'S', 'M'].includes(tf)) return;
+      const deIntra = ehIntra(estado.tf);
+      geracaoIntra++; pararIntra(); // um pedido de 5 min ou de 1 h ainda no caminho não vale mais
       estado.tf = tf; desenhos.cancelar(); recalcular(); montarSeries(); marcarControles(); gravarPrefs();
+      if (deIntra) escreverPe();
     }
     ouvir(q('periodos'), 'click', (ev) => { const bt = ev.target.closest('[data-tf]'); if (bt) trocarTf(bt.dataset.tf); });
     ouvir(q('faixas'), 'click', (ev) => { const bt = ev.target.closest('[data-f]'); if (bt) aplicarFaixa(bt.dataset.f); });
@@ -1782,6 +1948,13 @@
         if (!vivo) return;
         if (!diario || !diario.d?.length) { q('estado').textContent = 'Sem histórico de preço para este papel.'; return; }
         estado.diario = diario; estado.eventos = Array.isArray(eventos) ? eventos : [];
+        if (ehIntra(estado.tf)) {
+          // O período guardado é o de 5 min ou de 1 h. Espera um pouco antes de pedir: no Pro, descer a lista com as setas
+          // monta um gráfico por papel, e só o último deve ir ao Yahoo.
+          const tfI = estado.tf;
+          esperaIntra = setTimeout(() => { if (vivo) irParaIntra(tfI, { inicio: true }); }, 350);
+          return;
+        }
         recalcular(); montarSeries();
         const pe = op.pe ? op.pe(diario) : `${diario.soFechamento ? 'Fechamento diário (este papel não tem as velas: só a linha do fechamento)' : 'Velas do fechamento diário da B3'} até ${dataBr(diario.d.at(-1))}, ajustadas por desdobramento e grupamento.`;
         q('fonte').innerHTML = `${pe} Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`;
@@ -1796,7 +1969,7 @@
     op.controles?.({ novosDados: trocarDados, trocarTf, definirPrisma });
     return function desmontar() {
       vivo = false;
-      clearTimeout(espera);
+      clearTimeout(espera); pararIntra(); clearTimeout(relogioAviso);
       tema.disconnect(); tamanho.disconnect();
       for (const f of limpezas) f();
       desenhos.destruir();
@@ -1807,6 +1980,6 @@
     };
   }
 
-  raiz.PrismaGraficoAvancado = { sma, ema, rsi, bollinger, macd, inicioDaSemana, agregar, velasDoArquivo, fechamentoDoArquivo, velasForaDoArquivo, montar };
+  raiz.PrismaGraficoAvancado = { sma, ema, rsi, bollinger, macd, inicioDaSemana, agregar, velasDoArquivo, fechamentoDoArquivo, velasForaDoArquivo, montar, velasIntradiarias, cortarPelaEscala, diaDoTempo, rotuloDeTempo };
   Object.assign(raiz.PrismaGraficoAvancado, { distanciaAoSegmento, parteNoPonto, desenhos: criarDesenhos, velaDoDiaEm, pontoNoPainel, PerfilOpcoes, colunasDeOpcoes, emAbertoDoVenc, vencPrincipal, porStrike, perfilDeOpcoes });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

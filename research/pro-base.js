@@ -271,6 +271,14 @@
   const PADRAO_PRO = { volume: true, rsi: false, macd: false, mme9: false, mme21: false, mms50: false, mms200: false, bb: false, eventos: false, alvo: false, faixa52: false, opcoes: false };
   /** A vela de hoje mudou? Data, abertura, máxima, mínima e fechamento da última. */
   const chaveDaVela = (d) => (d?.d?.length ? `${d.d.length}|${d.d.at(-1)}|${d.o?.at(-1)}|${d.h?.at(-1)}|${d.l?.at(-1)}|${d.c.at(-1)}` : null);
+  /**
+   * As velas de 5 min e de 1 h (pedido do dono, 24/11/2026: "dê a opção de 60min (1h) e 5min"): /api/cotacao-b3 do
+   * Yahoo, com atraso de uns 15 minutos. Sem o baixarJson, que guarda a resposta para sempre: o gráfico pede de novo
+   * de 5 em 5 minutos.
+   */
+  const velasIntradiariasDe = (papel, intervalo, laFora = false) => fetch(`/api/cotacao-b3?intradiario=${encodeURIComponent(papel)}&intervalo=${intervalo}${laFora ? '&lafora=1' : ''}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
   class Grafico {
     constructor(el, op = {}) {
       this.el = el; this.op = op; this.parar = null; this.controles = null; this.geracao = 0; this.relogioFora = null;
@@ -307,6 +315,7 @@
           return dia;
         },
         eventos: async () => this.eventos,
+        intradiario: (intervalo) => velasIntradiariasDe(t, intervalo),
         prisma: {
           alvo: fin(g?.alvo) ? { preco: g.alvo, rotulo: `Alvo da equipe ${pct(g.potencial, 0, true)}`, nome: 'Preço-alvo da equipe' } : null,
           faixa52: fin(r?.max52) && fin(r?.min52) ? { max: r.max52, min: r.min52 } : null,
@@ -327,6 +336,7 @@
       const bolsa = EMP[t]?.cadastro?.bolsas?.[0] || null;
       this.montarGA({
         t: us, nome: us, sub: `${bolsa || 'Lá fora'} · US$`, eventos: null,
+        intradiario: (intervalo) => velasIntradiariasDe(us, intervalo, true),
         notaDoDia: (h) => (h.aberta && h.em ? `Vela de ${dataDM(h.d)} aberta: último preço das ${horaBr(h.em)}, pelo Yahoo Finance` : `Vela de ${dataDM(h.d)} pelo Yahoo Finance, até o arquivo da noite`),
         carregar: async () => {
           const [arq, q] = await Promise.all([baixarJson(`/historico/velas-fora/${encodeURIComponent(us)}.json`), cotacaoDeFora(us)]);
