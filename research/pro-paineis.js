@@ -16,9 +16,19 @@
     el.className = `pn pn-x pn-${id}`;
     el.id = `p-${id}`;
     el.dataset.painel = id;
-    el.innerHTML = `<div class="pn-cab"><span class="pn-t">${titulo}</span>${sub ? `<span class="pn-sub">${sub}</span>` : ''}<div class="pn-dir">${dir}</div></div><div class="pn-corpo"></div>`;
+    el.innerHTML = `<div class="pn-cab"><span class="pn-t">${titulo}</span><span class="pn-sub">${sub}</span><div class="pn-dir">${dir}</div></div><div class="pn-corpo"></div>`;
     return el;
   };
+  // A data de cada número fica no próprio painel (regra do Pro). Mapa, setores e altas e baixas vêm do pacote do site
+  // (refeito de 30 em 30 minutos e relido de 15 em 15); o nível do Ibovespa vem do preço ao vivo, quando houver.
+  const quandoPacote = () => (P.aoVivo && P.aoVivo.modo !== 'fechamento'
+    ? `${dataDM(P.aoVivo.dia)} às ${String(P.aoVivo.em || '').replace(':', 'h')}`
+    : `fechamento de ${dataDM(P.aoVivo?.dia || P.dataPreco)}`);
+  const quandoVivo = () => {
+    const m = /Cotação de (\d{2})\/(\d{2})\/\d{4} às (\d{1,2}h\d{2})/.exec(PP.rotuloPreco || '');
+    return m ? `${m[1]}/${m[2]} às ${m[3]}` : quandoPacote();
+  };
+  const subtitulo = (el, txt) => { const x = el.querySelector('.pn-sub'); if (x) x.textContent = txt; };
   const corpoDe = (el) => el.querySelector('.pn-corpo');
   const L = () => raiz.LightweightCharts;
   const opcoesGrafico = (extra = {}) => {
@@ -61,6 +71,7 @@
       };
       const pintar = () => {
         const ser = serie(); if (!ser.length) { c.querySelector('.ibx-k').innerHTML = '<p class="mudo">Sem a série do Ibovespa no pacote.</p>'; return; }
+        subtitulo(el, quandoVivo());
         const ult = ser.at(-1);
         const valorEm = (iso) => { let v = null; for (const [d, x] of ser) { if (d <= iso) v = x; else break; } return v; };
         const anoAnt = valorEm(`${Number(ult[0].slice(0, 4)) - 1}-12-31`);
@@ -93,7 +104,7 @@
       c.classList.add('mpx');
       c.innerHTML = '<div class="mp"></div>';
       const mp = c.firstChild;
-      const desenhar = () => { if (mp.clientWidth > 40 && mp.clientHeight > 40) PP.mapaIbov(mp, { papelSel: PP.papel }); };
+      const desenhar = () => { subtitulo(el, quandoPacote()); if (mp.clientWidth > 40 && mp.clientHeight > 40) PP.mapaIbov(mp, { papelSel: PP.papel }); };
       new ResizeObserver(() => requestAnimationFrame(desenhar)).observe(mp);
       PP.ao('papel', (t) => $$('.mp-c', mp).forEach((x) => x.classList.toggle('on', x.dataset.t === t)));
       PP.ao('vivo', desenhar);
@@ -126,8 +137,7 @@
         const di = M.di || {}; const venc = Object.keys(di).sort();
         const dis = (M.diSerie || []).filter((x) => fin(x.f31));
         const ce = M.cenario;
-        el.querySelector('.pn-sub')?.remove();
-        el.querySelector('.pn-t').insertAdjacentHTML('afterend', `<span class="pn-sub">por vencimento: B3, ${dataBr(ce?.diData)}</span>`);
+        subtitulo(el, `por vencimento: B3, ${dataBr(ce?.diData)}`);
         c.innerHTML = `
           <div class="dix-top"><div><div class="mudo dix-r">DI janeiro de 2031</div><div class="dix-n">${num(M.di31, 2)}%</div><div class="dix-d"><span class="${cls(-M.di31D)}">${bp(M.di31D)}</span> <span class="mudo">no dia</span></div></div>
             <div class="dix-sp">${PP.spark(dis.map((x) => x.f31), 120, 38, cls(-((dis.at(-1)?.f31 ?? 0) - (dis[0]?.f31 ?? 0))))}<div class="mudo">desde ${dataDM(dis[0]?.data)}</div></div></div>
@@ -149,6 +159,7 @@
       c.classList.add('stx');
       let campo = 'd1';
       const pintar = () => {
+        subtitulo(el, quandoPacote());
         el.querySelector('[data-set-f]').innerHTML = [['d1', 'Dia'], ['m1', 'Mês'], ['a1', '12m']].map(([k, r]) => `<button type="button" data-c="${k}" class="${k === campo ? 'on' : ''}">${r}</button>`).join('');
         c.innerHTML = PP.barrasSetores(campo);
       };
@@ -163,10 +174,11 @@
   def({
     id: 'movers', nome: 'Altas e baixas', desc: 'As maiores altas e baixas do Ibovespa no dia. Clique num papel para abrir.', minW: 280, minH: 220,
     criar() {
-      const el = casca('movers', 'Altas e baixas', 'no Ibovespa, no dia');
+      const el = casca('movers', 'Altas e baixas');
       const c = corpoDe(el);
       c.classList.add('mvx');
       const pintar = () => {
+        subtitulo(el, `no Ibovespa, ${quandoPacote()}`);
         const comp = (M.ibov || []).filter((x) => fin(x.d1));
         const n = 8;
         const linha = (x) => `<button type="button" class="mvx-l" data-t="${esc(x.t)}">${PP.logo(x.t, 18)}<b>${esc(x.t)}</b><span class="${cls(x.d1)}">${pct(x.d1, 2, true)}</span></button>`;
@@ -183,7 +195,7 @@
   def({
     id: 'valor', nome: 'Sistema de valor', desc: 'Quantas ações estão em cada leitura do Sistema, e as mais abaixo da própria história. Leitura, não recomendação.', minW: 300, minH: 230,
     criar() {
-      const el = casca('valor', 'Sistema de valor', 'leitura, não recomendação');
+      const el = casca('valor', 'Sistema de valor', `leitura de ${dataDM(M.resumoValor?.cenario?.diData || P.dataPreco)}, não recomendação`);
       const c = corpoDe(el);
       c.classList.add('vlx');
       const ord = [['compra', 'var(--v-compra)'], ['cenarioA', 'var(--v-a)'], ['armadilha', 'var(--amb)'], ['semDesconto', 'var(--v-sem)']];
@@ -227,7 +239,7 @@
   def({
     id: 'guia', nome: 'Chamadas da equipe', desc: 'As recomendações do Guia por potencial até o alvo, em ações e em BDRs.', minW: 320, minH: 240,
     criar() {
-      const el = casca('guia', 'Chamadas da equipe', '', '<div class="seg" data-gl></div>');
+      const el = casca('guia', 'Chamadas da equipe', PP.MES_DO_GUIA ? `Guia de ${esc(PP.MES_DO_GUIA.toLowerCase())}` : '', '<div class="seg" data-gl></div>');
       const c = corpoDe(el);
       c.classList.add('gux');
       let rec = 'compra'; let livro = 'acoes';
@@ -268,7 +280,7 @@
         const k = cs.find((x) => x.id === id); if (!k) { c.innerHTML = '<p class="mudo" style="padding:12px">Sem carteiras no pacote.</p>'; return; }
         const cor = COR_CART[k.id] || k.cor; const bs = Object.values(k.bench || {});
         c.innerHTML = `<div class="ctx-sel">${cs.map((x) => `<button type="button" data-c="${x.id}" class="${x.id === id ? 'on' : ''}" style="--c:${COR_CART[x.id] || x.cor}"><i></i>${esc(x.nome)}<b class="${cls(x.acumulado)}">${pct(x.acumulado, 1, true)}</b></button>`).join('')}</div>
-          <div class="ctx-hero"><div><span>Desde ${dataBr(k.desde)}</span><b class="${cls(k.acumulado)}">${pct(k.acumulado, 2, true)}</b></div>${bs.map((b, i) => `<div style="--c:${COR_BENCH[b.nome] || '#868da3'}"><span><i style="border-top-style:${i ? 'dotted' : 'dashed'}"></i>${esc(b.nome)}</span><b class="${cls(b.a.at(-1))}">${pct(b.a.at(-1), 2, true)}</b></div>`).join('')}<div class="ctx-reb">Rebalanceada em ${dataBr(k.ultimoRebalanceamento)}</div></div>
+          <div class="ctx-hero"><div><span>De ${dataBr(k.desde)} a ${dataBr(k.pontos?.at(-1)?.[0])}</span><b class="${cls(k.acumulado)}">${pct(k.acumulado, 2, true)}</b></div>${bs.map((b, i) => `<div style="--c:${COR_BENCH[b.nome] || '#868da3'}"><span><i style="border-top-style:${i ? 'dotted' : 'dashed'}"></i>${esc(b.nome)}</span><b class="${cls(b.a.at(-1))}">${pct(b.a.at(-1), 2, true)}</b></div>`).join('')}<div class="ctx-reb">Rebalanceada em ${dataBr(k.ultimoRebalanceamento)}</div></div>
           <div class="ctx-g"><div></div></div>
           <div class="ctx-m">${(k.mensais || []).slice(-12).map((m) => `<div style="background:${PP.corVariacao(m.r, 0.08)}"><span>${MES_C[Number(m.mes.slice(5, 7)) - 1]}/${m.mes.slice(2, 4)}</span><b>${pct(m.r, 1, true)}</b></div>`).join('')}</div>
           <table class="ctx-tb"><thead><tr><th>Papel</th><th>Peso</th><th class="n">Desde a entrada</th><th>Equipe</th><th>Sistema</th></tr></thead><tbody>${(k.composicao || []).map((p) => { const e = EMP[p.t]; return `<tr data-t="${esc(p.t)}"><td><span class="ctx-emp">${PP.logo(p.t, 20)}<b>${esc(p.t)}</b></span></td><td><span class="ctx-peso"><i style="width:${Math.max(3, p.peso * 200).toFixed(0)}px;background:${cor}"></i>${pct(p.peso, 1)}</span></td><td class="n ${cls(p.resultado)}">${pct(p.resultado, 1, true)}</td><td>${e?.guia?.rec ? PP.recChip(e.guia.rec) : '<span class="mudo">—</span>'}</td><td>${e?.v?.veredito ? PP.chipV(e.v.veredito) : '<span class="mudo">—</span>'}</td></tr>`; }).join('')}</tbody></table>`;

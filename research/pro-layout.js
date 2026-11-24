@@ -10,7 +10,8 @@
  * Os painéis que dá para pôr são os quatro do Terminal e os de research/pro-paineis.js (PP.PAINEIS).
  * Fica no navegador (`prisma.site.pro.layout`, versão 1): layout de versão mais nova, gravado por outra página, não é
  * lido nem sobrescrito. Sem nada gravado vale o padrão, que é o Terminal publicado em 24/11/2026. Layout gravado que
- * não cabe na janela (montado num monitor maior) dá lugar ao padrão, sem ser apagado, e volta quando a janela crescer.
+ * não cabe na janela (montado num monitor maior) dá lugar ao padrão, sem ser apagado, e volta quando a janela crescer;
+ * se a pessoa mexer no padrão nessa hora, o que está na tela passa a ser o gravado (o aviso diz isso).
  */
 (function (raiz) {
   'use strict';
@@ -182,7 +183,10 @@
   }
 
   /* ---------------------------------------------------------------- divisórias */
-  /** Começa a mexer numa divisória: devolve a função que recebe o deslocamento em px desde o começo. */
+  /**
+   * Começa a mexer numa divisória: devolve a função que recebe o deslocamento em px desde o começo e diz se algo
+   * mudou. Só se grava o que mudou: um clique sem arrastar não transforma o padrão num layout gravado.
+   */
   function comecar(d) {
     const cols = $$(':scope > .tm-col', tm);
     const i = Number(d.dataset.i);
@@ -196,6 +200,7 @@
         const x = Math.max(lo, Math.min(hi, dx));
         if (!fa) { ca.w = Math.round(wa + x); estiloColuna(a, ca); }
         if (!fb) { cb.w = Math.round(wb - x); estiloColuna(b, cb); }
+        return Math.round(x) !== 0;
       };
     }
     const j = Number(d.dataset.j);
@@ -210,6 +215,7 @@
       const novo = hs.slice(); novo[j] += y; novo[j + 1] -= y;
       const soma = novo.reduce((s, h) => s + h, 0) || 1;
       c.itens.forEach((it, k) => { it.h = novo[k] / soma; els[k].style.flex = `${it.h} 1 0px`; });
+      return Math.round(y) !== 0;
     };
   }
   function ligarDivisorias() {
@@ -221,17 +227,18 @@
       ev.preventDefault();
       d.setPointerCapture?.(ev.pointerId);
       const v = d.classList.contains('sp-v');
-      arraste = { d, v, mover, x0: ev.clientX, y0: ev.clientY };
+      arraste = { d, v, mover, x0: ev.clientX, y0: ev.clientY, mudou: false };
       d.classList.add('on');
       document.body.classList.add(v ? 'arrasta-v' : 'arrasta-h');
     });
-    tm.addEventListener('pointermove', (ev) => { if (arraste) arraste.mover(arraste.v ? ev.clientX - arraste.x0 : ev.clientY - arraste.y0); });
+    tm.addEventListener('pointermove', (ev) => { if (arraste) arraste.mudou = arraste.mover(arraste.v ? ev.clientX - arraste.x0 : ev.clientY - arraste.y0); });
     const soltar = () => {
       if (!arraste) return;
       arraste.d.classList.remove('on');
       document.body.classList.remove('arrasta-v', 'arrasta-h');
+      const mudou = arraste.mudou;
       arraste = null;
-      gravar();
+      if (mudou) gravar();
     };
     tm.addEventListener('pointerup', soltar);
     tm.addEventListener('pointercancel', soltar);
@@ -244,7 +251,7 @@
       if (!k) return;
       ev.preventDefault(); ev.stopPropagation();
       const mover = comecar(d);
-      if (mover) { mover(k * PASSO * (ev.shiftKey ? 4 : 1)); gravar(); }
+      if (mover && mover(k * PASSO * (ev.shiftKey ? 4 : 1))) gravar();
     });
   }
 
@@ -328,15 +335,23 @@
     } else if (op === 'esq' || op === 'dir') {
       const [it] = c.itens.splice(j, 1);
       const k = op === 'esq' ? i - 1 : i + 1;
+      let larguraDoDestino = null;
       if (x.cols[k]) {
         const dest = x.cols[k];
+        larguraDoDestino = dest.w;
         it.h = 1 / dest.itens.length;
         dest.itens.push(it); normalizar(dest);
         dest.w = Math.max(dest.w || 0, minWCol(dest));
       } else {
         x.cols.splice(op === 'esq' ? 0 : x.cols.length, 0, { w: Math.max(def(it.id).minW, 300), itens: [{ id: it.id, h: 1 }] });
       }
-      if (!c.itens.length) x.cols.splice(x.cols.indexOf(c), 1); else normalizar(c);
+      if (!c.itens.length) x.cols.splice(x.cols.indexOf(c), 1);
+      else {
+        normalizar(c);
+        // O gráfico leva com ele a coluna que estica. A que fica guardava a largura da tela inteira (medir), e
+        // ficaria larga demais: passa a ter a do destino, ou 360 px quando ele foi para uma coluna nova.
+        if (it.id === 'grafico') c.w = Math.max(minWCol(c), larguraDoDestino || 360);
+      }
     }
     aplicar(x);
   }
@@ -404,6 +419,8 @@
   }
 
   /* ---------------------------------------------------------------- aviso */
+  // Mexer no padrão enquanto o gravado não cabe grava por cima dele (o que está na tela é o que fica).
+  const AVISO_NAO_CABE = 'O layout que você montou não cabe nesta janela, então ficou o padrão. Ele volta numa janela maior, se você não mexer neste.';
   let avisoEm = null;
   function avisar(txt) {
     let a = $('#ed-aviso');
@@ -424,7 +441,7 @@
     const e = escolherLayout();
     L = e.x; usandoSalvo = e.usar;
     montar();
-    if (salvo && !usandoSalvo) avisar('O layout que você montou não cabe nesta janela. Ficou o padrão; o seu volta quando a janela crescer.');
+    if (salvo && !usandoSalvo && tm.clientWidth) avisar(AVISO_NAO_CABE);
     ligarDivisorias();
     ligarEdicao();
     const dir = $('.pro-topo .topo-dir');
@@ -438,7 +455,7 @@
         if (arraste || !tm.clientWidth) return;
         const n = escolherLayout();
         if (n.usar === usandoSalvo && (n.usar || JSON.stringify(n.x) === JSON.stringify(L))) return;
-        if (usandoSalvo && !n.usar) avisar('O layout que você montou não cabe nesta janela. Ficou o padrão; o seu volta quando a janela crescer.');
+        if (usandoSalvo && !n.usar) avisar(AVISO_NAO_CABE);
         L = n.x; usandoSalvo = n.usar; montar();
       }, 220);
     });

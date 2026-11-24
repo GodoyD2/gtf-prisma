@@ -4444,11 +4444,16 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
     `pro-paineis.js` (Ibovespa, mapa, curva de juros, DI futuro, setores, altas e baixas, Sistema de valor, agenda
     e notícias, chamadas da equipe, carteiras recomendadas, abertura e fechamento), criados na primeira vez que
     entram na tela. Repintam no evento `vivo`, que o `pro.js` emite a cada preço ao vivo ou releitura do pacote. O
-    painel tirado vai para `#estoque` (escondido) e continua vivo; o `pro.js` não precisa saber onde está;
+    painel tirado vai para `#estoque` (escondido) e continua vivo; o `pro.js` não precisa saber onde está. A data
+    de cada número vai no subtítulo do painel: mapa, setores e altas e baixas são do pacote do site (`P.aoVivo`); o
+    nível do Ibovespa, do preço ao vivo;
   - fica no navegador (`prisma.site.pro.layout`, versão 1; versão mais nova não é lida nem sobrescrita). Sem nada
     gravado vale o padrão, que reproduz o Terminal de antes (276, 356 e doca de 300 px; 250, 330 e 262 até 1.600 px
-    de largura e 960 de altura). **Layout gravado que não cabe na janela** (montado num monitor maior) dá lugar ao
-    padrão com um aviso, sem ser apagado, e volta quando a janela crescer;
+    de largura e 960 de altura). Só grava o que mudou: clique numa divisória sem arrastar não transforma o padrão
+    num layout gravado. **Layout gravado que não cabe na janela** (montado num monitor maior) dá lugar ao padrão com
+    um aviso, sem ser apagado, e volta quando a janela crescer; mexer no padrão nessa hora grava por cima, e o aviso
+    diz isso. O gráfico que muda de coluna leva junto a coluna que estica: a que fica passa a ter a largura do
+    destino (ou 360 px, se ele foi para uma coluna nova), senão ficaria com a largura que o gráfico ocupava;
   - na edição, a camada de cada painel é um contêiner de consulta (`container-type: size`), e a consulta mede a
     caixa de CONTEÚDO: o painel menos 32 px de margem e borda. Com 330 px de limite, o raio-x de 356 já ficava só
     com os ícones.
