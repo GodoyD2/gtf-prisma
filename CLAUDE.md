@@ -3889,10 +3889,14 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     O módulo comum é `scripts/_yahoo-apple.mjs`: `pedirPeloMacOS` (um lote numa chamada, o crumb aberto uma vez) e
     `jsonDoYahoo` (um pedido com novas tentativas alternando query1 e query2; 404 é definitivo; sem o buscador, que
     não compilou ou não rodou, cai no fetch do Node, e `caminhoDoYahoo()` diz por onde foi, no relatório das velas e no
-    log das criptos). Ensaio de 24/11: as velas lá fora pelo buscador, 134 de 134 ações em 108 s. Continuam pelo Node
-    o painel da BW (`bw-macro.mjs`), as séries externas, o S&P 500 do `site-dados.mjs`, o `site-textos.mjs` e os
-    ETFs de fora (`etfs-fora.mjs`); as Functions na Vercel (`api/_core.js`) saem de outro IP. CoinGecko e Binance, nas
-    criptos, também seguem pelo Node.
+    log das criptos). Ensaio de 24/11: as velas lá fora pelo buscador, 134 de 134 ações em 108 s. No mesmo dia, de
+    novo com o aval do dono, **o painel da BW e as séries externas** também: o Brent (os contratos e o BZ=F), o ouro, o
+    minério, o cobre e a soja do `bw-macro.mjs` (ensaio com a data de 23/11: os pontos em comum com o painel guardado,
+    iguais em todas as cinco séries) e o LFTS11 do `series-externas.mjs` (o papel da C1 que não sai no COTAHIST).
+    Ensaio sem tocar no que é usado: `BW_MACRO_SAIDA=<arquivo>` com uma data pedida (sem data, o DI do dia ainda vai
+    para `dados/bw-di/`; `--publicar` é ignorado) e `SERIES_EXTERNAS_SAIDA=<arquivo>`. Continuam pelo Node o S&P 500 do
+    `site-dados.mjs`, o `site-textos.mjs` e os ETFs de fora (`etfs-fora.mjs`); as Functions na Vercel (`api/_core.js`)
+    saem de outro IP. CoinGecko e Binance, nas criptos, também seguem pelo Node.
   - **Regras (`_bancos-fora.mjs`), medidas na MU e na NVDA:** vale a linha MAIS NOVA de cada banco, com até 12
     meses (o histórico do Yahoo tem buracos: a última linha do BNP Paribas na MU era de 2024, com o banco em
     Outperform até 24/11/2026); o alvo é o dessa linha e, sem alvo nela, o banco fica sem alvo, nunca com o de uma

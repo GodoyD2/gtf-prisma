@@ -18,48 +18,39 @@
 // Grava a UNIÃO com o que já existe: se o Yahoo recusar hoje, a série de ontem fica, e o script
 // sai com código de erro para a tarefa noturna anotar. Preço passado não muda; perder a série
 // por causa de uma noite de 429 seria trocar um dado bom por nenhum.
+//
+// Desde 24/11/2026 o pedido vai pelo buscador do macOS (scripts/_yahoo-apple.mjs): o Yahoo passou a
+// responder 429 ao fetch do Node deste Mac, também no gráfico. SERIES_EXTERNAS_SAIDA=<arquivo> ensaia
+// (lê a série guardada de verdade e grava a união no arquivo pedido).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { jsonDoYahoo } from './_yahoo-apple.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SAIDA = path.join(RAIZ, 'cache', 'series-externas.json');
+const GUARDADO = path.join(RAIZ, 'cache', 'series-externas.json');
+const SAIDA = process.env.SERIES_EXTERNAS_SAIDA ? path.resolve(process.env.SERIES_EXTERNAS_SAIDA) : GUARDADO;
 const TICKERS = ['LFTS11'];
 const DESDE = '2020-01-01';
-const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function yahoo(ticker) {
-  let ultimoErro = 'sem resposta';
-  for (let tentativa = 0; tentativa < 6; tentativa += 1) {
-    const host = tentativa % 2 ? 'query2' : 'query1';
-    try {
-      const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${ticker}.SA?interval=1d&range=10y`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000),
-      });
-      if (r.ok) {
-        const resultado = (await r.json())?.chart?.result?.[0];
-        const datas = resultado?.timestamp || [];
-        const fechamentos = resultado?.indicators?.quote?.[0]?.close || [];
-        const serie = {};
-        datas.forEach((t, i) => {
-          const preco = fechamentos[i];
-          if (preco === null || preco === undefined || !(preco > 0)) return;
-          const dia = new Date(t * 1000).toISOString().slice(0, 10);
-          if (dia >= DESDE) serie[dia] = Math.round(preco * 100) / 100;
-        });
-        return serie;
-      }
-      ultimoErro = `HTTP ${r.status}`;
-    } catch (erro) {
-      ultimoErro = erro.message;
-    }
-    await pausa(4000 * (tentativa + 1));
-  }
-  throw new Error(ultimoErro);
+  // Seis tentativas alternando query1 e query2 (o limite é por host), com espera crescente: 429 pede espera.
+  const url = (host) => `https://${host}.finance.yahoo.com/v8/finance/chart/${ticker}.SA?interval=1d&range=10y`;
+  const resultado = (await jsonDoYahoo([url('query1'), url('query2')], { tentativas: 6, espera: 4000 }))?.chart?.result?.[0];
+  const datas = resultado?.timestamp || [];
+  const fechamentos = resultado?.indicators?.quote?.[0]?.close || [];
+  const serie = {};
+  datas.forEach((t, i) => {
+    const preco = fechamentos[i];
+    if (preco === null || preco === undefined || !(preco > 0)) return;
+    const dia = new Date(t * 1000).toISOString().slice(0, 10);
+    if (dia >= DESDE) serie[dia] = Math.round(preco * 100) / 100;
+  });
+  return serie;
 }
 
-const anterior = (() => { try { return JSON.parse(fs.readFileSync(SAIDA, 'utf8')); } catch { return { series: {} }; } })();
+const anterior = (() => { try { return JSON.parse(fs.readFileSync(GUARDADO, 'utf8')); } catch { return { series: {} }; } })();
 const series = {};
 let falhou = false;
 

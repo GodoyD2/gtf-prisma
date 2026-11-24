@@ -31,12 +31,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { carregarEnv } from '../api/_core.js';
+import { jsonDoYahoo } from './_yahoo-apple.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SAIDA = path.join(RAIZ, 'cache', 'bw-macro.json');
+// BW_MACRO_SAIDA=<arquivo> ensaia sem tocar no cache/bw-macro.json (e sem publicar); com uma data pedida, o DI do
+// dia também não é gravado em dados/bw-di/.
+const ENSAIO = process.env.BW_MACRO_SAIDA ? path.resolve(process.env.BW_MACRO_SAIDA) : null;
+const SAIDA = ENSAIO || path.join(RAIZ, 'cache', 'bw-macro.json');
 const args = process.argv.slice(2);
 const dataPedida = args.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a)) || null;
-const publicar = args.includes('--publicar');
+const publicar = args.includes('--publicar') && !ENSAIO;
+// Yahoo pelo buscador do macOS (scripts/_yahoo-apple.mjs): desde 24/11/2026 o Yahoo responde 429 ao fetch do Node deste
+// Mac, também no gráfico. As duas urls alternam query1 e query2 (o limite é por host).
+const yahooChart = (codigo, p1, p2, tentativas = 3) => jsonDoYahoo(['query1', 'query2'].map((h) => `https://${h}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(codigo)}?interval=1d&period1=${p1}&period2=${p2}`), { tentativas, espera: 1500 });
 
 const falhas = [];
 const fin = Number.isFinite;
@@ -233,7 +240,7 @@ async function brentFuturo(ref, dias = 420) {
   for (const c of contratos) {
     // Contrato vencido há meses some do Yahoo (404): o dia dele fica fora da série, nunca preenchido com outro contrato.
     let r = null;
-    try { r = await pegar(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(c.codigo)}?interval=1d&period1=${p1}&period2=${p2}`, { cabecalhos: { 'User-Agent': 'Mozilla/5.0' }, tentativas: 2 }); } catch { /* sem o contrato */ }
+    try { r = await yahooChart(c.codigo, p1, p2, 2); } catch { /* sem o contrato */ }
     const res = r?.chart?.result?.[0];
     const ts = res?.timestamp || [];
     const fech = res?.indicators?.quote?.[0]?.close || [];
@@ -245,7 +252,7 @@ async function brentFuturo(ref, dias = 420) {
    * DEPOIS do dia do vencimento. Fora do dia de vencimento ela é exatamente o contrato certo; no dia,
    * vale o contrato seguinte, quando o Yahoo ainda o tem, e o dia sai da série quando não tem.
    */
-  const continua = await pegar(`https://query1.finance.yahoo.com/v8/finance/chart/BZ%3DF?interval=1d&period1=${p1}&period2=${p2}`, { cabecalhos: { 'User-Agent': 'Mozilla/5.0' } });
+  const continua = await yahooChart('BZ=F', p1, p2);
   const rc = continua?.chart?.result?.[0];
   const base = new Map((rc?.timestamp || []).map((t, i) => [iso(new Date(t * 1000)), rc.indicators.quote[0].close[i]]).filter(([, v]) => fin(v)));
   const vencimentos = new Set();
@@ -319,7 +326,7 @@ async function diFuturo(ref) {
 async function yahooSerie(codigo, ref) {
   const p2 = Math.floor(Date.parse(`${ref}T23:59:59Z`) / 1000);
   const p1 = p2 - 430 * 86400;
-  const r = await pegar(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(codigo)}?interval=1d&period1=${p1}&period2=${p2}`, { cabecalhos: { 'User-Agent': 'Mozilla/5.0' } });
+  const r = await yahooChart(codigo, p1, p2);
   const x = r?.chart?.result?.[0];
   const fech = x?.indicators?.quote?.[0]?.close || [];
   return (x?.timestamp || []).map((t, i) => ({ data: iso(new Date(t * 1000)), valor: fech[i] })).filter((p) => fin(p.valor) && p.data <= ref);
