@@ -2716,10 +2716,13 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     `datas.json` da B3 não serve, porque 20/11/2026 foi feriado aqui e pregão lá.
   - A noite baixa só os últimos ~25 dias e emenda. Trecho em comum fora de 0,5% (desdobramento, correção) baixa
     tudo de novo; tudo de novo também a cada 30 dias. Fechamento nulo (a vela do dia fica vazia por algumas horas
-    depois do pregão) sai, nunca vira zero.
-  - Conferência antes de gravar: fechamento de lá x PTAX / paridade contra o fechamento do BDR (velas do site) no
-    dia da PTAX, a 10%; não passou, fica o arquivo anterior. Em 23/11/2026 os 108 passaram (mediana 1,2%, maior
-    6,5% no S1BS34, de pouco negócio). Cruzada com a PTAX diária desde 2021, a razão fica na paridade em todos, fora
+    depois do pregão) sai, nunca vira zero. Rodada à mão com o pregão de lá aberto: a vela do dia (preço do momento)
+    também sai.
+  - Conferência antes de gravar: fechamento de lá x PTAX / paridade contra o fechamento do BDR (velas do site), na
+    MEDIANA dos últimos 10 pregões em comum, com a PTAX de cada dia (`cache/valor-mercado.json`), a 10%; não passou,
+    fica o arquivo anterior. Um dia só não serve: em 19/11/2026 a PDD subiu 11% lá no resultado e o P1DD34, de pouco
+    negócio, fechou no preço da véspera (12,4% naquele dia; mediana 0,2%). Em 24/11/2026 os 108 passaram (maior
+    mediana 5,5%, NET). Cruzada com a PTAX diária desde 2021, a razão fica na paridade em todos, fora
     poucos dias de BDR sem negócio e duas CISÕES que o Yahoo ajusta no histórico e a série do BDR não: Dell
     (VMware, nov/2021) e WDC (SanDisk, fev/2025). Nelas o gráfico de lá é contínuo e o do BDR tem o degrau.
   - Testes: `tests/historico-velas-fora.test.mjs`.

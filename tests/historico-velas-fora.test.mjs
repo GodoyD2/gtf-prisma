@@ -2,7 +2,7 @@
 // (research/grafico-avancado.js, velasForaDoArquivo). Dado fictício e nenhuma chamada à rede.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bolsaDoYahoo, velasDoYahoo, codificar, decodificar, emendar, conferir, fechamentoDoBdr } from '../scripts/historico-velas-fora.mjs';
+import { bolsaDoYahoo, velasDoYahoo, codificar, decodificar, emendar, conferir, conferirJanela, serieDoBdr, fechamentoDoBdr } from '../scripts/historico-velas-fora.mjs';
 import '../research/grafico-avancado.js';
 
 const GA = globalThis.PrismaGraficoAvancado;
@@ -35,6 +35,15 @@ test('Yahoo: fechamento nulo sai, data repetida fica uma, ordem crescente, abert
   assert.deepEqual(r.dias[3], { d: '2026-11-24', o: 0.1235, h: 0.1235, l: 0.1235, c: 0.1235, v: null });
   assert.equal(r.moeda, 'USD'); assert.equal(r.bolsa, 'Nasdaq'); assert.equal(r.nome, 'Empresa Fictícia Inc.');
   assert.deepEqual(velasDoYahoo({ chart: { result: null, error: { code: 'Not Found' } } }).dias, []);
+});
+
+test('Yahoo: com o pregão de lá aberto, a vela do dia (preço do momento) sai; fechado, entra', () => {
+  const linhas = [['2026-11-20', 143.52, 143.73, 124.5, 125.53, 626373200], ['2026-11-23', 167.04, 171.5, 156.93, 165.05, 776225888]];
+  const regular = { start: ts('2026-11-23'), end: ts('2026-11-23') + 6.5 * 3600 };
+  const resp = respostaYahoo(linhas, { currentTradingPeriod: { regular } });
+  assert.deepEqual(velasDoYahoo(resp, regular.start + 3600).dias.map((x) => x.d), ['2026-11-20'], 'uma hora depois da abertura');
+  assert.deepEqual(velasDoYahoo(resp, regular.end + 60).dias.map((x) => x.d), ['2026-11-20', '2026-11-23'], 'depois do fechamento');
+  assert.deepEqual(velasDoYahoo(respostaYahoo(linhas), regular.start + 3600).dias.length, 2, 'sem o período no cadastro, nada sai');
 });
 
 test('bolsa pelo cadastro do Yahoo', () => {
@@ -101,6 +110,24 @@ test('conferência: fechamento de lá vezes o dólar, dividido pela paridade, co
   assert.ok(Math.abs(conferir(dias, { data: '2026-11-18', preco: 18.34, paridade: 8, dolar: 5.8102 }).desvio) > 0.1);
   assert.equal(conferir(dias, null), null);
   assert.equal(conferir(dias, { data: '2026-12-30', preco: 18, paridade: 48, dolar: 5.8 }), null, 'mais de 5 dias sem pregão de lá');
+});
+
+test('conferência pela mediana dos últimos pregões: um dia de BDR parado não derruba; paridade errada, sim', () => {
+  // Os números da PDD e do P1DD34 (paridade 10): em 19/11/2026 a ação subiu 11% lá e o BDR fechou parado.
+  const dias = [{ d: '2026-11-13', c: 77.4 }, { d: '2026-11-16', c: 78.11 }, { d: '2026-11-17', c: 77.39 }, { d: '2026-11-18', c: 77.45 }, { d: '2026-11-19', c: 86 }, { d: '2026-11-20', c: 83.68 }, { d: '2026-11-23', c: 87.14 }];
+  const velas = { i: 0, c: [44.8, 45.12, 44.66, 45.01, 45.06, 51.4] };
+  const datas = ['2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-23']; // 20/11: feriado aqui
+  const serie = serieDoBdr(velas, datas);
+  assert.equal(serie.size, 6); assert.equal(serie.get('2026-11-23'), 51.4);
+  const ptax = new Map([['2026-11-13', 5.79], ['2026-11-16', 5.80], ['2026-11-17', 5.79], ['2026-11-18', 5.8102], ['2026-11-19', 5.8889], ['2026-11-23', 5.90]]);
+  assert.ok(Math.abs(conferir(dias, { data: '2026-11-19', preco: 45.06, paridade: 10, dolar: 5.8889 }).desvio) > 0.1, 'o dia sozinho passava de 10%');
+  const r = conferirJanela(dias, serie, ptax, 10);
+  assert.equal(r.dias, 6); assert.equal(r.de, '2026-11-13'); assert.equal(r.ate, '2026-11-23');
+  assert.ok(Math.abs(r.desvio) < 0.02, `mediana ${r.desvio}`);
+  assert.equal(r.maiorDia, '2026-11-19');
+  assert.ok(Math.abs(conferirJanela(dias, serie, ptax, 5).desvio) > 0.5, 'paridade errada desvia todos os dias');
+  assert.equal(conferirJanela(dias, serieDoBdr({ i: 4, c: [45.06, 51.4] }, datas), ptax, 10), null, 'menos de 3 dias em comum');
+  assert.equal(conferirJanela(dias, serie, new Map(), 10), null);
 });
 
 test('fechamento do BDR para a conferência: o das velas do site no dia da PTAX, ou até três pregões antes', () => {

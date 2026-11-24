@@ -189,6 +189,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # ajuste da série que o passo de cima acabou de refazer; uns 10 segundos. Falhou, fica a pasta anterior.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') velas"; npm run --silent historico:velas 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "velas do gráfico avançado não refeitas (segue a pasta anterior; ver prisma-historico.log)"
+  # Velas da ação lá fora de cada BDR (historico/velas-fora/, a chave BDR/ação do gráfico avançado): gráfico diário
+  # do Yahoo, em dólares, das ações do cache/bdrs-sec.json; a noite só emenda os últimos dias (~1 minuto) e confere
+  # cada uma contra o BDR das velas de cima antes de gravar. Falhou, fica o arquivo anterior de cada ação.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') velas lá fora"; npm run --silent historico:velas-fora 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "velas da ação lá fora dos BDRs não refeitas (seguem as anteriores; ver prisma-historico.log)"
 
   # Meu Prisma (research/meu-prisma.js): FIIs, Fiagros, ETFs e ações fora do pacote do site, em
   # historico/consolidador.json, lidos da série que o passo de cima acabou de refazer; o rendimento de FII

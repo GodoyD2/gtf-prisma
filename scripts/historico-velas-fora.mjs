@@ -23,8 +23,10 @@
 // algumas horas depois do pregão) é pulada, nunca vira zero.
 //
 // Conferência antes de gravar: o fechamento de lá vezes o dólar e dividido pela paridade tem de dar o fechamento
-// do BDR no mesmo dia (cache/bdrs-sec.json), a 10%. O que ela pega é grosseiro (ticker trocado, ADR com outra
-// razão, desdobramento que o Yahoo ainda não aplicou): não passou, fica o arquivo anterior e o caso vai para o
+// do BDR, a 10%, na MEDIANA dos últimos 10 pregões em comum (velas do site e PTAX do dia, cache/valor-mercado.json);
+// sem 3 dias em comum, o dia da PTAX do cache/bdrs-sec.json. Um dia só não serve: BDR de pouco negócio fica parado
+// enquanto a ação anda lá fora (P1DD34 em 19/11/2026, 12,4%). O que ela pega é grosseiro (ticker trocado, ADR com
+// outra razão, desdobramento que o Yahoo ainda não aplicou): não passou, fica o arquivo anterior e o caso vai para o
 // relatório. Falhou o Yahoo, também fica o anterior. Relatório em cache/historico-velas-fora-relatorio.json.
 
 import fs from 'node:fs';
@@ -62,15 +64,20 @@ export function bolsaDoYahoo(meta) {
 /**
  * As velas diárias da resposta do Yahoo, em ordem e sem data repetida (o motor do gráfico recusa as duas
  * coisas). Fechamento nulo ou não positivo: a linha sai. Abertura, máxima ou mínima faltando: o fechamento.
+ * Com o pregão de lá aberto (rodada feita à mão de dia), a vela do dia traz o preço do momento no lugar do
+ * fechamento: ela também sai, e entra na rodada da noite.
  */
-export function velasDoYahoo(json) {
+export function velasDoYahoo(json, agora = Date.now() / 1000) {
   const r = json?.chart?.result?.[0];
   const ts = r?.timestamp || [];
   const q = r?.indicators?.quote?.[0] || {};
+  const reg = r?.meta?.currentTradingPeriod?.regular;
+  const aberto = fin(reg?.start) && fin(reg?.end) && agora >= reg.start && agora < reg.end;
   const porData = new Map();
   for (let k = 0; k < ts.length; k++) {
     const c = q.close?.[k];
     if (!fin(c) || !(c > 0)) continue;
+    if (aberto && ts[k] >= reg.start) continue;
     const d = new Date(ts[k] * 1000).toISOString().slice(0, 10);
     if (d < DESDE) continue;
     const ok = (x) => (fin(x) && x > 0 ? x : c);
@@ -145,6 +152,42 @@ export function conferir(dias, bdr) {
 }
 
 /**
+ * A conferência pelos últimos pregões em comum (até n): a mediana dos desvios, com a PTAX de cada dia. Um dia de
+ * BDR parado enquanto a ação anda lá fora não derruba a conferência: em 19/11/2026 a PDD subiu 11% no resultado e
+ * o P1DD34 fechou no preço da véspera (12,4% de desvio naquele dia), e só alcançou no pregão seguinte. Ticker ou
+ * paridade errados desviam todos os dias. Com menos de 3 dias em comum, null (vale a conferência de um dia).
+ */
+export function conferirJanela(dias, serieBdr, ptax, paridade, n = 10) {
+  if (!dias?.length || !serieBdr?.size || !ptax?.size || !fin(paridade) || !(paridade > 0)) return null;
+  const fora = new Map(dias.map((x) => [x.d, x.c]));
+  const desvios = [];
+  for (const d of [...serieBdr.keys()].sort().reverse()) {
+    const b = serieBdr.get(d); const u = fora.get(d); const p = ptax.get(d);
+    if (!fin(b) || !(b > 0) || !fin(u) || !fin(p) || !(p > 0)) continue;
+    desvios.push({ d, x: (u * p) / paridade / b - 1 });
+    if (desvios.length >= n) break;
+  }
+  if (desvios.length < 3) return null;
+  const ord = desvios.map((y) => y.x).sort((a, b) => a - b);
+  const meio = ord.length >> 1;
+  const med = ord.length % 2 ? ord[meio] : (ord[meio - 1] + ord[meio]) / 2;
+  const maior = desvios.reduce((m, y) => (Math.abs(y.x) > Math.abs(m.x) ? y : m));
+  const r4 = (x) => Math.round(x * 1e4) / 1e4;
+  return { de: desvios.at(-1).d, ate: desvios[0].d, dias: desvios.length, desvio: r4(med), maiorDia: maior.d, maiorDesvio: r4(maior.x) };
+}
+
+/** Os últimos pregões do BDR nas velas do site (data -> fechamento, na escala de hoje). */
+export function serieDoBdr(velas, datas, n = 15) {
+  const out = new Map();
+  if (!velas || !Array.isArray(velas.c) || !fin(velas.i) || !Array.isArray(datas)) return out;
+  for (let k = velas.c.length - 1; k >= 0 && out.size < n; k--) {
+    const c = velas.c[k]; const d = datas[velas.i + k];
+    if (fin(c) && c > 0 && d) out.set(d, c);
+  }
+  return out;
+}
+
+/**
  * O fechamento do BDR para a conferência: o das velas do site (historico/velas/<BDR>.json, na escala de hoje,
  * como as de lá) no dia da PTAX ou até três pregões antes; sem o arquivo, o preço guardado pelo bdrs:sec.
  */
@@ -196,17 +239,24 @@ async function principal() {
   const sec = JSON.parse(fs.readFileSync(path.join(CACHE, 'bdrs-sec.json'), 'utf8'));
   const dolar = sec.dolar?.hoje || [];
   const datasB3 = lerGuardado(path.join(RAIZ, 'historico', 'precos', 'datas.json'))?.datas || null;
-  // Ticker lá fora -> BDRs que o usam e os dados da conferência (o primeiro com preço).
+  // PTAX de cada dia (scripts/valor-mercado.mjs, desde 2021), para a conferência pelos últimos pregões.
+  const vm = lerGuardado(path.join(CACHE, 'valor-mercado.json'));
+  const ptax = new Map((vm?.diario?.datas || []).map((d, i) => [d, vm.diario.usd?.[i]]).filter(([, v]) => fin(v) && v > 0));
+  // Ticker lá fora -> BDRs que o usam e os dados da conferência (o primeiro BDR com velas e paridade).
   const acoes = new Map();
   for (const b of Object.values(sec.bdrs || {})) {
     const us = String(b.tickerEua || '').trim().toUpperCase();
     if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(us)) continue;
-    if (!acoes.has(us)) acoes.set(us, { us, bdrs: [], confere: null });
+    if (!acoes.has(us)) acoes.set(us, { us, bdrs: [], confere: null, janela: null });
     const a = acoes.get(us);
     a.bdrs.push(b.t);
     const par = b.paridade?.valor;
-    if (a.confere || !fin(par) || !dolar[0] || !fin(dolar[1])) continue;
-    const f = fechamentoDoBdr(lerGuardado(path.join(RAIZ, 'historico', 'velas', `${b.t}.json`)), datasB3, dolar[0], b.preco);
+    if (a.janela || a.confere || !fin(par)) continue;
+    const velas = lerGuardado(path.join(RAIZ, 'historico', 'velas', `${b.t}.json`));
+    const serie = serieDoBdr(velas, datasB3);
+    if (serie.size) a.janela = { bdr: b.t, serie, paridade: par };
+    if (!dolar[0] || !fin(dolar[1])) continue;
+    const f = fechamentoDoBdr(velas, datasB3, dolar[0], b.preco);
     if (f && Math.abs(diasEntre(f.data, dolar[0])) <= 7) a.confere = { bdr: b.t, data: f.data, preco: f.preco, paridade: par, dolar: dolar[1] };
   }
   if (acoes.size < 50) throw new Error(`só ${acoes.size} ações lá fora em cache/bdrs-sec.json: lista com cara de quebrada, nada é tocado`);
@@ -232,11 +282,14 @@ async function principal() {
       if (completo) { resp = await yahoo(a.us, DESDE); dias = resp.dias; await pausa(350); }
       if (!dias.length) throw new Error('o Yahoo não devolveu nenhum pregão');
       if (resp.moeda && resp.moeda !== 'USD') throw new Error(`moeda ${resp.moeda}, não dólar`);
-      const conf = conferir(dias, a.confere);
-      if (conf) rel.conferencia.push({ us: a.us, bdr: a.confere.bdr, ...conf });
+      // A mediana dos últimos pregões em comum; sem 3 dias em comum, a do dia da PTAX do bdrs:sec.
+      const pelaJanela = a.janela ? conferirJanela(dias, a.janela.serie, ptax, a.janela.paridade) : null;
+      const conf = pelaJanela || conferir(dias, a.confere);
+      const bdrConferido = pelaJanela ? a.janela.bdr : a.confere?.bdr;
+      if (conf) rel.conferencia.push({ us: a.us, bdr: bdrConferido, modo: pelaJanela ? 'mediana' : 'um dia', ...conf });
       else rel.semConferencia.push(a.us);
       if (conf && Math.abs(conf.desvio) > TOLERANCIA_CONFERENCIA) {
-        rel.naoConferidos.push({ us: a.us, bdr: a.confere.bdr, ...conf, ficou: guardado ? 'o arquivo anterior' : 'sem arquivo' });
+        rel.naoConferidos.push({ us: a.us, bdr: bdrConferido, ...conf, ficou: guardado ? 'o arquivo anterior' : 'sem arquivo' });
         continue;
       }
       const cab = {
