@@ -794,6 +794,15 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .pag-cab { padding-top: 40px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
 .pag-titulo { font: 800 38px/1.08 var(--f-display); font-stretch: 106%; letter-spacing: -0.025em; margin: 0; }
 .pag-sub { margin: 10px 0 0; color: var(--tinta-2); font-size: 15px; max-width: 720px; }
+/* Botões no topo da página (na carteira, "Avisar no rebalanceamento" e "Seguir carteira": 396 px que não quebram
+   linha). Ao lado do título eles espremiam o texto numa coluna de até 215 px e, de 641 a 666 px e abaixo de 412,
+   a página passava da tela. Acima do celular, descem para baixo do texto quando sobram menos de 360 px para ele;
+   no celular, ver a faixa de 640 px. */
+.pag-acoes { display: flex; gap: 8px; flex: none; }
+@media (min-width: 641px) {
+  .pag-cab.com-acoes { flex-wrap: wrap; }
+  .pag-cab.com-acoes > :first-child { flex: 1 1 360px; }
+}
 
 /* rodapé */
 .rodape { background: var(--escuro); color: var(--escuro-tinta-2); font-size: 13px; }
@@ -908,6 +917,10 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
   .artigo-corpo p { font-size: 17px; }
   .pag-titulo { font-size: 30px; }
   .pag-cab { flex-direction: column; align-items: flex-start; }
+  /* Os dois botões da carteira só cabem lado a lado a partir de uns 430 px de tela: abaixo disso cada um fica com
+     a linha inteira, e acima dividem a largura, como os da página da ação. */
+  .pag-acoes { align-self: stretch; flex-wrap: wrap; }
+  .pag-acoes .btn { flex: 1 1 auto; }
   .cta { padding: 32px 24px; }
   .cta h2 { font-size: 26px; }
   .mensais { grid-template-columns: 40px repeat(6, minmax(0, 1fr)); }
