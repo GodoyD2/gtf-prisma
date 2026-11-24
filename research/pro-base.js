@@ -366,8 +366,16 @@
       this.el = el; this.op = op;
       this.tf = op.tf || 'D'; this.faixa = op.faixa || '1A'; this.log = false;
       this.ind = { mme9: false, mme21: false, mms50: true, mms200: true, bb: false, volume: true, rsi: false, macd: false, eventos: true, alvo: true, faixa52: true, opcoes: true, ultimo: true, ...(op.ind || {}) };
+      /*
+       * Desenhos (pedido do dono, 24/11/2026: "põe o gráfico avançado no modo Pro também ... só oq muda é colocar os
+       * desenhos"): a mesma peça do gráfico avançado da página da ação (PrismaGraficoAvancado.desenhos), com a barra de
+       * ferramentas à esquerda e a camada .gr-sobre por cima do gráfico, na mesma origem dele. Só no gráfico grande. Os
+       * desenhos ficam no navegador por papel: são os mesmos da página da ação.
+       */
+      this.comDesenhos = !op.compacto && !op.estatico && op.desenhos !== false && typeof GA.desenhos === 'function';
       el.classList.add('gr');
-      el.innerHTML = '<div class="gr-area"></div><div class="gr-leg"></div><div class="gr-ev" hidden></div><div class="gr-estado">Carregando as velas…</div>';
+      el.classList.toggle('gr-com-ferr', this.comDesenhos);
+      el.innerHTML = `${this.comDesenhos ? '<div class="ga-ferr gr-ferr" role="toolbar" aria-label="Ferramentas de desenho"></div>' : ''}<div class="gr-area"></div>${this.comDesenhos ? '<div class="gr-sobre"></div>' : ''}<div class="gr-leg"></div><div class="gr-ev" hidden></div><div class="gr-estado">Carregando as velas…</div>`;
       this.area = el.querySelector('.gr-area');
       const { createChart, ColorType, CrosshairMode } = LWC;
       this.chart = createChart(this.area, {
@@ -394,6 +402,24 @@
       this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => { clearTimeout(espera); espera = setTimeout(() => this.atualizarMarcadores(), 100); });
       this.observador = new ResizeObserver(() => requestAnimationFrame(() => this.posicionarOpcoes()));
       this.observador.observe(this.area);
+      if (this.comDesenhos) {
+        this.dz = GA.desenhos({
+          raiz: el, area: this.area, barra: el.querySelector('.gr-ferr'), sobre: el.querySelector('.gr-sobre'), chart: this.chart,
+          principal: () => this.s.principal, barras: () => this.barras || [], indice: () => this.indice || new Map(), diario: () => this.diario, tf: () => this.tf,
+          casas: () => this.casas, formatoPreco: () => this.formato(), t: () => this.t,
+          cores: () => ({ acento: CORES.acento, ambar: '#f0b04a', texto: CORES.texto, fundo: CORES.fundo, alta: CORES.alta, baixa: CORES.baixa }),
+          adicionar: (def, opcoes) => this.add(def, opcoes),
+          remover: (serie) => { try { this.chart.removeSeries(serie); } catch { /* já saiu */ } this.todas = this.todas.filter((x) => x !== serie); },
+          // A vela do dia que chegou com um desenho em curso ou um arrasto entra quando eles acabam.
+          aoLiberar: () => { if (this.velaPendente) { this.velaPendente = false; this.atualizarVelaDoDia(); } },
+        });
+        // As teclas dos desenhos (Esc, Delete, Ctrl+Z, Alt+letra e o Shift da régua), fora de campo de texto e da edição do layout.
+        this.teclas = (ev) => {
+          if (document.body.classList.contains('editando') || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
+          this.dz.teclou(ev);
+        };
+        document.addEventListener('keydown', this.teclas);
+      }
     }
     /** A linha da legenda do perfil de opções: o vencimento e o strike com mais contratos em aberto de cada lado. */
     infoOpcoes() {
@@ -530,6 +556,8 @@
       panes.forEach((p, i) => { try { p.setStretchFactor(fatores[i] || 1); } catch { /* versão sem o método */ } });
       panes.forEach((_, i) => this.chart.priceScale('right', i).applyOptions({ mode: i === 0 && this.log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal }));
       if (comFaixa) { this.faixaEv = new FaixaEventos(); this.s.principal.attachPrimitive(this.faixaEv); }
+      // Os desenhos vão com a série principal nova (e, papel novo, são os dele).
+      this.dz?.aposMontar();
       if (janela) this.chart.timeScale().setVisibleLogicalRange(janela);
       this.atualizarMarcadores();
       this.legenda({});
@@ -555,6 +583,7 @@
     /** O preço ao vivo trouxe vela nova do dia: refaz as séries sem mexer na janela. */
     atualizarVelaDoDia() {
       if (!this.diarioBase || !this.t) return;
+      if (this.dz?.ocupado()) { this.velaPendente = true; return; }
       const novo = comVelaDoDia(this.diarioBase, this.t);
       if (novo.d.length === this.diario.d.length && novo.c.at(-1) === this.diario.c.at(-1) && novo.h.at(-1) === this.diario.h.at(-1) && novo.l.at(-1) === this.diario.l.at(-1)) return;
       this.diario = novo; this.recalcular(); this.montar({ manterJanela: true });
@@ -601,7 +630,11 @@
         caixa.innerHTML = ev.slice(0, 4).map((z) => `<div class="ge"><i class="mk" style="background:${MARCAS[z.tipo].cor};color:${MARCAS[z.tipo].escura ? '#0b0d12' : '#fff'}">${MARCAS[z.tipo].letra}</i><span>${dataDM(z.data)}</span><span class="ge-t">${esc(z.titulo)}</span></div>`).join('') + (ev.length > 4 ? `<div class="ge-mais">e mais ${ev.length - 4}</div>` : '');
       } else caixa.hidden = true;
     }
-    destruir() { try { this.observador?.disconnect(); this.chart.remove(); } catch { /* ok */ } }
+    destruir() {
+      try { this.dz?.destruir(); } catch { /* ok */ }
+      if (this.teclas) document.removeEventListener('keydown', this.teclas);
+      try { this.observador?.disconnect(); this.chart.remove(); } catch { /* ok */ }
+    }
   }
 
   /* ------------------------------------------------------------------ blocos de dados do papel */

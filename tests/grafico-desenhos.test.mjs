@@ -121,3 +121,20 @@ test('arrasto do gráfico: para cima ou para baixo solta o preço, para o lado m
   assert.equal(D.direcaoDoArrasto(4, 3), null);         // ainda sem direção
   assert.equal(D.direcaoDoArrasto(11, 5), null);
 });
+
+test('peça dos desenhos: exportada para o modo Pro, e a vela de cada dia no diário, na semana e no mês', () => {
+  const GA = globalThis.PrismaGraficoAvancado;
+  // A mesma peça serve o gráfico avançado da página da ação e o do modo Pro (research/pro-base.js).
+  assert.equal(typeof GA.desenhos, 'function');
+  assert.equal(typeof GA.pontoNoPainel, 'function');
+  const diario = ['2026-11-17', '2026-11-18', '2026-11-19', '2026-11-21'].map((time) => ({ time }));
+  // No diário, a vela do pregão; dia sem pregão vai para o seguinte; depois da última, nenhuma.
+  assert.equal(GA.velaDoDiaEm(diario, 'D', '2026-11-18'), '2026-11-18');
+  assert.equal(GA.velaDoDiaEm(diario, 'D', '2026-11-20'), '2026-11-21');
+  assert.equal(GA.velaDoDiaEm(diario, 'D', '2026-11-22'), null);
+  // Na semana e no mês, a vela que contém o dia (a que começa nele ou antes); antes da primeira, nenhuma.
+  const semanas = ['2026-11-02', '2026-11-09', '2026-11-16'].map((time) => ({ time }));
+  assert.equal(GA.velaDoDiaEm(semanas, 'S', '2026-11-12'), '2026-11-09');
+  assert.equal(GA.velaDoDiaEm(semanas, 'S', '2026-11-01'), null);
+  assert.equal(GA.velaDoDiaEm([], 'D', '2026-11-18'), null);
+});

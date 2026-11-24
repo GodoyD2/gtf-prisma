@@ -4428,6 +4428,16 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   vela); e o perfil de opções, o em aberto de calls e puts por strike do vencimento com mais contratos, junto da
   escala (strikes vizinhos somados para a barra nunca ficar com menos de 3 px). Preço do pacote de um dia sem vela
   no arquivo vai numa linha tracejada, com a data.
+- **Desenhos** (24/11/2026, pedido do dono: "põe o gráfico avançado no modo Pro também ... só oq muda é colocar os
+  desenhos"): a peça dos desenhos do gráfico avançado saiu de dentro do `montar` para `criarDesenhos(host)` no
+  research/grafico-avancado.js (exportada como `PrismaGraficoAvancado.desenhos`), e os dois gráficos a usam: o da
+  página da ação e o `Grafico` do pro-base.js (só o grande). No Pro, a barra fica à esquerda (`.gr-ferr`) e a camada
+  `.gr-sobre` por cima do gráfico, na mesma origem dele (o rótulo da régua e a lista do grupo vão em pixels do
+  gráfico); estilos no fim do pro.css. Os desenhos ficam no navegador por papel e são os mesmos da página da ação. O
+  hospedeiro chama `aposMontar()` depois de recriar as séries (papel novo traz os desenhos dele) e segura a vela do
+  dia enquanto há desenho em curso ou arrasto (`ocupado()`); a peça grava sempre na chave de onde os desenhos vieram,
+  nunca na do papel novo antes das velas dele chegarem. As teclas vêm do keydown do hospedeiro (`teclou`), fora da
+  edição do layout.
 - **Uma voz só**: no cabeçalho a recomendação vai num selo marcado "Equipe" e o Sistema noutro, marcado "Sistema",
   com os rótulos de fato do site (`VER`), nunca como recomendação.
 - **A data de cada dado fica no próprio painel**: a vela na legenda do gráfico, o preço no topo, opções (o em

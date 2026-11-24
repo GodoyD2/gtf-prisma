@@ -746,3 +746,59 @@ a.agx-l:hover { color: var(--tx); }
 .txx-e span { letter-spacing: 0.06em; color: var(--tx4); }
 .txx-t { font: 600 15px/1.3 var(--f-t); color: var(--tx); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .txx-l { font: 400 12.5px/1.5 var(--f-t); color: var(--tx3); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ------------------------------------------------------------------ desenhos no gráfico (desde 24/11/2026)
+   A peça dos desenhos do gráfico avançado (PrismaGraficoAvancado.desenhos, research/grafico-avancado.js): a barra
+   à esquerda do gráfico grande e a camada .gr-sobre por cima dele, na mesma origem (o rótulo da régua e a lista do
+   grupo são posicionados em pixels do gráfico). Os nomes .ga-* são os da página da ação; as cores são as do Pro. */
+.gr-com-ferr .gr-area, .gr-com-ferr .gr-sobre { left: 38px; }
+.gr-com-ferr .gr-leg, .gr-com-ferr .gr-ev { left: 50px; }
+.gr-sobre { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.gr-sobre > .ga-voo, .gr-sobre > .ga-sel { pointer-events: auto; }
+.gr-ferr {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 38px; z-index: 6; display: flex; flex-direction: column; align-items: center;
+  gap: 2px; padding: 6px 0; border-right: 1px solid var(--ln); background: var(--p1); overflow-y: auto; scrollbar-width: none;
+}
+.gr-ferr::-webkit-scrollbar { display: none; }
+.gr-ferr button { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--tx3); cursor: pointer; display: grid; place-items: center; }
+.gr-ferr button svg { width: 17px; height: 17px; }
+.gr-ferr button:hover { background: var(--p3); color: var(--tx); }
+.gr-ferr button[aria-pressed="true"] { color: var(--acc2); background: var(--acc-bg); }
+.gr-ferr .ga-sep { flex: none; width: 20px; height: 1px; background: var(--ln2); margin: 5px 0; }
+.gr-ferr .ga-grupo { position: relative; }
+.gr-ferr .ga-grupo::after { content: ''; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.55; }
+.gr-sobre .ga-voo, .gr-sobre .ga-dica, .gr-sobre .ga-sel, .gr-sobre .ga-regua { position: absolute; }
+.gr-sobre .ga-voo[hidden], .gr-sobre .ga-dica[hidden], .gr-sobre .ga-sel[hidden], .gr-sobre .ga-regua[hidden] { display: none; }
+.gr-sobre .ga-voo {
+  left: 4px; top: 4px; z-index: 3; display: grid; gap: 1px; min-width: 216px; max-width: calc(100% - 8px); padding: 5px;
+  background: var(--p3); border: 1px solid var(--ln2); border-radius: 8px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.7);
+}
+.gr-sobre .ga-voo button { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border: 0; border-radius: 6px; background: none; color: var(--tx2); font: 12.5px/1.2 var(--f-ui); text-align: left; cursor: pointer; }
+.gr-sobre .ga-voo button:hover { background: var(--p4); color: var(--tx); }
+.gr-sobre .ga-voo button[aria-checked="true"] { color: var(--acc2); background: var(--acc-bg); }
+.gr-sobre .ga-voo svg { width: 17px; height: 17px; flex: none; }
+.gr-sobre .ga-voo kbd { margin-left: auto; padding-left: 14px; font: 10.5px var(--f-m); color: var(--tx4); }
+.gr-sobre .ga-dica {
+  top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; pointer-events: none;
+  background: var(--p4); border: 1px solid var(--acc); color: var(--tx); border-radius: 6px; padding: 5px 10px; font-size: 12px;
+}
+.gr-sobre .ga-sel {
+  top: 8px; right: 72px; z-index: 2; display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  background: var(--p3); border: 1px solid var(--ln2); box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.7); border-radius: 6px; padding: 3px 4px 3px 10px; font-size: 12px; color: var(--tx);
+}
+.gr-sobre .ga-sel b { font-weight: 600; }
+.gr-sobre .ga-sel button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--dn); cursor: pointer; font: inherit; padding: 4px 6px; border-radius: 5px; }
+.gr-sobre .ga-sel button:hover { background: var(--p4); }
+.gr-sobre .ga-sel button svg { width: 14px; height: 14px; }
+.gr-sobre .ga-regua {
+  left: 0; top: 0; z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 5px 10px; border-radius: 6px; color: #fff; font: 12px/1.3 var(--f-ui); white-space: nowrap; font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.55);
+}
+.gr-sobre .ga-regua b { font-size: 13.5px; font-weight: 700; }
+.gr-sobre .ga-regua.sobe { background: #0b8a5c; }
+.gr-sobre .ga-regua.desce { background: #cc3940; }
+.ga-desenhando .gr-area, .ga-desenhando .gr-area *, .ga-medindo .gr-area, .ga-medindo .gr-area * { cursor: crosshair !important; }
+.ga-sobre-desenho .gr-area, .ga-sobre-desenho .gr-area * { cursor: move !important; }
+.ga-sobre-ponta .gr-area, .ga-sobre-ponta .gr-area * { cursor: grab !important; }
+.ga-arrastando .gr-area, .ga-arrastando .gr-area * { cursor: grabbing !important; }
