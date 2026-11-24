@@ -4395,6 +4395,8 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 | `research/pro.html` | a casca: topo, lista, gráfico, doca e trilho; os avisos do plano e de tela pequena |
 | `research/pro-base.js` | `window.PP`: dados, formatos, rótulos, o `Grafico`, os blocos (equipe, Sistema, indicadores, opções, aluguel) e o preço ao vivo |
 | `research/pro.js` | o Terminal: lista, barra do gráfico, doca, trilho e atalhos (↑ ↓ trocam o papel; D, S, M a vela) |
+| `research/pro-layout.js` | `PP.layout`: o lugar e o tamanho de cada painel, as divisórias e a edição do layout |
+| `research/pro-paineis.js` | `PP.PAINEIS`: os painéis do mercado que a pessoa põe no Terminal (vieram dos conceitos Mesa e Sala) |
 | `research/pro.css` | o tema escuro do Pro |
 
 - **Nenhum número escrito à mão**: tudo vem de `research/dados.js` e de `historico/` (velas, calendário, eventos,
@@ -4415,7 +4417,10 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   arquivo da B3 daquele dia.
 - **Ajustes do dono (24/11/2026)**: o nome do papel é o link para a página completa (sem botão à parte); sem os
   botões de janela (1M, 3M...), o gráfico aproxima e afasta com o mouse e abre em um ano; indicadores desligados
-  ao abrir, só o volume ligado; sem o bloco de altas e baixas em cima da lista.
+  ao abrir, só o volume ligado; sem o bloco de altas e baixas em cima da lista. Na mesma manhã, as marcas do
+  Prisma (alvo, 52 semanas, eventos e opções) também passaram a abrir desligadas ("Por default, deixe isso
+  desativado"): o botão de cada uma liga. O `Grafico` calcula o perfil de opções e os eventos mesmo desligados,
+  porque é deles que a barra decide se mostra o botão.
 - **Listas** (`prisma.site.pro.listas`, versão 1; versão mais nova gravada por outra página não é lida nem
   sobrescrita): as prontas (Ibovespa, compras da equipe, BDRs, maiores variações e a Minha Carteira deste
   navegador, pelos papéis com posição) e as da pessoa, com divisores que ela mesma nomeia ("Ações", "BDRs"),
@@ -4426,6 +4431,27 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 - **Trava do plano**: a do "Ver como" do site (`prisma.site.ver`), visual como no resto do site enquanto não há
   login nem cobrança; fora do Pro a página mostra o aviso com "Ver planos". Abaixo de 1.100 px de largura ela manda
   para o site (o Terminal precisa da tela inteira). Só tema escuro. O papel aberto fica em `prisma.site.pro.papel`.
+- **Layout da pessoa** (pedido do dono, 24/11/2026: "dar liberdade pro usuário ajustar o tamanho das features,
+  largura, comprimento, como também trocar features que ele não queira, por outras"). O Terminal é uma fila de
+  colunas, e cada coluna uma pilha de painéis (`#tm > .tm-col > [data-painel]`, com `.sp-v` e `.sp-h` entre eles):
+  - as divisórias se arrastam sempre (e andam pelas setas com o foco nelas). A coluna do gráfico é a que estica
+    com a janela; as outras guardam a largura em px, e dentro da coluna cada painel guarda a fração da altura.
+    Nenhum painel passa do mínimo dele (`minW`, `minH`);
+  - o botão Layout, no topo, abre a edição: em cada painel, trocar por outro, pôr outro embaixo, mover (setas;
+    na ponta, vira coluna nova) e tirar; na barra de baixo, nova coluna, voltar ao padrão e concluir. O gráfico
+    não sai nem é trocado. Mudança que não cabe na janela é recusada com o motivo, antes de aplicar;
+  - os painéis que dá para pôr: os quatro do Terminal (listas, gráfico, a doca de opções e o raio-x) e os onze de
+    `pro-paineis.js` (Ibovespa, mapa, curva de juros, DI futuro, setores, altas e baixas, Sistema de valor, agenda
+    e notícias, chamadas da equipe, carteiras recomendadas, abertura e fechamento), criados na primeira vez que
+    entram na tela. Repintam no evento `vivo`, que o `pro.js` emite a cada preço ao vivo ou releitura do pacote. O
+    painel tirado vai para `#estoque` (escondido) e continua vivo; o `pro.js` não precisa saber onde está;
+  - fica no navegador (`prisma.site.pro.layout`, versão 1; versão mais nova não é lida nem sobrescrita). Sem nada
+    gravado vale o padrão, que reproduz o Terminal de antes (276, 356 e doca de 300 px; 250, 330 e 262 até 1.600 px
+    de largura e 960 de altura). **Layout gravado que não cabe na janela** (montado num monitor maior) dá lugar ao
+    padrão com um aviso, sem ser apagado, e volta quando a janela crescer;
+  - na edição, a camada de cada painel é um contêiner de consulta (`container-type: size`), e a consulta mede a
+    caixa de CONTEÚDO: o painel menos 32 px de margem e borda. Com 330 px de limite, o raio-x de 356 já ficava só
+    com os ícones.
 - **Cores**: médias móveis num tom só por par (simples de 50 e 200 ou exponenciais de 9 e 21, um par por vez),
   calls em azul e puts em âmbar; passaram no verificador de paleta (contraste e daltonismo) contra o fundo do painel.
 

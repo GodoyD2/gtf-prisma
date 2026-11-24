@@ -2,7 +2,8 @@
  * Prisma Pro · o Terminal, página principal do modo Pro do site (research/pro.html, desde 24/11/2026).
  * Escolhido pelo dono entre três conceitos (Terminal, Mesa, Sala; protótipos em prototipo/modo-pro/): "gostei
  * mais do primeiro, sem dúvidas". O papel no centro: lista à esquerda, o gráfico e a doca embaixo, o raio-x à
- * direita. Os dados e os blocos saem de research/pro-base.js (window.PP).
+ * direita. Os dados e os blocos saem de research/pro-base.js (window.PP); o lugar e o tamanho de cada painel, e os
+ * painéis do mercado que a pessoa põe no lugar dos outros, de research/pro-layout.js e research/pro-paineis.js.
  */
 (function () {
   const ver = (() => {
@@ -15,6 +16,8 @@
   if (!PP.prontoGA) { document.querySelector('#grafico').innerHTML = '<p class="mudo" style="padding:24px">Não deu para carregar o gráfico agora. Recarregue a página em instantes.</p>'; }
   const { $, $$, EMP, M, P, fin, num, pct, esc, dataBr, dataDM, grande, qtdCurta, mult } = PP;
   PP.casca({ dicaBusca: 'Buscar papel ou empresa' });
+  // O lugar e o tamanho de cada painel (research/pro-layout.js), antes de os painéis serem pintados.
+  PP.layout?.iniciar();
 
   /* ---------------------------------------------------------------- listas */
   /*
@@ -183,7 +186,9 @@
   let pedirNovos = null;
 
   /* ---------------------------------------------------------------- gráfico */
-  const g = new PP.Grafico($('#grafico'), { ind: { mms50: false, mms200: false, mme9: false, mme21: false }, aoAbrir: () => { pintarBarra(); pintarDoca(); } });
+  // Abre só com o volume (pedido do dono, 24/11/2026): médias e as marcas do Prisma (alvo, 52 semanas, eventos e
+  // opções) ficam desligadas até a pessoa ligar.
+  const g = new PP.Grafico($('#grafico'), { ind: { mms50: false, mms200: false, mme9: false, mme21: false, alvo: false, faixa52: false, eventos: false, opcoes: false }, aoAbrir: () => { pintarBarra(); pintarDoca(); } });
   const NOMES_TF = { D: 'Uma vela por pregão', S: 'Uma vela por semana', M: 'Uma vela por mês' };
   function pintarBarra() {
     const e = EMP[g.t];
@@ -333,6 +338,7 @@
     pintarTrilho(t);
     g.atualizarVelaDoDia();
     ajustarFita();
+    PP.emitir('vivo'); // os painéis do mercado (research/pro-paineis.js) se repintam
   });
   PP.ao('papel', () => setTimeout(pedirNovos, 0));
 })();

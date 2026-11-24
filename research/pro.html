@@ -14,11 +14,12 @@
 </head>
 <body>
 <!-- Modo Pro do site: o Terminal (research/pro.js). Só computador e só tema escuro; a trava do plano é a do
-     "Ver como" do site, visual como no resto do site enquanto não há login nem cobrança. -->
+     "Ver como" do site, visual como no resto do site enquanto não há login nem cobrança. O lugar e o tamanho de cada
+     painel são da pessoa (research/pro-layout.js); os quatro abaixo são o padrão. -->
 <div class="pro">
   <header class="pro-topo"></header>
-  <main class="tm">
-    <aside class="pn tm-lista">
+  <main class="tm" id="tm">
+    <aside class="pn tm-lista" id="p-lista" data-painel="lista">
       <div class="pn-cab wl-topo">
         <button type="button" class="wl-sel" id="wl-sel" aria-haspopup="true" title="Trocar de lista"><span id="wl-nome">Ibovespa</span><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="wl-acoes pn-dir" id="wl-acoes"></div>
@@ -27,20 +28,22 @@
       <div class="wl-add" id="wl-add" hidden><input id="wl-add-in" type="text" placeholder="Adicionar papel: ticker ou empresa" autocomplete="off" spellcheck="false"><div class="wl-add-res" id="wl-add-res"></div></div>
       <div class="pn-corpo"><div class="wl" id="wl"></div></div>
     </aside>
-    <section class="pn tm-graf">
+    <section class="pn tm-graf" id="p-grafico" data-painel="grafico">
       <div class="tm-cab" id="cab"></div>
       <div class="tm-barra" id="barra"></div>
       <div class="gr" id="grafico"></div>
     </section>
-    <section class="pn tm-doca">
+    <section class="pn tm-doca" id="p-doca" data-painel="doca">
       <div class="pn-cab"><div class="abas" id="doca-abas"></div><span class="pn-sub pn-dir" id="doca-info"></span></div>
       <div class="pn-corpo"><div class="doca" id="doca"></div></div>
     </section>
-    <aside class="pn tm-trilho">
+    <aside class="pn tm-trilho" id="p-raiox" data-painel="raiox">
       <div class="pn-corpo" id="trilho"></div>
     </aside>
   </main>
 </div>
+<!-- painéis fora do layout: research/pro-layout.js guarda aqui o que a pessoa tirou da tela -->
+<div id="estoque" hidden></div>
 
 <div class="pro-aviso" id="pro-plano" hidden>
   <div class="pro-aviso-caixa">
@@ -64,6 +67,8 @@
 <script src="/research/vendor/lightweight-charts-5.2.1.standalone.production.js"></script>
 <script src="/research/grafico-avancado.js"></script>
 <script src="/research/pro-base.js"></script>
+<script src="/research/pro-paineis.js"></script>
+<script src="/research/pro-layout.js"></script>
 <script src="/research/pro.js"></script>
 </body>
 </html>
