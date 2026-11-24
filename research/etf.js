@@ -101,6 +101,10 @@
     if (!fin(preco) || preco <= 0 || !fin(d1) || !fin(ultimoFech) || ultimoFech <= 0) return null;
     if (!hoje || !(hoje > (ultimaData || ''))) return null;
     if (Math.abs(preco / (1 + d1) / ultimoFech - 1) > 0.01) return null;
+    // Feriado em dia útil: a B3 devolve o pregão anterior, com o preço igual ao nosso último fechamento e a variação
+    // daquele dia, e a trava de 1% deixa passar quando ele mexeu menos que isso. Preço idêntico com variação é cotação
+    // velha (a regra dos "parados" do site-dados).
+    if (Math.abs(preco / ultimoFech - 1) < 1e-9 && Math.abs(d1) > 0.0005) return null;
     const pos = (x) => { const y = Number(x); return x != null && fin(y) && y > 0 ? y : null; };
     const hora = String(q.regularMarketTime || '').slice(11, 16);
     return { d: hoje, preco, d1, o: pos(q.regularMarketOpen), h: pos(q.regularMarketDayHigh), l: pos(q.regularMarketDayLow), hora: /^\d{2}:\d{2}$/.test(hora) ? hora : null };

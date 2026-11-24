@@ -59,10 +59,34 @@ const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const rd = (x, c) => (fin(x) ? Number(x.toFixed(c)) : null);
 const lerJson = (f, padrao = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return padrao; } };
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const hojeIso = () => new Date().toISOString().slice(0, 10);
 const diasDesde = (iso) => (iso ? (Date.now() - Date.parse(iso)) / 86400000 : Infinity);
 
 /* ------------------------------------------------------------------ contas sem rede */
+
+/**
+ * A data de Brasília (AAAA-MM-DD) de um instante. As datas que a página imprime ("consulta de", "arquivo de") são
+ * desta: pelo UTC, a rodada das 21h30 carimbava o dia seguinte, e o zip da CVM salvo às 22h17 de 17/11 saía de 18/11.
+ */
+export const diaSp = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+const hojeIso = () => diaSp();
+
+/**
+ * O fator que leva o rendimento da data com à escala de hoje: a razão entre o preço ajustado e o bruto do mesmo
+ * papel (cache/historico-precos.json, a série que a página desenha), no último pregão até a data com. A B3 publica o
+ * valor na unidade da cota da data com (a lição do desdobramento de 55:1 da Seagate nos BDRs): num desdobramento de
+ * 2:1 depois do pagamento, o R$ 1,00 de antes vale R$ 0,50 por cota de hoje. Sem a série, 1 (em 24/11/2026 nenhum dos
+ * 13 que distribuem teve evento na janela).
+ */
+export function escalaNaData(serie, datas, dia) {
+  if (!serie || !Array.isArray(serie.b) || !Array.isArray(serie.c) || !Array.isArray(datas) || !fin(serie.i)) return 1;
+  let baixo = 0; let alto = datas.length - 1; let j = -1;
+  while (baixo <= alto) { const m = (baixo + alto) >> 1; if (datas[m] <= dia) { j = m; baixo = m + 1; } else alto = m - 1; }
+  for (let k = j - serie.i; k >= 0; k--) {
+    const b = serie.b[k]; const c = serie.c[k];
+    if (fin(b) && fin(c) && b > 0 && c > 0) return c / b;
+  }
+  return 1;
+}
 
 /** Chave do casamento B3 x CVM: o nome oficial sem acento, pontuação e espaço. */
 export const chaveDoNome = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -271,7 +295,7 @@ function lerCadastroCvm() {
     if (r.status !== 0) throw new Error(`unzip ${entrada}: ${String(r.stderr || '').trim()}`);
     return lerCsvCvm(new TextDecoder('latin1').decode(r.stdout));
   };
-  const em = fs.statSync(ZIP_CVM).mtime.toISOString().slice(0, 10);
+  const em = diaSp(fs.statSync(ZIP_CVM).mtime);
   return { em, indice: indiceDoCadastro(ler('registro_classe.csv'), ler('registro_fundo.csv')) };
 }
 
@@ -324,13 +348,19 @@ async function main() {
   // 4. A lista do site.
   const cal = lerJson(path.join(RAIZ, 'historico', 'precos', 'datas.json'));
   const desdeDe = (t) => { const p = lerJson(path.join(RAIZ, 'historico', 'precos', `${t}.json`)); return p && cal?.datas ? cal.datas[p.i] || null : null; };
-  let semCvm = 0; let comRend = 0;
+  let semCvm = 0; let comRend = 0; let desconhecidos = 0;
+  // O preço bruto e o ajustado de cada papel (cache/historico-precos.json): só para levar o rendimento à escala de hoje.
+  const historico = entram.some((x) => guardRend[x.l.ticker.slice(0, 4)]?.lista?.length) ? lerJson(path.join(CACHE, 'historico-precos.json')) : null;
   const etfs = entram.map(({ l, tf, b3 }) => {
     const a = l.ticker.slice(0, 4);
     const c = cvm ? doCadastro(cvm.indice, b3.fundName) : null;
     if (!c) semCvm += 1;
-    const g = guardRend[a];
-    const r = g?.lista ? somaDe12Meses(g.lista, l.dataPreco || hojeIso()) : null;
+    // Fundo que a B3 não reconhece (`nada`) não é "não pagou": fica como não consultado.
+    const g = guardRend[a]?.nada ? null : guardRend[a];
+    if (guardRend[a]?.nada) desconhecidos += 1;
+    const serie = historico?.series?.[l.ticker];
+    const lista = (g?.lista || []).map(([dc, pg, v, tp]) => [dc, pg, rd(v * escalaNaData(serie, historico?.datas, dc), 8), tp]);
+    const r = g ? somaDe12Meses(lista, l.dataPreco || hojeIso()) : null;
     if (r?.n) comRend += 1;
     const rk = l.risco || {};
     return {
@@ -340,7 +370,7 @@ async function main() {
       desde: desdeDe(l.ticker),
       ...(c || {}),
       // Rendimentos: null = a B3 ainda não foi consultada para este fundo; [] = consultada, nada nos 12 meses dela.
-      rend: g ? { em: g.em.slice(0, 10), lista: (g.lista || []).slice(0, 24), soma12m: r?.soma ?? 0, n12m: r?.n ?? 0 } : null,
+      rend: g ? { em: diaSp(Date.parse(g.em)), lista: lista.slice(0, 24), soma12m: r?.soma ?? 0, n12m: r?.n ?? 0 } : null,
     };
   }).sort((x, y) => y.liq - x.liq);
 
@@ -371,7 +401,7 @@ async function main() {
   for (const [m, ts] of Object.entries(porMotivo)) console.log(`  de fora, ${m}: ${ts.length} (${ts.slice(0, 14).join(' ')}${ts.length > 14 ? '…' : ''})`);
   console.log(`  renda fixa da B3 sem preço no COTAHIST: ${saida.contagem.rendaFixaSemPreco}; listados sem linha no universo (giro abaixo do corte da base): ${saida.contagem.listadosSemPreco}`);
   console.log(`  cadastro da CVM: ${etfs.length - semCvm} de ${etfs.length} casados pelo nome oficial${cvm ? ` (arquivo de ${cvm.em})` : ''}`);
-  console.log(`  rendimentos da B3: ${consultas.feitas} consultas nesta rodada${consultas.parou ? ` (parou em ${consultas.parou})` : ''}; ${etfs.filter((e) => e.rend).length} fundos consultados, ${comRend} pagaram nos 12 meses`);
+  console.log(`  rendimentos da B3: ${consultas.feitas} consultas nesta rodada${consultas.parou ? ` (parou em ${consultas.parou})` : ''}; ${etfs.filter((e) => e.rend).length} fundos consultados, ${comRend} pagaram nos 12 meses${desconhecidos ? `, ${desconhecidos} que a B3 não reconheceu (ficam sem rendimento)` : ''}`);
   if (semCvm) console.log(`  sem cadastro da CVM: ${etfs.filter((e) => !e.cnpj).map((e) => e.t).join(' ')}`);
   for (const a of avisos) console.log(`  AVISO: ${a}`);
   return avisos.length || consultas.parou || semCvm ? 3 : 0;

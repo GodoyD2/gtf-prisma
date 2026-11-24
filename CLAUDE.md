@@ -4469,14 +4469,20 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     entre elas, e a primeira falha para a rodada (é o host que corta o IP). **Com `Accept: application/json` a B3 devolve
     o JSON dentro de uma string** (o mesmo do suplemento dos BDRs): `pedirJson` lê de novo. Em 24/11/2026, 13 dos 108
     distribuem (SPYI11, QQQI11, NDIV11, DIVD11, COIN11...). Soma de 12 meses pela data com, a régua do site (365 dias):
-    o SPYI11 pagou 13 vezes nela (25/11/2025 e 17/11/2026 entram). `rend: null` é "ainda não consultado"; consultado e
-    sem pagamento, a ficha diz "nenhum nos 12 meses que a B3 mostra".
+    o SPYI11 pagou 13 vezes nela (25/11/2025 e 17/11/2026 entram). `rend: null` é "ainda não consultado" ou fundo que
+    a B3 não reconhece (`nada` no cache, contado no log: nunca vira "não pagou"); consultado e sem pagamento, a ficha diz
+    "nenhum nos 12 meses que a B3 mostra". A B3 publica o valor na unidade da cota da data com: `escalaNaData` o leva à
+    escala de hoje pela razão ajustado/bruto do preço (`cache/historico-precos.json`), como o provento dos BDRs; em
+    24/11/2026 nenhum dos 13 teve evento na janela. As datas que a página imprime são as de Brasília (`diaSp`): pelo
+    UTC, a rodada das 21h30 carimbava o dia seguinte.
   - **Na tela**: lista com Todos, Renda variável e Cripto (as listas da B3), filtro por código, nome e gestora e colunas
     que ordenam; a página tem cotação, gráfico com Ibovespa e CDI (os arquivos `IBOV.json` e `CDI.json` do mesmo
     calendário), gráfico avançado (`velasDoPapel` do app.js e a vela de hoje), giro, volatilidade, rendimentos, o
     cadastro e os outros ETFs da lista. **O retorno é só do preço** e a página diz isso; o rendimento fica no cartão dele.
     O preço do dia é o `/api/cotacao-b3?site=1` (até 80 papéis por pedido), com a trava do topo das ações (fechamento
-    anterior da B3 a 1% do último do arquivo, e só depois dele). A lista (~100 KB) desce na primeira busca ou ao abrir a
+    anterior da B3 a 1% do último do arquivo, e só depois dele) e mais uma: em feriado a B3 devolve o pregão anterior,
+    que passa na de 1% quando mexeu menos que isso; preço idêntico ao último fechamento com variação é cotação velha e
+    não entra (a regra dos "parados" do site-dados). A lista (~100 KB) desce na primeira busca ou ao abrir a
     página. A marca é o código num quadrado na cor da lista; logo de gestora espera o aval do dono.
   - Ensaio: `ETFS_SAIDA=<arquivo>` (os caches da B3 em `cache/` são gravados igual: não vão ao ar) e `ETFS_SEM_B3=1`.
     Testes: `tests/etfs-dados.test.mjs`.

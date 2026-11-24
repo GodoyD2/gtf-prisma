@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   chaveDoNome, paraIso, paraNumero, nomeDeExibicao, nomeDeEmpresa, lerCsvCvm, indiceDoCadastro, doCadastro,
-  rendimentosDaResposta, somaDe12Meses, filaDeRendimentos, separar,
+  rendimentosDaResposta, somaDe12Meses, filaDeRendimentos, separar, escalaNaData, diaSp,
 } from '../scripts/etfs-dados.mjs';
 import '../research/etf.js';
 
@@ -95,6 +95,22 @@ test('rendimentos da B3: só a cota negociada, em ordem do mais novo, e fundo de
   assert.deepEqual(somaDe12Meses(r, '2027-10-08'), { soma: 0.25, n: 1 });
 });
 
+test('rendimento na escala de hoje: a razão ajustado/bruto do preço no último pregão até a data com', () => {
+  const datas = ['2026-01-02', '2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08'];
+  // Desdobramento de 2:1 com o primeiro pregão novo em 07/01: antes dele o ajustado é metade do bruto.
+  const serie = { i: 1, b: [100, 102, 51, 52], c: [50, 51, 51, 52] };
+  assert.equal(escalaNaData(serie, datas, '2026-01-05'), 0.5);
+  assert.equal(escalaNaData(serie, datas, '2026-01-06'), 0.5);
+  assert.equal(escalaNaData(serie, datas, '2026-01-07'), 1);
+  // Data com num dia sem pregão vale o último antes dela; antes da série, ou sem série, 1.
+  assert.equal(escalaNaData(serie, datas, '2026-01-09'), 1);
+  assert.equal(escalaNaData(serie, datas, '2026-01-01'), 1);
+  assert.equal(escalaNaData(null, datas, '2026-01-05'), 1);
+  // A data de Brasília: 21h30 de 24/11 é 00h30 de 25/11 em UTC.
+  assert.equal(diaSp(Date.parse('2026-11-25T00:30:00Z')), '2026-11-24');
+  assert.equal(diaSp(Date.parse('2026-11-25T03:30:00Z')), '2026-11-25');
+});
+
 test('fila de rendimentos: nunca consultados primeiro, depois os mais velhos, e no empate os mais negociados', () => {
   const agora = Date.parse('2026-11-24T12:00:00Z');
   const etfs = [{ a: 'AAAA', liq: 10 }, { a: 'BBBB', liq: 99 }, { a: 'CCCC', liq: 50 }, { a: 'DDDD', liq: 70 }, { a: 'EEEE', liq: 80 }];
@@ -156,6 +172,10 @@ test('página: a cotação do dia só vale depois do último fechamento e com o 
   assert.deepEqual(v, { d: '2026-11-24', preco: 101, d1: 0.01, o: 100.2, h: 101.5, l: 99.9, hora: '13:05' });
   // Feriado: a B3 devolve o pregão anterior, cujo fechamento de antes não é o nosso último.
   assert.equal(E.vivaValida({ ...q, regularMarketPrice: 100, regularMarketChangePercent: 2 }, 100, '2026-11-23', '2026-11-24'), null);
+  // Feriado com o pregão anterior mexendo menos de 1%: passava na trava; o preço idêntico ao último com variação o barra.
+  assert.equal(E.vivaValida({ ...q, regularMarketPrice: 100, regularMarketChangePercent: 0.4 }, 100, '2026-11-23', '2026-11-24'), null);
+  // Papel que não mexeu hoje (variação zero) continua valendo.
+  assert.equal(E.vivaValida({ ...q, regularMarketPrice: 100, regularMarketChangePercent: 0 }, 100, '2026-11-23', '2026-11-24')?.preco, 100);
   // O arquivo já tem o pregão de hoje (a rodada da noite passou).
   assert.equal(E.vivaValida(q, 100, '2026-11-24', '2026-11-24'), null);
   assert.equal(E.vivaValida({}, 100, '2026-11-23', '2026-11-24'), null);
