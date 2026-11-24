@@ -73,3 +73,40 @@ test('reta até a borda: semirreta a partir do primeiro ponto e reta inteira, re
   assert.equal(D.ateABorda({ x: 100, y: -50 }, { x: 200, y: -50 }, 800, 400, 'ambos'), null);
   assert.equal(D.ateABorda({ x: 100, y: 100 }, { x: 100, y: 100 }, 800, 400, 'ambos'), null);
 });
+
+test('canal paralelo: a paralela fica à distância vertical que o terceiro ponto tem da base', () => {
+  // A base passa por y = 50 no x do terceiro ponto: a paralela fica 30 px abaixo dela, nas duas pontas.
+  assert.deepEqual(D.paralelaDoCanal({ x: 0, y: 100 }, { x: 100, y: 0 }, { x: 50, y: 80 }), { oy: 30, a: { x: 0, y: 130 }, b: { x: 100, y: 30 } });
+  assert.deepEqual(D.paralelaDoCanal({ x: 0, y: 100 }, { x: 100, y: 0 }, { x: 50, y: 20 }), { oy: -30, a: { x: 0, y: 70 }, b: { x: 100, y: -30 } });
+  // Terceiro ponto fora do trecho da base: vale a reta da base esticada até o x dele.
+  assert.equal(D.paralelaDoCanal({ x: 0, y: 100 }, { x: 100, y: 0 }, { x: 200, y: -90 }).oy, 10);
+  // Base em pé (as duas pontas na mesma vela) ou sem o terceiro ponto: não há paralela.
+  assert.equal(D.paralelaDoCanal({ x: 50, y: 100 }, { x: 50, y: 0 }, { x: 60, y: 50 }), null);
+  assert.equal(D.paralelaDoCanal({ x: 0, y: 100 }, { x: 100, y: 0 }, null), null);
+});
+
+test('clique nos tipos novos: alças por nome, traços próprios no lugar do segmento e a linha vertical', () => {
+  const GA = globalThis.PrismaGraficoAvancado;
+  // Canal: a alça da largura (c) é ponta; a paralela pega o clique; o meio do canal, não.
+  const canal = { tipo: 'canal', a: { x: 0, y: 100 }, b: { x: 100, y: 0 }, c: { x: 50, y: 80 }, pontas: ['a', 'b', 'c'], segs: [[0, 100, 100, 0], [0, 130, 100, 30]] };
+  assert.equal(GA.parteNoPonto(canal, 52, 82, 7).parte, 'c');
+  assert.deepEqual(GA.parteNoPonto(canal, 25, 105, 7), { parte: 'corpo', dist: 0 });
+  assert.equal(GA.parteNoPonto(canal, 25, 90, 7), null);
+  // Retângulo: a borda pega, o miolo não (continua sendo do gráfico) e o canto é alça.
+  const ret = { tipo: 'retangulo', a: { x: 0, y: 0 }, b: { x: 100, y: 50 }, pontas: ['a', 'b'], segs: [[0, 0, 100, 0], [100, 0, 100, 50], [100, 50, 0, 50], [0, 50, 0, 0]] };
+  assert.equal(GA.parteNoPonto(ret, 50, 25, 7), null);
+  assert.deepEqual(GA.parteNoPonto(ret, 50, 3, 7), { parte: 'corpo', dist: 3 });
+  assert.equal(GA.parteNoPonto(ret, 98, 48, 7).parte, 'b');
+  // Semirreta: pega depois do segundo ponto, onde o traço continua, e não antes do primeiro.
+  const semi = { tipo: 'semirreta', a: { x: 100, y: 100 }, b: { x: 200, y: 100 }, pontas: ['a', 'b'], segs: [[100, 100, 800, 100]] };
+  const longe = GA.parteNoPonto(semi, 500, 104, 7);
+  assert.equal(longe.parte, 'corpo'); perto(longe.dist, 4);
+  assert.equal(GA.parteNoPonto(semi, 60, 100, 7), null);
+  // Vertical: só o x conta, em qualquer altura.
+  assert.deepEqual(GA.parteNoPonto({ tipo: 'vertical', x: 100 }, 103, 5, 7), { parte: 'corpo', dist: 3 });
+  assert.equal(GA.parteNoPonto({ tipo: 'vertical', x: 100 }, 110, 300, 7), null);
+  // Desenho antigo, sem pontas nem traços: continua valendo o segmento de a até b.
+  const antigo = { tipo: 'tendencia', a: { x: 0, y: 0 }, b: { x: 100, y: 0 } };
+  assert.equal(GA.parteNoPonto(antigo, 50, 4, 7).parte, 'corpo');
+  assert.equal(GA.parteNoPonto(antigo, 150, 0, 7), null);
+});

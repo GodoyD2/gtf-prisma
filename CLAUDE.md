@@ -2746,6 +2746,23 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     `Input.dispatchKeyEvent` do Shift, no macOS, é outra tecla (16 é o Y) e deixa cada evento de mouse seguinte
     esperando 5 s por um quadro que não vem. Perfil novo do Chrome abre também a aba "Sobre o Chrome": o teste
     tem de pegar a aba em branco. Contas puras em `tests/grafico-desenhos.test.mjs`.
+- **Sete tipos novos de desenho** (24/11/2026, pedido do dono: "também adicione outros tipos de desenho"):
+  semirreta, reta estendida, seta, linha vertical (Alt+V), semirreta horizontal (Alt+J), retângulo e canal paralelo
+  (três cliques: dois na base, um na largura). São pintados na camada do motor (a da régua), porque a série de
+  linha não passa da última vela, não faz vertical nem preenche área; selecionar, arrastar, apagar e desfazer são
+  os mesmos dos outros desenhos. Tipo novo entra na tabela `FERRAMENTAS` (pontos, camada, grupo, dicas), em
+  `formaDaCamada` (a forma em pixels: `segs` são os traços, onde o clique acerta, e `pontas` as alças por nome) e,
+  se arrastar diferente, em `moverDesenho`. `parteNoPonto` usa os `segs` no lugar do segmento de a até b (a
+  semirreta passa de b, o retângulo não tem diagonal) e, na vertical, só o x.
+  - **Barra em grupos** (linhas e formas): com dez tipos de desenho e a régua, a barra não cabia nos 440 px do
+    celular (o `.ga-corpo` corta o que passa). O botão do grupo liga a última ferramenta usada nele
+    (`prefs.grupos`) e abre a lista das outras (`.ga-voo`), por cima do gráfico e dentro da `.ga-area`. No
+    computador o primeiro clique no gráfico fecha a lista e já é o primeiro ponto; no celular a lista cobre o painel
+    das velas inteiro, e o caminho é tocar no item.
+  - O canal grava o terceiro ponto como foi clicado; a paralela fica à distância VERTICAL que ele tem da base
+    (`paralelaDoCanal`), como no TradingView, e a alça da largura é desenhada no meio da paralela. O retângulo se
+    pega pela borda: o miolo continua sendo do gráfico (arrastar o gráfico por dentro de uma caixa grande). A
+    semirreta horizontal e a vertical põem etiqueta no eixo (`priceAxisViews` e `timeAxisViews` da camada).
 - Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
   MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
 - **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas
