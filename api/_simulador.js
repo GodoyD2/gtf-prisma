@@ -103,7 +103,10 @@ export function baseDisponivel() {
 
 export function catalogo() {
   const { precos, proventos, setores } = base();
-  const acoes = Object.entries(precos.series).map(([ticker, s]) => {
+  // Papel que entrou na base só pela estreia recente ou pela liquidez de agora (`soPlataforma`, 23/11/2026)
+  // tem página na plataforma, mas não entra no catálogo: série curta trunca a simulação inteira.
+  const soPlataforma = new Set(precos.soPlataforma || []);
+  const acoes = Object.entries(precos.series).filter(([ticker]) => !soPlataforma.has(ticker)).map(([ticker, s]) => {
     let ultimo = s.c.length - 1;
     while (ultimo >= 0 && s.c[ultimo] == null) ultimo--;
     return {

@@ -6,7 +6,8 @@ import { arquivoDoPapel, doSite, rankingDoAluguel, umMesAntes } from '../scripts
 test('papel do site: ação, unit ou BDR com liquidez de R$ 1 milhão, e não sucedido', () => {
   assert.equal(doSite({ tipo: 'acao', liquidez: 2e6 }), true);
   assert.equal(doSite({ tipo: 'etf', liquidez: 2e9 }), false);
-  assert.equal(doSite({ tipo: 'acao', liquidez: 5e5 }), false);
+  assert.equal(doSite({ tipo: 'acao', liquidez: 5e5 }), true, 'piso de R$ 200 mil por dia desde 23/11/2026');
+  assert.equal(doSite({ tipo: 'acao', liquidez: 1.5e5 }), false);
   assert.equal(doSite({ tipo: 'acao', liquidez: 2e6, sucedidaPor: 'XXXX3' }), false);
 });
 
@@ -33,7 +34,7 @@ test('ranking das mais alugadas: só ação e unit do site com free float, nos n
   const papel = (saldo, float, extra = {}) => ({ d: '2026-11-16', saldo, valor: saldo * 10, taxa: { min: 0.01, media: 0.02, max: 0.03 }, float: { qtd: float, data: '2026-09-01' }, pctFloat: saldo / float, serie: [['2026-10-15', saldo / 4, 0.02, 0], ['2026-10-16', saldo / 2, 0.02, 0], ['2026-11-16', saldo, 0.02, 0]], ...extra });
   const emp = (ticker, tipo = 'acao', liquidez = 2e6) => ({ ticker, tipo, preco: 10, liquidez });
   const universo = { empresas: {
-    A: emp('AAAA3'), B: emp('BBBB11', 'unit'), C: emp('CCCC34', 'bdr'), D: emp('DDDD3', 'acao', 5e5),
+    A: emp('AAAA3'), B: emp('BBBB11', 'unit'), C: emp('CCCC34', 'bdr'), D: emp('DDDD3', 'acao', 1e5),
     E: emp('EEEE3'), F: emp('FFFF3'), G: emp('GGGG3'), H: emp('HHHH3'),
   } };
   const aluguel = { ultimo: '2026-11-16', dias, papeis: {

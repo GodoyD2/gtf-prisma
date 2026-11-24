@@ -29,6 +29,7 @@ import { panoramaDoDia, panoramaGuardado } from './site-panorama.mjs';
 import { coberturaPublica } from '../api/_guia.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
+import { doSite, LIQUIDEZ_DO_SITE } from './_site-regras.mjs';
 
 carregarEnv();
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -267,7 +268,7 @@ const d1De = (t) => { const s = serieAjustada(t); if (!s || s.c.length < 2 || s.
 // BDRs usa o S&P 500 em dólar (pedido do dono, 16/11/2026). O S&P da faixa do topo é o índice em dólar.
 const BENCH = { BOVA11: 'Ibovespa', DIVO11: 'IDIV', IVVB11: 'S&P 500 em reais', SMAL11: 'Small caps' };
 // Quem tem página no site: ação, unit e BDR (desde 16/11/2026) com giro de R$ 1 milhão por dia.
-const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit' || l.tipo === 'bdr') && (l.liquidez || 0) >= 1e6;
+// Quem tem página: a regra única de scripts/_site-regras.mjs (R$ 200 mil por dia desde 23/11/2026).
 async function negocioDeHoje(ticker) {
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     try {
@@ -1243,6 +1244,8 @@ const saida = {
   guia: { fonte: guia.fonte || null, mes: guia.mes || null, em: guia.em || null, cobertas: [...guiaPor.values()].filter((x) => x.livro === 'acoes').length },
   guiaBdrs: { fonte: guiaBdrs.fonte || null, mes: guiaBdrs.mes || null, em: guiaBdrs.em || null, cobertas: [...guiaPor.values()].filter((x) => x.livro === 'bdrs').length },
   busca: Object.values(uni.empresas).filter((l) => !l.sucedidaPor && l.ticker && empresas[l.ticker]).map((l) => ({ t: l.ticker, n: empresas[l.ticker].n, s: empresas[l.ticker].s })),
+  // O piso de liquidez de quem tem página, para os textos do site ("N ações com liquidez acima de ...").
+  liquidezDoSite: LIQUIDEZ_DO_SITE,
 };
 const js = `/* Prisma by The Link Research · pacote do dia, gerado por scripts/site-dados.mjs em ${saida.geradoEm}. */\nwindow.PRISMA = ${JSON.stringify(saida)};\n`;
 // SITE_SAIDA: ensaio num arquivo à parte (o research/dados.js da pasta de trabalho é o que as rodadas e o SO_DEPLOY sobem).

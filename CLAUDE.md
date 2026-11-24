@@ -109,6 +109,21 @@ mostra número velho.
   R$ 138 milhões por dia, pelo mesmo motivo. O critério certo é presença na
   janela recente mais volume financeiro mediano: presença sozinha não basta,
   porque BDR não patrocinada tem cotação todo dia e gira R$ 23 mil.
+- **Presença contada sobre 250 pregões deixava de fora todo papel recém-listado (23/11/2026, o dono:
+  "pq caralhos não temos space x?").** O SPCX34 (SpaceX) estreou em 12/06/2026 e girava R$ 72 milhões
+  por dia na mediana, mas tinha 113 pregões contra o mínimo de 120 e presença de 113 em 250; o ANTH34
+  (Anthropic, 2 pregões, R$ 460 milhões), a PASS3 (Compass) e a AZUL3 caíam igual, e BDR que ficou
+  líquido agora (Okta, Akamai, Zscaler, S&P Global) caía pela mediana do ano. Desde então, em
+  `simulador-cotahist.mjs`:
+  - a presença conta desde a estreia, e o mínimo de 120 pregões só vale para quem estreou antes da janela;
+  - média de dois meses (`media2m`) de R$ 200 mil por dia também passa no corte de volume;
+  - quem só entra por essas regras vai em `soPlataforma`: tem página, e o catálogo do simulador
+    (`catalogo()` no `_simulador.js`) continua sem ele, porque série curta trunca a simulação.
+  Foram 108 papéis a mais (662 para 770), nenhum saiu, e as séries antigas ficaram idênticas.
+  Ensaio: `SIMULADOR_SAIDA=<arquivo>` e `SIMULADOR_SEM_BAIXAR=1` (usa o zip do disco). Com menos de 6
+  meses de vida, `desempenho` (`_indicadores.js`) deixa nulas a distância da máxima de 52 semanas e a queda
+  máxima: elas entram nos percentis e no fator de momento, e o ANTH34 saía com momento 75,8 com 2 pregões.
+  Mínima e máxima ficam, para a tela.
 - **A B3 corta o IP depois de algumas centenas de consultas** ao proxy de
   empresas listadas, e devolve erro de rede em vez de 429. Como "falhou" e "não
   tem evento" produzem o mesmo silêncio, uma rodada bloqueada apagou a
@@ -988,6 +1003,12 @@ calcularmos também quantas x lucro".
   só acumulado); trimestre de até 125 dias (o quarto da Pepsi tem 16 semanas);
   período de um ano dentro do 10-Q é doze meses corridos (Amazon), não exercício.
   A ExxonMobil virou holding em 2026: o histórico vem junto do CIK antigo.
+  BDR novo na tabela: o ticker lá fora conferido na busca da EDGAR pelo nome do pregão, a olho. Em 23/11/2026
+  entraram 26 (SpaceX SPCX, Anthropic ANT, SK hynix SKHY, Okta, Akamai, Boeing, Home Depot...), e a busca
+  automática errava cinco (S&P Global dava Spire, AT&T dava Attovia, TEXAS INC dava Entergy Texas, Applied
+  Digital dava Apollomics, Santander dava o do Chile). SpaceX, Anthropic e SK hynix ainda não têm demonstração
+  estruturada na SEC: a página sai com preço e o motivo no lugar do múltiplo. O setor vem do `BDR_POR_SETOR`
+  (simulador-setores.mjs) e o nome do `NOMES_DE_EMPRESA` (app/js/nomes.js): o do pregão vem cortado.
 - **Inter, Aura e JBS N.V.** entregam ITR à CVM, em real: passam pela mesma
   conta das ações daqui (`indicadoresDaEmpresa`), com as ações da composição do
   capital no ITR, sem tesouraria.
@@ -4131,7 +4152,10 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   10% da de hoje, a nota diz o ano e quanto, e que o múltiplo de cada mês usa a quantidade daquela
   data (Vale com 1,26 vez em 2011; Localiza com 0,65 a 0,70 antes da Unidas).
 - **BDRs no site (desde 15/11/2026, pedido do dono: "é pra eles estarem no Research, como as outras
-  ações")**: entram pelo mesmo corte das ações (`doSite`: giro de R$ 1 milhão por dia), 67 em
+  ações")**: entram pelo mesmo corte das ações (`doSite`, em `scripts/_site-regras.mjs`, a regra única do
+  site-dados e do derivados: giro de R$ 1 milhão por dia até 23/11/2026, R$ 200 mil desde então, pedido do
+  dono: "todos os BDRs e stocks da bolsa, os que tenham liquidez minimamente decente"; 341 páginas em
+  23/11/2026, eram 255; ranking, mapa, amplitude e setores do dia seguem com R$ 1 milhão), 67 em
   15/11/2026, com `tipo: 'bdr'`, o nome do `app/js/nomes.js`, o código lá fora (`us`, do
   `cache/bdrs-sec.json`), os indicadores da companhia lá fora (passo 8b do universo, SEC) e o resumo do
   balanço dela (`laFora`, da `ficha.historicoLaFora`, em USD). A recomendação vem do Guia de BDRs

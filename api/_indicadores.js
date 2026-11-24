@@ -1235,6 +1235,11 @@ export function desempenho({ precoAjustado, retornoTotal = null, bench = null, h
     return saida;
   }
   const ultimo = serie.c[iFim];
+  // Papel com menos de 6 meses de vida (23/11/2026: os recém-listados entraram na base, ANTH34 com 2 pregões):
+  // mínima e máxima ficam para a tela, mas distância da máxima e queda máxima não, porque entram nos
+  // percentis e no fator de momento, e "2 pregões abaixo do topo" não se compara com 52 semanas de ninguém.
+  const estreia = serie.d.find((d, i) => i <= iFim && positivo(serie.c[i]));
+  const curta = !estreia || estreia > menosMeses(ref, 6);
 
   // ---- Janela de 12 meses: vol, beta, mínima e máxima de 52 semanas.
   const inicioAno = menosMeses(ref, 12);
@@ -1273,7 +1278,7 @@ export function desempenho({ precoAjustado, retornoTotal = null, bench = null, h
     for (const i of idxAno) { min = Math.min(min, serie.c[i]); max = Math.max(max, serie.c[i]); }
     risco.min52 = min;
     risco.max52 = max;
-    risco.distMax52 = ultimo / max - 1;
+    if (!curta) risco.distMax52 = ultimo / max - 1;
   }
 
   // ---- Drawdown em até 5 anos (o que houver dentro deles, com a data de início).
@@ -1288,7 +1293,7 @@ export function desempenho({ precoAjustado, retornoTotal = null, bench = null, h
     pior = Math.min(pior, serie.c[i] / pico - 1);
   }
   if (primeiro) {
-    risco.drawdownMax5a = pior;
+    if (!curta) risco.drawdownMax5a = pior;
     risco.drawdownAtual = ultimo / pico - 1;
     risco.janelaDrawdown = primeiro;
   }

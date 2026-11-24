@@ -26,7 +26,7 @@ import { SUCESSOES } from "./_sucessoes.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = path.join(RAIZ, "cache");
-const SAIDA = path.join(CACHE, "simulador-precos.json");
+const SAIDA = process.env.SIMULADOR_SAIDA ? path.resolve(process.env.SIMULADOR_SAIDA) : path.join(CACHE, "simulador-precos.json");
 
 /** ETFs que servem de proxy para os índices. Entram sempre, mesmo se ilíquidos. */
 const BENCHMARKS = [
@@ -98,6 +98,22 @@ const VOLUME_MINIMO = Number(
   (argumentos.find((a) => a.startsWith("--min-volume=")) ?? "").split("=")[1] || 100_000,
 );
 
+/*
+ * Estreia e liquidez de agora (23/11/2026, pedido do dono: "pq não temos space x?").
+ *
+ * As três barreiras acima foram pensadas para o simulador e deixavam de fora papel recém-listado, por
+ * mais que negociasse: o SPCX34 (SpaceX) estreou em 12/06/2026 e girava R$ 72 milhões por dia na
+ * mediana, mas tinha 113 pregões contra os 120 do mínimo e presença de 113 nos 250 últimos; o ANTH34
+ * (Anthropic), 2 pregões e R$ 460 milhões; a PASS3 (Compass) e a AZUL3 caíam pela presença contada sobre
+ * 250 pregões, mais do que elas têm de vida. E BDR que ficou líquido agora (Okta, Akamai, Zscaler, S&P
+ * Global, R$ 1 a 2 milhões por dia nos dois últimos meses) caía pela mediana do ano.
+ * Agora a presença conta desde a estreia, o mínimo de pregões só vale para quem estreou antes da janela,
+ * e a média dos dois últimos meses (`media2m`, de `liquidezDoPapel`) de R$ 200 mil por dia também passa
+ * no corte de volume. Quem só entra por essas regras vai em `soPlataforma`: tem página e preço na
+ * plataforma, e o catálogo do simulador continua sem ele (série curta trunca a simulação).
+ */
+const VOLUME_RECENTE = 2 * VOLUME_MINIMO;
+
 const anoAtual = new Date().getFullYear();
 const anoInicio = anos[0] ?? anoAtual - 6;
 const anoFim = anos[anos.length - 1] ?? anoAtual;
@@ -110,6 +126,8 @@ async function baixarAno(ano) {
   const ehAnoCorrente = ano === anoAtual;
 
   if (fs.existsSync(destino)) {
+    // Ensaio: usa o zip que está no disco, sem conferir a idade (SIMULADOR_SEM_BAIXAR=1).
+    if (process.env.SIMULADOR_SEM_BAIXAR === "1") return destino;
     const idade = Date.now() - fs.statSync(destino).mtimeMs;
     // A automação pode consultar o ano corrente antes e depois do pregão no
     // mesmo dia. Um cache de 12h manteria no horário noturno o arquivo baixado
@@ -303,9 +321,11 @@ async function principal() {
   const datas = [...todasAsDatas].sort();
   const indiceDaData = new Map(datas.map((d, i) => [d, i]));
 
-  const janela = new Set(datas.slice(-JANELA_RECENTE));
+  const datasDaJanela = datas.slice(-JANELA_RECENTE);
+  const janela = new Set(datasDaJanela);
   const compactada = {};
   const liquidez = {};
+  const soPlataforma = [];
   let descartadosPorPresenca = 0;
   let descartadosPorHistorico = 0;
   let descartadosPorVolume = 0;
@@ -320,21 +340,30 @@ async function principal() {
     const ordenadas = Object.keys(pontos).sort();
     const ehBenchmark = BENCHMARKS.includes(ticker) || EXCECOES_DE_LIQUIDEZ.has(ticker);
 
-    if (!ehBenchmark && ordenadas.length < MIN_PREGOES) {
+    // Estreou dentro da janela: o mínimo de pregões não vale, e a presença conta desde a estreia.
+    const estreia = ordenadas[0];
+    const estreouNaJanela = estreia > datasDaJanela[0];
+    if (!ehBenchmark && !estreouNaJanela && ordenadas.length < MIN_PREGOES) {
       descartadosPorHistorico++;
       continue;
     }
 
     const recentes = ordenadas.filter((d) => janela.has(d)).length;
-    if (!ehBenchmark && recentes < janela.size * PRESENCA_MINIMA) {
+    const pregoesDesdeAEstreia = estreouNaJanela ? datasDaJanela.filter((d) => d >= estreia).length : janela.size;
+    if (!ehBenchmark && recentes < pregoesDesdeAEstreia * PRESENCA_MINIMA) {
       descartadosPorPresenca++;
       continue;
     }
 
-    if (!ehBenchmark && mediana(volumes[ticker]) < VOLUME_MINIMO) {
+    const liq = liquidezDoPapel(volumesPorData[ticker], datas, estreia);
+    const passaPelaMediana = mediana(volumes[ticker]) >= VOLUME_MINIMO;
+    if (!ehBenchmark && !passaPelaMediana && !((liq.media2m ?? 0) >= VOLUME_RECENTE)) {
       descartadosPorVolume++;
       continue;
     }
+    // As barreiras de antes, para o simulador: quem não passaria nelas fica só na plataforma.
+    const passavaAntes = ehBenchmark || (ordenadas.length >= MIN_PREGOES && recentes >= janela.size * PRESENCA_MINIMA && passaPelaMediana);
+    if (!passavaAntes) soPlataforma.push(ticker);
 
     /*
      * Formato dense: índice do primeiro pregão do papel e a partir dali um
@@ -350,7 +379,7 @@ async function principal() {
     }
 
     compactada[ticker] = { i: inicio, c: precos };
-    liquidez[ticker] = liquidezDoPapel(volumesPorData[ticker], datas, ordenadas[0]);
+    liquidez[ticker] = liq;
   }
 
   fs.writeFileSync(
@@ -367,6 +396,8 @@ async function principal() {
       // R$/dia de volume financeiro (VOLTOT), para a tela e o filtro de busca.
       // A regra de cada número está em `liquidezDoPapel`.
       liquidez,
+      // Entraram só pela estreia ou pela liquidez de agora: plataforma sim, catálogo do simulador não.
+      soPlataforma: soPlataforma.sort(),
     }),
   );
 
@@ -374,6 +405,7 @@ async function principal() {
   console.log("");
   console.log(`  ${Object.keys(compactada).length} papéis · ${datas.length} pregões · ${mb} MB`);
   console.log(`  descartados: ${descartadosPorPresenca} por presença, ${descartadosPorVolume} por volume, ${descartadosPorHistorico} por histórico curto`);
+  console.log(`  ${soPlataforma.length} só na plataforma (estreia recente ou liquidez de agora): ${soPlataforma.slice(0, 30).join(", ")}${soPlataforma.length > 30 ? "..." : ""}`);
   const semGiro = Object.values(liquidez).filter((l) => !l.media2m).length;
   console.log(`  liquidez de ${Object.keys(liquidez).length} papéis (${semGiro} sem negócio nos últimos ${PREGOES_MEDIA} pregões)`);
   console.log(`  gravado em cache/simulador-precos.json`);

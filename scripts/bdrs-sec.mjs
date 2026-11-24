@@ -59,6 +59,15 @@ export const TICKER_LA_FORA = {
   MSBR34: 'MS', RIOT34: 'RIO', COWC34: 'COST', DEEC34: 'DE', CSCO34: 'CSCO', S2EA34: 'SE',
   A1PP34: 'APP', M2PM34: 'MP', BIDU34: 'BIDU', S1BS34: 'SBSW', MOSC34: 'MOS', EVEB31: 'EVEX',
   S2HO34: 'SHOP', P1DD34: 'PDD', R2BL34: 'RBLX', COPH34: 'COP', OXYP34: 'OXY', Q2SC34: 'QS',
+  // 23/11/2026 (pedido do dono: "pq não temos space x?"): os BDRs que entraram com a base nova (estreia recente ou
+  // liquidez de agora) e os de R$ 200 mil/dia ou mais que não tinham ticker lá fora. Cada um conferido na busca
+  // da EDGAR pelo nome do pregão; a busca automática errava S&P Global (Spire), AT&T (Attovia), Texas Instruments
+  // (Entergy Texas), Applied Digital (Apollomics) e Santander (o do Chile). GOGL35 (classe C) fica de fora: a
+  // Alphabet já é o GOGL34, e o universo tem um papel por empresa.
+  ANTH34: 'ANT', SPCX34: 'SPCX', SKHY34: 'SKHY', O1KT34: 'OKTA', A1KA34: 'AKAM', Z2SC34: 'ZS', SPGI34: 'SPGI',
+  U1AL34: 'UAL', R2PD34: 'RPD', AALL34: 'AAL', RYTT34: 'RTX', A1PL34: 'APLD', HOME34: 'HD', E1TN34: 'ETN',
+  AXPB34: 'AXP', ATTB34: 'T', A1PH34: 'APH', FSLR34: 'FSLR', NEXT34: 'NEE', A2FY34: 'AFYA', NOKI34: 'NOK',
+  TXSA34: 'TX', F1MC34: 'FMC', TEXA34: 'TXN', BCSA34: 'SAN', BOEI34: 'BA',
 };
 
 async function pegarJson(url) {

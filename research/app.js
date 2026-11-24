@@ -100,6 +100,9 @@
   for (const x of P.mercado.ibov || []) x.s = limpo(x.s);
   const EMP = P.empresas;
   const LISTA = Object.values(EMP);
+  // O piso de liquidez de quem tem página (`P.liquidezDoSite`, scripts/_site-regras.mjs): R$ 200 mil por dia desde
+  // 23/11/2026; pacote antigo, R$ 1 milhão.
+  const PISO_DO_SITE = (() => { const v = P.liquidezDoSite || 1e6; return v >= 1e6 ? `R$ ${num(v / 1e6, 0)} ${v >= 2e6 ? 'milhões' : 'milhão'}` : `R$ ${num(v / 1e3, 0)} mil`; })();
   // Quantas ações têm recomendação da equipe no Guia (edição publicada ou, sem nenhuma, o rascunho).
   const COM_REC = LISTA.filter((e) => e.guia?.rec).length;
   // Preço do mensal de cada plano, em centavos (decisão do dono, 18/11/2026; o Investidor, o plano pago mais básico,
@@ -2714,7 +2717,7 @@
     html(tk) {
       const t = String(tk || '').toUpperCase();
       const e = EMP[t];
-      if (!e) return `<div class="wrap"><div class="card" style="padding:44px;text-align:center;margin-top:40px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">O Prisma cobre as ${LISTA.length} ações com liquidez acima de R$ 1 milhão por dia.</p><a class="btn" href="#/acoes">Ver todas as ações</a></div></div>`;
+      if (!e) return `<div class="wrap"><div class="card" style="padding:44px;text-align:center;margin-top:40px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">O Prisma cobre as ${LISTA.length} ações e BDRs com liquidez acima de ${PISO_DO_SITE} por dia.</p><a class="btn" href="#/acoes">Ver todas as ações</a></div></div>`;
       const v = e.v || {};
       const g = e.guia;
       const r = e.risco || {};
@@ -3407,7 +3410,7 @@
     html() {
       const setores = [...new Set(LISTA.map((e) => e.s).filter(Boolean))].sort();
       const nBdr = LISTA.filter((e) => e.tipo === 'bdr').length;
-      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} empresas com liquidez acima de R$ 1 milhão por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><div style="display:flex;gap:20px;flex-wrap:wrap"><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div></div>
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} ações e BDRs com liquidez acima de ${PISO_DO_SITE} por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><div style="display:flex;gap:20px;flex-wrap:wrap"><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div></div>
         <div class="card"><div class="filtros"><input class="campo" style="width:240px" id="a-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Acoes.estado.busca)}">
           <div class="seg" id="a-tipo" role="group" aria-label="Tipo">${[['', `Todos (${LISTA.length})`], ['acao', `Ações (${LISTA.length - nBdr})`], ['bdr', `BDRs (${nBdr})`]].map(([k, r]) => `<button type="button" data-tipo="${k}"${k === Acoes.estado.tipo ? ' class="on"' : ''}>${r}</button>`).join('')}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap" id="a-setores"><button class="chip-f${!Acoes.estado.setor ? ' on' : ''}" data-s="" type="button">Todos</button>${setores.map((s) => `<button class="chip-f${s === Acoes.estado.setor ? ' on' : ''}" data-s="${esc(s)}" type="button">${esc(nomeSetor(s))}</button>`).join('')}</div></div>
@@ -3649,7 +3652,7 @@
     titulo: () => 'Mais alugadas',
     estado: { setor: '', busca: '', ord: 'pct', dir: -1 },
     html() {
-      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Aluguel de ações</p><h1 class="pag-titulo">Mais alugadas</h1><p class="pag-sub" id="alu-sub">Empresas com liquidez acima de R$ 1 milhão por dia, pela fatia das ações em circulação emprestada no banco de títulos da B3.</p></div><a class="mais" href="#/acoes">Busca avançada ${IC.seta}</a></div>
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Aluguel de ações</p><h1 class="pag-titulo">Mais alugadas</h1><p class="pag-sub" id="alu-sub">Empresas com liquidez acima de ${PISO_DO_SITE} por dia, pela fatia das ações em circulação emprestada no banco de títulos da B3.</p></div><a class="mais" href="#/acoes">Busca avançada ${IC.seta}</a></div>
         <div class="card"><div class="faixa-mini der-kpi" id="alu-kpi" hidden></div>
           <div class="filtros"><input class="campo" style="width:240px" id="alu-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Alugadas.estado.busca)}"><div style="display:flex;gap:6px;flex-wrap:wrap" id="alu-setores"></div></div>
           <div class="tabela-envolve" id="t-alugadas"><p class="mudo" style="padding:22px;margin:0">Carregando o ranking…</p></div></div>
@@ -3667,7 +3670,7 @@
       const topo = (lista, v) => lista.filter((x) => fin(v(x))).sort((a, b) => v(b) - v(a))[0];
       const relevantes = linhas.filter((x) => x.pct >= 0.02);
       const [kPct, kTaxa, kValor, kVar] = [topo(linhas, (x) => x.pct), topo(relevantes, (x) => x.taxa), topo(linhas, (x) => x.valor), topo(linhas, (x) => x.var1m)];
-      $('#alu-sub').textContent = `As ${linhas.length} empresas com liquidez acima de R$ 1 milhão por dia e free float declarado, pela fatia das ações em circulação emprestada no banco de títulos da B3. Posição no fim do pregão de ${dataBr(r.d)}. Clique numa coluna para ordenar e numa linha para abrir a empresa.`;
+      $('#alu-sub').textContent = `As ${linhas.length} empresas com liquidez acima de ${PISO_DO_SITE} por dia e free float declarado, pela fatia das ações em circulação emprestada no banco de títulos da B3. Posição no fim do pregão de ${dataBr(r.d)}. Clique numa coluna para ordenar e numa linha para abrir a empresa.`;
       const kpi = $('#alu-kpi');
       kpi.innerHTML = [
         kPct && `<div>Mais alugada<b>${link(kPct)} · ${pct(kPct.pct, 1)}</b>do free float</div>`,

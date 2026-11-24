@@ -1331,3 +1331,14 @@ test('base real: os casos da quarta rodada dos verificadores', async () => {
   for (const p of u.mercado.rankings.formulaMagica || []) assert.ok(!(E[p].scores.roicG > 3), `${p} roicG ${E[p].scores.roicG}`);
   assert.ok(u.mercado.criterios.definicoes?.ebit, 'definição do EBIT nos critérios');
 });
+
+test('papel com menos de 6 meses: mínima e máxima ficam, distância da máxima e queda máxima não (entram nos percentis)', async () => {
+  const { desempenho } = await import('../api/_indicadores.js');
+  const d = ['2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23'];
+  const r = desempenho({ precoAjustado: { d, c: [70, 71.7, 68, 66, 64.25] }, hoje: '2026-11-23' });
+  assert.equal(r.risco.max52, 71.7);
+  assert.equal(r.risco.min52, 64.25);
+  assert.equal(r.risco.distMax52, null);
+  assert.equal(r.risco.drawdownMax5a, null);
+  assert.ok(r.risco.drawdownAtual < 0, 'a queda desde o topo continua para a tela');
+});

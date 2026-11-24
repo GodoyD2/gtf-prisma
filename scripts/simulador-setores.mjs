@@ -66,6 +66,9 @@ const BDR_POR_SETOR = {
     D1DG34: 'Datadog', N2ET34: 'Cloudflare', S2HO34: 'Shopify', M2ST34: 'Strategy',
     A1PL34: 'Applied Digital', SSFO34: 'Salesforce', P2AN34: 'Palo Alto Networks', F1TN34: 'Fortinet',
     HPQB34: 'HP', U2ST34: 'Unity', T2TD34: 'The Trade Desk', B2HI34: 'BILL', K2CG34: 'Kingsoft Cloud',
+    // 23/11/2026: os que entraram com a base nova (estreia recente ou liquidez de agora).
+    O1KT34: 'Okta', A1KA34: 'Akamai', Z2SC34: 'Zscaler', R2PD34: 'Rapid7', A1PH34: 'Amphenol',
+    TEXA34: 'Texas Instruments', SKHY34: 'SK Hynix', ANTH34: 'Anthropic', NOKI34: 'Nokia',
   },
   'Comunicações': {
     GOGL34: 'Alphabet', GOGL35: 'Alphabet', M1TA34: 'Meta', BIDU34: 'Baidu', NFLX34: 'Netflix',
@@ -77,6 +80,7 @@ const BDR_POR_SETOR = {
     S2EA34: 'Sea (Shopee)', TSLA34: 'Tesla', NIKE34: 'Nike', MCDC34: "McDonald's",
     BKNG34: 'Booking', AIRB34: 'Airbnb', HOME34: 'Home Depot', A1AP34: 'Advance Auto Parts',
     TMCO34: 'Toyota', GMCO34: 'General Motors', FDMO34: 'Ford', JDCO34: 'JD.com', T1AL34: 'TAL Education',
+    A2FY34: 'Afya',
   },
   'Consumo não Cíclico': {
     COCA34: 'Coca-Cola', PEPB34: 'PepsiCo', PGCO34: 'Procter & Gamble', WALM34: 'Walmart',
@@ -94,7 +98,7 @@ const BDR_POR_SETOR = {
     VISA34: 'Visa', MSCD34: 'Mastercard', PYPL34: 'PayPal', PAGS34: 'PagSeguro', STOC34: 'StoneCo',
     ROXO34: 'Nubank', XPBR31: 'XP', INBR32: 'Inter', INBR34: 'Inter', C2OI34: 'Coinbase',
     H1SB34: 'HSBC', BCSA34: 'Santander', L1YG34: 'Lloyds', C2OL34: 'Cibest (Bancolombia)',
-    AXPB34: 'American Express', N1DA34: 'Nasdaq', U2PS34: 'Upstart',
+    AXPB34: 'American Express', N1DA34: 'Nasdaq', U2PS34: 'Upstart', SPGI34: 'S&P Global',
     // REIT fica aqui, como Multiplan e LOG na B3 (Exploração de Imóveis), inclusive o de
     // data center e o de torre.
     P1LD34: 'Prologis', S2TA34: 'STAG Industrial', SIMN34: 'Simon Property', R1IN34: 'Realty Income',
@@ -107,12 +111,14 @@ const BDR_POR_SETOR = {
   'Materiais Básicos': {
     RIOT34: 'Rio Tinto', FCXO34: 'Freeport-McMoRan', N1EM34: 'Newmont', S1BS34: 'Sibanye-Stillwater',
     S2GM34: 'Sigma Lithium', M2PM34: 'MP Materials', MOSC34: 'Mosaic', ARMT34: 'ArcelorMittal',
-    F2NV34: 'Franco-Nevada', G1FI34: 'Gold Fields', A1LB34: 'Albemarle',
+    F2NV34: 'Franco-Nevada', G1FI34: 'Gold Fields', A1LB34: 'Albemarle', TXSA34: 'Ternium', F1MC34: 'FMC',
   },
   'Bens Industriais': {
     CATP34: 'Caterpillar', DEEC34: 'Deere', V1RT34: 'Vertiv', G2EV34: 'GE Vernova', U1BE34: 'Uber',
     Q2SC34: 'QuantumScape', EVEB31: 'Eve (Embraer)', GEOO34: 'GE Aerospace', MMMC34: '3M',
     AALL34: 'American Airlines', S2ED34: 'SolarEdge',
+    BOEI34: 'Boeing', U1AL34: 'United Airlines', E1TN34: 'Eaton', RYTT34: 'RTX', SPCX34: 'SpaceX',
+    FSLR34: 'First Solar',
   },
   'Utilidade Pública': {
     V1ST34: 'Vistra', NEXT34: 'NextEra Energy',

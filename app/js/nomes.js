@@ -68,6 +68,9 @@ export const NOMES_DE_EMPRESA = {
 
   // ---- BDRs mais negociados
   XPBR: 'XP Inc.', ROXO: 'Nubank', MELI: 'Mercado Livre', NVDC: 'Nvidia', MUTC: 'Micron', INBR: 'Inter&Co',
+  // BDRs e ações que entraram em 23/11/2026, com o nome do pregão cortado ("SPACE X", "TEXAS INC", "UNITED AIRLI").
+  SPCX: 'SpaceX', A1KA: 'Akamai', TEXA: 'Texas Instruments', RYTT: 'RTX', SPGI: 'S&P Global', E1TN: 'Eaton',
+  A1PH: 'Amphenol', TXSA: 'Ternium', A2FY: 'Afya', U1AL: 'United Airlines', PDGR: 'PDG Realty',
   TSLA: 'Tesla', AMZO: 'Amazon', GOGL: 'Alphabet', M1TA: 'Meta', MSFT: 'Microsoft', TSMC: 'TSMC', ITLC: 'Intel',
   AAPL: 'Apple', A1MD: 'AMD', M2ST: 'Strategy', ORCL: 'Oracle', STOC: 'StoneCo', P2LT: 'Palantir', AVGO: 'Broadcom',
   C2RW: 'CrowdStrike', M2RV: 'Marvell', LILY: 'Eli Lilly', BERK: 'Berkshire Hathaway', ASML: 'ASML', NFLX: 'Netflix',

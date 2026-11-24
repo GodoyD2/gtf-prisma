@@ -4,8 +4,8 @@
 //   npm run derivados              refaz a pasta a partir de cache/aluguel.json e cache/opcoes.json
 //   DERIVADOS_SAIDA=<pasta>        grava em outra pasta (ensaio)
 //
-// Papéis: os do pacote do site (a regra `doSite` de scripts/site-dados.mjs: ação, unit e BDR com
-// liquidez de R$ 1 milhão por dia). A pasta sobe no deploy pela GERADOS_PASTAS (historico/), e é
+// Papéis: os do pacote do site (a regra `doSite` de scripts/_site-regras.mjs: ação, unit e BDR com
+// liquidez de R$ 200 mil por dia). A pasta sobe no deploy pela GERADOS_PASTAS (historico/), e é
 // gravada ao lado e trocada no fim, como a do histórico de preço: rodada que falha deixa a anterior.
 //
 // Dias para cobrir = saldo alugado x preço / liquidez média diária do universo (R$): quantos pregões
@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { doSite } from './_site-regras.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
@@ -22,7 +23,7 @@ const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const ler = (nome) => { try { return JSON.parse(fs.readFileSync(path.join(CACHE, nome), 'utf8')); } catch { return null; } };
 
 /** A mesma regra do site-dados: só tem página quem entra no pacote do site. */
-export const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit' || l.tipo === 'bdr') && (l.liquidez || 0) >= 1e6;
+export { doSite };
 
 /**
  * Em aberto e descoberto de cada papel, dia a dia, do arquivo dados/opcoes/<data>.json (pedido do dono,
