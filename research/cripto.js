@@ -370,11 +370,16 @@
     };
   }
 
-  /** Logo da moeda: o da CoinGecko, e o símbolo se ele não carregar (como o `logo` do app.js). */
+  /*
+   * Logo da moeda: a cópia do site, `research/logos/<SÍMBOLO>.svg`, como o das empresas. As dez de 24/11/2026 vieram da
+   * CoinGecko, a pedido do dono ("coloca os logos das criptos também"), para não depender do endereço de lá. Sem o
+   * arquivo (moeda que entrou na lista depois), vale o da CoinGecko; sem os dois, o símbolo.
+   */
   function logoCripto(c, tam, esc) {
     const img = vivas.get(c.s)?.img || c.img;
     const s4 = esc(String(c.s).slice(0, 4));
-    return `<span class="logo ${tam || ''}">${/^https:\/\//.test(img || '') ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=mono>${s4}</span>'">` : `<span class="mono">${s4}</span>`}</span>`;
+    const reserva = /^https:\/\//.test(img || '') ? ` data-reserva="${esc(img)}"` : '';
+    return `<span class="logo ${tam || ''}"><img src="/research/logos/${encodeURIComponent(c.s)}.svg" alt="" loading="lazy" referrerpolicy="no-referrer"${reserva} onerror="if(this.dataset.reserva){this.src=this.dataset.reserva;this.removeAttribute('data-reserva')}else{this.outerHTML='<span class=mono>${s4}</span>'}"></span>`;
   }
   /** A linha da busca do topo (o app.js põe dentro do item dele). */
   function linhaBusca(c, { esc, num, deltaS }) {

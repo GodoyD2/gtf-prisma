@@ -425,7 +425,7 @@
 
   function desenharFita() {
     // `k`: papel que o preço do dia (atualizarAoVivo) refresca no lugar, sem redesenhar a faixa.
-    const it = (rot, val, d, img, k) => `<span class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy">` : ''}${rot} <b${k ? ` data-vp="${k}"` : ''}>${val}</b>${k ? ` <span data-vd="${k}">${d}</span>` : d || ''}</span>`;
+    const it = (rot, val, d, img, k) => `<span class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${rot} <b${k ? ` data-vp="${k}"` : ''}>${val}</b>${k ? ` <span data-vd="${k}">${d}</span>` : d || ''}</span>`;
     const destaques = [...LISTA].filter((e) => fin(e.ret?.d1) && (e.liq || 0) > 2e8).sort((a, b) => Math.abs(b.ret.d1) - Math.abs(a.ret.d1)).slice(0, 4);
     $('#fita').innerHTML = [
       it('Ibovespa', num(M.ibovNivel, 0), delta(M.ibovD1, 2), null, 'IBOV'),
@@ -434,7 +434,8 @@
       it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`),
       // Selic e IPCA saíram daqui (pedido do dono, 16/11/2026): ficam nos cartões do mercado da home.
       M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), ` ${delta(M.sp500.d1, 2)}`) : '',
-      ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.img)),
+      // Logo da cópia do site (research/logos/BTC.svg e ETH.svg, 24/11/2026), não mais o endereço da CoinGecko.
+      ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.s)),
       ...destaques.map((e) => it(e.t, brl(e.preco), delta(e.ret.d1, 2), e.t, e.t)),
     ].filter(Boolean).join('<span class="fita-sep"></span>');
     // Faixa que corre na largura da janela: o conteúdo vai repetido em número PAR de cópias e o trilho

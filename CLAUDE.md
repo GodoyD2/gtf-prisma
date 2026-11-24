@@ -4357,6 +4357,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     `inicioDaJanela`); moeda mais nova que a janela diz "desde". Fonte e datas escritas embaixo do gráfico. Busca:
     símbolo, nome ou id da CoinGecko; "cripto" traz as dez; símbolo ou nome inteiro põe o grupo antes das ações,
     para o Enter abrir a moeda. Em dólar, como a faixa. Testes: `tests/cripto-site.test.mjs`.
+  - **Logo** (24/11/2026, pedido do dono: "coloca os logos das criptos também"): a cópia do site em
+    `research/logos/<SÍMBOLO>.svg`, o PNG da CoinGecko reduzido a 128 px dentro de um SVG, conferido em fundo claro
+    e escuro (o do XRP é um X preto num quadrado branco). Moeda que entrar na lista depois fica com o endereço da
+    CoinGecko (`data-reserva` no `logoCripto`) até ganhar o arquivo; sem os dois, o símbolo. A faixa do topo usa
+    o arquivo do BTC e do ETH.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3; 27 de empresas americanas sem página de BDR aqui, pelo código do BDR, para o mapa dos EUA:
   `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`). O site acha o arquivo
