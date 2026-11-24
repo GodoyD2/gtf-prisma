@@ -13,6 +13,7 @@
 
 import { CARTOES, gestoraElegivel, tierDoEmissor as tierPelaLista, vigenciaDosCartoes, alertasDosCartoes } from './_bwp-cartoes.js';
 import { regrasPadrao, PELA_TAXA } from './_bw-regras.js';
+import { tiersSemFalsos } from './_rf-nomes.js';
 
 const fin = Number.isFinite;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -55,7 +56,10 @@ function indexar(r) {
   };
 }
 let R = indexar(regrasPadrao());
-export const tierDoEmissor = (nome, ifdata = null) => tierPelaLista(nome, ifdata, R.tiers);
+// A lista da casa devolve a PRIMEIRA chave que aparece no nome, e "Banco Caixa Geral Brasil" (Ágora) contém "caixa", a
+// chave da Caixa Econômica: saía Tier 1 até 24/11/2026 (aval do dono). `tiersSemFalsos` tira a chave que não vale para
+// aquele nome, à mão, e é a mesma lista da prateleira (#/bw-rf): as duas dizem o mesmo do mesmo banco.
+export const tierDoEmissor = (nome, ifdata = null) => tierPelaLista(nome, ifdata, tiersSemFalsos(nome, R.tiers));
 
 const ORDEM_CANONICA = ['T-CRED', 'T-TRIB', 'T-LIQ', 'T-FEE', 'T-ALO', 'T-PROD', 'T-EST'];
 const PROMOCAO = { renda: 'T-LIQ', preservacao: 'T-PROD', crescimento: 'T-ALO', sucessao: 'T-TRIB', evento: 'T-LIQ', reducao_custo: 'T-FEE' };

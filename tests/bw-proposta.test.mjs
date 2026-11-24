@@ -113,6 +113,35 @@ test('tier pelo lookup do cartão e gestora de FII por palavra-chave', () => {
   assert.equal(gestoraElegivel('Mauá Capital'), null);
 });
 
+test('Banco Caixa Geral não é a Caixa Econômica: sai "sem dados" na proposta, como na prateleira (24/11/2026)', async () => {
+  // A lista da casa devolve a PRIMEIRA chave que aparece no nome, e "Banco Caixa Geral Brasil" (o nome da Ágora) contém
+  // "caixa", a chave da Caixa Econômica. Até 24/11/2026 a posição saía Tier 1, com o excedente do FGC em Médio.
+  const cdb = (aid, emissor, valor, subclasse = 'CDB') => ({ aid, descricao: `${subclasse} ${emissor.toUpperCase()}`, classe: 'RF Pós-fixada', subclasse, emissor, emissorTipo: 'banco', custodia: 'Corretora A', valor, vencimento: '2028-06-15', liquidez: 'no_venc', indexador: 'CDI%', taxa: 110, flags: [] });
+  const d = copia();
+  d.posicoes.push(cdb('A90', 'Banco Caixa Geral Brasil', 300000), cdb('A91', 'CEF', 10000), cdb('A92', 'Caixa Econômica Federal', 10000), cdb('A93', 'CAIXA', 10000, 'LCI'));
+  const nivel = (r, aid) => r.produtos.porAid.find((x) => x.aid === aid);
+  const r = analisarCarteira(d);
+  // O cartão não lista a Caixa Geral: sem dados, como o Banco XP, até ser classificada.
+  assert.deepEqual([nivel(r, 'A90').tier, nivel(r, 'A90').adere], ['sem dados', 'não']);
+  for (const aid of ['A91', 'A92', 'A93']) assert.equal(nivel(r, aid).tier, 1, `${aid}: a Caixa Econômica continua Tier 1`);
+  assert.deepEqual(doId(r, 'T-CRED-02').map((g) => [g.aids, g.sev, g.principal]), [[['A90'], 'A', 300000]]);
+  const fgc = doId(r, 'T-CRED-03').find((g) => g.aids.includes('A90'));
+  assert.deepEqual([fgc.sev, fgc.principal], ['C', 50000], 'sem nível, o excedente do FGC é Crítico, não o Médio do Tier 1');
+  assert.equal(r.dor.primaria.id, 'T-CRED-01', 'a Genial (R$ 180 mil) continua a Dor Primária');
+
+  // Com a lista montada do guia do IF.data (06/2026), em que a Caixa Geral tem a chave própria "caixa geral" no Tier 2,
+  // a chave vale: pela primeira que casar, "caixa" (Tier 1) vinha antes.
+  const { regrasPadrao } = await import('../api/_bw-regras.js');
+  const { guiaDoIfData, cartaoDoGuia } = await import('../api/_emissores.js');
+  const ifdata = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'ifdata-resumo-2026-06.json'), 'utf8'));
+  const regras = regrasPadrao();
+  regras.universo.emissores = cartaoDoGuia(guiaDoIfData(ifdata)).dados.tiers.map(([tier, nomes]) => ({ tier, nomes }));
+  const g = analisarCarteira(d, { regras });
+  assert.equal(nivel(g, 'A90').tier, 2);
+  for (const aid of ['A91', 'A92', 'A93']) assert.equal(nivel(g, aid).tier, 1, `${aid}: pelo guia, a Caixa Econômica continua Tier 1`);
+  assert.ok(!doId(g, 'T-CRED-02').some((x) => x.aids.includes('A90')));
+});
+
 // DIVERGÊNCIAS DO GABARITO, mantidas de propósito (a regra do cartão vence o exemplo):
 // 1. T-CRED-03 também dispara no BMG (A08, R$ 400 mil, Tier 2: R$ 150 mil acima do FGC). O
 //    gabarito só cita o C6, mas cita o BMG em T-CRED-07 e o inclui em T-FEE-05. A Dor Primária não

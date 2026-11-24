@@ -94,7 +94,11 @@ export const TIERS = [
 ];
 export const FGC = { tetoPorInstituicao: 250000 };
 
-/** Tier pelo lookup do cartão; fora dele, pela regra R1-R4 com o dado do IF.data, se vier. */
+/**
+ * Tier pelo lookup do cartão; fora dele, pela regra R1-R4 com o dado do IF.data, se vier. Vale a PRIMEIRA chave que
+ * casar, e "Banco Caixa Geral" contém "caixa": nome de extrato ou de run passa antes por `tiersSemFalsos`
+ * (api/_rf-nomes.js), como fazem a proposta (`_bwp-analise.js`) e a prateleira.
+ */
 export function tierDoEmissor(nome, ifdata = null, tiers = TIERS) {
   // Espaço duplo nunca: o replace de "banco" deixava "  banco  do brasil", e chave de mais de uma palavra
   // começando por "banco" não casava ("Banco do Brasil" saía sem dados até 17/11/2026).

@@ -1468,8 +1468,11 @@ data-base anterior, a comparação com o cartão que a proposta usa hoje e o PDF
   de novo no dia seguinte.
 - **Nome do extrato contra o guia**: cada instituição leva chaves (`chavesDoEmissor`: apelidos da casa,
   como "bb", "banco do brasil", "bv", "pagbank", e o núcleo do nome sem "Bco", "S.A.", "Brasil").
-  `tierPeloGuia` usa a chave MAIS LONGA que aparece no nome; o `tierDoEmissor` de hoje pega a primeira
-  que casar, e "Banco Caixa Geral" sai como a Caixa Econômica (Tier 1).
+  `tierPeloGuia` usa a chave MAIS LONGA que aparece no nome; o `tierDoEmissor` pega a primeira
+  que casar, e "Banco Caixa Geral" sairia como a Caixa Econômica (Tier 1): a proposta e a prateleira passam
+  antes por `tiersSemFalsos` (desde 24/11/2026 na proposta). A comparação do script daqui (`listado` no
+  `research-emissores.mjs`) ainda casa pela primeira chave, sem a exceção: a de 06/2026 lista a Caixa Geral
+  com "cartão em uso: 1".
 - **`tierDoEmissor` não casava chave começando por "banco"** até 17/11/2026: o replace deixava espaço
   duplo ("  banco  do brasil") e "Banco do Brasil" e "Banco do Nordeste" saíam sem dados, com o
   T-CRED-02 falso na proposta. Corrigido em `_bwp-cartoes.js`, com teste.
@@ -1572,8 +1575,8 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
   casa E sem instituição no guia; banco que o guia reconhece e a casa não classificou ("Banco Fator") é decisão da casa.
   **"Banco Caixa Geral Brasil" (Ágora) saía Tier 1**: o `tierDoEmissor` devolve a PRIMEIRA chave que aparece no nome, e
   "caixa" é a da Caixa Econômica; o guia o põe em Tier 2. Na prateleira `tiersSemFalsos` (`FALSOS_DA_CASA` no
-  `_rf-nomes.js`) tira essa chave para esse nome. A proposta da BW ainda tem o comportamento antigo: o motor dela é selado
-  e a correção é decisão do dono.
+  `_rf-nomes.js`) tira essa chave para esse nome. Desde 24/11/2026 a proposta da BW usa a mesma exceção (aval do dono,
+  ver "Proposta comercial"): a Caixa Geral sai "sem dados" nas duas, até o cartão classificá-la.
 - **A planilha do Corleta é o gabarito, e bate.** Em 23/11/2026 as 6.502 linhas dos 24 arquivos (13 a 23/11) foram
   comparadas com a aba Base da "Runs RF 2026-11", arquivo por arquivo e campo a campo (produto, emissor, código, índice,
   taxa, isenção, vencimento, duration, prazo): iguais. Diferenças só de forma: o emissor do CPR sem o "CPR F" (de
@@ -1900,6 +1903,18 @@ Cultrera, ago/2026) e a "Especificação técnica" do Felipe, §7.
   Médio, T-PROD-08 também acusa KNCR11, a gestora e os setores, a corretagem incide sobre R$ 910 mil
   e os buckets do gabarito somam R$ 3,26 MM para um patrimônio de R$ 3,2 MM. Avisar o dono do caso
   antes de "corrigir" o código para bater com ele.
+- **Banco cujo nome contém a chave de outro: exceção à mão, não chave mais longa** (24/11/2026, aval do
+  dono). A lista da casa vale pela PRIMEIRA chave que casar, e "Banco Caixa Geral Brasil" (Ágora) saía Tier 1
+  pela chave "caixa" da Caixa Econômica. O `tierDoEmissor` do `_bwp-analise.js`, por onde passam os três usos
+  do nível no motor (FGC, aderência ao cartão e T-CRED-06), aplica antes `tiersSemFalsos` (`FALSOS_DA_CASA`
+  no `_rf-nomes.js`, a mesma lista da prateleira). O cartão não lista a Caixa Geral, então ela sai "sem
+  dados": T-CRED-02 (Alto), deixa de aderir e o excedente do FGC passa de Médio a Crítico. Classificá-la (o
+  guia do IF.data de 06/2026 a põe em Tier 2) fica para a atualização do cartão, decisão do dono; com a
+  exceção, uma chave "caixa geral" passa a valer. Chave mais longa sozinha não resolvia (a lista não tem
+  "caixa geral"). Conferido: análise do Caso 01 e da Variante B idêntica byte a byte, e dos 335 nomes de
+  banco conhecidos (guia, prateleira, runs) só as quatro grafias da Caixa Geral mudam. A fórmula do T-CRED-02
+  diz "sem dados no IF.data" também para banco que o guia classifica: aqui "sem dados" é "fora da lista da
+  casa". Exceção nova da mesma espécie vai em `FALSOS_DA_CASA`.
 - **Bandas:** os gatilhos T-ALO usam as do mandato (SKILL.md §Agente 4, `BANDAS_MANDATO`), que NÃO
   são as SAA do motor da carta. Pendência do Comitê.
 - **Duas leituras minhas onde o cartão não fixa a regra:** secundárias são uma por família, a mais

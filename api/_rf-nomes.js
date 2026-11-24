@@ -32,8 +32,9 @@ export const bancoTraduzido = (nome) => BANCOS.has(chaveDeNome(nome));
 
 // Nome que CONTÉM uma chave curta da lista da casa sem ser aquela instituição. A lista da casa (tierDoEmissor, o mesmo
 // da proposta da BW) devolve a PRIMEIRA chave que aparece no nome, e "Banco Caixa Geral Brasil", da Ágora, saía Tier 1
-// pela chave "caixa" da Caixa Econômica; o guia do IF.data o põe em Tier 2 (23/11/2026). A proposta ainda tem esse
-// comportamento: aqui a chave é tirada só para a prateleira, nome a nome, sem mexer no motor selado da proposta.
+// pela chave "caixa" da Caixa Econômica; o guia do IF.data o põe em Tier 2 (23/11/2026). A chave é tirada nome a nome,
+// e desde 24/11/2026 também no motor da proposta (tierDoEmissor do _bwp-analise.js, com o aval do dono): prateleira e
+// proposta dizem o mesmo do mesmo banco. Como o cartão não lista a Caixa Geral, ela sai "sem dados" nas duas.
 const FALSOS_DA_CASA = [['caixa geral', ['caixa']]];
 const minusculo = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
