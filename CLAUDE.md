@@ -1548,7 +1548,9 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
 - **A pasta só aparece no Mac com o atalho no Meu Drive** (pasta só compartilhada não sincroniza; o Gmail do Arthur é
   EDITOR dela, então a garantia de não escrever é o código: só `readdirSync`/`readFileSync`). Com o Google Drive para
   Desktop fechado a leitura nem começa (a pasta mostraria a lista velha). Sem a pasta, fica a prateleira da rodada
-  anterior com o aviso, ou a tela explica o atalho. O atalho foi posto em 23/11/2026 (aponta para
+  anterior com o aviso, ou a tela explica o atalho. Erro na leitura dos runs (pasta ilegível, arquivo que não desceu do
+  Drive) também: `prateleiraSegura` mantém a anterior com o aviso, e termômetro, radar, debêntures e emissoras, que
+  saem do mesmo `bw:rf`, são publicados normalmente. O atalho foi posto em 23/11/2026 (aponta para
   `.shortcut-targets-by-id/<id da pasta>/`) e os originais começam em 13/11; a base da planilha do Corleta vai a 03/11.
 - **PDF pelo leitor próprio (`api/_pdf-texto.js`), NÃO pelo PDFKit.** O run da Safra vem do Chrome (Skia/PDF) com fontes
   Type3: cada letra é um `Td`/`Tj` próprio e a fonte troca no meio da palavra. O PDFKit devolvia as letras fora de ordem
@@ -1560,8 +1562,9 @@ prêmio, mudança e balanço do grupo; quem recomenda é a equipe.
   do vencimento ("CRA BRF 2029") e o setor vem depois; em Tributados e Curto Prazo o índice vem no fim do setor. **Cada
   seção do PDF diz quantos ativos tem ("◆ IPCA Isento 97 ativos"), e é a conferência**: seção que não fecha vira aviso.
 - **ANBIMA da VÉSPERA**: o run sai de manhã, e o último fechamento que existia era o do dia útil anterior. Só se compara
-  com índice igual; diferente vira alerta (em 19/11/2026 a CESE11 estava na seção "PRE Isento" a 8,50%, seis pontos
-  abaixo da curva pré: prefixado muito abaixo da curva também vira alerta).
+  com índice igual; diferente vira alerta (em novembro de 2026 uma debênture apareceu na seção "PRE Isento" seis pontos
+  abaixo da curva pré, com cara de IPCA+ na seção errada: prefixado muito abaixo da curva também vira alerta). Número de
+  run não entra aqui nem em teste: o material é de uso interno dos distribuidores.
 - **Nível do banco: a MESMA lista que a proposta da BW usa** (`regrasVigentes().universo.emissores`, com `tierDoEmissor`),
   para a prateleira e a proposta não discordarem do mesmo banco; o guia do IF.data vai embaixo como segunda opinião. A
   Safra escreve o emissor no código da Cetip (PARANABM, PACTUALBM) e nenhum casava: `BANCOS` traduz (INTERMEDIUMBM é o

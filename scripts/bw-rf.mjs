@@ -57,13 +57,31 @@ function guiaMaisRecente() {
  * a tela mostra de quando é cada loja, e apagar a prateleira por um dia de Drive fechado seria pior.
  */
 let emEnsaio = false;
+
+/** A prateleira da rodada anterior, com os avisos desta; null se não houver (ou se o arquivo anterior não ler). */
+function prateleiraAnterior(avisos) {
+  let antes = null;
+  try { antes = fs.existsSync(SAIDA) ? JSON.parse(fs.readFileSync(SAIDA, 'utf8')).prateleira : null; } catch { antes = null; }
+  console.log(`  runs: ${avisos.join(' ')}${antes ? ` Fica a prateleira anterior (até ${antes.ate}).` : ''}`);
+  return antes ? { ...antes, avisos: [...new Set([...(antes.avisos || []), ...avisos])] } : null;
+}
+
+/**
+ * Erro nos runs (pasta ilegível, arquivo novo que ainda não desceu do Drive, formato que mudou) NUNCA derruba a
+ * publicação: termômetro, radar, debêntures e emissoras vêm da ANBIMA e saem do mesmo `bw:rf`. Fica a prateleira
+ * anterior, com o aviso na tela.
+ */
+async function prateleiraSegura(args) {
+  try {
+    return await prateleiraDosRuns(args);
+  } catch (e) {
+    return prateleiraAnterior([`A leitura dos runs falhou (${e.message}).`]);
+  }
+}
+
 async function prateleiraDosRuns({ dias, fund }) {
   const runs = await lerRunsDaPasta();
-  if (!runs.linhas) {
-    const antes = fs.existsSync(SAIDA) ? JSON.parse(fs.readFileSync(SAIDA, 'utf8')).prateleira : null;
-    console.log(`  runs: ${runs.avisos.join(' ')}${antes ? ` Fica a prateleira anterior (até ${antes.ate}).` : ''}`);
-    return antes ? { ...antes, avisos: [...new Set([...(antes.avisos || []), ...runs.avisos])] } : null;
-  }
+  if (!runs.linhas) return prateleiraAnterior(runs.avisos);
   // O nível do banco vem da MESMA lista que a proposta da BW usa (regras vigentes); o guia do IF.data vai ao lado.
   const regras = await regrasVigentes();
   const tiers = (regras.universo?.emissores || []).map((e) => [e.tier, e.nomes]);
@@ -137,7 +155,7 @@ async function principal() {
       emissoras: lista.map(({ codigos, ...e }) => e),
       papeis,
     },
-    prateleira: await prateleiraDosRuns({ dias, fund }),
+    prateleira: await prateleiraSegura({ dias, fund }),
   };
   if (emEnsaio) saida.prateleiraEmEnsaio = true;
 

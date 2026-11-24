@@ -143,7 +143,7 @@ function prateleira(base) {
   }
   const r = p.resumo;
   const frescor = p.frescor.map((f) => `<span class="rf-loja"><b>${esc(f.distribuidor)}</b> ${esc(NOME_DO_TIPO[f.tipo] || f.tipo)} · ${fmt.dataCurta(f.data)} · ${fmt.numero(f.linhas, 0)}</span>`).join('');
-  const avisos = [...(p.avisos || []), ...(p.bancosSemNome?.length ? [`Bancos sem tradução de nome (o nível fica "sem dados" até entrarem em api/_rf-nomes.js): ${p.bancosSemNome.join(', ')}`] : [])];
+  const avisos = [...(p.avisos || []), ...(p.bancosSemNome?.length ? [`Sem nível na casa nem no guia do IF.data, por isso fora do Carlos e da proposta: ${p.bancosSemNome.join(', ')}. Código da Cetip sem tradução vai em api/_rf-nomes.js; instituição que a casa queira usar entra em Regras do motor.`] : [])];
   const cartoes = `<div class="bw-destaques">
     ${cartao('Ofertas', fmt.numero(r.ofertas, 0), `${fmt.numero(r.comAnbima, 0)} com taxa da ANBIMA para comparar`)}
     ${cartao('Loja contra a ANBIMA, mediana', fin(r.medianaDif) ? bps(r.medianaDif) : '–', fin(r.medianaPreco) ? `preço ${preco(r.medianaPreco)} contra a tabela da véspera` : 'sem papel comparável')}
