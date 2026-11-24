@@ -270,9 +270,20 @@
     const oy = c.y - (a.y + (c.x - a.x) * (b.y - a.y) / (b.x - a.x));
     return { oy, a: { x: a.x, y: a.y + oy }, b: { x: b.x, y: b.y + oy } };
   }
+  /**
+   * Para onde vai um arrasto do gráfico, pelo quanto o mouse andou desde o toque do botão (pixels): 'livre' quando
+   * sobe ou desce (6 px ou mais na vertical, e pelo menos metade do que andou para o lado), 'auto' quando vai para o
+   * lado (12 px ou mais, quase sem subir ou descer), null enquanto não dá para dizer.
+   */
+  function direcaoDoArrasto(dx, dy) {
+    const x = Math.abs(dx); const y = Math.abs(dy);
+    if (y >= 6 && y >= x / 2) return 'livre';
+    if (x >= 12 && y < x / 2) return 'auto';
+    return null;
+  }
   // Só para os testes (tests/grafico-desenhos.test.mjs): fica fora do PrismaGraficoAvancado para não dividir a linha
   // do export com quem mais mexe neste arquivo.
-  raiz.PrismaGraficoDesenho = { diasEntre, medir, rotuloDaMedida, ateABorda, paralelaDoCanal };
+  raiz.PrismaGraficoDesenho = { diasEntre, medir, rotuloDaMedida, ateABorda, paralelaDoCanal, direcaoDoArrasto };
 
   const MEDIAS = [
     { id: 'mme9', nome: 'MME 9', tipo: 'ema', n: 9, var: '--e3', reserva: '#1e9bf0' },
@@ -548,6 +559,7 @@
     function aplicarFaixa(f) {
       const b = estado.barras;
       if (!b.length) return;
+      ligarAuto(true); // a janela nova encaixa as velas na altura, mesmo depois de um arrasto para cima ou para baixo
       qq('[data-ga="faixas"] button').forEach((bt) => bt.classList.toggle('on', bt.dataset.f === f));
       if (f === 'Tudo') { chart.timeScale().fitContent(); return; }
       const fim = b[b.length - 1].time;
@@ -1285,6 +1297,62 @@
     // Shift solto sem ter saído do lugar nem clicado: era só um toque na tecla, não fica medida nenhuma.
     ouvir(document, 'keyup', (ev) => { const r = estado.regua; if (ev.key === 'Shift' && r && !r.fixa && !r.moveu && !r.armada) limparRegua(); });
     limpezas.push(() => { el.classList.remove('ga-medindo'); });
+
+    // -------------------------------------------------------------- arrastar o gráfico nas duas direções
+    /*
+     * Pedido do dono, 24/11/2026: "eu só consigo mexer de forma vertical se eu der um clique uma vez na escala de preços.
+     * Se não, só consigo mexer horizontalmente. Faça com que eu consiga mexer das duas formas, sem precisar clicar na
+     * escala". O motor só move o preço com a escala de preço fora do automático, e o automático só saía clicando
+     * nela. Mais: ele só começa a mover o preço se o automático já estava desligado quando o arrasto começou (o
+     * ponto de partida é gravado no começo e ignorado com o automático ligado), e só encerra o arrasto do preço com o
+     * automático desligado; encerrado com ele ligado, o ponto de partida fica velho e o arrasto seguinte pula.
+     * Então, com o mouse no painel das velas e o automático ligado:
+     * - no toque do botão o automático desliga, para o motor gravar o ponto de partida;
+     * - o arrasto que vai para cima ou para baixo (6 px ou mais na vertical, e pelo menos metade do que andou para o
+     *   lado) fica assim: o preço anda junto, e daí em diante o gráfico mexe nas duas direções;
+     * - o que vai para o lado (12 px ou mais, quase sem subir ou descer) religa o automático no meio do próprio
+     *   arrasto, e as velas seguem encaixadas na altura como antes;
+     * - sem decisão (clique, ou quase parado) e no arrasto para o lado, ao soltar o automático fica desligado só até
+     *   o motor encerrar o arrasto (no mouseup) e religa em seguida.
+     * Escolher uma janela, o Ajustar, trocar D/S/M ou dar duplo clique na escala de preço religam o automático. O
+     * toque fica como estava (o dedo na vertical é da página), e o arrasto de desenho e a régua não passam por aqui.
+     */
+    function autoNoPreco() { return s.principal?.priceScale().options().autoScale !== false; }
+    function ligarAuto(sim) { try { s.principal?.priceScale().setAutoScale(!!sim); } catch { /* sem série ainda */ } }
+    let pan = null;
+    function soltarOuvintesDoPan() {
+      window.removeEventListener('pointermove', aoMoverPan, true);
+      window.removeEventListener('pointerup', aoSoltarPan, true);
+      window.removeEventListener('pointercancel', aoSoltarPan, true);
+    }
+    function aoMoverPan(ev) {
+      if (!pan || pan.decidido || ev.pointerId !== pan.id) return;
+      const d = direcaoDoArrasto(ev.clientX - pan.x0, ev.clientY - pan.y0);
+      if (d === 'livre') pan.decidido = 'livre';
+      else if (d === 'auto') { pan.decidido = 'auto'; ligarAuto(true); }
+    }
+    function aoSoltarPan(ev) {
+      if (!pan || ev.pointerId !== pan.id) return;
+      soltarOuvintesDoPan();
+      const p = pan; pan = null;
+      if (p.decidido === 'livre') return;
+      ligarAuto(false);
+      let espera = 0;
+      const religar = () => { window.removeEventListener('mouseup', religar); clearTimeout(espera); if (vivo) ligarAuto(true); };
+      window.addEventListener('mouseup', religar); // depois do mouseup do motor, que fica no document
+      espera = setTimeout(religar, 300);           // pointercancel não tem mouseup
+    }
+    ouvir(areaGrafico, 'pointerdown', (ev) => {
+      if (ev.button !== 0 || ev.pointerType === 'touch' || ev.shiftKey || !estado.diario || !s.principal) return;
+      if (!pontoDoPonteiro(ev).point || !autoNoPreco()) return; // fora das velas, ou o preço já livre: o motor resolve
+      soltarOuvintesDoPan();
+      pan = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, decidido: null };
+      ligarAuto(false);
+      window.addEventListener('pointermove', aoMoverPan, true);
+      window.addEventListener('pointerup', aoSoltarPan, true);
+      window.addEventListener('pointercancel', aoSoltarPan, true);
+    });
+    limpezas.push(() => { soltarOuvintesDoPan(); pan = null; });
     // Grupos da barra: o botão do grupo liga a ferramenta (o ouvinte de cima) e abre ou fecha a lista das outras.
     ouvir(el.querySelector('.ga-ferr'), 'click', (ev) => {
       const bt = ev.target.closest('[data-grupo]');

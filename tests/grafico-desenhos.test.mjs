@@ -110,3 +110,14 @@ test('clique nos tipos novos: alças por nome, traços próprios no lugar do seg
   assert.equal(GA.parteNoPonto(antigo, 50, 4, 7).parte, 'corpo');
   assert.equal(GA.parteNoPonto(antigo, 150, 0, 7), null);
 });
+
+test('arrasto do gráfico: para cima ou para baixo solta o preço, para o lado mantém o automático', () => {
+  assert.equal(D.direcaoDoArrasto(0, 6), 'livre');
+  assert.equal(D.direcaoDoArrasto(0, -8), 'livre');
+  assert.equal(D.direcaoDoArrasto(10, 6), 'livre');     // diagonal: 6 na vertical contra 10 para o lado
+  assert.equal(D.direcaoDoArrasto(-12, 0), 'auto');
+  assert.equal(D.direcaoDoArrasto(15, 1), 'auto');      // quase reto para o lado
+  assert.equal(D.direcaoDoArrasto(300, 12), 'auto');    // 12 px de desvio em 300 não soltam o preço
+  assert.equal(D.direcaoDoArrasto(4, 3), null);         // ainda sem direção
+  assert.equal(D.direcaoDoArrasto(11, 5), null);
+});
