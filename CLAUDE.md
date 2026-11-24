@@ -2620,6 +2620,15 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   (com a relação de troca, 1 AMBV4 = 5 ABEV3). Papel com mais de 1% de pregões sem linha que bata fica sem
   arquivo e o site cai na linha do fechamento (historico/precos/); em 23/11/2026, nenhum. Formato igual ao de
   historico/precos/ (`i` no `datas.json`, null no dia sem negócio).
+- **Vela de hoje antes do arquivo da noite** (23/11/2026, pedido do dono: "o pregão já fechou tem horas, e a
+  última vela é do dia 19"). As rodadas do site (`--ao-vivo`) gravam em cada empresa do pacote `vela`: abertura,
+  máxima, mínima e último da B3 (`instrumentQuotation`) e o fechamento anterior que ela usa; `comVelaDoDia`
+  (app.js) põe a vela de `P.aoVivo.dia` depois da última do arquivo, com o último trocado pelo preço do topo da
+  página quando o navegador já o atualizou no mesmo dia. Só entra com o fechamento anterior da B3 a 1% da última
+  vela do arquivo (arquivo no pregão anterior e na mesma escala; desdobramento no dia fica de fora) e sem volume,
+  que chega com o COTAHIST. Gráfico aberto não é refeito de 5 em 5 minutos: vale a vela de quando ele montou.
+  Em 23/11 o arquivo parou em 19/11 porque o anual da B3 saiu no meio da rodada das 21h30: o `cotahist` (base
+  das carteiras, que decide "pregão novo") viu o zip velho e o `cotahist:simulador`, segundos depois, o novo.
 - **`grep -F -f` com centenas de códigos é lento demais no macOS** (minutos POR ANO, medido): o gerador filtra
   as linhas do mercado à vista com uma expressão só (`^01.{22}010`) e o código no Node.
 - **Armadilhas do motor, todas tratadas no grafico-avancado.js:** `setData` dentro do evento do mouse dispara

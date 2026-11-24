@@ -233,7 +233,35 @@
         .catch(() => { velasBaixadas.delete(t); return null; }));
     }
     const [cal, arq] = await Promise.all([baixarLongo('datas'), velasBaixadas.get(t)]);
-    return GA.velasDoArquivo(arq, cal?.datas) || GA.fechamentoDoArquivo(await baixarLongo(t), cal?.datas);
+    return comVelaDoDia(GA.velasDoArquivo(arq, cal?.datas) || GA.fechamentoDoArquivo(await baixarLongo(t), cal?.datas), t);
+  }
+  /*
+   * Vela de hoje no gráfico avançado (pedido do dono, 23/11/2026: "o pregão já fechou tem horas, e a última
+   * vela é do dia 19"). O arquivo de velas só anda com o COTAHIST da noite; até lá a vela do dia é a da rodada
+   * mais recente do pacote (`vela`: abertura, máxima, mínima e último da B3, e o fechamento anterior dela), com
+   * o último trocado pelo preço do topo da página quando o navegador já o atualizou no mesmo dia. Só entra
+   * depois da última vela do arquivo e com o fechamento anterior da B3 batendo em 1% com ela: é o que prova que
+   * o arquivo está no pregão anterior e na mesma escala (desdobramento no dia não entra). Sem volume: ele chega
+   * com o arquivo da noite.
+   */
+  function comVelaDoDia(dia, t) {
+    const v = EMP[t]?.vela;
+    const n = dia?.d?.length;
+    if (!n || !P.aoVivo?.dia || !Array.isArray(v) || !(P.aoVivo.dia > dia.d[n - 1])) return dia;
+    const [o, h, l, c0, ant] = v;
+    const c = vivoHoje() && fin(EMP[t].preco) && EMP[t].preco > 0 ? EMP[t].preco : c0;
+    if (![o, h, l, c, ant].every((x) => fin(x) && x > 0) || Math.abs(ant / dia.c[n - 1] - 1) > 0.01) return dia;
+    const so = dia.soFechamento;
+    return {
+      ...dia,
+      d: [...dia.d, P.aoVivo.dia],
+      o: [...dia.o, so ? c : o],
+      h: [...dia.h, so ? c : Math.max(h, o, c)],
+      l: [...dia.l, so ? c : Math.min(l, o, c)],
+      c: [...dia.c, c],
+      v: dia.v ? [...dia.v, null] : dia.v,
+      doDia: { d: P.aoVivo.dia, em: P.aoVivo.em, modo: P.aoVivo.modo },
+    };
   }
   let calendarioLongo = null;
   /** Os pregões do arquivo antes do primeiro de P.datas, seguidos dos de P.datas. */

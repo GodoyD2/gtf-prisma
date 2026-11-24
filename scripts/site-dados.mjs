@@ -282,7 +282,9 @@ async function negocioDeHoje(ticker) {
       const em = String(j?.Msg?.dtTm || '');
       // Sem negócio no dia, `curPrc` é o último preço de outro pregão.
       if (!fin(q?.curPrc) || q.curPrc <= 0 || !fin(q.prcFlcn) || !(n?.ttlQty > 0) || !em.startsWith(hojeBR())) return null;
-      return { preco: q.curPrc, d1: q.prcFlcn / 100, em: em.slice(11, 16) };
+      // Abertura, máxima e mínima do dia: a vela de hoje do gráfico avançado, até o COTAHIST da noite.
+      const ohl = [q.opngPric, q.maxPric, q.minPric].every((v) => fin(v) && v > 0) ? { o: q.opngPric, h: q.maxPric, l: q.minPric } : {};
+      return { preco: q.curPrc, d1: q.prcFlcn / 100, em: em.slice(11, 16), ...ohl };
     } catch { /* rede: tenta mais uma vez */ }
   }
   return null;
@@ -827,6 +829,9 @@ function aplicarCotacaoDoDia() {
     if (!x) continue;
     const fator = 1 + x.d1;
     e.preco = x.preco;
+    // Vela de hoje do gráfico avançado (comVelaDoDia, research/app.js): abertura, máxima, mínima, último e o
+    // fechamento anterior da B3, juntos, porque o navegador troca `preco` e `ret.d1` de 5 em 5 minutos.
+    if (fin(x.o)) e.vela = [x.o, x.h, x.l, x.preco, rd(x.preco / fator, 4)];
     // `ret` e `retT` são os objetos do universo: troca por cópias em vez de mexer neles.
     if (e.ret) e.ret = Object.fromEntries(Object.entries(e.ret).map(([k, v]) => [k, k === 'd1' ? x.d1 : fin(v) ? (1 + v) * fator - 1 : v]));
     if (e.retT) e.retT = Object.fromEntries(Object.entries(e.retT).map(([k, v]) => [k, fin(v) ? (1 + v) * fator - 1 : v]));
