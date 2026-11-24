@@ -2718,9 +2718,11 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     `adjclose` não é usado). Cada arquivo leva o calendário de lá (`d0` e `dd`, dias desde a anterior): o
     `datas.json` da B3 não serve, porque 20/11/2026 foi feriado aqui e pregão lá.
   - A noite baixa só os últimos ~25 dias e emenda. Trecho em comum fora de 0,5% (desdobramento, correção) baixa
-    tudo de novo; tudo de novo também a cada 30 dias. Fechamento nulo (a vela do dia fica vazia por algumas horas
-    depois do pregão) sai, nunca vira zero. Rodada à mão com o pregão de lá aberto: a vela do dia (preço do momento)
-    também sai.
+    tudo de novo; tudo de novo também a cada 30 dias. **A vela do último pregão chega com o fechamento vazio por
+    horas** (em 23/11/2026, ainda às 23h17 de Brasília, cinco horas depois do fim; e quem publica nos dias normais é a
+    rodada das 21h30): com o pregão encerrado e o preço parado há 20 minutos, vale o `regularMarketPrice` (165,05 na
+    NVDA, igual ao fechamento que o Yahoo preencheu depois). Fora isso, fechamento nulo sai, nunca vira zero. Rodada à
+    mão com o pregão de lá aberto: a vela do dia (preço do momento) também sai.
   - Conferência antes de gravar: fechamento de lá x PTAX / paridade contra o fechamento do BDR (velas do site), na
     MEDIANA dos últimos 10 pregões em comum, com a PTAX de cada dia (`cache/valor-mercado.json`), a 10%; não passou,
     fica o arquivo anterior. Um dia só não serve: em 19/11/2026 a PDD subiu 11% lá no resultado e o P1DD34, de pouco

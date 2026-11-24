@@ -19,8 +19,9 @@
 //
 // A noite baixa só as últimas semanas e emenda: o trecho em comum tem de bater com o guardado (0,5%). Não bateu
 // (desdobramento novo, que muda o passado inteiro, ou correção do Yahoo), baixa tudo de novo; tudo de novo
-// também a cada 30 dias. Linha com fechamento nulo (o Yahoo devolve a vela do dia com o fechamento vazio por
-// algumas horas depois do pregão) é pulada, nunca vira zero.
+// também a cada 30 dias. O Yahoo devolve a vela do último pregão com o fechamento vazio por horas depois do fim
+// (em 23/11/2026, ainda às 23h17 de Brasília): com o pregão encerrado, vale o preço final dele (regularMarketPrice);
+// fora isso, linha com fechamento nulo é pulada, nunca vira zero.
 //
 // Conferência antes de gravar: o fechamento de lá vezes o dólar e dividido pela paridade tem de dar o fechamento
 // do BDR, a 10%, na MEDIANA dos últimos 10 pregões em comum (velas do site e PTAX do dia, cache/valor-mercado.json);
@@ -73,9 +74,18 @@ export function velasDoYahoo(json, agora = Date.now() / 1000) {
   const q = r?.indicators?.quote?.[0] || {};
   const reg = r?.meta?.currentTradingPeriod?.regular;
   const aberto = fin(reg?.start) && fin(reg?.end) && agora >= reg.start && agora < reg.end;
+  // A vela do último pregão chega com o fechamento vazio por horas: em 23/11/2026 ainda estava vazia às 23h17 de
+  // Brasília, cinco horas depois do pregão, e a rodada que publica nos dias normais é a das 21h30. Com o pregão
+  // encerrado (o preço de lá do mesmo pregão e parado há 20 minutos), o fechamento é o regularMarketPrice; se ele
+  // divergir do oficial, a emenda da noite seguinte (0,5%) baixa tudo de novo.
+  const m = r?.meta || {};
+  const ultimo = ts.length - 1;
+  const precoDoFim = !aberto && ultimo >= 0 && fin(m.regularMarketPrice) && m.regularMarketPrice > 0 && fin(m.regularMarketTime)
+    && m.regularMarketTime >= ts[ultimo] && agora - m.regularMarketTime >= 1200 ? m.regularMarketPrice : null;
   const porData = new Map();
   for (let k = 0; k < ts.length; k++) {
-    const c = q.close?.[k];
+    let c = q.close?.[k];
+    if ((!fin(c) || !(c > 0)) && k === ultimo && precoDoFim) c = precoDoFim;
     if (!fin(c) || !(c > 0)) continue;
     if (aberto && ts[k] >= reg.start) continue;
     const d = new Date(ts[k] * 1000).toISOString().slice(0, 10);

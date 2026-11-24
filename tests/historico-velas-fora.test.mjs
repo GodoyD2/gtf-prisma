@@ -46,6 +46,18 @@ test('Yahoo: com o pregão de lá aberto, a vela do dia (preço do momento) sai;
   assert.deepEqual(velasDoYahoo(respostaYahoo(linhas), regular.start + 3600).dias.length, 2, 'sem o período no cadastro, nada sai');
 });
 
+test('Yahoo: última vela com o fechamento vazio depois do pregão vale o preço final dele; antes de parar, sai', () => {
+  const linhas = [['2026-11-20', 143.52, 143.73, 124.5, 125.53, 626373200], ['2026-11-23', 167.04, 171.5, 156.93, null, 776225888]];
+  const fim = ts('2026-11-23') + 6.5 * 3600; // 16h em Nova York
+  const resp = respostaYahoo(linhas, { regularMarketPrice: 165.05, regularMarketTime: fim + 1, currentTradingPeriod: { regular: { start: ts('2026-11-23'), end: fim } } });
+  const noite = velasDoYahoo(resp, fim + 5.5 * 3600); // 21h30 de Brasília
+  assert.deepEqual(noite.dias.at(-1), { d: '2026-11-23', o: 167.04, h: 171.5, l: 156.93, c: 165.05, v: 776225888 });
+  assert.deepEqual(velasDoYahoo(resp, fim + 300).dias.map((x) => x.d), ['2026-11-20'], 'cinco minutos depois: espera o preço parar');
+  // Preço de um pregão anterior ao da vela vazia não serve.
+  const velho = respostaYahoo(linhas, { regularMarketPrice: 125.53, regularMarketTime: ts('2026-11-20') + 6.5 * 3600 });
+  assert.deepEqual(velasDoYahoo(velho, fim + 5.5 * 3600).dias.map((x) => x.d), ['2026-11-20']);
+});
+
 test('bolsa pelo cadastro do Yahoo', () => {
   assert.equal(bolsaDoYahoo({ exchangeName: 'NMS', fullExchangeName: 'NasdaqGS' }), 'Nasdaq');
   assert.equal(bolsaDoYahoo({ exchangeName: 'NGM', fullExchangeName: 'NasdaqGM' }), 'Nasdaq');
