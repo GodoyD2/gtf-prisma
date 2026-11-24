@@ -2795,7 +2795,7 @@
       </div>
 
       <div class="subnav-envolve" id="subnav-envolve"><nav class="subnav" id="subnav">
-        <a href="#s-cotacao" class="on">Cotação</a><a href="#s-visao">Nossa visão</a><a href="#s-raiox">Raio-X</a><a href="#s-valuation">Valuation</a><a href="#s-resultados">Resultados</a><a href="#s-indicadores">Indicadores</a>${semProventos ? '' : '<a href="#s-proventos">Proventos</a>'}<a href="#s-noticias">Notícias</a><a href="#s-empresa">Empresa</a>
+        <a href="#s-cotacao" class="on">Cotação</a><a href="#s-visao">Nossa visão</a>${window.PrismaCasas?.temBloco(e, EMP) ? '<a href="#s-casas">Casas</a>' : ''}<a href="#s-raiox">Raio-X</a><a href="#s-valuation">Valuation</a><a href="#s-resultados">Resultados</a><a href="#s-indicadores">Indicadores</a>${semProventos ? '' : '<a href="#s-proventos">Proventos</a>'}<a href="#s-noticias">Notícias</a><a href="#s-empresa">Empresa</a>
         <span class="mini">${logo(t, 's')}<b>${esc(t)}</b><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(g?.rec)}</span>
       </nav></div>
 
@@ -2830,6 +2830,8 @@
           </div>
         </div>
       </section>
+
+      ${window.PrismaCasas ? window.PrismaCasas.bloco(e, { P, EMP, esc, brl, dataBr, linkAcao, pro }) : ''}
 
       <section id="s-raiox" class="secao" style="margin-top:36px">
         <div class="secao-cab"><div><p class="sobre">Raio-X</p><h2 class="titulo-secao">Resumo dos fundamentos</h2><p class="sub-secao">Valor, lucro, dividendos, endividamento, rentabilidade e ${bdr ? 'o dólar no retorno' : 'sensibilidade a juros'}.${e.base?.fim ? ` Balanços de 12 meses até ${dataBr(e.base.fim)}.` : ''}</p></div></div>
@@ -4283,6 +4285,10 @@
   // Criptomoedas (research/cripto.js, #/cripto e #/cripto/<SÍMBOLO>, desde 24/11/2026): as dez maiores por valor de
   // mercado, com o gráfico. Se o arquivo não vier, o site segue sem a página e sem o grupo na busca.
   if (window.PrismaCripto?.pagina) VIEWS.cripto = window.PrismaCripto.pagina({ G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, IC });
+  // Casas de análise (research/casas.js, #/casas e o bloco na página da ação, desde 24/11/2026): recomendação e
+  // preço-alvo de cada banco e corretora (decisão do dono: "o consenso de cada casa acredito que podemos publicar, o
+  // que não podemos publicar é o PDF"). Sem o arquivo, o site segue sem a página e sem o bloco.
+  if (window.PrismaCasas?.pagina) VIEWS.casas = window.PrismaCasas.pagina({ P, $, $$, esc, brl, dataBr, EMP, empCel, linkAcao, pro, aoSair });
   // ETFs (research/etf.js, #/etf e #/etf/<TICKER>, desde 24/11/2026): os das listas oficiais da B3 (renda variável e
   // cripto) com giro de página, com o gráfico, o cadastro da CVM e os rendimentos. Se o arquivo não vier, o site segue
   // sem a página e sem o grupo na busca.
@@ -4307,6 +4313,7 @@
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
   const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  if (VIEWS.casas) PAGINAS.push(['Casas de análise', '#/casas', 'O que bancos e corretoras mudaram em recomendação e preço-alvo']);
   if (VIEWS.mapa) PAGINAS.push(['Mapa do S&P 500', '#/mapa/sp500', 'As 500 empresas do índice americano, pela variação do dia'], ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', 'As 100 maiores da Nasdaq, pela variação do dia']);
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As dez maiores por valor de mercado, com o gráfico de cada uma']);

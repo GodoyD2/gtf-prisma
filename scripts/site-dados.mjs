@@ -30,6 +30,8 @@ import { coberturaPublica } from '../api/_guia.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
 import { doSite, LIQUIDEZ_DO_SITE } from './_site-regras.mjs';
+import { casasDoSite } from './_casas-site.mjs';
+import { manchetesDasCasas } from '../api/_casas.js';
 
 carregarEnv();
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1256,8 +1258,35 @@ const cvm = [];
 for (const e of Object.values(empresas)) if (!e.principal) for (const x of e.cvm) cvm.push({ t: e.t, ...x });
 cvm.sort((a, b) => `${b.dt} ${b.h || ''}`.localeCompare(`${a.dt} ${a.h || ''}`) || a.t.localeCompare(b.t));
 
+// Casas de análise (24/11/2026, decisão do dono: "O consenso de cada casa acredito que podemos publicar, o que não
+// podemos publicar é o PDF"): a recomendação e o preço-alvo de cada banco e corretora na página da ação (`cs`), o que
+// mudou em 30 dias e as manchetes de casa na imprensa, bancos de fora inclusive. Regras em api/_casas.js e
+// scripts/_casas-site.mjs; só dado estruturado, nunca o relatório. Sem o primeiro passe da confirmação no texto (lento:
+// `node scripts/_casas-site.mjs`) a rodada não tenta fazê-lo no meio do pregão; e erro aqui não segura o pacote.
+let casas = null;
+if (!fs.existsSync(path.join(RAIZ, 'cache', 'casas-confirmacao.json'))) {
+  avisar('casas de análise: falta o primeiro passe da confirmação (node scripts/_casas-site.mjs); o site sai sem o bloco');
+} else {
+  try {
+    const r = await casasDoSite(empresas, { hoje: HOJE });
+    // O coletor de imprensa retém uns três dias: as manchetes de casa ficam guardadas 30.
+    const guardadas = lerOu('cache/casas-imprensa.json', []);
+    const desde = somaDias(HOJE, -30);
+    const naImprensa = manchetesDasCasas([...(imprensa.itens || []), ...guardadas], new Set(Object.keys(empresas)))
+      .filter((x) => String(x.em || '').slice(0, 10) >= desde);
+    gravar('cache/casas-imprensa.json', naImprensa);
+    casas = { ate: r.ate, de: r.de, mudancas: r.mudancas, imprensa: naImprensa.slice(0, 80) };
+    if (r.pendentes) avisar(`casas de análise: ${r.pendentes} recomendação(ões) ainda sem conferir no texto (saem sem recomendação)`);
+  } catch (e) {
+    avisar(`casas de análise: ${e.message}`);
+    for (const e2 of Object.values(empresas)) delete e2.cs;
+  }
+}
+
 const saida = {
   geradoEm: new Date().toISOString(), dataPreco: DATA, dataPregao: DIA, hoje: HOJE, proximoPregao: PROX, datas, mercado, empresas, series: seriesPorTicker, benchmarks, carteiras,
+  // Casas de análise: { ate (último relatório do acervo), de, mudancas, imprensa } (ver acima).
+  casas,
   // Rodada do pregão: de quando é o preço que o site mostra (indicadores e carteiras seguem em `dataPreco`).
   aoVivo: vivo ? { modo: MODO, dia: HOJE, em: vivo.em, papeis: vivo.papeis } : null,
   // 12 dias: a arte da abertura mostra os quatro dias úteis seguintes, e um feriado no meio empurra o último.

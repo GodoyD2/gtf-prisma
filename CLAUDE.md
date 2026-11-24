@@ -3812,9 +3812,43 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
 - **O que entra (regra do dono):** dados oficiais (B3, CVM, BCB, IBGE, Tesouro), o Sistema de valor,
   a recomendação e o alvo do Guia de Ações (qualquer origem do alvo: quem decidiu foi a equipe),
   abertura e fechamento montados dos números do dia, manchetes só com título, veículo e link, e as
-  três carteiras da casa. **Nunca** relatório ou recomendação de outra casa, alvo de casa fora do
-  Guia, nota interna do Guia, ou carteira de cliente. Frase do raio-X que cite casa ou consenso é
-  cortada (`deTerceiro`).
+  três carteiras da casa. **Desde 24/11/2026 entram também a recomendação e o preço-alvo de cada casa
+  de análise** (decisão do dono, revendo a de 13/11: "O consenso de cada casa acredito que podemos
+  publicar, o que não podemos publicar é o PDF"), como dado estruturado: ver "Casas de análise no
+  site" abaixo. **Nunca** o relatório (PDF, título, trecho, chave do arquivo), nota interna do Guia,
+  ou carteira de cliente. Frase do raio-X ou da leitura que cite casa ou consenso continua cortada
+  (`deTerceiro`): texto livre tirado de relatório é conteúdo do relatório.
+- **Casas de análise no site (desde 24/11/2026):** bloco "Casas de análise" na página da ação (fora de
+  "Nossa visão", sem `recChip` e sem as cores de compra e venda, com "Não é a recomendação da The Link
+  Research"; a segunda classe aponta para a principal) e a página `#/casas` ("O que bancos e
+  corretoras mudaram", 7 e 30 dias, e as manchetes de casa na imprensa). Arquivos: `api/_casas.js`
+  (PURO), `scripts/_casas-site.mjs` (junta o acervo e a confirmação; chamado pelo `site-dados.mjs`),
+  `research/casas.js` (tela), testes em `tests/casas.test.mjs`. As regras, todas medidas:
+  - **Recomendação só com a palavra do cabeçalho da casa** (`VOCABULARIO`, sensível a maiúsculas) **e
+    confirmada no texto do relatório** (`confirmaNoTexto`: linha curta, com "rating", com "|", com o
+    ticker entre parênteses ou "keep/upgrade..."). O extrator do acervo lê palavra do meio do texto: a
+    Safra "rebaixava" a Rede D'Or para venda pelo "agreed to sell SulAmérica" (o relatório mantinha
+    Outperform), e em 90 dias 20 de 1.695 leituras que passavam no vocabulário não estavam em cabeçalho
+    nenhum, as conferidas todas erradas ("Sell Side Analysts", "Sell-out rose", "Survey: Neutral").
+    A confirmação fica em `cache/casas-confirmacao.json` (o texto não muda; cada relatório é lido uma
+    vez) e cada rodada lê no máximo 60 s de relatório novo; o que não foi conferido sai SEM
+    recomendação. Ler o texto é lento neste Mac (100 a 300 ms por arquivo): o primeiro passe, de 15
+    meses, levou dezenas de minutos (`node scripts/_casas-site.mjs`). O extrator em si continua com o
+    problema (o Guia interno e o consenso do Prisma leem as mesmas palavras).
+  - **O alvo segue a regra do Guia** (última palavra de cada casa em 12 meses, em real e dentro da
+    escala, com a série de preço: sem ela o `listaDaEmpresa` não marca `foraDeEscala`). Conferido: a
+    mediana é a mesma do universo em 173 de 173 empresas. Ou seja, quando o "Nosso preço-alvo" do Guia
+    é a mediana das casas, o bloco mostra o mesmo número logo abaixo.
+  - **Mudança sempre com as duas datas** ("de Neutro (09/11) para Compra"): a data do relatório não é a
+    da troca (o BBI "reiterou" compra em AFYA sobre um "venda" de agosto). Não existe "início de
+    cobertura" (ausência na pasta é buraco do acervo), alvo que andou menos de 5% não é mudança e alvo
+    que atravessa desdobramento, grupamento ou bonificação (`ev` da empresa) não é comparado.
+  - **Bancos de fora entram pela imprensa**, com o título como o veículo publicou: `manchetesDasCasas`
+    pega casa + ação de recomendação ("eleva", "rebaixa", "corta preço-alvo") e marca pelos tickers que
+    o PRÓPRIO título cita (o coletor marcava "MDIA3: JPMorgan rebaixa M. Dias Branco" como ABEV3).
+    Guardadas 30 dias em `cache/casas-imprensa.json`, porque o coletor do site só retém uns três.
+  - O acervo depende de quem alimenta a "Consolidação SellSide"; a página diz até quando ele vai e
+    avisa quando passa de cinco dias sem relatório novo.
 - **O Guia entra pelo próprio módulo** (`coberturaPublica` em `api/_guia.js`): vale a última edição
   PUBLICADA e, enquanto não houver nenhuma, o rascunho. Devolve só recomendação, alvo e faixa. **O
   alvo é o que o Guia mostra e o PDF imprime** (decisão do dono, 14/11/2026: "se a gente colocou um
