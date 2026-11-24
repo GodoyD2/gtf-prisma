@@ -2664,6 +2664,26 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   e arrasto esperam); a página ainda não liga isso ao preço de 5 em 5 minutos.
 - Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
   MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
+- **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas
+  também de suas respectivas stocks, no preço lá fora"). Na página de BDR com `us`, a chave `#ga-fontes`, ao lado do
+  botão, troca o BDR (B3, R$) pela ação na bolsa de lá (US$). Abre sempre no BDR; a troca remonta o gráfico (`opGa`
+  no app.js), e os desenhos ficam separados pela chave do código (`prisma.site.ga.desenhos:NVDA`). `op.sub` põe
+  "Nasdaq · US$" na legenda e `op.pe` troca o texto do pé (o link do TradingView fica). O gráfico de linha continua
+  só do BDR.
+  - Velas: `historico/velas-fora/<TICKER>.json` (`npm run historico:velas-fora`, `scripts/historico-velas-fora.mjs`,
+    na tarefa da noite depois do `historico:velas`; as 108 ações do `cache/bdrs-sec.json`, ~18 MB, desde 2000). Fonte:
+    gráfico diário do Yahoo, OHLC de `indicators.quote`, ajustado por desdobramento e não por dividendo (o
+    `adjclose` não é usado). Cada arquivo leva o calendário de lá (`d0` e `dd`, dias desde a anterior): o
+    `datas.json` da B3 não serve, porque 20/11/2026 foi feriado aqui e pregão lá.
+  - A noite baixa só os últimos ~25 dias e emenda. Trecho em comum fora de 0,5% (desdobramento, correção) baixa
+    tudo de novo; tudo de novo também a cada 30 dias. Fechamento nulo (a vela do dia fica vazia por algumas horas
+    depois do pregão) sai, nunca vira zero.
+  - Conferência antes de gravar: fechamento de lá x PTAX / paridade contra o fechamento do BDR (velas do site) no
+    dia da PTAX, a 10%; não passou, fica o arquivo anterior. Em 23/11/2026 os 108 passaram (mediana 1,2%, maior
+    6,5% no S1BS34, de pouco negócio). Cruzada com a PTAX diária desde 2021, a razão fica na paridade em todos, fora
+    poucos dias de BDR sem negócio e duas CISÕES que o Yahoo ajusta no histórico e a série do BDR não: Dell
+    (VMware, nov/2021) e WDC (SanDisk, fev/2025). Nelas o gráfico de lá é contínuo e o do BDR tem o degrau.
+  - Testes: `tests/historico-velas-fora.test.mjs`.
 
 ## Aluguel de ações e opções (desde 17/11/2026)
 

@@ -263,6 +263,21 @@
       doDia: { d: P.aoVivo.dia, em: P.aoVivo.em, modo: P.aoVivo.modo },
     };
   }
+  /*
+   * A ação lá fora de um BDR no gráfico avançado (pedido do dono, 23/11/2026: "a opção de ver o gráfico não só
+   * de todas as BDRs, mas também de suas respectivas stocks, no preço lá fora"): historico/velas-fora/<TICKER>.json
+   * (scripts/historico-velas-fora.mjs), em dólares, no calendário de lá. Mesma reserva do velasDoPapel: arquivo
+   * que não existe chega na Vercel como a página do site com status 200, e o JSON que não lê vale como "não tem".
+   */
+  const velasForaBaixadas = new Map();
+  function baixarVelasFora(us) {
+    if (!velasForaBaixadas.has(us)) {
+      velasForaBaixadas.set(us, fetch(`/historico/velas-fora/${encodeURIComponent(us)}.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => { velasForaBaixadas.delete(us); return null; }));
+    }
+    return velasForaBaixadas.get(us);
+  }
   let calendarioLongo = null;
   /** Os pregões do arquivo antes do primeiro de P.datas, seguidos dos de P.datas. */
   async function calendario() {
@@ -2728,7 +2743,7 @@
 
       <section id="s-cotacao" class="card">
         <div class="cot-cab"><div class="cot-ret">${[['1 mês', e.ret?.m1], ['6 meses', e.ret?.m6], ['No ano', e.ret?.ytd], ['12 meses', e.ret?.a1], ['5 anos', e.ret?.a5]].filter(([, x]) => !bdr || fin(x)).map(([k, x]) => `<span>${k}<b class="${cls(x)}">${pct(x, 1, true)}</b></span>`).join('')}</div>
-          <div class="ctl"><button class="comp" id="btn-ga" type="button" aria-pressed="false" title="Velas, volume, indicadores e ferramentas de desenho, no estilo do TradingView">${IC.velas}Gráfico avançado</button>${bdr ? '' : '<button class="comp" data-comp="ev" type="button" title="Fatos relevantes, resultados, eventos de capital e proventos"><i style="background:var(--e5)"></i>Eventos</button>'}<button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="faixas">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === Acao.estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
+          <div class="ctl">${bdr && e.us ? `<div class="seg" id="ga-fontes" role="group" aria-label="O que o gráfico avançado mostra" style="display:none"><button type="button" class="on" data-fonte="bdr" aria-pressed="true" title="O BDR na B3, em reais">${esc(t)} <span style="opacity:.6;font-weight:500">R$</span></button><button type="button" data-fonte="fora" aria-pressed="false" title="A ação ${e.cadastro?.bolsas?.[0] ? `na ${esc(e.cadastro.bolsas[0])}` : 'lá fora'}, em dólares">${esc(e.us)} <span style="opacity:.6;font-weight:500">US$</span></button></div>` : ''}<button class="comp" id="btn-ga" type="button" aria-pressed="false" title="Velas, volume, indicadores e ferramentas de desenho, no estilo do TradingView">${IC.velas}Gráfico avançado</button>${bdr ? '' : '<button class="comp" data-comp="ev" type="button" title="Fatos relevantes, resultados, eventos de capital e proventos"><i style="background:var(--e5)"></i>Eventos</button>'}<button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="faixas">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === Acao.estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
         <div class="card-corpo" id="cot-corpo" style="padding-top:10px"><p class="mudo" id="ret-periodo" style="margin:0 0 8px;font-size:13px"></p><div class="grafico" id="g-preco"></div><div class="marcas-pe" id="marcas-pe"></div></div>
         <div class="card-corpo" id="ga-casa" style="padding-top:10px;display:none"></div>
         <div class="faixa-mini"><div>Mínima de 52 semanas<b>${brl(r.min52)}</b></div><div>Máxima de 52 semanas<b>${brl(r.max52)}</b></div><div>Valor de mercado<b>${grande(e.vm)}</b></div><div>Liquidez média diária<b>${grande(e.liq)}</b></div></div>
@@ -2911,14 +2926,34 @@
        * (research/grafico-avancado.js). A escolha fica no navegador de quem clicou; quem nunca clicou vê
        * sempre o gráfico de linha. Os botões de Eventos, Ibovespa, CDI e janela são do gráfico de linha e
        * somem enquanto o avançado está ligado (ele tem os dele).
+       * No BDR, a chave ao lado do botão troca o BDR pela ação lá fora, em dólares (baixarVelasFora). A troca
+       * remonta o gráfico, e os desenhos de cada um ficam separados, porque a chave deles é o código. Abre sempre
+       * no BDR, que é o papel da página.
        */
-      const ga = { ligado: false, parar: null };
+      const ga = { ligado: false, parar: null, fonte: 'bdr' };
+      const bolsaFora = e.cadastro?.bolsas?.[0] || null;
+      const opGa = () => {
+        if (ga.fonte === 'fora' && e.us) {
+          let arq = null;
+          return {
+            t: e.us, sub: `${bolsaFora || 'Lá fora'} · US$`, eventos: null,
+            carregar: async () => { arq = await baixarVelasFora(e.us); return window.PrismaGraficoAvancado.velasForaDoArquivo?.(arq) || null; },
+            pe: (d) => { const b = arq?.bolsa || bolsaFora; return `Velas do fechamento diário de ${esc(e.us)} ${b ? `na ${esc(b)}` : 'lá fora'}, em dólares, até ${dataBr(d.d.at(-1))}, ajustadas por desdobramento e grupamento (Yahoo Finance).`; },
+          };
+        }
+        return {
+          t, ...(e.tipo === 'bdr' && e.us ? { sub: 'B3 · R$' } : {}),
+          carregar: () => velasDoPapel(t),
+          eventos: comEventos ? () => baixarEventos(e.p).then((d) => marcasDaAcao(d, e, t)) : null,
+        };
+      };
       const ligarGa = async (ligar) => {
         ga.ligado = ligar;
         try { localStorage.setItem('prisma.site.graficoAvancado', ligar ? '1' : '0'); } catch { /* sem armazenamento: vale só agora */ }
         const btn = $('#btn-ga');
         btn.classList.toggle('on', ligar); btn.setAttribute('aria-pressed', String(ligar));
-        $$('#s-cotacao .ctl > :not(#btn-ga)').forEach((x) => { x.style.display = ligar ? 'none' : ''; });
+        $$('#s-cotacao .ctl > :not(#btn-ga):not(#ga-fontes)').forEach((x) => { x.style.display = ligar ? 'none' : ''; });
+        if ($('#ga-fontes')) $('#ga-fontes').style.display = ligar ? '' : 'none';
         $('#cot-corpo').style.display = ligar ? 'none' : '';
         const casa = $('#ga-casa');
         casa.style.display = ligar ? '' : 'none';
@@ -2931,13 +2966,20 @@
         }
         if (!vivo || !ga.ligado || ga.parar) return;
         casa.innerHTML = '';
-        ga.parar = window.PrismaGraficoAvancado.montar(casa, {
-          t,
-          carregar: () => velasDoPapel(t),
-          eventos: comEventos ? () => baixarEventos(e.p).then((d) => marcasDaAcao(d, e, t)) : null,
-        });
+        ga.parar = window.PrismaGraficoAvancado.montar(casa, opGa());
       };
       $('#btn-ga').addEventListener('click', () => ligarGa(!ga.ligado));
+      $('#ga-fontes')?.addEventListener('click', (ev) => {
+        const b = ev.target.closest('button[data-fonte]');
+        if (!b || b.dataset.fonte === ga.fonte) return;
+        ga.fonte = b.dataset.fonte;
+        $$('#ga-fontes button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+        if (!ga.ligado || !ga.parar) return; // ainda carregando o motor: o ligarGa monta já com a escolha
+        ga.parar(); ga.parar = null;
+        const casa = $('#ga-casa');
+        casa.innerHTML = '';
+        ga.parar = window.PrismaGraficoAvancado.montar(casa, opGa());
+      });
       aoSair(() => { ga.parar?.(); ga.parar = null; });
       let gaPreferido = false;
       try { gaPreferido = localStorage.getItem('prisma.site.graficoAvancado') === '1'; } catch { /* ok */ }
