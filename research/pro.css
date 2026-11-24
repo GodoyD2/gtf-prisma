@@ -386,9 +386,15 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   .wl-cab { display: grid; grid-template-columns: 22px minmax(0, 1fr) 54px 66px; gap: 9px; padding: 6px 10px 4px 10px; font: 650 9px/1 var(--f-d); font-stretch: 110%; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tx4); }
   .wl-cab span:last-child { text-align: right; }
 
-  .tm-cab { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-bottom: 1px solid var(--ln); min-width: 0; }
+  /* O topo do painel do gráfico mais fino (24/11/2026, pedido do dono: "levemente mais fina essa parte de cima... pro
+     design ficar mais clean"): menos espaço em volta e entre as linhas, as letras iguais. Cabeçalho de 69 para 59 px
+     (de 66 para 55 até 1.600 px de tela), a chave do BDR de 42 para 36 e a barra do gráfico (#grafico .ga-barra, lá
+     embaixo) de 46 para 42: num BDR, o gráfico começa 20 px mais alto. */
+  .tm-cab { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--ln); min-width: 0; }
   .tm-cab .cp { flex: 1; }
-  .tm-barra { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-bottom: 1px solid var(--ln); flex: none; min-width: 0; overflow: hidden; }
+  .tm-cab .cp-n { margin-top: 3px; }
+  .tm-cab .cp-p { gap: 3px; }
+  .tm-barra { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--ln); flex: none; min-width: 0; overflow: hidden; }
   .seg-fonte button { font-weight: 650; letter-spacing: 0.02em; }
   .seg-fonte small { font-size: 9.5px; font-weight: 500; color: var(--tx4); }
   .seg-fonte button.on small { color: var(--tx3); }
@@ -423,7 +429,7 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   /* telas de 1440 a 1600 px: mesma estrutura, controles mais justos */
   @media (max-width: 1600px) {
     .tm-lista .seg button { padding: 5px 6px; font-size: 10.5px; }
-    .tm-cab { gap: 10px; padding: 11px 12px; }
+    .tm-cab { gap: 10px; padding: 7px 12px; }
     .tm-cab .cp-n { max-width: 190px; }
     .tm-cab .cp-p b { font-size: 20px; }
     .tm-cab .cp-chips { gap: 6px; }
@@ -725,7 +731,7 @@ a.agx-l:hover { color: var(--tx); }
 #p-grafico { overflow: clip; }
 #barra[hidden] { display: none; }
 #grafico.ga { display: flex; flex-direction: column; gap: 0; margin: 0; }
-#grafico .ga-barra { flex: none; padding: 7px 10px; border-bottom: 1px solid var(--ln); }
+#grafico .ga-barra { flex: none; padding: 5px 10px; border-bottom: 1px solid var(--ln); }
 #grafico .ga-corpo { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); border: 0; border-radius: 0; }
 #grafico .ga-area { height: auto; min-height: 0; }
 #grafico .ga-pe[hidden] { display: none; }
