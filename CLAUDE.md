@@ -4362,6 +4362,14 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     e escuro (o do XRP é um X preto num quadrado branco). Moeda que entrar na lista depois fica com o endereço da
     CoinGecko (`data-reserva` no `logoCripto`) até ganhar o arquivo; sem os dois, o símbolo. A faixa do topo usa
     o arquivo do BTC e do ETH.
+  - **Velas e gráfico avançado** (24/11/2026, pedido do dono: "pq não tem gráfico de vela pras criptos? o gráfico
+    avançado?"): o arquivo de cada moeda traz `o`, `h`, `l` e `v` (volume em dólares; na Binance, o oitavo campo,
+    em USDT) alinhados com `d`, da mesma chamada ao Yahoo, e a página tem o botão "Gráfico avançado" da página da
+    ação (`carregarGraficoAvancado` e `IC` vão do app.js para o `pagina` do cripto.js). O diário é o
+    `diarioDaMoeda`: arquivo de antes das velas vira a linha do fechamento; a vela do dia UTC aberto
+    (`velaDeHoje`) é a da Binance (`klines` de 1 dia) fechando no preço de agora, e sem ela (Monero) a abertura no
+    último fechamento. Refeita sem remontar quando o preço de agora muda. A escolha do botão é a mesma chave da
+    página da ação (`prisma.site.graficoAvancado`).
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3; 27 de empresas americanas sem página de BDR aqui, pelo código do BDR, para o mapa dos EUA:
   `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`). O site acha o arquivo

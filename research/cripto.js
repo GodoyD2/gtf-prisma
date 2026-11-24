@@ -147,6 +147,53 @@
     if (!(dia > d[d.length - 1])) return { d, c, agora: false };
     return { d: [...d, dia], c: [...c, viva.preco], agora: true };
   }
+  /*
+   * O diário do gráfico avançado (research/grafico-avancado.js, { d, o, h, l, c, v, soFechamento }) a partir do arquivo
+   * da moeda (pedido do dono, 24/11/2026: "pq não tem gráfico de vela pras criptos?"). Velas quando o arquivo traz
+   * abertura, máxima e mínima (desde 24/11/2026); arquivo mais velho, só com o fechamento, vira a linha. `hoje`: a vela
+   * do dia UTC ainda aberto, que só entra depois do último dia do arquivo.
+   */
+  function diarioDaMoeda(arq, hoje = null) {
+    if (!arq || !Array.isArray(arq.d) || !Array.isArray(arq.c)) return null;
+    const velas = Array.isArray(arq.o) && Array.isArray(arq.h) && Array.isArray(arq.l);
+    const out = { d: [], o: [], h: [], l: [], c: [], v: velas && Array.isArray(arq.v) ? [] : null, soFechamento: !velas };
+    for (let k = 0; k < arq.d.length; k++) {
+      const c = arq.c[k];
+      if (!fin(c) || !(c > 0) || (out.d.length && !(arq.d[k] > out.d[out.d.length - 1]))) continue;
+      const o = velas && fin(arq.o[k]) ? arq.o[k] : c; const h = velas && fin(arq.h[k]) ? arq.h[k] : c; const l = velas && fin(arq.l[k]) ? arq.l[k] : c;
+      out.d.push(arq.d[k]); out.o.push(o); out.h.push(Math.max(h, o, c)); out.l.push(Math.min(l, o, c)); out.c.push(c);
+      if (out.v) out.v.push(fin(arq.v[k]) ? arq.v[k] : null);
+    }
+    if (!out.d.length) return null;
+    if (hoje && hoje.d > out.d[out.d.length - 1] && [hoje.o, hoje.h, hoje.l, hoje.c].every((x) => fin(x) && x > 0)) {
+      const so = out.soFechamento;
+      out.d.push(hoje.d); out.c.push(hoje.c);
+      out.o.push(so ? hoje.c : hoje.o); out.h.push(so ? hoje.c : Math.max(hoje.h, hoje.o, hoje.c)); out.l.push(so ? hoje.c : Math.min(hoje.l, hoje.o, hoje.c));
+      if (out.v) out.v.push(null);
+      out.doDia = { d: hoje.d };
+    }
+    return out;
+  }
+  /*
+   * A vela do dia UTC ainda aberto: a da Binance (par contra USDT, abertura, máxima e mínima do dia de verdade),
+   * fechando no preço de agora; sem ela (o Monero não está lá), abertura no último fechamento e o preço de agora.
+   * Mesma trava do vivaDaBinance: a 15% do último fechamento.
+   */
+  async function velaDeHoje(s, ultimo, viva, agora = Date.now()) {
+    const dia = new Date(agora).toISOString().slice(0, 10);
+    const preco = viva && fin(viva.preco) ? viva.preco : null;
+    try {
+      const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(s)}USDT&interval=1d&limit=1`);
+      const k = r.ok ? (await r.json())?.[0] : null;
+      const [o, h, l, c] = k ? [1, 2, 3, 4].map((i) => Number(k[i])) : [];
+      if (k && new Date(k[0]).toISOString().slice(0, 10) === dia && [o, h, l, c].every((x) => x > 0) && (!fin(ultimo) || Math.abs(c / ultimo - 1) <= 0.15)) {
+        const p = preco ?? c;
+        return { d: dia, o, h: Math.max(h, p), l: Math.min(l, p), c: p };
+      }
+    } catch { /* sem a Binance, a vela simples */ }
+    if (!fin(preco) || !fin(ultimo) || Math.abs(preco / ultimo - 1) > 0.15) return null;
+    return { d: dia, o: ultimo, h: Math.max(ultimo, preco), l: Math.min(ultimo, preco), c: preco };
+  }
   /** Variação do ponto k0 até o último. */
   function variacaoEm(c, k0) {
     const a = c[k0]; const b = c[c.length - 1];
@@ -162,7 +209,7 @@
 
   /* ------------------------------------------------------------ página */
   function pagina(dd) {
-    const { G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa } = dd;
+    const { G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, IC } = dd;
     const usd = (v) => (fin(v) ? `US$ ${num(v, casasDoPreco(v))}` : '—');
     const usdGrande = (v) => {
       if (!fin(v)) return '—';
@@ -286,8 +333,9 @@
         </div>
         <section class="card" style="margin-top:22px">
           <div class="cot-cab"><div class="cot-ret" id="cr-ret"></div>
-            <div class="ctl"><div class="seg" id="cr-faixas" role="group" aria-label="Janela">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
-          <div class="card-corpo" style="padding-top:10px"><p class="mudo" id="cr-periodo" style="margin:0 0 8px;font-size:13px">Carregando o histórico…</p><div class="grafico" id="g-cripto"></div></div>
+            <div class="ctl"><div class="seg" id="cr-faixas" role="group" aria-label="Janela">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div>${carregarGraficoAvancado ? `<button class="comp" id="cr-btn-ga" type="button" aria-pressed="false" title="Velas, volume, indicadores e ferramentas de desenho, no estilo do TradingView">${IC?.velas || ''}Gráfico avançado</button>` : ''}</div></div>
+          <div class="card-corpo" id="cr-linha" style="padding-top:10px"><p class="mudo" id="cr-periodo" style="margin:0 0 8px;font-size:13px">Carregando o histórico…</p><div class="grafico" id="g-cripto"></div></div>
+          <div class="card-corpo" id="cr-ga-casa" style="padding-top:10px;display:none"></div>
           <div class="faixa-mini" id="cr-mini"></div>
           <p class="mudo cr-nota cr-nota-card" id="cr-fonte"></p>
         </section>
@@ -353,13 +401,61 @@
         $$('#cr-faixas button').forEach((x) => x.classList.toggle('on', x === b));
         desenhar();
       });
+      /*
+       * Gráfico avançado (pedido do dono, 24/11/2026: "pq não tem gráfico de vela pras criptos? o gráfico avançado?"):
+       * o mesmo da página da ação (research/grafico-avancado.js), com as velas do arquivo da moeda e a de hoje. A
+       * escolha é a mesma guardada pela página da ação: quem ligou lá abre aqui ligado.
+       */
+      const ga = { ligado: false, parar: null, controles: null, ultima: '' };
+      const ultimoFech = () => (arq ? arq.c[arq.c.length - 1] : null);
+      const diario = async () => diarioDaMoeda(arq, await velaDeHoje(c.s, ultimoFech(), vivas.get(c.s) || null));
+      const chaveDoFim = (dia) => { const n = dia?.d?.length; return n ? [dia.d[n - 1], dia.o[n - 1], dia.h[n - 1], dia.l[n - 1], dia.c[n - 1]].join('|') : ''; };
+      const opGa = () => ({
+        t: c.s, sub: 'Cripto · US$', eventos: null,
+        carregar: async () => { const dia = await diario(); ga.ultima = chaveDoFim(dia); return dia; },
+        controles: (x) => { ga.controles = x; },
+        pe: (dia) => `${dia.soFechamento ? 'Fechamento' : 'Velas'} diário${dia.soFechamento ? '' : 's'} em ${arq.moeda === 'USDT' ? 'USDT (dólar digital)' : 'dólares'}, dia UTC (fecha às 21h de Brasília), ${esc(fonteLegivel(arq.fonte || c.fonte))}, até ${dataBr(arq.d[arq.d.length - 1])}${dia.doDia ? '; a última vela é a de hoje até agora (Binance, ou o preço de agora sobre o último fechamento)' : ''}. `,
+      });
+      const ligarGa = async (ligar) => {
+        const btn = $('#cr-btn-ga'); const casa = $('#cr-ga-casa');
+        if (!btn || !casa) return;
+        ga.ligado = ligar;
+        try { localStorage.setItem('prisma.site.graficoAvancado', ligar ? '1' : '0'); } catch { /* sem armazenamento: vale só agora */ }
+        btn.classList.toggle('on', ligar); btn.setAttribute('aria-pressed', String(ligar));
+        $('#cr-faixas').style.display = ligar ? 'none' : '';
+        $('#cr-linha').style.display = ligar ? 'none' : '';
+        casa.style.display = ligar ? '' : 'none';
+        if (!ligar) { ga.parar?.(); ga.parar = null; ga.controles = null; desenhar(); return; }
+        if (ga.parar) return;
+        casa.innerHTML = '<p class="mudo" style="margin:14px 0;font-size:13px">Carregando o gráfico avançado…</p>';
+        try { await carregarGraficoAvancado(); } catch {
+          if (vivo && ga.ligado) casa.innerHTML = '<p class="mudo" style="margin:14px 0;font-size:13px">Não deu para carregar o gráfico avançado agora. Tente de novo em instantes.</p>';
+          return;
+        }
+        if (!vivo || !ga.ligado || ga.parar) return;
+        casa.innerHTML = '';
+        ga.parar = window.PrismaGraficoAvancado.montar(casa, opGa());
+      };
+      if (arq && carregarGraficoAvancado && $('#cr-btn-ga')) {
+        $('#cr-btn-ga').addEventListener('click', () => ligarGa(!ga.ligado));
+        aoSair(() => { ga.parar?.(); ga.parar = null; ga.controles = null; });
+        let preferido = false;
+        try { preferido = localStorage.getItem('prisma.site.graficoAvancado') === '1'; } catch { /* ok */ }
+        if (preferido) ligarGa(true);
+      } else $('#cr-btn-ga')?.remove();
       // Sem a CoinGecko depois de pedir, a Binance da moeda aberta; e só redesenha quando a cotação mudou (a primeira
-      // pintura já usou a que havia).
+      // pintura já usou a que havia). Com o avançado aberto, a vela de hoje é refeita sem remontar o gráfico.
       ligarVivas(async (mudou) => {
         if (!vivas.has(c.s) || vivas.get(c.s).fonte === 'Binance') {
           if (await vivaDaBinance(c.s, arq ? arq.c[arq.c.length - 1] : c.ult)) mudou = true;
         }
-        if (mudou) desenhar();
+        if (mudou && !ga.ligado) desenhar();
+        const ctl = ga.controles;
+        if (mudou && ga.ligado && ctl) {
+          const dia = await diario();
+          const chave = chaveDoFim(dia);
+          if (vivo && ga.controles === ctl && chave && chave !== ga.ultima) { ga.ultima = chave; ctl.novosDados(dia); }
+        }
       });
     }
 
@@ -388,5 +484,5 @@
     return `<span class="emp">${logoCripto(c, 's', esc)}<span class="emp-txt"><span class="emp-t">${esc(c.s)}</span><span class="emp-n">${esc(c.n)}</span></span></span><span class="dir"><span class="tn">${fin(preco) ? `US$ ${num(preco, casasDoPreco(preco))}` : '—'}</span>${deltaS(v ? v.d1 : c.d1, 2)}</span>`;
   }
 
-  raiz.PrismaCripto = { carregarLista, aoChegar, receberVivas, atualizarVivas, vivaDaBinance, achar, linhaBusca, casasDoPreco, casasDosTicks, comPrecoDeAgora, variacaoEm, noAno, fonteLegivel, pagina, _usarLista: (l) => { lista = l; } };
+  raiz.PrismaCripto = { carregarLista, aoChegar, receberVivas, atualizarVivas, vivaDaBinance, achar, linhaBusca, casasDoPreco, casasDosTicks, comPrecoDeAgora, diarioDaMoeda, velaDeHoje, variacaoEm, noAno, fonteLegivel, pagina, _usarLista: (l) => { lista = l; } };
 })(typeof window !== 'undefined' ? window : globalThis);

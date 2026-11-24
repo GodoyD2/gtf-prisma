@@ -5,7 +5,7 @@
 //   npm run historico:cripto
 //
 // Grava historico/cripto/lista.json (as dez, com o retrato do mercado da CoinGecko) e historico/cripto/<SÍMBOLO>.json
-// (o fechamento diário em dólares, um arquivo por moeda). A pasta sobe com o resto de historico/ (GERADOS_PASTAS
+// (as velas diárias em dólares, um arquivo por moeda: `d` e `c`, e desde 24/11/2026 também `o`, `h`, `l` e `v`). A pasta sobe com o resto de historico/ (GERADOS_PASTAS
 // do cotacoes-diarias.sh) e roda na tarefa da noite, ao lado dos mapas dos EUA.
 //
 // Regras:
@@ -68,29 +68,39 @@ export function escolherDez(mercado, stable = new Set(), n = QUANTAS) {
   return { dez: dez.map((c, i) => ({ pos: i + 1, rankCg: c.market_cap_rank || null, id: c.id, s: String(c.symbol).toUpperCase(), n: c.name, img: /^https:\/\//.test(c.image || '') ? c.image : null, vm: c.market_cap, preco: c.current_price, d1: fin(c.price_change_percentage_24h) ? c.price_change_percentage_24h / 100 : null, vol: fin(c.total_volume) ? c.total_volume : null, em: c.last_updated || null })), fora };
 }
 
-/** Série do /v8/finance/chart do Yahoo: { d, c, preco, tipo, moeda }, só com os dias UTC já fechados. */
+/*
+ * As velas (abertura, máxima, mínima e volume em dólares) vão junto do fechamento, alinhadas com `d`, para o gráfico
+ * avançado da página da moeda (pedido do dono, 24/11/2026: "pq não tem gráfico de vela pras criptos?"). Valor que a
+ * fonte não deu fica null, e quem lê usa o fechamento no lugar.
+ */
+const ouNulo = (x) => (fin(x) && x > 0 ? arred(x) : null);
+function comVelas(d, porDia) {
+  const x = d.map((k) => porDia.get(k));
+  return { d, c: x.map((p) => arred(p.c)), o: x.map((p) => ouNulo(p.o)), h: x.map((p) => ouNulo(p.h)), l: x.map((p) => ouNulo(p.l)), v: x.map((p) => ouNulo(p.v)) };
+}
+
+/** Série do /v8/finance/chart do Yahoo: { d, c, o, h, l, v, preco, tipo, moeda }, só com os dias UTC já fechados. */
 export function serieDoYahoo(j, agora = Date.now()) {
   const r = j?.chart?.result?.[0];
   if (!r) return null;
   const hoje = diaUtc(agora);
-  const t = r.timestamp || []; const fech = r.indicators?.quote?.[0]?.close || [];
+  const t = r.timestamp || []; const q = r.indicators?.quote?.[0] || {}; const fech = q.close || [];
   const porDia = new Map();
-  t.forEach((s, i) => { const d = diaUtc(s * 1000); const c = fech[i]; if (d < hoje && fin(c) && c > 0) porDia.set(d, c); });
-  const d = [...porDia.keys()].sort();
-  return { d, c: d.map((x) => arred(porDia.get(x))), preco: r.meta?.regularMarketPrice, tipo: r.meta?.instrumentType, moeda: r.meta?.currency, simbolo: r.meta?.symbol };
+  t.forEach((s, i) => { const d = diaUtc(s * 1000); const c = fech[i]; if (d < hoje && fin(c) && c > 0) porDia.set(d, { c, o: q.open?.[i], h: q.high?.[i], l: q.low?.[i], v: q.volume?.[i] }); });
+  return { ...comVelas([...porDia.keys()].sort(), porDia), preco: r.meta?.regularMarketPrice, tipo: r.meta?.instrumentType, moeda: r.meta?.currency, simbolo: r.meta?.symbol };
 }
 
-/** Velas diárias da Binance ([abertura, o, h, l, c, v, fim, ...]): { d, c, preco }, preço = o fechamento da vela aberta. */
+/** Velas diárias da Binance ([abertura, o, h, l, c, v, fim, volume em USDT, ...]): { d, c, o, h, l, v, preco }, preço = o fechamento da vela aberta. */
 export function serieDaBinance(velas, agora = Date.now()) {
   const porDia = new Map(); let preco = null;
   for (const k of velas || []) {
     const c = Number(k[4]);
     if (!(c > 0)) continue;
     if (k[6] >= agora) { preco = c; continue; }
-    porDia.set(diaUtc(k[0]), c);
+    porDia.set(diaUtc(k[0]), { c, o: Number(k[1]), h: Number(k[2]), l: Number(k[3]), v: Number(k[7]) });
   }
   const d = [...porDia.keys()].sort();
-  return { d, c: d.map((x) => arred(porDia.get(x))), preco: preco ?? (d.length ? porDia.get(d[d.length - 1]) : null) };
+  return { ...comVelas(d, porDia), preco: preco ?? (d.length ? porDia.get(d[d.length - 1]).c : null) };
 }
 
 /** A série é da moeda certa e está em dia? Devolve null (serve) ou o motivo da recusa. */
@@ -223,7 +233,7 @@ async function principal() {
       saida.push({ ...m, fonte: null, simbolo: null, de: null, ate: null, ult: null });
       continue;
     }
-    gravar(arq, { s: m.s, id: m.id, n: m.n, fonte, simbolo, moeda: fonte.startsWith('Binance') ? 'USDT' : 'USD', geradoEm: new Date().toISOString(), d: serie.d, c: serie.c });
+    gravar(arq, { s: m.s, id: m.id, n: m.n, fonte, simbolo, moeda: fonte.startsWith('Binance') ? 'USDT' : 'USD', geradoEm: new Date().toISOString(), d: serie.d, c: serie.c, o: serie.o, h: serie.h, l: serie.l, v: serie.v });
     saida.push({ ...m, fonte, simbolo, de: serie.d[0], ate: serie.d[serie.d.length - 1], ult: serie.c[serie.c.length - 1] });
     console.log(`  ${String(m.pos).padStart(2)} ${m.s.padEnd(5)} ${m.n.padEnd(14)} ${fonte.padEnd(32)} ${serie.d[0]} a ${serie.d[serie.d.length - 1]} (${serie.d.length} dias), último US$ ${serie.c[serie.c.length - 1]}${recusas.length ? ` · recusados: ${recusas.join('; ')}` : ''}`);
     await pausa(500);

@@ -4221,7 +4221,7 @@
   if (window.PrismaMapas?.pagina) VIEWS.mapa = window.PrismaMapas.pagina({ G, $, $$, esc, num, pct, deltaS, cls, EMP, LOGOS, logoSrc, linkAcao, aoSair });
   // Criptomoedas (research/cripto.js, #/cripto e #/cripto/<SÍMBOLO>, desde 24/11/2026): as dez maiores por valor de
   // mercado, com o gráfico. Se o arquivo não vier, o site segue sem a página e sem o grupo na busca.
-  if (window.PrismaCripto?.pagina) VIEWS.cripto = window.PrismaCripto.pagina({ G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa });
+  if (window.PrismaCripto?.pagina) VIEWS.cripto = window.PrismaCripto.pagina({ G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, IC });
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {

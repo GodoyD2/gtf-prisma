@@ -45,15 +45,43 @@ test('série do Yahoo: só dias UTC fechados, sem fechamento nulo', () => {
   assert.deepEqual(s.d, ['2026-11-21', '2026-11-23']); // o 24 ainda está aberto; o 22 veio nulo
   assert.deepEqual(s.c, [61000.12, 61210.98]);
   assert.equal(s.preco, 60064.4);
+  // Sem abertura, máxima, mínima e volume na resposta, as velas ficam null (quem lê usa o fechamento).
+  assert.deepEqual([s.o, s.h, s.l, s.v], [[null, null], [null, null], [null, null], [null, null]]);
+  const comVelas = { chart: { result: [{ ...j.chart.result[0], indicators: { quote: [{ close: [61000.12, null, 61210.98, 60064.4], open: [60000, 1, 61000.5, 61210], high: [61500, 1, null, 61300], low: [59800, 1, 60900, 60000], volume: [3.2e10, 1, 2.9e10, 1e9] }] } }] } };
+  const v = serieDoYahoo(comVelas, agora);
+  assert.deepEqual([v.o, v.h, v.l, v.v], [[60000, 61000.5], [61500, null], [59800, 60900], [3.2e10, 2.9e10]]);
   assert.equal(serieDoYahoo({ chart: { result: null, error: { code: 'Not Found' } } }, agora), null);
 });
 
 test('série da Binance: a vela aberta é o preço de agora, não fechamento', () => {
   const agora = Date.parse('2026-11-24T13:40:00Z');
-  const vela = (dia, c) => { const a = Date.parse(`${dia}T00:00:00Z`); return [a, '1', '1', '1', String(c), '1', a + DIA - 1]; };
+  const vela = (dia, c) => { const a = Date.parse(`${dia}T00:00:00Z`); return [a, String(c - 1), String(c + 2), String(c - 3), String(c), '1', a + DIA - 1, String(c * 1000)]; };
   const s = serieDaBinance([vela('2026-11-22', 63.13), vela('2026-11-23', 63.74), vela('2026-11-24', 62.29)], agora);
   assert.deepEqual(s.d, ['2026-11-22', '2026-11-23']);
   assert.equal(s.preco, 62.29);
+  // Abertura, máxima e mínima da vela; volume em USDT (o oitavo campo), não na moeda.
+  assert.deepEqual([s.o, s.h, s.l, s.v], [[62.13, 62.74], [65.13, 65.74], [60.13, 60.74], [63130, 63740]]);
+});
+
+test('gráfico avançado: velas do arquivo, linha no arquivo antigo e a vela de hoje só depois do último dia', () => {
+  const arq = { d: ['2026-11-21', '2026-11-22', '2026-11-23'], c: [100, 102, 101], o: [99, 100, null], h: [101, 101, 103], l: [98, 99, 100], v: [5, null, 7] };
+  const dia = C.diarioDaMoeda(arq);
+  assert.equal(dia.soFechamento, false);
+  assert.deepEqual(dia.o, [99, 100, 101]); // abertura que faltou: o fechamento
+  assert.deepEqual(dia.h, [101, 102, 103]); // máxima nunca abaixo da abertura e do fechamento
+  assert.deepEqual(dia.l, [98, 99, 100]);
+  assert.deepEqual(dia.v, [5, null, 7]);
+  // Arquivo de antes das velas (só d e c): a linha do fechamento.
+  const so = C.diarioDaMoeda({ d: arq.d, c: arq.c });
+  assert.equal(so.soFechamento, true);
+  assert.deepEqual([so.o, so.h, so.l, so.v], [arq.c, arq.c, arq.c, null]);
+  // A vela de hoje entra no fim; a de um dia que o arquivo já tem, ou incompleta, não.
+  const comHoje = C.diarioDaMoeda(arq, { d: '2026-11-24', o: 101, h: 104, l: 100.5, c: 103 });
+  assert.deepEqual([comHoje.d.at(-1), comHoje.o.at(-1), comHoje.h.at(-1), comHoje.l.at(-1), comHoje.c.at(-1), comHoje.v.at(-1)], ['2026-11-24', 101, 104, 100.5, 103, null]);
+  assert.deepEqual(comHoje.doDia, { d: '2026-11-24' });
+  assert.equal(C.diarioDaMoeda(arq, { d: '2026-11-23', o: 1, h: 1, l: 1, c: 1 }).d.length, 3);
+  assert.equal(C.diarioDaMoeda(arq, { d: '2026-11-24', o: 101, h: null, l: 100, c: 103 }).d.length, 3);
+  assert.equal(C.diarioDaMoeda(null), null);
 });
 
 test('conferência da série: curta, parada ou de outra moeda é recusada', () => {
