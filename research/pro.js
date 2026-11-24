@@ -186,46 +186,20 @@
   let pedirNovos = null;
 
   /* ---------------------------------------------------------------- gráfico */
-  // Abre só com o volume (pedido do dono, 24/11/2026): médias e as marcas do Prisma (alvo, 52 semanas, eventos e
-  // opções) ficam desligadas até a pessoa ligar.
-  const g = new PP.Grafico($('#grafico'), { ind: { mms50: false, mms200: false, mme9: false, mme21: false, alvo: false, faixa52: false, eventos: false, opcoes: false }, aoAbrir: () => { pintarBarra(); pintarDoca(); } });
-  const NOMES_TF = { D: 'Uma vela por pregão', S: 'Uma vela por semana', M: 'Uma vela por mês' };
+  // O gráfico é o avançado da página da ação (desde 24/11/2026; ver o Grafico em research/pro-base.js): período, médias,
+  // indicadores, Log, Ajustar, tela cheia, desenhos e as marcas do Prisma (alvo, 52 semanas, eventos e opções) ficam na
+  // barra dele. Abre só com o volume (pedido do dono, 24/11/2026). Aqui em cima sobra a chave do BDR.
+  const g = new PP.Grafico($('#grafico'), { aoAbrir: () => { pintarBarra(); pintarDoca(); } });
   function pintarBarra() {
     // No BDR, a chave troca o BDR na B3 (R$) pela ação na bolsa de lá (US$), com a vela de hoje ao vivo (pedido do
     // dono, 24/11/2026). Abre sempre no BDR; trocar de papel volta ao BDR. As marcas do Prisma são do papel da B3.
     const e = EMP[PP.papel];
     const fora = g.fonte === 'fora';
-    const temOp = !fora && !!g.perfilLinhas;
-    const temAlvo = !fora && fin(e?.guia?.alvo);
-    const ev = !fora && g.eventos?.length > 0;
-    const tg = (k, rot, sw, dica, pode = true) => (pode ? `<button type="button" class="tg${g.ind[k] ? ' on' : ''}" data-k="${k}" title="${esc(dica)}">${sw}${rot}</button>` : '');
     const chave = e?.tipo === 'bdr' && e.us
       ? `<div class="seg seg-fonte" role="group" aria-label="O que o gráfico mostra"><button type="button" data-fonte="b3" class="${fora ? '' : 'on'}" aria-pressed="${!fora}" title="O BDR na B3, em reais">${esc(PP.papel)} <small>R$</small></button><button type="button" data-fonte="fora" class="${fora ? 'on' : ''}" aria-pressed="${fora}" title="A ação ${e.cadastro?.bolsas?.[0] ? `na ${esc(e.cadastro.bolsas[0])}` : 'lá fora'}, em dólares, com a vela de hoje">${esc(e.us)} <small>US$</small></button></div>`
       : '';
-    const marcas = [
-      tg('alvo', 'Alvo', `<i style="background:${PP.CORES.alvo}"></i>`, 'Preço-alvo da equipe', temAlvo),
-      tg('faixa52', '52 sem.', `<i style="background:${PP.CORES.faixa52}"></i>`, 'Máxima e mínima de 52 semanas', !fora),
-      tg('eventos', 'Eventos', '<i class="mk" style="background:#e8a23a;color:#0b0d12;width:13px;height:13px;font-size:8px">F</i>', 'Fatos relevantes, resultados, eventos de capital e proventos (CVM e B3)', ev),
-      tg('opcoes', 'Opções', `<i style="background:${PP.CORES.call};height:6px;width:6px"></i>`, 'Em aberto por strike no eixo de preço', temOp),
-    ].join('');
-    $('#barra').innerHTML = `
-      ${chave}
-      <div class="seg" id="tf">${['D', 'S', 'M'].map((k) => `<button type="button" data-tf="${k}" class="${k === g.tf ? 'on' : ''}" title="${NOMES_TF[k]}">${k}</button>`).join('')}</div>
-      <div class="menu"><button type="button" class="tg" id="btn-ind" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tx">Indicadores</span></button>
-        <div class="menu-p" id="menu-ind" hidden>
-          <h5>Médias móveis (um par por vez)</h5>
-          <label><input type="radio" name="med" data-med="mms"${g.ind.mms50 || g.ind.mms200 ? ' checked' : ''}><i class="sw" style="background:linear-gradient(90deg,${PP.CORES.mms50} 50%,${PP.CORES.mms200} 50%)"></i>Simples de 50 e 200</label>
-          <label><input type="radio" name="med" data-med="mme"${g.ind.mme9 || g.ind.mme21 ? ' checked' : ''}><i class="sw" style="background:linear-gradient(90deg,${PP.CORES.mme9} 50%,${PP.CORES.mme21} 50%)"></i>Exponenciais de 9 e 21</label>
-          <label><input type="radio" name="med" data-med="nenhuma"${!(g.ind.mms50 || g.ind.mms200 || g.ind.mme9 || g.ind.mme21) ? ' checked' : ''}><i class="sw" style="background:var(--p4)"></i>Nenhuma</label>
-          <h5>No gráfico de preço</h5>
-          <label><input type="checkbox" data-ind="bb"${g.ind.bb ? ' checked' : ''}><i class="sw" style="background:${PP.CORES.bb}"></i>Bandas de Bollinger (20, 2)</label>
-          <h5>Em painel próprio</h5>
-          <label><input type="checkbox" data-ind="volume"${g.ind.volume ? ' checked' : ''}><i class="sw" style="background:var(--up)"></i>Volume</label>
-          <label><input type="checkbox" data-ind="rsi"${g.ind.rsi ? ' checked' : ''}><i class="sw" style="background:${PP.CORES.rsi}"></i>IFR (14)</label>
-          <label><input type="checkbox" data-ind="macd"${g.ind.macd ? ' checked' : ''}><i class="sw" style="background:${PP.CORES.macd}"></i>MACD (12, 26, 9)</label>
-        </div></div>
-      <button type="button" class="tg${g.log ? ' on' : ''}" id="btn-log" title="Escala logarítmica">Log</button>
-      ${marcas ? `<span class="sep"></span><span class="rot">Prisma</span>${marcas}` : ''}`;
+    $('#barra').innerHTML = chave;
+    $('#barra').hidden = !chave;
   }
   $('#barra').addEventListener('click', (ev) => {
     const f = ev.target.closest('[data-fonte]');
@@ -236,21 +210,7 @@
       pintarBarra();
       return;
     }
-    const tf = ev.target.closest('[data-tf]'); if (tf) { g.trocarTf(tf.dataset.tf); pintarBarra(); return; }
-    const k = ev.target.closest('[data-k]'); if (k) { g.alternar(k.dataset.k); pintarBarra(); return; }
-    if (ev.target.closest('#btn-log')) { g.alternarLog(); pintarBarra(); return; }
-    if (ev.target.closest('#btn-ind')) { const m = $('#menu-ind'); m.hidden = !m.hidden; }
   });
-  $('#barra').addEventListener('change', (ev) => {
-    const r = ev.target.closest('[data-med]');
-    if (r) {
-      const k = r.dataset.med;
-      Object.assign(g.ind, { mms50: k === 'mms', mms200: k === 'mms', mme9: k === 'mme', mme21: k === 'mme' });
-      g.montar({ manterJanela: true }); return;
-    }
-    const c = ev.target.closest('[data-ind]'); if (!c) return; g.ind[c.dataset.ind] = c.checked; g.montar({ manterJanela: true });
-  });
-  document.addEventListener('click', (ev) => { if (!ev.target.closest('.menu')) { const m = $('#menu-ind'); if (m) m.hidden = true; } });
 
   /* ---------------------------------------------------------------- doca */
   const DOCA = [['op', 'Opções'], ['al', 'Aluguel'], ['res', 'Resultados'], ['cvm', 'Comunicados'], ['nt', 'Notícias']];

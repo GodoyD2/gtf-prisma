@@ -237,33 +237,8 @@
   const derivadosDe = (t) => baixarJson(`/historico/derivados/${encodeURIComponent(t)}.json`);
   /** Grade que vale: 5 séries ou mais, ou negócio no dia (a regra do site). */
   const opcoesValem = (o) => !!o?.venc?.length && (o.venc.reduce((n, v) => n + v.series.length, 0) >= 5 || (o.resumo?.C?.volume || 0) + (o.resumo?.P?.volume || 0) > 0);
-  const colunasDe = (o) => Object.fromEntries((o?.colunas || []).map((k, i) => [k, i]));
-  function emAbertoDoVenc(o, v) {
-    const C = colunasDe(o);
-    let s = 0;
-    for (const x of v.series) if (fin(x[C.emAberto])) s += x[C.emAberto];
-    return s;
-  }
-  /** O vencimento com mais contratos em aberto (é onde está a posição do mercado). */
-  function vencPrincipal(o) {
-    let m = null; let mv = -1;
-    for (const v of o?.venc || []) { const s = emAbertoDoVenc(o, v); if (s > mv) { mv = s; m = v; } }
-    return m;
-  }
-  function porStrike(o, v) {
-    const C = colunasDe(o);
-    const mapa = new Map();
-    for (const x of v?.series || []) {
-      const k = x[C.strike];
-      if (!fin(k)) continue;
-      const r = mapa.get(k) || { strike: k, C: 0, P: 0, c: null, p: null };
-      const tipo = x[C.tipo];
-      if (fin(x[C.emAberto])) r[tipo] += x[C.emAberto];
-      if (tipo === 'C') r.c = x; else if (tipo === 'P') r.p = x;
-      mapa.set(k, r);
-    }
-    return [...mapa.values()].sort((a, b) => a.strike - b.strike);
-  }
+  // As contas do vencimento principal e do em aberto por strike são as do módulo do gráfico (uma conta só com a página).
+  const colunasDe = GA.colunasDeOpcoes; const emAbertoDoVenc = GA.emAbertoDoVenc; const vencPrincipal = GA.vencPrincipal; const porStrike = GA.porStrike;
 
   /* ------------------------------------------------------------------ cores do gráfico (tema escuro do Pro) */
   // Mesmas famílias do site (médias, marcas, alta e baixa); validadas contra o fundo do painel.
@@ -279,434 +254,113 @@
     if (h) { const n = parseInt(h[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
     return cor;
   };
-  const MEDIAS = [
-    { id: 'mme9', nome: 'MME 9', tipo: 'ema', n: 9 },
-    { id: 'mme21', nome: 'MME 21', tipo: 'ema', n: 21 },
-    { id: 'mms50', nome: 'MMS 50', tipo: 'sma', n: 50 },
-    { id: 'mms200', nome: 'MMS 200', tipo: 'sma', n: 200 },
-  ];
 
   /*
-   * Perfil de opções no eixo de preço: o em aberto de calls e puts por strike, desenhado como barras deitadas
-   * junto da escala, no mesmo preço do gráfico. É primitiva da série (desenha no canvas do motor), então anda
-   * junto com zoom, rolagem e escala sem nenhuma conta à parte. Strike perto do outro na tela é somado numa
-   * faixa só, para a barra nunca ficar mais fina que 3 px.
+   * O gráfico do Pro É o gráfico avançado da página da ação (research/grafico-avancado.js, PrismaGraficoAvancado.montar)
+   * desde 24/11/2026. Pedido do dono: "faça o gráfico do PRO já ser o gráfico que é utilizado no avançado da ação. Tem
+   * coisa que dá pra fazer em um que não dá pra fazer em outro". Até aqui o Pro tinha um gráfico próprio com as mesmas
+   * contas e sem o arrasto nas duas direções, o Ajustar, a tela cheia, a média de cada período e a caixa do evento; e a
+   * página da ação não tinha o alvo, as 52 semanas e o perfil de opções, que agora são do montar (op.prisma).
+   *
+   * Aqui fica só o que é do Pro: o que abre ligado (só o volume, pedido de 24/11), as escolhas guardadas à parte das do
+   * site, as marcas do Prisma do papel, a vela do dia do pregão e a ação lá fora do BDR com relógio próprio de 5 minutos.
+   * A doca lê daqui os derivados (opções e aluguel), o vencimento do perfil, os eventos e a fonte. O pé do gráfico sai
+   * (pedido do dono, 24/11: sem os botões de janela; o aviso do TradingView fica no logo do gráfico, que é o link, e a
+   * nota da vela de hoje vai para a legenda), e os atalhos dos desenhos calam enquanto o layout está em edição.
    */
-  class PerfilOpcoes {
-    constructor() { this.linhas = null; this.serie = null; this.pedir = null; this.ligado = true; }
-    attached({ series, requestUpdate }) { this.serie = series; this.pedir = requestUpdate; }
-    detached() { this.serie = null; this.pedir = null; }
-    definir(linhas) { this.linhas = linhas && linhas.length ? linhas : null; this.pedir?.(); }
-    ligar(x) { this.ligado = x; this.pedir?.(); }
-    updateAllViews() {}
-    paneViews() { return [{ zOrder: () => 'bottom', renderer: () => ({ draw: (alvo) => this.desenhar(alvo) }) }]; }
-    desenhar(alvo) {
-      const L = this.linhas; const s = this.serie;
-      if (!L || !s || !this.ligado) return;
-      alvo.useMediaCoordinateSpace(({ context: ctx, mediaSize: tam }) => {
-        const a = L[0].strike; const b = L[L.length - 1].strike;
-        const ya = s.priceToCoordinate(a); const yb = s.priceToCoordinate(b);
-        if (ya == null || yb == null || a === b) return;
-        const pxPorReal = Math.abs(ya - yb) / (b - a);
-        if (!(pxPorReal > 0)) return;
-        const passos = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100];
-        const faixa = passos.find((p) => p * pxPorReal >= 3.2) || 100;
-        const grupos = new Map();
-        for (const r of L) {
-          const k = Math.round(r.strike / faixa) * faixa;
-          const g = grupos.get(k) || { p: k, C: 0, P: 0 };
-          g.C += r.C; g.P += r.P; grupos.set(k, g);
-        }
-        let maior = 0;
-        for (const g of grupos.values()) {
-          const y = s.priceToCoordinate(g.p);
-          if (y == null || y < -20 || y > tam.height + 20) continue;
-          maior = Math.max(maior, g.C, g.P);
-        }
-        if (!maior) return;
-        const largura = Math.min(170, tam.width * 0.2);
-        const alt = Math.max(1.5, Math.min(7, (faixa * pxPorReal) / 2 - 0.6));
-        const direita = tam.width - 1;
-        for (const g of grupos.values()) {
-          const y = s.priceToCoordinate(g.p);
-          if (y == null || y < -10 || y > tam.height + 10) continue;
-          const wc = (g.C / maior) * largura; const wp = (g.P / maior) * largura;
-          ctx.fillStyle = alfa(CORES.call, 0.5);
-          if (wc > 0.5) ctx.fillRect(direita - wc, y - alt, wc, alt);
-          ctx.fillStyle = alfa(CORES.put, 0.5);
-          if (wp > 0.5) ctx.fillRect(direita - wp, y, wp, alt);
-        }
-        ctx.fillStyle = 'rgba(196,206,255,0.10)';
-        ctx.fillRect(direita - largura, 0, 1, tam.height);
-      });
-    }
-  }
-
-  /*
-   * Faixa de eventos embaixo do painel de preço, como a do TradingView: as marcas F/R/C/D ficam numa linha própria,
-   * no dia de cada uma, em vez de cobrir as velas. Também é primitiva da série, então anda com o tempo do gráfico.
-   */
-  class FaixaEventos {
-    constructor() { this.itens = []; this.chart = null; this.pedir = null; }
-    attached({ chart, requestUpdate }) { this.chart = chart; this.pedir = requestUpdate; }
-    detached() { this.chart = null; this.pedir = null; }
-    definir(itens) { this.itens = itens || []; this.pedir?.(); }
-    updateAllViews() {}
-    paneViews() { return [{ zOrder: () => 'top', renderer: () => ({ draw: (alvo) => this.desenhar(alvo) }) }]; }
-    desenhar(alvo) {
-      if (!this.chart) return;
-      const ts = this.chart.timeScale();
-      alvo.useMediaCoordinateSpace(({ context: ctx, mediaSize: tam }) => {
-        const alt = 20;
-        ctx.fillStyle = 'rgba(196,206,255,0.03)';
-        ctx.fillRect(0, tam.height - alt, tam.width, alt);
-        ctx.fillStyle = 'rgba(196,206,255,0.07)';
-        ctx.fillRect(0, tam.height - alt, tam.width, 1);
-        if (!this.itens.length) return;
-        const base = tam.height - alt / 2;
-        ctx.font = '700 8.5px Inter, system-ui, sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        for (const it of this.itens) {
-          const x = ts.timeToCoordinate(it.time);
-          if (x == null || x < -8 || x > tam.width + 8) continue;
-          it.tipos.forEach((tp, k) => {
-            const y = base - k * 13;
-            const m = MARCAS[tp];
-            ctx.beginPath(); ctx.arc(x, y, 5.6, 0, Math.PI * 2); ctx.fillStyle = m.cor; ctx.fill();
-            ctx.lineWidth = 1.5; ctx.strokeStyle = CORES.fundo; ctx.stroke();
-            ctx.fillStyle = m.escura ? '#0b0d12' : '#ffffff';
-            ctx.fillText(m.letra, x, y + 0.5);
-          });
-        }
-      });
-    }
-  }
-
-  /*
-   * O gráfico do Pro. Mesmo motor e mesmas contas do gráfico avançado do site, com o que só o Prisma tem por cima:
-   * o alvo da equipe, a faixa de 52 semanas, as marcas F/R/C/D da CVM e da B3, o perfil de opções e o preço do
-   * pacote quando a vela do dia ainda não saiu.
-   */
-  const FAIXAS = [['1M', '1M'], ['3M', '3M'], ['6M', '6M'], ['Ano', 'No ano'], ['1A', '1A'], ['5A', '5A'], ['Tudo', 'Tudo']];
+  const PADRAO_PRO = { volume: true, rsi: false, macd: false, mme9: false, mme21: false, mms50: false, mms200: false, bb: false, eventos: false, alvo: false, faixa52: false, opcoes: false };
+  /** A vela de hoje mudou? Data, abertura, máxima, mínima e fechamento da última. */
+  const chaveDaVela = (d) => (d?.d?.length ? `${d.d.length}|${d.d.at(-1)}|${d.o?.at(-1)}|${d.h?.at(-1)}|${d.l?.at(-1)}|${d.c.at(-1)}` : null);
   class Grafico {
     constructor(el, op = {}) {
-      const LWC = raiz.LightweightCharts;
-      this.L = LWC;
-      this.el = el; this.op = op;
-      this.tf = op.tf || 'D'; this.faixa = op.faixa || '1A'; this.log = false;
-      this.ind = { mme9: false, mme21: false, mms50: true, mms200: true, bb: false, volume: true, rsi: false, macd: false, eventos: true, alvo: true, faixa52: true, opcoes: true, ultimo: true, ...(op.ind || {}) };
-      /*
-       * Desenhos (pedido do dono, 24/11/2026: "põe o gráfico avançado no modo Pro também ... só oq muda é colocar os
-       * desenhos"): a mesma peça do gráfico avançado da página da ação (PrismaGraficoAvancado.desenhos), com a barra de
-       * ferramentas à esquerda e a camada .gr-sobre por cima do gráfico, na mesma origem dele. Só no gráfico grande. Os
-       * desenhos ficam no navegador por papel: são os mesmos da página da ação.
-       */
-      this.comDesenhos = !op.compacto && !op.estatico && op.desenhos !== false && typeof GA.desenhos === 'function';
-      el.classList.add('gr');
-      el.classList.toggle('gr-com-ferr', this.comDesenhos);
-      el.innerHTML = `${this.comDesenhos ? '<div class="ga-ferr gr-ferr" role="toolbar" aria-label="Ferramentas de desenho"></div>' : ''}<div class="gr-area"></div>${this.comDesenhos ? '<div class="gr-sobre"></div>' : ''}<div class="gr-leg"></div><div class="gr-ev" hidden></div><div class="gr-estado">Carregando as velas…</div>`;
-      this.area = el.querySelector('.gr-area');
-      const { createChart, ColorType, CrosshairMode } = LWC;
-      this.chart = createChart(this.area, {
-        autoSize: true,
-        layout: {
-          background: { type: ColorType.Solid, color: op.fundo || CORES.fundo }, textColor: CORES.texto, fontSize: op.compacto ? 10 : 11,
-          fontFamily: 'Inter, system-ui, sans-serif', attributionLogo: true,
-          panes: { separatorColor: CORES.borda, separatorHoverColor: alfa(CORES.acento, 0.25), enableResize: true },
-        },
-        grid: { vertLines: { color: CORES.grade }, horzLines: { color: CORES.grade } },
-        crosshair: {
-          mode: CrosshairMode.Normal,
-          vertLine: { color: CORES.cruz, labelBackgroundColor: CORES.rotulo, width: 1, style: 2 },
-          horzLine: { color: CORES.cruz, labelBackgroundColor: CORES.rotulo, width: 1, style: 2 },
-        },
-        rightPriceScale: { borderColor: CORES.borda },
-        timeScale: { borderColor: CORES.borda, rightOffset: op.compacto ? 3 : 8, barSpacing: 7, minBarSpacing: 0.05, lockVisibleTimeRangeOnResize: true },
-        localization: { locale: 'pt-BR', dateFormat: 'dd/MM/yyyy' },
-        handleScroll: op.estatico ? false : undefined, handleScale: op.estatico ? false : undefined,
+      this.el = el; this.op = op; this.parar = null; this.controles = null; this.geracao = 0; this.relogioFora = null;
+      this.fonte = 'b3'; this.t = null; this.e = null; this.us = null; this.der = null; this.eventos = [];
+      this.vencPerfil = null; this.perfilLinhas = null; this.diarioBase = null; this.cotacaoFora = null; this.chaveVela = null;
+    }
+    montarGA(op) {
+      this.parar?.(); this.parar = null; this.controles = null; this.diarioBase = null; this.chaveVela = null;
+      this.el.innerHTML = '';
+      this.parar = GA.montar(this.el, {
+        ...op, prefs: 'prisma.site.pro.grafico', indPadrao: PADRAO_PRO, semPe: true,
+        podeTeclar: () => !document.body.classList.contains('editando'),
+        controles: (c) => { this.controles = c; },
       });
-      this.todas = []; this.s = {}; this.faixaEv = null; this.perfil = new PerfilOpcoes();
-      this.chart.subscribeCrosshairMove((param) => this.legenda(param));
-      let espera = null;
-      this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => { clearTimeout(espera); espera = setTimeout(() => this.atualizarMarcadores(), 100); });
-      this.observador = new ResizeObserver(() => requestAnimationFrame(() => this.posicionarOpcoes()));
-      this.observador.observe(this.area);
-      if (this.comDesenhos) {
-        this.dz = GA.desenhos({
-          raiz: el, area: this.area, barra: el.querySelector('.gr-ferr'), sobre: el.querySelector('.gr-sobre'), chart: this.chart,
-          principal: () => this.s.principal, barras: () => this.barras || [], indice: () => this.indice || new Map(), diario: () => this.diario, tf: () => this.tf,
-          casas: () => this.casas, formatoPreco: () => this.formato(), t: () => this.t,
-          cores: () => ({ acento: CORES.acento, ambar: '#f0b04a', texto: CORES.texto, fundo: CORES.fundo, alta: CORES.alta, baixa: CORES.baixa }),
-          adicionar: (def, opcoes) => this.add(def, opcoes),
-          remover: (serie) => { try { this.chart.removeSeries(serie); } catch { /* já saiu */ } this.todas = this.todas.filter((x) => x !== serie); },
-          // A vela do dia que chegou com um desenho em curso ou um arrasto entra quando eles acabam.
-          aoLiberar: () => { if (this.velaPendente) { this.velaPendente = false; this.atualizarVelaDoDia(); } },
-        });
-        // As teclas dos desenhos (Esc, Delete, Ctrl+Z, Alt+letra e o Shift da régua), fora de campo de texto e da edição do layout.
-        this.teclas = (ev) => {
-          if (document.body.classList.contains('editando') || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
-          this.dz.teclou(ev);
-        };
-        document.addEventListener('keydown', this.teclas);
-      }
     }
-    /** A linha da legenda do perfil de opções: o vencimento e o strike com mais contratos em aberto de cada lado. */
-    infoOpcoes() {
-      const L = this.perfilLinhas;
-      if (!L || !this.ind.opcoes || this.op.compacto) return '';
-      let mc = L[0]; let mp = L[0];
-      for (const r of L) { if (r.C > mc.C) mc = r; if (r.P > mp.P) mp = r; }
-      return `<div class="gl-3 gl-op"><span><i style="background:${alfa(CORES.call, 0.85)}"></i>Compra (call)${mc.C ? ` · mais em aberto no strike <b>${num(mc.strike, 2)}</b>` : ''}</span><span><i style="background:${alfa(CORES.put, 0.85)}"></i>Venda (put)${mp.P ? ` · <b>${num(mp.strike, 2)}</b>` : ''}</span><span>perfil do vencimento ${dataDM(this.vencPerfil.d)}, junto da escala</span></div>`;
-    }
-    posicionarOpcoes() { /* a legenda das opções mora na legenda de cima; nada a posicionar */ }
-    get casas() { return this.diario?.soFechamento && this.diario.c.at(-1) >= 1000 ? 0 : 2; }
-    formato() { const c = this.casas; return { type: 'custom', minMove: c ? 0.01 : 1, formatter: (p) => num(p, c) }; }
     async abrir(t) {
       this.pararFora();
-      this.fonte = 'b3'; this.us = null; this.cotacaoFora = null;
-      this.t = t; this.e = EMP[t];
-      const estado = this.el.querySelector('.gr-estado');
-      estado.hidden = false; estado.textContent = 'Carregando as velas…';
-      const [diario, eventos, der] = await Promise.all([diarioDe(t), eventosDe(t).catch(() => []), derivadosDe(t)]);
-      if (this.t !== t) return;
-      if (!diario) { estado.textContent = 'Sem histórico de preço para este papel.'; this.limpar(); return; }
-      this.diarioBase = diario; this.diario = comVelaDoDia(diario, t); this.eventos = eventos || []; this.der = der;
+      const ger = ++this.geracao;
+      this.fonte = 'b3'; this.t = t; this.e = EMP[t]; this.us = null;
+      const [eventos, der] = await Promise.all([eventosDe(t).catch(() => []), derivadosDe(t)]);
+      if (ger !== this.geracao) return; // outro papel foi escolhido enquanto este carregava
+      this.eventos = eventos || []; this.der = der;
       const o = der?.opcoes;
       this.vencPerfil = opcoesValem(o) ? vencPrincipal(o) : null;
       this.perfilLinhas = this.vencPerfil ? porStrike(o, this.vencPerfil) : null;
-      this.recalcular();
-      this.montar();
-      this.aplicarFaixa(this.faixa);
-      estado.hidden = true;
+      const e = this.e; const g = e?.guia; const r = e?.risco;
+      this.montarGA({
+        t, nome: e?.n,
+        carregar: async () => {
+          const d = await diarioDe(t);
+          if (ger !== this.geracao || !d) return d;
+          this.diarioBase = d;
+          const dia = comVelaDoDia(d, t); this.chaveVela = chaveDaVela(dia);
+          return dia;
+        },
+        eventos: async () => this.eventos,
+        prisma: {
+          alvo: fin(g?.alvo) ? { preco: g.alvo, rotulo: `Alvo da equipe ${pct(g.potencial, 0, true)}`, nome: 'Preço-alvo da equipe' } : null,
+          faixa52: fin(r?.max52) && fin(r?.min52) ? { max: r.max52, min: r.min52 } : null,
+          opcoes: this.perfilLinhas ? { linhas: this.perfilLinhas, venc: this.vencPerfil.d } : null,
+        },
+      });
       this.op.aoAbrir?.(this);
     }
     /**
-     * O BDR `t` pela ação na bolsa de lá (`us`), em dólares. Fica de fora o que é do BDR na B3 (alvo, 52 semanas,
-     * eventos, opções e o preço do pacote, todos em reais). Os desenhos são os da ação lá fora: a chave é o código
-     * dela, a mesma da página do BDR no site.
+     * O BDR `t` pela ação na bolsa de lá (`us`), em dólares. Fica de fora o que é do BDR na B3 (alvo, 52 semanas, eventos
+     * e opções, todos em reais). Os desenhos são os da ação lá fora: a chave é o código dela, a mesma da página do BDR.
      */
-    async abrirFora(t, us) {
+    abrirFora(t, us) {
       this.pararFora();
-      this.fonte = 'fora'; this.us = us; this.bdr = t; this.cotacaoFora = null;
-      this.t = us; this.e = null;
-      const estado = this.el.querySelector('.gr-estado');
-      estado.hidden = false; estado.textContent = 'Carregando as velas…';
-      const [arq, q] = await Promise.all([baixarJson(`/historico/velas-fora/${encodeURIComponent(us)}.json`), cotacaoDeFora(us)]);
-      if (this.fonte !== 'fora' || this.t !== us) return;
-      const base = GA.velasForaDoArquivo?.(arq) || null;
-      if (!base) { estado.textContent = `Sem as velas de ${us} lá fora.`; this.limpar(); return; }
-      this.bolsaFora = arq?.bolsa || EMP[t]?.cadastro?.bolsas?.[0] || null;
-      this.cotacaoFora = q;
-      // `der` (opções e aluguel) continua o do BDR, que é o da doca; o perfil de opções sai do gráfico.
-      this.diarioBase = base; this.diario = comVelaDeFora(base, q); this.eventos = [];
-      this.vencPerfil = null; this.perfilLinhas = null;
-      this.recalcular();
-      this.montar();
-      this.aplicarFaixa(this.faixa);
-      estado.hidden = true;
+      const ger = ++this.geracao;
+      this.fonte = 'fora'; this.us = us; this.t = us; this.e = null; this.eventos = [];
+      this.vencPerfil = null; this.perfilLinhas = null; // `der` continua o do BDR, que é o da doca
+      const bolsa = EMP[t]?.cadastro?.bolsas?.[0] || null;
+      this.montarGA({
+        t: us, nome: us, sub: `${bolsa || 'Lá fora'} · US$`, eventos: null,
+        notaDoDia: (h) => (h.aberta && h.em ? `Vela de ${dataDM(h.d)} aberta: último preço das ${horaBr(h.em)}, pelo Yahoo Finance` : `Vela de ${dataDM(h.d)} pelo Yahoo Finance, até o arquivo da noite`),
+        carregar: async () => {
+          const [arq, q] = await Promise.all([baixarJson(`/historico/velas-fora/${encodeURIComponent(us)}.json`), cotacaoDeFora(us)]);
+          const base = GA.velasForaDoArquivo?.(arq) || null;
+          if (ger !== this.geracao || !base) return base;
+          this.diarioBase = base; this.cotacaoFora = q;
+          const dia = comVelaDeFora(base, q); this.chaveVela = chaveDaVela(dia);
+          return dia;
+        },
+      });
       // O preço de lá anda até as 18h de Brasília, depois do fim do ao vivo da B3: relógio próprio.
       this.relogioFora = setInterval(() => this.buscarVelaDeFora(), 5 * 60 * 1000);
       this.op.aoAbrir?.(this);
     }
     async buscarVelaDeFora() {
-      if (this.fonte !== 'fora' || document.hidden) return;
-      const us = this.t;
+      if (this.fonte !== 'fora' || document.hidden || !this.us) return;
+      const us = this.us;
       const q = await cotacaoDeFora(us);
-      if (this.fonte !== 'fora' || this.t !== us || !q) return;
+      if (this.fonte !== 'fora' || this.us !== us || !q) return;
       this.cotacaoFora = q;
       this.atualizarVelaDoDia();
     }
     pararFora() { clearInterval(this.relogioFora); this.relogioFora = null; }
-    recalcular() {
-      this.barras = agregar(this.diario, this.tf);
-      this.indice = new Map(this.barras.map((x, i) => [x.time, i]));
-      this.porBarra = new Map();
-      const b = this.barras;
-      const achar = (d) => {
-        if (this.tf === 'D') { let lo = 0; let hi = b.length - 1; let r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (b[m].time >= d) { r = m; hi = m - 1; } else lo = m + 1; } return r >= 0 ? b[r].time : null; }
-        let lo = 0; let hi = b.length - 1; let r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (b[m].time <= d) { r = m; lo = m + 1; } else hi = m - 1; } return r >= 0 ? b[r].time : null;
-      };
-      for (const ev of this.eventos) {
-        const t = achar(ev.data);
-        if (!t) continue;
-        if (!this.porBarra.has(t)) this.porBarra.set(t, []);
-        this.porBarra.get(t).push(ev);
-      }
-    }
-    limpar() {
-      for (const serie of this.todas) { try { this.chart.removeSeries(serie); } catch { /* já saiu */ } }
-      this.todas = []; this.s = {}; this.faixaEv = null;
-    }
-    add(def, opcoes, pane = 0) { const serie = this.chart.addSeries(def, opcoes, pane); this.todas.push(serie); return serie; }
-    montar({ manterJanela = false } = {}) {
-      const L = this.L;
-      const { CandlestickSeries, HistogramSeries, LineSeries, AreaSeries, LineStyle, PriceScaleMode } = L;
-      const janela = manterJanela ? this.chart.timeScale().getVisibleLogicalRange() : null;
-      this.limpar();
-      const b = this.barras; const fech = b.map((x) => x.close); const soF = this.diario.soFechamento;
-      const e = this.e; const g = e?.guia; const r = e?.risco;
-      const incluir = [];
-      if (this.ind.alvo && fin(g?.alvo)) incluir.push(g.alvo);
-      const autoscale = (orig) => {
-        const res = orig();
-        if (!res || !incluir.length) return res;
-        return { ...res, priceRange: { minValue: Math.min(res.priceRange.minValue, ...incluir), maxValue: Math.max(res.priceRange.maxValue, ...incluir) } };
-      };
-      if (soF) {
-        this.s.principal = this.add(AreaSeries, { lineColor: CORES.acento, lineWidth: 2, topColor: alfa(CORES.acento, 0.2), bottomColor: alfa(CORES.acento, 0.0), priceLineColor: CORES.acento, priceFormat: this.formato(), autoscaleInfoProvider: autoscale });
-        this.s.principal.setData(b.map((x) => ({ time: x.time, value: x.close })));
-      } else {
-        this.s.principal = this.add(CandlestickSeries, { upColor: CORES.alta, downColor: CORES.baixa, borderVisible: false, wickUpColor: alfa(CORES.alta, 0.85), wickDownColor: alfa(CORES.baixa, 0.85), priceFormat: this.formato(), autoscaleInfoProvider: autoscale });
-        this.s.principal.setData(b.map((x) => ({ time: x.time, open: x.open, high: x.high, low: x.low, close: x.close })));
-      }
-      const comFaixa = this.ind.eventos && this.eventos.length && !this.op.compacto;
-      this.s.principal.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: comFaixa ? 0.11 : 0.06 } });
-      const linha = (cor, extra = {}) => ({ color: cor, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: this.formato(), ...extra });
-      const pontos = (vals) => { const out = []; for (let i = 0; i < vals.length; i++) if (vals[i] != null && fin(vals[i])) out.push({ time: b[i].time, value: vals[i] }); return out; };
-      this.calc = {};
-      for (const m of MEDIAS) {
-        if (!this.ind[m.id]) continue;
-        const v = m.tipo === 'ema' ? ema(fech, m.n) : sma(fech, m.n);
-        this.calc[m.id] = v;
-        this.s[m.id] = this.add(LineSeries, linha(CORES[m.id], { lineWidth: m.n >= 200 ? 2 : 1.5 }));
-        this.s[m.id].setData(pontos(v));
-      }
-      if (this.ind.bb) {
-        const bb = bollinger(fech); this.calc.bb = bb;
-        this.s.bbSup = this.add(LineSeries, linha(CORES.bb)); this.s.bbSup.setData(pontos(bb.sup));
-        this.s.bbMeio = this.add(LineSeries, linha(CORES.bb, { lineStyle: LineStyle.Dashed })); this.s.bbMeio.setData(pontos(bb.m));
-        this.s.bbInf = this.add(LineSeries, linha(CORES.bb)); this.s.bbInf.setData(pontos(bb.inf));
-      }
-      // Linhas do Prisma: alvo da equipe, faixa de 52 semanas e o preço do pacote quando a vela do dia não saiu.
-      const pl = (preco, cor, titulo, estilo, largura = 1) => this.s.principal.createPriceLine({ price: preco, color: cor, lineWidth: largura, lineStyle: estilo, axisLabelVisible: true, title: titulo, axisLabelColor: cor, axisLabelTextColor: '#0b0d13' });
-      const estreito = this.op.compacto || this.el.clientWidth < 760;
-      if (this.ind.alvo && fin(g?.alvo)) pl(g.alvo, CORES.alvo, this.op.compacto ? 'Alvo' : estreito ? `Alvo ${pct(g.potencial, 0, true)}` : `Alvo da equipe ${pct(g.potencial, 0, true)}`, LineStyle.Dashed, 1);
-      if (this.ind.faixa52 && fin(r?.max52) && fin(r?.min52)) { pl(r.max52, CORES.faixa52, 'Máx. 52 sem.', LineStyle.Dotted); pl(r.min52, CORES.faixa52, 'Mín. 52 sem.', LineStyle.Dotted); }
-      const ultimaVela = b[b.length - 1]?.time;
-      // O preço do pacote é de um dia sem vela no arquivo (a da noite ainda não saiu): vai numa linha à parte, com a data.
-      this.diaPreco = P.aoVivo?.dia || P.dataPreco;
-      this.precoForaDaVela = this.ind.ultimo && fin(e?.preco) && this.diaPreco && ultimaVela < this.diaPreco && this.tf === 'D';
-      if (this.precoForaDaVela) pl(e.preco, CORES.acento, `${dataDM(this.diaPreco)} ${P.aoVivo?.em || ''}`.trim(), LineStyle.Dashed, 1);
-      // Perfil de opções.
-      this.perfil = new PerfilOpcoes();
-      this.s.principal.attachPrimitive(this.perfil);
-      this.perfil.definir(this.ind.opcoes ? this.perfilLinhas : null);
-      // Painéis de baixo.
-      let pane = 0;
-      const fatores = [5];
-      if (this.ind.volume && !soF && b.some((x) => fin(x.v))) {
-        pane++;
-        this.s.volume = this.add(HistogramSeries, { priceFormat: { type: 'custom', minMove: 1, formatter: qtdCurta }, priceLineVisible: false, lastValueVisible: false }, pane);
-        this.s.volume.setData(b.map((x) => (fin(x.v) ? { time: x.time, value: x.v, color: x.close >= x.open ? alfa(CORES.alta, 0.45) : alfa(CORES.baixa, 0.45) } : { time: x.time })));
-        fatores.push(1);
-      }
-      if (this.ind.rsi) {
-        pane++;
-        const v = rsi(fech); this.calc.rsi = v;
-        this.s.rsi = this.add(LineSeries, { color: CORES.rsi, lineWidth: 1, priceLineVisible: false, lastValueVisible: true, priceFormat: { type: 'custom', minMove: 0.01, formatter: (x) => nf(0).format(x) }, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) }, pane);
-        this.s.rsi.setData(pontos(v));
-        for (const [nivel, est] of [[70, LineStyle.Dashed], [30, LineStyle.Dashed]]) this.s.rsi.createPriceLine({ price: nivel, color: alfa(CORES.texto, 0.5), lineWidth: 1, lineStyle: est, axisLabelVisible: false, title: '' });
-        fatores.push(1.2);
-      }
-      if (this.ind.macd) {
-        pane++;
-        const m = macd(fech); this.calc.macd = m;
-        const fmt = { type: 'custom', minMove: 0.0001, formatter: (x) => num(x, 2) };
-        this.s.macdHist = this.add(HistogramSeries, { priceFormat: fmt, priceLineVisible: false, lastValueVisible: false }, pane);
-        this.s.macdHist.setData(m.hist.map((x, i) => (x == null ? null : { time: b[i].time, value: x, color: x >= 0 ? alfa(CORES.alta, 0.5) : alfa(CORES.baixa, 0.5) })).filter(Boolean));
-        this.s.macdLinha = this.add(LineSeries, { color: CORES.macd, lineWidth: 1, priceFormat: fmt, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane);
-        this.s.macdLinha.setData(pontos(m.linha));
-        this.s.macdSinal = this.add(LineSeries, { color: CORES.sinal, lineWidth: 1, priceFormat: fmt, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane);
-        this.s.macdSinal.setData(pontos(m.sinal));
-        fatores.push(1.2);
-      }
-      const panes = this.chart.panes();
-      panes.forEach((p, i) => { try { p.setStretchFactor(fatores[i] || 1); } catch { /* versão sem o método */ } });
-      panes.forEach((_, i) => this.chart.priceScale('right', i).applyOptions({ mode: i === 0 && this.log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal }));
-      if (comFaixa) { this.faixaEv = new FaixaEventos(); this.s.principal.attachPrimitive(this.faixaEv); }
-      // Os desenhos vão com a série principal nova (e, papel novo, são os dele).
-      this.dz?.aposMontar();
-      if (janela) this.chart.timeScale().setVisibleLogicalRange(janela);
-      this.atualizarMarcadores();
-      this.legenda({});
-      requestAnimationFrame(() => this.posicionarOpcoes());
-    }
-    aplicarFaixa(f) {
-      this.faixa = f;
-      const b = this.barras;
-      if (!b?.length) return;
-      const ts = this.chart.timeScale();
-      if (f === 'Tudo') { ts.fitContent(); this.atualizarMarcadores(); requestAnimationFrame(() => { ts.fitContent(); this.atualizarMarcadores(); }); this.op.aoFaixa?.(f); return; }
-      const fim = b[b.length - 1].time;
-      const menos = (meses) => { const d = new Date(`${fim}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - meses); return d.toISOString().slice(0, 10); };
-      const ini = f === '1M' ? menos(1) : f === '3M' ? menos(3) : f === '6M' ? menos(6) : f === 'Ano' ? `${fim.slice(0, 4)}-01-01` : f === '1A' ? menos(12) : menos(60);
-      let i0 = b.findIndex((x) => x.time >= ini); if (i0 < 0) i0 = 0;
-      const janela = { from: i0 - 0.5, to: b.length - 1 + (this.op.compacto ? 3 : 8) };
-      ts.setVisibleLogicalRange(janela);
-      this.atualizarMarcadores();
-      // A largura chega depois do primeiro quadro: a janela e as marcas são refeitas nele.
-      requestAnimationFrame(() => { ts.setVisibleLogicalRange(janela); this.atualizarMarcadores(); });
-      this.op.aoFaixa?.(f);
-    }
-    /** O preço ao vivo trouxe vela nova do dia: refaz as séries sem mexer na janela. */
+    /** A vela do dia nova (o pregão ou o preço de lá) vai para o gráfico só quando mudou; com desenho em curso, o montar espera. */
     atualizarVelaDoDia() {
-      if (!this.diarioBase || !this.t) return;
-      if (this.dz?.ocupado()) { this.velaPendente = true; return; }
+      if (!this.diarioBase || !this.controles) return;
       const novo = this.fonte === 'fora' ? comVelaDeFora(this.diarioBase, this.cotacaoFora) : comVelaDoDia(this.diarioBase, this.t);
-      if (novo.d.length === this.diario.d.length && novo.c.at(-1) === this.diario.c.at(-1) && novo.h.at(-1) === this.diario.h.at(-1) && novo.l.at(-1) === this.diario.l.at(-1)) return;
-      this.diario = novo; this.recalcular(); this.montar({ manterJanela: true });
+      const k = chaveDaVela(novo);
+      if (!k || k === this.chaveVela) return;
+      this.chaveVela = k;
+      this.controles.novosDados(novo);
     }
-    trocarTf(tf) { if (tf === this.tf || !this.diario) return; this.tf = tf; this.recalcular(); this.montar(); this.aplicarFaixa(tf === 'D' ? this.faixa : tf === 'S' ? '5A' : 'Tudo'); }
-    alternar(chave) { if (!this.diario) return; this.ind[chave] = !this.ind[chave]; this.montar({ manterJanela: true }); }
-    alternarLog() { this.log = !this.log; if (this.diario) this.montar({ manterJanela: true }); }
-    /** Até um ano à vista, todas as marcas; até três, sem os fatos relevantes; acima, só eventos de capital (regra do site). */
-    atualizarMarcadores() {
-      const r = this.chart.timeScale().getVisibleLogicalRange(); const b = this.barras;
-      if (!r || !b?.length) return;
-      const d0 = b[Math.max(0, Math.floor(r.from))].time; const d1 = b[Math.min(b.length - 1, Math.ceil(r.to))].time;
-      const dias = (Date.parse(d1) - Date.parse(d0)) / 864e5;
-      const tipos = dias <= 400 ? ['fr', 'res', 'cap', 'prov'] : dias <= 1150 ? ['res', 'cap', 'prov'] : ['cap'];
-      this.tiposNaTela = tipos;
-      if (!this.faixaEv) return;
-      const itens = [];
-      for (const [t, lista] of this.porBarra) {
-        if (t < d0 || t > d1) continue;
-        const ts = ['cap', 'res', 'prov', 'fr'].filter((tipo) => tipos.includes(tipo) && lista.some((x) => x.tipo === tipo));
-        if (ts.length) itens.push({ time: t, tipos: ts });
-      }
-      this.faixaEv.definir(itens);
-    }
-    legenda(param) {
-      const el = this.el.querySelector('.gr-leg');
-      const b = this.barras; if (!el || !b?.length) return;
-      let i = b.length - 1;
-      if (param?.time != null) { const t = typeof param.time === 'string' ? param.time : `${param.time.year}-${String(param.time.month).padStart(2, '0')}-${String(param.time.day).padStart(2, '0')}`; if (this.indice.has(t)) i = this.indice.get(t); }
-      const x = b[i]; const ant = b[i - 1];
-      const v = ant ? x.close / ant.close - 1 : null;
-      const c = this.casas;
-      const nomeTf = { D: 'Diário', S: 'Semanal', M: 'Mensal' }[this.tf];
-      const meds = MEDIAS.filter((m) => this.ind[m.id] && this.calc[m.id]).map((m) => `<span class="gl-m"><i style="background:${CORES[m.id]}"></i>${m.nome} <b>${num(this.calc[m.id][i], c)}</b></span>`).join('');
-      const estreito = this.op.compacto || this.el.clientWidth < 760;
-      const ohlc = this.diario.soFechamento || estreito ? `<span>F <b>${num(x.close, c)}</b></span>` : `<span>A <b>${num(x.open, c)}</b></span><span>M <b>${num(x.high, c)}</b></span><span>m <b>${num(x.low, c)}</b></span><span>F <b>${num(x.close, c)}</b></span>`;
-      const ev = this.porBarra.get(x.time)?.filter((z) => (this.tiposNaTela || []).includes(z.tipo)) || [];
-      const fechou = !P.aoVivo || P.aoVivo.modo === 'fechamento';
-      const nota = this.precoForaDaVela && param?.time == null && !this.op.compacto ? `<div class="gl-3"><i class="gl-tr"></i>${fechou ? 'Fechamento' : 'Último preço'} de ${dataDM(this.diaPreco)}${P.aoVivo?.em ? ` (${esc(P.aoVivo.em)})` : ''}: <b>${brl(this.e?.preco)}</b>; a vela desse dia entra com o arquivo da B3</div>` : '';
-      const fora = this.fonte === 'fora';
-      const hj = fora && param?.time == null && !this.op.compacto ? this.diario.doDia : null;
-      const notaFora = hj ? `<div class="gl-3">${hj.aberta && hj.em ? `Vela de ${dataDM(hj.d)} aberta: último preço das ${horaBr(hj.em)}, pelo Yahoo Finance` : `Vela de ${dataDM(hj.d)} pelo Yahoo Finance, até o arquivo da noite`}</div>` : '';
-      el.innerHTML = `<div class="gl-1"><b class="gl-t">${esc(this.t)}</b><span class="gl-d">${fora ? `${esc(this.bolsaFora || 'Lá fora')} · US$ · ` : ''}${estreito ? dataDM(x.time) : `${nomeTf} · ${dataBr(x.time)}`}</span>${ohlc}<span class="${cls(v)}">${pct(v, 2, true)}</span>${fin(x.v) && x.v && !estreito ? `<span>Vol <b>${qtdCurta(x.v)}</b></span>` : ''}</div>${meds ? `<div class="gl-2">${meds}</div>` : ''}${param?.time == null ? this.infoOpcoes() : ''}${nota}${notaFora}`;
-      const caixa = this.el.querySelector('.gr-ev');
-      if (ev.length && param?.time != null) {
-        caixa.hidden = false;
-        caixa.innerHTML = ev.slice(0, 4).map((z) => `<div class="ge"><i class="mk" style="background:${MARCAS[z.tipo].cor};color:${MARCAS[z.tipo].escura ? '#0b0d12' : '#fff'}">${MARCAS[z.tipo].letra}</i><span>${dataDM(z.data)}</span><span class="ge-t">${esc(z.titulo)}</span></div>`).join('') + (ev.length > 4 ? `<div class="ge-mais">e mais ${ev.length - 4}</div>` : '');
-      } else caixa.hidden = true;
-    }
-    destruir() {
-      this.pararFora();
-      try { this.dz?.destruir(); } catch { /* ok */ }
-      if (this.teclas) document.removeEventListener('keydown', this.teclas);
-      try { this.observador?.disconnect(); this.chart.remove(); } catch { /* ok */ }
-    }
+    trocarTf(tf) { this.controles?.trocarTf?.(tf); }
+    destruir() { this.pararFora(); this.parar?.(); this.parar = null; }
   }
 
   /* ------------------------------------------------------------------ blocos de dados do papel */
@@ -1189,7 +843,7 @@
     VER, REC, recChip, chipV, MES_DO_GUIA, $, $$, ultimoFin, logo, nomeCurto, tipoPapel, spark, serieDoPacote,
     ao, emitir, escolher, papelInicial, get papel() { return papelAtual; },
     baixarJson, diarioDe, eventosDe, derivadosDe, opcoesValem, vencPrincipal, porStrike, emAbertoDoVenc, colunasDe, MARCAS, NOME_PROVENTO,
-    CORES, alfa, MEDIAS, FAIXAS, Grafico, sma, ema, agregar,
+    CORES, alfa, Grafico, sma, ema, agregar,
     cabecalhoPapel, blocoEquipe, blocoSistema, blocoIndicadores, blocoFatores, blocoRisco, blocoProventos, listaComunicados, listaNoticias, resultadosHtml,
     grade, resumoOpcoes, aluguelHtml, linhaSvg, LISTAS, linhaLista,
     fitaMercado, carimbo, corVariacao, squarify, mapaIbov, legendaMapa, curvaSvg, barrasSetores, buscar, casca,

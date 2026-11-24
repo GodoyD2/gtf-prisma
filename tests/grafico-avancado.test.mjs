@@ -123,3 +123,20 @@ test('desenhos: distância ao segmento e a parte sob o ponto (ponta, linha, hori
   assert.equal(GA.parteNoPonto(fibo, 300, 31, 7)?.parte, 'corpo', 'o nível longe da diagonal também pega');
   assert.equal(GA.parteNoPonto(null, 0, 0, 7), null);
 });
+
+test('opções no gráfico: o vencimento com mais contratos em aberto e o em aberto de cada strike (vindo do modo Pro)', () => {
+  // Grade fictícia no formato de historico/derivados/<papel>.json (colunas e uma linha por série).
+  const o = {
+    colunas: ['serie', 'tipo', 'strike', 'emAberto'],
+    venc: [
+      { d: '2026-12-18', series: [['XC10', 'C', 10, 300], ['XP10', 'P', 10, 50], ['XC12', 'C', 12, 100], ['XP12', 'P', 12, 900], ['XC12B', 'C', 12, 20], ['XP14', 'P', 14, null]] },
+      { d: '2027-01-15', series: [['YC10', 'C', 10, 200], ['YP11', 'P', 11, 100]] },
+    ],
+  };
+  assert.equal(GA.vencPrincipal(o).d, '2026-12-18', '1.370 contratos contra 300');
+  const L = GA.porStrike(o, GA.vencPrincipal(o));
+  assert.deepEqual(L.map((r) => [r.strike, r.C, r.P]), [[10, 300, 50], [12, 120, 900], [14, 0, 0]], 'strike em ordem, duas séries no mesmo strike somadas, em aberto vazio vale zero');
+  assert.deepEqual(GA.perfilDeOpcoes(o), { venc: '2026-12-18', linhas: L });
+  assert.equal(GA.perfilDeOpcoes({ colunas: o.colunas, venc: [] }), null);
+  assert.equal(GA.perfilDeOpcoes(null), null);
+});

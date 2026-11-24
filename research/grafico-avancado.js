@@ -1093,25 +1093,135 @@
     return { aposMontar, ocupado: () => !!(arrasto || D.rascunho), cancelar: cancelarRascunho, teclou, ferramenta: () => D.ferramenta, ima: () => D.ima, destruir };
   }
 
+  /*
+   * Opções (historico/derivados/<papel>.json, scripts/derivados.mjs): o vencimento com mais contratos em aberto e o em
+   * aberto de cada strike. Vieram do modo Pro (research/pro-base.js) em 24/11/2026: o Pro e a página da ação usam estas.
+   */
+  const colunasDeOpcoes = (o) => Object.fromEntries((o?.colunas || []).map((k, i) => [k, i]));
+  function emAbertoDoVenc(o, v) {
+    const C = colunasDeOpcoes(o);
+    let s = 0;
+    for (const x of v.series) if (fin(x[C.emAberto])) s += x[C.emAberto];
+    return s;
+  }
+  /** O vencimento com mais contratos em aberto (é onde está a posição do mercado). */
+  function vencPrincipal(o) {
+    let m = null; let mv = -1;
+    for (const v of o?.venc || []) { const s = emAbertoDoVenc(o, v); if (s > mv) { mv = s; m = v; } }
+    return m;
+  }
+  function porStrike(o, v) {
+    const C = colunasDeOpcoes(o);
+    const mapa = new Map();
+    for (const x of v?.series || []) {
+      const k = x[C.strike];
+      if (!fin(k)) continue;
+      const r = mapa.get(k) || { strike: k, C: 0, P: 0, c: null, p: null };
+      const tipo = x[C.tipo];
+      if (fin(x[C.emAberto])) r[tipo] += x[C.emAberto];
+      if (tipo === 'C') r.c = x; else if (tipo === 'P') r.p = x;
+      mapa.set(k, r);
+    }
+    return [...mapa.values()].sort((a, b) => a.strike - b.strike);
+  }
+  /** O perfil do gráfico (op.prisma.opcoes): { venc, linhas } do vencimento principal, ou null. */
+  function perfilDeOpcoes(o) {
+    const v = vencPrincipal(o);
+    const linhas = v ? porStrike(o, v) : null;
+    return v && linhas?.length ? { venc: v.d, linhas } : null;
+  }
+
+  /*
+   * Perfil de opções no eixo de preço: os contratos em aberto de compra (call) e de venda (put) de cada strike, em barras
+   * da direita para a esquerda, agrupados quando o strike fica apertado na tela. Primitiva da série principal, então anda
+   * com a escala. Veio do gráfico do modo Pro (research/pro-base.js) em 24/11/2026, quando os dois viraram este.
+   */
+  class PerfilOpcoes {
+    constructor(cores) { this.linhas = null; this.serie = null; this.pedir = null; this.cores = cores || {}; }
+    attached({ series, requestUpdate }) { this.serie = series; this.pedir = requestUpdate; }
+    detached() { this.serie = null; this.pedir = null; }
+    definir(linhas) { this.linhas = linhas && linhas.length ? linhas : null; this.pedir?.(); }
+    updateAllViews() {}
+    paneViews() { return [{ zOrder: () => 'bottom', renderer: () => ({ draw: (alvo) => this.desenhar(alvo) }) }]; }
+    desenhar(alvo) {
+      const L = this.linhas; const s = this.serie;
+      if (!L || !s) return;
+      alvo.useMediaCoordinateSpace(({ context: ctx, mediaSize: tam }) => {
+        const a = L[0].strike; const b = L[L.length - 1].strike;
+        const ya = s.priceToCoordinate(a); const yb = s.priceToCoordinate(b);
+        if (ya == null || yb == null || a === b) return;
+        const pxPorReal = Math.abs(ya - yb) / (b - a);
+        if (!(pxPorReal > 0)) return;
+        const passos = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100];
+        const faixa = passos.find((p) => p * pxPorReal >= 3.2) || 100;
+        const grupos = new Map();
+        for (const r of L) {
+          const k = Math.round(r.strike / faixa) * faixa;
+          const g = grupos.get(k) || { p: k, C: 0, P: 0 };
+          g.C += r.C; g.P += r.P; grupos.set(k, g);
+        }
+        let maior = 0;
+        for (const g of grupos.values()) {
+          const y = s.priceToCoordinate(g.p);
+          if (y == null || y < -20 || y > tam.height + 20) continue;
+          maior = Math.max(maior, g.C, g.P);
+        }
+        if (!maior) return;
+        const largura = Math.min(170, tam.width * 0.2);
+        const alt = Math.max(1.5, Math.min(7, (faixa * pxPorReal) / 2 - 0.6));
+        const direita = tam.width - 1;
+        for (const g of grupos.values()) {
+          const y = s.priceToCoordinate(g.p);
+          if (y == null || y < -10 || y > tam.height + 10) continue;
+          const wc = (g.C / maior) * largura; const wp = (g.P / maior) * largura;
+          ctx.fillStyle = alfa(this.cores.call || '#3987e5', 0.5);
+          if (wc > 0.5) ctx.fillRect(direita - wc, y - alt, wc, alt);
+          ctx.fillStyle = alfa(this.cores.put || '#c98500', 0.5);
+          if (wp > 0.5) ctx.fillRect(direita - wp, y, wp, alt);
+        }
+      });
+    }
+  }
+
   /**
    * Monta o gráfico dentro de `el`. op: { t, nome, carregar: async () => diário ({d,o,h,l,c,v,soFechamento}),
    * eventos: async () => [{ data, tipo: 'fr'|'res'|'cap'|'prov', titulo, link }] | null }. Opcionais, para a ação
    * lá fora de um BDR: sub (texto antes do período na legenda, "Nasdaq · US$") e pe(diário) (o texto do pé no lugar
    * do da B3, em HTML; o link do TradingView vem sempre depois).
+   * Desde 24/11/2026 o gráfico do modo Pro também é este (pedido do dono: "faça o gráfico do PRO já ser o gráfico que é
+   * utilizado no avançado da ação. Tem coisa que dá pra fazer em um que não dá pra fazer em outro"), e daí os opcionais:
+   *   prisma: { alvo: { preco, rotulo, nome }, faixa52: { max, min }, opcoes: { linhas: [{ strike, C, P }], venc } }:
+   *     as marcas do Prisma, cada uma ligável no painel de indicadores ("Do Prisma") só quando vem;
+   *   prefs: a chave das escolhas no navegador (o Pro guarda as dele à parte) e indPadrao: o que abre ligado;
+   *   semPe: sem o pé (janelas de tempo e fonte), quando a página já tem o aviso do TradingView (no Pro, o logo do
+   *     gráfico); a nota da vela de hoje vai para a legenda, com o texto de notaDoDia(doDia) se a página der um;
+   *   podeTeclar: () => boolean, para a página calar os atalhos (o Pro, editando o layout);
+   *   controles({ novosDados, trocarTf, definirPrisma }): recebe as funções para trocar as velas (a vela do dia), o
+   *     período e as marcas do Prisma por fora.
    * Devolve a função que desmonta (chamada ao sair da página ou ao desligar o botão).
    */
   function montar(el, op) {
     const LWC = raiz.LightweightCharts;
     const { createChart, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries, createSeriesMarkers, CrosshairMode, LineStyle, PriceScaleMode, ColorType } = LWC;
-    const prefs = ler(PREFS, {});
+    const chavePrefs = op.prefs || PREFS;
+    const prefs = ler(chavePrefs, {});
+    let PR = op.prisma || {};
     const estado = {
       t: op.t, tf: ['D', 'S', 'M'].includes(prefs.tf) ? prefs.tf : 'D', log: !!prefs.log,
-      ind: { volume: true, rsi: true, macd: false, mme9: true, mme21: false, mms50: false, mms200: true, bb: false, eventos: true, ...(prefs.ind || {}) },
+      ind: { volume: true, rsi: true, macd: false, mme9: true, mme21: false, mms50: false, mms200: true, bb: false, eventos: true, alvo: false, faixa52: false, opcoes: false, ...(op.indPadrao || {}), ...(prefs.ind || {}) },
       diario: null, barras: [], indice: new Map(), calc: {}, eventos: [], eventosPorBarra: new Map(), panes: [],
     };
     // Os desenhos, o ímã e os grupos da barra são da peça dos desenhos (criarDesenhos), que grava os dela no mesmo objeto.
     let desenhos = null;
-    const gravarPrefs = () => gravar(PREFS, { ...ler(PREFS, {}), tf: estado.tf, log: estado.log, ind: estado.ind });
+    const gravarPrefs = () => gravar(chavePrefs, { ...ler(chavePrefs, {}), tf: estado.tf, log: estado.log, ind: estado.ind });
+    const htmlMarcas = () => {
+      const h = [
+        PR.alvo && `<label><input type="checkbox" data-ind="alvo"><i class="ga-sw" style="background:var(--tinta)"></i>${esc(PR.alvo.nome || 'Preço-alvo da equipe')}</label>`,
+        PR.faixa52 && '<label><input type="checkbox" data-ind="faixa52"><i class="ga-sw" style="background:var(--tinta-3)"></i>Máxima e mínima de 52 semanas</label>',
+        PR.opcoes && `<label><input type="checkbox" data-ind="opcoes"><i class="ga-sw" style="background:var(--call, #3987e5)"></i>Opções: em aberto por strike${PR.opcoes.venc ? ` (vencimento ${dataBr(PR.opcoes.venc)})` : ''}</label>`,
+      ].filter(Boolean).join('');
+      return h ? `<div class="ga-painel-tit">Do Prisma</div>${h}` : '';
+    };
     const telaCheia = !!(document.fullscreenEnabled && el.requestFullscreen);
 
     el.classList.add('ga');
@@ -1129,6 +1239,7 @@
             <label><input type="checkbox" data-ind="volume"><i class="ga-sw" style="background:var(--alta-viva)"></i>Volume</label>
             <label><input type="checkbox" data-ind="rsi"><i class="ga-sw" style="background:var(--e1)"></i>IFR (14)</label>
             <label><input type="checkbox" data-ind="macd"><i class="ga-sw" style="background:var(--e2)"></i>MACD (12, 26, 9)</label>
+            <div data-ga="marcas">${htmlMarcas()}</div>
           </div>
         </div>
         <button type="button" class="comp" data-ga="btn-log" aria-pressed="false" title="Escala logarítmica: a mesma distância vale a mesma variação percentual">Log</button>
@@ -1146,7 +1257,7 @@
           <div class="ga-estado" data-ga="estado">Carregando as velas…</div>
         </div>
       </div>
-      <div class="ga-pe">
+      <div class="ga-pe"${op.semPe ? ' hidden' : ''}>
         <div class="seg" data-ga="faixas" role="group" aria-label="Janela de tempo">${FAIXAS.map(([k, r]) => `<button type="button" data-f="${k}">${r}</button>`).join('')}</div>
         <span class="ga-fonte" data-ga="fonte">${op.pe ? '' : 'Fechamento diário da B3, ajustado por desdobramento e grupamento. '}Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a></span>
       </div>`;
@@ -1162,7 +1273,7 @@
         fundo: v('--papel', '#ffffff'), texto: v('--tinta-3', '#656d83'), tinta: v('--tinta', '#0b0d12'), grade: v('--linha-2', '#eceef3'),
         borda: v('--linha', '#e0e3ea'), alta: v('--alta-viva', '#0e9f6e'), baixa: v('--baixa-viva', '#e5484d'), acento: v('--cobalto', '#2450f0'),
         ambar: v('--ambar', '#d98a1c'), bb: v('--tinta-4', '#9aa0b2'), rsi: v('--e1', '#7a5af0'), macd: v('--e2', '#2450f0'), sinal: v('--e5', '#e8a23a'),
-        fonte: v('--f-ui', 'system-ui, sans-serif'),
+        fonte: v('--f-ui', 'system-ui, sans-serif'), call: v('--call', '#3987e5'), put: v('--put', '#c98500'),
       };
       for (const m of MEDIAS) C[m.id] = v(m.var, m.reserva);
       for (const [k, m] of Object.entries(MARCAS)) C[`mk-${k}`] = v(m.var, m.reserva);
@@ -1198,8 +1309,19 @@
       chart.panes().forEach((_, i) => chart.priceScale('right', i).applyOptions({ mode: i === 0 && estado.log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal }));
     }
 
+    // A janela pedida só vale no quadro seguinte. Se as séries forem refeitas antes disso (a vela do dia que chega logo
+    // depois de o gráfico abrir, como no modo Pro), "manter a janela" leria a do motor, não a pedida: o diário abria
+    // em uns 5 meses (a largura dividida pelo espaço padrão entre velas) em vez de um ano. Até valer, vale a pedida.
+    let pedida = null; let quadroPedida = 0;
+    function marcarPedida(r) {
+      pedida = r;
+      cancelAnimationFrame(quadroPedida);
+      quadroPedida = requestAnimationFrame(() => { quadroPedida = requestAnimationFrame(() => { quadroPedida = 0; pedida = null; }); });
+    }
+    function pedirJanela(r) { chart.timeScale().setVisibleLogicalRange(r); marcarPedida(r); }
+
     function montarSeries({ manterJanela = false } = {}) {
-      const janela = manterJanela ? chart.timeScale().getVisibleLogicalRange() : null;
+      const janela = manterJanela ? (pedida || chart.timeScale().getVisibleLogicalRange()) : null;
       // O preço solto (arrastado na vertical) fica onde estava: tirar todas as séries esvazia a escala de preço, e a
       // série nova voltava ao automático (ligar um indicador, ou a vela do dia que chega no pregão).
       const precoSolto = manterJanela && s.principal && !autoNoPreco() ? s.principal.priceScale().getVisibleRange() : null;
@@ -1228,6 +1350,22 @@
         s.bbSup = adicionar(LineSeries, linhaSimples(C.bb)); s.bbSup.setData(pontos(bb.sup));
         s.bbMeio = adicionar(LineSeries, linhaSimples(C.bb, { lineStyle: LineStyle.Dashed })); s.bbMeio.setData(pontos(bb.m));
         s.bbInf = adicionar(LineSeries, linhaSimples(C.bb)); s.bbInf.setData(pontos(bb.inf));
+      }
+      // As marcas do Prisma (op.prisma): o alvo da equipe (a escala abre para caber nele), a máxima e a mínima de 52
+      // semanas e o perfil de opções, que anda com a escala de preço. Vão com a série principal, que é refeita aqui.
+      if (estado.ind.alvo && fin(PR.alvo?.preco)) {
+        const alvo = PR.alvo.preco;
+        s.principal.applyOptions({ autoscaleInfoProvider: (orig) => { const r = orig(); return r && r.priceRange ? { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, alvo), maxValue: Math.max(r.priceRange.maxValue, alvo) } } : r; } });
+        s.principal.createPriceLine({ price: alvo, color: C.tinta, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: PR.alvo.rotulo || 'Alvo' });
+      }
+      if (estado.ind.faixa52 && fin(PR.faixa52?.max) && fin(PR.faixa52?.min)) {
+        s.principal.createPriceLine({ price: PR.faixa52.max, color: C.texto, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Máx. 52 sem.' });
+        s.principal.createPriceLine({ price: PR.faixa52.min, color: C.texto, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Mín. 52 sem.' });
+      }
+      if (estado.ind.opcoes && PR.opcoes?.linhas?.length) {
+        const perfil = new PerfilOpcoes({ call: C.call, put: C.put });
+        s.principal.attachPrimitive(perfil);
+        perfil.definir(PR.opcoes.linhas);
       }
       let pane = 0;
       const panes = [{ id: 'preco', fator: 5 }];
@@ -1271,9 +1409,10 @@
       }
       if (estado.ind.eventos && estado.eventos.length) marcadores = createSeriesMarkers(s.principal, []);
       desenhos.aposMontar(); // a camada dos desenhos vai com a série principal nova, e os desenhos são refeitos
-      // No celular um ano de pregões em 200 px de gráfico vira borrão: o diário abre em 6 meses.
-      const padrao = () => (estado.tf === 'D' && el.clientWidth < 500 ? '6M' : JANELA_PADRAO[estado.tf]);
-      const aplicarJanela = () => { if (janela) chart.timeScale().setVisibleLogicalRange(janela); else aplicarFaixa(padrao()); };
+      // No celular um ano de pregões em 200 px de gráfico vira borrão: o diário abre em 6 meses. Largura zero é painel
+      // ainda sem layout (o modo Pro monta o gráfico antes de arrumar as colunas), não celular.
+      const padrao = () => (estado.tf === 'D' && el.clientWidth > 0 && el.clientWidth < 500 ? '6M' : JANELA_PADRAO[estado.tf]);
+      const aplicarJanela = () => { if (janela) pedirJanela(janela); else aplicarFaixa(padrao()); };
       aplicarJanela();
       atualizarMarcadores();
       atualizarLegendas(null);
@@ -1295,12 +1434,12 @@
       if (!b.length) return;
       ligarAuto(true); // a janela nova encaixa as velas na altura, mesmo depois de um arrasto para cima ou para baixo
       qq('[data-ga="faixas"] button').forEach((bt) => bt.classList.toggle('on', bt.dataset.f === f));
-      if (f === 'Tudo') { chart.timeScale().fitContent(); return; }
+      if (f === 'Tudo') { chart.timeScale().fitContent(); marcarPedida({ from: -0.5, to: b.length - 0.5 }); return; }
       const fim = b[b.length - 1].time;
       const menos = (meses) => { const d = new Date(`${fim}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - meses); return d.toISOString().slice(0, 10); };
       const ini = f === '1M' ? menos(1) : f === '3M' ? menos(3) : f === '6M' ? menos(6) : f === 'Ano' ? `${fim.slice(0, 4)}-01-01` : f === '1A' ? menos(12) : menos(60);
       const i0 = Math.max(0, indiceDesde(ini));
-      chart.timeScale().setVisibleLogicalRange({ from: i0 - 0.5, to: b.length - 1 + 5 });
+      pedirJanela({ from: i0 - 0.5, to: b.length - 1 + 5 });
     }
 
     // -------------------------------------------------------------- marcas de evento
@@ -1388,11 +1527,23 @@
       const ohlc = estado.diario.soFechamento ? `<span>Fch <b>${p(x.close)}</b></span>` : `<span>Abr <b>${p(x.open)}</b></span><span>Máx <b>${p(x.high)}</b></span><span>Mín <b>${p(x.low)}</b></span><span>Fch <b>${p(x.close)}</b></span>`;
       const medias = MEDIAS.filter((m) => estado.ind[m.id]).map((m) => item(C[m.id], m.nome, valor(estado.calc[m.id])));
       if (estado.ind.bb && estado.calc.bb) medias.push(item(C.bb, 'Bollinger', `${valor(estado.calc.bb.inf)} · ${valor(estado.calc.bb.sup)}`));
+      // Sem a cruz sobre o gráfico, duas notas que vieram da legenda do modo Pro: o strike com mais contratos em aberto
+      // de cada lado do perfil de opções, e de onde vem a vela de hoje quando a página não mostra o pé.
+      const solto = i == null;
+      const L = solto && estado.ind.opcoes ? PR.opcoes?.linhas : null;
+      let notaOpcoes = '';
+      if (L?.length) {
+        let mc = L[0]; let mp = L[0];
+        for (const r of L) { if (r.C > mc.C) mc = r; if (r.P > mp.P) mp = r; }
+        notaOpcoes = `<div class="ga-linha ga-nota"><span class="ga-item"><i class="ga-sw" style="background:${C.call}"></i>Compra (call)${mc.C ? ` · mais em aberto no strike <b>${p(mc.strike)}</b>` : ''}</span><span class="ga-item"><i class="ga-sw" style="background:${C.put}"></i>Venda (put)${mp.P ? ` · <b>${p(mp.strike)}</b>` : ''}</span><span class="ga-mudo">${PR.opcoes.venc ? `vencimento ${dataBr(PR.opcoes.venc)}, ` : ''}junto da escala</span></div>`;
+      }
+      const h = solto && op.semPe ? estado.diario.doDia : null;
+      const notaDia = h ? `<div class="ga-linha ga-nota ga-mudo">${esc(op.notaDoDia ? op.notaDoDia(h) : `A vela de ${dataBr(h.d)} é da cotação do dia na B3, sem o volume, até o arquivo da noite`)}</div>` : '';
       const blocos = [{
         pane: 'preco',
         html: `<div class="ga-linha ga-cab"><b>${esc(op.t)}</b><span class="ga-mudo">${op.sub ? `${esc(op.sub)} · ` : ''}${NOME_TF[estado.tf]} · ${dataBr(x.time)}${estado.diario.soFechamento ? ' · só fechamento' : ''}</span></div>
           <div class="ga-linha">${ohlc}<span class="${cls}">${seta} ${vAbs != null ? `${sinal(vAbs)}${p(Math.abs(vAbs))} (${pct(vPct)})` : ''}</span></div>
-          ${medias.length ? `<div class="ga-linha ga-medias">${medias.join('')}</div>` : ''}`,
+          ${medias.length ? `<div class="ga-linha ga-medias">${medias.join('')}</div>` : ''}${notaOpcoes}${notaDia}`,
       }];
       if (s.volume) blocos.push({ pane: 'volume', html: `<div class="ga-linha"><span class="ga-item">Volume <b>${compacto(x.v)}</b></span></div>` });
       if (s.rsi) blocos.push({ pane: 'rsi', html: `<div class="ga-linha">${item(C.rsi, 'IFR 14', estado.calc.rsi?.[k] != null ? nf(1).format(estado.calc.rsi[k]) : '—')}</div>` });
@@ -1422,6 +1573,14 @@
       estado.diario = diario; recalcular(); montarSeries({ manterJanela: true }); escreverPe();
     }
     function aplicarPendentes() { if (pendentes && !desenhos.ocupado()) trocarDados(pendentes); }
+    // As marcas do Prisma trocadas com o gráfico aberto: o painel de indicadores ganha ou perde a linha, e o que está
+    // ligado é redesenhado na mesma janela.
+    function definirPrisma(novo) {
+      if (!vivo) return;
+      PR = novo || {};
+      q('marcas').innerHTML = htmlMarcas(); marcarControles();
+      if (estado.diario && (estado.ind.alvo || estado.ind.faixa52 || estado.ind.opcoes)) montarSeries({ manterJanela: true });
+    }
     /** O pé com a data das velas; com a vela do dia (comVelaDoDia, research/app.js), diz de onde ela vem. */
     function escreverPe() {
       const d = estado.diario; const h = d.doDia;
@@ -1561,13 +1720,25 @@
       window.removeEventListener('pointerup', aoTirarDedo, true);
       window.removeEventListener('pointercancel', aoTirarDedo, true);
     });
-    ouvir(q('periodos'), 'click', (ev) => {
-      const bt = ev.target.closest('[data-tf]');
-      if (!bt || bt.dataset.tf === estado.tf || !estado.diario) return;
-      estado.tf = bt.dataset.tf; desenhos.cancelar(); recalcular(); montarSeries(); marcarControles(); gravarPrefs();
-    });
+    function trocarTf(tf) {
+      if (!['D', 'S', 'M'].includes(tf) || tf === estado.tf || !estado.diario) return;
+      estado.tf = tf; desenhos.cancelar(); recalcular(); montarSeries(); marcarControles(); gravarPrefs();
+    }
+    ouvir(q('periodos'), 'click', (ev) => { const bt = ev.target.closest('[data-tf]'); if (bt) trocarTf(bt.dataset.tf); });
     ouvir(q('faixas'), 'click', (ev) => { const bt = ev.target.closest('[data-f]'); if (bt) aplicarFaixa(bt.dataset.f); });
-    ouvir(q('btn-ind'), 'click', () => { const pn = q('painel-ind'); pn.hidden = !pn.hidden; q('btn-ind').setAttribute('aria-expanded', String(!pn.hidden)); q('btn-ind').classList.toggle('on', !pn.hidden); });
+    // Dentro de um painel que corta o que passa da borda (o do gráfico no modo Pro), a lista de indicadores rola por
+    // dentro: passando da borda, marcar a última linha rolava o painel inteiro, que não tem barra para voltar.
+    function caberPainel(pn) {
+      pn.style.maxHeight = '';
+      for (let a = pn.parentElement; a && a !== document.body; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.overflowY === 'visible' && cs.overflowX === 'visible') continue;
+        const sobra = a.getBoundingClientRect().bottom - pn.getBoundingClientRect().top - 8;
+        if (pn.scrollHeight > sobra) pn.style.maxHeight = `${Math.max(160, Math.floor(sobra))}px`;
+        return;
+      }
+    }
+    ouvir(q('btn-ind'), 'click', () => { const pn = q('painel-ind'); pn.hidden = !pn.hidden; if (!pn.hidden) caberPainel(pn); q('btn-ind').setAttribute('aria-expanded', String(!pn.hidden)); q('btn-ind').classList.toggle('on', !pn.hidden); });
     ouvir(document, 'click', (ev) => { if (!ev.target.closest?.('.ga-menu')) { q('painel-ind').hidden = true; q('btn-ind').setAttribute('aria-expanded', 'false'); q('btn-ind').classList.remove('on'); } });
     ouvir(q('painel-ind'), 'change', (ev) => {
       const cb = ev.target.closest('[data-ind]');
@@ -1585,7 +1756,7 @@
     ouvir(q('eventos'), 'click', (ev) => { if (ev.target.closest('[data-fechar]')) q('eventos').hidden = true; });
     // Atalhos só com o gráfico na tela e sem campo de texto em foco: os dos desenhos (criarDesenhos.teclou) e o Esc da caixa do evento.
     ouvir(document, 'keydown', (ev) => {
-      if (!el.isConnected || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
+      if (!el.isConnected || (op.podeTeclar && !op.podeTeclar()) || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
       if (desenhos.teclou(ev)) return;
       if (ev.key === 'Escape' && !q('eventos').hidden) { fecharEventos(); return; }
     });
@@ -1614,7 +1785,7 @@
     })();
 
     // A página recebe aqui a troca das velas com o gráfico aberto (a vela do dia muda de 5 em 5 minutos no pregão).
-    op.controles?.({ novosDados: trocarDados });
+    op.controles?.({ novosDados: trocarDados, trocarTf, definirPrisma });
     return function desmontar() {
       vivo = false;
       clearTimeout(espera);
@@ -1629,5 +1800,5 @@
   }
 
   raiz.PrismaGraficoAvancado = { sma, ema, rsi, bollinger, macd, inicioDaSemana, agregar, velasDoArquivo, fechamentoDoArquivo, velasForaDoArquivo, montar };
-  Object.assign(raiz.PrismaGraficoAvancado, { distanciaAoSegmento, parteNoPonto, desenhos: criarDesenhos, velaDoDiaEm, pontoNoPainel });
+  Object.assign(raiz.PrismaGraficoAvancado, { distanciaAoSegmento, parteNoPonto, desenhos: criarDesenhos, velaDoDiaEm, pontoNoPainel, PerfilOpcoes, colunasDeOpcoes, emAbertoDoVenc, vencPrincipal, porStrike, perfilDeOpcoes });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

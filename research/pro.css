@@ -34,6 +34,15 @@
   --f-d: 'Archivo', 'Inter', system-ui, sans-serif;
   --f-m: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --f-t: 'Source Serif 4', 'Iowan Old Style', Georgia, serif;
+  /* As variáveis do site que o gráfico avançado (research/grafico-avancado.js e .css) lê, com as cores do Pro: desde
+     24/11/2026 o gráfico do Pro é o mesmo da página da ação. São os valores do tema escuro do site. */
+  --fundo: var(--bg); --fundo-2: var(--p3); --papel: var(--p1); --papel-2: var(--p2);
+  --tinta: var(--tx); --tinta-2: var(--tx2); --tinta-3: var(--tx3); --tinta-4: var(--tx4);
+  --linha: var(--ln2); --linha-2: var(--ln);
+  --cobalto: var(--acc); --cobalto-texto: var(--acc2); --cobalto-fundo: var(--acc-bg);
+  --alta: #45d09a; --alta-viva: var(--up); --baixa: #ff7c82; --baixa-viva: var(--dn); --ambar: var(--amb);
+  --e1: #7a5af0; --e2: #2450f0; --e3: #1e9bf0; --e4: #12a89d; --e5: #e8a23a; --e6: #ef6b4d; --cmp-5: #d6409f;
+  --r-s: 7px; --r: 12px; --sombra-2: 0 18px 40px -22px rgba(0, 0, 0, 0.8);
   color-scheme: dark;
 }
 
@@ -178,39 +187,6 @@ a { color: inherit; }
 
 /* ------------------------------------------------------------------ gráfico */
 .gr { position: relative; flex: 1; min-height: 0; min-width: 0; }
-.gr-area { position: absolute; inset: 0; }
-.gr-leg { position: absolute; left: 12px; top: 9px; z-index: 3; pointer-events: none; font-size: 11.5px; color: var(--tx3); max-width: calc(100% - 120px); text-shadow: 0 0 3px #0b0d13, 0 0 6px #0b0d13, 0 0 10px #0b0d13; }
-.gl-1 { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-.gl-1 b { color: var(--tx); font-weight: 600; }
-.gl-t { font: 700 12px/1 var(--f-d) !important; letter-spacing: 0.05em; color: var(--tx) !important; }
-.gl-d { color: var(--tx4); }
-.gl-2 { display: flex; gap: 14px; margin-top: 5px; flex-wrap: wrap; }
-.gl-m i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; margin-right: 6px; vertical-align: middle; }
-.gr-ev {
-  position: absolute; left: 12px; top: 54px; z-index: 4; max-width: min(520px, 60%); pointer-events: none;
-  background: rgba(14, 17, 26, 0.92); backdrop-filter: blur(10px); border: 1px solid var(--ln2); border-radius: 9px; padding: 8px 11px;
-  box-shadow: 0 20px 50px -24px #000;
-}
-.ge { display: grid; grid-template-columns: 16px 38px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 11.5px; color: var(--tx2); line-height: 1.35; padding: 3px 0; }
-.ge span:nth-child(2) { color: var(--tx4); }
-.ge-mais { font-size: 11px; color: var(--tx4); padding-top: 2px; }
-.gr-estado { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; color: var(--tx3); background: var(--p1); font-size: 12px; }
-.gl-3 { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 11px; color: var(--tx4); flex-wrap: wrap; }
-.gl-3 b { color: var(--tx2); font-weight: 600; }
-.gl-3 i.gl-tr { width: 14px; height: 0; border-top: 1px dashed var(--acc); }
-.gl-op { gap: 14px; }
-.gl-op span { display: inline-flex; align-items: center; gap: 6px; }
-.gl-op i { width: 10px; height: 7px; border-radius: 2px; }
-.gr-op {
-  position: absolute; top: 9px; z-index: 3; pointer-events: none; min-width: 176px; padding: 8px 10px 7px;
-  border-radius: 8px; background: rgba(14, 17, 26, 0.8); backdrop-filter: blur(8px); border: 1px solid var(--ln); font-size: 11px; color: var(--tx3);
-}
-.go-t { font: 650 9px/1 var(--f-d); font-stretch: 110%; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx3); margin-bottom: 7px; }
-.go-l { display: flex; justify-content: space-between; gap: 14px; align-items: center; padding: 2px 0; }
-.go-l span { display: inline-flex; align-items: center; gap: 7px; }
-.go-l i { width: 10px; height: 7px; border-radius: 2px; }
-.go-l b { color: var(--tx); font-weight: 650; }
-.go-n { margin-top: 5px; font-size: 10px; color: var(--tx4); }
 
 /* ------------------------------------------------------------------ cabeçalho do papel */
 .cp { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -413,20 +389,12 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   .tm-cab { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-bottom: 1px solid var(--ln); min-width: 0; }
   .tm-cab .cp { flex: 1; }
   .tm-barra { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-bottom: 1px solid var(--ln); flex: none; min-width: 0; overflow: hidden; }
-  .tm-barra .rot { font: 650 9px/1 var(--f-d); font-stretch: 110%; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx4); margin-left: 4px; }
   .seg-fonte button { font-weight: 650; letter-spacing: 0.02em; }
   .seg-fonte small { font-size: 9.5px; font-weight: 500; color: var(--tx4); }
   .seg-fonte button.on small { color: var(--tx3); }
   .tm-perfil { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tm-perfil span { display: inline-flex; align-items: center; gap: 6px; }
   .tm-perfil i { width: 10px; height: 8px; border-radius: 2px; }
-  .menu { position: relative; }
-  .menu-p { position: absolute; top: 34px; left: 0; z-index: 30; width: 250px; padding: 8px; background: #10131c; border: 1px solid var(--ln2); border-radius: 10px; box-shadow: 0 30px 70px -24px #000; }
-  .menu-p h5 { margin: 6px 6px 6px; font: 650 9px/1 var(--f-d); font-stretch: 110%; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx4); }
-  .menu-p label { display: flex; align-items: center; gap: 9px; padding: 6px; border-radius: 6px; font-size: 12px; color: var(--tx2); cursor: pointer; }
-  .menu-p label:hover { background: var(--p4); }
-  .menu-p input { accent-color: var(--acc); margin: 0; }
-  .menu-p .sw { width: 12px; height: 3px; border-radius: 2px; }
 
   .tm-doca .pn-cab { padding: 0 6px 0 4px; }
   .doca { padding: 14px 16px; }
@@ -463,7 +431,6 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
     .tm-barra { gap: 6px; padding: 0 10px; }
     .tm-barra .seg button { padding: 5px 6px; }
     .tm-barra .tg { padding: 6px 7px; }
-    .tm-barra .rot { display: none; }
     #btn-ind .tx { display: none; }
     .op-dois { grid-template-columns: 252px minmax(0, 1fr); gap: 16px; }
     .op-dois .kv-g span { font-size: 10.5px; }
@@ -750,58 +717,22 @@ a.agx-l:hover { color: var(--tx); }
 .txx-t { font: 600 15px/1.3 var(--f-t); color: var(--tx); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .txx-l { font: 400 12.5px/1.5 var(--f-t); color: var(--tx3); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* ------------------------------------------------------------------ desenhos no gráfico (desde 24/11/2026)
-   A peça dos desenhos do gráfico avançado (PrismaGraficoAvancado.desenhos, research/grafico-avancado.js): a barra
-   à esquerda do gráfico grande e a camada .gr-sobre por cima dele, na mesma origem (o rótulo da régua e a lista do
-   grupo são posicionados em pixels do gráfico). Os nomes .ga-* são os da página da ação; as cores são as do Pro. */
-.gr-com-ferr .gr-area, .gr-com-ferr .gr-sobre { left: 38px; }
-.gr-com-ferr .gr-leg, .gr-com-ferr .gr-ev { left: 50px; }
-.gr-sobre { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-.gr-sobre > .ga-voo, .gr-sobre > .ga-sel { pointer-events: auto; }
-.gr-ferr {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 38px; z-index: 6; display: flex; flex-direction: column; align-items: center;
-  gap: 2px; padding: 6px 0; border-right: 1px solid var(--ln); background: var(--p1); overflow-y: auto; scrollbar-width: none;
-}
-.gr-ferr::-webkit-scrollbar { display: none; }
-.gr-ferr button { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--tx3); cursor: pointer; display: grid; place-items: center; }
-.gr-ferr button svg { width: 17px; height: 17px; }
-.gr-ferr button:hover { background: var(--p3); color: var(--tx); }
-.gr-ferr button[aria-pressed="true"] { color: var(--acc2); background: var(--acc-bg); }
-.gr-ferr .ga-sep { flex: none; width: 20px; height: 1px; background: var(--ln2); margin: 5px 0; }
-.gr-ferr .ga-grupo { position: relative; }
-.gr-ferr .ga-grupo::after { content: ''; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.55; }
-.gr-sobre .ga-voo, .gr-sobre .ga-dica, .gr-sobre .ga-sel, .gr-sobre .ga-regua { position: absolute; }
-.gr-sobre .ga-voo[hidden], .gr-sobre .ga-dica[hidden], .gr-sobre .ga-sel[hidden], .gr-sobre .ga-regua[hidden] { display: none; }
-.gr-sobre .ga-voo {
-  left: 4px; top: 4px; z-index: 3; display: grid; gap: 1px; min-width: 216px; max-width: calc(100% - 8px); padding: 5px;
-  background: var(--p3); border: 1px solid var(--ln2); border-radius: 8px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.7);
-}
-.gr-sobre .ga-voo button { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border: 0; border-radius: 6px; background: none; color: var(--tx2); font: 12.5px/1.2 var(--f-ui); text-align: left; cursor: pointer; }
-.gr-sobre .ga-voo button:hover { background: var(--p4); color: var(--tx); }
-.gr-sobre .ga-voo button[aria-checked="true"] { color: var(--acc2); background: var(--acc-bg); }
-.gr-sobre .ga-voo svg { width: 17px; height: 17px; flex: none; }
-.gr-sobre .ga-voo kbd { margin-left: auto; padding-left: 14px; font: 10.5px var(--f-m); color: var(--tx4); }
-.gr-sobre .ga-dica {
-  top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; pointer-events: none;
-  background: var(--p4); border: 1px solid var(--acc); color: var(--tx); border-radius: 6px; padding: 5px 10px; font-size: 12px;
-}
-.gr-sobre .ga-sel {
-  top: 8px; right: 72px; z-index: 2; display: flex; align-items: center; gap: 8px; white-space: nowrap;
-  background: var(--p3); border: 1px solid var(--ln2); box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.7); border-radius: 6px; padding: 3px 4px 3px 10px; font-size: 12px; color: var(--tx);
-}
-.gr-sobre .ga-sel b { font-weight: 600; }
-.gr-sobre .ga-sel button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--dn); cursor: pointer; font: inherit; padding: 4px 6px; border-radius: 5px; }
-.gr-sobre .ga-sel button:hover { background: var(--p4); }
-.gr-sobre .ga-sel button svg { width: 14px; height: 14px; }
-.gr-sobre .ga-regua {
-  left: 0; top: 0; z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px;
-  padding: 5px 10px; border-radius: 6px; color: #fff; font: 12px/1.3 var(--f-ui); white-space: nowrap; font-variant-numeric: tabular-nums;
-  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.55);
-}
-.gr-sobre .ga-regua b { font-size: 13.5px; font-weight: 700; }
-.gr-sobre .ga-regua.sobe { background: #0b8a5c; }
-.gr-sobre .ga-regua.desce { background: #cc3940; }
-.ga-desenhando .gr-area, .ga-desenhando .gr-area *, .ga-medindo .gr-area, .ga-medindo .gr-area * { cursor: crosshair !important; }
-.ga-sobre-desenho .gr-area, .ga-sobre-desenho .gr-area * { cursor: move !important; }
-.ga-sobre-ponta .gr-area, .ga-sobre-ponta .gr-area * { cursor: grab !important; }
-.ga-arrastando .gr-area, .ga-arrastando .gr-area * { cursor: grabbing !important; }
+/* O gráfico do Pro é o avançado da página da ação (research/grafico-avancado.js, desde 24/11/2026): ocupa o painel
+   inteiro, com a barra dele em cima e sem o pé (o aviso do TradingView fica no logo do gráfico, que é o link). As regras
+   .seg e .comp são as do site, só dentro do gráfico; em cima dele, #barra fica só com a chave R$ | US$ do BDR.
+   O painel do gráfico corta sem virar área de rolagem (clip, não hidden): com hidden, o foco numa linha da lista de
+   indicadores que passava da borda rolava o painel e escondia o cabeçalho, sem barra para voltar. */
+#p-grafico { overflow: clip; }
+#barra[hidden] { display: none; }
+#grafico.ga { display: flex; flex-direction: column; gap: 0; margin: 0; }
+#grafico .ga-barra { flex: none; padding: 7px 10px; border-bottom: 1px solid var(--ln); }
+#grafico .ga-corpo { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); border: 0; border-radius: 0; }
+#grafico .ga-area { height: auto; min-height: 0; }
+#grafico .ga-pe[hidden] { display: none; }
+.ga .seg { display: inline-flex; background: var(--fundo-2); border-radius: 9px; padding: 3px; gap: 2px; }
+.ga .seg button { border: 0; background: transparent; padding: 4px 10px; font: 600 12.5px/1.2 var(--f-ui); color: var(--tinta-3); border-radius: 7px; cursor: pointer; }
+.ga .seg button.on { background: var(--papel); color: var(--tinta); }
+.ga .comp { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--linha); background: var(--papel); font: 600 12px/1 var(--f-ui); color: var(--tinta-3); cursor: pointer; }
+.ga .comp:hover, .ga .comp.on { color: var(--tinta); }
+.ga .comp.on { background: var(--papel-2); }
+.ga .mudo { color: var(--tinta-3); }

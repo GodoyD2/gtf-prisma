@@ -2990,6 +2990,32 @@
        */
       const ga = { ligado: false, parar: null, fonte: 'bdr' };
       const bolsaFora = e.cadastro?.bolsas?.[0] || null;
+      // As marcas do Prisma no gráfico avançado (desde 24/11/2026, quando o gráfico do modo Pro passou a ser este): o
+      // alvo da equipe só na visão de assinante (aqui ele está atrás da trava), as 52 semanas e o perfil de opções,
+      // que chega com o arquivo de derivados, às vezes depois do gráfico (definirPrisma troca sem remontar).
+      let derivadosGa = null;
+      const prismaGa = () => {
+        const g = e.guia; const r = e.risco; const o = derivadosGa?.opcoes;
+        return {
+          alvo: document.body.classList.contains('assinante') && fin(g?.alvo) ? { preco: g.alvo, rotulo: `Alvo da equipe ${pct(g.potencial, 0, true)}`, nome: 'Preço-alvo da equipe' } : null,
+          faixa52: fin(r?.max52) && fin(r?.min52) ? { max: r.max52, min: r.min52 } : null,
+          opcoes: opcoesValem(o) ? window.PrismaGraficoAvancado?.perfilDeOpcoes?.(o) || null : null,
+        };
+      };
+      baixarDerivados(t).then((d) => {
+        derivadosGa = d;
+        if (vivo && ga.ligado && ga.fonte !== 'fora' && opcoesValem(d?.opcoes)) ga.controles?.definirPrisma?.(prismaGa());
+      }).catch(() => {});
+      // O "Ver como" trocado com o gráfico aberto: o alvo da equipe entra ou sai junto com a trava.
+      let gaAssinante = document.body.classList.contains('assinante');
+      const vigiaVerComo = new MutationObserver(() => {
+        const agora = document.body.classList.contains('assinante');
+        if (agora === gaAssinante) return;
+        gaAssinante = agora;
+        if (ga.ligado && ga.fonte !== 'fora') ga.controles?.definirPrisma?.(prismaGa());
+      });
+      vigiaVerComo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      aoSair(() => vigiaVerComo.disconnect());
       const opGa = () => {
         ga.controles = null;
         if (ga.fonte === 'fora' && e.us) {
@@ -3015,6 +3041,7 @@
         }
         return {
           t, ...(e.tipo === 'bdr' && e.us ? { sub: 'B3 · R$' } : {}),
+          prisma: prismaGa(),
           carregar: async () => { const dia = comVelaDoDia(await velasDoPapel(t), t); ga.ultimaVela = chaveDaUltimaVela(dia); return dia; },
           eventos: comEventos ? () => baixarEventos(e.p).then((d) => marcasDaAcao(d, e, t)) : null,
           controles: (c) => { ga.controles = c; },

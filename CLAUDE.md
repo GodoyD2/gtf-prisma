@@ -2789,7 +2789,22 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     dígitos da faixa). Passar para normal, gravar e voltar para log não serve (o eixo saía com 30 dígitos). A faixa
     gravada é conferida pelo `getVisibleRange`; não bateu, o gráfico volta ao automático.
 - Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
-  MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
+  MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST, escolha da vela com antecessor e as contas
+  do perfil de opções).
+- **Marcas do Prisma e o modo Pro** (24/11/2026, quando o gráfico do Pro passou a ser este; ver "Modo Pro do site").
+  `op.prisma` = `{ alvo: { preco, rotulo, nome }, faixa52: { max, min }, opcoes: { linhas, venc } }`: cada marca que
+  vem ganha uma linha no grupo "Do Prisma" da lista de Indicadores, desligada por padrão. O alvo é uma linha tracejada
+  com o potencial e a escala abre para caber nele; as 52 semanas, duas pontilhadas; as opções, o `PerfilOpcoes`
+  (primitiva da série) com as contas `vencPrincipal`, `porStrike` e `perfilDeOpcoes`, exportadas (o Pro e a página
+  usam as mesmas). Na página da ação (`prismaGa` no app.js): **o alvo da equipe só na visão de assinante** (no site
+  ele está atrás da trava), e o "Ver como" trocado com o gráfico aberto tira ou põe a linha; o perfil de opções
+  chega com o arquivo de derivados, às vezes depois do gráfico, e entra por `controles.definirPrisma`, sem remontar.
+  Outras opções do `montar` para o Pro: `prefs` (chave das escolhas), `indPadrao`, `semPe` e `notaDoDia`,
+  `podeTeclar`; e `controles` entrega também `trocarTf`.
+  - **A janela pedida só vale no quadro seguinte, e "manter a janela" lia a do motor**: no Pro, a vela do dia chega
+    logo depois de o gráfico abrir e refaz as séries mantendo a janela, que ainda era a do motor (a largura dividida
+    pelo espaço padrão entre velas, uns 5 meses) e não o ano pedido. Até valer, vale a pedida (`pedida`,
+    `pedirJanela`). E largura zero não é celular: painel ainda sem layout não abre o diário em 6 meses.
 - **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas
   também de suas respectivas stocks, no preço lá fora"). Na página de BDR com `us`, a chave `#ga-fontes`, ao lado do
   botão, troca o BDR (B3, R$) pela ação na bolsa de lá (US$). Abre sempre no BDR; a troca remonta o gráfico (`opGa`
@@ -4487,7 +4502,7 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 | arquivo | faz |
 | --- | --- |
 | `research/pro.html` | a casca: topo, lista, gráfico, doca e trilho; os avisos do plano e de tela pequena |
-| `research/pro-base.js` | `window.PP`: dados, formatos, rótulos, o `Grafico`, os blocos (equipe, Sistema, indicadores, opções, aluguel) e o preço ao vivo |
+| `research/pro-base.js` | `window.PP`: dados, formatos, rótulos, o `Grafico` (a casca do gráfico avançado), os blocos (equipe, Sistema, indicadores, opções, aluguel) e o preço ao vivo |
 | `research/pro.js` | o Terminal: lista, barra do gráfico, doca, trilho e atalhos (↑ ↓ trocam o papel; D, S, M a vela) |
 | `research/pro-layout.js` | `PP.layout`: o lugar e o tamanho de cada painel, as divisórias e a edição do layout |
 | `research/pro-paineis.js` | `PP.PAINEIS`: os painéis do mercado que a pessoa põe no Terminal (vieram dos conceitos Mesa e Sala) |
@@ -4498,21 +4513,25 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   conta só). A vela do dia (`comVelaDoDia`), as marcas F/R/C/D (`marcasDaAcao`) e o preço ao vivo
   (`atualizarAoVivo`: `/api/cotacao-b3` de 5 em 5 minutos no pregão, com a trava do fechamento anterior em 1%) são
   cópias das regras do `research/app.js`, que não exporta nada: **mudou lá, muda aqui**.
-- **O que só a casa tem vai no gráfico**: o alvo da equipe com o potencial; a máxima e a mínima de 52 semanas; a
-  faixa de eventos embaixo do painel de preço, como a do TradingView (primitiva da série, não marcador em cima da
-  vela); e o perfil de opções, o em aberto de calls e puts por strike do vencimento com mais contratos, junto da
-  escala (strikes vizinhos somados para a barra nunca ficar com menos de 3 px). Preço do pacote de um dia sem vela
-  no arquivo vai numa linha tracejada, com a data.
-- **Desenhos** (24/11/2026, pedido do dono: "põe o gráfico avançado no modo Pro também ... só oq muda é colocar os
-  desenhos"): a peça dos desenhos do gráfico avançado saiu de dentro do `montar` para `criarDesenhos(host)` no
-  research/grafico-avancado.js (exportada como `PrismaGraficoAvancado.desenhos`), e os dois gráficos a usam: o da
-  página da ação e o `Grafico` do pro-base.js (só o grande). No Pro, a barra fica à esquerda (`.gr-ferr`) e a camada
-  `.gr-sobre` por cima do gráfico, na mesma origem dele (o rótulo da régua e a lista do grupo vão em pixels do
-  gráfico); estilos no fim do pro.css. Os desenhos ficam no navegador por papel e são os mesmos da página da ação. O
-  hospedeiro chama `aposMontar()` depois de recriar as séries (papel novo traz os desenhos dele) e segura a vela do
-  dia enquanto há desenho em curso ou arrasto (`ocupado()`); a peça grava sempre na chave de onde os desenhos vieram,
-  nunca na do papel novo antes das velas dele chegarem. As teclas vêm do keydown do hospedeiro (`teclou`), fora da
-  edição do layout.
+- **O gráfico do Pro É o gráfico avançado da página da ação** (24/11/2026, pedido do dono: "faça o gráfico do PRO já
+  ser o gráfico que é utilizado no avançado da ação. Tem coisa que dá pra fazer em um que não dá pra fazer em
+  outro"). O `Grafico` do pro-base.js é só a casca do `PrismaGraficoAvancado.montar`: barra dele em cima (D/S/M,
+  Indicadores, Log, Ajustar, tela cheia), desenhos e régua com Shift, arrasto nas duas direções, caixa do evento no
+  clique. O que era só do Pro passou para o `montar` e vale nas duas páginas (ver "Marcas do Prisma" na seção do
+  gráfico avançado): o alvo da equipe, a máxima e a mínima de 52 semanas e o perfil de opções (em aberto de calls e
+  puts por strike do vencimento com mais contratos, junto da escala, strikes vizinhos somados para a barra nunca
+  ficar com menos de 3 px), com a nota do strike mais cheio de cada lado na legenda. A casca passa ao `montar`: as
+  escolhas guardadas à parte das do site (`prisma.site.pro.grafico`), o que abre ligado (só o volume), `semPe` (sem os
+  botões de janela e sem o pé; a nota da vela de hoje vai para a legenda, e a da ação lá fora com o texto do Yahoo),
+  `podeTeclar` (os atalhos calam com o layout em edição) e recebe `trocarTf` (as teclas D, S e M do Terminal) e
+  `novosDados` (a vela do dia). Saíram do Pro: a faixa de eventos embaixo do painel de preço e a caixa de eventos ao
+  passar o mouse (as marcas F/R/C/D ficam embaixo das velas e abrem a caixa no clique, como na página) e a linha
+  tracejada do preço do pacote (a vela do dia já é desenhada com ele). Os desenhos são os mesmos da página da ação
+  (por papel, no navegador).
+  - **O painel do gráfico corta com `overflow: clip`**, não `hidden` (`#p-grafico`): com `hidden` ele ainda é área de
+    rolagem, e o foco na última linha da lista de indicadores, que passava da borda, rolava o painel e escondia o
+    cabeçalho sem barra para voltar. A lista também passou a caber: aberta dentro de um ancestral que corta, ela
+    rola por dentro (`caberPainel`).
 - **Uma voz só**: no cabeçalho a recomendação vai num selo marcado "Equipe" e o Sistema noutro, marcado "Sistema",
   com os rótulos de fato do site (`VER`), nunca como recomendação.
 - **A data de cada dado fica no próprio painel**: a vela na legenda do gráfico, o preço no topo, opções (o em
@@ -4523,8 +4542,8 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   botões de janela (1M, 3M...), o gráfico aproxima e afasta com o mouse e abre em um ano; indicadores desligados
   ao abrir, só o volume ligado; sem o bloco de altas e baixas em cima da lista. Na mesma manhã, as marcas do
   Prisma (alvo, 52 semanas, eventos e opções) também passaram a abrir desligadas ("Por default, deixe isso
-  desativado"): o botão de cada uma liga. O `Grafico` calcula o perfil de opções e os eventos mesmo desligados,
-  porque é deles que a barra decide se mostra o botão.
+  desativado"): cada uma liga na lista de Indicadores do gráfico, no grupo "Do Prisma", que só mostra a marca que o
+  papel tem.
 - **Listas** (`prisma.site.pro.listas`, versão 1; versão mais nova gravada por outra página não é lida nem
   sobrescrita): as prontas (Ibovespa, compras da equipe, BDRs, maiores variações e a Minha Carteira deste
   navegador, pelos papéis com posição) e as da pessoa, com divisores que ela mesma nomeia ("Ações", "BDRs"),
@@ -4570,8 +4589,9 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   Com a ação lá fora na tela, o `atualizarVelaDoDia` do preço ao vivo da B3 refaz a vela de lá (a última cotação do
   Yahoo), e não a do BDR: sem isso a vela em dólar sumiria a cada atualização. BDR sem o arquivo de lá (26 de 127 em
   24/11/2026) mostra o aviso no gráfico.
-- **Cores**: médias móveis num tom só por par (simples de 50 e 200 ou exponenciais de 9 e 21, um par por vez),
-  calls em azul e puts em âmbar; passaram no verificador de paleta (contraste e daltonismo) contra o fundo do painel.
+- **Cores**: as do gráfico avançado, lidas das variáveis do site, que o `pro.css` declara com as cores do Pro (os
+  valores do tema escuro do site); calls em azul e puts em âmbar (`--call` e `--put`, com o mesmo azul e âmbar de
+  antes como reserva).
 
 ## Trade Ideas: acesso para usuários com login
 
