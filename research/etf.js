@@ -513,14 +513,21 @@
       if (!vivo || !$('#g-etf')) return;
       if (base) { e.ult = base.c[base.c.length - 1]; e.ate = base.d[base.d.length - 1]; }
       let vez = 0;
-      const desenhar = async () => {
-        const minha = ++vez;
-        if (!vivo || !$('#g-etf')) return;
+      // O topo (preço, dia, de quando é, rendimento sobre o preço) se pinta à parte do gráfico: com o gráfico avançado
+      // aberto, o laço da cotação só refaz a vela de hoje, e o preço do topo ficava no fechamento da véspera.
+      const pintarTopo = () => {
+        if (!vivo || !$('#etf-preco')) return;
         const v = vivaDe(e.t);
         $('#etf-preco').textContent = din(e, v ? v.preco : base ? e.ult : e.preco);
         $('#etf-d1').innerHTML = deltaS(v ? v.d1 : base && base.c.length > 1 && dolar ? base.c[base.c.length - 1] / base.c[base.c.length - 2] - 1 : e.ret?.d1, 2);
         $('#etf-quando').textContent = quandoTxt(e, v);
         const y = $('#etf-rend-y'); if (y) y.textContent = pct(yieldDe(e, v ? v.preco : e.ult ?? e.preco), 1);
+      };
+      const desenhar = async () => {
+        const minha = ++vez;
+        if (!vivo || !$('#g-etf')) return;
+        const v = vivaDe(e.t);
+        pintarTopo();
         if (!base) {
           $('#etf-periodo').textContent = '';
           $('#g-etf').innerHTML = '<p class="mudo" style="margin:0">O histórico deste ETF ainda não saiu. Ele é refeito toda noite.</p>';
@@ -613,6 +620,7 @@
       // Cotação do dia: este ETF e os da tabela de baixo. Com o avançado aberto, a vela de hoje é refeita sem remontar.
       ligarVivas(() => [e, ...outros], async () => {
         pintarTabela();
+        pintarTopo();
         if (!ga.ligado) { desenhar(); return; }
         const ctl = ga.controles;
         if (!ctl) return;
