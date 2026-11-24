@@ -526,6 +526,7 @@ async function principal() {
   const pendencias = [];
   let reaproveitados = 0;
   let lidos = 0;
+  let semTexto = 0;
   let cursor = 0;
 
   /*
@@ -581,6 +582,26 @@ async function principal() {
         try { fs.writeFileSync(PROGRESSO, linha + '\n'); } catch { /* sem progresso, sem drama */ }
       }
 
+      /*
+       * Texto que não veio não vira registro.
+       *
+       * Arquivo que o Drive ainda não baixou volta com erro (ou vazio), e o
+       * item feito disso sai sem moeda, ticker, alvo nem nota. Gravado no
+       * registro com a data do arquivo, ele nunca mais era relido: foi assim
+       * que 391 relatórios de outubro de 2026 ficaram vazios, e a rodada que
+       * relê uma casa inteira (versão nova) trocaria registro bom por vazio a
+       * cada leitura que falhasse. Vale o que o registro já tinha, que volta a
+       * ser lido na rodada seguinte (a versão ou a data não batem); item novo
+       * entra vazio no índice desta rodada, mas fora do registro.
+       */
+      if (!texto && guardado?.item) {
+        itens.push(guardado.item);
+        if (guardado.pendencia) pendencias.push(guardado.pendencia);
+        semTexto++;
+        continue;
+      }
+      if (!texto) semTexto++;
+
       const extrair = EXTRATORES[casa] || extratorGenerico;
       const dados = texto ? extrair(texto) : {};
 
@@ -620,7 +641,7 @@ async function principal() {
         const pistas = [dados.ticker, ...(nomeConfere ? [catalogo ? resolverEmpresa(catalogo, alvo) : null, ...tickersDoNome(alvo)] : [])];
         // O acervo chama algumas empresas pelo emissor que não negocia (BTGH, MTPN) e o quadro traz o papel (BPAC11, MULT3).
         for (const t of [...pistas]) { const papel = PAPEL_DA_EMPRESA[String(t || '').replace(/\d+$/, '')]; if (papel) pistas.push(papel); }
-        Object.assign(dados, recomendacaoDoQuadro(casa, texto, { tickers: pistas }));
+        Object.assign(dados, recomendacaoDoQuadro(casa, texto, { tickers: pistas, nome: nomeConfere ? alvo : '' }));
       }
 
       /*
@@ -653,7 +674,7 @@ async function principal() {
 
       itens.push(item);
       if (pendencia) pendencias.push(pendencia);
-      registro.itens[bruta] = { modificado: a.modificado, versao: versaoAtual, item, pendencia };
+      if (texto) registro.itens[bruta] = { modificado: a.modificado, versao: versaoAtual, item, pendencia };
     }
   }
 
@@ -715,6 +736,7 @@ async function principal() {
   for (const chave of Object.keys(registro.itens || {})) if (!vivos.has(chave)) delete registro.itens[chave];
 
   relatar(itens, pendencias, { lidos, reaproveitados });
+  if (semTexto) console.log(`  ${semTexto} sem texto nesta rodada (o Drive não entregou): ficou o registro anterior, e a próxima rodada tenta de novo`);
 
   if (conferir) {
     console.log('  Conferência: nada gravado.');

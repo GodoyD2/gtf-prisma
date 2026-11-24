@@ -55,10 +55,12 @@ const NOTAS = {
   generico: 'Buy|Neutral|Sell|BUY|NEUTRAL|SELL|Outperform|Underperform|Market Perform|OUTPERFORM|UNDERPERFORM|Overweight|Underweight|Equal-weight|Compra|Neutro|Venda|COMPRA|NEUTRO|VENDA',
 };
 
-// A Safra abrevia a nota no quadro dos relatórios de mais de uma empresa. Sigla só vale junto do rótulo "Rating".
-const SIGLAS = { Safra: { OP: 'compra', N: 'neutro', UP: 'venda' } };
+// A Safra abrevia a nota no quadro dos relatórios de mais de uma empresa. Sigla só vale junto do rótulo "Rating", e é
+// gravada por extenso: é a mesma nota dos outros relatórios da casa, e a palavra vai para a tela ao lado da nota.
+const SIGLAS = { Safra: { OP: 'Outperform', N: 'Neutral', UP: 'Underperform' } };
 
-const notaDe = (casa, bruto) => SIGLAS[casa]?.[bruto] || normalizarRating(bruto);
+const porExtenso = (casa, bruto) => SIGLAS[casa]?.[bruto] || bruto;
+const notaDe = (casa, bruto) => normalizarRating(porExtenso(casa, bruto));
 const colunas = (linha) => String(linha || '').trim().split(/\s{2,}/);
 const fimDaLinha = '(?:\\s*\\*)?\\s*$';
 const TICKER = /\b([A-Z][A-Z0-9]{3}\d{1,2})\b/;
@@ -214,15 +216,32 @@ const ANUNCIO = 1500;
 // Verbo com maiúscula ou não ("Reiterate Underperform", "we reiterate our Neutral"); a nota, só como a casa escreve.
 const verbo = (...ps) => `(?:${ps.map((p) => `[${p[0].toUpperCase()}${p[0]}]${p.slice(1)}`).join('|')})`;
 
-/** "Upgrade/downgrade ... to X": a nota NOVA, não a de antes ("from Neutral to Buy" é Buy). */
-const mudanca = (n) => new RegExp(`\\b${verbo('upgrad', 'downgrad')}\\w*\\s+(?:[\\w&.'’()-]+\\s+){0,3}?to\\s+(?:an?\\s+)?(${n})(?![\\w-])`, 'g');
+/** "Upgrade/downgrade ... to X": a nota NOVA, não a de antes ("from Neutral to Buy" é Buy). O meio vem no grupo 1. */
+const mudanca = (n) => new RegExp(`\\b${verbo('upgrad', 'downgrad')}\\w*\\s+((?:[\\w&.'’()-]+\\s+){0,3}?)to\\s+(?:an?\\s+)?(${n})(?![\\w-])`, 'g');
+
+/*
+ * As mudanças anunciadas no trecho, sem as que nomeiam outra empresa entre o verbo e o "to": no diário da Safra salvo
+ * como "Alpargatas" (05/09/2025), "upgrading RADL to Outperform" era da RD Saúde, e a linha da Alpargatas dizia Neutral.
+ * Só passa nome que é do próprio relatório: o ticker ("upgrading TIMS to Outperform" num relatório da TIM) ou palavra
+ * do nome da empresa no arquivo ("upgrading Vivara to Outperform" em "Vivara - Safra").
+ */
+const semAcento = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function mudancasDitas(trecho, n, casa, pedidos, nome) {
+  // A nota de antes pode vir no meio ("Upgrade from Neutral to Buy"), e não é nome de empresa.
+  const nota = new RegExp(`^(${n})$`);
+  const doNome = new Set(semAcento(nome).split(/[^a-z0-9]+/).filter((p) => p.length >= 2));
+  const doRelatorio = (w) => /^(Our|The|From|And)$/.test(w) || nota.test(w) || pedidos.has(prefixo(w)) || doNome.has(semAcento(w).replace(/['’]s$/, ''));
+  return [...trecho.matchAll(mudanca(n))]
+    .filter((m) => (m[1].match(/\b[A-Z][\w&.'’-]*/g) || []).every(doRelatorio))
+    .map((m) => ({ bruto: m[2], nota: notaDe(casa, m[2]) }))
+    .filter((q) => q.nota);
+}
 
 /** As frases em que a casa diz a própria nota (nível 3). `n` é o vocabulário da casa. */
 function frases(n) {
   const w = `(${n})(?![\\w-])`;
   return [
-    new RegExp(`\\b${verbo('keep', 'keeps', 'kept', 'maintain', 'maintains', 'maintained', 'maintaining', 'reiterate', 'reiterates', 'reiterated', 'reiterating')}\\s+(?:our\\s+|the\\s+|an?\\s+)?${w}`, 'g'),
-    mudanca(n),
+    new RegExp(`\\b${verbo('keep', 'keeps', 'kept', 'maintain', 'maintains', 'maintained', 'maintaining', 'reiterate', 'reiterates', 'reiterated', 'reiterating', 'reinforce', 'reinforces', 'reinforced', 'reinforcing', 'reaffirm', 'reaffirms', 'reaffirmed', 'reaffirming')}\\s+(?:our\\s+|the\\s+|an?\\s+)?${w}`, 'g'),
     new RegExp(`\\b${verbo('initiat')}\\w*\\s+(?:coverage\\s+)?(?:(?:of|on)\\s+(?:[\\w&.'’-]+\\s+){1,4})?(?:with|at)\\s+(?:an?\\s+)?${w}`, 'g'),
     new RegExp(`(?<![\\w-])${w}\\s+(?:rating|recommendation)\\s+(?:maintained|reiterated|unchanged)\\b`, 'g'),
     new RegExp(`(?:^|\\s)Valuation:\\s*${w}(?:\\s+rating)?\\s*[;,]`, 'g'),
@@ -241,9 +260,10 @@ const prefixo = (t) => String(t || '').toUpperCase().replace(/\d+$/, '');
  *
  * `tickers`: os papéis do relatório (o ticker lido no texto e o deduzido do nome do arquivo). Só servem para escolher
  * quando há quadros com notas diferentes (relatório de mais de uma empresa) e para achar a linha do papel na tabela;
- * sem casar nenhum, a nota fica vazia, em vez de ser a do vizinho.
+ * sem casar nenhum, a nota fica vazia, em vez de ser a do vizinho. `nome`: a empresa no nome do arquivo, que pode
+ * aparecer no anúncio de mudança ("upgrading Vivara to Outperform").
  */
-export function recomendacaoDoQuadro(casa, texto, { tickers = [] } = {}) {
+export function recomendacaoDoQuadro(casa, texto, { tickers = [], nome = '' } = {}) {
   const nada = { rating: null, ratingBruto: null };
   if (!texto) return nada;
   const leitor = LEITORES[casa] ? casa : 'generico';
@@ -271,12 +291,12 @@ export function recomendacaoDoQuadro(casa, texto, { tickers = [] } = {}) {
    * 19/03/2026) o quadro do PDF ainda dizia "Rating Neutral", com o alvo novo. Medido nos textos de 24/11/2026: de 91
    * relatórios com anúncio e quadro, 90 batem com o quadro, e o que diverge é esse.
    */
-  const anuncios = [...t.slice(0, ANUNCIO).replace(/\s+/g, ' ').matchAll(mudanca(vocabulario))]
-    .map((m) => ({ bruto: m[1], nota: notaDe(casa, m[1]) })).filter((q) => q.nota);
-  const anunciado = unanime(anuncios);
-  if (anunciado) return { rating: anunciado.nota, ratingBruto: anunciado.bruto };
-
   const quadros = achados.filter((q) => q.nivel === 1);
+  // Relatório com quadro de duas empresas da B3 é de várias: a mudança anunciada pode ser de qualquer uma.
+  const variasNosQuadros = new Set(quadros.flatMap((q) => q.tickers.filter(daB3).map(prefixo))).size > 1;
+  const anunciado = variasNosQuadros ? null : unanime(mudancasDitas(t.slice(0, ANUNCIO).replace(/\s+/g, ' '), vocabulario, casa, pedidos, nome));
+  if (anunciado) return { rating: anunciado.nota, ratingBruto: porExtenso(casa, anunciado.bruto) };
+
   const tabela = achados.filter((q) => q.nivel === 2);
   // Primeiro o que traz o ticker do próprio papel, no quadro e depois na tabela (o bloco dele no setorial pode estar
   // longe do começo). Sem ele, o quadro do relatório, desde que não haja quadro de outra empresa da B3: com um, o
@@ -286,10 +306,10 @@ export function recomendacaoDoQuadro(casa, texto, { tickers = [] } = {}) {
     // Frase só entra sem quadro nenhum: quadro ambíguo não vira frase de outro trecho.
     const comeco = t.slice(0, ZONA_DA_FRASE).replace(/\s+/g, ' ');
     const ditas = frases(vocabulario).flatMap((re) => [...comeco.matchAll(re)].map((m) => ({ bruto: m[1], nota: notaDe(casa, m[1]) })));
-    escolhido = unanime(ditas.filter((q) => q.nota));
+    escolhido = unanime([...ditas.filter((q) => q.nota), ...mudancasDitas(comeco, vocabulario, casa, pedidos, nome)]);
   }
   if (!escolhido) return nada;
-  return { rating: escolhido.nota, ratingBruto: escolhido.bruto };
+  return { rating: escolhido.nota, ratingBruto: porExtenso(casa, escolhido.bruto) };
 }
 
 /** Os tickers que o nome do arquivo carrega: "B3SA3 - XP", "Agibank (AGBK) - XP". */

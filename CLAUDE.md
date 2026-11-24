@@ -611,26 +611,36 @@ documento e ticker deduzido não valem a mesma coisa.
   sell SulAmérica" virava venda da Rede D'Or pela Safra (o quadro dizia Outperform), "CEO Roundtable with Sell Side
   Analysts" e "Agreement to Sell German Steel Asset" vendiam B3 e CSN pela XP, "Sell-out rose" vendia Azzas pela UBS, e
   a Safra tinha 743 leituras em minúsculas. O Santander pegava a primeira palavra com maiúscula, às vezes a do título
-  ("Neutral October 2026 Traffic Figures" numa Motiva Outperform). Agora vale, nesta ordem: o anúncio de mudança no título
-  ou no primeiro parágrafo ("Upgrading to Outperform": o quadro do PDF da Auren de 19/03/2026 ficou com Neutral); o quadro
-  (Safra "Rating Outperform" e as siglas OP, N e UP; UBS "12-month rating"; XP a linha logo acima de "Target Price
-  (R$/sh.)"; Morgan Stanley "Stock Rating"; Santander a palavra sozinha debaixo do título); a tabela de cobertura, só na
-  linha do próprio papel; e a frase da casa ("We reiterate our Neutral rating") nos primeiros 8 mil caracteres, se todas
-  concordarem. **"Safra view. Neutral for the shares." é a leitura do resultado, não a nota.** Relatório de várias
-  empresas (o setorial da XP é salvo com o nome de cada uma): vale o quadro com o ticker do papel, e quadro com ticker de
-  outra empresa da B3 nunca vale (a Track&Field recebia o Buy do Mercado Libre). O ticker deduzido do nome entra com o
-  papel da `PAPEL_DA_EMPRESA` (o acervo diz BTGH, o quadro diz BPAC11). BTG, BBI e Itaú BBA leem a nota de um rótulo fixo
-  no próprio extrator e não mudaram. Medido em 24/11/2026, relatórios de empresa: mudam 267 notas na Safra (de 1.448), 43
-  na XP (246), 33 na UBS (1.320), 17 no Santander (1.612) e 3 no Morgan Stanley (5); nos 932 pares casa x empresa com
-  palavra em 12 meses, a última nota muda em 36. Testes em `tests/sellside-recomendacao.test.mjs`.
+  ("Neutral October 2026 Traffic Figures" numa Motiva Outperform). Agora vale, nesta ordem:
+  - o anúncio de mudança no título ou no primeiro parágrafo ("Upgrading to Outperform": o quadro do PDF da Auren de
+    19/03/2026 ficou com Neutral), desde que não nomeie outra empresa entre o verbo e o "to" (no diário da Safra salvo
+    como Alpargatas, "upgrading RADL to Outperform" era da RD Saúde) e que os quadros não sejam de duas empresas;
+  - o quadro (Safra "Rating Outperform" e as siglas OP, N e UP, gravadas por extenso; UBS "12-month rating"; XP a linha
+    logo acima de "Target Price (R$/sh.)"; Morgan Stanley "Stock Rating"; Santander a palavra sozinha debaixo do título);
+  - a tabela de cobertura, só na linha do próprio papel (o setorial da XP traz o bloco de cada empresa longe do começo);
+  - a frase da casa ("We reiterate our Neutral rating", "reinforcing our Buy rating") nos primeiros 8 mil caracteres, se
+    todas concordarem.
+
+  **"Safra view. Neutral for the shares." é a leitura do resultado, não a nota.** Quadro com ticker de outra empresa da
+  B3 nunca vale (o setorial da XP é salvo com o nome de cada empresa, e a Track&Field recebia o Buy do Mercado Libre);
+  ticker de fora da B3 no quadro ("ORA" da Aura, "ERJ" da Embraer) não contradiz. O ticker deduzido do nome entra com o
+  papel da `PAPEL_DA_EMPRESA` (o acervo diz BTGH, o quadro diz BPAC11). BTG, BBI e Itaú BBA leem a nota de um rótulo
+  fixo no próprio extrator e não mudaram. Medido em 24/11/2026 nos relatórios de empresa, correções de verdade: 258 na
+  Safra (124 com ticker), 34 na XP (20), 24 na UBS (24), 4 no Santander (3) e 3 no Morgan Stanley; mais 44 relatórios
+  que só mudaram porque estavam vazios (ver abaixo). Nos 932 pares casa x empresa com palavra em 12 meses, a última nota
+  muda em 36, e os 6 que ficam sem nota são "Restricted", "Under review" ou "Not rated" no próprio relatório. O Guia e
+  o consenso da página do ativo leem o Supabase e mudam com a publicação; o Sistema de valor vem do universo, na rodada
+  da noite seguinte. Testes em `tests/sellside-recomendacao.test.mjs`.
 - **Ensaio do indexador**: `SELLSIDE_SAIDA=<arquivo.json> node scripts/sellside.mjs --pasta=cache/sellside-sync` grava
   o índice e o registro ao lado do arquivo, lendo o registro de verdade (só relê o que mudou de versão) sem gravá-lo.
   Índice e registro andam juntos: registro novo ao lado de índice velho faria a rodada das 7h achar que já releu tudo.
   Reler as cinco casas acima levou 19 s com os textos já baixados; frios, eles descem a uns 2 s cada com 24 leitores.
-- **Texto que não desceu do Drive fica no registro como item vazio** (pendente em 24/11/2026). Em outubro de 2026, 391
-  relatórios foram lidos com texto vazio (sem moeda, sem ticker, `nomeConfere` falso) e o registro guardou o item com a
-  data do arquivo, então nunca foram relidos. A subida de versão de 24/11 releu os 181 de Safra, Santander, UBS e XP; os
-  210 de BTG e BBI (70 de empresa) continuam vazios.
+- **Texto que não desceu do Drive não vira registro** (desde 24/11/2026). O Drive em modo streaming entrega o arquivo
+  que ainda não baixou como erro ou vazio, e o item feito disso sai sem moeda, ticker, alvo nem nota. Antes ele ia para o
+  registro com a data do arquivo e nunca mais era relido: em outubro de 2026 foram 391. Agora fica o item que o registro
+  já tinha (relido na rodada seguinte), item novo entra vazio no índice e fora do registro, e a rodada diz quantos foram.
+  A subida de versão de 24/11 releu os 181 vazios de Safra, Santander, UBS e XP; **os 210 de BTG e BBI (70 de empresa)
+  continuam vazios** até alguém mandar relê-los (item com `moeda` nula no registro).
 
 ### CVM: quatro armadilhas, todas silenciosas
 
