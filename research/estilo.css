@@ -173,6 +173,11 @@ kbd { font: 500 11px/1 var(--f-ui); padding: 3px 6px; border-radius: 5px; backgr
 .topo-ic svg { width: 16px; height: 16px; }
 .topo-entrar { font-size: 13.5px; font-weight: 550; color: rgba(255, 255, 255, 0.8); padding: 8px 8px; }
 .topo-entrar:hover { color: #fff; }
+/* Modo Pro (research/pro.html): o terminal em tela cheia; contorno no espectro, como o selo do Pro. Só no computador. */
+.topo-pro { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 10px; border-radius: 9px; border: 1px solid transparent; background: linear-gradient(#0d1017, #0d1017) padding-box, var(--espectro) border-box; color: #fff; text-decoration: none; font: 700 11px/1 var(--f-display); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.topo-pro:hover { background: linear-gradient(#171b27, #171b27) padding-box, var(--espectro) border-box; }
+.topo-pro svg { width: 15px; height: 15px; opacity: 0.9; }
+@media (max-width: 1099px) { .topo-pro { display: none; } }
 .conta { display: none; flex: none; width: 34px; height: 34px; border-radius: 50%; place-items: center; background: var(--cobalto); color: #fff; font-size: 12px; font-weight: 700; }
 body.assinante .conta { display: grid; }
 /* No escuro o cobalto clareia (#7c97ff) e a letra branca ficava com contraste de 2,7:1; como no .btn-cobalto, ela escurece. */

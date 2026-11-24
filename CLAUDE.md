@@ -4280,6 +4280,41 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   demais rotas desconhecidas continuam caindo no app.
 - Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).
 
+## Modo Pro do site (research/pro.html, desde 24/11/2026)
+
+O terminal em tela cheia do site público, para quem é do plano Pro. Pedido do dono em 23/11/2026 ("um modo
+Pro... uma espécie de TradingView completo, só que com todas as nossas informações complementares... ocupar
+mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sala), ele escolheu o Terminal:
+"gostei mais do primeiro, sem dúvidas". Entra pelo botão "Modo Pro" do topo do site (só no computador);
+"Clássico" volta ao site e "Página completa" abre o papel no site.
+
+| arquivo | faz |
+| --- | --- |
+| `research/pro.html` | a casca: topo, lista, gráfico, doca e trilho; os avisos do plano e de tela pequena |
+| `research/pro-base.js` | `window.PP`: dados, formatos, rótulos, o `Grafico`, os blocos (equipe, Sistema, indicadores, opções, aluguel) e o preço ao vivo |
+| `research/pro.js` | o Terminal: lista, barra do gráfico, doca, trilho e atalhos (↑ ↓ trocam o papel; D, S, M a vela) |
+| `research/pro.css` | o tema escuro do Pro |
+
+- **Nenhum número escrito à mão**: tudo vem de `research/dados.js` e de `historico/` (velas, calendário, eventos,
+  derivados). Velas e indicadores são os do gráfico avançado (`PrismaGraficoAvancado`, carregado pela página: uma
+  conta só). A vela do dia (`comVelaDoDia`), as marcas F/R/C/D (`marcasDaAcao`) e o preço ao vivo
+  (`atualizarAoVivo`: `/api/cotacao-b3` de 5 em 5 minutos no pregão, com a trava do fechamento anterior em 1%) são
+  cópias das regras do `research/app.js`, que não exporta nada: **mudou lá, muda aqui**.
+- **O que só a casa tem vai no gráfico**: o alvo da equipe com o potencial; a máxima e a mínima de 52 semanas; a
+  faixa de eventos embaixo do painel de preço, como a do TradingView (primitiva da série, não marcador em cima da
+  vela); e o perfil de opções, o em aberto de calls e puts por strike do vencimento com mais contratos, junto da
+  escala (strikes vizinhos somados para a barra nunca ficar com menos de 3 px). Preço do pacote de um dia sem vela
+  no arquivo vai numa linha tracejada, com a data.
+- **Uma voz só**: no cabeçalho a recomendação vai num selo marcado "Equipe" e o Sistema noutro, marcado "Sistema",
+  com os rótulos de fato do site (`VER`), nunca como recomendação.
+- **O rodapé diz a data de cada dado**: velas, preço, opções (o em aberto e os negócios têm datas diferentes),
+  aluguel e indicadores. Traço no em aberto da grade é série sem posição no arquivo da B3 daquele dia.
+- **Trava do plano**: a do "Ver como" do site (`prisma.site.ver`), visual como no resto do site enquanto não há
+  login nem cobrança; fora do Pro a página mostra o aviso com "Ver planos". Abaixo de 1.100 px de largura ela manda
+  para o site (o Terminal precisa da tela inteira). Só tema escuro. O papel aberto fica em `prisma.site.pro.papel`.
+- **Cores**: médias móveis num tom só por par (simples de 50 e 200 ou exponenciais de 9 e 21, um par por vez),
+  calls em azul e puts em âmbar; passaram no verificador de paleta (contraste e daltonismo) contra o fundo do painel.
+
 ## Trade Ideas: acesso para usuários com login
 
 Tela `trade-ideas`, fora do fluxo de carteira. Monta o documento de operação

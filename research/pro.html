@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prisma Pro · Prisma by The Link Research</title>
+<meta name="description" content="O modo Pro do Prisma by The Link Research: gráfico, opções, aluguel, resultados e a visão da equipe na tela inteira.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/research/marca/the-link-research_simbolo_cor.svg">
+<link rel="stylesheet" href="/research/pro.css">
+</head>
+<body>
+<!-- Modo Pro do site: o Terminal (research/pro.js). Só computador e só tema escuro; a trava do plano é a do
+     "Ver como" do site, visual como no resto do site enquanto não há login nem cobrança. -->
+<div class="pro">
+  <header class="pro-topo"></header>
+  <main class="tm">
+    <aside class="pn tm-lista">
+      <div class="pn-cab"><span class="pn-t">Listas</span><div class="seg pn-dir" id="wl-abas"></div></div>
+      <div class="amp" id="amp"></div>
+      <div class="pn-corpo"><div class="wl" id="wl"></div></div>
+    </aside>
+    <section class="pn tm-graf">
+      <div class="tm-cab" id="cab"></div>
+      <div class="tm-barra" id="barra"></div>
+      <div class="gr" id="grafico"></div>
+    </section>
+    <section class="pn tm-doca">
+      <div class="pn-cab"><div class="abas" id="doca-abas"></div><span class="pn-sub pn-dir" id="doca-info"></span></div>
+      <div class="pn-corpo"><div class="doca" id="doca"></div></div>
+    </section>
+    <aside class="pn tm-trilho">
+      <div class="pn-corpo" id="trilho"></div>
+    </aside>
+  </main>
+  <footer class="pro-pe"></footer>
+</div>
+
+<div class="pro-aviso" id="pro-plano" hidden>
+  <div class="pro-aviso-caixa">
+    <span class="selo-pro">Pro</span>
+    <h1>O modo Pro é do plano Pro</h1>
+    <p>O terminal em tela cheia, com o gráfico, a grade de opções, o aluguel, os resultados e a visão da equipe lado a lado, fica com os assinantes do Pro.</p>
+    <div class="pro-aviso-bts"><a class="forte" href="/research/#/planos">Ver planos</a><a href="/research/">Voltar ao site</a></div>
+  </div>
+</div>
+
+<div class="pro-pequeno">
+  <div class="pro-aviso-caixa">
+    <span class="selo-pro">Pro</span>
+    <h1>O modo Pro é para telas de computador</h1>
+    <p>Ele usa a tela inteira: lista, gráfico, opções e raio-x lado a lado. No celular e no tablet, o site mostra tudo isso página a página.</p>
+    <div class="pro-aviso-bts"><a class="forte" href="/research/">Abrir o site</a></div>
+  </div>
+</div>
+
+<script src="/research/dados.js"></script>
+<script src="/research/vendor/lightweight-charts-5.2.1.standalone.production.js"></script>
+<script src="/research/grafico-avancado.js"></script>
+<script src="/research/pro-base.js"></script>
+<script src="/research/pro.js"></script>
+</body>
+</html>
