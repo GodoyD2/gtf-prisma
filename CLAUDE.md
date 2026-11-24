@@ -4467,18 +4467,48 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     "nenhum nos 12 meses que a B3 mostra". A B3 publica o valor na unidade da cota da data com: `escalaNaData` o leva à
     escala de hoje pela razão ajustado/bruto do preço (`cache/historico-precos.json`), como o provento dos BDRs; em
     24/11/2026 nenhum dos 13 teve evento na janela. As datas que a página imprime são as de Brasília (`diaSp`): pelo
-    UTC, a rodada das 21h30 carimbava o dia seguinte.
-  - **Na tela**: lista com Todos, Renda variável e Cripto (as listas da B3), filtro por código, nome e gestora e colunas
-    que ordenam; a página tem cotação, gráfico com Ibovespa e CDI (os arquivos `IBOV.json` e `CDI.json` do mesmo
-    calendário), gráfico avançado (`velasDoPapel` do app.js e a vela de hoje), giro, volatilidade, rendimentos, o
-    cadastro e os outros ETFs da lista. **O retorno é só do preço** e a página diz isso; o rendimento fica no cartão dele.
+    UTC, a rodada das 21h30 carimbava o dia seguinte. **O valor é BRUTO**: o rendimento distribuído por ETF tem 15% de IR
+    retido na fonte (Lei 14.754/2023, art. 24 e 26, conferido no texto da Câmara em 24/11/2026), e o cartão diz isso.
+  - **BDRs de ETF e ETFs americanos** (24/11/2026, pedidos do dono: "Sim, coloque" e "eu quero também os ETFs lá de
+    fora em si, como QQQ, IVV.. ou ao menos os maiores"): `scripts/etfs-fora.mjs` (`npm run etfs:fora`, na noite depois
+    do `etfs:dados`) grava `historico/etfs/fora.json` e `historico/etfs/eua/<TICKER>.json`. **Arquivos à parte da
+    `lista.json` de propósito**: `historico/` sobe a cada 30 minutos, antes do código, e uma página velha leria tudo como
+    reais da B3. A página junta as duas (`juntar`); sem a de fora, fica a da B3.
+    - **BDRs de ETF** (grupo `bdr`): a linha `etf` do universo terminada em 39, com giro de página; fora quem tem salto
+      de preço sem evento (`saltoSemEvento`, 35% num pregão). Em 24/11/2026: 37 (SIVR39 e ARGT39 abaixo do piso). O ETF
+      lá fora NÃO é escrito à mão: candidato pelo nome (`chaveDeEtf`: "ISHARES BITCOIN TRUST" = "iShares Bitcoin Trust
+      ETF"), na lista dos 500 maiores ou na busca do Yahoo, e só fica ligado se o preço de lá vezes a PTAX sobre o do BDR
+      for estável nos últimos 60 pregões (`ligacaoPelaParidade`, 5% da mediana). 35 ligados, com razões redondas (40 BDRs
+      por cota do IVV, 4 do IAU, 3 do IBIT); TBIL39 (sem nome igual no Yahoo) e BSHV39 (razão a 5,1%) ficam sem a
+      ligação. Dividendos pelo complemento do emissor (`GetListedSupplementCompany`, só `codeCVM` maior que zero conta: a
+      B3 devolve um nome qualquer para código inexistente), por BDR e já sem o imposto retido nos EUA, na escala de hoje
+      pelo `escalaNaData`. Conferido à mão no desdobramento de 3:1 do BSOX39 (05/11/2026): a B3 NÃO corrige o valor
+      antigo (R$ 0,0281 por BDR antigo em 14/09/2026 = US$ 0,325 por cota do SOXX / 39,5 x dólar x 70%), e a escala de 1/3
+      está certa.
+    - **ETFs americanos** (grupo `eua`, em DÓLARES): os 60 maiores por patrimônio (`ETFS_EUA_N`) no filtro do Yahoo
+      (todos os ETFs dos EUA por `fundnetassets`, 500 guardados em `cache/etfs-eua-lista.json`, refeita com mais de 20
+      horas), mais os que têm BDR ligado: 89 em 24/11/2026. O filtro pede cookie de `fc.yahoo.com` e o "crumb"; com o
+      User-Agent de Chrome inteiro ele deu 429, com `Mozilla/5.0` passou pelo Node em 24/11/2026 (a sessão dos "Bancos lá
+      fora" viu o crumb recusado ao Node e usa o Swift): recusado, fica a lista anterior. Taxa e dividend yield vêm em
+      pontos percentuais do Yahoo e ficam em fração. Velas desde 2000 (`velasDoYahoo`, `codificar` e `emendar` do
+      historico-velas-fora.mjs, sem mexer nele), ~14,7 MB nos 89; a noite emenda 25 dias e a cada 30 baixa tudo; uma
+      consulta por segundo, e o primeiro 429 para o Yahoo na rodada. Cotação do dia: a CNBC no navegador
+      (`urlDasCotacoes` e `lerCotacoes` do mapas.js), com a trava do último fechamento das velas a 1% (a CNBC devolve 403
+      ao preview do Claude; com o tamanho de celular, que troca o User-Agent, responde).
+    - **Orçamento da B3 dividido**: os dois scripts somam as consultas do dia (data de Brasília) em
+      `cache/etfs-b3-orcamento.json`, até 40.
+  - **Na tela**: lista com Na B3 (os três grupos daqui), Renda variável, Cripto, BDRs de ETF e EUA, filtro por código,
+    nome e gestora e colunas que ordenam (reais e dólares nunca na mesma ordem: EUA é aba própria); a página tem cotação,
+    gráfico (com Ibovespa e CDI nos daqui: os arquivos `IBOV.json` e `CDI.json` do mesmo calendário), gráfico avançado
+    (`velasDoPapel` do app.js nos daqui, as velas do Yahoo nos de lá, e a vela de hoje), giro, volatilidade, rendimentos
+    ou dividendos, o cadastro (CVM, BDR ou Yahoo) e os outros do grupo. **O retorno é só do preço** e a página diz isso.
     O preço do dia é o `/api/cotacao-b3?site=1` (até 80 papéis por pedido), com a trava do topo das ações (fechamento
     anterior da B3 a 1% do último do arquivo, e só depois dele) e mais uma: em feriado a B3 devolve o pregão anterior,
     que passa na de 1% quando mexeu menos que isso; preço idêntico ao último fechamento com variação é cotação velha e
     não entra (a regra dos "parados" do site-dados). A lista (~100 KB) desce na primeira busca ou ao abrir a
     página. A marca é o código num quadrado na cor da lista; logo de gestora espera o aval do dono.
-  - Ensaio: `ETFS_SAIDA=<arquivo>` (os caches da B3 em `cache/` são gravados igual: não vão ao ar) e `ETFS_SEM_B3=1`.
-    Testes: `tests/etfs-dados.test.mjs`.
+  - Ensaio: `ETFS_SAIDA=<arquivo>` e `ETFS_FORA_SAIDA=<pasta>` (os caches em `cache/` são gravados igual: não vão ao
+    ar), `ETFS_SEM_B3=1` e `ETFS_SEM_REDE=1`. Testes: `tests/etfs-dados.test.mjs` e `tests/etfs-fora.test.mjs`.
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3; 27 de empresas americanas sem página de BDR aqui, pelo código do BDR, para o mapa dos EUA:
   `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`). O site acha o arquivo

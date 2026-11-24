@@ -252,6 +252,12 @@ if [ -z "$SO_DEPLOY" ]; then
   # 90 s no máximo. Grava ao lado e troca no fim: falhou, sobe a lista anterior (saída 3 avisa, sem derrubar nada).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs"; npm run --silent etfs:dados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "ETFs do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # ETFs de fora do site (historico/etfs/fora.json e historico/etfs/eua/, os grupos BDRs de ETF e EUA da página #/etf):
+  # os BDRs de ETF da B3 com o ETF lá fora confirmado pelo preço, e os 60 maiores ETFs americanos por patrimônio
+  # (filtro do Yahoo) com as velas desde 2000, que a noite só emenda; uma consulta ao Yahoo por segundo, e o primeiro
+  # 429 para as da rodada. Uns 2 minutos. Falhou, ficam os arquivos anteriores (saída 3 avisa, sem derrubar nada).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs de fora"; npm run --silent etfs:fora 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "ETFs de fora do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

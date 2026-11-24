@@ -4337,7 +4337,7 @@
   if (VIEWS.mapa) PAGINAS.push(['Mapa do S&P 500', '#/mapa/sp500', 'As 500 empresas do índice americano, pela variação do dia'], ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', 'As 100 maiores da Nasdaq, pela variação do dia']);
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As dez maiores por valor de mercado, com o gráfico de cada uma']);
-  if (VIEWS.etf) PAGINAS.push(['ETFs', '#/etf', 'Os fundos de índice negociados na B3, com o gráfico de cada um']);
+  if (VIEWS.etf) PAGINAS.push(['ETFs', '#/etf', 'Os da B3, os BDRs de ETF e os maiores dos EUA, com o gráfico de cada um']);
   function buscar(q) {
     const n = norm(q).trim();
     // Sem nada digitado: o que a pessoa abriu por último e as mais negociadas, que são dado do site.

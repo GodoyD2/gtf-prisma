@@ -1,44 +1,64 @@
-/* ETFs do site (research/#/etf e #/etf/<TICKER>, desde 24/11/2026). Pedido do dono: "conseguimos colocar ETFs não? no
- * Prisma. Os da bolsa do Brasil pelo menos". O Prisma interno já tinha a página de ETF (a tela Ativo); faltava o site.
+/* ETFs do site (research/#/etf e #/etf/<TICKER>, desde 24/11/2026). Pedidos do dono: "conseguimos colocar ETFs não? no
+ * Prisma. Os da bolsa do Brasil pelo menos"; depois "Sim, coloque" (os BDRs de ETF) e "eu quero também os ETFs lá de
+ * fora em si, como QQQ, IVV.. ou ao menos os maiores". O Prisma interno já tinha a página de ETF (a tela Ativo).
  *
- * - A LISTA vem de historico/etfs/lista.json (scripts/etfs-dados.mjs, refeito na tarefa da noite): os ETFs das listas
- *   oficiais da B3 (renda variável e cripto) com o giro de página do site, cada um com o cadastro da CVM (gestora,
- *   administradora, patrimônio) e os rendimentos que a B3 mostra. Desce na primeira busca ou ao abrir uma página dela.
- * - A SÉRIE é a das ações: historico/precos/<TICKER>.json no calendário de historico/precos/datas.json (fechamento da
- *   B3 ajustado por desdobramento e grupamento), com o Ibovespa e o CDI do mesmo lugar para comparar.
- * - O PREÇO DO DIA é o do /api/cotacao-b3 (último negócio da B3, 15 min de atraso), o mesmo do topo das ações, com a
- *   mesma trava: o fechamento anterior que a B3 usa (preço / (1 + variação)) tem de bater em 1% com o último do
- *   arquivo, e o dia tem de ser depois dele (feriado e arquivo atrasado ficam de fora). Fora isso, o último
- *   fechamento, com a data.
- * - O RETORNO É SÓ DO PREÇO. Quem distribui (SPYI11, QQQI11...) paga à parte: a página mostra os 12 meses de
- *   rendimentos da B3 num cartão próprio e não soma nada ao gráfico.
+ * Quatro grupos:
+ * - rv e cripto: os ETFs das listas oficiais da B3 (historico/etfs/lista.json, scripts/etfs-dados.mjs), com o cadastro
+ *   da CVM e os rendimentos que a B3 publica;
+ * - bdr: os BDRs de ETF da B3 (código terminado em 39), com o ETF lá fora quando o preço confirma a ligação;
+ * - eua: os maiores ETFs americanos por patrimônio e os que têm BDR aqui, EM DÓLARES.
+ * Os dois últimos vêm de historico/etfs/fora.json (scripts/etfs-fora.mjs), arquivo à parte: a lista da B3 é lida pela
+ * página como se tudo fosse em reais.
+ *
+ * - SÉRIE: a da B3 (historico/precos/<TICKER>.json no calendário de datas.json) nos três grupos daqui; nos EUA, as velas
+ *   do Yahoo em historico/etfs/eua/<TICKER>.json (calendário de lá, desde 2000).
+ * - PREÇO DO DIA: o /api/cotacao-b3 (último negócio da B3, 15 min de atraso) nos daqui, com a trava do topo das ações
+ *   (fechamento anterior da B3 a 1% do último do arquivo, só depois dele, e preço idêntico com variação é cotação velha);
+ *   nos EUA, a CNBC no navegador (a dos mapas, research/mapas.js), com a mesma trava contra o último fechamento.
+ * - O RETORNO É SÓ DO PREÇO, nos quatro. Rendimento e dividendo ficam em cartão próprio, cada um com o que é: bruto (ETF
+ *   da B3, com 15% de IR retido na fonte pela Lei 14.754/2023, art. 24 e 26), líquido do imposto lá fora (BDR) ou
+ *   dividend yield bruto do Yahoo (EUA).
  * - Arquivo que não existe chega na Vercel como erro ou como a página do site: JSON que não lê vale como "não tem".
  *
  * Sem export: carrega como script comum e deixa tudo em PrismaEtf. As contas sem tela são testadas em
- * tests/etf-site.test.mjs.
+ * tests/etfs-dados.test.mjs e tests/etfs-fora.test.mjs.
  */
 (function (raiz) {
   'use strict';
   const fin = (x) => typeof x === 'number' && Number.isFinite(x);
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const VIVO_MS = 5 * 60000;
-  const GRUPO = { rv: 'ETF de renda variável', cripto: 'ETF de cripto' };
-  const GRUPOS_LISTA = [['', 'Todos'], ['rv', 'Renda variável'], ['cripto', 'Cripto']];
+  const GRUPO = { rv: 'ETF de renda variável', cripto: 'ETF de cripto', bdr: 'BDR de ETF', eua: 'ETF americano' };
+  const GRUPOS_LISTA = [['b3', 'Na B3'], ['rv', 'Renda variável'], ['cripto', 'Cripto'], ['bdr', 'BDRs de ETF'], ['eua', 'EUA']];
+  const NA_B3 = new Set(['rv', 'cripto', 'bdr']);
+  const emDolar = (e) => e?.g === 'eua';
 
   /* ------------------------------------------------------------ lista */
   let lista = null; let pedidoLista = null;
   const aoChegarLista = [];
-  /** historico/etfs/lista.json, uma vez por página; falha de rede tenta de novo no próximo pedido. */
+  const lerArquivo = (url) => fetch(url).then((r) => (r.ok ? r.text() : null))
+    .then((t) => { try { return JSON.parse(t); } catch (e) { return null; } }).catch(() => null);
+  /** A lista dos ETFs da B3 e a de fora (BDRs de ETF e EUA) numa só; sem uma das duas, fica a outra. */
+  function juntar(l, f) {
+    const daqui = Array.isArray(l?.etfs) ? l.etfs : [];
+    const bdrs = Array.isArray(f?.bdrs) ? f.bdrs.map((x) => ({ ...x, g: 'bdr' })) : [];
+    const eua = Array.isArray(f?.etfs) ? f.etfs.map((x) => ({ ...x, g: 'eua' })) : [];
+    const etfs = [...daqui, ...bdrs, ...eua];
+    if (!etfs.length) return null;
+    return {
+      ...(l || {}), etfs, fora: { ...(l?.fora || {}), ...(f?.fora || {}) },
+      foraInfo: f ? { regraEua: f.regraEua || null, regraBdrs: f.regraBdrs || null, listaEm: f.listaEm || null } : null,
+    };
+  }
+  /** historico/etfs/lista.json e fora.json, uma vez por página; falha de rede tenta de novo no próximo pedido. */
   function carregarLista() {
     if (lista) return Promise.resolve(lista);
     if (!pedidoLista) {
-      pedidoLista = fetch('/historico/etfs/lista.json')
-        .then((r) => (r.ok ? r.text() : null))
-        .then((t) => { try { const j = JSON.parse(t); return Array.isArray(j?.etfs) && j.etfs.length ? j : null; } catch (e) { return null; } })
-        .catch(() => null)
-        .then((j) => {
+      pedidoLista = Promise.all([lerArquivo('/historico/etfs/lista.json'), lerArquivo('/historico/etfs/fora.json')])
+        .then(([l, f]) => {
           pedidoLista = null;
-          if (j) { lista = j; aoChegarLista.splice(0).forEach((f) => { try { f(j); } catch (e) { /* nada */ } }); }
+          const j = juntar(l, f);
+          if (j) { lista = j; aoChegarLista.splice(0).forEach((cb) => { try { cb(j); } catch (e) { /* nada */ } }); }
           return j;
         });
     }
@@ -50,8 +70,8 @@
   /* ------------------------------------------------------------ contas sem tela */
   /**
    * Os ETFs que casam com o texto da busca: código igual (exata: o grupo sobe e o Enter abre a página), código que
-   * começa, nome que começa, nome que contém, gestora ou nome oficial; no empate, os mais negociados. "etf" e "etfs"
-   * trazem os mais negociados, também na frente.
+   * começa, nome que começa, nome que contém, gestora ou nome oficial; no empate, os mais negociados (em reais, os
+   * daqui; os americanos depois, pelo patrimônio). "etf" e "etfs" trazem os mais negociados, também na frente.
    */
   function achar(q, n = 6, etfs = lista?.etfs || []) {
     const t = norm(q).trim().replace(/\s+/g, ' ');
@@ -66,11 +86,12 @@
       if (t.length >= 4 && (norm(e.gestor).includes(t) || norm(e.oficial).includes(t))) return 4;
       return null;
     };
+    const peso = (e) => (emDolar(e) ? -1 / (1 + (e.aum || 0)) : e.liq || 0);
     return etfs.map((e) => ({ e, k: nota(e) })).filter((x) => x.k !== null)
-      .sort((a, b) => a.k - b.k || (b.e.liq || 0) - (a.e.liq || 0)).slice(0, n)
+      .sort((a, b) => a.k - b.k || peso(b.e) - peso(a.e)).slice(0, n)
       .map((x) => ({ ...x.e, exata: x.k === 0 }));
   }
-  /** A série do arquivo longo ({ i, c }) no calendário: { d, c }, só os pontos com preço. */
+  /** A série do arquivo longo da B3 ({ i, c }) no calendário: { d, c }, só os pontos com preço. */
   function serieDoArquivo(arq, datas) {
     if (!arq || !Array.isArray(arq.c) || !fin(arq.i) || !Array.isArray(datas)) return null;
     const d = []; const c = [];
@@ -79,6 +100,26 @@
       if (dia && fin(v) && v > 0 && (!d.length || dia > d[d.length - 1])) { d.push(dia); c.push(v); }
     }
     return d.length > 1 ? { d, c } : null;
+  }
+  /**
+   * As velas de um ETF americano (historico/etfs/eua/<TICKER>.json: a primeira data em `d0` e as seguintes como dias
+   * desde a anterior em `dd`, o formato das velas lá fora dos BDRs) em { d, o, h, l, c, v }.
+   */
+  function serieDasVelas(arq) {
+    if (!arq || !Array.isArray(arq.c) || !Array.isArray(arq.dd) || !/^\d{4}-\d{2}-\d{2}$/.test(arq.d0 || '')) return null;
+    const out = { d: [], o: [], h: [], l: [], c: [], v: [] };
+    let t = Date.parse(`${arq.d0}T00:00:00Z`);
+    for (let k = 0; k < arq.c.length; k++) {
+      if (k) t += (fin(arq.dd[k]) ? arq.dd[k] : 0) * 864e5;
+      const c = arq.c[k];
+      if (!fin(c) || !(c > 0)) continue;
+      const d = new Date(t).toISOString().slice(0, 10);
+      if (out.d.length && d <= out.d[out.d.length - 1]) continue;
+      const o = fin(arq.o?.[k]) ? arq.o[k] : c;
+      out.d.push(d); out.o.push(o); out.h.push(Math.max(fin(arq.h?.[k]) ? arq.h[k] : c, o, c)); out.l.push(Math.min(fin(arq.l?.[k]) ? arq.l[k] : c, o, c)); out.c.push(c);
+      out.v.push(fin(arq.v?.[k]) ? arq.v[k] : null);
+    }
+    return out.d.length > 1 ? out : null;
   }
   /** O valor de outro arquivo longo (Ibovespa, CDI) em cada data de `d`, pela posição no calendário. */
   function alinhar(arq, pos, d) {
@@ -90,8 +131,11 @@
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(agora).map((x) => [x.type, x.value]));
     return { dia: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute), util: !['Sat', 'Sun'].includes(p.weekday) };
   }
-  /** Vale a pena pedir a cotação do dia: dia útil, depois das 10h05, e o arquivo ainda sem o pregão de hoje. */
-  const pedirCotacao = (ultimaData, a = agoraSp()) => a.util && a.min >= 10 * 60 + 5 && a.dia > (ultimaData || '');
+  /**
+   * Vale a pena pedir a cotação do dia: na B3, dia útil, depois das 10h05 e o arquivo ainda sem o pregão de hoje; nos
+   * EUA, dia útil (o pregão de lá abre às 11h30 ou 12h30 de Brasília, e a CNBC devolve o último se ainda não abriu).
+   */
+  const pedirCotacao = (ultimaData, a = agoraSp(), dolar = false) => a.util && (dolar || (a.min >= 10 * 60 + 5 && a.dia > (ultimaData || '')));
   /**
    * A cotação da B3 (/api/cotacao-b3, formato do _core.js) contra o último fechamento do arquivo: só vale num dia depois
    * dele, e com o fechamento anterior da B3 a 1% dele (a trava do topo das ações).
@@ -108,6 +152,18 @@
     const pos = (x) => { const y = Number(x); return x != null && fin(y) && y > 0 ? y : null; };
     const hora = String(q.regularMarketTime || '').slice(11, 16);
     return { d: hoje, preco, d1, o: pos(q.regularMarketOpen), h: pos(q.regularMarketDayHigh), l: pos(q.regularMarketDayLow), hora: /^\d{2}:\d{2}$/.test(hora) ? hora : null };
+  }
+  /**
+   * A cotação da CNBC de um ETF americano (`lerCotacoes` do mapas.js: [último, variação] e a hora de lá) contra as velas:
+   * só vale num pregão depois do último delas, com o fechamento anterior que a variação implica a 1% do último.
+   */
+  function vivaDaCnbc(q, em, ultimoFech, ultimaData, hora = null) {
+    const preco = Array.isArray(q) ? Number(q[0]) : null; const d1 = Array.isArray(q) ? Number(q[1]) : null;
+    const dia = String(em || '').slice(0, 10);
+    if (!fin(preco) || preco <= 0 || !fin(d1) || !/^\d{4}-\d{2}-\d{2}$/.test(dia) || !fin(ultimoFech) || ultimoFech <= 0) return null;
+    if (!(dia > (ultimaData || ''))) return null;
+    if (Math.abs(preco / (1 + d1) / ultimoFech - 1) > 0.01) return null;
+    return { d: dia, preco, d1, o: null, h: null, l: null, hora, fonte: 'CNBC' };
   }
   /** A série com o preço de hoje no fim, quando ele vale. */
   function comPrecoDeHoje(s, viva) {
@@ -136,16 +192,20 @@
   }
   /** "10406511000161" -> "10.406.511/0001-61". */
   const cnpjFmt = (s) => { const x = String(s || '').replace(/\D/g, ''); return x.length ? x.padStart(14, '0').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : ''; };
-  /** Rendimento de 12 meses sobre o preço (fração), só de quem pagou. */
-  const yieldDe = (e, preco = e?.preco) => (e?.rend?.n12m && fin(e.rend.soma12m) && fin(preco) && preco > 0 ? e.rend.soma12m / preco : null);
-  /** As linhas da lista: o grupo (rv, cripto ou todos) e o texto (código, nome, gestora). */
+  /** Rendimento de 12 meses sobre o preço (fração): o pago na B3 (ETF e BDR), ou o dividend yield do Yahoo (EUA). */
+  const yieldDe = (e, preco = e?.preco) => {
+    if (emDolar(e)) return fin(e.yield) ? e.yield : null;
+    return e?.rend?.n12m && fin(e.rend.soma12m) && fin(preco) && preco > 0 ? e.rend.soma12m / preco : null;
+  };
+  /** As linhas da lista: o grupo (`b3` são os três daqui; '' são todos) e o texto (código, nome, gestora). */
   function filtrar(etfs, grupo, texto) {
     const q = norm(texto).trim();
-    return (etfs || []).filter((e) => (!grupo || e.g === grupo) && (!q || norm(e.t).includes(q) || norm(e.n).includes(q) || norm(e.gestor).includes(q) || norm(e.oficial).includes(q)));
+    const doGrupo = (e) => (!grupo ? true : grupo === 'b3' ? NA_B3.has(e.g) : e.g === grupo);
+    return (etfs || []).filter((e) => doGrupo(e) && (!q || norm(e.t).includes(q) || norm(e.n).includes(q) || norm(e.gestor).includes(q) || norm(e.oficial).includes(q)));
   }
   /** Colunas que ordenam a lista: o valor de cada uma (null vai para o fim, nos dois sentidos). */
   const VALOR_DA_COLUNA = {
-    t: (e) => e.t, preco: (e) => e.preco, d1: (e) => e.ret?.d1, a1: (e) => e.ret?.a1, pl: (e) => e.pl, liq: (e) => e.liq, dy: (e) => yieldDe(e),
+    t: (e) => e.t, preco: (e) => e.preco, d1: (e) => e.ret?.d1, a1: (e) => e.ret?.a1, pl: (e) => (emDolar(e) ? e.aum : e.pl), liq: (e) => (emDolar(e) ? e.volUsd : e.liq), dy: (e) => yieldDe(e),
   };
   function ordenar(etfs, col, dir) {
     const v = VALOR_DA_COLUNA[col] || VALOR_DA_COLUNA.liq;
@@ -158,15 +218,38 @@
       return (x - y) * dir;
     });
   }
+  // Dinheiro na moeda do ETF: reais nos daqui, dólares nos americanos.
+  const NF = {};
+  const nf = (c) => (NF[c] ||= new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }));
+  const usd = (v, c = 2) => (fin(v) ? `US$ ${nf(c).format(v)}` : '—');
+  const usdGrande = (v) => {
+    if (!fin(v)) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e12) return `US$ ${nf(2).format(v / 1e12)} tri`;
+    if (a >= 1e9) return `US$ ${nf(1).format(v / 1e9)} bi`;
+    if (a >= 1e6) return `US$ ${nf(1).format(v / 1e6)} mi`;
+    return `US$ ${nf(0).format(v)}`;
+  };
+  /** BDRs por cota lá fora, arredondado ao que a razão aguenta: 39,88 -> "40"; 39,46 -> "39,5". */
+  function paridadeTxt(p) {
+    if (!fin(p) || p <= 0) return null;
+    const r = Math.round(p);
+    if (Math.abs(p / r - 1) < 0.01) return nf(0).format(r);
+    return nf(1).format(p);
+  }
 
   /* ------------------------------------------------------------ cotação do dia (navegador) */
-  // ticker -> { em (ms do pedido), viva (vivaValida) }
+  // ticker -> { em (ms do pedido), viva (vivaValida ou vivaDaCnbc) }
   const vivas = new Map();
-  /** Pede a cotação de até 80 papéis de uma vez (o limite do /api/cotacao-b3); a lista ordenada deixa o endereço estável para o cache da Vercel. */
+  /**
+   * Pede a cotação de hoje: os daqui ao /api/cotacao-b3 (até 80 por pedido; a lista ordenada deixa o endereço estável
+   * para o cache da Vercel), os americanos à CNBC, como os mapas (research/mapas.js, `urlDasCotacoes` e `lerCotacoes`).
+   */
   async function pedirVivas(etfs, hoje) {
     const fila = etfs.filter((e) => Date.now() - (vivas.get(e.t)?.em || 0) >= VIVO_MS - 15000);
-    for (let k = 0; k < fila.length; k += 80) {
-      const parte = fila.slice(k, k + 80);
+    const daqui = fila.filter((e) => !emDolar(e)); const eua = fila.filter(emDolar);
+    for (let k = 0; k < daqui.length; k += 80) {
+      const parte = daqui.slice(k, k + 80);
       try {
         const r = await fetch(`/api/cotacao-b3?site=1&tickers=${parte.map((e) => e.t).sort().join(',')}`);
         if (!r.ok) continue;
@@ -174,16 +257,34 @@
         for (const e of parte) vivas.set(e.t, { em: Date.now(), viva: vivaValida(cotacoes[e.t]?.data, e.ult ?? e.preco, e.ate ?? e.dataPreco, hoje) });
       } catch (err) { /* sem resposta: fica o fechamento */ }
     }
+    const M = raiz.PrismaMapas;
+    if (eua.length && M?.urlDasCotacoes && M?.lerCotacoes) {
+      for (let k = 0; k < eua.length; k += 100) {
+        const parte = eua.slice(k, k + 100);
+        try {
+          const r = await fetch(M.urlDasCotacoes(parte.map((e) => e.t).sort()));
+          if (!r.ok) continue;
+          const cot = M.lerCotacoes(await r.json());
+          const quando = cot.em && M.quandoEmBrasilia ? M.quandoEmBrasilia(cot.em) : null;
+          for (const e of parte) vivas.set(e.t, { em: Date.now(), viva: vivaDaCnbc(cot.q?.[e.t], cot.em, e.ult ?? e.preco, e.ate ?? e.dataPreco, quando?.hora || null) });
+        } catch (err) { /* sem a CNBC: fica o fechamento */ }
+      }
+    }
   }
   const vivaDe = (t) => vivas.get(t)?.viva || null;
 
   /* ------------------------------------------------------------ página */
   function pagina(dd) {
     const { G, $, $$, esc, num, brl, grande, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, velasDoPapel, baixarLongo, IC } = dd;
-    const estado = { faixa: '1A', ibov: false, cdi: false, grupo: '', busca: '', ord: 'liq', dir: -1 };
+    const estado = { faixa: '1A', ibov: false, cdi: false, grupo: 'b3', busca: '', ord: 'liq', dir: -1 };
+    const din = (e, v, c) => (emDolar(e) ? usd(v, c) : brl(v, c));
+    const grandeDe = (e, v) => (emDolar(e) ? usdGrande(v) : grande(v));
     const hora = (v) => (v?.hora ? v.hora.replace(':', 'h') : '');
-    const quandoTxt = (e, v) => (v ? `Cotação de ${dataBr(v.d)}${v.hora ? ` às ${hora(v)}` : ''}, com atraso de 15 min` : `Fechamento de ${dataBr(e.ate || e.dataPreco)}`);
-    const precoDe = (e) => vivaDe(e.t)?.preco ?? e.preco;
+    const quandoTxt = (e, v) => {
+      if (emDolar(e)) return v ? `Cotação de ${dataBr(v.d)}${v.hora ? ` (${hora(v)} em Brasília)` : ''}, CNBC` : `Fechamento de ${dataBr(e.ate || e.dataPreco)} em Nova York`;
+      return v ? `Cotação de ${dataBr(v.d)}${v.hora ? ` às ${hora(v)}` : ''}, com atraso de 15 min` : `Fechamento de ${dataBr(e.ate || e.dataPreco)}`;
+    };
+    const precoDe = (e) => vivaDe(e.t)?.preco ?? e.ult ?? e.preco;
     const d1De = (e) => { const v = vivaDe(e.t); return v ? v.d1 : e.ret?.d1; };
 
     // Laço do preço do dia: pede ao abrir e de 5 em 5 minutos com a aba visível, só no horário em que pode haver.
@@ -192,7 +293,7 @@
       const rodar = async (abrindo) => {
         if (!vivo || (document.hidden && !abrindo)) return;
         const a = agoraSp();
-        const etfs = etfsDe().filter((e) => pedirCotacao(e.ate || e.dataPreco, a));
+        const etfs = etfsDe().filter((e) => pedirCotacao(e.ate || e.dataPreco, a, emDolar(e)));
         if (!etfs.length) return;
         await pedirVivas(etfs, a.dia);
         if (vivo) aoAtualizar();
@@ -205,24 +306,29 @@
     };
 
     const semLista = '<p class="mudo" style="padding:22px;margin:0">A lista dos ETFs ainda não saiu. Ela é refeita toda noite.</p>';
-    const linhaTabela = (e, aberta) => `<tr class="link${aberta ? ' etf-aberta' : ''}" data-href="#/etf/${encodeURIComponent(e.t)}">
+    const linhaTabela = (e) => `<tr class="link" data-href="#/etf/${encodeURIComponent(e.t)}">
         <td><a class="emp" href="#/etf/${encodeURIComponent(e.t)}">${logoEtf(e, 's', esc)}<span class="emp-txt"><span class="emp-t">${esc(e.t)}</span><span class="emp-n">${esc(e.n)}</span></span></a></td>
-        <td class="num" data-etf-p="${esc(e.t)}">${brl(precoDe(e))}</td>
+        <td class="num" data-etf-p="${esc(e.t)}">${din(e, precoDe(e))}</td>
         <td class="num" data-etf-d="${esc(e.t)}">${deltaS(d1De(e), 2)}</td>
         <td class="num etf-col-a1">${deltaS(e.ret?.a1, 1)}</td>
-        <td class="num etf-col-pl">${grande(e.pl)}</td>
-        <td class="num etf-col-liq">${grande(e.liq)}</td>
+        <td class="num etf-col-pl">${grandeDe(e, emDolar(e) ? e.aum : e.pl)}</td>
+        <td class="num etf-col-liq">${grandeDe(e, emDolar(e) ? e.volUsd : e.liq)}</td>
         <td class="num etf-col-dy">${fin(yieldDe(e)) ? pct(yieldDe(e), 1) : '<span class="mudo">—</span>'}</td>
       </tr>`;
     const COLS = [['t', 'ETF', ''], ['preco', 'Preço', ''], ['d1', 'Dia', ''], ['a1', '12 meses', 'etf-col-a1'], ['pl', 'Patrimônio', 'etf-col-pl'], ['liq', 'Giro por dia', 'etf-col-liq'], ['dy', 'Rendimento 12m', 'etf-col-dy']];
-    const DICAS = { liq: 'Média diária de negócios nos últimos dois meses', dy: 'Rendimentos pagos por cota nos 12 meses que a B3 mostra, sobre o preço', pl: 'Patrimônio do fundo no cadastro da CVM' };
-    const tabela = (etfs, aberta, ordenavel) => `<div class="tabela-envolve"><table class="tabela etf-tabela"><thead><tr>${COLS.map(([id, rot, c]) => `<th class="${id === 't' ? '' : 'num '}${c}${ordenavel ? ' ord' : ''}${ordenavel && estado.ord === id ? ' on' : ''}" data-c="${id}"${DICAS[id] ? ` title="${esc(DICAS[id])}"` : ''}>${rot}${ordenavel && estado.ord === id ? (estado.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead>
-      <tbody>${etfs.map((e) => linhaTabela(e, e.t === aberta)).join('')}</tbody></table></div>`;
+    const DICAS = {
+      liq: 'Média diária de negócios: dois meses na B3, três nos EUA',
+      dy: 'Na B3, os rendimentos e dividendos pagos por cota nos últimos 12 meses sobre o preço (ETF: bruto, antes dos 15% de IR na fonte; BDR: já sem o imposto lá fora); nos EUA, o dividend yield bruto do Yahoo',
+      pl: 'Patrimônio do fundo: cadastro da CVM nos daqui, Yahoo nos americanos',
+    };
+    const tabela = (etfs, ordenavel) => `<div class="tabela-envolve"><table class="tabela etf-tabela"><thead><tr>${COLS.map(([id, rot, c]) => `<th class="${id === 't' ? '' : 'num '}${c}${ordenavel ? ' ord' : ''}${ordenavel && estado.ord === id ? ' on' : ''}" data-c="${id}"${DICAS[id] ? ` title="${esc(DICAS[id])}"` : ''}>${rot}${ordenavel && estado.ord === id ? (estado.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead>
+      <tbody>${etfs.map((e) => linhaTabela(e)).join('')}</tbody></table></div>`;
     // Refaz preço e dia no lugar, sem redesenhar.
     const pintarTabela = () => {
       for (const [t, x] of vivas) {
         if (!x.viva) continue;
-        const p = document.querySelector(`[data-etf-p="${t}"]`); if (p) p.textContent = brl(x.viva.preco);
+        const e = daLista(t);
+        const p = document.querySelector(`[data-etf-p="${t}"]`); if (p) p.textContent = e ? din(e, x.viva.preco) : brl(x.viva.preco);
         const d = document.querySelector(`[data-etf-d="${t}"]`); if (d) d.innerHTML = deltaS(x.viva.d1, 2);
       }
     };
@@ -233,12 +339,12 @@
     });
     const notaLista = (l) => {
       const c = l.contagem || {};
-      const vivo = [...vivas.values()].find((x) => x.viva);
-      return `Lista: ${esc(l.regra || 'ETFs das listas oficiais da B3')}, refeita toda noite. Preço: ${vivo ? `cotação de hoje${vivo.viva.hora ? ` às ${hora(vivo.viva)}` : ''}, com atraso de 15 min (B3)` : `fechamento de ${dataBr(l.dataPreco)} (B3)`}; 12 meses é a variação do preço. Patrimônio: cadastro de fundos da CVM${l.cadastroEm ? ` de ${dataBr(l.cadastroEm)}` : ''}. Rendimento: o que a B3 mostra como pago por cota nos últimos 12 meses.${c.rendaFixaSemPreco ? ` Os ${c.rendaFixaSemPreco} ETFs de renda fixa da B3 ficam de fora: a série histórica da B3 (COTAHIST) não traz o preço deles.` : ''} Os BDRs de ETFs americanos (IBIT39, BIVB39...) também não estão aqui.`;
+      const fi = l.foraInfo;
+      return `Na B3: ${esc(l.regra || 'ETFs das listas oficiais da B3')}${fi?.regraBdrs ? `, e os ${esc(fi.regraBdrs.charAt(0).toLowerCase() + fi.regraBdrs.slice(1))}` : ''}; preço do fechamento de ${dataBr(l.dataPreco)} e, no pregão, a cotação da B3 com 15 minutos de atraso; patrimônio do cadastro de fundos da CVM${l.cadastroEm ? ` de ${dataBr(l.cadastroEm)}` : ''}.${fi?.regraEua ? ` EUA: ${esc(fi.regraEua.charAt(0).toLowerCase() + fi.regraEua.slice(1))}; preço em dólares, do Yahoo (fechamento) e da CNBC (cotação do dia); patrimônio, taxa e dividend yield do Yahoo.` : ''} 12 meses é a variação do preço.${c.rendaFixaSemPreco ? ` Os ${c.rendaFixaSemPreco} ETFs de renda fixa da B3 ficam de fora: a série histórica da B3 (COTAHIST) não traz o preço deles.` : ''}`;
     };
 
     const htmlLista = () => `<div class="wrap">
-        <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">ETFs</h1><p class="pag-sub" id="etf-sub">Os fundos de índice negociados na B3, com o gráfico de cada um. Clique numa coluna para ordenar e numa linha para abrir o ETF.</p></div></div>
+        <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">ETFs</h1><p class="pag-sub" id="etf-sub">Os fundos de índice negociados na B3 e os maiores dos Estados Unidos, com o gráfico de cada um. Clique numa coluna para ordenar e numa linha para abrir o ETF.</p></div></div>
         <section class="card" id="etf-lista"><p class="mudo" style="padding:22px;margin:0">Carregando…</p></section>
         <p class="mudo etf-nota" id="etf-nota"></p>
       </div>`;
@@ -247,14 +353,17 @@
       const l = await carregarLista();
       if (!vivo || !$('#etf-lista')) return;
       if (!l) { $('#etf-lista').innerHTML = semLista; return; }
-      const conta = (g) => l.etfs.filter((e) => !g || e.g === g).length;
-      $('#etf-sub').textContent = `${l.etfs.length} fundos de índice negociados na B3, com giro acima de R$ ${num((l.piso || 200000) / 1000, 0)} mil por dia. Clique numa coluna para ordenar e numa linha para abrir o ETF.`;
+      const conta = (g) => filtrar(l.etfs, g, '').length;
+      const nB3 = conta('b3'); const nEua = conta('eua');
+      $('#etf-sub').textContent = `${nB3} ETFs e BDRs de ETF negociados na B3${nEua ? ` e ${nEua} ETFs americanos` : ''}. Clique numa coluna para ordenar e numa linha para abrir o ETF.`;
+      const grupos = GRUPOS_LISTA.filter(([k]) => conta(k));
+      if (!grupos.some(([k]) => k === estado.grupo)) estado.grupo = grupos[0]?.[0] || '';
       $('#etf-lista').innerHTML = `<div class="filtros"><input class="campo etf-campo" id="etf-busca" placeholder="Código, nome ou gestora" value="${esc(estado.busca)}" autocomplete="off">
-          <div class="seg" id="etf-grupos" role="group" aria-label="Lista da B3">${GRUPOS_LISTA.map(([k, r]) => `<button type="button" data-g="${k}"${k === estado.grupo ? ' class="on"' : ''}>${r} (${conta(k)})</button>`).join('')}</div></div>
+          <div class="seg etf-grupos" id="etf-grupos" role="group" aria-label="Grupo">${grupos.map(([k, r]) => `<button type="button" data-g="${k}"${k === estado.grupo ? ' class="on"' : ''}>${r} (${conta(k)})</button>`).join('')}</div></div>
         <div id="etf-corpo-lista"></div>`;
       const desenhar = () => {
         const linhas = ordenar(filtrar(l.etfs, estado.grupo, estado.busca), estado.ord, estado.dir);
-        $('#etf-corpo-lista').innerHTML = linhas.length ? tabela(linhas, null, true) : '<p class="mudo" style="padding:22px;margin:0">Nenhum ETF com esse texto.</p>';
+        $('#etf-corpo-lista').innerHTML = linhas.length ? tabela(linhas, true) : '<p class="mudo" style="padding:22px;margin:0">Nenhum ETF com esse texto.</p>';
         pintarTabela();
       };
       desenhar();
@@ -268,15 +377,45 @@
         desenhar();
       });
       ligarLinhas($('#etf-corpo-lista'));
-      ligarVivas(() => l.etfs, () => { pintarTabela(); if ($('#etf-nota')) $('#etf-nota').innerHTML = notaLista(l); });
+      // A cotação do dia só dos que estão na tela (o grupo aberto), e a dos outros quando o grupo muda.
+      ligarVivas(() => filtrar(l.etfs, estado.grupo, ''), () => pintarTabela());
     }
 
     const htmlEtf = (t) => `<div class="wrap" id="etf-pagina">
         <nav class="migalhas"><a href="#/etf">ETFs</a><span class="barra">/</span><span id="etf-migalha">${esc(t)}</span></nav>
         <div id="etf-corpo"><p class="mudo" style="margin-top:24px">Carregando…</p></div>
       </div>`;
+    const ficha = (titulo, sub, linhas, fonte) => `<section class="card" style="margin-top:18px">
+        <div class="card-cab"><div><h3 class="card-titulo">${titulo}</h3><p class="card-sub">${sub}</p></div></div>
+        <dl class="etf-ficha">${linhas.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+        <p class="mudo etf-nota etf-nota-card">${fonte}</p>
+      </section>`;
     const fichaHtml = (e, l) => {
-      const linhas = [
+      if (e.g === 'bdr') {
+        const lig = e.us ? daLista(e.us) : null;
+        return ficha('Sobre o BDR', 'BDR de ETF americano negociado na B3', [
+          ['Nome na B3', esc(e.oficial)],
+          ['ETF lá fora', e.us ? `${lig ? `<a href="#/etf/${encodeURIComponent(e.us)}">${esc(e.us)}</a>` : esc(e.us)} <span class="mudo">${esc(lig?.n || e.n)}</span>` : null],
+          ['BDRs por cota lá fora', e.us && paridadeTxt(e.paridade) ? `≈ ${paridadeTxt(e.paridade)} <span class="mudo">(preço de lá vezes o dólar sobre o do BDR)</span>` : null],
+          ['Ligação com o ETF lá fora', e.us ? null : `Não confirmada${e.semLigacao ? ` <span class="mudo">(${esc(e.semLigacao)})</span>` : ''}`],
+          ['Negocia na B3 desde', e.desde ? dataBr(e.desde) : null],
+          ['Dividendos', e.rend && !e.rend.n12m ? `Nenhum nos 12 meses que a B3 mostra <span class="mudo">(consulta de ${dataBr(e.rend.em)})</span>` : null],
+        ], `Fonte: série histórica de preços e complemento do emissor da B3; o ETF lá fora sai do Yahoo Finance pelo nome e só fica ligado quando o preço de lá vezes o dólar (PTAX) sobre o do BDR é estável nos últimos 60 pregões.`);
+      }
+      if (e.g === 'eua') {
+        const bdr = e.bdr ? daLista(e.bdr) : null;
+        return ficha('Sobre o ETF', 'ETF negociado nos Estados Unidos', [
+          ['Nome', esc(e.n)],
+          ['Bolsa', esc(e.bolsa)],
+          ['Patrimônio', fin(e.aum) ? usdGrande(e.aum) : null],
+          ['Taxa de administração', fin(e.taxa) ? `${pct(e.taxa, 2)} ao ano` : null],
+          ['Dividend yield', fin(e.yield) ? `${pct(e.yield, 2)} <span class="mudo">(12 meses, bruto)</span>` : null],
+          ['Negocia desde', e.desde ? dataBr(e.desde) : null],
+          ['Na B3', e.bdr ? `${bdr ? `<a href="#/etf/${encodeURIComponent(e.bdr)}">${esc(e.bdr)}</a>` : esc(e.bdr)}${bdr && paridadeTxt(bdr.paridade) ? ` <span class="mudo">(≈ ${paridadeTxt(bdr.paridade)} BDRs por cota)</span>` : ''}` : null],
+          ['Na lista', e.maiores ? 'Entre os maiores ETFs americanos por patrimônio' : 'Tem BDR na B3'],
+        ], `Fonte: Yahoo Finance (nome, bolsa, patrimônio, taxa e dividend yield, como ele publica${l.foraInfo?.listaEm ? `, em ${dataBr(l.foraInfo.listaEm.slice(0, 10))}` : ''}).`);
+      }
+      return ficha('Sobre o fundo', 'Cadastro de fundos da CVM e lista de ETFs da B3', [
         ['Nome oficial', esc(e.oficial)],
         ['CNPJ', e.cnpj ? cnpjFmt(e.cnpj) : null],
         ['Gestora', esc(e.gestor)],
@@ -287,26 +426,30 @@
         ['Lista da B3', e.g === 'cripto' ? 'ETFs de cripto' : 'ETFs de renda variável'],
         ['Situação na CVM', e.situacao && e.situacao !== 'Em Funcionamento Normal' ? esc(e.situacao) : null],
         ['Rendimentos', e.rend && !e.rend.n12m ? `Nenhum nos 12 meses que a B3 mostra <span class="mudo">(consulta de ${dataBr(e.rend.em)})</span>` : null],
-      ].filter(([, v]) => v);
-      return `<section class="card" style="margin-top:18px">
-          <div class="card-cab"><div><h3 class="card-titulo">Sobre o fundo</h3><p class="card-sub">Cadastro de fundos da CVM e lista de ETFs da B3</p></div></div>
-          <dl class="etf-ficha">${linhas.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-          <p class="mudo etf-nota etf-nota-card">Fonte: ${e.cnpj ? `cadastro de fundos da CVM${l.cadastroEm ? ` (arquivo de ${dataBr(l.cadastroEm)})` : ''}, ` : ''}lista de ETFs e série histórica de preços da B3.${e.cnpj ? '' : ' O nome oficial da B3 não casou com nenhum fundo do cadastro da CVM, e por isso o ETF sai sem gestora e patrimônio.'}</p>
-        </section>`;
+      ], `Fonte: ${e.cnpj ? `cadastro de fundos da CVM${l.cadastroEm ? ` (arquivo de ${dataBr(l.cadastroEm)})` : ''}, ` : ''}lista de ETFs e série histórica de preços da B3.${e.cnpj ? '' : ' O nome oficial da B3 não casou com nenhum fundo do cadastro da CVM, e por isso o ETF sai sem gestora e patrimônio.'}`);
     };
     const rendHtml = (e) => {
-      if (!e.rend?.n12m) return '';
+      if (emDolar(e) || !e.rend?.n12m) return '';
+      const bdr = e.g === 'bdr';
       const corte = new Date(Date.parse(`${e.ate || e.dataPreco}T12:00:00Z`) - 365 * 86400000).toISOString().slice(0, 10);
       const doAno = (e.rend.lista || []).filter(([dc, , , tp]) => dc > corte && tp === 'rendimento');
       const y = yieldDe(e, precoDe(e));
       return `<section class="card" style="margin-top:18px" id="etf-rend">
-          <div class="card-cab"><div><h3 class="card-titulo">Rendimentos</h3><p class="card-sub">Pagos aos cotistas, por cota, com data com nos últimos 12 meses</p></div></div>
-          <div class="faixa-mini etf-rend-mini"><div>Em 12 meses<b>${brl(e.rend.soma12m, 2)} por cota</b></div><div>Sobre o preço<b id="etf-rend-y">${pct(y, 1)}</b></div><div>Pagamentos<b>${e.rend.n12m}</b></div><div>Último<b>${doAno[0] ? brl(doAno[0][2], 4) : '—'}</b></div></div>
-          <div class="tabela-envolve"><table class="tabela etf-tabela-rend"><thead><tr><th>Data com</th><th>Pagamento</th><th class="num">Valor por cota</th></tr></thead>
+          <div class="card-cab"><div><h3 class="card-titulo">${bdr ? 'Dividendos' : 'Rendimentos'}</h3><p class="card-sub">${bdr ? 'Pagos ao BDR na B3, por BDR, com data com nos últimos 12 meses' : 'Pagos aos cotistas, por cota, com data com nos últimos 12 meses'}</p></div></div>
+          <div class="faixa-mini etf-rend-mini"><div>Em 12 meses${bdr ? '' : ' (bruto)'}<b>${brl(e.rend.soma12m, 2)} por ${bdr ? 'BDR' : 'cota'}</b></div><div>Sobre o preço${bdr ? '' : ' (bruto)'}<b id="etf-rend-y">${pct(y, 1)}</b></div><div>Pagamentos<b>${e.rend.n12m}</b></div><div>Último<b>${doAno[0] ? brl(doAno[0][2], 4) : '—'}</b></div></div>
+          <div class="tabela-envolve"><table class="tabela etf-tabela-rend"><thead><tr><th>Data com</th><th>Pagamento</th><th class="num">Valor por ${bdr ? 'BDR' : 'cota'}</th></tr></thead>
             <tbody>${doAno.map(([dc, pg, v]) => `<tr><td>${dataBr(dc)}</td><td>${pg ? dataBr(pg) : '—'}</td><td class="num">${brl(v, 4)}</td></tr>`).join('')}</tbody></table></div>
-          <p class="mudo etf-nota etf-nota-card">Fonte: B3 (fundos listados), consulta de ${dataBr(e.rend.em)}. O gráfico e os retornos acima são só do preço: o rendimento é pago à parte e não entra neles.</p>
+          <p class="mudo etf-nota etf-nota-card">${bdr
+            ? `Fonte: B3 (complemento do emissor do BDR), consulta de ${dataBr(e.rend.em)}. Valor por BDR, já sem o imposto retido nos Estados Unidos, na escala do BDR de hoje (desdobramento no meio é descontado). O gráfico e os retornos acima são só do preço.`
+            : `Fonte: B3 (fundos listados), consulta de ${dataBr(e.rend.em)}. Valor bruto, como a B3 publica: o rendimento distribuído por ETF tem 15% de imposto de renda retido na fonte (Lei 14.754/2023, art. 24 e 26). O gráfico e os retornos acima são só do preço: o rendimento é pago à parte e não entra neles.`}</p>
         </section>`;
     };
+    const subDoTopo = (e) => {
+      if (e.g === 'bdr') return `<span>${e.us ? `BDR do ETF americano <a href="#/etf/${encodeURIComponent(e.us)}">${esc(e.us)}</a>` : 'BDR de ETF americano'}</span>${e.us && paridadeTxt(e.paridade) ? `<span class="mudo">≈ ${paridadeTxt(e.paridade)} BDRs por cota lá fora</span>` : ''}`;
+      if (e.g === 'eua') return `<span>${esc(e.bolsa || 'Bolsa americana')}${fin(e.taxa) ? ` · taxa de ${pct(e.taxa, 2)} ao ano` : ''}</span>${fin(e.aum) ? `<span class="mudo">Patrimônio de ${usdGrande(e.aum)}</span>` : ''}${e.bdr ? `<span class="mudo">Na B3 como <a href="#/etf/${encodeURIComponent(e.bdr)}">${esc(e.bdr)}</a></span>` : ''}`;
+      return `<span>${e.gestor ? `Gestora: ${esc(e.gestor)}` : 'Fundo de índice negociado na B3'}</span>${fin(e.pl) ? `<span class="mudo">Patrimônio de ${grande(e.pl)}</span>` : ''}`;
+    };
+    const tituloOutros = (e) => ({ rv: 'Outros ETFs de renda variável', cripto: 'Outros ETFs de cripto', bdr: 'Outros BDRs de ETF', eua: 'Outros ETFs americanos' }[e.g] || 'Outros ETFs');
 
     async function montarEtf(arg) {
       const t = String(arg || '').toUpperCase();
@@ -317,56 +460,65 @@
       const e = l && l.etfs.find((x) => x.t === t);
       if (!e) {
         const motivo = l?.fora?.[t];
-        $('#etf-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">${!l ? 'A lista dos ETFs ainda não saiu. Ela é refeita toda noite.' : motivo ? `Este papel não tem página de ETF no Prisma: ${esc(motivo)}.` : 'O Prisma mostra os ETFs das listas oficiais da B3 com giro de página, e este não está entre eles hoje.'}</p><a class="btn" href="#/etf">Ver os ETFs</a></div>`;
+        $('#etf-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">${!l ? 'A lista dos ETFs ainda não saiu. Ela é refeita toda noite.' : motivo ? `Este papel não tem página de ETF no Prisma: ${esc(motivo)}.` : 'O Prisma mostra os ETFs e BDRs de ETF da B3 com giro de página e os maiores ETFs americanos, e este não está entre eles hoje.'}</p><a class="btn" href="#/etf">Ver os ETFs</a></div>`;
         return;
       }
+      const dolar = emDolar(e);
       document.title = `${e.n} (${e.t}) · Prisma by The Link Research`;
       $('#etf-migalha').textContent = e.t;
       const outros = l.etfs.filter((x) => x.g === e.g && x.t !== e.t).slice(0, 8);
+      const mini = [
+        ['Mínima de 52 semanas', din(e, e.risco?.min52)],
+        ['Máxima de 52 semanas', din(e, e.risco?.max52)],
+        ['Giro médio por dia', grandeDe(e, dolar ? e.volUsd : e.liq), dolar ? 'Média diária de negócios nos últimos três meses' : 'Média diária de negócios nos últimos dois meses'],
+        ['Volatilidade em 12 meses', pct(e.risco?.vol1a, 1)],
+      ];
       $('#etf-corpo').innerHTML = `
         <div class="acao-topo">
           ${logoEtf(e, 'xl', esc)}
           <div>
             <div class="acao-nome"><h1>${esc(e.n)}</h1><span class="ticker">${esc(e.t)}</span><span class="chip">${GRUPO[e.g] || 'ETF'}</span></div>
-            <div class="acao-sub"><span>${e.gestor ? `Gestora: ${esc(e.gestor)}` : 'Fundo de índice negociado na B3'}</span>${fin(e.pl) ? `<span class="mudo">Patrimônio de ${grande(e.pl)}</span>` : ''}</div>
+            <div class="acao-sub">${subDoTopo(e)}</div>
           </div>
           <div class="acao-dir">
-            <div class="acao-preco"><div class="preco-g" id="etf-preco">${brl(e.preco)}</div><div class="preco-var"><span id="etf-d1">${deltaS(e.ret?.d1, 2)}</span> <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta" id="etf-quando">${quandoTxt(e, null)}</div></div>
+            <div class="acao-preco"><div class="preco-g" id="etf-preco">${din(e, e.preco)}</div><div class="preco-var"><span id="etf-d1">${deltaS(e.ret?.d1, 2)}</span> <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta" id="etf-quando">${quandoTxt(e, null)}</div></div>
           </div>
         </div>
         <section class="card" style="margin-top:22px">
           <div class="cot-cab"><div class="cot-ret" id="etf-ret"></div>
-            <div class="ctl">${carregarGraficoAvancado ? `<button class="comp" id="etf-btn-ga" type="button" aria-pressed="false" title="Velas, volume, indicadores e ferramentas de desenho, no estilo do TradingView">${IC?.velas || ''}Gráfico avançado</button>` : ''}<button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button><div class="seg" id="etf-faixas" role="group" aria-label="Janela">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
+            <div class="ctl">${carregarGraficoAvancado ? `<button class="comp" id="etf-btn-ga" type="button" aria-pressed="false" title="Velas, volume, indicadores e ferramentas de desenho, no estilo do TradingView">${IC?.velas || ''}Gráfico avançado</button>` : ''}${dolar ? '' : '<button class="comp" data-comp="ibov" type="button"><i style="background:var(--tinta-4)"></i>Ibovespa</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--e4)"></i>CDI</button>'}<div class="seg" id="etf-faixas" role="group" aria-label="Janela">${FAIXAS.map((f) => `<button type="button" data-f="${f}"${f === estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(f)}</button>`).join('')}</div></div></div>
           <div class="card-corpo" id="etf-linha" style="padding-top:10px"><p class="mudo" id="etf-periodo" style="margin:0 0 8px;font-size:13px">Carregando o histórico…</p><div class="grafico" id="g-etf"></div></div>
           <div class="card-corpo" id="etf-ga-casa" style="padding-top:10px;display:none"></div>
-          <div class="faixa-mini" id="etf-mini">
-            <div>Mínima de 52 semanas<b>${brl(e.risco?.min52)}</b></div>
-            <div>Máxima de 52 semanas<b>${brl(e.risco?.max52)}</b></div>
-            <div>Giro médio por dia<b title="Média diária de negócios nos últimos dois meses">${grande(e.liq)}</b></div>
-            <div>Volatilidade em 12 meses<b>${pct(e.risco?.vol1a, 1)}</b></div>
-          </div>
+          <div class="faixa-mini" id="etf-mini">${mini.map(([k, v, dica]) => `<div>${k}<b${dica ? ` title="${esc(dica)}"` : ''}>${v}</b></div>`).join('')}</div>
           <p class="mudo etf-nota etf-nota-card" id="etf-fonte"></p>
         </section>
         ${rendHtml(e)}
         ${fichaHtml(e, l)}
         ${outros.length ? `<section class="card" style="margin-top:18px">
-          <div class="card-cab"><div><h3 class="card-titulo">Outros ${e.g === 'cripto' ? 'ETFs de cripto' : 'ETFs de renda variável'}</h3><p class="card-sub">Os mais negociados da lista</p></div><a class="mais" href="#/etf">Ver todos ${IC?.seta || ''}</a></div>
-          <div id="etf-outros">${tabela(outros, null, false)}</div>
+          <div class="card-cab"><div><h3 class="card-titulo">${tituloOutros(e)}</h3><p class="card-sub">${dolar ? 'Os maiores por patrimônio' : 'Os mais negociados'}</p></div><a class="mais" href="#/etf">Ver todos ${IC?.seta || ''}</a></div>
+          <div id="etf-outros">${tabela(outros, false)}</div>
         </section>` : ''}`;
       ligarLinhas($('#etf-outros'));
 
-      const [cal, arq] = await Promise.all([baixarLongo('datas'), baixarLongo(e.t)]);
+      // A série: a da B3 nos daqui, as velas do Yahoo nos americanos.
+      let base = null; let velasEua = null; let pos = new Map();
+      if (dolar) {
+        velasEua = serieDasVelas(await lerArquivo(`/historico/etfs/eua/${encodeURIComponent(e.t)}.json`));
+        base = velasEua ? { d: velasEua.d, c: velasEua.c } : null;
+      } else {
+        const [cal, arq] = await Promise.all([baixarLongo('datas'), baixarLongo(e.t)]);
+        base = serieDoArquivo(arq, cal?.datas);
+        pos = new Map((cal?.datas || []).map((d, j) => [d, j]));
+      }
       if (!vivo || !$('#g-etf')) return;
-      const base = serieDoArquivo(arq, cal?.datas);
       if (base) { e.ult = base.c[base.c.length - 1]; e.ate = base.d[base.d.length - 1]; }
-      const pos = new Map((cal?.datas || []).map((d, j) => [d, j]));
       let vez = 0;
       const desenhar = async () => {
         const minha = ++vez;
         if (!vivo || !$('#g-etf')) return;
         const v = vivaDe(e.t);
-        $('#etf-preco').textContent = brl(v ? v.preco : base ? e.ult : e.preco);
-        $('#etf-d1').innerHTML = deltaS(v ? v.d1 : e.ret?.d1, 2);
+        $('#etf-preco').textContent = din(e, v ? v.preco : base ? e.ult : e.preco);
+        $('#etf-d1').innerHTML = deltaS(v ? v.d1 : base && base.c.length > 1 && dolar ? base.c[base.c.length - 1] / base.c[base.c.length - 2] - 1 : e.ret?.d1, 2);
         $('#etf-quando').textContent = quandoTxt(e, v);
         const y = $('#etf-rend-y'); if (y) y.textContent = pct(yieldDe(e, v ? v.preco : e.ult ?? e.preco), 1);
         if (!base) {
@@ -380,25 +532,27 @@
         const retDe = (f) => { const k = inicioDaJanela(f, d); return k > 0 ? variacaoEm(vals, k) : null; };
         $('#etf-ret').innerHTML = [['1 mês', retDe('1M')], ['6 meses', retDe('6M')], ['No ano', noAno(d, vals)], ['12 meses', retDe('1A')], ['5 anos', retDe('5A')]]
           .filter(([, x]) => fin(x)).map(([k, x]) => `<span>${k}<b class="${cls(x)}">${pct(x, 1, true)}</b></span>`).join('');
-        const comp = estado.ibov || estado.cdi;
-        const [ibovArq, cdiArq] = await Promise.all([estado.ibov ? baixarLongo('IBOV') : null, estado.cdi ? baixarLongo('CDI') : null]);
+        const comp = !dolar && (estado.ibov || estado.cdi);
+        const [ibovArq, cdiArq] = comp ? await Promise.all([estado.ibov ? baixarLongo('IBOV') : null, estado.cdi ? baixarLongo('CDI') : null]) : [null, null];
         if (!vivo || minha !== vez || !$('#g-etf')) return;
         const k0 = inicioDaJanela(estado.faixa, d);
         const vs = vals.slice(k0); const dt = d.slice(k0);
         const normalizar = (arr) => { const b0 = arr.find(fin); return arr.map((x) => (fin(x) && b0 ? x / b0 - 1 : null)); };
         // O dia de hoje do Ibovespa e do CDI não está no arquivo: a comparação vai até o último pregão dele.
-        const ib = estado.ibov ? alinhar(ibovArq, pos, dt) : null;
-        const cd = estado.cdi ? alinhar(cdiArq, pos, dt) : null;
+        const ib = comp && estado.ibov ? alinhar(ibovArq, pos, dt) : null;
+        const cd = comp && estado.cdi ? alinhar(cdiArq, pos, dt) : null;
         const varSerie = (arr) => { const a = arr.filter(fin); return a.length > 1 ? a[a.length - 1] / a[0] - 1 : null; };
         const periodo = estado.faixa === 'MAX' || k0 === 0 ? `desde ${dataBr(dt[0])}` : `em ${NOME_DA_FAIXA[estado.faixa]}`;
         const r = variacaoEm(vs, 0);
-        $('#etf-periodo').innerHTML = `<b class="${cls(r)}">${pct(r, 1, true)}</b> ${periodo}${ib ? ` · Ibovespa ${pct(varSerie(ib), 1, true)}` : ''}${cd ? ` · CDI ${pct(varSerie(cd), 1, true)}` : ''}`;
+        $('#etf-periodo').innerHTML = `<b class="${cls(r)}">${pct(r, 1, true)}</b> ${periodo}${dolar ? ' <span class="mudo">em dólares</span>' : ''}${ib ? ` · Ibovespa ${pct(varSerie(ib), 1, true)}` : ''}${cd ? ` · CDI ${pct(varSerie(cd), 1, true)}` : ''}`;
         const series = [{ nome: e.t, cor: css('--cobalto'), valores: comp ? normalizar(vs) : vs, area: true }];
         if (ib) series.push({ nome: 'Ibovespa', cor: css('--tinta-4'), valores: normalizar(ib) });
         if (cd) series.push({ nome: 'CDI', cor: css('--e4'), valores: normalizar(cd), tracejada: true });
         parar?.();
-        parar = G.linha($('#g-etf'), { datas: dt, series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x) });
-        $('#etf-fonte').innerHTML = `Fonte: fechamento diário da B3 (série histórica COTAHIST), ajustado por desdobramento e grupamento, de ${dataBr(base.d[0])} a ${dataBr(e.ate)}.${s.hoje ? ` O último ponto é a cotação de hoje${v.hora ? ` às ${hora(v)}` : ''}, com atraso de 15 min.` : ''} Retornos só do preço${e.rend?.n12m ? ': os rendimentos pagos estão no cartão abaixo' : ''}.${ib || cd ? ` Ibovespa (B3) e CDI (Banco Central) até ${dataBr(base.d[base.d.length - 1])}.` : ''}`;
+        parar = G.linha($('#g-etf'), { datas: dt, series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => din(e, x) });
+        $('#etf-fonte').innerHTML = dolar
+          ? `Fonte: velas diárias do Yahoo Finance, em dólares, ajustadas por desdobramento, de ${dataBr(base.d[0])} a ${dataBr(e.ate)} (o arquivo começa em 2000).${s.hoje ? ` O último ponto é a cotação de hoje da CNBC${v.hora ? `, às ${hora(v)} de Brasília` : ''}.` : ''} Retornos só do preço, sem os dividendos.`
+          : `Fonte: fechamento diário da B3 (série histórica COTAHIST), ajustado por desdobramento e grupamento, de ${dataBr(base.d[0])} a ${dataBr(e.ate)}.${s.hoje ? ` O último ponto é a cotação de hoje${v.hora ? ` às ${hora(v)}` : ''}, com atraso de 15 min.` : ''} Retornos só do preço${e.rend?.n12m ? `: os ${e.g === 'bdr' ? 'dividendos pagos' : 'rendimentos pagos'} estão no cartão abaixo` : ''}.${ib || cd ? ` Ibovespa (B3) e CDI (Banco Central) até ${dataBr(base.d[base.d.length - 1])}.` : ''}`;
       };
       await desenhar();
       $('#etf-faixas').addEventListener('click', (ev) => {
@@ -413,17 +567,20 @@
       });
 
       /*
-       * Gráfico avançado: o mesmo da página da ação (research/grafico-avancado.js), com as velas de historico/velas/ e
-       * a vela de hoje da cotação do dia. A escolha é a mesma guardada pela página da ação.
+       * Gráfico avançado: o mesmo da página da ação (research/grafico-avancado.js). Nos daqui, as velas de
+       * historico/velas/ (`velasDoPapel` do app.js); nos americanos, as do Yahoo deste ETF. A vela de hoje sai da cotação
+       * do dia. A escolha é a mesma guardada pela página da ação.
        */
       const ga = { ligado: false, parar: null, controles: null, ultima: '' };
       const chaveDoFim = (dia) => { const n = dia?.d?.length; return n ? [dia.d[n - 1], dia.o[n - 1], dia.h[n - 1], dia.l[n - 1], dia.c[n - 1]].join('|') : ''; };
-      const diario = async () => comVelaDeHoje(await velasDoPapel(e.t), vivaDe(e.t));
+      const diario = async () => comVelaDeHoje(dolar ? (velasEua ? { ...velasEua, soFechamento: false } : null) : await velasDoPapel(e.t), vivaDe(e.t));
       const opGa = () => ({
-        t: e.t, sub: 'ETF · R$', eventos: null,
+        t: e.t, sub: dolar ? 'ETF · US$' : e.g === 'bdr' ? 'BDR de ETF · R$' : 'ETF · R$', eventos: null,
         carregar: async () => { const dia = await diario(); ga.ultima = chaveDoFim(dia); return dia; },
         controles: (x) => { ga.controles = x; },
-        pe: (dia) => `${dia?.soFechamento ? 'Fechamento diário' : 'Velas diárias'} da B3, ajustadas por desdobramento e grupamento, até ${dataBr(e.ate || e.dataPreco)}${dia?.doDia ? '; a última vela é a de hoje, com a cotação da B3 (15 min de atraso)' : ''}. `,
+        pe: (dia) => (dolar
+          ? `Velas diárias do Yahoo Finance, em dólares, ajustadas por desdobramento, até ${dataBr(e.ate || e.dataPreco)}${dia?.doDia ? '; a última é a de hoje, com a cotação da CNBC' : ''}. `
+          : `${dia?.soFechamento ? 'Fechamento diário' : 'Velas diárias'} da B3, ajustadas por desdobramento e grupamento, até ${dataBr(e.ate || e.dataPreco)}${dia?.doDia ? '; a última vela é a de hoje, com a cotação da B3 (15 min de atraso)' : ''}. `),
       });
       const ligarGa = async (ligar) => {
         const btn = $('#etf-btn-ga'); const casa = $('#etf-ga-casa');
@@ -445,7 +602,7 @@
         casa.innerHTML = '';
         ga.parar = window.PrismaGraficoAvancado.montar(casa, opGa());
       };
-      if (base && carregarGraficoAvancado && velasDoPapel && $('#etf-btn-ga')) {
+      if (base && carregarGraficoAvancado && (dolar || velasDoPapel) && $('#etf-btn-ga')) {
         $('#etf-btn-ga').addEventListener('click', () => ligarGa(!ga.ligado));
         aoSair(() => { ga.parar?.(); ga.parar = null; ga.controles = null; });
         let preferido = false;
@@ -473,17 +630,19 @@
   }
 
   /*
-   * Marca do ETF: o código de quatro letras num quadrado na cor da lista (renda variável no cobalto, cripto no âmbar).
-   * Logo de gestora fica para quando o dono aprovar quais usar.
+   * Marca do ETF: o código num quadrado na cor do grupo (renda variável no cobalto, cripto no âmbar, BDR de ETF no
+   * violeta, EUA no verde-azulado). Logo de gestora fica para quando o dono aprovar quais usar.
    */
+  const CLASSE_DO_GRUPO = { rv: 'etf-rv', cripto: 'etf-cr', bdr: 'etf-bdr', eua: 'etf-eua' };
   function logoEtf(e, tam, esc) {
-    return `<span class="logo ${tam || ''} etf-logo etf-${e.g === 'cripto' ? 'cr' : 'rv'}"><span class="mono">${esc(String(e.a || e.t).slice(0, 4))}</span></span>`;
+    return `<span class="logo ${tam || ''} etf-logo ${CLASSE_DO_GRUPO[e.g] || 'etf-rv'}"><span class="mono">${esc(String(e.g === 'eua' ? e.t : e.a || e.t).slice(0, 4))}</span></span>`;
   }
   /** A linha da busca do topo (o app.js põe dentro do item dele). */
   function linhaBusca(e, { esc, brl, deltaS }) {
     const v = vivaDe(e.t);
-    return `<span class="emp">${logoEtf(e, 's', esc)}<span class="emp-txt"><span class="emp-t">${esc(e.t)}</span><span class="emp-n">${esc(e.n)}</span></span></span><span class="dir"><span class="tn">${brl(v?.preco ?? e.preco)}</span>${deltaS(v ? v.d1 : e.ret?.d1, 2)}</span>`;
+    const preco = v?.preco ?? e.preco;
+    return `<span class="emp">${logoEtf(e, 's', esc)}<span class="emp-txt"><span class="emp-t">${esc(e.t)}</span><span class="emp-n">${esc(e.n)}</span></span></span><span class="dir"><span class="tn">${emDolar(e) ? usd(preco) : brl(preco)}</span>${deltaS(v ? v.d1 : e.ret?.d1, 2)}</span>`;
   }
 
-  raiz.PrismaEtf = { carregarLista, aoChegar, achar, linhaBusca, serieDoArquivo, alinhar, agoraSp, pedirCotacao, vivaValida, comPrecoDeHoje, comVelaDeHoje, variacaoEm, noAno, cnpjFmt, yieldDe, filtrar, ordenar, pagina, _usarLista: (l) => { lista = l; } };
+  raiz.PrismaEtf = { carregarLista, aoChegar, achar, linhaBusca, juntar, serieDoArquivo, serieDasVelas, alinhar, agoraSp, pedirCotacao, vivaValida, vivaDaCnbc, comPrecoDeHoje, comVelaDeHoje, variacaoEm, noAno, cnpjFmt, yieldDe, filtrar, ordenar, paridadeTxt, usd, usdGrande, pagina, _usarLista: (l) => { lista = l; } };
 })(typeof window !== 'undefined' ? window : globalThis);

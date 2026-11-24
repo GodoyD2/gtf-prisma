@@ -45,6 +45,8 @@ const CACHE = path.join(RAIZ, 'cache');
 const SAIDA = process.env.ETFS_SAIDA ? path.resolve(process.env.ETFS_SAIDA) : path.join(RAIZ, 'historico', 'etfs', 'lista.json');
 const CACHE_LISTAS = path.join(CACHE, 'etfs-b3-listas.json');
 const CACHE_REND = path.join(CACHE, 'etfs-b3-rendimentos.json');
+/** Orçamento de consultas à B3 do dia, dividido com o etfs-fora (rendimentos dos BDRs de ETF): { dia, usadas }. */
+export const ORCAMENTO_B3 = path.join(CACHE, 'etfs-b3-orcamento.json');
 const ZIP_CVM = path.join(CACHE, 'cvm_registro.zip');
 const SEM_B3 = process.env.ETFS_SEM_B3 === '1';
 const MAX_B3 = Number(process.env.ETFS_B3_MAX ?? 40);
@@ -86,6 +88,12 @@ export function escalaNaData(serie, datas, dia) {
     if (fin(b) && fin(c) && b > 0 && c > 0) return c / b;
   }
   return 1;
+}
+
+/** As consultas à B3 já feitas hoje (data de Brasília) pelos dois scripts dos ETFs. */
+export function lerOrcamento(arq = ORCAMENTO_B3, hoje = diaSp()) {
+  const o = lerJson(arq, null);
+  return o && o.dia === hoje && fin(o.usadas) ? o : { dia: hoje, usadas: 0 };
 }
 
 /** Chave do casamento B3 x CVM: o nome oficial sem acento, pontuação e espaço. */
@@ -332,8 +340,11 @@ async function main() {
   const guardRend = lerJson(CACHE_REND, {});
   const tipos = lerJson(path.join(CACHE, 'consolidador-tipos.json'), {});
   const consultas = { feitas: 0, parou: null };
-  if (!SEM_B3 && MAX_B3 > 0) {
-    const fila = filaDeRendimentos(entram.map((x) => ({ a: x.l.ticker.slice(0, 4), t: x.l.ticker, liq: x.l.liquidez })), guardRend).slice(0, MAX_B3);
+  // Até ETFS_B3_MAX por dia, somando as do etfs-fora (rendimentos dos BDRs de ETF), que roda depois.
+  const orc = lerOrcamento();
+  const livres = Math.max(0, MAX_B3 - orc.usadas);
+  if (!SEM_B3 && livres > 0) {
+    const fila = filaDeRendimentos(entram.map((x) => ({ a: x.l.ticker.slice(0, 4), t: x.l.ticker, liq: x.l.liquidez })), guardRend).slice(0, livres);
     for (const e of fila) {
       try {
         const lista = await rendimentosNaB3(e.a, tipos[e.t]?.isin || null);
@@ -343,6 +354,7 @@ async function main() {
       await espera(2000);
     }
     fs.writeFileSync(CACHE_REND, JSON.stringify(guardRend));
+    fs.writeFileSync(ORCAMENTO_B3, JSON.stringify({ dia: orc.dia, usadas: orc.usadas + consultas.feitas }));
   }
 
   // 4. A lista do site.

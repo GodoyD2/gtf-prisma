@@ -9,6 +9,11 @@
 /* A marca do ETF: o código num quadrado na cor da lista da B3 (renda variável no cobalto, cripto no âmbar). */
 .etf-logo.etf-rv { background: color-mix(in srgb, var(--cobalto) 14%, var(--papel)); }
 .etf-logo.etf-cr { background: color-mix(in srgb, var(--ambar) 20%, var(--papel)); }
+.etf-logo.etf-bdr { background: color-mix(in srgb, var(--e1) 16%, var(--papel)); }
+.etf-logo.etf-eua { background: color-mix(in srgb, var(--e4) 18%, var(--papel)); }
+/* Cinco grupos não cabem numa linha no celular: os botões descem. */
+.etf-grupos { flex-wrap: wrap; }
+.acao-sub a, .etf-ficha a { color: var(--cobalto-texto); font-weight: 600; }
 .etf-logo .mono { color: var(--tinta); }
 .logo.xl.etf-logo .mono { font-size: 17px; letter-spacing: 0.03em; }
 .logo.s.etf-logo .mono { font-size: 8.5px; letter-spacing: 0.01em; }
@@ -32,7 +37,7 @@
   .etf-tabela td, .etf-tabela th { padding-left: 8px; padding-right: 8px; }
   .etf-tabela td:first-child, .etf-tabela th:first-child { padding-left: 16px; }
   .etf-tabela td:nth-child(3), .etf-tabela th:nth-child(3) { padding-right: 16px; }
-  .etf-tabela .emp-n { max-width: 120px; }
+  .etf-tabela .emp-n { max-width: 108px; }
   .etf-ficha { padding: 4px 16px 12px; }
   .etf-ficha > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }

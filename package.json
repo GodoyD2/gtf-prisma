@@ -30,6 +30,7 @@
     "mapas:eua": "node scripts/mapas-eua.mjs",
     "historico:cripto": "node scripts/historico-cripto.mjs",
     "etfs:dados": "node scripts/etfs-dados.mjs",
+    "etfs:fora": "node scripts/etfs-fora.mjs",
     "cotacoes:conferir": "node scripts/conferir-cotacoes.mjs",
     "sellside": "node scripts/sellside.mjs",
     "empresas": "node scripts/empresas-b3.mjs",
