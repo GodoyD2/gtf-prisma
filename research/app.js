@@ -2970,6 +2970,9 @@
         $$('#mult-tbody tr[data-mk]').forEach((tr) => tr.classList.toggle('on', tr.dataset.mk === regAtivo));
         const nota = [];
         const faixas = [];
+        // A regra do app vale para os dois lados: trimestre acima de 60% do lucro dos quatro, ou um resultado negativo abaixo de -20%.
+        // Mesma frase na nota e na dica do mês sombreado (na dica saía "-686% do lucro de 12 meses").
+        const peso = (f) => (f.fatia >= 0 ? `${pct(f.fatia, 0)} do lucro dos quatro trimestres` : `resultado negativo de ${pct(-f.fatia, 0)} do lucro dos quatro trimestres`);
         if (regAtivo === 'pl' && j.distorcaoPl) {
           let atual = null;
           j.distorcaoPl.forEach((x, i) => {
@@ -2980,8 +2983,6 @@
           });
           if (faixas.length) {
             const quando = (f) => (f.de === f.ate ? `em ${mesAno(j.d[f.de])}` : `de ${mesAno(j.d[f.de])} a ${mesAno(j.d[f.ate])}`);
-            // A regra do app vale para os dois lados: trimestre acima de 60% do lucro dos quatro, ou um resultado negativo abaixo de -20%.
-            const peso = (f) => (f.fatia >= 0 ? `${pct(f.fatia, 0)} do lucro dos quatro trimestres` : `resultado negativo de ${pct(-f.fatia, 0)} do lucro dos quatro trimestres`);
             const lista = faixas.slice(-3).reverse().map((f) => `o ${trim(f.tri)} (${peso(f)}) ${quando(f)}`);
             nota.push(`<i class="mult-faixa"></i>Sombreado: um único trimestre distorce o lucro de 12 meses, e o P/L desses meses reflete ele, não a empresa: ${juntarE(lista)}${faixas.length > 3 ? `, e mais ${faixas.length - 3} ${faixas.length - 3 === 1 ? 'trecho' : 'trechos'} antes` : ''}.`);
           }
@@ -3009,7 +3010,7 @@
           datas: j.d, series: [{ nome: '', cor: css('--e1'), valores: val, area: true }], altura: 'encher', alturaMin: 260,
           fmtY: (x) => mult(x, x >= 10 ? 0 : 1), fmtDica: (x) => mult(x),
           linhaRef: fin(med) ? { valor: med, rotulo: `mediana ${mult(med)}`, cor: css('--tinta-3') } : null,
-          faixas: faixas.map((f) => ({ de: f.de, ate: f.ate, cor: ambar, dica: `${trim(f.tri)}: ${nf(0).format(f.fatia * 100)}% do lucro de 12 meses` })),
+          faixas: faixas.map((f) => ({ de: f.de, ate: f.ate, cor: ambar, dica: `${trim(f.tri)}: ${peso(f)}` })),
         });
       };
       if (temMultiplo(e.mt) || (e.p && e.tipo !== 'bdr')) {
@@ -4222,6 +4223,22 @@
     guardar('prisma.site.tema', escuro ? 'escuro' : 'claro');
     rolar = false; const y = window.scrollY; rotear(); window.scrollTo(0, y);
   });
+  // Sem escolha no botão nem ?tema= no link, o tema é o do aparelho (index.html) e acompanha a troca com a página
+  // aberta (o iPhone escurece sozinho à noite). Os gráficos leem as cores ao desenhar, por isso a página é refeita;
+  // com um campo em edição, só o CSS troca, para não apagar o que a pessoa digitava.
+  const temaDoAparelho = window.matchMedia?.('(prefers-color-scheme: dark)');
+  const seguirAparelho = () => {
+    let salvo = null;
+    try { salvo = localStorage.getItem('prisma.site.tema'); } catch (e) { /* sem armazenamento */ }
+    if (/tema=(escuro|claro)/.test(location.search) || salvo === 'escuro' || salvo === 'claro') return;
+    const escuro = temaDoAparelho.matches;
+    if (escuro === (document.documentElement.dataset.tema === 'escuro')) return;
+    if (escuro) document.documentElement.dataset.tema = 'escuro'; else delete document.documentElement.dataset.tema;
+    if (document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
+    rolar = false; const y = window.scrollY; rotear(); window.scrollTo(0, y);
+  };
+  if (temaDoAparelho?.addEventListener) temaDoAparelho.addEventListener('change', seguirAparelho);
+  else temaDoAparelho?.addListener?.(seguirAparelho);
   // Modos do "Ver como": gratuito (Visitante, o Essencial), investidor e pro.
   const MODOS_VER = ['gratuito', 'investidor', 'pro'];
   const verComo = (modo, lembrar) => {

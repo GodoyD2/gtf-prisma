@@ -175,6 +175,8 @@ kbd { font: 500 11px/1 var(--f-ui); padding: 3px 6px; border-radius: 5px; backgr
 .topo-entrar:hover { color: #fff; }
 .conta { display: none; flex: none; width: 34px; height: 34px; border-radius: 50%; place-items: center; background: var(--cobalto); color: #fff; font-size: 12px; font-weight: 700; }
 body.assinante .conta { display: grid; }
+/* No escuro o cobalto clareia (#7c97ff) e a letra branca ficava com contraste de 2,7:1; como no .btn-cobalto, ela escurece. */
+:root[data-tema='escuro'] .conta { color: #050608; }
 body.assinante .topo-entrar, body.assinante #btn-assinar { display: none; }
 
 /* Gruda embaixo da linha do logo. O filete de cima separa a faixa do menu (no alto da página) ou da
@@ -629,6 +631,9 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .grafico svg { overflow: visible; }
 .grafico .dica { position: absolute; pointer-events: none; z-index: 5; background: var(--escuro); color: #fff; border-radius: 8px; padding: 7px 9px; font-size: 12px; line-height: 1.35; white-space: nowrap; box-shadow: var(--sombra-2); transform: translate(-50%, -100%); margin-top: -10px; display: none; }
 :root[data-tema='escuro'] .grafico .dica { background: #fff; color: #050608; }
+/* O porquê de um trecho marcado (faixas do gráfico de linha) vai na dica e quebra a linha a partir de 240 px. */
+.grafico .dica.com-faixa { white-space: normal; width: max-content; max-width: min(240px, calc(100vw - 48px)); }
+.grafico .dica .dica-faixa { margin-top: 3px; opacity: 0.8; }
 /* Marcas de evento no gráfico de cotação (página da ação): a dica com os eventos e o pé com a legenda ou a lista. */
 .grafico .dica.com-ev { white-space: normal; width: min(300px, calc(100vw - 48px)); }
 .grafico .dica .ev { margin-top: 7px; padding-top: 7px; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); display: grid; gap: 6px; }
@@ -836,6 +841,7 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .msg-ia { font-size: 13.5px; line-height: 1.6; color: var(--tinta-2); }
 .msg-ia p { margin: 0 0 10px; }
 .msg-usuario { align-self: flex-end; background: var(--cobalto); color: #fff; padding: 9px 12px; border-radius: 12px 12px 4px 12px; font-size: 13px; max-width: 85%; }
+:root[data-tema='escuro'] .msg-usuario { color: #050608; }
 .gaveta-pe { padding: 14px 18px; border-top: 1px solid var(--linha); display: flex; gap: 8px; }
 .gaveta-pe input { flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--linha); background: var(--papel-2); padding: 0 12px; font: 400 13.5px var(--f-ui); color: var(--tinta); outline: none; }
 
@@ -1316,6 +1322,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hp-data b { font: 750 17px/1 var(--f-display); }
 .hp-data small { margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .hp-data.hoje { background: var(--cobalto); color: #fff; }
+:root[data-tema='escuro'] .hp-data.hoje { color: #050608; }
 .hp-data.vazio { background: none; }
 .hc-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .hc-txt b { font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

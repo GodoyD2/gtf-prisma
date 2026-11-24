@@ -3344,6 +3344,19 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   `redirects`, `headers`, `cleanUrls` nem `trailingSlash`**: a Vercel recusa o deploy inteiro (e a
   rotina da noite para). Precisou de cabeçalho ou redirecionamento, escreva como mais uma entrada de
   `routes`.
+- **Tema: o do aparelho, até a pessoa escolher** (23/11/2026, pedido do dono). O botão da lua some abaixo
+  de 640 px e o site não lia `prefers-color-scheme`: no celular ninguém via o escuro. Ordem (script no
+  `<head>` do `index.html`): `?tema=escuro|claro` no link, a escolha do botão (`prisma.site.tema`,
+  "escuro" ou "claro") e o aparelho. Com a página aberta, `seguirAparelho` (app.js) acompanha a troca do
+  aparelho e refaz a página, porque os gráficos leem as cores ao desenhar; com um campo em foco só o CSS
+  troca. No escuro o cobalto clareia (#7c97ff): texto sobre ele é #050608, nunca branco (2,7:1), como em
+  `.btn-cobalto`, `.pill-pro`, `.conta`, `.hp-data.hoje`, `.msg-usuario` e `.mp-rf-rf`. Para conferir: o
+  painel do Claude escondido pausa a página e não dispara a troca; uma cópia do `webkit-ler` com
+  `webView.appearance = NSAppearance(named: .darkAqua)` dispara.
+- **Faixas do gráfico de linha (`G.linha`, `faixas[].dica`): o porquê vai na dica do mês** (23/11/2026).
+  A área de captura fica por cima dos retângulos, e o `<title>` deles nunca aparecia; no mês sem número
+  (P/L do Ibovespa em 2016) a dica mostrava só a data e caía sobre o eixo. A largura da dica é medida
+  para não passar da borda do gráfico.
 - **O Sistema de valor no site é leitura, não recomendação** (16/11/2026, pedido do dono: "diz que é
   compra, e no mesmo lugar diz que é armadilha.. o cliente vai endoidar"). A única recomendação do
   site é a do Guia (Compra, Neutro, Venda, no selo cheio `.rec`). O Sistema aparece como fato, num

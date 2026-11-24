@@ -6,7 +6,9 @@
 <title>Prisma by The Link Research</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Research da bolsa brasileira: recomendações da The Link Research, o Sistema de valor, carteiras e o mercado do dia.">
-<script>try{var t=localStorage.getItem('prisma.site.tema');if(t==='escuro'||/tema=escuro/.test(location.search))document.documentElement.dataset.tema='escuro';if(/tema=claro/.test(location.search))delete document.documentElement.dataset.tema}catch(e){}</script>
+<!-- Tema: o do link (?tema=), senão o escolhido no botão da lua (prisma.site.tema), senão o do aparelho. O botão
+     some no celular, e sem seguir o aparelho ninguém via o escuro lá (pedido do dono, 23/11/2026). -->
+<script>(function(){var d=document.documentElement,q=location.search,t=null;try{t=localStorage.getItem('prisma.site.tema')}catch(e){}if(/tema=escuro/.test(q))t='escuro';else if(/tema=claro/.test(q))t='claro';else if(t!=='escuro'&&t!=='claro')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'escuro':'claro';if(t==='escuro')d.dataset.tema='escuro';else delete d.dataset.tema})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet">

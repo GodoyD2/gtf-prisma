@@ -230,13 +230,21 @@
           const linha = (e) => { const T = G.MARCAS[e.tipo]; return `<div class="ev-linha"><i style="background:var(${T.cor});color:${T.escura ? 'var(--escuro)' : '#fff'}">${T.letra}</i><span><b>${e.data.slice(8, 10)}/${e.data.slice(5, 7)}/${e.data.slice(2, 4)}</b> ${escH(G.textoDaMarca(e))}</span></div>`; };
           evHtml = `<div class="ev">${g.itens.slice(0, 6).map(linha).join('')}${g.itens.length > 6 ? `<div class="ev-mais">e mais ${g.itens.length - 6}${opts.aoMarca ? '; toque para ver todos' : ''}</div>` : ''}</div>`;
         }
-        dica.innerHTML = `<div style="opacity:.7;margin-bottom:2px">${opts.datas[i].split('-').reverse().join('/')}</div>${linhas.join('<br>')}${evHtml}`;
+        // O porquê do trecho marcado (`faixas[].dica`) vai na própria dica: o retângulo da faixa fica embaixo da
+        // área de captura, e o <title> dele não aparecia nem no mouse nem no toque. No mês sem número (o P/L do
+        // Ibovespa em 2016) a dica mostrava só a data.
+        const fx = g ? null : (opts.faixas || []).find((f) => f.dica && i >= f.de && i <= f.ate);
+        dica.innerHTML = `<div style="opacity:.7;margin-bottom:2px">${opts.datas[i].split('-').reverse().join('/')}</div>${linhas.join('<br>')}${fx ? `<div class="dica-faixa">${fx.dica}</div>` : ''}${evHtml}`;
         dica.classList.toggle('com-ev', !!g);
+        dica.classList.toggle('com-faixa', !!fx);
         dica.style.display = 'block';
-        const meia = g ? Math.min(150, W / 2) : 70;
+        // A dica é centrada no ponto e não pode passar da borda do gráfico: a meia largura é a medida, não um
+        // palpite (com 70 px fixos, a do Ibovespa com a linha sem Petrobras e Vale saía 13 px da tela no celular).
+        const meia = Math.min(Math.ceil(dica.offsetWidth / 2), W / 2);
         dica.style.left = `${Math.min(Math.max(xx, meia), W - meia)}px`;
         // Com eventos a dica é alta: nasce do pé do gráfico, logo acima das marcas, e não sai do cartão por cima.
-        dica.style.top = g ? `${m.t + ih - 4}px` : `${Math.max(topo, 40)}px`;
+        // Sem valor no mês, vai acima do dedo ou do ponteiro (antes virava "Infinitypx" e caía sobre o eixo).
+        dica.style.top = g ? `${m.t + ih - 4}px` : `${Math.max(fin(topo) ? topo : ev.clientY - r.top, 40)}px`;
       };
       const sair = () => { cursor.style.display = 'none'; pontos.forEach((p) => (p.style.display = 'none')); dica.style.display = 'none'; };
       // Ponteiro cobre mouse, toque e caneta: no celular, tocar mostra o valor e arrastar na
