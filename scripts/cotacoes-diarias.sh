@@ -206,6 +206,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # publicação: grava num .parcial e troca no fim, e se falhar sobe o arquivo da noite anterior.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') consolidador"; node scripts/consolidador-dados.mjs 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "papéis de fora do pacote do Meu Prisma não refeitos (segue o arquivo anterior; ver prisma-historico.log)"
+  # FIIs do site (historico/fii/, research/fii.js): os informes da CVM (o mensal e o trimestral do ano, rebaixados com
+  # mais de 20 horas), os rendimentos do consolidador de cima e a série de preço do site; ~5 s. Troca a pasta no fim:
+  # falhou, sobe a da noite anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') fiis"; npm run --silent fii:dados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "FIIs do site não refeitos (segue a pasta anterior; ver prisma-historico.log)"
   # Minha Carteira, renda fixa: preço dos títulos do Tesouro Direto (Tesouro Transparente) e IPCA mensal (SGS 433)
   # em historico/tesouro.json e historico/indices.json. Grava num .tmp e troca no fim; falhou, fica o da
   # noite anterior.

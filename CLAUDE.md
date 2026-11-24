@@ -3550,6 +3550,50 @@ de um cuida do outro. Testes no fim de `tests/guia.test.mjs`.
 - Alvo é por BDR, em reais. Quase nenhum tem casa com alvo em reais no acervo (a JBSS32 tem): o
   normal é o alvo próprio da equipe.
 
+## FIIs do site (#/fii e #/fii/<TICKER>, desde 24/11/2026)
+
+Pedido do dono: "crie também uma sessão completa de FIIs. Com análise. Como tem em ações, como funds explorer".
+`scripts/fii-dados.mjs` (`npm run fii:dados`, na tarefa da noite depois do consolidador) grava `historico/fii/lista.json`
+e um arquivo por fundo; `research/fii.js` e `fii.css` (prefixo `fii-`) desenham a lista (tipos, segmentos, destaques e
+a tabela que ordena) e a página de cada fundo (cotação com e sem os rendimentos, Raio-X, rendimentos mês a mês, P/VP
+e VP mês a mês, cotistas, composição do ativo, imóveis, cadastro e os parecidos). Ganchos no app.js iguais aos do ETF:
+`VIEWS.fii`, a página na lista e o grupo "FIIs" na busca (o código inteiro ou "fii" sobem o grupo).
+
+- **Quem entra:** os FIIs (BDI 12) com série de preço no site, os que giram uns R$ 100 mil por dia na mediana do ano
+  (144 em 24/11/2026; conferido no COTAHIST de 2026, nenhum acima disso fica de fora). Fiagro e FI-Infra, depois.
+- **Fontes:** preço, giro e velas do site (COTAHIST); rendimentos do `historico/consolidador.json` (os da Minha
+  Carteira, já na escala de hoje); o fundo pelos informes da CVM em `cache/cvm_fii_mensal_<ano>.zip` (desde 2016) e
+  `cache/cvm_fii_trimestral_<ano>.zip` (o ano e o anterior), o corrente rebaixado com mais de 20 horas. Os arquivos
+  antigos chamam a coluna de `CNPJ_Fundo` e os de depois da Resolução 175 de `CNPJ_Fundo_Classe`: `lerCsvCvm` junta.
+  Vale a maior `Versao` de cada CNPJ e mês; `Data_Referencia` é o primeiro dia do mês do informe. Percentuais, vacância
+  e fatia da receita vêm em fração (a receita, em alguns fundos, em percentual: `normalizarReceitas`).
+- **Código -> CNPJ:** o ISIN do COTAHIST contra o do informe; sem ele, o prefixo `BR<código>CTF` com um CNPJ só (série
+  do ISIN trocada numa emissão); sem os dois, `CNPJ_A_MAO` (fundo que trocou de código e a CVM tem o ISIN antigo:
+  PMLL11 era MALL11, PCIP11 era CVBI11, PSEC11 era RVBI11, TVRI11 era BBPO11). **A CVM tem ISIN declarado por dois
+  fundos** (o TRXF11 e um fundo novo com VP de R$ 0,75; o HSAF11 e um fundo de balcão; o KISU11): `escolherPeloPreco`
+  fica com o VP mais perto do preço, e só entre 0,05 e 5 vezes. Nunca por nome parecido.
+- **Tipo pela composição do ativo**, não pelo segmento declarado: 100 dos 134 declaravam "Multicategoria" ou "Outros" e
+  o MXRF11, de recebíveis, "Logística". Tijolo, papel ou fundo de fundos com 60% do investido; senão híbrido; tijolo
+  com metade dos imóveis em terreno, obra ou venda é desenvolvimento. Segmento do tijolo: `SEGMENTO_A_MAO` (20 fundos,
+  cada um conferido pelos imóveis do trimestral), o declarado específico, o nome dos imóveis com 70% da área, senão
+  "Multissegmento". O nome do imóvel é muitas vezes cidade ou inquilino ("Ribeirão Preto", "Sam's Club"), por isso a
+  tabela; o setor do inquilino no informe vem quase todo como "Setor1"/"SetorN" e não serve.
+- **P/VP:** o do mês é o fechamento BRUTO do fim do mês (`cache/historico-precos.json`) sobre o VP do informe, os dois
+  na cota da época; o de hoje leva o VP à escala de hoje pelo fator da série. O gráfico do VP usa `vpAj` (escala de
+  hoje): o 1 para 10 da HGLG11 em 2018 aparecia como queda de R$ 1.100 para R$ 110. Fundo com P/VP de 0,09 a 0,3
+  (HCTR11, DEVA11, URPR11, CACR11, TGAR11) é preço de crise, não erro: o VP segue em R$ 90 a 107 mês a mês.
+- **Análise é fato, nunca compra ou venda** (a The Link Research não cobre FIIs): o Raio-X compara o fundo com o
+  segmento (cinco ou mais) ou o tipo, em renda, regularidade, preço e patrimônio, imóveis, dívida e tamanho, e a régua
+  é neutra (`.fii-raiox .regua-trilho`): a do site é verde a vermelha, herdada do Sistema de valor. A NTN-B de 10 anos
+  (`cache/valor-mercado.json`) entra como comparação, com a ressalva de que o rendimento do fundo não tem correção
+  garantida.
+- **Conferido em 24/11/2026 contra o Funds Explorer**: HGLG11 (DY 9,58% e P/VP 0,85 nos dois), MXRF11 (14,30%; 0,91 e
+  0,90) e HFOF11 (13,8%; 0,70 e 0,68). O VP deles fica 1% a 3% acima: usam um mês mais novo que o arquivo aberto da
+  CVM, que em 24/11 ia até outubro.
+- Pendências: histórico de preço dos que trocaram de código começa no código novo (falta a sucessão no `_sucessoes.mjs`
+  e na série longa); Fiagro, FI-Infra, IFIX, comparador e os comunicados da FundosNet na página (hoje é o link).
+- Testes: `tests/fii-dados.test.mjs`.
+
 ## Site público: Prisma by The Link Research (/research/, desde 13/11/2026)
 
 `gtf-prisma.vercel.app/research/`: o research da casa para o público, com a cara de TradeMap,

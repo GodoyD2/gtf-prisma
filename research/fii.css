@@ -1,0 +1,133 @@
+/* FIIs do site (research/fii.js, #/fii e #/fii/<TICKER>), prefixo fii-. O resto é o da página da ação e do ETF
+   (acao-topo, cot-cab, faixa-mini, tabela, filtros, etf-ficha), para o celular herdar o mesmo arranjo. */
+.fii-nota { font-size: 12px; line-height: 1.55; margin: 12px 0 0; }
+.fii-nota-card { margin: 0; padding: 12px 22px 18px; border-top: 1px solid var(--linha-2); }
+.fii-secao { margin-top: 40px; }
+.fii-aviso { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--ambar-fundo); color: var(--ambar-texto); font-size: 13px; line-height: 1.5; }
+
+/* Cor de cada tipo: tijolo no cobalto, papel no violeta, fundo de fundos no verde-azulado, híbrido no âmbar. */
+.fii-ti { --fii: var(--e2); }
+.fii-pa { --fii: var(--e1); }
+.fii-fo { --fii: var(--e4); }
+.fii-hi { --fii: var(--e5); }
+.fii-de { --fii: var(--e6); }
+.fii-logo { background: color-mix(in srgb, var(--fii, var(--e2)) 16%, var(--papel)); }
+.fii-logo .mono { color: var(--tinta); }
+.logo.xl.fii-logo .mono { font-size: 17px; letter-spacing: 0.03em; }
+.logo.s.fii-logo .mono { font-size: 8.5px; letter-spacing: 0.01em; }
+.fii-ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--fii, var(--tinta-4)); flex: none; }
+.fii-chip { background: color-mix(in srgb, var(--fii) 15%, var(--papel)); color: color-mix(in srgb, var(--fii) 70%, var(--tinta)); }
+.fii-seg-cel { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 13px; }
+
+/* Números do topo: um pouco mais de ar que a faixa da ação, e a linha de apoio embaixo do número. */
+.fii-kpis { margin-top: 18px; }
+.fii-kpis > div small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--tinta-3); }
+.fii-kpis-fundo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* Tipos e segmentos (lista). */
+.fii-tipos { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 16px; font-size: 13px; color: var(--tinta-2); }
+.fii-tipo-leg { display: inline-flex; align-items: center; gap: 7px; }
+.fii-tipo-leg b { color: var(--tinta); font-weight: 650; }
+.fii-tipo-exp { color: var(--tinta-2); }
+.fii-segcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: 12px; }
+.fii-segcard { display: flex; flex-direction: column; gap: 12px; padding: 15px 16px 14px; text-align: left; cursor: pointer; font: inherit; color: inherit; position: relative; overflow: hidden; transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; }
+.fii-segcard::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--fii, var(--tinta-4)); }
+.fii-segcard:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--fii) 45%, var(--linha)); box-shadow: var(--sombra-2); }
+.fii-segcard[aria-pressed='true'] { border-color: var(--fii); box-shadow: 0 0 0 1px var(--fii); }
+.fii-segcard-cab { display: flex; align-items: center; gap: 8px; font: 700 14.5px/1.2 var(--f-display); font-stretch: 104%; }
+.fii-segcard-n { margin-left: auto; font: 600 12px/1 var(--f-ui); color: var(--tinta-3); background: var(--fundo-2); border-radius: 999px; padding: 4px 8px; }
+.fii-segcard-nums { display: flex; gap: 18px; }
+.fii-segcard-nums span { display: flex; flex-direction: column; gap: 3px; }
+.fii-segcard-nums small { font-size: 11px; color: var(--tinta-3); }
+.fii-segcard-nums b { font: 700 17px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.fii-segcard-pe { font-size: 11.5px; color: var(--tinta-4); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Destaques. */
+.fii-rapida { display: flex; flex-direction: column; }
+.fii-rapida-ol { list-style: none; margin: 0; padding: 4px 10px 8px; flex: 1; }
+.fii-rapida-ol a { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 10px; color: inherit; text-decoration: none; }
+.fii-rapida-ol a:hover { background: var(--papel-2); }
+.fii-rapida-n { width: 16px; font-size: 12px; font-weight: 700; color: var(--tinta-4); text-align: right; }
+.fii-rapida-v { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.fii-rapida-v b { font-variant-numeric: tabular-nums; font-size: 14px; }
+.fii-rapida-v small { font-size: 11.5px; color: var(--tinta-3); }
+
+/* A lista completa. */
+.fii-filtros { flex-wrap: wrap; }
+.fii-campo { width: 230px; }
+.fii-sel { width: auto; }
+.fii-tipos-seg { flex-wrap: wrap; }
+.fii-chip-x { cursor: pointer; border: 0; background: var(--cobalto-fundo); color: var(--cobalto-texto); height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; }
+.fii-tabela .emp-n { max-width: 230px; }
+.fii-tabela small { font-size: 11.5px; }
+
+/* Raio-X: um quadro por leitura, com a régua contra os pares. A régua é neutra: posição, não juízo. */
+.fii-raiox-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--linha-2); }
+.fii-rx { padding: 18px 22px 20px; border-bottom: 1px solid var(--linha-2); }
+.fii-rx:nth-child(odd) { border-right: 1px solid var(--linha-2); }
+.fii-rx-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.fii-rx-tit { font: 700 11.5px/1 var(--f-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cobalto-texto); }
+.fii-rx-v { display: flex; align-items: baseline; gap: 7px; }
+.fii-rx-v b { font: 750 21px/1 var(--f-display); font-stretch: 104%; font-variant-numeric: tabular-nums; }
+.fii-rx-v small { font-size: 12px; color: var(--tinta-3); }
+.fii-rx p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--tinta-2); }
+.fii-rx-regua { margin-top: 12px; }
+.fii-rx-regua small { display: block; margin-top: 2px; font-size: 11px; }
+.fii-raiox .regua-trilho { background: linear-gradient(90deg, color-mix(in srgb, var(--cobalto) 12%, var(--fundo-2)), color-mix(in srgb, var(--cobalto) 40%, var(--fundo-2))); opacity: 1; }
+
+/* Rendimentos, P/VP, composição e imóveis. */
+.fii-rend-tab { max-height: 320px; overflow: auto; border-top: 1px solid var(--linha-2); }
+.fii-grade > .card { min-width: 0; }
+.fii-mix { display: flex; align-items: center; gap: 34px; padding-top: 6px; }
+.fii-mix-centro { display: flex; flex-direction: column; gap: 3px; }
+.fii-mix-centro b { font: 750 15px/1.1 var(--f-display); }
+.fii-mix-centro small { font-size: 10.5px; color: var(--tinta-3); }
+.fii-mix-leg { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; gap: 2px; max-width: 520px; }
+.fii-mix-leg li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--linha-2); font-size: 13.5px; }
+.fii-mix-leg i { width: 10px; height: 10px; border-radius: 3px; }
+.fii-mix-leg b { font-variant-numeric: tabular-nums; }
+.fii-mix-caixa i { background: transparent; box-shadow: inset 0 0 0 1px var(--tinta-4); }
+.fii-mix-caixa span { color: var(--tinta-3); }
+.fii-imoveis td { vertical-align: top; }
+.fii-im-n { display: block; font-weight: 600; }
+.fii-im-end { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.35; max-width: 460px; }
+.fii-mais-casa { padding: 12px 22px 4px; }
+.fii-vac-spark { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.fii-vac-spark small { font-size: 10.5px; }
+
+@media (max-width: 1100px) {
+  .fii-kpis-fundo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fii-tabela .fii-c-cot, .fii-tabela .fii-c-pl { display: none; }
+}
+@media (max-width: 860px) {
+  .fii-raiox-grade { grid-template-columns: minmax(0, 1fr); }
+  .fii-rx:nth-child(odd) { border-right: 0; }
+  .fii-tabela .fii-c-seg, .fii-tabela .fii-c-vac, .fii-tabela .fii-c-giro { display: none; }
+  .fii-mix { flex-direction: column; align-items: stretch; gap: 16px; }
+  .fii-mix-rosca { align-self: center; }
+}
+@media (max-width: 640px) {
+  .fii-campo { width: 100%; }
+  .fii-sel { width: 100%; }
+  .fii-tipos { gap: 8px 14px; }
+  .fii-tipo-exp { display: none; }
+  .fii-kpis-fundo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fii-rx { padding: 16px; }
+  .fii-segcards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .fii-segcard { padding: 13px 12px 12px; }
+  .fii-segcard-nums { gap: 12px; }
+  .fii-segcard-nums b { font-size: 15px; }
+  .fii-imoveis .fii-c-inad { display: none; }
+}
+/* No celular a lista fica com o fundo, o preço, o DY e o P/VP, que cabem em 320 px. */
+@media (max-width: 560px) {
+  .fii-tabela .fii-c-ult { display: none; }
+  .fii-tabela td, .fii-tabela th { padding-left: 8px; padding-right: 8px; }
+  .fii-tabela td:first-child, .fii-tabela th:first-child { padding-left: 16px; }
+  .fii-tabela .emp-n { max-width: 110px; }
+}
+@media (max-width: 360px) {
+  #fii-faixas button { padding-left: 7px; padding-right: 7px; }
+  .fii-tabela .logo { display: none; }
+  .fii-segcards { grid-template-columns: minmax(0, 1fr); }
+}
