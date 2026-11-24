@@ -2626,10 +2626,18 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   o evento de novo (a prévia do desenho virou laço sem fim; agora vai para o quadro seguinte e só quando o ponto
   muda); painel criado depois herda a escala log do primeiro (o MACD virou onda quadrada; o modo vai painel a
   painel, `aplicarEscala`); a janela pedida só vale no quadro seguinte e a largura chega depois
-  (`lockVisibleTimeRangeOnResize` e janela, marcas e legendas refeitas depois do primeiro desenho); dois cliques
-  rápidos viram duplo clique e o segundo some (o duplo clique vale como clique e o clique engolido é refeito
-  com a última posição do mouse); `minBarSpacing` padrão não deixava ver os 26 anos no "Tudo"; os canvas usam
-  z-index 1 e 2 (a legenda precisa de camada acima).
+  (`lockVisibleTimeRangeOnResize` e janela, marcas e legendas refeitas depois do primeiro desenho); o segundo
+  clique dentro de 500 ms só vira duplo clique a menos de 5 px do primeiro (30 px no toque) e, mais longe, NÃO
+  vira nada: o motor descarta. O duplo clique vale como clique, e o clique que o motor não entregou é refeito pelo
+  `pointerup` (o desenho com a última posição do mouse, a caixa do evento com a posição do ponteiro);
+  `minBarSpacing` padrão não deixava ver os 26 anos no "Tudo"; os canvas usam z-index 1 e 2 (a legenda precisa
+  de camada acima).
+- **A caixa do evento abre só no clique na marca** (23/11/2026, pedido do dono, que via a caixa cobrir o gráfico ao
+  passar o mouse: "n precisa mostrar isso, só se clicarmos"). Clique em outro lugar do gráfico, o x e o Esc fecham;
+  sobre a marca o cursor vira a mão. O acerto é pela posição (`marcaNoPonto`), com a conta da biblioteca para marca
+  embaixo da vela: círculo do tamanho do espaço entre velas (de 12 a 30 px), margem e a letra, uma marca por tipo
+  empilhada a partir da mínima, e 6 px de folga. O acerto do próprio motor é o círculo exato (raio de 7 a 14 px),
+  pequeno para o dedo.
 - **`.comp` e `.seg` têm display próprio, e o atributo `hidden` não os esconde**: o liga e desliga usa
   `style.display`. E o `$$('.comp')` dos botões de comparação passou a `$$('.comp[data-comp]')`: o botão novo
   também é `.comp` e ganhava o clique deles.
