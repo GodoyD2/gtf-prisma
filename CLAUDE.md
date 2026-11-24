@@ -4299,7 +4299,12 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     cotação, que roda com a rede e a página de mentira).
 - Logos das empresas em `research/logos/` (SVG do icons.brapi.dev, sem script; AUAU3 usa o da PETZ3
   e NATU3 o da NTCO3; 27 de empresas americanas sem página de BDR aqui, pelo código do BDR, para o mapa dos EUA:
-  `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`).
+  `LOGO_LA_FORA`) e a marca em `research/marca/`. Endereços absolutos (`/research/...`). O site acha o arquivo
+  pelo ticker (`LOGOS` no app.js é a lista do pacote, das carteiras e do Ibovespa) e, sem arquivo, mostra as
+  iniciais. Em 24/11/2026 entraram mais 67, das empresas e dos BDRs que chegaram à lista, conferidos um a um numa
+  folha (pedido do dono: "baixe o logo de todas as empresas novas que chegaram"). O INBR34 usa o do INBR32,
+  porque a brapi não tem o código novo. Ficam com as iniciais a PepsiCo (o PEPB34 da brapi é um globo),
+  a SK Hynix e a Anthropic (sem ícone na brapi, que responde 404).
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As
   demais rotas desconhecidas continuam caindo no app.
 - Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).
