@@ -26,6 +26,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { buscarIfData, ultimaDataBase, guiaDoIfData, cartaoDoGuia, mudancasDeTier, conferirGuia, normalizar, NIVEIS, ORDEM_DOS_TIERS, CORTES } from '../api/_emissores.js';
 import { TIERS, tierDoEmissor } from '../api/_bwp-cartoes.js';
+import { tiersSemFalsos } from '../api/_rf-nomes.js';
 
 const executar = promisify(execFile);
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -286,7 +287,8 @@ async function principal() {
   const cartao = cartaoDoGuia(guia);
   // Contra o cartão que a proposta usa hoje (v2, ago/2026): quem o cartão LISTA (em qualquer nível, inclusive
   // "sem dados", como o Induscred) e muda de nível. Quem o cartão não lista fica de fora da comparação.
-  const listado = (nome) => { const n = ` ${normalizar(nome)} `; for (const [t, nomes] of TIERS) if (nomes.some((k) => n.includes(` ${normalizar(k)} `))) return t; return null; };
+  // Usa a mesma exceção da proposta e da prateleira (`tiersSemFalsos`): "Caixa Geral" não casa com a chave da Caixa.
+  const listado = (nome) => { const n = ` ${normalizar(nome)} `; for (const [t, nomes] of tiersSemFalsos(nome, TIERS)) if (nomes.some((k) => n.includes(` ${normalizar(k)} `))) return t; return null; };
   const emUso = guia.instituicoes.map((i) => {
     const hoje = [i.nome, ...i.chaves].map(listado).find((t) => t !== null) ?? null;
     return { nome: i.nome, cartaoEmUso: hoje, guia: i.tier };

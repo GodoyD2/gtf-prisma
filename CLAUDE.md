@@ -1491,9 +1491,9 @@ data-base anterior, a comparação com o cartão que a proposta usa hoje e o PDF
   como "bb", "banco do brasil", "bv", "pagbank", e o núcleo do nome sem "Bco", "S.A.", "Brasil").
   `tierPeloGuia` usa a chave MAIS LONGA que aparece no nome; o `tierDoEmissor` pega a primeira
   que casar, e "Banco Caixa Geral" sairia como a Caixa Econômica (Tier 1): a proposta e a prateleira passam
-  antes por `tiersSemFalsos` (desde 24/11/2026 na proposta). A comparação do script daqui (`listado` no
-  `research-emissores.mjs`) ainda casa pela primeira chave, sem a exceção: a de 06/2026 lista a Caixa Geral
-  com "cartão em uso: 1".
+  antes por `tiersSemFalsos` (desde 24/11/2026 na proposta). Desde 24/11/2026 a comparação do script daqui
+  (`listado` no `research-emissores.mjs`) usa a mesma exceção; a de 06/2026 foi refeita só no
+  `comparacao-cartao-em-uso.json`, sem a Caixa Geral (o cartão não a lista).
 - **`tierDoEmissor` não casava chave começando por "banco"** até 17/11/2026: o replace deixava espaço
   duplo ("  banco  do brasil") e "Banco do Brasil" e "Banco do Nordeste" saíam sem dados, com o
   T-CRED-02 falso na proposta. Corrigido em `_bwp-cartoes.js`, com teste.
