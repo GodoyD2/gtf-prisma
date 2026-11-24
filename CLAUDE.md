@@ -3582,6 +3582,16 @@ e VP mês a mês, cotistas, composição do ativo, imóveis, cadastro e os parec
   na cota da época; o de hoje leva o VP à escala de hoje pelo fator da série. O gráfico do VP usa `vpAj` (escala de
   hoje): o 1 para 10 da HGLG11 em 2018 aparecia como queda de R$ 1.100 para R$ 110. Fundo com P/VP de 0,09 a 0,3
   (HCTR11, DEVA11, URPR11, CACR11, TGAR11) é preço de crise, não erro: o VP segue em R$ 90 a 107 mês a mês.
+- **"Com rendimentos" é só o que caiu na janela, e só onde o histórico cobre** (24/11/2026): (cota do fim + pagamentos
+  com data com do primeiro pregão, inclusive, ao último, exclusive) / cota do começo, sem reinvestir. A primeira versão
+  (d651bc1) dividia uma série base 1, que conta o rendimento sobre a cota do começo da SÉRIE, não da janela. Restituição
+  de capital entra: é dinheiro devolvido e sai do preço (TMPS11 devolveu R$ 12,50 em abril e caiu R$ 12,18 no pregão
+  seguinte; sem ela, −6% em 12 meses no lugar de +18%). O histórico de rendimentos do consolidador começa em
+  `consolidador.desde` (03/11/2023, `rendDesde` na lista): janela que começa antes fica sem a linha (somar parte mostraria
+  menos do que o cotista teve) e o gráfico de rendimentos começa no primeiro mês INTEIRO (dez/23). Fora do consolidador
+  (CACR11, MFII11 e VIUR11 por salto de preço sem evento, VPPR11 sem rendimentos na fonte): sem o botão e "sem dado de
+  rendimentos", nunca zero. A mesma conta no gerador (`recebidosEntre`, o `ret12Total` da lista) e na página
+  (`rendimentosAcumulados`, `retornoTotal`), com teste. DY e P/VP do topo são os do fechamento, os do Raio-X e da lista.
 - **Análise é fato, nunca compra ou venda** (a The Link Research não cobre FIIs): o Raio-X compara o fundo com o
   segmento (cinco ou mais) ou o tipo, em renda, regularidade, preço e patrimônio, imóveis, dívida e tamanho, e a régua
   é neutra (`.fii-raiox .regua-trilho`): a do site é verde a vermelha, herdada do Sistema de valor. A NTN-B de 10 anos

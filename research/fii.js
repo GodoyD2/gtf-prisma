@@ -88,23 +88,26 @@
     return { lista: fiis.filter((x) => x.tipo && x.tipo === f.tipo), nome: TIPO_PLURAL[f.tipo] || 'fundos', porSegmento: false };
   }
   /**
-   * A série do retorno com os rendimentos (base 1): o rendimento com data com num pregão entra no seguinte, quando a
-   * cota já negocia sem ele, somado ao preço (sem reinvestir em cota: a conta do investidor que recebe o dinheiro e
-   * guarda). Valores e preços na escala de hoje, como vêm dos arquivos.
+   * Rendimentos acumulados por pregão: acc[k] é a soma dos que têm data com ANTES do pregão k (no pregão da data com a
+   * cota ainda vale com o rendimento; ele sai do preço no seguinte). Valores e preços na escala de hoje.
    */
-  function retornoComRendimentos(d, c, rend) {
-    const porData = new Map();
-    for (const [com, v] of rend || []) if (fin(v) && v > 0) porData.set(com, (porData.get(com) || 0) + v);
-    const out = new Array(c.length).fill(null);
-    if (!c.length) return out;
-    out[0] = 1;
-    let acumulado = 0;
-    for (let k = 1; k < c.length; k++) {
-      // Rendimentos com data com entre o pregão anterior (inclusive) e este (exclusive): fins de semana e feriados.
-      for (const [com, v] of porData) if (com >= d[k - 1] && com < d[k]) acumulado += v;
-      out[k] = fin(c[k]) && fin(c[0]) && c[0] > 0 ? (c[k] + acumulado) / c[0] : null;
+  function rendimentosAcumulados(d, rend) {
+    const lista = (rend || []).filter(([com, v]) => com && fin(v) && v > 0).map(([com, v]) => [com, v]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const acc = new Array(d.length).fill(0);
+    let s = 0; let j = 0;
+    for (let k = 0; k < d.length; k++) {
+      while (j < lista.length && lista[j][0] < d[k]) { s += lista[j][1]; j++; }
+      acc[k] = s;
     }
-    return out;
+    return acc;
+  }
+  /**
+   * Retorno com os rendimentos de quem comprou no fechamento do pregão k e olha no pregão j: a cota de j mais o que
+   * recebeu no meio (data com de k, inclusive, até j, exclusive), sobre a cota de k. Sem reinvestir: a conta de quem
+   * recebe o dinheiro e guarda.
+   */
+  function retornoTotal(c, acc, k, j) {
+    return fin(c[k]) && c[k] > 0 && fin(c[j]) ? (c[j] + acc[j] - acc[k]) / c[k] - 1 : null;
   }
   /** Rendimento de cada pagamento sobre o preço da data com (fração), da série do site. */
   function yieldNaData(com, v, d, c) {
@@ -112,11 +115,22 @@
     while (lo <= hi) { const m = (lo + hi) >> 1; if (d[m] <= com) { r = m; lo = m + 1; } else hi = m - 1; }
     return r >= 0 && fin(c[r]) && c[r] > 0 ? v / c[r] : null;
   }
-  /** Agrupa os rendimentos por mês da data com (soma no mês) dos últimos n meses até `ate`, com zero no mês sem pagamento. */
-  function porMes(rend, ate, n = 24) {
+  /** O primeiro mês inteiro a partir de uma data ('AAAA-MM'): o próprio, se ela é dia 1; senão o seguinte. */
+  function primeiroMesCheio(d) {
+    if (!d) return null;
+    const [a, m, dia] = String(d).slice(0, 10).split('-').map(Number);
+    return dia === 1 ? String(d).slice(0, 7) : new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 7);
+  }
+  /** Quantos meses de `de` a `ate` ('AAAA-MM'), os dois contados. */
+  function mesesEntre(de, ate) { return (Number(ate.slice(0, 4)) - Number(de.slice(0, 4))) * 12 + Number(ate.slice(5, 7)) - Number(de.slice(5, 7)) + 1; }
+  /**
+   * Agrupa os rendimentos por mês da data com (soma no mês) dos últimos n meses até `ate`, com zero no mês sem pagamento.
+   * Mês antes de `mesIni` ('AAAA-MM') fica de fora: antes do histórico do site ou do fundo não é "sem pagamento", é sem dado.
+   */
+  function porMes(rend, ate, n = 24, mesIni = null) {
     const meses = [];
     const [a, m] = ate.slice(0, 7).split('-').map(Number);
-    for (let k = n - 1; k >= 0; k--) { const dt = new Date(Date.UTC(a, m - 1 - k, 1)); meses.push(dt.toISOString().slice(0, 7)); }
+    for (let k = n - 1; k >= 0; k--) { const dt = new Date(Date.UTC(a, m - 1 - k, 1)).toISOString().slice(0, 7); if (!mesIni || dt >= mesIni) meses.push(dt); }
     const soma = new Map(meses.map((x) => [x, 0]));
     for (const [com, v, , tipo] of rend || []) { const k = String(com).slice(0, 7); if (soma.has(k) && tipo !== 'restituicao' && fin(v)) soma.set(k, soma.get(k) + v); }
     // O mês corrente sem pagamento ainda não acabou (a data com costuma ser o último dia útil): sai, em vez de uma barra vazia.
@@ -154,7 +168,7 @@
       const premio = nt && fin(nt.taxa) ? f.dy12 * 100 - nt.taxa : null;
       itens.push({
         k: 'renda', titulo: 'Renda', valor: pct(f.dy12, 1), rot: 'em 12 meses',
-        txt: `${brl(f.rend12, 2)} por cota em ${f.n12} ${f.n12 === 1 ? 'pagamento' : 'pagamentos'} nos últimos 12 meses, ${pct(f.dy12, 1)} sobre o preço de hoje. ${fin(med) ? `A mediana dos ${p.nome} é ${pct(med, 1)}${fin(pos) ? `, e o fundo rende mais que ${pct(pos, 0)} deles` : ''}.` : ''}${fin(premio) ? ` A NTN-B de 10 anos paga IPCA + ${num(nt.taxa, 2)}% (${dataBr(nt.d)}), ${premio >= 0 ? `${num(premio, 1)} ponto${Math.abs(premio) >= 2 ? 's' : ''} abaixo do rendimento do fundo` : `${num(-premio, 1)} ponto${Math.abs(premio) >= 2 ? 's' : ''} acima dele`}; no título do Tesouro a correção pela inflação é garantida, no fundo não.` : ''}`,
+        txt: `${brl(f.rend12, 2)} por cota em ${f.n12} ${f.n12 === 1 ? 'pagamento' : 'pagamentos'} nos últimos 12 meses, ${pct(f.dy12, 1)} sobre o fechamento de ${dataBr(f.ate)}. ${fin(med) ? `A mediana dos ${p.nome} é ${pct(med, 1)}${fin(pos) ? `, e o fundo rende mais que ${pct(pos, 0)} deles` : ''}.` : ''}${fin(premio) ? ` A NTN-B de 10 anos paga IPCA + ${num(nt.taxa, 2)}% (${dataBr(nt.d)}), ${premio >= 0 ? `${num(premio, 1)} ponto${Math.abs(premio) >= 2 ? 's' : ''} abaixo do rendimento do fundo` : `${num(-premio, 1)} ponto${Math.abs(premio) >= 2 ? 's' : ''} acima dele`}; no título do Tesouro a correção pela inflação é garantida, no fundo não.` : ''}`,
         regua: regua('dy12', f.dy12, (x) => pct(x, 1)),
       });
     }
@@ -279,9 +293,6 @@
     const fmt = { pct, num, brl, grande, dataBr, mesAno };
     const giroFmt = (v) => (fin(v) && Math.abs(v) < 1e6 ? `R$ ${num(v / 1e3, 0)} mil` : grande(v));
     const estado = { tipo: '', seg: '', busca: '', giroMin: 0, ord: 'giro', dir: -1, faixa: '1A', cdi: false, total: true };
-    const precoDe = (f) => vivaDe(f.t)?.preco ?? f.ult ?? f.preco;
-    const dyHoje = (f) => (fin(f.rend12) && f.n12 && precoDe(f) > 0 ? f.rend12 / precoDe(f) : f.dy12);
-    const pvpHoje = (f) => (fin(f.vp) && f.vp > 0 ? precoDe(f) / f.vp : f.pvp);
     const chipTipo = (f) => (f.tipo ? `<span class="chip fii-chip ${CLASSE_TIPO[f.tipo]}">${TIPO[f.tipo]}</span>` : '');
     const traco = '<span class="mudo">—</span>';
 
@@ -437,11 +448,14 @@
       const parecidos = p.lista.filter((x) => x.t !== f.t).sort((a, b) => (b.giro || 0) - (a.giro || 0)).slice(0, 8);
       const cad = d?.cadastro || {};
       const ultimo = f.ultRend;
+      // Sem linha de rendimento nenhuma é falta de dado na fonte (o fundo fica fora do consolidador), não fundo que não paga.
+      const temRend = !!d?.rend?.lista?.length;
+      const semDadoRend = !temRend && !ultimo;
 
       const kpis = [
-        ['DY em 12 meses', `<b id="fii-k-dy">${fin(f.dy12) ? pct(dyHoje(f), 1) : '—'}</b><small>${fin(f.rend12) ? `${brl(f.rend12, 2)} por cota` : 'sem rendimentos'}</small>`],
+        ['DY em 12 meses', `<b>${fin(f.dy12) ? pct(f.dy12, 1) : '—'}</b><small>${fin(f.dy12) && fin(f.rend12) ? `${brl(f.rend12, 2)} por cota, sobre o fechamento` : semDadoRend ? 'sem dado de rendimentos' : 'nenhum com data com em 12 meses'}</small>`],
         ['Último rendimento', `<b>${ultimo ? brl(ultimo.v, 2) : '—'}</b><small>${ultimo ? `com em ${dataBr(ultimo.com)}${ultimo.pag ? ` · pago ${dataBr(ultimo.pag)}` : ''}` : ''}</small>`],
-        ['P/VP', `<b id="fii-k-pvp">${fin(f.pvp) ? num(pvpHoje(f), 2) : '—'}</b><small>${fin(f.vp) ? `VP de ${brl(f.vp, 2)} (${mesAno(f.vpMes)})` : ''}</small>`],
+        ['P/VP', `<b>${fin(f.pvp) ? num(f.pvp, 2) : '—'}</b><small>${fin(f.vp) ? `VP de ${brl(f.vp, 2)} (${mesAno(f.vpMes)})` : ''}</small>`],
         ['Giro por dia', `<b>${giroFmt(f.giro)}</b><small>mediana de dois meses</small>`],
         ['Patrimônio', `<b>${grande(f.pl)}</b><small>${fin(f.cotistas) ? `${num(f.cotistas, 0)} cotistas` : ''}</small>`],
       ];
@@ -468,7 +482,7 @@
 
         <section class="card" style="margin-top:18px">
           <div class="cot-cab"><div class="cot-ret" id="fii-ret"></div>
-            <div class="ctl">${carregarGraficoAvancado ? `<button class="comp" id="fii-btn-ga" type="button" aria-pressed="false" title="Velas, volume, indicadores e ferramentas de desenho, no estilo do TradingView">${IC?.velas || ''}Gráfico avançado</button>` : ''}<button class="comp" data-comp="total" type="button" title="Soma à cota os rendimentos pagos no período"><i style="background:var(--e4)"></i>Com rendimentos</button><button class="comp" data-comp="cdi" type="button"><i style="background:var(--tinta-4)"></i>CDI</button><div class="seg" id="fii-faixas" role="group" aria-label="Janela">${FAIXAS.map((x) => `<button type="button" data-f="${x}"${x === estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(x)}</button>`).join('')}</div></div></div>
+            <div class="ctl">${carregarGraficoAvancado ? `<button class="comp" id="fii-btn-ga" type="button" aria-pressed="false" title="Velas, volume, indicadores e ferramentas de desenho, no estilo do TradingView">${IC?.velas || ''}Gráfico avançado</button>` : ''}${temRend ? '<button class="comp" data-comp="total" type="button" title="Soma à cota o que o fundo pagou no período"><i style="background:var(--e4)"></i>Com rendimentos</button>' : ''}<button class="comp" data-comp="cdi" type="button"><i style="background:var(--tinta-4)"></i>CDI</button><div class="seg" id="fii-faixas" role="group" aria-label="Janela">${FAIXAS.map((x) => `<button type="button" data-f="${x}"${x === estado.faixa ? ' class="on"' : ''}>${rotuloFaixa(x)}</button>`).join('')}</div></div></div>
           <div class="card-corpo" id="fii-linha" style="padding-top:10px"><p class="mudo" id="fii-periodo" style="margin:0 0 8px;font-size:13px">Carregando o histórico…</p><div class="grafico" id="g-fii"></div></div>
           <div class="card-corpo" id="fii-ga-casa" style="padding-top:10px;display:none"></div>
           <p class="mudo fii-nota fii-nota-card" id="fii-fonte"></p>
@@ -484,7 +498,7 @@
         </section>
 
         ${d?.rend?.lista?.length ? `<section class="card" style="margin-top:18px" id="fii-rend">
-          <div class="card-cab"><div><h3 class="card-titulo">Rendimentos</h3><p class="card-sub">Por cota, somados pelo mês da data com, nos últimos 24 meses</p></div><div class="seg" id="fii-rend-jan" role="group" aria-label="Meses">${[[24, '24 meses'], [60, '5 anos']].map(([n, r]) => `<button type="button" data-n="${n}"${n === 24 ? ' class="on"' : ''}>${r}</button>`).join('')}</div></div>
+          <div class="card-cab"><div><h3 class="card-titulo">Rendimentos</h3><p class="card-sub" id="fii-rend-sub">Por cota, somados pelo mês da data com</p></div><div class="seg" id="fii-rend-jan" role="group" aria-label="Meses"></div></div>
           <div class="card-corpo"><div class="grafico" id="g-fii-rend"></div></div>
           <div class="tabela-envolve fii-rend-tab"><table class="tabela"><thead><tr><th>Data com</th><th>Pagamento</th><th class="num">Valor por cota</th><th class="num" title="Sobre o preço da cota na data com">Sobre o preço</th><th>Tipo</th></tr></thead><tbody id="fii-rend-linhas"></tbody></table></div>
           <p class="mudo fii-nota fii-nota-card">Fonte: B3, Fundamentus e FundosNet (os avisos de rendimento), os mesmos da Minha Carteira. Valores na escala da cota de hoje (desdobramento e grupamento descontados). Restituição de capital é devolução do dinheiro aplicado: aparece na lista e fica fora do DY.</p>
@@ -543,19 +557,29 @@
       const pos = new Map((cal?.datas || []).map((x, j) => [x, j]));
       if (base) { f.ult = base.c[base.c.length - 1]; f.ateSerie = base.d[base.d.length - 1]; }
       const rendLista = d?.rend?.lista || [];
+      // O histórico de rendimentos do site começa em l.rendDesde (o do consolidador). Lista velha sem o campo: o primeiro
+      // pagamento do fundo, que nunca estica a conta para antes do que existe.
+      const rendDesde = l.rendDesde || rendLista.reduce((m, x) => (!m || x[0] < m ? x[0] : m), null);
 
       // Rendimentos: barras por mês e a tabela dos 12 meses.
       let pararRend = null;
       pararGraficos.push(() => pararRend?.());
+      // O mês em que o gráfico começa: o primeiro inteiro do histórico do site, ou o do fundo, se ele é mais novo.
+      const iniFundo = [rendLista.reduce((m, x) => (!m || x[0] < m ? x[0] : m), null), base?.d?.[0]].filter(Boolean).sort()[0] || null;
+      const mesIni = [primeiroMesCheio(rendDesde), iniFundo ? iniFundo.slice(0, 7) : null].filter(Boolean).sort().at(-1) || null;
+      const nDesde = mesIni ? mesesEntre(mesIni, f.ate.slice(0, 7)) : 24;
+      const subRend = (n) => `Por cota, somados pelo mês da data com, ${n === 24 && nDesde > 24 ? 'nos últimos 24 meses' : `desde ${mesAno(mesIni)}${mesIni === primeiroMesCheio(rendDesde) ? `, o primeiro mês inteiro do histórico de rendimentos do site (começa em ${dataBr(rendDesde)})` : ''}`}`;
       const desenharRend = (n) => {
         const el = $('#g-fii-rend'); if (!el) return;
         const ate = f.ate;
-        const pm = porMes(rendLista, ate, n);
+        $('#fii-rend-sub').textContent = subRend(n);
+        const pm = porMes(rendLista, ate, n, mesIni);
         pararRend?.();
         pararRend = (G.barras(el, { valores: pm.valores, categorias: pm.meses.map((m) => mesAno(m)), cor: css('--e4'), fmt: (v) => (v ? brl(v, 2).replace('R$ ', '') : ''), altura: 220, larguraRotulo: 46, extraDica: (i) => { const v = pm.valores[i]; const y = base ? yieldNaData(`${pm.meses[i]}-28`, v, base.d, base.c) : null; return v ? `${brl(v, 2)} por cota${fin(y) ? ` · ${pct(y, 2)} sobre o preço` : ''}` : 'sem rendimento com data com no mês'; } }));
       };
       if ($('#g-fii-rend')) {
-        desenharRend(24);
+        if (nDesde > 24) $('#fii-rend-jan').innerHTML = [[24, '24 meses'], [nDesde, `Desde ${mesAno(mesIni)}`]].map(([n, r]) => `<button type="button" data-n="${n}"${n === 24 ? ' class="on"' : ''}>${r}</button>`).join('');
+        desenharRend(Math.min(24, Math.max(1, nDesde)));
         const desde = new Date(Date.parse(`${f.ate}T12:00:00Z`) - 400 * 864e5).toISOString().slice(0, 10);
         const recentes = rendLista.filter(([com]) => com > desde).slice().reverse();
         $('#fii-rend-linhas').innerHTML = recentes.map(([com, v, pag, tipo]) => { const y = base ? yieldNaData(com, v, base.d, base.c) : null; return `<tr><td>${dataBr(com)}</td><td>${pag ? dataBr(pag) : '—'}</td><td class="num">${brl(v, v < 1 ? 4 : 2)}</td><td class="num">${fin(y) ? pct(y, 2) : '—'}</td><td>${tipo === 'restituicao' ? '<span class="chip">Restituição de capital</span>' : 'Rendimento'}</td></tr>`; }).join('');
@@ -596,8 +620,6 @@
         $('#fii-preco').textContent = brl(v ? v.preco : base ? f.ult : f.preco);
         $('#fii-d1').innerHTML = deltaS(v ? v.d1 : f.d1, 2);
         $('#fii-quando').textContent = v ? `Cotação de ${dataBr(v.d)}${v.hora ? ` às ${v.hora.replace(':', 'h')}` : ''}, com atraso de 15 min` : `Fechamento de ${dataBr(f.ateSerie || f.ate)}`;
-        const kdy = $('#fii-k-dy'); if (kdy && fin(f.dy12)) kdy.textContent = pct(dyHoje(f), 1);
-        const kpvp = $('#fii-k-pvp'); if (kpvp && fin(f.pvp)) kpvp.textContent = num(pvpHoje(f), 2);
       };
       const desenhar = async () => {
         const minha = ++vez;
@@ -606,28 +628,39 @@
         if (!base) { $('#fii-periodo').textContent = ''; $('#g-fii').innerHTML = '<p class="mudo" style="margin:0">O histórico deste fundo ainda não saiu. Ele é refeito toda noite.</p>'; return; }
         const s = E().comPrecoDeHoje ? E().comPrecoDeHoje(base, vivaDe(f.t)) : base;
         const { d: dts, c: vals } = s;
-        const tr = retornoComRendimentos(dts, vals, rendLista);
-        const retDe = (fx) => { const k = inicioDaJanela(fx, dts); return k > 0 && fin(vals[k]) ? vals[vals.length - 1] / vals[k] - 1 : null; };
-        const retTotDe = (fx) => { const k = inicioDaJanela(fx, dts); return k > 0 && fin(tr[k]) ? tr[tr.length - 1] / tr[k] - 1 : null; };
-        $('#fii-ret').innerHTML = [['1 mês', retDe('1M')], ['6 meses', retDe('6M')], ['12 meses', retDe('1A')], ['12 meses com rendimentos', retTotDe('1A')], ['5 anos com rendimentos', retTotDe('5A')]]
+        const ult = vals.length - 1;
+        // O que foi pago até cada pregão; o retorno de uma janela soma só o que caiu dentro dela.
+        const acc = rendimentosAcumulados(dts, rendLista);
+        const cobre = (k) => temRend && (!rendDesde || dts[k] >= rendDesde);
+        const retDe = (fx) => { const k = inicioDaJanela(fx, dts); return k > 0 && fin(vals[k]) ? vals[ult] / vals[k] - 1 : null; };
+        const retTotDe = (fx) => { const k = inicioDaJanela(fx, dts); return k > 0 && cobre(k) ? retornoTotal(vals, acc, k, ult) : null; };
+        $('#fii-ret').innerHTML = [['1 mês', retDe('1M')], ['6 meses', retDe('6M')], ['12 meses', retDe('1A')], ['12 meses com rendimentos', retTotDe('1A')], ['3 anos com rendimentos', retTotDe('3A')]]
           .filter(([, x]) => fin(x)).map(([k, x]) => `<span>${k}<b class="${cls(x)}">${pct(x, 1, true)}</b></span>`).join('');
         const cdiArq = estado.cdi ? await baixarLongo('CDI') : null;
         if (!vivo || minha !== vez || !$('#g-fii')) return;
         const k0 = inicioDaJanela(estado.faixa, dts);
         const dt = dts.slice(k0);
-        const comp = estado.total || estado.cdi;
+        // Janela que começa antes do histórico de rendimentos fica sem a linha deles: somar só uma parte mostraria
+        // um retorno com rendimentos menor do que o cotista teve.
+        const total = estado.total && cobre(k0);
+        const faltaRend = estado.total && temRend && !cobre(k0);
+        const btnTot = $('#fii-corpo .comp[data-comp="total"]');
+        if (btnTot) { btnTot.classList.toggle('fii-indisp', faltaRend); btnTot.title = faltaRend ? `O histórico de rendimentos do site começa em ${dataBr(rendDesde)}: a linha aparece nas janelas de até 3 anos` : 'Soma à cota o que o fundo pagou no período'; }
+        const comp = total || estado.cdi;
         const normalizar = (arr) => { const b0 = arr.find(fin); return arr.map((x) => (fin(x) && b0 ? x / b0 - 1 : null)); };
-        const precoJ = vals.slice(k0); const totJ = tr.slice(k0);
+        const precoJ = vals.slice(k0);
+        const totJ = total ? dt.map((_, i) => retornoTotal(vals, acc, k0, k0 + i)) : null;
+        const totFim = totJ ? totJ[totJ.length - 1] : null;
         const cd = estado.cdi && E().alinhar ? E().alinhar(cdiArq, pos, dt) : null;
-        const series = [{ nome: f.t, cor: css('--cobalto'), valores: comp ? normalizar(precoJ) : precoJ, area: !estado.total }];
-        if (estado.total) series.push({ nome: 'Com rendimentos', cor: css('--e4'), valores: normalizar(totJ), area: true });
+        const series = [{ nome: f.t, cor: css('--cobalto'), valores: comp ? normalizar(precoJ) : precoJ, area: !total }];
+        if (total) series.push({ nome: 'Com rendimentos', cor: css('--e4'), valores: totJ, area: true });
         if (cd) series.push({ nome: 'CDI', cor: css('--tinta-4'), valores: normalizar(cd), tracejada: true });
         const varS = (arr) => { const a = arr.filter(fin); return a.length > 1 ? a[a.length - 1] / a[0] - 1 : null; };
         const periodo = estado.faixa === 'MAX' || k0 === 0 ? `desde ${dataBr(dt[0])}` : `em ${NOME_DA_FAIXA[estado.faixa]}`;
-        $('#fii-periodo').innerHTML = `Cota <b class="${cls(varS(precoJ))}">${pct(varS(precoJ), 1, true)}</b> ${periodo}${estado.total ? ` · com rendimentos <b class="${cls(varS(totJ))}">${pct(varS(totJ), 1, true)}</b>` : ''}${cd ? ` · CDI ${pct(varS(cd), 1, true)}` : ''}`;
+        $('#fii-periodo').innerHTML = `Cota <b class="${cls(varS(precoJ))}">${pct(varS(precoJ), 1, true)}</b> ${periodo}${total && fin(totFim) ? ` · com rendimentos <b class="${cls(totFim)}">${pct(totFim, 1, true)}</b>` : ''}${faltaRend ? ` · com rendimentos só em janela que comece a partir de ${dataBr(rendDesde)}, o começo do histórico de rendimentos do site` : ''}${cd ? ` · CDI ${pct(varS(cd), 1, true)}` : ''}`;
         parar?.();
         parar = G.linha($('#g-fii'), { datas: dt, series, altura: 320, fmtY: comp ? (x) => pct(x, 0, true) : (x) => num(x, x >= 100 ? 0 : 2), fmtDica: comp ? (x) => pct(x, 1, true) : (x) => brl(x) });
-        $('#fii-fonte').innerHTML = `Fonte: fechamento diário da B3 (série histórica COTAHIST), ajustado por desdobramento e grupamento, de ${dataBr(base.d[0])} a ${dataBr(f.ateSerie)}.${s.hoje ? ' O último ponto é a cotação de hoje, com atraso de 15 min.' : ''} "Com rendimentos" soma à cota os rendimentos pagos no período, sem reinvestir.${cd ? ' CDI: Banco Central.' : ''}`;
+        $('#fii-fonte').innerHTML = `Fonte: fechamento diário da B3 (série histórica COTAHIST), ajustado por desdobramento e grupamento, de ${dataBr(base.d[0])} a ${dataBr(f.ateSerie)}.${s.hoje ? ' O último ponto é a cotação de hoje, com atraso de 15 min.' : ''}${temRend ? ` "Com rendimentos" soma à cota o que o fundo pagou na janela, pela data com (rendimentos e restituição de capital), sem reinvestir${rendDesde ? `; o histórico de rendimentos do site começa em ${dataBr(rendDesde)}` : ''}.` : ' Sem dado de rendimentos deste fundo na fonte: o gráfico mostra só a cota.'}${cd ? ' CDI: Banco Central.' : ''}`;
       };
       await desenhar();
       $('#fii-faixas').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; estado.faixa = b.dataset.f; $$('#fii-faixas button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
@@ -696,5 +729,5 @@
     };
   }
 
-  raiz.PrismaFii = { carregarLista, aoChegar, achar, linhaBusca, pagina, analise, pares, mediana, quantil, retornoComRendimentos, yieldNaData, porMes, ordenar, filtrar, _usarLista: (l) => { lista = l; } };
+  raiz.PrismaFii = { carregarLista, aoChegar, achar, linhaBusca, pagina, analise, pares, mediana, quantil, rendimentosAcumulados, retornoTotal, primeiroMesCheio, mesesEntre, yieldNaData, porMes, ordenar, filtrar, _usarLista: (l) => { lista = l; } };
 })(typeof window !== 'undefined' ? window : globalThis);

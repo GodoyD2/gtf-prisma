@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   lerCsvCvm, mesDe, fimDoMes, ultimaVersao, classificar, segmentoDe, vacanciaFisica, normalizarReceitas, nomeCurto,
-  rendimentosDe, percentis, escolherPeloPreco, ateData, serieDoArquivo,
+  rendimentosDe, percentis, escolherPeloPreco, ateData, serieDoArquivo, recebidosEntre,
 } from '../scripts/fii-dados.mjs';
 import '../research/fii.js';
 
@@ -60,6 +60,9 @@ test('nome curto do informe', () => {
   assert.equal(nomeCurto('MAXI RENDA FUNDO DE INVESTIMENTO IMOBILIARIO - FII RL'), 'Maxi Renda');
   assert.equal(nomeCurto('XP MALLS FII RESP LTDA'), 'XP Malls');
   assert.equal(nomeCurto('AZ QUEST PANORAMA LOGISTICA FII RESP LIM'), 'AZ Quest Panorama Logistica');
+  assert.equal(nomeCurto('F.I.I. INDUSTRIAL DO BRASIL RESPONSABILIDADE LIMITADA'), 'Industrial do Brasil');
+  assert.equal(nomeCurto('V2 PRIME PROPERTIES. FII'), 'V2 Prime Properties');
+  assert.equal(nomeCurto('RIO BRAVO CRÉDITO IMOB HIGH YIELD FUNDO DE INV. IMOB. - FII'), 'Rio Bravo Crédito Imob High Yield');
 });
 
 test('rendimentos: 12 meses, último, regularidade, tendência; restituição fora do yield', () => {
@@ -94,17 +97,37 @@ test('percentis dentro do grupo e série do arquivo de preço', () => {
   assert.deepEqual(ateData(s, '2026-11-19'), { d: '2026-11-18', v: 10, k: 0 });
 });
 
-test('página: busca, retorno com rendimentos, rendimento por mês e na data com', () => {
+test('retorno com rendimentos de uma janela: só o que foi pago dentro dela, igual no gerador e na página', () => {
+  const d = ['2026-08-31', '2026-09-30', '2026-10-01', '2026-10-30', '2026-11-03'];
+  const c = [100, 100, 50, 50, 50];
+  // Data com em 30/09 e em 30/10 (a cota do dia ainda vale com o rendimento) e uma restituição com data com em 03/11.
+  const pv = [['2026-09-30', 1, null, 'rendimento'], ['2026-10-30', 1, null, 'rendimento'], ['2026-11-03', 4, null, 'restituicao']];
+  const acc = F.rendimentosAcumulados(d, pv);
+  assert.deepEqual(acc, [0, 0, 1, 1, 2], 'o pagamento entra no pregão seguinte ao da data com');
+  // Quem comprou em 01/10, a 50, e olha em 03/11: recebeu só o de 30/10.
+  perto(F.retornoTotal(c, acc, 2, 4), (50 + 1) / 50 - 1);
+  perto(F.retornoTotal(c, acc, 0, 4), (50 + 2) / 100 - 1);
+  perto(F.retornoTotal(c, acc, 2, 4), (c[4] + recebidosEntre(pv, d[2], d[4])) / c[2] - 1, 1e-12);
+  perto(F.retornoTotal(c, acc, 1, 3), (c[3] + recebidosEntre(pv, d[1], d[3])) / c[1] - 1, 1e-12);
+  assert.equal(recebidosEntre(pv, '2026-09-30', '2026-11-03'), 2, 'a data com do começo entra, a do fim não');
+  assert.equal(recebidosEntre(pv, '2026-09-30', '2026-11-04'), 6, 'a restituição é dinheiro devolvido e entra');
+  assert.equal(F.retornoTotal([null, 10], [0, 0], 0, 1), null);
+});
+
+test('página: busca, rendimento por mês e na data com', () => {
   const fiis = [{ t: 'HGLG11', n: 'Pátria Log', seg: 'Logística', giro: 16e6 }, { t: 'KNCR11', n: 'Kinea Rendimentos Imobiliários', seg: 'Recebíveis', giro: 28e6 }, { t: 'KNRI11', n: 'Kinea Renda Imobiliária', seg: 'Multissegmento', giro: 6e6 }];
   assert.deepEqual(F.achar('hglg11', 6, fiis).map((x) => [x.t, x.exata]), [['HGLG11', true]]);
   assert.deepEqual(F.achar('kinea', 6, fiis).map((x) => x.t), ['KNCR11', 'KNRI11'], 'no empate, o mais negociado primeiro');
   assert.equal(F.achar('fii', 6, fiis).length, 3);
-  // Cota parada em 100 e um rendimento de 1 com data com no segundo pregão: entra no terceiro.
-  const tr = F.retornoComRendimentos(['2026-10-29', '2026-10-30', '2026-11-03'], [100, 100, 100], [['2026-10-30', 1]]);
-  assert.deepEqual(tr, [1, 1, 1.01]);
   const pm = F.porMes([['2026-09-30', 1.17, null, 'rendimento'], ['2026-10-30', 1.17, null, 'rendimento'], ['2026-10-15', 3, null, 'restituicao']], '2026-11-20', 4);
   assert.deepEqual(pm.meses, ['2026-08', '2026-09', '2026-10'], 'novembro ainda sem pagamento sai');
   assert.deepEqual(pm.valores, [0, 1.17, 1.17]);
+  const corte = F.porMes([['2026-09-30', 1.17, null, 'rendimento'], ['2026-10-30', 1.17, null, 'rendimento']], '2026-11-20', 4, '2026-09');
+  assert.deepEqual(corte.meses, ['2026-09', '2026-10'], 'antes do começo do histórico o mês é sem dado, não zero');
+  assert.equal(F.primeiroMesCheio('2023-11-03'), '2023-12', 'o histórico do site começa em 03/11/2023: novembro está pela metade');
+  assert.equal(F.primeiroMesCheio('2023-11-01'), '2023-11');
+  assert.equal(F.primeiroMesCheio('2023-12-15'), '2024-01');
+  assert.equal(F.mesesEntre('2023-12', '2026-11'), 36);
   perto(F.yieldNaData('2026-10-30', 1.17, ['2026-10-29', '2026-10-30'], [140, 150]), 1.17 / 150);
   assert.equal(F.yieldNaData('2026-01-01', 1, ['2026-10-29'], [140]), null);
   assert.equal(F.mediana([3, 1, null, 2]), 2); perto(F.quantil([0, 10], 0.25), 2.5);

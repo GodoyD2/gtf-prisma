@@ -222,15 +222,16 @@ const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em']);
 export function nomeCurto(nome) {
   let s = String(nome || '')
     .replace(/RESPONSABILIDADE\s+LIMITADA|RESPONSABIL\w*|RESP\.?\s*LIM\w*|RESP\.?\s*LTDA\.?|\bLTDA\b\.?|\bR\.?\s?L\.?$/gi, ' ')
-    .replace(/FUNDO\s+DE\s+INVESTIMENTO\s+IMOBILI[AÁ]RIO|\bFI\s+IMOBILI[AÁ]RIO/gi, ' ')
+    .replace(/FUNDO\s+DE\s+INV(?:ESTIMENTO)?\.?\s+IMOB(?:ILI[AÁ]RIO)?\.?|\bFI\s+IMOBILI[AÁ]RIO/gi, ' ')
     .replace(/\bRL\b\s*$/i, ' ')
-    .replace(/\bF\.?I\.?I\.?\b/g, ' ')
+    .replace(/\bF\.?I\.?I\b\.?/g, ' ')
     .replace(/CLASSE\s+[ÚU]NICA/gi, ' ')
     .replace(/\s*[-–]\s*(?=[-–\s]*$)/g, ' ')
     .replace(/\s+[-–]\s+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/[-–]+$/, '')
+    // Pontuação que sobra nas pontas ("F.I.I. INDUSTRIAL DO BRASIL", "V2 PRIME PROPERTIES. FII").
+    .replace(/^[\s.,;:\-–]+|[\s.,;:\-–]+$/g, '')
     .trim();
   if (!s) return String(nome || '').trim();
   s = s.split(' ').map((w, i) => {
@@ -287,6 +288,18 @@ export function rendimentosDe(pv, ate) {
     ult: ult ? { com: ult.com, v: rd(ult.v, 4), pag: ult.pag } : null,
     lista: linhas.map((x) => [x.com, rd(x.v, 6), x.pag, x.tipo]),
   };
+}
+
+/**
+ * O que o cotista recebeu entre dois pregões: os pagamentos com data com de `de`, inclusive (quem comprou no
+ * fechamento desse dia leva), a `ate`, exclusive (no pregão da data com a cota ainda vale com o pagamento dentro).
+ * Restituição de capital entra: é dinheiro devolvido ao cotista e sai do preço como o rendimento. É a conta da página
+ * (rendimentosAcumulados e retornoTotal em research/fii.js).
+ */
+export function recebidosEntre(pv, de, ate) {
+  let s = 0;
+  for (const x of pv || []) if (x && fin(x[1]) && x[1] > 0 && x[0] >= de && x[0] < ate) s += x[1];
+  return s;
 }
 
 /**
@@ -478,7 +491,10 @@ async function principal() {
     if (!rend.lista.length) rel.semRendimentos.push(`${u.t}${consolidador.fora?.[u.t] ? ` (${consolidador.fora[u.t]})` : ''}`);
     const dy12 = rend.n12 ? rend.soma12 / preco : null;
     const ultRend = rend.ult ? { ...rend.ult, dy: (() => { const px = ateData(serie, rend.ult.com); return px ? rd(rend.ult.v / px.v, 5) : null; })() } : null;
-    const ret12Total = fin(ret12) && k1a ? rd(ret12 + rend.soma12 / k1a.v, 4) : null;
+    // Com os rendimentos só quando o histórico deles cobre a janela inteira (ele começa no consolidador.desde) e o fundo
+    // tem algum: sem dado, o retorno da cota sozinho passaria por retorno com rendimentos.
+    const cobreRend = rend.lista.length && k1a && (!consolidador.desde || k1a.d >= consolidador.desde);
+    const ret12Total = cobreRend ? rd((preco + recebidosEntre(rend.lista, k1a.d, ate)) / k1a.v - 1, 4) : null;
 
     // O fundo na CVM.
     const g = cnpj ? geral.get(cnpj) : null;
@@ -589,6 +605,8 @@ async function principal() {
   const cvmAte = fundos.map((f) => f.vpMes).filter(Boolean).sort().at(-1) || null;
   const lista = {
     geradoEm: rel.geradoEm, ate: ates.at(-1), cvmAte, ntnb,
+    // Começo do histórico de rendimentos do site (o do consolidador): antes dele, mês sem pagamento é mês sem dado.
+    rendDesde: consolidador.desde || null,
     regra: 'FIIs com série de preço no site: os que giram pelo menos uns R$ 100 mil por dia na mediana do ano',
     tipos: tiposResumo, segmentos: segResumo,
     fiis: fundos.sort((a, b) => (b.giro || 0) - (a.giro || 0)),

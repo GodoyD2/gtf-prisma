@@ -3,6 +3,8 @@
 .fii-nota { font-size: 12px; line-height: 1.55; margin: 12px 0 0; }
 .fii-nota-card { margin: 0; padding: 12px 22px 18px; border-top: 1px solid var(--linha-2); }
 .fii-secao { margin-top: 40px; }
+/* "Com rendimentos" numa janela que começa antes do histórico de rendimentos do site: ligado, mas sem linha. */
+.fii-pag .comp.fii-indisp { opacity: .5; text-decoration: line-through; text-decoration-thickness: 1px; }
 .fii-aviso { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--ambar-fundo); color: var(--ambar-texto); font-size: 13px; line-height: 1.5; }
 
 /* Cor de cada tipo: tijolo no cobalto, papel no violeta, fundo de fundos no verde-azulado, híbrido no âmbar. */
