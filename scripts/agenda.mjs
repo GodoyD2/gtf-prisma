@@ -36,6 +36,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as F from './agenda-fontes.mjs';
+import { nomeDaEmpresa } from '../app/js/nomes.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MESES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
@@ -283,7 +284,48 @@ function fontesOficiais({ de, ate }) {
     },
     bea: { nome: 'BEA', buscar: async () => F.lerBea(await pegar('https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics')) },
     cvm: { nome: 'CVM calendários de eventos', buscar: () => balancosDaCvm({ de, ate }) },
+    nasdaq: { nome: 'Nasdaq balanços lá fora', buscar: () => balancosLaFora({ de, ate }) },
   };
+}
+
+// ------------------------------------------------------------------ balanços lá fora (Nasdaq)
+
+/**
+ * As companhias lá fora da agenda: as dos BDRs com liquidez média de 2 meses de R$ 1 mi/dia (o corte das daqui), pelo
+ * código lá fora de cache/bdrs-sec.json (`tickerEua`). Código de lá com dois BDRs fica com o mais negociado. Map do
+ * código lá fora para { ticker: o BDR, nome, prefixo, liquidez } (nome do site: app/js/nomes.js).
+ */
+export function coberturaLaFora() {
+  const universo = lerJson(path.join(RAIZ, 'cache/universo.json'), { empresas: {} });
+  const sec = lerJson(path.join(RAIZ, 'cache/bdrs-sec.json'), { bdrs: {} });
+  const mapa = new Map();
+  for (const l of Object.values(universo.empresas || {})) {
+    if (l.tipo !== 'bdr' || !(l.liquidez >= 1_000_000)) continue;
+    const us = sec.bdrs?.[l.ticker]?.tickerEua;
+    if (!us) continue;
+    const antes = mapa.get(us);
+    if (antes && antes.liquidez >= l.liquidez) continue;
+    mapa.set(us, { ticker: l.ticker, prefixo: l.prefixo, nome: nomeDaEmpresa(l.ticker, l.nome), liquidez: l.liquidez });
+  }
+  return mapa;
+}
+
+async function balancosLaFora({ de, ate }) {
+  const cobertura = coberturaLaFora();
+  if (!cobertura.size) throw new Error('nenhum BDR na cobertura (cache/universo.json e cache/bdrs-sec.json)');
+  const saida = [];
+  let dias = 0; let falhas = 0;
+  for (let d = de; d <= ate; d = somar(d, 1)) {
+    const semana = new Date(`${d}T12:00:00Z`).getUTCDay();
+    if (semana === 0 || semana === 6) continue;
+    dias++;
+    try { saida.push(...F.lerNasdaqBalancos(await pegar(`https://api.nasdaq.com/api/calendar/earnings?date=${d}`, { tipo: 'json', tempo: 30000, tentativas: 2 }), d, cobertura)); }
+    catch { falhas++; }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  // Metade dos dias sem resposta é a Nasdaq fora do ar, não semana sem balanço: fica a busca anterior.
+  if (falhas > dias / 2) throw new Error(`${falhas} de ${dias} dias sem resposta da Nasdaq`);
+  return saida;
 }
 
 // ------------------------------------------------------------------ CVM
@@ -378,11 +420,19 @@ async function balancosDaCvm({ de, ate }) {
 
 // ------------------------------------------------------------------ montagem
 
-async function buscarTudo({ de, ate, anterior }) {
+/**
+ * `so`: só estas fontes (as outras ficam como na busca anterior, e o carimbo `buscadoEm` da busca semanal não muda, senão
+ * a semanal seria pulada). É o caminho diário dos balanços lá fora, cujas datas a Nasdaq vai confirmando ao longo da semana.
+ */
+async function buscarTudo({ de, ate, anterior, so = null }) {
   const fontes = fontesOficiais({ de, ate });
-  const saida = { buscadoEm: new Date().toISOString(), janela: { de, ate }, fontes: {} };
+  const parcial = !!(so && anterior);
+  const saida = parcial
+    ? { ...anterior, parcialEm: new Date().toISOString(), fontes: { ...(anterior.fontes || {}) } }
+    : { buscadoEm: new Date().toISOString(), janela: { de, ate }, fontes: {} };
   const falhas = [];
   for (const [id, f] of Object.entries(fontes)) {
+    if (parcial && !so.includes(id)) continue;
     const antes = anterior?.fontes?.[id];
     try {
       const eventos = (await f.buscar()).filter((e) => e.data >= de && e.data <= ate);
@@ -450,14 +500,24 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   const arqOficial = path.join(PASTA_FONTES, 'oficial.json');
   let oficial = lerJson(arqOficial, null);
-  if (forcar || precisaBuscar(oficial?.buscadoEm, hoje)) {
+  // `--fonte=nasdaq` (lista separada por vírgula) busca só essas fontes agora.
+  const so = (args.find((a) => a.startsWith('--fonte=')) || '').slice(8).split(',').map((x) => x.trim()).filter(Boolean);
+  if (!so.length && (forcar || precisaBuscar(oficial?.buscadoEm, hoje))) {
     console.log(`${new Date().toISOString()} busca das fontes oficiais, ${de} a ${ate}`);
     const r = await buscarTudo({ de, ate, anterior: oficial });
     oficial = r.oficial;
     if (!conferir) gravarJson(arqOficial, oficial);
     resumo.push(r.falhas.length ? `fontes buscadas, falharam: ${r.falhas.join(', ')}` : 'fontes oficiais buscadas');
+  } else if (oficial) {
+    // Fora da busca semanal, os balanços lá fora são buscados todo dia (a Nasdaq vai marcando as datas na semana).
+    const fontesDoDia = so.length ? so : ['nasdaq'];
+    console.log(`${new Date().toISOString()} busca de ${fontesDoDia.join(', ')}, ${de} a ${ate}`);
+    const r = await buscarTudo({ de, ate, anterior: oficial, so: fontesDoDia });
+    oficial = r.oficial;
+    if (!conferir) gravarJson(arqOficial, oficial);
+    resumo.push(`sem busca semanal (última em ${oficial.buscadoEm.slice(0, 10)}); ${fontesDoDia.join(', ')} ${r.falhas.length ? 'falhou' : 'buscada'}`);
   } else {
-    resumo.push(`sem busca (última em ${oficial.buscadoEm.slice(0, 10)})`);
+    resumo.push('sem busca anterior: rode com --forcar');
   }
 
   if (!args.includes('--sem-pdf')) {
@@ -470,7 +530,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   const pdfs = {};
   for (const s of segundas) { const p = lerJson(path.join(PASTA_PDF, `${s}.json`), null); if (p?.eventos) pdfs[s] = p.eventos; }
-  const semanas = montarSemanas({ oficial, pdfs, segundas, empresas: coberturaDeBalancos() });
+  // As companhias lá fora entram na lista de empresas: o balanço delas no PDF do Research junta com o da Nasdaq.
+  const laFora = [...coberturaLaFora().values()].map((x) => ({ ticker: x.ticker, prefixo: x.prefixo, nome: x.nome }));
+  const semanas = montarSemanas({ oficial, pdfs, segundas, empresas: [...coberturaDeBalancos(), ...laFora] });
   for (const [s, eventos] of Object.entries(semanas)) {
     console.log(`  semana de ${s}: ${eventos.length} eventos${pdfs[s] ? ' (com PDF)' : ''}`);
     if (conferir) for (const e of eventos) console.log(`    ${e.data} ${(e.hora || '-').padEnd(18)} ${e.pais} ${e.tipo.padEnd(13)} ${e.titulo}${e.fonte ? ` [${e.fonte}]` : ''}`);

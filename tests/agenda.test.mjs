@@ -182,3 +182,25 @@ test('fuso: hora de Nova York e de Chicago viram Brasília com o horário de ver
   assert.deepEqual(F.emBrasilia(F.instanteDe('2026-07-29', '14:00', 'America/New_York')), { data: '2026-07-29', hora: '15:00' });
   assert.deepEqual(F.emBrasilia(F.instanteDe('2026-12-10', '07:30', 'America/Chicago')), { data: '2026-12-10', hora: '10:30' });
 });
+
+test('balanços lá fora pela Nasdaq: só as companhias com BDR na cobertura, com o BDR, a hora de Nova York e o trimestre de lá', () => {
+  // Resposta no formato do calendário de resultados da Nasdaq, com companhias e números FICTÍCIOS.
+  const json = { data: { asOf: 'Wed, Nov 25, 2026', rows: [
+    { time: 'time-pre-market', symbol: 'FICT', name: 'Ficticia Corp.', fiscalQuarterEnding: 'Oct/2026', epsForecast: '$1.10' },
+    { time: 'time-after-hours', symbol: 'EXMP', name: 'Exemplo Inc.', fiscalQuarterEnding: 'Sep/2026', epsForecast: '$0.40' },
+    { time: 'time-not-supplied', symbol: 'BRK.B', name: 'Holding Ficticia', fiscalQuarterEnding: 'n/a' },
+    { time: 'time-pre-market', symbol: 'NADA', name: 'Sem BDR Ltd.', fiscalQuarterEnding: 'Oct/2026' },
+    { time: 'time-after-hours', symbol: 'FICT', name: 'Ficticia Corp. (repetida)', fiscalQuarterEnding: 'Oct/2026' },
+  ] } };
+  const cobertura = new Map([['FICT', { ticker: 'FICT34', nome: 'Fictícia' }], ['EXMP', { ticker: 'EXMP34', nome: 'Exemplo' }], ['BRK-B', { ticker: 'HOLD34', nome: 'Holding' }]]);
+  const r = F.lerNasdaqBalancos(json, '2026-11-25', cobertura);
+  assert.deepEqual(r.map((e) => [e.ticker, e.us, e.hora, e.periodo || null]), [
+    ['FICT34', 'FICT', 'antes da abertura', 'trimestre até out/26'],
+    ['EXMP34', 'EXMP', 'após o fechamento', 'trimestre até set/26'],
+    ['HOLD34', 'BRK.B', null, null],
+  ]);
+  assert.ok(r.every((e) => e.pais === 'US' && e.tipo === 'balanco' && e.data === '2026-11-25' && e.fonte === 'Nasdaq'));
+  assert.equal(r[0].titulo, 'Fictícia', 'o nome do site, não o da Nasdaq');
+  assert.deepEqual(F.lerNasdaqBalancos({ data: { rows: null } }, '2026-11-26', cobertura), [], 'dia sem linhas');
+  assert.deepEqual(F.lerNasdaqBalancos(null, '2026-11-26', cobertura), []);
+});

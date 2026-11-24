@@ -1034,12 +1034,16 @@
       const evs = eventos.filter((e) => e.data === d).sort((a, b) => String(a.hora || '99').localeCompare(String(b.hora || '99')));
       const macros = evs.filter((e) => e.tipo !== 'balanco');
       const bal = evs.filter((e) => e.tipo === 'balanco' && e.pais === 'BR');
+      // Balanços lá fora (desde 24/11/2026, pedido do dono: "no calendário também era pra ter os balanços lá fora"): as
+      // companhias com BDR na B3, pelo calendário de resultados da Nasdaq (scripts/agenda.mjs), com o logo do BDR.
+      const balUs = evs.filter((e) => e.tipo === 'balanco' && e.pais === 'US');
       if (n >= limite) return '';
-      n += macros.length + (bal.length ? 1 : 0);
+      n += macros.length + (bal.length ? 1 : 0) + (balUs.length ? 1 : 0);
       const dd = dia(d);
       return `<div class="agenda-dia"><h4><span class="${d === P.hoje ? 'hoje' : ''}">${d === P.hoje ? 'Hoje' : cap(SEM_CURTA[dd.getDay()])}, ${dataDM(d)}</span></h4>
         ${macros.map((e) => `<div class="ag-item"><span class="ag-hora">${esc(e.hora || '—')}</span><span class="ag-pais ${e.pais === 'US' ? 'us' : ''}">${e.pais === 'US' ? 'EUA' : 'BR'}</span><span class="ag-tit">${e.destaque ? '<span class="estrela">★</span>' : ''}<span>${esc(e.titulo)}</span></span></div>`).join('')}
         ${bal.length ? `<div class="ag-item"><span class="ag-hora">Balanços</span><span class="ag-pais">3T26</span><span class="ag-tit" style="flex-wrap:wrap;gap:6px">${bal.slice(0, 8).map((e) => (e.ticker && LOGOS.has(e.ticker) ? `<a href="${EMP[e.ticker] ? linkAcao(e.ticker) : '#/acoes'}" title="${esc(e.titulo)}${/após/.test(e.hora || '') ? ' · após o fechamento' : ''}">${logo(e.ticker, 's')}</a>` : `<span class="chip">${esc(e.titulo)}</span>`)).join('')}${bal.length > 8 ? `<span class="chip">+${bal.length - 8}</span>` : ''}</span></div>` : ''}
+        ${balUs.length ? `<div class="ag-item"><span class="ag-hora">Balanços</span><span class="ag-pais us">EUA</span><span class="ag-tit" style="flex-wrap:wrap;gap:6px">${balUs.slice(0, 8).map((e) => (e.ticker && EMP[e.ticker] && LOGOS.has(e.ticker) ? `<a href="${linkAcao(e.ticker)}" title="${esc(e.titulo)}${e.hora ? ` · ${esc(e.hora)} em Nova York` : ''}">${logo(e.ticker, 's')}</a>` : e.ticker && EMP[e.ticker] ? `<a class="chip" href="${linkAcao(e.ticker)}">${esc(e.titulo)}</a>` : `<span class="chip">${esc(e.titulo)}</span>`)).join('')}${balUs.length > 8 ? `<span class="chip">+${balUs.length - 8}</span>` : ''}</span></div>` : ''}
       </div>`;
     }).join('');
   }
@@ -1564,12 +1568,14 @@
     return itens.map((x) => { const d = data(x); const html = linha(x, diaTile(d, d !== anterior)); anterior = d; return html; }).join('');
   }
   function agendaDaHome(ate) {
-    const evs = P.agenda.filter((e) => e.data >= P.hoje && e.data <= ate && (e.tipo !== 'balanco' || e.pais === 'BR'))
+    const evs = P.agenda.filter((e) => e.data >= P.hoje && e.data <= ate && (e.tipo !== 'balanco' || e.pais === 'BR' || (e.pais === 'US' && e.ticker && EMP[e.ticker])))
       .sort((a, b) => a.data.localeCompare(b.data) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
     return linhasDoCalendario(evs, (e) => e.data, (e, tile) => {
       if (e.tipo === 'balanco') {
         const emp = e.ticker && EMP[e.ticker];
-        const corpo = `${tile}${e.ticker ? logo(e.ticker, 's') : '<span class="logo s"></span>'}<span class="hc-txt"><b>${esc(e.titulo)}</b><small>${esc(e.ticker || '')}${e.ticker ? ' · ' : ''}resultado${e.periodo ? ` do ${esc(e.periodo)}` : ''}</small></span><span class="hc-dir">${/após/.test(e.hora || '') ? 'após o pregão' : ''}</span>`;
+        // Lá fora (BDR): "EUA" e a hora de Nova York (antes da abertura ou após o fechamento de lá).
+        const us = e.pais === 'US';
+        const corpo = `${tile}${e.ticker ? logo(e.ticker, 's') : '<span class="logo s"></span>'}<span class="hc-txt"><b>${esc(e.titulo)}</b><small>${esc(e.ticker || '')}${e.ticker ? ' · ' : ''}${us ? 'EUA · ' : ''}resultado${e.periodo ? ` do ${esc(e.periodo)}` : ''}</small></span><span class="hc-dir">${us ? esc(e.hora || '') : /após/.test(e.hora || '') ? 'após o pregão' : ''}</span>`;
         return `<li>${emp ? `<a href="${linkAcao(e.ticker)}">${corpo}</a>` : `<div>${corpo}</div>`}</li>`;
       }
       const us = e.pais === 'US';
@@ -3817,7 +3823,7 @@
         <div class="grade g-2" id="posts">${cardPost(ABER, { grande: true })}${cardPost(FECH, { grande: true })}</div>
         <section class="secao grade g-84">
           <div class="card"><div class="card-cab"><div><h3 class="card-titulo">Comunicados à CVM</h3><p class="card-sub">${P.plantaoAte ? `Base aberta da CVM até ${dataBr(P.cvmAte)} e plantão de notícias da B3 até ${dataBr(P.plantaoAte.slice(0, 10))}, ${P.plantaoAte.slice(11, 16).replace(':', 'h')}` : `Base aberta da CVM, atualizada até ${dataBr(P.cvmAte)}`}</p></div><div class="seg" id="f-cat">${[['', 'Todos'], ['Fato relevante', 'Fatos relevantes'], ['Aviso aos acionistas', 'Avisos'], ['Comunicado', 'Comunicados']].map(([k, n]) => `<button type="button" data-c="${k}"${k === Noticias.estado.cat ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div><div style="margin-top:8px" id="lista-cvm"></div></div>
-          <div class="card acompanha"><div class="card-cab"><div><h3 class="card-titulo">Agenda da semana</h3><p class="card-sub">Fontes oficiais: IBGE, BCB, Fed, BLS e CVM</p></div></div>${agendaHtml(P.agenda, { desde: PREGAO })}</div>
+          <div class="card acompanha"><div class="card-cab"><div><h3 class="card-titulo">Agenda da semana</h3><p class="card-sub">Fontes oficiais: IBGE, BCB, Fed, BLS e CVM; balanços lá fora pela Nasdaq</p></div></div>${agendaHtml(P.agenda, { desde: PREGAO })}</div>
         </section>
         <section class="secao card"><div class="card-cab"><div><h3 class="card-titulo">Na imprensa</h3><p class="card-sub">Manchetes sobre as 45 ações mais negociadas desde 10/11, com o link para o veículo</p></div></div><div style="margin-top:8px;columns:2;column-gap:0">${imprensaHtml(P.imprensa, 24)}</div></section>
       </div>`;

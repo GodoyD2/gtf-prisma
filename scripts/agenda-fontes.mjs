@@ -420,6 +420,35 @@ export function chaveMacro(e) {
 }
 
 /** O PDF cita a empresa pelo nome ("Magazine Luiza"); casa com o nome/razão/pregão da cobertura. */
+/*
+ * Balanços lá fora (pedido do dono, 24/11/2026: "no calendário também era pra ter os balanços lá fora"): o calendário de
+ * resultados da Nasdaq (`api.nasdaq.com/api/calendar/earnings?date=AAAA-MM-DD`, um dia por pedido, só datas já marcadas
+ * pelas companhias: umas semanas à frente). Ficam as companhias com BDR na cobertura (`cobertura`: Map do código lá fora
+ * para { ticker: o BDR, nome }), com o BDR como ticker (logo e página do site) e o código de lá em `us`. `time`:
+ * pre-market é antes da abertura de Nova York, after-hours depois do fechamento; sem horário, null.
+ */
+const HORA_NASDAQ = { 'time-pre-market': 'antes da abertura', 'time-after-hours': 'após o fechamento' };
+const MES_NASDAQ = { Jan: 'jan', Feb: 'fev', Mar: 'mar', Apr: 'abr', May: 'mai', Jun: 'jun', Jul: 'jul', Aug: 'ago', Sep: 'set', Oct: 'out', Nov: 'nov', Dec: 'dez' };
+export function lerNasdaqBalancos(json, data, cobertura) {
+  const linhas = json?.data?.rows;
+  if (!Array.isArray(linhas)) return [];
+  const saida = [];
+  const vistos = new Set();
+  for (const x of linhas) {
+    const sim = String(x?.symbol || '').trim().toUpperCase();
+    const emp = cobertura.get(sim) || cobertura.get(sim.replace(/\./g, '-'));
+    if (!emp || vistos.has(emp.ticker)) continue;
+    vistos.add(emp.ticker);
+    // "Oct/2026": o fim do trimestre fiscal de lá (o da NVIDIA não é o do calendário), dito por extenso.
+    const m = /^([A-Z][a-z]{2})\/(\d{4})$/.exec(String(x.fiscalQuarterEnding || '').trim());
+    saida.push({
+      data, hora: HORA_NASDAQ[x.time] || null, pais: 'US', tipo: 'balanco', titulo: emp.nome, ticker: emp.ticker, us: sim, fonte: 'Nasdaq',
+      ...(m && MES_NASDAQ[m[1]] ? { periodo: `trimestre até ${MES_NASDAQ[m[1]]}/${m[2].slice(2)}` } : {}),
+    });
+  }
+  return saida;
+}
+
 export function mesmaEmpresa(tituloPdf, empresa) {
   const p = semAcento(tituloPdf).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!p) return false;
