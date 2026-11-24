@@ -134,6 +134,50 @@
     }
     return out.d.length ? out : null;
   }
+  /**
+   * historico/velas-fora/<TICKER>.json (scripts/historico-velas-fora.mjs): a ação de um BDR na bolsa de lá, em
+   * dólares. O calendário é o de lá, não o da B3: a primeira data inteira (d0) e as seguintes em dias desde a
+   * anterior (dd).
+   */
+  function velasForaDoArquivo(arq) {
+    if (!arq || !Array.isArray(arq.c) || !Array.isArray(arq.dd) || !/^\d{4}-\d{2}-\d{2}$/.test(arq.d0 || '')) return null;
+    const out = { d: [], o: [], h: [], l: [], c: [], v: [], soFechamento: false };
+    let t = Date.parse(`${arq.d0}T00:00:00Z`);
+    for (let k = 0; k < arq.c.length; k++) {
+      if (k) t += (fin(arq.dd[k]) ? arq.dd[k] : 0) * 864e5;
+      const c = arq.c[k];
+      if (!fin(c) || !(c > 0)) continue;
+      const d = new Date(t).toISOString().slice(0, 10);
+      if (out.d.length && d <= out.d[out.d.length - 1]) continue; // o motor recusa data repetida ou fora de ordem
+      const o = fin(arq.o?.[k]) ? arq.o[k] : c; const h = fin(arq.h?.[k]) ? arq.h[k] : c; const l = fin(arq.l?.[k]) ? arq.l[k] : c;
+      out.d.push(d); out.o.push(o); out.h.push(Math.max(h, o, c)); out.l.push(Math.min(l, o, c)); out.c.push(c);
+      out.v.push(fin(arq.v?.[k]) ? arq.v[k] : null);
+    }
+    return out.d.length ? out : null;
+  }
+
+  // ---------------------------------------------------------------- desenhos (puras)
+  /** Distância em pixels do ponto (x, y) ao segmento de (x1, y1) a (x2, y2). */
+  function distanciaAoSegmento(x, y, x1, y1, x2, y2) {
+    const dx = x2 - x1; const dy = y2 - y1;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / l2)) : 0;
+    return Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy));
+  }
+  /**
+   * A parte de um desenho sob o ponto (x, y), em pixels: 'a' ou 'b' (as pontas: arrastar muda a inclinação) ou
+   * 'corpo' (arrastar move o desenho inteiro), com a distância; null longe dele. geo: { tipo, a: {x, y},
+   * b: {x, y}, niveis: [y] } (a linha horizontal só tem y). A ponta tem uma folga maior que a linha.
+   */
+  function parteNoPonto(geo, x, y, tol) {
+    if (!geo) return null;
+    if (geo.tipo === 'horizontal') { const d = Math.abs(y - geo.y); return d <= tol ? { parte: 'corpo', dist: d } : null; }
+    const da = Math.hypot(x - geo.a.x, y - geo.a.y); const db = Math.hypot(x - geo.b.x, y - geo.b.y);
+    if (Math.min(da, db) <= tol + 3) return da <= db ? { parte: 'a', dist: da } : { parte: 'b', dist: db };
+    let d = distanciaAoSegmento(x, y, geo.a.x, geo.a.y, geo.b.x, geo.b.y);
+    for (const ny of geo.niveis || []) d = Math.min(d, Math.abs(y - ny)); // os níveis do Fibonacci cruzam o gráfico
+    return d <= tol ? { parte: 'corpo', dist: d } : null;
+  }
 
   // ---------------------------------------------------------------- formato (pt-BR)
   const nfs = new Map();
@@ -204,7 +248,9 @@
 
   /**
    * Monta o gráfico dentro de `el`. op: { t, nome, carregar: async () => diário ({d,o,h,l,c,v,soFechamento}),
-   * eventos: async () => [{ data, tipo: 'fr'|'res'|'cap'|'prov', titulo, link }] | null }.
+   * eventos: async () => [{ data, tipo: 'fr'|'res'|'cap'|'prov', titulo, link }] | null }. Opcionais, para a ação
+   * lá fora de um BDR: sub (texto antes do período na legenda, "Nasdaq · US$") e pe(diário) (o texto do pé no lugar
+   * do da B3, em HTML; o link do TradingView vem sempre depois).
    * Devolve a função que desmonta (chamada ao sair da página ou ao desligar o botão).
    */
   function montar(el, op) {
@@ -249,20 +295,21 @@
           <button type="button" data-ferr="fibo" title="Retração de Fibonacci (Alt+F)" aria-label="Retração de Fibonacci">${svg('fibo')}</button>
           <span class="ga-sep" aria-hidden="true"></span>
           <button type="button" data-ga="btn-ima" aria-pressed="false" title="Ímã: prende o ponto na abertura, máxima, mínima ou fechamento da vela" aria-label="Ímã">${svg('ima')}</button>
-          <button type="button" data-ga="btn-desfazer" title="Desfazer o último desenho (Ctrl+Z)" aria-label="Desfazer o último desenho">${svg('desfazer')}</button>
-          <button type="button" data-ga="btn-limpar" title="Apagar os desenhos deste papel" aria-label="Apagar os desenhos deste papel">${svg('lixo')}</button>
+          <button type="button" data-ga="btn-desfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">${svg('desfazer')}</button>
+          <button type="button" data-ga="btn-limpar" title="Apagar o desenho selecionado; sem seleção, todos deste papel" aria-label="Apagar desenhos">${svg('lixo')}</button>
         </div>
         <div class="ga-area">
           <div class="ga-grafico" data-ga="grafico"></div>
           <div class="ga-legendas" data-ga="legendas"></div>
           <div class="ga-dica" data-ga="dica" hidden></div>
+          <div class="ga-sel" data-ga="sel" hidden><b data-ga="sel-nome"></b><button type="button" data-ga="sel-apagar" title="Apagar este desenho (Delete)">${svg('lixo', 14)}Apagar</button></div>
           <div class="ga-eventos" data-ga="eventos" hidden></div>
           <div class="ga-estado" data-ga="estado">Carregando as velas…</div>
         </div>
       </div>
       <div class="ga-pe">
         <div class="seg" data-ga="faixas" role="group" aria-label="Janela de tempo">${FAIXAS.map(([k, r]) => `<button type="button" data-f="${k}">${r}</button>`).join('')}</div>
-        <span class="ga-fonte" data-ga="fonte">Fechamento diário da B3, ajustado por desdobramento e grupamento. Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a></span>
+        <span class="ga-fonte" data-ga="fonte">${op.pe ? '' : 'Fechamento diário da B3, ajustado por desdobramento e grupamento. '}Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a></span>
       </div>`;
     const q = (k) => el.querySelector(`[data-ga="${k}"]`);
     const qq = (s) => [...el.querySelectorAll(s)];
@@ -501,7 +548,7 @@
       if (estado.ind.bb && estado.calc.bb) medias.push(item(C.bb, 'Bollinger', `${valor(estado.calc.bb.inf)} · ${valor(estado.calc.bb.sup)}`));
       const blocos = [{
         pane: 'preco',
-        html: `<div class="ga-linha ga-cab"><b>${esc(op.t)}</b><span class="ga-mudo">${NOME_TF[estado.tf]} · ${dataBr(x.time)}${estado.diario.soFechamento ? ' · só fechamento' : ''}</span></div>
+        html: `<div class="ga-linha ga-cab"><b>${esc(op.t)}</b><span class="ga-mudo">${op.sub ? `${esc(op.sub)} · ` : ''}${NOME_TF[estado.tf]} · ${dataBr(x.time)}${estado.diario.soFechamento ? ' · só fechamento' : ''}</span></div>
           <div class="ga-linha">${ohlc}<span class="${cls}">${seta} ${vAbs != null ? `${sinal(vAbs)}${p(Math.abs(vAbs))} (${pct(vPct)})` : ''}</span></div>
           ${medias.length ? `<div class="ga-linha ga-medias">${medias.join('')}</div>` : ''}`,
       }];
@@ -522,21 +569,24 @@
       serie.setData([{ time: ta, value: a.p }, { time: tb, value: b.p }].sort((x, y) => (x.time < y.time ? -1 : 1)));
       return serie;
     }
+    // O desenho selecionado sai mais grosso e com as pontas maiores, que são as alças de arrastar.
     function desenharUm(dz) {
+      const sel = estado.selecionado === dz.id;
       const obj = { series: [], linhas: [] };
       if (dz.tipo === 'horizontal') {
-        obj.linhas.push(s.principal.createPriceLine({ price: dz.a.p, color: C.ambar, lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: '' }));
+        obj.linhas.push(s.principal.createPriceLine({ price: dz.a.p, color: C.ambar, lineWidth: sel ? 3 : 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: '' }));
       } else if (dz.tipo === 'tendencia') {
-        const l = linhaEntre(dz.a, dz.b, { color: C.acento, lineWidth: 2, pointMarkersVisible: true, pointMarkersRadius: 3 });
+        const l = linhaEntre(dz.a, dz.b, { color: C.acento, lineWidth: sel ? 3 : 2, pointMarkersVisible: true, pointMarkersRadius: sel ? 6 : 3 });
         if (l) obj.series.push(l);
       } else if (dz.tipo === 'fibo') {
-        const l = linhaEntre(dz.a, dz.b, { color: alfa(C.texto, 0.7), lineWidth: 1, lineStyle: LineStyle.Dashed, pointMarkersVisible: true, pointMarkersRadius: 2 });
+        const l = linhaEntre(dz.a, dz.b, { color: sel ? C.acento : alfa(C.texto, 0.7), lineWidth: sel ? 2 : 1, lineStyle: LineStyle.Dashed, pointMarkersVisible: true, pointMarkersRadius: sel ? 6 : 2 });
         if (l) obj.series.push(l);
         // Os níveis atravessam o gráfico inteiro (no TradingView ficam entre os dois pontos).
-        for (const [nivel, cor] of FIBO) obj.linhas.push(s.principal.createPriceLine({ price: dz.b.p + (dz.a.p - dz.b.p) * nivel, color: cor, lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: `${nf(1).format(nivel * 100)}%` }));
+        for (const [nivel, cor] of FIBO) obj.linhas.push(s.principal.createPriceLine({ price: dz.b.p + (dz.a.p - dz.b.p) * nivel, color: cor, lineWidth: sel ? 2 : 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: `${nf(1).format(nivel * 100)}%` }));
       }
       objetos.set(dz.id, obj);
     }
+    const refazerDesenho = (dz) => { apagarObjetos(dz.id); desenharUm(dz); };
     function apagarObjetos(id) {
       const o = objetos.get(id);
       if (!o) return;
@@ -556,9 +606,12 @@
       estado.ferramenta = f;
       qq('[data-ferr]').forEach((bt) => bt.setAttribute('aria-pressed', String(bt.dataset.ferr === f)));
       el.classList.toggle('ga-desenhando', f !== 'cursor');
+      el.classList.remove('ga-sobre-ponta', 'ga-sobre-desenho');
+      if (f !== 'cursor') selecionar(null); else mostrarSelecao();
       if (f === 'tendencia') dica('Clique no primeiro ponto da linha');
       else if (f === 'fibo') dica('Clique no começo do movimento (topo ou fundo)');
       else if (f === 'horizontal') dica('Clique no preço da linha');
+      aplicarPendentes();
     }
     function imantar(t, p) {
       const i = estado.indice.get(t);
@@ -579,8 +632,9 @@
     function tratarClique(param) {
       cliquesTratados++;
       const f = estado.ferramenta;
-      // Sem ferramenta, o clique na marca abre a caixa do evento; em qualquer outro lugar do gráfico, fecha.
-      if (f === 'cursor') { const t = marcaNoPonto(param); if (t) abrirEventos(t); else fecharEventos(); return; }
+      // Sem ferramenta, o clique num desenho o seleciona e na marca abre a caixa do evento; em qualquer outro lugar
+      // do gráfico, os dois saem.
+      if (f === 'cursor') { cliqueSemFerramenta(param); return; }
       const pt = precoNoPonto(param);
       if (!pt) return;
       if (f === 'horizontal') { novoDesenho({ tipo: 'horizontal', a: pt }); escolherFerramenta('cursor'); return; }
@@ -614,23 +668,198 @@
       if (!parado) return;
       setTimeout(() => {
         if (!vivo || cliquesTratados !== n) return;
-        if (estado.ferramenta === 'cursor') { const t = marcaNoPonto(pontoDoPonteiro(ev)); if (t) abrirEventos(t); else fecharEventos(); } else if (ultimoMouse) tratarClique(ultimoMouse);
+        if (estado.ferramenta === 'cursor') cliqueSemFerramenta(pontoDoPonteiro(ev)); else if (ultimoMouse) tratarClique(ultimoMouse);
       }, 80);
     };
     areaGrafico.addEventListener('pointerdown', aoApertar);
     areaGrafico.addEventListener('pointerup', aoSoltar);
-    function novoDesenho(dz) { dz.id = Math.random().toString(36).slice(2, 10); estado.desenhos.push(dz); gravarDesenhos(); desenharUm(dz); }
+
+    // -------------------------------------------------------------- seleção e edição dos desenhos
+    /*
+     * Pedido do dono, 23/11/2026: "editar os desenhos clicando nele, por exemplo a angulação, etc. também apagá-lo".
+     * Com a cruz, o clique num desenho o seleciona (mais grosso, pontas maiores e o "Apagar" no alto); arrastar uma
+     * ponta muda a inclinação, arrastar a linha move o desenho inteiro e a horizontal muda de preço. Delete, o
+     * "Apagar" e a lixeira apagam o selecionado; Esc ou um clique fora tiram a seleção. O desfazer volta qualquer
+     * mudança (desenho novo, edição, apagar). O motor escuta mousedown e touchstart, não pointer events: com um
+     * desenho pego, os dois param aqui, senão o gráfico andaria junto com o desenho.
+     */
+    estado.selecionado = null;
+    const NOME_DESENHO = { tendencia: 'Linha de tendência', horizontal: 'Linha horizontal', fibo: 'Retração de Fibonacci' };
+    const historico = []; // fotos de estado.desenhos antes de cada mudança
+    const registrar = (foto = JSON.stringify(estado.desenhos)) => { historico.push(foto); if (historico.length > 60) historico.shift(); };
+    let arrasto = null; let quadroArrasto = 0; let pendentes = null;
+    /** O desenho em pixels do painel das velas, para o acerto do clique (null fora das velas carregadas). */
+    function geometria(dz) {
+      if (!s.principal) return null;
+      if (dz.tipo === 'horizontal') { const y = s.principal.priceToCoordinate(dz.a.p); return y == null ? null : { tipo: 'horizontal', y }; }
+      const ts = chart.timeScale();
+      const xy = (pt) => { const t = pt && velaDoDia(pt.d); const x = t ? ts.timeToCoordinate(t) : null; const y = pt ? s.principal.priceToCoordinate(pt.p) : null; return x == null || y == null ? null : { x, y }; };
+      const a = xy(dz.a); const b = xy(dz.b);
+      if (!a || !b) return null;
+      const niveis = [];
+      if (dz.tipo === 'fibo') for (const [nivel] of FIBO) { const y = s.principal.priceToCoordinate(dz.b.p + (dz.a.p - dz.b.p) * nivel); if (y != null) niveis.push(y); }
+      return { tipo: dz.tipo, a, b, niveis };
+    }
+    /** O desenho sob o ponto: a ponta ganha da linha, o selecionado ganha dos outros e, no empate, o mais perto. */
+    function desenhoNoPonto(x, y, tol) {
+      let melhor = null;
+      for (const dz of estado.desenhos) {
+        const r = parteNoPonto(geometria(dz), x, y, tol);
+        if (!r) continue;
+        const ordem = (r.parte === 'corpo' ? 2000 : 0) + (dz.id === estado.selecionado ? 0 : 1000) + r.dist;
+        if (!melhor || ordem < melhor.ordem) melhor = { id: dz.id, parte: r.parte, ordem };
+      }
+      return melhor;
+    }
+    function mostrarSelecao() {
+      const dz = estado.desenhos.find((x) => x.id === estado.selecionado);
+      if (!dz || estado.ferramenta !== 'cursor') { q('sel').hidden = true; return; }
+      q('sel-nome').textContent = dz.tipo === 'horizontal' ? `${NOME_DESENHO.horizontal} em ${num(dz.a.p, casas())}` : NOME_DESENHO[dz.tipo] || 'Desenho';
+      q('sel').hidden = false;
+    }
+    function selecionar(id) {
+      const antes = estado.selecionado;
+      estado.selecionado = id || null;
+      if (antes !== estado.selecionado) for (const k of [antes, estado.selecionado]) { const dz = k && estado.desenhos.find((x) => x.id === k); if (dz) refazerDesenho(dz); }
+      mostrarSelecao();
+    }
+    function apagarSelecionado() {
+      const id = estado.selecionado;
+      if (!id || !estado.desenhos.some((x) => x.id === id)) return false;
+      registrar();
+      apagarObjetos(id);
+      estado.desenhos = estado.desenhos.filter((x) => x.id !== id);
+      estado.selecionado = null; gravarDesenhos(); mostrarSelecao();
+      return true;
+    }
+    /** Clique com a cruz: no desenho, seleciona; na marca de evento, abre a caixa; fora dos dois, tira a seleção e fecha a caixa. */
+    function cliqueSemFerramenta(param) {
+      const sob = param?.point && (param.paneIndex ?? 0) === 0 ? desenhoNoPonto(param.point.x, param.point.y, 7) : null;
+      if (sob) { selecionar(sob.id); fecharEventos(); return; }
+      if (estado.selecionado) selecionar(null);
+      const t = marcaNoPonto(param); if (t) abrirEventos(t); else fecharEventos();
+    }
+    /** Posição do ponteiro presa ao painel das velas (arrastar para fora para na borda). */
+    function pontoPreso(ev) {
+      const r = areaGrafico.getBoundingClientRect();
+      const largura = r.width - (chart.priceScale('right').width() || 0);
+      const altura = chart.panes()[0]?.getHeight() || 0;
+      return { x: Math.max(0, Math.min(largura, ev.clientX - r.left)), y: Math.max(0, Math.min(altura, ev.clientY - r.top)) };
+    }
+    function moverDesenho(pp) {
+      const dz = estado.desenhos.find((x) => x.id === arrasto.id);
+      const b = estado.barras;
+      if (!dz || !b.length || !s.principal) return;
+      const o = arrasto.dz0; const ts = chart.timeScale();
+      const indice = (x) => { const l = ts.coordinateToLogical(x); return l == null ? null : Math.max(0, Math.min(b.length - 1, Math.round(l))); };
+      const preco = (y) => { const p = s.principal.coordinateToPrice(y); return p != null && fin(p) && p > 0 ? p : null; };
+      const dy = pp.y - arrasto.y0;
+      if (dz.tipo === 'horizontal') {
+        const y = s.principal.priceToCoordinate(o.a.p); const i = indice(pp.x);
+        let p = y == null ? null : preco(y + dy);
+        if (p == null) return;
+        if (estado.ima && i != null) p = imantar(b[i].time, p);
+        dz.a = { d: o.a.d, p };
+      } else if (arrasto.parte === 'a' || arrasto.parte === 'b') {
+        const i = indice(pp.x); let p = preco(pp.y);
+        if (i == null || p == null) return;
+        const outro = arrasto.parte === 'a' ? dz.b : dz.a;
+        if (velaDoDia(outro.d) === b[i].time) return; // as duas pontas na mesma vela apagariam a linha
+        if (estado.ima) p = imantar(b[i].time, p);
+        dz[arrasto.parte] = { d: b[i].time, p };
+      } else {
+        // O desenho inteiro: as duas pontas andam o mesmo número de velas (sem sair do histórico) e a mesma distância na tela.
+        const l0 = ts.coordinateToLogical(arrasto.x0); const l1 = ts.coordinateToLogical(pp.x);
+        const ia = estado.indice.get(velaDoDia(o.a.d)); const ib = estado.indice.get(velaDoDia(o.b.d));
+        if (l0 == null || l1 == null || ia == null || ib == null) return;
+        const di = Math.max(-Math.min(ia, ib), Math.min(b.length - 1 - Math.max(ia, ib), Math.round(l1 - l0)));
+        const novo = (pt, i) => { const y = s.principal.priceToCoordinate(pt.p); const p = y == null ? null : preco(y + dy); return p == null ? null : { d: b[i + di].time, p }; };
+        const na = novo(o.a, ia); const nb = novo(o.b, ib);
+        if (!na || !nb) return;
+        dz.a = na; dz.b = nb;
+      }
+      refazerDesenho(dz);
+      if (dz.tipo === 'horizontal') mostrarSelecao();
+    }
+    function aoApertarDesenho(ev) {
+      if (estado.ferramenta !== 'cursor' || !estado.desenhos.length || ev.button > 0 || !estado.diario) return;
+      const pp = pontoDoPonteiro(ev);
+      if (!pp.point) return;
+      const alvo = desenhoNoPonto(pp.point.x, pp.point.y, ev.pointerType === 'touch' ? 14 : 7);
+      if (!alvo) return;
+      ev.stopPropagation(); // nem o clique refeito (aoApertar) nem o motor veem este toque
+      fecharEventos();
+      selecionar(alvo.id);
+      const dz = estado.desenhos.find((x) => x.id === alvo.id);
+      arrasto = { id: alvo.id, parte: alvo.parte, x0: pp.point.x, y0: pp.point.y, foto: JSON.stringify(estado.desenhos), dz0: JSON.parse(JSON.stringify(dz)), ponteiro: ev.pointerId, mexeu: false, ultimo: null };
+      try { areaGrafico.setPointerCapture(ev.pointerId); } catch { /* ok */ }
+      el.classList.add('ga-arrastando');
+    }
+    function aoMoverDesenho(ev) {
+      if (!arrasto || ev.pointerId !== arrasto.ponteiro) return;
+      const pp = pontoPreso(ev);
+      if (!arrasto.mexeu && Math.hypot(pp.x - arrasto.x0, pp.y - arrasto.y0) < 3) return;
+      arrasto.mexeu = true; arrasto.ultimo = pp;
+      if (!quadroArrasto) quadroArrasto = requestAnimationFrame(() => { quadroArrasto = 0; if (vivo && arrasto?.ultimo) moverDesenho(arrasto.ultimo); });
+    }
+    function aoSoltarDesenho(ev) {
+      if (!arrasto || ev.pointerId !== arrasto.ponteiro) return;
+      ev.stopPropagation();
+      try { areaGrafico.releasePointerCapture(ev.pointerId); } catch { /* ok */ }
+      if (quadroArrasto) { cancelAnimationFrame(quadroArrasto); quadroArrasto = 0; }
+      if (arrasto.mexeu && arrasto.ultimo) moverDesenho(arrasto.ultimo);
+      if (arrasto.mexeu && JSON.stringify(estado.desenhos) !== arrasto.foto) { registrar(arrasto.foto); gravarDesenhos(); }
+      arrasto = null;
+      el.classList.remove('ga-arrastando');
+      aplicarPendentes();
+    }
+    const segurarMotor = (ev) => { if (!arrasto) return; ev.stopPropagation(); if (ev.cancelable && ev.type !== 'mousedown') ev.preventDefault(); };
+    const SEGURAR = ['mousedown', 'touchstart', 'touchmove'];
+    areaGrafico.addEventListener('pointerdown', aoApertarDesenho, true);
+    areaGrafico.addEventListener('pointermove', aoMoverDesenho);
+    areaGrafico.addEventListener('pointerup', aoSoltarDesenho, true);
+    areaGrafico.addEventListener('pointercancel', aoSoltarDesenho, true);
+    for (const tipo of SEGURAR) areaGrafico.addEventListener(tipo, segurarMotor, { capture: true, passive: false });
+    // A página pode trocar as velas com o gráfico aberto (a vela do dia muda de 5 em 5 minutos no pregão): o desenho
+    // em curso e o arrasto esperam, e a janela fica onde estava.
+    function trocarDados(diario) {
+      if (!vivo || !diario?.d?.length || !estado.diario) return;
+      if (arrasto || estado.rascunho) { pendentes = diario; return; }
+      pendentes = null;
+      estado.diario = diario; recalcular(); montarSeries({ manterJanela: true }); escreverPe();
+    }
+    function aplicarPendentes() { if (pendentes && !arrasto && !estado.rascunho) trocarDados(pendentes); }
+    /** O pé com a data das velas; com a vela do dia (comVelaDoDia, research/app.js), diz de onde ela vem. */
+    function escreverPe() {
+      const d = estado.diario; const h = d.doDia;
+      const pe = op.pe ? op.pe(d) : `${d.soFechamento ? 'Fechamento diário (este papel não tem as velas: só a linha do fechamento)' : 'Velas do fechamento diário da B3'} até ${dataBr(h ? d.d[d.d.length - 2] : d.d.at(-1))}, ajustadas por desdobramento e grupamento${h ? `; a de ${dataBr(h.d)} é da cotação do dia na B3, sem o volume, até o arquivo da noite` : ''}.`;
+      q('fonte').innerHTML = `${pe} Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`;
+    }
+    function novoDesenho(dz) { registrar(); dz.id = Math.random().toString(36).slice(2, 10); estado.desenhos.push(dz); gravarDesenhos(); desenharUm(dz); selecionar(dz.id); }
     function desfazer() {
       if (estado.rascunho) { escolherFerramenta('cursor'); return; }
+      if (historico.length) {
+        let foto = [];
+        try { foto = JSON.parse(historico.pop()); } catch { /* foto estragada: nada volta */ }
+        for (const dz of estado.desenhos) apagarObjetos(dz.id);
+        estado.desenhos = Array.isArray(foto) ? foto : [];
+        if (!estado.desenhos.some((x) => x.id === estado.selecionado)) estado.selecionado = null;
+        for (const dz of estado.desenhos) desenharUm(dz);
+        gravarDesenhos(); mostrarSelecao();
+        return;
+      }
+      // Desenhos de outra visita, sem histórico: sai o último, como antes.
       const dz = estado.desenhos.pop();
       if (!dz) return;
-      apagarObjetos(dz.id); gravarDesenhos();
+      if (estado.selecionado === dz.id) estado.selecionado = null;
+      apagarObjetos(dz.id); gravarDesenhos(); mostrarSelecao();
     }
     function limparDesenhos() {
       if (!estado.desenhos.length) return;
       if (!confirm(`Apagar os ${estado.desenhos.length} desenho(s) de ${op.t}?`)) return;
+      registrar();
       for (const dz of estado.desenhos) apagarObjetos(dz.id);
-      estado.desenhos = []; gravarDesenhos();
+      estado.desenhos = []; estado.selecionado = null; gravarDesenhos(); mostrarSelecao();
     }
     // A prévia entre o primeiro e o segundo clique: fora do evento do mouse e só quando o ponto muda.
     function pintarPrevia(pt) {
@@ -646,6 +875,12 @@
       const i = t != null ? estado.indice.get(t) : null;
       atualizarLegendas(i ?? null);
       el.classList.toggle('ga-na-marca', estado.ferramenta === 'cursor' && marcaNoPonto(param) != null);
+      // Sobre um desenho, com a cruz: o cursor diz que dá para pegar (a ponta) ou mover (a linha).
+      if (estado.ferramenta === 'cursor' && !arrasto) {
+        const sob = param.point && (param.paneIndex ?? 0) === 0 && estado.desenhos.length ? desenhoNoPonto(param.point.x, param.point.y, 7) : null;
+        el.classList.toggle('ga-sobre-ponta', !!sob && sob.parte !== 'corpo');
+        el.classList.toggle('ga-sobre-desenho', !!sob && sob.parte === 'corpo');
+      }
       if (estado.rascunho && estado.ferramenta !== 'cursor') {
         const pt = precoNoPonto(param);
         if (!pt) return;
@@ -684,15 +919,18 @@
     if (q('btn-tela')) ouvir(q('btn-tela'), 'click', () => { if (document.fullscreenElement === el) document.exitFullscreen?.(); else el.requestFullscreen?.().catch(() => {}); });
     ouvir(q('btn-ima'), 'click', () => { estado.ima = !estado.ima; chart.applyOptions({ crosshair: { mode: estado.ima ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal } }); marcarControles(); gravarPrefs(); });
     ouvir(q('btn-desfazer'), 'click', desfazer);
-    ouvir(q('btn-limpar'), 'click', limparDesenhos);
+    ouvir(q('btn-limpar'), 'click', () => { if (!apagarSelecionado()) limparDesenhos(); });
+    ouvir(q('sel-apagar'), 'click', () => apagarSelecionado());
     ouvir(el.querySelector('.ga-ferr'), 'click', (ev) => { const bt = ev.target.closest('[data-ferr]'); if (bt) escolherFerramenta(bt.dataset.ferr); });
     ouvir(q('eventos'), 'click', (ev) => { if (ev.target.closest('[data-fechar]')) q('eventos').hidden = true; });
     // Atalhos só com o gráfico na tela e sem campo de texto em foco.
     ouvir(document, 'keydown', (ev) => {
       if (!el.isConnected || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
       if (ev.key === 'Escape' && (estado.ferramenta !== 'cursor' || estado.rascunho)) { escolherFerramenta('cursor'); return; }
+      if (ev.key === 'Escape' && estado.selecionado) { selecionar(null); return; }
+      if ((ev.key === 'Delete' || ev.key === 'Backspace') && estado.selecionado && estado.ferramenta === 'cursor') { ev.preventDefault(); apagarSelecionado(); return; }
       if (ev.key === 'Escape' && !q('eventos').hidden) { fecharEventos(); return; }
-      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && estado.desenhos.length && el.matches(':hover, :focus-within')) { ev.preventDefault(); desfazer(); return; }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && (historico.length || estado.desenhos.length) && el.matches(':hover, :focus-within')) { ev.preventDefault(); desfazer(); return; }
       if (ev.altKey && !ev.metaKey && !ev.ctrlKey) {
         const f = { KeyT: 'tendencia', KeyH: 'horizontal', KeyF: 'fibo' }[ev.code];
         if (f) { ev.preventDefault(); escolherFerramenta(f); }
@@ -714,19 +952,28 @@
         if (!diario || !diario.d?.length) { q('estado').textContent = 'Sem histórico de preço para este papel.'; return; }
         estado.diario = diario; estado.eventos = Array.isArray(eventos) ? eventos : [];
         recalcular(); montarSeries();
-        q('fonte').innerHTML = `${diario.soFechamento ? 'Fechamento diário (este papel não tem as velas: só a linha do fechamento)' : 'Velas do fechamento diário da B3'} até ${dataBr(diario.d.at(-1))}, ajustadas por desdobramento e grupamento. Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`;
+        const pe = op.pe ? op.pe(diario) : `${diario.soFechamento ? 'Fechamento diário (este papel não tem as velas: só a linha do fechamento)' : 'Velas do fechamento diário da B3'} até ${dataBr(diario.d.at(-1))}, ajustadas por desdobramento e grupamento.`;
+        q('fonte').innerHTML = `${pe} Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`;
+        if (diario.doDia && !op.pe) escreverPe();
         q('estado').hidden = true;
       } catch (e) {
         if (vivo) q('estado').textContent = 'Não deu para carregar o gráfico avançado agora. Tente de novo em instantes.';
       }
     })();
 
+    // A página recebe aqui a troca das velas com o gráfico aberto (a vela do dia muda de 5 em 5 minutos no pregão).
+    op.controles?.({ novosDados: trocarDados });
     return function desmontar() {
       vivo = false;
       clearTimeout(espera);
       tema.disconnect(); tamanho.disconnect();
       for (const f of limpezas) f();
       areaGrafico.removeEventListener('pointerdown', aoApertar); areaGrafico.removeEventListener('pointerup', aoSoltar);
+      areaGrafico.removeEventListener('pointerdown', aoApertarDesenho, true); areaGrafico.removeEventListener('pointermove', aoMoverDesenho);
+      areaGrafico.removeEventListener('pointerup', aoSoltarDesenho, true); areaGrafico.removeEventListener('pointercancel', aoSoltarDesenho, true);
+      for (const tipo of SEGURAR) areaGrafico.removeEventListener(tipo, segurarMotor, { capture: true });
+      cancelAnimationFrame(quadroArrasto); arrasto = null;
+      el.classList.remove('ga-arrastando', 'ga-sobre-ponta', 'ga-sobre-desenho');
       if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
       try { chart.remove(); } catch { /* ok */ }
       el.classList.remove('ga', 'ga-desenhando', 'ga-na-marca');
@@ -734,5 +981,6 @@
     };
   }
 
-  raiz.PrismaGraficoAvancado = { sma, ema, rsi, bollinger, macd, inicioDaSemana, agregar, velasDoArquivo, fechamentoDoArquivo, montar };
+  raiz.PrismaGraficoAvancado = { sma, ema, rsi, bollinger, macd, inicioDaSemana, agregar, velasDoArquivo, fechamentoDoArquivo, velasForaDoArquivo, montar };
+  Object.assign(raiz.PrismaGraficoAvancado, { distanciaAoSegmento, parteNoPonto });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

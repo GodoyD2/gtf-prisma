@@ -44,6 +44,19 @@
   background: var(--papel); border: 1px solid var(--cobalto); color: var(--tinta); border-radius: var(--r-s); padding: 5px 10px; font-size: 12px;
 }
 .ga-dica[hidden] { display: none; }
+/* Desenho selecionado: o nome e o "Apagar" no alto; o cursor diz que a ponta se pega e a linha se move. */
+.ga-sel {
+  position: absolute; top: 8px; right: 72px; z-index: 5; display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  background: var(--papel); border: 1px solid var(--linha); box-shadow: var(--sombra-2); border-radius: var(--r-s); padding: 3px 4px 3px 10px; font-size: 12px; color: var(--tinta);
+}
+.ga-sel[hidden] { display: none; }
+.ga-sel b { font-weight: 600; }
+.ga-sel button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--baixa); cursor: pointer; font: inherit; padding: 4px 6px; border-radius: var(--r-s); }
+.ga-sel button:hover { background: var(--papel-2); }
+.ga-sel button svg { width: 14px; height: 14px; }
+.ga-sobre-desenho .ga-grafico, .ga-sobre-desenho .ga-grafico * { cursor: move !important; }
+.ga-sobre-ponta .ga-grafico, .ga-sobre-ponta .ga-grafico * { cursor: grab !important; }
+.ga-arrastando .ga-grafico, .ga-arrastando .ga-grafico * { cursor: grabbing !important; }
 .ga-eventos {
   position: absolute; left: 10px; right: 70px; top: 60px; transform: translateY(-100%); z-index: 6; max-height: 45%; overflow: auto;
   background: var(--papel); border: 1px solid var(--linha); border-radius: var(--r-s); box-shadow: var(--sombra-2); padding: 8px 10px; font-size: 12.5px;
@@ -81,5 +94,6 @@
   .ga-corpo { grid-template-columns: 36px minmax(0, 1fr); }
   .ga-ferr button { width: 30px; height: 30px; }
   .ga-eventos { right: 10px; }
+  .ga-sel { right: 56px; }
   .ga-painel { width: min(300px, calc(100vw - 48px)); }
 }

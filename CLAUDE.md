@@ -2652,6 +2652,16 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   também é `.comp` e ganhava o clique deles.
 - Cores e fontes saem das variáveis do site, relidas quando o tema muda (MutationObserver no `data-tema`).
   No celular o diário abre em 6 meses e a linha das médias da legenda some.
+- **Editar e apagar desenhos** (23/11/2026, pedido do dono: "editar os desenhos clicando nele, por exemplo a
+  angulação, etc. também apagá-lo"). Com a cruz, o clique num desenho o seleciona (mais grosso, pontas maiores e
+  "nome · Apagar" no canto de cima); arrastar uma ponta muda a inclinação, arrastar a linha (ou um nível do
+  Fibonacci) move o desenho inteiro e a horizontal muda de preço, com o ímã valendo. Delete, o "Apagar" e a lixeira
+  apagam o selecionado (a lixeira sem seleção apaga todos, com confirmação); Esc ou clique fora tiram a seleção. O
+  desfazer volta qualquer mudança da visita (desenho novo, edição, apagar). Acerto por pixel (`parteNoPonto`: 7 px no
+  mouse, 14 no toque, a ponta com 3 a mais). **O motor escuta mousedown e touchstart, não pointer events**: o
+  `pointerdown` em captura pega o desenho e segura os dois, senão o gráfico andaria junto. Uma ponta não cai na vela
+  da outra (a linha sumiria). Gráfico aberto aceita velas novas por `op.controles({ novosDados })` (desenho em curso
+  e arrasto esperam); a página ainda não liga isso ao preço de 5 em 5 minutos.
 - Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
   MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
 

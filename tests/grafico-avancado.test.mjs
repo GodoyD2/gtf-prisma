@@ -108,3 +108,18 @@ test('arredondamento: duas casas de 1 real para cima, quatro abaixo (preço ajus
   assert.equal(arredondar(0.012345), 0.0123);
   assert.equal(arredondar(1), 1);
 });
+
+test('desenhos: distância ao segmento e a parte sob o ponto (ponta, linha, horizontal, nível do Fibonacci)', () => {
+  perto(GA.distanciaAoSegmento(5, 5, 0, 0, 10, 0), 5);
+  perto(GA.distanciaAoSegmento(-3, 4, 0, 0, 10, 0), 5, 1e-9); // antes da ponta: mede até ela
+  const linha = { tipo: 'tendencia', a: { x: 0, y: 0 }, b: { x: 100, y: 100 }, niveis: [] };
+  assert.equal(GA.parteNoPonto(linha, 2, 1, 7)?.parte, 'a');
+  assert.equal(GA.parteNoPonto(linha, 99, 101, 7)?.parte, 'b');
+  assert.equal(GA.parteNoPonto(linha, 50, 54, 7)?.parte, 'corpo');
+  assert.equal(GA.parteNoPonto(linha, 50, 70, 7), null);
+  assert.equal(GA.parteNoPonto({ tipo: 'horizontal', y: 40 }, 999, 45, 7)?.parte, 'corpo');
+  assert.equal(GA.parteNoPonto({ tipo: 'horizontal', y: 40 }, 0, 50, 7), null);
+  const fibo = { tipo: 'fibo', a: { x: 10, y: 10 }, b: { x: 20, y: 90 }, niveis: [10, 30, 50, 90] };
+  assert.equal(GA.parteNoPonto(fibo, 300, 31, 7)?.parte, 'corpo', 'o nível longe da diagonal também pega');
+  assert.equal(GA.parteNoPonto(null, 0, 0, 7), null);
+});
