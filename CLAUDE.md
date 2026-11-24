@@ -4623,9 +4623,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       **Recusado, a lista guardada é refeita pela cotação de hoje** (`v7/finance/quote`, GET com `{crumb}`, 100 por
       pedido, pelo buscador do macOS; `listaDaCotacao`): os mesmos campos e, no mesmo dia, os mesmos valores (500 de 500
       iguais e os mesmos 60 maiores no ensaio de 24/11/2026), na ordem do patrimônio de hoje, com a data do filtro em
-      `filtroEm`; sem as duas, fica a anterior. **O filtro recusado não para o Yahoo da rodada**: o crumb do Node leva 429
-      desde 24/11, e até então isso parava também as velas. Taxa e dividend yield vêm em pontos percentuais do Yahoo e
-      ficam em fração. Velas desde 2000 (`velasDoYahoo`, `codificar` e `emendar` do historico-velas-fora.mjs, sem mexer
+      `filtroEm`; sem as duas, fica a anterior. Quem não volta na cotação fica com os números guardados: só o filtro tira
+      um ETF da lista, porque as velas de quem sai são apagadas. **O filtro recusado não para o Yahoo da rodada**: é
+      prevenção (o filtro passou pelo Node na tarde de 24/11/2026, mas no mesmo dia o crumb foi recusado ao Node com o
+      User-Agent do Safari, e até então a recusa pararia também as velas). Taxa e dividend yield vêm em pontos
+      percentuais do Yahoo e ficam em fração. Velas desde 2000 (`velasDoYahoo`, `codificar` e `emendar` do historico-velas-fora.mjs, sem mexer
       nele), ~14,7 MB nos 89; a noite emenda 25 dias e a cada 30 baixa tudo. Gráfico e busca vão pelo buscador do macOS
       (`jsonDoYahoo` do `scripts/_yahoo-apple.mjs`, com o fetch do Node de reserva), uma consulta por segundo, e o 429
       que sobra das novas tentativas para o Yahoo na rodada (ensaio de 24/11: os 89 em 2 min 30 s). Cotação do dia: a CNBC no navegador

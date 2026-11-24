@@ -27,9 +27,9 @@
 // ETFS AMERICANOS: os N maiores por patrimônio (o filtro do Yahoo Finance, todos os ETFs dos EUA ordenados por
 // `fundnetassets`, que pede cookie e "crumb" do próprio Yahoo; com o User-Agent de Chrome inteiro ele responde 429),
 // mais os que têm BDR confirmado na B3. Nome, patrimônio, taxa de administração e dividend yield (bruto) do Yahoo, como
-// ele dá. O filtro é um POST e vai pelo Node; recusado (desde 24/11/2026 o Yahoo responde 429 ao crumb do Node), a lista
-// guardada (cache/etfs-eua-lista.json) é refeita pela cotação de hoje, pelo buscador do macOS (`listaDaCotacao`), e
-// sem as duas fica a anterior.
+// ele dá. O filtro é um POST e vai pelo Node; recusado (em 24/11/2026 o Yahoo recusou o crumb ao Node com o User-Agent
+// do Safari, e com `Mozilla/5.0` passou), a lista guardada (cache/etfs-eua-lista.json) é refeita pela cotação de hoje,
+// pelo buscador do macOS (`listaDaCotacao`), e sem as duas fica a anterior.
 // - Velas diárias desde 2000 (gráfico do Yahoo, `velasDoYahoo`, `codificar` e `emendar` do historico-velas-fora.mjs),
 //   em historico/etfs/eua/<TICKER>.json; a noite emenda as últimas semanas, e a cada 30 dias baixa tudo. Uma consulta
 //   por segundo, e o primeiro 429 para as do Yahoo na rodada (o mesmo IP busca o exterior do fechamento das 18h20).
@@ -178,20 +178,20 @@ export function enxutoDoYahoo(q) {
 
 /**
  * A lista guardada com os números de hoje, pela cotação do Yahoo (v7: os mesmos campos do filtro, e os mesmos valores
- * no mesmo dia, conferido em QQQ, IVV, VOO, IBIT e SCHD em 24/11/2026), na ordem do patrimônio de hoje. `lotes` é
- * [{ tickers, quotes }], com `quotes` nulo no lote que não veio, e esse lote fica com os números guardados (também o que
- * voltou com menos da metade: resposta pela metade não é bolsa fechando ETF). Quem falta num lote que veio saiu da
- * bolsa, ou deixou de ser ETF em dólar, e sai da lista; campo que veio vazio hoje fica com o guardado.
+ * no mesmo dia, conferido nos 500 em 24/11/2026), na ordem do patrimônio de hoje. `lotes` é [{ tickers, quotes }], com
+ * `quotes` nulo no lote que não veio. Quem não voltou fica com os números guardados, e o campo que veio vazio também:
+ * só o filtro tira um ETF da lista, porque as velas de quem sai dela são apagadas, e uma resposta curta não pode levar
+ * um dos maiores junto.
  */
 export function listaDaCotacao(guardada, lotes, em = new Date().toISOString()) {
   const porTicker = new Map((guardada?.etfs || []).map((x) => [x.t, x]));
   const etfs = [];
   for (const { tickers, quotes } of lotes) {
     const hoje = new Map((quotes || []).filter((q) => q?.symbol && q.quoteType === 'ETF' && q.currency === 'USD').map((q) => [q.symbol, enxutoDoYahoo(q)]));
-    if (hoje.size < tickers.length / 2) { for (const t of tickers) if (porTicker.has(t)) etfs.push(porTicker.get(t)); continue; }
     for (const t of tickers) {
-      const h = hoje.get(t);
-      if (h) etfs.push({ ...porTicker.get(t), ...Object.fromEntries(Object.entries(h).filter(([, v]) => v != null)) });
+      const g = porTicker.get(t); const h = hoje.get(t);
+      if (h) etfs.push({ ...g, ...Object.fromEntries(Object.entries(h).filter(([, v]) => v != null)) });
+      else if (g) etfs.push(g);
     }
   }
   const pl = (x) => (fin(x.aum) ? x.aum : -1);
@@ -314,8 +314,8 @@ async function main() {
   const pararYahoo = (e) => { if (e?.limite) yahooParado = e.message; };
 
   // 1. A lista dos maiores ETFs americanos. O filtro vai pelo Node (é um POST, e o buscador do macOS só faz GET); recusado,
-  //    a lista guardada é refeita pela cotação de hoje, pelo buscador. Nenhum dos dois para o Yahoo da rodada: o crumb do
-  //    Node leva 429 desde 24/11/2026 e as velas, que vão pelo buscador, ficariam paradas; o 429 delas as para sozinho.
+  //    a lista guardada é refeita pela cotação de hoje, pelo buscador. O filtro recusado não para o Yahoo da rodada: as
+  //    velas vão pelo buscador, e o 429 delas as para sozinho (até 24/11/2026, um crumb recusado ao Node parava as velas).
   let lista = lerJson(CACHE_LISTA);
   if (!yahooParado && (SEM_FILTRO || horasDesde(lista?.em) > 20 || (lista?.etfs?.length || 0) < Math.max(N_EUA, 500) * 0.9 || lista?.etfs?.some((x) => x.taxa > 0.05))) {
     let recusa = SEM_FILTRO ? 'ETFS_SEM_FILTRO' : null;
