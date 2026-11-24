@@ -605,13 +605,14 @@
   }
 
   /* ------------------------------------------------------------------ blocos de dados do papel */
-  function cabecalhoPapel(e, { grande: g = true } = {}) {
+  function cabecalhoPapel(e, { grande: g = true, link = false } = {}) {
     if (!e) return '';
     const gd = e.guia;
     const peso = (M.ibov || []).find((x) => x.t === e.t)?.peso;
+    const id = `<div class="cp-t">${esc(e.t)}<span class="cp-tipo">${tipoPapel(e)}</span></div><div class="cp-n" title="${esc(e.n)}">${esc(nomeCurto(e))} · ${esc(e.sg || e.ss || e.s || '')}</div>`;
     return `<div class="cp">
       ${logo(e.t, g ? 34 : 26)}
-      <div class="cp-id"><div class="cp-t">${esc(e.t)}<span class="cp-tipo">${tipoPapel(e)}</span></div><div class="cp-n" title="${esc(e.n)}">${esc(nomeCurto(e))} · ${esc(e.sg || e.ss || e.s || '')}</div></div>
+      ${link ? `<a class="cp-id cp-ir" href="/research/#/acao/${encodeURIComponent(e.t)}" title="Abrir a página completa de ${esc(e.t)} no site">${id}</a>` : `<div class="cp-id">${id}</div>`}
       <div class="cp-p"><b>${brl(e.preco)}</b><span>${delta(e.ret?.d1, 2)}</span></div>
       <div class="cp-chips">
         ${gd?.rec ? `<span class="cp-chip" title="Recomendação da equipe (${gd.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'})"><span class="cp-fonte">Equipe</span>${recChip(gd.rec)}${fin(gd.alvo) ? `<span>Alvo <b>${brl(gd.alvo)}</b> <span class="${cls(gd.potencial)}">${pct(gd.potencial, 0, true)}</span></span>` : ''}</span>` : '<span class="cp-chip mudo">Sem recomendação da equipe</span>'}
@@ -774,15 +775,18 @@
   }
 
   /* ------------------------------------------------------------------ aluguel */
-  function linhaSvg(pontos, { w = 300, h = 80, cor = '#7c97ff', area = true, fmt = (x) => num(x, 1) } = {}) {
+  function linhaSvg(pontos, { h = 80, cor = '#7c97ff', area = true, fmt = (x) => num(x, 1) } = {}) {
     const v = pontos.filter((p) => fin(p[1]));
     if (v.length < 2) return '';
     const ys = v.map((p) => p[1]);
     const mn = Math.min(...ys); const mx = Math.max(...ys); const d = mx - mn || 1;
-    const X = (i) => 2 + (i / (v.length - 1)) * (w - 4); const Y = (y) => h - 14 - ((y - mn) / d) * (h - 26);
+    const W = 1000; const B = 16; const T = 14;
+    const X = (i) => (i / (v.length - 1)) * W; const Y = (y) => h - B - ((y - mn) / d) * (h - B - T);
     const pts = v.map((p, i) => `${X(i).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
-    const ar = area ? `<polygon points="${X(0).toFixed(1)},${h - 14} ${pts} ${X(v.length - 1).toFixed(1)},${h - 14}" fill="${alfa(cor, 0.14)}"/>` : '';
-    return `<svg class="ln" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" width="100%" height="${h}">${ar}<polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="1.6" vector-effect="non-scaling-stroke"/><text x="2" y="${h - 2}" class="ln-x">${dataDM(v[0][0])}</text><text x="${w - 2}" y="${h - 2}" text-anchor="end" class="ln-x">${dataDM(v.at(-1)[0])}</text><text x="${w - 2}" y="${(Y(v.at(-1)[1]) - 5).toFixed(1)}" text-anchor="end" class="ln-v">${fmt(v.at(-1)[1])}</text></svg>`;
+    const ar = area ? `<polygon points="0,${h - B} ${pts} ${W},${h - B}" fill="${alfa(cor, 0.14)}"/>` : '';
+    const yUlt = Y(v.at(-1)[1]);
+    return `<div class="ln" style="height:${h}px"><svg viewBox="0 0 ${W} ${h}" preserveAspectRatio="none" width="100%" height="${h}" aria-hidden="true">${ar}<polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
+      <span class="ln-x" style="left:0">${dataDM(v[0][0])}</span><span class="ln-x" style="right:0">${dataDM(v.at(-1)[0])}</span><span class="ln-v" style="top:${Math.max(0, yUlt - 18).toFixed(0)}px">${fmt(v.at(-1)[1])}</span></div>`;
   }
   function aluguelHtml(e, a) {
     if (!a) return '<p class="mudo bl-p">Sem dado de aluguel para este papel.</p>';
@@ -824,7 +828,6 @@
       it('DI jan/31', `${num(M.di31, 2)}%`, `<span class="${cls(-M.di31D)}">${bp(M.di31D)}</span>`),
       it('Dólar', brl(M.usd, 4), delta(M.usdD1, 2)),
       M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), delta(M.sp500.d1, 2)) : '',
-      it('Selic', `${num(M.selic, 2)}%`, ''),
     ].filter(Boolean).join('');
   }
   function carimbo() {
@@ -940,6 +943,12 @@
   const REF = new Map();
   const refDe = (k) => {
     if (!REF.has(k)) {
+      if (k === 'DI1F31') {
+        // A taxa do pregão anterior: o último ponto da série do DI antes de hoje.
+        const ant = [...(M.diSerie || [])].reverse().find((x) => x.data < agoraSp().dia && fin(x.f31));
+        REF.set(k, ant ? ant.f31 : null);
+        return REF.get(k);
+      }
       const [p, d] = k === 'IBOV' ? [M.ibovNivel, M.ibovD1] : [EMP[k]?.preco, EMP[k]?.ret?.d1];
       REF.set(k, !fin(p) ? null : vivoHoje() ? (fin(d) ? p / (1 + d) : null) : p);
     }
@@ -949,7 +958,7 @@
   async function atualizarAoVivo(lista, soNovos) {
     if (vivoPedindo || document.hidden || !noPregao()) return false;
     const agora = Date.now();
-    const marcados = [...new Set(lista())].filter((k) => k === 'IBOV' || EMP[k]);
+    const marcados = [...new Set([...lista(), 'IBOV', 'DI1F31'])].filter((k) => k === 'IBOV' || k === 'DI1F31' || EMP[k]);
     const pedir = marcados.filter((k) => (soNovos ? !vivoEm.has(k) : agora - (vivoEm.get(k) || 0) >= VIVO_A_CADA - 15000)).sort().slice(0, 80);
     if (!pedir.length) return false;
     pedir.forEach((k) => refDe(k));
@@ -967,6 +976,7 @@
         const d = Number(q?.regularMarketChangePercent) / 100;
         const ref = REF.get(k);
         if (!fin(preco) || preco <= 0 || !fin(d) || !fin(ref) || Math.abs(preco / (1 + d) / ref - 1) > 0.01) continue;
+        if (k === 'DI1F31') { M.di31 = preco; M.di31D = preco - ref; mudou = true; continue; }
         if (k === 'IBOV') { M.ibovNivel = preco; M.ibovD1 = d; } else {
           EMP[k].preco = preco; (EMP[k].ret ||= {}).d1 = d;
           const pos = (x) => { const y = Number(x); return x != null && fin(y) && y > 0 ? y : null; };
@@ -979,10 +989,40 @@
     } catch { return false; } finally { vivoPedindo = false; }
     return mudou;
   }
+  let pacoteEm = Date.now();
+  async function atualizarPacote() {
+    const a = agoraSp();
+    if (document.hidden || !a.util || a.min < 10 * 60 || a.min > 18 * 60 + 45 || Date.now() - pacoteEm < 14 * 60 * 1000) return false;
+    pacoteEm = Date.now();
+    try {
+      const r = await fetch('/research/dados.js', { cache: 'no-store' });
+      if (!r.ok) return false;
+      const falso = {};
+      new Function('window', await r.text())(falso);
+      const N = falso.PRISMA;
+      if (!N?.empresas || !N.mercado || String(N.geradoEm || '') <= String(P.geradoEm || '')) return false;
+      for (const k of ['usd', 'usdD1', 'sp500', 'selic', 'curva', 'di', 'diSerie', 'amplitude', 'ibov', 'setores']) if (N.mercado[k] !== undefined) M[k] = N.mercado[k];
+      const vivoRecente = (k) => vivoEm.has(k) && Date.now() - vivoEm.get(k) < 10 * 60 * 1000;
+      if (!vivoRecente('IBOV')) { M.ibovNivel = N.mercado.ibovNivel; M.ibovD1 = N.mercado.ibovD1; }
+      if (!vivoRecente('DI1F31')) { M.di31 = N.mercado.di31; M.di31D = N.mercado.di31D; }
+      for (const [t, x] of Object.entries(N.empresas)) {
+        const e = EMP[t];
+        if (!e || vivoRecente(t)) continue;
+        e.preco = x.preco; e.ret = x.ret; e.vela = x.vela;
+      }
+      P.aoVivo = N.aoVivo; P.dataPreco = N.dataPreco; P.geradoEm = N.geradoEm;
+      if (!vivoEm.size) {
+        rotuloPreco = !P.aoVivo ? `Fechamento de ${dataBr(P.dataPreco)}` : P.aoVivo.modo === 'fechamento' ? `Fechamento de ${dataBr(P.aoVivo.dia)}` : `Cotação de ${dataBr(P.aoVivo.dia)} às ${String(P.aoVivo.em || '').replace(':', 'h')}, com atraso de 15 min`;
+      }
+      return true;
+    } catch { return false; }
+  }
   /** Liga o preço ao vivo: `lista()` diz os papéis à vista; `aoMudar()` repinta. Devolve a função que pede os novos. */
   function iniciarAoVivo(lista, aoMudar) {
     const passo = async (soNovos) => {
-      if (!(await atualizarAoVivo(lista, soNovos))) return;
+      const pacote = soNovos ? false : await atualizarPacote();
+      const vivo = await atualizarAoVivo(lista, soNovos);
+      if (!pacote && !vivo) return;
       const c = document.querySelector('#carimbo span');
       if (c) c.textContent = rotuloPreco;
       const f = document.querySelector('.pro-topo .fita');
@@ -1016,7 +1056,7 @@
       <div class="fita">${fitaMercado()}</div>
       <div class="topo-dir"><div class="modo" role="group" aria-label="Modo de visualização"><a href="/research/" title="Voltar ao site">Clássico</a><span class="on">Pro</span></div><span class="carimbo" id="carimbo"><i></i><span>${esc(rotuloPreco)}</span></span></div>`;
     const pe = document.querySelector('.pro-pe');
-    pe.innerHTML = `<span class="pe-fontes">${rodape}</span><span class="pe-tv">Gráfico <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a></span>`;
+    if (pe) pe.innerHTML = `<span class="pe-fontes">${rodape}</span><span class="pe-tv">Gráfico <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a></span>`;
     const inp = $('#busca'); const res = $('#busca-res');
     let sel = 0; let itens = [];
     const pintar = () => {

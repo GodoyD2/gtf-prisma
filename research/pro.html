@@ -19,8 +19,12 @@
   <header class="pro-topo"></header>
   <main class="tm">
     <aside class="pn tm-lista">
-      <div class="pn-cab"><span class="pn-t">Listas</span><div class="seg pn-dir" id="wl-abas"></div></div>
-      <div class="amp" id="amp"></div>
+      <div class="pn-cab wl-topo">
+        <button type="button" class="wl-sel" id="wl-sel" aria-haspopup="true" title="Trocar de lista"><span id="wl-nome">Ibovespa</span><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="wl-acoes pn-dir" id="wl-acoes"></div>
+        <div class="wl-menu" id="wl-menu" hidden></div>
+      </div>
+      <div class="wl-add" id="wl-add" hidden><input id="wl-add-in" type="text" placeholder="Adicionar papel: ticker ou empresa" autocomplete="off" spellcheck="false"><div class="wl-add-res" id="wl-add-res"></div></div>
       <div class="pn-corpo"><div class="wl" id="wl"></div></div>
     </aside>
     <section class="pn tm-graf">
@@ -36,7 +40,6 @@
       <div class="pn-corpo" id="trilho"></div>
     </aside>
   </main>
-  <footer class="pro-pe"></footer>
 </div>
 
 <div class="pro-aviso" id="pro-plano" hidden>

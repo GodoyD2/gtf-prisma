@@ -4331,8 +4331,20 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   no arquivo vai numa linha tracejada, com a data.
 - **Uma voz só**: no cabeçalho a recomendação vai num selo marcado "Equipe" e o Sistema noutro, marcado "Sistema",
   com os rótulos de fato do site (`VER`), nunca como recomendação.
-- **O rodapé diz a data de cada dado**: velas, preço, opções (o em aberto e os negócios têm datas diferentes),
-  aluguel e indicadores. Traço no em aberto da grade é série sem posição no arquivo da B3 daquele dia.
+- **A data de cada dado fica no próprio painel**: a vela na legenda do gráfico, o preço no topo, opções (o em
+  aberto e os negócios têm datas diferentes) e aluguel na doca. O rodapé saiu a pedido do dono (24/11/2026); o
+  aviso do TradingView fica no logo do gráfico, que é o link. Traço no em aberto da grade é série sem posição no
+  arquivo da B3 daquele dia.
+- **Ajustes do dono (24/11/2026)**: o nome do papel é o link para a página completa (sem botão à parte); sem os
+  botões de janela (1M, 3M...), o gráfico aproxima e afasta com o mouse e abre em um ano; indicadores desligados
+  ao abrir, só o volume ligado; sem o bloco de altas e baixas em cima da lista.
+- **Listas** (`prisma.site.pro.listas`, versão 1; versão mais nova gravada por outra página não é lida nem
+  sobrescrita): as prontas (Ibovespa, compras da equipe, BDRs, maiores variações e a Minha Carteira deste
+  navegador, pelos papéis com posição) e as da pessoa, com divisores que ela mesma nomeia ("Ações", "BDRs"),
+  arrastar para ordenar, "+ Lista" no cabeçalho e "Copiar para uma lista minha" nas prontas.
+- **O topo anda**: o Ibovespa e o DI de jan/31 (`DI1F31`, a mesma consulta que o pacote faz na B3) com o preço ao
+  vivo de 5 em 5 minutos; dólar, S&P e o resto relendo o pacote do site a cada 15 minutos no pregão (as rodadas o
+  refazem de 30 em 30), sem desfazer o preço que o ao vivo trouxe há menos de 10 minutos.
 - **Trava do plano**: a do "Ver como" do site (`prisma.site.ver`), visual como no resto do site enquanto não há
   login nem cobrança; fora do Pro a página mostra o aviso com "Ver planos". Abaixo de 1.100 px de largura ela manda
   para o site (o Terminal precisa da tela inteira). Só tema escuro. O papel aberto fica em `prisma.site.pro.papel`.
