@@ -194,6 +194,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # cada uma contra o BDR das velas de cima antes de gravar. Falhou, fica o arquivo anterior de cada ação.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') velas lá fora"; npm run --silent historico:velas-fora 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "velas da ação lá fora dos BDRs não refeitas (seguem as anteriores; ver prisma-historico.log)"
+  # Bancos lá fora (historico/bancos-fora/, a seção "Bancos lá fora" da página do BDR): a recomendação e o preço-alvo de
+  # cada banco para a ação lá fora, do Yahoo pela pilha de rede do macOS (scripts/yahoo-apple.swift, compilado em
+  # cache/bin: o Yahoo recusa o crumb ao Node), uns 2 minutos e meio. Falhou, ficam os arquivos anteriores.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') bancos lá fora"; npm run --silent bancos:fora 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "bancos lá fora dos BDRs não atualizaram (seguem os anteriores; ver prisma-historico.log)"
 
   # Meu Prisma (research/meu-prisma.js): FIIs, Fiagros, ETFs e ações fora do pacote do site, em
   # historico/consolidador.json, lidos da série que o passo de cima acabou de refazer; o rendimento de FII

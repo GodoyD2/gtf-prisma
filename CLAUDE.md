@@ -3842,6 +3842,41 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   venda pelo "agreed to sell SulAmérica", com o relatório mantendo Outperform; em 90 dias, 20 de 1.695
   leituras que passavam no vocabulário não estavam em cabeçalho nenhum), e o Guia e o consenso do Prisma
   leem as mesmas palavras.
+- **Bancos lá fora na página do BDR (desde 24/11/2026)**, o que o dono queria no lugar das casas: seção "Bancos
+  lá fora" logo depois de "Nossa visão" (aba "Bancos"), com a recomendação e o preço-alvo de cada banco para a
+  ação lá fora (`e.us`), em dólares, com a data de cada um, o resumo (compra, neutro e venda, alvo mediano, faixa)
+  aberto e a tabela banco a banco atrás da trava de assinante, como a das casas era. Fora de "Nossa visão", sem
+  `recChip` e sem as cores de compra e venda, com "Não é a recomendação da The Link Research".
+  - **Arquivos:** `scripts/bancos-fora.mjs` (`npm run bancos:fora`, coletor, na tarefa da noite depois das velas
+    lá fora; `BANCOS_FORA_SAIDA=<pasta>` ensaia e `BANCOS_FORA_SO=MU,NVDA` limita), `scripts/_bancos-fora.mjs`
+    (regras, PURO), `scripts/yahoo-apple.swift` (o buscador), `research/bancos-fora.js` (a seção; o app.js só
+    baixa e encaixa) e `tests/bancos-fora.test.mjs`. Sai um arquivo por ação em `historico/bancos-fora/<US>.json`,
+    baixado só quando a página do BDR abre (não pesa no `research/dados.js`); relatório em
+    `cache/bancos-fora-relatorio.json`. Em 24/11/2026: 133 das 134 ações (a ANT, da Anthropic, não existe no
+    Yahoo), uns 4 KB cada, 2 min 17 s.
+  - **Fonte: Yahoo Finance, pela pilha de rede do macOS.** O histórico de recomendações (quoteSummary,
+    `upgradeDowngradeHistory`: banco, nota de antes e de agora, tipo e o alvo de antes e de agora) precisa de crumb, e
+    o Yahoo responde 429 "Too Many Requests" ao getcrumb vindo do Node e do curl, com o mesmo User-Agent do Safari;
+    pelo URLSession, 200. A diferença é a pilha TLS/HTTP. Por isso `yahoo-apple.swift`, compilado em `cache/bin/` (fora
+    do git; o coletor recompila quando o .swift muda), lê uma lista de "arquivo, url" e grava as respostas. Testado
+    rodando pelo launchd, com a compilação. Na mesma tarde o Node passou a levar 429 também no gráfico (v8/chart),
+    que as velas lá fora, as criptos e os ETFs de fora usam: se isso durar, o mesmo buscador serve para eles.
+  - **Regras (`_bancos-fora.mjs`), medidas na MU e na NVDA:** vale a linha MAIS NOVA de cada banco, com até 12
+    meses (o histórico do Yahoo tem buracos: a última linha do BNP Paribas na MU era de 2024, com o banco em
+    Outperform até 24/11/2026); o alvo é o dessa linha e, sem alvo nela, o banco fica sem alvo, nunca com o de uma
+    linha anterior (a KeyBanc foi a Sector Weight sem alvo na NVDA); **o Yahoo não ajusta o alvo antigo por
+    desdobramento** (os alvos de maio de 2024 da NVDA vão de 1.000 a 1.400), então alvo de antes de um desdobramento do
+    gráfico (`events=split`, da mesma rodada) é dividido pelo fator (Booking 25 por 1, KLA 10 por 1, CrowdStrike 4 por
+    1 na janela) e tem de caber em 0,25 a 6 vezes o fechamento do dia dele, senão o banco fica sem alvo (o GLJ na
+    Tesla, US$ 24,86 contra US$ 344, saiu assim). A nota mostrada é a palavra do banco; compra, neutro e venda só
+    contam, por tabela exata (`CLASSES`: "Perform" está dentro de "Outperform" e "Underperform"), e a palavra fora da
+    tabela vai para o relatório (nenhuma em 24/11). Contagem, mediana e faixa saem só das linhas mostradas: o resumo do
+    próprio Yahoo e o da Nasdaq juntam outras fontes. As grafias do mesmo banco viram uma (`APELIDOS`: "B of A
+    Securities", "JP Morgan", "Citigroup"). Na tela, os grandes bancos globais primeiro (`GRANDES` no
+    `bancos-fora.js`: na MU, pela data, o Goldman era o 16º e o UBS o 23º) e as outras casas pela data; o que mudou
+    em 30 dias (elevou, rebaixou, iniciou, alvo; manter e o "Adjusts" do desdobramento não contam).
+  - Datas pelo dia em Nova York (o Yahoo dá o instante). O potencial é contra o preço de lá da mesma rodada, com a data.
+  - **Licença:** é dado de terceiros repassado pelo Yahoo; vai na lista de lançamento do site, com o compliance.
 - **O Guia entra pelo próprio módulo** (`coberturaPublica` em `api/_guia.js`): vale a última edição
   PUBLICADA e, enquanto não houver nenhuma, o rascunho. Devolve só recomendação, alvo e faixa. **O
   alvo é o que o Guia mostra e o PDF imprime** (decisão do dono, 14/11/2026: "se a gente colocou um

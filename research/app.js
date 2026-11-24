@@ -3382,6 +3382,19 @@
         if (d.aluguel) desenharAluguel(d.aluguel).forEach((f) => aoSair(f));
         if (opcoesValem(d.opcoes)) { montarOpcoes(t, d.opcoes); aoSair(desenharHistOpcoes(d.opcoes)); }
       });
+      // Bancos lá fora (research/bancos-fora.js, historico/bancos-fora/<US>.json, desde 24/11/2026): a recomendação e o
+      // preço-alvo de cada banco para a ação lá fora do BDR. A seção entra logo depois de Nossa visão quando o arquivo chega.
+      if (e.tipo === 'bdr' && e.us && window.PrismaBancosFora) {
+        window.PrismaBancosFora.baixar(e.us).then((d) => {
+          if (!vivo || !d || !$('#s-visao') || $('#s-bancos')) return;
+          const html = window.PrismaBancosFora.bloco(d, { e, esc, dataBr, pro });
+          if (!html) return;
+          $('#s-visao').insertAdjacentHTML('afterend', html);
+          $('#subnav a[href="#s-visao"]')?.insertAdjacentHTML('afterend', '<a href="#s-bancos">Bancos</a>');
+          window.PrismaBancosFora.ligar($('#s-bancos'));
+          religar(); marcada = null; marcar();
+        });
+      }
       let marcada = null;
       const marcar = () => {
         const limite = topoFixo() + 90; let atual = secoes[0]; for (const s of secoes) if (s.getBoundingClientRect().top < limite) atual = s;

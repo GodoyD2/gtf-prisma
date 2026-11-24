@@ -16,6 +16,8 @@ cache/bcb_*.json
 cache/brapi_*.json
 !cache/cotahist.json
 !cache/.gitkeep
+# Binários compilados na máquina (scripts/yahoo-apple.swift vira cache/bin/yahoo-apple).
+cache/bin/
 .vercel
 .env*
 
@@ -55,6 +57,8 @@ cache/.deploy-no-ar
 # inteira, 20 MB, o relatório da conferência e os anos fechados do Ibovespa) se refazem em 20 segundos.
 historico/
 cache/historico-*.json
+# Relatório dos bancos lá fora (scripts/bancos-fora.mjs): palavras sem classe, alvos fora de escala, desdobramentos.
+cache/bancos-fora-relatorio.json
 # Balanços dos BDRs (scripts/bdrs-sec.mjs): o companyfacts de cada companhia da SEC (~330 MB), a cotação
 # e o consenso de lá guardados por 6 dias, e o resultado que o universo lê. Tudo se refaz.
 cache/sec/
