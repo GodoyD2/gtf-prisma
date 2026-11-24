@@ -49,10 +49,13 @@ function menosMeses(iso, meses) {
  * texto do relatório (`confirmadas`, chave do arquivo -> true; ver `confirmaNoTexto`); senão null. Sem o mapa de
  * confirmações (teste, ou chamada que não leu os textos), vale só o vocabulário.
  */
+/** A confirmação vale para o arquivo E a palavra lida: se o extrator mudar a palavra, ela é conferida de novo. */
+export const chaveDaConfirmacao = (i) => `${i?.chave}|${i?.ratingBruto}`;
+
 export function recomendacaoConfiavel(i, confirmadas = null) {
   if (!i || ORDEM[i.rating] == null) return null;
   if (!(VOCABULARIO[i.casa] || []).includes(i.ratingBruto)) return null;
-  if (confirmadas && confirmadas[i.chave] !== true) return null;
+  if (confirmadas && confirmadas[chaveDaConfirmacao(i)] !== true) return null;
   return i.rating;
 }
 
@@ -78,8 +81,6 @@ export function confirmaNoTexto(i, texto) {
     if (palavras.length <= 4) return true;
     // "Cury Construtora e Incorporadora Outperform": o nome da empresa e a nota no fim da linha.
     if (palavras.length <= 8 && new RegExp(`${esc}[.;:]?$`, 'i').test(s)) return true;
-    // "Neutral for the shares" (Safra), "Outperform rating on the stock".
-    if (new RegExp(`${esc}(\\s+rating)?\\s+(on|for)\\s+the\\s+(shares|stock|name)`, 'i').test(s)) return true;
     if (/\brating\b|recomenda|\|/i.test(s)) return true;
     if (/\([A-Z][A-Z0-9]{3}\d{1,2}\)/.test(s)) return true;
     if (acao.test(s)) return true;

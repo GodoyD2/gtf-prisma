@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listaDaEmpresa } from '../api/_sellside.js';
 import { serieDoAtivo } from '../api/_precos-ativo.js';
-import { casasDaEmpresa, mudancasDoMercado, confirmaNoTexto, VOCABULARIO, ORDEM, menosDias } from '../api/_casas.js';
+import { casasDaEmpresa, mudancasDoMercado, confirmaNoTexto, chaveDaConfirmacao, VOCABULARIO, ORDEM, menosDias } from '../api/_casas.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEXTOS = path.join(RAIZ, 'cache', 'sellside-sync', 'SellSide-Texto');
@@ -26,12 +26,14 @@ const menosMeses = (iso, meses) => { const d = new Date(`${iso}T12:00:00Z`); d.s
 function comecoDoTexto(chave) {
   const f = path.join(TEXTOS, chave);
   if (!chave || !f.startsWith(TEXTOS + path.sep) || !fs.existsSync(f)) return null;
-  const fd = fs.openSync(f, 'r');
+  // Erro de leitura (arquivo que ainda não desceu do Drive, por exemplo) deixa o relatório pendente, nunca derruba o bloco.
+  let fd;
+  try { fd = fs.openSync(f, 'r'); } catch { return null; }
   try {
     const b = Buffer.alloc(8000);
     const n = fs.readSync(fd, b, 0, 8000, 0);
     return b.subarray(0, n).toString('utf8');
-  } finally { fs.closeSync(fd); }
+  } catch { return null; } finally { fs.closeSync(fd); }
 }
 
 /** Confirma no texto as recomendações ainda não conferidas, até `limiteMs`. Devolve o mapa chave -> true|false. */
@@ -42,12 +44,13 @@ export function confirmar(itens, { limiteMs = 60_000 } = {}) {
   let lidos = 0;
   let pendentes = 0;
   for (const i of itens) {
-    if (!i?.chave || i.chave in cache) continue;
+    const k = chaveDaConfirmacao(i);
+    if (!i?.chave || k in cache) continue;
     if (Date.now() - t0 > limiteMs) { pendentes++; continue; }
     const texto = comecoDoTexto(i.chave);
     // Sem o texto na pasta sincronizada não há como conferir: fica de fora até ele aparecer (não grava "false").
     if (texto === null) { pendentes++; continue; }
-    cache[i.chave] = confirmaNoTexto(i, texto);
+    cache[k] = confirmaNoTexto(i, texto);
     lidos++;
   }
   if (lidos) fs.writeFileSync(CACHE, JSON.stringify(cache));

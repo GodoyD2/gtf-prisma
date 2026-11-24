@@ -15,8 +15,9 @@ test('recomendação só com a palavra do cabeçalho da casa, e confirmada no te
   assert.equal(recomendacaoConfiavel(rel('XP', '2026-11-11', 'BUY', 'compra')), 'compra', 'a XP escreve o cabeçalho em maiúsculas');
   assert.equal(recomendacaoConfiavel(rel('Casa Nova', '2026-11-11', 'Buy', 'compra')), null, 'casa sem vocabulário conferido');
   const i = rel('UBS', '2026-11-11', 'Sell', 'venda');
-  assert.equal(recomendacaoConfiavel(i, { [i.chave]: false }), null);
-  assert.equal(recomendacaoConfiavel(i, { [i.chave]: true }), 'venda');
+  assert.equal(recomendacaoConfiavel(i, { [`${i.chave}|Sell`]: false }), null);
+  assert.equal(recomendacaoConfiavel(i, { [`${i.chave}|Sell`]: true }), 'venda');
+  assert.equal(recomendacaoConfiavel(i, { [i.chave]: true }), null, 'confirmação de outra palavra não vale');
   assert.equal(recomendacaoConfiavel(i, {}), null, 'ainda não conferida: fica sem recomendação');
 });
 
@@ -33,7 +34,8 @@ test('confirmação no texto: cabeçalho vale, palavra no meio de frase não', (
   assert.equal(confirmaNoTexto({ ratingBruto: 'Market Perform' }, 'Brazil | Market Perform'), true);
   assert.equal(confirmaNoTexto({ ratingBruto: 'BUY' }, 'Exemplo (EXPL3) BUY'), true);
   assert.equal(confirmaNoTexto({ ratingBruto: 'Outperform' }, 'Construtora Exemplo e Incorporadora Outperform'), true);
-  assert.equal(confirmaNoTexto(neutral, 'Our view. Neutral for the shares. Net income came in at BRL 1bn'), true);
+  // A Safra escreve "Safra view. Neutral for the shares." como leitura do RESULTADO, com o quadro em Outperform.
+  assert.equal(confirmaNoTexto(neutral, 'Our view. Neutral for the shares. Net income came in at BRL 1bn'), false);
   assert.equal(confirmaNoTexto({ ratingBruto: 'Outperform' }, 'We are upgrading EXPL to Outperform. Our constructive view rests on'), true);
   assert.equal(confirmaNoTexto({ ratingBruto: 'Outperform' }, 'Outperform'), true);
   assert.equal(confirmaNoTexto(sell, ''), false);
@@ -49,7 +51,7 @@ test('bloco da empresa: o alvo pela regra do Guia (última palavra), a recomenda
     rel('Santander', '2026-11-08', 'Outperform', 'compra', 12, { moeda: 'USD' }), // alvo em dólar: não conta
     rel('BBI', '2025-08-01', 'OUTPERFORM', 'compra', 50), // calada há mais de um ano: fora
   ];
-  const confirmadas = Object.fromEntries(lista.map((i) => [i.chave, true]));
+  const confirmadas = Object.fromEntries(lista.map((i) => [`${i.chave}|${i.ratingBruto}`, true]));
   const r = casasDaEmpresa(lista, { hoje: '2026-11-24', confirmadas });
   // A linha vai pela data mais recente que ela mostra: o BTG mostra a compra de 01/11 e fica por último.
   assert.deepEqual(r.casas.map((x) => x.c), ['UBS', 'XP', 'Santander', 'BTG']);
