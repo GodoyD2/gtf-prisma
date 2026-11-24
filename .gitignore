@@ -115,3 +115,5 @@ cache/ibov-carteiras/
 # Renda fixa da BW (#/bw-rf): os runs da Safra, da Ágora e do BTG são material de uso interno dos distribuidores,
 # lido da pasta do Drive. Nem o bruto nem o derivado entram no repositório; a produção lê a linha `bw:rf` do Supabase.
 cache/rf/
+# Segundas classes do universo (scripts/universo.mjs), o que o site lê para dar página à PETR3 ao lado da PETR4.
+cache/universo-classes.json

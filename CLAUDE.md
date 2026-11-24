@@ -4168,11 +4168,27 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   trimestre e quanto. E quando, na janela, a quantidade de ações (`acoes`, degrau) se afasta mais de
   10% da de hoje, a nota diz o ano e quanto, e que o múltiplo de cada mês usa a quantidade daquela
   data (Vale com 1,26 vez em 2011; Localiza com 0,65 a 0,70 antes da Unidas).
+- **Segundas classes no site (24/11/2026, mesmo pedido: a PETR3 girava R$ 835 milhões por dia sem página).**
+  O universo é uma linha por empresa, a do papel mais líquido. Agora ele calcula também cada outra ação ou
+  unit da empresa e grava em `cache/universo-classes.json` (gitignored). Esse arquivo fica fora de
+  `empresas`, para percentil, ranking e setor contarem a empresa uma vez só.
+  - **É da classe:** preço, retornos, risco, proventos, DY e DY por ano, e LPA e VPA por papel.
+  - **É da empresa:** valor de mercado, balanços, múltiplos (o P/L é o mesmo nas duas classes, valor de
+    mercado sobre lucro) e fatores. Os fatores levam `fatDe`, o papel pelo qual foram medidos.
+  - **Não passa de uma classe para a outra:** o consenso das casas, o Sistema de valor e o raio-X.
+  - **Montagem no site-dados:** `montarEntrada` monta a página nos dois casos. A classe mostra "A equipe
+    cobre a PETR4" e "O Sistema lê a PETR4", com link; a página tem o chip da classe (ON, PN, Unit) e
+    "Também negocia como".
+  - **Não se repete:** a outra classe não entra como par, e comunicados à CVM e proventos da abertura
+    saem uma vez por empresa.
+  - **Em 24/11/2026:** 32 classes, entre elas PETR3, BBDC3, ITUB3, KLBN4, SAPR4, CYRE4 e RENT4. CYRE4 e
+    RENT4 são PN do Novo Mercado vindas de bonificação; as ON estão "EB" no COTAHIST. O site ficou com 373
+    páginas e 4,9 MB.
 - **BDRs no site (desde 15/11/2026, pedido do dono: "é pra eles estarem no Research, como as outras
   ações")**: entram pelo mesmo corte das ações (`doSite`, em `scripts/_site-regras.mjs`, a regra única do
   site-dados e do derivados: giro de R$ 1 milhão por dia até 23/11/2026, R$ 200 mil desde então, pedido do
   dono: "todos os BDRs e stocks da bolsa, os que tenham liquidez minimamente decente"; 341 páginas em
-  23/11/2026, eram 255; ranking, mapa, amplitude e setores do dia seguem com R$ 1 milhão), 67 em
+  23/11/2026, eram 255; ranking, mapa, amplitude e setores do dia seguem com R$ 1 milhão; segundas classes abaixo), 67 em
   15/11/2026, com `tipo: 'bdr'`, o nome do `app/js/nomes.js`, o código lá fora (`us`, do
   `cache/bdrs-sec.json`), os indicadores da companhia lá fora (passo 8b do universo, SEC) e o resumo do
   balanço dela (`laFora`, da `ficha.historicoLaFora`, em USD). A recomendação vem do Guia de BDRs

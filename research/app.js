@@ -2726,11 +2726,12 @@
       // Par sem o retorno de 12 meses (a Raízen, sem a série de preço) ou sem nenhum múltiplo nem o motivo
       // de não ter (a Tupy, sem balanço no pacote) sai da tabela: a linha era só traço.
       const comNumero = (x) => fin(x.ret?.a1) && ([x.ind?.pl, x.ind?.pvp, x.ind?.roe].some(fin) || !!semMultiplo(x.ind, 'P/L') || !!semMultiplo(x.ind, 'P/VP'));
-      const doSub = LISTA.filter((x) => x.t !== t && x.ss === e.ss && comNumero(x)).sort(porVm);
+      // A outra classe da mesma empresa (PETR3 na página da PETR4) não é par: é a mesma companhia.
+      const doSub = LISTA.filter((x) => x.t !== t && x.p !== e.p && x.ss === e.ss && comNumero(x)).sort(porVm);
       const pares = doSub.length >= 3 ? doSub : [];
       // O resto do setor completa a tabela até a altura do cartão ao lado (encaixar corta o que sobra):
       // subsetor de três ou quatro empresas deixava metade do cartão em branco.
-      const paresUsar = [...pares, ...LISTA.filter((x) => x.t !== t && x.s === e.s && !pares.includes(x) && comNumero(x)).sort(porVm)].slice(0, 16);
+      const paresUsar = [...pares, ...LISTA.filter((x) => x.t !== t && x.p !== e.p && x.s === e.s && !pares.includes(x) && comNumero(x)).sort(porVm)].slice(0, 16);
       const lentes = lentesDe(e);
       const fat = e.fat || {};
       const leque = G.leque([
@@ -2750,8 +2751,8 @@
       <div class="acao-topo" id="acao-topo">
         ${logo(t, 'xl')}
         <div>
-          <div class="acao-nome"><h1>${esc(e.n)}</h1><span class="ticker">${esc(t)}</span>${e.tipo === 'bdr' ? `<span class="chip" title="Recibo negociado na B3 de ação listada fora do Brasil">BDR${e.us ? ` de ${esc(e.us)}` : ''}</span>` : ''}</div>
-          <div class="acao-sub"><span>${esc(e.razao || (bdr ? tituloProprio(e.cadastro?.nome || '') : ''))}</span><span class="mudo">${esc(e.sg || e.ss || '')}</span>${(e.indices || []).slice(0, 3).map((x) => `<span class="chip">${esc(x.nome)} ${num(x.peso, 2)}%</span>`).join('')}</div>
+          <div class="acao-nome"><h1>${esc(e.n)}</h1><span class="ticker">${esc(t)}</span>${e.classe ? `<span class="chip" title="Classe da ação">${esc(e.classe)}</span>` : ''}${e.tipo === 'bdr' ? `<span class="chip" title="Recibo negociado na B3 de ação listada fora do Brasil">BDR${e.us ? ` de ${esc(e.us)}` : ''}</span>` : ''}</div>
+          <div class="acao-sub"><span>${esc(e.razao || (bdr ? tituloProprio(e.cadastro?.nome || '') : ''))}</span><span class="mudo">${esc(e.sg || e.ss || '')}</span>${(e.indices || []).slice(0, 3).map((x) => `<span class="chip">${esc(x.nome)} ${num(x.peso, 2)}%</span>`).join('')}${e.outras?.length ? `<span class="mudo">Também negocia como ${e.outras.map((o) => `<a href="${linkAcao(o)}">${esc(o)}</a>`).join(', ')}</span>` : ''}</div>
         </div>
         <div class="acao-dir">
           <div class="acao-preco"><div class="preco-g" data-vp="${esc(t)}">${brl(e.preco)}</div><div class="preco-var"><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span> <span class="mudo" style="font-weight:500;font-size:13px">no dia</span></div><div class="preco-meta" data-vq>${ROTULO_PRECO}</div></div>
@@ -2777,21 +2778,21 @@
         <div class="visao${bdr && !g?.rec ? ' visao-2' : ''}">
           ${bdr && !g?.rec ? '' : pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Recomendação da equipe</span><img src="/research/marca/the-link-research_assinatura_${document.documentElement.dataset.tema === 'escuro' ? 'negativo' : 'cor'}.svg" alt="The Link Research"></div>
-            ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : e.tipo === 'bdr' ? '<h3>Ainda sem recomendação</h3><p>A equipe ainda não publicou recomendação para este BDR.</p>' : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
+            ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : e.principal && EMP[e.principal]?.guia?.rec ? `<h3>A equipe cobre a ${esc(e.principal)}</h3><p>A recomendação e o preço-alvo da equipe são da ${esc(e.principal)}, a classe mais negociada da empresa: o alvo de uma classe não vale para a outra.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a ${esc(e.principal)} ${IC.seta}</a>` : e.tipo === 'bdr' ? '<h3>Ainda sem recomendação</h3><p>A equipe ainda não publicou recomendação para este BDR.</p>' : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
             ${fin(g?.alvo) ? `<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>${brl(g.alvo)}</b><span class="${cls(g.potencial)}">${pct(g.potencial, 0, true)}</span></div>${alvoBarra(e.preco, g.alvo)}<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--tinta-3)"><span>Hoje ${brl(e.preco)}</span><span>Alvo ${brl(g.alvo)}</span></div></div>` : g?.rec ? '<p class="mudo">Sem preço-alvo publicado nesta edição.</p>' : ''}
             <div class="painel-pe">${g ? `${g.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)} · ${esc(g.faixa || '')}${g.alvoEm ? ` · alvo de ${dataBr(g.alvoEm)}` : ''}` : e.tipo === 'bdr' ? 'Sem recomendação da equipe para este BDR' : `Cobertura da equipe: ${COM_REC} ações`}</div>
           </div>`, 'Recomendação e preço-alvo', 'A recomendação e o alvo da equipe ficam com os assinantes.')}
           ${bdr ? consensoBdrHtml(e, g) : pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Sistema de valor</span><span class="chip">quantitativo</span></div>
-            ${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
+            ${e.principal && !e.v ? `<div><span class="chip">Pela ${esc(e.principal)}</span></div><h3>O Sistema lê a ${esc(e.principal)}</h3><p>A régua compara o preço da classe mais negociada com a história da empresa; a leitura da ${esc(e.principal)} vale para a companhia.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a leitura ${IC.seta}</a>` : `${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
             <h3>${esc(v.explicacao?.titulo || 'Sem avaliação')}</h3>
-            <p>${esc(v.explicacao?.texto || '')}</p>
+            <p>${esc(v.explicacao?.texto || '')}</p>`}
             <div class="painel-pe">${e.tipo === 'bdr' ? 'O Sistema de valor cobre as ações brasileiras com balanço na CVM: o BDR fica de fora.' : `${g?.rec ? 'Lê só os números; a recomendação da casa é a da equipe. ' : ''}Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.`}</div>
           </div>`, 'Leitura do Sistema de valor', 'A leitura e a explicação ficam com os assinantes.')}
           <div class="card painel prisma-card">
             <div class="painel-rot"><span>Prisma da ${bdr ? 'companhia' : 'ação'}</span><span style="color:var(--escuro-tinta-3)">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
             <div class="leque">${leque}</div>
-            <p>${e.fatEntre === 'bdrs' ? 'Seis fatores de 0 a 100 em percentil. Valor, qualidade, crescimento e dividendos comparam a companhia com os outros BDRs; momento e risco, que saem do preço, com o mercado inteiro. Quanto mais longo o raio, melhor.' : `Seis fatores, cada um de 0 a 100 em percentil contra o mercado. Quanto mais longo o raio, melhor a ação naquele fator.${bdr ? ' No BDR entram só momento e risco, que vêm do preço: os quatro de balanço comparam as ações brasileiras.' : ''}`}</p>
+            <p>${e.fatEntre === 'bdrs' ? 'Seis fatores de 0 a 100 em percentil. Valor, qualidade, crescimento e dividendos comparam a companhia com os outros BDRs; momento e risco, que saem do preço, com o mercado inteiro. Quanto mais longo o raio, melhor.' : `Seis fatores, cada um de 0 a 100 em percentil contra o mercado. Quanto mais longo o raio, melhor a ação naquele fator.${bdr ? ' No BDR entram só momento e risco, que vêm do preço: os quatro de balanço comparam as ações brasileiras.' : ''}${e.fatDe ? ` Os fatores são da empresa, medidos pela ${esc(e.fatDe)}, o papel mais negociado dela.` : ''}`}</p>
           </div>
         </div>
       </section>

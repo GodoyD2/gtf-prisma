@@ -44,6 +44,8 @@ const DA_CASA = ['gtf-dividendos', 'gtf-agressiva', 'gtf-bdrs'];
 
 const uni = ler('cache/universo.json');
 const fichas = ler('cache/fichas.json');
+// Segundas classes (PETR3 ao lado da PETR4), do universo; sem o arquivo, só as linhas principais.
+const classesUni = (() => { try { return ler('cache/universo-classes.json').classes || {}; } catch { return {}; } })();
 const precos = ler('cache/simulador-precos.json');
 const eventos = ler('cache/simulador-eventos.json');
 const cdi = ler('cache/simulador-cdi.json');
@@ -654,8 +656,14 @@ function proventos(f, ticker) {
 
 const empresas = {};
 const seriesPorTicker = {};
-for (const l of Object.values(uni.empresas)) {
-  if (!doSite(l)) continue;
+/*
+ * Uma página do site. A linha é a do universo (a empresa pelo papel mais líquido) ou, desde 24/11/2026, a de
+ * uma segunda classe (`l.principal`, de cache/universo-classes.json): nela o preço, os retornos, o risco, os
+ * proventos e o DY são da classe; balanços, múltiplos e fatores são da empresa (`fatDe` diz por qual papel os
+ * fatores foram medidos), e frases do raio-X, que falam do preço do papel principal, ficam de fora.
+ */
+function montarEntrada(l) {
+  const classe = !!l.principal;
   const f = fichas[l.prefixo];
   const bdr = l.tipo === 'bdr';
   const sec = bdr ? bdrsSec[l.ticker] : null;
@@ -671,10 +679,11 @@ for (const l of Object.values(uni.empresas)) {
   const prov = proventos(f, l.ticker);
   const xb = bdr ? extrasDoBdr(l, sec, laFora, triCvm.get(l.ticker) || null) : null;
   const medida = a ? (a.medidas || []).find((m) => m.principal) || (a.medidas || []).find((m) => m.id === a.regua) : null;
-  const balanco = balancoDe.get(l.ticker);
+  const balanco = balancoDe.get(l.ticker) || (classe ? balancoDe.get(l.principal) : null);
   const rk2 = l.risco || {};
   empresas[l.ticker] = {
-    t: l.ticker, p: l.prefixo, n: (bdr ? nomeDaEmpresa(l.ticker, l.nome) : NOMES[l.ticker]) || tituloDe(l.nome), pregao: l.nome, razao: l.razao, cnpj: l.cnpj,
+    t: l.ticker, p: l.prefixo, n: (bdr ? nomeDaEmpresa(l.ticker, l.nome) : NOMES[l.ticker] || (classe && NOMES[l.principal])) || tituloDe(l.nome), pregao: l.nome, razao: l.razao, cnpj: l.cnpj,
+    ...(classe ? { principal: l.principal, fatDe: l.fatoresDe || l.principal } : {}),
     tipo: l.tipo, ...(bdr ? { us: sec?.tickerEua || null, laFora, ...xb.campos } : {}),
     s: limpoSetor(l.setor), ss: bdr ? xb.ss : limpoSetor(l.subsetor), sg: bdr ? null : limpoSetor(l.segmento), fin: !!l.financeira,
     preco: l.preco, vm: l.valorDeMercado, liq: l.liquidez, acoes: l.acoes, ret: l.retornos || null, retT: l.retornosTotais || null,
@@ -692,7 +701,7 @@ for (const l of Object.values(uni.empresas)) {
     risco: l.risco ? { vol1a: rd(rk2.vol1a, 4), beta1a: rd(rk2.beta1a, 2), min52: rk2.min52, max52: rk2.max52, dd: rd(rk2.drawdownAtual, 4), ddMax: rd(rk2.drawdownMax5a, 4), mm200: rk2.mm200, acimaMm200: rk2.acimaMm200 } : null,
     fat: l.fatores || null,
     sc: l.scores ? { piotroski: l.scores.piotroski, piotroskiMax: l.scores.piotroskiMax, altman: rd(l.scores.altman, 2), altmanZona: l.scores.altmanZona } : null,
-    pctSetor: l.percentisSetor || null,
+    pctSetor: classe ? null : l.percentisSetor || null,
     v: a ? {
       // O site mostra o cálculo do Sistema (o sugerido), sem o veredito que a equipe grava por cima
       // na tela do Sistema: no público a palavra da equipe é a recomendação do Guia, e as duas
@@ -704,7 +713,7 @@ for (const l of Object.values(uni.empresas)) {
     } : null,
     guia: g ? { livro: g.livro, rec: REC[g.rec] || null, alvo: g.alvo, alvoEm: g.alvoEm, faixa: g.faixa, potencial: fin(g.alvo) && l.preco > 0 ? rd(g.alvo / l.preco - 1, 4) : null } : null,
     tri: bdr ? xb.tri : trimestres(f), anual: bdr ? [] : anuais(f), mt: bdr ? mtDoBdr(sec) : multiplosNoTempo(f),
-    dyAno: (f?.dyPorAno || []).slice(-6).map((x) => ({ ano: x.ano, dy: rd(x.dy, 4), valor: rd(x.valor, 4), parcial: !!x.parcial })),
+    dyAno: ((classe ? l.dyPorAno : f?.dyPorAno) || []).slice(-6).map((x) => ({ ano: x.ano, dy: rd(x.dy, 4), valor: rd(x.valor, 4), parcial: !!x.parcial })),
     // BDR: os proventos da B3; a AURA33 tinha os da ficha e fica com eles se a B3 não trouxer nada.
     prov: bdr && (xb.prov.length || !prov.hist.length) ? xb.prov : prov.hist, provFut: bdr && (xb.provFut.length || !prov.fut.length) ? xb.provFut : prov.fut,
     pv: proventosDaJanela(f, l.ticker, bdr ? sec?.proventosB3 : null),
@@ -714,16 +723,32 @@ for (const l of Object.values(uni.empresas)) {
     // da janela (17/11/2026): a importação junta os negócios de antes da janela numa posição inicial no
     // primeiro pregão dela, e a quantidade e o preço médio dependem dos eventos entre um e outro.
     ev: ajustesDoPapel(eventos.series[l.ticker]).map((a) => [a.ate, a.fator, a.descricao || null]),
-    raioX: (f?.raioX || []).filter((x) => !deTerceiro(x.texto)).slice(0, 7),
+    raioX: classe ? [] : (f?.raioX || []).filter((x) => !deTerceiro(x.texto)).slice(0, 7),
     piotroski: f?.piotroski?.criterios ? f.piotroski.criterios.map((c) => ({ rotulo: c.rotulo, ok: !!c.ok })) : null,
     indices: pesoEm[l.ticker] || [],
     cvm: (cvmPorCnpj.get(String(l.cnpj || '').replace(/\D/g, '')) || []).filter((x) => x.link).sort((x, y) => `${y.dt} ${y.h || ''}`.localeCompare(`${x.dt} ${x.h || ''}`)).slice(0, 8)
       .map((x) => ({ ...x, nome: l.razao || l.nome })),
-    imprensa: (imprensaPor.get(l.ticker) || []).sort((x, y) => String(y.em).localeCompare(String(x.em))).slice(0, 6),
+    imprensa: (imprensaPor.get(l.ticker) || (classe ? imprensaPor.get(l.principal) : null) || []).sort((x, y) => String(y.em).localeCompare(String(x.em))).slice(0, 6),
     proximoBalanco: balanco ? { data: balanco.data, hora: balanco.hora || null, periodo: balanco.periodo || null } : null,
   };
   const s = alinhada(l.ticker);
   if (s) seriesPorTicker[l.ticker] = s;
+}
+for (const l of Object.values(uni.empresas)) if (doSite(l)) montarEntrada(l);
+// Segundas classes com liquidez de página e a empresa no site; cada classe aponta para as outras.
+for (const c of Object.values(classesUni)) if (doSite(c) && !empresas[c.ticker] && empresas[c.principal]) montarEntrada(c);
+{
+  const porEmpresa = new Map();
+  for (const e of Object.values(empresas)) if (e.tipo !== 'bdr') { if (!porEmpresa.has(e.p)) porEmpresa.set(e.p, []); porEmpresa.get(e.p).push(e.t); }
+  for (const ts of porEmpresa.values()) {
+    if (ts.length < 2) continue;
+    for (const t of ts) {
+      empresas[t].outras = ts.filter((x) => x !== t);
+      // "ON NM", "PN N1", "UNT N2": a classe, sem o segmento de listagem.
+      const esp = String(uni.papeis?.[t]?.especi || classesUni[t]?.especi || '').trim().split(/\s+/)[0];
+      if (esp) empresas[t].classe = esp === 'UNT' ? 'Unit' : esp;
+    }
+  }
 }
 
 // ------------------------------------------------------------------ benchmarks e mercado
@@ -1101,7 +1126,7 @@ function linhaFinaDaAbertura() {
 // Proventos do dia e dos próximos dias, das empresas daqui, pelo giro na bolsa.
 const valorProv = (v) => brlT(v, v >= 0.1 ? 2 : 4);
 const nomeProv = (tp) => (/JCP|JUROS/i.test(tp || '') ? 'JCP' : /REST/i.test(tp || '') ? 'restituição de capital' : /REND/i.test(tp || '') ? 'rendimento' : 'dividendo');
-const provAgenda = Object.values(empresas).filter((e) => e.tipo !== 'bdr').flatMap((e) => (e.provFut || []).map((p) => ({ t: e.t, n: e.n, liq: e.liq || 0, ...p })))
+const provAgenda = Object.values(empresas).filter((e) => e.tipo !== 'bdr' && !e.principal).flatMap((e) => (e.provFut || []).map((p) => ({ t: e.t, n: e.n, liq: e.liq || 0, ...p })))
   .filter((p) => fin(p.valor) && p.valor > 0 && ((p.dataCom >= PROX && p.dataCom <= somaDias(PROX, 6)) || (p.pagamento && p.pagamento >= PROX && p.pagamento <= somaDias(PROX, 6))))
   .sort((a, b) => b.liq - a.liq);
 const comHoje = provAgenda.filter((p) => p.dataCom === PROX);
@@ -1227,7 +1252,8 @@ const proventosAVista = [];
 for (const e of Object.values(empresas)) for (const p of e.provFut) proventosAVista.push({ t: e.t, ...p, dy: e.preco > 0 && fin(p.valor) ? rd(p.valor / e.preco, 4) : null });
 proventosAVista.sort((a, b) => String(a.pagamento || a.dataCom).localeCompare(String(b.pagamento || b.dataCom)));
 const cvm = [];
-for (const e of Object.values(empresas)) for (const x of e.cvm) cvm.push({ t: e.t, ...x });
+// O comunicado é da empresa: a segunda classe não o repete.
+for (const e of Object.values(empresas)) if (!e.principal) for (const x of e.cvm) cvm.push({ t: e.t, ...x });
 cvm.sort((a, b) => `${b.dt} ${b.h || ''}`.localeCompare(`${a.dt} ${a.h || ''}`) || a.t.localeCompare(b.t));
 
 const saida = {
@@ -1243,7 +1269,7 @@ const saida = {
   // De onde vêm as recomendações: a edição publicada do Guia ou, enquanto não houver, o rascunho.
   guia: { fonte: guia.fonte || null, mes: guia.mes || null, em: guia.em || null, cobertas: [...guiaPor.values()].filter((x) => x.livro === 'acoes').length },
   guiaBdrs: { fonte: guiaBdrs.fonte || null, mes: guiaBdrs.mes || null, em: guiaBdrs.em || null, cobertas: [...guiaPor.values()].filter((x) => x.livro === 'bdrs').length },
-  busca: Object.values(uni.empresas).filter((l) => !l.sucedidaPor && l.ticker && empresas[l.ticker]).map((l) => ({ t: l.ticker, n: empresas[l.ticker].n, s: empresas[l.ticker].s })),
+  busca: Object.values(empresas).map((e) => ({ t: e.t, n: e.n, s: e.s })),
   // O piso de liquidez de quem tem página, para os textos do site ("N ações com liquidez acima de ...").
   liquidezDoSite: LIQUIDEZ_DO_SITE,
 };

@@ -401,6 +401,9 @@ async function principal() {
   const t2 = agora();
   const linhas = {};
   const fichas = {};
+  // Segundas classes da empresa (PETR3 ao lado da PETR4): o que é do papel, calculado aqui, e o resto da
+  // linha principal, juntado no fim (ver `classes` antes de gravar).
+  const porClasse = {};
   const internos = {};
   for (const em of emissores.values()) {
     const chave = em.chave;
@@ -680,6 +683,48 @@ async function principal() {
       motivos: { ...(ind?.motivos || {}), ...(magica?.motivo ? { roicGreenblatt: magica.motivo } : {}) },
     };
     internos[chave] = { ind, hist, noTempo, provRendimento, magica };
+
+    /*
+     * Segundas classes (24/11/2026, pedido do dono: "todos os BDRs e stocks da bolsa"): a PETR3 girava
+     * R$ 835 milhões por dia e não tinha página, porque o universo é uma linha por empresa, a do papel
+     * mais líquido. Cada outra ação ou unit da empresa ganha aqui o que é DELA: preço, retornos, risco,
+     * proventos, DY por ano e os indicadores que dependem do preço da classe (DY, LPA e VPA por papel).
+     * Valor de mercado, balanços e múltiplos da empresa vêm da linha principal; consenso das casas e
+     * Sistema de valor não (o alvo é do papel que a casa escreveu). Fica fora de `linhas`: percentil,
+     * ranking e setor contam a empresa uma vez só.
+     */
+    for (const t2 of ehEmpresa ? ordenados.slice(1) : []) {
+      if (!TIPOS_DE_EMPRESA.has(papeis[t2]?.tipo)) continue;
+      const bruta2 = await serieDoAtivo(t2, { estrito: true, ate: dataPreco });
+      if (!bruta2.c.length) continue;
+      const preco2 = bruta2.c[bruta2.c.length - 1];
+      const brutos2 = listaDo(t2);
+      const escala2 = Array.isArray(brutos2) ? naEscalaDeHoje(brutos2, ajustes[t2] || []) : null;
+      const rend2 = escala2 ? escala2.filter((p) => ehRendimento(p.tipo)) : null;
+      const din2 = escala2 ? escala2.filter((p) => ehDinheiro(p.tipo)) : null;
+      const rest2 = escala2 ? escala2.filter((p) => ehDinheiro(p.tipo) && !ehRendimento(p.tipo)) : null;
+      const { ajustada: aj2 } = precoAjustadoDo(bruta2, t2, din2);
+      const total2 = din2 && aj2.d.length ? retornoTotalDe(aj2, din2) : null;
+      const ind2 = indicadoresDaEmpresa({ fundamentos, mercado: { ...mercado, preco: preco2, precoEm: bruta2.ultimaData || null, tipo: papeis[t2].tipo }, proventos: rend2, hoje: dataPreco });
+      if (ind2 && Array.isArray(rest2) && fin(preco2) && preco2 > 0) {
+        const de = menosMeses(dataPreco, 12);
+        const restituicao = rest2.filter((p) => p.dataCom > de && p.dataCom <= dataPreco).reduce((t, p) => t + p.valor, 0);
+        ind2.valores.dyComRestituicao = fin(ind2.valores.proventos12m) ? (ind2.valores.proventos12m + restituicao) / preco2 : null;
+      }
+      const desemp2 = desempenho({ precoAjustado: aj2, retornoTotal: total2, bench, hoje: dataPreco });
+      porClasse[t2] = {
+        chave,
+        linha: {
+          ticker: t2, principal: linha.ticker, tipo: papeis[t2].tipo, especi: papeis[t2].especi || null,
+          preco: preco2, dataPreco: bruta2.ultimaData || null, liquidez: liquidez(t2),
+          indicadores: ind2 ? ind2.valores : null, baseIndicadores: ind2?.base || null,
+          retornos: desemp2.retornos, retornosTotais: desemp2.retornosTotais, risco: desemp2.risco,
+          research: null, valor: null, percentisSetor: {}, percentisMercado: {},
+          avisos: [...(ind2?.avisos || []), ...(desemp2.avisos || [])],
+          dyPorAno: dyPorAnoDe(rend2, aj2, dataPreco, rest2),
+        },
+      };
+    }
   }
   const tPassada1 = agora() - t2;
 
@@ -1034,6 +1079,15 @@ async function principal() {
 
   const tamanhoUniverso = gravar(SAIDA_UNIVERSO, universo);
   const tamanhoFichas = gravar(SAIDA_FICHAS, fichas);
+  // Segundas classes com o resto da linha da empresa (balanços, valor de mercado, múltiplos, fatores, que
+  // são da empresa e vão marcados em `fatoresDe`), num arquivo à parte: o site lê, o universo não conta.
+  const classes = {};
+  for (const [t2, { chave, linha: o }] of Object.entries(porClasse)) {
+    const l = linhas[chave];
+    if (!l || l.sucedidaPor) continue;
+    classes[t2] = { ...l, ...o, fatoresDe: l.ticker };
+  }
+  const tamanhoClasses = gravar(path.join(CACHE, 'universo-classes.json'), { geradoEm: universo.geradoEm, dataPreco, classes });
 
   // ---- Resumo.
   const todas = Object.values(linhas);
@@ -1045,6 +1099,7 @@ async function principal() {
   console.log(`  amplitude em ${dataPreco}: ${amplitude.altas} altas, ${amplitude.baixas} baixas, ${amplitude.estaveis} estáveis · ${(amplitude.acimaMm200Pct * 100).toFixed(0)}% acima da MM200`);
   for (const a of avisos) console.log(`  AVISO: ${a}`);
   console.log(`  Gravado cache/universo.json (${mb(tamanhoUniverso)}) e cache/fichas.json (${mb(tamanhoFichas)})`);
+  console.log(`  ${Object.keys(classes).length} segundas classes (cache/universo-classes.json, ${mb(tamanhoClasses)})`);
   console.log(`  Tempo: ${((agora() - t0) / 1000).toFixed(1)} s (empresas ${(tPassada1 / 1000).toFixed(1)} s)`);
   console.log('');
 }

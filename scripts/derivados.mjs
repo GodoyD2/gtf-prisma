@@ -124,7 +124,9 @@ function principal() {
   fs.rmSync(nova, { recursive: true, force: true });
   fs.mkdirSync(nova, { recursive: true });
   let n = 0; let comAluguel = 0; let comOpcoes = 0; let bytes = 0;
-  for (const l of Object.values(universo.empresas)) {
+  // As segundas classes (PETR3 ao lado da PETR4, cache/universo-classes.json) também têm página desde 24/11/2026.
+  const classes = Object.values(ler('universo-classes.json')?.classes || {});
+  for (const l of [...Object.values(universo.empresas), ...classes]) {
     if (!doSite(l) || !l.ticker) continue;
     const arq = arquivoDoPapel(l, aluguel, opcoes, histOpcoes);
     if (!arq) continue;
