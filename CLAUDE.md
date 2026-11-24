@@ -2772,9 +2772,15 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   cima ou para baixo (6 px, e pelo menos metade do que andou para o lado) fica livre; para o lado (12 px, quase
   reto) religa o automático, e as velas seguem encaixadas como antes. Ao soltar sem ter ficado livre, o automático
   fica desligado até o `mouseup` do motor (que escuta no document) e religa logo depois. Janela, Ajustar, D/S/M e
-  duplo clique na escala religam o automático. O toque não passa por aqui (o dedo na vertical segue como estava),
-  nem o arrasto de desenho ou a régua. O motor só começa a arrastar depois de 5 px (soma das distâncias) do toque
-  do botão.
+  duplo clique na escala religam o automático. O arrasto de desenho e a régua não passam por aqui. O motor só
+  começa a arrastar depois de 5 px (soma das distâncias) do toque do botão.
+  - **Com o dedo também** (24/11/2026, pedido do dono: "fazer no celular"; antes, o dedo na vertical sobre o gráfico
+    não mexia nem o gráfico nem a página, e a página continua sem rolar por ali). Mesma regra, e o fim do arrasto do
+    preço vem no `touchend`. Duas exceções, em que o preço volta ao automático: o toque longo (o motor marca 240 ms no
+    `touchstart` e, sem `touchmove` antes disso, entra no modo da cruz; o navegador só manda o primeiro `touchmove`
+    depois de uns 15 px, por isso quem decide é a hora dele, em `aoPrimeiroToque`) e dois dedos (a pinça, o zoom do
+    motor), mesmo com o gráfico já solto. Conferir com toque de verdade (`Input.dispatchTouchEvent`): cada evento
+    leva uns 33 ms, e com passos pequenos o dedo "para" 240 ms e vira toque longo; use uns 8 px por evento.
   - **Remontar as séries e trocar o Log com o preço solto guardam a faixa à vista** (`restaurarPreco`). Tirar todas
     as séries esvaziava a escala, e a nova voltava ao automático (ao ligar um indicador; no pregão, a cada vela do
     dia). Fora do automático o motor não converte a faixa entre normal e log: desligar o Log com o gráfico arrastado

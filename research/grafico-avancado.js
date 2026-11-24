@@ -1454,18 +1454,20 @@
      * nela. Mais: ele só começa a mover o preço se o automático já estava desligado quando o arrasto começou (o
      * ponto de partida é gravado no começo e ignorado com o automático ligado), e só encerra o arrasto do preço com o
      * automático desligado; encerrado com ele ligado, o ponto de partida fica velho e o arrasto seguinte pula.
-     * Então, com o mouse no painel das velas e o automático ligado:
+     * Então, com o mouse ou um dedo no painel das velas e o automático ligado:
      * - no toque do botão o automático desliga, para o motor gravar o ponto de partida;
      * - o arrasto que vai para cima ou para baixo (6 px ou mais na vertical, e pelo menos metade do que andou para o
      *   lado) fica assim: o preço anda junto, e daí em diante o gráfico mexe nas duas direções;
      * - o que vai para o lado (12 px ou mais, quase sem subir ou descer) religa o automático no meio do próprio
      *   arrasto, e as velas seguem encaixadas na altura como antes;
      * - sem decisão (clique, ou quase parado) e no arrasto para o lado, ao soltar o automático fica desligado só até
-     *   o motor encerrar o arrasto (no mouseup) e religa em seguida.
+     *   o motor encerrar o arrasto (no mouseup ou no touchend) e religa em seguida.
      * Escolher uma janela, o Ajustar, trocar D/S/M ou dar duplo clique na escala de preço religam o automático. O
-     * toque fica como estava (o dedo na vertical sobre o gráfico não mexe nem o gráfico nem a página), e o arrasto de
-     * desenho e a régua não passam por aqui. Remontar as séries com o preço solto o devolve ao mesmo lugar
-     * (restaurarPreco, no montarSeries).
+     * dedo segue a mesma regra (pedido do dono, 24/11/2026: "fazer no celular"; antes, o dedo na vertical sobre o
+     * gráfico não mexia nem o gráfico nem a página), com duas exceções: dedo parado 240 ms antes de andar é o modo
+     * da cruz do motor (o dedo leva a cruz, não o gráfico), e dois dedos são o zoom dele; nos dois casos o preço volta
+     * ao automático, também com o gráfico já solto. O arrasto de desenho e a régua não passam por aqui. Remontar as
+     * séries com o preço solto o devolve ao mesmo lugar (restaurarPreco, no montarSeries).
      */
     function autoNoPreco() { return s.principal?.priceScale().options().autoScale !== false; }
     function ligarAuto(sim) { try { s.principal?.priceScale().setAutoScale(!!sim); } catch { /* sem série ainda */ } }
@@ -1489,8 +1491,20 @@
       const lida = ps.getVisibleRange();
       if (!lida || Math.abs(lida.from - faixa.from) > vao * 0.01 || Math.abs(lida.to - faixa.to) > vao * 0.01) ps.setAutoScale(true);
     }
-    let pan = null;
+    let pan = null;          // o arrasto (mouse ou um dedo) que começou com o automático ligado
+    const dedos = new Set(); // dedos no gráfico agora
+    let pinca = false;       // dois dedos neste gesto: o zoom é do motor, e o preço volta ao automático no fim
+    /** Desliga o automático até o motor encerrar o arrasto do preço (no mouseup ou no touchend dele) e religa logo depois. */
+    function religarDepoisDoMotor() {
+      ligarAuto(false);
+      let espera = 0;
+      const fins = ['mouseup', 'touchend', 'touchcancel'];
+      const religar = () => { fins.forEach((t) => window.removeEventListener(t, religar)); clearTimeout(espera); if (vivo) ligarAuto(true); };
+      fins.forEach((t) => window.addEventListener(t, religar)); // depois dos do motor, que ficam no gráfico e no document
+      espera = setTimeout(religar, 300);                         // pointercancel nem sempre tem mouseup ou touchend
+    }
     function soltarOuvintesDoPan() {
+      window.removeEventListener('touchmove', aoPrimeiroToque, true);
       window.removeEventListener('pointermove', aoMoverPan, true);
       window.removeEventListener('pointerup', aoSoltarPan, true);
       window.removeEventListener('pointercancel', aoSoltarPan, true);
@@ -1498,31 +1512,55 @@
     function aoMoverPan(ev) {
       if (!pan || pan.decidido || ev.pointerId !== pan.id) return;
       const d = direcaoDoArrasto(ev.clientX - pan.x0, ev.clientY - pan.y0);
-      if (d === 'livre') pan.decidido = 'livre';
-      else if (d === 'auto') { pan.decidido = 'auto'; ligarAuto(true); }
+      if (!d) return;
+      pan.decidido = d;
+      if (d === 'auto') ligarAuto(true);
+    }
+    /*
+     * Toque longo: o motor marca 240 ms no touchstart e, se nenhum touchmove chega antes, entra no modo da cruz (o
+     * dedo leva a cruz, não o gráfico). O navegador só manda o primeiro touchmove depois de uns 15 px (o pointermove
+     * vem antes), então quem diz se o motor entrou no modo da cruz é a hora desse primeiro touchmove, não a da direção.
+     */
+    function aoPrimeiroToque() {
+      window.removeEventListener('touchmove', aoPrimeiroToque, true);
+      if (pan?.toque && performance.now() - pan.t0 >= 240) { pan.decidido = 'cruz'; ligarAuto(true); }
     }
     function aoSoltarPan(ev) {
       if (!pan || ev.pointerId !== pan.id) return;
       soltarOuvintesDoPan();
       const p = pan; pan = null;
-      if (p.decidido === 'livre') return;
-      ligarAuto(false);
-      let espera = 0;
-      const religar = () => { window.removeEventListener('mouseup', religar); clearTimeout(espera); if (vivo) ligarAuto(true); };
-      window.addEventListener('mouseup', religar); // depois do mouseup do motor, que fica no document
-      espera = setTimeout(religar, 300);           // pointercancel não tem mouseup
+      if (p.decidido !== 'livre') religarDepoisDoMotor();
     }
+    // Os dedos são contados na captura da janela: o arrasto de um desenho para o pointerup no próprio gráfico.
+    const aoTocar = (ev) => { if (ev.pointerType === 'touch' && areaGrafico.contains(ev.target)) dedos.add(ev.pointerId); };
+    const aoTirarDedo = (ev) => {
+      if (ev.pointerType !== 'touch' || !dedos.delete(ev.pointerId)) return;
+      if (!dedos.size && pinca) { pinca = false; religarDepoisDoMotor(); }
+    };
     ouvir(areaGrafico, 'pointerdown', (ev) => {
-      if (ev.button !== 0 || ev.pointerType === 'touch' || ev.shiftKey || !estado.diario || !s.principal) return;
+      if (ev.pointerType === 'touch' && dedos.size >= 2) {
+        if (!pinca) { pinca = true; if (pan) pan.decidido = 'pinca'; ligarAuto(true); }
+        return;
+      }
+      if (ev.button !== 0 || ev.shiftKey || !estado.diario || !s.principal) return;
       if (!pontoNoPainel(areaGrafico, chart, ev).point || !autoNoPreco()) return; // fora das velas, ou o preço já livre: o motor resolve
       soltarOuvintesDoPan();
-      pan = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, decidido: null };
+      pan = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, t0: performance.now(), toque: ev.pointerType === 'touch', decidido: null };
       ligarAuto(false);
+      if (pan.toque) window.addEventListener('touchmove', aoPrimeiroToque, true);
       window.addEventListener('pointermove', aoMoverPan, true);
       window.addEventListener('pointerup', aoSoltarPan, true);
       window.addEventListener('pointercancel', aoSoltarPan, true);
     });
-    limpezas.push(() => { soltarOuvintesDoPan(); pan = null; });
+    window.addEventListener('pointerdown', aoTocar, true);
+    window.addEventListener('pointerup', aoTirarDedo, true);
+    window.addEventListener('pointercancel', aoTirarDedo, true);
+    limpezas.push(() => {
+      soltarOuvintesDoPan(); pan = null; dedos.clear(); pinca = false;
+      window.removeEventListener('pointerdown', aoTocar, true);
+      window.removeEventListener('pointerup', aoTirarDedo, true);
+      window.removeEventListener('pointercancel', aoTirarDedo, true);
+    });
     ouvir(q('periodos'), 'click', (ev) => {
       const bt = ev.target.closest('[data-tf]');
       if (!bt || bt.dataset.tf === estado.tf || !estado.diario) return;
