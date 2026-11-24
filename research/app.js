@@ -3307,6 +3307,21 @@
     { id: 'rec', rot: 'Equipe' },
     { id: 'ver', rot: 'Sistema' },
   ];
+  /*
+   * Na aba BDRs, o P/E forward no lugar do P/L (pedido do dono, 23/11/2026): o consenso lá fora para os
+   * próximos 12 meses (Zacks, pela Nasdaq), o mesmo número do cartão "Consenso lá fora" da página do BDR,
+   * e, sem os 12 meses, o do próximo exercício. Fica com o id do P/L para a ordem escolhida valer nas duas
+   * abas. Em 23/11/2026: 63 dos 68 BDRs com os 12 meses, 2 só com o exercício, 2 com prejuízo esperado e a
+   * Berkshire sem consenso.
+   */
+  const peFwd = (e) => e.projLaFora?.ntm?.pl ?? e.projLaFora?.anos?.[0]?.pl ?? null;
+  const epsFwd = (e) => e.projLaFora?.ntm?.eps ?? e.projLaFora?.anos?.[0]?.eps ?? null;
+  const COL_PE_FWD = {
+    id: 'pl', rot: 'P/E Forward', dica: 'Preço sobre o lucro por ação esperado nos próximos 12 meses, pelo consenso dos analistas lá fora',
+    v: (e) => (peFwd(e) > 0 ? peFwd(e) : null),
+    f: (e) => (peFwd(e) > 0 ? mult(peFwd(e)) : fin(epsFwd(e)) && epsFwd(e) <= 0 ? '<span class="mudo">prejuízo</span>' : '—'),
+  };
+  const colunasDe = (tipo) => (tipo === 'bdr' ? COLS.map((c) => (c.id === 'pl' ? COL_PE_FWD : c)) : COLS);
   const Acoes = {
     titulo: () => 'Ações',
     // `tipo`: ações (com units) ou BDRs, separados (pedido do dono, 16/11/2026).
@@ -3324,11 +3339,12 @@
       const st = Acoes.estado;
       const desenhar = () => {
         const q = norm(st.busca);
-        const col = COLS.find((c) => c.id === st.ord);
+        const cols = colunasDe(st.tipo);
+        const col = cols.find((c) => c.id === st.ord);
         const rows = LISTA.filter((e) => !st.tipo || (st.tipo === 'bdr' ? e.tipo === 'bdr' : e.tipo !== 'bdr')).filter((e) => !st.setor || e.s === st.setor).filter((e) => !q || norm(e.t).includes(q) || norm(e.n).includes(q) || norm(e.sg).includes(q) || norm(e.ss).includes(q))
           .sort((a, b) => { const x = col?.v ? col.v(a) : 0; const y = col?.v ? col.v(b) : 0; if (!fin(x)) return 1; if (!fin(y)) return -1; return (x - y) * st.dir; });
-        $('#t-acoes').innerHTML = `<table class="tabela"><thead><tr>${COLS.map((c) => `<th class="${c.v ? 'ord num' : ''}${c.id === st.ord ? ' on' : ''}" data-c="${c.id}">${c.rot}${c.id === st.ord ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
-          ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${COLS.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e.v?.veredito) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
+        $('#t-acoes').innerHTML = `<table class="tabela"><thead><tr>${cols.map((c) => `<th class="${c.v ? 'ord num' : ''}${c.id === st.ord ? ' on' : ''}" data-c="${c.id}"${c.dica ? ` title="${esc(c.dica)}"` : ''}>${c.rot}${c.id === st.ord ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
+          ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${cols.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e.v?.veredito) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
       };
       desenhar();
       $('#a-busca').addEventListener('input', (ev) => { st.busca = ev.target.value; desenhar(); });
