@@ -3,9 +3,11 @@
  * botão "Gráfico avançado" do cartão de cotação (research/app.js); este arquivo, o CSS e o motor só são
  * baixados nessa hora, e quem não liga não paga nada.
  *
- * Motor: TradingView Lightweight Charts 5.2.1 (research/vendor/, Apache 2.0). A licença pede o aviso e um link
- * para o tradingview.com numa página pública: o logo fica no gráfico e o link no pé do cartão. Indicadores e
- * desenhos são conta daqui; os desenhos ficam no navegador de quem desenhou (localStorage), por papel.
+ * Motor: TradingView Lightweight Charts 5.2.1 (research/vendor/, Apache 2.0). A licença pede, na página, o aviso do
+ * NOTICE e um link para o tradingview.com (AVISO_TV): no pé do cartão e, no Pro, que não tem pé, à direita da barra
+ * de cima. O logo no gráfico (attributionLogo) saiu a pedido do dono em 24/11/2026; pelo README do motor, ele é só
+ * um dos jeitos de cumprir o link. Indicadores e desenhos são conta daqui; os desenhos ficam no navegador de quem
+ * desenhou (localStorage), por papel.
  *
  * Dados: historico/velas/<PAPEL>.json (scripts/historico-velas.mjs: abertura, máxima, mínima, fechamento e
  * volume desde 2000, no ajuste da série de historico/precos/) e as marcas F/R/C/D da página. Sem o arquivo de
@@ -402,8 +404,11 @@
     lixo: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
     tela: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
     ind: '<path d="M3 17l5-6 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    fechar: '<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   };
   const svg = (k, t = 18) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+  /** O aviso que a licença do motor pede na página (o do NOTICE, com o link): no pé do cartão e, no Pro, na barra. */
+  const AVISO_TV = 'Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2025 TradingView, Inc.';
 
   // ---------------------------------------------------------------- desenhos: uma peça para todo gráfico
   /** A vela onde cai um dia: no diário a do pregão (ou o seguinte, sem pregão no dia); na semana e no mês, a que contém o dia. */
@@ -1251,8 +1256,8 @@
    *   prisma: { alvo: { preco, rotulo, nome }, faixa52: { max, min }, opcoes: { linhas: [{ strike, C, P }], venc } }:
    *     as marcas do Prisma, cada uma ligável no painel de indicadores ("Do Prisma") só quando vem;
    *   prefs: a chave das escolhas no navegador (o Pro guarda as dele à parte) e indPadrao: o que abre ligado;
-   *   semPe: sem o pé (janelas de tempo e fonte), quando a página já tem o aviso do TradingView (no Pro, o logo do
-   *     gráfico); a nota da vela de hoje vai para a legenda, com o texto de notaDoDia(doDia) se a página der um;
+   *   semPe: sem o pé (janelas de tempo e fonte): o aviso do TradingView vai para a direita da barra de cima e a nota
+   *     da vela de hoje para a legenda, com o texto de notaDoDia(doDia) se a página der um;
    *   podeTeclar: () => boolean, para a página calar os atalhos (o Pro, editando o layout);
    *   controles({ novosDados, trocarTf, definirPrisma }): recebe as funções para trocar as velas (a vela do dia), o
    *     período e as marcas do Prisma por fora.
@@ -1307,6 +1312,7 @@
         <button type="button" class="comp" data-ga="btn-log" aria-pressed="false" title="Escala logarítmica: a mesma distância vale a mesma variação percentual">Log</button>
         <button type="button" class="comp" data-ga="btn-ajustar" title="Mostrar o histórico inteiro">Ajustar</button>
         ${telaCheia ? `<button type="button" class="comp" data-ga="btn-tela" title="Tela cheia" aria-label="Tela cheia">${svg('tela', 15)}</button>` : ''}
+        ${op.semPe ? `<span class="ga-credito">${AVISO_TV}</span>` : ''}
       </div>
       <div class="ga-corpo">
         <div class="ga-ferr" role="toolbar" aria-label="Ferramentas de desenho"></div>
@@ -1322,7 +1328,7 @@
       </div>
       <div class="ga-pe"${op.semPe ? ' hidden' : ''}>
         <div class="seg" data-ga="faixas" role="group" aria-label="Janela de tempo">${FAIXAS.map(([k, r]) => `<button type="button" data-f="${k}">${r}</button>`).join('')}</div>
-        <span class="ga-fonte" data-ga="fonte">${op.pe ? '' : 'Fechamento diário da B3, ajustado por desdobramento e grupamento. '}Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a></span>
+        <span class="ga-fonte" data-ga="fonte">${op.pe ? '' : 'Fechamento diário da B3, ajustado por desdobramento e grupamento. '}${AVISO_TV}</span>
       </div>`;
     const q = (k) => el.querySelector(`[data-ga="${k}"]`);
     const qq = (s) => [...el.querySelectorAll(s)];
@@ -1344,7 +1350,7 @@
     lerCores();
     const opcoesDoGrafico = () => ({
       layout: {
-        background: { type: ColorType.Solid, color: C.fundo }, textColor: C.texto, fontSize: 11, fontFamily: C.fonte, attributionLogo: true,
+        background: { type: ColorType.Solid, color: C.fundo }, textColor: C.texto, fontSize: 11, fontFamily: C.fonte, attributionLogo: false,
         panes: { separatorColor: C.borda, separatorHoverColor: alfa(C.acento, 0.25), enableResize: true },
       },
       grid: { vertLines: { color: C.grade }, horzLines: { color: C.grade } },
@@ -1631,9 +1637,12 @@
           <div class="ga-linha">${ohlc}<span class="${cls}">${seta} ${vAbs != null ? `${sinal(vAbs)}${p(Math.abs(vAbs))} (${pct(vPct)})` : ''}</span></div>
           ${medias.length ? `<div class="ga-linha ga-medias">${medias.join('')}</div>` : ''}${notaOpcoes}${notaDia}`,
       }];
-      if (s.volume) blocos.push({ pane: 'volume', html: `<div class="ga-linha"><span class="ga-item">Volume <b>${compacto(x.v)}</b></span></div>` });
-      if (s.rsi) blocos.push({ pane: 'rsi', html: `<div class="ga-linha">${item(C.rsi, 'IFR 14', estado.calc.rsi?.[k] != null ? nf(1).format(estado.calc.rsi[k]) : '—')}</div>` });
-      if (s.macdLinha) { const m = estado.calc.macd; blocos.push({ pane: 'macd', html: `<div class="ga-linha">${item(C.macd, 'MACD 12 26 9', num(m.linha[k], 2))}${item(C.sinal, 'sinal', num(m.sinal[k], 2))}<span class="ga-item">hist <b>${num(m.hist[k], 2)}</b></span></div>` }); }
+      // O indicador de painel próprio sai dali mesmo, como no TradingView (pedido do dono, 24/11/2026: "dê a opção de
+      // remover o volume, no próprio indicador e não apenas lá em cima"): é o mesmo que desmarcar em Indicadores.
+      const tirar = (id, nome) => `<button type="button" class="ga-tirar" data-tirar="${id}" title="Tirar ${nome} do gráfico" aria-label="Tirar ${nome} do gráfico">${svg('fechar', 12)}</button>`;
+      if (s.volume) blocos.push({ pane: 'volume', html: `<div class="ga-linha"><span class="ga-item">Volume <b>${compacto(x.v)}</b></span>${tirar('volume', 'o volume')}</div>` });
+      if (s.rsi) blocos.push({ pane: 'rsi', html: `<div class="ga-linha">${item(C.rsi, 'IFR 14', estado.calc.rsi?.[k] != null ? nf(1).format(estado.calc.rsi[k]) : '—')}${tirar('rsi', 'o IFR')}</div>` });
+      if (s.macdLinha) { const m = estado.calc.macd; blocos.push({ pane: 'macd', html: `<div class="ga-linha">${item(C.macd, 'MACD 12 26 9', num(m.linha[k], 2))}${item(C.sinal, 'sinal', num(m.sinal[k], 2))}<span class="ga-item">hist <b>${num(m.hist[k], 2)}</b></span>${tirar('macd', 'o MACD')}</div>` }); }
       const topos = []; let acc = 0;
       chart.panes().forEach((pn) => { topos.push(acc); acc += pn.getHeight() + 1; });
       q('legendas').innerHTML = blocos.map((bl) => `<div class="ga-lg" style="top:${(topos[estado.panes.indexOf(bl.pane)] ?? 0) + 6}px">${bl.html}</div>`).join('');
@@ -1748,10 +1757,10 @@
 
     /** O pé com a data das velas; com a vela do dia (comVelaDoDia, research/app.js), diz de onde ela vem. */
     function escreverPe() {
-      if (ehIntra(estado.tf)) { q('fonte').innerHTML = `${esc(textoIntra())} Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`; return; }
+      if (ehIntra(estado.tf)) { q('fonte').innerHTML = `${esc(textoIntra())} ${AVISO_TV}`; return; }
       const d = estado.diario; const h = d.doDia;
       const pe = op.pe ? op.pe(d) : `${d.soFechamento ? 'Fechamento diário (este papel não tem as velas: só a linha do fechamento)' : 'Velas do fechamento diário da B3'} até ${dataBr(h ? d.d[d.d.length - 2] : d.d.at(-1))}, ajustadas por desdobramento e grupamento${h ? `; a de ${dataBr(h.d)} é da cotação do dia na B3, sem o volume, até o arquivo da noite` : ''}.`;
-      q('fonte').innerHTML = `${pe} Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`;
+      q('fonte').innerHTML = `${pe} ${AVISO_TV}`;
     }
     // A legenda e a marca de evento (a cruz sobre os desenhos e a prévia são da peça dos desenhos).
     chart.subscribeCrosshairMove((param) => {
@@ -1919,6 +1928,12 @@
       if (!cb || !estado.diario) return;
       estado.ind[cb.dataset.ind] = cb.checked; montarSeries({ manterJanela: true }); gravarPrefs();
     });
+    // O × na legenda do painel (Volume, IFR, MACD): desliga como o Indicadores, e a caixa de lá desmarca junto.
+    ouvir(q('legendas'), 'click', (ev) => {
+      const bt = ev.target.closest('[data-tirar]');
+      if (!bt || !estado.diario) return;
+      estado.ind[bt.dataset.tirar] = false; montarSeries({ manterJanela: true }); marcarControles(); gravarPrefs();
+    });
     ouvir(q('btn-log'), 'click', () => {
       // Com o preço solto, a faixa à vista vai junto na troca de escala: fora do automático o motor não converte a faixa
       // (desligar o Log com o gráfico arrastado deixava o eixo de 6,0 a 6,1 numa ação de R$ 100).
@@ -1957,7 +1972,7 @@
         }
         recalcular(); montarSeries();
         const pe = op.pe ? op.pe(diario) : `${diario.soFechamento ? 'Fechamento diário (este papel não tem as velas: só a linha do fechamento)' : 'Velas do fechamento diário da B3'} até ${dataBr(diario.d.at(-1))}, ajustadas por desdobramento e grupamento.`;
-        q('fonte').innerHTML = `${pe} Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>`;
+        q('fonte').innerHTML = `${pe} ${AVISO_TV}`;
         if (diario.doDia && !op.pe) escreverPe();
         q('estado').hidden = true;
       } catch (e) {

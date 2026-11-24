@@ -724,7 +724,7 @@ a.agx-l:hover { color: var(--tx); }
 .txx-l { font: 400 12.5px/1.5 var(--f-t); color: var(--tx3); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* O gráfico do Pro é o avançado da página da ação (research/grafico-avancado.js, desde 24/11/2026): ocupa o painel
-   inteiro, com a barra dele em cima e sem o pé (o aviso do TradingView fica no logo do gráfico, que é o link). As regras
+   inteiro, com a barra dele em cima e sem o pé (o aviso do TradingView fica à direita da barra dele, .ga-credito). As regras
    .seg e .comp são as do site, só dentro do gráfico; em cima dele, #barra fica só com a chave R$ | US$ do BDR.
    O painel do gráfico corta sem virar área de rolagem (clip, não hidden): com hidden, o foco numa linha da lista de
    indicadores que passava da borda rolava o painel e escondia o cabeçalho, sem barra para voltar. */

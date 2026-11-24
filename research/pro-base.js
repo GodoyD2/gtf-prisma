@@ -7,8 +7,9 @@
  * gráfico avançado (research/grafico-avancado.js, PrismaGraficoAvancado: uma conta só); a vela do dia, as marcas
  * de evento e o preço ao vivo seguem as regras do research/app.js (comVelaDoDia, marcasDaAcao, atualizarAoVivo).
  *
- * Gráfico: TradingView Lightweight Charts 5.2.1 (research/vendor/, Apache 2.0). A licença pede o logo no gráfico
- * e o link para o tradingview.com: os dois ficam (attributionLogo e o rodapé).
+ * Gráfico: TradingView Lightweight Charts 5.2.1 (research/vendor/, Apache 2.0). A licença pede o aviso e o link para
+ * o tradingview.com na página: ficam à direita da barra do gráfico, que não sai do layout (sem logo nos gráficos,
+ * nem nos dos painéis, desde 24/11/2026, pedido do dono).
  */
 (function (raiz) {
   'use strict';
@@ -265,7 +266,7 @@
    * Aqui fica só o que é do Pro: o que abre ligado (só o volume, pedido de 24/11), as escolhas guardadas à parte das do
    * site, as marcas do Prisma do papel, a vela do dia do pregão e a ação lá fora do BDR com relógio próprio de 5 minutos.
    * A doca lê daqui os derivados (opções e aluguel), o vencimento do perfil, os eventos e a fonte. O pé do gráfico sai
-   * (pedido do dono, 24/11: sem os botões de janela; o aviso do TradingView fica no logo do gráfico, que é o link, e a
+   * (pedido do dono, 24/11: sem os botões de janela; o aviso do TradingView fica à direita da barra do gráfico, e a
    * nota da vela de hoje vai para a legenda), e os atalhos dos desenhos calam enquanto o layout está em edição.
    */
   const PADRAO_PRO = { volume: true, rsi: false, macd: false, mme9: false, mme21: false, mms50: false, mms200: false, bb: false, eventos: false, alvo: false, faixa52: false, opcoes: false };

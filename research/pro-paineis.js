@@ -35,7 +35,7 @@
     const W = L();
     return {
       autoSize: true,
-      layout: { background: { type: W.ColorType.Solid, color: '#0b0d13' }, textColor: '#8e95ab', fontSize: 10.5, fontFamily: 'Inter, system-ui, sans-serif', attributionLogo: true },
+      layout: { background: { type: W.ColorType.Solid, color: '#0b0d13' }, textColor: '#8e95ab', fontSize: 10.5, fontFamily: 'Inter, system-ui, sans-serif', attributionLogo: false },
       grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(196,206,255,0.045)' } },
       rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, rightOffset: 2 },
       crosshair: { vertLine: { color: 'rgba(196,206,255,0.3)', labelBackgroundColor: '#1b2030', style: 2 }, horzLine: { color: 'rgba(196,206,255,0.3)', labelBackgroundColor: '#1b2030', style: 2 } },

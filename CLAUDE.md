@@ -2705,8 +2705,12 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   `research/grafico-avancado.js`; quem não liga não baixa nenhum dos três.
 - **Motor: TradingView Lightweight Charts 5.2.1**, a primeira biblioteca de fora do site, COPIADA para
   `research/vendor/` (do pacote npm, integridade sha512 conferida com a do registro), com a LICENSE (Apache 2.0)
-  e o NOTICE ao lado. A licença pede o aviso e um link para o tradingview.com numa página pública: o logo
-  (`attributionLogo`) fica no gráfico e o link no pé do cartão. Não tirar nenhum dos dois.
+  e o NOTICE ao lado. A licença pede, na página, o aviso do NOTICE e um link para o tradingview.com; pelo README
+  do motor, o logo no gráfico (`attributionLogo`) é só um dos jeitos de cumprir o link. **Desde 24/11/2026 os
+  gráficos não têm o logo** (pedido do dono: "remova isso"), nem os dos painéis do Pro: o aviso inteiro com o link
+  (`AVISO_TV`: "Gráfico: TradingView Lightweight Charts™, © 2025 TradingView, Inc.") fica no pé do cartão e, no Pro,
+  que não tem pé, à direita da barra do gráfico (`.ga-credito`; o painel do gráfico não sai do layout). Não tirar o
+  aviso: sem ele (e sem o logo), a página fica fora da licença.
 - **Velas: `historico/velas/<PAPEL>.json`** (`npm run historico:velas`, `scripts/historico-velas.mjs`, na tarefa
   da noite logo depois do `historico:precos`; ~10 s, 662 papéis, ~45 MB, vai pelo GERADOS_PASTAS). O ajuste NÃO
   é refeito: o fator de cada dia é o fechamento ajustado dividido pelo bruto da série do site
@@ -2869,6 +2873,12 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     as setas monta um gráfico por papel, e só o último vai ao Yahoo). Sem velas, fica no período de antes com um aviso
     (e, ao abrir, no diário). A página da ação não tem os botões (não passa `op.intradiario`). Testes:
     `tests/intradiario.test.mjs`.
+- **Tirar o indicador no próprio painel** (24/11/2026, pedido do dono: "dê a opção de remover o volume, no próprio
+  indicador e não apenas lá em cima"): um × na legenda do Volume, do IFR e do MACD (`data-tirar`), como no
+  TradingView. É o caminho do Indicadores: desliga, refaz as séries na mesma janela, desmarca a caixa de lá e grava a
+  escolha. A camada das legendas não recebe o mouse (a cruz e o arrasto passam por baixo); só o botão recebe, e no
+  dedo a área de toque vai a 28 px com margens negativas, sem mudar a linha. A legenda é refeita a cada movimento da
+  cruz, mas com o ponteiro em cima do botão o motor não recebe o movimento, e o clique não se perde.
 - **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas
   também de suas respectivas stocks, no preço lá fora"). Na página de BDR com `us`, a chave `#ga-fontes`, ao lado do
   botão, troca o BDR (B3, R$) pela ação na bolsa de lá (US$). Abre sempre no BDR; a troca remonta o gráfico (`opGa`
@@ -4785,7 +4795,8 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   com os rótulos de fato do site (`VER`), nunca como recomendação.
 - **A data de cada dado fica no próprio painel**: a vela na legenda do gráfico, o preço no topo, opções (o em
   aberto e os negócios têm datas diferentes) e aluguel na doca. O rodapé saiu a pedido do dono (24/11/2026); o
-  aviso do TradingView fica no logo do gráfico, que é o link. Traço no em aberto da grade é série sem posição no
+  aviso do TradingView, com o link, fica à direita da barra do gráfico (o logo saiu no mesmo dia, também a pedido
+  dele; ver "Motor" no gráfico avançado). Traço no em aberto da grade é série sem posição no
   arquivo da B3 daquele dia.
 - **Ajustes do dono (24/11/2026)**: o nome do papel é o link para a página completa (sem botão à parte); sem os
   botões de janela (1M, 3M...), o gráfico aproxima e afasta com o mouse e abre em um ano; indicadores desligados
