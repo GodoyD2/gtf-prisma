@@ -79,10 +79,10 @@ a { color: inherit; }
 .marca { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--tx); }
 .marca img { width: 22px; height: 22px; display: block; }
 .marca-n { font: 700 13px/1 var(--f-d); font-stretch: 115%; letter-spacing: 0.18em; text-transform: uppercase; }
+/* Selo TRADER: contorno de uma cor só, como o botão do site (24/11/2026: o contorno no espectro saiu). */
 .selo-pro {
   font: 800 9.5px/1 var(--f-d); font-stretch: 112%; letter-spacing: 0.16em; text-transform: uppercase; color: #fff;
-  padding: 4px 6px 4px 7px; border-radius: 4px; border: 1px solid transparent;
-  background: linear-gradient(#12151f, #12151f) padding-box, var(--spec) border-box;
+  padding: 4px 6px 4px 7px; border-radius: 4px; border: 1px solid rgba(124, 151, 255, 0.55); background: #12151f;
 }
 .busca {
   position: relative; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 7px 0 10px;
