@@ -30,6 +30,7 @@ import { coberturaPublica } from '../api/_guia.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
 import { doSite, LIQUIDEZ_DO_SITE } from './_site-regras.mjs';
+import { jsonDoYahoo } from './_yahoo-apple.mjs';
 
 carregarEnv();
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -797,12 +798,13 @@ let usdD1 = fin(usdDoDia) && fin(usdAntes) ? usdDoDia / usdAntes - 1 : null;
 /*
  * S&P 500 da faixa do topo: o índice, não o IVVB11 (que é o ETF em reais e mistura dólar). Yahoo
  * (^GSPC, atraso de 15 min no pregão, fechamento depois), com o FRED do painel da BW de reserva, que
- * chega um dia atrás. Sem os dois, a faixa fica sem o S&P.
+ * chega um dia atrás. Sem os dois, a faixa fica sem o S&P. O Yahoo vai pelo buscador do macOS
+ * (scripts/_yahoo-apple.mjs) desde 24/11/2026: o fetch do Node levava 429 e a faixa caía no FRED.
  */
 async function sp500() {
   try {
-    const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=5d', { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) });
-    const res = r.ok ? (await r.json())?.chart?.result?.[0] : null;
+    const url = (host) => `https://${host}.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=5d`;
+    const res = (await jsonDoYahoo([url('query1'), url('query2')], { tentativas: 2, espera: 500 }))?.chart?.result?.[0];
     const m = res?.meta;
     // `chartPreviousClose` é o fechamento de ANTES da janela de 5 dias, não o da véspera (dava +2,51%
     // num dia de -0,40%). A véspera é o último fechamento diário de data anterior à da cotação.

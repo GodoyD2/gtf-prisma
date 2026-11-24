@@ -28,6 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chamarClaude, MODELO, MODELO_REDACAO, temChave } from '../api/_claude.js';
 import { extrairNumeros } from '../api/_bw-verificar.js';
+import { jsonDoYahoo } from './_yahoo-apple.mjs';
 // O catálogo das fotos da capa é o mesmo que o site carrega (research/fotos-capa.js, script comum, sem export).
 import '../research/fotos-capa.js';
 
@@ -69,28 +70,25 @@ const EXTERIOR = [
   ['GC=F', 'Ouro (US$/onça)', 0], ['HG=F', 'Cobre (US$/libra)', 3], ['^STOXX50E', 'Euro Stoxx 50', 0], ['^GDAXI', 'DAX (Alemanha)', 0],
   ['^N225', 'Nikkei (Japão)', 0], ['^HSI', 'Hang Seng (Hong Kong)', 0], ['000001.SS', 'Xangai', 0],
 ];
+// Pelo buscador do macOS (scripts/_yahoo-apple.mjs): desde 24/11/2026 o Yahoo responde 429 ao fetch do Node deste Mac.
+// Duas tentativas, uma em cada host (o limite é por host); sem resposta, o símbolo fica fora do texto.
 export async function cotarYahoo(simbolo) {
-  for (const host of ['query1', 'query2']) {
-    try {
-      const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?range=10d&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh)' }, signal: AbortSignal.timeout(10000) });
-      if (!r.ok) continue;
-      const res = (await r.json())?.chart?.result?.[0];
-      const m = res?.meta; const preco = Number(m?.regularMarketPrice);
-      if (!fin(preco)) return null;
-      // A variação é contra o último fechamento diário ANTES do dia do último negócio: o
-      // chartPreviousClose do Yahoo não é o fechamento da véspera (S&P com +2,51% em 16/11/2026).
-      const quando = new Date((m.regularMarketTime || 0) * 1000);
-      const diaUlt = quando.toISOString().slice(0, 10);
-      const ts = res.timestamp || []; const c = res.indicators?.quote?.[0]?.close || [];
-      let ant = null;
-      for (let i = ts.length - 1; i >= 0; i--) if (fin(c[i]) && new Date(ts[i] * 1000).toISOString().slice(0, 10) < diaUlt) { ant = c[i]; break; }
-      // Na semana (o panorama do fim de semana, scripts/site-panorama.mjs): contra o fechamento de cinco sessões antes.
-      const fechamentos = ts.map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), c[i]]).filter(([d, v]) => fin(v) && d < diaUlt);
-      const ant5 = fechamentos.length >= 5 ? fechamentos[fechamentos.length - 5][1] : null;
-      return { preco, d1: fin(ant) && ant > 0 ? preco / ant - 1 : null, d5: fin(ant5) && ant5 > 0 ? preco / ant5 - 1 : null, em: quando.toISOString(), dia: diaUlt };
-    } catch { /* tenta o outro host */ }
-  }
-  return null;
+  const url = (host) => `https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?range=10d&interval=1d`;
+  let res;
+  try { res = (await jsonDoYahoo([url('query1'), url('query2')], { tentativas: 2, espera: 300 }))?.chart?.result?.[0]; } catch { return null; }
+  const m = res?.meta; const preco = Number(m?.regularMarketPrice);
+  if (!fin(preco)) return null;
+  // A variação é contra o último fechamento diário ANTES do dia do último negócio: o
+  // chartPreviousClose do Yahoo não é o fechamento da véspera (S&P com +2,51% em 16/11/2026).
+  const quando = new Date((m.regularMarketTime || 0) * 1000);
+  const diaUlt = quando.toISOString().slice(0, 10);
+  const ts = res.timestamp || []; const c = res.indicators?.quote?.[0]?.close || [];
+  let ant = null;
+  for (let i = ts.length - 1; i >= 0; i--) if (fin(c[i]) && new Date(ts[i] * 1000).toISOString().slice(0, 10) < diaUlt) { ant = c[i]; break; }
+  // Na semana (o panorama do fim de semana, scripts/site-panorama.mjs): contra o fechamento de cinco sessões antes.
+  const fechamentos = ts.map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), c[i]]).filter(([d, v]) => fin(v) && d < diaUlt);
+  const ant5 = fechamentos.length >= 5 ? fechamentos[fechamentos.length - 5][1] : null;
+  return { preco, d1: fin(ant) && ant > 0 ? preco / ant - 1 : null, d5: fin(ant5) && ant5 > 0 ? preco / ant5 - 1 : null, em: quando.toISOString(), dia: diaUlt };
 }
 async function exterior() {
   const linhas = [];

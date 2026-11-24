@@ -3894,9 +3894,14 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
     minério, o cobre e a soja do `bw-macro.mjs` (ensaio com a data de 23/11: os pontos em comum com o painel guardado,
     iguais em todas as cinco séries) e o LFTS11 do `series-externas.mjs` (o papel da C1 que não sai no COTAHIST).
     Ensaio sem tocar no que é usado: `BW_MACRO_SAIDA=<arquivo>` com uma data pedida (sem data, o DI do dia ainda vai
-    para `dados/bw-di/`; `--publicar` é ignorado) e `SERIES_EXTERNAS_SAIDA=<arquivo>`. Continuam pelo Node o S&P 500 do
-    `site-dados.mjs`, o `site-textos.mjs` e os ETFs de fora (`etfs-fora.mjs`); as Functions na Vercel (`api/_core.js`)
-    saem de outro IP. CoinGecko e Binance, nas criptos, também seguem pelo Node.
+    para `dados/bw-di/`; `--publicar` é ignorado) e `SERIES_EXTERNAS_SAIDA=<arquivo>`. Por último, também com o aval
+    dele, o S&P 500 da faixa do topo (`sp500` no `site-dados.mjs`, com o FRED do painel de reserva) e o exterior dos
+    textos do site (`cotarYahoo` no `site-textos.mjs`, que o `site-panorama.mjs` também usa). Continuam pelo Node só
+    os ETFs de fora (`etfs-fora.mjs`); as Functions na Vercel (`api/_core.js`) saem de outro IP. CoinGecko e Binance,
+    nas criptos, também seguem pelo Node.
+  - **O 429 do gráfico foi passageiro; o do crumb, não.** O Node voltou a ler o v8/chart às 17h45 de 24/11 (o bloqueio
+    durou cerca de uma hora), e o getcrumb pelo Node seguia em 429. Os bancos lá fora precisam do buscador; nos outros
+    ele é a garantia contra a próxima vez, e sem ele cada um cai no fetch do Node sozinho (`jsonDoYahoo`).
   - **Regras (`_bancos-fora.mjs`), medidas na MU e na NVDA:** vale a linha MAIS NOVA de cada banco, com até 12
     meses (o histórico do Yahoo tem buracos: a última linha do BNP Paribas na MU era de 2024, com o banco em
     Outperform até 24/11/2026); o alvo é o dessa linha e, sem alvo nela, o banco fica sem alvo, nunca com o de uma
