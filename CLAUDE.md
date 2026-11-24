@@ -2662,10 +2662,13 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
 - **Vela de hoje antes do arquivo da noite** (23/11/2026, pedido do dono: "o pregão já fechou tem horas, e a
   última vela é do dia 19"). As rodadas do site (`--ao-vivo`) gravam em cada empresa do pacote `vela`: abertura,
   máxima, mínima e último da B3 (`instrumentQuotation`) e o fechamento anterior que ela usa; `comVelaDoDia`
-  (app.js) põe a vela de `P.aoVivo.dia` depois da última do arquivo, com o último trocado pelo preço do topo da
-  página quando o navegador já o atualizou no mesmo dia. Só entra com o fechamento anterior da B3 a 1% da última
-  vela do arquivo (arquivo no pregão anterior e na mesma escala; desdobramento no dia fica de fora) e sem volume,
-  que chega com o COTAHIST. Gráfico aberto não é refeito de 5 em 5 minutos: vale a vela de quando ele montou.
+  (app.js) põe a vela de `P.aoVivo.dia` depois da última do arquivo. No pregão, a cada atualização do preço do
+  topo (de 5 em 5 minutos, `atualizarAoVivo`), o navegador grava `velaViva` com a abertura, a máxima e a mínima
+  que o `/api/cotacao-b3` passou a devolver (`regularMarketOpen`, `regularMarketDayHigh`, `regularMarketDayLow`);
+  a mais nova das duas vale, e o gráfico aberto recebe a vela refeita por `op.controles({ novosDados })`, sem
+  remontar (24/11/2026, pedido do dono). Só entra com o fechamento anterior da B3 a 1% da última vela do arquivo
+  (arquivo no pregão anterior e na mesma escala; desdobramento no dia fica de fora) e sem volume, que chega com o
+  COTAHIST. A ação lá fora do BDR não recebe vela do dia.
   Em 23/11 o arquivo parou em 19/11 porque o anual da B3 saiu no meio da rodada das 21h30: o `cotahist` (base
   das carteiras, que decide "pregão novo") viu o zip velho e o `cotahist:simulador`, segundos depois, o novo.
 - **`grep -F -f` com centenas de códigos é lento demais no macOS** (minutos POR ANO, medido): o gerador filtra
@@ -2700,7 +2703,7 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   mouse, 14 no toque, a ponta com 3 a mais). **O motor escuta mousedown e touchstart, não pointer events**: o
   `pointerdown` em captura pega o desenho e segura os dois, senão o gráfico andaria junto. Uma ponta não cai na vela
   da outra (a linha sumiria). Gráfico aberto aceita velas novas por `op.controles({ novosDados })` (desenho em curso
-  e arrasto esperam); a página ainda não liga isso ao preço de 5 em 5 minutos.
+  e arrasto esperam; a janela fica).
 - Testes: `tests/grafico-avancado.test.mjs` (médias, IFR contra o exemplo clássico de Wilder, Bollinger,
   MACD, velas semanais e mensais, leitura dos arquivos, linha do COTAHIST e escolha da vela com antecessor).
 - **Ação lá fora do BDR** (23/11/2026, pedido do dono: "a opção de ver o gráfico não só de todas as BDRs lá, mas

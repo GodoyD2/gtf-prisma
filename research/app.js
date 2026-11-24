@@ -233,36 +233,51 @@
         .catch(() => { velasBaixadas.delete(t); return null; }));
     }
     const [cal, arq] = await Promise.all([baixarLongo('datas'), velasBaixadas.get(t)]);
-    return comVelaDoDia(GA.velasDoArquivo(arq, cal?.datas) || GA.fechamentoDoArquivo(await baixarLongo(t), cal?.datas), t);
+    return GA.velasDoArquivo(arq, cal?.datas) || GA.fechamentoDoArquivo(await baixarLongo(t), cal?.datas);
   }
   /*
    * Vela de hoje no gráfico avançado (pedido do dono, 23/11/2026: "o pregão já fechou tem horas, e a última
-   * vela é do dia 19"). O arquivo de velas só anda com o COTAHIST da noite; até lá a vela do dia é a da rodada
-   * mais recente do pacote (`vela`: abertura, máxima, mínima e último da B3, e o fechamento anterior dela), com
-   * o último trocado pelo preço do topo da página quando o navegador já o atualizou no mesmo dia. Só entra
-   * depois da última vela do arquivo e com o fechamento anterior da B3 batendo em 1% com ela: é o que prova que
-   * o arquivo está no pregão anterior e na mesma escala (desdobramento no dia não entra). Sem volume: ele chega
-   * com o arquivo da noite.
+   * vela é do dia 19"; e, no dia seguinte, o gráfico aberto acompanhando o preço). O arquivo de velas só anda com
+   * o COTAHIST da noite; até lá a vela do dia sai de duas cotações da B3, a mais nova valendo:
+   * - a da rodada do pacote (`vela`: abertura, máxima, mínima, último e o fechamento anterior dela), de 30 em 30
+   *   minutos no pregão e a das 18h20 depois dele;
+   * - a do navegador (`velaViva`, gravada por atualizarAoVivo), de 5 em 5 minutos, a mesma do preço do topo.
+   * Só entra depois da última vela do arquivo e com o fechamento anterior da B3 batendo em 1% com ela: é o que
+   * prova que o arquivo está no pregão anterior e na mesma escala (desdobramento no dia não entra). Sem volume:
+   * ele chega com o arquivo da noite.
    */
   function comVelaDoDia(dia, t) {
-    const v = EMP[t]?.vela;
-    const n = dia?.d?.length;
-    if (!n || !P.aoVivo?.dia || !Array.isArray(v) || !(P.aoVivo.dia > dia.d[n - 1])) return dia;
-    const [o, h, l, c0, ant] = v;
-    const c = vivoHoje() && fin(EMP[t].preco) && EMP[t].preco > 0 ? EMP[t].preco : c0;
-    if (![o, h, l, c, ant].every((x) => fin(x) && x > 0) || Math.abs(ant / dia.c[n - 1] - 1) > 0.01) return dia;
-    const so = dia.soFechamento;
-    return {
-      ...dia,
-      d: [...dia.d, P.aoVivo.dia],
-      o: [...dia.o, so ? c : o],
-      h: [...dia.h, so ? c : Math.max(h, o, c)],
-      l: [...dia.l, so ? c : Math.min(l, o, c)],
-      c: [...dia.c, c],
-      v: dia.v ? [...dia.v, null] : dia.v,
-      doDia: { d: P.aoVivo.dia, em: P.aoVivo.em, modo: P.aoVivo.modo },
-    };
+    if (!dia?.d?.length) return dia;
+    const e = EMP[t] || {};
+    const cand = new Map(); // dia -> { o, h, l, c, ant }
+    const v = e.vela;
+    if (P.aoVivo?.dia && Array.isArray(v)) cand.set(P.aoVivo.dia, { o: v[0], h: v[1], l: v[2], c: v[3], ant: v[4] });
+    const w = e.velaViva;
+    if (w?.d) {
+      const x = cand.get(w.d);
+      const ok = (y) => fin(y) && y > 0;
+      const maior = (...a) => Math.max(...a.filter(ok)); const menor = (...a) => Math.min(...a.filter(ok));
+      cand.set(w.d, x ? { o: fin(w.o) ? w.o : x.o, h: maior(x.h, w.h, w.c), l: menor(x.l, w.l, w.c), c: w.c, ant: fin(w.ant) ? w.ant : x.ant } : { ...w });
+    }
+    let out = dia;
+    for (const [d, x] of [...cand].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const n = out.d.length;
+      if (!(d > out.d[n - 1]) || ![x.o, x.h, x.l, x.c, x.ant].every((y) => fin(y) && y > 0) || Math.abs(x.ant / out.c[n - 1] - 1) > 0.01) continue;
+      const so = out.soFechamento;
+      out = {
+        ...out,
+        d: [...out.d, d],
+        o: [...out.o, so ? x.c : x.o],
+        h: [...out.h, so ? x.c : Math.max(x.h, x.o, x.c)],
+        l: [...out.l, so ? x.c : Math.min(x.l, x.o, x.c)],
+        c: [...out.c, x.c],
+        v: out.v ? [...out.v, null] : out.v,
+        doDia: { d },
+      };
+    }
+    return out;
   }
+  const chaveDaUltimaVela = (dia) => { const n = dia?.d?.length; return n ? [dia.d[n - 1], dia.o[n - 1], dia.h[n - 1], dia.l[n - 1], dia.c[n - 1]].join('|') : ''; };
   /*
    * A ação lá fora de um BDR no gráfico avançado (pedido do dono, 23/11/2026: "a opção de ver o gráfico não só
    * de todas as BDRs, mas também de suas respectivas stocks, no preço lá fora"): historico/velas-fora/<TICKER>.json
@@ -907,7 +922,12 @@
         const d = Number(q?.regularMarketChangePercent) / 100;
         const ref = REF.get(k);
         if (!fin(preco) || preco <= 0 || !fin(d) || !fin(ref) || Math.abs(preco / (1 + d) / ref - 1) > 0.01) continue;
-        if (k === 'IBOV') { M.ibovNivel = preco; M.ibovD1 = d; } else { EMP[k].preco = preco; (EMP[k].ret ||= {}).d1 = d; }
+        if (k === 'IBOV') { M.ibovNivel = preco; M.ibovD1 = d; } else {
+          EMP[k].preco = preco; (EMP[k].ret ||= {}).d1 = d;
+          // A vela de hoje do gráfico avançado (comVelaDoDia) acompanha o preço do topo, com a abertura, a máxima e a mínima da B3.
+          const pos = (x) => { const y = Number(x); return x != null && fin(y) && y > 0 ? y : null; };
+          EMP[k].velaViva = { d: agoraSp().dia, o: pos(q.regularMarketOpen), h: pos(q.regularMarketDayHigh), l: pos(q.regularMarketDayLow), c: preco, ant: preco / (1 + d) };
+        }
         quando = String(q.regularMarketTime || '').slice(11, 16) || quando;
       }
       if (quando) ROTULO_PRECO = `Cotação de ${dataBr(agoraSp().dia)} às ${quando.replace(':', 'h')}, com atraso de 15 min`;
@@ -2933,6 +2953,7 @@
       const ga = { ligado: false, parar: null, fonte: 'bdr' };
       const bolsaFora = e.cadastro?.bolsas?.[0] || null;
       const opGa = () => {
+        ga.controles = null;
         if (ga.fonte === 'fora' && e.us) {
           let arq = null;
           return {
@@ -2943,10 +2964,25 @@
         }
         return {
           t, ...(e.tipo === 'bdr' && e.us ? { sub: 'B3 · R$' } : {}),
-          carregar: () => velasDoPapel(t),
+          carregar: async () => { const dia = comVelaDoDia(await velasDoPapel(t), t); ga.ultimaVela = chaveDaUltimaVela(dia); return dia; },
           eventos: comEventos ? () => baixarEventos(e.p).then((d) => marcasDaAcao(d, e, t)) : null,
+          controles: (c) => { ga.controles = c; },
         };
       };
+      // De 5 em 5 minutos no pregão o navegador atualiza o preço do topo (atualizarAoVivo, que avisa com
+      // 'prisma:precos'); o gráfico avançado aberto no papel da B3 recebe a vela de hoje refeita, sem remontar: a
+      // janela, os indicadores e os desenhos ficam. Só quando a última vela mudou.
+      const aoPreco = async () => {
+        const c = ga.controles;
+        if (!c || !ga.ligado) return;
+        const dia = comVelaDoDia(await velasDoPapel(t), t);
+        const chave = chaveDaUltimaVela(dia);
+        if (!vivo || ga.controles !== c || !chave || chave === ga.ultimaVela) return;
+        ga.ultimaVela = chave;
+        c.novosDados(dia);
+      };
+      document.addEventListener('prisma:precos', aoPreco);
+      aoSair(() => document.removeEventListener('prisma:precos', aoPreco));
       const ligarGa = async (ligar) => {
         ga.ligado = ligar;
         try { localStorage.setItem('prisma.site.graficoAvancado', ligar ? '1' : '0'); } catch { /* sem armazenamento: vale só agora */ }

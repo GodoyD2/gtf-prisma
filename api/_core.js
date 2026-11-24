@@ -295,6 +295,10 @@ export async function cotacoesDaB3(lista) {
             regularMarketPrice: preco,
             regularMarketChangePercent: variacao === null ? null : variacao * 100,
             regularMarketPreviousClose: variacao === null ? null : preco / (1 + variacao),
+            // Abertura, máxima e mínima do dia: a vela de hoje do gráfico avançado do site acompanha o preço.
+            regularMarketOpen: Number.isFinite(q.opngPric) && q.opngPric > 0 ? q.opngPric : null,
+            regularMarketDayHigh: Number.isFinite(q.maxPric) && q.maxPric > 0 ? q.maxPric : null,
+            regularMarketDayLow: Number.isFinite(q.minPric) && q.minPric > 0 ? q.minPric : null,
             regularMarketTime: quando ? `${quando}-03:00` : new Date().toISOString(),
           },
           fonte: 'b3',
