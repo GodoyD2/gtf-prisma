@@ -435,11 +435,48 @@
     let espera = null;
     const aoMudarJanela = () => { clearTimeout(espera); espera = setTimeout(atualizarMarcadores, 120); };
     chart.timeScale().subscribeVisibleLogicalRangeChange(aoMudarJanela);
-    function mostrarEventos(t) {
+    /** Os tipos de evento que têm marca desenhada nesta vela (a régua do zoom tira os fatos relevantes de longe). */
+    function tiposNaVela(t) {
+      const lista = estado.eventosPorBarra.get(t);
+      if (!lista) return [];
+      const naTela = estado.tiposNaTela || [];
+      return [...new Set(lista.map((e) => e.tipo))].filter((x) => naTela.includes(x));
+    }
+    /**
+     * A vela da marca de evento sob o ponto (clique, toque ou mouse parado), ou null. A caixa abre só no clique
+     * na marca: passar o mouse por cima não abre nada. A conta repete a da biblioteca para marca embaixo da
+     * vela: círculo de f px (o espaço entre velas, de 12 a 30), margem m e a letra embaixo, uma marca por tipo
+     * empilhada a partir da mínima. FOLGA cobre o dedo no celular.
+     */
+    function marcaNoPonto(param) {
+      if (!marcadores || !estado.ind.eventos || !param.point || (param.paneIndex ?? 0) !== 0 || !s.principal) return null;
+      const ts = chart.timeScale();
+      const f = Math.min(Math.max(ts.options().barSpacing || 0, 12), 30);
+      const m = Math.max(f * 0.1, 3);
+      const passo = f + m + 1.2 * 11; // a letra da marca usa a fonte do gráfico (11 px)
+      const FOLGA = 6;
+      const { x: px, y: py } = param.point;
+      const l0 = ts.coordinateToLogical(px - f / 2 - FOLGA); const l1 = ts.coordinateToLogical(px + f / 2 + FOLGA);
+      if (l0 == null || l1 == null) return null;
+      let achou = null; let menor = Infinity;
+      for (let i = Math.max(0, Math.ceil(l0)); i <= Math.min(estado.barras.length - 1, Math.floor(l1)); i++) {
+        const b = estado.barras[i];
+        const n = tiposNaVela(b.time).length;
+        if (!n) continue;
+        const xv = ts.logicalToCoordinate(i); const yv = s.principal.priceToCoordinate(b.low);
+        if (xv == null || yv == null) continue;
+        const dx = Math.abs(px - xv); const dy = py - yv;
+        if (dx > f / 2 + FOLGA || dy < m - FOLGA || dy > m + n * passo + FOLGA) continue;
+        if (dx < menor) { menor = dx; achou = b.time; }
+      }
+      return achou;
+    }
+    function fecharEventos() { q('eventos').hidden = true; }
+    function abrirEventos(t) {
       const caixa = q('eventos');
-      if (!estado.ind.eventos) { caixa.hidden = true; return; }
-      const lista = (estado.eventosPorBarra.get(t) || []).filter((e) => (estado.tiposNaTela || []).includes(e.tipo));
-      if (!lista.length) return; // vela sem evento: fica o último, para dar tempo de clicar no link
+      const tipos = tiposNaVela(t);
+      const lista = (estado.eventosPorBarra.get(t) || []).filter((e) => tipos.includes(e.tipo));
+      if (!lista.length) { fecharEventos(); return; }
       const periodo = estado.tf === 'D' ? `em ${dataBr(t)}` : estado.tf === 'S' ? `na semana de ${dataBr(t)}` : `em ${t.slice(5, 7)}/${t.slice(0, 4)}`;
       caixa.innerHTML = `<div class="ga-eventos-cab"><span>${lista.length === 1 ? 'Evento' : `${lista.length} eventos`} ${periodo}</span><button type="button" aria-label="Fechar" data-fechar>×</button></div>
         <ul>${lista.map((e) => `<li><i class="mk" style="background:${C[`mk-${e.tipo}`]};color:${MARCAS[e.tipo].escura ? '#0b0d12' : '#fff'}">${MARCAS[e.tipo].letra}</i><span class="ga-mudo">${dataBr(e.data)}</span><span>${esc(e.titulo)}</span>${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">documento</a>` : ''}</li>`).join('')}</ul>`;
@@ -542,7 +579,8 @@
     function tratarClique(param) {
       cliquesTratados++;
       const f = estado.ferramenta;
-      if (f === 'cursor') return;
+      // Sem ferramenta, o clique na marca abre a caixa do evento; em qualquer outro lugar do gráfico, fecha.
+      if (f === 'cursor') { const t = marcaNoPonto(param); if (t) abrirEventos(t); else fecharEventos(); return; }
       const pt = precoNoPonto(param);
       if (!pt) return;
       if (f === 'horizontal') { novoDesenho({ tipo: 'horizontal', a: pt }); escolherFerramenta('cursor'); return; }
@@ -558,11 +596,26 @@
     const areaGrafico = q('grafico');
     let inicio = null;
     const aoApertar = (ev) => { inicio = { x: ev.clientX, y: ev.clientY, n: cliquesTratados }; };
+    /** O ponto do ponteiro no painel das velas, no formato que marcaNoPonto lê; fora dele (eixos, outros painéis), sem ponto. */
+    function pontoDoPonteiro(ev) {
+      const r = areaGrafico.getBoundingClientRect();
+      const x = ev.clientX - r.left; const y = ev.clientY - r.top;
+      const largura = r.width - (chart.priceScale('right').width() || 0);
+      const altura = chart.panes()[0]?.getHeight() || 0;
+      return x >= 0 && x <= largura && y >= 0 && y <= altura ? { point: { x, y }, paneIndex: 0 } : { point: null };
+    }
+    // O motor descarta o segundo clique dentro de meio segundo quando ele cai a mais de 5 px do primeiro (a 30 px no
+    // toque): não vira clique nem duplo clique. Fechar a caixa e logo clicar noutra marca, ou o segundo ponto rápido
+    // de um desenho, sumiam. O clique que o motor não entregou é refeito aqui.
     const aoSoltar = (ev) => {
-      if (!inicio || estado.ferramenta === 'cursor') { inicio = null; return; }
+      if (!inicio) return;
       const parado = Math.hypot(ev.clientX - inicio.x, ev.clientY - inicio.y) < 5; // arrastar é mover o gráfico
       const n = inicio.n; inicio = null;
-      if (parado) setTimeout(() => { if (vivo && cliquesTratados === n && ultimoMouse) tratarClique(ultimoMouse); }, 80);
+      if (!parado) return;
+      setTimeout(() => {
+        if (!vivo || cliquesTratados !== n) return;
+        if (estado.ferramenta === 'cursor') { const t = marcaNoPonto(pontoDoPonteiro(ev)); if (t) abrirEventos(t); else fecharEventos(); } else if (ultimoMouse) tratarClique(ultimoMouse);
+      }, 80);
     };
     areaGrafico.addEventListener('pointerdown', aoApertar);
     areaGrafico.addEventListener('pointerup', aoSoltar);
@@ -592,7 +645,7 @@
       const t = iso(param.time);
       const i = t != null ? estado.indice.get(t) : null;
       atualizarLegendas(i ?? null);
-      if (t != null && i != null) mostrarEventos(t);
+      el.classList.toggle('ga-na-marca', estado.ferramenta === 'cursor' && marcaNoPonto(param) != null);
       if (estado.rascunho && estado.ferramenta !== 'cursor') {
         const pt = precoNoPonto(param);
         if (!pt) return;
@@ -638,6 +691,7 @@
     ouvir(document, 'keydown', (ev) => {
       if (!el.isConnected || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
       if (ev.key === 'Escape' && (estado.ferramenta !== 'cursor' || estado.rascunho)) { escolherFerramenta('cursor'); return; }
+      if (ev.key === 'Escape' && !q('eventos').hidden) { fecharEventos(); return; }
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && estado.desenhos.length && el.matches(':hover, :focus-within')) { ev.preventDefault(); desfazer(); return; }
       if (ev.altKey && !ev.metaKey && !ev.ctrlKey) {
         const f = { KeyT: 'tendencia', KeyH: 'horizontal', KeyF: 'fibo' }[ev.code];
@@ -675,7 +729,7 @@
       areaGrafico.removeEventListener('pointerdown', aoApertar); areaGrafico.removeEventListener('pointerup', aoSoltar);
       if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
       try { chart.remove(); } catch { /* ok */ }
-      el.classList.remove('ga', 'ga-desenhando');
+      el.classList.remove('ga', 'ga-desenhando', 'ga-na-marca');
       el.innerHTML = '';
     };
   }

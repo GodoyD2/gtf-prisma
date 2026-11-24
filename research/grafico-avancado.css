@@ -28,6 +28,8 @@
 /* O gráfico numa camada própria: os canvas dele usam z-index 1 e 2 e cobririam a legenda. */
 .ga-grafico { position: absolute; inset: 0; z-index: 0; }
 .ga-desenhando .ga-grafico { cursor: crosshair; }
+/* Mão sobre a marca de evento: a caixa abre no clique. O motor põe o cursor inline nos elementos dele. */
+.ga-na-marca .ga-grafico, .ga-na-marca .ga-grafico * { cursor: pointer !important; }
 .ga-legendas { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .ga-lg { position: absolute; left: 10px; right: 64px; display: flex; flex-direction: column; gap: 2px; font: 12px/1.4 var(--f-ui); color: var(--tinta); text-shadow: 0 0 3px var(--papel), 0 0 2px var(--papel); }
 .ga-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
