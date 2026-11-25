@@ -4884,6 +4884,16 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   - **Aluguel e opções são do Investidor**, como a tabela de planos já dizia: as duas seções da página do papel
     ficam atrás da trava para o visitante. A trava é visual (os arquivos de `historico/derivados/` seguem
     públicos); o ranking Mais alugadas e o quadro da home continuam abertos, como vitrine.
+- **Planos na vitrine e cupom do Black (25/11/2026, pedido do dono).** A tela mostra três planos pagos: Investidor,
+  Pro e Black. O grátis saiu dos cartões e da tabela (fica uma linha para a Minha Carteira). **Só o nome mudou**: as
+  chaves do servidor e da Guru continuam `investidor`, `proSemDesafio` (na tela, Pro) e `pro` (na tela, Black, o Pro com
+  o Desafio de opções); `PLANO_DO_BOTAO` no app.js traduz. Preço por período em `PRECO_POR_MES` (centavos por mês), não
+  mais por percentual. O Black tem "Resgatar cupom": o preço de tela é o que paga quem não resgata, e o cupom dá o
+  desconto só na primeira cobrança. Com a cobrança ligada o botão só aparece se a rota de configuração informar o cupom
+  (`GURU_CUPOM_BLACK`, `GURU_CUPOM_BLACK_DESCONTO` e, se o nome do parâmetro do link não for `coupon`,
+  `GURU_CUPOM_PARAMETRO`), que tem de existir na Guru com o mesmo código e desconto; desligada, vale o da prévia
+  (`CUPOM_DA_PREVIA`). O resgate fica na sessão do navegador e vai no link de compra e na compra guardada para depois
+  do login. **O nome do parâmetro de cupom da Guru não foi conferido num checkout real.**
 - **Ainda público, com a trava só visual** (cada um pede servir por Function em vez de estático): os balanços
   desde 2010 e a planilha (`historico/balancos/`), aluguel e opções (`historico/derivados/`), os bancos lá fora
   (`historico/bancos-fora/`). Análise com IA, setoriais e links da sala ainda não existem no

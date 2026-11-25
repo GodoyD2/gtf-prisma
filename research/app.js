@@ -106,25 +106,39 @@
   // Quantas ações têm recomendação da equipe no Guia (edição publicada ou, sem nenhuma, o rascunho).
   // `guiaV` é o que sobra da recomendação no pacote de vitrine (cobrança ligada): existe, sem dizer qual.
   const COM_REC = LISTA.filter((e) => e.guia?.rec || e.guiaV).length;
-  // Preço do mensal de cada plano, em centavos (decisão do dono, 18/11/2026; o Investidor, o plano pago mais básico,
-  // foi de R$ 48,90 para R$ 67,90 em 23/11/2026 e para R$ 136,90 em 24/11/2026). A página Planos e a faixa de
-  // assinatura da home leem daqui.
-  // Pro sem o Desafio e o curso (18/11/2026, decisão do dono): tudo do Pro menos o Desafio, pela diferença entre
-  // o Pro e o Desafio (R$ 200). Aparece só dentro do cartão do Pro, discreta, para quem já é aluno do Desafio.
-  const PRECO_MENSAL = { investidor: 13690, pro: 34890, proSemDesafio: 14890 };
-  // Trimestral e anual (pedido do dono, 23/11/2026): o período inteiro pago de uma vez, com 15% e 35% de desconto
-  // sobre o mensal (o anual começou com 25% e foi para 35% no mesmo dia: "no anual, coloque 35% de desconto,
-  // melhor"); a página Planos abre no anual. O total é arredondado ao centavo e o "por mês" sai do total.
+  // Preço de cada plano pago em cada período, por mês e em centavos. Três degraus desde 25/11/2026 (estudo de preços
+  // pedido pelo dono): Investidor, Pro e Black. AS CHAVES SÃO AS DO SERVIDOR (api/_assinaturas.js e os links da Guru), e
+  // não batem com o nome na tela: `proSemDesafio` é o plano que a tela chama de Pro, e `pro` (o que leva o Desafio e o
+  // curso de opções) é o que a tela chama de Black. Para o acesso no Prisma os dois são o mesmo nível. O Investidor foi
+  // de R$ 48,90 a R$ 136,90 no mensal entre 18 e 24/11/2026 e voltou a R$ 69,90 com a escada nova.
+  // O total do período é o "por mês" vezes os meses; o desconto mostrado é a conta contra o mensal.
+  const PRECO_POR_MES = {
+    investidor: { mensal: 6990, trimestral: 5990, anual: 4990 },
+    proSemDesafio: { mensal: 14990, trimestral: 11990, anual: 9990 },
+    pro: { mensal: 36990, trimestral: 29990, anual: 24990 },
+  };
+  const PRECO_MENSAL = Object.fromEntries(Object.entries(PRECO_POR_MES).map(([k, v]) => [k, v.mensal]));
   const PERIODOS = {
     mensal: { nome: 'Mensal', meses: 1, desconto: 0 },
     trimestral: { nome: 'Trimestral', meses: 3, desconto: 15 },
     anual: { nome: 'Anual', meses: 12, desconto: 35 },
   };
-  // O Investidor tem preço próprio em cada período, por mês e em centavos (pedido do dono, 24/11/2026: "tá muito
-  // barato o plano Investidor, coloque o preço do anual 88,90 e os outros maiores ainda", e depois "coloque 99,90 no
-  // trimestral"). O total é o "por mês" vezes os meses, e o desconto é a conta contra o mensal: 27% no trimestral e
-  // 35% no anual. Os outros planos seguem o desconto de PERIODOS. Os textos da página leem o desconto calculado.
-  const PRECO_POR_MES = { investidor: { mensal: 13690, trimestral: 9990, anual: 8890 } };
+  // Cupom do Black (pedido do dono, 25/11/2026: "crie uma espécie de resgatar cupom, aumente o preço de tela levemente,
+  // e faça com que tenha uma boa oportunidade nesse cupom"). O preço de tela do Black é o de PRECO_POR_MES, e é o que
+  // paga quem não resgata; o botão "Resgatar cupom" do cartão aplica o desconto na primeira cobrança e leva o código no
+  // link da Guru. Com a cobrança ligada vale SÓ o cupom que o servidor informa (GURU_CUPOM_BLACK e
+  // GURU_CUPOM_BLACK_DESCONTO na Vercel, o mesmo cadastrado na Guru): sem ele o botão não aparece, para a tela nunca
+  // prometer um desconto que o checkout não dá. Com a cobrança desligada, este é o da prévia.
+  const CUPOM_DA_PREVIA = { plano: 'pro', codigo: 'BLACK20', desconto: 20 };
+  const CHAVE_CUPOM = 'prisma.site.cupom';
+  function cupomDoBlack() {
+    const st = window.PrismaPlano?.estado();
+    const c = st?.cobranca ? st.cupom : CUPOM_DA_PREVIA;
+    return c && c.plano in PRECO_POR_MES && /^[\w-]{2,32}$/.test(c.codigo || '') && c.desconto > 0 && c.desconto < 100 ? c : null;
+  }
+  const cupomResgatado = () => { try { return sessionStorage.getItem(CHAVE_CUPOM) === cupomDoBlack()?.codigo && !!cupomDoBlack(); } catch (e) { return false; } };
+  /** O cupom que vale para o plano agora: só o do Black, e só depois de resgatado. */
+  const cupomDoPlano = (plano) => { const c = cupomDoBlack(); return c && c.plano === plano && cupomResgatado() ? c : null; };
   const PERIODO_PADRAO = 'anual';
   /** O plano no período, em centavos: o total cobrado de uma vez, o equivalente por mês, o total sem desconto e o
    * desconto sobre o mensal, em pontos inteiros. */
@@ -134,6 +148,12 @@
     const total = fixo ? fixo * meses : Math.round((PRECO_MENSAL[plano] * meses * (100 - desconto)) / 100);
     const cheio = PRECO_MENSAL[plano] * meses;
     return { total, porMes: fixo || Math.round(total / meses), cheio, desconto: Math.round((1 - total / cheio) * 100) };
+  }
+  /** A primeira cobrança do plano no período com o cupom: o total, o equivalente por mês e quanto o cupom tira. */
+  function precoComCupom(plano, periodo, cupom) {
+    const v = precoNoPeriodo(plano, periodo);
+    const total = Math.round((v.total * (100 - cupom.desconto)) / 100);
+    return { total, porMes: Math.round(total / PERIODOS[periodo].meses), economia: v.total - total };
   }
   /** O selo do seletor de período: o desconto dos planos pagos, com "até" quando eles não dão o mesmo. */
   function seloDoPeriodo(periodo) {
@@ -1707,7 +1727,7 @@
           </section>
 
           <section class="secao home-cta">
-            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No Pro, as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</span></div>
+            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No Pro, as carteiras recomendadas, o modo Trader e a sala ao vivo; no Black, também o Desafio de opções.</span></div>
             <a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} por mês</a>
           </section>
         </div>`;
@@ -3988,104 +4008,120 @@
 
   /* ============================================================ PLANOS */
   /*
-   * Os planos (decisão do dono, 18/11/2026): Essencial grátis, Investidor e Pro pagos (no mensal, R$ 136,90 e R$ 348,90
-   * desde 24/11/2026; o Investidor com preço próprio no trimestral e no anual, em PRECO_POR_MES). A Minha Carteira é do Essencial, sem a leitura da equipe e sem a análise com IA; as carteiras
-   * recomendadas são só do Pro. Os cartões mostram os destaques e a tabela de comparação, tudo: item novo de plano
-   * entra em RECURSOS_PLANOS (e no cartão, se merecer destaque). O preço mora em PRECO_MENSAL e os períodos em PERIODOS:
-   * o seletor em cima dos cartões abre no anual (pedido do dono, 23/11/2026: "deixe o anual na parte de assinatura por
-   * default, obviamente dando a opção de trocar") e troca o preço dos cartões, da tabela e do Pro sem o Desafio.
+   * Os planos (25/11/2026, estudo de preços pedido pelo dono): três pagos na vitrine, Investidor, Pro e Black. O acesso
+   * grátis continua existindo (Minha Carteira e as páginas abertas), mas não é coluna da tabela ("acho que não deveria
+   * nem aparecer o grátis aí"): vira uma linha embaixo dos cartões. O Pro é o antigo "Pro sem o Desafio", agora plano
+   * de verdade, e o Black é o Pro com o Desafio e o curso de opções. `plano` é a chave do servidor (ver PRECO_POR_MES).
+   * Os cartões mostram os destaques e a tabela de comparação, tudo: item novo de plano entra em RECURSOS_PLANOS (e no
+   * cartão, se merecer destaque). O seletor de período abre no anual (pedido do dono, 23/11/2026).
    */
   const PLANOS = [
     {
-      id: 'essencial', nome: 'Essencial', ciclo: 'Sem cartão e sem prazo',
-      lema: 'Para acompanhar o mercado e organizar a sua carteira.',
-      itens: ['Minha Carteira: importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda', 'Página de todas as empresas, com cotação, indicadores e 5 anos de resultados', 'Abertura e fechamento do mercado todo dia', 'Notícias, comunicados à CVM, agenda e proventos'],
-      botao: 'Montar minha carteira', href: '#/minha-carteira', classe: '',
-    },
-    {
       id: 'investidor', nome: 'Investidor', plano: 'investidor',
       lema: 'Para quem decide sozinho e quer o porquê de cada ideia.',
-      itens: ['Tudo do Essencial', `Recomendação e preço-alvo da equipe para ${COM_REC} ações`, 'Relatórios de ações e setoriais, Stock Guide e Guia de BDRs', 'Sistema de valor para a bolsa inteira', 'Aluguel de ações e opções', 'Balanços desde 2010, com planilha', 'A visão da equipe em cada papel da sua carteira'],
-      botao: 'Assinar o Investidor', assinar: 'investidor', classe: 'btn-cobalto',
+      itens: ['Minha Carteira: importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda', `Recomendação e preço-alvo da equipe para ${COM_REC} ações`, 'Relatórios de ações e setoriais, Stock Guide e Guia de BDRs', 'Sistema de valor para a bolsa inteira', 'Aluguel de ações e opções', 'Balanços desde 2010, com planilha', 'A visão da equipe em cada papel da sua carteira'],
+      botao: 'Assinar o Investidor', assinar: 'investidor', classe: '',
     },
     {
-      id: 'pro', nome: 'Pro', plano: 'pro', selo: 'Com o Desafio de opções',
-      lema: 'Para quem opera: o research inteiro, o Desafio e a sala ao vivo.',
-      itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Desafio e curso de opções do Rafael Ferri', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
-      botao: 'Assinar o Pro', assinar: 'pro', classe: 'btn-claro',
-      alternativa: { pergunta: 'Já é aluno do Desafio?', plano: 'proSemDesafio', assinar: 'pro-sem-desafio' },
+      id: 'pro', nome: 'Pro', plano: 'proSemDesafio', selo: 'Mais completo para investir',
+      lema: 'Para quem quer as carteiras da equipe e acompanhar o mercado ao vivo.',
+      itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Modo Trader: o terminal em tela cheia', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
+      botao: 'Assinar o Pro', assinar: 'pro', classe: 'btn-cobalto',
+    },
+    {
+      id: 'black', nome: 'Black', plano: 'pro', selo: 'Com o Desafio de opções',
+      lema: 'Para quem opera opções: tudo do Pro, mais o Desafio e o curso.',
+      itens: ['Tudo do Pro', 'Desafio de opções do Rafael Ferri', 'Curso de opções do Rafael Ferri', 'Acesso ao Edu e ao app do Desafio'],
+      botao: 'Assinar o Black', assinar: 'black', classe: 'btn-claro',
     },
   ];
-  // Cada linha: rótulo e o que Essencial, Investidor e Pro têm (1 tem, 0 não tem, texto quando é em parte).
+  // Cada linha: rótulo e o que Investidor, Pro e Black têm (1 tem, 0 não tem, texto quando é em parte).
   const RECURSOS_PLANOS = [
     ['Sua carteira', [
       ['Minha Carteira: importação da B3 e da XP, rentabilidade, proventos e imposto de renda', 1, 1, 1],
-      ['Recomendação, alvo e Sistema de valor em cada papel da sua carteira', 0, 1, 1],
-      ['Alertas por e-mail: recomendação, alvo, data-com e balanço', 0, 1, 1],
-      ['Análise da sua carteira com IA', 0, 0, 1],
+      ['Recomendação, alvo e Sistema de valor em cada papel da sua carteira', 1, 1, 1],
+      ['Alertas por e-mail: recomendação, alvo, data-com e balanço', 1, 1, 1],
+      ['Análise da sua carteira com IA', 0, 1, 1],
     ]],
     ['Research da equipe', [
-      [`Recomendação e preço-alvo para ${COM_REC} ações`, 0, 1, 1],
-      ['Relatórios de ações e setoriais', 0, 1, 1],
-      ['Stock Guide e Guia de BDRs', 0, 1, 1],
-      ['Sistema de valor: desconto, lucro e juro de cada ação', 0, 1, 1],
-      ['Guia de emissores bancários: de quem comprar CDB, LCI e LCA', 0, 1, 1],
-      ['Carteiras recomendadas', 'Rentabilidade', 'Rentabilidade', 'Completas'],
-      ['Aviso no dia do rebalanceamento das carteiras', 0, 0, 1],
-      ['Contato direto com os analistas', 0, 0, 1],
+      [`Recomendação e preço-alvo para ${COM_REC} ações`, 1, 1, 1],
+      ['Relatórios de ações e setoriais', 1, 1, 1],
+      ['Stock Guide e Guia de BDRs', 1, 1, 1],
+      ['Sistema de valor: desconto, lucro e juro de cada ação', 1, 1, 1],
+      ['Guia de emissores bancários: de quem comprar CDB, LCI e LCA', 1, 1, 1],
+      ['Carteiras recomendadas', 'Rentabilidade', 'Completas', 'Completas'],
+      ['Aviso no dia do rebalanceamento das carteiras', 0, 1, 1],
+      ['Contato direto com os analistas', 0, 1, 1],
     ]],
     ['Empresas e mercado', [
-      ['Página de cada empresa, com cotação, indicadores e notícias', 1, 1, 1],
-      ['Balanços e múltiplos', '5 anos', 'Desde 2010', 'Desde 2010'],
-      ['Planilha dos balanços para o Excel', 0, 1, 1],
-      ['Abertura e fechamento do mercado, todo dia', 1, 1, 1],
-      ['Comunicados à CVM, agenda e proventos', 1, 1, 1],
-      ['Aluguel de ações e grade de opções', 0, 1, 1],
+      ['Balanços e múltiplos desde 2010, com planilha para o Excel', 1, 1, 1],
+      ['Aluguel de ações e grade de opções', 1, 1, 1],
+      ['Modo Trader: o terminal em tela cheia', 0, 1, 1],
     ]],
-    ['Opções e ao vivo', [
+    ['Ao vivo', [
+      ['Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia, no Zoom', 0, 1, 1],
+      ['Aula mensal com Sérgio Sanita, no Zoom', 0, 1, 1],
+    ]],
+    ['Opções', [
       ['Desafio de opções do Rafael Ferri', 0, 0, 1],
       ['Curso de opções do Rafael Ferri', 0, 0, 1],
-      ['Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia, no Zoom', 0, 0, 1],
-      ['Aula mensal com Sérgio Sanita, no Zoom', 0, 0, 1],
     ]],
   ];
   const PERGUNTAS_PLANOS = [
-    ['A Minha Carteira é grátis mesmo?', 'É. Importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda sem pagar nada. A recomendação, o alvo e o Sistema de valor em cada papel ficam com os planos Investidor e Pro, e a análise com IA, com o Pro.'],
-    ['Como entro no Desafio e no curso de opções?', 'No Pro, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
-    ['Já sou aluno do Desafio. Pago o Desafio duas vezes?', `Não. O Pro sem o Desafio e o curso sai por R$ ${reais(PRECO_MENSAL.proSemDesafio)} por mês no mensal, com ${PERIODOS.trimestral.desconto}% de desconto no trimestral e ${PERIODOS.anual.desconto}% no anual, e com todo o resto do Pro: carteiras recomendadas, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
-    ['Como funcionam o trimestral e o anual?', `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'trimestral').porMes)} por mês no trimestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. No Pro, ${precoNoPeriodo('pro', 'trimestral').desconto}% de desconto no trimestral e ${precoNoPeriodo('pro', 'anual').desconto}% no anual. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
-    ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, só para quem assina o Pro.'],
+    ['Dá para usar o Prisma sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
+    ['Qual a diferença entre o Pro e o Black?', 'O Black é o Pro mais o Desafio e o curso de opções do Rafael Ferri. Quem não opera opções, ou já é aluno do Desafio, fica com o Pro e tem todo o resto: carteiras recomendadas, modo Trader, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.'],
+    ['Como entro no Desafio e no curso de opções?', 'No Black, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
+    ['Como funciona o cupom do Black?', () => { const c = cupomDoBlack(); return c ? `No cartão do Black, toque em "Resgatar cupom": o desconto de ${c.desconto}% entra na primeira cobrança do período escolhido e o código já vai aplicado para a compra. No anual, a primeira cobrança é a do ano inteiro. Na renovação vale o preço do plano.` : 'Quando houver um cupom aberto, ele aparece no cartão do Black, com o botão "Resgatar cupom".'; }],
+    ['Como funcionam o trimestral e o anual?', () => `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'trimestral').porMes)} por mês no trimestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. No Pro, R$ ${reais(precoNoPeriodo('proSemDesafio', 'trimestral').porMes)} e R$ ${reais(precoNoPeriodo('proSemDesafio', 'anual').porMes)}, contra R$ ${reais(PRECO_MENSAL.proSemDesafio)}. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
+    ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, para quem assina o Pro ou o Black.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
     ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
   ];
-  // O preço de um plano pago no período: o "por mês" grande, o mensal riscado quando há desconto e, embaixo, quanto
-  // sai de uma vez e quanto se economiza.
+  // O preço de um plano pago no período: o "por mês" grande, o preço de cima riscado quando há desconto e, embaixo,
+  // quanto sai de uma vez e quanto se economiza. Com o cupom resgatado, o grande é o da primeira cobrança e o riscado, o
+  // preço de tela do mesmo período.
   function precoDoCartao(plano, periodo) {
     const v = precoNoPeriodo(plano, periodo);
+    const cupom = cupomDoPlano(plano);
+    const quando = periodo === 'anual' ? 'por ano' : periodo === 'trimestral' ? 'a cada 3 meses' : 'por mês';
+    if (cupom) {
+      const c = precoComCupom(plano, periodo, cupom);
+      return {
+        de: `<s class="pl-de">R$ ${reais(v.porMes)}/mês</s>`,
+        preco: `<span class="pl-moeda">R$</span>${reais(c.porMes)}<small>/mês</small>`,
+        ciclo: periodo === 'mensal' ? `no primeiro mês · depois R$ ${reais(v.total)} por mês`
+          : `R$ ${reais(c.total)} na primeira cobrança · economia de R$ ${reais(c.economia)} · renova a R$ ${reais(v.total)} ${quando}`,
+      };
+    }
     return {
       de: v.desconto ? `<s class="pl-de">R$ ${reais(PRECO_MENSAL[plano])}/mês</s>` : '',
       preco: `<span class="pl-moeda">R$</span>${reais(v.porMes)}<small>/mês</small>`,
       ciclo: periodo === 'mensal' ? 'por mês · cancele quando quiser'
-        : `R$ ${reais(v.total)} ${periodo === 'anual' ? 'por ano' : 'a cada 3 meses'} · economia de R$ ${reais(v.cheio - v.total)}`,
+        : `R$ ${reais(v.total)} ${quando} · economia de R$ ${reais(v.cheio - v.total)}`,
     };
+  }
+  // O cupom no cartão do plano que o tem: o convite para resgatar ou, resgatado, o código aplicado.
+  function cupomDoCartao(plano, periodo) {
+    const c = cupomDoBlack();
+    if (!c || c.plano !== plano) return '';
+    if (cupomResgatado()) return `<p class="pl-cupom on">${IC.check}<span>Cupom <b>${esc(c.codigo)}</b> aplicado: ${c.desconto}% na primeira cobrança.</span></p>`;
+    return `<p class="pl-cupom"><span>Tem um cupom de ${c.desconto}% para a primeira cobrança: R$ ${reais(precoComCupom(plano, periodo, c).porMes)}/mês${periodo === 'mensal' ? ' no primeiro mês' : ` no ${PERIODOS[periodo].nome.toLowerCase()}`}.</span><button type="button" class="btn" data-cupom="${esc(c.codigo)}">Resgatar cupom</button></p>`;
   }
   function cartoesDosPlanos(periodo) {
     const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
-    const noPeriodo = periodo === 'mensal' ? '' : ` no ${PERIODOS[periodo].nome.toLowerCase()}`;
     return PLANOS.map((p) => {
-      const pr = p.plano ? precoDoCartao(p.plano, periodo) : { de: '', preco: 'Grátis', ciclo: p.ciclo };
-      const alt = p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}" data-periodo="${periodo}">Leve o Pro sem o Desafio e o curso por R$ ${reais(precoNoPeriodo(p.alternativa.plano, periodo).porMes)}/mês${noPeriodo}</a></p>` : '';
-      return `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'pro' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo pill-pro">${p.selo}</span>` : ''}
+      const pr = precoDoCartao(p.plano, periodo);
+      return `<div class="card plano pl-${p.id}${p.id === 'pro' ? ' destaque' : ''}">${p.id === 'black' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo ${p.id === 'black' ? 'pill-pro' : 'pl-selo'}">${p.selo}</span>` : ''}
         <span class="plano-nome">${p.nome}</span>
         <div>${pr.de}<div class="plano-preco">${pr.preco}</div><span class="pl-ciclo">${pr.ciclo}</span></div>
+        ${cupomDoCartao(p.plano, periodo)}
         <p>${p.lema}</p>
         <ul>${p.itens.map(item).join('')}</ul>
-        <a class="btn btn-g ${p.classe}" href="${p.href || '#/planos'}"${p.assinar ? ` data-assinar="${p.assinar}" data-periodo="${periodo}"` : ''}>${p.botao}</a>
-        ${alt}
+        <a class="btn btn-g ${p.classe}" href="#/planos" data-assinar="${p.assinar}" data-periodo="${periodo}">${p.botao}</a>
       </div>`;
     }).join('');
   }
-  const cabecaDaTabelaDosPlanos = (periodo) => `<tr><th scope="col"><span class="sr">O que tem</span></th>${PLANOS.map((p) => `<th scope="col" class="pl-th-${p.id}"><b>${p.nome}</b><small>${p.plano ? `R$ ${reais(precoNoPeriodo(p.plano, periodo).porMes)}<em>/mês</em>` : 'Grátis'}</small></th>`).join('')}</tr>`;
+  const cabecaDaTabelaDosPlanos = (periodo) => `<tr><th scope="col"><span class="sr">O que tem</span></th>${PLANOS.map((p) => `<th scope="col" class="pl-th-${p.id}"><b>${p.nome}</b><small>R$ ${reais(precoNoPeriodo(p.plano, periodo).porMes)}<em>/mês</em></small></th>`).join('')}</tr>`;
   const Planos = {
     estado: { periodo: PERIODO_PADRAO },
     titulo: () => 'Planos',
@@ -4099,29 +4135,41 @@
         <tbody>${RECURSOS_PLANOS.map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="4" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
       </table>`;
       return `<div class="wrap">
-        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">Comece grátis com a sua carteira. Assine para ter a recomendação, o alvo e os relatórios da equipe, ou leve no Pro as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</p></div></div>
+        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No Pro, as carteiras recomendadas, o modo Trader e a sala ao vivo. No Black, também o Desafio de opções.</p></div></div>
         <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-per="${k}" aria-pressed="${k === st.periodo}"${k === st.periodo ? ' class="on"' : ''}>${per.nome}${seloDoPeriodo(k)}</button>`).join('')}</div></div>
         <div class="planos" id="pl-cartoes">${cartoesDosPlanos(st.periodo)}</div>
         <p class="pl-garantia">${IC.check}<span>Garantia de 7 dias: se você se arrepender, pede o reembolso em até 7 dias da compra e recebe o valor inteiro de volta.</span></p>
         <p class="pl-nota">${window.PrismaPlano?.estado().cobranca ? 'O acesso é liberado na conta do Prisma com o mesmo e-mail da compra.' : 'As assinaturas abrem em breve. Por enquanto, todo o conteúdo está liberado.'}</p>
+        <p class="pl-gratis">Ainda não quer assinar? <a href="#/minha-carteira">Monte a sua carteira sem pagar nada</a> e acompanhe o mercado nas páginas abertas.</p>
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Compare</p><h2 class="titulo-secao">O que cada plano tem</h2></div></div>
           <div class="card pl-cmp"><div class="tabela-envolve">${tabela}</div></div>
         </section>
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Dúvidas</p><h2 class="titulo-secao">Perguntas frequentes</h2></div></div>
-          <div class="pl-faq">${PERGUNTAS_PLANOS.map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</div>
+          <div class="pl-faq">${PERGUNTAS_PLANOS.map(([p, r]) => `<details><summary>${p}</summary><p>${typeof r === 'function' ? r() : r}</p></details>`).join('')}</div>
         </section>
         <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>O Prisma com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
       </div>`;
     },
     montar() {
+      const redesenhar = () => {
+        $('#pl-cartoes').innerHTML = cartoesDosPlanos(Planos.estado.periodo);
+        $('#pl-cab-tabela').innerHTML = cabecaDaTabelaDosPlanos(Planos.estado.periodo);
+        ajustarSelos($('#pl-cartoes'));
+      };
       $('#pl-periodo')?.addEventListener('click', (ev) => {
         const b = ev.target.closest('button[data-per]');
         if (!b || b.dataset.per === Planos.estado.periodo) return;
         Planos.estado.periodo = b.dataset.per;
         $$('#pl-periodo button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-        $('#pl-cartoes').innerHTML = cartoesDosPlanos(Planos.estado.periodo);
-        $('#pl-cab-tabela').innerHTML = cabecaDaTabelaDosPlanos(Planos.estado.periodo);
-        ajustarSelos($('#pl-cartoes'));
+        redesenhar();
+      });
+      // Resgatar o cupom: vale nesta visita (sessionStorage), troca o preço do cartão e vai no link da compra.
+      $('#pl-cartoes')?.addEventListener('click', (ev) => {
+        const b = ev.target.closest('button[data-cupom]');
+        if (!b || b.dataset.cupom !== cupomDoBlack()?.codigo) return;
+        try { sessionStorage.setItem(CHAVE_CUPOM, b.dataset.cupom); } catch (e) { /* sem armazenamento: o cupom não fica */ }
+        redesenhar();
+        if (cupomResgatado()) avisar(`Cupom ${b.dataset.cupom} aplicado no Black.`); else avisar('Não deu para guardar o cupom neste navegador.');
       });
     },
   };
@@ -4676,7 +4724,8 @@
     // O botão "Assinar" das travas abre os planos no anual, mesmo que a pessoa tenha trocado o período antes.
     if ('anual' in a.dataset) Planos.estado.periodo = 'anual';
   }, true);
-  const PLANO_DO_BOTAO = { investidor: 'investidor', pro: 'pro', 'pro-sem-desafio': 'proSemDesafio' };
+  // O botão diz o nome da tela; o plano é a chave do servidor (o Pro da tela é `proSemDesafio`, o Black é `pro`).
+  const PLANO_DO_BOTAO = { investidor: 'investidor', pro: 'proSemDesafio', black: 'pro' };
   document.addEventListener('click', async (ev) => {
     const a = ev.target.closest('[data-assinar]');
     if (!a) return;
@@ -4695,10 +4744,10 @@
         const periodo = a.dataset.periodo || 'anual';
         const conta = await pl.sessao();
         if (!conta) {
-          if (await pl.loginDisponivel()) { pl.guardarCompra(plano, periodo); avisar('Entre na sua conta para assinar. A compra continua em seguida.'); location.hash = '#/minha-carteira'; } else avisar('As assinaturas ainda não abriram. Por enquanto o acesso está liberado.');
+          if (await pl.loginDisponivel()) { pl.guardarCompra(plano, periodo, cupomDoPlano(plano)?.codigo); avisar('Entre na sua conta para assinar. A compra continua em seguida.'); location.hash = '#/minha-carteira'; } else avisar('As assinaturas ainda não abriram. Por enquanto o acesso está liberado.');
           return;
         }
-        const link = pl.linkDeCompra(plano, periodo, conta);
+        const link = pl.linkDeCompra(plano, periodo, conta, cupomDoPlano(plano)?.codigo);
         if (link) { location.href = link; return; }
         avisar('A compra deste plano ainda não está aberta. Tente de novo em instantes.');
         return;

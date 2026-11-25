@@ -202,8 +202,13 @@ test('rota: configuração pública e plano de quem está logado', async () => {
       pro: { mensal: 'https://pay.exemplo/pro', trimestral: null, anual: null },
       proSemDesafio: { mensal: null, trimestral: null, anual: null },
     },
+    cupom: null,
     portal: 'https://digitalmanager.guru/myorders',
   });
+  const comCupom = await executarAssinatura({ url: '/api/assinatura?acao=config' }, { env: { ...ENV, GURU_CUPOM_BLACK: 'black20', GURU_CUPOM_BLACK_DESCONTO: '20' } });
+  assert.deepEqual(comCupom.corpo.cupom, { plano: 'pro', codigo: 'BLACK20', desconto: 20, parametro: 'coupon' });
+  // Desconto fora de 0 a 100 ou código estranho: sem cupom, e a tela não mostra o botão.
+  assert.equal((await executarAssinatura({ url: '/api/assinatura?acao=config' }, { env: { ...ENV, GURU_CUPOM_BLACK: 'BLACK20', GURU_CUPOM_BLACK_DESCONTO: '120' } })).corpo.cupom, null);
   assert.equal((await executarAssinatura({ url: '/api/assinatura' }, { env: ENV })).status, 401);
   const banco = bancoFalso({ linhas: [{ plano: 'pro', status: 'active', produto: { nome: 'Prisma Pro' } }] });
   const r = await executarAssinatura({ url: '/api/assinatura', cabecalhos: { authorization: 'Bearer token-bom' } }, { env: ENV, fetch: banco.fetch });
