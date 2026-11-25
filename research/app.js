@@ -4368,6 +4368,9 @@
   // Simulador (research/simulador.js, desde 24/11/2026): atrás da conta grátis do site; sem conta, um exemplo com dado
   // público e o convite. O login é perguntado só em PrismaSimulador.temConta().
   if (window.PrismaSimulador?.pagina) VIEWS.simulador = window.PrismaSimulador.pagina({ G, $, $$, esc, num, pct, css, dataBr, aoSair, baixarLongo });
+  // Agenda corporativa (research/agenda-corporativa.js, desde 24/11/2026): data com, pagamento, resultados, assembleias
+  // e ofertas, do pacote do dia e da base IPE da CVM.
+  if (window.PrismaAgendaCorp?.pagina) VIEWS['agenda-corporativa'] = window.PrismaAgendaCorp.pagina({ $, $$, esc, num, brl, pct, dataBr, aoSair, P, EMP, linkAcao, logo });
   if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
@@ -4396,6 +4399,7 @@
   if (VIEWS.fii) PAGINAS.push(['FIIs', '#/fii', 'Fundos imobiliários: rendimento, P/VP, imóveis e vacância de cada um']);
   if (VIEWS.mercados) PAGINAS.push(['Mercados', '#/mercados', 'Bolsas do mundo, câmbio, commodities e índices da B3'], ['Índices da B3', '#/mercados', 'IFIX, Small Caps, IDIV, IBrX 100 e os setoriais, com a carteira teórica'], ['Prêmio de ADR e BDR', '#/mercados/premios', 'PBR, VALE, ITUB em Nova York contra a B3, e cada BDR contra a ação lá fora']);
   if (VIEWS.encontrar) PAGINAS.push(['Encontrar ações', '#/encontrar', 'Filtro livre: P/L, dividend yield, ROE, dívida, crescimento']);
+  if (VIEWS['agenda-corporativa']) PAGINAS.push(['Agenda corporativa', '#/agenda-corporativa', 'Data com, pagamento de proventos, resultados, assembleias e ofertas'], ['Proventos', '#/agenda-corporativa', 'Data com e pagamento de dividendos e JCP nos próximos dias']);
   if (VIEWS.simulador) PAGINAS.push(['Simulador de carteiras', '#/simulador', 'Monte uma carteira por peso e veja o histórico (conta grátis)']);
   if (VIEWS.aprender) PAGINAS.push(['Aprender', '#/aprender', 'O que é cada indicador, como se calcula e onde engana']);
   if (VIEWS.juros) PAGINAS.push(['Juros', '#/juros', 'Curva do DI futuro, ETTJ, Tesouro Direto, Treasuries, Selic'], ['Economia', '#/economia', 'IPCA, Focus, PIB, desemprego, contas públicas, EUA']);

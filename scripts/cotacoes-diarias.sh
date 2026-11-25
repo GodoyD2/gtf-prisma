@@ -273,6 +273,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # estão no COTAHIST. Uma consulta por segundo, uns 2 minutos e meio. Falhou, fica a lista anterior (saída 3 avisa).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs de renda fixa"; npm run --silent etfs:rf 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "ETFs de renda fixa do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # Agenda corporativa do site (historico/agenda/corporativa.json, página #/agenda-corporativa): assembleias convocadas
+  # e ofertas públicas recentes das empresas do site, da base IPE da CVM que a rodada do site baixa. Só lê arquivos; uns
+  # segundos. Falhou, fica o arquivo anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') agenda corporativa"; npm run --silent site:agenda-corporativa 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "agenda corporativa do site não refeita (segue a anterior; ver prisma-historico.log)"
   # Juros e Economia do site (historico/macro/, páginas #/juros e #/economia): campos oficiais do painel macro
   # (cache/bw-macro.json, refeito no começo desta rodada), o DI guardado em dados/bw-di/ e as taxas do Tesouro do
   # cache/tesouro-precos.csv refeito acima. Só lê arquivos; ~1 s. Falhou, sobe a pasta anterior.

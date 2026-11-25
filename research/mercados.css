@@ -145,3 +145,22 @@
 .si-convite { margin-top: 16px; padding: 16px; border-radius: var(--r); background: var(--cobalto-fundo); }
 .si-convite p { font-size: 13.5px; color: var(--tinta-2); margin: 6px 0 12px; }
 .en-prontos .chip-f { white-space: normal; text-align: left; height: auto; min-height: 30px; line-height: 1.3; padding-top: 5px; padding-bottom: 5px; }
+
+/* Agenda corporativa (research/agenda-corporativa.js), prefixo ac-. */
+.ac-ctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+.ac-seg { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--tinta-2); }
+.ac-grade { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 960px) { .ac-grade { grid-template-columns: minmax(0, 1fr); } }
+.ac-dia { padding: 14px 20px 8px; margin-bottom: 12px; }
+.ac-data { font: 650 14px/1.3 var(--f-ui); margin: 0 0 8px; }
+.ac-ev { display: grid; grid-template-columns: 96px minmax(130px, 200px) minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linha-2); font-size: 13px; }
+.ac-ev .emp { color: inherit; text-decoration: none; }
+.ac-tipo { font: 650 11px/1 var(--f-ui); padding: 5px 8px; border-radius: 999px; text-align: center; background: var(--fundo-2); color: var(--tinta-2); }
+.ac-com { background: var(--cobalto-fundo); color: var(--cobalto-texto); }
+.ac-pag { background: color-mix(in srgb, var(--e4) 16%, var(--papel)); color: var(--tinta); }
+.ac-bal { background: color-mix(in srgb, var(--e1) 14%, var(--papel)); color: var(--tinta); }
+.ac-ass { background: var(--ambar-fundo); color: var(--ambar-texto); }
+.ac-of { padding: 8px 0; border-top: 1px solid var(--linha-2); font-size: 13px; }
+.ac-of:first-child { border-top: 0; }
+.ac-of p { margin: 4px 0 0; }
+@media (max-width: 560px) { .ac-ev { grid-template-columns: 86px minmax(0, 1fr); } .ac-det { grid-column: 1 / -1; } }
