@@ -4111,11 +4111,13 @@
     };
   }
   // O cupom no cartão do plano que o tem: o convite para resgatar ou, resgatado, o código aplicado.
-  function cupomDoCartao(plano, periodo) {
+  function cupomDoCartao(plano) {
     const c = cupomDoBlack();
     if (!c || c.plano !== plano) return '';
-    if (cupomResgatado()) return `<p class="pl-cupom on">${IC.check}<span>Cupom <b>${esc(c.codigo)}</b> aplicado: ${c.desconto}% na assinatura inteira.</span></p>`;
-    return `<p class="pl-cupom"><span>Tem um cupom de ${c.desconto}% para a assinatura inteira: R$ ${reais(precoComCupom(plano, periodo, c).porMes)}/mês no ${PERIODOS[periodoDoPlano(plano, periodo)].nome.toLowerCase()}, nas renovações também.</span><button type="button" class="btn" data-cupom="${esc(c.codigo)}">Resgatar cupom</button></p>`;
+    // No canto de cima do cartão, como um bilhete (pedido do dono, 25/11/2026: "deveria ser aqui em cima.. e mais
+    // destacado. Não feio com um monte de texto"). O que o cupom faz no preço aparece no próprio preço, ao resgatar.
+    if (cupomResgatado()) return `<span class="pl-cupom on" title="Cupom ${esc(c.codigo)} aplicado: ${c.desconto}% na assinatura inteira">${IC.check}<b>${esc(c.codigo)}</b><em>−${c.desconto}%</em></span>`;
+    return `<button type="button" class="pl-cupom" data-cupom="${esc(c.codigo)}" title="${c.desconto}% de desconto na assinatura inteira, nas renovações também"><b>−${c.desconto}%</b><em>Resgatar cupom</em></button>`;
   }
   function cartoesDosPlanos(periodo) {
     const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
@@ -4125,7 +4127,7 @@
       return `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'black' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo ${p.id === 'black' ? 'pill-pro' : 'pl-selo'}">${p.selo}</span>` : ''}
         <span class="plano-nome">${p.nome}</span>
         <div>${pr.de}<div class="plano-preco">${pr.preco}</div><span class="pl-ciclo">${pr.ciclo}</span>${pr.nota ? `<span class="pl-ciclo pl-sem-mensal">${pr.nota}</span>` : ''}</div>
-        ${cupomDoCartao(p.plano, periodo)}
+        ${cupomDoCartao(p.plano)}
         <p>${p.lema}</p>
         <ul>${p.itens.map(item).join('')}</ul>
         <a class="btn btn-g ${p.classe}" href="#/planos" data-assinar="${p.assinar}" data-periodo="${periodoDoPlano(p.plano, periodo)}">${p.botao}</a>
