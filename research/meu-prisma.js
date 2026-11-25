@@ -1054,7 +1054,23 @@
       const s = conta.sessao;
       return `<div class="mp-conta">${s ? `<span>Conectado como <b>${esc(s.usuario?.email || 'sua conta')}</b>${conta.sinc ? ` · sincronizado às ${conta.sinc.toTimeString().slice(0, 5)}` : ''}</span><button type="button" class="btn" data-sair>Sair</button>` : '<span>Entre com o Google para guardar a carteira na sua conta e ver no celular e no computador.</span><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button>'}${conta.erro ? `<span class="mp-conta-erro">${esc(conta.erro)}</span>` : ''}</div>`;
     }
+    /*
+     * Conta grátis (funil de assinatura, 24/11/2026). Dois comportamentos:
+     *   - convite: para quem não entrou e tem o login disponível, uma faixa discreta no topo chamando para criar a
+     *     conta e guardar a carteira. Fecha com "Agora não" e não volta neste navegador.
+     *   - conta obrigatória: com `exigirConta` na configuração (MEUPRISMA_EXIGIR_CONTA=1 na Vercel, desligada por
+     *     padrão), a Minha Carteira só abre para quem entrou. Só vale com o login disponível: sem a configuração
+     *     da conta (login em teste, variáveis faltando) ninguém conseguiria entrar, e a página segue aberta.
+     */
+    const CHAVE_CONVITE = `${CHAVE}.convite-fechado`;
+    const conviteFechado = () => { try { return localStorage.getItem(CHAVE_CONVITE) === '1'; } catch (e) { return false; } };
+    const conviteDentro = () => (!conta.cfg || conta.sessao || conviteFechado() ? ''
+      : '<div class="mp-convite"><span><b>Crie a sua conta grátis</b> para guardar a carteira e ver no celular e no computador.</span><span class="mp-convite-bts"><button type="button" class="btn btn-cobalto mp-btn-p" data-entrar>Entrar com Google</button><button type="button" class="mp-link" data-convite-fechar>Agora não</button></span></div>');
+    const conviteHtml = () => `<div id="mp-convite-caixa">${conviteDentro()}</div>`;
+    const portaHtml = () => `<div class="card mp-boas-vindas"><h3>Entre para usar a Minha Carteira</h3><p>A conta é grátis: com ela a sua carteira fica guardada e aparece no celular e no computador.${cart.lancamentos.length || (cart.rf || []).length ? ' A carteira que já está neste navegador continua aqui e entra na sua conta quando você entrar.' : ''}</p><p><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button></p>${conta.erro ? `<p class="mp-conta-erro">${esc(conta.erro)}</p>` : ''}</div>`;
     function pintarConta() {
+      const cv = raiz && $('#mp-convite-caixa', raiz);
+      if (cv) cv.innerHTML = conviteDentro();
       const el = raiz && $('#mp-conta-caixa', raiz);
       if (el) el.innerHTML = contaHtml();
       const p = raiz && $('.mp-copia p', raiz);
@@ -1065,9 +1081,11 @@
     function corpoHtml() {
       if (erroMotor) return `${avisoHtml()}<div class="card mp-boas-vindas"><h3>Não deu para carregar o cálculo da carteira</h3><p>O motor de cálculo não respondeu. Recarregue a página; se continuar, a carteira está guardada e volta quando ele voltar.</p></div>`;
       if (!motor || !ctx) return `${avisoHtml()}<div class="card mp-carregando"><span class="mp-rot">Calculando a carteira…</span></div>`;
-      if (!cart.lancamentos.length && !(cart.rf || []).length) return `${avisoHtml()}${vaziaHtml()}`;
+      // Conta obrigatória (MEUPRISMA_EXIGIR_CONTA=1 na Vercel, desligada por padrão): sem sessão, só a porta.
+      if (conta.cfg?.exigirConta && !conta.sessao) return `${avisoHtml()}${portaHtml()}`;
+      if (!cart.lancamentos.length && !(cart.rf || []).length) return `${avisoHtml()}${conviteHtml()}${vaziaHtml()}`;
       const conteudo = aba === 'rentabilidade' ? rentabilidadeHtml() : aba === 'proventos' ? proventosHtml() : aba === 'operacoes' ? operacoesHtml() : aba === 'metas' ? metasHtml() : aba === 'ir' ? irHtml() : aba === 'lancamentos' ? lancamentosHtml() : resumoHtml();
-      return `${avisoHtml()}${barraHtml()}<div class="mp-conteudo">${conteudo}</div>${aba === 'lancamentos' ? '' : copiaHtml()}`;
+      return `${avisoHtml()}${conviteHtml()}${barraHtml()}<div class="mp-conteudo">${conteudo}</div>${aba === 'lancamentos' ? '' : copiaHtml()}`;
     }
     function desenhar() {
       if (!raiz) return;
@@ -2144,6 +2162,8 @@
       configConta().then(async (cfg) => {
         if (!cfg) { if (conta.sessao) gravarSessao(null); return; }
         await trocarCodigo();
+        // Conta obrigatória: a tela desenhada antes de a configuração chegar dá lugar à porta (ou sai dela).
+        if (cfg.exigirConta) desenhar();
         if (conta.sessao) { aoGravar = agendarSubida; await sincronizar(); } else pintarConta();
       });
       carregarMotor().then((m) => { motor = m; atualizar(); }).catch((e) => { console.error('Meu Prisma: motor', e); erroMotor = e; desenhar(); });
@@ -2160,7 +2180,7 @@
       });
 
       raiz.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100],[data-ano-ir],[data-copiar],[data-rf-novo],[data-rf-fechar],[data-rf-editar],[data-rf-excluir],[data-rf-mov]');
+        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-convite-fechar],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100],[data-ano-ir],[data-copiar],[data-rf-novo],[data-rf-fechar],[data-rf-editar],[data-rf-excluir],[data-rf-mov]');
         if (!b) return;
         const d = b.dataset;
         if ('rfNovo' in d) { abrirRf(); return; }
@@ -2180,7 +2200,8 @@
         if ('impColar' in d) { const texto = $('#mp-colar', raiz)?.value || ''; if (texto.trim()) lerArquivosImp([{ name: 'Texto colado', texto }]); return; }
         if ('desfazerImp' in d) { desfazerImportacao(); return; }
         if ('entrar' in d) { entrar(); return; }
-        if ('sair' in d) { sair(); return; }
+        if ('sair' in d) { sair(); if (conta.cfg?.exigirConta) desenhar(); return; }
+        if ('conviteFechar' in d) { try { localStorage.setItem(CHAVE_CONVITE, '1'); } catch (e) { /* vale só nesta visita */ } pintarConta(); return; }
         if ('editarPos' in d) { editandoPos = !editandoPos; desenhar(); raiz.querySelector('[data-editar-pos]')?.focus(); return; }
         if ('ordemValor' in d) { ordemPorValor(); return; }
         if (d.mover) { moverPosicao(d.mover, Number(d.dir)); return; }
