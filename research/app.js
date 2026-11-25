@@ -4043,7 +4043,7 @@
     ['Como funcionam o trimestral e o anual?', `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'trimestral').porMes)} por mês no trimestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. No Pro, ${precoNoPeriodo('pro', 'trimestral').desconto}% de desconto no trimestral e ${precoNoPeriodo('pro', 'anual').desconto}% no anual. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
     ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, só para quem assina o Pro.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
-    ['E se eu me arrepender?', 'Em até 7 dias da compra, você pede o reembolso e recebe o valor inteiro de volta.'],
+    ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
   ];
   // O preço de um plano pago no período: o "por mês" grande, o mensal riscado quando há desconto e, embaixo, quanto
   // sai de uma vez e quanto se economiza.
@@ -4089,7 +4089,8 @@
         <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">Comece grátis com a sua carteira. Assine para ter a recomendação, o alvo e os relatórios da equipe, ou leve no Pro as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</p></div></div>
         <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-per="${k}" aria-pressed="${k === st.periodo}"${k === st.periodo ? ' class="on"' : ''}>${per.nome}${seloDoPeriodo(k)}</button>`).join('')}</div></div>
         <div class="planos" id="pl-cartoes">${cartoesDosPlanos(st.periodo)}</div>
-        <p class="pl-nota">As assinaturas abrem em breve. Por enquanto, todo o conteúdo está liberado.</p>
+        <p class="pl-garantia">${IC.check}<span>Garantia de 7 dias: se você se arrepender, pede o reembolso em até 7 dias da compra e recebe o valor inteiro de volta.</span></p>
+        <p class="pl-nota">${window.PrismaPlano?.estado().cobranca ? 'O acesso é liberado na conta do Prisma com o mesmo e-mail da compra.' : 'As assinaturas abrem em breve. Por enquanto, todo o conteúdo está liberado.'}</p>
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Compare</p><h2 class="titulo-secao">O que cada plano tem</h2></div></div>
           <div class="card pl-cmp"><div class="tabela-envolve">${tabela}</div></div>
         </section>
