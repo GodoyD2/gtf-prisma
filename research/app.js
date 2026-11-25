@@ -3500,7 +3500,9 @@
     titulo: () => 'Ideias',
     estado: { aba: 'equipe', rec: 'compra', faixa: '', sis: 'compra' },
     html(aba) {
-      if (aba === 'sistema') Ideias.estado.aba = 'sistema'; else if (aba === 'equipe') Ideias.estado.aba = 'equipe';
+      // Só as recomendações da equipe, sem barra de abas (pedido do dono, 25/11/2026). A lista do Sistema de valor
+      // (o ramo 'sistema' do desenhar) ficou sem entrada: #/ideias/sistema abre as recomendações.
+      Ideias.estado.aba = 'equipe';
       const st = Ideias.estado;
       const comG = LISTA.filter((e) => e.guia?.rec);
       const cont = { compra: comG.filter((e) => e.guia.rec === 'compra').length, neutro: comG.filter((e) => e.guia.rec === 'neutro').length, venda: comG.filter((e) => e.guia.rec === 'venda').length };
@@ -3511,7 +3513,6 @@
       return `<div class="wrap">
         <div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Ideias</h1><p class="pag-sub">A recomendação e o preço-alvo são da equipe da The Link Research. O Sistema de valor lê só os números da bolsa inteira todo dia: desconto contra a própria história, lucro e juro.</p></div>
           <div class="card" style="padding:14px 18px;display:flex;gap:22px;align-items:center">${semDado ? `<div><div class="mudo" style="font-size:12px">Com recomendação</div><b style="font:800 24px var(--f-display)">${COM_REC}</b></div>` : `<div><div class="mudo" style="font-size:12px">Compra</div><b style="font:800 24px var(--f-display)" class="alta">${cont.compra}</b></div><div><div class="mudo" style="font-size:12px">Neutro</div><b style="font:800 24px var(--f-display)">${cont.neutro}</b></div><div><div class="mudo" style="font-size:12px">Venda</div><b style="font:800 24px var(--f-display)" class="baixa">${cont.venda}</b></div>`}<div style="border-left:1px solid var(--linha);padding-left:18px"><div class="mudo" style="font-size:12px">Edição</div><b style="font-size:14px">${esc(MES_DO_GUIA.replace(/^ de /, '').replace(/^./, (c) => c.toUpperCase()) || 'Rascunho')}</b></div></div></div>
-        <div class="abas card" style="border-radius:14px 14px 0 0;border-bottom:1px solid var(--linha)" id="abas"><button class="aba${st.aba === 'equipe' ? ' on' : ''}" data-a="equipe" type="button">Recomendações da equipe <span class="cont">${comG.length || COM_REC}</span></button><button class="aba${st.aba === 'sistema' ? ' on' : ''}" data-a="sistema" type="button">Sistema de valor <span class="cont">${(rv.compra || 0) + (rv.cenarioA || 0) + (rv.armadilha || 0) + (rv.semDesconto || 0)}</span></button></div>
         <div id="ideias-corpo"></div>
         ${st.aba === 'equipe' ? `<section class="secao"><div class="secao-cab"><div><p class="sobre">Destaques</p><h2 class="titulo-secao">Compras com mais espaço até o alvo</h2></div></div>${pro(`<div class="grade g-4">${destaques.map(cardIdeia).join('')}</div>`, 'Destaques da equipe')}</section>` : ''}
       </div>`;
@@ -3527,7 +3528,7 @@
           const grupo = (e) => (e.v?.veredito in ORDEM ? ORDEM[e.v.veredito] : 4);
           const linhas = LISTA.filter((e) => e.guia?.rec && (!st.rec || e.guia.rec === st.rec) && (!st.faixa || e.guia.faixa === st.faixa))
             .sort((a, b) => grupo(a) - grupo(b) || (fin(b.guia.potencial) ? b.guia.potencial : -9) - (fin(a.guia.potencial) ? a.guia.potencial : -9));
-          corpo.innerHTML = `<div class="card" style="border-radius:0 0 18px 18px;border-top:0">
+          corpo.innerHTML = `<div class="card">
             <div class="filtros"><div class="seg" id="f-rec">${[['compra', 'Compra'], ['neutro', 'Neutro'], ['venda', 'Venda'], ['', 'Todas']].map(([k, n]) => `<button type="button" data-r="${k}"${st.rec === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
               <select class="campo" id="f-faixa"><option value="">Todos os setores</option>${faixas.map((f) => `<option${f === st.faixa ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select><span class="mudo" style="margin-left:auto;font-size:12.5px">${linhas.length} ações</span></div>
             ${pro(`<div class="tabela-envolve"><table class="tabela"><thead><tr><th>Empresa</th><th>Recomendação</th><th class="num">Preço</th><th class="num">Nosso alvo</th><th>Potencial</th><th>Sistema de valor</th><th>Setor</th><th class="num">12 meses</th></tr></thead><tbody>
@@ -3552,7 +3553,6 @@
         }
       };
       desenhar();
-      $('#abas').addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (!b) return; st.aba = b.dataset.a; rolar = false; location.hash = `#/ideias/${st.aba}`; });
       corpo.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
       conteudo.addEventListener('click', (ev) => { const tr = ev.target.closest('.grade tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
     },
@@ -4515,7 +4515,7 @@
   /* ============================================================ BUSCA ⌘K */
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
-  const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações e preço-alvo da equipe'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
   if (VIEWS.mapa) PAGINAS.push(['Mapa do S&P 500', '#/mapa/sp500', 'As 500 empresas do índice americano, pela variação do dia'], ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', 'As 100 maiores da Nasdaq, pela variação do dia']);
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As 50 maiores por valor de mercado, com o gráfico de cada uma']);
