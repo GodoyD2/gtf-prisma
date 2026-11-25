@@ -359,7 +359,10 @@ export async function lerAvisos({ fetchFn = fetch } = {}) {
 
 /** Grava condicionado ao carimbo lido. Devolve o carimbo novo, ou null se outra ponta gravou no meio. */
 export async function gravarAvisos(estado, carimbo, { fetchFn = fetch } = {}) {
-  const novo = new Date().toISOString();
+  // O carimbo é a trava entre as duas pontas, então nunca repete o lido: duas gravações no mesmo milissegundo
+  // dariam o mesmo carimbo, e a segunda passaria por cima da primeira sem perceber.
+  let novo = new Date().toISOString();
+  if (carimbo && novo <= carimbo) novo = new Date(Date.parse(carimbo) + 1).toISOString();
   if (usaArquivo()) {
     let atual = null;
     try { atual = JSON.parse(fs.readFileSync(arquivoLocal(), 'utf8')).atualizado_em || null; } catch { /* primeira gravação */ }
