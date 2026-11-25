@@ -121,3 +121,8 @@ cache/ibov-carteiras/
 cache/rf/
 # Segundas classes do universo (scripts/universo.mjs), o que o site lê para dar página à PETR3 ao lado da PETR4.
 cache/universo-classes.json
+
+# Funil de assinatura: a última resposta do site sobre a cobrança (scripts/_site-separar.mjs) e a foto do Guia
+# que o motor de alertas compara (scripts/alertas.mjs --guardar).
+cache/site-cobranca.json
+cache/alertas-guia.json

@@ -31,6 +31,7 @@ import { consultarFundamentos } from '../api/_fundamentos.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
 import { doSite, LIQUIDEZ_DO_SITE } from './_site-regras.mjs';
 import { jsonDoYahoo } from './_yahoo-apple.mjs';
+import { separar, moduloPago, cobrancaLigada } from './_site-separar.mjs';
 
 carregarEnv();
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1278,8 +1279,18 @@ const saida = {
   // O piso de liquidez de quem tem página, para os textos do site ("N ações com liquidez acima de ...").
   liquidezDoSite: LIQUIDEZ_DO_SITE,
 };
-const js = `/* Prisma by The Link Research · pacote do dia, gerado por scripts/site-dados.mjs em ${saida.geradoEm}. */\nwindow.PRISMA = ${JSON.stringify(saida)};\n`;
-// SITE_SAIDA: ensaio num arquivo à parte (o research/dados.js da pasta de trabalho é o que as rodadas e o SO_DEPLOY sobem).
-fs.writeFileSync(process.env.SITE_SAIDA ? path.resolve(process.env.SITE_SAIDA) : path.join(RAIZ, 'research/dados.js'), js);
+// Funil de assinatura (scripts/_site-separar.mjs): o lado pago (recomendação, alvo, composição das carteiras) é
+// gravado sempre em api/_site-pago.js, que só sai pela rota conferido o plano. Com a cobrança ligada o pacote
+// público vira vitrine; desligada, sai campo a campo como sempre.
+const cobranca = await cobrancaLigada({ guardado: lerOu('cache/site-cobranca.json', null) });
+if (cobranca.guardar && !process.env.SITE_SAIDA) gravar('cache/site-cobranca.json', cobranca.guardar);
+const { publico, pago } = separar(saida, { vitrine: cobranca.ligada });
+const js = `/* Prisma by The Link Research · pacote do dia, gerado por scripts/site-dados.mjs em ${saida.geradoEm}. */\nwindow.PRISMA = ${JSON.stringify(publico)};\n`;
+// SITE_SAIDA: ensaio num arquivo à parte (o research/dados.js da pasta de trabalho é o que as rodadas e o SO_DEPLOY sobem);
+// o lado pago do ensaio vai ao lado dele, com o sufixo .pago.js.
+const destino = process.env.SITE_SAIDA ? path.resolve(process.env.SITE_SAIDA) : path.join(RAIZ, 'research/dados.js');
+fs.writeFileSync(process.env.SITE_SAIDA ? `${destino}.pago.js` : path.join(RAIZ, 'api/_site-pago.js'), moduloPago(pago));
+fs.writeFileSync(destino, js);
+console.log(`cobrança ${cobranca.ligada ? 'LIGADA: pacote público de vitrine' : 'desligada: pacote público completo'} (${cobranca.de}) · lado pago: ${Object.keys(pago.guia).length} recomendações, ${Object.keys(pago.carteiras).length} carteiras`);
 const comGuia = Object.values(empresas).filter((e) => e.guia);
 console.log(`research/dados.js ${(js.length / 1e6).toFixed(2)} MB · pregão ${DATA}${vivo ? ` · ${MODO} ao vivo: B3 às ${vivo.em}, ${vivo.papeis} ações${fin(vivo.di31) ? '' : ', sem DI'}${fin(vivo.ptax) ? ', PTAX de hoje' : ''}` : ''} · ${Object.keys(empresas).length} empresas · guia ${comGuia.length} (alvo ${comGuia.filter((e) => fin(e.guia.alvo)).length}) · carteiras ${carteiras.length} · cvm ${cvm.length} (até ${cvmAte || '—'}${plantaoAte ? `, plantão da B3 até ${plantaoAte.slice(0, 16)}` : ''}) · imprensa ${saida.imprensa.length}${avisos.length ? ` · avisos: ${avisos.length}` : ''}`);

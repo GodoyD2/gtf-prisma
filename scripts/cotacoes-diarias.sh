@@ -40,9 +40,11 @@ cd "$RAIZ" || exit 1
 # versionados, mas a coleta da noite os regrava; os demais são ignorados pelo git de propósito
 # (research de terceiros, PDFs dos relatórios) e só existem nesta pasta. Pacote novo gerado por
 # script entra AQUI, senão produção fica com a versão do último commit, ou sem ele.
+# api/_site-pago.js é o lado pago do pacote do site (recomendação, alvo, composição das carteiras): versionado
+# só como casca vazia, regravado pelo site-dados.mjs a cada rodada e servido por /api/assinatura?acao=conteudo.
 GERADOS="api/_dados-carteira.cjs api/_dados-simulador.cjs api/_ativo-dados.js api/_ativo-precos.js
 api/_ativo-fundamentos.js api/_ativo-universo.js api/_ativo-fichas.js api/_research-dados.js
-api/_agenda-dados.js research/dados.js"
+api/_agenda-dados.js research/dados.js api/_site-pago.js"
 # historico: o preço desde 1995, um arquivo por papel (scripts/historico-precos.mjs), que o site e o
 # Prisma baixam nas janelas 5A, 10A e Máx.
 GERADOS_PASTAS="api/_relatorios historico"
@@ -345,6 +347,8 @@ if [ -n "$SO_SITE" ]; then
     log "DRY_RUN: subiria research/dados.js sobre a cópia no ar (main $(git -C "$DEPLOY" rev-parse --short HEAD))"
   else
     cp -p "$RAIZ/research/dados.js" "$DEPLOY/research/dados.js" || erro "não copiei research/dados.js"
+    # O lado pago do pacote (scripts/_site-separar.mjs) anda junto: o potencial do alvo muda com o preço do dia.
+    cp -p "$RAIZ/api/_site-pago.js" "$DEPLOY/api/_site-pago.js" || erro "não copiei api/_site-pago.js"
   fi
 else
   if [ ! -e "$DEPLOY/.git" ]; then

@@ -365,3 +365,22 @@ body.gratuito .mp-pos .mp-so-pago > * { filter: blur(5px); user-select: none; po
   .mp-res { flex-direction: row; align-items: baseline; gap: 6px; }
   .mp-alvo { display: inline; margin: 0 0 0 6px; }
 }
+
+/* Raio-X da equipe (24/11/2026): a contagem para todos; quais papéis, só para quem assina. */
+.mp-raiox { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin: 0 0 16px; padding: 16px 22px; }
+.mp-rx-txt { flex: 1 1 320px; min-width: 0; }
+.mp-rx-rot { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cobalto-texto); }
+.mp-rx-txt p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--tinta); }
+.mp-rx-txt p b { font-variant-numeric: tabular-nums; }
+.mp-rx-txt small { display: block; margin-top: 6px; font-size: 11.5px; color: var(--tinta-3); }
+.mp-rx-det { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: 13px; color: var(--tinta-2); }
+.mp-rx-det a { color: var(--cobalto-texto); font-weight: 600; text-decoration: none; }
+.mp-rx-trava { display: none; align-items: center; gap: 14px; flex: 0 1 380px; font-size: 12.5px; line-height: 1.4; color: var(--tinta-2); }
+.mp-rx-trava .btn { flex: none; }
+body.gratuito .mp-rx-trava { display: flex; }
+body.gratuito .mp-rx-det { display: none; }
+/* Convite para criar a conta e guardar a carteira (sem login, com o login disponível). */
+.mp-convite { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 18px; border: 1px solid var(--linha); border-radius: var(--r); background: var(--papel); font-size: 13.5px; color: var(--tinta-2); }
+.mp-convite b { color: var(--tinta); }
+.mp-convite-bts { display: flex; align-items: center; gap: 10px; }
+.mp-convite .mp-link { font-size: 12.5px; }

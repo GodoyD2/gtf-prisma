@@ -260,6 +260,14 @@ const servidor = http.createServer(async (req, res) => {
       return responderJson(res, r.status, r.corpo);
     }
 
+    // Configuração pública da conta do site (api/meu-prisma-config.js na Vercel): sem as variáveis no
+    // .env.local devolve {} e a Minha Carteira segue sem login, como em produção sem elas.
+    if (rota === '/api/meu-prisma-config') {
+      const { default: configDaConta } = await import('./api/meu-prisma-config.js');
+      let status = 200;
+      return configDaConta({ url: req.url }, { setHeader() {}, status(c) { status = c; return this; }, json(j) { responderJson(res, status, j); return this; } });
+    }
+
     if (rota.startsWith('/api/')) return responderJson(res, 404, { erro: 'Rota não encontrada' });
 
     // ------------------------------------------------------------ estático
