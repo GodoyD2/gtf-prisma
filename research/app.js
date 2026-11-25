@@ -2078,7 +2078,7 @@
    * unidade, a fonte e a planilha.
    */
   const balancoLaFora = (e) => (e.laFora?.anual?.length || e.laFora?.trimestral?.length ? {
-    resumo: true, moeda: e.laFora.moeda || 'USD', fonte: 'SEC',
+    resumo: true, moeda: e.laFora.moeda || 'USD', fonte: 'SEC', triFonte: e.laFora.triFonte || null,
     anual: (e.laFora.anual || []).map((x) => ({ fim: x.fim, receita: x.receita, ebit: x.ebit, lucroLiquido: x.lucro, patrimonioLiquido: x.patrimonio, margemLiquida: x.margemLiquida, roe: x.roe })),
     trimestral: (e.laFora.trimestral || []).map((x) => ({ fim: x.fim, mesesDoFluxo: 3, receita: x.receita, lucroLiquido: x.lucro })),
   } : null);
@@ -2195,6 +2195,8 @@
       liquidezCorrente: r(p.ativoCirculante, p.passivoCirculante),
       estimados: [...new Set(q.flatMap((x) => x.estimados || []))],
     });
+    // Quem só entrega o anual à SEC: os múltiplos da página são do exercício, e esta coluna vai mais longe. A data vai no nome.
+    if (dados.triFonte) return { p, rot: `12 meses até ${trim(q[3].fim)}`, dica: `Soma dos quatro trimestres até o ${trim(q[3].fim)} (${dados.triFonte.fonte})`, doze: true };
     return { p, rot: '12 meses', dica: `Soma dos quatro trimestres até o ${trim(q[3].fim)}, com o balanço de ${dataBr(q[3].fim)}`, doze: true };
   }
 
@@ -2259,15 +2261,18 @@
     // Balanço da SEC: sem a marca de derivado na coluna, e o nome é o trimestre do calendário (o 4º do exercício da
     // Micron, até 03/09/2026, sai 3T26). O trimestre que a companhia não informa à parte vem da diferença de acumulados.
     if (per === 'trimestral') {
-      t.push(dados?.fonte === 'SEC'
+      // Emissor estrangeiro: a SEC só tem o balanço anual (20-F) estruturado, e os trimestres vêm de outra fonte.
+      t.push(dados?.fonte === 'SEC' && dados.triFonte
+        ? `Trimestre isolado. A companhia entrega à SEC só o balanço anual (20-F); o resultado do trimestre sai em comunicado, sem dado estruturado. Os trimestres são os do ${esc(dados.triFonte.fonte)}, usados porque os exercícios dele${dados.triFonte.anos?.length ? ` (${dados.triFonte.anos.join(', ')})` : ''} batem com os da SEC.`
+        : dados?.fonte === 'SEC'
         ? 'Trimestre isolado, com o nome do trimestre do calendário em que termina, que nem sempre é o do exercício da companhia. A SEC não recebe 10-Q do último trimestre do exercício: quando a companhia não informa esse trimestre à parte, ele é o exercício menos os nove meses anteriores.'
         : 'Trimestre isolado. <sup>*</sup> Trimestre derivado: o exercício menos os três trimestres anteriores, porque a CVM não recebe ITR do último trimestre do exercício.');
     }
-    if (cols.some((c) => c.doze)) t.push('12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
+    if (cols.some((c) => c.doze)) t.push(dados?.triFonte ? `12 meses: a soma dos quatro últimos trimestres (${esc(dados.triFonte.fonte)}). Os múltiplos da página continuam sobre o último exercício.` : '12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
     if (dem === 'caixa' || dem === 'indicadores') t.push('Capex, dividendos pagos e fluxo de caixa livre (sublinhados) são somas de linhas do fluxo de caixa feitas pelo Prisma.');
     if (cols.some((c) => c.p.consolidado === false)) t.push('<sup>i</sup> Demonstração individual: a companhia não publicou consolidado no período.');
     t.push(dados?.fonte === 'SEC'
-      ? `– a linha não se aplica ou não veio no período. Fonte: demonstrações da companhia entregues à SEC (Estados Unidos), ${emMoeda(dados)}.`
+      ? `– a linha não se aplica ou não veio no período. Fonte: demonstrações da companhia entregues à SEC (Estados Unidos)${dados.triFonte ? `; trimestres pelo ${esc(dados.triFonte.fonte)}` : ''}, ${emMoeda(dados)}.`
       : '– a companhia não entregou o período ou a linha não se aplica. Fonte: DFP e ITR entregues à CVM, demonstração consolidada.');
     return t.join(' ');
   }
@@ -2278,7 +2283,7 @@
     const n = (v, fmt) => (!fin(v) ? '' : String(fmt === 'v' ? Math.round(v / 1e3) : Number((fmt === '%' ? v * 100 : v).toFixed(4))).replace('.', ','));
     const unidade = (fmt) => (fmt === 'v' ? ` (${moedaRes(dados)} mil)` : fmt === '%' ? ' (%)' : ' (vezes)');
     const corpo = [['', ...cols.map((c) => c.rot)], ...linhas.map(([campo, rotulo, fmt]) => [`${rotuloRes(campo, rotulo, plano)}${unidade(fmt)}`, ...cols.map((c) => n(c.p[campo], fmt))])];
-    corpo.push([], [`Fonte: ${dados.fonte === 'SEC' ? `demonstrações entregues à SEC (Estados Unidos), ${emMoeda(dados)}` : 'DFP e ITR entregues à CVM'}. Prisma by The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
+    corpo.push([], [`Fonte: ${dados.fonte === 'SEC' ? `demonstrações entregues à SEC (Estados Unidos)${dados.triFonte ? `; trimestres pelo ${dados.triFonte.fonte}` : ''}, ${emMoeda(dados)}` : 'DFP e ITR entregues à CVM'}. Prisma by The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
     const celula = (x) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const csv = `﻿${corpo.map((l) => l.map((x) => celula(String(x))).join(';')).join('\r\n')}\r\n`;
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -3299,7 +3304,7 @@
         const a = dadosRes.periodo?.anual; const q = dadosRes.periodo?.trimestral;
         $('#res-sub').innerHTML = bdrSemBalanco ? `BDR: o balanço que vale é o da companhia lá fora${usRes}.`
           : dadosRes.fonte === 'SEC'
-          ? `Balanço da companhia lá fora${usRes}, entregue à SEC, ${emMoeda(dadosRes)}${dadosRes.anual.length ? `: exercícios de ${PP.anoDoPeriodo(dadosRes.anual[0].fim)} a ${PP.anoDoPeriodo(dadosRes.anual[dadosRes.anual.length - 1].fim)}` : ''}${dadosRes.trimestral.length ? ` e trimestres do ${trim(dadosRes.trimestral[0].fim)} ao ${trim(dadosRes.trimestral[dadosRes.trimestral.length - 1].fim)}` : ''}.`
+          ? `Balanço da companhia lá fora${usRes}, entregue à SEC, ${emMoeda(dadosRes)}${dadosRes.anual.length ? `: exercícios de ${PP.anoDoPeriodo(dadosRes.anual[0].fim)} a ${PP.anoDoPeriodo(dadosRes.anual[dadosRes.anual.length - 1].fim)}` : ''}${dadosRes.trimestral.length ? ` e trimestres do ${trim(dadosRes.trimestral[0].fim)} ao ${trim(dadosRes.trimestral[dadosRes.trimestral.length - 1].fim)}${dadosRes.triFonte ? ` (pelo ${esc(dadosRes.triFonte.fonte)})` : ''}` : ''}.`
           : `Demonstrações entregues à CVM${a?.de && q?.de ? `: exercícios de ${a.de.slice(0, 4)} a ${a.ate.slice(0, 4)} e trimestres do ${trim(q.de)} ao ${trim(q.ate)}` : ''}${fraseDoTrimestre(v)}.`;
         // Gráficos: do período mais velho para o mais novo, sem a coluna de 12 meses.
         const serie = cols.filter((c) => !c.doze).reverse();
@@ -3331,7 +3336,7 @@
           titulo: rotuloRes(campo, linha[1], plano), periodo: per, moeda: moedaRes(dadosRes),
           sub: `${e.n} (${t}) · ${per === 'anual' ? 'exercícios' : 'trimestres isolados'}${linha[2] === '%' || linha[2] === 'x' ? '' : `, em ${moedaRes(dadosRes)}`}`,
           categorias: serie.map((c) => c.rot), valores: serie.map((c) => c.p[campo]), tipo: linha[2] === '%' || linha[2] === 'x' ? linha[2] : 'v',
-          extra: doze && fin(doze.p[campo]) ? [[doze.rot === '12 meses' ? '12 meses' : `12 meses (${doze.rot})`, doze.p[campo]]] : [],
+          extra: doze && fin(doze.p[campo]) ? [[/^12 meses/.test(doze.rot) ? doze.rot : `12 meses (${doze.rot})`, doze.p[campo]]] : [],
           nota: gratuito() && cols.length > corte ? `Visitante vê os últimos ${RES_VISIVEL[per]} ${per === 'anual' ? 'exercícios' : 'trimestres'}. A série completa é dos assinantes.` : '',
         });
       });

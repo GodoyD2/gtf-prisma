@@ -1181,6 +1181,21 @@ calcularmos também quantas x lucro".
   do exercício. Sem EBIT (EV/EBITDA fica de fora) e sem dividendos pagos (DY fica de fora). Em
   16/11/2026: ROXO34 a 22,2x o lucro de 2025 (12,7x o projetado), XPBR31 a 8,8x, PAGS34 a 6,2x,
   STOC34 a 4,7x.
+- **Trimestres de quem só entrega o 20-F** (25/11/2026, pergunta do dono: "por que não tem balanços trimestrais da
+  TSM?"). A SEC só estrutura o balanço ANUAL do emissor estrangeiro (20-F); o trimestre sai em 6-K, comunicado sem
+  dado estruturado, e a tabela trimestral da Nasdaq volta vazia para eles: 19 BDRs com `soAnual` ficavam sem trimestre
+  nenhum. Agora vêm do Yahoo (`fundamentals-timeseries`, pelo `jsonDoYahoo`; `scripts/_trimestres-yahoo.mjs`, puro,
+  testes em `tests/trimestres-yahoo.test.mjs`), na moeda da companhia, e só entram com os EXERCÍCIOS do Yahoo batendo
+  com os da SEC a 1,5% nos anos em comum (o exercício que veio da Nasdaq não serve de gabarito). O lucro é a linha do
+  Yahoo que bate (do acionista comum; o líquido na Alibaba, na Baidu e no Santander); a receita é conferida à parte e
+  sai vazia se não bater (Nu, StoneCo, Santander). Em 25/11/2026: 16 com trimestres; ficam sem, com o motivo no
+  relatório (`semTrimestres`), Rio Tinto e Sibanye (divulgam por semestre) e Sigma Lithium (o Yahoo em dólar, a SEC em
+  dólar canadense). O Yahoo só devolve cinco trimestres: os conferidos ficam em `cache/sec/yahoo-trimestres.json` e a
+  união faz o histórico crescer e segura a noite sem resposta; se o Yahoo responder e NÃO bater, o guardado sai.
+  **É só o que a tela mostra**: o bloco fica no fim do laço de cada BDR, e `soAnual`, os doze meses, o balanço e os
+  múltiplos continuam os do exercício (o P/L da TSMC segue sobre o lucro de 2025). Na página, a coluna de 12 meses
+  desses BDRs leva a data ("12 meses até 3T26") e a nota diz a fonte (`trimestralFonte` no cache, `triFonte` no
+  pacote). `BDRS_SEM_YAHOO=1` ensaia sem o Yahoo. Passar os múltiplos para os 12 meses é decisão à parte.
 - **P/L e P/VP no tempo** (`multiplosNoTempoSec`): o preço do BDR volta à escala de hoje pelos
   eventos do BDR (sem isso a NVIDIA saía a 606x em dez/22), o balanço vale da entrega (ou fim + 45
   dias), e a série só sai se o último ponto fechar com o P/L e o P/VP de hoje (2%). Quem só entrega
