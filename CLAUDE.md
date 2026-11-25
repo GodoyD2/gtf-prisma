@@ -701,6 +701,11 @@ Desde 10/11/2026 o deploy sai da cópia limpa `~/gtf-prisma-deploy` (ver "Tarefa
 commit que sobe vai também para o main do GitHub (`origin`, GodoyD2/gtf-prisma, privado), no fim do deploy de código
 (`SO_DEPLOY` e a rodada da noite; a do pregão não muda o commit): o GitHub fica igual ao que está no ar. Só avança, sem
 força; falha vira aviso e não derruba a publicação. De 05 a 24/11 ninguém enviava, e o GitHub ficou 329 commits atrás.
+**O GitHub NÃO publica** (`"git": { "deploymentEnabled": false }` no vercel.json, 24/11/2026): o projeto da Vercel
+continua ligado ao repositório, e cada push no main virava um deploy de produção feito do GitHub, que não tem os
+GERADOS (`research/dados.js` e `historico/` estão no .gitignore; os pacotes de `api/` lá são os da última vez que foram
+commitados). Em 24/11/2026 o primeiro push depois de 19 dias derrubou o site (dados.js 404) por uns minutos, até o
+`vercel promote` do deploy feito pela linha de comando. Não religar: quem publica é o `cotacoes-diarias.sh`.
 `vercel --prod --cwd ~/gtf-prisma` ainda funciona, mas sobe a pasta de trabalho com o que estiver
 pela metade nela: evite.
 
