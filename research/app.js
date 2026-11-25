@@ -1012,7 +1012,7 @@
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
     atualizarAoVivo(true);
-    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' ? 'mercados' : VIEWS[rota] ? rota : '';
+    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' ? 'mercados' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
@@ -2491,7 +2491,7 @@
     const tx = a.taxa;
     const comFloat = fin(a.float?.qtd) && a.float.qtd > 0;
     return `<section id="s-aluguel" class="secao" style="margin-top:36px">
-      <div class="secao-cab"><div><p class="sobre">Aluguel</p><h2 class="titulo-secao">Ações alugadas</h2><p class="sub-secao">${esc(t)} emprestadas no banco de títulos da B3, posição no fim do pregão de ${dataBr(a.d)}.</p></div>${bdr ? '' : `<a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a>`}</div>
+      <div class="secao-cab"><div><p class="sobre">Aluguel</p><h2 class="titulo-secao">Ações alugadas</h2><p class="sub-secao">${esc(t)} emprestadas no banco de títulos da B3, posição no fim do pregão de ${dataBr(a.d)}.</p></div>${bdr ? '' : `<a class="mais" href="#/encontrar">Encontrar ações ${IC.seta}</a><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a>`}</div>
       <div class="card"><div class="faixa-mini der-kpi">
         <div>Alugadas<b>${qtdGrande(a.saldo)}</b>${grande(a.valor)}</div>
         <div>Do free float<b>${comFloat ? pct(a.pctFloat, 1) : '—'}</b>${comFloat ? `de ${qtdGrande(a.float.qtd)}${a.float.equivalente ? ' em ações' : ''}` : bdr ? 'BDR: o free float é o da ação lá fora' : 'sem free float declarado'}</div>
@@ -4361,6 +4361,10 @@
   // macro. Se os arquivos não vierem, o site segue sem as páginas.
   const ddMercados = { G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, IC, EMP, linkAcao };
   if (window.PrismaMercados?.pagina) VIEWS.mercados = window.PrismaMercados.pagina(ddMercados);
+  // Aprender e Encontrar ações (research/aprender.js e research/encontrar.js, desde 24/11/2026): os 40 tópicos do Prisma
+  // interno, com a conta feita com os números do site, e o filtro livre sobre o pacote do dia.
+  if (window.PrismaAprender?.pagina) VIEWS.aprender = window.PrismaAprender.pagina({ $, $$, esc, num, aoSair, EMP, linkAcao });
+  if (window.PrismaEncontrar?.pagina) VIEWS.encontrar = window.PrismaEncontrar.pagina({ $, $$, esc, num, pct, brl, aoSair, P, LISTA, empCel, recChip, linkAcao, nomeSetor });
   if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
@@ -4388,6 +4392,8 @@
   if (VIEWS.etf) PAGINAS.push(['ETFs', '#/etf', 'Os da B3, os BDRs de ETF e os maiores dos EUA, com o gráfico de cada um']);
   if (VIEWS.fii) PAGINAS.push(['FIIs', '#/fii', 'Fundos imobiliários: rendimento, P/VP, imóveis e vacância de cada um']);
   if (VIEWS.mercados) PAGINAS.push(['Mercados', '#/mercados', 'Bolsas do mundo, câmbio, commodities e índices da B3'], ['Índices da B3', '#/mercados', 'IFIX, Small Caps, IDIV, IBrX 100 e os setoriais, com a carteira teórica']);
+  if (VIEWS.encontrar) PAGINAS.push(['Encontrar ações', '#/encontrar', 'Filtro livre: P/L, dividend yield, ROE, dívida, crescimento']);
+  if (VIEWS.aprender) PAGINAS.push(['Aprender', '#/aprender', 'O que é cada indicador, como se calcula e onde engana']);
   if (VIEWS.juros) PAGINAS.push(['Juros', '#/juros', 'Curva do DI futuro, ETTJ, Tesouro Direto, Treasuries, Selic'], ['Economia', '#/economia', 'IPCA, Focus, PIB, desemprego, contas públicas, EUA']);
   /*
    * Grupos da busca que vêm de módulos (research/cripto.js, etf.js, fii.js, mercados.js): cada um com `achar` e
@@ -4398,6 +4404,7 @@
     ['Mercados', () => window.PrismaMercados, 6, (x) => `#/mercados/${encodeURIComponent(x.id)}`, (x) => window.PrismaMercados.linhaBusca(x, { esc, num, deltaS })],
     ['ETFs', () => window.PrismaEtf, 6, (x) => `#/etf/${encodeURIComponent(x.t)}`, (x) => window.PrismaEtf.linhaBusca(x, { esc, brl, deltaS })],
     ['FIIs', () => window.PrismaFii, 6, (x) => `#/fii/${encodeURIComponent(x.t)}`, (x) => window.PrismaFii.linhaBusca(x, { esc, brl, deltaS })],
+    ['Aprender', () => window.PrismaAprender, 4, (x) => `#/aprender/${encodeURIComponent(x.id)}`, (x) => window.PrismaAprender.linhaBusca(x, { esc })],
     ['Criptomoedas', () => window.PrismaCripto, 10, (x) => `#/cripto/${encodeURIComponent(x.s)}`, (x) => window.PrismaCripto.linhaBusca(x, { esc, num, deltaS })],
   ];
   // Páginas que respondem a uma palavra curta: "ibov" leva ao Ibovespa antes das ações que têm "ibov" no nome.
@@ -4447,6 +4454,7 @@
     window.PrismaEtf?.carregarLista?.();
     window.PrismaFii?.carregarLista?.();
     window.PrismaMercados?.carregarLista?.();
+    window.PrismaAprender?.prepararBusca?.();
   }
   function fecharTudo() { veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
   campo.addEventListener('input', () => { sel = 0; buscar(campo.value); });
