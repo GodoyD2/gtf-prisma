@@ -278,6 +278,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # ganha uma linha quando a recomendação muda ou o alvo anda 1%; o retorno sai de historico/precos/. Uns segundos.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') histórico das recomendações"; npm run --silent site:recomendacoes 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "histórico das recomendações do site não refeito (segue o anterior; ver prisma-historico.log)"
+  # Temporada de resultados do site (historico/resultados/temporada.json, página #/resultados): o trimestre mais novo,
+  # quem já entregou (com o resumo de modelo fixo dos números) e quem vai entregar, dos balanços e das marcas de evento
+  # refeitos acima e do pacote do site. Só lê arquivos; uns segundos.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') temporada de resultados"; npm run --silent site:temporada 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "temporada de resultados do site não refeita (segue a anterior; ver prisma-historico.log)"
   # Agenda corporativa do site (historico/agenda/corporativa.json, página #/agenda-corporativa): assembleias convocadas
   # e ofertas públicas recentes das empresas do site, da base IPE da CVM que a rodada do site baixa. Só lê arquivos; uns
   # segundos. Falhou, fica o arquivo anterior.
