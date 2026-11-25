@@ -3619,6 +3619,12 @@ de um cuida do outro. Testes no fim de `tests/guia.test.mjs`.
   cobertura não mudar no meio do mês com recomendação dada. Essa garantia agora é `temPosicao`: BDR com
   recomendação, alvo ou nota no rascunho fica no guia mesmo com o volume abaixo do piso. Por isso `L.linhas` recebe
   o rascunho inteiro, não só a `config`.
+- **Fora por decisão do dono** (`FORA_DO_GUIA_DE_BDRS`, 25/11/2026, olhando a lista automática: "aqui não precisa"):
+  ServiceNow, Cadence, Synopsys, Datadog, Zscaler, Okta, Akamai, Rapid7, Fortinet, Cloudflare, Snowflake, Eve, United
+  Airlines, Vertiv, Eaton, RTX, Corning, Nokia, NetApp, Applied Digital, Rigetti, Amphenol, Santander (BCSA34) e FMC.
+  Vence o piso e a posição gravada: Datadog, Fortinet e Cloudflare tinham recomendação e saíram com ela (98 linhas
+  no guia). No histórico das recomendações (`site-recomendacoes.mjs`), papel que sai do guia ou fica sem
+  recomendação ganha `fim` na última entrada (`encerrar`), nos dois guias; antes seguia "vigente" para sempre.
 - **Faixas e código lá fora escritos à mão** (`BDRS_POR_FAIXA`, 17 faixas, todos os BDRs do universo de 25/11/2026):
   a B3 não classifica BDR. BDR novo que passar do piso entra sozinho, com a faixa pelo setor do universo
   (`FAIXA_DO_SETOR`) e o código lá fora do balanço (`fonteBalanco.tickerLaFora`), até ganhar a linha na tabela.

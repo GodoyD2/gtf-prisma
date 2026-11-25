@@ -37,3 +37,20 @@ test('retorno até a mudança seguinte, contra o Ibovespa no mesmo período, e p
   assert.equal(p.compra.acimaDoIbov, 1);
   assert.equal(precoAte(datas, precos, '2026-12-01').v, 9);
 });
+
+test('papel que sai do guia encerra a recomendação; se voltar, abre entrada nova', async () => {
+  const { registrar, encerrar, comRetornos } = await import('../scripts/site-recomendacoes.mjs');
+  const reg = [];
+  registrar(reg, [{ t: 'AAAA34', rec: 'COMPRA', alvo: 10 }, { t: 'BBBB34', rec: 'NEUTRO' }], { data: '2026-11-24', fonte: 'x' });
+  assert.deepEqual(encerrar(reg, [], { data: '2026-11-25' }), [], 'lista vazia é leitura que falhou');
+  const saem = encerrar(reg, [{ t: 'BBBB34', rec: 'NEUTRO' }, { t: 'CCCC34', rec: null }], { data: '2026-11-25' });
+  assert.deepEqual(saem.map((x) => x.t), ['AAAA34']);
+  assert.equal(reg.find((x) => x.t === 'AAAA34').fim, '2026-11-25');
+  const datas = ['2026-11-24', '2026-11-25', '2026-11-26'];
+  const precos = new Map([['2026-11-24', 10], ['2026-11-25', 11], ['2026-11-26', 20]]);
+  const es = comRetornos(reg, { datas, precoDe: () => precos, ibov: precos, ultimo: '2026-11-26' });
+  const a = es.find((x) => x.t === 'AAAA34');
+  assert.equal(a.vigente, false); assert.equal(a.ate, '2026-11-25'); assert.ok(Math.abs(a.ret - 0.1) < 1e-9);
+  assert.equal(es.find((x) => x.t === 'BBBB34').vigente, true);
+  assert.equal(registrar(reg, [{ t: 'AAAA34', rec: 'COMPRA', alvo: 10 }], { data: '2026-11-26', fonte: 'x' }).length, 1, 'voltou com a mesma recomendação: entrada nova');
+});

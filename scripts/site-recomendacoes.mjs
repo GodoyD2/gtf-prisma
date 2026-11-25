@@ -40,13 +40,29 @@ export function registrar(registro, linhas, { data, fonte }) {
     if (!l?.t || !l.rec) continue;
     const u = ultimo.get(l.t);
     const mudouAlvo = fin(l.alvo) && (!u || !fin(u.alvo) || Math.abs(l.alvo / u.alvo - 1) >= LIMIAR_ALVO);
-    if (u && u.rec === l.rec && !mudouAlvo && !(fin(u.alvo) && !fin(l.alvo))) continue;
+    if (u && !u.fim && u.rec === l.rec && !mudouAlvo && !(fin(u.alvo) && !fin(l.alvo))) continue;
     if (u && u.data > data) continue; // edição mais velha que o registro: já está nele
     if (u && u.data === data) { Object.assign(u, { rec: l.rec, alvo: fin(l.alvo) ? l.alvo : null, faixa: l.faixa || null, fonte }); continue; }
     const e = { t: l.t, data, rec: l.rec, alvo: fin(l.alvo) ? l.alvo : null, faixa: l.faixa || null, fonte, antes: u ? { rec: u.rec, alvo: u.alvo } : null };
     novas.push(e); registro.push(e);
   }
   return novas;
+}
+
+/**
+ * Papel que saiu do Guia (ou ficou sem recomendação): a última entrada dele ganha `fim`, a data em que deixou de
+ * valer. Sem isso a recomendação de um papel retirado da cobertura seguia "vigente" na página para sempre
+ * (Datadog, Fortinet e Cloudflare saíram do Guia de BDRs em 25/11/2026). Se o papel voltar, `registrar` abre
+ * entrada nova. Lista vazia é leitura que falhou, não o guia inteiro saindo: nada é encerrado.
+ */
+export function encerrar(registro, linhas, { data }) {
+  const comRec = new Set((linhas || []).filter((l) => l?.t && l.rec).map((l) => l.t));
+  if (!comRec.size) return [];
+  const ultimo = new Map();
+  for (const x of registro) ultimo.set(x.t, x);
+  const saem = [...ultimo.values()].filter((u) => !u.fim && !comRec.has(u.t) && u.data <= data);
+  for (const u of saem) u.fim = data;
+  return saem;
 }
 
 /** O preço de fechamento na data ou no último pregão antes dela, por um Map data -> preço em ordem. */
@@ -65,12 +81,12 @@ export function comRetornos(registro, { datas, precoDe, ibov, ultimo }) {
     es.sort((a, b) => (a.data < b.data ? -1 : 1));
     const mapa = precoDe(t);
     es.forEach((e, k) => {
-      const fim = es[k + 1]?.data || ultimo;
+      const fim = es[k + 1]?.data || e.fim || ultimo;
       const a = precoAte(datas, mapa, e.data); const b = precoAte(datas, mapa, fim);
       const ia = precoAte(datas, ibov, e.data); const ib = precoAte(datas, ibov, fim);
       const ret = a && b && b.d > a.d ? b.v / a.v - 1 : null;
       const retIbov = ia && ib && ib.d > ia.d ? ib.v / ia.v - 1 : null;
-      out.push({ ...e, ate: fim, vigente: k === es.length - 1, precoInicio: a?.v ?? null, ret, retIbov, contraIbov: fin(ret) && fin(retIbov) ? ret - retIbov : null });
+      out.push({ ...e, ate: fim, vigente: k === es.length - 1 && !e.fim, precoInicio: a?.v ?? null, ret, retIbov, contraIbov: fin(ret) && fin(retIbov) ? ret - retIbov : null });
     });
   }
   return out.sort((a, b) => (a.data > b.data ? -1 : a.data < b.data ? 1 : a.t.localeCompare(b.t)));
@@ -106,6 +122,8 @@ async function main() {
     for (const ed of edicoes) registrar(reg.entradas, ed.linhas, { data: String(ed.em || hoje).slice(0, 10), fonte: `edição ${ed.mes}` });
     const atual = await coberturaPublica(livro);
     const novas = registrar(reg.entradas, atual.linhas, { data: hoje, fonte: atual.fonte === 'edicao' ? `edição ${atual.mes}` : `Guia de ${atual.mes} em edição` });
+    const saem = encerrar(reg.entradas, atual.linhas, { data: hoje });
+    if (saem.length) console.log(`  ${livro}: ${saem.length} saíram do guia (${saem.map((x) => x.t).join(', ')})`);
     reg.atualizadoEm = new Date().toISOString();
     fs.writeFileSync(`${arqReg}.parcial`, `${JSON.stringify(reg, null, 1)}\n`); fs.renameSync(`${arqReg}.parcial`, arqReg);
     const entradas = comRetornos(reg.entradas, { datas, precoDe: longo, ibov, ultimo: datas.at(-1) });

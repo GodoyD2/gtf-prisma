@@ -305,6 +305,18 @@ const BDRS_POR_FAIXA = {
   'Energia elétrica': [['V1ST34', 'VST'], ['NEXT34', 'NEE'], ['G2EV34', 'GEV'], ['FSLR34', 'FSLR']],
   'Agronegócio': [['DEEC34', 'DE'], ['F1MC34', 'FMC'], ['MOSC34', 'MOS']],
 };
+/*
+ * Fora do Guia de BDRs por decisão do dono (25/11/2026, olhando a lista automática: "aqui não precisa"). Vence o
+ * piso de volume e a posição gravada: Datadog, Fortinet e Cloudflare tinham recomendação e saíram com ela.
+ * As linhas continuam em `BDRS_POR_FAIXA`, para o papel voltar com faixa e código se sair daqui.
+ */
+const FORA_DO_GUIA_DE_BDRS = new Set([
+  'N1OW34', 'C1DN34', 'S1NP34', 'D1DG34', 'Z2SC34', 'O1KT34', 'A1KA34', 'R2PD34', 'F1TN34', 'N2ET34', 'S2NW34', // software e segurança
+  'G1LW34', 'NOKI34', 'N1TA34', 'A1PL34', 'RGTI34', 'A1PH34', // hardware e redes
+  'EVEB31', 'U1AL34', 'V1RT34', 'E1TN34', 'RYTT34', // indústria
+  'BCSA34', 'F1MC34', // Santander e FMC
+]);
+
 const DO_BDR = new Map(Object.entries(BDRS_POR_FAIXA).flatMap(([faixa, papeis]) => papeis.map(([t, us]) => [t, { faixa, us }])));
 
 /** BDR fora da tabela: a faixa pelo setor do universo (taxonomia da B3, da tabela conferida do simulador). */
@@ -336,8 +348,8 @@ const temPosicao = (rascunho, t) => { const m = rascunho?.papeis?.[t]; return !!
 function linhasDeBdrs(universo, rascunho) {
   const saida = [];
   for (const e of Object.values(universo?.empresas || {})) {
-    if (e.tipo !== 'bdr' || e.sucedidaPor || noGuiaDeAcoes(e)) continue;
     const t = e.ticker;
+    if (e.tipo !== 'bdr' || e.sucedidaPor || noGuiaDeAcoes(e) || FORA_DO_GUIA_DE_BDRS.has(t)) continue;
     if (!((e.liquidez || 0) >= LIQUIDEZ_DO_SITE) && !temPosicao(rascunho, t)) continue;
     const faixa = DO_BDR.get(t)?.faixa || FAIXA_DO_SETOR[e.setor] || 'Outros';
     const us = DO_BDR.get(t)?.us || e.fonteBalanco?.tickerLaFora || null;

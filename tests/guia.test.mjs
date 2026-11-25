@@ -352,7 +352,9 @@ test('Guia de BDRs: todo BDR com página no site, as mesmas áreas e linhas pró
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.livro, 'bdrs');
   // Desde 25/11/2026 a cobertura é a regra do site (volume médio de R$ 200 mil por dia), não a lista dos 50.
-  assert.ok(r.body.linhas.length > 100, `${r.body.linhas.length} linhas`);
+  assert.ok(r.body.linhas.length > 80, `${r.body.linhas.length} linhas`);
+  // Os que o dono tirou em 25/11/2026 não voltam nem com volume nem com recomendação gravada.
+  for (const t of ['D1DG34', 'F1TN34', 'N2ET34', 'N1OW34', 'RYTT34', 'BCSA34']) assert.equal(r.body.linhas.some((l) => l.t === t), false, t);
   const tickers = new Set(r.body.linhas.map((l) => l.t));
   for (const t of ['NVDC34', 'DISB34', 'MSCD34', 'WALM34', 'JNJB34', 'SPCX34', 'ANTH34']) assert.equal(tickers.has(t), true, t);
   assert.ok(r.body.linhas.every((l) => l.liq >= 200_000), 'sem posição da equipe, só entra quem passa do piso');
