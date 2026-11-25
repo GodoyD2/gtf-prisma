@@ -29,7 +29,8 @@ test('usuarioDoSite pergunta ao Supabase do site e exige id válido', async () =
   const env = { MEUPRISMA_SUPABASE_URL: 'https://exemplo.supabase.co/', MEUPRISMA_SUPABASE_ANON: 'anon' };
   let pedido = null;
   const ok = async (url, op) => { pedido = { url, op }; return { ok: true, json: async () => ({ id: '0b3f2e1a-1111-4222-8333-944455556666', email: 'A@B.COM' }) }; };
-  assert.deepEqual(await usuarioDoSite('tk', { env, fetchFn: ok }), { id: '0b3f2e1a-1111-4222-8333-944455556666', email: 'a@b.com' });
+  const u = await usuarioDoSite('tk', { env, fetchFn: ok });
+  assert.deepEqual([u.id, u.email], ['0b3f2e1a-1111-4222-8333-944455556666', 'a@b.com']);
   assert.equal(pedido.url, 'https://exemplo.supabase.co/auth/v1/user');
   assert.equal(pedido.op.headers.Authorization, 'Bearer tk');
   assert.equal(await usuarioDoSite('tk', { env, fetchFn: async () => ({ ok: false }) }), null);

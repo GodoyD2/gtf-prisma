@@ -3,21 +3,11 @@
 // conta grátis). Nenhuma outra rota interna aceita este token: o teste tests/simular-conta-site.test.mjs confere que só o
 // simular.js importa este módulo.
 //
-// Mesma conferência do usuarioDoToken de api/_assinaturas.js (lá não é exportada, e a outra frente mexe naquele
-// arquivo): o Supabase do público diz de quem é o token em /auth/v1/user.
-
-const texto = (v) => String(v ?? '').trim();
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// A conferência do token é a mesma das assinaturas (usuarioDoToken de api/_assinaturas.js): um caminho só.
+import { usuarioDoToken } from './_assinaturas.js';
 
 /** O usuário do site dono do token, ou null (sem configuração, token vazio, recusado ou sem resposta). */
 export async function usuarioDoSite(token, { env = process.env, fetchFn = fetch } = {}) {
-  const url = texto(env.MEUPRISMA_SUPABASE_URL).replace(/\/+$/, '');
-  const anon = texto(env.MEUPRISMA_SUPABASE_ANON);
-  if (!url || !anon || !texto(token)) return null;
-  try {
-    const r = await fetchFn(`${url}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
-    const u = await r.json().catch(() => null);
-    return u?.id && UUID.test(u.id) ? { id: u.id, email: texto(u.email).toLowerCase() } : null;
-  } catch { return null; }
+  if (!String(token || '').trim()) return null;
+  try { return await usuarioDoToken(env, fetchFn, token); } catch { return null; }
 }

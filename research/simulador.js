@@ -15,15 +15,27 @@
   const fin = (x) => typeof x === 'number' && Number.isFinite(x);
   const CHAVE_SESSAO = 'prisma.site.meu-prisma.sessao';
 
-  /** A sessão da conta do site, ou null. Único lugar que sabe de onde ela vem. */
+  /**
+   * A sessão da conta do site ({ access_token }), ou null. Único lugar que sabe de onde ela vem: o módulo de conta, se
+   * existir (window.PrismaConta.sessao); senão o do plano (window.PrismaPlano.sessao, research/plano.js, que renova o
+   * token); senão a sessão guardada pela Minha Carteira, se não venceu.
+   */
   async function temConta() {
     try { if (raiz.PrismaConta?.sessao) return (await raiz.PrismaConta.sessao()) || null; } catch (e) { return null; }
+    try {
+      if (raiz.PrismaPlano?.sessao) { const s = await raiz.PrismaPlano.sessao(); return s?.token ? { access_token: s.token, email: s.email || null } : null; }
+    } catch (e) { return null; }
     try {
       const s = JSON.parse(raiz.localStorage?.getItem(CHAVE_SESSAO) || 'null');
       return s?.access_token && (!fin(s.expira) || Date.now() < s.expira - 60000) ? s : null;
     } catch (e) { return null; }
   }
-  const loginDisponivel = () => { try { return Boolean(raiz.PrismaConta?.loginAberto?.()); } catch (e) { return false; } };
+  /** Se o login pode aparecer (o Google ainda em teste: só com a configuração entregue). */
+  async function loginDisponivel() {
+    try { if (raiz.PrismaConta?.loginAberto) return Boolean(await raiz.PrismaConta.loginAberto()); } catch (e) { return false; }
+    try { if (raiz.PrismaPlano?.loginDisponivel) return Boolean(await raiz.PrismaPlano.loginDisponivel()); } catch (e) { return false; }
+    return false;
+  }
 
   /** Retorno total, ao ano, volatilidade anual e maior queda de uma série em base 100 (dias úteis). */
   function medidas(indice, datas) {
@@ -125,16 +137,17 @@
 
     /** Sem conta: a tela com um exemplo feito só com dado público e o convite. */
     async function montarConvite(paradas, vivo, recado) {
-      const podeEntrar = loginDisponivel();
+      const podeEntrar = await loginDisponivel();
       $('#si-corpo').innerHTML = `<div class="si-grade">
         <section class="card si-trava"><div class="card-cab"><div><h3 class="card-titulo">Carteira</h3><p class="card-sub">Exemplo: o que a tela faz com a sua carteira</p></div></div>
           <div class="card-corpo">${EXEMPLO.map((l) => `<div class="si-linha si-linha-ex"><span class="campo">${esc(l.ticker)}</span><span class="campo si-peso">${l.peso}</span><span class="mudo">%</span></div>`).join('')}
             <div class="si-convite"><b>O Simulador é da conta grátis.</b><p>Com ela você monta a carteira com qualquer ação, FII, ETF ou BDR da base, escolhe o período e o rebalanceamento e compara com o CDI e o Ibovespa.</p>
-              ${podeEntrar ? '<button class="btn btn-cobalto" type="button" id="si-entrar">Criar conta grátis</button>' : '<p class="mudo" style="margin:0">A conta grátis abre em breve.</p>'}
+              ${podeEntrar ? '<a class="btn btn-cobalto" id="si-entrar" href="#/minha-carteira">Criar conta grátis</a>' : '<p class="mudo" style="margin:0">A conta grátis abre em breve.</p>'}
               ${recado ? `<p class="mudo" style="margin:8px 0 0">${esc(recado)}</p>` : ''}</div></div></section>
         <section class="card"><div class="card-cab"><div><h3 class="card-titulo">Exemplo com dado público</h3><p class="card-sub" id="si-ex-sub">Ibovespa e CDI desde 2015, base 100</p></div></div>
           <div class="card-corpo"><div class="grafico" id="si-ex-g"></div><p class="mq-fonte">Fonte: índice Ibovespa (B3) e CDI (Banco Central, SGS 12), dos arquivos do site. Ilustração do tipo de gráfico que o Simulador devolve; não é a carteira de exemplo ao lado.</p></div></section></div>`;
-      $('#si-entrar')?.addEventListener('click', () => { try { raiz.PrismaConta?.entrar?.(); } catch (e) { /* nada */ } });
+      // Com o módulo de conta, o botão abre o login direto; sem ele, leva à Minha Carteira, onde o login está.
+      $('#si-entrar')?.addEventListener('click', (ev) => { if (raiz.PrismaConta?.entrar) { ev.preventDefault(); try { raiz.PrismaConta.entrar(); } catch (e) { /* nada */ } } });
       try {
         const [cal, ibov, cdi] = await Promise.all([baixarLongo('datas'), baixarLongo('IBOV'), baixarLongo('CDI')]);
         if (!vivo() || !$('#si-ex-g') || !cal?.datas) return;

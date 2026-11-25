@@ -17,7 +17,10 @@ test('temConta: pergunta primeiro ao módulo de conta; sem ele, a sessão guarda
   assert.equal((await S.temConta()).access_token, 'b');
   globalThis.PrismaConta = { sessao: async () => null };
   assert.equal(await S.temConta(), null, 'o módulo de conta decide, mesmo com sessão guardada');
-  delete globalThis.PrismaConta; delete globalThis.localStorage;
+  delete globalThis.PrismaConta;
+  globalThis.PrismaPlano = { sessao: async () => ({ token: 'c', email: 'x@y' }) };
+  assert.equal((await S.temConta()).access_token, 'c', 'sem módulo de conta, o do plano');
+  delete globalThis.PrismaPlano; delete globalThis.localStorage;
 });
 
 test('medidas: retorno, ao ano e maior queda', () => {
