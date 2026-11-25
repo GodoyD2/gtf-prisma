@@ -3527,6 +3527,19 @@ frente. Batimento `saude:agenda`, log em `~/Library/Logs/prisma-agenda.log`.
   units com liquidez de R$ 1 mi/dia e os papéis das carteiras da casa. Só documento novo é baixado
   (`dados/agenda/fontes/cvm.json`). Nome de exibição pela tabela `NOME_DE` (o pregão da B3 é
   "BRASIL", "TELEF BRASIL").
+- **Balanços lá fora: calendário de resultados da Nasdaq** (desde 24/11/2026, pedido do dono: "no calendário também
+  era pra ter os balanços lá fora"; `lerNasdaqBalancos` no agenda-fontes.mjs, fonte `nasdaq` no agenda.mjs):
+  `api.nasdaq.com/api/calendar/earnings?date=AAAA-MM-DD`, um pedido por dia útil da janela. Só as companhias com BDR de
+  liquidez de R$ 1 mi/dia (`coberturaLaFora`: o `tickerEua` de cache/bdrs-sec.json, 75 em 24/11/2026), com o BDR como
+  `ticker` (logo, página e o "Próximo balanço" da página do BDR), o código de lá em `us`, `pais: 'US'`, a hora de Nova
+  York (`time-pre-market` antes da abertura, `time-after-hours` após o fechamento) e o trimestre fiscal de lá
+  (`periodo`: "trimestre até out/26"). A Nasdaq só tem as datas já marcadas (umas 3 a 4 semanas à frente) e, depois do
+  dia, devolve sem horário. **É buscada TODA noite** (as companhias confirmam as datas ao longo da semana), fora da
+  busca semanal: só ela, sem trocar o `buscadoEm` (senão a semanal seria pulada), com `parcialEm`;
+  `node scripts/agenda.mjs --fonte=nasdaq` faz isso na hora. Metade dos dias sem resposta é Nasdaq fora do ar: fica a
+  busca anterior. As companhias lá fora entram na lista de empresas do `juntarSemana`, então o balanço delas no PDF do
+  Research junta com o da Nasdaq. No site: a linha "Balanços · EUA" do cartão da agenda e a lista da página Mercado; a
+  arte da abertura continua só com os daqui.
 - **PDF do Research é complemento:** junta sem repetir (indicador pela chave e dia; balanço pela
   empresa na SEMANA, e o do PDF vence). Fonte que falha mantém a busca anterior; sem nenhuma, Copom,
   FOMC e Focus têm reserva (tabela 2026-2027 e a regra de segunda às 8h25).
