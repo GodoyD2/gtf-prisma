@@ -315,6 +315,7 @@ const FORA_DO_GUIA_DE_BDRS = new Set([
   'G1LW34', 'NOKI34', 'N1TA34', 'A1PL34', 'RGTI34', 'A1PH34', // hardware e redes
   'EVEB31', 'U1AL34', 'V1RT34', 'E1TN34', 'RYTT34', // indústria
   'BCSA34', 'F1MC34', // Santander e FMC
+  'BIDU34', 'TXSA34', 'FCXO34', 'M2PM34', 'N1EM34', 'S2GM34', 'AXPB34', // segunda leva, no mesmo dia (Freeport tinha recomendação)
 ]);
 
 const DO_BDR = new Map(Object.entries(BDRS_POR_FAIXA).flatMap(([faixa, papeis]) => papeis.map(([t, us]) => [t, { faixa, us }])));
