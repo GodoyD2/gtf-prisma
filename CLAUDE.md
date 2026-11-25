@@ -4764,6 +4764,23 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   demais rotas desconhecidas continuam caindo no app.
 - Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).
 
+## Páginas novas do site: o molde (desde 25/11/2026, melhorias da plataforma)
+
+Juros, Economia, Mercados (e prêmio ADR/BDR), Aprender, Encontrar ações, Simulador, Agenda corporativa, Histórico das
+recomendações, Guias setoriais, Temporada de resultados, Bancos emissores, Fundos de ações e Administradores e
+controladores. Cada uma é um script comum em `research/<nome>.js` que deixa `window.Prisma<Nome>` e é registrado no
+`app.js` como `VIEWS[rota]`; os dados saem prontos de `historico/<pasta>/` por um `scripts/site-*.mjs` na rodada da noite
+(passo que não derruba os outros), com a fonte em `docs/fontes-e-licencas.md`. O molde que toda página nova segue:
+- **Fonte e data no próprio cartão** (`.mq-fonte`): de onde vem o número e de quando é ("cotas até 06/11", "data-base
+  06/2026", "fechamento de 24/11"). Número sem data não sai.
+- **Uma voz só.** Quem recomenda é a equipe (Guia); o que o sistema calcula é fato, nunca compra ou venda: Bancos sem o
+  nível do Research (ainda rascunho), Administradores sem ler intenção, Temporada em frases de modelo fixo.
+- **Sell-side nunca sai**, e o Research não cita a The Link Investimentos.
+- **Conferido a 390 px** sem rolagem lateral: tabela larga dentro de `.tabela-envolve`; fileira de botões que não cabe
+  rola de lado (`#ac-filtro`, `#in-mes`).
+- CSS com prefixo próprio em `research/mercados.css` (`mq-`, `ap-`, `en-`, `si-`, `ac-`, `gs-`, `tr-`, `rc-`); `mk-` já é
+  das marcas de evento do gráfico.
+
 ## Funil de assinatura do site (desde 24/11/2026, vale quando a cobrança ligar)
 
 Hoje a cobrança está desligada (`PRISMA_COBRANCA` diferente de `1` na Vercel) e o site segue liberado, com o "Ver
