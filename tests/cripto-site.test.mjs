@@ -22,7 +22,7 @@ test('a lista: as dez maiores sem stablecoin nem token de outro ativo, na ordem 
     ...Array.from({ length: 12 }, (_, i) => moeda(`m${i}`, `m${i}`, `Moeda ${i}`, (500 - i) * 1e9, 2 + i)),
     moeda('sem-valor', 'sv', 'Sem Valor', null, 1),
   ];
-  const { dez, fora } = escolherDez(mercado.reverse(), new Set(['estavel']));
+  const { dez, fora } = escolherDez(mercado.reverse(), new Set(['estavel']), 10);
   assert.equal(dez.length, 10);
   assert.deepEqual(dez.map((x) => x.s), ['ALF', 'BET', 'M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7']);
   assert.deepEqual(dez.map((x) => x.pos), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
