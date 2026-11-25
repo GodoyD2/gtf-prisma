@@ -4114,18 +4114,17 @@
   function cupomDoCartao(plano, periodo) {
     const c = cupomDoBlack();
     if (!c || c.plano !== plano) return '';
-    if (cupomResgatado()) return `<p class="pl-cupom on">${IC.check}<span>Cupom <b>${esc(c.codigo)}</b> aplicado: ${c.desconto}% na assinatura inteira.</span></p>`;
-    return `<p class="pl-cupom"><span>Tem um cupom de ${c.desconto}% para a assinatura inteira: R$ ${reais(precoComCupom(plano, periodo, c).porMes)}/mês no ${PERIODOS[periodoDoPlano(plano, periodo)].nome.toLowerCase()}, nas renovações também.</span><button type="button" class="btn" data-cupom="${esc(c.codigo)}">Resgatar cupom</button></p>`;
+    if (cupomResgatado()) return `<span class="pl-cupom on">${IC.check}<b>${esc(c.codigo)}</b><span>−${c.desconto}% aplicado</span></span>`;
+    return `<button type="button" class="pl-cupom" data-cupom="${esc(c.codigo)}" title="${c.desconto}% na assinatura inteira, renovações também"><b>−${c.desconto}%</b><span>Resgatar cupom</span></button>`;
   }
   function cartoesDosPlanos(periodo) {
     const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
     return PLANOS.map((p) => {
       const pr = precoDoCartao(p.plano, periodo);
       const alt = p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}" data-periodo="${periodoDoPlano(p.alternativa.plano, periodo)}">Leve o ${p.nome} sem o Desafio e o curso por R$ ${reais(precoNoPeriodo(p.alternativa.plano, periodo).porMes)}/mês</a></p>` : '';
-      return `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'black' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo ${p.id === 'black' ? 'pill-pro' : 'pl-selo'}">${p.selo}</span>` : ''}
+      return `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'black' ? (cupomDoCartao(p.plano, periodo) || '<i class="pl-deco" aria-hidden="true"></i>') : ''}${p.selo ? `<span class="selo ${p.id === 'black' ? 'pill-pro' : 'pl-selo'}">${p.selo}</span>` : ''}
         <span class="plano-nome">${p.nome}</span>
         <div>${pr.de}<div class="plano-preco">${pr.preco}</div><span class="pl-ciclo">${pr.ciclo}</span>${pr.nota ? `<span class="pl-ciclo pl-sem-mensal">${pr.nota}</span>` : ''}</div>
-        ${cupomDoCartao(p.plano, periodo)}
         <p>${p.lema}</p>
         <ul>${p.itens.map(item).join('')}</ul>
         <a class="btn btn-g ${p.classe}" href="#/planos" data-assinar="${p.assinar}" data-periodo="${periodoDoPlano(p.plano, periodo)}">${p.botao}</a>

@@ -745,11 +745,16 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .plano.pl-black .pl-alt a:hover { text-decoration-color: #fff; }
 .pl-selo { background: var(--cobalto); color: #fff; padding: 5px 11px; border-radius: 999px; font: 700 11px/1 var(--f-ui); letter-spacing: 0.04em; }
 [data-tema='escuro'] .pl-selo { color: #050608; }
-.plano .pl-cupom { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--cobalto-claro) 55%, transparent); border-radius: 12px; font-size: 13px; line-height: 1.45; }
-.plano .pl-cupom .btn { margin-top: 0; align-self: flex-start; padding: 7px 14px; font-size: 13px; background: transparent; color: #fff; border: 1px solid color-mix(in srgb, #fff 45%, transparent); }
-.plano .pl-cupom .btn:hover { border-color: #fff; }
-.plano .pl-cupom.on { flex-direction: row; align-items: flex-start; border-style: solid; color: #fff; }
-.plano .pl-cupom.on svg { width: 17px; height: 17px; flex: none; margin-top: 1px; color: var(--cobalto-claro); }
+.plano .pl-cupom { position: absolute; top: 18px; right: 18px; display: inline-flex; align-items: stretch; margin: 0; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #fff; color: #0b0d12; font: 700 12px/1 var(--f-ui); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; box-shadow: 0 10px 26px -8px color-mix(in srgb, var(--cobalto) 85%, transparent); transition: transform 0.15s ease; }
+.plano .pl-cupom:hover { transform: translateY(-1px); }
+.plano .pl-cupom b { display: flex; align-items: center; padding: 10px 11px; background: var(--cobalto); color: #fff; font: 800 17px/1 var(--f-display); letter-spacing: -0.01em; }
+.plano .pl-cupom span { display: flex; align-items: center; padding: 10px 12px; border-left: 2px dashed color-mix(in srgb, #0b0d12 30%, transparent); }
+.plano .pl-cupom.on { cursor: default; background: var(--cobalto); color: #fff; box-shadow: none; }
+.plano .pl-cupom.on:hover { transform: none; }
+.plano .pl-cupom.on svg { width: 16px; height: 16px; align-self: center; margin-left: 10px; }
+.plano .pl-cupom.on b { padding: 10px 8px; background: transparent; font: 800 13px/1 var(--f-ui); letter-spacing: 0.06em; }
+.plano .pl-cupom.on span { border-left-color: color-mix(in srgb, #fff 45%, transparent); }
+@media (max-width: 360px) { .plano .pl-cupom { position: static; align-self: flex-end; margin: 4px 0 -6px; } }
 .pl-gratis { text-align: center; font-size: 13px; color: var(--tinta-3); margin: 10px 0 0; }
 .pl-gratis a { color: var(--cobalto-texto); }
 .pl-cmp { overflow: hidden; }
