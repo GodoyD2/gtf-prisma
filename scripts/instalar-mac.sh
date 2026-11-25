@@ -48,7 +48,7 @@ fi
 
 echo; echo "2. Arquivos que o git não tem"
 if [ -z "$PACOTE" ]; then
-  PACOTE=$(ls "$HOME"/Library/CloudStorage/GoogleDrive-*/"Meu Drive"/Prisma-backup/prisma-*.tgz 2>/dev/null | sort | tail -1)
+  PACOTE=$(ls "$HOME"/Library/CloudStorage/GoogleDrive-*/"Meu Drive"/Prisma-backup/prisma-2*.tgz 2>/dev/null | sort | tail -1)
 fi
 if [ -z "$PACOTE" ] || [ ! -f "$PACOTE" ]; then
   falta "o pacote da noite. Abra o Google Drive para Desktop, espere a pasta Meu Drive/Prisma-backup aparecer e rode de novo (ou baixe o prisma-AAAA-MM-DD.tgz mais novo pelo navegador e passe --pacote=<arquivo>)"
@@ -56,6 +56,13 @@ else
   EXTRAS=$(mktemp -d)
   # Arquivo que o clone já tem com outro conteúdo é o alterado sem commit na noite da cópia (pacotes
   # gerados, bases): vale o do pacote, que é o que estava no Mac.
+  # O pesado da semana (acervo em texto, históricos, protótipos) vai primeiro; o da noite, por cima.
+  PESADO=$(ls "$(dirname "$PACOTE")"/prisma-pesado-*.tgz 2>/dev/null | sort | tail -1)
+  if [ -n "$PESADO" ] && tar -xzf "$PESADO" -C "$RAIZ"; then
+    ok "restaurado $(basename "$PESADO") ($(tar -tzf "$PESADO" | wc -l | tr -d ' ') entradas)"
+  else
+    echo "        aviso: sem pacote pesado ao lado do da noite; o acervo em texto e os históricos são refeitos pelas rodadas (o acervo leva dias)"
+  fi
   if tar -xzf "$PACOTE" -C "$RAIZ" --exclude '_extras' && tar -xzf "$PACOTE" -C "$EXTRAS" _extras; then
     ok "restaurado $(basename "$PACOTE") ($(tar -tzf "$PACOTE" | wc -l | tr -d ' ') entradas)"
     sed -n '1,3p' "$EXTRAS/_extras/MANIFESTO.txt" | sed 's/^/        /'

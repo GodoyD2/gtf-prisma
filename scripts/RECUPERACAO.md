@@ -12,7 +12,8 @@ Este arquivo fica em `scripts/` de propósito: arquivo na raiz do projeto vira p
 | --- | --- | --- |
 | código no ar | GitHub, `main` | `cotacoes-diarias.sh`, a cada publicação de código |
 | todos os branches, inclusive o `main` local | GitHub, `refs/backup/<branch>` | `backup-noturno.sh`, toda noite |
-| dados fora do git, trabalho sem commit, agendamentos, memória do Claude | Meu Drive, pasta `Prisma-backup`, um `prisma-AAAA-MM-DD.tgz` por noite (7 últimas) | `backup-noturno.sh`, toda noite à 0h40 |
+| dados fora do git, trabalho sem commit, agendamentos, memória do Claude | Meu Drive, pasta `Prisma-backup`, um `prisma-AAAA-MM-DD.tgz` por noite (7 últimas, uns 36 MB cada) | `backup-noturno.sh`, toda noite à 0h40 |
+| o que é pesado e se refaz ou muda devagar: acervo em texto, `historico/`, protótipos, PDFs dos relatórios | mesma pasta, `prisma-pesado-AAAA-MM-DD.tgz`, um por semana (2 últimos, uns 230 MB cada) | o mesmo script |
 | carteiras, Guia, cartas, acervo, permissões | Supabase | o próprio app |
 | variáveis de ambiente de produção | Vercel | ficam lá |
 | chaves do `.env.local` | gerenciador de senhas do dono | o dono, uma vez (lista abaixo) |
@@ -76,7 +77,8 @@ o que não pode faltar é conseguir entrar nas contas.
 
 ## O que foi testado e o que não foi
 
-Testado em 24/11/2026: a cópia (28.494 arquivos, 305 MB, 31 s) e a restauração num clone novo em outra pasta,
-comparada arquivo a arquivo com a pasta de trabalho. Não testado, porque exige um Mac vazio: a instalação dos
+Testado em 24/11/2026: a cópia (28.495 arquivos nos dois pacotes, 36 MB e 231 MB, 30 s), a restauração num clone
+novo em outra pasta, comparada arquivo a arquivo com a pasta de trabalho, e uma busca do valor de cada chave do
+`.env.local` dentro dos dois pacotes (nenhuma). Não testado, porque exige um Mac vazio: a instalação dos
 programas, a primeira rodada completa baixando os arquivos antigos da B3 e da CVM, e as permissões do macOS
 para o launchd ler o Drive.

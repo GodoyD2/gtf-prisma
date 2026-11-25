@@ -21,6 +21,10 @@
 #    Mac já usa: nenhuma credencial nova), com tudo da pasta de trabalho que o git não tem (arquivo fora
 #    do git, ignorado ou alterado sem commit), o que há sem commit nas outras cópias de trabalho, os
 #    agendamentos do launchd e a memória do projeto. Ficam as 7 últimas noites.
+#    O que é pesado e muda devagar ou se refaz (cache/sellside-sync, historico/, prototipo/, os PDFs dos relatórios, cache/historico-*, dados/backups) vai num
+#    pacote à parte, prisma-pesado-AAAA-MM-DD.tgz, uma vez por semana (ficam 2). Motivo: arquivo apagado
+#    no Drive passa 30 dias na lixeira contando na cota; com tudo junto eram 305 MB por noite, uns 9 GB
+#    de lixeira num Gmail de 15 GB.
 #
 # NÃO entram, e por quê:
 #   - .env* (chaves): segredo não é copiado para lugar nenhum; ficam no gerenciador de senhas do dono.
@@ -66,17 +70,25 @@ git ls-files -z --others --modified | perl -0 -lne '
   next if m{^(node_modules/|\.env|cache/[^/]*\.zip$|cache/sec/|cache/bin/)}i;
   next if m{^\.vercel/} && $_ ne ".vercel/project.json";
   next if m{(^|/)\.DS_Store$};
-  print' > "$PREPARO/lista"
+  print' > "$PREPARO/tudo"
+PESADO='^(cache/sellside-sync/|historico/|prototipo/|cache/historico-|cache/ibov-carteiras/|api/_relatorios/|dados/relatorios/|dados/backups/)'
+perl -0 -lne "print unless m{$PESADO}" < "$PREPARO/tudo" > "$PREPARO/lista"
+perl -0 -lne "print if m{$PESADO}" < "$PREPARO/tudo" > "$PREPARO/lista-pesado"
 QTD=$(tr -cd '\0' < "$PREPARO/lista" | wc -c | tr -d ' ')
+QTD_PESADO=$(tr -cd '\0' < "$PREPARO/lista-pesado" | wc -c | tr -d ' ')
 [ "$QTD" -gt 100 ] || fim falha "lista de arquivos com cara de erro ($QTD arquivos)"
 
 # O que há sem commit nas outras cópias de trabalho (uma por thread): o que já tem commit foi no passo 1.
 git worktree list --porcelain | sed -n 's/^worktree //p' | while read -r wt; do
   [ "$wt" = "$RAIZ" ] || [ "$wt" = "$DEPLOY" ] || [ ! -d "$wt" ] && continue
   nome=$(basename "$wt")
-  git -C "$wt" diff HEAD --binary > "$PREPARO/_extras/worktrees/$nome.patch" 2>/dev/null
+  # Sem os pacotes e as bases que as rodadas geram (176 MB de diff binário em 24/11/2026): o que vale deles
+  # é o da pasta de trabalho, que já está na lista.
+  git -C "$wt" diff HEAD --binary -- . ':(exclude)api/_ativo-*.js' ':(exclude)api/_dados-*.cjs' ':(exclude)api/_agenda-dados.js' \
+    ':(exclude)api/_research-dados.js' ':(exclude)api/_relatorios' ':(exclude)research/dados.js' ':(exclude)cache' ':(exclude)historico' \
+    ':(exclude)dados' ':(exclude)data' > "$PREPARO/_extras/worktrees/$nome.patch" 2>/dev/null
   [ -s "$PREPARO/_extras/worktrees/$nome.patch" ] || rm -f "$PREPARO/_extras/worktrees/$nome.patch"
-  git -C "$wt" ls-files -z --others --exclude-standard | perl -0 -lne 'next if m{(^|/)(\.env|\.DS_Store)}; print' > "$PREPARO/novos"
+  git -C "$wt" ls-files -z --others --exclude-standard | perl -0 -lne 'next if m{(^|/)(\.env|\.DS_Store)} || m{^(cache|historico|dados|data|node_modules)/}; print' > "$PREPARO/novos"
   [ -s "$PREPARO/novos" ] && tar -czf "$PREPARO/_extras/worktrees/$nome-novos.tgz" -C "$wt" --null -T "$PREPARO/novos" 2>/dev/null
 done
 rm -f "$PREPARO/novos"
@@ -87,7 +99,7 @@ cp -p "$HOME/.claude/CLAUDE.md" "$PREPARO/_extras/CLAUDE-global.md" 2>/dev/null
 {
   echo "Cópia do Prisma de $(date '+%Y-%m-%d %H:%M:%S')"
   echo "main: $(git rev-parse main)"
-  echo "arquivos da pasta de trabalho: $QTD"
+  echo "arquivos da pasta de trabalho: $QTD no pacote da noite, $QTD_PESADO no pacote pesado da semana"
   echo; echo "Branches (também no GitHub, em refs/backup):"; git for-each-ref --format='  %(refname:short) %(objectname:short) %(committerdate:short)' refs/heads
   echo; echo "Cópias de trabalho:"; git worktree list
   echo; echo "Para restaurar: bash scripts/instalar-mac.sh (ver scripts/RECUPERACAO.md)"
@@ -127,4 +139,25 @@ ls "$DESTINO" | grep -E '^prisma-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tgz$' | sort -r | t
   rm -f "$DESTINO/$velho" && log "apagado o pacote antigo $velho"
 done
 
-fim ok "$ARQ com $QTD arquivos e $((TAM / 1048576)) MB em $(basename "$DESTINO")"
+# Pacote pesado: quando o mais novo do destino tem 7 dias ou mais (ou não existe). Falha aqui é aviso:
+# o pacote da noite, que é o que não se refaz, já saiu.
+ULTIMO_PESADO=$(ls "$DESTINO" | grep -E '^prisma-pesado-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tgz$' | sort | tail -1)
+LIMITE=$(date -v-7d +%Y-%m-%d)
+RESUMO_PESADO="pesado de ${ULTIMO_PESADO:14:10}"
+if [ -z "$ULTIMO_PESADO" ] || [ ! "${ULTIMO_PESADO:14:10}" \> "$LIMITE" ]; then
+  ARQP="prisma-pesado-$(date +%Y-%m-%d).tgz"
+  tar -czf "$PREPARO/$ARQP" -C "$RAIZ" --null -T "$PREPARO/lista-pesado" 2>/dev/null
+  DENTROP=$(tar -tzf "$PREPARO/$ARQP" 2>/dev/null | wc -l | tr -d ' ')
+  TAMP=$(stat -f %z "$PREPARO/$ARQP" 2>/dev/null || echo 0)
+  if [ "$DENTROP" -ge "$QTD_PESADO" ] && cp "$PREPARO/$ARQP" "$DESTINO/.$ARQP.parcial" && mv -f "$DESTINO/.$ARQP.parcial" "$DESTINO/$ARQP" \
+     && [ "$(stat -f %z "$DESTINO/$ARQP" 2>/dev/null)" = "$TAMP" ]; then
+    RESUMO_PESADO="pesado novo com $QTD_PESADO arquivos e $((TAMP / 1048576)) MB"
+    ls "$DESTINO" | grep -E '^prisma-pesado-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tgz$' | sort -r | tail -n +3 | while read -r velho; do
+      rm -f "$DESTINO/$velho" && log "apagado o pacote pesado antigo $velho"
+    done
+  else
+    aviso "o pacote pesado da semana não saiu ($DENTROP de $QTD_PESADO arquivos)"
+  fi
+fi
+
+fim ok "$ARQ com $QTD arquivos e $((TAM / 1048576)) MB em $(basename "$DESTINO"); $RESUMO_PESADO"
