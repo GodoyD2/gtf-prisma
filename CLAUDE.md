@@ -3609,13 +3609,19 @@ Item "Guia de BDRs" logo abaixo do Guia de Ações no menu Estudo. É o MESMO c�
 `guia-bdrs-publicar` pelo `/api/data`. As permissões são as três áreas do Guia de Ações: quem cuida
 de um cuida do outro. Testes no fim de `tests/guia.test.mjs`.
 
-- **Cobertura: lista fixa (`COBERTURA_BDRS`)**, os 50 BDRs mais negociados em 12/11/2026 pelo volume
-  de 2 meses, pedido da equipe ("por agora"). Fixa porque o 50º troca quase todo dia e a cobertura
-  não pode mudar no meio do mês com recomendação dada. Fora os que o Guia de Ações já cobre (XPBR31,
-  ROXO34, AURA33, INBR34): a mesma empresa não tem duas recomendações. Trocar a lista é mexer ali.
-- **Faixas escritas à mão** junto da lista, com o código lá fora (`us`). O setor que o universo traz
-  para BDR está errado em vários papéis (Cloudflare em Materiais Básicos, ServiceNow em Utilidade
-  Pública, Applied Materials em Saúde): a B3 não classifica BDR e a reserva de lá erra.
+- **Cobertura: todo BDR com página no site** (desde 25/11/2026, pedido do dono: "incluir os BDRs importantes que
+  não estão lá"): `tipo` bdr no universo com volume médio de 2 meses de R$ 200 mil por dia (`LIQUIDEZ_DO_SITE`, que
+  passou a morar em `app/js/site-regras.js` porque `scripts/` não sobe no deploy; `scripts/_site-regras.mjs` só
+  reexporta). Fora os que o Guia de Ações já cobre (XPBR31, ROXO34, AURA33, INBR34: `noGuiaDeAcoes`), para a mesma
+  empresa não ter duas recomendações. Em 25/11/2026: 122 linhas, 72 novas (Disney, Mastercard, Walmart, J&J, SpaceX,
+  Anthropic...), que entram sem recomendação até a equipe preencher; o site só conta e mostra linha com recomendação
+  ou alvo (`guiaPor` no site-dados). Até então era a lista fixa dos 50 mais negociados em 12/11/2026, fixa para a
+  cobertura não mudar no meio do mês com recomendação dada. Essa garantia agora é `temPosicao`: BDR com
+  recomendação, alvo ou nota no rascunho fica no guia mesmo com o volume abaixo do piso. Por isso `L.linhas` recebe
+  o rascunho inteiro, não só a `config`.
+- **Faixas e código lá fora escritos à mão** (`BDRS_POR_FAIXA`, 17 faixas, todos os BDRs do universo de 25/11/2026):
+  a B3 não classifica BDR. BDR novo que passar do piso entra sozinho, com a faixa pelo setor do universo
+  (`FAIXA_DO_SETOR`) e o código lá fora do balanço (`fonteBalanco.tickerLaFora`), até ganhar a linha na tabela.
 - **Colunas: preço, volume, 1 mês, no ano, 12 meses, volatilidade e distância da máxima**, todas da
   B3 e em reais (o desempenho carrega o câmbio). Sem valor de mercado, lucro e múltiplos: para BDR a
   B3 descreve o programa, não a companhia lá fora. Nenhum indicador aceita valor digitado

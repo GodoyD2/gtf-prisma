@@ -1,8 +1,3 @@
-// Quem tem página no site público (research/): a regra é uma só, lida pelo site-dados (o pacote do dia) e
-// pelo derivados (aluguel e opções por papel). Desde 23/11/2026 o piso é R$ 200 mil por dia na média de
-// dois meses (`liquidez` do universo, contando como zero o dia sem negócio); era R$ 1 milhão, e o site
-// ficava sem metade dos BDRs líquidos (pedido do dono: "todos os BDRs e stocks da bolsa, os que tenham
-// liquidez minimamente decente"). Ranking, mapa, amplitude e setores continuam com o corte de R$ 1 milhão
-// deles, no próprio site-dados: aqui é só quem tem página.
-export const LIQUIDEZ_DO_SITE = 200_000;
-export const doSite = (l) => !l.sucedidaPor && (l.tipo === 'acao' || l.tipo === 'unit' || l.tipo === 'bdr') && (l.liquidez || 0) >= LIQUIDEZ_DO_SITE;
+// A regra de quem tem página no site mora em app/js/site-regras.js (o Guia de BDRs, em api/, lê a mesma,
+// e scripts/ não sobe no deploy). Este arquivo continua sendo a porta dos scripts.
+export * from '../app/js/site-regras.js';
