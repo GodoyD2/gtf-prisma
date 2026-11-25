@@ -36,7 +36,7 @@
         if (!vivo || !$('#rc-corpo')) return;
         if (!j) { $('#rc-corpo').innerHTML = '<tr><td colspan="9" class="mudo">O histórico ainda não saiu. Ele é refeito toda noite.</td></tr>'; $('#rc-placar').innerHTML = ''; return; }
         const es = j.entradas.filter((e) => !estado.rec || e.rec === estado.rec);
-        $('#rc-corpo').innerHTML = es.map(linha).join('') || '<tr><td colspan="9" class="mudo">Nenhuma.</td></tr>';
+        $('#rc-corpo').innerHTML = j.vitrine ? `<tr><td colspan="9" class="mudo">As ${j.quantas} recomendações, uma a uma, são para assinantes. <a href="#/planos">Ver planos</a></td></tr>` : es.map(linha).join('') || '<tr><td colspan="9" class="mudo">Nenhuma.</td></tr>';
         $('#rc-placar').innerHTML = ['compra', 'neutro', 'venda'].map((r) => { const p = j.placar[r]; return `<div class="mq-lad"><span class="mq-lad-rot">${r === 'compra' ? 'Compra' : r === 'neutro' ? 'Neutro' : 'Venda'}</span><b class="mq-lad-val">${p.n}</b><span class="mq-lad-sub">${p.comRetorno ? `média de ${pct(p.mediaContraIbov, 1, true)} contra o Ibovespa; ${p.acimaDoIbov} de ${p.comRetorno} acima dele` : 'ainda sem pregão para medir'}</span></div>`; }).join('');
         $('#rc-nota').textContent = nota(j);
       };

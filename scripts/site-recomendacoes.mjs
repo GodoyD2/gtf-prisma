@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cobrancaLigada } from './_site-separar.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DADOS = process.env.PRISMA_RAIZ_DADOS ? path.resolve(process.env.PRISMA_RAIZ_DADOS) : RAIZ;
@@ -93,6 +94,9 @@ async function main() {
   const ibov = longo('IBOV');
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   fs.mkdirSync(REGISTRO, { recursive: true }); fs.mkdirSync(SAIDA, { recursive: true });
+  // Com a cobrança ligada, recomendação e alvo por papel são do lado pago (o mesmo corte do research/dados.js): o arquivo
+  // público fica só com o placar agregado. Desligada, sai inteiro, como o resto do site.
+  const cobr = await cobrancaLigada({ guardado: lerJson(path.join(RAIZ, 'cache', 'site-cobranca.json')) });
   for (const livro of ['acoes', 'bdrs']) {
     const arqReg = path.join(REGISTRO, `${livro}.json`);
     const reg = lerJson(arqReg) || { livro, comecaEm: hoje, entradas: [] };
@@ -105,7 +109,7 @@ async function main() {
     reg.atualizadoEm = new Date().toISOString();
     fs.writeFileSync(`${arqReg}.parcial`, `${JSON.stringify(reg, null, 1)}\n`); fs.renameSync(`${arqReg}.parcial`, arqReg);
     const entradas = comRetornos(reg.entradas, { datas, precoDe: longo, ibov, ultimo: datas.at(-1) });
-    const pub = { geradoEm: new Date().toISOString(), livro, comecaEm: reg.comecaEm, ultimoPregao: datas.at(-1), guiaAtual: { fonte: atual.fonte, mes: atual.mes, em: atual.em }, placar: placar(entradas), entradas };
+    const pub = { geradoEm: new Date().toISOString(), livro, comecaEm: reg.comecaEm, ultimoPregao: datas.at(-1), guiaAtual: { fonte: atual.fonte, mes: atual.mes, em: atual.em }, placar: placar(entradas), ...(cobr.ligada ? { vitrine: true, entradas: [], quantas: entradas.length } : { entradas }) };
     const arq = path.join(SAIDA, `${livro}.json`);
     fs.writeFileSync(`${arq}.parcial`, JSON.stringify(pub)); fs.renameSync(`${arq}.parcial`, arq);
     console.log(`recomendações ${livro}: ${reg.entradas.length} no registro (desde ${reg.comecaEm}), ${novas.length} novas hoje`);
