@@ -4035,7 +4035,7 @@
     {
       id: 'black', nome: NOME_DO_TOPO, plano: 'pro', selo: 'Com o Desafio de opções',
       lema: 'Para quem quer as carteiras da equipe, o mercado ao vivo e operar opções.',
-      itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Modo Trader: o terminal em tela cheia', 'Desafio e curso de opções do Rafael Ferri', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
+      itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Modo Trader: o terminal em tela cheia', 'Desafio de Opções - Rafael Ferri', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
       botao: `Assinar o ${NOME_DO_TOPO}`, assinar: 'black', classe: 'btn-claro',
       alternativa: { plano: 'proSemDesafio', assinar: 'semDesafio', pergunta: 'Já é aluno do Desafio?' },
     },
@@ -4068,7 +4068,7 @@
       ['Aula mensal com Sérgio Sanita, no Zoom', 0, 1],
     ]],
     ['Opções', [
-      ['Desafio de opções do Rafael Ferri', 0, 1],
+      ['Desafio de Opções - Rafael Ferri', 0, 1],
       ['Curso de opções do Rafael Ferri', 0, 1],
     ]],
   ];
