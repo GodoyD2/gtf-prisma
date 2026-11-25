@@ -33,7 +33,9 @@
       const j = JSON.parse(localStorage.getItem(CHAVE_LISTAS) || 'null');
       if (j && j.v > 1) naoGravar = true;
       if (j && j.v === 1 && Array.isArray(j.listas)) {
-        j.listas = j.listas.filter((x) => x && x.id && Array.isArray(x.itens)).map((x) => ({ id: String(x.id), nome: String(x.nome || 'Minha lista').slice(0, 40), itens: x.itens.filter((i) => (i.t && EMP[i.t]) || typeof i.s === 'string') }));
+        // Papel fora do EMP não sai da lista: FII e ETF só entram depois das listas deles (research/pro-fundos.js), e a lista
+        // gravada de novo nesse meio tempo os perderia. Quem não existe mais só não é desenhado.
+        j.listas = j.listas.filter((x) => x && x.id && Array.isArray(x.itens)).map((x) => ({ id: String(x.id), nome: String(x.nome || 'Minha lista').slice(0, 40), itens: x.itens.filter((i) => (typeof i.t === 'string' && i.t) || typeof i.s === 'string') }));
         return j;
       }
     } catch { /* sem armazenamento: as listas valem só nesta visita */ }
@@ -54,7 +56,7 @@
       return com.sort((x, y) => (ordem.indexOf(x) + 1 || 999) - (ordem.indexOf(y) + 1 || 999) || (EMP[y].vm || 0) - (EMP[x].vm || 0));
     } catch { return []; }
   }
-  const PRONTAS = [['ibov', 'Ibovespa'], ['compra', 'Compras da equipe'], ['bdr', 'BDRs'], ['altas', 'Maiores variações do dia'], ['carteira', 'Minha Carteira']];
+  const PRONTAS = [['ibov', 'Ibovespa'], ['compra', 'Compras da equipe'], ['bdr', 'BDRs'], ['fii', 'FIIs'], ['etf', 'ETFs'], ['altas', 'Maiores variações do dia'], ['carteira', 'Minha Carteira']];
   const listaDoUsuario = (id) => LS.listas.find((x) => x.id === id) || null;
   const nomeDaLista = (id) => listaDoUsuario(id)?.nome || PRONTAS.find(([k]) => k === id)?.[1] || 'Ibovespa';
   if (!listaDoUsuario(LS.atual) && !PRONTAS.some(([k]) => k === LS.atual)) LS.atual = 'ibov';
@@ -85,14 +87,18 @@
         : `<p class="wl-vazia">${LS.atual === 'carteira' ? 'A Minha Carteira deste navegador está vazia. Monte a sua no site e ela aparece aqui.' : 'Nenhum papel nesta lista.'}</p>`;
       return;
     }
-    papeisDaLista = minha.itens.filter((i) => i.t).map((i) => i.t);
+    papeisDaLista = minha.itens.filter((i) => i.t && EMP[i.t]).map((i) => i.t);
     el.innerHTML = minha.itens.length
       ? `<div class="wl-cab"><span></span><span>${papeisDaLista.length} ${papeisDaLista.length === 1 ? 'papel' : 'papéis'}</span><span>1 mês</span><span>Último</span></div>${minha.itens.map((i, k) => (i.t
-        ? `<div class="wl-it" draggable="true" data-i="${k}">${PP.linhaLista(i.t, { sel: i.t === PP.papel })}<button type="button" class="wl-x" data-del="${k}" title="Tirar ${esc(i.t)} da lista">×</button></div>`
+        ? (EMP[i.t] ? `<div class="wl-it" draggable="true" data-i="${k}">${PP.linhaLista(i.t, { sel: i.t === PP.papel })}<button type="button" class="wl-x" data-del="${k}" title="Tirar ${esc(i.t)} da lista">×</button></div>` : '')
         : `<div class="wl-sec" draggable="true" data-i="${k}"><span class="wl-sec-n" title="Clique duas vezes para renomear">${esc(i.s)}</span><button type="button" class="wl-x" data-del="${k}" title="Tirar o divisor">×</button></div>`)).join('')}`
       : '<p class="wl-vazia">Lista vazia. Use + para adicionar papéis e o botão de divisor para separar a lista em grupos com o nome que quiser, como Ações e BDRs.</p>';
   }
-  function trocarLista(id) { LS.atual = id; gravarListas(); fecharMenus(); pintarTopoLista(); pintarLista(); $('.tm-lista .pn-corpo').scrollTop = 0; setTimeout(() => pedirNovos?.(), 0); }
+  /** A linha fina do mês dos FIIs e ETFs da lista aberta, que não têm série no pacote do dia. */
+  function sparksDaLista() {
+    PP.fundos?.sparks(papeisDaLista, (t) => { const sp = $(`#wl .wl-l[data-t="${t}"] .sp`); if (sp) sp.outerHTML = PP.spark(PP.serieDoPacote(t, 23), 54, 22); });
+  }
+  function trocarLista(id) { LS.atual = id; gravarListas(); fecharMenus(); pintarTopoLista(); pintarLista(); sparksDaLista(); $('.tm-lista .pn-corpo').scrollTop = 0; setTimeout(() => pedirNovos?.(), 0); }
   function fecharMenus() { $('#wl-menu').hidden = true; $('#wl-add').hidden = true; }
   function menuListas() {
     const m = $('#wl-menu');
@@ -227,6 +233,14 @@
   $('#doca-abas').addEventListener('click', (ev) => { const b = ev.target.closest('[data-d]'); if (!b) return; doca = b.dataset.d; pintarDoca(); });
   $('#doca').addEventListener('click', (ev) => { const b = ev.target.closest('[data-v]'); if (!b) return; vencSel = b.dataset.v; pintarDoca(); });
   function pintarDoca() {
+    if (PP.fundos?.ehFundo(EMP[PP.papel])) {
+      const r = PP.fundos.doca(EMP[PP.papel], doca);
+      doca = r.aba;
+      $('#doca-abas').innerHTML = r.abas.map(([k, rot, pode]) => `<button type="button" data-d="${k}" class="${k === doca ? 'on' : ''}"${pode ? '' : ' style="opacity:.35"'}>${rot}</button>`).join('');
+      $('#doca-info').textContent = r.info || '';
+      $('#doca').innerHTML = r.html;
+      return;
+    }
     const e = EMP[PP.papel]; const der = g.der; const o = der?.opcoes;
     const temOp = PP.opcoesValem(o); const temAl = !!der?.aluguel;
     const pode = { op: temOp, al: temAl, res: !!e?.tri?.length, cvm: !!e?.cvm?.length, nt: !!e?.imprensa?.length };
@@ -265,6 +279,12 @@
   /* ---------------------------------------------------------------- trilho e cabeçalho */
   function pintarTrilho(t) {
     const e = EMP[t];
+    if (PP.fundos?.ehFundo(e)) {
+      $('#trilho').innerHTML = PP.fundos.trilho(e);
+      // O arquivo do FII (informes, imóveis, rendimentos) e as velas chegam depois: pinta de novo, se o papel ainda for este.
+      if (!PP.fundos.det(t)) PP.fundos.detalhe(t).then(() => { if (PP.papel === t) { $('#trilho').innerHTML = PP.fundos.trilho(e); pintarDoca(); } });
+      return;
+    }
     $('#trilho').innerHTML = [PP.blocoEquipe(e), PP.blocoSistema(e), PP.blocoIndicadores(e), PP.blocoFatores(e), PP.blocoRisco(e), PP.blocoProventos(e)].join('');
   }
   // O nome do papel é o link para a página completa no site; "+ Lista" põe o papel numa lista da pessoa.
@@ -314,8 +334,15 @@
   const ajustarFita = () => { const f = $('.pro-topo .fita'); if (f) f.classList.toggle('corta', f.scrollWidth > f.clientWidth + 1); };
   new ResizeObserver(ajustarFita).observe($('.pro-topo'));
 
+  const pedido = PP.papelPedido();
   pintarTopoLista(); pintarLista();
-  PP.escolher(PP.papelInicial('PETR4'), true);
+  if (pedido && EMP[pedido]) PP.escolher(pedido, true);
+  const semPapel = () => { if (!PP.papel) PP.escolher(pedido && EMP[pedido] ? pedido : 'PETR4', true); };
+  if (PP.fundos) {
+    PP.fundos.carregar().then(() => { const rolagem = $('.tm-lista .pn-corpo').scrollTop; pintarLista(); sparksDaLista(); $('.tm-lista .pn-corpo').scrollTop = rolagem; semPapel(); });
+    setTimeout(semPapel, 4000); // as listas dos fundos demoram: o Trader não fica sem papel
+  } else semPapel();
+  sparksDaLista();
   pedirNovos = PP.iniciarAoVivo(() => [PP.papel, ...papeisDaLista.slice(0, 40)], () => {
     const t = PP.papel;
     const rolagem = $('.tm-lista .pn-corpo').scrollTop;

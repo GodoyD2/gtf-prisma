@@ -67,7 +67,7 @@
   const iniciais = (t) => String(t || '').replace(/\d+$/, '').slice(0, 2);
   const logo = (t, tam = 20) => `<span class="lg" style="--t:${tam}px" data-i="${esc(iniciais(t))}"><img src="/research/logos/${encodeURIComponent(t)}.svg" alt="" loading="lazy" onerror="this.parentNode.classList.add('sem');this.remove()"></span>`;
   const nomeCurto = (e) => (e?.n || e?.t || '');
-  const tipoPapel = (e) => (e?.tipo === 'bdr' ? 'BDR' : e?.tipo === 'unit' ? 'Unit' : 'Ação');
+  const tipoPapel = (e) => (e?.tipo === 'bdr' ? 'BDR' : e?.tipo === 'unit' ? 'Unit' : e?.tipo === 'fii' ? 'FII' : e?.tipo === 'etf' ? (e.fundo?.g === 'bdr' ? 'BDR de ETF' : 'ETF') : 'Ação');
 
   /** Linha fina com a cor pela direção da própria janela (subiu: alta; caiu: baixa). */
   function spark(vals, w = 64, h = 20, cor) {
@@ -80,7 +80,7 @@
     const sobe = v[v.length - 1] >= v[0];
     return `<svg class="sp ${cor || (sobe ? 'alta' : 'baixa')}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
   }
-  const serieDoPacote = (t, n) => { const s = P.series[t]; return s ? s.slice(Math.max(0, s.length - n)) : []; };
+  const serieDoPacote = (t, n) => { const s = P.series[t] || EMP[t]?.sp; return s ? s.slice(Math.max(0, s.length - n)) : []; };
 
   /* ------------------------------------------------------------------ escolha do papel (barramento) */
   const ouvintes = {};
@@ -99,6 +99,12 @@
     if (q) t = q[1].toUpperCase();
     if (!t || !EMP[t]) { try { t = localStorage.getItem('prisma.site.pro.papel'); } catch { t = null; } }
     return t && EMP[t] ? t : padrao;
+  }
+
+  function papelPedido() {
+    const q = /[?&]papel=([A-Z0-9]+)/i.exec(location.search);
+    if (q) return q[1].toUpperCase();
+    try { return localStorage.getItem('prisma.site.pro.papel'); } catch { return null; }
   }
 
   /* ------------------------------------------------------------------ arquivos */
@@ -230,6 +236,7 @@
   async function eventosDe(t) {
     const e = EMP[t];
     if (!e) return [];
+    if (e.fundo) return raiz.PP?.fundos ? raiz.PP.fundos.eventos(t) : [];
     const arq = e.p ? await baixarJson(`/historico/eventos/${encodeURIComponent(e.p)}.json`) : null;
     return marcasDaAcao(arq, e, t);
   }
@@ -377,6 +384,7 @@
   /* ------------------------------------------------------------------ blocos de dados do papel */
   function cabecalhoPapel(e, { grande: g = true, link = false } = {}) {
     if (!e) return '';
+    if (e.fundo && raiz.PP?.fundos) return raiz.PP.fundos.cabecalho(e, { grande: g, link });
     const gd = e.guia;
     const peso = (M.ibov || []).find((x) => x.t === e.t)?.peso;
     const id = `<div class="cp-t">${esc(e.t)}<span class="cp-tipo">${tipoPapel(e)}</span></div><div class="cp-n" title="${esc(e.n)}">${esc(nomeCurto(e))} · ${esc(e.sg || e.ss || e.s || '')}</div>`;
@@ -545,7 +553,7 @@
   }
 
   /* ------------------------------------------------------------------ aluguel */
-  function linhaSvg(pontos, { h = 80, cor = '#7c97ff', area = true, fmt = (x) => num(x, 1) } = {}) {
+  function linhaSvg(pontos, { h = 80, cor = '#7c97ff', area = true, fmt = (x) => num(x, 1), fmtX = dataDM } = {}) {
     const v = pontos.filter((p) => fin(p[1]));
     if (v.length < 2) return '';
     const ys = v.map((p) => p[1]);
@@ -556,7 +564,7 @@
     const ar = area ? `<polygon points="0,${h - B} ${pts} ${W},${h - B}" fill="${alfa(cor, 0.14)}"/>` : '';
     const yUlt = Y(v.at(-1)[1]);
     return `<div class="ln" style="height:${h}px"><svg viewBox="0 0 ${W} ${h}" preserveAspectRatio="none" width="100%" height="${h}" aria-hidden="true">${ar}<polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
-      <span class="ln-x" style="left:0">${dataDM(v[0][0])}</span><span class="ln-x" style="right:0">${dataDM(v.at(-1)[0])}</span><span class="ln-v" style="top:${Math.max(0, yUlt - 18).toFixed(0)}px">${fmt(v.at(-1)[1])}</span></div>`;
+      <span class="ln-x" style="left:0">${fmtX(v[0][0])}</span><span class="ln-x" style="right:0">${fmtX(v.at(-1)[0])}</span><span class="ln-v" style="top:${Math.max(0, yUlt - 18).toFixed(0)}px">${fmt(v.at(-1)[1])}</span></div>`;
   }
   function aluguelHtml(e, a) {
     if (!a) return '<p class="mudo bl-p">Sem dado de aluguel para este papel.</p>';
@@ -720,7 +728,9 @@
         return REF.get(k);
       }
       const [p, d] = k === 'IBOV' ? [M.ibovNivel, M.ibovD1] : [EMP[k]?.preco, EMP[k]?.ret?.d1];
-      REF.set(k, !fin(p) ? null : vivoHoje() ? (fin(d) ? p / (1 + d) : null) : p);
+      // FII e ETF (research/pro-fundos.js): o preço é o fechamento da lista dele, de `precoEm`; só é o de hoje se a lista for de hoje.
+      const hoje = EMP[k]?.fundo ? EMP[k].precoEm === agoraSp().dia : vivoHoje();
+      REF.set(k, !fin(p) ? null : hoje ? (fin(d) ? p / (1 + d) : null) : p);
     }
     return REF.get(k);
   };
@@ -809,6 +819,8 @@
   function buscar(q, n = 8) {
     const z = norm(q).trim();
     if (!z) return [];
+    const doTipo = raiz.PP?.fundos?.buscarTipo(z, n);
+    if (doTipo) return doTipo;
     const out = [];
     for (const b of P.busca || []) {
       const t = norm(b.t); const nn = norm(b.n);
@@ -852,7 +864,7 @@
   raiz.PP = {
     P, M, EMP, LISTA, fin, nf, num, brl, pct, bp, mult, grande, qtdGrande, qtdCurta, dataBr, dataDM, mesAno, cls, delta, deltaS, esc, taxaAa, norm,
     VER, REC, recChip, chipV, MES_DO_GUIA, $, $$, ultimoFin, logo, nomeCurto, tipoPapel, spark, serieDoPacote,
-    ao, emitir, escolher, papelInicial, get papel() { return papelAtual; },
+    ao, emitir, escolher, papelInicial, papelPedido, get papel() { return papelAtual; },
     baixarJson, diarioDe, eventosDe, derivadosDe, opcoesValem, vencPrincipal, porStrike, emAbertoDoVenc, colunasDe, MARCAS, NOME_PROVENTO,
     CORES, alfa, Grafico, sma, ema, agregar,
     cabecalhoPapel, blocoEquipe, blocoSistema, blocoIndicadores, blocoFatores, blocoRisco, blocoProventos, listaComunicados, listaNoticias, resultadosHtml,

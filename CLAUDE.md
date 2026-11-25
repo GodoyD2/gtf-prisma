@@ -4865,6 +4865,21 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 - **Cores**: as do gráfico avançado, lidas das variáveis do site, que o `pro.css` declara com as cores do Pro (os
   valores do tema escuro do site); calls em azul e puts em âmbar (`--call` e `--put`, com o mesmo azul e âmbar de
   antes como reserva).
+- **FIIs e ETFs no Trader** (`research/pro-fundos.js`, desde 24/11/2026; pedido do dono: "pq tem papéis que não estão no
+  modo trader? etfs e fiis", e "não precisa tirar do painel as coisas, é só quando for FIIs, substituir por outra coisa
+  automaticamente.. vacância, etc."). Eles não estão no pacote do dia: entram no MESMO `EMP` depois de lidas as listas das
+  seções do site (`historico/fii/lista.json`, `historico/etfs/lista.json` e os BDRs de ETF do `fora.json`; os ETFs
+  americanos, em dólar, não), com `tipo` 'fii' ou 'etf' e a linha da lista em `fundo`. Busca ("fii" e "etf" trazem os
+  mais negociados), listas prontas FIIs e ETFs, gráfico e preço ao vivo seguem o caminho das ações. Quando o papel é
+  fundo, o trilho e a doca trocam de conteúdo sozinhos: o FII mostra o Raio-X da página dele (`PrismaFii.analise`, o
+  `fii.js` é carregado pelo `pro.html` para isso) e na doca rendimentos, imóveis, VP e P/VP, composição e ficha; o ETF,
+  fundo, retornos, risco e rendimentos. Três armadilhas:
+  - **Lista da pessoa não pode perder o fundo**: `lerListas` apagava o papel fora do `EMP`, e o FII só entra depois;
+    agora o papel desconhecido fica guardado e só não é desenhado.
+  - **O papel pedido é lido antes da primeira escolha** (`papelPedido`): escolher a PETR4 enquanto as listas chegam
+    gravaria a PETR4 no lugar do FII aberto da última vez.
+  - **A referência do preço ao vivo** do fundo é o fechamento da lista dele (`precoEm`), não o do pacote de hoje.
+  A linha fina do mês sai de `historico/precos/<T>.json`, só das 40 primeiras linhas da lista aberta.
 
 ## Trade Ideas: acesso para usuários com login
 
