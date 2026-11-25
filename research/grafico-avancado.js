@@ -2241,7 +2241,15 @@
 
     // -------------------------------------------------------------- configuração de um indicador
     let cfgId = null; let cfgEspera = 0;
-    function fecharCfg() { if (cfgId == null) return; cfgId = null; clearTimeout(cfgEspera); q('cfg').hidden = true; q('cfg').innerHTML = ''; }
+    // Fechar com um número digitado há menos de 300 ms aplica o número (se for válido), em vez de perdê-lo.
+    function fecharCfg() {
+      if (cfgId == null) return;
+      const x = estado.lista.find((y) => y.id === cfgId);
+      const pendente = !!cfgEspera; clearTimeout(cfgEspera); cfgEspera = 0;
+      if (pendente && x && TIPOS[x.tipo].params.length && !lerCampos(x)) aplicarLista();
+      cfgId = null; q('cfg').hidden = true; q('cfg').innerHTML = '';
+    }
+    limpezas.push(() => { clearTimeout(cfgEspera); cfgEspera = 0; });
     function abrirCfg(id) {
       const x = estado.lista.find((y) => y.id === id);
       if (!x) return;
@@ -2281,6 +2289,8 @@
       if (!ev.target.matches('[data-p]')) return;
       clearTimeout(cfgEspera);
       cfgEspera = setTimeout(() => {
+        cfgEspera = 0;
+        if (!vivo) return;
         const x = estado.lista.find((y) => y.id === cfgId);
         if (!x) return;
         const erro = lerCampos(x); const e = q('cfg-erro');
@@ -2302,7 +2312,7 @@
       else if (bt.dataset.esp) { x.esp = Number(bt.dataset.esp); marcar('[data-esp]', 'esp', x.esp); }
       else return;
       // Um número digitado há menos de 300 ms ainda não entrou: entra junto (só se for válido).
-      if (TIPOS[x.tipo].params.length) { clearTimeout(cfgEspera); lerCampos(x); }
+      if (TIPOS[x.tipo].params.length) { clearTimeout(cfgEspera); cfgEspera = 0; lerCampos(x); }
       aplicarLista();
     });
     ouvir(q('cfg'), 'keydown', (ev) => {
@@ -2310,14 +2320,12 @@
       else if (ev.key === 'Enter' && ev.target.matches('[data-p]')) { ev.preventDefault(); ev.target.dispatchEvent(new Event('input', { bubbles: true })); }
     });
     // A tecla / abre o menu com a busca, com o mouse ou o foco no gráfico (fora dele, a / continua sendo a busca de papel
-    // da página). Captura na janela, antes da busca do site e do Pro.
-    let mouseNoGrafico = false;
-    ouvir(el, 'pointerenter', () => { mouseNoGrafico = true; });
-    ouvir(el, 'pointerleave', () => { mouseNoGrafico = false; });
+    // da página). Captura na janela, antes da busca do site e do Pro. O mouse é lido na hora (:hover): o Pro remonta o
+    // gráfico no mesmo lugar a cada papel, e com o mouse já em cima não haveria um novo pointerenter.
     const barra = (ev) => {
       if (ev.key !== '/' || ev.metaKey || ev.ctrlKey || ev.altKey || !el.isConnected || (op.podeTeclar && !op.podeTeclar())) return;
       if (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]')) return;
-      if (!mouseNoGrafico && !el.contains(document.activeElement) && document.fullscreenElement !== el) return;
+      if (!el.matches(':hover') && !el.contains(document.activeElement) && document.fullscreenElement !== el) return;
       ev.preventDefault(); ev.stopImmediatePropagation();
       abrirMenu({ focar: true });
     };
