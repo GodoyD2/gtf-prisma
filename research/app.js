@@ -159,8 +159,12 @@
   const REC = { compra: 'Compra', neutro: 'Neutro', venda: 'Venda' };
   const recChip = (r, g) => (r ? `<span class="rec rec-${r}${g ? ' g' : ''}">${REC[r]}</span>` : '');
   // Trava de assinante. nivel 'investidor' (padrão): Investidor e Pro veem; 'pro': só o Pro (carteiras recomendadas).
-  const trava = (titulo, texto, nivel) => `<div class="pro-trava"><div class="pro-caixa"><span class="pill-pro">${IC.cadeado} ${nivel === 'pro' ? 'Plano Pro' : 'Assinantes'}</span><h4>${esc(titulo)}</h4><p>${esc(texto)}</p><a class="btn btn-cobalto" href="#/planos">Ver planos</a></div></div>`;
-  const pro = (html, titulo, texto, nivel = 'investidor') => `<div data-pro${nivel === 'pro' ? '="pro"' : ''}><div class="pro-conteudo">${html}</div>${trava(titulo, texto || (nivel === 'pro' ? 'Disponível no plano Pro.' : 'Disponível nos planos Investidor e Pro.'), nivel)}</div>`;
+  // `op`: { botao, origem, x }. A origem do clique (papel, carteiras, raio-x...) segue até o link de compra
+  // (research/plano.js); com `botao`, o link abre a página de planos no anual.
+  const trava = (titulo, texto, nivel, op = {}) => `<div class="pro-trava"><div class="pro-caixa"><span class="pill-pro">${IC.cadeado} ${nivel === 'pro' ? 'Plano Pro' : 'Assinantes'}</span><h4>${esc(titulo)}</h4><p>${esc(texto)}</p><a class="btn btn-cobalto" href="#/planos"${op.origem ? ` data-origem="${esc(op.origem)}"${op.x ? ` data-origem-x="${esc(op.x)}"` : ''}` : ''}${op.botao ? ' data-anual' : ''}>${esc(op.botao || 'Ver planos')}</a></div></div>`;
+  const pro = (html, titulo, texto, nivel = 'investidor', op = {}) => `<div data-pro${nivel === 'pro' ? '="pro"' : ''}><div class="pro-conteudo">${html}</div>${trava(titulo, texto || (nivel === 'pro' ? 'Disponível no plano Pro.' : 'Disponível nos planos Investidor e Pro.'), nivel, op)}</div>`;
+  // Linhas de enchimento para o que está trancado e não veio no pacote (vitrine): barras neutras, sem dado nenhum.
+  const linhasOcultas = (n, colunas) => Array.from({ length: Math.max(1, Math.min(n || 8, 25)) }, (_, i) => `<tr class="oculta"><td colspan="${colunas}"><span class="oculta-barra" style="width:${92 - ((i * 37) % 55)}%"></span></td></tr>`).join('');
   const serieDe = (t) => P.series[t] || null;
   const ultimos = (arr, n) => arr.slice(Math.max(0, arr.length - n));
   const variacaoDe = (arr, k0) => { const a = arr.slice(k0).filter(fin); return a.length > 1 ? a[a.length - 1] / a[0] - 1 : null; };
@@ -2798,6 +2802,15 @@
       const posts = P.posts.filter((p) => [...p.corpo, p.titulo, p.linhaFina].join(' ').includes(t) || (p.altas || []).concat(p.baixas || []).some((x) => x.t === t));
       const reg = { pl: 'P/L', pvp: 'P/VP', evEbitda: 'EV/EBITDA' }[v.regua] || 'P/L';
       const recTxt = g?.rec ? { compra: 'A equipe recomenda compra', neutro: 'A equipe está neutra', venda: 'A equipe recomenda venda' }[g.rec] : null;
+      // Vitrine (cobrança ligada, sem o plano): o pacote diz só que existe recomendação (`guiaV`). O bloco mostra
+      // isso com o rótulo e o valor de enchimento borrados, e o botão de assinar leva a origem (página do papel).
+      const gv = !g?.rec ? e.guiaV || null : null;
+      const temRec = !!(g?.rec || gv);
+      const temAlvo = g?.rec ? fin(g.alvo) : !!gv?.alvo;
+      const travaRec = temRec
+        ? [`A equipe tem recomendação${temAlvo ? ' e preço-alvo' : ''} para ${t}`, 'Compra, neutro ou venda, com o alvo e o potencial, nos planos Investidor e Pro.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }]
+        : ['Recomendação e preço-alvo', 'A recomendação e o alvo da equipe ficam com os assinantes.', 'investidor', { origem: 'papel', x: t }];
+      const cobrePrincipal = !!(e.principal && (EMP[e.principal]?.guia?.rec || EMP[e.principal]?.guiaV));
       const bdr = e.tipo === 'bdr';
       const nivel = e.ss && e.ss !== e.s ? e.ss : e.sg || '';
       const semMediana = bdr && !(e.mt?.pl || []).some((x) => fin(x) && x > 0);
@@ -2832,13 +2845,13 @@
 
       <section id="s-visao" class="secao" style="margin-top:28px">
         <div class="secao-cab"><div><p class="sobre">Nossa visão</p><h2 class="titulo-secao">O que a The Link Research diz de ${esc(e.n)}</h2></div></div>
-        <div class="visao${bdr && !g?.rec ? ' visao-2' : ''}">
-          ${bdr && !g?.rec ? '' : pro(`<div class="card painel" style="height:100%">
+        <div class="visao${bdr && !temRec ? ' visao-2' : ''}">
+          ${bdr && !temRec ? '' : pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Recomendação da equipe</span><img src="/research/marca/the-link-research_assinatura_${document.documentElement.dataset.tema === 'escuro' ? 'negativo' : 'cor'}.svg" alt="The Link Research"></div>
-            ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : e.principal && EMP[e.principal]?.guia?.rec ? `<h3>A equipe cobre a ${esc(e.principal)}</h3><p>A recomendação e o preço-alvo da equipe são da ${esc(e.principal)}, a classe mais negociada da empresa: o alvo de uma classe não vale para a outra.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a ${esc(e.principal)} ${IC.seta}</a>` : e.tipo === 'bdr' ? '<h3>Ainda sem recomendação</h3><p>A equipe ainda não publicou recomendação para este BDR.</p>' : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
-            ${fin(g?.alvo) ? `<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>${brl(g.alvo)}</b><span class="${cls(g.potencial)}">${pct(g.potencial, 0, true)}</span></div>${alvoBarra(e.preco, g.alvo)}<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--tinta-3)"><span>Hoje ${brl(e.preco)}</span><span>Alvo ${brl(g.alvo)}</span></div></div>` : g?.rec ? '<p class="mudo">Sem preço-alvo publicado nesta edição.</p>' : ''}
-            <div class="painel-pe">${g ? `${g.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)} · ${esc(g.faixa || '')}${g.alvoEm ? ` · alvo de ${dataBr(g.alvoEm)}` : ''}` : e.tipo === 'bdr' ? 'Sem recomendação da equipe para este BDR' : `Cobertura da equipe: ${COM_REC} ações`}</div>
-          </div>`, 'Recomendação e preço-alvo', 'A recomendação e o alvo da equipe ficam com os assinantes.')}
+            ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : gv ? '<div><span class="rec rec-oculta g">Recomendação</span></div><h3>A equipe tem recomendação</h3>' : cobrePrincipal ? `<h3>A equipe cobre a ${esc(e.principal)}</h3><p>A recomendação e o preço-alvo da equipe são da ${esc(e.principal)}, a classe mais negociada da empresa: o alvo de uma classe não vale para a outra.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a ${esc(e.principal)} ${IC.seta}</a>` : e.tipo === 'bdr' ? '<h3>Ainda sem recomendação</h3><p>A equipe ainda não publicou recomendação para este BDR.</p>' : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
+            ${fin(g?.alvo) ? `<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>${brl(g.alvo)}</b><span class="${cls(g.potencial)}">${pct(g.potencial, 0, true)}</span></div>${alvoBarra(e.preco, g.alvo)}<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--tinta-3)"><span>Hoje ${brl(e.preco)}</span><span>Alvo ${brl(g.alvo)}</span></div></div>` : g?.rec ? '<p class="mudo">Sem preço-alvo publicado nesta edição.</p>' : gv?.alvo ? '<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>R$ 00,00</b><span>00%</span></div><div class="oculta-barra" style="width:100%;margin:10px 0"></div></div>' : ''}
+            <div class="painel-pe">${gv ? `${gv.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)}` : g ? `${g.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)} · ${esc(g.faixa || '')}${g.alvoEm ? ` · alvo de ${dataBr(g.alvoEm)}` : ''}` : e.tipo === 'bdr' ? 'Sem recomendação da equipe para este BDR' : `Cobertura da equipe: ${COM_REC} ações`}</div>
+          </div>`, ...travaRec)}
           ${bdr ? consensoBdrHtml(e, g) : pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Sistema de valor</span><span class="chip">quantitativo</span></div>
             ${e.principal && !e.v ? `<div><span class="chip">Pela ${esc(e.principal)}</span></div><h3>O Sistema lê a ${esc(e.principal)}</h3><p>A régua compara o preço da classe mais negociada com a história da empresa; a leitura da ${esc(e.principal)} vale para a companhia.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a leitura ${IC.seta}</a>` : `${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
@@ -3452,11 +3465,13 @@
       const comG = LISTA.filter((e) => e.guia?.rec);
       const cont = { compra: comG.filter((e) => e.guia.rec === 'compra').length, neutro: comG.filter((e) => e.guia.rec === 'neutro').length, venda: comG.filter((e) => e.guia.rec === 'venda').length };
       const rv = M.resumoValor?.vereditos || {};
+      // Vitrine (cobrança ligada, sem o plano): o pacote não diz quantas são compra, neutro ou venda, só quantas têm recomendação.
+      const semDado = !comG.length && COM_REC > 0;
       const destaques = idEscolhidas().slice(0, 4);
       return `<div class="wrap">
         <div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Ideias</h1><p class="pag-sub">A recomendação e o preço-alvo são da equipe da The Link Research. O Sistema de valor lê só os números da bolsa inteira todo dia: desconto contra a própria história, lucro e juro.</p></div>
-          <div class="card" style="padding:14px 18px;display:flex;gap:22px;align-items:center"><div><div class="mudo" style="font-size:12px">Compra</div><b style="font:800 24px var(--f-display)" class="alta">${cont.compra}</b></div><div><div class="mudo" style="font-size:12px">Neutro</div><b style="font:800 24px var(--f-display)">${cont.neutro}</b></div><div><div class="mudo" style="font-size:12px">Venda</div><b style="font:800 24px var(--f-display)" class="baixa">${cont.venda}</b></div><div style="border-left:1px solid var(--linha);padding-left:18px"><div class="mudo" style="font-size:12px">Edição</div><b style="font-size:14px">${esc(MES_DO_GUIA.replace(/^ de /, '').replace(/^./, (c) => c.toUpperCase()) || 'Rascunho')}</b></div></div></div>
-        <div class="abas card" style="border-radius:14px 14px 0 0;border-bottom:1px solid var(--linha)" id="abas"><button class="aba${st.aba === 'equipe' ? ' on' : ''}" data-a="equipe" type="button">Recomendações da equipe <span class="cont">${comG.length}</span></button><button class="aba${st.aba === 'sistema' ? ' on' : ''}" data-a="sistema" type="button">Sistema de valor <span class="cont">${(rv.compra || 0) + (rv.cenarioA || 0) + (rv.armadilha || 0) + (rv.semDesconto || 0)}</span></button></div>
+          <div class="card" style="padding:14px 18px;display:flex;gap:22px;align-items:center">${semDado ? `<div><div class="mudo" style="font-size:12px">Com recomendação</div><b style="font:800 24px var(--f-display)">${COM_REC}</b></div>` : `<div><div class="mudo" style="font-size:12px">Compra</div><b style="font:800 24px var(--f-display)" class="alta">${cont.compra}</b></div><div><div class="mudo" style="font-size:12px">Neutro</div><b style="font:800 24px var(--f-display)">${cont.neutro}</b></div><div><div class="mudo" style="font-size:12px">Venda</div><b style="font:800 24px var(--f-display)" class="baixa">${cont.venda}</b></div>`}<div style="border-left:1px solid var(--linha);padding-left:18px"><div class="mudo" style="font-size:12px">Edição</div><b style="font-size:14px">${esc(MES_DO_GUIA.replace(/^ de /, '').replace(/^./, (c) => c.toUpperCase()) || 'Rascunho')}</b></div></div></div>
+        <div class="abas card" style="border-radius:14px 14px 0 0;border-bottom:1px solid var(--linha)" id="abas"><button class="aba${st.aba === 'equipe' ? ' on' : ''}" data-a="equipe" type="button">Recomendações da equipe <span class="cont">${comG.length || COM_REC}</span></button><button class="aba${st.aba === 'sistema' ? ' on' : ''}" data-a="sistema" type="button">Sistema de valor <span class="cont">${(rv.compra || 0) + (rv.cenarioA || 0) + (rv.armadilha || 0) + (rv.semDesconto || 0)}</span></button></div>
         <div id="ideias-corpo"></div>
         ${st.aba === 'equipe' ? `<section class="secao"><div class="secao-cab"><div><p class="sobre">Destaques</p><h2 class="titulo-secao">Compras com mais espaço até o alvo</h2></div></div>${pro(`<div class="grade g-4">${destaques.map(cardIdeia).join('')}</div>`, 'Destaques da equipe')}</section>` : ''}
       </div>`;
@@ -3917,10 +3932,12 @@
       // pacote antigo sem `prov12` ficam sem o bloco.
       const pv = c.prov12;
       let provHtml = '';
-      if (pv?.n && pv.papeis?.length) {
-        const total = pv.papeis.reduce((s, [, v]) => s + v, 0);
-        const topo = pv.papeis.slice(0, 8);
-        const resto = pv.papeis.slice(8);
+      // Vitrine: os proventos por papel não vieram (`papeisN` diz quantos são); o total sai do mês a mês.
+      const pvOculto = !pv?.papeis?.length && pv?.papeisN > 0;
+      if (pv?.n && (pv.papeis?.length || pvOculto)) {
+        const total = pvOculto ? pv.meses.reduce((s, [, v]) => s + v, 0) : pv.papeis.reduce((s, [, v]) => s + v, 0);
+        const topo = (pv.papeis || []).slice(0, 8);
+        const resto = (pv.papeis || []).slice(8);
         const somaResto = resto.reduce((s, [, v]) => s + v, 0);
         const linhaPapel = ([t, v]) => { const e = EMP[t]; return `<tr class="${e ? 'link' : ''}" data-t="${e ? t : ''}"><td>${e ? empCel(e) : `<span class="emp">${logo(t, 's')}<span class="emp-txt"><span class="emp-t">${esc(t)}</span></span></span>`}</td><td class="num"><b>${brl(v, 0)}</b></td><td><span style="display:flex;align-items:center;justify-content:flex-end;gap:10px"><span class="prov-barra" style="flex:1;min-width:60px;height:6px;border-radius:3px;background:var(--fundo-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, (v / topo[0][1]) * 100)}%;background:${c.cor}"></i></span><span class="tn" style="width:44px;text-align:right">${pct(v / total, 1)}</span></span></td></tr>`; };
         const outras = resto.length ? `<tr><td class="mudo">Outras ${resto.length} ${resto.length === 1 ? 'empresa' : 'empresas'}</td><td class="num">${brl(somaResto, 0)}</td><td class="mudo"><span class="tn" style="display:block;text-align:right">${pct(somaResto / total, 1)}</span></td></tr>` : '';
@@ -3928,7 +3945,7 @@
           <div class="card encher" style="--grafico-min:200px"><div class="card-cab"><div><h3 class="card-titulo">Proventos em 12 meses</h3><p class="card-sub">Dividendos e JCP pela data com, de ${dataBr(pv.de)} a ${dataBr(pv.ate)}; * mês incompleto</p></div></div>
             <div class="card-corpo"><div style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px"><div><div class="mudo" style="font-size:12px">Dividend yield</div><b style="font:750 34px var(--f-display);color:${c.cor}">${pct(pv.dy, 1)}</b></div><div><div class="mudo" style="font-size:12px">Média por mês</div><b style="font:750 20px var(--f-display)">${brl(total / 12, 0)}</b></div></div>
             <div class="grafico" id="g-prov"></div></div></div>
-          ${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Quem pagou</h3><p class="card-sub">${pv.papeis.length} ${pv.papeis.length === 1 ? 'empresa' : 'empresas'}, inclusive as que já saíram da carteira</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Papel</th><th class="num">Proventos</th><th>Do total</th></tr></thead><tbody>${topo.map(linhaPapel).join('')}${outras}</tbody></table></div></div>`, 'Proventos por empresa', 'Quanto cada empresa pagou à carteira fica com o plano Pro.', 'pro')}
+          ${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Quem pagou</h3><p class="card-sub">${pvOculto ? pv.papeisN : pv.papeis.length} ${(pvOculto ? pv.papeisN : pv.papeis.length) === 1 ? 'empresa' : 'empresas'}, inclusive as que já saíram da carteira</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Papel</th><th class="num">Proventos</th><th>Do total</th></tr></thead><tbody>${pvOculto ? linhasOcultas(Math.min(pv.papeisN, 9), 3) : `${topo.map(linhaPapel).join('')}${outras}`}</tbody></table></div></div>`, 'Proventos por empresa', 'Quanto cada empresa pagou à carteira fica com o plano Pro.', 'pro', { botao: 'Assinar o Pro', origem: 'carteiras', x: c.id })}
         </section>`;
       }
       const linhas = c.composicao.map((p, i) => { const e = EMP[p.t]; return `<tr class="${e ? 'link' : ''}" data-t="${e ? p.t : ''}"><td class="pos">${i + 1}</td><td>${e ? empCel(e) : `<span class="emp">${logo(p.t, 's')}<span class="emp-txt"><span class="emp-t">${esc(p.t)}</span><span class="emp-n">BDR</span></span></span>`}</td><td><span style="display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:70px;height:6px;border-radius:3px;background:var(--fundo-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, (p.peso / c.composicao[0].peso) * 100)}%;background:${c.cor}"></i></span><b class="tn" style="width:44px;text-align:right">${pct(p.peso, 1)}</b></span></td><td class="num ${cls(p.resultado)}">${pct(p.resultado, 1, true)}</td><td>${recChip(e?.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e?.v?.veredito) || '<span class="mudo" style="font-size:12px">—</span>'}</td><td class="num">${e ? pct(e.ind?.dy) : '—'}</td></tr>`; }).join('');
@@ -3937,7 +3954,7 @@
         <div class="card" style="padding:24px 24px 10px"><div style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-end"><div><div class="mudo" style="font-size:12px">Retorno total desde ${dataBr(c.desde)}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:52px;margin-top:6px">${pct(c.acumulado, 2, true)}</div></div>${bs.map((b) => `<div><div class="mudo" style="font-size:12px">${esc(b.nome)} no período</div><b style="font:750 20px var(--f-display)" class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 2, true)}</b></div>`).join('')}<div><div class="mudo" style="font-size:12px">R$ 100 mil viraram</div><b style="font:750 20px var(--f-display)">${brl(c.patrimonio, 0)}</b></div><div><div class="mudo" style="font-size:12px">Proventos em 12 meses</div><b style="font:750 20px var(--f-display)">${brl(c.proventos12m, 0)}</b></div></div>
           <div class="grafico" id="g-cart" style="margin-top:18px"></div><div class="legenda" style="padding:6px 0 12px"><span><i style="background:${c.cor}"></i>${esc(c.nome)}</span>${bs.map((b) => `<span><i style="background:var(${COR_BENCH[b.nome] || '--tinta-4'})"></i>${esc(b.nome)}</span>`).join('')}</div></div>
         ${provHtml}
-        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`, 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com o plano Pro.', 'pro')}</section>
+        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas || linhasOcultas(c.composicaoN, 7)}</tbody></table></div></div>`, c.composicaoN ? `Composição da carteira: ${c.composicaoN} papéis` : 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com o plano Pro.', 'pro', { botao: 'Assinar o Pro', origem: 'carteiras', x: c.id })}</section>
         <section class="secao card" style="margin-top:22px"><div class="card-cab"><div><h3 class="card-titulo">Retorno mês a mês</h3><p class="card-sub">Retorno total, com proventos; o mês corrente vai até ${dataBr(P.dataPreco)}</p></div></div><div class="card-corpo">${mensais}</div></section>
       </div>`;
     },
@@ -4554,10 +4571,45 @@
     rebalanceamento: 'O aviso de rebalanceamento por e-mail chega com as assinaturas. Enquanto isso, siga a carteira para guardá-la aqui.',
     contato: 'O atendimento para assessorias abre junto com as assinaturas. Por enquanto o acesso está liberado.',
   };
+  /*
+   * Origem do clique em "Assinar" (funil, 24/11/2026): todo link para a página de planos marca de onde saiu, e o
+   * link de compra da Guru leva isso (research/plano.js). O link que diz a origem (`data-origem`, das travas) vale
+   * como está; os outros recebem a da página em que a pessoa está. Em captura, para valer antes da troca de rota.
+   */
+  const ORIGEM_DA_ROTA = [[/^#\/acao\//, 'papel'], [/^#\/carteiras?\b/, 'carteiras'], [/^#\/minha-carteira/, 'raio-x'], [/^#\/ideias/, 'guia'], [/^#\/comparar/, 'comparar'], [/^#\/planos/, 'planos'], [/^#?\/?$/, 'home']];
   document.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a[href="#/planos"], a[href$="/research/#/planos"]');
+    if (!a || a.dataset.assinar) return;
+    if (a.dataset.origem) window.PrismaPlano?.marcarOrigem(a.dataset.origem, a.dataset.origemX || '');
+    else if (!/^#\/planos/.test(location.hash)) {
+      const rota = ORIGEM_DA_ROTA.find(([re]) => re.test(location.hash || '#/'));
+      const x = /^#\/(?:acao|carteira)\/([\w-]+)/.exec(location.hash);
+      window.PrismaPlano?.marcarOrigem(rota ? rota[1] : 'site', x ? x[1] : '');
+    }
+    // O botão "Assinar" das travas abre os planos no anual, mesmo que a pessoa tenha trocado o período antes.
+    if ('anual' in a.dataset) Planos.estado.periodo = 'anual';
+  }, true);
+  const PLANO_DO_BOTAO = { investidor: 'investidor', pro: 'pro', 'pro-sem-desafio': 'proSemDesafio' };
+  document.addEventListener('click', async (ev) => {
     const a = ev.target.closest('[data-assinar]');
     if (!a) return;
     ev.preventDefault();
+    // Cobrança ligada: o botão do plano leva à compra na Guru, com a origem do clique e a conta de quem está
+    // logado; "Assinar" do topo abre os planos e "Entrar", a Minha Carteira, onde fica o login. Desligada (hoje),
+    // o aviso de sempre.
+    const pl = window.PrismaPlano;
+    if (pl?.estado().cobranca) {
+      const qual = a.dataset.assinar;
+      const plano = PLANO_DO_BOTAO[qual];
+      if (plano) {
+        const link = pl.linkDeCompra(plano, a.dataset.periodo || 'anual', await pl.sessao());
+        if (link) { location.href = link; return; }
+        avisar('A compra deste plano ainda não está aberta. Tente de novo em instantes.');
+        return;
+      }
+      if (!qual) { location.hash = '#/planos'; return; }
+      if (qual === 'entrar') { location.hash = '#/minha-carteira'; return; }
+    }
     avisar(AVISO_DO_BOTAO[a.dataset.assinar] || 'As assinaturas abrem em breve. Por enquanto o acesso está liberado.');
   });
   conteudo.addEventListener('click', (ev) => { const a = ev.target.closest('a[data-setor]'); if (a) Acoes.estado.setor = a.dataset.setor; });
