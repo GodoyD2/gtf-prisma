@@ -133,6 +133,8 @@ mkdir -p "$DESTINO" || fim falha "não criei $DESTINO"
 cp "$PREPARO/$ARQ" "$DESTINO/.$ARQ.parcial" && mv -f "$DESTINO/.$ARQ.parcial" "$DESTINO/$ARQ" || fim falha "não copiei o pacote para $DESTINO"
 [ "$(stat -f %z "$DESTINO/$ARQ" 2>/dev/null)" = "$TAM" ] || fim falha "o pacote no destino não tem o tamanho do original"
 cp -p "$PREPARO/_extras/MANIFESTO.txt" "$DESTINO/ULTIMA-COPIA.txt" 2>/dev/null
+# O roteiro vai junto, legível pelo navegador: num Mac novo é a primeira coisa que se procura.
+cp "$RAIZ/scripts/RECUPERACAO.md" "$DESTINO/COMO-RECUPERAR.md" 2>/dev/null
 
 # Ficam as $MANTER noites mais novas (o nome tem a data, então a ordem do nome é a do tempo).
 ls "$DESTINO" | grep -E '^prisma-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tgz$' | sort -r | tail -n +$((MANTER + 1)) | while read -r velho; do

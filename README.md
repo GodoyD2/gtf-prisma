@@ -7,6 +7,13 @@ Um prisma separa o que chega inteiro. É o que o painel faz com o retorno de uma
 carteira: quanto veio de preço, quanto veio de provento, quanto veio de câmbio,
 e quanto sobra depois de descontar o benchmark.
 
+## Perdeu o Mac? Recuperar num Mac novo
+
+O roteiro completo está em [scripts/RECUPERACAO.md](scripts/RECUPERACAO.md): o que existe fora do Mac
+(GitHub, Drive, Supabase, Vercel), as chaves que ficam no gerenciador de senhas e o passo a passo.
+Em resumo: `git clone` para `~/gtf-prisma`, criar o `.env.local` e rodar `bash scripts/instalar-mac.sh`.
+Uma cópia do roteiro também fica na pasta `Prisma-backup` do Meu Drive, como `COMO-RECUPERAR.md`.
+
 ## Rodar
 
 ```bash
