@@ -4797,7 +4797,7 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   Assinar; carteiras e Ideias têm o mesmo cuidado (`linhasOcultas`). `pro(html, titulo, texto, nivel, op)`
   aceita `op = { botao, origem, x }`.
 - **Origem do clique**: todo link para `#/planos` marca de onde saiu (`data-origem` da trava, ou a rota:
-  papel, carteiras, raio-x, guia, comparar, home, trader), em `sessionStorage`, por duas horas. Com a cobrança
+  papel, carteiras, raio-x, relatorio para Ideias e a estante da home, comparar, home, trader), em `sessionStorage`, por duas horas. Com a cobrança
   ligada, o botão do plano abre o link de compra da Guru (`checkoutPorPeriodo` da configuração) com
   `utm_source=prisma`, `utm_medium=site`, `utm_campaign=<origem>`, `utm_content=<papel ou carteira>` e, para
   quem está logado, `source=<id da conta>`, que é o `source.source` que o `_assinaturas.js` lê como `src`.

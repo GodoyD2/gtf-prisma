@@ -1849,7 +1849,7 @@
    */
   function consensoBdrHtml(e, g) {
     const pj = e.projLaFora;
-    const pe = `<div class="painel-pe">${g?.rec ? '' : 'Sem recomendação da equipe para este BDR. '}${pj ? `Consenso Zacks lido na Nasdaq em ${dataBr(pj.em)}, sobre a ação lá fora (${esc(e.us || '')}). O lucro é o dos analistas, em geral sem itens não recorrentes, e nem sempre bate com o contábil do P/L de hoje.` : ''}</div>`;
+    const pe = `<div class="painel-pe">${g?.rec || e.guiaV ? '' : 'Sem recomendação da equipe para este BDR. '}${pj ? `Consenso Zacks lido na Nasdaq em ${dataBr(pj.em)}, sobre a ação lá fora (${esc(e.us || '')}). O lucro é o dos analistas, em geral sem itens não recorrentes, e nem sempre bate com o contábil do P/L de hoje.` : ''}</div>`;
     if (!pj) return `<div class="card painel"><div class="painel-rot"><span>Consenso lá fora</span></div><h3>Sem consenso publicado</h3><p>Os analistas que cobrem ${esc(e.us || e.n)} lá fora não têm projeção publicada.</p>${pe}</div>`;
     const anos = (pj.anos || []).filter((x) => fin(x.eps)).filter((x, i) => i < 2 || (x.n ?? 0) >= 5).slice(0, 4);
     const cresc = anos.length >= 2 && anos[0].eps > 0 ? anos[1].eps / anos[0].eps - 1 : null;
@@ -3568,7 +3568,7 @@
         const rows = LISTA.filter((e) => !st.tipo || (st.tipo === 'bdr' ? e.tipo === 'bdr' : e.tipo !== 'bdr')).filter((e) => !st.setor || e.s === st.setor).filter((e) => !q || norm(e.t).includes(q) || norm(e.n).includes(q) || norm(e.sg).includes(q) || norm(e.ss).includes(q))
           .sort((a, b) => { const x = col?.v ? col.v(a) : 0; const y = col?.v ? col.v(b) : 0; if (!fin(x)) return 1; if (!fin(y)) return -1; return (x - y) * st.dir; });
         $('#t-acoes').innerHTML = `<table class="tabela"><thead><tr>${cols.map((c) => `<th class="${c.v ? 'ord num' : ''}${c.id === st.ord ? ' on' : ''}" data-c="${c.id}"${c.dica ? ` title="${esc(c.dica)}"` : ''}>${c.rot}${c.id === st.ord ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
-          ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${cols.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e.v?.veredito) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
+          ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${cols.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || (e.guiaV ? '<span class="rec rec-oculta">Recomendação</span>' : '<span class="mudo">—</span>')}</td><td>${chipV(e.v?.veredito) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
       };
       desenhar();
       $('#a-busca').addEventListener('input', (ev) => { st.busca = ev.target.value; desenhar(); });
@@ -4143,7 +4143,7 @@
     ] },
     { nome: 'Recomendação da equipe', pro: true, linhas: [
       // Há ação com alvo da equipe e sem recomendação no Guia (bancos em nov/2026): não é "sem cobertura".
-      { rot: 'Recomendação', html: (e) => recChip(e.guia?.rec) || `<span class="cmp-na">${fin(e.guia?.alvo) ? 'sem recomendação' : 'sem cobertura'}</span>` },
+      { rot: 'Recomendação', html: (e) => recChip(e.guia?.rec) || (e.guiaV ? '<span class="rec rec-oculta">Recomendação</span>' : '') || `<span class="cmp-na">${fin(e.guia?.alvo) ? 'sem recomendação' : 'sem cobertura'}</span>` },
       { rot: 'Preço-alvo', v: (e) => e.guia?.alvo, f: (x) => brl(x) },
       { rot: 'Potencial até o alvo', dir: 1, v: (e) => e.guia?.potencial, f: (x) => deltaS(x, 0) },
     ] },
@@ -4483,9 +4483,10 @@
   function responder(q) {
     const t = (q.toUpperCase().match(/\b[A-Z]{4}\d{1,2}\b/) || [])[0]; const e = t && EMP[t];
     let r;
-    if (e && /recomenda|equipe|alvo/i.test(q)) r = e.guia?.rec ? `<p><b>${REC[e.guia.rec]}</b>, pela equipe da The Link Research no ${e.guia.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)}${fin(e.guia.alvo) ? `, com preço-alvo de <b>${brl(e.guia.alvo)}</b> (${pct(e.guia.potencial, 0, true)} sobre o fechamento de ${brl(e.preco)})` : ''}.</p><p><a class="mais" href="${linkAcao(t)}">Abrir ${t} ${IC.seta}</a></p>` : `<p>${t} ainda não tem recomendação da equipe. O Sistema de valor diz: <b>${VER[e.v?.veredito] || 'fora da régua'}</b>.</p>`;
+    if (e && /recomenda|equipe|alvo/i.test(q)) r = e.guia?.rec ? `<p><b>${REC[e.guia.rec]}</b>, pela equipe da The Link Research no ${e.guia.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)}${fin(e.guia.alvo) ? `, com preço-alvo de <b>${brl(e.guia.alvo)}</b> (${pct(e.guia.potencial, 0, true)} sobre o fechamento de ${brl(e.preco)})` : ''}.</p><p><a class="mais" href="${linkAcao(t)}">Abrir ${t} ${IC.seta}</a></p>` : e.guiaV ? `<p>A equipe da The Link Research tem recomendação${e.guiaV.alvo ? ' e preço-alvo' : ''} para ${t}. Ficam com os planos Investidor e Pro.</p><p><a class="mais" href="#/planos" data-origem="papel" data-origem-x="${t}" data-anual>Assinar ${IC.seta}</a></p>` : `<p>${t} ainda não tem recomendação da equipe. O Sistema de valor diz: <b>${VER[e.v?.veredito] || 'fora da régua'}</b>.</p>`;
     else if (e && /barata|caro|valor/i.test(q)) r = `<p><b>${VER[e.v?.veredito] || 'Fora da régua'}.</b> ${esc(e.v?.explicacao?.texto || '')}</p><p class="mudo" style="font-size:12px">Fonte: demonstrações da CVM e preços da B3; mediana de ${M.historiaDe} a ${M.historiaAte}.</p>`;
     else if (e && /trimestre|resultado|lucro/i.test(q)) { const t3 = e.v?.trimestre; r = t3 ? `<p>No <b>${t3.periodo}</b>, a receita ${t3.receitaVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.receitaVar), 0)} e o lucro ${fin(t3.lucroVar) ? `${t3.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.lucroVar), 0)}` : 'não tem comparação'} sobre um ano antes. A margem EBITDA foi de ${pct(t3.margemEbitda)}, contra ${pct(t3.margemEbitdaAnt)}.</p><p class="mudo" style="font-size:12px">Fonte: ITR entregue à CVM.</p>` : '<p>Sem trimestre comparável na CVM.</p>'; }
+    else if (/compra|potencial|ideia/i.test(q) && !idEscolhidas().length && COM_REC) r = `<p>As recomendações da equipe, para ${COM_REC} ações, ficam com os planos Investidor e Pro.</p><p><a class="mais" href="#/planos" data-origem="relatorio" data-anual>Assinar ${IC.seta}</a></p>`;
     else if (/compra|potencial|ideia/i.test(q)) r = `<p>As compras da equipe com mais espaço até o alvo:</p><p>${idEscolhidas().slice(0, 6).map((x) => `<a href="${linkAcao(x.t)}" style="font-weight:650;color:var(--cobalto-texto)">${x.t}</a> ${pct(x.guia.potencial, 0, true)}`).join(' · ')}</p>`;
     else if (/fechou|fechamento|mercado/i.test(q)) r = `<p><b>${esc(FECH.titulo)}.</b> ${esc(FECH.linhaFina)}</p><p><a class="mais" href="#/post/${FECH.id}">Ler o fechamento ${IC.seta}</a></p>`;
     else if (/dividend|provent|paga/i.test(q)) r = `<p>Pagamentos nos próximos dias:</p><p>${P.proventos.filter((p) => p.pagamento >= P.hoje && EMP[p.t]).slice(0, 6).map((p) => `<a href="${linkAcao(p.t)}" style="font-weight:650;color:var(--cobalto-texto)">${p.t}</a> ${brl(p.valor, 4)} em ${dataDM(p.pagamento)}`).join(' · ')}</p>`;
@@ -4577,11 +4578,13 @@
    * link de compra da Guru leva isso (research/plano.js). O link que diz a origem (`data-origem`, das travas) vale
    * como está; os outros recebem a da página em que a pessoa está. Em captura, para valer antes da troca de rota.
    */
-  const ORIGEM_DA_ROTA = [[/^#\/acao\//, 'papel'], [/^#\/carteiras?\b/, 'carteiras'], [/^#\/minha-carteira/, 'raio-x'], [/^#\/ideias/, 'guia'], [/^#\/comparar/, 'comparar'], [/^#\/planos/, 'planos'], [/^#?\/?$/, 'home']];
+  // Ideias é o Guia (o relatório da equipe), e a estante da home são os relatórios e guias: origem "relatorio".
+  const ORIGEM_DA_ROTA = [[/^#\/acao\//, 'papel'], [/^#\/carteiras?\b/, 'carteiras'], [/^#\/minha-carteira/, 'raio-x'], [/^#\/ideias/, 'relatorio'], [/^#\/comparar/, 'comparar'], [/^#\/planos/, 'planos'], [/^#?\/?$/, 'home']];
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest('a[href="#/planos"], a[href$="/research/#/planos"]');
     if (!a || a.dataset.assinar) return;
     if (a.dataset.origem) window.PrismaPlano?.marcarOrigem(a.dataset.origem, a.dataset.origemX || '');
+    else if (a.closest('.est, [class^="est-"]')) window.PrismaPlano?.marcarOrigem('relatorio');
     else if (!/^#\/planos/.test(location.hash)) {
       const rota = ORIGEM_DA_ROTA.find(([re]) => re.test(location.hash || '#/'));
       const x = /^#\/(?:acao|carteira)\/([\w-]+)/.exec(location.hash);
