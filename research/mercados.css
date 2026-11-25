@@ -163,7 +163,7 @@
 .ac-of { padding: 8px 0; border-top: 1px solid var(--linha-2); font-size: 13px; }
 .ac-of:first-child { border-top: 0; }
 .ac-of p { margin: 4px 0 0; }
-@media (max-width: 560px) { .ac-ev { grid-template-columns: 86px minmax(0, 1fr); } .ac-det { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .ac-ev { grid-template-columns: 86px minmax(0, 1fr); } .ac-det { grid-column: 1 / -1; } #ac-filtro { max-width: 100%; overflow-x: auto; scrollbar-width: none; } #ac-filtro button { flex: none; padding-inline: 9px; } }
 
 /* Histórico das recomendações: recomendação e alvo da equipe são de assinante (a regra do resto do site). */
 body.gratuito .rc-tab tr.so-pro td:not(:first-child) { filter: blur(6px); user-select: none; pointer-events: none; }
