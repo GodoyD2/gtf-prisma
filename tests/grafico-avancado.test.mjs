@@ -140,3 +140,55 @@ test('opções no gráfico: o vencimento com mais contratos em aberto e o em abe
   assert.equal(GA.perfilDeOpcoes({ colunas: o.colunas, venc: [] }), null);
   assert.equal(GA.perfilDeOpcoes(null), null);
 });
+
+test('ATR de Wilder: amplitude verdadeira com o fechamento anterior, semente simples e passo (n − 1)/n', () => {
+  const h = [10, 11, 12, 11]; const l = [9, 10, 10.5, 9]; const c = [9.5, 10.8, 11, 9.5];
+  // TR: 1; max(1, 1,5, 0,5) = 1,5; max(1,5, 1,2, 0,3) = 1,5; max(2, 0, 2) = 2
+  const a = GA.atr(h, l, c, 3);
+  assert.equal(a[1], null);
+  perto(a[2], (1 + 1.5 + 1.5) / 3);
+  perto(a[3], (a[2] * 2 + 2) / 3);
+});
+
+test('Estocástico lento: %K suavizado e %D; papel parado dá 50', () => {
+  const h = [5, 6, 7, 8, 9, 10]; const l = [1, 2, 3, 4, 5, 6]; const c = [3, 4, 7, 8, 5, 6];
+  const e = GA.estocastico(h, l, c, 3, 1, 2);
+  // i=2: máx 7, mín 1 → (7−1)/6 = 100; i=3: máx 8, mín 2 → 100; i=4: máx 9, mín 3 → (5−3)/6 = 33,33
+  perto(e.k[2], 100); perto(e.k[3], 100); perto(e.k[4], 100 / 3);
+  assert.equal(e.d[2], null); perto(e.d[3], 100); perto(e.d[4], (100 + 100 / 3) / 2);
+  const p = GA.estocastico([2, 2, 2], [2, 2, 2], [2, 2, 2], 3, 1, 1);
+  assert.equal(p.k[2], 50);
+});
+
+test('OBV: soma no dia de alta, subtrai no de baixa; sem volume fica nulo', () => {
+  assert.deepEqual(GA.obv([10, 11, 11, 9, 12], [100, 50, 40, 30, null]), [0, 50, 50, 20, 20]);
+  assert.deepEqual(GA.obv([1, 2], [null, null]), [null, null]);
+});
+
+test('VWAP: zera a cada pregão, a primeira vela é o preço típico, vela sem volume não pesa', () => {
+  const dia1 = Date.UTC(2026, 10, 23, 10) / 1000; const dia2 = Date.UTC(2026, 10, 24, 10) / 1000;
+  const b = [
+    { time: dia1, high: 12, low: 9, close: 12, v: 100 }, // típico 11
+    { time: dia1 + 300, high: 14, low: 11, close: 14, v: 300 }, // típico 13
+    { time: dia1 + 600, high: 20, low: 20, close: 20, v: null }, // leilão sem volume
+    { time: dia2, high: 6, low: 3, close: 3, v: 10 }, // típico 4, dia novo
+  ];
+  const w = GA.vwap(b, GA.diaDoTempo);
+  perto(w[0], 11); perto(w[1], (11 * 100 + 13 * 300) / 400); perto(w[2], w[1]); perto(w[3], 4);
+});
+
+test('indicadores configuráveis: escolhas antigas viram lista, instância lida é conferida, busca sem acento', () => {
+  const l = GA.listaDasEscolhas(undefined, { mme9: true, mms200: true, rsi: true, macd: false });
+  assert.deepEqual(l.map(GA.rotuloDaInstancia), ['MME 9', 'MMS 200', 'IFR 14']);
+  // Uma segunda média exponencial pega o próximo período e uma cor ainda livre.
+  const nova = GA.instanciaNova('mme', l);
+  assert.equal(nova.p.n, 21);
+  assert.ok(!l.some((x) => x.cor === nova.cor));
+  const v = GA.instanciaValida({ tipo: 'ifr', p: { n: 9999, sup: 75, inf: 25 }, cor: '#ff0000', esp: 9, fonte: 'h' });
+  assert.deepEqual([v.p.n, v.p.sup, v.p.inf, v.cor, v.esp, v.fonte], [14, 75, 25, '--e1', 1, 'h']);
+  assert.equal(GA.instanciaValida({ tipo: 'nada' }), null);
+  assert.equal(GA.rotuloDaInstancia({ tipo: 'bb', p: { n: 20, k: 2.5 }, fonte: 'l' }), 'Bollinger 20 2,5 mín.');
+  assert.deepEqual(GA.tiposDaBusca('estocastico'), ['esto']);
+  assert.deepEqual(GA.tiposDaBusca('RSI'), ['ifr']);
+  assert.ok(GA.tiposDaBusca('média').includes('mme') && GA.tiposDaBusca('média').includes('mms'));
+});

@@ -88,6 +88,76 @@
     const hist = linha.map((x, i) => (x != null && sinal[i] != null ? x - sinal[i] : null));
     return { linha, sinal, hist };
   }
+  /** Média simples que aceita nulos no começo (as linhas do Estocástico): começa quando há n valores seguidos. */
+  function smaNulos(v, n) {
+    const out = new Array(v.length).fill(null);
+    let s = 0; let c = 0;
+    for (let i = 0; i < v.length; i++) {
+      if (v[i] == null) { s = 0; c = 0; continue; }
+      s += v[i]; c++;
+      if (c > n) s -= v[i - n];
+      if (c >= n) out[i] = s / n;
+    }
+    return out;
+  }
+  /**
+   * Estocástico lento: %K bruto = (fechamento − mínima de k) / (máxima de k − mínima de k), suavizado por média simples
+   * de `suav`, e o %D é a média simples de `d` do %K. Máxima igual à mínima (papel parado) dá 50, não divisão por zero.
+   */
+  function estocastico(h, l, c, k = 14, suav = 3, d = 3) {
+    const bruto = new Array(c.length).fill(null);
+    for (let i = k - 1; i < c.length; i++) {
+      let hh = -Infinity; let ll = Infinity;
+      for (let j = i - k + 1; j <= i; j++) { if (h[j] > hh) hh = h[j]; if (l[j] < ll) ll = l[j]; }
+      bruto[i] = hh === ll ? 50 : ((c[i] - ll) / (hh - ll)) * 100;
+    }
+    const pk = suav > 1 ? smaNulos(bruto, suav) : bruto;
+    return { k: pk, d: smaNulos(pk, d) };
+  }
+  /**
+   * ATR de Wilder: a amplitude verdadeira (a maior entre máxima − mínima e a distância de cada uma ao fechamento anterior;
+   * na primeira vela, máxima − mínima), com a primeira média simples dos n primeiros e depois (ATR anterior × (n − 1) +
+   * amplitude) / n. É a conta do ta.atr do TradingView.
+   */
+  function atr(h, l, c, n = 14) {
+    const out = new Array(c.length).fill(null);
+    let a = null; let s = 0;
+    for (let i = 0; i < c.length; i++) {
+      const tr = i === 0 ? h[i] - l[i] : Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1]));
+      if (i < n) { s += tr; if (i === n - 1) { a = s / n; out[i] = a; } continue; }
+      a = (a * (n - 1) + tr) / n; out[i] = a;
+    }
+    return out;
+  }
+  /** OBV: soma o volume no dia de alta e subtrai no de baixa. Vela sem volume não mexe; sem volume nenhum, nulo. */
+  function obv(c, v) {
+    if (!v || !v.some((x) => fin(x))) return c.map(() => null);
+    const out = new Array(c.length).fill(null);
+    let o = 0; out[0] = 0;
+    for (let i = 1; i < c.length; i++) {
+      const vol = fin(v[i]) ? v[i] : 0;
+      if (c[i] > c[i - 1]) o += vol; else if (c[i] < c[i - 1]) o -= vol;
+      out[i] = o;
+    }
+    return out;
+  }
+  /**
+   * VWAP de cada pregão: Σ(preço típico × volume) / Σ volume desde a primeira vela do dia, com o preço típico
+   * (máxima + mínima + fechamento) / 3. Zera quando `diaDe(time)` muda. Vela sem volume (a do leilão, a em curso) não
+   * pesa: o valor fica o da vela anterior; sem volume nenhum ainda no dia, o preço típico.
+   */
+  function vwap(barras, diaDe) {
+    const out = new Array(barras.length).fill(null);
+    let dia = null; let pv = 0; let vv = 0;
+    for (let i = 0; i < barras.length; i++) {
+      const b = barras[i]; const d = diaDe(b.time);
+      if (d !== dia) { dia = d; pv = 0; vv = 0; }
+      const tp = (b.high + b.low + b.close) / 3;
+      if (fin(b.v) && b.v > 0) { pv += tp * b.v; vv += b.v; }
+      out[i] = vv > 0 ? pv / vv : tp;
+    }
+    return out;
+  }
 
   // ---------------------------------------------------------------- velas (puras)
   function inicioDaSemana(d) {
@@ -295,12 +365,87 @@
   // do export com quem mais mexe neste arquivo.
   raiz.PrismaGraficoDesenho = { diasEntre, medir, rotuloDaMedida, ateABorda, paralelaDoCanal, direcaoDoArrasto };
 
+  /*
+   * Indicadores configuráveis (pedido de 25/11/2026: período, cor, espessura e fonte do preço; mais de uma média do
+   * mesmo tipo; clicar no nome na legenda abre a configuração e o × tira). Cada um na tela é uma instância
+   * { id, tipo, p: parâmetros, cor: nome da variável CSS, esp: espessura, fonte: 'c' | 'h' | 'l' }, guardada nas
+   * escolhas do gráfico (prefs.lista). Tipo novo entra aqui e em montarSeries e atualizarLegendas.
+   *   lugar: 'preco' (por cima das velas) ou 'painel' (painel próprio); params: os campos numéricos; fonte: aceita
+   *   escolher fechamento, máxima ou mínima; seq: os períodos que uma nova média recebe, o primeiro que não estiver
+   *   em uso; busca: outros nomes pelos quais a busca do menu acha o indicador.
+   */
+  const TIPOS = {
+    mme: { nome: 'Média móvel exponencial', sigla: 'MME', lugar: 'preco', fonte: true, cor: '--e3', params: [{ k: 'n', nome: 'Período', min: 1, max: 500, padrao: 9 }], seq: [9, 21, 72, 200, 50], busca: 'ema media exponencial' },
+    mms: { nome: 'Média móvel simples', sigla: 'MMS', lugar: 'preco', fonte: true, cor: '--e1', params: [{ k: 'n', nome: 'Período', min: 1, max: 500, padrao: 50 }], seq: [50, 200, 20, 100, 9], busca: 'sma ma media simples aritmetica' },
+    bb: { nome: 'Bandas de Bollinger', sigla: 'Bollinger', lugar: 'preco', fonte: true, cor: '--tinta-3', params: [{ k: 'n', nome: 'Período', min: 2, max: 500, padrao: 20 }, { k: 'k', nome: 'Desvios', min: 0.1, max: 10, padrao: 2, passo: 0.1 }], busca: 'bb bandas desvio volatilidade' },
+    vwap: { nome: 'VWAP', sigla: 'VWAP', lugar: 'preco', cor: '--e6', params: [], so: 'intra', nota: 'só no 5min e 1h, zera a cada pregão', busca: 'preco medio ponderado volume intradiario' },
+    ifr: { nome: 'IFR (índice de força relativa)', sigla: 'IFR', lugar: 'painel', fonte: true, cor: '--e1', params: [{ k: 'n', nome: 'Período', min: 2, max: 200, padrao: 14 }, { k: 'sup', nome: 'Nível de cima', min: 1, max: 99, padrao: 70 }, { k: 'inf', nome: 'Nível de baixo', min: 1, max: 99, padrao: 30 }], busca: 'rsi forca relativa sobrecomprado sobrevendido' },
+    macd: { nome: 'MACD', sigla: 'MACD', lugar: 'painel', fonte: true, cor: '--e2', params: [{ k: 'a', nome: 'Rápida', min: 1, max: 200, padrao: 12 }, { k: 'b', nome: 'Lenta', min: 2, max: 400, padrao: 26 }, { k: 's', nome: 'Sinal', min: 1, max: 200, padrao: 9 }], busca: 'convergencia divergencia medias' },
+    esto: { nome: 'Estocástico lento', sigla: 'Estocástico', lugar: 'painel', cor: '--e3', params: [{ k: 'k', nome: '%K', min: 1, max: 200, padrao: 14 }, { k: 'suav', nome: 'Suavização do %K', min: 1, max: 50, padrao: 3 }, { k: 'd', nome: '%D', min: 1, max: 50, padrao: 3 }, { k: 'sup', nome: 'Nível de cima', min: 1, max: 99, padrao: 80 }, { k: 'inf', nome: 'Nível de baixo', min: 1, max: 99, padrao: 20 }], busca: 'stochastic stoch oscilador' },
+    atr: { nome: 'ATR (amplitude média verdadeira)', sigla: 'ATR', lugar: 'painel', cor: '--e4', params: [{ k: 'n', nome: 'Período', min: 1, max: 200, padrao: 14 }], busca: 'average true range volatilidade amplitude' },
+    obv: { nome: 'OBV (saldo de volume)', sigla: 'OBV', lugar: 'painel', cor: '--e2', params: [], precisaVolume: true, busca: 'on balance volume saldo' },
+  };
+  const ORDEM_TIPOS = ['mme', 'mms', 'bb', 'vwap', 'ifr', 'macd', 'esto', 'atr', 'obv'];
+  /** As cores que um indicador pode ter: variáveis do site (os dois temas), com a reserva para fora dele. */
+  const PALETA = [['--e1', '#7a5af0', 'Violeta'], ['--e2', '#2450f0', 'Cobalto'], ['--e3', '#1e9bf0', 'Azul'], ['--e4', '#12a89d', 'Verde-água'], ['--e5', '#e8a23a', 'Âmbar'], ['--e6', '#ef6b4d', 'Coral'], ['--cmp-5', '#d6409f', 'Magenta'], ['--tinta-3', '#656d83', 'Cinza']];
+  const FONTES = { c: 'Fechamento', h: 'Máxima', l: 'Mínima' };
+  const FONTE_CURTA = { c: '', h: ' máx.', l: ' mín.' };
+  // As médias fixas de antes (prefs.ind.mme9 etc.): quem já tinha escolhas guardadas abre com as mesmas linhas.
   const MEDIAS = [
-    { id: 'mme9', nome: 'MME 9', tipo: 'ema', n: 9, var: '--e3', reserva: '#1e9bf0' },
-    { id: 'mme21', nome: 'MME 21', tipo: 'ema', n: 21, var: '--e5', reserva: '#e8a23a' },
-    { id: 'mms50', nome: 'MMS 50', tipo: 'sma', n: 50, var: '--e1', reserva: '#7a5af0' },
-    { id: 'mms200', nome: 'MMS 200', tipo: 'sma', n: 200, var: '--cmp-5', reserva: '#d6409f' },
+    { id: 'mme9', tipo: 'mme', n: 9, cor: '--e3' },
+    { id: 'mme21', tipo: 'mme', n: 21, cor: '--e5' },
+    { id: 'mms50', tipo: 'mms', n: 50, cor: '--e1' },
+    { id: 'mms200', tipo: 'mms', n: 200, cor: '--cmp-5', esp: 2 },
   ];
+  const novoId = () => Math.random().toString(36).slice(2, 9);
+  /** Uma instância nova do tipo, com os padrões (a média com o primeiro período da sequência que não está na tela). */
+  function instanciaNova(tipo, lista = []) {
+    const T = TIPOS[tipo];
+    const p = Object.fromEntries(T.params.map((x) => [x.k, x.padrao]));
+    if (T.seq) { const usados = new Set(lista.filter((x) => x.tipo === tipo).map((x) => x.p.n)); p.n = T.seq.find((n) => !usados.has(n)) ?? T.seq[0]; }
+    const usadas = new Set(lista.map((x) => x.cor));
+    const cor = usadas.has(T.cor) ? (PALETA.find(([v]) => !usadas.has(v))?.[0] || T.cor) : T.cor;
+    return { id: novoId(), tipo, p, cor, esp: 1, fonte: 'c' };
+  }
+  /** Confere uma instância lida do navegador: tipo conhecido, parâmetros dentro dos limites, cor da paleta. */
+  function instanciaValida(x) {
+    const T = x && TIPOS[x.tipo];
+    if (!T) return null;
+    const p = {};
+    for (const d of T.params) {
+      const v = Number(x.p?.[d.k]);
+      p[d.k] = fin(v) && v >= d.min && v <= d.max ? (d.passo ? v : Math.round(v)) : d.padrao;
+    }
+    return {
+      id: typeof x.id === 'string' && x.id ? x.id.slice(0, 20) : novoId(), tipo: x.tipo, p,
+      cor: PALETA.some(([v]) => v === x.cor) ? x.cor : T.cor,
+      esp: [1, 2, 3, 4].includes(x.esp) ? x.esp : 1,
+      fonte: T.fonte && FONTES[x.fonte] ? x.fonte : 'c',
+    };
+  }
+  /** A lista de indicadores das escolhas: a gravada, ou a tirada das caixas de antes (mme9, rsi, macd, bb). */
+  function listaDasEscolhas(lista, flags) {
+    if (Array.isArray(lista)) return lista.map(instanciaValida).filter(Boolean);
+    const out = [];
+    for (const m of MEDIAS) if (flags[m.id]) out.push({ id: m.id, tipo: m.tipo, p: { n: m.n }, cor: m.cor, esp: m.esp || 1, fonte: 'c' });
+    if (flags.bb) out.push({ id: 'bb', tipo: 'bb', p: { n: 20, k: 2 }, cor: '--tinta-3', esp: 1, fonte: 'c' });
+    if (flags.rsi) out.push({ id: 'rsi', tipo: 'ifr', p: { n: 14, sup: 70, inf: 30 }, cor: '--e1', esp: 1, fonte: 'c' });
+    if (flags.macd) out.push({ id: 'macd', tipo: 'macd', p: { a: 12, b: 26, s: 9 }, cor: '--e2', esp: 1, fonte: 'c' });
+    return out;
+  }
+  /** O nome curto na legenda: "MME 9", "IFR 14 máx.", "Bollinger 20 2". */
+  function rotuloDaInstancia(x) {
+    const T = TIPOS[x.tipo];
+    const nums = T.params.filter((d) => d.k !== 'sup' && d.k !== 'inf').map((d) => nf(d.passo ? 1 : 0).format(x.p[d.k]).replace(/,0$/, ''));
+    return `${T.sigla}${nums.length ? ` ${nums.join(' ')}` : ''}${FONTE_CURTA[x.fonte] || ''}`;
+  }
+  const semAcento = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  /** Os tipos que a busca do menu acha: pelo nome, pela sigla e pelos outros nomes, sem acento. */
+  function tiposDaBusca(txt) {
+    const q = semAcento(txt).trim();
+    if (!q) return ORDEM_TIPOS.slice();
+    return ORDEM_TIPOS.filter((t) => q.split(/\s+/).every((w) => semAcento(`${TIPOS[t].nome} ${TIPOS[t].sigla} ${t} ${TIPOS[t].busca || ''}`).includes(w)));
+  }
   // As mesmas letras e cores das marcas do gráfico de cotação (research/graficos.js, G.MARCAS).
   const MARCAS = {
     fr: { letra: 'F', var: '--e5', reserva: '#e8a23a', escura: true, nome: 'Fato relevante' },
@@ -1269,9 +1414,12 @@
     const chavePrefs = op.prefs || PREFS;
     const prefs = ler(chavePrefs, {});
     let PR = op.prisma || {};
+    const flags0 = { volume: true, rsi: true, macd: false, mme9: true, mme21: false, mms50: false, mms200: true, bb: false, eventos: true, alvo: false, faixa52: false, opcoes: false, ...(op.indPadrao || {}), ...(prefs.ind || {}) };
     const estado = {
       t: op.t, tf: ['D', 'S', 'M', ...(op.intradiario ? Object.keys(INTRA) : [])].includes(prefs.tf) ? prefs.tf : 'D', log: !!prefs.log,
-      ind: { volume: true, rsi: true, macd: false, mme9: true, mme21: false, mms50: false, mms200: true, bb: false, eventos: true, alvo: false, faixa52: false, opcoes: false, ...(op.indPadrao || {}), ...(prefs.ind || {}) },
+      // ind: só as caixas que não têm configuração (volume, eventos e as marcas do Prisma); o resto vai na lista.
+      ind: { volume: !!flags0.volume, eventos: !!flags0.eventos, alvo: !!flags0.alvo, faixa52: !!flags0.faixa52, opcoes: !!flags0.opcoes },
+      lista: listaDasEscolhas(prefs.lista, flags0), falta: {},
       diario: null, barras: [], indice: new Map(), calc: {}, eventos: [], eventosPorBarra: new Map(), panes: [],
       intra: {}, // velas de 5 min e de 1 h já baixadas: { barras, desde, fuso, aberta }
     };
@@ -1280,7 +1428,7 @@
     const chaveDoTempo = (t) => (typeof t === 'number' && ehIntra(estado.tf) ? t : iso(t));
     // Os desenhos, o ímã e os grupos da barra são da peça dos desenhos (criarDesenhos), que grava os dela no mesmo objeto.
     let desenhos = null;
-    const gravarPrefs = () => gravar(chavePrefs, { ...ler(chavePrefs, {}), tf: estado.tf, log: estado.log, ind: estado.ind });
+    const gravarPrefs = () => gravar(chavePrefs, { ...ler(chavePrefs, {}), tf: estado.tf, log: estado.log, ind: estado.ind, lista: estado.lista });
     const htmlMarcas = () => {
       const h = [
         PR.alvo && `<label><input type="checkbox" data-ind="alvo"><i class="ga-sw" style="background:var(--tinta)"></i>${esc(PR.alvo.nome || 'Preço-alvo da equipe')}</label>`,
@@ -1297,15 +1445,15 @@
         <div class="seg" data-ga="periodos" role="group" aria-label="Período de cada vela">${[...(op.intradiario ? Object.keys(INTRA) : []), 'D', 'S', 'M'].map((k) => `<button type="button" data-tf="${k}" title="${ehIntra(k) ? INTRA[k].titulo : { D: 'Uma vela por pregão', S: 'Uma vela por semana', M: 'Uma vela por mês' }[k]}">${ehIntra(k) ? INTRA[k].nome : k}</button>`).join('')}</div>
         <div class="ga-menu">
           <button type="button" class="comp" data-ga="btn-ind" aria-haspopup="true" aria-expanded="false">${svg('ind', 15)}Indicadores</button>
-          <div class="ga-painel" data-ga="painel-ind" hidden>
-            <div class="ga-painel-tit">No gráfico de preço</div>
-            ${MEDIAS.map((m) => `<label><input type="checkbox" data-ind="${m.id}"><i class="ga-sw" style="background:var(${m.var})"></i>Média ${m.tipo === 'ema' ? 'exponencial' : 'simples'} de ${m.n}</label>`).join('')}
-            <label><input type="checkbox" data-ind="bb"><i class="ga-sw" style="background:var(--tinta-4)"></i>Bandas de Bollinger (20, 2)</label>
-            <label><input type="checkbox" data-ind="eventos"><i class="ga-sw ga-sw-mk">F</i>Eventos: fatos, resultados, capital, proventos</label>
-            <div class="ga-painel-tit">Em painel próprio</div>
-            <label><input type="checkbox" data-ind="volume"><i class="ga-sw" style="background:var(--alta-viva)"></i>Volume</label>
-            <label><input type="checkbox" data-ind="rsi"><i class="ga-sw" style="background:var(--e1)"></i>IFR (14)</label>
-            <label><input type="checkbox" data-ind="macd"><i class="ga-sw" style="background:var(--e2)"></i>MACD (12, 26, 9)</label>
+          <div class="ga-painel" data-ga="painel-ind" role="dialog" aria-label="Indicadores" hidden>
+            <div class="ga-busca-ind"><input type="search" data-ga="busca-ind" placeholder="Buscar indicador (tecla /)" aria-label="Buscar indicador" autocomplete="off" spellcheck="false"></div>
+            <div data-ga="lista-tipos"></div>
+            <div data-ga="na-tela"></div>
+            <div data-ga="caixas">
+              <div class="ga-painel-tit">Outros</div>
+              <label data-busca="volume negocios quantidade"><input type="checkbox" data-ind="volume"><i class="ga-sw" style="background:var(--alta-viva)"></i>Volume</label>
+              <label data-busca="eventos fatos relevantes resultados capital proventos dividendos"><input type="checkbox" data-ind="eventos"><i class="ga-sw ga-sw-mk">F</i>Eventos: fatos, resultados, capital, proventos</label>
+            </div>
             <div data-ga="marcas">${htmlMarcas()}</div>
           </div>
         </div>
@@ -1322,6 +1470,7 @@
           <div class="ga-dica" data-ga="dica" hidden></div>
           <div class="ga-sel" data-ga="sel" hidden><b data-ga="sel-nome"></b><button type="button" data-ga="sel-apagar" title="Apagar este desenho (Delete)">${svg('lixo', 14)}Apagar</button></div>
           <div class="ga-eventos" data-ga="eventos" hidden></div>
+          <div class="ga-cfg" data-ga="cfg" role="dialog" aria-label="Configurar indicador" hidden></div>
           <div class="ga-estado" data-ga="estado">Carregando as velas…</div>
           <div class="ga-aviso" data-ga="aviso" role="status" hidden></div>
         </div>
@@ -1344,7 +1493,7 @@
         ambar: v('--ambar', '#d98a1c'), bb: v('--tinta-4', '#9aa0b2'), rsi: v('--e1', '#7a5af0'), macd: v('--e2', '#2450f0'), sinal: v('--e5', '#e8a23a'),
         fonte: v('--f-ui', 'system-ui, sans-serif'), call: v('--call', '#3987e5'), put: v('--put', '#c98500'),
       };
-      for (const m of MEDIAS) C[m.id] = v(m.var, m.reserva);
+      for (const [nome, reserva] of PALETA) C[nome] = v(nome, reserva);
       for (const [k, m] of Object.entries(MARCAS)) C[`mk-${k}`] = v(m.var, m.reserva);
     }
     lerCores();
@@ -1408,18 +1557,34 @@
         s.principal.setData(b.map((x) => ({ time: x.time, open: x.open, high: x.high, low: x.low, close: x.close })));
       }
       s.principal.priceScale().applyOptions({ scaleMargins: { top: 0.12, bottom: 0.08 } });
-      for (const m of MEDIAS) {
-        if (!estado.ind[m.id]) continue;
-        const v = m.tipo === 'ema' ? ema(fech, m.n) : sma(fech, m.n);
-        estado.calc[m.id] = v;
-        s[m.id] = adicionar(LineSeries, linhaSimples(C[m.id], { lineWidth: m.n >= 200 ? 2 : 1 }));
-        s[m.id].setData(pontos(v));
-      }
-      if (estado.ind.bb) {
-        const bb = bollinger(fech); estado.calc.bb = bb;
-        s.bbSup = adicionar(LineSeries, linhaSimples(C.bb)); s.bbSup.setData(pontos(bb.sup));
-        s.bbMeio = adicionar(LineSeries, linhaSimples(C.bb, { lineStyle: LineStyle.Dashed })); s.bbMeio.setData(pontos(bb.m));
-        s.bbInf = adicionar(LineSeries, linhaSimples(C.bb)); s.bbInf.setData(pontos(bb.inf));
+      const fonteDe = (x) => (x.fonte === 'h' ? b.map((y) => y.high) : x.fonte === 'l' ? b.map((y) => y.low) : fech);
+      const corDe = (x) => C[x.cor] || x.cor;
+      // estado.falta[id]: o indicador está na lista e não pôde ser desenhado (VWAP no diário, OBV sem volume); a legenda diz.
+      estado.falta = {};
+      for (const x of estado.lista) {
+        if (TIPOS[x.tipo].lugar !== 'preco') continue;
+        const cor = corDe(x); const lw = x.esp;
+        if (x.tipo === 'mme' || x.tipo === 'mms') {
+          const v = x.tipo === 'mme' ? ema(fonteDe(x), x.p.n) : sma(fonteDe(x), x.p.n);
+          estado.calc[x.id] = v;
+          adicionar(LineSeries, linhaSimples(cor, { lineWidth: lw })).setData(pontos(v));
+        } else if (x.tipo === 'bb') {
+          const bb = bollinger(fonteDe(x), x.p.n, x.p.k); estado.calc[x.id] = bb;
+          adicionar(LineSeries, linhaSimples(cor, { lineWidth: lw })).setData(pontos(bb.sup));
+          adicionar(LineSeries, linhaSimples(cor, { lineWidth: lw, lineStyle: LineStyle.Dashed })).setData(pontos(bb.m));
+          adicionar(LineSeries, linhaSimples(cor, { lineWidth: lw })).setData(pontos(bb.inf));
+        } else if (x.tipo === 'vwap') {
+          if (!ehIntra(estado.tf)) { estado.falta[x.id] = 'só no 5min e 1h'; continue; }
+          if (!b.some((y) => fin(y.v) && y.v > 0)) { estado.falta[x.id] = 'sem volume nestas velas'; continue; }
+          const v = vwap(b, diaDoTempo); estado.calc[x.id] = v;
+          // Uma linha por pregão: o motor ligaria o fim de um dia ao começo do seguinte, e o VWAP zera ali. O trecho
+          // entre os dois dias fica transparente (a cor do ponto que o motor usa para o segmento até o próximo).
+          const dados = b.map((y, i) => {
+            const fimDoDia = i + 1 < b.length && diaDoTempo(b[i + 1].time) !== diaDoTempo(y.time);
+            return fimDoDia ? { time: y.time, value: v[i], color: 'rgba(0,0,0,0)' } : { time: y.time, value: v[i] };
+          });
+          adicionar(LineSeries, linhaSimples(cor, { lineWidth: lw })).setData(dados);
+        }
       }
       // As marcas do Prisma (op.prisma): o alvo da equipe (a escala abre para caber nele), a máxima e a mínima de 52
       // semanas e o perfil de opções, que anda com a escala de preço. Vão com a série principal, que é refeita aqui.
@@ -1445,25 +1610,44 @@
         s.volume.setData(b.map((x) => (fin(x.v) ? { time: x.time, value: x.v, color: x.close >= x.open ? alfa(C.alta, 0.5) : alfa(C.baixa, 0.5) } : { time: x.time })));
         panes.push({ id: 'volume', fator: 1.1 });
       }
-      if (estado.ind.rsi) {
+      // Os de painel próprio, na ordem da lista. A segunda linha (sinal do MACD, %D do Estocástico) é âmbar, ou
+      // coral quando a primeira já é âmbar.
+      const segunda = (x) => (x.cor === '--e5' ? C['--e6'] : C['--e5']);
+      const niveis = (serie, x) => {
+        for (const [nivel, estilo] of [[x.p.sup, LineStyle.Dashed], [50, LineStyle.Dotted], [x.p.inf, LineStyle.Dashed]]) serie.createPriceLine({ price: nivel, color: alfa(C.texto, 0.6), lineWidth: 1, lineStyle: estilo, axisLabelVisible: false, title: '' });
+      };
+      const de0a100 = { priceFormat: { type: 'custom', minMove: 0.01, formatter: (v) => nf(0).format(v) }, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) };
+      const linhaPainel = (cor, x, extra = {}) => ({ color: cor, lineWidth: x.esp, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra });
+      const temVolume = !soF && b.some((y) => fin(y.v));
+      for (const x of estado.lista) {
+        if (TIPOS[x.tipo].lugar !== 'painel') continue;
+        if (x.tipo === 'obv' && !temVolume) { estado.falta[x.id] = 'sem volume nestas velas'; continue; }
+        if ((x.tipo === 'esto' || x.tipo === 'atr') && soF) { estado.falta[x.id] = 'pede máxima e mínima, e este papel só tem o fechamento'; continue; }
         pane++;
-        const v = rsi(fech); estado.calc.rsi = v;
-        s.rsi = adicionar(LineSeries, { color: C.rsi, lineWidth: 1, priceLineVisible: false, lastValueVisible: true, priceFormat: { type: 'custom', minMove: 0.01, formatter: (x) => nf(0).format(x) }, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) }, pane);
-        s.rsi.setData(pontos(v));
-        for (const [nivel, estilo] of [[70, LineStyle.Dashed], [50, LineStyle.Dotted], [30, LineStyle.Dashed]]) s.rsi.createPriceLine({ price: nivel, color: alfa(C.texto, 0.6), lineWidth: 1, lineStyle: estilo, axisLabelVisible: false, title: '' });
-        panes.push({ id: 'rsi', fator: 1.3 });
-      }
-      if (estado.ind.macd) {
-        pane++;
-        const m = macd(fech); estado.calc.macd = m;
-        const fmt = { type: 'custom', minMove: 0.0001, formatter: (x) => num(x, 2) };
-        s.macdHist = adicionar(HistogramSeries, { priceFormat: fmt, priceLineVisible: false, lastValueVisible: false }, pane);
-        s.macdHist.setData(m.hist.map((x, i) => (x == null ? null : { time: b[i].time, value: x, color: x >= 0 ? alfa(C.alta, 0.5) : alfa(C.baixa, 0.5) })).filter(Boolean));
-        s.macdLinha = adicionar(LineSeries, { color: C.macd, lineWidth: 1, priceFormat: fmt, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane);
-        s.macdLinha.setData(pontos(m.linha));
-        s.macdSinal = adicionar(LineSeries, { color: C.sinal, lineWidth: 1, priceFormat: fmt, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane);
-        s.macdSinal.setData(pontos(m.sinal));
-        panes.push({ id: 'macd', fator: 1.3 });
+        const cor = corDe(x);
+        if (x.tipo === 'ifr') {
+          const v = rsi(fonteDe(x), x.p.n); estado.calc[x.id] = v;
+          const serie = adicionar(LineSeries, { ...linhaPainel(cor, x, { lastValueVisible: true, crosshairMarkerVisible: true }), ...de0a100 }, pane);
+          serie.setData(pontos(v)); niveis(serie, x);
+        } else if (x.tipo === 'esto') {
+          const m = estocastico(b.map((y) => y.high), b.map((y) => y.low), fech, x.p.k, x.p.suav, x.p.d); estado.calc[x.id] = m;
+          const sk = adicionar(LineSeries, { ...linhaPainel(cor, x, { lastValueVisible: true }), ...de0a100 }, pane); sk.setData(pontos(m.k)); niveis(sk, x);
+          adicionar(LineSeries, { ...linhaPainel(segunda(x), x), ...de0a100 }, pane).setData(pontos(m.d));
+        } else if (x.tipo === 'macd') {
+          const m = macd(fonteDe(x), x.p.a, x.p.b, x.p.s); estado.calc[x.id] = m;
+          const fmt = { type: 'custom', minMove: 0.0001, formatter: (v) => num(v, 2) };
+          adicionar(HistogramSeries, { priceFormat: fmt, priceLineVisible: false, lastValueVisible: false }, pane)
+            .setData(m.hist.map((v, i) => (v == null ? null : { time: b[i].time, value: v, color: v >= 0 ? alfa(C.alta, 0.5) : alfa(C.baixa, 0.5) })).filter(Boolean));
+          adicionar(LineSeries, linhaPainel(cor, x, { priceFormat: fmt }), pane).setData(pontos(m.linha));
+          adicionar(LineSeries, linhaPainel(segunda(x), x, { priceFormat: fmt }), pane).setData(pontos(m.sinal));
+        } else if (x.tipo === 'atr') {
+          const v = atr(b.map((y) => y.high), b.map((y) => y.low), fech, x.p.n); estado.calc[x.id] = v;
+          adicionar(LineSeries, linhaPainel(cor, x, { lastValueVisible: true, crosshairMarkerVisible: true, priceFormat: formatoPreco() }), pane).setData(pontos(v));
+        } else if (x.tipo === 'obv') {
+          const v = obv(fech, b.map((y) => y.v)); estado.calc[x.id] = v;
+          adicionar(LineSeries, linhaPainel(cor, x, { lastValueVisible: true, crosshairMarkerVisible: true, priceFormat: { type: 'custom', minMove: 1, formatter: compacto } }), pane).setData(pontos(v));
+        }
+        panes.push({ id: x.id, fator: 1.3 });
       }
       const ps = chart.panes();
       panes.forEach((p, i) => ps[i]?.setStretchFactor(p.fator));
@@ -1616,8 +1800,19 @@
       const valor = (arr) => (arr && arr[k] != null ? p(arr[k]) : '—');
       const item = (cor, nome, val) => `<span class="ga-item"><i class="ga-sw" style="background:${cor}"></i>${nome} <b>${val}</b></span>`;
       const ohlc = soFechamentoNaTela() ? `<span>Fch <b>${p(x.close)}</b></span>` : `<span>Abr <b>${p(x.open)}</b></span><span>Máx <b>${p(x.high)}</b></span><span>Mín <b>${p(x.low)}</b></span><span>Fch <b>${p(x.close)}</b></span>`;
-      const medias = MEDIAS.filter((m) => estado.ind[m.id]).map((m) => item(C[m.id], m.nome, valor(estado.calc[m.id])));
-      if (estado.ind.bb && estado.calc.bb) medias.push(item(C.bb, 'Bollinger', `${valor(estado.calc.bb.inf)} · ${valor(estado.calc.bb.sup)}`));
+      // Cada indicador com o nome em botão (abre a configuração) e o × (tira do gráfico), como no TradingView. A
+      // legenda não recebe o mouse; só os botões recebem.
+      const tirar = (id, nome) => `<button type="button" class="ga-tirar" data-tirar="${esc(id)}" title="Tirar ${esc(nome)} do gráfico" aria-label="Tirar ${esc(nome)} do gráfico">${svg('fechar', 12)}</button>`;
+      const nomeBt = (x) => `<button type="button" class="ga-nome" data-cfg="${esc(x.id)}" title="Configurar ${esc(TIPOS[x.tipo].nome)}">${esc(rotuloDaInstancia(x))}</button>`;
+      const itemInd = (x, val, cor = C[x.cor]) => `<span class="ga-item"><i class="ga-sw" style="background:${cor}"></i>${nomeBt(x)} ${val}${tirar(x.id, rotuloDaInstancia(x))}</span>`;
+      const medias = [];
+      for (const x of estado.lista) {
+        const cv = estado.calc[x.id];
+        if (estado.falta[x.id]) { medias.push(itemInd(x, `<span class="ga-mudo">${esc(estado.falta[x.id])}</span>`)); continue; }
+        if (TIPOS[x.tipo].lugar !== 'preco') continue;
+        if (x.tipo === 'bb') medias.push(itemInd(x, `<b>${valor(cv?.inf)} · ${valor(cv?.sup)}</b>`));
+        else medias.push(itemInd(x, `<b>${valor(cv)}</b>`));
+      }
       // Sem a cruz sobre o gráfico, duas notas que vieram da legenda do modo Pro: o strike com mais contratos em aberto
       // de cada lado do perfil de opções, e de onde vem a vela de hoje quando a página não mostra o pé.
       const solto = i == null;
@@ -1639,10 +1834,20 @@
       }];
       // O indicador de painel próprio sai dali mesmo, como no TradingView (pedido do dono, 24/11/2026: "dê a opção de
       // remover o volume, no próprio indicador e não apenas lá em cima"): é o mesmo que desmarcar em Indicadores.
-      const tirar = (id, nome) => `<button type="button" class="ga-tirar" data-tirar="${id}" title="Tirar ${nome} do gráfico" aria-label="Tirar ${nome} do gráfico">${svg('fechar', 12)}</button>`;
       if (s.volume) blocos.push({ pane: 'volume', html: `<div class="ga-linha"><span class="ga-item">Volume <b>${compacto(x.v)}</b></span>${tirar('volume', 'o volume')}</div>` });
-      if (s.rsi) blocos.push({ pane: 'rsi', html: `<div class="ga-linha">${item(C.rsi, 'IFR 14', estado.calc.rsi?.[k] != null ? nf(1).format(estado.calc.rsi[k]) : '—')}${tirar('rsi', 'o IFR')}</div>` });
-      if (s.macdLinha) { const m = estado.calc.macd; blocos.push({ pane: 'macd', html: `<div class="ga-linha">${item(C.macd, 'MACD 12 26 9', num(m.linha[k], 2))}${item(C.sinal, 'sinal', num(m.sinal[k], 2))}<span class="ga-item">hist <b>${num(m.hist[k], 2)}</b></span>${tirar('macd', 'o MACD')}</div>` }); }
+      const um = (v, c = 1) => (v != null && fin(v) ? num(v, c) : '—');
+      const segundaCor = (y) => (y.cor === '--e5' ? C['--e6'] : C['--e5']);
+      for (const y of estado.lista) {
+        if (TIPOS[y.tipo].lugar !== 'painel' || estado.falta[y.id] || !estado.panes.includes(y.id)) continue;
+        const cv = estado.calc[y.id];
+        let html = '';
+        if (y.tipo === 'ifr') html = `${itemInd(y, `<b>${um(cv?.[k])}</b>`)}<span class="ga-mudo">níveis ${nf(0).format(y.p.inf)} e ${nf(0).format(y.p.sup)}</span>`;
+        else if (y.tipo === 'esto') html = `${itemInd(y, `%K <b>${um(cv?.k[k])}</b>`)}${item(segundaCor(y), '%D', um(cv?.d[k]))}<span class="ga-mudo">níveis ${nf(0).format(y.p.inf)} e ${nf(0).format(y.p.sup)}</span>`;
+        else if (y.tipo === 'macd') html = `${itemInd(y, `<b>${um(cv?.linha[k], 2)}</b>`)}${item(segundaCor(y), 'sinal', um(cv?.sinal[k], 2))}<span class="ga-item">hist <b>${um(cv?.hist[k], 2)}</b></span>`;
+        else if (y.tipo === 'atr') html = itemInd(y, `<b>${valor(cv)}</b>`);
+        else if (y.tipo === 'obv') html = itemInd(y, `<b>${cv?.[k] != null ? compacto(cv[k]) : '—'}</b>`);
+        blocos.push({ pane: y.id, html: `<div class="ga-linha">${html}</div>` });
+      }
       const topos = []; let acc = 0;
       chart.panes().forEach((pn) => { topos.push(acc); acc += pn.getHeight() + 1; });
       q('legendas').innerHTML = blocos.map((bl) => `<div class="ga-lg" style="top:${(topos[estado.panes.indexOf(bl.pane)] ?? 0) + 6}px">${bl.html}</div>`).join('');
@@ -1921,19 +2126,180 @@
         return;
       }
     }
-    ouvir(q('btn-ind'), 'click', () => { const pn = q('painel-ind'); pn.hidden = !pn.hidden; if (!pn.hidden) caberPainel(pn); q('btn-ind').setAttribute('aria-expanded', String(!pn.hidden)); q('btn-ind').classList.toggle('on', !pn.hidden); });
-    ouvir(document, 'click', (ev) => { if (!ev.target.closest?.('.ga-menu')) { q('painel-ind').hidden = true; q('btn-ind').setAttribute('aria-expanded', 'false'); q('btn-ind').classList.remove('on'); } });
+    // -------------------------------------------------------------- menu de indicadores, com busca
+    // O alvo do clique pode ter saído da página (o menu é redesenhado no próprio clique): vale o caminho do evento.
+    const noCaminho = (ev, sel) => ev.composedPath().some((n) => n instanceof Element && n.matches(sel));
+    const menuAberto = () => !q('painel-ind').hidden;
+    function pintarMenu() {
+      const busca = q('busca-ind').value; const qb = semAcento(busca).trim();
+      const tipos = tiposDaBusca(busca);
+      q('lista-tipos').innerHTML = `<div class="ga-painel-tit">Adicionar</div>${tipos.length
+        ? tipos.map((t, i) => `<button type="button" class="ga-add${i === 0 && qb ? ' on' : ''}" data-add="${t}"><span>${esc(TIPOS[t].nome)}${TIPOS[t].nota ? `<small>${esc(TIPOS[t].nota)}</small>` : ''}</span><b aria-hidden="true">+</b></button>`).join('')
+        : '<p class="ga-vazio">Nenhum indicador com esse nome.</p>'}`;
+      const naTela = estado.lista.filter((x) => !qb || tipos.includes(x.tipo));
+      q('na-tela').innerHTML = naTela.length ? `<div class="ga-painel-tit">No gráfico</div>${naTela.map((x) => `<div class="ga-ativo"><i class="ga-sw" style="background:${C[x.cor]}"></i><button type="button" class="ga-ativo-nome" data-cfg="${esc(x.id)}" title="Configurar ${esc(TIPOS[x.tipo].nome)}">${esc(rotuloDaInstancia(x))}${estado.falta[x.id] ? `<small>${esc(estado.falta[x.id])}</small>` : ''}</button><button type="button" class="ga-tirar" data-tirar="${esc(x.id)}" title="Tirar do gráfico" aria-label="Tirar ${esc(rotuloDaInstancia(x))} do gráfico">${svg('fechar', 12)}</button></div>`).join('')}` : '';
+      for (const bloco of [q('caixas'), q('marcas')]) {
+        let algum = false;
+        bloco.querySelectorAll('label').forEach((l) => { const ok = !qb || qb.split(/\s+/).every((w) => semAcento(`${l.textContent} ${l.dataset.busca || ''}`).includes(w)); l.hidden = !ok; algum ||= ok; });
+        bloco.querySelectorAll('.ga-painel-tit').forEach((t) => { t.hidden = !algum; });
+      }
+    }
+    function abrirMenu({ focar = false } = {}) {
+      fecharCfg();
+      const pn = q('painel-ind');
+      pn.hidden = false; pintarMenu(); caberPainel(pn);
+      q('btn-ind').setAttribute('aria-expanded', 'true'); q('btn-ind').classList.add('on');
+      if (focar) q('busca-ind').focus({ preventScroll: true });
+    }
+    function fecharMenu({ devolverFoco = false } = {}) {
+      if (!menuAberto()) return;
+      q('painel-ind').hidden = true; q('busca-ind').value = '';
+      q('btn-ind').setAttribute('aria-expanded', 'false'); q('btn-ind').classList.remove('on');
+      if (devolverFoco) q('btn-ind').focus({ preventScroll: true });
+    }
+    /** A lista mudou: redesenha na mesma janela e grava as escolhas. */
+    function aplicarLista() {
+      if (estado.diario) montarSeries({ manterJanela: true });
+      gravarPrefs();
+      if (menuAberto()) pintarMenu();
+    }
+    function adicionarInd(tipo) {
+      const x = instanciaNova(tipo, estado.lista);
+      estado.lista.push(x); aplicarLista();
+      return x;
+    }
+    function tirarInd(id) {
+      if (id === 'volume') { estado.ind.volume = false; marcarControles(); } else estado.lista = estado.lista.filter((x) => x.id !== id);
+      if (cfgId === id) fecharCfg();
+      aplicarLista();
+    }
+    ouvir(q('btn-ind'), 'click', () => { if (menuAberto()) fecharMenu(); else abrirMenu(); });
+    ouvir(document, 'click', (ev) => {
+      if (!noCaminho(ev, '.ga-menu')) fecharMenu();
+      if (!noCaminho(ev, '.ga-cfg, [data-cfg]')) fecharCfg();
+    });
+    ouvir(q('busca-ind'), 'input', () => { pintarMenu(); });
+    ouvir(q('painel-ind'), 'keydown', (ev) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); fecharMenu({ devolverFoco: true }); return; }
+      if (ev.key === 'Enter' && ev.target === q('busca-ind')) {
+        const t = tiposDaBusca(q('busca-ind').value)[0];
+        if (t && q('busca-ind').value.trim()) { ev.preventDefault(); q('busca-ind').value = ''; adicionarInd(t); q('busca-ind').focus({ preventScroll: true }); }
+      }
+    });
+    ouvir(q('painel-ind'), 'click', (ev) => {
+      const add = ev.target.closest('[data-add]');
+      if (add) { adicionarInd(add.dataset.add); return; }
+      const cfg = ev.target.closest('[data-cfg]');
+      if (cfg) { abrirCfg(cfg.dataset.cfg); return; }
+      const tira = ev.target.closest('[data-tirar]');
+      if (tira) tirarInd(tira.dataset.tirar);
+    });
     ouvir(q('painel-ind'), 'change', (ev) => {
       const cb = ev.target.closest('[data-ind]');
       if (!cb || !estado.diario) return;
       estado.ind[cb.dataset.ind] = cb.checked; montarSeries({ manterJanela: true }); gravarPrefs();
     });
-    // O × na legenda do painel (Volume, IFR, MACD): desliga como o Indicadores, e a caixa de lá desmarca junto.
+    // Na legenda: o nome abre a configuração; o × tira (o mesmo que tirar no menu).
     ouvir(q('legendas'), 'click', (ev) => {
+      const cfg = ev.target.closest('[data-cfg]');
+      if (cfg) { if (cfgId === cfg.dataset.cfg) fecharCfg(); else abrirCfg(cfg.dataset.cfg); return; }
       const bt = ev.target.closest('[data-tirar]');
       if (!bt || !estado.diario) return;
-      estado.ind[bt.dataset.tirar] = false; montarSeries({ manterJanela: true }); marcarControles(); gravarPrefs();
+      tirarInd(bt.dataset.tirar);
     });
+
+    // -------------------------------------------------------------- configuração de um indicador
+    let cfgId = null; let cfgEspera = 0;
+    // Fechar com um número digitado há menos de 300 ms aplica o número (se for válido), em vez de perdê-lo.
+    function fecharCfg() {
+      if (cfgId == null) return;
+      const x = estado.lista.find((y) => y.id === cfgId);
+      const pendente = !!cfgEspera; clearTimeout(cfgEspera); cfgEspera = 0;
+      if (pendente && x && TIPOS[x.tipo].params.length && !lerCampos(x)) aplicarLista();
+      cfgId = null; q('cfg').hidden = true; q('cfg').innerHTML = '';
+    }
+    limpezas.push(() => { clearTimeout(cfgEspera); cfgEspera = 0; });
+    function abrirCfg(id) {
+      const x = estado.lista.find((y) => y.id === id);
+      if (!x) return;
+      fecharMenu(); cfgId = id;
+      const T = TIPOS[x.tipo];
+      const passo = (d) => d.passo || 1;
+      q('cfg').innerHTML = `
+        <div class="ga-cfg-cab"><b>${esc(T.nome)}</b><button type="button" class="ga-cfg-x" data-cfg-fechar aria-label="Fechar">${svg('fechar', 12)}</button></div>
+        ${T.nota ? `<p class="ga-cfg-nota">${esc(T.nota[0].toUpperCase() + T.nota.slice(1))}.</p>` : ''}
+        ${T.params.length ? `<div class="ga-cfg-campos">${T.params.map((d) => `<label><span>${esc(d.nome)}</span><input type="number" inputmode="${d.passo ? 'decimal' : 'numeric'}" data-p="${d.k}" min="${d.min}" max="${d.max}" step="${passo(d)}" value="${x.p[d.k]}"></label>`).join('')}</div>` : ''}
+        ${T.fonte ? `<div class="ga-cfg-linha"><span>Preço</span><div class="seg" role="group" aria-label="Preço usado na conta">${Object.entries(FONTES).map(([k, n]) => `<button type="button" data-fonte="${k}" class="${x.fonte === k ? 'on' : ''}" aria-pressed="${x.fonte === k}">${n}</button>`).join('')}</div></div>` : ''}
+        <div class="ga-cfg-linha"><span>Cor</span><div class="ga-cores" role="group" aria-label="Cor">${PALETA.map(([v, , n]) => `<button type="button" data-cor="${v}" title="${n}" aria-label="${n}" aria-pressed="${x.cor === v}" style="background:var(${v})"></button>`).join('')}</div></div>
+        <div class="ga-cfg-linha"><span>Espessura</span><div class="seg ga-esp" role="group" aria-label="Espessura da linha">${[1, 2, 3, 4].map((n) => `<button type="button" data-esp="${n}" class="${x.esp === n ? 'on' : ''}" aria-pressed="${x.esp === n}" aria-label="${n} px" title="${n} px"><i style="height:${n}px"></i></button>`).join('')}</div></div>
+        <p class="ga-cfg-erro" data-ga="cfg-erro" role="alert" hidden></p>
+        <div class="ga-cfg-pe"><button type="button" class="ga-cfg-tirar" data-cfg-tirar>${svg('lixo', 14)}Remover</button><button type="button" class="comp" data-cfg-fechar>Pronto</button></div>`;
+      const caixa = q('cfg');
+      caixa.hidden = false;
+      const lg = q('legendas').querySelector('.ga-lg');
+      caixa.style.top = `${Math.min(Math.max(8, (lg ? lg.offsetHeight : 40) + 10), Math.max(8, q('grafico').clientHeight - caixa.offsetHeight - 8))}px`;
+      (caixa.querySelector('input') || caixa.querySelector('[data-cfg-fechar]')).focus({ preventScroll: true });
+    }
+    /** Lê os campos; devolve o erro em português ou null, e só aplica com tudo válido. */
+    function lerCampos(x) {
+      const T = TIPOS[x.tipo]; const p = {};
+      for (const d of T.params) {
+        const inp = q('cfg').querySelector(`[data-p="${d.k}"]`);
+        const v = Number(String(inp.value).replace(',', '.'));
+        if (inp.value === '' || !fin(v) || v < d.min || v > d.max || (!d.passo && !Number.isInteger(v))) return `${d.nome}: ${d.passo ? 'um número' : 'um número inteiro'} entre ${nf(0, 1).format(d.min)} e ${nf(0).format(d.max)}.`;
+        p[d.k] = v;
+      }
+      if (x.tipo === 'macd' && p.a >= p.b) return 'A média rápida tem de ser menor que a lenta.';
+      if ((x.tipo === 'ifr' || x.tipo === 'esto') && p.inf >= p.sup) return 'O nível de baixo tem de ser menor que o de cima.';
+      x.p = p;
+      return null;
+    }
+    ouvir(q('cfg'), 'input', (ev) => {
+      if (!ev.target.matches('[data-p]')) return;
+      clearTimeout(cfgEspera);
+      cfgEspera = setTimeout(() => {
+        cfgEspera = 0;
+        if (!vivo) return;
+        const x = estado.lista.find((y) => y.id === cfgId);
+        if (!x) return;
+        const erro = lerCampos(x); const e = q('cfg-erro');
+        e.textContent = erro || ''; e.hidden = !erro;
+        q('cfg').querySelectorAll('[data-p]').forEach((i) => i.classList.toggle('ga-invalido', !!erro && !i.checkValidity()));
+        if (!erro) aplicarLista();
+      }, 300);
+    });
+    ouvir(q('cfg'), 'click', (ev) => {
+      const x = estado.lista.find((y) => y.id === cfgId);
+      if (!x) return;
+      const marcar = (sel, attr, v) => q('cfg').querySelectorAll(sel).forEach((b) => { const on = b.dataset[attr] === String(v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      const bt = ev.target.closest('button');
+      if (!bt) return;
+      if (bt.matches('[data-cfg-fechar]')) { fecharCfg(); return; }
+      if (bt.matches('[data-cfg-tirar]')) { tirarInd(x.id); return; }
+      if (bt.dataset.fonte) { x.fonte = bt.dataset.fonte; marcar('[data-fonte]', 'fonte', x.fonte); }
+      else if (bt.dataset.cor) { x.cor = bt.dataset.cor; marcar('[data-cor]', 'cor', x.cor); }
+      else if (bt.dataset.esp) { x.esp = Number(bt.dataset.esp); marcar('[data-esp]', 'esp', x.esp); }
+      else return;
+      // Um número digitado há menos de 300 ms ainda não entrou: entra junto (só se for válido).
+      if (TIPOS[x.tipo].params.length) { clearTimeout(cfgEspera); cfgEspera = 0; lerCampos(x); }
+      aplicarLista();
+    });
+    ouvir(q('cfg'), 'keydown', (ev) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); const id = cfgId; fecharCfg(); q('legendas').querySelector(`[data-cfg="${id}"]`)?.focus({ preventScroll: true }); }
+      else if (ev.key === 'Enter' && ev.target.matches('[data-p]')) { ev.preventDefault(); ev.target.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+    // A tecla / abre o menu com a busca, com o mouse ou o foco no gráfico (fora dele, a / continua sendo a busca de papel
+    // da página). Captura na janela, antes da busca do site e do Pro. O mouse é lido na hora (:hover): o Pro remonta o
+    // gráfico no mesmo lugar a cada papel, e com o mouse já em cima não haveria um novo pointerenter.
+    const barra = (ev) => {
+      if (ev.key !== '/' || ev.metaKey || ev.ctrlKey || ev.altKey || !el.isConnected || (op.podeTeclar && !op.podeTeclar())) return;
+      if (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]')) return;
+      if (!el.matches(':hover') && !el.contains(document.activeElement) && document.fullscreenElement !== el) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      abrirMenu({ focar: true });
+    };
+    window.addEventListener('keydown', barra, true);
+    limpezas.push(() => window.removeEventListener('keydown', barra, true));
     ouvir(q('btn-log'), 'click', () => {
       // Com o preço solto, a faixa à vista vai junto na troca de escala: fora do automático o motor não converte a faixa
       // (desligar o Log com o gráfico arrastado deixava o eixo de 6,0 a 6,1 numa ação de R$ 100).
@@ -1946,6 +2312,8 @@
     // Atalhos só com o gráfico na tela e sem campo de texto em foco: os dos desenhos (criarDesenhos.teclou) e o Esc da caixa do evento.
     ouvir(document, 'keydown', (ev) => {
       if (!el.isConnected || (op.podeTeclar && !op.podeTeclar()) || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
+      if (ev.key === 'Escape' && cfgId != null) { fecharCfg(); return; }
+      if (ev.key === 'Escape' && menuAberto()) { fecharMenu({ devolverFoco: true }); return; }
       if (desenhos.teclou(ev)) return;
       if (ev.key === 'Escape' && !q('eventos').hidden) { fecharEventos(); return; }
     });
@@ -1996,5 +2364,6 @@
   }
 
   raiz.PrismaGraficoAvancado = { sma, ema, rsi, bollinger, macd, inicioDaSemana, agregar, velasDoArquivo, fechamentoDoArquivo, velasForaDoArquivo, montar, velasIntradiarias, cortarPelaEscala, diaDoTempo, rotuloDeTempo };
+  Object.assign(raiz.PrismaGraficoAvancado, { estocastico, atr, obv, vwap, smaNulos, TIPOS, instanciaNova, instanciaValida, listaDasEscolhas, rotuloDaInstancia, tiposDaBusca });
   Object.assign(raiz.PrismaGraficoAvancado, { distanciaAoSegmento, parteNoPonto, desenhos: criarDesenhos, velaDoDiaEm, pontoNoPainel, PerfilOpcoes, colunasDeOpcoes, emAbertoDoVenc, vencPrincipal, porStrike, perfilDeOpcoes });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
