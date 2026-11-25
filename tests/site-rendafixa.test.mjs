@@ -29,3 +29,16 @@ test('nome do fundo sem o sufixo jurídico', () => {
   assert.equal(nomeDoFundo('DYNAMO COUGAR FUNDO DE INVESTIMENTO FINANCEIRO EM AÇÕES - RESPONSABILIDADE LIMITADA'), 'Dynamo Cougar');
   assert.equal(nomeDoFundo('SPX FALCON FIC DE FIF AÇÕES'), 'SPX Falcon');
 });
+
+test('fundos com o mesmo nome curto ganham o resto do nome oficial', async () => {
+  const { desambiguar } = await import('../scripts/site-rendafixa.mjs');
+  const l = desambiguar([
+    { n: 'Occam', oficial: 'OCCAM FI FINANCEIRO - CIA - RESP LIMITADA', cnpj: '11111111000100' },
+    { n: 'Occam', oficial: 'OCCAM FI FINANCEIRO - CIC EM AÇÕES - RESP LIMITADA', cnpj: '22222222000100' },
+    { n: 'Itaú World', oficial: 'ITAÚ WORLD FIF EM AÇÕES IE', cnpj: '3' },
+    { n: 'Único', oficial: 'ÚNICO FIA', cnpj: '4' },
+  ]);
+  assert.equal(new Set(l.map((f) => f.n)).size, 4);
+  assert.equal(l[3].n, 'Único');
+  assert.ok(l.every((f) => !/RESP|FIF\b/.test(f.n)));
+});

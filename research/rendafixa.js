@@ -44,7 +44,7 @@
         };
         desenhar();
         $('#bc-sub').textContent = `Data-base ${j.dataBase}. Toque numa coluna para ordenar.`;
-        $('#bc-fonte').textContent = `Fonte: ${j.fonte}, data-base ${j.dataBase}. Basileia: capital do banco sobre os ativos ponderados pelo risco (o mínimo regulatório com os adicionais fica perto de 10,5%). Imobilização: quanto do capital está em ativo fixo. O lucro do IF.data é o acumulado no semestre (três meses em março e setembro), e o ROE é esse lucro sobre o patrimônio, sem anualizar. Segmento S1 a S5 é o porte, pela regra do Banco Central. O FGC cobre até R$ 250 mil por CPF e por instituição em CDB, LCI e LCA; LF não tem FGC. Números, não recomendação.`;
+        $('#bc-fonte').textContent = `Fonte: ${j.fonte}, data-base ${j.dataBase}. Basileia: capital do banco sobre os ativos ponderados pelo risco (o mínimo regulatório com os adicionais fica perto de 10,5%). Imobilização: quanto do capital está em ativo fixo. O lucro do IF.data é o acumulado no semestre (três meses em março e setembro), e o ROE é esse lucro sobre o patrimônio, sem anualizar. Segmento S1 a S5 é o porte, pela regra do Banco Central. O FGC cobre até R$ 250 mil por CPF e por conglomerado financeiro em CDB, LCI e LCA (o limite vale para o grupo, não para cada banco dele); LF não tem FGC. Números, não recomendação.`;
         $('#bc-busca').addEventListener('input', (ev) => { st.busca = ev.target.value; desenhar(); });
         $('#bc-tab').addEventListener('click', (ev) => { const th = ev.target.closest('th[data-c]'); if (!th) return; if (st.ord === th.dataset.c) st.dir *= -1; else { st.ord = th.dataset.c; st.dir = -1; } desenhar(); });
       },
@@ -54,7 +54,7 @@
       estado: { ord: 'pl', dir: -1, busca: '', cat: '', faixa: '1A' },
       titulo: (arg) => (arg ? (listaFundos?.fundos.find((f) => f.cnpj === arg)?.n || 'Fundo') : 'Fundos de ações'),
       html: (arg) => (arg ? '<div class="wrap mq" id="fd-pag"><p class="mudo" style="margin-top:24px">Carregando…</p></div>' : `<div class="wrap mq"><div class="pag-cab"><div><p class="sobre">Fundos</p><h1 class="pag-titulo">Fundos de ações</h1><p class="pag-sub">Os fundos de ações com mais patrimônio, pela cota diária da CVM, já líquida das taxas.</p></div><div class="mq-atalhos"><a class="btn" href="#/bancos">Bancos emissores</a></div></div>
-        <section class="card"><div class="card-cab"><div><h3 class="card-titulo" id="fd-n">Fundos</h3><p class="card-sub">Toque numa coluna para ordenar e num fundo para ver o gráfico</p></div><div class="en-filtros" style="margin:0"><select class="campo" id="fd-cat" style="height:34px"><option value="">Todas as categorias</option></select><input class="campo" id="fd-busca" placeholder="Fundo ou CNPJ" style="width:170px;height:34px"></div></div>
+        <section class="card"><div class="card-cab"><div><h3 class="card-titulo" id="fd-n">Fundos</h3><p class="card-sub" id="fd-sub"></p></div><div class="en-filtros" style="margin:0"><select class="campo" id="fd-cat" style="height:34px"><option value="">Abertos (todas as categorias)</option><option value="*">Todos, com os fechados</option></select><input class="campo" id="fd-busca" placeholder="Fundo ou CNPJ" style="width:170px;height:34px"></div></div>
         <div class="tabela-envolve" id="fd-tab"><p class="mudo" style="padding:20px">Carregando…</p></div><div class="card-corpo"><p class="mq-fonte" id="fd-fonte"></p></div></section></div>`),
       async montar(arg) {
         let vivo = true; const paradas = []; aoSair(() => { vivo = false; paradas.forEach((f) => f?.()); });
@@ -64,13 +64,17 @@
         if (!l?.fundos) { $('#fd-tab').innerHTML = '<p class="mudo" style="padding:20px">A lista dos fundos ainda não saiu.</p>'; return; }
         const st = Fundos.estado;
         const cats = [...new Set(l.fundos.map((f) => f.anbima).filter(Boolean))].sort();
+        // Fundo fechado não aceita aplicação nova: fica fora da lista de saída e entra pelo filtro.
+        const fechado = (f) => /^Fechados/.test(f.anbima || '');
         $('#fd-cat').insertAdjacentHTML('beforeend', cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join(''));
         const COLS = [['pl', 'Patrimônio', grande], ['m1', '1 mês', (v) => deltaS(v)], ['ano', 'No ano', (v) => deltaS(v)], ['a1', '12 meses', (v) => deltaS(v)], ['a3', '3 anos', (v) => deltaS(v)], ['vol1a', 'Volatilidade', (v) => p(v)]];
         const desenhar = () => {
           const q = norm(st.busca);
-          const xs = l.fundos.filter((f) => (!st.cat || f.anbima === st.cat) && (!q || norm(f.n).includes(q) || norm(f.oficial).includes(q) || f.cnpj.includes(q.replace(/\D/g, '') || 'x'))).sort((a, b) => { const x = a[st.ord]; const y = b[st.ord]; if (!fin(x)) return 1; if (!fin(y)) return -1; return (x - y) * st.dir; });
+          const xs = l.fundos.filter((f) => (st.cat === '*' || (st.cat ? f.anbima === st.cat : !fechado(f))) && (!q || norm(f.n).includes(q) || norm(f.oficial).includes(q) || f.cnpj.includes(q.replace(/\D/g, '') || 'x'))).sort((a, b) => { const x = a[st.ord]; const y = b[st.ord]; if (!fin(x)) return 1; if (!fin(y)) return -1; return (x - y) * st.dir; });
           $('#fd-n').textContent = `${xs.length} fundos`;
-          $('#fd-tab').innerHTML = `<table class="tabela"><thead><tr><th>Fundo</th>${COLS.map(([k, r]) => `<th class="num${k === st.ord ? ' on' : ''}" data-c="${k}" style="cursor:pointer">${r}</th>`).join('')}</tr></thead><tbody>${xs.slice(0, 200).map((f) => `<tr class="link" data-h="#/fundos/${f.cnpj}"><td><b>${esc(f.n)}</b> <span class="mudo">${esc(f.anbima || '')}</span></td>${COLS.map(([k, , fm]) => `<td class="num">${fm(f[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+          const ate = xs.reduce((m, f) => (f.ate > m ? f.ate : m), '');
+          $('#fd-sub').textContent = `Cotas até ${ate ? dataBr(ate) : '—'}. Toque numa coluna para ordenar e num fundo para ver o gráfico.`;
+          $('#fd-tab').innerHTML = `<table class="tabela"><thead><tr><th>Fundo</th>${COLS.map(([k, r]) => `<th class="num${k === st.ord ? ' on' : ''}" data-c="${k}" style="cursor:pointer">${r}</th>`).join('')}</tr></thead><tbody>${xs.slice(0, 200).map((f) => `<tr class="link" data-h="#/fundos/${f.cnpj}"><td><b>${esc(f.n)}</b> <span class="mudo">${esc(f.anbima || '')}${f.ate && f.ate < ate ? ` · cota de ${dataBr(f.ate)}` : ''}</span></td>${COLS.map(([k, , fm]) => `<td class="num">${fm(f[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
         };
         desenhar();
         $('#fd-fonte').textContent = `Fonte: ${l.fonte}. Entram os fundos de ações com patrimônio acima de ${l.corte ? grande(l.corte) : 'R$ 300 mi'}; a cota já desconta taxa de administração e de performance, e fundo não distribui: o retorno é o total. Retorno passado não garante retorno futuro. Não é recomendação.`;

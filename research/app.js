@@ -2499,7 +2499,7 @@
     const tx = a.taxa;
     const comFloat = fin(a.float?.qtd) && a.float.qtd > 0;
     return `<section id="s-aluguel" class="secao" style="margin-top:36px">
-      <div class="secao-cab"><div><p class="sobre">Aluguel</p><h2 class="titulo-secao">Ações alugadas</h2><p class="sub-secao">${esc(t)} emprestadas no banco de títulos da B3, posição no fim do pregão de ${dataBr(a.d)}.</p></div>${bdr ? '' : `<a class="mais" href="#/encontrar">Encontrar ações ${IC.seta}</a><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a>`}</div>
+      <div class="secao-cab"><div><p class="sobre">Aluguel</p><h2 class="titulo-secao">Ações alugadas</h2><p class="sub-secao">${esc(t)} emprestadas no banco de títulos da B3, posição no fim do pregão de ${dataBr(a.d)}.</p></div>${bdr ? '' : `<a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a>`}</div>
       <div class="card"><div class="faixa-mini der-kpi">
         <div>Alugadas<b>${qtdGrande(a.saldo)}</b>${grande(a.valor)}</div>
         <div>Do free float<b>${comFloat ? pct(a.pctFloat, 1) : '—'}</b>${comFloat ? `de ${qtdGrande(a.float.qtd)}${a.float.equivalente ? ' em ações' : ''}` : bdr ? 'BDR: o free float é o da ação lá fora' : 'sem free float declarado'}</div>
@@ -3566,7 +3566,7 @@
     html() {
       const setores = [...new Set(LISTA.map((e) => e.s).filter(Boolean))].sort();
       const nBdr = LISTA.filter((e) => e.tipo === 'bdr').length;
-      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} ações e BDRs com liquidez acima de ${PISO_DO_SITE} por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><div style="display:flex;gap:20px;flex-wrap:wrap"><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div></div>
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} ações e BDRs com liquidez acima de ${PISO_DO_SITE} por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><div style="display:flex;gap:20px;flex-wrap:wrap"><a class="mais" href="#/encontrar">Encontrar ações ${IC.seta}</a><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div></div>
         <div class="card"><div class="filtros"><input class="campo" style="width:240px" id="a-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Acoes.estado.busca)}">
           <div class="seg" id="a-tipo" role="group" aria-label="Tipo">${[['', `Todos (${LISTA.length})`], ['acao', `Ações (${LISTA.length - nBdr})`], ['bdr', `BDRs (${nBdr})`]].map(([k, r]) => `<button type="button" data-tipo="${k}"${k === Acoes.estado.tipo ? ' class="on"' : ''}>${r}</button>`).join('')}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap" id="a-setores"><button class="chip-f${!Acoes.estado.setor ? ' on' : ''}" data-s="" type="button">Todos</button>${setores.map((s) => `<button class="chip-f${s === Acoes.estado.setor ? ' on' : ''}" data-s="${esc(s)}" type="button">${esc(nomeSetor(s))}</button>`).join('')}</div></div>
@@ -4518,6 +4518,7 @@
     window.PrismaFii?.carregarLista?.();
     window.PrismaMercados?.carregarLista?.();
     window.PrismaAprender?.prepararBusca?.();
+    window.PrismaRendaFixa?.carregarFundos?.().then(() => { if (caixa.classList.contains('aberta') && campo.value) buscar(campo.value); });
   }
   function fecharTudo() { veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
   campo.addEventListener('input', () => { sel = 0; buscar(campo.value); });

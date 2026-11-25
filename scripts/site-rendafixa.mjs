@@ -51,7 +51,24 @@ export function resumoDaCota(d, c) {
 export function nomeDoFundo(oficial) {
   let s = String(oficial || '').replace(/\s+/g, ' ').trim();
   s = s.replace(/\s*[-–]?\s*RESPONSABILIDADE LIMITADA.*$/i, '').replace(/\s+(FUNDO DE INVESTIMENTO|FIC DE FIF|FIF|FIC|FIA|FI)\b.*$/i, '').trim();
-  return s.split(' ').map((p) => (/^[A-Z0-9&]{2,4}$/.test(p) && !/^(DE|DA|DO|EM|E)$/.test(p) ? p : p.charAt(0) + p.slice(1).toLowerCase())).join(' ').replace(/\b(De|Da|Do|Em|E)\b/g, (x) => x.toLowerCase()) || oficial;
+  return s.split(' ').map((p) => (/^[A-Z0-9&]{2,4}$/.test(p) && !/^(DE|DA|DO|EM|E|NO|NA)$/.test(p) ? p : p.charAt(0) + p.slice(1).toLowerCase())).join(' ').replace(/\b(De|Da|Do|Em|E|No|Na)\b/g, (x) => x.toLowerCase()) || oficial;
+}
+
+/**
+ * Dois fundos com o mesmo nome curto (cinco "Bradesco", dois "Occam") ganham o resto do nome oficial: o que vem depois do
+ * nome curto, sem as siglas jurídicas. Se ainda assim repetir, o começo do CNPJ.
+ */
+export function desambiguar(lista) {
+  const conta = new Map(); for (const f of lista) conta.set(f.n, (conta.get(f.n) || 0) + 1);
+  const SIGLAS = /\b(FUNDO DE INVESTIMENTO|FINANCEIRO|FIF|FIC|FIA|FI|DA|DE|DO|EM|RESP(ONSABILIDADE)? LIMITADA|CLASSE DE INVESTIMENTO|CIC|CIA|INVESTIMENTO)\b/g;
+  for (const f of lista) {
+    if (conta.get(f.n) < 2) continue;
+    const resto = String(f.oficial || '').toUpperCase().replace(f.n.toUpperCase(), ' ').replace(/[-–]/g, ' ').replace(SIGLAS, ' ').replace(/\s+/g, ' ').trim();
+    if (resto) f.n = `${f.n} ${nomeDoFundo(resto)}`;
+  }
+  const visto = new Map(); for (const f of lista) visto.set(f.n, (visto.get(f.n) || 0) + 1);
+  for (const f of lista) if (visto.get(f.n) > 1) f.n = `${f.n} (${f.cnpj.slice(0, 8)})`;
+  return lista;
 }
 
 function main() {
@@ -80,6 +97,7 @@ function main() {
     lista.push({ cnpj, n: nomeDoFundo(f.nome), oficial: f.nome, pl: f.pl ?? null, anbima: f.anbima || null, desde: d[0], ...r });
   }
   lista.sort((a, b) => (b.pl || 0) - (a.pl || 0));
+  desambiguar(lista);
   gravar(path.join(SAIDA, 'fundos', 'lista.json'), { geradoEm: new Date().toISOString(), fonte: 'CVM, informe diário dos fundos (cota, já líquida de taxas)', corte: fundos.cortePatrimonio ?? null, fundos: lista });
   console.log(`fundos: ${lista.length}`);
 }
