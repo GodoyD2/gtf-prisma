@@ -116,6 +116,27 @@ fi
 depois=$(ultima)
 log "base agora até $depois"
 
+# Avisos das Trade Ideas (api/_trade-avisos.js): confere cada operação contra a série que a tela usa e avisa
+# o que mudou (entrada, stop, alvos, encerramento pela mesa, relatório final). Em toda rodada, a da noite
+# (depois do cotahist, que traz o fechamento oficial) e as do pregão; a do fechamento soma o último negócio
+# do dia. Só envia ao Slack com SLACK_TRADE_IDEAS_WEBHOOK no .env.local; sem ela, fica só o registro.
+# Não derruba a rodada, e tem batimento próprio (saude:trade-avisos).
+if [ -z "$SO_DEPLOY" ] || [ -n "$SO_SITE" ]; then
+  INICIO_TA=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  ARGS_TA="--confirmar"
+  [ -n "$DRY_RUN" ] && ARGS_TA=""
+  [ "$SO_SITE" = fechamento ] && ARGS_TA="$ARGS_TA --cotacao-do-dia"
+  SAIDA_TA=$(node scripts/trade-avisos.mjs $ARGS_TA 2>&1)
+  codigo_ta=$?
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S')${SO_SITE:+ ($SO_SITE)}"; echo "$SAIDA_TA"; } >>"$HOME/Library/Logs/prisma-trade-avisos.log"
+  if [ "$codigo_ta" -eq 0 ]; then
+    [ -n "$DRY_RUN" ] || node scripts/saude.mjs trade-avisos ok "$INICIO_TA" "$(echo "$SAIDA_TA" | grep '^trade ideas:' | tail -1)"
+  else
+    aviso "avisos das trade ideas não processados (ver prisma-trade-avisos.log)"
+    [ -n "$DRY_RUN" ] || node scripts/saude.mjs trade-avisos falha "$INICIO_TA" "$(echo "$SAIDA_TA" | tail -2 | tr '\n' ' ')"
+  fi
+fi
+
 if [ -z "$SO_DEPLOY" ] && [ -n "$publicada" ] && [[ ! "$depois" > "$publicada" ]]; then
   RESUMO="sem pregão novo desde $publicada, nada a publicar"
   log "$RESUMO"

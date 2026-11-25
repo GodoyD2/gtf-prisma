@@ -28,6 +28,8 @@ dados/relatorios/
 # versioná-lo entregaria no repositório justamente o que a aba existe para
 # restringir.
 data/trade-ideas.json
+data/trade-ideas-avisos.json
+data/trade-ideas-avisos.json.tmp
 # Ideia a publicar e cópia de produção feita antes de gravar: mesmo conteúdo
 # restrito, mesmo motivo.
 data/trade-idea-*.json

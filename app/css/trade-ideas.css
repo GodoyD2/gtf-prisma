@@ -752,3 +752,9 @@
 .rel .td-disclaimer [data-corpo] { line-height: 1.55; color: var(--td-tinta-2); text-align: justify; }
 .rel .td-disclaimer p { margin: 0 0 0.55em; }
 .rel .td-disclaimer b { font-weight: 600; color: var(--td-tinta); }
+
+/* Avisos automáticos: o registro do que o Prisma avisou de cada operação. */
+.ti-aviso-nota { margin-left: 6px; font-size: 10.5px; color: var(--txt-3); }
+.ti-aviso-envio { font-size: 12px; color: var(--txt-3); }
+.ti-aviso-envio.enviado { color: var(--alta); }
+.ti-aviso-envio.falhou { color: var(--baixa); }

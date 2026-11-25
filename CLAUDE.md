@@ -5157,6 +5157,49 @@ git: são conteúdo da área restrita.
   o conjunto, nunca operação a operação pelo resultado**: pegar em cada caso a
   versão que ganhou mais é montar histórico para cliente.
 
+### Avisos automáticos e Slack (desde 24/11/2026)
+
+Pedido do dono: "trade -> Prisma/Claude -> relatório -> Slack -> finalização", tudo automático, com o grupo do
+Slack ainda por criar. `api/_trade-avisos.js` (motor, registro e envio), `scripts/trade-avisos.mjs` (a rodada),
+cartão "Avisos automáticos" no pé da tela, testes em `tests/trade-avisos.test.mjs`.
+
+- **O aviso é a diferença entre duas fotos da tela.** O motor não decide desfecho: monta cada operação com
+  `montarTradeIdea` e `itemDoPlacar` e compara com a foto guardada. Então o aviso segue as regras de sempre
+  (nível decidido pelo fechamento, stop ganha do alvo, registro da mesa vence a série) e nunca traz número que
+  a tela não mostra. Tipos: `entrada`, `perna` (uma ponta do long e short saiu), `encerrada` (stop, alvo 1,
+  alvo 2 ou encerramento pela mesa, com o relatório final), `ajuste` (resultado de operação encerrada mudou, em
+  geral a mesa registrando a saída real), `correcao`, `reaberta`, `niveis` e `removida`.
+- **Como a tela, o primeiro nível tocado encerra a operação**: alvo 1 atingido é encerramento, e o aviso de
+  alvo 2 só sai quando o fechamento passa direto por ele. Mudar isso é mudar o `situacaoDaPerna`, que mexe no
+  placar e no material de cliente. Também como a tela, a entrada é o cadastro (`ideia.data`): não existe o
+  estado "aguardando o preço de entrada".
+- **Duas pontas chamam o motor.** A gravação da tela (`gravarTradeIdeasComAvisos`, no `api/trade-ideas.js` e no
+  `server.js`) não olha preço: operação nova, encerramento registrado, reabertura, níveis e exclusão saem na
+  hora. As rodadas do `cotacoes-diarias.sh` (pregão e noite) rodam `scripts/trade-avisos.mjs --confirmar`, com a
+  série da tela (`cache/cotahist.json`): stop e alvos. A do fechamento (18h20) passa `--cotacao-do-dia` e soma o
+  último negócio da B3: o aviso sai no mesmo dia, marcado como preliminar, e a rodada da noite confirma calada
+  ou manda a correção. Rodada com a série mais curta que a da última conferência não desfaz o que já foi visto
+  (`serieAte` na foto).
+- **Registro na linha `trade-ideas:avisos` do sx_base** (fotos, os últimos 400 avisos, `slack` e `conferidoEm`),
+  gravada condicionada ao carimbo lido; a gravação reserva os avisos antes de enviar, e é o que impede as duas
+  pontas de avisarem a mesma coisa. Nunca dentro da linha `trade-ideas`: a tela regrava aquela inteira.
+- **A primeira conferência só fotografa**: nada do histórico vira aviso. Operação cadastrada já encerrada, ou
+  com data de mais de 7 dias (`DIAS_DE_ENTRADA`), entra calada. A tela salva operação pela metade: só avisa
+  (e só passa a ser acompanhada) a que tem ticker, entrada, stop e alvo 1 em todas as pontas; data adiante espera.
+  A rodada para com erro se a linha `trade-ideas` vier sem a lista: conferir contra o vazio avisaria a remoção de todas. Mais de três exclusões de uma vez viram um aviso só.
+- **Slack: `SLACK_TRADE_IDEAS_WEBHOOK`** (webhook de entrada do canal), lida só em `webhookDoSlack` e nunca
+  impressa. No `.env.local` do Mac basta; na Vercel (`vercel env add`) os avisos da gravação da tela saem na
+  hora, e sem ela lá esperam a rodada seguinte do Mac. Sem a variável no Mac o aviso fica "desligado" e NÃO é
+  enviado quando ela aparecer; aviso com mais de 24 horas ou cinco falhas expira.
+  `node scripts/trade-avisos.mjs --testar-slack` manda uma mensagem de teste (só a pedido).
+- **`node scripts/trade-avisos.mjs` sem `--confirmar` só mostra o que sairia.** O `.env.local` tem a chave de
+  produção: ensaio com `PRISMA_TRADE_AVISOS_ARQUIVO=<arquivo>`, que guarda o registro num arquivo (as operações
+  continuam sendo só lidas). O caminho do Supabase tem teste com banco de mentira
+  (`tests/trade-avisos-supabase.test.mjs`) e roda de verdade pela primeira vez na rodada seguinte ao merge. Log em `~/Library/Logs/prisma-trade-avisos.log`, batimento `saude:trade-avisos`.
+- **A série é a da tela, sem ajuste por evento societário**: desdobramento numa operação aberta aparece como
+  stop (ou alvo) falso, na tela e no aviso. A saída é a mesa registrar ou marcar "continua aberta".
+- Texto do aviso: fato e número, sem recomendação nova; nunca cita The Link Investimentos.
+
 ## Ideias para o próximo passo
 
 - Consolidado de todas as carteiras numa tela só.

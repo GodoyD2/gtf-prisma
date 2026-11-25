@@ -14,10 +14,10 @@ import {
   carregarEnv, chamarBrapi, cotacoesDaB3, cotacoesLaFora, cotacoesIntradiarias, chamarBcb, lerBase, gravarBase,
   lerHistoricoLocal, estadoDoAmbiente, tokenDoCabecalho,
   lerTradeIdeas,
-  gravarTradeIdeas,
   executarAcessos,
 } from './api/_core.js';
 import { responderAtivo } from './api/_ativo-servico.js';
+import { gravarTradeIdeasComAvisos, lerAvisosDaTela } from './api/_trade-avisos.js';
 import { consultarRelatorio } from './api/_relatorio-sellside.js';
 import { executarGerador } from './api/_gerador.js';
 import { executarNoticias } from './api/_noticias.js';
@@ -216,12 +216,13 @@ const servidor = http.createServer(async (req, res) => {
 
     if (rota === '/api/trade-ideas') {
       if (req.method === 'GET') {
-        const r = await lerTradeIdeas({ token: tokenDoCabecalho(req.headers) });
+        const token = tokenDoCabecalho(req.headers);
+        const r = url.searchParams.get('avisos') ? await lerAvisosDaTela({ token }) : await lerTradeIdeas({ token });
         return responderJson(res, r.status, r.body);
       }
       if (req.method === 'PUT' || req.method === 'POST') {
         const corpo = await lerCorpo(req);
-        const r = await gravarTradeIdeas(corpo, { token: tokenDoCabecalho(req.headers) });
+        const r = await gravarTradeIdeasComAvisos(corpo, { token: tokenDoCabecalho(req.headers) });
         return responderJson(res, r.status, r.body);
       }
       return responderJson(res, 405, { erro: 'Método não permitido' });

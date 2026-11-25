@@ -23,6 +23,8 @@ import { abrirModal, fecharModal, toast } from '../ui.js';
 import { prepararNavegador, imprimirPaginas } from '../impressao.js';
 
 const VAZIO = { versao: 1, ideias: [] };
+/** A tela montada pede os avisos de novo depois de cada gravação. */
+let aoGravar = null;
 
 /** Uma operação nova, já com as pernas do tipo escolhido. */
 function ideiaNova(tipo = 'longshort') {
@@ -59,6 +61,7 @@ async function carregarIdeias() {
 }
 
 async function gravarIdeias(base) {
+  aoGravar?.();
   const resposta = await fetch('/api/trade-ideas', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...(await cabecalho()) },
@@ -86,6 +89,51 @@ export default {
     let series = {};
     let editando = null;   // objeto da ideia em edição, ou null na lista
     let ordemHistorico = 'recentes';
+
+    /*
+     * Avisos automáticos (api/_trade-avisos.js): o que o Prisma avisou de cada operação e se foi ao Slack.
+     * A tela só mostra o registro; quem compara e envia é o servidor, na gravação e nas rodadas de preço.
+     */
+    let avisos = null;
+    let avisosVelhos = true;
+    aoGravar = () => { avisosVelhos = true; };
+    const TIPO_DO_AVISO = { entrada: 'Entrada', perna: 'Saída de uma ponta', ajuste: 'Resultado atualizado', correcao: 'Correção', reaberta: 'Reaberta pela mesa', niveis: 'Níveis alterados', removida: 'Removida' };
+    const ENVIO_DO_AVISO = { enviado: 'Enviado', pendente: 'Na fila', falhou: 'Falhou, tenta de novo', desligado: 'Só registrado', expirado: 'Não enviado' };
+    const quandoDoAviso = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+
+    async function carregarAvisos() {
+      avisosVelhos = false;
+      try {
+        const r = await fetch('/api/trade-ideas?avisos=1', { headers: await cabecalho() });
+        avisos = r.ok ? await r.json() : { erro: true };
+      } catch { avisos = { erro: true }; }
+      desenharAvisos();
+    }
+
+    function desenharAvisos() {
+      const alvo = raiz.querySelector('#ti-avisos');
+      if (!alvo) return;
+      const estado = raiz.querySelector('#ti-avisos-estado');
+      if (!avisos) { alvo.innerHTML = '<div class="vazio" style="padding:28px"><p>Carregando os avisos...</p></div>'; return; }
+      if (avisos.erro) { alvo.innerHTML = '<div class="vazio" style="padding:28px"><p>Não consegui ler os avisos.</p></div>'; return; }
+      if (estado) {
+        estado.textContent = `Slack ${avisos.slack === 'ligado' ? 'ligado' : 'desligado'}${avisos.conferidoEm ? ` · conferido em ${quandoDoAviso(avisos.conferidoEm)}` : ''}`;
+      }
+      if (!avisos.avisos?.length) {
+        alvo.innerHTML = `<div class="vazio" style="padding:28px"><p>${avisos.desde ? 'Nenhum aviso ainda. Entrada, stop, alvos e encerramento de cada operação aparecem aqui.' : 'O acompanhamento automático ainda não fez a primeira conferência.'}</p></div>`;
+        return;
+      }
+      alvo.innerHTML = `<div class="tabela-envolve"><table class="tabela ti-tabela sem-cartoes">
+        <thead><tr><th class="esq">Quando</th><th class="esq">Aviso</th><th class="esq">Operação</th><th>Resultado</th><th class="esq">Slack</th></tr></thead>
+        <tbody>${avisos.avisos.map((a) => `<tr title="${esc(String(a.texto || '').replace(/[*_]/g, ''))}">
+          <td class="esq n">${quandoDoAviso(a.em)}</td>
+          <td class="esq"><span class="ti-desfecho ${(a.tipo === 'encerrada' && a.rotulo !== 'Operação encerrada') || a.tipo === 'perna' ? esc(a.estado || '') : ''}">${esc(a.rotulo || TIPO_DO_AVISO[a.tipo] || (a.tipo === 'encerrada' ? ROTULO_ESTADO[a.estado] : '') || a.tipo)}</span>${a.preliminar ? ' <span class="ti-aviso-nota">último negócio do dia</span>' : ''}</td>
+          <td class="esq">${esc(a.operacao || '')}</td>
+          <td class="n ${Number.isFinite(a.valor) ? (a.valor >= 0 ? 'alta' : 'baixa') : ''}">${Number.isFinite(a.valor) ? fmt.pct(a.valor, 1) : '–'}</td>
+          <td class="esq ti-aviso-envio ${esc(a.envio || '')}">${ENVIO_DO_AVISO[a.envio] || '–'}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+    }
 
     /** Busca a série de preço de todos os papéis citados, uma vez só. */
     async function carregarSeries() {
@@ -387,9 +435,16 @@ export default {
             </div>
           </div>
           <div class="cartao-corpo sem-respiro">${tabelaHistorico(ordenarHistorico(fechadas))}</div>
+        </div>
+
+        <div class="cartao">
+          <div class="cartao-cabeca"><h3>Avisos automáticos</h3><span class="rotulo" id="ti-avisos-estado"></span></div>
+          <div class="cartao-corpo sem-respiro" id="ti-avisos"></div>
         </div>`;
 
       desenharGraficos(comValor, fechadas);
+      desenharAvisos();
+      if (avisosVelhos) carregarAvisos();
     }
 
     // ------------------------------------------------- apresentação ao cliente
