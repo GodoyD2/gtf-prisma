@@ -198,9 +198,9 @@ test('rota: configuração pública e plano de quem está logado', async () => {
     cobranca: true,
     checkout: { investidor: null, pro: 'https://pay.exemplo/pro', proSemDesafio: null },
     checkoutPorPeriodo: {
-      investidor: { mensal: null, trimestral: null, anual: 'https://pay.exemplo/inv-anual' },
-      pro: { mensal: 'https://pay.exemplo/pro', trimestral: null, anual: null },
-      proSemDesafio: { mensal: null, trimestral: null, anual: null },
+      investidor: { mensal: null, semestral: null, anual: 'https://pay.exemplo/inv-anual' },
+      pro: { mensal: 'https://pay.exemplo/pro', semestral: null, anual: null },
+      proSemDesafio: { mensal: null, semestral: null, anual: null },
     },
     cupom: null,
     portal: 'https://digitalmanager.guru/myorders',

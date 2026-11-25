@@ -4884,12 +4884,15 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   - **Aluguel e opções são do Investidor**, como a tabela de planos já dizia: as duas seções da página do papel
     ficam atrás da trava para o visitante. A trava é visual (os arquivos de `historico/derivados/` seguem
     públicos); o ranking Mais alugadas e o quadro da home continuam abertos, como vitrine.
-- **Planos na vitrine e cupom do Black (25/11/2026, pedido do dono).** A tela mostra três planos pagos: Investidor,
-  Pro e Black. O grátis saiu dos cartões e da tabela (fica uma linha para a Minha Carteira). **Só o nome mudou**: as
-  chaves do servidor e da Guru continuam `investidor`, `proSemDesafio` (na tela, Pro) e `pro` (na tela, Black, o Pro com
-  o Desafio de opções); `PLANO_DO_BOTAO` no app.js traduz. Preço por período em `PRECO_POR_MES` (centavos por mês), não
-  mais por percentual. O Black tem "Resgatar cupom": o preço de tela é o que paga quem não resgata, e o cupom dá o
-  desconto só na primeira cobrança. Com a cobrança ligada o botão só aparece se a rota de configuração informar o cupom
+- **Planos na vitrine e cupom do Black (25/11/2026, pedidos do dono).** A tela mostra DOIS planos pagos, Investidor e
+  Black ("senão vai ficar muita assinatura pro cara escolher"); o grátis saiu dos cartões e da tabela (fica uma linha
+  para a Minha Carteira). **Só o nome mudou**: o Black é o plano `pro` do servidor e da Guru (com o Desafio de opções), e
+  o nível continua `pro` no código; `NOME_DO_TOPO` no app.js é o nome na tela (travas, Ver como, planos). O
+  `proSemDesafio` é a linha "Já é aluno do Desafio?" embaixo do cartão do Black (`PLANO_DO_BOTAO`). Preço por período
+  em `PRECO_POR_MES` (centavos por mês), não mais por percentual; o semestral entrou no lugar do trimestral
+  (`GURU_CHECKOUT_<PLANO>_SEMESTRAL`). O Black parte do Desafio a R$ 250 por mês em 2027: fica acima dele e abaixo da
+  soma com o resto. Ele tem "Resgatar cupom": o preço de tela é o que paga quem não resgata, e o cupom dá o desconto só
+  na primeira cobrança. Com a cobrança ligada o botão só aparece se a rota de configuração informar o cupom
   (`GURU_CUPOM_BLACK`, `GURU_CUPOM_BLACK_DESCONTO` e, se o nome do parâmetro do link não for `coupon`,
   `GURU_CUPOM_PARAMETRO`), que tem de existir na Guru com o mesmo código e desconto; desligada, vale o da prévia
   (`CUPOM_DA_PREVIA`). O resgate fica na sessão do navegador e vai no link de compra e na compra guardada para depois
