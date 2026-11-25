@@ -68,6 +68,13 @@ export const ATIVOS = [
   { id: 'ARSBRL', y: 'ARSBRL=X', n: 'Peso argentino', g: 'cambio', u: 'R$', sub: 'Real por peso argentino' },
   { id: 'EURUSD', y: 'EURUSD=X', n: 'Euro contra o dólar', g: 'cambio', u: 'US$', sub: 'Dólar por euro' },
   { id: 'DXY', y: 'DX-Y.NYB', n: 'DXY', g: 'cambio', u: 'pontos', sub: 'O dólar contra seis moedas fortes (ICE)' },
+  // Futuros (bloco 7 das melhorias, 25/11/2026): os de índice e o de juros dos EUA, que negociam quase 24 horas e dizem
+  // antes da abertura o que Nova York deve fazer. Os da B3 (índice, dólar e DI) não têm série aberta: o DI está em Juros.
+  { id: 'ES', y: 'ES=F', n: 'S&P 500 futuro', g: 'futuros', u: 'pontos', pais: 'EUA', sub: 'Futuro do S&P 500 na CME, primeiro vencimento' },
+  { id: 'NQ', y: 'NQ=F', n: 'Nasdaq-100 futuro', g: 'futuros', u: 'pontos', pais: 'EUA', sub: 'Futuro do Nasdaq-100 na CME, primeiro vencimento' },
+  { id: 'YM', y: 'YM=F', n: 'Dow Jones futuro', g: 'futuros', u: 'pontos', pais: 'EUA', sub: 'Futuro do Dow Jones na CBOT, primeiro vencimento' },
+  { id: 'RTY', y: 'RTY=F', n: 'Russell 2000 futuro', g: 'futuros', u: 'pontos', pais: 'EUA', sub: 'Futuro do Russell 2000 na CME, primeiro vencimento' },
+  { id: 'ZN', y: 'ZN=F', n: 'Treasury de 10 anos futuro', g: 'futuros', u: 'preço', pais: 'EUA', sub: 'Futuro da nota de 10 anos do Tesouro americano na CBOT: o preço sobe quando a taxa cai' },
   { id: 'BRENT', y: 'BZ=F', n: 'Petróleo Brent', g: 'commodities', u: 'US$/barril', sub: 'Futuro, primeiro vencimento' },
   { id: 'WTI', y: 'CL=F', n: 'Petróleo WTI', g: 'commodities', u: 'US$/barril', sub: 'Futuro, primeiro vencimento' },
   { id: 'GAS', y: 'NG=F', n: 'Gás natural', g: 'commodities', u: 'US$/MMBtu', sub: 'Henry Hub, futuro, primeiro vencimento' },
@@ -89,7 +96,7 @@ export const ATIVOS = [
   { id: 'ICON', b3: 'ICON', n: 'Consumo', g: 'b3', u: 'pontos', sub: 'Consumo cíclico e não cíclico (ICON)' },
   { id: 'IMOB', b3: 'IMOB', n: 'Imobiliário', g: 'b3', u: 'pontos', sub: 'Construção, incorporação e shoppings (IMOB)' },
 ];
-export const GRUPOS = { globais: 'Índices globais', cambio: 'Câmbio', commodities: 'Commodities', b3: 'Índices da B3' };
+export const GRUPOS = { globais: 'Índices globais', futuros: 'Futuros', cambio: 'Câmbio', commodities: 'Commodities', b3: 'Índices da B3' };
 
 /** Arredonda com 6 algarismos significativos (o iene custa R$ 0,0371; o Dow, 48.147). */
 export function arredondar(v) {

@@ -22,6 +22,7 @@ assinaturas.** Coluna "Situação": `oficial` é dado público de órgão de gov
 | Economia | IBC-Br, crédito, fiscal, externo, reservas | BCB, SGS | oficial |
 | Economia | EUA: CPI, PCE, payroll, desemprego, PIB | FRED (BLS, BEA) | oficial |
 | Mercados | Índices globais (Dow, Nasdaq, Russell, Euro Stoxx 50, DAX, FTSE, Nikkei, Hang Seng, Xangai) | Yahoo Finance, gráfico diário | termos (Yahoo: uso pessoal; redistribuição comercial não autorizada sem contrato. Os índices em si são marcas de S&P Dow Jones, Nasdaq, FTSE Russell, STOXX, Deutsche Börse, Nikkei, Hang Seng, SSE) |
+| Mercados | Futuros dos EUA (S&P 500, Nasdaq-100, Dow Jones, Russell 2000, Treasury de 10 anos), primeiro vencimento | Yahoo Finance, gráfico diário (dados da CME e da CBOT) | termos (Yahoo como acima; dado de bolsa da CME tem licença própria para redistribuição) |
 | Mercados | Câmbio contra o real e DXY | Yahoo Finance (pares e DX-Y.NYB, este da ICE); PTAX do BCB (SGS 1) como referência oficial | Yahoo: termos; PTAX: oficial |
 | Mercados | Commodities (Brent, WTI, gás, ouro, prata, cobre, minério, soja, milho, café, açúcar) | Yahoo Finance, contratos futuros contínuos (primeiro vencimento, sem ajuste de rolagem) | termos (Yahoo; os preços são de CME/NYMEX/COMEX/ICE/SGX) |
 | Mercados | VIX | Yahoo Finance (^VIX, da Cboe) | termos (Cboe) |
