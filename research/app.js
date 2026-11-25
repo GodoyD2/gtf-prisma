@@ -4365,6 +4365,9 @@
   // interno, com a conta feita com os números do site, e o filtro livre sobre o pacote do dia.
   if (window.PrismaAprender?.pagina) VIEWS.aprender = window.PrismaAprender.pagina({ $, $$, esc, num, aoSair, EMP, linkAcao });
   if (window.PrismaEncontrar?.pagina) VIEWS.encontrar = window.PrismaEncontrar.pagina({ $, $$, esc, num, pct, brl, aoSair, P, LISTA, empCel, recChip, linkAcao, nomeSetor });
+  // Simulador (research/simulador.js, desde 24/11/2026): atrás da conta grátis do site; sem conta, um exemplo com dado
+  // público e o convite. O login é perguntado só em PrismaSimulador.temConta().
+  if (window.PrismaSimulador?.pagina) VIEWS.simulador = window.PrismaSimulador.pagina({ G, $, $$, esc, num, pct, css, dataBr, aoSair, baixarLongo });
   if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
@@ -4393,6 +4396,7 @@
   if (VIEWS.fii) PAGINAS.push(['FIIs', '#/fii', 'Fundos imobiliários: rendimento, P/VP, imóveis e vacância de cada um']);
   if (VIEWS.mercados) PAGINAS.push(['Mercados', '#/mercados', 'Bolsas do mundo, câmbio, commodities e índices da B3'], ['Índices da B3', '#/mercados', 'IFIX, Small Caps, IDIV, IBrX 100 e os setoriais, com a carteira teórica']);
   if (VIEWS.encontrar) PAGINAS.push(['Encontrar ações', '#/encontrar', 'Filtro livre: P/L, dividend yield, ROE, dívida, crescimento']);
+  if (VIEWS.simulador) PAGINAS.push(['Simulador de carteiras', '#/simulador', 'Monte uma carteira por peso e veja o histórico (conta grátis)']);
   if (VIEWS.aprender) PAGINAS.push(['Aprender', '#/aprender', 'O que é cada indicador, como se calcula e onde engana']);
   if (VIEWS.juros) PAGINAS.push(['Juros', '#/juros', 'Curva do DI futuro, ETTJ, Tesouro Direto, Treasuries, Selic'], ['Economia', '#/economia', 'IPCA, Focus, PIB, desemprego, contas públicas, EUA']);
   /*

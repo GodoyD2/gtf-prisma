@@ -7,6 +7,7 @@
 // é público, e a simulação revela quais papéis a casa está estudando.
 
 import { carregarEnv, tokenDoCabecalho, usuarioDoToken, autenticacaoConfigurada, barrarArea } from './_core.js';
+import { usuarioDoSite } from './_conta-site.js';
 import {
   baseDisponivel, calendario, catalogo, catalogoDeFundos, curvaCdi, curvaDeFundo, indicesDeReferencia, simular,
 } from './_simulador.js';
@@ -28,9 +29,19 @@ function reindexar(curva, datas) {
   });
 }
 
-async function autorizado(req) {
-  if (!autenticacaoConfigurada()) return true;
-  return !(await barrarArea({ token: tokenDoCabecalho(req.headers), area: 'simulador', usuarioDoToken, autenticacaoConfigurada }));
+/*
+ * Login do Prisma interno (área simulador) ou, desde 24/11/2026, a conta do site público (decisão do dono: o Simulador
+ * entra no site atrás da conta grátis). Só esta rota aceita o token do site; as demais seguem só com o login interno.
+ */
+export async function autorizado(req, deps = {}) {
+  const configurada = deps.autenticacaoConfigurada || autenticacaoConfigurada;
+  const barrar = deps.barrarArea || barrarArea;
+  const doSite = deps.usuarioDoSite || usuarioDoSite;
+  if (!configurada()) return true;
+  const token = tokenDoCabecalho(req.headers);
+  if (!token) return false;
+  if (!(await barrar({ token, area: 'simulador', usuarioDoToken, autenticacaoConfigurada: configurada }))) return true;
+  return Boolean(await doSite(token, deps));
 }
 
 export default async function handler(req, res) {

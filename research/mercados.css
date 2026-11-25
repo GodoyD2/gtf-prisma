@@ -127,3 +127,20 @@
 .en-add #en-val { width: 110px; }
 .en th.ord { cursor: pointer; }
 @media (max-width: 560px) { .en-add select.campo { flex: 1 1 100%; } .ap-texto { padding: 4px 16px 18px; } }
+
+/* Simulador (research/simulador.js), prefixo si-. */
+.si-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; align-items: start; }
+@media (max-width: 960px) { .si-grade { grid-template-columns: minmax(0, 1fr); } }
+.si-linha { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.si-linha .campo { height: 36px; flex: 1; min-width: 0; }
+.si-linha .si-peso { flex: 0 0 72px; text-align: right; }
+.si-linha .btn { height: 36px; padding: 0 12px; }
+.si-linha-ex .campo { display: flex; align-items: center; padding: 0 12px; background: var(--papel-2); color: var(--tinta-2); }
+.si-soma { font-size: 12.5px; margin: 2px 0 12px; }
+.si-ops { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 14px 0; font-size: 13px; }
+.si-ops label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--tinta-3); }
+.si-ops .si-chk { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--tinta-2); }
+.si-ops select.campo { height: 34px; }
+.si-cor { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+.si-convite { margin-top: 16px; padding: 16px; border-radius: var(--r); background: var(--cobalto-fundo); }
+.si-convite p { font-size: 13.5px; color: var(--tinta-2); margin: 6px 0 12px; }
