@@ -114,12 +114,15 @@
   // O total do período é o "por mês" vezes os meses; o desconto mostrado é a conta contra o mensal.
   const PRECO_POR_MES = {
     investidor: { mensal: 6990, semestral: 5990, anual: 4990 },
-    proSemDesafio: { mensal: 14990, semestral: 11990, anual: 9990 },
+    proSemDesafio: { semestral: 11990, anual: 9990 },
     // O Black parte do Desafio, que passa a R$ 250 por mês em 2027 (dono, 25/11/2026): fica acima dele e abaixo da
-    // soma com o Pro; com o cupom, o anual cai para perto do preço do Desafio sozinho.
-    pro: { mensal: 41990, semestral: 35990, anual: 31990 },
+    // soma com o resto. O Black só tem semestral e anual (dono, 25/11/2026), e o plano sem o Desafio acompanha.
+    pro: { semestral: 35990, anual: 31990 },
   };
-  const PRECO_MENSAL = Object.fromEntries(Object.entries(PRECO_POR_MES).map(([k, v]) => [k, v.mensal]));
+  // O preço de referência do plano (o riscado): o do mensal ou, em quem não tem mensal, o do período mais curto.
+  const PRECO_MENSAL = Object.fromEntries(Object.entries(PRECO_POR_MES).map(([k, v]) => [k, v.mensal || Math.max(...Object.values(v))]));
+  /** O período em que o plano é vendido: o pedido ou, se o plano não o tem (o Black no mensal), o semestral. */
+  const periodoDoPlano = (plano, periodo) => (PRECO_POR_MES[plano]?.[periodo] ? periodo : 'semestral');
   const PERIODOS = {
     mensal: { nome: 'Mensal', meses: 1, desconto: 0 },
     semestral: { nome: 'Semestral', meses: 6, desconto: 20 },
@@ -127,11 +130,12 @@
   };
   // Cupom do Black (pedido do dono, 25/11/2026: "crie uma espécie de resgatar cupom, aumente o preço de tela levemente,
   // e faça com que tenha uma boa oportunidade nesse cupom"). O preço de tela do Black é o de PRECO_POR_MES, e é o que
-  // paga quem não resgata; o botão "Resgatar cupom" do cartão aplica o desconto na primeira cobrança e leva o código no
+  // paga quem não resgata; o botão "Resgatar cupom" do cartão aplica o desconto na assinatura inteira, renovações
+  // também ("bota 10% de desconto no cupom, tem que ser na assinatura toda"), e leva o código no
   // link da Guru. Com a cobrança ligada vale SÓ o cupom que o servidor informa (GURU_CUPOM_BLACK e
   // GURU_CUPOM_BLACK_DESCONTO na Vercel, o mesmo cadastrado na Guru): sem ele o botão não aparece, para a tela nunca
   // prometer um desconto que o checkout não dá. Com a cobrança desligada, este é o da prévia.
-  const CUPOM_DA_PREVIA = { plano: 'pro', codigo: 'BLACK20', desconto: 20 };
+  const CUPOM_DA_PREVIA = { plano: 'pro', codigo: 'BLACK10', desconto: 10 };
   const CHAVE_CUPOM = 'prisma.site.cupom';
   function cupomDoBlack() {
     const st = window.PrismaPlano?.estado();
@@ -144,22 +148,23 @@
   const PERIODO_PADRAO = 'anual';
   /** O plano no período, em centavos: o total cobrado de uma vez, o equivalente por mês, o total sem desconto e o
    * desconto sobre o mensal, em pontos inteiros. */
-  function precoNoPeriodo(plano, periodo) {
+  function precoNoPeriodo(plano, pedido) {
+    const periodo = periodoDoPlano(plano, pedido);
     const { meses, desconto } = PERIODOS[periodo];
     const fixo = PRECO_POR_MES[plano]?.[periodo];
     const total = fixo ? fixo * meses : Math.round((PRECO_MENSAL[plano] * meses * (100 - desconto)) / 100);
     const cheio = PRECO_MENSAL[plano] * meses;
-    return { total, porMes: fixo || Math.round(total / meses), cheio, desconto: Math.round((1 - total / cheio) * 100) };
+    return { periodo, total, porMes: fixo || Math.round(total / meses), cheio, desconto: Math.round((1 - total / cheio) * 100) };
   }
-  /** A primeira cobrança do plano no período com o cupom: o total, o equivalente por mês e quanto o cupom tira. */
+  /** O plano no período com o cupom (vale em toda cobrança): o total, o equivalente por mês e quanto o cupom tira. */
   function precoComCupom(plano, periodo, cupom) {
     const v = precoNoPeriodo(plano, periodo);
     const total = Math.round((v.total * (100 - cupom.desconto)) / 100);
-    return { total, porMes: Math.round(total / PERIODOS[periodo].meses), economia: v.total - total };
+    return { total, porMes: Math.round(total / PERIODOS[v.periodo].meses), economia: v.total - total };
   }
   /** O selo do seletor de período: o desconto dos planos pagos, com "até" quando eles não dão o mesmo. */
   function seloDoPeriodo(periodo) {
-    const ds = Object.keys(PRECO_MENSAL).map((p) => precoNoPeriodo(p, periodo).desconto);
+    const ds = ['investidor', 'pro'].filter((p) => PRECO_POR_MES[p][periodo]).map((p) => precoNoPeriodo(p, periodo).desconto);
     const maior = Math.max(...ds);
     return maior > 0 ? `<em>${Math.min(...ds) === maior ? '' : 'até '}−${maior}%</em>` : '';
   }
@@ -4071,54 +4076,59 @@
     ['Dá para usar o Prisma sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
     ['Já sou aluno do Desafio. Preciso pagar por ele de novo?', () => `Não. Embaixo do cartão do ${NOME_DO_TOPO} há a opção sem o Desafio e o curso, por R$ ${reais(precoNoPeriodo('proSemDesafio', 'anual').porMes)} por mês no anual, com todo o resto: carteiras recomendadas, modo Trader, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
     ['Como entro no Desafio e no curso de opções?', () => `No ${NOME_DO_TOPO}, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.`],
-    ['Como funciona o cupom?', () => { const c = cupomDoBlack(); return c ? `No cartão do ${NOME_DO_TOPO}, toque em "Resgatar cupom": o desconto de ${c.desconto}% entra na primeira cobrança do período escolhido e o código já vai aplicado para a compra. No anual, a primeira cobrança é a do ano inteiro. Na renovação vale o preço do plano.` : `Quando houver um cupom aberto, ele aparece no cartão do ${NOME_DO_TOPO}, com o botão "Resgatar cupom".`; }],
-    ['Como funcionam o semestral e o anual?', () => `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. No ${NOME_DO_TOPO}, R$ ${reais(precoNoPeriodo('pro', 'semestral').porMes)} e R$ ${reais(precoNoPeriodo('pro', 'anual').porMes)}, contra R$ ${reais(PRECO_MENSAL.pro)}. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
+    ['Como funciona o cupom?', () => { const c = cupomDoBlack(); return c ? `No cartão do ${NOME_DO_TOPO}, toque em "Resgatar cupom": o desconto de ${c.desconto}% vale na assinatura inteira, nas renovações também, e o código já vai aplicado para a compra.` : `Quando houver um cupom aberto, ele aparece no cartão do ${NOME_DO_TOPO}, com o botão "Resgatar cupom".`; }],
+    ['Como funcionam o semestral e o anual?', () => `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. O ${NOME_DO_TOPO} não tem mensal: sai por R$ ${reais(precoNoPeriodo('pro', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('pro', 'anual').porMes)} no anual. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
     ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, para quem assina o plano com a sala.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
     ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
   ];
   // O preço de um plano pago no período: o "por mês" grande, o preço de cima riscado quando há desconto e, embaixo,
-  // quanto sai de uma vez e quanto se economiza. Com o cupom resgatado, o grande é o da primeira cobrança e o riscado, o
+  // quanto sai de uma vez e quanto se economiza. Com o cupom resgatado, o grande é o preço com o cupom e o riscado, o
   // preço de tela do mesmo período.
-  function precoDoCartao(plano, periodo) {
-    const v = precoNoPeriodo(plano, periodo);
+  function precoDoCartao(plano, pedido) {
+    const v = precoNoPeriodo(plano, pedido);
+    const periodo = v.periodo;
     const cupom = cupomDoPlano(plano);
     const quando = periodo === 'anual' ? 'por ano' : periodo === 'semestral' ? 'a cada 6 meses' : 'por mês';
+    // Plano sem o período pedido (o Black no mensal): o cartão mostra o semestral e diz por quê.
+    const nota = periodo !== pedido ? `Sem mensal: o ${NOME_DO_TOPO} é semestral ou anual. Este é o semestral.` : '';
     if (cupom) {
       const c = precoComCupom(plano, periodo, cupom);
       return {
+        nota,
         de: `<s class="pl-de">R$ ${reais(v.porMes)}/mês</s>`,
         preco: `<span class="pl-moeda">R$</span>${reais(c.porMes)}<small>/mês</small>`,
-        ciclo: periodo === 'mensal' ? `no primeiro mês · depois R$ ${reais(v.total)} por mês`
-          : `R$ ${reais(c.total)} na primeira cobrança · economia de R$ ${reais(c.economia)} · renova a R$ ${reais(v.total)} ${quando}`,
+        ciclo: periodo === 'mensal' ? 'por mês, com o cupom · cancele quando quiser'
+          : `R$ ${reais(c.total)} ${quando}, com o cupom · R$ ${reais(c.economia)} a menos a cada cobrança`,
       };
     }
     return {
       de: v.desconto ? `<s class="pl-de">R$ ${reais(PRECO_MENSAL[plano])}/mês</s>` : '',
       preco: `<span class="pl-moeda">R$</span>${reais(v.porMes)}<small>/mês</small>`,
       ciclo: periodo === 'mensal' ? 'por mês · cancele quando quiser'
-        : `R$ ${reais(v.total)} ${quando} · economia de R$ ${reais(v.cheio - v.total)}`,
+        : `R$ ${reais(v.total)} ${quando}${v.cheio > v.total ? ` · economia de R$ ${reais(v.cheio - v.total)}` : ''}`,
+      nota,
     };
   }
   // O cupom no cartão do plano que o tem: o convite para resgatar ou, resgatado, o código aplicado.
   function cupomDoCartao(plano, periodo) {
     const c = cupomDoBlack();
     if (!c || c.plano !== plano) return '';
-    if (cupomResgatado()) return `<p class="pl-cupom on">${IC.check}<span>Cupom <b>${esc(c.codigo)}</b> aplicado: ${c.desconto}% na primeira cobrança.</span></p>`;
-    return `<p class="pl-cupom"><span>Tem um cupom de ${c.desconto}% para a primeira cobrança: R$ ${reais(precoComCupom(plano, periodo, c).porMes)}/mês${periodo === 'mensal' ? ' no primeiro mês' : ` no ${PERIODOS[periodo].nome.toLowerCase()}`}.</span><button type="button" class="btn" data-cupom="${esc(c.codigo)}">Resgatar cupom</button></p>`;
+    if (cupomResgatado()) return `<p class="pl-cupom on">${IC.check}<span>Cupom <b>${esc(c.codigo)}</b> aplicado: ${c.desconto}% na assinatura inteira.</span></p>`;
+    return `<p class="pl-cupom"><span>Tem um cupom de ${c.desconto}% para a assinatura inteira: R$ ${reais(precoComCupom(plano, periodo, c).porMes)}/mês no ${PERIODOS[periodoDoPlano(plano, periodo)].nome.toLowerCase()}, nas renovações também.</span><button type="button" class="btn" data-cupom="${esc(c.codigo)}">Resgatar cupom</button></p>`;
   }
   function cartoesDosPlanos(periodo) {
     const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
     return PLANOS.map((p) => {
       const pr = precoDoCartao(p.plano, periodo);
-      const alt = p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}" data-periodo="${periodo}">Leve o ${p.nome} sem o Desafio e o curso por R$ ${reais(precoNoPeriodo(p.alternativa.plano, periodo).porMes)}/mês</a></p>` : '';
+      const alt = p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}" data-periodo="${periodoDoPlano(p.alternativa.plano, periodo)}">Leve o ${p.nome} sem o Desafio e o curso por R$ ${reais(precoNoPeriodo(p.alternativa.plano, periodo).porMes)}/mês</a></p>` : '';
       return `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'black' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo ${p.id === 'black' ? 'pill-pro' : 'pl-selo'}">${p.selo}</span>` : ''}
         <span class="plano-nome">${p.nome}</span>
-        <div>${pr.de}<div class="plano-preco">${pr.preco}</div><span class="pl-ciclo">${pr.ciclo}</span></div>
+        <div>${pr.de}<div class="plano-preco">${pr.preco}</div><span class="pl-ciclo">${pr.ciclo}</span>${pr.nota ? `<span class="pl-ciclo pl-sem-mensal">${pr.nota}</span>` : ''}</div>
         ${cupomDoCartao(p.plano, periodo)}
         <p>${p.lema}</p>
         <ul>${p.itens.map(item).join('')}</ul>
-        <a class="btn btn-g ${p.classe}" href="#/planos" data-assinar="${p.assinar}" data-periodo="${periodo}">${p.botao}</a>
+        <a class="btn btn-g ${p.classe}" href="#/planos" data-assinar="${p.assinar}" data-periodo="${periodoDoPlano(p.plano, periodo)}">${p.botao}</a>
         ${alt}
       </div>`;
     }).join('');

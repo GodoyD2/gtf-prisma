@@ -4891,8 +4891,9 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   `proSemDesafio` é a linha "Já é aluno do Desafio?" embaixo do cartão do Black (`PLANO_DO_BOTAO`). Preço por período
   em `PRECO_POR_MES` (centavos por mês), não mais por percentual; o semestral entrou no lugar do trimestral
   (`GURU_CHECKOUT_<PLANO>_SEMESTRAL`). O Black parte do Desafio a R$ 250 por mês em 2027: fica acima dele e abaixo da
-  soma com o resto. Ele tem "Resgatar cupom": o preço de tela é o que paga quem não resgata, e o cupom dá o desconto só
-  na primeira cobrança. Com a cobrança ligada o botão só aparece se a rota de configuração informar o cupom
+  soma com o resto, e só tem semestral e anual (com o período em Mensal, o cartão mostra o semestral e diz isso;
+  `periodoDoPlano`). Ele tem "Resgatar cupom": o preço de tela é o que paga quem não resgata, e o cupom (10%) vale na
+  assinatura inteira, renovações também, então na Guru ele tem de ser recorrente. Com a cobrança ligada o botão só aparece se a rota de configuração informar o cupom
   (`GURU_CUPOM_BLACK`, `GURU_CUPOM_BLACK_DESCONTO` e, se o nome do parâmetro do link não for `coupon`,
   `GURU_CUPOM_PARAMETRO`), que tem de existir na Guru com o mesmo código e desconto; desligada, vale o da prévia
   (`CUPOM_DA_PREVIA`). O resgate fica na sessão do navegador e vai no link de compra e na compra guardada para depois
