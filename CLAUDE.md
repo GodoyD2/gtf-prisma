@@ -4756,6 +4756,71 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   demais rotas desconhecidas continuam caindo no app.
 - Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).
 
+## Funil de assinatura do site (desde 24/11/2026, vale quando a cobrança ligar)
+
+Hoje a cobrança está desligada (`PRISMA_COBRANCA` diferente de `1` na Vercel) e o site segue liberado, com o "Ver
+como" mostrando os dois lados. Tudo abaixo foi feito para não mudar nada com ela desligada e passar a valer
+sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, plano de quem está logado).
+
+- **Lado pago fora do pacote público.** `scripts/_site-separar.mjs` (`separar`, puro) parte a saída do
+  `site-dados.mjs` em dois: o lado pago (recomendação e preço-alvo da equipe de cada papel, composição das
+  carteiras recomendadas e proventos por papel delas) é gravado SEMPRE em `api/_site-pago.js`, que entra no
+  bundle da Function e não é servido; o `research/dados.js` só vira vitrine com a cobrança ligada: `guia` nulo
+  e `guiaV: { livro, alvo: true|false }` (existe recomendação, sem dizer qual), carteiras com `composicao: []`
+  e `composicaoN`, `prov12.papeis: []` e `papeisN`, e `vitrine: true` no pacote. `guia` vira nulo de propósito:
+  todo leitor do site já trata "papel sem recomendação". Desligada, o pacote sai campo a campo como sempre
+  (teste de igualdade em `tests/site-separar.test.mjs`).
+- **O gerador sabe se a cobrança está ligada sozinho** (`cobrancaLigada`): `PRISMA_COBRANCA` no `.env.local` do
+  Mac ('1' ou '0') vale primeiro; sem ela, pergunta ao site no ar (`/api/assinatura?acao=config`,
+  `PRISMA_SITE_URL` troca o endereço) e guarda a resposta em `cache/site-cobranca.json`; sem resposta, a última
+  guardada; sem nenhuma, desligada. Ligar na Vercel basta: a rodada seguinte do site já sai em vitrine.
+- **`api/_site-pago.js` no repositório é só a casca** (`export default null`). O gerador o regrava na pasta de
+  trabalho a cada rodada, ele está em `GERADOS` e a rodada do pregão o copia junto com o `dados.js`. Não
+  commitar a versão gerada. **No dia em que este código chegar ao `main`, as rodadas do pregão param até a noite**
+  (a marca `.deploy-no-ar` foi feita com a lista antiga de `GERADOS`): fazer o merge depois das 18h20.
+- **Rota** (mesma Function, `api/assinatura.js`): `GET ?acao=conteudo` entrega o lado pago pelo plano de quem
+  pede (token do Supabase do público, opcional). Cobrança desligada: tudo, a qualquer um. Ligada: Essencial
+  nada, Investidor a recomendação e o alvo, Pro também as carteiras; token inválido, banco fora ou erro é
+  Essencial (nunca libera na dúvida). `POST ?acao=raiox` com `{ papeis }` devolve só números (quantos têm
+  recomendação, quantas compras, neutros e vendas) e, com menos de 3 cobertos (`RAIOX_MINIMO`), nem a divisão.
+  **A contagem é um oráculo por diferença**: duas listas que diferem em um papel revelam a recomendação dele.
+  Aceito por ora (decisão do dono se quiser fechar: exigir login e contar só a carteira guardada na conta).
+- **No navegador, `research/plano.js`** (`window.PrismaPlano`, carregado depois do `dados.js` no site e no
+  modo Trader): lê a configuração; com a cobrança ligada ou o pacote em vitrine, busca o conteúdo com o token
+  e o encaixa no `window.PRISMA`; dispara `prisma:plano`, e o `app.js` aplica o plano real como TETO do "Ver
+  como" (esconde o controle para quem é Essencial) e refaz a página no lugar. Com a cobrança desligada e o
+  pacote completo: uma leitura da configuração, nenhum redesenho. A sessão é a da Minha Carteira
+  (`window.MeuPrisma.token`, um renovador só na página; no Trader, que não a carrega, o `plano.js` renova e
+  grava na mesma chave, e a Minha Carteira relê a mais nova).
+- **Vitrine trancada**: na página do papel o bloco da equipe diz "A equipe tem recomendação e preço-alvo para
+  PETR4", com enchimento neutro borrado (`.rec-oculta`, "R$ 00,00", nunca um rótulo plausível) e o botão
+  Assinar; carteiras e Ideias têm o mesmo cuidado (`linhasOcultas`). `pro(html, titulo, texto, nivel, op)`
+  aceita `op = { botao, origem, x }`.
+- **Origem do clique**: todo link para `#/planos` marca de onde saiu (`data-origem` da trava, ou a rota:
+  papel, carteiras, raio-x, guia, comparar, home, trader), em `sessionStorage`, por duas horas. Com a cobrança
+  ligada, o botão do plano abre o link de compra da Guru (`checkoutPorPeriodo` da configuração) com
+  `utm_source=prisma`, `utm_medium=site`, `utm_campaign=<origem>`, `utm_content=<papel ou carteira>` e, para
+  quem está logado, `source=<id da conta>`, que é o `source.source` que o `_assinaturas.js` lê como `src`.
+  **Os nomes desses parâmetros no link da Guru ainda não foram conferidos num checkout real.**
+- **Raio-X da Minha Carteira** (`raioXHtml` no `meu-prisma.js`): "A equipe tem recomendação para X dos seus Y
+  papéis: A compras, B neutros e C vendas"; quais são, só para quem assina. Sem o lado pago no navegador, X
+  sai do `guiaV` e a divisão vem da rota. `MOSTRAR_EQUIPE = false` tira o bloco.
+- **Conta grátis**: convite discreto no topo da Minha Carteira para quem não entrou e tem o login disponível
+  ("Agora não" fecha neste navegador). `MEUPRISMA_EXIGIR_CONTA=1` na Vercel (desligada por padrão) faz a página
+  abrir só para quem entrou; só vale com o login disponível.
+- **Alertas, sem envio**: `scripts/_alertas.mjs` (puro) e `node scripts/alertas.mjs [--carteira=arquivo |
+  --papeis=A,B] [--anterior=guia.json] [--guardar]` imprimem em JSON os alertas do dia de cada carteira
+  (mudança de recomendação ou de alvo entre a foto anterior do Guia e a de hoje, alvo atingido, fato
+  relevante, data com). Lê as carteiras das contas só com `MEUPRISMA_SUPABASE_SERVICE` no `.env.local`.
+  Falta o provedor de e-mail, que é decisão do dono.
+- **Ainda público, com a trava só visual** (cada um pede servir por Function em vez de estático): o Sistema
+  de valor (`v` de cada empresa e `mercado.resumoValor`, uns 250 KB no pacote), os balanços desde 2010 e a
+  planilha (`historico/balancos/`), aluguel e opções (`historico/derivados/`, hoje abertos ao visitante), os
+  bancos lá fora (`historico/bancos-fora/`). Análise com IA, setoriais e links da sala ainda não existem no
+  site (os links já saem só para o Pro em `/api/assinatura`).
+- Ensaio local: `PORT=5181 PRISMA_COBRANCA=1 node server.js` com um `research/dados.js` de vitrine e o
+  `api/_site-pago.js` gerados por `separar` (o `server.js` responde `/api/assinatura` e `/api/meu-prisma-config`).
+
 ## Modo Pro do site, hoje "Trader" (research/pro.html, desde 24/11/2026)
 
 **O nome na tela é Trader desde 24/11/2026** (pedido do dono: "troque o nome modo Pro por Trader"): o botão "Modo
