@@ -106,25 +106,39 @@
   // Quantas ações têm recomendação da equipe no Guia (edição publicada ou, sem nenhuma, o rascunho).
   const COM_REC = LISTA.filter((e) => e.guia?.rec).length;
   // Preço do mensal de cada plano, em centavos (decisão do dono, 18/11/2026; o Investidor, o plano pago mais básico,
-  // foi de R$ 48,90 para R$ 67,90 em 23/11/2026). A página Planos e a faixa de assinatura da home leem daqui.
+  // foi de R$ 48,90 para R$ 67,90 em 23/11/2026 e para R$ 136,90 em 24/11/2026). A página Planos e a faixa de
+  // assinatura da home leem daqui.
   // Pro sem o Desafio e o curso (18/11/2026, decisão do dono): tudo do Pro menos o Desafio, pela diferença entre
   // o Pro e o Desafio (R$ 200). Aparece só dentro do cartão do Pro, discreta, para quem já é aluno do Desafio.
-  const PRECO_MENSAL = { investidor: 6790, pro: 34890, proSemDesafio: 14890 };
+  const PRECO_MENSAL = { investidor: 13690, pro: 34890, proSemDesafio: 14890 };
   // Trimestral e anual (pedido do dono, 23/11/2026): o período inteiro pago de uma vez, com 15% e 35% de desconto
   // sobre o mensal (o anual começou com 25% e foi para 35% no mesmo dia: "no anual, coloque 35% de desconto,
-  // melhor"); a página Planos abre no anual. O total é arredondado ao centavo e o "por mês" sai do total. Os textos
-  // da página leem o desconto daqui.
+  // melhor"); a página Planos abre no anual. O total é arredondado ao centavo e o "por mês" sai do total.
   const PERIODOS = {
     mensal: { nome: 'Mensal', meses: 1, desconto: 0 },
     trimestral: { nome: 'Trimestral', meses: 3, desconto: 15 },
     anual: { nome: 'Anual', meses: 12, desconto: 35 },
   };
+  // O Investidor tem preço próprio em cada período, por mês e em centavos (pedido do dono, 24/11/2026: "tá muito
+  // barato o plano Investidor, coloque o preço do anual 88,90 e os outros maiores ainda", e depois "coloque 99,90 no
+  // trimestral"). O total é o "por mês" vezes os meses, e o desconto é a conta contra o mensal: 27% no trimestral e
+  // 35% no anual. Os outros planos seguem o desconto de PERIODOS. Os textos da página leem o desconto calculado.
+  const PRECO_POR_MES = { investidor: { mensal: 13690, trimestral: 9990, anual: 8890 } };
   const PERIODO_PADRAO = 'anual';
-  /** O plano no período, em centavos: o total cobrado de uma vez, o equivalente por mês e o total sem desconto. */
+  /** O plano no período, em centavos: o total cobrado de uma vez, o equivalente por mês, o total sem desconto e o
+   * desconto sobre o mensal, em pontos inteiros. */
   function precoNoPeriodo(plano, periodo) {
     const { meses, desconto } = PERIODOS[periodo];
-    const total = Math.round((PRECO_MENSAL[plano] * meses * (100 - desconto)) / 100);
-    return { total, porMes: Math.round(total / meses), cheio: PRECO_MENSAL[plano] * meses };
+    const fixo = PRECO_POR_MES[plano]?.[periodo];
+    const total = fixo ? fixo * meses : Math.round((PRECO_MENSAL[plano] * meses * (100 - desconto)) / 100);
+    const cheio = PRECO_MENSAL[plano] * meses;
+    return { total, porMes: fixo || Math.round(total / meses), cheio, desconto: Math.round((1 - total / cheio) * 100) };
+  }
+  /** O selo do seletor de período: o desconto dos planos pagos, com "até" quando eles não dão o mesmo. */
+  function seloDoPeriodo(periodo) {
+    const ds = Object.keys(PRECO_MENSAL).map((p) => precoNoPeriodo(p, periodo).desconto);
+    const maior = Math.max(...ds);
+    return maior > 0 ? `<em>${Math.min(...ds) === maior ? '' : 'até '}−${maior}%</em>` : '';
   }
   const reais = (centavos) => num(centavos / 100, 2);
   /** "Novembro 2026" vira " de novembro de 2026", para "Guia de Ações de novembro de 2026". */
@@ -3943,8 +3957,8 @@
 
   /* ============================================================ PLANOS */
   /*
-   * Os planos (decisão do dono, 18/11/2026): Essencial grátis, Investidor e Pro pagos (no mensal, R$ 67,90 e R$ 348,90
-   * desde 23/11/2026). A Minha Carteira é do Essencial, sem a leitura da equipe e sem a análise com IA; as carteiras
+   * Os planos (decisão do dono, 18/11/2026): Essencial grátis, Investidor e Pro pagos (no mensal, R$ 136,90 e R$ 348,90
+   * desde 24/11/2026; o Investidor com preço próprio no trimestral e no anual, em PRECO_POR_MES). A Minha Carteira é do Essencial, sem a leitura da equipe e sem a análise com IA; as carteiras
    * recomendadas são só do Pro. Os cartões mostram os destaques e a tabela de comparação, tudo: item novo de plano
    * entra em RECURSOS_PLANOS (e no cartão, se merecer destaque). O preço mora em PRECO_MENSAL e os períodos em PERIODOS:
    * o seletor em cima dos cartões abre no anual (pedido do dono, 23/11/2026: "deixe o anual na parte de assinatura por
@@ -4008,7 +4022,7 @@
     ['A Minha Carteira é grátis mesmo?', 'É. Importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda sem pagar nada. A recomendação, o alvo e o Sistema de valor em cada papel ficam com os planos Investidor e Pro, e a análise com IA, com o Pro.'],
     ['Como entro no Desafio e no curso de opções?', 'No Pro, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
     ['Já sou aluno do Desafio. Pago o Desafio duas vezes?', `Não. O Pro sem o Desafio e o curso sai por R$ ${reais(PRECO_MENSAL.proSemDesafio)} por mês no mensal, com ${PERIODOS.trimestral.desconto}% de desconto no trimestral e ${PERIODOS.anual.desconto}% no anual, e com todo o resto do Pro: carteiras recomendadas, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
-    ['Como funcionam o trimestral e o anual?', `Você paga o período inteiro de uma vez: o trimestral com ${PERIODOS.trimestral.desconto}% de desconto e o anual com ${PERIODOS.anual.desconto}% sobre o preço do mensal. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
+    ['Como funcionam o trimestral e o anual?', `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'trimestral').porMes)} por mês no trimestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. No Pro, ${precoNoPeriodo('pro', 'trimestral').desconto}% de desconto no trimestral e ${precoNoPeriodo('pro', 'anual').desconto}% no anual. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
     ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, só para quem assina o Pro.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
     ['E se eu me arrepender?', 'Em até 7 dias da compra, você pede o reembolso e recebe o valor inteiro de volta.'],
@@ -4017,9 +4031,8 @@
   // sai de uma vez e quanto se economiza.
   function precoDoCartao(plano, periodo) {
     const v = precoNoPeriodo(plano, periodo);
-    const per = PERIODOS[periodo];
     return {
-      de: per.desconto ? `<s class="pl-de">R$ ${reais(PRECO_MENSAL[plano])}/mês</s>` : '',
+      de: v.desconto ? `<s class="pl-de">R$ ${reais(PRECO_MENSAL[plano])}/mês</s>` : '',
       preco: `<span class="pl-moeda">R$</span>${reais(v.porMes)}<small>/mês</small>`,
       ciclo: periodo === 'mensal' ? 'por mês · cancele quando quiser'
         : `R$ ${reais(v.total)} ${periodo === 'anual' ? 'por ano' : 'a cada 3 meses'} · economia de R$ ${reais(v.cheio - v.total)}`,
@@ -4056,7 +4069,7 @@
       </table>`;
       return `<div class="wrap">
         <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">Comece grátis com a sua carteira. Assine para ter a recomendação, o alvo e os relatórios da equipe, ou leve no Pro as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</p></div></div>
-        <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-per="${k}" aria-pressed="${k === st.periodo}"${k === st.periodo ? ' class="on"' : ''}>${per.nome}${per.desconto ? `<em>−${per.desconto}%</em>` : ''}</button>`).join('')}</div></div>
+        <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-per="${k}" aria-pressed="${k === st.periodo}"${k === st.periodo ? ' class="on"' : ''}>${per.nome}${seloDoPeriodo(k)}</button>`).join('')}</div></div>
         <div class="planos" id="pl-cartoes">${cartoesDosPlanos(st.periodo)}</div>
         <p class="pl-nota">As assinaturas abrem em breve. Por enquanto, todo o conteúdo está liberado.</p>
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Compare</p><h2 class="titulo-secao">O que cada plano tem</h2></div></div>
