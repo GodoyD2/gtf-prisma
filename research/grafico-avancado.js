@@ -498,7 +498,7 @@
   };
   const GRUPOS_FERR = { linhas: ['tendencia', 'semirreta', 'reta', 'seta', 'horizontal', 'raioh', 'vertical'], formas: ['retangulo', 'canal'] };
   const NOME_DO_GRUPO = { linhas: 'Linhas', formas: 'Formas' };
-  const NOME_TF = { D: '1D', S: '1S', M: '1M', 5: '5min', 60: '1h' };
+  const NOME_TF = { D: '1D', S: '1S', M: '1M', 5: '5min', 15: '15min', 30: '30min', 60: '1h', 240: '4h' };
   /*
    * Velas de 5 minutos e de 1 hora (desde 24/11/2026, pedido do dono: "nos gráficos do prisma pro, dê a opção de 60min
    * (1h) e 5min se possível"). Só onde a página dá op.intradiario (o modo Pro). O tempo da vela é o número do motor
@@ -508,7 +508,63 @@
   const INTRA = {
     5: { intervalo: '5m', nome: '5min', extenso: '5 minutos', titulo: 'Uma vela a cada 5 minutos (Yahoo Finance; na B3, com atraso de uns 15 min)', sessoes: 2 },
     60: { intervalo: '60m', nome: '1h', extenso: '1 hora', titulo: 'Uma vela por hora (Yahoo Finance; na B3, com atraso de uns 15 min)', sessoes: 20 },
+    // 15 min, 30 min e 4 h (25/11/2026): o Yahoo não tem 4 h e o 15 e o 30 só cobrem o que o 5 min cobre, então os três
+    // saem das velas que já descem (a mesma fonte, os mesmos 60 pregões no 5 min), agrupadas aqui (agregarIntra).
+    15: { intervalo: '5m', agrupa: 15, nome: '15min', extenso: '15 minutos', titulo: 'Uma vela a cada 15 minutos, montada com as de 5 minutos (Yahoo Finance; na B3, com atraso de uns 15 min)', sessoes: 5 },
+    30: { intervalo: '5m', agrupa: 30, nome: '30min', extenso: '30 minutos', titulo: 'Uma vela a cada 30 minutos, montada com as de 5 minutos (Yahoo Finance; na B3, com atraso de uns 15 min)', sessoes: 10 },
+    240: { intervalo: '60m', agrupa: 240, nome: '4h', extenso: '4 horas', titulo: 'Uma vela a cada 4 horas do pregão, montada com as de 1 hora (Yahoo Finance; na B3, com atraso de uns 15 min)', sessoes: 60 },
   };
+  /**
+   * Velas mais longas a partir das de 5 min ou de 1 h, sem cruzar o dia do pregão. Até 1 h, pelo relógio (a de 15 min
+   * das 10h15 junta 10h15, 10h20 e 10h25); a de 4 h, pelas velas de 1 h do próprio dia, de quatro em quatro a partir da
+   * primeira (na B3, 10h a 13h e 14h a 17h). A vela leva o tempo da primeira que entrou; volume é a soma (sem volume
+   * nenhum, fica sem).
+   */
+  /**
+   * A série de comparação no calendário das velas: para cada vela, o último valor da série até o fim dela (no diário, o
+   * próprio dia; na semana e no mês, o último dia antes da vela seguinte). Sem valor até ali, nulo.
+   */
+  function alinharComparacao(barras, serie) {
+    const out = new Array(barras.length).fill(null);
+    if (!serie?.d?.length) return out;
+    let j = -1;
+    for (let i = 0; i < barras.length; i++) {
+      const prox = i + 1 < barras.length ? barras[i + 1].time : null;
+      while (j + 1 < serie.d.length && (prox == null || serie.d[j + 1] < prox)) j++;
+      if (j >= 0 && fin(serie.c[j])) out[i] = serie.c[j];
+    }
+    return out;
+  }
+  /**
+   * A base da comparação: o primeiro índice a partir de `desde` em que as duas séries têm valor. Devolve o índice e a
+   * série de comparação levada à escala do papel naquele ponto (valor × base do papel ÷ base da comparação), que é o que
+   * o gráfico desenha: as duas saem do mesmo lugar e o eixo em % mede as duas a partir dali.
+   */
+  function baseDaComparacao(fechamentos, comp, desde = 0) {
+    for (let i = Math.max(0, Math.floor(desde)); i < fechamentos.length; i++) {
+      if (fin(fechamentos[i]) && fechamentos[i] > 0 && fin(comp[i]) && comp[i] > 0) {
+        const k = fechamentos[i] / comp[i];
+        return { i, base: fechamentos[i], escala: comp.map((v) => (fin(v) ? v * k : null)) };
+      }
+    }
+    return null;
+  }
+  function agregarIntra(barras, minutos) {
+    const out = [];
+    let atual = null; let chave = null; let dia = null; let k = 0;
+    for (const b of barras || []) {
+      const d = diaDoTempo(b.time);
+      if (d !== dia) { dia = d; k = 0; } else k++;
+      const ch = minutos >= 240 ? `${d}|${Math.floor(k / Math.round(minutos / 60))}` : `${d}|${Math.floor(b.time / (minutos * 60))}`;
+      if (ch !== chave) {
+        chave = ch; atual = { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, v: fin(b.v) ? b.v : null };
+        out.push(atual); continue;
+      }
+      atual.high = Math.max(atual.high, b.high); atual.low = Math.min(atual.low, b.low); atual.close = b.close;
+      if (fin(b.v)) atual.v = (atual.v || 0) + b.v;
+    }
+    return out;
+  }
   const ehIntra = (tf) => Object.prototype.hasOwnProperty.call(INTRA, tf);
   /** As velas do /api/cotacao-b3?intradiario= no formato do gráfico: tempo que não anda para frente e vela sem preço saem. */
   function velasIntradiarias(dados) {
@@ -576,6 +632,7 @@
     desfazer: '<path d="M9 7 4 12l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
     lixo: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
     tela: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    cmp: '<path d="M3 18l5-6 4 3 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 12l5 2 4-5 8 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2.5"/>',
     ind: '<path d="M3 17l5-6 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     fechar: '<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   };
@@ -1538,7 +1595,8 @@
       if (ev.key === 'Enter' && D.selecionado && D.ferramenta === 'cursor') { const dz = D.desenhos.find((x) => x.id === D.selecionado); if (dz?.tipo === 'texto') { ev.preventDefault(); editarTexto(dz); return true; } }
       if ((ev.key === 'Delete' || ev.key === 'Backspace') && D.selecionado && D.ferramenta === 'cursor') { ev.preventDefault(); apagarSelecionado(); return true; }
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && (historico.length || D.desenhos.length) && host.raiz.matches(':hover, :focus-within')) { ev.preventDefault(); desfazer(); return true; }
-      if ((ev.key === 'p' || ev.key === 'P') && !ev.altKey && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); escolherFerramenta(D.ferramenta === 'lapis' || D.ferramenta === 'borracha' ? 'cursor' : 'lapis'); return true; }
+      // P liga o lápis; onde as letras vão para a busca de papel (o Trader, host.atalhosComAlt), só Alt+P.
+      if (((ev.key === 'p' || ev.key === 'P') && !ev.altKey && !ev.metaKey && !ev.ctrlKey && !host.atalhosComAlt) || (ev.altKey && !ev.metaKey && !ev.ctrlKey && ev.code === 'KeyP')) { ev.preventDefault(); escolherFerramenta(D.ferramenta === 'lapis' || D.ferramenta === 'borracha' ? 'cursor' : 'lapis'); return true; }
       if (ev.altKey && !ev.metaKey && !ev.ctrlKey) {
         const f = { KeyT: 'tendencia', KeyH: 'horizontal', KeyF: 'fibo', KeyV: 'vertical', KeyJ: 'raioh', KeyN: 'texto' }[ev.code];
         if (f) { ev.preventDefault(); escolherFerramenta(f); return true; }
@@ -1705,6 +1763,8 @@
       // ind: só as caixas que não têm configuração (volume, eventos e as marcas do Prisma); o resto vai na lista.
       ind: { volume: !!flags0.volume, eventos: !!flags0.eventos, alvo: !!flags0.alvo, faixa52: !!flags0.faixa52, opcoes: !!flags0.opcoes },
       lista: listaDasEscolhas(prefs.lista, flags0), falta: {},
+      // Comparações (até 3): { id, nome, cor }. id é IBOV, CDI, USD ou o código do papel.
+      comp: Array.isArray(prefs.comp) ? prefs.comp.filter((x) => x && typeof x.id === 'string' && /^[A-Z0-9]{2,12}$/.test(x.id)).slice(0, 3) : [],
       diario: null, barras: [], indice: new Map(), calc: {}, eventos: [], eventosPorBarra: new Map(), panes: [],
       intra: {}, // velas de 5 min e de 1 h já baixadas: { barras, desde, fuso, aberta }
     };
@@ -1713,7 +1773,7 @@
     const chaveDoTempo = (t) => (typeof t === 'number' && ehIntra(estado.tf) ? t : iso(t));
     // Os desenhos, o ímã e os grupos da barra são da peça dos desenhos (criarDesenhos), que grava os dela no mesmo objeto.
     let desenhos = null;
-    const gravarPrefs = () => gravar(chavePrefs, { ...ler(chavePrefs, {}), tf: estado.tf, log: estado.log, ind: estado.ind, lista: estado.lista });
+    const gravarPrefs = () => gravar(chavePrefs, { ...ler(chavePrefs, {}), tf: estado.tf, log: estado.log, ind: estado.ind, lista: estado.lista, comp: estado.comp });
     const htmlMarcas = () => {
       const h = [
         PR.alvo && `<label><input type="checkbox" data-ind="alvo"><i class="ga-sw" style="background:var(--tinta)"></i>${esc(PR.alvo.nome || 'Preço-alvo da equipe')}</label>`,
@@ -1728,8 +1788,8 @@
     el.innerHTML = `
       <div class="ga-barra">
         <div class="seg" data-ga="periodos" role="group" aria-label="Período de cada vela">${[...(op.intradiario ? Object.keys(INTRA) : []), 'D', 'S', 'M'].map((k) => `<button type="button" data-tf="${k}" title="${ehIntra(k) ? INTRA[k].titulo : { D: 'Uma vela por pregão', S: 'Uma vela por semana', M: 'Uma vela por mês' }[k]}">${ehIntra(k) ? INTRA[k].nome : k}</button>`).join('')}</div>
-        <div class="ga-menu">
-          <button type="button" class="comp" data-ga="btn-ind" aria-haspopup="true" aria-expanded="false">${svg('ind', 15)}Indicadores</button>
+        <div class="ga-menu ga-menu-ind">
+          <button type="button" class="comp" data-ga="btn-ind" aria-haspopup="true" aria-expanded="false" title="Indicadores (/ com o mouse no gráfico)" aria-label="Indicadores">${svg('ind', 15)}<span class="ga-rot">Indicadores</span></button>
           <div class="ga-painel" data-ga="painel-ind" role="dialog" aria-label="Indicadores" hidden>
             <div class="ga-busca-ind"><input type="search" data-ga="busca-ind" placeholder="Buscar indicador (tecla /)" aria-label="Buscar indicador" autocomplete="off" spellcheck="false"></div>
             <div data-ga="lista-tipos"></div>
@@ -1740,6 +1800,15 @@
               <label data-busca="eventos fatos relevantes resultados capital proventos dividendos"><input type="checkbox" data-ind="eventos"><i class="ga-sw ga-sw-mk">F</i>Eventos: fatos, resultados, capital, proventos</label>
             </div>
             <div data-ga="marcas">${htmlMarcas()}</div>
+          </div>
+        </div>
+        <div class="ga-menu ga-menu-cmp">
+          <button type="button" class="comp" data-ga="btn-cmp" aria-haspopup="true" aria-expanded="false" aria-label="Comparar" title="Sobrepor outra série, em variação desde o começo do que está à vista">${svg('cmp', 15)}<span class="ga-rot">Comparar</span></button>
+          <div class="ga-painel" data-ga="painel-cmp" role="dialog" aria-label="Comparar" hidden>
+            <div class="ga-busca-ind"><input type="search" data-ga="busca-cmp" placeholder="Buscar papel para comparar" aria-label="Buscar papel para comparar" autocomplete="off" spellcheck="false"></div>
+            <div data-ga="cmp-res"></div>
+            <div data-ga="cmp-ativas"></div>
+            <p class="ga-cmp-nota">Cada série sai do mesmo ponto que o papel, no começo do que está à vista, e o eixo passa a mostrar a variação em %. Vale no D, no S e no M.</p>
           </div>
         </div>
         <button type="button" class="comp" data-ga="btn-log" aria-pressed="false" title="Escala logarítmica: a mesma distância vale a mesma variação percentual">Log</button>
@@ -1946,6 +2015,7 @@
         if (!estado.eventosPorBarra.has(t)) estado.eventosPorBarra.set(t, []);
         estado.eventosPorBarra.get(t).push(e);
       }
+      montarComparacoes();
       if (estado.ind.eventos && estado.eventos.length) marcadores = createSeriesMarkers(s.principal, []);
       desenhos.aposMontar(); // a camada dos desenhos vai com a série principal nova, e os desenhos são refeitos
       // No celular um ano de pregões em 200 px de gráfico vira borrão: o diário abre em 6 meses. Largura zero é painel
@@ -2115,7 +2185,7 @@
         pane: 'preco',
         html: `<div class="ga-linha ga-cab"><b>${esc(op.t)}</b><span class="ga-mudo">${op.sub ? `${esc(op.sub)} · ` : ''}${NOME_TF[estado.tf]} · ${rotuloDeTempo(x.time)}${soFechamentoNaTela() ? ' · só fechamento' : ''}</span></div>
           <div class="ga-linha">${ohlc}<span class="${cls}">${seta} ${vAbs != null ? `${sinal(vAbs)}${p(Math.abs(vAbs))} (${pct(vPct)})` : ''}</span></div>
-          ${medias.length ? `<div class="ga-linha ga-medias">${medias.join('')}</div>` : ''}${notaOpcoes}${notaDia}`,
+          ${medias.length ? `<div class="ga-linha ga-medias">${medias.join('')}</div>` : ''}${legendaCmp(k)}${notaOpcoes}${notaDia}`,
       }];
       // O indicador de painel próprio sai dali mesmo, como no TradingView (pedido do dono, 24/11/2026: "dê a opção de
       // remover o volume, no próprio indicador e não apenas lá em cima"): é o mesmo que desmarcar em Indicadores.
@@ -2151,7 +2221,7 @@
       t: () => (ehIntra(estado.tf) ? `${op.t}@intradiario` : op.t), nome: () => op.t,
       chave: chaveDoTempo, soFechamento: soFechamentoNaTela,
       remover: (serie) => { try { chart.removeSeries(serie); } catch { /* já saiu */ } todas = todas.filter((x) => x !== serie); },
-      marcaNoPonto, abrirEventos, fecharEventos, aoLiberar: () => aplicarPendentes(),
+      marcaNoPonto, abrirEventos, fecharEventos, aoLiberar: () => aplicarPendentes(), atalhosComAlt: !!op.atalhosComAlt,
     });
 
     // A página pode trocar as velas com o gráfico aberto (a vela do dia muda de 5 em 5 minutos no pregão): o desenho
@@ -2186,7 +2256,8 @@
       const x = estado.intra[estado.tf]; const cfg = INTRA[estado.tf];
       if (!x || !cfg) return '';
       // O atraso de uns 15 minutos é o da B3; a ação lá fora vem do Yahoo sem ele.
-      return `Velas de ${cfg.extenso} do Yahoo Finance${x.fuso === 'America/Sao_Paulo' ? ', com atraso de uns 15 minutos' : ''}, no horário ${NOME_DO_FUSO[x.fuso] || 'da bolsa'}${x.desde ? `; desde ${dataBr(x.desde)}, porque antes o Yahoo está noutra escala de preço (evento societário que ele não ajustou)` : ''}.`;
+      const ult = x.barras?.length ? x.barras[x.barras.length - 1].time : null;
+      return `Velas de ${cfg.extenso}${cfg.agrupa ? ` (montadas com as de ${cfg.intervalo === '5m' ? '5 minutos' : '1 hora'})` : ''} do Yahoo Finance${ult ? `, até ${rotuloDeTempo(ult)}` : ''}${x.fuso === 'America/Sao_Paulo' ? ', com atraso de uns 15 minutos' : ''}, no horário ${NOME_DO_FUSO[x.fuso] || 'da bolsa'}${x.desde ? `; desde ${dataBr(x.desde)}, porque antes o Yahoo está noutra escala de preço (evento societário que ele não ajustou)` : ''}.`;
     }
     function avisar(texto) {
       const a = q('aviso');
@@ -2198,8 +2269,9 @@
       try { dados = await op.intradiario(INTRA[tf].intervalo); } catch { dados = null; }
       const brutas = velasIntradiarias(dados);
       if (!brutas.length) return null;
-      const { barras, desde } = cortarPelaEscala(brutas, estado.diario);
-      return barras.length ? { barras, desde, fuso: dados.fuso || null, aberta: !!dados.aberta } : null;
+      const cortadas = cortarPelaEscala(brutas, estado.diario);
+      const barras = INTRA[tf].agrupa ? agregarIntra(cortadas.barras, INTRA[tf].agrupa) : cortadas.barras;
+      return barras.length ? { barras, desde: cortadas.desde, fuso: dados.fuso || null, aberta: !!dados.aberta } : null;
     }
     function pararIntra() { clearTimeout(relogioIntra); relogioIntra = null; clearTimeout(esperaIntra); esperaIntra = null; }
     /** De 5 em 5 minutos, com a aba à vista, as velas da vez são baixadas de novo e trocadas sem mexer na janela. */
@@ -2460,7 +2532,8 @@
     }
     ouvir(q('btn-ind'), 'click', () => { if (menuAberto()) fecharMenu(); else abrirMenu(); });
     ouvir(document, 'click', (ev) => {
-      if (!noCaminho(ev, '.ga-menu')) fecharMenu();
+      if (!noCaminho(ev, '.ga-menu-ind')) fecharMenu();
+      if (!noCaminho(ev, '.ga-menu-cmp')) fecharCmp();
       if (!noCaminho(ev, '.ga-cfg, [data-cfg]')) fecharCfg();
     });
     ouvir(q('busca-ind'), 'input', () => { pintarMenu(); });
@@ -2492,6 +2565,152 @@
       if (!bt || !estado.diario) return;
       tirarInd(bt.dataset.tirar);
     });
+
+    // -------------------------------------------------------------- comparar
+    /*
+     * Pedido de 25/11/2026: sobrepor outra série (Ibovespa, dólar, CDI ou qualquer papel) em variação desde o primeiro
+     * ponto à vista, como o Comparar do TradingView. A série é desenhada na escala de preço do papel, levada a ele no
+     * começo do que está à vista (baseDaComparacao), e o eixo mostra a variação desde ali; ao dar zoom ou rolar a base é
+     * refeita. O papel continua em preço por dentro: indicadores, desenhos e marcas seguem valendo só para ele.
+     */
+    // Cor que nenhum indicador nem outra comparação esteja usando (a MMS 200 de fábrica é magenta).
+    const CORES_CMP = ['--e5', '--e4', '--e6', '--cmp-5', '--e2', '--e1'];
+    const RAPIDOS = [['IBOV', 'Ibovespa'], ['USD', 'Dólar (PTAX)'], ['CDI', 'CDI']];
+    const dadosCmp = new Map(); // id -> { d, c } ou null (sem série)
+    let calendario = null; let quadroCmp = 0; let baseCmp = null; const seriesCmp = [];
+    const pctCmp = (v) => `${v >= 0 ? '+' : '−'}${nf(1, 1).format(Math.abs(v) * 100)}%`;
+    const temDolar = () => !!raiz.PRISMA?.mercado?.diario?.usd?.length;
+    async function baixarCmp(id) {
+      if (dadosCmp.has(id)) return dadosCmp.get(id);
+      let serie = null;
+      try {
+        if (id === 'USD') {
+          const d = raiz.PRISMA?.mercado?.diario;
+          if (d?.d?.length && d.usd?.length) serie = { d: d.d.slice(), c: d.usd.slice() };
+        } else {
+          if (!calendario) calendario = fetch('/historico/precos/datas.json').then((r) => (r.ok ? r.json() : null)).then((j) => j?.datas || null).catch(() => null);
+          const [datas, arq] = await Promise.all([calendario, fetch(`/historico/precos/${encodeURIComponent(id)}.json`).then((r) => (r.ok ? r.json() : null))]);
+          const f = fechamentoDoArquivo(arq, datas, '1990-01-01');
+          if (f) serie = { d: f.d, c: f.c };
+        }
+      } catch { serie = null; }
+      dadosCmp.set(id, serie);
+      return serie;
+    }
+    function comparandoAgora() { return estado.comp.length > 0 && !ehIntra(estado.tf); }
+    function montarComparacoes() {
+      seriesCmp.length = 0; baseCmp = null;
+      s.principal.applyOptions({ priceFormat: formatoPreco() });
+      if (!comparandoAgora()) return;
+      for (const c of estado.comp) {
+        const dados = dadosCmp.get(c.id);
+        if (!dados) continue;
+        const serie = adicionar(LineSeries, { color: C[c.cor] || c.cor, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: true, priceFormat: formatoPreco() });
+        seriesCmp.push({ c, serie, alinhada: alinharComparacao(estado.barras, dados) });
+      }
+      if (!seriesCmp.length) return;
+      // O eixo do papel passa a dizer a variação desde a base; a legenda dele continua em preço.
+      s.principal.applyOptions({ priceFormat: { type: 'custom', minMove: casas() ? 0.01 : 1, formatter: (p) => (baseCmp ? pctCmp(p / baseCmp - 1) : num(p, casas())) } });
+      atualizarBaseCmp(true);
+    }
+    function atualizarBaseCmp(forcar = false) {
+      if (!seriesCmp.length) return;
+      const r = chart.timeScale().getVisibleLogicalRange();
+      const desde = Math.max(0, Math.ceil(r ? r.from : 0));
+      const fech = estado.barras.map((x) => x.close);
+      let mudou = forcar;
+      for (const x of seriesCmp) {
+        const b = baseDaComparacao(fech, x.alinhada, desde);
+        if (!b) { x.serie.setData([]); x.i = null; continue; }
+        if (!forcar && x.i === b.i) continue;
+        x.i = b.i; mudou = true;
+        x.serie.setData(b.escala.map((v, i) => (v == null ? { time: estado.barras[i].time } : { time: estado.barras[i].time, value: v })));
+      }
+      const i0 = seriesCmp.find((x) => x.i != null)?.i;
+      baseCmp = i0 != null ? fech[i0] : null;
+      if (mudou) atualizarLegendas(null);
+    }
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+      if (!seriesCmp.length || quadroCmp) return;
+      quadroCmp = requestAnimationFrame(() => { quadroCmp = 0; if (vivo) atualizarBaseCmp(); });
+    });
+    function legendaCmp(k) {
+      if (!estado.comp.length) return '';
+      if (ehIntra(estado.tf)) return `<div class="ga-linha ga-nota ga-mudo">Comparar vale no D, no S e no M</div>`;
+      const b = estado.barras; const fech = b.map((x) => x.close);
+      const itens = estado.comp.map((c) => {
+        const x = seriesCmp.find((y) => y.c.id === c.id);
+        let val = '<span class="ga-mudo">sem série</span>';
+        if (x && x.i != null && x.alinhada[k] != null && x.alinhada[x.i]) val = `<b>${pctCmp(x.alinhada[k] / x.alinhada[x.i] - 1)}</b>`;
+        else if (!dadosCmp.has(c.id)) val = '<span class="ga-mudo">carregando</span>';
+        return `<span class="ga-item"><i class="ga-sw" style="background:${C[c.cor] || c.cor}"></i>${esc(c.nome)} ${val}<button type="button" class="ga-tirar" data-tirar-cmp="${esc(c.id)}" title="Tirar ${esc(c.nome)} da comparação" aria-label="Tirar ${esc(c.nome)} da comparação">${svg('fechar', 12)}</button></span>`;
+      });
+      const i0 = seriesCmp.find((y) => y.i != null)?.i;
+      const papel = i0 != null && fech[k] && fech[i0] ? `<span class="ga-item">${esc(op.t)} <b>${pctCmp(fech[k] / fech[i0] - 1)}</b></span>` : '';
+      const desde = i0 != null ? `<span class="ga-mudo">desde ${rotuloDeTempo(b[i0].time)}</span>` : '';
+      return `<div class="ga-linha ga-cmp">${papel}${itens.join('')}${desde}</div>`;
+    }
+    const cmpAberto = () => !q('painel-cmp').hidden;
+    function pintarCmp() {
+      const qb = semAcento(q('busca-cmp').value).trim();
+      const usados = new Set(estado.comp.map((c) => c.id));
+      const cheio = estado.comp.length >= 3;
+      const rapidos = RAPIDOS.filter(([id]) => id !== 'USD' || temDolar()).filter(([id, n]) => !qb || semAcento(`${id} ${n}`).includes(qb));
+      const emp = raiz.PRISMA?.empresas || {};
+      const papeis = qb ? Object.values(emp).filter((e) => e?.t && e.t !== op.t && semAcento(`${e.t} ${e.n || ''}`).includes(qb)).sort((a, b2) => (a.t.startsWith(qb.toUpperCase()) ? 0 : 1) - (b2.t.startsWith(qb.toUpperCase()) ? 0 : 1) || a.t.localeCompare(b2.t)).slice(0, 8) : [];
+      const exato = qb && /^[a-z0-9]{4,12}$/.test(qb) && !papeis.some((e) => e.t === qb.toUpperCase()) && qb.toUpperCase() !== op.t ? [{ t: qb.toUpperCase(), n: 'Buscar este código' }] : [];
+      const linha = (id, nome, sub) => `<button type="button" class="ga-add" data-cmp="${esc(id)}" data-nome="${esc(nome)}"${usados.has(id) || cheio ? ' disabled' : ''}><span>${esc(nome)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><b aria-hidden="true">${usados.has(id) ? '✓' : '+'}</b></button>`;
+      q('cmp-res').innerHTML = `${rapidos.length ? `<div class="ga-painel-tit">Atalhos</div>${rapidos.map(([id, n]) => linha(id, n, id === 'USD' ? 'só o último ano' : '')).join('')}` : ''}${papeis.length || exato.length ? `<div class="ga-painel-tit">Papéis</div>${[...papeis, ...exato].map((e) => linha(e.t, e.t, e.n)).join('')}` : ''}${!rapidos.length && !papeis.length && !exato.length ? '<p class="ga-vazio">Nenhum papel com esse nome.</p>' : ''}${cheio ? '<p class="ga-vazio">Até 3 comparações. Tire uma para pôr outra.</p>' : ''}`;
+      q('cmp-ativas').innerHTML = estado.comp.length ? `<div class="ga-painel-tit">Comparando</div>${estado.comp.map((c) => `<div class="ga-ativo"><i class="ga-sw" style="background:${C[c.cor] || c.cor}"></i><span class="ga-ativo-nome">${esc(c.nome)}${dadosCmp.get(c.id) === null ? '<small>sem série no Prisma</small>' : ''}</span><button type="button" class="ga-tirar" data-tirar-cmp="${esc(c.id)}" aria-label="Tirar ${esc(c.nome)}">${svg('fechar', 12)}</button></div>`).join('')}` : '';
+    }
+    function abrirCmp() {
+      fecharMenu(); fecharCfg();
+      const pn = q('painel-cmp'); pn.hidden = false; q('busca-cmp').value = ''; pintarCmp(); caberPainel(pn);
+      // Perto da borda direita (o gráfico estreito do Trader), a lista abre para a esquerda do botão.
+      pn.style.left = ''; pn.style.right = '';
+      if (pn.getBoundingClientRect().right > Math.min(innerWidth, el.getBoundingClientRect().right) - 4) { pn.style.left = 'auto'; pn.style.right = '0'; }
+      q('btn-cmp').setAttribute('aria-expanded', 'true'); q('btn-cmp').classList.add('on');
+      q('busca-cmp').focus({ preventScroll: true });
+    }
+    function fecharCmp({ devolverFoco = false } = {}) {
+      if (!cmpAberto()) return;
+      q('painel-cmp').hidden = true;
+      q('btn-cmp').setAttribute('aria-expanded', 'false'); q('btn-cmp').classList.remove('on');
+      if (devolverFoco) q('btn-cmp').focus({ preventScroll: true });
+    }
+    async function adicionarCmp(id, nome) {
+      if (estado.comp.length >= 3 || estado.comp.some((c) => c.id === id)) return;
+      const usadas = new Set([...estado.comp.map((c) => c.cor), ...estado.lista.map((x) => x.cor)]);
+      const livre = CORES_CMP.find((v) => !usadas.has(v)) || CORES_CMP.find((v) => !estado.comp.some((c) => c.cor === v)) || CORES_CMP[0];
+      estado.comp.push({ id, nome: RAPIDOS.find(([x]) => x === id)?.[1] || nome || id, cor: livre });
+      gravarPrefs(); if (cmpAberto()) pintarCmp();
+      await baixarCmp(id);
+      if (!vivo) return;
+      if (dadosCmp.get(id) === null) avisar(`Sem série de ${id} no Prisma para comparar.`);
+      if (estado.diario) montarSeries({ manterJanela: true });
+      if (cmpAberto()) pintarCmp();
+    }
+    function tirarCmp(id) {
+      estado.comp = estado.comp.filter((c) => c.id !== id);
+      gravarPrefs();
+      if (estado.diario) montarSeries({ manterJanela: true });
+      if (cmpAberto()) pintarCmp();
+    }
+    ouvir(q('btn-cmp'), 'click', () => { if (cmpAberto()) fecharCmp(); else abrirCmp(); });
+    ouvir(q('busca-cmp'), 'input', () => pintarCmp());
+    ouvir(q('painel-cmp'), 'keydown', (ev) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); fecharCmp({ devolverFoco: true }); return; }
+      if (ev.key === 'Enter' && ev.target === q('busca-cmp')) { const b = q('cmp-res').querySelector('[data-cmp]:not([disabled])'); if (b) { ev.preventDefault(); adicionarCmp(b.dataset.cmp, b.dataset.nome); q('busca-cmp').value = ''; pintarCmp(); } }
+    });
+    ouvir(q('painel-cmp'), 'click', (ev) => {
+      const a = ev.target.closest('[data-cmp]');
+      if (a && !a.disabled) { adicionarCmp(a.dataset.cmp, a.dataset.nome); return; }
+      const t = ev.target.closest('[data-tirar-cmp]');
+      if (t) tirarCmp(t.dataset.tirarCmp);
+    });
+    ouvir(q('legendas'), 'click', (ev) => { const t = ev.target.closest('[data-tirar-cmp]'); if (t) tirarCmp(t.dataset.tirarCmp); });
+    // As escolhidas numa visita anterior descem ao abrir; quando chegam, o gráfico é refeito na mesma janela.
+    if (estado.comp.length) Promise.all(estado.comp.map((c) => baixarCmp(c.id))).then(() => { if (vivo && estado.diario && comparandoAgora()) montarSeries({ manterJanela: true }); });
 
     // -------------------------------------------------------------- configuração de um indicador
     let cfgId = null; let cfgEspera = 0;
@@ -2598,7 +2817,10 @@
     ouvir(document, 'keydown', (ev) => {
       if (!el.isConnected || (op.podeTeclar && !op.podeTeclar()) || (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]'))) return;
       if (ev.key === 'Escape' && cfgId != null) { fecharCfg(); return; }
+      // L liga e desliga a escala log (no Trader, onde as letras vão para a busca de papel, Alt+L).
+      if (!ev.metaKey && !ev.ctrlKey && ((ev.altKey && ev.code === 'KeyL') || (!ev.altKey && !op.atalhosComAlt && (ev.key === 'l' || ev.key === 'L')))) { ev.preventDefault(); q('btn-log').click(); return; }
       if (ev.key === 'Escape' && menuAberto()) { fecharMenu({ devolverFoco: true }); return; }
+      if (ev.key === 'Escape' && cmpAberto()) { fecharCmp({ devolverFoco: true }); return; }
       if (desenhos.teclou(ev)) return;
       if (ev.key === 'Escape' && !q('eventos').hidden) { fecharEventos(); return; }
     });
@@ -2649,6 +2871,7 @@
   }
 
   raiz.PrismaGraficoAvancado = { sma, ema, rsi, bollinger, macd, inicioDaSemana, agregar, velasDoArquivo, fechamentoDoArquivo, velasForaDoArquivo, montar, velasIntradiarias, cortarPelaEscala, diaDoTempo, rotuloDeTempo };
-  Object.assign(raiz.PrismaGraficoAvancado, { estocastico, atr, obv, vwap, smaNulos, TIPOS, instanciaNova, instanciaValida, listaDasEscolhas, rotuloDaInstancia, tiposDaBusca });
+  Object.assign(raiz.PrismaGraficoAvancado, { agregarIntra, alinharComparacao, baseDaComparacao,
+    estocastico, atr, obv, vwap, smaNulos, TIPOS, instanciaNova, instanciaValida, listaDasEscolhas, rotuloDaInstancia, tiposDaBusca });
   Object.assign(raiz.PrismaGraficoAvancado, { distanciaAoSegmento, parteNoPonto, desenhos: criarDesenhos, velaDoDiaEm, pontoNoPainel, PerfilOpcoes, colunasDeOpcoes, emAbertoDoVenc, vencPrincipal, porStrike, perfilDeOpcoes });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

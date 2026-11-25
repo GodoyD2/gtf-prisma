@@ -328,14 +328,64 @@
     vencSel = null;
     g.abrir(t);
   });
-  // ↑ e ↓ andam na lista; D, S e M trocam o período da vela.
+  /*
+   * Atalhos do Terminal (25/11/2026, como no TradingView): letra fora de um campo abre a busca de papel já com ela; 1 a 8
+   * trocam o período da vela na ordem dos botões do gráfico; ↑ e ↓ andam na lista; ? abre a lista dos atalhos. Por isso
+   * o lápis e a escala log, que na página da ação são P e L, aqui são Alt+P e Alt+L (o gráfico abre com atalhosComAlt).
+   * D, S e M deixaram de trocar o período: viraram letras de busca (PETR4 começa com P, SANB11 com S).
+   */
+  const ATALHOS = [
+    ['Letras', 'Abrem a busca de papel já com o que foi digitado'],
+    ['1 a 8', 'Período da vela: 5min, 15min, 30min, 1h, 4h, D, S e M'],
+    ['↑ ↓', 'Papel de cima ou de baixo na lista'],
+    ['/', 'Indicadores, com a busca (mouse sobre o gráfico)'],
+    ['Alt+L', 'Escala logarítmica'],
+    ['Alt+P', 'Lápis (desenho à mão livre)'],
+    ['Alt+T', 'Linha de tendência'],
+    ['Alt+H', 'Linha horizontal'],
+    ['Alt+F', 'Retração de Fibonacci'],
+    ['Alt+N', 'Texto'],
+    ['Shift', 'Régua: segure com o mouse no gráfico para medir'],
+    ['Delete', 'Apaga o desenho selecionado'],
+    ['Cmd+Z / Ctrl+Z', 'Desfaz o último desenho'],
+    ['Esc', 'Fecha o que estiver aberto e sai da ferramenta'],
+    ['?', 'Esta lista'],
+  ];
+  function abrirAtalhos() {
+    if ($('#atalhos')) { fecharAtalhos(); return; }
+    document.body.insertAdjacentHTML('beforeend', `<div class="atalhos-veu" id="atalhos" role="dialog" aria-modal="true" aria-label="Atalhos de teclado"><div class="atalhos-caixa">
+      <div class="atalhos-cab"><b>Atalhos de teclado</b><button type="button" class="atalhos-x" data-fechar aria-label="Fechar">×</button></div>
+      <dl>${ATALHOS.map(([k, d]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(d)}</dd>`).join('')}</dl>
+      <p class="atalhos-pe">Nenhum atalho vale enquanto se digita num campo.</p></div></div>`);
+    const v = $('#atalhos');
+    v.addEventListener('click', (ev) => { if (ev.target === v || ev.target.closest('[data-fechar]')) fecharAtalhos(); });
+    v.querySelector('[data-fechar]').focus({ preventScroll: true });
+  }
+  function fecharAtalhos() { const v = $('#atalhos'); if (v) v.parentNode.removeChild(v); }
+  $('.pro-topo .topo-dir')?.insertAdjacentHTML('beforeend', '<button type="button" class="tg tg-atalhos" id="btn-atalhos" title="Atalhos de teclado (?)" aria-label="Atalhos de teclado">?</button>');
+  $('#btn-atalhos')?.addEventListener('click', (ev) => { ev.stopPropagation(); abrirAtalhos(); });
+  const periodosDoGrafico = () => $$('#grafico [data-ga="periodos"] [data-tf]').map((b) => b.dataset.tf);
   document.addEventListener('keydown', (ev) => {
-    if (ev.target instanceof Element && ev.target.closest('input, textarea')) return;
+    if (ev.key === 'Escape' && $('#atalhos')) { ev.preventDefault(); ev.stopImmediatePropagation(); fecharAtalhos(); return; }
+    if (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (document.body.classList.contains('editando') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === '?') { ev.preventDefault(); abrirAtalhos(); return; }
+    if ($('#atalhos')) return;
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       const i = papeisDaLista.indexOf(PP.papel);
       const j = Math.max(0, Math.min(papeisDaLista.length - 1, (i < 0 ? -1 : i) + (ev.key === 'ArrowDown' ? 1 : -1)));
       if (papeisDaLista[j]) { ev.preventDefault(); PP.escolher(papeisDaLista[j]); }
-    } else if (['d', 's', 'm'].includes(ev.key.toLowerCase()) && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { g.trocarTf(ev.key.toUpperCase()); pintarBarra(); }
+    } else if (/^[1-8]$/.test(ev.key)) {
+      const tf = periodosDoGrafico()[Number(ev.key) - 1];
+      if (tf) { ev.preventDefault(); g.trocarTf(tf); pintarBarra(); }
+    } else if (/^\p{L}$/u.test(ev.key)) {
+      // A letra vai para a busca, e o gráfico (que escuta depois) não a recebe.
+      const inp = $('#busca');
+      if (!inp) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      inp.value = ev.key; inp.focus(); inp.setSelectionRange(1, 1);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
   });
 
   // A faixa do topo esmaece no fim só quando não cabe inteira.

@@ -2881,6 +2881,19 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     as setas monta um gráfico por papel, e só o último vai ao Yahoo). Sem velas, fica no período de antes com um aviso
     (e, ao abrir, no diário). A página da ação não tem os botões (não passa `op.intradiario`). Testes:
     `tests/intradiario.test.mjs`.
+- **Indicadores configuráveis, desenho à mão livre, mais períodos e Comparar (24 e 25/11/2026, pedidos do dono).**
+  - Cada indicador é uma instância (`estado.lista`: período, cor da paleta do site, espessura, preço base), gravada a cada
+    mudança nas escolhas do gráfico e válida para qualquer papel; o nome na legenda abre a configuração. VWAP (só no 5min,
+    15min, 30min e 1h), Estocástico 14 3 3, ATR e OBV são contas puras exportadas e testadas.
+  - Lápis (P; no Trader, Alt+P), texto (Alt+N), borracha e a lixeira com confirmação na página. A lista de Linhas e Formas
+    só abre no segundo clique do botão do grupo: aberta no primeiro, ela cobria o canto do gráfico e comia o primeiro
+    ponto do desenho. A vela do clique sai do x do próprio clique (`velaNoX`), não da cruz, que anda um quadro atrasada.
+  - 15min e 30min são as velas de 5min agrupadas, e 4h as de 1h de quatro em quatro dentro do pregão (`agregarIntra`):
+    o Yahoo não tem 4h e o 15 e o 30 dele cobrem o mesmo que o 5. A legenda diz até quando vai o dado.
+  - Comparar (até 3: Ibovespa e CDI de `historico/precos/`, dólar da PTAX do pacote, só um ano, e qualquer papel): a série
+    é levada à escala do papel no primeiro ponto à vista (`baseDaComparacao`) e o eixo passa a mostrar a variação em %;
+    zoom e rolagem refazem a base. O papel continua em preço por dentro, então indicadores, desenhos e marcas seguem só
+    dele. Vale no D, no S e no M.
 - **Tirar o indicador no próprio painel** (24/11/2026, pedido do dono: "dê a opção de remover o volume, no próprio
   indicador e não apenas lá em cima"): um × na legenda do Volume, do IFR e do MACD (`data-tirar`), como no
   TradingView. É o caminho do Indicadores: desliga, refaz as séries na mesma janela, desmarca a caixa de lá e grava a
@@ -4954,6 +4967,9 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 - **Cores**: as do gráfico avançado, lidas das variáveis do site, que o `pro.css` declara com as cores do Pro (os
   valores do tema escuro do site); calls em azul e puts em âmbar (`--call` e `--put`, com o mesmo azul e âmbar de
   antes como reserva).
+- **Atalhos do Trader (25/11/2026)**: letra fora de campo abre a busca de papel com ela; 1 a 8 trocam o período na
+  ordem dos botões; ↑ ↓ andam na lista; ? (ou o botão "?" do topo) lista os atalhos. Por isso, no Trader, lápis e log são
+  Alt+P e Alt+L (`atalhosComAlt` no `montar`); na página da ação continuam P e L. D, S e M deixaram de trocar o período.
 - **FIIs e ETFs no Trader** (`research/pro-fundos.js`, desde 24/11/2026; pedido do dono: "pq tem papéis que não estão no
   modo trader? etfs e fiis", e "não precisa tirar do painel as coisas, é só quando for FIIs, substituir por outra coisa
   automaticamente.. vacância, etc."). Eles não estão no pacote do dia: entram no MESMO `EMP` depois de lidas as listas das
