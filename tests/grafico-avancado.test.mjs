@@ -192,3 +192,33 @@ test('indicadores configuráveis: escolhas antigas viram lista, instância lida 
   assert.deepEqual(GA.tiposDaBusca('RSI'), ['ifr']);
   assert.ok(GA.tiposDaBusca('média').includes('mme') && GA.tiposDaBusca('média').includes('mms'));
 });
+
+test('velas de 15 min, 30 min e 4 h a partir das de 5 min e de 1 h, sem cruzar o pregão', () => {
+  const t0 = Date.UTC(2026, 10, 24, 10) / 1000;
+  const cinco = Array.from({ length: 12 }, (_, i) => ({ time: t0 + i * 300, open: i, high: i + 1, low: i - 1, close: i + 0.5, v: 10 }));
+  const q = GA.agregarIntra(cinco, 15);
+  assert.equal(q.length, 4);
+  assert.deepEqual(q[0], { time: t0, open: 0, high: 3, low: -1, close: 2.5, v: 30 });
+  assert.equal(q[1].time, t0 + 900);
+  assert.equal(GA.agregarIntra(cinco, 30).length, 2);
+  // 4 h: de quatro em quatro velas de 1 h dentro do mesmo dia; o dia seguinte recomeça.
+  const hora = [];
+  for (let d = 0; d < 2; d++) for (let i = 0; i < 7; i++) hora.push({ time: t0 + d * 86400 + i * 3600, open: i, high: i + 1, low: i - 1, close: i, v: null });
+  const h4 = GA.agregarIntra(hora, 240);
+  assert.equal(h4.length, 4);
+  assert.deepEqual([h4[0].open, h4[0].close, h4[1].open, h4[1].close], [0, 3, 4, 6]);
+  assert.equal(h4[2].time, t0 + 86400);
+  assert.equal(h4[0].v, null);
+});
+
+test('comparar: série alinhada às velas e levada à escala do papel na base', () => {
+  const sem = ['2026-01-05', '2026-01-12', '2026-01-19'].map((time) => ({ time }));
+  const al = GA.alinharComparacao(sem, { d: ['2026-01-06', '2026-01-09', '2026-01-13', '2026-01-20'], c: [10, 11, 12, 13] });
+  assert.deepEqual(al, [11, 12, 13]); // o último valor de cada semana
+  assert.deepEqual(GA.alinharComparacao(sem, { d: ['2026-01-14'], c: [5] }), [null, 5, 5]); // antes da série, nulo
+  const b = GA.baseDaComparacao([100, 110, 121], [null, 50, 55], 0);
+  assert.equal(b.i, 1); assert.equal(b.base, 110);
+  perto(b.escala[1], 110); perto(b.escala[2], 121); // +10% nos dois a partir da base
+  assert.equal(b.escala[0], null);
+  assert.equal(GA.baseDaComparacao([1, 2], [null, null]), null);
+});

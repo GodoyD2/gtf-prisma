@@ -235,3 +235,9 @@
   .ga-lapis-op { flex-wrap: wrap; justify-content: center; gap: 6px; bottom: 6px; }
   .ga-lapis-cores button { width: 22px; height: 22px; }
 }
+
+/* Comparar (25/11/2026): o menu e a linha da legenda com a variação de cada série desde a base. */
+.ga-cmp-nota { margin: 6px 8px 4px; color: var(--tinta-3); font-size: 11.5px; line-height: 1.4; }
+.ga-add[disabled] { opacity: 0.45; cursor: default; }
+.ga-add[disabled]:hover { background: none; }
+.ga-cmp b { font-variant-numeric: tabular-nums; }
