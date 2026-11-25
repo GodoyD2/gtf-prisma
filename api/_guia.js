@@ -1036,6 +1036,32 @@ export async function executarGuia({ acao, livro = 'acoes', method = 'GET', quer
   return { status: 404, body: { erro: 'Rota não encontrada' } };
 }
 
+/** A linha que o site público pode mostrar (ver coberturaPublica): recomendação, alvo e faixa. */
+function paraOPublico(r) {
+  const rec = RECS.includes(r.rec) ? r.rec : null;
+  const gravado = ok(r.alvoProprio?.v) && r.alvoProprio.v > 0 ? r.alvoProprio.v : null;
+  const daMediana = !gravado && rec && ok(r.a) && r.a > 0 ? r.a : null;
+  return {
+    t: r.t, faixa: r.faixa || null, rec,
+    alvo: gravado ?? daMediana,
+    alvoEm: gravado ? (r.alvoProprio.em ? String(r.alvoProprio.em).slice(0, 10) : null) : daMediana && r.ult ? String(r.ult).slice(0, 10) : null,
+  };
+}
+
+/**
+ * Todas as edições publicadas de um guia, da mais antiga para a mais nova, com as linhas no formato público. Para o
+ * histórico das recomendações do site (scripts/site-recomendacoes.mjs). Só leitura.
+ */
+export async function edicoesPublicas(livro = 'acoes') {
+  const L = livroDe(livro);
+  const out = [];
+  for (const cab of await listarEdicoes(L)) {
+    const e = await lerEdicao(L, cab.id);
+    if (e) out.push({ id: e.id, mes: mesDaEdicao(e.id), em: e.publicadaEm || null, linhas: (e.linhas || []).map(paraOPublico) });
+  }
+  return out;
+}
+
 /*
  * O que o site público (research/, scripts/site-dados.mjs) pode mostrar de um guia: a recomendação,
  * o alvo que a equipe escolheu (de qualquer origem: quem decidiu foi a equipe) e a faixa. Nunca a
@@ -1053,24 +1079,14 @@ export async function coberturaPublica(livro = 'acoes') {
    * recomendação saíam no site sem alvo. A mediana só conta com recomendação: sem ela a equipe não
    * se posicionou. A data é a do alvo gravado ou a do relatório mais recente da mediana.
    */
-  const publico = (r) => {
-    const rec = RECS.includes(r.rec) ? r.rec : null;
-    const gravado = ok(r.alvoProprio?.v) && r.alvoProprio.v > 0 ? r.alvoProprio.v : null;
-    const daMediana = !gravado && rec && ok(r.a) && r.a > 0 ? r.a : null;
-    return {
-      t: r.t, faixa: r.faixa || null, rec,
-      alvo: gravado ?? daMediana,
-      alvoEm: gravado ? (r.alvoProprio.em ? String(r.alvoProprio.em).slice(0, 10) : null) : daMediana && r.ult ? String(r.ult).slice(0, 10) : null,
-    };
-  };
   const publicadas = await listarEdicoes(L);
   if (publicadas.length) {
     const e = await lerEdicao(L, publicadas[publicadas.length - 1].id);
-    if (e) return { livro: L.id, fonte: 'edicao', id: e.id, mes: mesDaEdicao(e.id), em: e.publicadaEm || null, linhas: (e.linhas || []).map(publico) };
+    if (e) return { livro: L.id, fonte: 'edicao', id: e.id, mes: mesDaEdicao(e.id), em: e.publicadaEm || null, linhas: (e.linhas || []).map(paraOPublico) };
   }
   const universo = await lerUniverso();
   const { rascunho } = await lerRascunho(L);
   const id = idDoRascunho(publicadas, hojeEmBrasilia());
   const linhas = universo ? L.linhas(universo, rascunho.config).map((l) => juntar(l, manualDe(rascunho, l.t, L))) : [];
-  return { livro: L.id, fonte: 'rascunho', id, mes: mesDaEdicao(id), em: rascunho.salvoEm || null, linhas: linhas.map(publico) };
+  return { livro: L.id, fonte: 'rascunho', id, mes: mesDaEdicao(id), em: rascunho.salvoEm || null, linhas: linhas.map(paraOPublico) };
 }

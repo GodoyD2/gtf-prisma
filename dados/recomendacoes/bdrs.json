@@ -1,0 +1,457 @@
+{
+ "livro": "bdrs",
+ "comecaEm": "2026-11-24",
+ "entradas": [
+  {
+   "t": "A1MD34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 365,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "A1MT34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 300,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "AAPL34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 85,
+   "faixa": "Hardware e armazenamento",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "AMZO34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 78,
+   "faixa": "Comércio eletrônico",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ASML34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 170,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "AVGO34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 35,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BABA34",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 30,
+   "faixa": "Comércio eletrônico",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BERK34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 150,
+   "faixa": "Serviços financeiros",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BKNG34",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": null,
+   "faixa": "Consumo e mobilidade",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BOAC34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 77,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "C2OI34",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 16,
+   "faixa": "Cripto",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "C2RW34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 62,
+   "faixa": "Software e segurança digital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CHVX34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 120,
+   "faixa": "Petróleo e mineração",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "COCA34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 88.5,
+   "faixa": "Alimentos e bebidas",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CTGP34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 120,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "D1DG34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": null,
+   "faixa": "Software e segurança digital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "D1EL34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 110,
+   "faixa": "Hardware e armazenamento",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "EXXO34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 110,
+   "faixa": "Petróleo e mineração",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "F1TN34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 58,
+   "faixa": "Software e segurança digital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "FCXO34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": null,
+   "faixa": "Petróleo e mineração",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "GOGL34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 175,
+   "faixa": "Internet e mídia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "GSGI34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 170,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ITLC34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 60,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "JBSS32",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 93,
+   "faixa": "Alimentos e bebidas",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "JPMC34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 180,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "L1RC34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 35,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "LILY34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 260,
+   "faixa": "Saúde",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "M1RN34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 27,
+   "faixa": "Saúde",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "M1TA34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 140,
+   "faixa": "Internet e mídia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "M2RV34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 165,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "M2ST34",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 40,
+   "faixa": "Cripto",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MELI34",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 90,
+   "faixa": "Comércio eletrônico",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MSFT34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 130,
+   "faixa": "Software e segurança digital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MUTC34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 1250,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "N2ET34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 88,
+   "faixa": "Software e segurança digital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "NFLX34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 8,
+   "faixa": "Internet e mídia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "NIKE34",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 100,
+   "faixa": "Consumo e mobilidade",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "NVDC34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 22,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ORCL34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 190,
+   "faixa": "Software e segurança digital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "P2AN34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 32,
+   "faixa": "Software e segurança digital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "P2LT34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 340,
+   "faixa": "Software e segurança digital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "PAGS34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 11,
+   "faixa": "Serviços financeiros",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "QCOM34",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 80,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "S1TX34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": null,
+   "faixa": "Hardware e armazenamento",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "STOC34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 65,
+   "faixa": "Serviços financeiros",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TSLA34",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 67,
+   "faixa": "Consumo e mobilidade",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TSMC34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 310,
+   "faixa": "Semicondutores",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "U1BE34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 121,
+   "faixa": "Consumo e mobilidade",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "VISA34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 115,
+   "faixa": "Serviços financeiros",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "W1DC34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": null,
+   "faixa": "Hardware e armazenamento",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  }
+ ],
+ "atualizadoEm": "2026-11-25T02:33:53.854Z"
+}

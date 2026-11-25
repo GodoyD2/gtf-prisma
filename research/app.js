@@ -4371,6 +4371,18 @@
   // Agenda corporativa (research/agenda-corporativa.js, desde 24/11/2026): data com, pagamento, resultados, assembleias
   // e ofertas, do pacote do dia e da base IPE da CVM.
   if (window.PrismaAgendaCorp?.pagina) VIEWS['agenda-corporativa'] = window.PrismaAgendaCorp.pagina({ $, $$, esc, num, brl, pct, dataBr, aoSair, P, EMP, linkAcao, logo });
+  // Histórico das recomendações (research/recomendacoes.js, desde 24/11/2026): página própria e uma seção na página da
+  // ação, posta depois que ela monta (a página da ação não muda: o bloco Nossa visão é de outra frente).
+  if (window.PrismaRecomendacoes?.pagina) {
+    VIEWS['historico-recomendacoes'] = window.PrismaRecomendacoes.pagina({ $, $$, esc, num, brl, pct, dataBr, aoSair, EMP, linkAcao, recChip });
+    const montarAcao = VIEWS.acao.montar;
+    VIEWS.acao.montar = function (t, ...resto) {
+      const r = montarAcao.call(this, t, ...resto);
+      let vivo = true; aoSair(() => { vivo = false; });
+      VIEWS['historico-recomendacoes'].secaoDaAcao(String(t || '').toUpperCase(), { vivo: () => vivo });
+      return r;
+    };
+  }
   if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
@@ -4400,6 +4412,7 @@
   if (VIEWS.mercados) PAGINAS.push(['Mercados', '#/mercados', 'Bolsas do mundo, câmbio, commodities e índices da B3'], ['Índices da B3', '#/mercados', 'IFIX, Small Caps, IDIV, IBrX 100 e os setoriais, com a carteira teórica'], ['Prêmio de ADR e BDR', '#/mercados/premios', 'PBR, VALE, ITUB em Nova York contra a B3, e cada BDR contra a ação lá fora']);
   if (VIEWS.encontrar) PAGINAS.push(['Encontrar ações', '#/encontrar', 'Filtro livre: P/L, dividend yield, ROE, dívida, crescimento']);
   if (VIEWS['agenda-corporativa']) PAGINAS.push(['Agenda corporativa', '#/agenda-corporativa', 'Data com, pagamento de proventos, resultados, assembleias e ofertas'], ['Proventos', '#/agenda-corporativa', 'Data com e pagamento de dividendos e JCP nos próximos dias']);
+  if (VIEWS['historico-recomendacoes']) PAGINAS.push(['Histórico das recomendações', '#/historico-recomendacoes', 'Cada recomendação e alvo da equipe, com o retorno desde então contra o Ibovespa']);
   if (VIEWS.simulador) PAGINAS.push(['Simulador de carteiras', '#/simulador', 'Monte uma carteira por peso e veja o histórico (conta grátis)']);
   if (VIEWS.aprender) PAGINAS.push(['Aprender', '#/aprender', 'O que é cada indicador, como se calcula e onde engana']);
   if (VIEWS.juros) PAGINAS.push(['Juros', '#/juros', 'Curva do DI futuro, ETTJ, Tesouro Direto, Treasuries, Selic'], ['Economia', '#/economia', 'IPCA, Focus, PIB, desemprego, contas públicas, EUA']);

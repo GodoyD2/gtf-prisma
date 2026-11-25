@@ -34,6 +34,7 @@
     "etfs:dados": "node scripts/etfs-dados.mjs",
     "etfs:rf": "node scripts/etfs-rf.mjs",
     "site:agenda-corporativa": "node scripts/site-agenda-corporativa.mjs",
+    "site:recomendacoes": "node scripts/site-recomendacoes.mjs",
     "site:macro": "node scripts/site-macro.mjs",
     "site:mercados": "node scripts/site-mercados.mjs",
     "site:premios": "node scripts/site-premios.mjs",
