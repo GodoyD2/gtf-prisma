@@ -470,18 +470,22 @@
 
   function desenharFita() {
     // `k`: papel que o preço do dia (atualizarAoVivo) refresca no lugar, sem redesenhar a faixa.
-    const it = (rot, val, d, img, k) => `<span class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${rot} <b${k ? ` data-vp="${k}"` : ''}>${val}</b>${k ? ` <span data-vd="${k}">${d}</span>` : d || ''}</span>`;
+    // Cada item leva à página do número (desde 24/11/2026): Ibovespa, Juros, a página do dólar e do S&P em Mercados, a
+    // da cripto e a da ação.
+    const it = (rot, val, d, img, k, href) => `<${href ? `a href="${href}"` : 'span'} class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${rot} <b${k ? ` data-vp="${k}"` : ''}>${val}</b>${k ? ` <span data-vd="${k}">${d}</span>` : d || ''}</${href ? 'a' : 'span'}>`;
+    const mq = (id) => (VIEWS.mercados ? `#/mercados/${id}` : null);
+    const jr = VIEWS.juros ? '#/juros' : null;
     const destaques = [...LISTA].filter((e) => fin(e.ret?.d1) && (e.liq || 0) > 2e8).sort((a, b) => Math.abs(b.ret.d1) - Math.abs(a.ret.d1)).slice(0, 4);
     $('#fita').innerHTML = [
-      it('Ibovespa', num(M.ibovNivel, 0), delta(M.ibovD1, 2), null, 'IBOV'),
-      it('DI jan/31', `${num(M.di31, 2)}%`, ` <span class="${cls(-M.di31D)}">${bp(M.di31D)}</span>`),
-      it('Juro 5 anos', `${num(pre5, 2)}%`, ` <span class="${cls(-pre5D)}">${bp(pre5D)}</span>`),
-      it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`),
+      it('Ibovespa', num(M.ibovNivel, 0), delta(M.ibovD1, 2), null, 'IBOV', '#/ibovespa'),
+      it('DI jan/31', `${num(M.di31, 2)}%`, ` <span class="${cls(-M.di31D)}">${bp(M.di31D)}</span>`, null, null, jr),
+      it('Juro 5 anos', `${num(pre5, 2)}%`, ` <span class="${cls(-pre5D)}">${bp(pre5D)}</span>`, null, null, jr),
+      it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`, null, null, mq('PTAX')),
       // Selic e IPCA saíram daqui (pedido do dono, 16/11/2026): ficam nos cartões do mercado da home.
-      M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), ` ${delta(M.sp500.d1, 2)}`) : '',
+      M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), ` ${delta(M.sp500.d1, 2)}`, null, null, mq('SPX')) : '',
       // Logo da cópia do site (research/logos/BTC.svg e ETH.svg, 24/11/2026), não mais o endereço da CoinGecko.
-      ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.s)),
-      ...destaques.map((e) => it(e.t, brl(e.preco), delta(e.ret.d1, 2), e.t, e.t)),
+      ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.s, null, VIEWS.cripto ? `#/cripto/${c.s}` : null)),
+      ...destaques.map((e) => it(e.t, brl(e.preco), delta(e.ret.d1, 2), e.t, e.t, linkAcao(e.t))),
     ].filter(Boolean).join('<span class="fita-sep"></span>');
     // Faixa que corre na largura da janela: o conteúdo vai repetido em número PAR de cópias e o trilho
     // anda metade, emendando sem salto. Cópias suficientes para cada metade cobrir a janela; em tela
@@ -4383,43 +4387,48 @@
   if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As dez maiores por valor de mercado, com o gráfico de cada uma']);
   if (VIEWS.etf) PAGINAS.push(['ETFs', '#/etf', 'Os da B3, os BDRs de ETF e os maiores dos EUA, com o gráfico de cada um']);
   if (VIEWS.fii) PAGINAS.push(['FIIs', '#/fii', 'Fundos imobiliários: rendimento, P/VP, imóveis e vacância de cada um']);
+  if (VIEWS.mercados) PAGINAS.push(['Mercados', '#/mercados', 'Bolsas do mundo, câmbio, commodities e índices da B3'], ['Índices da B3', '#/mercados', 'IFIX, Small Caps, IDIV, IBrX 100 e os setoriais, com a carteira teórica']);
+  if (VIEWS.juros) PAGINAS.push(['Juros', '#/juros', 'Curva do DI futuro, ETTJ, Tesouro Direto, Treasuries, Selic'], ['Economia', '#/economia', 'IPCA, Focus, PIB, desemprego, contas públicas, EUA']);
+  /*
+   * Grupos da busca que vêm de módulos (research/cripto.js, etf.js, fii.js, mercados.js): cada um com `achar` e
+   * `linhaBusca`. O grupo vai antes das ações quando o texto é o código ou o nome inteiro de um item dele (BTC, BOVA11,
+   * HGLG11, dólar), para o Enter abrir esse item. A ordem de `itens` tem de ser a mesma do desenho.
+   */
+  const PROVEDORES = [
+    ['Mercados', () => window.PrismaMercados, 6, (x) => `#/mercados/${encodeURIComponent(x.id)}`, (x) => window.PrismaMercados.linhaBusca(x, { esc, num, deltaS })],
+    ['ETFs', () => window.PrismaEtf, 6, (x) => `#/etf/${encodeURIComponent(x.t)}`, (x) => window.PrismaEtf.linhaBusca(x, { esc, brl, deltaS })],
+    ['FIIs', () => window.PrismaFii, 6, (x) => `#/fii/${encodeURIComponent(x.t)}`, (x) => window.PrismaFii.linhaBusca(x, { esc, brl, deltaS })],
+    ['Criptomoedas', () => window.PrismaCripto, 10, (x) => `#/cripto/${encodeURIComponent(x.s)}`, (x) => window.PrismaCripto.linhaBusca(x, { esc, num, deltaS })],
+  ];
+  // Páginas que respondem a uma palavra curta: "ibov" leva ao Ibovespa antes das ações que têm "ibov" no nome.
+  const ATALHOS = [[/^ibov(espa)?$/, '#/ibovespa'], [/^(juros?|di|di futuro|curva|selic|tesouro( direto)?|treasur(y|ies)|ettj)$/, '#/juros'], [/^(economia|ipca|inflacao|focus|pib|desemprego)$/, '#/economia'], [/^(mercados?|indices|commodities|cambio)$/, '#/mercados']];
   function buscar(q) {
     const n = norm(q).trim();
     // Sem nada digitado: o que a pessoa abriu por último e as mais negociadas, que são dado do site.
     const vistos = n ? [] : lerVistos().slice(0, 4).map((t) => EMP[t]);
     const emp = n ? acharEmpresas(q, 7) : maisNegociadas(5, vistos.map((e) => e.t));
     const cars = P.carteiras.filter((c) => !n || norm(c.nome).includes(n));
-    const pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
-    // Criptomoedas (research/cripto.js): o grupo vem antes das ações quando o texto é o símbolo ou o nome inteiro de
-    // uma delas (BTC, bitcoin), para o Enter abrir a moeda. A ordem de `itens` tem de ser a mesma do desenho.
-    const cri = n && window.PrismaCripto ? window.PrismaCripto.achar(q, 10) : [];
-    const criAntes = cri.some((c) => c.exata);
-    const itensCri = cri.map((c) => ({ href: `#/cripto/${encodeURIComponent(c.s)}` }));
-    // ETFs (research/etf.js): mesma regra, com o código inteiro (BOVA11) ou "etf" pondo o grupo antes das ações.
-    const etf = n && window.PrismaEtf ? window.PrismaEtf.achar(q, 6) : [];
-    const etfAntes = etf.some((x) => x.exata);
-    const itensEtf = etf.map((x) => ({ href: `#/etf/${encodeURIComponent(x.t)}` }));
-    // FIIs (research/fii.js): mesma regra, com o código inteiro (HGLG11) ou "fii" pondo o grupo antes das ações.
-    const fii = n && window.PrismaFii ? window.PrismaFii.achar(q, 6) : [];
-    const fiiAntes = fii.some((x) => x.exata);
-    const itensFii = fii.map((x) => ({ href: `#/fii/${encodeURIComponent(x.t)}` }));
+    const atalho = n ? ATALHOS.find(([re]) => re.test(n))?.[1] : null;
+    let pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
+    if (atalho) pags = [...PAGINAS.filter((p) => p[1] === atalho).slice(0, 1), ...pags.filter((p) => p[1] !== atalho)];
+    const grupos = n ? PROVEDORES.map(([nome, mod, max, href, linhaG]) => { const m = mod(); const r = m?.achar ? m.achar(q, max) : []; return { nome, r, antes: r.some((x) => x.exata), href, linhaG }; }).filter((g) => g.r.length) : [];
+    const antes = grupos.filter((g) => g.antes); const depois = grupos.filter((g) => !g.antes);
     const itensAcoes = [...vistos, ...emp].map((e) => ({ href: linkAcao(e.t) }));
-    const antes = [...(criAntes ? itensCri : []), ...(etfAntes ? itensEtf : []), ...(fiiAntes ? itensFii : [])];
-    const depois = [...(etfAntes ? [] : itensEtf), ...(fiiAntes ? [] : itensFii), ...(criAntes ? [] : itensCri)];
-    itens = [...antes, ...itensAcoes, ...depois, ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
+    const pagsAntes = atalho ? pags.slice(0, 1) : [];
+    const pagsDepois = atalho ? pags.slice(1) : pags;
+    itens = [...pagsAntes.map((p) => ({ href: p[1] })), ...antes.flatMap((g) => g.r.map((x) => ({ href: g.href(x) }))), ...itensAcoes, ...depois.flatMap((g) => g.r.map((x) => ({ href: g.href(x) }))), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pagsDepois.map((p) => ({ href: p[1] }))];
     sel = Math.min(sel, Math.max(0, itens.length - 1));
     let k = 0;
     const it = (html) => `<div class="busca-item${k === sel ? ' on' : ''}" data-k="${k++}">${html}</div>`;
     const acao = (e) => it(`${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(e.guia?.rec)}</span>`);
-    const grupoCri = () => (cri.length ? `<div class="busca-grupo">Criptomoedas</div>${cri.map((c) => it(window.PrismaCripto.linhaBusca(c, { esc, num, deltaS }))).join('')}` : '');
-    const grupoEtf = () => (etf.length ? `<div class="busca-grupo">ETFs</div>${etf.map((x) => it(window.PrismaEtf.linhaBusca(x, { esc, brl, deltaS }))).join('')}` : '');
-    const grupoFii = () => (fii.length ? `<div class="busca-grupo">FIIs</div>${fii.map((x) => it(window.PrismaFii.linhaBusca(x, { esc, brl, deltaS }))).join('')}` : '');
-    // A ordem dos grupos é a de `itens`: antes, ações, depois.
-    res.innerHTML = `${criAntes ? grupoCri() : ''}${etfAntes ? grupoEtf() : ''}${fiiAntes ? grupoFii() : ''}${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
+    const pagina = (p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`);
+    const grupo = (g) => `<div class="busca-grupo">${g.nome}</div>${g.r.map((x) => it(g.linhaG(x))).join('')}`;
+    // A ordem dos grupos é a de `itens`.
+    res.innerHTML = `${pagsAntes.length ? `<div class="busca-grupo">Página</div>${pagsAntes.map(pagina).join('')}` : ''}${antes.map(grupo).join('')}${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
       ${emp.length ? `<div class="busca-grupo">${n ? 'Ações' : 'Mais negociadas'}</div>${emp.map(acao).join('')}` : ''}
-      ${etfAntes ? '' : grupoEtf()}${fiiAntes ? '' : grupoFii()}${criAntes ? '' : grupoCri()}
+      ${depois.map(grupo).join('')}
       ${cars.length ? `<div class="busca-grupo">Carteiras da casa</div>${cars.map((c) => it(`<span class="emp"><span class="logo s" style="background:${c.cor}"></span><span class="emp-txt"><span class="emp-t">${esc(c.nome)}</span><span class="emp-n">desde ${dataBr(c.desde)}</span></span></span><span class="dir ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</span>`)).join('')}` : ''}
-      ${pags.length ? `<div class="busca-grupo">Páginas</div>${pags.map((p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`)).join('')}` : ''}
+      ${pagsDepois.length ? `<div class="busca-grupo">Páginas</div>${pagsDepois.map(pagina).join('')}` : ''}
       ${!itens.length ? '<div class="busca-grupo" style="text-transform:none;letter-spacing:0">Nada encontrado.</div>' : ''}`;
   }
   /*
@@ -4437,6 +4446,7 @@
     // A lista dos ETFs (~100 KB) só desce quando alguém abre a busca; quando chega, os resultados são refeitos (abaixo).
     window.PrismaEtf?.carregarLista?.();
     window.PrismaFii?.carregarLista?.();
+    window.PrismaMercados?.carregarLista?.();
   }
   function fecharTudo() { veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
   campo.addEventListener('input', () => { sel = 0; buscar(campo.value); });
@@ -4451,6 +4461,7 @@
   window.PrismaCripto?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
   window.PrismaEtf?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
   window.PrismaFii?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
+  window.PrismaMercados?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
   veu.addEventListener('click', fecharTudo);
   document.addEventListener('keydown', (ev) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();

@@ -207,6 +207,8 @@ body.assinante .topo-entrar, body.assinante #btn-assinar { display: none; }
 .fita-item { display: inline-flex; align-items: center; gap: 7px; }
 .fita-item b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fita-item img { width: 16px; height: 16px; border-radius: 4px; }
+a.fita-item { color: inherit; text-decoration: none; }
+a.fita-item:hover b, a.fita-item:focus-visible b { text-decoration: underline; text-underline-offset: 3px; }
 .fita .alta { color: #4fd49c; }
 .fita .baixa { color: #ff8a8e; }
 .fita-sep { width: 1px; height: 14px; background: rgba(255, 255, 255, 0.12); flex: none; }
