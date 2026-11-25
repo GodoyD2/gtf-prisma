@@ -1412,7 +1412,6 @@
     const LWC = raiz.LightweightCharts;
     const { createChart, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries, createSeriesMarkers, CrosshairMode, LineStyle, PriceScaleMode, ColorType } = LWC;
     const chavePrefs = op.prefs || PREFS;
-    const chavePadrao = `${chavePrefs}.padrao`;
     const prefs = ler(chavePrefs, {});
     let PR = op.prisma || {};
     const flags0 = { volume: true, rsi: true, macd: false, mme9: true, mme21: false, mms50: false, mms200: true, bb: false, eventos: true, alvo: false, faixa52: false, opcoes: false, ...(op.indPadrao || {}), ...(prefs.ind || {}) };
@@ -1456,11 +1455,6 @@
               <label data-busca="eventos fatos relevantes resultados capital proventos dividendos"><input type="checkbox" data-ind="eventos"><i class="ga-sw ga-sw-mk">F</i>Eventos: fatos, resultados, capital, proventos</label>
             </div>
             <div data-ga="marcas">${htmlMarcas()}</div>
-            <div class="ga-padrao">
-              <button type="button" data-ga="salvar-padrao" title="Guarda os indicadores e as configurações deste gráfico neste navegador; vale para qualquer papel">Salvar como padrão</button>
-              <button type="button" data-ga="voltar-padrao" title="Volta aos indicadores do padrão salvo">Voltar ao padrão</button>
-              <span class="ga-mudo" data-ga="padrao-msg" role="status"></span>
-            </div>
           </div>
         </div>
         <button type="button" class="comp" data-ga="btn-log" aria-pressed="false" title="Escala logarítmica: a mesma distância vale a mesma variação percentual">Log</button>
@@ -2198,9 +2192,7 @@
       const cfg = ev.target.closest('[data-cfg]');
       if (cfg) { abrirCfg(cfg.dataset.cfg); return; }
       const tira = ev.target.closest('[data-tirar]');
-      if (tira) { tirarInd(tira.dataset.tirar); return; }
-      if (ev.target.closest('[data-ga="salvar-padrao"]')) salvarPadrao();
-      else if (ev.target.closest('[data-ga="voltar-padrao"]')) voltarAoPadrao();
+      if (tira) tirarInd(tira.dataset.tirar);
     });
     ouvir(q('painel-ind'), 'change', (ev) => {
       const cb = ev.target.closest('[data-ind]');
@@ -2215,29 +2207,6 @@
       if (!bt || !estado.diario) return;
       tirarInd(bt.dataset.tirar);
     });
-
-    // -------------------------------------------------------------- salvar como padrão
-    // As escolhas do gráfico já ficam gravadas a cada mudança (valem para qualquer papel); o padrão é uma foto à parte,
-    // para voltar a ela depois de experimentar, e é o que um gráfico sem escolhas gravadas abre.
-    function msgPadrao(txt) { const m = q('padrao-msg'); m.textContent = txt; clearTimeout(msgPadrao.t); msgPadrao.t = setTimeout(() => { m.textContent = ''; }, 5000); }
-    function salvarPadrao() {
-      gravar(chavePadrao, { lista: estado.lista, ind: { volume: estado.ind.volume, eventos: estado.ind.eventos } });
-      msgPadrao(ler(chavePadrao, null) ? 'Padrão salvo neste navegador. Vale para qualquer papel.' : 'O navegador não deixou guardar o padrão.');
-    }
-    function voltarAoPadrao() {
-      const pd = ler(chavePadrao, null);
-      const base = { volume: true, rsi: true, macd: false, mme9: true, mme21: false, mms50: false, mms200: true, bb: false, eventos: true, ...(op.indPadrao || {}) };
-      estado.lista = pd ? listaDasEscolhas(pd.lista, {}) : listaDasEscolhas(null, base);
-      estado.ind.volume = pd ? !!pd.ind?.volume : !!base.volume;
-      estado.ind.eventos = pd ? !!pd.ind?.eventos : !!base.eventos;
-      fecharCfg(); marcarControles(); aplicarLista();
-      msgPadrao(pd ? 'Indicadores do padrão salvo.' : 'Nenhum padrão salvo: ficaram os indicadores de fábrica.');
-    }
-    {
-      // Gráfico sem escolhas gravadas abre no padrão salvo (o Pro e a página da ação têm o seu).
-      const pd = !prefs.lista ? ler(chavePadrao, null) : null;
-      if (pd) { estado.lista = listaDasEscolhas(pd.lista, {}); estado.ind.volume = !!pd.ind?.volume; estado.ind.eventos = !!pd.ind?.eventos; }
-    }
 
     // -------------------------------------------------------------- configuração de um indicador
     let cfgId = null; let cfgEspera = 0;
