@@ -27,8 +27,8 @@ test('sem as variáveis, a página segue sem login', () => {
 
 test('login em teste: a configuração só sai para quem pede', () => {
   assert.deepEqual(pedir(BASE), { semLogin: 'login em teste' });
-  assert.deepEqual(pedir(BASE, '/api/meu-prisma-config?teste=1'), { url: 'https://exemplo.supabase.co', anon: ANON });
-  assert.deepEqual(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1' }), { url: 'https://exemplo.supabase.co', anon: ANON });
+  assert.deepEqual(pedir(BASE, '/api/meu-prisma-config?teste=1'), { url: 'https://exemplo.supabase.co', anon: ANON, exigirConta: true });
+  assert.deepEqual(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1', MEUPRISMA_EXIGIR_CONTA: '0' }), { url: 'https://exemplo.supabase.co', anon: ANON });
 });
 
 test('a chave de serviço nunca sai', () => {
@@ -37,9 +37,9 @@ test('a chave de serviço nunca sai', () => {
   assert.ok(r.semLogin);
 });
 
-test('exigir conta: desligada por padrão, e só vale com o login disponível', () => {
-  assert.equal(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1' }).exigirConta, undefined);
-  assert.equal(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1', MEUPRISMA_EXIGIR_CONTA: '1' }).exigirConta, true);
+test('exigir conta: é o padrão com o login disponível, e a variável em 0 desliga', () => {
+  assert.equal(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1' }).exigirConta, true);
+  assert.equal(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1', MEUPRISMA_EXIGIR_CONTA: '0' }).exigirConta, undefined);
   // Login em teste e sem pedir: não vem configuração, então a página não tem como exigir nada.
   assert.equal(pedir({ ...BASE, MEUPRISMA_EXIGIR_CONTA: '1' }).exigirConta, undefined);
   assert.equal(pedir({ MEUPRISMA_EXIGIR_CONTA: '1' }).exigirConta, undefined);

@@ -613,7 +613,7 @@
         const e = EMP[p.ticker];
         const g = e?.guia;
         const equipe = g?.rec ? `${recChip(g.rec)}${fin(g.alvo) ? `<small class="mp-alvo">alvo ${brl(g.alvo)}${fin(g.potencial) ? ` (${pct(g.potencial, 0, true)})` : ''}</small>` : ''}` : e?.guiaV ? '<span class="rec rec-oculta">Recomendação</span>' : '<span class="mudo">—</span>';
-        const sistema = e?.tipo !== 'bdr' && e?.v?.veredito ? chipV(e.v.veredito) : '<span class="mudo">—</span>';
+        const sistema = e?.tipo !== 'bdr' && e?.v?.veredito ? chipV(e.v.veredito) : e?.tipo !== 'bdr' && e?.v?.vV ? '<span class="chip-v chip-oculto">Leitura</span>' : '<span class="mudo">—</span>';
         const est = estimadaDe(p.ticker);
         // Editando: subir, descer, editar e excluir o papel; fora disso, lançar compra e venda.
         const acoes = editandoPos
@@ -1058,8 +1058,8 @@
      * Conta grátis (funil de assinatura, 24/11/2026). Dois comportamentos:
      *   - convite: para quem não entrou e tem o login disponível, uma faixa discreta no topo chamando para criar a
      *     conta e guardar a carteira. Fecha com "Agora não" e não volta neste navegador.
-     *   - conta obrigatória: com `exigirConta` na configuração (MEUPRISMA_EXIGIR_CONTA=1 na Vercel, desligada por
-     *     padrão), a Minha Carteira só abre para quem entrou. Só vale com o login disponível: sem a configuração
+     *   - conta obrigatória (padrão desde 25/11/2026, decisão do dono: "o login deve ser necessário";
+     *     MEUPRISMA_EXIGIR_CONTA=0 na Vercel desliga): a Minha Carteira só abre para quem entrou. Só vale com o login disponível: sem a configuração
      *     da conta (login em teste, variáveis faltando) ninguém conseguiria entrar, e a página segue aberta.
      */
     const CHAVE_CONVITE = `${CHAVE}.convite-fechado`;
@@ -1067,7 +1067,7 @@
     const conviteDentro = () => (!conta.cfg || conta.sessao || conviteFechado() ? ''
       : '<div class="mp-convite"><span><b>Crie a sua conta grátis</b> para guardar a carteira e ver no celular e no computador.</span><span class="mp-convite-bts"><button type="button" class="btn btn-cobalto mp-btn-p" data-entrar>Entrar com Google</button><button type="button" class="mp-link" data-convite-fechar>Agora não</button></span></div>');
     const conviteHtml = () => `<div id="mp-convite-caixa">${conviteDentro()}</div>`;
-    const portaHtml = () => `<div class="card mp-boas-vindas"><h3>Entre para usar a Minha Carteira</h3><p>A conta é grátis: com ela a sua carteira fica guardada e aparece no celular e no computador.${cart.lancamentos.length || (cart.rf || []).length ? ' A carteira que já está neste navegador continua aqui e entra na sua conta quando você entrar.' : ''}</p><p><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button></p>${conta.erro ? `<p class="mp-conta-erro">${esc(conta.erro)}</p>` : ''}</div>`;
+    const portaHtml = () => `<div class="card mp-boas-vindas"><h3>${window.PrismaPlano?.compraPendente?.() ? 'Entre para continuar a assinatura' : 'Entre para usar a Minha Carteira'}</h3><p>A conta é grátis: com ela a sua carteira fica guardada e aparece no celular e no computador.${cart.lancamentos.length || (cart.rf || []).length ? ' A carteira que já está neste navegador continua aqui e entra na sua conta quando você entrar.' : ''}</p><p><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button></p>${conta.erro ? `<p class="mp-conta-erro">${esc(conta.erro)}</p>` : ''}</div>`;
     function pintarConta() {
       const cv = raiz && $('#mp-convite-caixa', raiz);
       if (cv) cv.innerHTML = conviteDentro();
@@ -2161,7 +2161,10 @@
       conta.sessao = lerSessao();
       configConta().then(async (cfg) => {
         if (!cfg) { if (conta.sessao) gravarSessao(null); return; }
+        const jaEstava = !!conta.sessao;
         await trocarCodigo();
+        // A sessão nasceu agora: o plano é lido de novo e a compra que esperava o login continua (research/plano.js).
+        if (!jaEstava && conta.sessao && await window.PrismaPlano?.aposLogin?.()) return;
         // Conta obrigatória: a tela desenhada antes de a configuração chegar dá lugar à porta (ou sai dela).
         if (cfg.exigirConta) desenhar();
         if (conta.sessao) { aoGravar = agendarSubida; await sincronizar(); } else pintarConta();
@@ -2200,7 +2203,7 @@
         if ('impColar' in d) { const texto = $('#mp-colar', raiz)?.value || ''; if (texto.trim()) lerArquivosImp([{ name: 'Texto colado', texto }]); return; }
         if ('desfazerImp' in d) { desfazerImportacao(); return; }
         if ('entrar' in d) { entrar(); return; }
-        if ('sair' in d) { sair(); if (conta.cfg?.exigirConta) desenhar(); return; }
+        if ('sair' in d) { sair(); if (conta.cfg?.exigirConta) desenhar(); window.PrismaPlano?.aposSair?.(); return; }
         if ('conviteFechar' in d) { try { localStorage.setItem(CHAVE_CONVITE, '1'); } catch (e) { /* vale só nesta visita */ } pintarConta(); return; }
         if ('editarPos' in d) { editandoPos = !editandoPos; desenhar(); raiz.querySelector('[data-editar-pos]')?.focus(); return; }
         if ('ordemValor' in d) { ordemPorValor(); return; }

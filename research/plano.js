@@ -84,6 +84,10 @@
     if (c.guia && P.empresas) {
       for (const t of Object.keys(c.guia)) if (P.empresas[t]) P.empresas[t].guia = c.guia[t];
     }
+    if (c.valor && P.empresas) {
+      // A leitura do Sistema de valor volta para dentro do `v` de cada empresa.
+      for (const t of Object.keys(c.valor)) { const e = P.empresas[t]; if (e && e.v) Object.assign(e.v, c.valor[t]); }
+    }
     if (c.carteiras && Array.isArray(P.carteiras)) {
       for (const cart of P.carteiras) {
         const p = c.carteiras[cart.id];
@@ -158,6 +162,29 @@
     return u.toString();
   }
 
+  /*
+   * Login antes da compra (decisão do dono, 25/11/2026). Quem clica em assinar sem estar logado tem a compra
+   * guardada por meia hora, entra na conta e é levado ao link da Guru logo depois do login (`aposLogin`, que a
+   * Minha Carteira chama quando a sessão nasce). `aposSair` recarrega a página com a cobrança ligada, para o
+   * lado pago que estava na memória ir embora junto com a sessão.
+   */
+  const CHAVE_COMPRA = 'prisma.site.compra-pendente';
+  const loginDisponivel = async () => !!(await configConta());
+  function guardarCompra(plano, periodo) { gravar(CHAVE_COMPRA, JSON.stringify({ plano, periodo, em: Date.now() }), sessionStorage); }
+  function compraPendente() {
+    try { const j = JSON.parse(ler(CHAVE_COMPRA, sessionStorage) || 'null'); return j && Date.now() - j.em < 30 * 60 * 1000 ? j : null; } catch (e) { return null; }
+  }
+  async function aposLogin() {
+    await carregar();
+    const c = compraPendente();
+    try { sessionStorage.removeItem(CHAVE_COMPRA); } catch (e) { /* sem armazenamento */ }
+    if (!c || !estado.cobranca) return false;
+    const link = linkDeCompra(c.plano, c.periodo, await sessao());
+    if (link) { location.href = link; return true; }
+    return false;
+  }
+  function aposSair() { if (estado.cobranca || estado.vitrine) location.reload(); }
+
   /** O modo do "Ver como" que corresponde ao plano real. */
   const modoDoNivel = (n) => (n === 'pro' ? 'pro' : n === 'investidor' ? 'investidor' : 'gratuito');
   function publico() {
@@ -172,10 +199,13 @@
     marcarOrigem,
     origem,
     linkDeCompra,
+    loginDisponivel, guardarCompra, compraPendente, aposLogin, aposSair,
     /** Conta de papéis com recomendação, para o raio-X de quem não tem o plano. Só números. */
     async raioX(papeis) {
       try {
-        const r = await fetch('/api/assinatura?acao=raiox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ papeis }) });
+        // Com a cobrança ligada a rota exige a conta e conta só a carteira guardada nela; a lista vale com ela desligada.
+        const s = await sessao();
+        const r = await fetch('/api/assinatura?acao=raiox', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(s ? { Authorization: `Bearer ${s.token}` } : {}) }, body: JSON.stringify({ papeis }) });
         return r.ok ? await r.json() : null;
       } catch (e) { return null; }
     },

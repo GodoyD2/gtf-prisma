@@ -156,6 +156,9 @@
   // diz que é armadilha"). O selo também é outro, de contorno (.chip-v no estilo.css).
   const VER = { compra: 'Desconto confirmado', cenarioA: 'Depende do juro', armadilha: 'Lucro piorando', semDesconto: 'Sem desconto' };
   const chipV = (v, g) => (v ? `<span class="chip-v v-${v}${g ? ' g' : ''}">${VER[v]}</span>` : '');
+  // Vitrine (cobrança ligada, sem o plano): `v.vV` diz que o Sistema tem leitura da ação, sem dizer qual.
+  const chipOculto = (g) => `<span class="chip-v chip-oculto${g ? ' g' : ''}">Leitura</span>`;
+  const chipVOuOculto = (e, g) => chipV(e?.v?.veredito, g) || (e?.v?.vV ? chipOculto(g) : '');
   const REC = { compra: 'Compra', neutro: 'Neutro', venda: 'Venda' };
   const recChip = (r, g) => (r ? `<span class="rec rec-${r}${g ? ' g' : ''}">${REC[r]}</span>` : '');
   // Trava de assinante. nivel 'investidor' (padrão): Investidor e Pro veem; 'pro': só o Pro (carteiras recomendadas).
@@ -2854,11 +2857,11 @@
           </div>`, ...travaRec)}
           ${bdr ? consensoBdrHtml(e, g) : pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Sistema de valor</span><span class="chip">quantitativo</span></div>
-            ${e.principal && !e.v ? `<div><span class="chip">Pela ${esc(e.principal)}</span></div><h3>O Sistema lê a ${esc(e.principal)}</h3><p>A régua compara o preço da classe mais negociada com a história da empresa; a leitura da ${esc(e.principal)} vale para a companhia.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a leitura ${IC.seta}</a>` : `${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
-            <h3>${esc(v.explicacao?.titulo || 'Sem avaliação')}</h3>
+            ${e.principal && !e.v ? `<div><span class="chip">Pela ${esc(e.principal)}</span></div><h3>O Sistema lê a ${esc(e.principal)}</h3><p>A régua compara o preço da classe mais negociada com a história da empresa; a leitura da ${esc(e.principal)} vale para a companhia.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a leitura ${IC.seta}</a>` : `${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : v.vV ? `<div>${chipOculto(true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
+            <h3>${esc(v.explicacao?.titulo || (v.vV ? 'O Sistema tem leitura desta ação' : 'Sem avaliação'))}</h3>
             <p>${esc(v.explicacao?.texto || '')}</p>`}
             <div class="painel-pe">${e.tipo === 'bdr' ? 'O Sistema de valor cobre as ações brasileiras com balanço na CVM: o BDR fica de fora.' : `${g?.rec ? 'Lê só os números; a recomendação da casa é a da equipe. ' : ''}Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.`}</div>
-          </div>`, 'Leitura do Sistema de valor', 'A leitura e a explicação ficam com os assinantes.')}
+          </div>`, 'Leitura do Sistema de valor', 'A leitura e a explicação ficam com os assinantes.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t })}
           <div class="card painel prisma-card">
             <div class="painel-rot"><span>Prisma da ${bdr ? 'companhia' : 'ação'}</span><span style="color:var(--escuro-tinta-3)">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
             <div class="leque">${leque}</div>
@@ -3410,7 +3413,11 @@
       // Aluguel e opções (historico/derivados/): as seções entram antes das Notícias quando o arquivo chega.
       baixarDerivados(t).then((d) => {
         if (!vivo || !d || !$('#s-noticias')) return;
-        const html = (d.aluguel ? aluguelHtml(t, d.aluguel, e.tipo === 'bdr') : '') + (opcoesValem(d.opcoes) ? opcoesHtml(t, d.opcoes) : '');
+        // Aluguel e opções são do plano Investidor (25/11/2026, decisão do dono: seguem a tabela de planos). A trava é
+        // visual: os arquivos de historico/derivados continuam públicos até serem servidos por Function.
+        const opTrava = { botao: 'Assinar', origem: 'papel', x: t };
+        const html = (d.aluguel ? pro(aluguelHtml(t, d.aluguel, e.tipo === 'bdr'), 'Aluguel de ações', 'Quanto do free float está alugado, a taxa e a série ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '')
+          + (opcoesValem(d.opcoes) ? pro(opcoesHtml(t, d.opcoes), 'Grade de opções', 'A grade, o em aberto e a posição de quem vendeu ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '');
         if (!html) return;
         $('#s-noticias').insertAdjacentHTML('beforebegin', html);
         $('#subnav a[href="#s-noticias"]')?.insertAdjacentHTML('beforebegin', (d.aluguel ? '<a href="#s-aluguel">Aluguel</a>' : '') + (opcoesValem(d.opcoes) ? '<a href="#s-opcoes">Opções</a>' : ''));
@@ -3499,12 +3506,14 @@
           const aba = ABAS_SIS.find((a) => a.id === st.sis);
           const rv = M.resumoValor?.vereditos || {};
           const linhas = LISTA.filter((e) => e.v?.veredito === st.sis).sort((a, b) => (a.v.desconto ?? 0) - (b.v.desconto ?? 0));
+          // Vitrine: o pacote não diz qual ação está em cada leitura; a contagem (rv) continua.
+          const semLeitura = !linhas.length && (rv[st.sis] || 0) > 0;
           const L = { sobe: ['▲ sobe', 'alta'], cai: ['▼ cai', 'baixa'], estavel: ['estável', 'neutra'], atencao: ['atenção', 'baixa'] };
           corpo.innerHTML = `<div class="card" style="border-radius:0 0 18px 18px;border-top:0">
             <div class="filtros"><div class="seg" id="f-sis">${ABAS_SIS.map((a) => `<button type="button" data-s="${a.id}"${a.id === st.sis ? ' class="on"' : ''}>${a.nome} · ${rv[a.id] ?? 0}</button>`).join('')}</div><span class="mudo" style="margin-left:auto;font-size:12.5px">Cenário vigente: ${esc(M.cenario?.atual || 'B')} · DI jan/31 ${num(M.di31, 2)}%</span></div>
             <div class="explica">${aba.explica} <span class="mudo">O Sistema lê só os números; a recomendação é a da equipe.</span></div>
             ${pro(`<div class="tabela-envolve"><table class="tabela"><thead><tr><th class="pos">#</th><th>Empresa</th><th>Leitura</th><th class="num">Contra a história</th><th>Régua</th><th>Lucro</th><th class="num">Juros (+1 pp)</th><th>Equipe</th><th class="num">12 meses</th></tr></thead><tbody>
-            ${linhas.map((e, i) => { const lz = L[e.v.lucro] || ['—', 'neutra']; return `<tr class="link" data-t="${e.t}"><td class="pos">${i + 1}</td><td>${empCel(e)}</td><td>${chipV(e.v.veredito)}</td><td class="num"><span style="display:inline-flex;align-items:center;gap:8px;justify-content:flex-end"><i style="display:block;height:6px;border-radius:3px;width:${Math.min(70, Math.abs(e.v.desconto || 0) * 90)}px;background:${(e.v.desconto || 0) < 0 ? 'var(--alta-viva)' : 'var(--baixa-viva)'}"></i><b>${pct(e.v.desconto, 0, true)}</b></span></td><td class="mudo">${esc(e.v.rotulo || '')} ${mult(e.v.atual)} / ${mult(e.v.mediana)}</td><td class="${lz[1]}">${lz[0]}</td><td class="num ${cls(e.v.juros)}">${pct(e.v.juros, 1, true)}</td><td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td class="num">${deltaS(e.ret?.a1, 0)}</td></tr>`; }).join('')}
+            ${semLeitura ? linhasOcultas(Math.min(rv[st.sis], 12), 12) : ''}${linhas.map((e, i) => { const lz = L[e.v.lucro] || ['—', 'neutra']; return `<tr class="link" data-t="${e.t}"><td class="pos">${i + 1}</td><td>${empCel(e)}</td><td>${chipV(e.v.veredito)}</td><td class="num"><span style="display:inline-flex;align-items:center;gap:8px;justify-content:flex-end"><i style="display:block;height:6px;border-radius:3px;width:${Math.min(70, Math.abs(e.v.desconto || 0) * 90)}px;background:${(e.v.desconto || 0) < 0 ? 'var(--alta-viva)' : 'var(--baixa-viva)'}"></i><b>${pct(e.v.desconto, 0, true)}</b></span></td><td class="mudo">${esc(e.v.rotulo || '')} ${mult(e.v.atual)} / ${mult(e.v.mediana)}</td><td class="${lz[1]}">${lz[0]}</td><td class="num ${cls(e.v.juros)}">${pct(e.v.juros, 1, true)}</td><td>${recChip(e.guia?.rec) || '<span class="mudo">—</span>'}</td><td class="num">${deltaS(e.ret?.a1, 0)}</td></tr>`; }).join('')}
             </tbody></table></div>`, 'Sistema de valor completo')}</div>`;
           $('#f-sis').addEventListener('click', (ev) => { const b = ev.target.closest('[data-s]'); if (!b) return; st.sis = b.dataset.s; desenhar(); });
         }
@@ -3568,7 +3577,7 @@
         const rows = LISTA.filter((e) => !st.tipo || (st.tipo === 'bdr' ? e.tipo === 'bdr' : e.tipo !== 'bdr')).filter((e) => !st.setor || e.s === st.setor).filter((e) => !q || norm(e.t).includes(q) || norm(e.n).includes(q) || norm(e.sg).includes(q) || norm(e.ss).includes(q))
           .sort((a, b) => { const x = col?.v ? col.v(a) : 0; const y = col?.v ? col.v(b) : 0; if (!fin(x)) return 1; if (!fin(y)) return -1; return (x - y) * st.dir; });
         $('#t-acoes').innerHTML = `<table class="tabela"><thead><tr>${cols.map((c) => `<th class="${c.v ? 'ord num' : ''}${c.id === st.ord ? ' on' : ''}" data-c="${c.id}"${c.dica ? ` title="${esc(c.dica)}"` : ''}>${c.rot}${c.id === st.ord ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
-          ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${cols.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || (e.guiaV ? '<span class="rec rec-oculta">Recomendação</span>' : '<span class="mudo">—</span>')}</td><td>${chipV(e.v?.veredito) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
+          ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${cols.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || (e.guiaV ? '<span class="rec rec-oculta">Recomendação</span>' : '<span class="mudo">—</span>')}</td><td>${chipVOuOculto(e) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
       };
       desenhar();
       $('#a-busca').addEventListener('input', (ev) => { st.busca = ev.target.value; desenhar(); });
@@ -4148,7 +4157,7 @@
       { rot: 'Potencial até o alvo', dir: 1, v: (e) => e.guia?.potencial, f: (x) => deltaS(x, 0) },
     ] },
     { nome: 'Sistema de valor', pro: true, linhas: [
-      { rot: 'Leitura', html: (e) => chipV(e.v?.veredito) || '<span class="cmp-na">fora da régua</span>' },
+      { rot: 'Leitura', html: (e) => chipVOuOculto(e) || '<span class="cmp-na">fora da régua</span>' },
       { rot: 'Régua', html: (e) => (e.v?.rotulo && fin(e.v.atual) ? `${esc(e.v.rotulo)} ${mult(e.v.atual, e.v.regua === 'pvp' ? 2 : 1)}` : '—') },
       // Sem verde e vermelho: abaixo da própria mediana é mais barato, o que não é bom nem ruim sozinho.
       { rot: 'Contra a mediana de 5 anos', dir: -1, v: (e) => (fin(e.v?.atual) && fin(e.v?.mediana) && e.v.mediana > 0 ? e.v.atual / e.v.mediana - 1 : null), f: (x) => pct(x, 0, true) },
@@ -4484,6 +4493,7 @@
     const t = (q.toUpperCase().match(/\b[A-Z]{4}\d{1,2}\b/) || [])[0]; const e = t && EMP[t];
     let r;
     if (e && /recomenda|equipe|alvo/i.test(q)) r = e.guia?.rec ? `<p><b>${REC[e.guia.rec]}</b>, pela equipe da The Link Research no ${e.guia.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)}${fin(e.guia.alvo) ? `, com preço-alvo de <b>${brl(e.guia.alvo)}</b> (${pct(e.guia.potencial, 0, true)} sobre o fechamento de ${brl(e.preco)})` : ''}.</p><p><a class="mais" href="${linkAcao(t)}">Abrir ${t} ${IC.seta}</a></p>` : e.guiaV ? `<p>A equipe da The Link Research tem recomendação${e.guiaV.alvo ? ' e preço-alvo' : ''} para ${t}. Ficam com os planos Investidor e Pro.</p><p><a class="mais" href="#/planos" data-origem="papel" data-origem-x="${t}" data-anual>Assinar ${IC.seta}</a></p>` : `<p>${t} ainda não tem recomendação da equipe. O Sistema de valor diz: <b>${VER[e.v?.veredito] || 'fora da régua'}</b>.</p>`;
+    else if (e && /barata|caro|valor/i.test(q) && !e.v?.veredito && e.v?.vV) r = `<p>O Sistema de valor tem leitura de ${t}. Fica com os planos Investidor e Pro.</p><p><a class="mais" href="#/planos" data-origem="papel" data-origem-x="${t}" data-anual>Assinar ${IC.seta}</a></p>`;
     else if (e && /barata|caro|valor/i.test(q)) r = `<p><b>${VER[e.v?.veredito] || 'Fora da régua'}.</b> ${esc(e.v?.explicacao?.texto || '')}</p><p class="mudo" style="font-size:12px">Fonte: demonstrações da CVM e preços da B3; mediana de ${M.historiaDe} a ${M.historiaAte}.</p>`;
     else if (e && /trimestre|resultado|lucro/i.test(q)) { const t3 = e.v?.trimestre; r = t3 ? `<p>No <b>${t3.periodo}</b>, a receita ${t3.receitaVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.receitaVar), 0)} e o lucro ${fin(t3.lucroVar) ? `${t3.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.lucroVar), 0)}` : 'não tem comparação'} sobre um ano antes. A margem EBITDA foi de ${pct(t3.margemEbitda)}, contra ${pct(t3.margemEbitdaAnt)}.</p><p class="mudo" style="font-size:12px">Fonte: ITR entregue à CVM.</p>` : '<p>Sem trimestre comparável na CVM.</p>'; }
     else if (/compra|potencial|ideia/i.test(q) && !idEscolhidas().length && COM_REC) r = `<p>As recomendações da equipe, para ${COM_REC} ações, ficam com os planos Investidor e Pro.</p><p><a class="mais" href="#/planos" data-origem="relatorio" data-anual>Assinar ${IC.seta}</a></p>`;
@@ -4606,7 +4616,16 @@
       const qual = a.dataset.assinar;
       const plano = PLANO_DO_BOTAO[qual];
       if (plano) {
-        const link = pl.linkDeCompra(plano, a.dataset.periodo || 'anual', await pl.sessao());
+        // O login vem antes da compra (decisão do dono, 25/11/2026): a assinatura nasce ligada à conta, e quem
+        // paga consegue entrar para destravar. Sem sessão, a pessoa entra primeiro e a compra continua sozinha
+        // depois do login (research/plano.js). Com o login indisponível não há como comprar.
+        const periodo = a.dataset.periodo || 'anual';
+        const conta = await pl.sessao();
+        if (!conta) {
+          if (await pl.loginDisponivel()) { pl.guardarCompra(plano, periodo); avisar('Entre na sua conta para assinar. A compra continua em seguida.'); location.hash = '#/minha-carteira'; } else avisar('As assinaturas ainda não abriram. Por enquanto o acesso está liberado.');
+          return;
+        }
+        const link = pl.linkDeCompra(plano, periodo, conta);
         if (link) { location.href = link; return; }
         avisar('A compra deste plano ainda não está aberta. Tente de novo em instantes.');
         return;

@@ -12,24 +12,12 @@
 // Recomendação e alvo são da equipe (Guia); o resto é fato oficial (B3 e CVM). O motor não conhece o plano
 // de ninguém: quem envia decide o que cada plano recebe (recomendação e alvo são do Investidor e do Pro).
 
+import { papeisDaCarteira } from '../api/_assinaturas.js';
+
+export { papeisDaCarteira };
 export const LIMIAR_DO_ALVO = 0.005;
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const REC = { compra: 'compra', neutro: 'neutro', venda: 'venda' };
-const TICKER = /^[A-Z0-9]{4,8}$/;
-
-/** Os papéis com posição hoje numa carteira guardada (lançamentos inicial, compra e venda). Sem renda fixa. */
-export function papeisDaCarteira(dados) {
-  const saldo = new Map();
-  for (const l of Array.isArray(dados?.lancamentos) ? dados.lancamentos : []) {
-    const t = String(l?.t || '').trim().toUpperCase();
-    const q = Number(l?.qtd);
-    if (!TICKER.test(t) || !(q > 0)) continue;
-    saldo.set(t, (saldo.get(t) || 0) + (l.tipo === 'venda' ? -q : q));
-  }
-  // A quantidade vendida e a comprada podem estar em escalas diferentes (desdobramento no meio): sobra pequena
-  // ainda é posição, e saldo zerado ou negativo não é.
-  return [...saldo.entries()].filter(([, q]) => q > 1e-9).map(([t]) => t).sort();
-}
 
 /** O que mudou entre dois Guias ({ TICKER: { rec, alvo } }). Só recomendação e alvo. */
 export function mudancasDoGuia(antes = {}, agora = {}) {

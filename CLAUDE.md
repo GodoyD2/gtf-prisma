@@ -4791,8 +4791,7 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   nada, Investidor a recomendação e o alvo, Pro também as carteiras; token inválido, banco fora ou erro é
   Essencial (nunca libera na dúvida). `POST ?acao=raiox` com `{ papeis }` devolve só números (quantos têm
   recomendação, quantas compras, neutros e vendas) e, com menos de 3 cobertos (`RAIOX_MINIMO`), nem a divisão.
-  **A contagem é um oráculo por diferença**: duas listas que diferem em um papel revelam a recomendação dele.
-  Aceito por ora (decisão do dono se quiser fechar: exigir login e contar só a carteira guardada na conta).
+  Com a cobrança ligada conta só a carteira guardada na conta (ver as decisões de 25/11).
 - **No navegador, `research/plano.js`** (`window.PrismaPlano`, carregado depois do `dados.js` no site e no
   modo Trader): lê a configuração; com a cobrança ligada ou o pacote em vitrine, busca o conteúdo com o token
   e o encaixa no `window.PRISMA`; dispara `prisma:plano`, e o `app.js` aplica o plano real como TETO do "Ver
@@ -4814,17 +4813,34 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   papéis: A compras, B neutros e C vendas"; quais são, só para quem assina. Sem o lado pago no navegador, X
   sai do `guiaV` e a divisão vem da rota. `MOSTRAR_EQUIPE = false` tira o bloco.
 - **Conta grátis**: convite discreto no topo da Minha Carteira para quem não entrou e tem o login disponível
-  ("Agora não" fecha neste navegador). `MEUPRISMA_EXIGIR_CONTA=1` na Vercel (desligada por padrão) faz a página
-  abrir só para quem entrou; só vale com o login disponível.
+  ("Agora não" fecha neste navegador); só aparece com a conta obrigatória desligada (ver as decisões de 25/11).
 - **Alertas, sem envio**: `scripts/_alertas.mjs` (puro) e `node scripts/alertas.mjs [--carteira=arquivo |
   --papeis=A,B] [--anterior=guia.json] [--guardar]` imprimem em JSON os alertas do dia de cada carteira
   (mudança de recomendação ou de alvo entre a foto anterior do Guia e a de hoje, alvo atingido, fato
   relevante, data com). Lê as carteiras das contas só com `MEUPRISMA_SUPABASE_SERVICE` no `.env.local`.
   Falta o provedor de e-mail, que é decisão do dono.
-- **Ainda público, com a trava só visual** (cada um pede servir por Function em vez de estático): o Sistema
-  de valor (`v` de cada empresa e `mercado.resumoValor`, uns 250 KB no pacote), os balanços desde 2010 e a
-  planilha (`historico/balancos/`), aluguel e opções (`historico/derivados/`, hoje abertos ao visitante), os
-  bancos lá fora (`historico/bancos-fora/`). Análise com IA, setoriais e links da sala ainda não existem no
+- **Decisões do dono de 25/11/2026** ("o login deve ser necessário", raio-X e aluguel e opções "do jeito que
+  você quiser"):
+  - **Login antes da compra.** Com a cobrança ligada, o botão do plano de quem não entrou guarda a compra por
+    meia hora (`prisma.site.compra-pendente`), leva à Minha Carteira para entrar e, nascida a sessão, vai sozinho
+    ao link da Guru com o `source` da conta (`PrismaPlano.aposLogin`). Com o login indisponível, o aviso de que as
+    assinaturas ainda não abriram. Sair da conta com a cobrança ligada recarrega a página (`aposSair`).
+  - **Minha Carteira pede a conta por padrão** quando o login está disponível (`MEUPRISMA_EXIGIR_CONTA=0`
+    desliga). Com o login em teste a configuração não sai para o público e a página segue aberta.
+  - **Raio-X**: com a cobrança ligada a rota exige a conta e conta SÓ a carteira guardada nela, lida com o token
+    da própria pessoa (RLS); a lista do corpo é ignorada. Fecha a descoberta do rótulo comparando duas listas.
+    Desligada, conta a lista do corpo, como antes.
+  - **Sistema de valor**: a LEITURA (`veredito`, `explicacao`, `lucro`, `fora`, em `LEITURA_DO_SISTEMA`) sai de
+    `v` na vitrine, fica `v.vV: true` e volta pela rota para Investidor e Pro (`pago.valor`). A régua, o múltiplo
+    e a mediana, o desconto, o trimestre e a sensibilidade a juros e dólar continuam públicos, porque alimentam
+    a lista "abaixo da própria história" da home, as lentes do Raio-X e o comparador. As contagens de
+    `mercado.resumoValor` também ficam.
+  - **Aluguel e opções são do Investidor**, como a tabela de planos já dizia: as duas seções da página do papel
+    ficam atrás da trava para o visitante. A trava é visual (os arquivos de `historico/derivados/` seguem
+    públicos); o ranking Mais alugadas e o quadro da home continuam abertos, como vitrine.
+- **Ainda público, com a trava só visual** (cada um pede servir por Function em vez de estático): os balanços
+  desde 2010 e a planilha (`historico/balancos/`), aluguel e opções (`historico/derivados/`), os bancos lá fora
+  (`historico/bancos-fora/`). Análise com IA, setoriais e links da sala ainda não existem no
   site (os links já saem só para o Pro em `/api/assinatura`).
 - Ensaio local: `PORT=5181 PRISMA_COBRANCA=1 node server.js` com um `research/dados.js` de vitrine e o
   `api/_site-pago.js` gerados por `separar` (o `server.js` responde `/api/assinatura` e `/api/meu-prisma-config`).

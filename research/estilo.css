@@ -1508,3 +1508,6 @@ tr[data-mk].on .evo-ic { opacity: 1; }
 /* Garantia de 7 dias, embaixo dos cartões dos planos. */
 .pl-garantia { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 16px 0 0; font-size: 13px; color: var(--tinta-2); text-align: center; }
 .pl-garantia svg { width: 16px; height: 16px; flex: none; color: var(--tinta-3); }
+
+.chip-oculto { background: var(--fundo-2); color: var(--tinta-3); }
+.chip-oculto::before { background: var(--tinta-4); }

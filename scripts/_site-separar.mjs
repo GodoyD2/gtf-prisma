@@ -12,17 +12,29 @@
 // `guia` vira null na vitrine de propósito: todo leitor do site já trata "papel sem recomendação", então
 // nenhum deles quebra nem mostra dado; quem desenha a vitrine trancada lê `guiaV`.
 //
-// O que ainda NÃO passa por aqui (segue público, a trava é só visual): o Sistema de valor (`v` de cada
-// empresa e `mercado.resumoValor`) e os arquivos de historico/ (balanços, aluguel, opções, bancos lá fora).
+// Sistema de valor (25/11/2026): o que é de assinante é a LEITURA (o veredito, a explicação, o sinal do lucro e
+// o "fora da régua"), que sai de `v` na vitrine e deixa `vV: true` no lugar. O que alimenta listas e lentes
+// abertas continua em `v`: a régua, o múltiplo de hoje e a mediana, o desconto, o trimestre, a sensibilidade
+// a juros e dólar. As contagens de `mercado.resumoValor` também ficam (são totais, como os do Guia).
+//
+// O que ainda NÃO passa por aqui (segue público, a trava é só visual): os arquivos de historico/ (balanços,
+// aluguel, opções, bancos lá fora).
 
-export const VERSAO_PAGO = 1;
+export const VERSAO_PAGO = 2;
+/** Os campos da leitura do Sistema de valor que são de assinante. */
+export const LEITURA_DO_SISTEMA = ['veredito', 'explicacao', 'lucro', 'fora'];
+const leituraDe = (v) => { const o = {}; for (const k of LEITURA_DO_SISTEMA) if (v && k in v) o[k] = v[k]; return o; };
+const semLeitura = (v) => { const o = { ...v }; for (const k of LEITURA_DO_SISTEMA) delete o[k]; return { ...o, vV: true }; };
 
 /** O que sobra da recomendação na vitrine: que existe, de qual guia, e se tem alvo. Nunca o rótulo nem o valor. */
 export const vitrineDoGuia = (g) => (g && g.rec ? { livro: g.livro || 'acoes', alvo: typeof g.alvo === 'number' && Number.isFinite(g.alvo) } : null);
 
 export function separar(saida, { vitrine = false } = {}) {
-  const pago = { v: VERSAO_PAGO, geradoEm: saida.geradoEm || null, dataPreco: saida.dataPreco || null, guia: {}, carteiras: {} };
-  for (const [t, e] of Object.entries(saida.empresas || {})) if (e && e.guia) pago.guia[t] = e.guia;
+  const pago = { v: VERSAO_PAGO, geradoEm: saida.geradoEm || null, dataPreco: saida.dataPreco || null, guia: {}, valor: {}, carteiras: {} };
+  for (const [t, e] of Object.entries(saida.empresas || {})) {
+    if (e && e.guia) pago.guia[t] = e.guia;
+    if (e && e.v && e.v.veredito) pago.valor[t] = leituraDe(e.v);
+  }
   for (const c of saida.carteiras || []) {
     pago.carteiras[c.id] = { composicao: c.composicao || [], papeis: c.prov12?.papeis || null };
   }
@@ -30,9 +42,10 @@ export function separar(saida, { vitrine = false } = {}) {
 
   const empresas = {};
   for (const [t, e] of Object.entries(saida.empresas || {})) {
-    if (!e || !e.guia) { empresas[t] = e; continue; }
-    const v = vitrineDoGuia(e.guia);
-    empresas[t] = { ...e, guia: null, ...(v ? { guiaV: v } : {}) };
+    const temLeitura = !!(e && e.v && e.v.veredito);
+    if (!e || (!e.guia && !temLeitura)) { empresas[t] = e; continue; }
+    const g = e.guia ? vitrineDoGuia(e.guia) : null;
+    empresas[t] = { ...e, ...(e.guia ? { guia: null } : {}), ...(g ? { guiaV: g } : {}), ...(temLeitura ? { v: semLeitura(e.v) } : {}) };
   }
   const carteiras = (saida.carteiras || []).map((c) => {
     const n = (c.composicao || []).length;

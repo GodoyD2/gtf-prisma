@@ -229,7 +229,7 @@ function supabase(env, fetchFn) {
 }
 
 /** Quem está logado no site, pelo token do Supabase do público. E-mail só conta se estiver confirmado. */
-async function usuarioDoToken(env, fetchFn, token) {
+export async function usuarioDoToken(env, fetchFn, token) {
   const url = texto(env.MEUPRISMA_SUPABASE_URL).replace(/\/+$/, '');
   const anon = texto(env.MEUPRISMA_SUPABASE_ANON);
   if (!url || !anon || !token) return null;
@@ -275,8 +275,30 @@ export function conteudoDoNivel(pago, nivel) {
   const n = ORDEM[nivel] || 0;
   return {
     guia: n >= ORDEM.investidor ? (pago?.guia || {}) : null,
+    valor: n >= ORDEM.investidor ? (pago?.valor || {}) : null,
     carteiras: n >= ORDEM.pro ? (pago?.carteiras || {}) : null,
   };
+}
+
+/** Os papéis com posição hoje numa carteira guardada da Minha Carteira (inicial e compra menos venda). Sem renda fixa. */
+export function papeisDaCarteira(dados) {
+  const saldo = new Map();
+  for (const l of Array.isArray(dados?.lancamentos) ? dados.lancamentos : []) {
+    const t = texto(l?.t).toUpperCase();
+    const q = Number(l?.qtd);
+    if (!/^[A-Z0-9]{4,8}$/.test(t) || !(q > 0)) continue;
+    saldo.set(t, (saldo.get(t) || 0) + (l.tipo === 'venda' ? -q : q));
+  }
+  return [...saldo.entries()].filter(([, q]) => q > 1e-9).map(([t]) => t).sort();
+}
+
+/** A carteira que a pessoa guardou na conta, lida com o token DELA (o RLS só entrega a própria linha). */
+async function carteiraDaConta(env, fetchFn, token, usuario) {
+  const url = texto(env.MEUPRISMA_SUPABASE_URL).replace(/\/+$/, '');
+  const anon = texto(env.MEUPRISMA_SUPABASE_ANON);
+  const r = await fetchFn(`${url}/rest/v1/meu_prisma_carteiras?select=dados&user_id=eq.${usuario.id}`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error(`supabase carteira ${r.status}`);
+  return (await r.json())[0]?.dados || null;
 }
 
 // Abaixo disso a contagem por tipo não sai: com um ou dois papéis cobertos, "1 venda" já diz qual é.
@@ -309,7 +331,9 @@ export function contarRaioX(pago, papeis) {
  * GET              o plano de quem está logado (Authorization: Bearer <token do Supabase do público>)
  * GET  ?acao=conteudo  o lado pago do pacote do site, pelo plano de quem pede (token opcional). Com a cobrança
  *                      desligada entrega tudo a qualquer um, como o site sempre fez.
- * POST ?acao=raiox     { papeis: [...] } -> quantos têm recomendação e de que tipo (só números; token não é exigido)
+ * POST ?acao=raiox     quantos papéis têm recomendação e de que tipo, só números. Com a cobrança desligada conta a
+ *                      lista do corpo ({ papeis: [...] }); ligada, exige a conta e conta SÓ a carteira guardada nela
+ *                      (decisão do dono, 25/11/2026: fecha a descoberta do rótulo comparando duas listas)
  */
 export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos = {}, corpo = null } = {}, deps = {}) {
   const env = deps.env || process.env;
@@ -382,9 +406,21 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
     if (metodo !== 'POST') return { status: 405, corpo: { erro: 'use POST' } };
     let dados = corpo;
     if (typeof dados === 'string') { try { dados = JSON.parse(dados); } catch { dados = null; } }
-    if (!dados || !Array.isArray(dados.papeis)) return { status: 422, corpo: { erro: 'mande { papeis: [...] }' } };
     const pago = await pacotePago(deps);
     if (!pago) return { status: 503, corpo: { erro: 'sem o pacote do dia' } };
+    if (env.PRISMA_COBRANCA === '1') {
+      const token = texto(cabecalhos.authorization || cabecalhos.Authorization).replace(/^Bearer\s+/i, '');
+      if (!token) return { status: 401, corpo: { erro: 'entre na conta' } };
+      try {
+        const usuario = await usuarioDoToken(env, fetchFn, token);
+        if (!usuario) return { status: 401, corpo: { erro: 'sessão inválida' } };
+        return { status: 200, corpo: { ...contarRaioX(pago, papeisDaCarteira(await carteiraDaConta(env, fetchFn, token, usuario))), daConta: true } };
+      } catch (e) {
+        console.error(`raio-x: falha ao ler a carteira (${e.message})`);
+        return { status: 502, corpo: { erro: 'não deu para ler a carteira agora' } };
+      }
+    }
+    if (!dados || !Array.isArray(dados.papeis)) return { status: 422, corpo: { erro: 'mande { papeis: [...] }' } };
     return { status: 200, corpo: contarRaioX(pago, dados.papeis) };
   }
 

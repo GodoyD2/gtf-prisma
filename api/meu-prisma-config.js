@@ -19,7 +19,7 @@ function chavePublica(k) {
 // ser publicado, a configuração só sai para quem pede (`?teste=1`, que a página manda depois de aberta uma vez
 // com `?login=1`); os demais ficam sem o botão, em vez de cair no "acesso bloqueado" do Google.
 // MEUPRISMA_LOGIN_ABERTO=1 na Vercel abre para todos.
-// MEUPRISMA_EXIGIR_CONTA=1 (24/11/2026, desligada por padrão) faz a Minha Carteira pedir a conta para abrir.
+// Com o login disponível, a Minha Carteira pede a conta para abrir (MEUPRISMA_EXIGIR_CONTA=0 desliga).
 export default function handler(req, res) {
   const url = (process.env.MEUPRISMA_SUPABASE_URL || '').trim();
   const anon = (process.env.MEUPRISMA_SUPABASE_ANON || '').trim();
@@ -29,7 +29,8 @@ export default function handler(req, res) {
   try { teste = new URL(req.url || '/', 'http://local').searchParams.get('teste') === '1'; } catch { teste = false; }
   if (process.env.MEUPRISMA_LOGIN_ABERTO !== '1' && !teste) return res.status(200).json({ semLogin: 'login em teste' });
   if (!chavePublica(anon)) return res.status(200).json({ semLogin: 'a chave cadastrada não é a pública' });
-  // MEUPRISMA_EXIGIR_CONTA=1: a Minha Carteira passa a pedir a conta (grátis) para abrir. Desligada por padrão, e só
-  // chega aqui com o login disponível: sem ele ninguém conseguiria entrar.
-  res.status(200).json({ url: url.replace(/\/+$/, ''), anon, ...(process.env.MEUPRISMA_EXIGIR_CONTA === '1' ? { exigirConta: true } : {}) });
+  // A Minha Carteira pede a conta (grátis) para abrir, por padrão desde 25/11/2026 (decisão do dono: "o login deve
+  // ser necessário"); MEUPRISMA_EXIGIR_CONTA=0 desliga. Só chega aqui com o login disponível: com ele em teste a
+  // configuração não sai para o público, e a página segue aberta como hoje.
+  res.status(200).json({ url: url.replace(/\/+$/, ''), anon, ...(process.env.MEUPRISMA_EXIGIR_CONTA !== '0' ? { exigirConta: true } : {}) });
 }
