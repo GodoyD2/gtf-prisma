@@ -697,7 +697,10 @@ npm run sellside && npm run publicar:ativo
 SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh   # sobe o main commitado + os pacotes gerados
 ```
 
-Desde 10/11/2026 o deploy sai da cópia limpa `~/gtf-prisma-deploy` (ver "Tarefa automática").
+Desde 10/11/2026 o deploy sai da cópia limpa `~/gtf-prisma-deploy` (ver "Tarefa automática"). Desde 24/11/2026 o
+commit que sobe vai também para o main do GitHub (`origin`, GodoyD2/gtf-prisma, privado), no fim do deploy de código
+(`SO_DEPLOY` e a rodada da noite; a do pregão não muda o commit): o GitHub fica igual ao que está no ar. Só avança, sem
+força; falha vira aviso e não derruba a publicação. De 05 a 24/11 ninguém enviava, e o GitHub ficou 329 commits atrás.
 `vercel --prod --cwd ~/gtf-prisma` ainda funciona, mas sobe a pasta de trabalho com o que estiver
 pela metade nela: evite.
 

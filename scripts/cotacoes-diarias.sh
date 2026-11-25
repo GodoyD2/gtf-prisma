@@ -416,6 +416,19 @@ if [ -n "$publicou" ]; then
     RESUMO="publicado em produção (main $commit) com cotações até $depois"
   fi
   log "$RESUMO"
+  # GitHub igual ao que está no ar (pedido do dono, 24/11/2026: "do github igual ao q está no ar"): o commit que acabou
+  # de subir vai para o main do GitHub. De 05 a 24/11/2026 ninguém enviou e o GitHub ficou 329 commits atrás, com o
+  # site em dia. Só quando sobe código (a rodada do pregão troca só o pacote, sobre o commit que já foi). Só avança, sem
+  # força: GitHub com commit que este não tem vira aviso. Nunca derruba a publicação; sem a senha no Chaves do macOS o
+  # git não pergunta (GIT_TERMINAL_PROMPT=0), e envio parado desiste em 60 s.
+  if [ -z "$SO_SITE" ]; then
+    commit_inteiro=$(git -C "$DEPLOY" rev-parse HEAD)
+    if SAIDA_PUSH=$(GIT_TERMINAL_PROMPT=0 git -C "$RAIZ" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 push -q origin "${commit_inteiro}:refs/heads/main" 2>&1); then
+      log "GitHub: main em $commit"
+    else
+      aviso "o GitHub não recebeu o main $commit: $(echo "$SAIDA_PUSH" | tail -1)"
+    fi
+  fi
 else
   erro "no deploy, desisti depois de três tentativas"
 fi
