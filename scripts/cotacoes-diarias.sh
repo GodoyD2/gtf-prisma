@@ -268,6 +268,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # 429 para as da rodada. Uns 2 minutos. Falhou, ficam os arquivos anteriores (saída 3 avisa, sem derrubar nada).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs de fora"; npm run --silent etfs:fora 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "ETFs de fora do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # ETFs de renda fixa e FI-Infra do site (historico/etfs/rf.json e historico/etfs/rf/, grupos da página #/etf): as listas
+  # ETF-RF e FI-INFRA da B3 (guardadas pelo passo dos ETFs acima) com a série do Yahoo, que é a única: esses fundos não
+  # estão no COTAHIST. Uma consulta por segundo, uns 2 minutos e meio. Falhou, fica a lista anterior (saída 3 avisa).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs de renda fixa"; npm run --silent etfs:rf 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "ETFs de renda fixa do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
   # Juros e Economia do site (historico/macro/, páginas #/juros e #/economia): campos oficiais do painel macro
   # (cache/bw-macro.json, refeito no começo desta rodada), o DI guardado em dados/bw-di/ e as taxas do Tesouro do
   # cache/tesouro-precos.csv refeito acima. Só lê arquivos; ~1 s. Falhou, sobe a pasta anterior.
