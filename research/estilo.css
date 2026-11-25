@@ -756,6 +756,7 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .plano .pl-cupom.on em { font-size: 14px; font-weight: 800; color: #2450f0; }
 .plano .pl-cupom.on svg { width: 15px; height: 15px; flex: none; color: #2450f0; }
 @media (prefers-reduced-motion: reduce) { .plano button.pl-cupom { transition: none; } }
+@media (max-width: 360px) { .plano .pl-cupom { position: static; order: -1; align-self: flex-end; margin: 4px 0 -4px; } }
 .pl-gratis { text-align: center; font-size: 13px; color: var(--tinta-3); margin: 10px 0 0; }
 .pl-gratis a { color: var(--cobalto-texto); }
 .pl-cmp { overflow: hidden; }
