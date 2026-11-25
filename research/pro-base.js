@@ -242,7 +242,8 @@
   }
 
   /* ------------------------------------------------------------------ opções e aluguel */
-  const derivadosDe = (t) => baixarJson(`/historico/derivados/${encodeURIComponent(t)}.json`);
+  // Com a cobrança ligada o estático é a vitrine; o Trader é do Pro e recebe o arquivo inteiro pela rota.
+  const derivadosDe = (t) => baixarJson(`/historico/derivados/${encodeURIComponent(t)}.json`).then((j) => (j && j.vitrine && window.PrismaPlano?.completar ? window.PrismaPlano.completar('derivados', t, j) : j));
   /** Grade que vale: 5 séries ou mais, ou negócio no dia (a regra do site). */
   const opcoesValem = (o) => !!o?.venc?.length && (o.venc.reduce((n, v) => n + v.series.length, 0) >= 5 || (o.resumo?.C?.volume || 0) + (o.resumo?.P?.volume || 0) > 0);
   // As contas do vencimento principal e do em aberto por strike são as do módulo do gráfico (uma conta só com a página).

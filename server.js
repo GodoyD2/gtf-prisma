@@ -257,6 +257,7 @@ const servidor = http.createServer(async (req, res) => {
       const { executarAssinatura } = await import('./api/_assinaturas.js');
       const corpo = req.method === 'POST' ? await lerCorpo(req).catch(() => null) : null;
       const r = await executarAssinatura({ metodo: req.method, url: req.url, cabecalhos: req.headers, corpo });
+      if (typeof r.texto === 'string') { res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(r.texto); }
       return responderJson(res, r.status, r.corpo);
     }
 
