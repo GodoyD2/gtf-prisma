@@ -4838,9 +4838,29 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   - **Aluguel e opções são do Investidor**, como a tabela de planos já dizia: as duas seções da página do papel
     ficam atrás da trava para o visitante. A trava é visual (os arquivos de `historico/derivados/` seguem
     públicos); o ranking Mais alugadas e o quadro da home continuam abertos, como vitrine.
-- **Ainda público, com a trava só visual** (cada um pede servir por Function em vez de estático): os balanços
-  desde 2010 e a planilha (`historico/balancos/`), aluguel e opções (`historico/derivados/`), os bancos lá fora
-  (`historico/bancos-fora/`). Análise com IA, setoriais e links da sala ainda não existem no
+- **Arquivos pagos de `historico/` (25/11/2026)**: balanços desde 2010 (`historico/balancos/`), aluguel e opções
+  (`historico/derivados/`) e bancos lá fora (`historico/bancos-fora/`) eram estáticos públicos com a trava só na
+  tela. Regras em `scripts/_historico-pago.mjs` (puro), testes em `tests/historico-pago.test.mjs`.
+  - **Lado pago no bundle**: `scripts/historico-pago.mjs` gera `api/_historico/` (um módulo por arquivo, com o
+    JSON como texto, e `_indice.js` com um `import()` literal por arquivo, como o `api/_relatorios/`). São ~730
+    arquivos e 38 MB, só no bundle da Function de assinatura, e cada pedido carrega um arquivo. Roda antes de toda
+    cópia de deploy (rodada da noite e `SO_DEPLOY`), está em `GERADOS_PASTAS` e fora do git. Sem uma das três
+    pastas em `historico/`, mantém o `api/_historico/` anterior.
+  - **Vitrine na CÓPIA de deploy**: `--aparar=<cópia>/historico` troca cada arquivo pago pela versão do visitante
+    quando a cobrança está ligada (a mesma `cobrancaLigada` do site-dados); desligada, não toca em nada. Balanços:
+    os 6 últimos exercícios, 9 trimestres e 60 meses de múltiplos, sem as estatísticas da série inteira, com
+    `vitrine: { anual, trimestral, meses, desde }`. Derivados: `{ t, vitrine: { aluguel, opcoes } }`, sem número.
+    Bancos lá fora: o resumo, sem `bancos` nem `mudancas`. **A pasta de trabalho nunca é aparada** (o script
+    recusa): ela é a fonte do lado pago. `ranking-aluguel.json` e `indice.json` seguem abertos.
+  - **Rota**: `GET /api/assinatura?acao=arquivo&pasta=...&nome=...` devolve o JSON como texto. Cobrança
+    desligada: a qualquer um. Ligada: Investidor ou Pro (token do público) ou, com `casa=1`, o login da casa com a
+    área de ações (`barrarArea`), porque o Prisma interno lê os mesmos balanços (`baixarHistoricoLongo`). Sem o
+    plano é 403 antes do 404: quem não tem não descobre o que existe.
+  - **Leitores**: todos leem o estático como sempre e só vão à rota se o arquivo vier com `vitrine`
+    (`PrismaPlano.completar` no site e no Trader; `comum.js` no Prisma interno). Com a cobrança desligada nenhum
+    pedido novo acontece. O visitante vê Aluguel, Opções e o banco a banco trancados, com enchimento, e as travas
+    de Resultados e Indicadores ficam à mostra mesmo sem coluna a mais no arquivo.
+  - `--forcar-vitrine` apara uma cópia com a cobrança desligada, para ensaio. Análise com IA, setoriais e links da sala ainda não existem no
   site (os links já saem só para o Pro em `/api/assinatura`).
 - Ensaio local: `PORT=5181 PRISMA_COBRANCA=1 node server.js` com um `research/dados.js` de vitrine e o
   `api/_site-pago.js` gerados por `separar` (o `server.js` responde `/api/assinatura` e `/api/meu-prisma-config`).
