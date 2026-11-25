@@ -268,6 +268,16 @@ if [ -z "$SO_DEPLOY" ]; then
   # 429 para as da rodada. Uns 2 minutos. Falhou, ficam os arquivos anteriores (saída 3 avisa, sem derrubar nada).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs de fora"; npm run --silent etfs:fora 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "ETFs de fora do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # Juros e Economia do site (historico/macro/, páginas #/juros e #/economia): campos oficiais do painel macro
+  # (cache/bw-macro.json, refeito no começo desta rodada), o DI guardado em dados/bw-di/ e as taxas do Tesouro do
+  # cache/tesouro-precos.csv refeito acima. Só lê arquivos; ~1 s. Falhou, sobe a pasta anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') juros e economia"; npm run --silent site:macro 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "juros e economia do site não refeitos (segue o que havia; ver prisma-historico.log)"
+  # Mercados do site (historico/mercados/, página #/mercados): índices globais, câmbio, commodities e VIX pelo Yahoo,
+  # os índices da B3 e a carteira teórica de cada um, e a PTAX do BCB. Uns 2 minutos e meio. Ativo que falha fica com o
+  # arquivo da noite anterior (saída 3 avisa, sem derrubar nada).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') mercados"; npm run --silent site:mercados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "mercados do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

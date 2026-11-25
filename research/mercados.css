@@ -1,0 +1,68 @@
+/* Juros, Economia e Mercados do site (research/macro.js e research/mercados.js), prefixo mq-. O resto é o das outras
+   páginas (card, tabela, seg, acao-topo, cot-cab, faixa-mini), para o celular herdar o mesmo arranjo. */
+.mq .card + .card, .mq .mq-sec, .mq .mq-grade2 { margin-top: 18px; }
+.mq-grade2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.mq-grade2 > .card { margin-top: 0; }
+@media (max-width: 960px) { .mq-grade2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* Ladrilhos: número grande, rótulo em cima, fonte e data embaixo. */
+.mq-lads { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.mq-lad { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mq-lads-in .mq-lad { background: var(--papel-2); border-color: var(--linha-2); }
+.mq-lad-rot { font-size: 11.5px; font-weight: 600; color: var(--tinta-3); letter-spacing: 0.01em; }
+.mq-lad-val { font: 700 20px/1.2 var(--f-ui); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--tinta); }
+.mq-lad-sub { font-size: 12px; color: var(--tinta-2); line-height: 1.35; }
+.mq-lad-fonte { font-size: 11px; color: var(--tinta-4); margin-top: auto; padding-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Carimbo de fonte e data: todo cartão novo termina nele. */
+.mq-fonte { font-size: 12px; line-height: 1.55; color: var(--tinta-3); margin: 10px 0 0; }
+.mq-fonte a { color: var(--cobalto-texto); }
+.mq-h4 { font: 600 13px/1.3 var(--f-ui); margin: 20px 0 6px; color: var(--tinta-2); }
+.mq-g { min-height: 190px; }
+
+.mq-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--tinta-2); margin-top: 8px; }
+.mq-leg i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.mq-tab { margin-top: 10px; }
+.mq-tab td, .mq-tab th { padding-top: 8px; padding-bottom: 8px; }
+.mq-td-grupo td { font-size: 11.5px; font-weight: 650; color: var(--tinta-3); background: var(--papel-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.mq-td tr.on td { background: var(--cobalto-fundo); }
+.mq-td-g { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--linha-2); border-radius: var(--r); background: var(--papel-2); }
+.mq-td-tit { margin: 0 0 8px; font-size: 13px; }
+.mq-focus td b { display: block; font-variant-numeric: tabular-nums; }
+.mq-focus-d { display: block; font-size: 11px; color: var(--tinta-3); white-space: nowrap; }
+.mq-mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; font-size: 12px; color: var(--tinta-3); }
+.mq-mini b { display: block; font: 650 15px/1.3 var(--f-ui); color: var(--tinta); font-variant-numeric: tabular-nums; }
+
+/* Dica do gráfico das curvas (o x é prazo, não data). */
+.mq-xy-dica { position: absolute; z-index: 3; pointer-events: none; background: var(--papel); border: 1px solid var(--linha); border-radius: 9px; box-shadow: var(--sombra-2); padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
+.mq-xy-dica span { display: flex; align-items: center; gap: 6px; color: var(--tinta-2); white-space: nowrap; }
+.mq-xy-dica span b { margin-left: auto; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.mq-xy-dica i { width: 10px; height: 3px; border-radius: 2px; }
+.mq-xy-cap { cursor: crosshair; touch-action: pan-y; }
+
+/* Mercados: grupos de ativos em tabela, e a página de cada um no molde da ação. */
+.mq-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.mq-grupos > .card { margin-top: 0; }
+@media (max-width: 960px) { .mq-grupos { grid-template-columns: minmax(0, 1fr); } }
+.mq-ativos td { vertical-align: middle; }
+.mq-ativos .mq-spark { width: 96px; }
+.mq-ativos .mq-spark svg { display: block; }
+.mq-nome b { display: block; font-weight: 650; }
+.mq-nome span { font-size: 12px; color: var(--tinta-3); }
+.mq-ico { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: var(--fundo-2); color: var(--tinta-2); font: 750 11px/1 var(--f-ui); letter-spacing: 0.02em; flex: none; }
+.acao-topo .mq-ico { width: 56px; height: 56px; border-radius: 16px; font-size: 14px; }
+.mq-emp { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mq-comp { margin-top: 10px; }
+.mq-comp .barra-peso { height: 6px; border-radius: 3px; background: var(--cobalto); opacity: 0.75; display: block; }
+@media (max-width: 560px) {
+  .mq-ativos .mq-spark, .mq-ativos .mq-esconde { display: none; }
+  .mq-mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mq-lads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mq-lad-val { font-size: 18px; }
+}
+.mq-xy-dica[hidden] { display: none; }
+/* Cartões lado a lado com alturas diferentes não esticam: branco embaixo do menor é proibido (regra do site). */
+.mq-grade2 { align-items: start; }
+.mq-di { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.mq-di .mq-tab { margin-top: 0; }
+@media (max-width: 900px) { .mq-di { grid-template-columns: minmax(0, 1fr); } }

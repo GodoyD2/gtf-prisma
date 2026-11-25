@@ -1008,7 +1008,7 @@
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
     atualizarAoVivo(true);
-    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
+    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' ? 'mercados' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
@@ -4352,6 +4352,12 @@
   // informes da CVM (patrimônio, valor patrimonial, imóveis, vacância), os rendimentos e o Raio-X contra o segmento. Se o
   // arquivo não vier, o site segue sem a página e sem o grupo na busca.
   if (window.PrismaFii?.pagina) VIEWS.fii = window.PrismaFii.pagina({ G, $, $$, esc, num, brl, grande, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, velasDoPapel, baixarLongo, IC });
+  // Mercados, Juros e Economia (research/mercados.js e research/macro.js, desde 24/11/2026): índices globais, câmbio,
+  // commodities e índices da B3 como ativos, e as páginas de juros e de economia com os números oficiais do painel
+  // macro. Se os arquivos não vierem, o site segue sem as páginas.
+  const ddMercados = { G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, IC, EMP, linkAcao };
+  if (window.PrismaMercados?.pagina) VIEWS.mercados = window.PrismaMercados.pagina(ddMercados);
+  if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {
