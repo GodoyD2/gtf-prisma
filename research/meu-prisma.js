@@ -933,6 +933,9 @@
       } catch (e) { conta.erro = 'O login não foi concluído (sem resposta). Tente de novo.'; }
     }
     async function sessaoValida() {
+      // Outra página do site (o modo Trader) pode ter renovado a sessão: vale a mais nova das duas.
+      const guardada = lerSessao();
+      if (guardada?.access_token && (guardada.expira || 0) > (conta.sessao?.expira || 0)) conta.sessao = guardada;
       const s = conta.sessao; const cfg = conta.cfg;
       if (!s || !cfg) return null;
       if (Date.now() < s.expira - 60000) return s;
@@ -946,6 +949,13 @@
       conta.erro = 'A sessão expirou. Entre de novo para sincronizar.';
       return null;
     }
+    // O plano de quem está logado (research/plano.js) pede o token por aqui: um renovador de sessão só na página.
+    window.MeuPrisma.token = async () => {
+      await configConta();
+      if (!conta.sessao) conta.sessao = lerSessao();
+      const s = await sessaoValida();
+      return s?.access_token ? { token: s.access_token, id: s.usuario?.id || null, email: s.usuario?.email || null } : null;
+    };
     const cabecalhos = (cfg, s, extra = {}) => ({ apikey: cfg.anon, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json', ...extra });
     /** A linha da pessoa na tabela (o RLS só deixa ver a própria); undefined sem sessão, null sem linha. */
     async function baixarDaConta() {

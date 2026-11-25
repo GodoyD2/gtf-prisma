@@ -11,6 +11,11 @@
  *   - grava na tabela `assinaturas` do Supabase do público (projeto meu-prisma, separado do da casa), que tem o
  *     RLS ligado e NENHUMA política: só esta rota, com a chave de serviço, lê e escreve;
  *   - responde ao site qual é o plano de quem está logado (e, no Pro, os links do Zoom, do Edu e do app).
+ *   - entrega o LADO PAGO do pacote do site (24/11/2026): a recomendação e o preço-alvo da equipe (Investidor e Pro)
+ *     e a composição das carteiras recomendadas (Pro), que com a cobrança ligada saem do research/dados.js
+ *     (scripts/_site-separar.mjs) e só chegam ao navegador por aqui, conferido o plano;
+ *   - conta, para o raio-X da Minha Carteira, quantos papéis de uma lista têm recomendação e de que tipo, sem
+ *     dizer quais.
  *
  * Documentação da Guru conferida em 18/11/2026 (api.docs.digitalmanager.guru, webhooks-geral e
  * webhooks-assinaturas): o `api_token` do corpo é o Account Token da conta e é ele que prova que o aviso veio
@@ -241,12 +246,70 @@ const igualSeguro = (a, b) => {
   return crypto.timingSafeEqual(ha, hb);
 };
 
+/* ------------------------------------------------------------ lado pago do pacote do site */
+
+/** O pacote pago (api/_site-pago.js, regravado pelo site-dados.mjs). null enquanto for a casca do repositório. */
+async function pacotePago(deps) {
+  if (deps.pago !== undefined) return deps.pago;
+  try { return (await import('./_site-pago.js')).default || null; } catch { return null; }
+}
+
+/** Quem pede e o plano dele. Sem token, token inválido ou banco fora: Essencial (nunca libera na dúvida). */
+async function planoDoPedido(env, fetchFn, cabecalhos, agora) {
+  const token = texto(cabecalhos.authorization || cabecalhos.Authorization).replace(/^Bearer\s+/i, '');
+  if (!token) return { usuario: null, nivel: 'essencial' };
+  try {
+    const usuario = await usuarioDoToken(env, fetchFn, token);
+    if (!usuario) return { usuario: null, nivel: 'essencial' };
+    const banco = supabase(env, fetchFn);
+    if (!banco) return { usuario, nivel: 'essencial' };
+    return { usuario, nivel: nivelDe(await banco.daPessoa(usuario), agora) };
+  } catch (e) {
+    console.error(`assinatura: falha ao ler o plano (${e.message})`);
+    return { usuario: null, nivel: 'essencial', falha: true };
+  }
+}
+
+/** O que cada plano recebe do lado pago. */
+export function conteudoDoNivel(pago, nivel) {
+  const n = ORDEM[nivel] || 0;
+  return {
+    guia: n >= ORDEM.investidor ? (pago?.guia || {}) : null,
+    carteiras: n >= ORDEM.pro ? (pago?.carteiras || {}) : null,
+  };
+}
+
+// Abaixo disso a contagem por tipo não sai: com um ou dois papéis cobertos, "1 venda" já diz qual é.
+export const RAIOX_MINIMO = 3;
+const TICKER = /^[A-Z0-9]{4,8}$/;
+
+/**
+ * Raio-X: quantos papéis da lista têm recomendação da equipe e quantas de cada tipo. Só números.
+ * Com menos de RAIOX_MINIMO papéis cobertos devolve só o total coberto (`poucos`).
+ */
+export function contarRaioX(pago, papeis) {
+  const lista = [...new Set((Array.isArray(papeis) ? papeis : []).map((t) => texto(t).toUpperCase()).filter((t) => TICKER.test(t)))].slice(0, 400);
+  const c = { compra: 0, neutro: 0, venda: 0 };
+  let com = 0; let alvo = 0;
+  for (const t of lista) {
+    const g = pago?.guia?.[t];
+    if (!g || !(g.rec in c)) continue;
+    com++; c[g.rec]++;
+    if (typeof g.alvo === 'number' && Number.isFinite(g.alvo)) alvo++;
+  }
+  if (com < RAIOX_MINIMO) return { papeis: lista.length, com, poucos: true };
+  return { papeis: lista.length, com, comAlvo: alvo, ...c };
+}
+
 /* ------------------------------------------------------------ a rota */
 
 /**
  * POST ?acao=guru  aviso da Guru (assinatura ou venda)
  * GET  ?acao=config  configuração pública da cobrança (ligada ou não, links de compra, portal da Guru)
  * GET              o plano de quem está logado (Authorization: Bearer <token do Supabase do público>)
+ * GET  ?acao=conteudo  o lado pago do pacote do site, pelo plano de quem pede (token opcional). Com a cobrança
+ *                      desligada entrega tudo a qualquer um, como o site sempre fez.
+ * POST ?acao=raiox     { papeis: [...] } -> quantos têm recomendação e de que tipo (só números; token não é exigido)
  */
 export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos = {}, corpo = null } = {}, deps = {}) {
   const env = deps.env || process.env;
@@ -301,6 +364,28 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
         portal: PORTAL_GURU,
       },
     };
+  }
+
+  if (acao === 'conteudo') {
+    if (metodo !== 'GET') return { status: 405, corpo: { erro: 'use GET' } };
+    const pago = await pacotePago(deps);
+    const base = { geradoEm: pago?.geradoEm || null, dataPreco: pago?.dataPreco || null, ...(pago ? {} : { semPacote: true }) };
+    if (env.PRISMA_COBRANCA !== '1') {
+      // Cobrança desligada: tudo liberado. É igual para todos, então pode ficar um minuto no cache.
+      return { status: 200, cache: 'public, max-age=60, s-maxage=60', corpo: { cobranca: false, nivel: 'pro', ...base, ...conteudoDoNivel(pago, 'pro') } };
+    }
+    const { usuario, nivel, falha } = await planoDoPedido(env, fetchFn, cabecalhos, agora);
+    return { status: 200, corpo: { cobranca: true, nivel, entrou: Boolean(usuario), ...(falha ? { falha: true } : {}), ...base, ...conteudoDoNivel(pago, nivel) } };
+  }
+
+  if (acao === 'raiox') {
+    if (metodo !== 'POST') return { status: 405, corpo: { erro: 'use POST' } };
+    let dados = corpo;
+    if (typeof dados === 'string') { try { dados = JSON.parse(dados); } catch { dados = null; } }
+    if (!dados || !Array.isArray(dados.papeis)) return { status: 422, corpo: { erro: 'mande { papeis: [...] }' } };
+    const pago = await pacotePago(deps);
+    if (!pago) return { status: 503, corpo: { erro: 'sem o pacote do dia' } };
+    return { status: 200, corpo: contarRaioX(pago, dados.papeis) };
   }
 
   if (metodo !== 'GET') return { status: 405, corpo: { erro: 'use GET' } };

@@ -104,7 +104,8 @@
   // 23/11/2026; pacote antigo, R$ 1 milhão.
   const PISO_DO_SITE = (() => { const v = P.liquidezDoSite || 1e6; return v >= 1e6 ? `R$ ${num(v / 1e6, 0)} ${v >= 2e6 ? 'milhões' : 'milhão'}` : `R$ ${num(v / 1e3, 0)} mil`; })();
   // Quantas ações têm recomendação da equipe no Guia (edição publicada ou, sem nenhuma, o rascunho).
-  const COM_REC = LISTA.filter((e) => e.guia?.rec).length;
+  // `guiaV` é o que sobra da recomendação no pacote de vitrine (cobrança ligada): existe, sem dizer qual.
+  const COM_REC = LISTA.filter((e) => e.guia?.rec || e.guiaV).length;
   // Preço do mensal de cada plano, em centavos (decisão do dono, 18/11/2026; o Investidor, o plano pago mais básico,
   // foi de R$ 48,90 para R$ 67,90 em 23/11/2026 e para R$ 136,90 em 24/11/2026). A página Planos e a faixa de
   // assinatura da home leem daqui.
@@ -4506,8 +4507,13 @@
   else temaDoAparelho?.addListener?.(seguirAparelho);
   // Modos do "Ver como": gratuito (Visitante, o Essencial), investidor e pro.
   const MODOS_VER = ['gratuito', 'investidor', 'pro'];
+  // Com a cobrança ligada o plano real é o teto (research/plano.js): o "Ver como" só mostra daí para baixo.
+  let TETO_DO_PLANO = window.PrismaPlano?.estado().teto || 'pro';
+  let modoPedido = 'pro';
   const verComo = (modo, lembrar) => {
     if (!MODOS_VER.includes(modo)) modo = 'pro';
+    modoPedido = modo;
+    if (MODOS_VER.indexOf(modo) > MODOS_VER.indexOf(TETO_DO_PLANO)) modo = TETO_DO_PLANO;
     fecharEvo?.();
     document.body.classList.toggle('gratuito', modo === 'gratuito');
     document.body.classList.toggle('assinante', modo !== 'gratuito');
@@ -4517,6 +4523,20 @@
     if (lembrar) guardar('prisma.site.ver', modo);
   };
   $('#ver-como').addEventListener('click', (ev) => { const b = ev.target.closest('[data-v]'); if (b) verComo(b.dataset.v, true); });
+  // O plano (e, com a cobrança ligada, o lado pago do pacote) chega depois do primeiro desenho: aplica o teto,
+  // esconde do "Ver como" o que a pessoa não tem e refaz a página no mesmo lugar. Com a cobrança desligada e o
+  // pacote completo o evento não vem, e nada disso roda.
+  window.addEventListener('prisma:plano', (ev) => {
+    const pl = ev.detail || {};
+    TETO_DO_PLANO = MODOS_VER.includes(pl.teto) ? pl.teto : 'pro';
+    // `.previa` e os botões têm display próprio no CSS: o atributo hidden não os esconde.
+    $$('#ver-como button').forEach((x) => { x.style.display = MODOS_VER.indexOf(x.dataset.v) > MODOS_VER.indexOf(TETO_DO_PLANO) ? 'none' : ''; });
+    $('#previa').style.display = TETO_DO_PLANO === 'gratuito' ? 'none' : '';
+    // A composição das carteiras chegou agora: os logos dos papéis dela entram na lista.
+    for (const c of P.carteiras || []) for (const p of c.composicao || []) LOGOS.add(p.t);
+    verComo(modoPedido);
+    rolar = false; const y = window.scrollY; rotear(); window.scrollTo(0, y);
+  });
 
   /* ============================================================ assinatura (ainda não abriu) */
   let relogioDoAviso = null;
