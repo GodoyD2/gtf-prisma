@@ -4624,6 +4624,9 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
 - **Criptomoedas (`#/cripto` e `#/cripto/<SÍMBOLO>`, desde 24/11/2026, pedido do dono: "adicionar as principais
   criptos também pra conseguirmos pesquisar e ver gráfico. bota top 10 marketcap")**: `research/cripto.js` e
   `research/cripto.css` (prefixo `cr-`), no molde dos mapas; o app.js só registra a rota, a busca e a lista.
+  - **As 50 maiores desde 25/11/2026** (bloco 7 das melhorias; eram 10, `QUANTAS`, `CRIPTO_QUANTAS` no ensaio). Moeda sem
+    série no Yahoo nem na Binance (Mantle, Rain em 25/11/2026) fica na lista com o retrato da CoinGecko e a página diz por que
+    não tem gráfico. A faixa do topo pede as 40 maiores; a página pede pelos ids as que ficaram sem preço de agora.
   - **Base** (`scripts/historico-cripto.mjs`, `npm run historico:cripto`, na rodada da noite depois dos mapas, ~25 s):
     `historico/cripto/lista.json` e um `<SÍMBOLO>.json` por moeda (`d`, `c`, `fonte`). A LISTA sai do valor de
     mercado da CoinGecko (`/coins/markets`), nunca à mão: as dez maiores sem stablecoin (a categoria "stablecoins"
