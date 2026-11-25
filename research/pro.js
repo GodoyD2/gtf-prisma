@@ -11,6 +11,14 @@
     try { if (q) localStorage.setItem('prisma.site.ver', q[1]); return q ? q[1] : (localStorage.getItem('prisma.site.ver') || 'pro'); } catch { return q ? q[1] : 'pro'; }
   })();
   if (ver !== 'pro') document.getElementById('pro-plano').hidden = false;
+  // Com a cobrança ligada quem decide é o plano real (research/plano.js): o "Ver como" só rebaixa. O link de
+  // planos leva a origem do clique (modo Trader) até a compra.
+  document.querySelector('#pro-plano a.forte')?.addEventListener('click', () => window.PrismaPlano?.marcarOrigem('trader'));
+  window.PrismaPlano?.pronto.then((pl) => {
+    if (pl.teto !== 'pro') { document.getElementById('pro-plano').hidden = false; return; }
+    // O lado pago chegou depois de o Terminal abrir: repinta o papel aberto e os painéis com ele.
+    if (pl.vitrine && window.PP?.papel) { try { window.PP.escolher?.(window.PP.papel, true); window.PP.emitir?.('vivo'); } catch (e) { /* segue como está */ } }
+  });
   const PP = window.PP;
   if (!PP) return;
   if (!PP.prontoGA) { document.querySelector('#grafico').innerHTML = '<p class="mudo" style="padding:24px">Não deu para carregar o gráfico agora. Recarregue a página em instantes.</p>'; }

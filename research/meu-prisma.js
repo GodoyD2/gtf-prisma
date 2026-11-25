@@ -612,8 +612,8 @@
       const linhas = ab.map((p, i) => {
         const e = EMP[p.ticker];
         const g = e?.guia;
-        const equipe = g?.rec ? `${recChip(g.rec)}${fin(g.alvo) ? `<small class="mp-alvo">alvo ${brl(g.alvo)}${fin(g.potencial) ? ` (${pct(g.potencial, 0, true)})` : ''}</small>` : ''}` : '<span class="mudo">—</span>';
-        const sistema = e?.tipo !== 'bdr' && e?.v?.veredito ? chipV(e.v.veredito) : '<span class="mudo">—</span>';
+        const equipe = g?.rec ? `${recChip(g.rec)}${fin(g.alvo) ? `<small class="mp-alvo">alvo ${brl(g.alvo)}${fin(g.potencial) ? ` (${pct(g.potencial, 0, true)})` : ''}</small>` : ''}` : e?.guiaV ? '<span class="rec rec-oculta">Recomendação</span>' : '<span class="mudo">—</span>';
+        const sistema = e?.tipo !== 'bdr' && e?.v?.veredito ? chipV(e.v.veredito) : e?.tipo !== 'bdr' && e?.v?.vV ? '<span class="chip-v chip-oculto">Leitura</span>' : '<span class="mudo">—</span>';
         const est = estimadaDe(p.ticker);
         // Editando: subir, descer, editar e excluir o papel; fora disso, lançar compra e venda.
         const acoes = editandoPos
@@ -693,9 +693,59 @@
       return `<div class="mp-aviso mp-aviso-est"><b>Data de entrada estimada</b> em ${est.length === 1 ? 'uma posição' : `${est.length} posições`}: ${juntar(lista)}. Sem a data da compra, o Prisma usou o último pregão em que cada papel negociou no seu preço médio, para o gráfico ter história; a rentabilidade e os proventos contam a partir daí. <button type="button" class="mp-link" data-ir-lanc="${est.length === 1 ? esc(est[0].t) : ''}">Pôr a data real</button></div>`;
     }
 
+    /*
+     * Raio-X da equipe (funil de assinatura, 24/11/2026): "A equipe tem recomendação para X dos seus Y papéis:
+     * A compras, B neutros, C vendas". A contagem aparece para todos; QUAIS são fica com os assinantes, e para o
+     * visitante entra o botão de assinar (origem raio-x). Com a cobrança ligada e sem o plano, o navegador não
+     * tem a recomendação de papel nenhum: X sai do `guiaV` do pacote e A, B e C vêm da rota, que só devolve
+     * números (/api/assinatura?acao=raiox; com menos de 3 papéis cobertos nem a divisão vem). MOSTRAR_EQUIPE
+     * desligado tira o bloco inteiro.
+     */
+    const rxDaRota = { chave: '', r: null };
+    function raioX() {
+      const papeis = ctx.cons.abertas.filter((p) => p.valorMercado > 0 && !ehRf(p.ticker)).map((p) => p.ticker);
+      const com = papeis.filter((t) => EMP[t]?.guia?.rec || EMP[t]?.guiaV);
+      const local = papeis.filter((t) => EMP[t]?.guia?.rec);
+      // Sem o lado pago no navegador (vitrine): a divisão por tipo é a da rota.
+      const semLado = local.length < com.length || (!local.length && !!P.vitrine);
+      const por = { compra: [], neutro: [], venda: [] };
+      for (const t of local) por[EMP[t].guia.rec]?.push(t);
+      return { papeis, com: com.length, semLado, por, chave: papeis.join(',') };
+    }
+    const plural = (n, um, varios) => `<b>${n}</b> ${n === 1 ? um : varios}`;
+    const contaTxt = (c) => (c ? `: ${plural(c.compra, 'compra', 'compras')}, ${plural(c.neutro, 'neutro', 'neutros')} e ${plural(c.venda, 'venda', 'vendas')}` : '');
+    function raioXHtml() {
+      if (!MOSTRAR_EQUIPE) return '';
+      const rx = raioX();
+      if (!rx.papeis.length) return '';
+      if (!rx.com) return `<section class="card mp-raiox"><div class="mp-rx-txt"><span class="mp-rx-rot">Raio-X da equipe</span><p>A equipe da The Link Research ainda não tem recomendação para os papéis da sua carteira.</p></div></section>`;
+      const conta = rx.semLado ? (rxDaRota.chave === rx.chave && rxDaRota.r && !rxDaRota.r.poucos ? rxDaRota.r : null) : { compra: rx.por.compra.length, neutro: rx.por.neutro.length, venda: rx.por.venda.length };
+      const grupo = (rot, lista) => (lista.length ? `<span class="mp-rx-grupo"><b>${rot}</b> ${lista.map((t) => `<a href="${linkAcao(t)}">${esc(t)}</a>`).join(', ')}</span>` : '');
+      const detalhe = rx.semLado ? '' : `<div class="mp-rx-det">${grupo('Compra', rx.por.compra)}${grupo('Neutro', rx.por.neutro)}${grupo('Venda', rx.por.venda)}</div>`;
+      return `<section class="card mp-raiox"><div class="mp-rx-txt"><span class="mp-rx-rot">Raio-X da equipe</span>
+          <p>A equipe da The Link Research tem recomendação para <b>${rx.com}</b> ${rx.papeis.length === 1 ? 'do seu <b>1</b> papel' : `dos seus <b>${rx.papeis.length}</b> papéis`}<span id="mp-rx-conta">${contaTxt(conta)}</span>.</p>
+          ${detalhe}
+          <small>É a recomendação que a equipe publica para todos no Guia, não uma recomendação para a sua carteira.</small></div>
+        <div class="mp-rx-trava"><span>Quais são compra, neutro e venda, com o preço-alvo de cada uma, ficam com os planos Investidor e Pro.</span><a class="btn btn-cobalto" href="#/planos" data-origem="raio-x" data-anual>Assinar</a></div>
+      </section>`;
+    }
+    /** A divisão por tipo que vem da rota, para quem não tem o lado pago: pede uma vez por carteira e preenche. */
+    function montarRaioX() {
+      if (!MOSTRAR_EQUIPE) return;
+      const rx = raioX();
+      if (!rx.semLado || !rx.com || rxDaRota.chave === rx.chave || !window.PrismaPlano?.raioX) return;
+      rxDaRota.chave = rx.chave; rxDaRota.r = null;
+      window.PrismaPlano.raioX(rx.papeis).then((r) => {
+        if (rxDaRota.chave !== rx.chave) return;
+        rxDaRota.r = r;
+        const el = raiz && $('#mp-rx-conta', raiz);
+        if (el && r && !r.poucos) el.innerHTML = contaTxt(r);
+      });
+    }
+
     function resumoHtml() {
       const pts = recorte(ctx.pontos);
-      return `${kpisResumo(pts)}
+      return `${raioXHtml()}${kpisResumo(pts)}
         ${avisoEstimadas()}
         ${card('Evolução do patrimônio', `${pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · ` : ''}o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia dela)`, '<div class="grafico" id="mp-g-evo"></div>')}
         ${posicoesHtml()}
@@ -706,6 +756,7 @@
         ${encerradasHtml()}`;
     }
     function montarResumo() {
+      montarRaioX();
       const pts = recorte(ctx.pontos);
       if (pts.length < 2) { const el = raiz && $('#mp-g-evo', raiz); if (el) el.innerHTML = vazioTxt(ctx.pontos.length < 2 ? `${comecoTxt()}O gráfico aparece a partir do segundo pregão.` : 'Período curto demais para desenhar. Escolha um período maior.'); return; }
       graficoEm('mp-g-evo', (el) => G.linha(el, {
@@ -933,6 +984,9 @@
       } catch (e) { conta.erro = 'O login não foi concluído (sem resposta). Tente de novo.'; }
     }
     async function sessaoValida() {
+      // Outra página do site (o modo Trader) pode ter renovado a sessão: vale a mais nova das duas.
+      const guardada = lerSessao();
+      if (guardada?.access_token && (guardada.expira || 0) > (conta.sessao?.expira || 0)) conta.sessao = guardada;
       const s = conta.sessao; const cfg = conta.cfg;
       if (!s || !cfg) return null;
       if (Date.now() < s.expira - 60000) return s;
@@ -946,6 +1000,13 @@
       conta.erro = 'A sessão expirou. Entre de novo para sincronizar.';
       return null;
     }
+    // O plano de quem está logado (research/plano.js) pede o token por aqui: um renovador de sessão só na página.
+    window.MeuPrisma.token = async () => {
+      await configConta();
+      if (!conta.sessao) conta.sessao = lerSessao();
+      const s = await sessaoValida();
+      return s?.access_token ? { token: s.access_token, id: s.usuario?.id || null, email: s.usuario?.email || null } : null;
+    };
     const cabecalhos = (cfg, s, extra = {}) => ({ apikey: cfg.anon, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json', ...extra });
     /** A linha da pessoa na tabela (o RLS só deixa ver a própria); undefined sem sessão, null sem linha. */
     async function baixarDaConta() {
@@ -993,7 +1054,23 @@
       const s = conta.sessao;
       return `<div class="mp-conta">${s ? `<span>Conectado como <b>${esc(s.usuario?.email || 'sua conta')}</b>${conta.sinc ? ` · sincronizado às ${conta.sinc.toTimeString().slice(0, 5)}` : ''}</span><button type="button" class="btn" data-sair>Sair</button>` : '<span>Entre com o Google para guardar a carteira na sua conta e ver no celular e no computador.</span><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button>'}${conta.erro ? `<span class="mp-conta-erro">${esc(conta.erro)}</span>` : ''}</div>`;
     }
+    /*
+     * Conta grátis (funil de assinatura, 24/11/2026). Dois comportamentos:
+     *   - convite: para quem não entrou e tem o login disponível, uma faixa discreta no topo chamando para criar a
+     *     conta e guardar a carteira. Fecha com "Agora não" e não volta neste navegador.
+     *   - conta obrigatória (padrão desde 25/11/2026, decisão do dono: "o login deve ser necessário";
+     *     MEUPRISMA_EXIGIR_CONTA=0 na Vercel desliga): a Minha Carteira só abre para quem entrou. Só vale com o login disponível: sem a configuração
+     *     da conta (login em teste, variáveis faltando) ninguém conseguiria entrar, e a página segue aberta.
+     */
+    const CHAVE_CONVITE = `${CHAVE}.convite-fechado`;
+    const conviteFechado = () => { try { return localStorage.getItem(CHAVE_CONVITE) === '1'; } catch (e) { return false; } };
+    const conviteDentro = () => (!conta.cfg || conta.sessao || conviteFechado() ? ''
+      : '<div class="mp-convite"><span><b>Crie a sua conta grátis</b> para guardar a carteira e ver no celular e no computador.</span><span class="mp-convite-bts"><button type="button" class="btn btn-cobalto mp-btn-p" data-entrar>Entrar com Google</button><button type="button" class="mp-link" data-convite-fechar>Agora não</button></span></div>');
+    const conviteHtml = () => `<div id="mp-convite-caixa">${conviteDentro()}</div>`;
+    const portaHtml = () => `<div class="card mp-boas-vindas"><h3>${window.PrismaPlano?.compraPendente?.() ? 'Entre para continuar a assinatura' : 'Entre para usar a Minha Carteira'}</h3><p>A conta é grátis: com ela a sua carteira fica guardada e aparece no celular e no computador.${cart.lancamentos.length || (cart.rf || []).length ? ' A carteira que já está neste navegador continua aqui e entra na sua conta quando você entrar.' : ''}</p><p><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button></p>${conta.erro ? `<p class="mp-conta-erro">${esc(conta.erro)}</p>` : ''}</div>`;
     function pintarConta() {
+      const cv = raiz && $('#mp-convite-caixa', raiz);
+      if (cv) cv.innerHTML = conviteDentro();
       const el = raiz && $('#mp-conta-caixa', raiz);
       if (el) el.innerHTML = contaHtml();
       const p = raiz && $('.mp-copia p', raiz);
@@ -1004,9 +1081,11 @@
     function corpoHtml() {
       if (erroMotor) return `${avisoHtml()}<div class="card mp-boas-vindas"><h3>Não deu para carregar o cálculo da carteira</h3><p>O motor de cálculo não respondeu. Recarregue a página; se continuar, a carteira está guardada e volta quando ele voltar.</p></div>`;
       if (!motor || !ctx) return `${avisoHtml()}<div class="card mp-carregando"><span class="mp-rot">Calculando a carteira…</span></div>`;
-      if (!cart.lancamentos.length && !(cart.rf || []).length) return `${avisoHtml()}${vaziaHtml()}`;
+      // Conta obrigatória (MEUPRISMA_EXIGIR_CONTA=1 na Vercel, desligada por padrão): sem sessão, só a porta.
+      if (conta.cfg?.exigirConta && !conta.sessao) return `${avisoHtml()}${portaHtml()}`;
+      if (!cart.lancamentos.length && !(cart.rf || []).length) return `${avisoHtml()}${conviteHtml()}${vaziaHtml()}`;
       const conteudo = aba === 'rentabilidade' ? rentabilidadeHtml() : aba === 'proventos' ? proventosHtml() : aba === 'operacoes' ? operacoesHtml() : aba === 'metas' ? metasHtml() : aba === 'ir' ? irHtml() : aba === 'lancamentos' ? lancamentosHtml() : resumoHtml();
-      return `${avisoHtml()}${barraHtml()}<div class="mp-conteudo">${conteudo}</div>${aba === 'lancamentos' ? '' : copiaHtml()}`;
+      return `${avisoHtml()}${conviteHtml()}${barraHtml()}<div class="mp-conteudo">${conteudo}</div>${aba === 'lancamentos' ? '' : copiaHtml()}`;
     }
     function desenhar() {
       if (!raiz) return;
@@ -2082,7 +2161,12 @@
       conta.sessao = lerSessao();
       configConta().then(async (cfg) => {
         if (!cfg) { if (conta.sessao) gravarSessao(null); return; }
+        const jaEstava = !!conta.sessao;
         await trocarCodigo();
+        // A sessão nasceu agora: o plano é lido de novo e a compra que esperava o login continua (research/plano.js).
+        if (!jaEstava && conta.sessao && await window.PrismaPlano?.aposLogin?.()) return;
+        // Conta obrigatória: a tela desenhada antes de a configuração chegar dá lugar à porta (ou sai dela).
+        if (cfg.exigirConta) desenhar();
         if (conta.sessao) { aoGravar = agendarSubida; await sincronizar(); } else pintarConta();
       });
       carregarMotor().then((m) => { motor = m; atualizar(); }).catch((e) => { console.error('Meu Prisma: motor', e); erroMotor = e; desenhar(); });
@@ -2099,7 +2183,7 @@
       });
 
       raiz.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100],[data-ano-ir],[data-copiar],[data-rf-novo],[data-rf-fechar],[data-rf-editar],[data-rf-excluir],[data-rf-mov]');
+        const b = ev.target.closest('[data-aba],[data-periodo],[data-bench],[data-principal],[data-novo],[data-fechar],[data-tipo],[data-escolher],[data-editar],[data-excluir],[data-baixar-copia],[data-restaurar-copia],[data-creditos],[data-entrar],[data-sair],[data-convite-fechar],[data-editar-pos],[data-ordem-valor],[data-mover],[data-pos-editar],[data-pos-excluir],[data-filtro-limpar],[data-ir-lanc],[data-importar],[data-imp-fechar],[data-imp-aplicar],[data-imp-colar],[data-desfazer-imp],[data-metas-hoje],[data-metas-iguais],[data-metas-limpar],[data-metas-100],[data-ano-ir],[data-copiar],[data-rf-novo],[data-rf-fechar],[data-rf-editar],[data-rf-excluir],[data-rf-mov]');
         if (!b) return;
         const d = b.dataset;
         if ('rfNovo' in d) { abrirRf(); return; }
@@ -2119,7 +2203,8 @@
         if ('impColar' in d) { const texto = $('#mp-colar', raiz)?.value || ''; if (texto.trim()) lerArquivosImp([{ name: 'Texto colado', texto }]); return; }
         if ('desfazerImp' in d) { desfazerImportacao(); return; }
         if ('entrar' in d) { entrar(); return; }
-        if ('sair' in d) { sair(); return; }
+        if ('sair' in d) { sair(); if (conta.cfg?.exigirConta) desenhar(); window.PrismaPlano?.aposSair?.(); return; }
+        if ('conviteFechar' in d) { try { localStorage.setItem(CHAVE_CONVITE, '1'); } catch (e) { /* vale só nesta visita */ } pintarConta(); return; }
         if ('editarPos' in d) { editandoPos = !editandoPos; desenhar(); raiz.querySelector('[data-editar-pos]')?.focus(); return; }
         if ('ordemValor' in d) { ordemPorValor(); return; }
         if (d.mover) { moverPosicao(d.mover, Number(d.dir)); return; }
