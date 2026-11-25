@@ -612,7 +612,7 @@
       const linhas = ab.map((p, i) => {
         const e = EMP[p.ticker];
         const g = e?.guia;
-        const equipe = g?.rec ? `${recChip(g.rec)}${fin(g.alvo) ? `<small class="mp-alvo">alvo ${brl(g.alvo)}${fin(g.potencial) ? ` (${pct(g.potencial, 0, true)})` : ''}</small>` : ''}` : '<span class="mudo">—</span>';
+        const equipe = g?.rec ? `${recChip(g.rec)}${fin(g.alvo) ? `<small class="mp-alvo">alvo ${brl(g.alvo)}${fin(g.potencial) ? ` (${pct(g.potencial, 0, true)})` : ''}</small>` : ''}` : e?.guiaV ? '<span class="rec rec-oculta">Recomendação</span>' : '<span class="mudo">—</span>';
         const sistema = e?.tipo !== 'bdr' && e?.v?.veredito ? chipV(e.v.veredito) : '<span class="mudo">—</span>';
         const est = estimadaDe(p.ticker);
         // Editando: subir, descer, editar e excluir o papel; fora disso, lançar compra e venda.
@@ -693,9 +693,59 @@
       return `<div class="mp-aviso mp-aviso-est"><b>Data de entrada estimada</b> em ${est.length === 1 ? 'uma posição' : `${est.length} posições`}: ${juntar(lista)}. Sem a data da compra, o Prisma usou o último pregão em que cada papel negociou no seu preço médio, para o gráfico ter história; a rentabilidade e os proventos contam a partir daí. <button type="button" class="mp-link" data-ir-lanc="${est.length === 1 ? esc(est[0].t) : ''}">Pôr a data real</button></div>`;
     }
 
+    /*
+     * Raio-X da equipe (funil de assinatura, 24/11/2026): "A equipe tem recomendação para X dos seus Y papéis:
+     * A compras, B neutros, C vendas". A contagem aparece para todos; QUAIS são fica com os assinantes, e para o
+     * visitante entra o botão de assinar (origem raio-x). Com a cobrança ligada e sem o plano, o navegador não
+     * tem a recomendação de papel nenhum: X sai do `guiaV` do pacote e A, B e C vêm da rota, que só devolve
+     * números (/api/assinatura?acao=raiox; com menos de 3 papéis cobertos nem a divisão vem). MOSTRAR_EQUIPE
+     * desligado tira o bloco inteiro.
+     */
+    const rxDaRota = { chave: '', r: null };
+    function raioX() {
+      const papeis = ctx.cons.abertas.filter((p) => p.valorMercado > 0 && !ehRf(p.ticker)).map((p) => p.ticker);
+      const com = papeis.filter((t) => EMP[t]?.guia?.rec || EMP[t]?.guiaV);
+      const local = papeis.filter((t) => EMP[t]?.guia?.rec);
+      // Sem o lado pago no navegador (vitrine): a divisão por tipo é a da rota.
+      const semLado = local.length < com.length || (!local.length && !!P.vitrine);
+      const por = { compra: [], neutro: [], venda: [] };
+      for (const t of local) por[EMP[t].guia.rec]?.push(t);
+      return { papeis, com: com.length, semLado, por, chave: papeis.join(',') };
+    }
+    const plural = (n, um, varios) => `<b>${n}</b> ${n === 1 ? um : varios}`;
+    const contaTxt = (c) => (c ? `: ${plural(c.compra, 'compra', 'compras')}, ${plural(c.neutro, 'neutro', 'neutros')} e ${plural(c.venda, 'venda', 'vendas')}` : '');
+    function raioXHtml() {
+      if (!MOSTRAR_EQUIPE) return '';
+      const rx = raioX();
+      if (!rx.papeis.length) return '';
+      if (!rx.com) return `<section class="card mp-raiox"><div class="mp-rx-txt"><span class="mp-rx-rot">Raio-X da equipe</span><p>A equipe da The Link Research ainda não tem recomendação para os papéis da sua carteira.</p></div></section>`;
+      const conta = rx.semLado ? (rxDaRota.chave === rx.chave && rxDaRota.r && !rxDaRota.r.poucos ? rxDaRota.r : null) : { compra: rx.por.compra.length, neutro: rx.por.neutro.length, venda: rx.por.venda.length };
+      const grupo = (rot, lista) => (lista.length ? `<span class="mp-rx-grupo"><b>${rot}</b> ${lista.map((t) => `<a href="${linkAcao(t)}">${esc(t)}</a>`).join(', ')}</span>` : '');
+      const detalhe = rx.semLado ? '' : `<div class="mp-rx-det">${grupo('Compra', rx.por.compra)}${grupo('Neutro', rx.por.neutro)}${grupo('Venda', rx.por.venda)}</div>`;
+      return `<section class="card mp-raiox"><div class="mp-rx-txt"><span class="mp-rx-rot">Raio-X da equipe</span>
+          <p>A equipe da The Link Research tem recomendação para <b>${rx.com}</b> ${rx.papeis.length === 1 ? 'do seu <b>1</b> papel' : `dos seus <b>${rx.papeis.length}</b> papéis`}<span id="mp-rx-conta">${contaTxt(conta)}</span>.</p>
+          ${detalhe}
+          <small>É a recomendação que a equipe publica para todos no Guia, não uma recomendação para a sua carteira.</small></div>
+        <div class="mp-rx-trava"><span>Quais são compra, neutro e venda, com o preço-alvo de cada uma, ficam com os planos Investidor e Pro.</span><a class="btn btn-cobalto" href="#/planos" data-origem="raio-x" data-anual>Assinar</a></div>
+      </section>`;
+    }
+    /** A divisão por tipo que vem da rota, para quem não tem o lado pago: pede uma vez por carteira e preenche. */
+    function montarRaioX() {
+      if (!MOSTRAR_EQUIPE) return;
+      const rx = raioX();
+      if (!rx.semLado || !rx.com || rxDaRota.chave === rx.chave || !window.PrismaPlano?.raioX) return;
+      rxDaRota.chave = rx.chave; rxDaRota.r = null;
+      window.PrismaPlano.raioX(rx.papeis).then((r) => {
+        if (rxDaRota.chave !== rx.chave) return;
+        rxDaRota.r = r;
+        const el = raiz && $('#mp-rx-conta', raiz);
+        if (el && r && !r.poucos) el.innerHTML = contaTxt(r);
+      });
+    }
+
     function resumoHtml() {
       const pts = recorte(ctx.pontos);
-      return `${kpisResumo(pts)}
+      return `${raioXHtml()}${kpisResumo(pts)}
         ${avisoEstimadas()}
         ${card('Evolução do patrimônio', `${pts.length > 1 ? `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · ` : ''}o tracejado é o dinheiro aplicado (a posição inicial entra pelo valor de mercado do dia dela)`, '<div class="grafico" id="mp-g-evo"></div>')}
         ${posicoesHtml()}
@@ -706,6 +756,7 @@
         ${encerradasHtml()}`;
     }
     function montarResumo() {
+      montarRaioX();
       const pts = recorte(ctx.pontos);
       if (pts.length < 2) { const el = raiz && $('#mp-g-evo', raiz); if (el) el.innerHTML = vazioTxt(ctx.pontos.length < 2 ? `${comecoTxt()}O gráfico aparece a partir do segundo pregão.` : 'Período curto demais para desenhar. Escolha um período maior.'); return; }
       graficoEm('mp-g-evo', (el) => G.linha(el, {
