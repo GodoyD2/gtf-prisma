@@ -1020,7 +1020,7 @@
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
     atualizarAoVivo(true);
-    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' || rota === 'bancos' || rota === 'fundos' ? 'mercados' : VIEWS[rota] ? rota : '';
+    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' || rota === 'insiders' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' || rota === 'bancos' || rota === 'fundos' ? 'mercados' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
@@ -4417,6 +4417,17 @@
     const ps = window.PrismaSetores.paginas({ $, $$, esc, num, brl, pct, deltaS, dataBr, aoSair, P, LISTA, EMP, linkAcao, recChip, chipV, empCel, nomeSetor, G, css });
     VIEWS.setores = ps.Setores; VIEWS.resultados = ps.Resultados;
   }
+  // Administradores e controladores (research/insiders.js, desde 25/11/2026): página e seção da ação, dos formulários da CVM.
+  if (window.PrismaInsiders?.pagina) {
+    VIEWS.insiders = window.PrismaInsiders.pagina({ $, $$, esc, num, aoSair, EMP, linkAcao, empCel });
+    const montarAcao = VIEWS.acao.montar;
+    VIEWS.acao.montar = function (t, ...resto) {
+      const r = montarAcao.call(this, t, ...resto);
+      let vivo = true; aoSair(() => { vivo = false; });
+      VIEWS.insiders.secaoDaAcao(String(t || '').toUpperCase(), { vivo: () => vivo });
+      return r;
+    };
+  }
   // Bancos emissores e fundos de ações (research/rendafixa.js, desde 25/11/2026): números do IF.data e cota da CVM.
   if (window.PrismaRendaFixa?.paginas) {
     const rf = window.PrismaRendaFixa.paginas({ G, $, $$, esc, num, pct, deltaS, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, baixarLongo });
@@ -4453,6 +4464,7 @@
   if (VIEWS['agenda-corporativa']) PAGINAS.push(['Agenda corporativa', '#/agenda-corporativa', 'Data com, pagamento de proventos, resultados, assembleias e ofertas'], ['Proventos', '#/agenda-corporativa', 'Data com e pagamento de dividendos e JCP nos próximos dias']);
   if (VIEWS['historico-recomendacoes']) PAGINAS.push(['Histórico das recomendações', '#/historico-recomendacoes', 'Cada recomendação e alvo da equipe, com o retorno desde então contra o Ibovespa']);
   if (VIEWS.setores) PAGINAS.push(['Guias setoriais', '#/setores', 'Cada setor em números: múltiplos, desempenho, recomendações da equipe e rankings'], ['Temporada de resultados', '#/resultados', 'Quem já divulgou o trimestre, com o resumo dos números, e quem vai divulgar']);
+  if (VIEWS.insiders) PAGINAS.push(['Administradores e controladores', '#/insiders', 'O que controladores, conselheiros e diretores compraram e venderam da própria companhia']);
   if (VIEWS.bancos) PAGINAS.push(['Bancos emissores', '#/bancos', 'Quem emite CDB, LCI e LCA: ativo, Basileia, lucro e ROE pelo Banco Central'], ['Fundos de ações', '#/fundos', 'Os maiores fundos de ações pela cota da CVM, com retorno e volatilidade']);
   if (VIEWS.simulador) PAGINAS.push(['Simulador de carteiras', '#/simulador', 'Monte uma carteira por peso e veja o histórico (conta grátis)']);
   if (VIEWS.aprender) PAGINAS.push(['Aprender', '#/aprender', 'O que é cada indicador, como se calcula e onde engana']);

@@ -44,6 +44,7 @@ assinaturas.** Coluna "Situação": `oficial` é dado público de órgão de gov
 | Mapas do S&P 500 e Nasdaq-100 | State Street (SPY), Nasdaq, CNBC (cotação no navegador) | termos |
 | Criptomoedas | CoinGecko, Yahoo Finance, Binance | termos |
 | Bancos emissores (`historico/rendafixa/bancos.json`) | Banco Central, IF.data (API Olinda), só os números; o nível de cada banco é do Research e não sai | dado público |
+| Administradores e controladores (`historico/insiders/`) | CVM, dados abertos: valores mobiliários negociados e detidos (art. 11 da Resolução CVM 44), posição consolidada por grupo | dado público |
 | Fundos de ações (`historico/fundos/`) | CVM, informe diário e cadastro (dados abertos) | dado público |
 | Manchetes | RSS dos veículos (só título, veículo e link) | termos |
 | Textos de abertura, fechamento e panorama | redação pelo Claude sobre os dados acima | |

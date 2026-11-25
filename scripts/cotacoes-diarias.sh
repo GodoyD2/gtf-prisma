@@ -309,6 +309,10 @@ if [ -z "$SO_DEPLOY" ]; then
   # historico/rendafixa/bancos.json e historico/fundos/, páginas #/bancos e #/fundos. Lê só arquivos locais, uns 5 s.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') bancos e fundos"; npm run --silent site:rendafixa 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "bancos e fundos do site não refeitos (segue o que havia; ver prisma-historico.log)"
+  # Movimentação de administradores e controladores (historico/insiders/, página #/insiders e seção da ação): formulários
+  # do art. 11 da Resolução CVM 44, dados abertos, rebaixados com mais de 20 horas. Falhou, fica o que havia.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') administradores e controladores"; npm run --silent site:insiders 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "movimentação de administradores do site não refeita (segue o que havia; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"
