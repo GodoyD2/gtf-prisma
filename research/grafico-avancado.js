@@ -248,6 +248,7 @@
     if (!geo) return null;
     if (geo.tipo === 'horizontal') { const d = Math.abs(y - geo.y); return d <= tol ? { parte: 'corpo', dist: d } : null; }
     if (geo.tipo === 'vertical') { const d = Math.abs(x - geo.x); return d <= tol ? { parte: 'corpo', dist: d } : null; }
+    if (geo.caixa) { const [cx, cy, cw, ch] = geo.caixa; if (x >= cx - tol && x <= cx + cw + tol && y >= cy - tol && y <= cy + ch + tol) return { parte: 'corpo', dist: 0 }; }
     let ponta = null;
     for (const k of geo.pontas || ['a', 'b']) {
       const pt = geo[k];
@@ -261,6 +262,26 @@
     else d = distanciaAoSegmento(x, y, geo.a.x, geo.a.y, geo.b.x, geo.b.y);
     for (const ny of geo.niveis || []) d = Math.min(d, Math.abs(y - ny)); // os níveis do Fibonacci cruzam o gráfico
     return d <= tol ? { parte: 'corpo', dist: d } : null;
+  }
+
+  /**
+   * Ramer-Douglas-Peucker: tira do traço do lápis os pontos que ficam a menos de `tol` pixels da reta entre os
+   * vizinhos que sobram. Um traço de mão tem um ponto por evento do mouse (centenas); a forma fica com poucas dezenas.
+   */
+  function simplificar(pts, tol = 1.2) {
+    if (!Array.isArray(pts) || pts.length < 3) return (pts || []).slice();
+    const manter = new Uint8Array(pts.length); manter[0] = 1; manter[pts.length - 1] = 1;
+    const pilha = [[0, pts.length - 1]];
+    while (pilha.length) {
+      const [i, j] = pilha.pop();
+      let maior = -1; let k = -1;
+      for (let m = i + 1; m < j; m++) {
+        const d = distanciaAoSegmento(pts[m].x, pts[m].y, pts[i].x, pts[i].y, pts[j].x, pts[j].y);
+        if (d > maior) { maior = d; k = m; }
+      }
+      if (maior > tol) { manter[k] = 1; pilha.push([i, k], [k, j]); }
+    }
+    return pts.filter((_, i) => manter[i]);
   }
 
   // ---------------------------------------------------------------- formato (pt-BR)
@@ -363,7 +384,7 @@
   }
   // Só para os testes (tests/grafico-desenhos.test.mjs): fica fora do PrismaGraficoAvancado para não dividir a linha
   // do export com quem mais mexe neste arquivo.
-  raiz.PrismaGraficoDesenho = { diasEntre, medir, rotuloDaMedida, ateABorda, paralelaDoCanal, direcaoDoArrasto };
+  raiz.PrismaGraficoDesenho = { simplificar, diasEntre, medir, rotuloDaMedida, ateABorda, paralelaDoCanal, direcaoDoArrasto };
 
   /*
    * Indicadores configuráveis (pedido de 25/11/2026: período, cor, espessura e fonte do preço; mais de uma média do
@@ -389,6 +410,7 @@
   /** As cores que um indicador pode ter: variáveis do site (os dois temas), com a reserva para fora dele. */
   const PALETA = [['--e1', '#7a5af0', 'Violeta'], ['--e2', '#2450f0', 'Cobalto'], ['--e3', '#1e9bf0', 'Azul'], ['--e4', '#12a89d', 'Verde-água'], ['--e5', '#e8a23a', 'Âmbar'], ['--e6', '#ef6b4d', 'Coral'], ['--cmp-5', '#d6409f', 'Magenta'], ['--tinta-3', '#656d83', 'Cinza']];
   const FONTES = { c: 'Fechamento', h: 'Máxima', l: 'Mínima' };
+  const ESP_LAPIS = { 1: 1.5, 2: 3, 3: 5.5 };
   const FONTE_CURTA = { c: '', h: ' máx.', l: ' mín.' };
   // As médias fixas de antes (prefs.ind.mme9 etc.): quem já tinha escolhas guardadas abre com as mesmas linhas.
   const MEDIAS = [
@@ -469,6 +491,9 @@
     vertical: { nome: 'Linha vertical', grupo: 'linhas', pontos: 1, camada: true, atalho: 'Alt+V', dicas: ['Clique na vela da linha'] },
     fibo: { nome: 'Retração de Fibonacci', pontos: 2, atalho: 'Alt+F', dicas: ['Clique no começo do movimento (topo ou fundo)', 'Agora o fim do movimento (Esc cancela)'] },
     retangulo: { nome: 'Retângulo', grupo: 'formas', pontos: 2, camada: true, dicas: ['Clique num canto do retângulo', 'Agora o canto oposto (Esc cancela)'] },
+    lapis: { nome: 'Lápis', pontos: 0, camada: true, atalho: 'P', dicas: ['Desenhe arrastando sobre o gráfico. P ou Esc para sair do lápis'] },
+    borracha: { nome: 'Borracha', pontos: 0, camada: true, dicas: ['Passe a borracha sobre um desenho para apagá-lo. Esc para sair'] },
+    texto: { nome: 'Texto', pontos: 1, camada: true, atalho: 'Alt+N', dicas: ['Clique onde vai o texto; depois digite e tecle Enter'] },
     canal: { nome: 'Canal paralelo', grupo: 'formas', pontos: 3, camada: true, dicas: ['Clique no primeiro ponto da base do canal', 'Agora o segundo ponto da base (Esc cancela)', 'Agora a largura: clique por onde passa a paralela (Esc cancela)'] },
   };
   const GRUPOS_FERR = { linhas: ['tendencia', 'semirreta', 'reta', 'seta', 'horizontal', 'raioh', 'vertical'], formas: ['retangulo', 'canal'] };
@@ -544,6 +569,9 @@
     vertical: '<path d="M12 2v20" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
     retangulo: '<rect x="4" y="6.5" width="16" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="4" cy="6.5" r="1.9" fill="currentColor"/><circle cx="20" cy="17.5" r="1.9" fill="currentColor"/>',
     canal: '<path d="M3 15 17 5M7 20 21 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M5 17.5 19 7.5" stroke="currentColor" stroke-width="1.1" stroke-dasharray="2 2.4"/>',
+    lapis: '<path d="M4 20l1.2-4.6L16.5 4.1a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14.5 6.1l3.4 3.4M4 20l4.6-1.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    borracha: '<path d="M8.5 19.5h11M3.9 14.6l8.7-8.7a2 2 0 0 1 2.8 0l3.7 3.7a2 2 0 0 1 0 2.8l-6.9 6.9a2 2 0 0 1-1.4.6H8.6a2 2 0 0 1-1.4-.6l-3.3-3.3a1.4 1.4 0 0 1 0-1.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 9.5l5.5 5.5" stroke="currentColor" stroke-width="1.7"/>',
+    texto: '<path d="M5 6V4h14v2M12 4v16M9 20h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     ima: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 8h4M14 8h4" stroke="currentColor" stroke-width="1.6"/>',
     desfazer: '<path d="M9 7 4 12l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
     lixo: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
@@ -600,19 +628,24 @@
       grupos: Object.fromEntries(Object.entries(GRUPOS_FERR).map(([g, fs]) => [g, fs.includes(prefs0.grupos?.[g]) ? prefs0.grupos[g] : fs[0]])),
     };
     let tCarregado = null;
+    let traco = null; // o traço do lápis (ou a passada da borracha) em curso
     let vivo = true;
     const objetos = new Map();
     let previa = null;
     const naBarra = (s) => [...host.barra.querySelectorAll(s)];
     const velaDoDia = (d) => velaDoDiaEm(host.barras(), host.tf(), d);
     // As preferências do gráfico são um objeto só (período, escala, indicadores, ímã e grupos): cada parte grava as suas.
-    const gravarPrefsDesenho = () => gravar(PREFS, { ...ler(PREFS, {}), ima: D.ima, grupos: D.grupos });
+    // O lápis lembra a cor e a espessura entre usos (e entre papéis).
+    D.lapis = { cor: PALETA.some(([v]) => v === prefs0.lapis?.cor) ? prefs0.lapis.cor : '--e5', esp: [1, 2, 3].includes(prefs0.lapis?.esp) ? prefs0.lapis.esp : 2 };
+    const gravarPrefsDesenho = () => gravar(PREFS, { ...ler(PREFS, {}), ima: D.ima, grupos: D.grupos, lapis: D.lapis });
     const botaoDoGrupo = (g) => { const f = D.grupos[g]; const def = FERRAMENTAS[f]; return `<button type="button" class="ga-grupo" data-grupo="${g}" data-ferr="${f}" aria-haspopup="true" aria-expanded="false" title="${def.nome}${def.atalho ? ` (${def.atalho})` : ''}. Clique para ver ${g === 'linhas' ? 'as outras linhas' : 'as outras formas'}" aria-label="${NOME_DO_GRUPO[g]}: ${def.nome}">${svg(f)}</button>`; };
     host.barra.innerHTML = `
           <button type="button" data-ferr="cursor" title="Cruz (Esc)" aria-label="Cruz">${svg('cruz')}</button>
+          <button type="button" data-ferr="lapis" class="ga-btn-lapis" title="Lápis (P): desenhe à mão livre sobre o gráfico" aria-label="Lápis">${svg('lapis')}</button>
           ${botaoDoGrupo('linhas')}
           <button type="button" data-ferr="fibo" title="Retração de Fibonacci (Alt+F)" aria-label="Retração de Fibonacci">${svg('fibo')}</button>
           ${botaoDoGrupo('formas')}
+          <button type="button" data-ferr="texto" title="Texto (Alt+N): clique no gráfico e digite" aria-label="Texto">${svg('texto')}</button>
           <button type="button" data-ferr="regua" title="Régua: mede a variação entre dois pontos (ou Shift com o mouse no gráfico)" aria-label="Régua de medida">${svg('regua')}</button>
           <span class="ga-sep" aria-hidden="true"></span>
           <button type="button" data-ga="btn-ima" aria-pressed="false" title="Ímã: prende o ponto na abertura, máxima, mínima ou fechamento da vela" aria-label="Ímã">${svg('ima')}</button>
@@ -629,6 +662,27 @@
     const uiDica = daCamada('dica', 'ga-dica');
     const uiSel = daCamada('sel', 'ga-sel', `<b data-ga="sel-nome"></b><button type="button" data-ga="sel-apagar" title="Apagar este desenho (Delete)">${svg('lixo', 14)}Apagar</button>`);
     const uiSelNome = uiSel.querySelector('[data-ga="sel-nome"]');
+    const uiConfirma = daCamada('confirma', 'ga-confirma');
+    const uiLapis = daCamada('lapis-op', 'ga-lapis-op', `
+      <div class="ga-lapis-cores" role="group" aria-label="Cor do lápis">${PALETA.map(([v, , n]) => `<button type="button" data-lcor="${v}" title="${n}" aria-label="${n}" style="background:var(${v})"></button>`).join('')}</div>
+      <div class="ga-lapis-esp" role="group" aria-label="Espessura do lápis">${[[1, 'Fina'], [2, 'Média'], [3, 'Grossa']].map(([n, r]) => `<button type="button" data-lesp="${n}" title="${r}" aria-label="${r}"><i style="height:${ESP_LAPIS[n]}px"></i></button>`).join('')}</div>
+      <span class="ga-lapis-sep" aria-hidden="true"></span>
+      <button type="button" data-lmodo="lapis" title="Lápis (P)">${svg('lapis', 15)}Lápis</button>
+      <button type="button" data-lmodo="borracha" title="Borracha: passe sobre um desenho para apagá-lo">${svg('borracha', 15)}Borracha</button>`);
+    function marcarLapis() {
+      uiLapis.querySelectorAll('[data-lcor]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lcor === D.lapis.cor)));
+      uiLapis.querySelectorAll('[data-lesp]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.lesp) === D.lapis.esp)));
+      uiLapis.querySelectorAll('[data-lmodo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lmodo === D.ferramenta)));
+    }
+    uiLapis.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.lcor) { D.lapis.cor = b.dataset.lcor; if (D.ferramenta !== 'lapis') escolherFerramenta('lapis'); }
+      else if (b.dataset.lesp) { D.lapis.esp = Number(b.dataset.lesp); if (D.ferramenta !== 'lapis') escolherFerramenta('lapis'); }
+      else if (b.dataset.lmodo) escolherFerramenta(b.dataset.lmodo);
+      gravarPrefsDesenho(); marcarLapis();
+    });
+    uiConfirma.setAttribute('role', 'alertdialog');
     const marcarIma = () => { const b = host.barra.querySelector('[data-ga="btn-ima"]'); if (b) b.setAttribute('aria-pressed', String(D.ima)); };
     const aplicarIma = () => { host.chart.applyOptions({ crosshair: { mode: D.ima ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal } }); marcarIma(); };
 
@@ -684,6 +738,10 @@
       if (grupo && D.grupos[grupo] !== f) { D.grupos[grupo] = f; atualizarGrupo(grupo); gravarPrefsDesenho(); }
       naBarra('[data-ferr]').forEach((bt) => bt.setAttribute('aria-pressed', String(bt.dataset.ferr === f)));
       host.raiz.classList.toggle('ga-desenhando', f !== 'cursor');
+      const aMao = f === 'lapis' || f === 'borracha';
+      host.raiz.classList.toggle('ga-lapis', aMao); host.raiz.classList.toggle('ga-apagando', f === 'borracha');
+      uiLapis.hidden = !aMao; if (aMao) marcarLapis();
+      naBarra('[data-ferr="lapis"]').forEach((bt) => bt.setAttribute('aria-pressed', String(aMao)));
       host.raiz.classList.remove('ga-sobre-ponta', 'ga-sobre-desenho');
       if (f !== 'cursor') selecionar(null); else mostrarSelecao();
       if (FERRAMENTAS[f]) dica(FERRAMENTAS[f].dicas[0]);
@@ -698,12 +756,23 @@
     }
     function precoNoPonto(param) {
       if (!param.point || (param.paneIndex ?? 0) !== 0 || !host.principal()) return null;
-      const t = host.chave ? host.chave(param.time) : iso(param.time);
+      // A vela sai do x do próprio clique: o param.time do motor é o da cruz, que só anda no quadro seguinte ao
+      // movimento (e não anda com a aba em segundo plano), e o segundo clique rápido caía na vela do primeiro.
+      const t = velaNoX(param.point.x) ?? (host.chave ? host.chave(param.time) : iso(param.time));
       if (!t) return null;
       let p = host.principal().coordinateToPrice(param.point.y);
       if (p == null || !fin(p)) return null;
       if (D.ima) p = imantar(t, p);
       return { d: t, p };
+    }
+    /** A chave da vela sob o x do painel (null fora das velas carregadas). */
+    function velaNoX(x) {
+      const b = host.barras();
+      const l = b.length ? host.chart.timeScale().coordinateToLogical(x) : null;
+      if (l == null || !fin(l)) return null;
+      const i = Math.round(l);
+      if (i < 0 || i >= b.length) return null;
+      return host.chave ? host.chave(b[i].time) : iso(b[i].time);
     }
     let cliquesTratados = 0; let ultimoMouse = null;
     function tratarClique(param) {
@@ -716,7 +785,8 @@
       const pt = precoNoPonto(param);
       if (!pt) return;
       const def = FERRAMENTAS[f];
-      if (!def) return;
+      if (!def || !def.pontos) return; // lápis e borracha: o arrasto faz tudo
+      if (f === 'texto') { escolherFerramenta('cursor'); editarTexto({ tipo: 'texto', a: pt, txt: '' }); return; }
       if (def.pontos === 1) { novoDesenho({ tipo: f, a: pt }); escolherFerramenta('cursor'); return; }
       if (!D.rascunho) { D.rascunho = pt; D.previaPt = pt; dica(def.dicas[1]); pintarCamada(); return; }
       if (!D.rascunho2 && D.rascunho.d === pt.d) return; // a mesma vela: espera o segundo ponto em outra
@@ -741,11 +811,72 @@
       setTimeout(() => {
         if (!vivo || cliquesTratados !== n) return;
         if (cliqueNaRegua(pontoNoPainel(host.area, host.chart, ev).point, ev.shiftKey)) return;
-        if (D.ferramenta === 'cursor') cliqueSemFerramenta(pontoNoPainel(host.area, host.chart, ev)); else if (ultimoMouse) tratarClique(ultimoMouse);
+        if (D.ferramenta === 'cursor') cliqueSemFerramenta(pontoNoPainel(host.area, host.chart, ev)); else { const pr = paramDoEvento(ev); if (pr) tratarClique(pr); }
       }, 80);
     };
+    /*
+     * O clique refeito sai da posição do próprio evento, nunca da última posição da cruz (ultimoMouse). A cruz só anda
+     * no quadro seguinte ao movimento, e não anda no toque nem com a aba em segundo plano: com a posição velha, o
+     * segundo ponto de um desenho caía na vela do primeiro e era descartado ("a mesma vela"), e o desenho pedia um
+     * clique a mais. Era o Fibonacci (e toda ferramenta de dois pontos) com dois cliques rápidos.
+     */
+    function paramDoEvento(ev) {
+      const pp = pontoNoPainel(host.area, host.chart, ev);
+      const b = host.barras();
+      if (!pp.point || !b.length) return null;
+      const l = host.chart.timeScale().coordinateToLogical(pp.point.x);
+      if (l == null || !fin(l)) return null;
+      const i = Math.round(l);
+      if (i < 0 || i >= b.length) return null;
+      return { point: pp.point, paneIndex: 0, time: b[i].time, sourceEvent: ev };
+    }
     host.area.addEventListener('pointerdown', aoApertar);
     host.area.addEventListener('pointerup', aoSoltar);
+
+    // -------------------------------------------------------------- texto
+    // Caixa de digitar no ponto clicado: Enter grava, Esc cancela, sair do campo grava (vazio não grava; num texto que
+    // já existia, vazio apaga). Duplo clique ou Enter no texto selecionado edita.
+    let campoTexto = null;
+    function editarTexto(dz) {
+      fecharCampoTexto(false);
+      const pos = pixel(dz.a);
+      if (!pos) return;
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.className = 'ga-texto-in'; inp.maxLength = 120; inp.value = dz.txt || '';
+      inp.setAttribute('aria-label', 'Texto do desenho'); inp.placeholder = 'Digite o texto';
+      inp.style.left = `${Math.max(0, Math.round(pos.x))}px`; inp.style.top = `${Math.max(0, Math.round(pos.y - 14))}px`;
+      host.sobre.appendChild(inp);
+      campoTexto = { inp, dz };
+      inp.addEventListener('keydown', (ev) => {
+        ev.stopPropagation();
+        if (ev.key === 'Enter') { ev.preventDefault(); fecharCampoTexto(true); } else if (ev.key === 'Escape') { ev.preventDefault(); fecharCampoTexto(false); }
+      });
+      inp.addEventListener('blur', () => fecharCampoTexto(true));
+      dica('Digite o texto e tecle Enter (Esc cancela)');
+      requestAnimationFrame(() => inp.focus({ preventScroll: true }));
+      setTimeout(() => { if (document.activeElement !== inp && campoTexto?.inp === inp) inp.focus({ preventScroll: true }); }, 60);
+    }
+    function fecharCampoTexto(gravarTexto) {
+      if (!campoTexto) return;
+      const { inp, dz } = campoTexto; campoTexto = null;
+      const txt = inp.value.trim().slice(0, 120);
+      inp.remove(); dica('');
+      if (!gravarTexto) return;
+      const existe = dz.id && D.desenhos.some((x) => x.id === dz.id);
+      if (existe) {
+        if (txt === dz.txt) return;
+        if (!txt) { selecionar(dz.id); apagarSelecionado(); return; }
+        registrar(); dz.txt = txt; gravarDesenhos(); refazerDesenho(dz); mostrarSelecao();
+      } else if (txt) novoDesenho({ tipo: 'texto', a: dz.a, txt });
+    }
+    const aoDuploClique = (ev) => {
+      if (D.ferramenta !== 'cursor') return;
+      const pp = pontoNoPainel(host.area, host.chart, ev);
+      const alvo = pp.point ? desenhoNoPonto(pp.point.x, pp.point.y, 7) : null;
+      const dz = alvo && D.desenhos.find((x) => x.id === alvo.id);
+      if (dz?.tipo === 'texto') { ev.stopPropagation(); editarTexto(dz); }
+    };
+    host.area.addEventListener('dblclick', aoDuploClique, true);
 
     // -------------------------------------------------------------- seleção e edição dos desenhos
     /*
@@ -768,7 +899,7 @@
       if (FERRAMENTAS[dz.tipo]?.camada) {
         const { w, h } = painel(); const f = formaDaCamada(dz.tipo, dz, w, h);
         if (!f) return null;
-        return dz.tipo === 'vertical' ? { tipo: 'vertical', x: f.x } : { tipo: dz.tipo, ...f.pontas, pontas: Object.keys(f.pontas), segs: f.segs };
+        return dz.tipo === 'vertical' ? { tipo: 'vertical', x: f.x } : { tipo: dz.tipo, ...f.pontas, pontas: Object.keys(f.pontas), segs: f.segs, caixa: f.caixa };
       }
       const ts = host.chart.timeScale();
       const xy = (pt) => { const t = pt && velaDoDia(pt.d); const x = t ? ts.timeToCoordinate(t) : null; const y = pt ? host.principal().priceToCoordinate(pt.p) : null; return x == null || y == null ? null : { x, y }; };
@@ -793,7 +924,7 @@
       const dz = D.desenhos.find((x) => x.id === D.selecionado);
       if (!dz || D.ferramenta !== 'cursor') { uiSel.hidden = true; return; }
       const nome = NOME_DESENHO[dz.tipo] || 'Desenho';
-      uiSelNome.textContent = dz.tipo === 'horizontal' || dz.tipo === 'raioh' ? `${nome} em ${num(dz.a.p, host.casas())}` : dz.tipo === 'vertical' ? `${nome} em ${rotuloDeTempo(velaDoDia(dz.a.d) || dz.a.d)}` : nome;
+      uiSelNome.textContent = dz.tipo === 'lapis' ? 'Traço do lápis' : dz.tipo === 'texto' ? `Texto: ${dz.txt.length > 28 ? `${dz.txt.slice(0, 27)}…` : dz.txt}` : dz.tipo === 'horizontal' || dz.tipo === 'raioh' ? `${nome} em ${num(dz.a.p, host.casas())}` : dz.tipo === 'vertical' ? `${nome} em ${rotuloDeTempo(velaDoDia(dz.a.d) || dz.a.d)}` : nome;
       uiSel.hidden = false;
     }
     function selecionar(id) {
@@ -855,6 +986,16 @@
       } else {
         // O desenho inteiro: todos os pontos andam o mesmo número de velas (sem sair do histórico) e a mesma distância na tela.
         const l0 = ts.coordinateToLogical(arrasto.x0); const l1 = ts.coordinateToLogical(pp.x);
+        if (dz.tipo === 'lapis') {
+          const idx = o.pts.map((q) => host.indice().get(velaDoDia(q.d)));
+          if (l0 == null || l1 == null || idx.some((i) => i == null)) return;
+          const di = Math.max(-Math.min(...idx), Math.min(b.length - 1 - Math.max(...idx), Math.round(l1 - l0)));
+          const novos = o.pts.map((q, n) => { const y = host.principal().priceToCoordinate(q.p); const p = y == null ? null : preco(y + dy); return p == null ? null : { ...q, d: host.chave ? host.chave(b[idx[n] + di].time) : b[idx[n] + di].time, p }; });
+          if (novos.some((x) => !x)) return;
+          dz.pts = novos; dz.a = novos[0];
+          refazerDesenho(dz);
+          return;
+        }
         const chaves = ['a', 'b', 'c'].filter((k) => o[k]);
         const idx = chaves.map((k) => host.indice().get(velaDoDia(o[k].d)));
         if (l0 == null || l1 == null || idx.some((i) => i == null)) return;
@@ -899,13 +1040,83 @@
       host.raiz.classList.remove('ga-arrastando');
       host.aoLiberar?.();
     }
-    const segurarMotor = (ev) => { if (!arrasto) return; ev.stopPropagation(); if (ev.cancelable && ev.type !== 'mousedown') ev.preventDefault(); };
+    const segurarMotor = (ev) => { if (!arrasto && !traco) return; ev.stopPropagation(); if (ev.cancelable && ev.type !== 'mousedown') ev.preventDefault(); };
     const SEGURAR = ['mousedown', 'touchstart', 'touchmove'];
     host.area.addEventListener('pointerdown', aoApertarDesenho, true);
     host.area.addEventListener('pointermove', aoMoverDesenho);
     host.area.addEventListener('pointerup', aoSoltarDesenho, true);
     host.area.addEventListener('pointercancel', aoSoltarDesenho, true);
     for (const tipo of SEGURAR) host.area.addEventListener(tipo, segurarMotor, { capture: true, passive: false });
+    // -------------------------------------------------------------- lápis e borracha
+    /*
+     * Pedido do dono, 25/11/2026: desenhar à mão livre, "como se fosse com um lápis". Com o lápis ou a borracha na mão,
+     * o arrasto sobre as velas é do desenho (mouse, caneta e dedo: o toque não rola a página nem mexe o gráfico); sem
+     * eles, o gráfico continua com o arrasto de sempre. Cada ponto é gravado em vela, fração de vela e preço, não em
+     * pixel, e o traço acompanha zoom, rolagem e escala log. O traço é simplificado ao soltar.
+     */
+    const LIMITE_DESENHOS = 300000; // caracteres por papel no navegador
+    function pontoDoLapis(q) {
+      const b = host.barras(); const l = b.length ? host.chart.timeScale().coordinateToLogical(q.x) : null;
+      const p = host.principal()?.coordinateToPrice(q.y);
+      if (l == null || !fin(l) || p == null || !fin(p) || !(p > 0)) return null;
+      const i = Math.max(0, Math.min(b.length - 1, Math.round(l)));
+      const f = Math.round((l - i) * 1000) / 1000; const cas = p >= 100 ? 2 : p >= 1 ? 4 : 6;
+      return { d: host.chave ? host.chave(b[i].time) : iso(b[i].time), ...(f ? { f } : {}), p: Number(p.toFixed(cas)) };
+    }
+    function apagarSob(q) {
+      const alvo = desenhoNoPonto(q.x, q.y, traco?.toque ? 14 : 8);
+      if (!alvo) return;
+      if (!traco.apagou) { traco.apagou = true; registrar(traco.foto); }
+      apagarObjetos(alvo.id); D.desenhos = D.desenhos.filter((x) => x.id !== alvo.id);
+      if (D.selecionado === alvo.id) D.selecionado = null;
+      pintarCamada();
+    }
+    function aoApertarLapis(ev) {
+      if ((D.ferramenta !== 'lapis' && D.ferramenta !== 'borracha') || ev.button > 0 || !host.principal() || !host.barras().length) return;
+      const pp = pontoNoPainel(host.area, host.chart, ev);
+      if (!pp.point) return;
+      ev.stopImmediatePropagation(); if (ev.cancelable) ev.preventDefault();
+      try { host.area.setPointerCapture(ev.pointerId); } catch { /* ok */ }
+      fecharVoo(); host.fecharEventos?.();
+      if (D.ferramenta === 'borracha') { traco = { borracha: true, id: ev.pointerId, foto: JSON.stringify(D.desenhos), apagou: false, toque: ev.pointerType === 'touch' }; apagarSob(pp.point); return; }
+      traco = { id: ev.pointerId, px: [pp.point] }; dica(''); pintarCamada();
+    }
+    function aoMoverLapis(ev) {
+      if (!traco || ev.pointerId !== traco.id) return;
+      ev.stopImmediatePropagation();
+      const evs = ev.getCoalescedEvents?.().length ? ev.getCoalescedEvents() : [ev];
+      for (const e of evs) {
+        const q = pontoPreso(e);
+        if (traco.borracha) { apagarSob(q); continue; }
+        const u = traco.px[traco.px.length - 1];
+        if (Math.hypot(q.x - u.x, q.y - u.y) >= 1.5) traco.px.push(q);
+      }
+      if (!traco.borracha) pintarCamada();
+    }
+    function aoSoltarLapis(ev) {
+      if (!traco || ev.pointerId !== traco.id) return;
+      ev.stopImmediatePropagation();
+      try { host.area.releasePointerCapture(ev.pointerId); } catch { /* ok */ }
+      const t = traco; traco = null;
+      if (t.borracha) { if (t.apagou) { gravarDesenhos(); mostrarSelecao(); } host.aoLiberar?.(); return; }
+      let px = simplificar(t.px, 1.2);
+      for (let tol = 2; px.length > 400; tol *= 1.6) px = simplificar(t.px, tol);
+      if (px.length === 1) px = [px[0], { x: px[0].x + 0.6, y: px[0].y }]; // um toque só vira um ponto
+      const pts = px.map(pontoDoLapis).filter(Boolean);
+      pintarCamada(); host.aoLiberar?.();
+      if (pts.length < 2) return;
+      const dz = { tipo: 'lapis', a: pts[0], pts, cor: D.lapis.cor, esp: D.lapis.esp, id: Math.random().toString(36).slice(2, 10) };
+      if (JSON.stringify(D.desenhos).length + JSON.stringify(dz).length > LIMITE_DESENHOS) {
+        dica('Este papel chegou ao limite de desenhos guardados no navegador. Apague alguns para continuar.');
+        return;
+      }
+      registrar(); D.desenhos.push(dz); gravarDesenhos(); desenharUm(dz);
+    }
+    host.area.addEventListener('pointerdown', aoApertarLapis, true);
+    host.area.addEventListener('pointermove', aoMoverLapis, true);
+    host.area.addEventListener('pointerup', aoSoltarLapis, true);
+    host.area.addEventListener('pointercancel', aoSoltarLapis, true);
+
     function novoDesenho(dz) { registrar(); dz.id = Math.random().toString(36).slice(2, 10); D.desenhos.push(dz); gravarDesenhos(); desenharUm(dz); selecionar(dz.id); }
     function desfazer() {
       if (D.rascunho) { escolherFerramenta('cursor'); return; }
@@ -925,9 +1136,21 @@
       if (D.selecionado === dz.id) D.selecionado = null;
       apagarObjetos(dz.id); gravarDesenhos(); mostrarSelecao();
     }
+    // A lixeira sem seleção apaga todos, com a confirmação na própria página (o confirm() do navegador some em tela cheia
+    // e é bloqueado em alguns navegadores embutidos). O desfazer volta tudo.
     function limparDesenhos() {
       if (!D.desenhos.length) return;
-      if (!confirm(`Apagar os ${D.desenhos.length} desenho(s) de ${host.nome ? host.nome() : host.t()}?`)) return;
+      const n = D.desenhos.length;
+      uiConfirma.innerHTML = `<span>Apagar ${n === 1 ? 'o desenho' : `os ${n} desenhos`} de ${esc(host.nome ? host.nome() : host.t())}?</span><button type="button" data-ok>Apagar ${n === 1 ? '' : 'todos'}</button><button type="button" data-nao>Cancelar</button>`;
+      uiConfirma.hidden = false;
+      uiConfirma.querySelector('[data-nao]').focus({ preventScroll: true });
+    }
+    function fecharConfirma() { uiConfirma.hidden = true; uiConfirma.innerHTML = ''; }
+    uiConfirma.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-ok]')) { fecharConfirma(); apagarTodos(); } else if (ev.target.closest('[data-nao]')) fecharConfirma();
+    });
+    uiConfirma.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); fecharConfirma(); } });
+    function apagarTodos() {
       registrar();
       for (const dz of D.desenhos) apagarObjetos(dz.id);
       D.desenhos = []; D.selecionado = null; gravarDesenhos(); mostrarSelecao();
@@ -1087,12 +1310,14 @@
      * Entram no mesmo esquema dos outros: gravados por papel, selecionados com um clique, arrastados pelas alças ou
      * pelo corpo, apagados e desfeitos como os demais (geometria e parteNoPonto recebem a forma em pixels).
      */
+    const medidor = document.createElement('canvas').getContext('2d');
+    const FONTE_TEXTO = () => `600 12.5px ${host.cores().fonte || 'system-ui, sans-serif'}`;
     const painel = () => { const r = host.area.getBoundingClientRect(); return { w: r.width - (host.chart.priceScale('right').width() || 0), h: host.chart.panes()[0]?.getHeight() || 0 }; };
     /** Um ponto { d, p } de desenho em pixels do painel das velas (null fora das velas carregadas). */
     function pixel(pt) {
       if (!pt || !host.principal()) return null;
       const i = host.indice().get(velaDoDia(pt.d) ?? '');
-      const x = i == null ? null : host.chart.timeScale().logicalToCoordinate(i); const y = host.principal().priceToCoordinate(pt.p);
+      const x = i == null ? null : host.chart.timeScale().logicalToCoordinate(i + (pt.f || 0)); const y = host.principal().priceToCoordinate(pt.p);
       return x == null || y == null || !fin(x) || !fin(y) ? null : { x, y };
     }
     /**
@@ -1104,6 +1329,18 @@
       const a = pixel(pts.a);
       if (!a) return null;
       if (tipo === 'vertical') return { segs: [[a.x, 0, a.x, h]], pontas: {}, x: a.x };
+      if (tipo === 'lapis') {
+        const ps = (pts.pts || []).map(pixel);
+        const segs = [];
+        for (let i = 1; i < ps.length; i++) if (ps[i - 1] && ps[i]) segs.push([ps[i - 1].x, ps[i - 1].y, ps[i].x, ps[i].y]);
+        return segs.length ? { segs, pontas: {}, lapis: { ps, cor: pts.cor, esp: pts.esp } } : null;
+      }
+      if (tipo === 'texto') {
+        const txt = pts.txt || '';
+        medidor.font = FONTE_TEXTO(); const lw = Math.ceil(medidor.measureText(txt).width) + 16; const lh = 24;
+        const x = a.x; const y = a.y - lh / 2;
+        return { segs: [[x, y, x + lw, y], [x + lw, y, x + lw, y + lh], [x + lw, y + lh, x, y + lh], [x, y + lh, x, y]], pontas: {}, caixa: [x, y, lw, lh], texto: txt };
+      }
       if (tipo === 'raioh') return { segs: [[a.x, a.y, Math.max(w, a.x + 1), a.y]], pontas: { a } };
       const b = pixel(pts.b);
       if (!b) return null;
@@ -1122,6 +1359,18 @@
     const corDoTipo = (tipo) => (tipo === 'raioh' ? host.cores().ambar : host.cores().acento);
     function pintarForma(ctx, tipo, f, { sel = false, previa = false } = {}) {
       const cor = corDoTipo(tipo); const fina = tipo === 'vertical' || tipo === 'raioh';
+      if (f.lapis) { pintarTraco(ctx, f.lapis.ps, f.lapis.cor, f.lapis.esp, sel); return; }
+      if (f.texto != null) {
+        const [x, y, w, h] = f.caixa;
+        ctx.save();
+        ctx.fillStyle = host.cores().fundo; ctx.strokeStyle = cor; ctx.lineWidth = sel ? 2 : 1;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 5); else ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = alfa(cor, 0.12); ctx.fill();
+        ctx.fillStyle = host.cores().tinta || cor; ctx.font = FONTE_TEXTO(); ctx.textBaseline = 'middle';
+        ctx.fillText(f.texto, x + 8, y + h / 2 + 0.5);
+        ctx.restore();
+        return;
+      }
       ctx.save();
       ctx.strokeStyle = cor; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       ctx.lineWidth = previa ? 1 : sel ? 3 : fina ? 1 : 2;
@@ -1147,7 +1396,27 @@
       }
       ctx.restore();
     }
+    /** O traço do lápis, suavizado: curva pelos pontos médios (o ponto gravado vira controle). */
+    function pintarTraco(ctx, ps, cor, esp, sel = false) {
+      const c = host.cores()[cor] || cor || host.cores().acento; const lw = ESP_LAPIS[esp] || 3;
+      const trechos = []; let atual = [];
+      for (const q of ps) { if (q) atual.push(q); else if (atual.length) { trechos.push(atual); atual = []; } }
+      if (atual.length) trechos.push(atual);
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const caminho = (t) => {
+        ctx.beginPath(); ctx.moveTo(t[0].x, t[0].y);
+        if (t.length === 1) ctx.lineTo(t[0].x + 0.01, t[0].y);
+        for (let i = 1; i < t.length - 1; i++) ctx.quadraticCurveTo(t[i].x, t[i].y, (t[i].x + t[i + 1].x) / 2, (t[i].y + t[i + 1].y) / 2);
+        if (t.length > 1) ctx.lineTo(t[t.length - 1].x, t[t.length - 1].y);
+      };
+      for (const t of trechos) {
+        if (sel) { ctx.strokeStyle = alfa(c, 0.28); ctx.lineWidth = lw + 7; caminho(t); ctx.stroke(); }
+        ctx.strokeStyle = c; ctx.lineWidth = lw; caminho(t); ctx.stroke();
+      }
+      ctx.restore();
+    }
     function pintarDesenhosDaCamada(ctx, w, h) {
+      if (traco?.px?.length) pintarTraco(ctx, traco.px, D.lapis.cor, D.lapis.esp);
       for (const dz of D.desenhos) {
         if (!FERRAMENTAS[dz.tipo]?.camada) continue;
         const f = formaDaCamada(dz.tipo, dz, w, h);
@@ -1226,11 +1495,20 @@
     ouvir(host.area, 'pointerleave', () => { ponteiro = null; });
     // Shift solto sem ter saído do lugar nem clicado: era só um toque na tecla, não fica medida nenhuma.
     ouvir(document, 'keyup', (ev) => { const r = D.regua; if (ev.key === 'Shift' && r && !r.fixa && !r.moveu && !r.armada) limparRegua(); });
-    // Grupos da barra: o botão do grupo liga a ferramenta (o ouvinte de baixo) e abre ou fecha a lista das outras.
+    /*
+     * Grupos da barra: o primeiro clique no botão do grupo só liga a ferramenta da vez (o ouvinte de baixo); com ela já
+     * ligada, o clique abre ou fecha a lista das outras. Até 25/11/2026 a lista abria no primeiro clique, por cima do
+     * canto do gráfico, e o primeiro clique para desenhar caía nela: trocava de ferramenta (a linha de tendência virava
+     * horizontal) e o desenho não saía. Era o "não dá para desenhar" do dono.
+     */
+    // Este ouvinte vem antes do que liga a ferramenta: D.ferramenta ainda é a de antes do clique.
     ouvir(host.barra, 'click', (ev) => {
       const bt = ev.target.closest('[data-grupo]');
       if (!bt) { fecharVoo(); return; }
-      if (!voo.hidden && voo.dataset.grupo === bt.dataset.grupo) fecharVoo(); else abrirVoo(bt.dataset.grupo);
+      const jaLigada = D.ferramenta === bt.dataset.ferr;
+      if (!voo.hidden && voo.dataset.grupo === bt.dataset.grupo) fecharVoo();
+      else if (jaLigada) abrirVoo(bt.dataset.grupo);
+      else fecharVoo();
     });
     ouvir(voo, 'click', (ev) => {
       const it = ev.target.closest('[data-item]');
@@ -1252,14 +1530,17 @@
     function teclou(ev) {
       if (!vivo || !host.raiz.isConnected) return false;
       if (ev.key === 'Shift' && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && ponteiro && D.ferramenta === 'cursor' && !D.rascunho && !arrasto && !(D.regua && !D.regua.fixa)) { comecarRegua(ponteiro.x, ponteiro.y, false); return true; }
+      if (ev.key === 'Escape' && !uiConfirma.hidden) { fecharConfirma(); return true; }
       if (ev.key === 'Escape') fecharVoo();
       if (ev.key === 'Escape' && D.regua) { limparRegua(); if (D.ferramenta === 'regua') escolherFerramenta('cursor'); return true; }
       if (ev.key === 'Escape' && (D.ferramenta !== 'cursor' || D.rascunho)) { escolherFerramenta('cursor'); return true; }
       if (ev.key === 'Escape' && D.selecionado) { selecionar(null); return true; }
+      if (ev.key === 'Enter' && D.selecionado && D.ferramenta === 'cursor') { const dz = D.desenhos.find((x) => x.id === D.selecionado); if (dz?.tipo === 'texto') { ev.preventDefault(); editarTexto(dz); return true; } }
       if ((ev.key === 'Delete' || ev.key === 'Backspace') && D.selecionado && D.ferramenta === 'cursor') { ev.preventDefault(); apagarSelecionado(); return true; }
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && (historico.length || D.desenhos.length) && host.raiz.matches(':hover, :focus-within')) { ev.preventDefault(); desfazer(); return true; }
+      if ((ev.key === 'p' || ev.key === 'P') && !ev.altKey && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); escolherFerramenta(D.ferramenta === 'lapis' || D.ferramenta === 'borracha' ? 'cursor' : 'lapis'); return true; }
       if (ev.altKey && !ev.metaKey && !ev.ctrlKey) {
-        const f = { KeyT: 'tendencia', KeyH: 'horizontal', KeyF: 'fibo', KeyV: 'vertical', KeyJ: 'raioh' }[ev.code];
+        const f = { KeyT: 'tendencia', KeyH: 'horizontal', KeyF: 'fibo', KeyV: 'vertical', KeyJ: 'raioh', KeyN: 'texto' }[ev.code];
         if (f) { ev.preventDefault(); escolherFerramenta(f); return true; }
       }
       return false;
@@ -1286,6 +1567,10 @@
     function destruir() {
       vivo = false;
       for (const f of limpezas) f();
+      if (campoTexto) { campoTexto.inp.remove(); campoTexto = null; }
+      host.area.removeEventListener('dblclick', aoDuploClique, true);
+      host.area.removeEventListener('pointerdown', aoApertarLapis, true); host.area.removeEventListener('pointermove', aoMoverLapis, true);
+      host.area.removeEventListener('pointerup', aoSoltarLapis, true); host.area.removeEventListener('pointercancel', aoSoltarLapis, true);
       host.area.removeEventListener('pointerdown', aoApertar); host.area.removeEventListener('pointerup', aoSoltar);
       host.area.removeEventListener('pointerdown', aoApertarDesenho, true); host.area.removeEventListener('pointermove', aoMoverDesenho);
       host.area.removeEventListener('pointerup', aoSoltarDesenho, true); host.area.removeEventListener('pointercancel', aoSoltarDesenho, true);

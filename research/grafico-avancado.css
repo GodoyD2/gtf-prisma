@@ -191,3 +191,47 @@
 .ga-cfg-tirar:hover { background: var(--papel-2); }
 .ga-cfg-tirar svg { width: 14px; height: 14px; }
 @media (max-width: 600px) { .ga-cfg { left: 6px; right: 6px; width: auto; } }
+
+/* Texto no gráfico (ferramenta T): o campo de digitar no ponto clicado. */
+.ga-texto-in {
+  position: absolute; z-index: 8; min-width: 160px; height: 28px; box-sizing: border-box; padding: 0 8px;
+  border: 1px solid var(--cobalto); border-radius: 5px; background: var(--papel); color: var(--tinta); font: 600 12.5px var(--f-ui);
+  box-shadow: var(--sombra-2);
+}
+.ga-texto-in:focus { outline: none; }
+/* A lixeira sem seleção pergunta aqui, na própria página (sem o confirm() do navegador). */
+.ga-confirma {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  max-width: calc(100% - 24px); padding: 8px 10px; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--r-s); box-shadow: var(--sombra-2);
+  font: 12.5px/1.3 var(--f-ui); color: var(--tinta);
+}
+.ga-confirma[hidden] { display: none; }
+.ga-confirma button { padding: 5px 10px; border: 1px solid var(--linha); border-radius: var(--r-s); background: var(--papel); color: var(--tinta-2); font: 600 12px var(--f-ui); cursor: pointer; }
+.ga-confirma button[data-ok] { border-color: var(--baixa); color: var(--baixa); }
+.ga-confirma button:hover { background: var(--papel-2); }
+@media (pointer: coarse) { .ga-texto-in { height: 36px; font-size: 16px; } }
+
+/* Lápis (25/11/2026): o botão em destaque na barra, a barra de cor e espessura por cima do gráfico, e o arrasto que
+   desenha também no dedo (sem rolar a página nem mexer o gráfico). */
+.ga-ferr .ga-btn-lapis { color: var(--cobalto); }
+.ga-ferr .ga-btn-lapis[aria-pressed="true"] { background: var(--cobalto); color: var(--papel); }
+.ga-lapis .ga-grafico, .ga-lapis .ga-grafico * { touch-action: none !important; cursor: crosshair !important; }
+.ga-apagando .ga-grafico, .ga-apagando .ga-grafico * { cursor: cell !important; }
+.ga-lapis-op {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 8px;
+  max-width: calc(100% - 16px); padding: 5px 8px; background: var(--papel); border: 1px solid var(--linha); border-radius: 10px; box-shadow: var(--sombra-2);
+}
+.ga-lapis-op[hidden] { display: none; }
+.ga-lapis-cores, .ga-lapis-esp { display: flex; align-items: center; gap: 4px; }
+.ga-lapis-cores button { width: 18px; height: 18px; padding: 0; border: 2px solid var(--papel); border-radius: 50%; box-shadow: 0 0 0 1px var(--linha); cursor: pointer; }
+.ga-lapis-cores button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--tinta); }
+.ga-lapis-esp button { display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--tinta-2); cursor: pointer; }
+.ga-lapis-esp button i { display: block; width: 14px; background: currentColor; border-radius: 3px; }
+.ga-lapis-esp button[aria-pressed="true"], .ga-lapis-op [data-lmodo][aria-pressed="true"] { background: var(--cobalto-fundo); color: var(--cobalto); }
+.ga-lapis-sep { width: 1px; height: 18px; background: var(--linha); }
+.ga-lapis-op [data-lmodo] { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--tinta-2); font: 600 12px var(--f-ui); cursor: pointer; }
+.ga-lapis-op [data-lmodo] svg { width: 15px; height: 15px; }
+@media (max-width: 600px) {
+  .ga-lapis-op { flex-wrap: wrap; justify-content: center; gap: 6px; bottom: 6px; }
+  .ga-lapis-cores button { width: 22px; height: 22px; }
+}
