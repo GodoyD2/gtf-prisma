@@ -1020,7 +1020,7 @@
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
     atualizarAoVivo(true);
-    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' ? 'mercados' : VIEWS[rota] ? rota : '';
+    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' || rota === 'bancos' || rota === 'fundos' ? 'mercados' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
@@ -4417,6 +4417,11 @@
     const ps = window.PrismaSetores.paginas({ $, $$, esc, num, brl, pct, deltaS, dataBr, aoSair, P, LISTA, EMP, linkAcao, recChip, chipV, empCel, nomeSetor, G, css });
     VIEWS.setores = ps.Setores; VIEWS.resultados = ps.Resultados;
   }
+  // Bancos emissores e fundos de ações (research/rendafixa.js, desde 25/11/2026): números do IF.data e cota da CVM.
+  if (window.PrismaRendaFixa?.paginas) {
+    const rf = window.PrismaRendaFixa.paginas({ G, $, $$, esc, num, pct, deltaS, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, baixarLongo });
+    VIEWS.bancos = rf.Bancos; VIEWS.fundos = rf.Fundos;
+  }
   if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
@@ -4448,6 +4453,7 @@
   if (VIEWS['agenda-corporativa']) PAGINAS.push(['Agenda corporativa', '#/agenda-corporativa', 'Data com, pagamento de proventos, resultados, assembleias e ofertas'], ['Proventos', '#/agenda-corporativa', 'Data com e pagamento de dividendos e JCP nos próximos dias']);
   if (VIEWS['historico-recomendacoes']) PAGINAS.push(['Histórico das recomendações', '#/historico-recomendacoes', 'Cada recomendação e alvo da equipe, com o retorno desde então contra o Ibovespa']);
   if (VIEWS.setores) PAGINAS.push(['Guias setoriais', '#/setores', 'Cada setor em números: múltiplos, desempenho, recomendações da equipe e rankings'], ['Temporada de resultados', '#/resultados', 'Quem já divulgou o trimestre, com o resumo dos números, e quem vai divulgar']);
+  if (VIEWS.bancos) PAGINAS.push(['Bancos emissores', '#/bancos', 'Quem emite CDB, LCI e LCA: ativo, Basileia, lucro e ROE pelo Banco Central'], ['Fundos de ações', '#/fundos', 'Os maiores fundos de ações pela cota da CVM, com retorno e volatilidade']);
   if (VIEWS.simulador) PAGINAS.push(['Simulador de carteiras', '#/simulador', 'Monte uma carteira por peso e veja o histórico (conta grátis)']);
   if (VIEWS.aprender) PAGINAS.push(['Aprender', '#/aprender', 'O que é cada indicador, como se calcula e onde engana']);
   if (VIEWS.juros) PAGINAS.push(['Juros', '#/juros', 'Curva do DI futuro, ETTJ, Tesouro Direto, Treasuries, Selic'], ['Economia', '#/economia', 'IPCA, Focus, PIB, desemprego, contas públicas, EUA']);
@@ -4461,6 +4467,7 @@
     ['ETFs', () => window.PrismaEtf, 6, (x) => `#/etf/${encodeURIComponent(x.t)}`, (x) => window.PrismaEtf.linhaBusca(x, { esc, brl, deltaS })],
     ['FIIs', () => window.PrismaFii, 6, (x) => `#/fii/${encodeURIComponent(x.t)}`, (x) => window.PrismaFii.linhaBusca(x, { esc, brl, deltaS })],
     ['Aprender', () => window.PrismaAprender, 4, (x) => `#/aprender/${encodeURIComponent(x.id)}`, (x) => window.PrismaAprender.linhaBusca(x, { esc })],
+    ['Fundos', () => window.PrismaRendaFixa, 5, (x) => `#/fundos/${encodeURIComponent(x.cnpj)}`, (x) => window.PrismaRendaFixa.linhaBusca(x, { esc })],
     ['Criptomoedas', () => window.PrismaCripto, 10, (x) => `#/cripto/${encodeURIComponent(x.s)}`, (x) => window.PrismaCripto.linhaBusca(x, { esc, num, deltaS })],
   ];
   // Páginas que respondem a uma palavra curta: "ibov" leva ao Ibovespa antes das ações que têm "ibov" no nome.

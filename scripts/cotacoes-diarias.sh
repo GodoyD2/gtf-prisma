@@ -305,6 +305,10 @@ if [ -z "$SO_DEPLOY" ]; then
   # anterior (saída 3 avisa).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') prêmios de ADR e BDR"; npm run --silent site:premios 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "prêmios de ADR e BDR do site não refeitos (segue o que havia; ver prisma-historico.log)"
+  # Bancos emissores (números do IF.data, sem o nível do Research) e fundos de ações (cota da CVM do simulador) do site:
+  # historico/rendafixa/bancos.json e historico/fundos/, páginas #/bancos e #/fundos. Lê só arquivos locais, uns 5 s.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') bancos e fundos"; npm run --silent site:rendafixa 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "bancos e fundos do site não refeitos (segue o que havia; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

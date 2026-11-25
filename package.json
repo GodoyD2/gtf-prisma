@@ -38,6 +38,7 @@
     "site:temporada": "node scripts/site-temporada.mjs",
     "site:macro": "node scripts/site-macro.mjs",
     "site:mercados": "node scripts/site-mercados.mjs",
+    "site:rendafixa": "node scripts/site-rendafixa.mjs",
     "site:premios": "node scripts/site-premios.mjs",
     "etfs:fora": "node scripts/etfs-fora.mjs",
     "cotacoes:conferir": "node scripts/conferir-cotacoes.mjs",
