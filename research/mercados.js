@@ -112,7 +112,7 @@
 
     const htmlHub = () => `<div class="wrap mq">
       <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">Mercados</h1><p class="pag-sub">Bolsas do mundo, câmbio, commodities e os índices da B3, com o gráfico de cada um. Juros e economia têm páginas próprias.</p></div>
-        <div class="mq-atalhos"><a class="btn" href="#/juros">Juros</a><a class="btn" href="#/economia">Economia</a><a class="btn" href="#/ibovespa">Ibovespa</a></div></div>
+        <div class="mq-atalhos"><a class="btn" href="#/juros">Juros</a><a class="btn" href="#/economia">Economia</a><a class="btn" href="#/ibovespa">Ibovespa</a><a class="btn" href="#/mercados/premios">Prêmio de ADR e BDR</a></div></div>
       <div id="mq-hub"><p class="mudo">Carregando…</p></div>
     </div>`;
     async function montarHub() {
@@ -127,6 +127,33 @@
       ligarLinhas($('#mq-hub'));
     }
 
+    /*
+     * Prêmio de ADR e de BDR (historico/mercados/premios.json, scripts/site-premios.mjs): preço de lá vezes o dólar,
+     * dividido pelas ações por recibo, contra o daqui, no mesmo dia. Prêmio não é bom nem ruim: sem verde e vermelho.
+     */
+    const pp = (v) => (fin(v) ? `${v > 0 ? '+' : ''}${num(v * 100, 2)}%` : '—');
+    const htmlPremios = () => `<div class="wrap mq"><nav class="migalhas"><a href="#/mercados">Mercados</a><span class="barra">/</span><span>Prêmio de ADR e BDR</span></nav>
+      <div class="pag-cab"><div><h1 class="pag-titulo">Prêmio de ADR e BDR</h1><p class="pag-sub">Quanto a ação brasileira custa a mais (ou a menos) em Nova York, e cada BDR contra a ação lá fora, no mesmo dia, pelo dólar.</p></div></div>
+      <div id="mq-pr"><p class="mudo">Carregando…</p></div></div>`;
+    async function montarPremios() {
+      let vivo = true; aoSair(() => { vivo = false; });
+      let j = null;
+      try { const r = await fetch('/historico/mercados/premios.json'); j = r.ok ? JSON.parse(await r.text()) : null; } catch (e) { j = null; }
+      if (!vivo || !$('#mq-pr')) return;
+      if (!j?.adrs) { $('#mq-pr').innerHTML = '<div class="card" style="padding:24px"><p class="mudo" style="margin:0">Os prêmios ainda não saíram. Eles são refeitos toda noite.</p></div>'; return; }
+      const spark = (serie) => (serie?.length > 5 ? G.spark(serie.slice(-60).map((x) => x[1]), { w: 96, h: 26, cor: css('--cobalto'), area: false }) : '');
+      const linkAc = (t) => (EMP?.[t] ? `<a href="${linkAcao(t)}"><b>${esc(t)}</b></a>` : `<b>${esc(t)}</b>`);
+      const tabAdr = `<div class="tabela-envolve sem-cartoes"><table class="tabela mq-ativos"><thead><tr><th>ADR</th><th>Ação daqui</th><th class="num mq-esconde">Ações por ADR</th><th class="num">Prêmio</th><th class="num">Mediana 60 pregões</th><th class="num mq-esconde">Mediana 1 ano</th><th class="mq-spark">60 pregões</th><th class="num mq-esconde">Data</th></tr></thead><tbody>
+        ${j.adrs.map((a) => `<tr><td><b>${esc(a.adr)}</b> <span class="mudo">${esc(a.n)}</span></td><td>${linkAc(a.local)}</td><td class="num mq-esconde">${a.razao}</td><td class="num"><b>${pp(a.premio)}</b></td><td class="num">${pp(a.med60)}</td><td class="num mq-esconde">${pp(a.med250)}</td><td class="mq-spark">${spark(a.serie)}</td><td class="num mudo mq-esconde">${dataBr(a.data).slice(0, 5)}</td></tr>`).join('')}</tbody></table></div>`;
+      const linhaBdr = (b) => `<tr data-q="${esc(`${b.bdr} ${b.us} ${b.n}`.toLowerCase())}"><td>${linkAc(b.bdr)} <span class="mudo">${esc(b.n || '')}</span></td><td><b>${esc(b.us)}</b></td><td class="num mq-esconde">${num(b.paridade, b.paridade < 1 ? 3 : 0)}</td><td class="num"><b>${pp(b.premio)}</b></td><td class="num">${pp(b.med60)}</td><td class="mq-spark">${spark(b.serie)}</td><td class="num mudo mq-esconde">${dataBr(b.data).slice(0, 5)}</td></tr>`;
+      const foraAdr = Object.entries(j.fora?.adrs || {});
+      $('#mq-pr').innerHTML = `<section class="card mq-sec"><div class="card-cab"><div><h3 class="card-titulo">ADRs em Nova York</h3><p class="card-sub">Prêmio = ADR x dólar ÷ ações por ADR, contra a ação daqui. Positivo: a ADR está mais cara</p></div></div><div class="card-corpo" style="padding-top:6px">${tabAdr}
+          <p class="mq-fonte">Fonte: Yahoo Finance (ADR e dólar BRL=X) e B3 (ação). Os fechamentos não são no mesmo horário (B3 às 17h ou 18h, Nova York às 18h, o dólar à meia-noite de Londres): um ou dois pontos num dia são horário, não oportunidade, e por isso a mediana vai ao lado. Ações por ADR conferidas pelo preço a cada noite.${foraAdr.length ? ` Fora hoje: ${foraAdr.map(([k, v]) => `${esc(k)} (${esc(v)})`).join('; ')}.` : ''}</p></div></section>
+        <section class="card mq-sec"><div class="card-cab"><div><h3 class="card-titulo">BDRs contra a ação lá fora</h3><p class="card-sub">Prêmio = BDR ÷ (ação lá fora x dólar ÷ paridade). Positivo: o BDR está mais caro</p></div><input class="campo" id="mq-pr-busca" placeholder="Filtrar BDR" style="width:170px;height:34px"></div>
+          <div class="card-corpo" style="padding-top:6px"><div class="tabela-envolve sem-cartoes"><table class="tabela mq-ativos"><thead><tr><th>BDR</th><th>Lá fora</th><th class="num mq-esconde">BDRs por ação</th><th class="num">Prêmio</th><th class="num">Mediana 60 pregões</th><th class="mq-spark">60 pregões</th><th class="num mq-esconde">Data</th></tr></thead><tbody id="mq-pr-bdrs">${j.bdrs.map(linhaBdr).join('')}</tbody></table></div>
+          <p class="mq-fonte">Fonte: B3 (BDR), Yahoo Finance (ação lá fora e dólar), paridade conferida pela B3 e pela cotação. Ordem: do maior prêmio para o maior desconto. Prêmio não é recomendação.</p></div></section>`;
+      $('#mq-pr-busca').addEventListener('input', (ev) => { const q = ev.target.value.trim().toLowerCase(); $$('#mq-pr-bdrs tr').forEach((tr) => { tr.hidden = Boolean(q) && !tr.dataset.q.includes(q); }); });
+    }
     const htmlAtivo = (id) => `<div class="wrap mq" id="mq-pagina">
       <nav class="migalhas"><a href="#/mercados">Mercados</a><span class="barra">/</span><span id="mq-migalha">${esc(id)}</span></nav>
       <div id="mq-corpo"><p class="mudo" style="margin-top:24px">Carregando…</p></div>
@@ -228,9 +255,9 @@
       }
     }
     return {
-      titulo: (arg) => { const a = arg && doId(arg); return a ? a.n : 'Mercados'; },
-      html: (arg) => (arg ? htmlAtivo(String(arg).toUpperCase()) : htmlHub()),
-      montar: (arg) => (arg ? montarAtivo(arg) : montarHub()),
+      titulo: (arg) => { if (String(arg || '').toLowerCase() === 'premios') return 'Prêmio de ADR e BDR'; const a = arg && doId(arg); return a ? a.n : 'Mercados'; },
+      html: (arg) => (String(arg || '').toLowerCase() === 'premios' ? htmlPremios() : arg ? htmlAtivo(String(arg).toUpperCase()) : htmlHub()),
+      montar: (arg) => (String(arg || '').toLowerCase() === 'premios' ? montarPremios() : arg ? montarAtivo(arg) : montarHub()),
     };
   }
   /** A linha da busca do topo. */

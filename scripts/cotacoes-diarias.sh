@@ -283,6 +283,11 @@ if [ -z "$SO_DEPLOY" ]; then
   # arquivo da noite anterior (saída 3 avisa, sem derrubar nada).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') mercados"; npm run --silent site:mercados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "mercados do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # Prêmio de ADR e de BDR do site (historico/mercados/premios.json, página #/mercados/premios): as ADRs brasileiras pelo
+  # Yahoo e os BDRs pelas velas lá fora, contra a B3, pelo dólar do passo de cima. Uns 25 s. Falhou, fica o arquivo
+  # anterior (saída 3 avisa).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') prêmios de ADR e BDR"; npm run --silent site:premios 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "prêmios de ADR e BDR do site não refeitos (segue o que havia; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"
