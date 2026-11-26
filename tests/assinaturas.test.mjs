@@ -204,6 +204,8 @@ test('rota: configuração pública e plano de quem está logado', async () => {
     },
     cupom: null,
     portal: 'https://digitalmanager.guru/myorders',
+    login: false,
+    emailParametro: null,
   });
   const comCupom = await executarAssinatura({ url: '/api/assinatura?acao=config' }, { env: { ...ENV, GURU_CUPOM_BLACK: 'black10', GURU_CUPOM_BLACK_DESCONTO: '10' } });
   assert.deepEqual(comCupom.corpo.cupom, { plano: 'pro', codigo: 'BLACK10', desconto: 10, parametro: 'coupon' });

@@ -4917,6 +4917,36 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   desde 2010 e a planilha (`historico/balancos/`), aluguel e opções (`historico/derivados/`), os bancos lá fora
   (`historico/bancos-fora/`). Análise com IA, setoriais e links da sala ainda não existem no
   site (os links já saem só para o Pro em `/api/assinatura`).
+- **Cadastro e login do site (`research/conta.js`, 26/11/2026)**: o ponto único de entrada na conta
+  (`window.PrismaConta`), carregado antes do `meu-prisma.js`. Testes em `tests/conta-site.test.mjs`.
+  - **A chave**: `MEUPRISMA_LOGIN_ABERTO=1` na Vercel (sai como `login` em `/api/assinatura?acao=config`, que o
+    `plano.js` já lê) ou `?login=1` no navegador de teste. Desligada: nenhum pedido novo, topo igual, `#/entrar`
+    diz que a conta abre em breve. Ligada: "Entrar" no topo e no menu do celular (`body.com-login`), e o selo com
+    as iniciais leva a `#/conta`.
+  - **Entrar**: Google (PKCE, como era) ou e-mail SEM senha. O e-mail usa `/auth/v1/otp` sem `code_challenge`, de
+    propósito: o link abre em outra aba ou outro aparelho, onde o verificador do PKCE não existe. O link devolve a
+    sessão no fragmento (`#access_token=`) e o código digitado vale por `/auth/v1/verify`. Recuperar o acesso é o
+    mesmo caminho. **O código só chega se o modelo de e-mail do Supabase tiver `{{ .Token }}`** (os modelos
+    "Magic Link" e "Confirm signup" padrão só trazem o link).
+  - **A volta do login** (`lerVolta`): `?code=` (Google), `#access_token=` (link) e erro na query ou no fragmento
+    (`error_code=otp_expired`: link vencido). O conta.js trata a volta antes de o roteador ler o endereço e leva a
+    `#/entrar`; o `meu-prisma.js` não vê mais o `?code=`.
+  - **Termos e privacidade (LGPD)**: caixa de aceite antes de entrar; o aceite fica na conta (`user_metadata.termos`
+    = `TERMOS_VERSAO`, e `termos_em`). Sem o aceite a sessão não nasce: quem chega pelo link em outro aparelho, com
+    conta antiga sem aceite, vê "Falta um passo". Mudou o texto de um jeito que pede novo aceite: subir
+    `TERMOS_VERSAO`. Os textos de `#/termos` e `#/privacidade` são base, marcados "em revisão jurídica", com os
+    campos `[A DEFINIR PELO JURÍDICO]`.
+  - **Sessão**: continua na chave da Minha Carteira e renovada por ela ou pelo `plano.js`. Cada entrada ou saída
+    dispara `prisma:conta`; a Minha Carteira escuta e larga a sessão em memória. Sair chama `/auth/v1/logout`.
+  - **Compra**: o botão do plano sem sessão guarda a compra e leva a `#/entrar`; depois do login o `seguir()` chama
+    `PrismaPlano.aposLogin()`, que vai ao link da Guru com `source=<id da conta>` e, se `GURU_CHECKOUT_PARAMETRO_EMAIL`
+    estiver na Vercel, o e-mail nesse parâmetro. O vínculo por e-mail confirmado quando o `source` não volta já
+    existia (`daPessoa` no `_assinaturas.js`).
+  - **Supabase do público pausa sozinho no plano grátis** (26/11/2026: o endereço sumiu do DNS depois de uma semana
+    sem uso, e o login inteiro parou sem aviso). Antes de lançar, plano pago ou uso diário garantido.
+  - Ensaio: `scratchpad/supabase-falso.mjs` da sessão não fica no repositório; para refazer, um servidor que responda
+    `authorize`, `token`, `otp`, `verify`, `user`, `logout` e `rest/v1/meu_prisma_carteiras`, com
+    `MEUPRISMA_SUPABASE_URL` apontando para ele e `MEUPRISMA_LOGIN_ABERTO=1` no `server.js`.
 - Ensaio local: `PORT=5181 PRISMA_COBRANCA=1 node server.js` com um `research/dados.js` de vitrine e o
   `api/_site-pago.js` gerados por `separar` (o `server.js` responde `/api/assinatura` e `/api/meu-prisma-config`).
 

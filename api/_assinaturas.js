@@ -398,6 +398,11 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
         // chave do servidor ('pro' é o Pro com o Desafio, que a tela chama de Black).
         cupom: cupomDoBlack(env),
         portal: PORTAL_GURU,
+        // Cadastro e login abertos ao público (research/conta.js, 26/11/2026): o site só mostra "Entrar" e só pede
+        // a configuração do Supabase quando isto vem verdadeiro. É a mesma chave do /api/meu-prisma-config.
+        login: env.MEUPRISMA_LOGIN_ABERTO === '1' && Boolean(texto(env.MEUPRISMA_SUPABASE_URL) && texto(env.MEUPRISMA_SUPABASE_ANON)),
+        // Nome do parâmetro que preenche o e-mail no checkout da Guru; vazio, o e-mail não vai no link.
+        emailParametro: /^[a-z_]{2,24}$/i.test(texto(env.GURU_CHECKOUT_PARAMETRO_EMAIL)) ? texto(env.GURU_CHECKOUT_PARAMETRO_EMAIL) : null,
       },
     };
   }

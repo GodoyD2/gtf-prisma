@@ -4500,6 +4500,12 @@
     const rf = window.PrismaRendaFixa.paginas({ G, $, $$, esc, num, pct, deltaS, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, baixarLongo });
     VIEWS.bancos = rf.Bancos; VIEWS.fundos = rf.Fundos;
   }
+  // Conta do site (research/conta.js): entrar, a conta, termos e privacidade. As rotas existem sempre; só são
+  // ligadas no topo e nas telas com o login disponível.
+  if (window.PrismaConta?.pagina) {
+    const pc = window.PrismaConta.pagina({ $, aoSair, avisar: (t) => avisar(t) });
+    VIEWS.entrar = pc.Entrar; VIEWS.conta = pc.Conta; VIEWS.termos = pc.Termos; VIEWS.privacidade = pc.Privacidade;
+  }
   if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
@@ -4763,7 +4769,7 @@
         const periodo = a.dataset.periodo || 'anual';
         const conta = await pl.sessao();
         if (!conta) {
-          if (await pl.loginDisponivel()) { pl.guardarCompra(plano, periodo, cupomDoPlano(plano)?.codigo); avisar('Entre na sua conta para assinar. A compra continua em seguida.'); location.hash = '#/minha-carteira'; } else avisar('As assinaturas ainda não abriram. Por enquanto o acesso está liberado.');
+          if (await pl.loginDisponivel()) { pl.guardarCompra(plano, periodo, cupomDoPlano(plano)?.codigo); avisar('Entre na sua conta para assinar. A compra continua em seguida.'); location.hash = window.PrismaConta?.pagina ? '#/entrar' : '#/minha-carteira'; } else avisar('As assinaturas ainda não abriram. Por enquanto o acesso está liberado.');
           return;
         }
         const link = pl.linkDeCompra(plano, periodo, conta, cupomDoPlano(plano)?.codigo);
@@ -4772,7 +4778,7 @@
         return;
       }
       if (!qual) { location.hash = '#/planos'; return; }
-      if (qual === 'entrar') { location.hash = '#/minha-carteira'; return; }
+      if (qual === 'entrar') { location.hash = window.PrismaConta?.pagina && await pl.loginDisponivel() ? '#/entrar' : '#/minha-carteira'; return; }
     }
     avisar(AVISO_DO_BOTAO[a.dataset.assinar] || 'As assinaturas abrem em breve. Por enquanto o acesso está liberado.');
   });

@@ -945,6 +945,11 @@
     /* ------------------------------------------------------------ conta: login pelo Google e a carteira na nuvem */
     const conta = { cfg: undefined, sessao: null, sinc: null, erro: null };
     const lerSessao = () => { try { return JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null'); } catch (e) { return null; } };
+    // Com o módulo de conta (research/conta.js) o login também é por e-mail, e o botão leva à tela de entrada.
+    const rotEntrar = () => (window.PrismaConta?.entrar ? 'Entrar ou criar conta' : 'Entrar com Google');
+    const fraseEntrar = () => (window.PrismaConta?.entrar ? 'Entre na sua conta' : 'Entre com o Google');
+    // A conta entrou ou saiu por outra tela (research/conta.js): a sessão em memória acompanha a guardada.
+    window.addEventListener('prisma:conta', () => { conta.sessao = lerSessao(); if (!conta.sessao) { conta.sinc = null; aoGravar = null; } });
     const gravarSessao = (s) => { try { if (s) localStorage.setItem(CHAVE_SESSAO, JSON.stringify(s)); else localStorage.removeItem(CHAVE_SESSAO); } catch (e) { /* fica só na memória */ } conta.sessao = s; };
     /*
      * Login em teste: enquanto o app do Google não for publicado (só os usuários de teste entram), o botão só
@@ -1048,11 +1053,11 @@
       } catch (e) { conta.erro = 'A sua conta não respondeu; a carteira segue neste navegador.'; }
       pintarConta();
     }
-    function sair() { gravarSessao(null); conta.sinc = null; conta.erro = null; aoGravar = null; pintarConta(); avisar('Você saiu da conta. A carteira continua neste navegador.'); }
+    function sair() { gravarSessao(null); try { window.dispatchEvent(new CustomEvent('prisma:conta', { detail: { entrou: false } })); } catch (e) { /* segue */ } conta.sinc = null; conta.erro = null; aoGravar = null; pintarConta(); avisar('Você saiu da conta. A carteira continua neste navegador.'); }
     function contaHtml() {
       if (!conta.cfg) return '';
       const s = conta.sessao;
-      return `<div class="mp-conta">${s ? `<span>Conectado como <b>${esc(s.usuario?.email || 'sua conta')}</b>${conta.sinc ? ` · sincronizado às ${conta.sinc.toTimeString().slice(0, 5)}` : ''}</span><button type="button" class="btn" data-sair>Sair</button>` : '<span>Entre com o Google para guardar a carteira na sua conta e ver no celular e no computador.</span><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button>'}${conta.erro ? `<span class="mp-conta-erro">${esc(conta.erro)}</span>` : ''}</div>`;
+      return `<div class="mp-conta">${s ? `<span>Conectado como <b>${esc(s.usuario?.email || 'sua conta')}</b>${conta.sinc ? ` · sincronizado às ${conta.sinc.toTimeString().slice(0, 5)}` : ''}</span><button type="button" class="btn" data-sair>Sair</button>` : `<span>${fraseEntrar()} para guardar a carteira e ver no celular e no computador.</span><button type="button" class="btn btn-cobalto" data-entrar>${rotEntrar()}</button>`}${conta.erro ? `<span class="mp-conta-erro">${esc(conta.erro)}</span>` : ''}</div>`;
     }
     /*
      * Conta grátis (funil de assinatura, 24/11/2026). Dois comportamentos:
@@ -1065,9 +1070,9 @@
     const CHAVE_CONVITE = `${CHAVE}.convite-fechado`;
     const conviteFechado = () => { try { return localStorage.getItem(CHAVE_CONVITE) === '1'; } catch (e) { return false; } };
     const conviteDentro = () => (!conta.cfg || conta.sessao || conviteFechado() ? ''
-      : '<div class="mp-convite"><span><b>Crie a sua conta grátis</b> para guardar a carteira e ver no celular e no computador.</span><span class="mp-convite-bts"><button type="button" class="btn btn-cobalto mp-btn-p" data-entrar>Entrar com Google</button><button type="button" class="mp-link" data-convite-fechar>Agora não</button></span></div>');
+      : `<div class="mp-convite"><span><b>Crie a sua conta grátis</b> para guardar a carteira e ver no celular e no computador.</span><span class="mp-convite-bts"><button type="button" class="btn btn-cobalto mp-btn-p" data-entrar>${rotEntrar()}</button><button type="button" class="mp-link" data-convite-fechar>Agora não</button></span></div>`);
     const conviteHtml = () => `<div id="mp-convite-caixa">${conviteDentro()}</div>`;
-    const portaHtml = () => `<div class="card mp-boas-vindas"><h3>${window.PrismaPlano?.compraPendente?.() ? 'Entre para continuar a assinatura' : 'Entre para usar a Minha Carteira'}</h3><p>A conta é grátis: com ela a sua carteira fica guardada e aparece no celular e no computador.${cart.lancamentos.length || (cart.rf || []).length ? ' A carteira que já está neste navegador continua aqui e entra na sua conta quando você entrar.' : ''}</p><p><button type="button" class="btn btn-cobalto" data-entrar>Entrar com Google</button></p>${conta.erro ? `<p class="mp-conta-erro">${esc(conta.erro)}</p>` : ''}</div>`;
+    const portaHtml = () => `<div class="card mp-boas-vindas"><h3>${window.PrismaPlano?.compraPendente?.() ? 'Entre para continuar a assinatura' : 'Entre para usar a Minha Carteira'}</h3><p>A conta é grátis: com ela a sua carteira fica guardada e aparece no celular e no computador.${cart.lancamentos.length || (cart.rf || []).length ? ' A carteira que já está neste navegador continua aqui e entra na sua conta quando você entrar.' : ''}</p><p><button type="button" class="btn btn-cobalto" data-entrar>${rotEntrar()}</button></p>${conta.erro ? `<p class="mp-conta-erro">${esc(conta.erro)}</p>` : ''}</div>`;
     function pintarConta() {
       const cv = raiz && $('#mp-convite-caixa', raiz);
       if (cv) cv.innerHTML = conviteDentro();
@@ -2202,7 +2207,7 @@
         if ('impAplicar' in d) { aplicarImportacao(); return; }
         if ('impColar' in d) { const texto = $('#mp-colar', raiz)?.value || ''; if (texto.trim()) lerArquivosImp([{ name: 'Texto colado', texto }]); return; }
         if ('desfazerImp' in d) { desfazerImportacao(); return; }
-        if ('entrar' in d) { entrar(); return; }
+        if ('entrar' in d) { if (window.PrismaConta?.entrar) window.PrismaConta.entrar(); else entrar(); return; }
         if ('sair' in d) { sair(); if (conta.cfg?.exigirConta) desenhar(); window.PrismaPlano?.aposSair?.(); return; }
         if ('conviteFechar' in d) { try { localStorage.setItem(CHAVE_CONVITE, '1'); } catch (e) { /* vale só nesta visita */ } pintarConta(); return; }
         if ('editarPos' in d) { editandoPos = !editandoPos; desenhar(); raiz.querySelector('[data-editar-pos]')?.focus(); return; }

@@ -1527,3 +1527,49 @@ tr[data-mk].on .evo-ic { opacity: 1; }
 
 .chip-oculto { background: var(--fundo-2); color: var(--tinta-3); }
 .chip-oculto::before { background: var(--tinta-4); }
+
+/* ============================================================ conta: entrar, minha conta, termos (research/conta.js) */
+/* O topo só muda com o login disponível (body.com-login, posto pelo conta.js). */
+body.com-login .topo-entrar { display: inline-flex; }
+body.com-login .conta { display: none; cursor: pointer; }
+body.com-login.logado .conta { display: grid; }
+body.com-login.logado .topo-entrar { display: none; }
+@media (max-width: 1020px) { body.com-login .topo-entrar { display: none; } }
+.ct { padding-top: 36px; padding-bottom: 56px; }
+.ct-centro { display: flex; justify-content: center; }
+.ct-cartao { width: 100%; max-width: 440px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+.ct-cartao.ct-largo { max-width: 560px; }
+.ct-cab { display: flex; flex-direction: column; gap: 6px; }
+.ct-titulo { font: 650 24px/1.2 var(--f-ui); letter-spacing: -0.01em; color: var(--tinta); margin: 0; }
+.ct-sub { font-size: 14px; line-height: 1.5; color: var(--tinta-2); margin: 0; }
+.ct-h2 { font: 650 13px var(--f-ui); color: var(--tinta-2); margin: 10px 0 0; padding-top: 14px; border-top: 1px solid var(--linha); }
+.ct-form { display: flex; flex-direction: column; gap: 8px; }
+.ct-rot { font-size: 12px; font-weight: 600; color: var(--tinta-2); }
+.ct-campo { height: 46px; font-size: 16px; border-radius: 12px; }
+.ct-codigo { font-family: var(--f-mono, ui-monospace, monospace); font-size: 22px; letter-spacing: 0.3em; text-align: center; }
+.ct-google { width: 100%; gap: 10px; }
+.ct-google svg { width: 18px; height: 18px; }
+.ct-form .btn { width: 100%; }
+.ct-ou { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--tinta-3, var(--tinta-2)); }
+.ct-ou::before, .ct-ou::after { content: ''; flex: 1; height: 1px; background: var(--linha); }
+.ct-aceite { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--tinta-2); cursor: pointer; }
+.ct-aceite input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--cobalto); }
+.ct-aceite a, .ct-nota a, .ct-texto a { color: var(--cobalto); text-decoration: underline; text-underline-offset: 2px; }
+.ct-nota { font-size: 12.5px; line-height: 1.5; color: var(--tinta-2); margin: 0; }
+.ct-erro { font-size: 13px; line-height: 1.45; color: var(--baixa); margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--baixa-fundo, rgba(204, 57, 64, 0.08)); }
+.ct-aviso { font-size: 13px; line-height: 1.45; color: var(--tinta-2); margin: 0; }
+.ct-passos { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.6; color: var(--tinta-2); }
+.ct-link { border: 0; background: none; padding: 0; font: inherit; color: var(--cobalto); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ct-link:disabled { color: var(--tinta-2); text-decoration: none; cursor: default; }
+.ct-bts { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
+.ct-dados { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
+.ct-dados dt { color: var(--tinta-2); }
+.ct-dados dd { margin: 0; color: var(--tinta); overflow-wrap: anywhere; }
+.ct-plano { font-size: 16px; margin: 0; color: var(--tinta); }
+.ct-lista { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: var(--tinta-2); }
+.ct-texto { max-width: 760px; margin: 0 auto; padding: 32px; font-size: 14.5px; line-height: 1.65; color: var(--tinta-2); }
+.ct-texto h2 { font: 650 16px var(--f-ui); color: var(--tinta); margin: 22px 0 6px; }
+.ct-texto p, .ct-texto ul { margin: 0 0 10px; }
+.ct-texto ul { padding-left: 20px; }
+.ct-revisao { font-size: 12.5px; padding: 8px 12px; border-left: 3px solid var(--ambar, #c98a00); background: var(--papel-2, transparent); color: var(--tinta-2); }
+@media (max-width: 640px) { .ct { padding-top: 20px; } .ct-cartao, .ct-texto { padding: 20px; } .ct-bts .btn { flex: 1 1 auto; } }
