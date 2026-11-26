@@ -3254,6 +3254,8 @@
           const quanto = (f) => (f < 0.1 ? `${nf(f < 0.01 ? 2 : 1).format(f * 100)}% da quantidade de ações de hoje` : `${nf(2).format(f)} ${f >= 2 ? 'vezes' : 'vez'} a quantidade de ações de hoje`);
           if (pior) nota.push(`Em ${pior.d.slice(0, 4)} a empresa tinha ${quanto(pior.f)}, e o múltiplo de cada mês usa a quantidade daquela data.`);
         }
+        // BDR: antes do primeiro mês do próprio BDR, o múltiplo sai do preço da ação lá fora.
+        if (mtLongo?.emendaBdr && j.d[0] < mtLongo.emendaBdr) nota.push(`Até ${mesAno(mtLongo.emendaBdr)}, pelo preço da ação lá fora${mtLongo.us ? ` (${esc(mtLongo.us)})` : ''}; depois, pelo do BDR. Balanços da SEC.`);
         $('#mult-nota').innerHTML = nota.join(' ');
         $('#mult-sub').textContent = `Com a mediana do período${j.d.length ? `, desde ${mesAno(j.d[0])}` : ''}`;
         if (!val.some(fin)) { $('#g-multiplo').innerHTML = '<div class="res-vazio">Sem múltiplo no período.</div>'; return; }
@@ -3277,8 +3279,16 @@
           if (!(fonte?.[tr.dataset.mk] || []).some((x) => fin(x) && x > 0 && x < 200)) { avisar(`Sem histórico de ${NOME_MULT[tr.dataset.mk]} para esta empresa.`); return; }
           regAtivo = tr.dataset.mk; desenharMult();
         });
-        (e.tipo === 'bdr' ? Promise.resolve(null) : baixarBalancos(e.p)).then((d) => {
+        // BDR: historico/bdrs/<BDR>.json, os mesmos 5 anos do pacote com o passado da ação lá fora antes deles.
+        const longoDoBdr = () => fetch(`/historico/bdrs/${encodeURIComponent(e.t)}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        (e.tipo === 'bdr' ? longoDoBdr() : baixarBalancos(e.p)).then((d) => {
           if (!vivo) return;
+          if (e.tipo === 'bdr') {
+            // Tabela e lente continuam com os 5 anos do pacote: são os mesmos meses, e o arquivo só acrescenta o passado.
+            if (d?.multiplos?.d?.length && temMultiplo(d.multiplos)) { mtLongo = { ...d.multiplos, emendaBdr: d.emenda || null, us: d.us || e.us || null }; desenharMult(); }
+            else if (!temMultiplo(e.mt)) semCartao('#g-multiplo');
+            return;
+          }
           if (d?.multiplos?.d?.length && temMultiplo(d.multiplos)) {
             mtLongo = d.multiplos;
             desenharMult();
