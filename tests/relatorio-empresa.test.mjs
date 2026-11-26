@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { montarPacote, chaveDe, conferirRelatorio, limpar, reais, rotuloTri } from '../scripts/_relatorio-empresa.mjs';
-import { montarFila, orcamento, TETO_PRIMEIRA, TETO_SEMANAL, FOLGA_DO_MES } from '../scripts/site-relatorios.mjs';
+import { montarFila, orcamento, precisaDePdf, TETO_PRIMEIRA, TETO_SEMANAL, FOLGA_DO_MES } from '../scripts/site-relatorios.mjs';
+import { montarDados, textoDoContexto, paresDe, commodityDoSetor, precoContraIbov } from '../scripts/_relatorio-dados.mjs';
+import { htmlDoRelatorio, VERSAO_PDF } from '../scripts/_relatorio-pdf.mjs';
 import '../research/relatorio-empresa.js';
 
 const tri = (fim, receita, lucro, extra = {}) => ({ fim, mesesDoFluxo: 3, receita, lucroControladores: lucro, margemLiquida: lucro / receita, ...extra });
@@ -85,9 +87,9 @@ test('fila: novos pela liquidez, depois quem mudou, depois os velhos; fato relev
     { prefixo: 'E', liq: 5, chave: 't1|a1|f1' },
   ];
   const existentes = {
-    C: { chave: 't1|a1|f1', em: '2026-11-20T03:00:00Z' },
-    D: { chave: 't1|a1|f1', em: '2026-11-24T03:00:00Z' },
-    E: { chave: 't1|a1|f1', em: '2026-09-01T03:00:00Z' },
+    C: { chave: 't1|a1|f1', em: '2026-11-20T03:00:00Z', versao: 2 },
+    D: { chave: 't1|a1|f1', em: '2026-11-24T03:00:00Z', versao: 2 },
+    E: { chave: 't1|a1|f1', em: '2026-09-01T03:00:00Z', versao: 2 },
   };
   const { fila, mudaram } = montarFila(linhas, existentes, agora);
   assert.deepEqual(fila.map((l) => l.prefixo), ['B', 'A', 'C', 'E']);
@@ -120,4 +122,75 @@ test('na página: citação vira número com link, e link que não é da web nã
   assert.match(b, /id="s-relatorio"/);
   assert.match(b, /data-re-mais hidden/);
   assert.match(b, /não é recomendação/);
+});
+
+test('fila: relatório sem setor e cenário (versão 1) vem logo depois dos novos', () => {
+  const linhas = [{ prefixo: 'A', liq: 1, chave: 'k' }, { prefixo: 'B', liq: 9, chave: 'k' }, { prefixo: 'C', liq: 5, chave: 'k2' }];
+  const existentes = { B: { chave: 'k', em: '2026-11-26T01:00:00Z' }, C: { chave: 'k', em: '2026-11-25T01:00:00Z', versao: 2 } };
+  const r = montarFila(linhas, existentes, '2026-11-26T03:00:00Z');
+  assert.deepEqual(r.fila.map((l) => l.prefixo), ['A', 'B', 'C']);
+  assert.deepEqual(r.antigos.map((l) => l.prefixo), ['B']);
+});
+
+test('PDF: refeito sem arquivo, com desenho mais velho ou texto reescrito depois dele', () => {
+  assert.equal(precisaDePdf({ em: 'b' }, false), true);
+  assert.equal(precisaDePdf({ em: 'b', pdf: { versao: VERSAO_PDF, em: 'c' } }, true), false);
+  assert.equal(precisaDePdf({ em: 'd', pdf: { versao: VERSAO_PDF, em: 'c' } }, true), true);
+  assert.equal(precisaDePdf({ em: 'b', pdf: { versao: VERSAO_PDF - 1, em: 'c' } }, true), true);
+});
+
+// Um pacote do site fictício: a empresa, dois pares no segmento e um no subsetor, a série e o mercado.
+const datas = Array.from({ length: 300 }, (_, i) => new Date(Date.UTC(2025, 10, 1) + i * 864e5 * 1.25).toISOString().slice(0, 10));
+const serie = (k) => datas.map((_, i) => 10 * (1 + k * i / 300));
+const par = (t, p, vm, extra = {}) => ({ t, p, n: p, s: 'Bens Industriais', ss: 'Máquinas', sg: 'Motores', vm, ind: { pl: 10, pvp: 2, roe: 0.15, mLiq: 0.1, dy: 0.03 }, ret: { a1: 0.1 }, ...extra });
+const PF = {
+  dataPreco: datas[datas.length - 1], datas, series: { FICT3: serie(0.3) }, benchmarks: { BOVA11: { c: serie(0.1) } },
+  empresas: { FICT3: par('FICT3', 'FICT', 25e9, { ...E, ss: 'Máquinas', sg: 'Motores', ind: { ...E.ind, pvp: 3 } }), PAR13: par('PAR13', 'PAR1', 30e9), PAR23: par('PAR23', 'PAR2', 5e9, { ind: { pl: -3, pvp: 1, roe: -0.1, mLiq: -0.05, dy: 0 } }), BDR34: par('BDR34', 'BDR', 1e12, { tipo: 'bdr' }) },
+  mercado: { selic: 15, ipca12: 4.68, ipcaMesRef: '2026-10-01', setores: [{ setor: 'Bens Industriais', n: 20, a1: 0.05, m1: 0.01 }] },
+};
+const MACRO = { focus: { datas: { hoje: '2026-11-20', sem4: '2026-10-23' }, tabela: [{ indicador: 'IPCA', ano: '2026', hoje: 4.5, sem4: 4.6 }, { indicador: 'Selic', ano: '2027', hoje: 12.5, sem4: 12.75 }] }, juros: { curvaAtual: { data: '2026-11-20', vertices: [{ anos: 1, pre: 14.1 }, { anos: 5, pre: 13.5, ipca: 7.7 }] } } };
+const dadosF = () => montarDados({ e: PF.empresas.FICT3, P: PF, balancos: BAL, perfil: { fundacao: '1961', acionistas: [{ nome: 'Controladora', total: 51, controlador: true }] }, eventos: EV, macro: MACRO, hoje: '2026-11-26' });
+
+test('dados: pares do mesmo segmento sem BDR, com a mediana e prejuízo sem P/L', () => {
+  const p = paresDe(PF.empresas.FICT3, PF.empresas);
+  assert.equal(p.recorte, 'segmento');
+  assert.deepEqual(p.linhas.map((x) => x.t), ['PAR13', 'FICT3', 'PAR23']);
+  assert.equal(p.linhas.find((x) => x.t === 'PAR23').pl, null);
+  assert.equal(p.linhas.find((x) => x.t === 'FICT3').eu, true);
+});
+
+test('dados: preço contra o índice em base 100 e commodity só onde o painel tem o preço do setor', () => {
+  const pr = precoContraIbov('FICT3', PF);
+  assert.equal(pr.p[0], 100); assert.equal(pr.ib[0], 100); assert.equal(pr.fonteIbov, 'BOVA11');
+  assert.equal(commodityDoSetor({ s: 'Petróleo. Gás e Biocombustíveis' }).chave, 'brent');
+  assert.equal(commodityDoSetor({ s: 'Bens Industriais' }), null);
+});
+
+test('dados: o contexto entra no pacote e a conferência passa a exigir setor e cenário', () => {
+  const d = dadosF();
+  const ctx = textoDoContexto(d);
+  assert.match(ctx, /## Setor e pares/);
+  assert.match(ctx, /## Cenário econômico/);
+  assert.match(ctx, /Focus de 20\/11\/2026/);
+  const pac = montarPacote({ e: E, balancos: BAL, perfil: null, eventos: EV, dataPreco: '2026-11-25', hoje: '2026-11-26', contexto: ctx });
+  assert.equal(pac.contexto, true);
+  const erros = conferirRelatorio({ titulo: 'Fictícia', linhaFina: 'x', destaques: [], secoes: { empresa: ['Texto.'], resultado: [], balanco: [], bolsa: [], setor: [], cenario: [], comunicados: [] }, fontes: [] }, pac);
+  assert.ok(erros.some((e) => /setor/.test(e)));
+});
+
+test('PDF: o HTML traz capa, seções, marca e aviso, e escapa o texto', () => {
+  const rel = { prefixo: 'FICT', ticker: 'FICT3', nome: 'Fictícia', geradoEm: '2026-11-26T22:00:00Z', trimestre: '3T26', titulo: 'Fictícia <b>cresce</b>', linhaFina: 'x', destaques: ['a'], secoes: [{ k: 'empresa', titulo: 'A empresa', paragrafos: ['Texto da empresa.'] }], fontes: [], dados: dadosF() };
+  const h = htmlDoRelatorio(rel, { negativo: '<svg id="neg"></svg>', cor: '<svg id="cor"></svg>' });
+  assert.match(h, /id="neg"/); assert.match(h, /id="cor"/);
+  assert.match(h, /Fictícia &lt;b&gt;cresce/);
+  for (const t of ['A empresa', 'O último resultado', 'Balanço e caixa', 'Na bolsa', 'Setor e pares', 'Cenário econômico', 'Sobre este relatório']) assert.ok(h.includes(t), t);
+  assert.ok(!/—/.test(h.replace(/<style[\s\S]*?<\/style>/, '')), 'sem travessão');
+  assert.ok(!/The Link Investimentos/i.test(h));
+});
+
+test('na página: com PDF, cartão com download e o texto fechado', () => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const h = globalThis.PrismaRelatorio.bloco({ prefixo: 'FICT', ticker: 'FICT3', nome: 'Fictícia', titulo: 'T', secoes: [{ titulo: 'A empresa', paragrafos: ['p'] }], fontes: [], pdf: { kb: 600 } }, { esc, dataBr: (x) => x });
+  assert.match(h, /href="\/historico\/relatorios\/FICT\.pdf" download=/);
+  assert.match(h, /data-re-mais hidden/);
 });
