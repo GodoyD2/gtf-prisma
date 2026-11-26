@@ -3987,6 +3987,23 @@
   };
 
   /* ============================================================ CARTEIRAS */
+  /*
+   * Carteira automatizada (26/11/2026, sugestão do Felipe aceita pelo dono): a pessoa escolhe a corretora e cai no
+   * WhatsApp da assessoria que atende quem tem conta nela (Genial na GTF, XP e BTG na Brazil Wealth). É assessoria,
+   * não análise (Resolução CVM 20): fica num cartão discreto, depois do desempenho, dizendo que o atendimento é da
+   * assessoria parceira e que ela confere o perfil. Não cita a The Link Investimentos. Número novo ou corretora nova
+   * entram só aqui.
+   */
+  const CORRETORAS_AUTOMATIZADA = [
+    { id: 'genial', nome: 'Genial', tel: '5511972638000', logo: null },
+    { id: 'xp', nome: 'XP', tel: '5511998429062', logo: '/research/logos/XPBR31.svg' },
+    { id: 'btg', nome: 'BTG', completo: 'BTG Pactual', tel: '5511998429062', logo: '/research/logos/BPAC11.svg' },
+  ];
+  const linkAutomatizada = (c, k) => `https://wa.me/${k.tel}?text=${encodeURIComponent(`Olá! Vi a carteira ${c.nome} no Prisma e quero aplicá-la de forma automatizada na minha conta da ${k.completo || k.nome}.`)}`;
+  const automatizadaHtml = (c) => `<section class="secao card aut" style="margin-top:22px"><div class="aut-txt"><h3 class="card-titulo">Carteira automatizada</h3><p class="card-sub">Quer esta carteira aplicada e rebalanceada na sua conta? Escolha a corretora e fale com a assessoria pelo WhatsApp.</p></div>
+      <div class="aut-corretoras" role="list">${CORRETORAS_AUTOMATIZADA.map((k) => `<a class="aut-btn" role="listitem" href="${linkAutomatizada(c, k)}" target="_blank" rel="noopener" data-corretora="${k.id}" aria-label="Aplicar a carteira ${esc(c.nome)} na ${k.completo || k.nome}, pelo WhatsApp">${k.logo ? `<img src="${k.logo}" alt="" width="28" height="28">` : `<span class="aut-sigla aut-${k.id}" aria-hidden="true">G</span>`}<span>${k.nome}</span></a>`).join('')}</div>
+      <p class="aut-aviso">O atendimento é feito por assessoria de investimentos parceira, separada da equipe de análise. Ela confere se a carteira cabe no seu perfil antes de aplicar.</p></section>`;
+
   const COR_BENCH = { Ibovespa: '--tinta-4', IDIV: '--e1', 'S&P 500 em reais': '--e5', 'S&P 500': '--e5', CDI: '--e4' };
   const Carteiras = {
     titulo: () => 'Carteiras',
@@ -4030,6 +4047,7 @@
         <div class="pag-cab com-acoes" style="padding-top:18px"><div><p class="sobre" style="color:${c.cor}">Carteira da casa</p><h1 class="pag-titulo">${esc(c.nome)}</h1><p class="pag-sub">Carteira recomendada da The Link Research, rebalanceada pela equipe. Criada em ${dataBr(c.criadaEm)} com patrimônio simulado de R$ 100 mil; último rebalanceamento em ${dataBr(c.ultimoRebalanceamento)}.</p></div><div class="pag-acoes"><button class="btn" type="button" data-assinar="rebalanceamento">${IC.sino}Avisar no rebalanceamento</button>${botaoSeguir(SEGUINDO_CART, c.id, 'Seguir carteira').replace('class="btn', 'class="btn btn-cobalto')}</div></div>
         <div class="card" style="padding:24px 24px 10px"><div style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-end"><div><div class="mudo" style="font-size:12px">Retorno total desde ${dataBr(c.desde)}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:52px;margin-top:6px">${pct(c.acumulado, 2, true)}</div></div>${bs.map((b) => `<div><div class="mudo" style="font-size:12px">${esc(b.nome)} no período</div><b style="font:750 20px var(--f-display)" class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 2, true)}</b></div>`).join('')}<div><div class="mudo" style="font-size:12px">R$ 100 mil viraram</div><b style="font:750 20px var(--f-display)">${brl(c.patrimonio, 0)}</b></div><div><div class="mudo" style="font-size:12px">Proventos em 12 meses</div><b style="font:750 20px var(--f-display)">${brl(c.proventos12m, 0)}</b></div></div>
           <div class="grafico" id="g-cart" style="margin-top:18px"></div><div class="legenda" style="padding:6px 0 12px"><span><i style="background:${c.cor}"></i>${esc(c.nome)}</span>${bs.map((b) => `<span><i style="background:var(${COR_BENCH[b.nome] || '--tinta-4'})"></i>${esc(b.nome)}</span>`).join('')}</div></div>
+        ${automatizadaHtml(c)}
         ${provHtml}
         <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas || linhasOcultas(c.composicaoN, 7)}</tbody></table></div></div>`, c.composicaoN ? `Composição da carteira: ${c.composicaoN} papéis` : 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com o plano Pro.', 'pro', { botao: 'Assinar o Pro', origem: 'carteiras', x: c.id })}</section>
         <section class="secao card" style="margin-top:22px"><div class="card-cab"><div><h3 class="card-titulo">Retorno mês a mês</h3><p class="card-sub">Retorno total, com proventos; o mês corrente vai até ${dataBr(P.dataPreco)}</p></div></div><div class="card-corpo">${mensais}</div></section>
