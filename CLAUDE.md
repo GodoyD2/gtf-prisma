@@ -4825,6 +4825,36 @@ controladores. Cada uma é um script comum em `research/<nome>.js` que deixa `wi
 - CSS com prefixo próprio em `research/mercados.css` (`mq-`, `ap-`, `en-`, `si-`, `ac-`, `gs-`, `tr-`, `rc-`); `mk-` já é
   das marcas de evento do gráfico.
 
+## Relatório automático por empresa (seção Relatório da página da ação, desde 26/11/2026)
+
+Pedido do dono depois da comparação com a Parla Research ("Sim" à primeira das três lacunas): o relatório escrito por
+empresa que a Parla vende, só que automático. `scripts/site-relatorios.mjs` (`npm run site:relatorios`, na rodada da
+noite depois do pacote do site, log em `~/Library/Logs/prisma-relatorios.log`) grava `historico/relatorios/<PREFIXO>.json`
+e `indice.json`; `research/relatorio-empresa.js` (`window.PrismaRelatorio`, CSS `re-` no `estilo.css`) põe a seção logo
+depois de Nossa visão, com a aba "Relatório". BDR fica de fora (o balanço é da SEC e o pacote não tem a CVM dele).
+
+- **Pacote fechado, em texto** (`montarPacote` em `scripts/_relatorio-empresa.mjs`, puro): o perfil da CVM
+  (`historico/empresas/`), o último trimestre contra o mesmo de um ano antes e o anterior, os doze meses, o balanço, os
+  cinco exercícios, os indicadores e a bolsa do pacote do site (múltiplos contra a mediana mês a mês desde 2011 de
+  `historico/balancos/`) e os comunicados à CVM de 180 dias, só o assunto, com id [C1]... Variações e margens já vêm
+  calculadas: o modelo não faz conta. Ficam fora de propósito o crescimento médio de 5 anos (o da Petrobras dava 73% ao
+  ano contra +3,2% no total dos exercícios do pacote) e o DY por ano; aviso da B3 sem assunto vira só a contagem.
+- **A mesma conferência dos textos do site** (`errosDeConteudo`, exportada do `site-textos.mjs` para os dois): número,
+  ticker e nome próprio fora do pacote recusam, e mais o veto de recomendação (`VETADO_RELATORIO`: barata, oportunidade,
+  deve subir, preço-alvo, The Link...). Uma segunda tentativa com os erros; recusada, fica o texto anterior. Sonnet em
+  esforço baixo, rótulo `site-relatorios` no limitador de IA.
+- **Uma voz só**: o texto descreve fatos e diz que não é recomendação; o "Sobre a empresa" continua só com o dado da CVM
+  (decisão de 15/11/2026). Sell-side e imprensa não entram no pacote (a marcação de empresa da imprensa é larga).
+- **Quando reescreve** (`montarFila`): empresa sem relatório, pela liquidez; chave mudou (trimestre ou exercício novo na
+  CVM, ou fato relevante novo, `chaveDe`), a mais recente primeiro, e mudança só de fato relevante espera 7 dias desde o
+  último texto; texto com mais de 45 dias.
+- **Orçamento do dono (26/11/2026)** (`orcamento`): US$ 12 na primeira rodada, no máximo US$ 4 por noite, enquanto houver
+  empresa sem relatório; depois US$ 5 por semana. Sempre US$ 12 abaixo do teto mensal de IA de tudo (`FOLGA_DO_MES`),
+  para não tirar a vez dos textos do site. Gasto por chamada em `cache/relatorios-custos.json`. Não subir sem ele pedir.
+- Ensaio: `RELATORIOS_PREVIA=1` grava os pacotes de 5 empresas (ou as de `RELATORIOS_SO=WEGE,PETR`) em
+  `cache/relatorios-pacotes/` sem chamar a API; `RELATORIOS_SAIDA=<pasta>` escreve fora do que vai ao ar;
+  `PRISMA_RAIZ_DADOS=<pasta>` lê os dados de outra cópia. Testes em `tests/relatorio-empresa.test.mjs`.
+
 ## Funil de assinatura do site (desde 24/11/2026, vale quando a cobrança ligar)
 
 Hoje a cobrança está desligada (`PRISMA_COBRANCA` diferente de `1` na Vercel) e o site segue liberado, com o "Ver
@@ -4913,9 +4943,29 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   `GURU_CUPOM_PARAMETRO`), que tem de existir na Guru com o mesmo código e desconto; desligada, vale o da prévia
   (`CUPOM_DA_PREVIA`). O resgate fica na sessão do navegador e vai no link de compra e na compra guardada para depois
   do login. **O nome do parâmetro de cupom da Guru não foi conferido num checkout real.**
-- **Ainda público, com a trava só visual** (cada um pede servir por Function em vez de estático): os balanços
-  desde 2010 e a planilha (`historico/balancos/`), aluguel e opções (`historico/derivados/`), os bancos lá fora
-  (`historico/bancos-fora/`). Análise com IA, setoriais e links da sala ainda não existem no
+- **Arquivos pagos de `historico/` (25/11/2026)**: balanços desde 2010 (`historico/balancos/`), aluguel e opções
+  (`historico/derivados/`) e bancos lá fora (`historico/bancos-fora/`) eram estáticos públicos com a trava só na
+  tela. Regras em `scripts/_historico-pago.mjs` (puro), testes em `tests/historico-pago.test.mjs`.
+  - **Lado pago no bundle**: `scripts/historico-pago.mjs` gera `api/_historico/` (um módulo por arquivo, com o
+    JSON como texto, e `_indice.js` com um `import()` literal por arquivo, como o `api/_relatorios/`). São ~730
+    arquivos e 38 MB, só no bundle da Function de assinatura, e cada pedido carrega um arquivo. Roda antes de toda
+    cópia de deploy (rodada da noite e `SO_DEPLOY`), está em `GERADOS_PASTAS` e fora do git. Sem uma das três
+    pastas em `historico/`, mantém o `api/_historico/` anterior.
+  - **Vitrine na CÓPIA de deploy**: `--aparar=<cópia>/historico` troca cada arquivo pago pela versão do visitante
+    quando a cobrança está ligada (a mesma `cobrancaLigada` do site-dados); desligada, não toca em nada. Balanços:
+    os 6 últimos exercícios, 9 trimestres e 60 meses de múltiplos, sem as estatísticas da série inteira, com
+    `vitrine: { anual, trimestral, meses, desde }`. Derivados: `{ t, vitrine: { aluguel, opcoes } }`, sem número.
+    Bancos lá fora: o resumo, sem `bancos` nem `mudancas`. **A pasta de trabalho nunca é aparada** (o script
+    recusa): ela é a fonte do lado pago. `ranking-aluguel.json` e `indice.json` seguem abertos.
+  - **Rota**: `GET /api/assinatura?acao=arquivo&pasta=...&nome=...` devolve o JSON como texto. Cobrança
+    desligada: a qualquer um. Ligada: Investidor ou Pro (token do público) ou, com `casa=1`, o login da casa com a
+    área de ações (`barrarArea`), porque o Prisma interno lê os mesmos balanços (`baixarHistoricoLongo`). Sem o
+    plano é 403 antes do 404: quem não tem não descobre o que existe.
+  - **Leitores**: todos leem o estático como sempre e só vão à rota se o arquivo vier com `vitrine`
+    (`PrismaPlano.completar` no site e no Trader; `comum.js` no Prisma interno). Com a cobrança desligada nenhum
+    pedido novo acontece. O visitante vê Aluguel, Opções e o banco a banco trancados, com enchimento, e as travas
+    de Resultados e Indicadores ficam à mostra mesmo sem coluna a mais no arquivo.
+  - `--forcar-vitrine` apara uma cópia com a cobrança desligada, para ensaio. Análise com IA, setoriais e links da sala ainda não existem no
   site (os links já saem só para o Pro em `/api/assinatura`).
 - **Cadastro e login do site (`research/conta.js`, 26/11/2026)**: o ponto único de entrada na conta
   (`window.PrismaConta`), carregado antes do `meu-prisma.js`. Testes em `tests/conta-site.test.mjs`.

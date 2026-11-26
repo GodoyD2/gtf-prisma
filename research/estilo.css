@@ -1513,6 +1513,22 @@ tr[data-mk].on .evo-ic { opacity: 1; }
 .bf-ver { margin-top: 12px; }
 .bf-grupo td { padding-top: 16px; font-size: 11.5px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-3); }
 .bf-pe { margin: 16px 0 0; font-size: 12px; line-height: 1.5; }
+/* Relatório da empresa (research/relatorio-empresa.js, desde 26/11/2026): texto corrido, largura de leitura. */
+.re-corpo { max-width: 760px; }
+.re-destaques { margin: 0 0 18px; padding: 0 0 16px; list-style: none; display: grid; gap: 8px; border-bottom: 1px solid var(--linha); }
+.re-destaques li { position: relative; padding-left: 16px; font-size: 14.5px; line-height: 1.45; color: var(--tinta); }
+.re-destaques li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--cobalto); }
+.re-secao + .re-secao { margin-top: 18px; }
+.re-h3 { margin: 0 0 6px; font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-3); }
+.re-secao p { margin: 0 0 10px; font-size: 15px; line-height: 1.6; color: var(--tinta-2); overflow-wrap: anywhere; }
+.re-ref { font-size: 10.5px; line-height: 0; margin-left: 1px; }
+.re-ref a { color: var(--cobalto-texto); text-decoration: none; }
+.re-ver { margin-top: 6px; }
+.re-pe { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linha); font-size: 12px; line-height: 1.5; }
+.re-pe p { margin: 0 0 8px; }
+.re-fontes-tit { font-weight: 650; color: var(--tinta-3); }
+.re-fontes { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.re-fontes a { color: var(--cobalto-texto); overflow-wrap: anywhere; }
 @media (max-width: 640px) { .bf-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: -4px -16px 12px; } .bf-resumo div:nth-child(2) { border-right: 0; } }
 
 /* Vitrine trancada (funil de assinatura, 24/11/2026): enchimento neutro para o que não veio no pacote público.

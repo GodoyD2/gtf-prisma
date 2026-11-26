@@ -2062,12 +2062,15 @@
    * ficha.historico do Prisma. Baixado quando a página da ação abre; sem ele (404), a seção desenha o
    * resumo do pacote do dia.
    */
+  // Arquivo marcado `vitrine` (cobrança ligada): quem tem o plano recebe o inteiro pela rota (research/plano.js).
+  const completar = (pasta, nome, j) => (j && j.vitrine && window.PrismaPlano?.completar ? window.PrismaPlano.completar(pasta, nome, j) : j);
   const balancos = new Map();
   const baixarBalancos = (prefixo) => {
     if (!balancos.has(prefixo)) {
       // Só o "não existe" (404) fica guardado; falha de rede tenta de novo na próxima visita à página.
       balancos.set(prefixo, fetch(`/historico/balancos/${encodeURIComponent(prefixo)}.json`)
         .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) balancos.delete(prefixo); return null; })
+        .then((j) => completar('balancos', prefixo, j))
         .catch(() => { balancos.delete(prefixo); return null; }));
     }
     return balancos.get(prefixo);
@@ -2522,6 +2525,7 @@
       // O servidor local devolve a página do site (200, HTML) para arquivo que não existe; a Vercel, 404.
       derivados.set(t, fetch(`/historico/derivados/${encodeURIComponent(t)}.json`)
         .then((r) => { if (r.ok && /json/.test(r.headers.get('content-type') || '')) return r.json(); if (!r.ok && r.status !== 404) derivados.delete(t); return null; })
+        .then((j) => completar('derivados', t, j))
         .catch(() => { derivados.delete(t); return null; }));
     }
     return derivados.get(t);
@@ -3300,7 +3304,8 @@
         $('#res-pe').innerHTML = cols.length ? notaRes(dem, per, cols, dadosRes) : '';
         $('#res-un').textContent = dem === 'indicadores' || !cols.length ? '' : `Valores em ${moedaRes(dadosRes)} milhões`;
         // Sem nada além do que o visitante já vê, não há o que destravar.
-        $('#res-trava').classList.toggle('sem', cols.length <= corte);
+        // Na vitrine o arquivo já veio só com o que o visitante vê: a trava fica, porque há mais atrás dela.
+        $('#res-trava').classList.toggle('sem', cols.length <= corte && !dadosRes.vitrine);
         const a = dadosRes.periodo?.anual; const q = dadosRes.periodo?.trimestral;
         $('#res-sub').innerHTML = bdrSemBalanco ? `BDR: o balanço que vale é o da companhia lá fora${usRes}.`
           : dadosRes.fonte === 'SEC'
@@ -3395,7 +3400,7 @@
           const n = j === 'MAX' ? dados.cols.length - 1 : Number(j);
           const { html, cortado } = tabelaIndicadores(dados, n);
           $('#ia-tabela').innerHTML = html;
-          $('#ia-trava').classList.toggle('sem', !cortado);
+          $('#ia-trava').classList.toggle('sem', !cortado && !bal?.vitrine);
           const anos = dados.cols.slice(1, n + 1).reverse();
           $('#ia-pe').innerHTML = `Múltiplos de cada exercício com o preço do último pregão do ano e o valor de mercado na quantidade de ações da época; LPA e VPA na quantidade de ações de hoje. Atual: 12 meses até ${dataBr(e.base?.fim)}, preço de ${dataBr(P.dataPreco)}.${dados.plano !== 'industrial' ? ' Instituição financeira: sem EBITDA, EV, margens de indústria nem capital de giro.' : ''}`;
           // Lucro e cotação na mesma régua, os dois em base 100 no primeiro ano com lucro positivo e
@@ -3454,6 +3459,18 @@
         // Aluguel e opções são do plano Investidor (25/11/2026, decisão do dono: seguem a tabela de planos). A trava é
         // visual: os arquivos de historico/derivados continuam públicos até serem servidos por Function.
         const opTrava = { botao: 'Assinar', origem: 'papel', x: t };
+        // Vitrine (cobrança ligada, sem o plano): o arquivo diz só que o papel tem aluguel e opções. As seções
+        // entram trancadas, com enchimento no lugar dos números.
+        if (d.vitrine && !d.aluguel && !d.opcoes) {
+          const oculta = (id, titulo) => `<section id="${id}" class="secao" style="margin-top:36px"><div class="secao-cab"><div><p class="sobre">Mercado</p><h2 class="titulo-secao">${titulo}</h2></div></div><div class="card"><div class="tabela-envolve"><table class="tabela"><tbody>${linhasOcultas(8, 1)}</tbody></table></div></div></section>`;
+          const vit = (d.vitrine.aluguel ? pro(oculta('s-aluguel', `Aluguel de ${esc(t)}`), 'Aluguel de ações', 'Quanto do free float está alugado, a taxa e a série ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '')
+            + (d.vitrine.opcoes ? pro(oculta('s-opcoes', `Opções de ${esc(t)}`), 'Grade de opções', 'A grade, o em aberto e a posição de quem vendeu ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '');
+          if (!vit) return;
+          $('#s-noticias').insertAdjacentHTML('beforebegin', vit);
+          $('#subnav a[href="#s-noticias"]')?.insertAdjacentHTML('beforebegin', (d.vitrine.aluguel ? '<a href="#s-aluguel">Aluguel</a>' : '') + (d.vitrine.opcoes ? '<a href="#s-opcoes">Opções</a>' : ''));
+          religar(); marcada = null; marcar();
+          return;
+        }
         const html = (d.aluguel ? pro(aluguelHtml(t, d.aluguel, e.tipo === 'bdr'), 'Aluguel de ações', 'Quanto do free float está alugado, a taxa e a série ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '')
           + (opcoesValem(d.opcoes) ? pro(opcoesHtml(t, d.opcoes), 'Grade de opções', 'A grade, o em aberto e a posição de quem vendeu ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '');
         if (!html) return;
@@ -3473,6 +3490,19 @@
           $('#s-visao').insertAdjacentHTML('afterend', html);
           $('#subnav a[href="#s-visao"]')?.insertAdjacentHTML('afterend', '<a href="#s-bancos">Bancos</a>');
           window.PrismaBancosFora.ligar($('#s-bancos'));
+          religar(); marcada = null; marcar();
+        });
+      }
+      // Relatório da empresa (research/relatorio-empresa.js, historico/relatorios/<PREFIXO>.json, desde 26/11/2026): o
+      // texto automático com o perfil e o último resultado, conferido contra a CVM e a B3. Entra depois de Nossa visão.
+      if (e.tipo !== 'bdr' && e.p && window.PrismaRelatorio) {
+        window.PrismaRelatorio.baixar(e.p).then((d) => {
+          if (!vivo || !d || !$('#s-visao') || $('#s-relatorio')) return;
+          const html = window.PrismaRelatorio.bloco(d, { esc, dataBr });
+          if (!html) return;
+          $('#s-visao').insertAdjacentHTML('afterend', html);
+          $('#subnav a[href="#s-visao"]')?.insertAdjacentHTML('afterend', '<a href="#s-relatorio">Relatório</a>');
+          window.PrismaRelatorio.ligar($('#s-relatorio'));
           religar(); marcada = null; marcar();
         });
       }
@@ -4707,6 +4737,8 @@
     // `.previa` e os botões têm display próprio no CSS: o atributo hidden não os esconde.
     $$('#ver-como button').forEach((x) => { x.style.display = MODOS_VER.indexOf(x.dataset.v) > MODOS_VER.indexOf(TETO_DO_PLANO) ? 'none' : ''; });
     $('#previa').style.display = TETO_DO_PLANO === 'gratuito' ? 'none' : '';
+    // O plano mudou: os arquivos de historico/ guardados nesta visita são lidos de novo (vitrine ou inteiros).
+    balancos.clear(); derivados.clear();
     // A composição das carteiras chegou agora: os logos dos papéis dela entram na lista.
     for (const c of P.carteiras || []) for (const p of c.composicao || []) LOGOS.add(p.t);
     verComo(modoPedido);

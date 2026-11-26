@@ -199,6 +199,24 @@
   }
   function aposSair() { if (estado.cobranca || estado.vitrine) location.reload(); }
 
+  /*
+   * Arquivos pagos de historico/ (balanços, aluguel e opções, bancos lá fora; 25/11/2026). A página lê o estático
+   * como sempre; com a cobrança ligada ele vem marcado `vitrine` (a versão do visitante), e quem tem o plano
+   * recebe o arquivo inteiro pela rota. Sem a marca, devolve o que veio: com a cobrança desligada nada muda.
+   */
+  async function completar(pasta, nome, j) {
+    if (!j || !j.vitrine) return j;
+    await pronto;
+    if (publico().teto === 'gratuito') return j;
+    try {
+      const s = await sessao();
+      const r = await fetch(`/api/assinatura?acao=arquivo&pasta=${encodeURIComponent(pasta)}&nome=${encodeURIComponent(nome)}`, s ? { headers: { Authorization: `Bearer ${s.token}` } } : undefined);
+      const c = r.ok ? await r.json() : null;
+      if (c && typeof c === 'object' && !c.erro) return c;
+    } catch (e) { /* fica a vitrine */ }
+    return j;
+  }
+
   /** O modo do "Ver como" que corresponde ao plano real. */
   const modoDoNivel = (n) => (n === 'pro' ? 'pro' : n === 'investidor' ? 'investidor' : 'gratuito');
   function publico() {
@@ -214,6 +232,7 @@
     origem,
     linkDeCompra,
     loginDisponivel, guardarCompra, compraPendente, aposLogin, aposSair,
+    completar,
     /** Conta de papéis com recomendação, para o raio-X de quem não tem o plano. Só números. */
     async raioX(papeis) {
       try {

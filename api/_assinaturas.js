@@ -323,6 +323,34 @@ export function contarRaioX(pago, papeis) {
   return { papeis: lista.length, com, comAlvo: alvo, ...c };
 }
 
+/* ------------------------------------------------------------ arquivos pagos de historico/ */
+
+// As pastas de historico/ com conteúdo de assinante (scripts/_historico-pago.mjs): com a cobrança ligada a cópia
+// pública é a de vitrine e o arquivo inteiro só sai por aqui.
+const PASTAS_PAGAS = new Set(['balancos', 'derivados', 'bancos-fora']);
+const NOME_DE_ARQUIVO = /^[A-Za-z0-9][A-Za-z0-9.-]{0,23}$/;
+
+/** O índice dos arquivos no bundle (api/_historico/, gerado e fora do git). null sem ele. */
+async function indiceDoHistorico(deps) {
+  if (deps.indice !== undefined) return deps.indice;
+  try { return (await import('./_historico/_indice.js')).CARREGAR || null; } catch { return null; }
+}
+
+/** O login da casa (o Prisma interno lê os mesmos balanços): vale quem entra na área de ações. Erro é "não". */
+async function loginDaCasa(deps, cabecalhos) {
+  if (deps.casa) return deps.casa(cabecalhos);
+  try {
+    const core = await import('./_core.js');
+    const { barrarArea } = await import('./_permissoes.js');
+    if (!core.autenticacaoConfigurada()) return false;
+    const barrado = await barrarArea({ token: core.tokenDoCabecalho(cabecalhos), area: 'ativo', usuarioDoToken: core.usuarioDoToken, autenticacaoConfigurada: core.autenticacaoConfigurada });
+    return !barrado;
+  } catch (e) {
+    console.error(`arquivo: falha ao conferir o login da casa (${e.message})`);
+    return false;
+  }
+}
+
 /* ------------------------------------------------------------ a rota */
 
 function cupomDoBlack(env) {
@@ -339,6 +367,9 @@ function cupomDoBlack(env) {
  * GET              o plano de quem está logado (Authorization: Bearer <token do Supabase do público>)
  * GET  ?acao=conteudo  o lado pago do pacote do site, pelo plano de quem pede (token opcional). Com a cobrança
  *                      desligada entrega tudo a qualquer um, como o site sempre fez.
+ * GET  ?acao=arquivo&pasta=balancos|derivados|bancos-fora&nome=PETR   um arquivo de historico/ inteiro (devolve
+ *                      `texto`, o JSON como está). Cobrança desligada: a qualquer um. Ligada: Investidor ou Pro
+ *                      (token do público) ou, com `casa=1`, o login da casa com a área de ações
  * POST ?acao=raiox     quantos papéis têm recomendação e de que tipo, só números. Com a cobrança desligada conta a
  *                      lista do corpo ({ papeis: [...] }); ligada, exige a conta e conta SÓ a carteira guardada nela
  *                      (decisão do dono, 25/11/2026: fecha a descoberta do rótulo comparando duas listas)
@@ -417,6 +448,33 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
     }
     const { usuario, nivel, falha } = await planoDoPedido(env, fetchFn, cabecalhos, agora);
     return { status: 200, corpo: { cobranca: true, nivel, entrou: Boolean(usuario), ...(falha ? { falha: true } : {}), ...base, ...conteudoDoNivel(pago, nivel) } };
+  }
+
+  if (acao === 'arquivo') {
+    if (metodo !== 'GET') return { status: 405, corpo: { erro: 'use GET' } };
+    let q;
+    try { q = new URL(url, 'http://local').searchParams; } catch { q = new URLSearchParams(); }
+    const pasta = texto(q.get('pasta')); const nome = texto(q.get('nome'));
+    if (!PASTAS_PAGAS.has(pasta) || !NOME_DE_ARQUIVO.test(nome)) return { status: 400, corpo: { erro: 'arquivo inválido' } };
+    const indice = await indiceDoHistorico(deps);
+    if (!indice) return { status: 503, corpo: { erro: 'sem os arquivos do dia' } };
+    const carregar = Object.hasOwn(indice, `${pasta}/${nome}`) ? indice[`${pasta}/${nome}`] : null;
+    const ligada = env.PRISMA_COBRANCA === '1';
+    if (ligada) {
+      const pode = q.get('casa') === '1'
+        ? await loginDaCasa(deps, cabecalhos)
+        : (ORDEM[(await planoDoPedido(env, fetchFn, cabecalhos, agora)).nivel] || 0) >= ORDEM.investidor;
+      // A recusa vem antes do "não existe": quem não tem o plano não fica sabendo quais arquivos há.
+      if (!pode) return { status: 403, corpo: { erro: 'disponível nos planos Investidor e Pro' } };
+    }
+    if (!carregar) return { status: 404, corpo: { erro: 'arquivo não encontrado' } };
+    try {
+      const mod = await carregar();
+      return { status: 200, texto: mod.default, ...(ligada ? {} : { cache: 'public, max-age=300, s-maxage=300' }) };
+    } catch (e) {
+      console.error(`arquivo: falha ao carregar ${pasta}/${nome} (${e.message})`);
+      return { status: 500, corpo: { erro: 'falha ao ler o arquivo' } };
+    }
   }
 
   if (acao === 'raiox') {

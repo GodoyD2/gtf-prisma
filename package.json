@@ -36,6 +36,7 @@
     "site:agenda-corporativa": "node scripts/site-agenda-corporativa.mjs",
     "site:recomendacoes": "node scripts/site-recomendacoes.mjs",
     "site:temporada": "node scripts/site-temporada.mjs",
+    "site:relatorios": "node scripts/site-relatorios.mjs",
     "site:macro": "node scripts/site-macro.mjs",
     "site:mercados": "node scripts/site-mercados.mjs",
     "site:insiders": "node scripts/site-insiders.mjs",
