@@ -3476,6 +3476,19 @@
           religar(); marcada = null; marcar();
         });
       }
+      // Relatório da empresa (research/relatorio-empresa.js, historico/relatorios/<PREFIXO>.json, desde 26/11/2026): o
+      // texto automático com o perfil e o último resultado, conferido contra a CVM e a B3. Entra depois de Nossa visão.
+      if (e.tipo !== 'bdr' && e.p && window.PrismaRelatorio) {
+        window.PrismaRelatorio.baixar(e.p).then((d) => {
+          if (!vivo || !d || !$('#s-visao') || $('#s-relatorio')) return;
+          const html = window.PrismaRelatorio.bloco(d, { esc, dataBr });
+          if (!html) return;
+          $('#s-visao').insertAdjacentHTML('afterend', html);
+          $('#subnav a[href="#s-visao"]')?.insertAdjacentHTML('afterend', '<a href="#s-relatorio">Relatório</a>');
+          window.PrismaRelatorio.ligar($('#s-relatorio'));
+          religar(); marcada = null; marcar();
+        });
+      }
       let marcada = null;
       const marcar = () => {
         const limite = topoFixo() + 90; let atual = secoes[0]; for (const s of secoes) if (s.getBoundingClientRect().top < limite) atual = s;

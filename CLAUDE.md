@@ -4825,6 +4825,36 @@ controladores. Cada uma é um script comum em `research/<nome>.js` que deixa `wi
 - CSS com prefixo próprio em `research/mercados.css` (`mq-`, `ap-`, `en-`, `si-`, `ac-`, `gs-`, `tr-`, `rc-`); `mk-` já é
   das marcas de evento do gráfico.
 
+## Relatório automático por empresa (seção Relatório da página da ação, desde 26/11/2026)
+
+Pedido do dono depois da comparação com a Parla Research ("Sim" à primeira das três lacunas): o relatório escrito por
+empresa que a Parla vende, só que automático. `scripts/site-relatorios.mjs` (`npm run site:relatorios`, na rodada da
+noite depois do pacote do site, log em `~/Library/Logs/prisma-relatorios.log`) grava `historico/relatorios/<PREFIXO>.json`
+e `indice.json`; `research/relatorio-empresa.js` (`window.PrismaRelatorio`, CSS `re-` no `estilo.css`) põe a seção logo
+depois de Nossa visão, com a aba "Relatório". BDR fica de fora (o balanço é da SEC e o pacote não tem a CVM dele).
+
+- **Pacote fechado, em texto** (`montarPacote` em `scripts/_relatorio-empresa.mjs`, puro): o perfil da CVM
+  (`historico/empresas/`), o último trimestre contra o mesmo de um ano antes e o anterior, os doze meses, o balanço, os
+  cinco exercícios, os indicadores e a bolsa do pacote do site (múltiplos contra a mediana mês a mês desde 2011 de
+  `historico/balancos/`) e os comunicados à CVM de 180 dias, só o assunto, com id [C1]... Variações e margens já vêm
+  calculadas: o modelo não faz conta. Ficam fora de propósito o crescimento médio de 5 anos (o da Petrobras dava 73% ao
+  ano contra +3,2% no total dos exercícios do pacote) e o DY por ano; aviso da B3 sem assunto vira só a contagem.
+- **A mesma conferência dos textos do site** (`errosDeConteudo`, exportada do `site-textos.mjs` para os dois): número,
+  ticker e nome próprio fora do pacote recusam, e mais o veto de recomendação (`VETADO_RELATORIO`: barata, oportunidade,
+  deve subir, preço-alvo, The Link...). Uma segunda tentativa com os erros; recusada, fica o texto anterior. Sonnet em
+  esforço baixo, rótulo `site-relatorios` no limitador de IA.
+- **Uma voz só**: o texto descreve fatos e diz que não é recomendação; o "Sobre a empresa" continua só com o dado da CVM
+  (decisão de 15/11/2026). Sell-side e imprensa não entram no pacote (a marcação de empresa da imprensa é larga).
+- **Quando reescreve** (`montarFila`): empresa sem relatório, pela liquidez; chave mudou (trimestre ou exercício novo na
+  CVM, ou fato relevante novo, `chaveDe`), a mais recente primeiro, e mudança só de fato relevante espera 7 dias desde o
+  último texto; texto com mais de 45 dias.
+- **Orçamento do dono (26/11/2026)** (`orcamento`): US$ 12 na primeira rodada, no máximo US$ 4 por noite, enquanto houver
+  empresa sem relatório; depois US$ 5 por semana. Sempre US$ 12 abaixo do teto mensal de IA de tudo (`FOLGA_DO_MES`),
+  para não tirar a vez dos textos do site. Gasto por chamada em `cache/relatorios-custos.json`. Não subir sem ele pedir.
+- Ensaio: `RELATORIOS_PREVIA=1` grava os pacotes de 5 empresas (ou as de `RELATORIOS_SO=WEGE,PETR`) em
+  `cache/relatorios-pacotes/` sem chamar a API; `RELATORIOS_SAIDA=<pasta>` escreve fora do que vai ao ar;
+  `PRISMA_RAIZ_DADOS=<pasta>` lê os dados de outra cópia. Testes em `tests/relatorio-empresa.test.mjs`.
+
 ## Funil de assinatura do site (desde 24/11/2026, vale quando a cobrança ligar)
 
 Hoje a cobrança está desligada (`PRISMA_COBRANCA` diferente de `1` na Vercel) e o site segue liberado, com o "Ver
