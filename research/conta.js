@@ -417,7 +417,7 @@
       <h2 class="ct-h2">Plano</h2>${plano}
       <h2 class="ct-h2">Seus dados</h2>
       <p class="ct-nota">A conta guarda o seu e-mail e a carteira que você montar na Minha Carteira. Veja os <a href="#/termos">Termos de Uso</a> e a <a href="#/privacidade">Política de Privacidade</a>, que explica como pedir a exclusão da conta e dos dados.</p>
-      <p class="ct-bts"><a class="btn" href="#/minha-carteira">Minha Carteira</a><button type="button" class="btn" data-ct="sair">Sair</button></p></div>`;
+      <p class="ct-bts"><a class="btn" href="#/minha-carteira">Minha Carteira</a><a class="btn btn-cobalto" href="#/admin" data-so-admin>Painel de usuários</a><button type="button" class="btn" data-ct="sair">Sair</button></p></div>`;
   }
 
   const TERMOS = `<h1 class="ct-titulo">Termos de Uso</h1>${emRevisao}

@@ -839,6 +839,10 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 .previa b { color: #fff; font-weight: 600; }
 /* Só para administrador logado (body.ver-admin, posto pelo app.js quando o servidor confirma). */
 body:not(.ver-admin) .previa { display: none !important; }
+/* Acessos ao painel de usuários (#/admin): só com a mesma confirmação, nunca para o visitante. */
+body:not(.ver-admin) [data-so-admin] { display: none !important; }
+.previa-painel { color: #fff; font-weight: 600; padding: 4px 10px 4px 4px; }
+.previa-painel:hover { color: var(--cobalto-claro); }
 .previa .seg { background: rgba(255, 255, 255, 0.08); }
 .previa .seg button { color: rgba(255, 255, 255, 0.65); font-size: 12px; padding: 4px 11px; }
 .previa .seg button.on { background: #fff; color: var(--escuro); }

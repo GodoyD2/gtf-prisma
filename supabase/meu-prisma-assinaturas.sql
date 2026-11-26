@@ -42,3 +42,10 @@ create table if not exists public.site_admins (
   criado_em timestamptz not null default now()
 );
 alter table public.site_admins enable row level security;
+
+-- A chave de serviço precisa da permissão na tabela, e este projeto NÃO a dá sozinho a tabela nova (o padrão de
+-- privilégios do projeto só concede REFERENCES, TRIGGER e TRUNCATE). Sem isto o PostgREST responde 403 a toda
+-- consulta da rota: o painel dizia "não deu para conferir o acesso" e o webhook da Guru não gravaria nada.
+-- Aplicado em 26/11/2026.
+grant select, insert, update, delete on table public.site_admins to service_role;
+grant select, insert, update, delete on table public.assinaturas to service_role;

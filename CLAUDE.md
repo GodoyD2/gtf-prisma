@@ -5051,6 +5051,15 @@ assinaturas vigentes". É o espelho da tela de Acessos do Prisma interno, no pro
   abre sempre em `pro` e só com a confirmação põe `body.ver-admin` (a barra `.previa` some sem ela, por CSS com
   `!important`, porque o JS mexe no `style.display` dela) e aplica o modo de `?ver=` ou `prisma.site.ver`. No modo
   Trader a trava por `?ver=` também só vale para administrador; a do plano real continua.
+- **Acesso ao painel** (26/11/2026, "e o painel cadê?"): link "Painel" na barra do "Ver como" e botão "Painel de
+  usuários" na página Minha conta (`#/conta`), os dois com `data-so-admin`, escondidos por CSS sem `body.ver-admin`.
+  `#/admin` aberto sem login mostra "Entre com uma conta de administrador" com Entrar (pela `PrismaConta.entrar`, que
+  guarda a volta); conta que não é administradora recebe o recado e "Minha conta"; falha do servidor diz que é dele.
+- **A chave de serviço precisa de GRANT nas tabelas.** Este projeto do Supabase não dá SELECT, INSERT, UPDATE e DELETE
+  ao `service_role` em tabela criada por SQL (só REFERENCES, TRIGGER e TRUNCATE), e o PostgREST respondia 403 a
+  `site_admins`: o painel dizia "não deu para conferir o acesso agora" com o dono logado e na lista, e o webhook da
+  Guru também não gravaria em `assinaturas`. Concedido em 26/11/2026 (fim de `supabase/meu-prisma-assinaturas.sql`).
+  Tabela nova lida pela chave de serviço leva o mesmo `grant`.
 
 ## Modo Pro do site, hoje "Trader" (research/pro.html, desde 24/11/2026)
 
