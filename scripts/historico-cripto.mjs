@@ -36,7 +36,8 @@ import { jsonDoYahoo, caminhoDoYahoo } from './_yahoo-apple.mjs';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PASTA = path.join(RAIZ, 'historico', 'cripto');
 const DIA = 86400000;
-const QUANTAS = 10;
+// As 50 maiores desde 25/11/2026 (bloco 7 das melhorias; eram 10). CRIPTO_QUANTAS troca no ensaio.
+const QUANTAS = Number(process.env.CRIPTO_QUANTAS) || 50;
 const TOLERANCIA = 0.08; // preço da fonte da série contra o da CoinGecko, na mesma hora
 const MIN_PONTOS = 30;
 
@@ -133,7 +134,7 @@ async function json(url, { tentativas = 3, espera = 20000, cab = {} } = {}) {
 
 const CG = 'https://api.coingecko.com/api/v3';
 async function mercadoDaCoinGecko() {
-  return json(`${CG}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&price_change_percentage=24h`, { espera: 30000 });
+  return json(`${CG}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h`, { espera: 30000 });
 }
 async function stablecoins() {
   const lista = await json(`${CG}/coins/markets?vs_currency=usd&category=stablecoins&order=market_cap_desc&per_page=250&page=1`, { espera: 30000 });

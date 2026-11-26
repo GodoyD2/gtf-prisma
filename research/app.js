@@ -106,38 +106,65 @@
   // Quantas ações têm recomendação da equipe no Guia (edição publicada ou, sem nenhuma, o rascunho).
   // `guiaV` é o que sobra da recomendação no pacote de vitrine (cobrança ligada): existe, sem dizer qual.
   const COM_REC = LISTA.filter((e) => e.guia?.rec || e.guiaV).length;
-  // Preço do mensal de cada plano, em centavos (decisão do dono, 18/11/2026; o Investidor, o plano pago mais básico,
-  // foi de R$ 48,90 para R$ 67,90 em 23/11/2026 e para R$ 136,90 em 24/11/2026). A página Planos e a faixa de
-  // assinatura da home leem daqui.
-  // Pro sem o Desafio e o curso (18/11/2026, decisão do dono): tudo do Pro menos o Desafio, pela diferença entre
-  // o Pro e o Desafio (R$ 200). Aparece só dentro do cartão do Pro, discreta, para quem já é aluno do Desafio.
-  const PRECO_MENSAL = { investidor: 13690, pro: 34890, proSemDesafio: 14890 };
-  // Trimestral e anual (pedido do dono, 23/11/2026): o período inteiro pago de uma vez, com 15% e 35% de desconto
-  // sobre o mensal (o anual começou com 25% e foi para 35% no mesmo dia: "no anual, coloque 35% de desconto,
-  // melhor"); a página Planos abre no anual. O total é arredondado ao centavo e o "por mês" sai do total.
+  // Preço de cada plano pago em cada período, por mês e em centavos. Três degraus desde 25/11/2026 (estudo de preços
+  // pedido pelo dono): Investidor, Pro e Black. AS CHAVES SÃO AS DO SERVIDOR (api/_assinaturas.js e os links da Guru), e
+  // não batem com o nome na tela: `proSemDesafio` é o plano que a tela chama de Pro, e `pro` (o que leva o Desafio e o
+  // curso de opções) é o que a tela chama de Black. Para o acesso no Prisma os dois são o mesmo nível. O Investidor foi
+  // de R$ 48,90 a R$ 136,90 no mensal entre 18 e 24/11/2026 e voltou a R$ 69,90 com a escada nova.
+  // O total do período é o "por mês" vezes os meses; o desconto mostrado é a conta contra o mensal.
+  const PRECO_POR_MES = {
+    investidor: { mensal: 6990, semestral: 5990, anual: 4990 },
+    proSemDesafio: { semestral: 11990, anual: 9990 },
+    // O Black parte do Desafio, que passa a R$ 250 por mês em 2027 (dono, 25/11/2026): fica acima dele e abaixo da
+    // soma com o resto. O Black só tem semestral e anual (dono, 25/11/2026), e o plano sem o Desafio acompanha.
+    pro: { semestral: 35990, anual: 31990 },
+  };
+  // O preço de referência do plano (o riscado): o do mensal ou, em quem não tem mensal, o do período mais curto.
+  const PRECO_MENSAL = Object.fromEntries(Object.entries(PRECO_POR_MES).map(([k, v]) => [k, v.mensal || Math.max(...Object.values(v))]));
+  /** O período em que o plano é vendido: o pedido ou, se o plano não o tem (o Black no mensal), o semestral. */
+  const periodoDoPlano = (plano, periodo) => (PRECO_POR_MES[plano]?.[periodo] ? periodo : 'semestral');
   const PERIODOS = {
     mensal: { nome: 'Mensal', meses: 1, desconto: 0 },
-    trimestral: { nome: 'Trimestral', meses: 3, desconto: 15 },
+    semestral: { nome: 'Semestral', meses: 6, desconto: 20 },
     anual: { nome: 'Anual', meses: 12, desconto: 35 },
   };
-  // O Investidor tem preço próprio em cada período, por mês e em centavos (pedido do dono, 24/11/2026: "tá muito
-  // barato o plano Investidor, coloque o preço do anual 88,90 e os outros maiores ainda", e depois "coloque 99,90 no
-  // trimestral"). O total é o "por mês" vezes os meses, e o desconto é a conta contra o mensal: 27% no trimestral e
-  // 35% no anual. Os outros planos seguem o desconto de PERIODOS. Os textos da página leem o desconto calculado.
-  const PRECO_POR_MES = { investidor: { mensal: 13690, trimestral: 9990, anual: 8890 } };
+  // Cupom do Black (pedido do dono, 25/11/2026: "crie uma espécie de resgatar cupom, aumente o preço de tela levemente,
+  // e faça com que tenha uma boa oportunidade nesse cupom"). O preço de tela do Black é o de PRECO_POR_MES, e é o que
+  // paga quem não resgata; o botão "Resgatar cupom" do cartão aplica o desconto na assinatura inteira, renovações
+  // também ("bota 10% de desconto no cupom, tem que ser na assinatura toda"), e leva o código no
+  // link da Guru. Com a cobrança ligada vale SÓ o cupom que o servidor informa (GURU_CUPOM_BLACK e
+  // GURU_CUPOM_BLACK_DESCONTO na Vercel, o mesmo cadastrado na Guru): sem ele o botão não aparece, para a tela nunca
+  // prometer um desconto que o checkout não dá. Com a cobrança desligada, este é o da prévia.
+  const CUPOM_DA_PREVIA = { plano: 'pro', codigo: 'BLACK10', desconto: 10 };
+  const CHAVE_CUPOM = 'prisma.site.cupom';
+  function cupomDoBlack() {
+    const st = window.PrismaPlano?.estado();
+    const c = st?.cobranca ? st.cupom : CUPOM_DA_PREVIA;
+    return c && c.plano in PRECO_POR_MES && /^[\w-]{2,32}$/.test(c.codigo || '') && c.desconto > 0 && c.desconto < 100 ? c : null;
+  }
+  const cupomResgatado = () => { try { return sessionStorage.getItem(CHAVE_CUPOM) === cupomDoBlack()?.codigo && !!cupomDoBlack(); } catch (e) { return false; } };
+  /** O cupom que vale para o plano agora: só o do Black, e só depois de resgatado. */
+  const cupomDoPlano = (plano) => { const c = cupomDoBlack(); return c && c.plano === plano && cupomResgatado() ? c : null; };
   const PERIODO_PADRAO = 'anual';
   /** O plano no período, em centavos: o total cobrado de uma vez, o equivalente por mês, o total sem desconto e o
    * desconto sobre o mensal, em pontos inteiros. */
-  function precoNoPeriodo(plano, periodo) {
+  function precoNoPeriodo(plano, pedido) {
+    const periodo = periodoDoPlano(plano, pedido);
     const { meses, desconto } = PERIODOS[periodo];
     const fixo = PRECO_POR_MES[plano]?.[periodo];
     const total = fixo ? fixo * meses : Math.round((PRECO_MENSAL[plano] * meses * (100 - desconto)) / 100);
     const cheio = PRECO_MENSAL[plano] * meses;
-    return { total, porMes: fixo || Math.round(total / meses), cheio, desconto: Math.round((1 - total / cheio) * 100) };
+    return { periodo, total, porMes: fixo || Math.round(total / meses), cheio, desconto: Math.round((1 - total / cheio) * 100) };
+  }
+  /** O plano no período com o cupom (vale em toda cobrança): o total, o equivalente por mês e quanto o cupom tira. */
+  function precoComCupom(plano, periodo, cupom) {
+    const v = precoNoPeriodo(plano, periodo);
+    const total = Math.round((v.total * (100 - cupom.desconto)) / 100);
+    return { total, porMes: Math.round(total / PERIODOS[v.periodo].meses), economia: v.total - total };
   }
   /** O selo do seletor de período: o desconto dos planos pagos, com "até" quando eles não dão o mesmo. */
   function seloDoPeriodo(periodo) {
-    const ds = Object.keys(PRECO_MENSAL).map((p) => precoNoPeriodo(p, periodo).desconto);
+    const ds = ['investidor', 'pro'].filter((p) => PRECO_POR_MES[p][periodo]).map((p) => precoNoPeriodo(p, periodo).desconto);
     const maior = Math.max(...ds);
     return maior > 0 ? `<em>${Math.min(...ds) === maior ? '' : 'até '}−${maior}%</em>` : '';
   }
@@ -164,8 +191,10 @@
   // Trava de assinante. nivel 'investidor' (padrão): Investidor e Pro veem; 'pro': só o Pro (carteiras recomendadas).
   // `op`: { botao, origem, x }. A origem do clique (papel, carteiras, raio-x...) segue até o link de compra
   // (research/plano.js); com `botao`, o link abre a página de planos no anual.
-  const trava = (titulo, texto, nivel, op = {}) => `<div class="pro-trava"><div class="pro-caixa"><span class="pill-pro">${IC.cadeado} ${nivel === 'pro' ? 'Plano Pro' : 'Assinantes'}</span><h4>${esc(titulo)}</h4><p>${esc(texto)}</p><a class="btn btn-cobalto" href="#/planos"${op.origem ? ` data-origem="${esc(op.origem)}"${op.x ? ` data-origem-x="${esc(op.x)}"` : ''}` : ''}${op.botao ? ' data-anual' : ''}>${esc(op.botao || 'Ver planos')}</a></div></div>`;
-  const pro = (html, titulo, texto, nivel = 'investidor', op = {}) => `<div data-pro${nivel === 'pro' ? '="pro"' : ''}><div class="pro-conteudo">${html}</div>${trava(titulo, texto || (nivel === 'pro' ? 'Disponível no plano Pro.' : 'Disponível nos planos Investidor e Pro.'), nivel, op)}</div>`;
+  // O nome que a tela dá ao plano de cima (a chave do servidor e o nível continuam `pro`).
+  const NOME_DO_TOPO = 'Black';
+  const trava = (titulo, texto, nivel, op = {}) => `<div class="pro-trava"><div class="pro-caixa"><span class="pill-pro">${IC.cadeado} ${nivel === 'pro' ? `Plano ${NOME_DO_TOPO}` : 'Assinantes'}</span><h4>${esc(titulo)}</h4><p>${esc(texto)}</p><a class="btn btn-cobalto" href="#/planos"${op.origem ? ` data-origem="${esc(op.origem)}"${op.x ? ` data-origem-x="${esc(op.x)}"` : ''}` : ''}${op.botao ? ' data-anual' : ''}>${esc(op.botao || 'Ver planos')}</a></div></div>`;
+  const pro = (html, titulo, texto, nivel = 'investidor', op = {}) => `<div data-pro${nivel === 'pro' ? '="pro"' : ''}><div class="pro-conteudo">${html}</div>${trava(titulo, texto || (nivel === 'pro' ? `Disponível no plano ${NOME_DO_TOPO}.` : `Disponível nos planos Investidor e ${NOME_DO_TOPO}.`), nivel, op)}</div>`;
   // Linhas de enchimento para o que está trancado e não veio no pacote (vitrine): barras neutras, sem dado nenhum.
   const linhasOcultas = (n, colunas) => Array.from({ length: Math.max(1, Math.min(n || 8, 25)) }, (_, i) => `<tr class="oculta"><td colspan="${colunas}"><span class="oculta-barra" style="width:${92 - ((i * 37) % 55)}%"></span></td></tr>`).join('');
   const serieDe = (t) => P.series[t] || null;
@@ -478,18 +507,22 @@
 
   function desenharFita() {
     // `k`: papel que o preço do dia (atualizarAoVivo) refresca no lugar, sem redesenhar a faixa.
-    const it = (rot, val, d, img, k) => `<span class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${rot} <b${k ? ` data-vp="${k}"` : ''}>${val}</b>${k ? ` <span data-vd="${k}">${d}</span>` : d || ''}</span>`;
+    // Cada item leva à página do número (desde 24/11/2026): Ibovespa, Juros, a página do dólar e do S&P em Mercados, a
+    // da cripto e a da ação.
+    const it = (rot, val, d, img, k, href) => `<${href ? `a href="${href}"` : 'span'} class="fita-item">${img ? `<img src="${/^https:/.test(img) ? img : logoSrc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${rot} <b${k ? ` data-vp="${k}"` : ''}>${val}</b>${k ? ` <span data-vd="${k}">${d}</span>` : d || ''}</${href ? 'a' : 'span'}>`;
+    const mq = (id) => (VIEWS.mercados ? `#/mercados/${id}` : null);
+    const jr = VIEWS.juros ? '#/juros' : null;
     const destaques = [...LISTA].filter((e) => fin(e.ret?.d1) && (e.liq || 0) > 2e8).sort((a, b) => Math.abs(b.ret.d1) - Math.abs(a.ret.d1)).slice(0, 4);
     $('#fita').innerHTML = [
-      it('Ibovespa', num(M.ibovNivel, 0), delta(M.ibovD1, 2), null, 'IBOV'),
-      it('DI jan/31', `${num(M.di31, 2)}%`, ` <span class="${cls(-M.di31D)}">${bp(M.di31D)}</span>`),
-      it('Juro 5 anos', `${num(pre5, 2)}%`, ` <span class="${cls(-pre5D)}">${bp(pre5D)}</span>`),
-      it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`),
+      it('Ibovespa', num(M.ibovNivel, 0), delta(M.ibovD1, 2), null, 'IBOV', '#/ibovespa'),
+      it('DI jan/31', `${num(M.di31, 2)}%`, ` <span class="${cls(-M.di31D)}">${bp(M.di31D)}</span>`, null, null, jr),
+      it('Juro 5 anos', `${num(pre5, 2)}%`, ` <span class="${cls(-pre5D)}">${bp(pre5D)}</span>`, null, null, jr),
+      it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`, null, null, mq('PTAX')),
       // Selic e IPCA saíram daqui (pedido do dono, 16/11/2026): ficam nos cartões do mercado da home.
-      M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), ` ${delta(M.sp500.d1, 2)}`) : '',
+      M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), ` ${delta(M.sp500.d1, 2)}`, null, null, mq('SPX')) : '',
       // Logo da cópia do site (research/logos/BTC.svg e ETH.svg, 24/11/2026), não mais o endereço da CoinGecko.
-      ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.s)),
-      ...destaques.map((e) => it(e.t, brl(e.preco), delta(e.ret.d1, 2), e.t, e.t)),
+      ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.s, null, VIEWS.cripto ? `#/cripto/${c.s}` : null)),
+      ...destaques.map((e) => it(e.t, brl(e.preco), delta(e.ret.d1, 2), e.t, e.t, linkAcao(e.t))),
     ].filter(Boolean).join('<span class="fita-sep"></span>');
     // Faixa que corre na largura da janela: o conteúdo vai repetido em número PAR de cópias e o trilho
     // anda metade, emendando sem salto. Cópias suficientes para cada metade cobrir a janela; em tela
@@ -1016,7 +1049,7 @@
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
     atualizarAoVivo(true);
-    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : VIEWS[rota] ? rota : '';
+    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' || rota === 'insiders' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' || rota === 'bancos' || rota === 'fundos' ? 'mercados' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
@@ -1703,7 +1736,7 @@
           </section>
 
           <section class="secao home-cta">
-            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No Pro, as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</span></div>
+            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No ${NOME_DO_TOPO}, as carteiras recomendadas, o modo Trader, a sala ao vivo e o Desafio de opções.</span></div>
             <a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} por mês</a>
           </section>
         </div>`;
@@ -2048,7 +2081,7 @@
    * unidade, a fonte e a planilha.
    */
   const balancoLaFora = (e) => (e.laFora?.anual?.length || e.laFora?.trimestral?.length ? {
-    resumo: true, moeda: e.laFora.moeda || 'USD', fonte: 'SEC',
+    resumo: true, moeda: e.laFora.moeda || 'USD', fonte: 'SEC', triFonte: e.laFora.triFonte || null,
     anual: (e.laFora.anual || []).map((x) => ({ fim: x.fim, receita: x.receita, ebit: x.ebit, lucroLiquido: x.lucro, patrimonioLiquido: x.patrimonio, margemLiquida: x.margemLiquida, roe: x.roe })),
     trimestral: (e.laFora.trimestral || []).map((x) => ({ fim: x.fim, mesesDoFluxo: 3, receita: x.receita, lucroLiquido: x.lucro })),
   } : null);
@@ -2165,6 +2198,8 @@
       liquidezCorrente: r(p.ativoCirculante, p.passivoCirculante),
       estimados: [...new Set(q.flatMap((x) => x.estimados || []))],
     });
+    // Quem só entrega o anual à SEC: os múltiplos da página são do exercício, e esta coluna vai mais longe. A data vai no nome.
+    if (dados.triFonte) return { p, rot: `12 meses até ${trim(q[3].fim)}`, dica: `Soma dos quatro trimestres até o ${trim(q[3].fim)} (${dados.triFonte.fonte})`, doze: true };
     return { p, rot: '12 meses', dica: `Soma dos quatro trimestres até o ${trim(q[3].fim)}, com o balanço de ${dataBr(q[3].fim)}`, doze: true };
   }
 
@@ -2229,15 +2264,18 @@
     // Balanço da SEC: sem a marca de derivado na coluna, e o nome é o trimestre do calendário (o 4º do exercício da
     // Micron, até 03/09/2026, sai 3T26). O trimestre que a companhia não informa à parte vem da diferença de acumulados.
     if (per === 'trimestral') {
-      t.push(dados?.fonte === 'SEC'
+      // Emissor estrangeiro: a SEC só tem o balanço anual (20-F) estruturado, e os trimestres vêm de outra fonte.
+      t.push(dados?.fonte === 'SEC' && dados.triFonte
+        ? `Trimestre isolado. A companhia entrega à SEC só o balanço anual (20-F); o resultado do trimestre sai em comunicado, sem dado estruturado. Os trimestres são os do ${esc(dados.triFonte.fonte)}, usados porque os exercícios dele${dados.triFonte.anos?.length ? ` (${dados.triFonte.anos.join(', ')})` : ''} batem com os da SEC.`
+        : dados?.fonte === 'SEC'
         ? 'Trimestre isolado, com o nome do trimestre do calendário em que termina, que nem sempre é o do exercício da companhia. A SEC não recebe 10-Q do último trimestre do exercício: quando a companhia não informa esse trimestre à parte, ele é o exercício menos os nove meses anteriores.'
         : 'Trimestre isolado. <sup>*</sup> Trimestre derivado: o exercício menos os três trimestres anteriores, porque a CVM não recebe ITR do último trimestre do exercício.');
     }
-    if (cols.some((c) => c.doze)) t.push('12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
+    if (cols.some((c) => c.doze)) t.push(dados?.triFonte ? `12 meses: a soma dos quatro últimos trimestres (${esc(dados.triFonte.fonte)}). Os múltiplos da página continuam sobre o último exercício.` : '12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
     if (dem === 'caixa' || dem === 'indicadores') t.push('Capex, dividendos pagos e fluxo de caixa livre (sublinhados) são somas de linhas do fluxo de caixa feitas pelo Prisma.');
     if (cols.some((c) => c.p.consolidado === false)) t.push('<sup>i</sup> Demonstração individual: a companhia não publicou consolidado no período.');
     t.push(dados?.fonte === 'SEC'
-      ? `– a linha não se aplica ou não veio no período. Fonte: demonstrações da companhia entregues à SEC (Estados Unidos), ${emMoeda(dados)}.`
+      ? `– a linha não se aplica ou não veio no período. Fonte: demonstrações da companhia entregues à SEC (Estados Unidos)${dados.triFonte ? `; trimestres pelo ${esc(dados.triFonte.fonte)}` : ''}, ${emMoeda(dados)}.`
       : '– a companhia não entregou o período ou a linha não se aplica. Fonte: DFP e ITR entregues à CVM, demonstração consolidada.');
     return t.join(' ');
   }
@@ -2248,7 +2286,7 @@
     const n = (v, fmt) => (!fin(v) ? '' : String(fmt === 'v' ? Math.round(v / 1e3) : Number((fmt === '%' ? v * 100 : v).toFixed(4))).replace('.', ','));
     const unidade = (fmt) => (fmt === 'v' ? ` (${moedaRes(dados)} mil)` : fmt === '%' ? ' (%)' : ' (vezes)');
     const corpo = [['', ...cols.map((c) => c.rot)], ...linhas.map(([campo, rotulo, fmt]) => [`${rotuloRes(campo, rotulo, plano)}${unidade(fmt)}`, ...cols.map((c) => n(c.p[campo], fmt))])];
-    corpo.push([], [`Fonte: ${dados.fonte === 'SEC' ? `demonstrações entregues à SEC (Estados Unidos), ${emMoeda(dados)}` : 'DFP e ITR entregues à CVM'}. Prisma by The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
+    corpo.push([], [`Fonte: ${dados.fonte === 'SEC' ? `demonstrações entregues à SEC (Estados Unidos)${dados.triFonte ? `; trimestres pelo ${dados.triFonte.fonte}` : ''}, ${emMoeda(dados)}` : 'DFP e ITR entregues à CVM'}. Prisma by The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
     const celula = (x) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const csv = `﻿${corpo.map((l) => l.map((x) => celula(String(x))).join(';')).join('\r\n')}\r\n`;
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -3271,7 +3309,7 @@
         const a = dadosRes.periodo?.anual; const q = dadosRes.periodo?.trimestral;
         $('#res-sub').innerHTML = bdrSemBalanco ? `BDR: o balanço que vale é o da companhia lá fora${usRes}.`
           : dadosRes.fonte === 'SEC'
-          ? `Balanço da companhia lá fora${usRes}, entregue à SEC, ${emMoeda(dadosRes)}${dadosRes.anual.length ? `: exercícios de ${PP.anoDoPeriodo(dadosRes.anual[0].fim)} a ${PP.anoDoPeriodo(dadosRes.anual[dadosRes.anual.length - 1].fim)}` : ''}${dadosRes.trimestral.length ? ` e trimestres do ${trim(dadosRes.trimestral[0].fim)} ao ${trim(dadosRes.trimestral[dadosRes.trimestral.length - 1].fim)}` : ''}.`
+          ? `Balanço da companhia lá fora${usRes}, entregue à SEC, ${emMoeda(dadosRes)}${dadosRes.anual.length ? `: exercícios de ${PP.anoDoPeriodo(dadosRes.anual[0].fim)} a ${PP.anoDoPeriodo(dadosRes.anual[dadosRes.anual.length - 1].fim)}` : ''}${dadosRes.trimestral.length ? ` e trimestres do ${trim(dadosRes.trimestral[0].fim)} ao ${trim(dadosRes.trimestral[dadosRes.trimestral.length - 1].fim)}${dadosRes.triFonte ? ` (pelo ${esc(dadosRes.triFonte.fonte)})` : ''}` : ''}.`
           : `Demonstrações entregues à CVM${a?.de && q?.de ? `: exercícios de ${a.de.slice(0, 4)} a ${a.ate.slice(0, 4)} e trimestres do ${trim(q.de)} ao ${trim(q.ate)}` : ''}${fraseDoTrimestre(v)}.`;
         // Gráficos: do período mais velho para o mais novo, sem a coluna de 12 meses.
         const serie = cols.filter((c) => !c.doze).reverse();
@@ -3303,7 +3341,7 @@
           titulo: rotuloRes(campo, linha[1], plano), periodo: per, moeda: moedaRes(dadosRes),
           sub: `${e.n} (${t}) · ${per === 'anual' ? 'exercícios' : 'trimestres isolados'}${linha[2] === '%' || linha[2] === 'x' ? '' : `, em ${moedaRes(dadosRes)}`}`,
           categorias: serie.map((c) => c.rot), valores: serie.map((c) => c.p[campo]), tipo: linha[2] === '%' || linha[2] === 'x' ? linha[2] : 'v',
-          extra: doze && fin(doze.p[campo]) ? [[doze.rot === '12 meses' ? '12 meses' : `12 meses (${doze.rot})`, doze.p[campo]]] : [],
+          extra: doze && fin(doze.p[campo]) ? [[/^12 meses/.test(doze.rot) ? doze.rot : `12 meses (${doze.rot})`, doze.p[campo]]] : [],
           nota: gratuito() && cols.length > corte ? `Visitante vê os últimos ${RES_VISIVEL[per]} ${per === 'anual' ? 'exercícios' : 'trimestres'}. A série completa é dos assinantes.` : '',
         });
       });
@@ -3484,7 +3522,9 @@
     titulo: () => 'Ideias',
     estado: { aba: 'equipe', rec: 'compra', faixa: '', sis: 'compra' },
     html(aba) {
-      if (aba === 'sistema') Ideias.estado.aba = 'sistema'; else if (aba === 'equipe') Ideias.estado.aba = 'equipe';
+      // Só as recomendações da equipe, sem barra de abas (pedido do dono, 25/11/2026). A lista do Sistema de valor
+      // (o ramo 'sistema' do desenhar) ficou sem entrada: #/ideias/sistema abre as recomendações.
+      Ideias.estado.aba = 'equipe';
       const st = Ideias.estado;
       const comG = LISTA.filter((e) => e.guia?.rec);
       const cont = { compra: comG.filter((e) => e.guia.rec === 'compra').length, neutro: comG.filter((e) => e.guia.rec === 'neutro').length, venda: comG.filter((e) => e.guia.rec === 'venda').length };
@@ -3495,7 +3535,6 @@
       return `<div class="wrap">
         <div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Ideias</h1><p class="pag-sub">A recomendação e o preço-alvo são da equipe da The Link Research. O Sistema de valor lê só os números da bolsa inteira todo dia: desconto contra a própria história, lucro e juro.</p></div>
           <div class="card" style="padding:14px 18px;display:flex;gap:22px;align-items:center">${semDado ? `<div><div class="mudo" style="font-size:12px">Com recomendação</div><b style="font:800 24px var(--f-display)">${COM_REC}</b></div>` : `<div><div class="mudo" style="font-size:12px">Compra</div><b style="font:800 24px var(--f-display)" class="alta">${cont.compra}</b></div><div><div class="mudo" style="font-size:12px">Neutro</div><b style="font:800 24px var(--f-display)">${cont.neutro}</b></div><div><div class="mudo" style="font-size:12px">Venda</div><b style="font:800 24px var(--f-display)" class="baixa">${cont.venda}</b></div>`}<div style="border-left:1px solid var(--linha);padding-left:18px"><div class="mudo" style="font-size:12px">Edição</div><b style="font-size:14px">${esc(MES_DO_GUIA.replace(/^ de /, '').replace(/^./, (c) => c.toUpperCase()) || 'Rascunho')}</b></div></div></div>
-        <div class="abas card" style="border-radius:14px 14px 0 0;border-bottom:1px solid var(--linha)" id="abas"><button class="aba${st.aba === 'equipe' ? ' on' : ''}" data-a="equipe" type="button">Recomendações da equipe <span class="cont">${comG.length || COM_REC}</span></button><button class="aba${st.aba === 'sistema' ? ' on' : ''}" data-a="sistema" type="button">Sistema de valor <span class="cont">${(rv.compra || 0) + (rv.cenarioA || 0) + (rv.armadilha || 0) + (rv.semDesconto || 0)}</span></button></div>
         <div id="ideias-corpo"></div>
         ${st.aba === 'equipe' ? `<section class="secao"><div class="secao-cab"><div><p class="sobre">Destaques</p><h2 class="titulo-secao">Compras com mais espaço até o alvo</h2></div></div>${pro(`<div class="grade g-4">${destaques.map(cardIdeia).join('')}</div>`, 'Destaques da equipe')}</section>` : ''}
       </div>`;
@@ -3511,7 +3550,7 @@
           const grupo = (e) => (e.v?.veredito in ORDEM ? ORDEM[e.v.veredito] : 4);
           const linhas = LISTA.filter((e) => e.guia?.rec && (!st.rec || e.guia.rec === st.rec) && (!st.faixa || e.guia.faixa === st.faixa))
             .sort((a, b) => grupo(a) - grupo(b) || (fin(b.guia.potencial) ? b.guia.potencial : -9) - (fin(a.guia.potencial) ? a.guia.potencial : -9));
-          corpo.innerHTML = `<div class="card" style="border-radius:0 0 18px 18px;border-top:0">
+          corpo.innerHTML = `<div class="card">
             <div class="filtros"><div class="seg" id="f-rec">${[['compra', 'Compra'], ['neutro', 'Neutro'], ['venda', 'Venda'], ['', 'Todas']].map(([k, n]) => `<button type="button" data-r="${k}"${st.rec === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
               <select class="campo" id="f-faixa"><option value="">Todos os setores</option>${faixas.map((f) => `<option${f === st.faixa ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select><span class="mudo" style="margin-left:auto;font-size:12.5px">${linhas.length} ações</span></div>
             ${pro(`<div class="tabela-envolve"><table class="tabela"><thead><tr><th>Empresa</th><th>Recomendação</th><th class="num">Preço</th><th class="num">Nosso alvo</th><th>Potencial</th><th>Sistema de valor</th><th>Setor</th><th class="num">12 meses</th></tr></thead><tbody>
@@ -3536,7 +3575,6 @@
         }
       };
       desenhar();
-      $('#abas').addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (!b) return; st.aba = b.dataset.a; rolar = false; location.hash = `#/ideias/${st.aba}`; });
       corpo.addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
       conteudo.addEventListener('click', (ev) => { const tr = ev.target.closest('.grade tr[data-t]'); if (tr) location.hash = linkAcao(tr.dataset.t); });
     },
@@ -3579,7 +3617,7 @@
     html() {
       const setores = [...new Set(LISTA.map((e) => e.s).filter(Boolean))].sort();
       const nBdr = LISTA.filter((e) => e.tipo === 'bdr').length;
-      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} ações e BDRs com liquidez acima de ${PISO_DO_SITE} por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><div style="display:flex;gap:20px;flex-wrap:wrap"><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div></div>
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Busca avançada</p><h1 class="pag-titulo">Ações</h1><p class="pag-sub">${LISTA.length} ações e BDRs com liquidez acima de ${PISO_DO_SITE} por dia. Clique numa coluna para ordenar e numa linha para abrir a empresa.</p></div><div style="display:flex;gap:20px;flex-wrap:wrap"><a class="mais" href="#/encontrar">Encontrar ações ${IC.seta}</a><a class="mais" href="#/alugadas">Mais alugadas ${IC.seta}</a><a class="mais" href="#/comparar">Comparar ações ${IC.seta}</a></div></div>
         <div class="card"><div class="filtros"><input class="campo" style="width:240px" id="a-busca" placeholder="Ticker, empresa ou segmento" value="${esc(Acoes.estado.busca)}">
           <div class="seg" id="a-tipo" role="group" aria-label="Tipo">${[['', `Todos (${LISTA.length})`], ['acao', `Ações (${LISTA.length - nBdr})`], ['bdr', `BDRs (${nBdr})`]].map(([k, r]) => `<button type="button" data-tipo="${k}"${k === Acoes.estado.tipo ? ' class="on"' : ''}>${r}</button>`).join('')}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap" id="a-setores"><button class="chip-f${!Acoes.estado.setor ? ' on' : ''}" data-s="" type="button">Todos</button>${setores.map((s) => `<button class="chip-f${s === Acoes.estado.setor ? ' on' : ''}" data-s="${esc(s)}" type="button">${esc(nomeSetor(s))}</button>`).join('')}</div></div>
@@ -4001,104 +4039,125 @@
 
   /* ============================================================ PLANOS */
   /*
-   * Os planos (decisão do dono, 18/11/2026): Essencial grátis, Investidor e Pro pagos (no mensal, R$ 136,90 e R$ 348,90
-   * desde 24/11/2026; o Investidor com preço próprio no trimestral e no anual, em PRECO_POR_MES). A Minha Carteira é do Essencial, sem a leitura da equipe e sem a análise com IA; as carteiras
-   * recomendadas são só do Pro. Os cartões mostram os destaques e a tabela de comparação, tudo: item novo de plano
-   * entra em RECURSOS_PLANOS (e no cartão, se merecer destaque). O preço mora em PRECO_MENSAL e os períodos em PERIODOS:
-   * o seletor em cima dos cartões abre no anual (pedido do dono, 23/11/2026: "deixe o anual na parte de assinatura por
-   * default, obviamente dando a opção de trocar") e troca o preço dos cartões, da tabela e do Pro sem o Desafio.
+   * Os planos (25/11/2026, pedidos do dono): dois pagos na vitrine, Investidor e Black ("acho melhor ter só dois
+   * planos mesmo, senão vai ficar muita assinatura pro cara escolher"). O acesso grátis continua existindo (Minha
+   * Carteira e as páginas abertas), mas não é cartão nem coluna: vira uma linha embaixo dos cartões. O Black é o plano
+   * `pro` do servidor, com o Desafio e o curso de opções; o `proSemDesafio` é a linha discreta "Já é aluno do
+   * Desafio?" embaixo do cartão dele. `plano` é a chave do servidor (ver PRECO_POR_MES).
+   * Os cartões mostram os destaques e a tabela de comparação, tudo: item novo de plano entra em RECURSOS_PLANOS (e no
+   * cartão, se merecer destaque). O seletor de período abre no anual (pedido do dono, 23/11/2026).
    */
   const PLANOS = [
     {
-      id: 'essencial', nome: 'Essencial', ciclo: 'Sem cartão e sem prazo',
-      lema: 'Para acompanhar o mercado e organizar a sua carteira.',
-      itens: ['Minha Carteira: importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda', 'Página de todas as empresas, com cotação, indicadores e 5 anos de resultados', 'Abertura e fechamento do mercado todo dia', 'Notícias, comunicados à CVM, agenda e proventos'],
-      botao: 'Montar minha carteira', href: '#/minha-carteira', classe: '',
-    },
-    {
       id: 'investidor', nome: 'Investidor', plano: 'investidor',
       lema: 'Para quem decide sozinho e quer o porquê de cada ideia.',
-      itens: ['Tudo do Essencial', `Recomendação e preço-alvo da equipe para ${COM_REC} ações`, 'Relatórios de ações e setoriais, Stock Guide e Guia de BDRs', 'Sistema de valor para a bolsa inteira', 'Aluguel de ações e opções', 'Balanços desde 2010, com planilha', 'A visão da equipe em cada papel da sua carteira'],
+      itens: ['Minha Carteira: importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda', `Recomendação e preço-alvo da equipe para ${COM_REC} ações`, 'Relatórios de ações e setoriais, Stock Guide e Guia de BDRs', 'Sistema de valor para a bolsa inteira', 'Aluguel de ações e opções', 'Balanços desde 2010, com planilha', 'A visão da equipe em cada papel da sua carteira'],
       botao: 'Assinar o Investidor', assinar: 'investidor', classe: 'btn-cobalto',
     },
     {
-      id: 'pro', nome: 'Pro', plano: 'pro', selo: 'Com o Desafio de opções',
-      lema: 'Para quem opera: o research inteiro, o Desafio e a sala ao vivo.',
-      itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Desafio e curso de opções do Rafael Ferri', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
-      botao: 'Assinar o Pro', assinar: 'pro', classe: 'btn-claro',
-      alternativa: { pergunta: 'Já é aluno do Desafio?', plano: 'proSemDesafio', assinar: 'pro-sem-desafio' },
+      id: 'black', nome: NOME_DO_TOPO, plano: 'pro', selo: 'Com o Desafio de opções',
+      lema: 'Para quem quer as carteiras da equipe, o mercado ao vivo e operar opções.',
+      itens: ['Tudo do Investidor', 'Carteiras recomendadas, com composição e rebalanceamento', 'Modo Trader: o terminal em tela cheia', 'Desafio de Opções - Rafael Ferri', 'Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia', 'Aula mensal com Sérgio Sanita', 'Análise da sua carteira com IA', 'Contato direto com os analistas'],
+      botao: `Assinar o ${NOME_DO_TOPO}`, assinar: 'black', classe: 'btn-claro',
+      alternativa: { plano: 'proSemDesafio', assinar: 'semDesafio', pergunta: 'Já é aluno do Desafio?' },
     },
   ];
-  // Cada linha: rótulo e o que Essencial, Investidor e Pro têm (1 tem, 0 não tem, texto quando é em parte).
+  // Cada linha: rótulo e o que Investidor e Black têm (1 tem, 0 não tem, texto quando é em parte).
   const RECURSOS_PLANOS = [
     ['Sua carteira', [
-      ['Minha Carteira: importação da B3 e da XP, rentabilidade, proventos e imposto de renda', 1, 1, 1],
-      ['Recomendação, alvo e Sistema de valor em cada papel da sua carteira', 0, 1, 1],
-      ['Alertas por e-mail: recomendação, alvo, data-com e balanço', 0, 1, 1],
-      ['Análise da sua carteira com IA', 0, 0, 1],
+      ['Minha Carteira: importação da B3 e da XP, rentabilidade, proventos e imposto de renda', 1, 1],
+      ['Recomendação, alvo e Sistema de valor em cada papel da sua carteira', 1, 1],
+      ['Alertas por e-mail: recomendação, alvo, data-com e balanço', 1, 1],
+      ['Análise da sua carteira com IA', 0, 1],
     ]],
     ['Research da equipe', [
-      [`Recomendação e preço-alvo para ${COM_REC} ações`, 0, 1, 1],
-      ['Relatórios de ações e setoriais', 0, 1, 1],
-      ['Stock Guide e Guia de BDRs', 0, 1, 1],
-      ['Sistema de valor: desconto, lucro e juro de cada ação', 0, 1, 1],
-      ['Guia de emissores bancários: de quem comprar CDB, LCI e LCA', 0, 1, 1],
-      ['Carteiras recomendadas', 'Rentabilidade', 'Rentabilidade', 'Completas'],
-      ['Aviso no dia do rebalanceamento das carteiras', 0, 0, 1],
-      ['Contato direto com os analistas', 0, 0, 1],
+      [`Recomendação e preço-alvo para ${COM_REC} ações`, 1, 1],
+      ['Relatórios de ações e setoriais', 1, 1],
+      ['Stock Guide e Guia de BDRs', 1, 1],
+      ['Sistema de valor: desconto, lucro e juro de cada ação', 1, 1],
+      ['Guia de emissores bancários: de quem comprar CDB, LCI e LCA', 1, 1],
+      ['Carteiras recomendadas', 'Rentabilidade', 'Completas'],
+      ['Aviso no dia do rebalanceamento das carteiras', 0, 1],
+      ['Contato direto com os analistas', 0, 1],
     ]],
     ['Empresas e mercado', [
-      ['Página de cada empresa, com cotação, indicadores e notícias', 1, 1, 1],
-      ['Balanços e múltiplos', '5 anos', 'Desde 2010', 'Desde 2010'],
-      ['Planilha dos balanços para o Excel', 0, 1, 1],
-      ['Abertura e fechamento do mercado, todo dia', 1, 1, 1],
-      ['Comunicados à CVM, agenda e proventos', 1, 1, 1],
-      ['Aluguel de ações e grade de opções', 0, 1, 1],
+      ['Balanços e múltiplos desde 2010, com planilha para o Excel', 1, 1],
+      ['Aluguel de ações e grade de opções', 1, 1],
+      ['Modo Trader: o terminal em tela cheia', 0, 1],
     ]],
-    ['Opções e ao vivo', [
-      ['Desafio de opções do Rafael Ferri', 0, 0, 1],
-      ['Curso de opções do Rafael Ferri', 0, 0, 1],
-      ['Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia, no Zoom', 0, 0, 1],
-      ['Aula mensal com Sérgio Sanita, no Zoom', 0, 0, 1],
+    ['Ao vivo', [
+      ['Sala Trading Floor: day trade de índice e dólar, ao vivo todo dia, no Zoom', 0, 1],
+      ['Aula mensal com Sérgio Sanita, no Zoom', 0, 1],
+    ]],
+    ['Opções', [
+      ['Desafio de Opções - Rafael Ferri', 0, 1],
+      ['Curso de opções do Rafael Ferri', 0, 1],
     ]],
   ];
   const PERGUNTAS_PLANOS = [
-    ['A Minha Carteira é grátis mesmo?', 'É. Importe da B3 e da XP e acompanhe rentabilidade, proventos e imposto de renda sem pagar nada. A recomendação, o alvo e o Sistema de valor em cada papel ficam com os planos Investidor e Pro, e a análise com IA, com o Pro.'],
-    ['Como entro no Desafio e no curso de opções?', 'No Pro, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
-    ['Já sou aluno do Desafio. Pago o Desafio duas vezes?', `Não. O Pro sem o Desafio e o curso sai por R$ ${reais(PRECO_MENSAL.proSemDesafio)} por mês no mensal, com ${PERIODOS.trimestral.desconto}% de desconto no trimestral e ${PERIODOS.anual.desconto}% no anual, e com todo o resto do Pro: carteiras recomendadas, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
-    ['Como funcionam o trimestral e o anual?', `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'trimestral').porMes)} por mês no trimestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. No Pro, ${precoNoPeriodo('pro', 'trimestral').desconto}% de desconto no trimestral e ${precoNoPeriodo('pro', 'anual').desconto}% no anual. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
-    ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, só para quem assina o Pro.'],
+    ['Dá para usar o Prisma sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
+    ['Já sou aluno do Desafio. Preciso pagar por ele de novo?', () => `Não. Embaixo do cartão do ${NOME_DO_TOPO} há a opção sem o Desafio e o curso, por R$ ${reais(precoNoPeriodo('proSemDesafio', 'anual').porMes)} por mês no anual, com todo o resto: carteiras recomendadas, modo Trader, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
+    ['Como entro no Desafio e no curso de opções?', () => `No ${NOME_DO_TOPO}, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.`],
+    ['Como funciona o cupom?', () => { const c = cupomDoBlack(); return c ? `No cartão do ${NOME_DO_TOPO}, toque em "Resgatar cupom": o desconto de ${c.desconto}% vale na assinatura inteira, nas renovações também, e o código já vai aplicado para a compra.` : `Quando houver um cupom aberto, ele aparece no cartão do ${NOME_DO_TOPO}, com o botão "Resgatar cupom".`; }],
+    ['Como funcionam o semestral e o anual?', () => `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. O ${NOME_DO_TOPO} não tem mensal: sai por R$ ${reais(precoNoPeriodo('pro', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('pro', 'anual').porMes)} no anual. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
+    ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, para quem assina o plano com a sala.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
     ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
   ];
-  // O preço de um plano pago no período: o "por mês" grande, o mensal riscado quando há desconto e, embaixo, quanto
-  // sai de uma vez e quanto se economiza.
-  function precoDoCartao(plano, periodo) {
-    const v = precoNoPeriodo(plano, periodo);
+  // O preço de um plano pago no período: o "por mês" grande, o preço de cima riscado quando há desconto e, embaixo,
+  // quanto sai de uma vez e quanto se economiza. Com o cupom resgatado, o grande é o preço com o cupom e o riscado, o
+  // preço de tela do mesmo período.
+  function precoDoCartao(plano, pedido) {
+    const v = precoNoPeriodo(plano, pedido);
+    const periodo = v.periodo;
+    const cupom = cupomDoPlano(plano);
+    const quando = periodo === 'anual' ? 'por ano' : periodo === 'semestral' ? 'a cada 6 meses' : 'por mês';
+    // Plano sem o período pedido (o Black no mensal): o cartão mostra o semestral e diz por quê.
+    const nota = periodo !== pedido ? `Sem mensal: o ${NOME_DO_TOPO} é semestral ou anual. Este é o semestral.` : '';
+    if (cupom) {
+      const c = precoComCupom(plano, periodo, cupom);
+      return {
+        nota,
+        de: `<s class="pl-de">R$ ${reais(v.porMes)}/mês</s>`,
+        preco: `<span class="pl-moeda">R$</span>${reais(c.porMes)}<small>/mês</small>`,
+        ciclo: periodo === 'mensal' ? 'por mês, com o cupom · cancele quando quiser'
+          : `R$ ${reais(c.total)} ${quando}, com o cupom · R$ ${reais(c.economia)} a menos a cada cobrança`,
+      };
+    }
     return {
       de: v.desconto ? `<s class="pl-de">R$ ${reais(PRECO_MENSAL[plano])}/mês</s>` : '',
       preco: `<span class="pl-moeda">R$</span>${reais(v.porMes)}<small>/mês</small>`,
       ciclo: periodo === 'mensal' ? 'por mês · cancele quando quiser'
-        : `R$ ${reais(v.total)} ${periodo === 'anual' ? 'por ano' : 'a cada 3 meses'} · economia de R$ ${reais(v.cheio - v.total)}`,
+        : `R$ ${reais(v.total)} ${quando}${v.cheio > v.total ? ` · economia de R$ ${reais(v.cheio - v.total)}` : ''}`,
+      nota,
     };
+  }
+  // O cupom no cartão do plano que o tem: o convite para resgatar ou, resgatado, o código aplicado.
+  function cupomDoCartao(plano) {
+    const c = cupomDoBlack();
+    if (!c || c.plano !== plano) return '';
+    // No canto de cima do cartão, como um bilhete (pedido do dono, 25/11/2026: "deveria ser aqui em cima.. e mais
+    // destacado. Não feio com um monte de texto"). O que o cupom faz no preço aparece no próprio preço, ao resgatar.
+    if (cupomResgatado()) return `<span class="pl-cupom on" title="Cupom ${esc(c.codigo)} aplicado: ${c.desconto}% na assinatura inteira">${IC.check}<b>${esc(c.codigo)}</b><em>−${c.desconto}%</em></span>`;
+    return `<button type="button" class="pl-cupom" data-cupom="${esc(c.codigo)}" title="${c.desconto}% de desconto na assinatura inteira, nas renovações também"><b>−${c.desconto}%</b><em>Resgatar cupom</em></button>`;
   }
   function cartoesDosPlanos(periodo) {
     const item = (t) => `<li>${IC.check}<span>${t}</span></li>`;
-    const noPeriodo = periodo === 'mensal' ? '' : ` no ${PERIODOS[periodo].nome.toLowerCase()}`;
     return PLANOS.map((p) => {
-      const pr = p.plano ? precoDoCartao(p.plano, periodo) : { de: '', preco: 'Grátis', ciclo: p.ciclo };
-      const alt = p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}" data-periodo="${periodo}">Leve o Pro sem o Desafio e o curso por R$ ${reais(precoNoPeriodo(p.alternativa.plano, periodo).porMes)}/mês${noPeriodo}</a></p>` : '';
-      return `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'pro' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo pill-pro">${p.selo}</span>` : ''}
+      const pr = precoDoCartao(p.plano, periodo);
+      const alt = p.alternativa ? `<p class="pl-alt">${p.alternativa.pergunta} <a href="#/planos" data-assinar="${p.alternativa.assinar}" data-periodo="${periodoDoPlano(p.alternativa.plano, periodo)}">Leve o ${p.nome} sem o Desafio e o curso por R$ ${reais(precoNoPeriodo(p.alternativa.plano, periodo).porMes)}/mês</a></p>` : '';
+      return `<div class="card plano pl-${p.id}${p.id === 'investidor' ? ' destaque' : ''}">${p.id === 'black' ? '<i class="pl-deco" aria-hidden="true"></i>' : ''}${p.selo ? `<span class="selo ${p.id === 'black' ? 'pill-pro' : 'pl-selo'}">${p.selo}</span>` : ''}
         <span class="plano-nome">${p.nome}</span>
-        <div>${pr.de}<div class="plano-preco">${pr.preco}</div><span class="pl-ciclo">${pr.ciclo}</span></div>
+        <div>${pr.de}<div class="plano-preco">${pr.preco}</div><span class="pl-ciclo">${pr.ciclo}</span>${pr.nota ? `<span class="pl-ciclo pl-sem-mensal">${pr.nota}</span>` : ''}</div>
+        ${cupomDoCartao(p.plano)}
         <p>${p.lema}</p>
         <ul>${p.itens.map(item).join('')}</ul>
-        <a class="btn btn-g ${p.classe}" href="${p.href || '#/planos'}"${p.assinar ? ` data-assinar="${p.assinar}" data-periodo="${periodo}"` : ''}>${p.botao}</a>
+        <a class="btn btn-g ${p.classe}" href="#/planos" data-assinar="${p.assinar}" data-periodo="${periodoDoPlano(p.plano, periodo)}">${p.botao}</a>
         ${alt}
       </div>`;
     }).join('');
   }
-  const cabecaDaTabelaDosPlanos = (periodo) => `<tr><th scope="col"><span class="sr">O que tem</span></th>${PLANOS.map((p) => `<th scope="col" class="pl-th-${p.id}"><b>${p.nome}</b><small>${p.plano ? `R$ ${reais(precoNoPeriodo(p.plano, periodo).porMes)}<em>/mês</em>` : 'Grátis'}</small></th>`).join('')}</tr>`;
+  const cabecaDaTabelaDosPlanos = (periodo) => `<tr><th scope="col"><span class="sr">O que tem</span></th>${PLANOS.map((p) => `<th scope="col" class="pl-th-${p.id}"><b>${p.nome}</b><small>R$ ${reais(precoNoPeriodo(p.plano, periodo).porMes)}<em>/mês</em></small></th>`).join('')}</tr>`;
   const Planos = {
     estado: { periodo: PERIODO_PADRAO },
     titulo: () => 'Planos',
@@ -4109,32 +4168,44 @@
           : `<td class="pl-txt">${v}</td>`);
       const tabela = `<table class="pl-tabela">
         <thead id="pl-cab-tabela">${cabecaDaTabelaDosPlanos(st.periodo)}</thead>
-        <tbody>${RECURSOS_PLANOS.map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="4" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
+        <tbody>${RECURSOS_PLANOS.map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="3" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
       </table>`;
       return `<div class="wrap">
-        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">Comece grátis com a sua carteira. Assine para ter a recomendação, o alvo e os relatórios da equipe, ou leve no Pro as carteiras recomendadas, o Desafio de opções e a sala ao vivo.</p></div></div>
+        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No ${NOME_DO_TOPO}, as carteiras recomendadas, o modo Trader, a sala ao vivo e o Desafio de opções.</p></div></div>
         <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-per="${k}" aria-pressed="${k === st.periodo}"${k === st.periodo ? ' class="on"' : ''}>${per.nome}${seloDoPeriodo(k)}</button>`).join('')}</div></div>
         <div class="planos" id="pl-cartoes">${cartoesDosPlanos(st.periodo)}</div>
         <p class="pl-garantia">${IC.check}<span>Garantia de 7 dias: se você se arrepender, pede o reembolso em até 7 dias da compra e recebe o valor inteiro de volta.</span></p>
         <p class="pl-nota">${window.PrismaPlano?.estado().cobranca ? 'O acesso é liberado na conta do Prisma com o mesmo e-mail da compra.' : 'As assinaturas abrem em breve. Por enquanto, todo o conteúdo está liberado.'}</p>
+        <p class="pl-gratis">Ainda não quer assinar? <a href="#/minha-carteira">Monte a sua carteira sem pagar nada</a> e acompanhe o mercado nas páginas abertas.</p>
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Compare</p><h2 class="titulo-secao">O que cada plano tem</h2></div></div>
           <div class="card pl-cmp"><div class="tabela-envolve">${tabela}</div></div>
         </section>
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Dúvidas</p><h2 class="titulo-secao">Perguntas frequentes</h2></div></div>
-          <div class="pl-faq">${PERGUNTAS_PLANOS.map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</div>
+          <div class="pl-faq">${PERGUNTAS_PLANOS.map(([p, r]) => `<details><summary>${p}</summary><p>${typeof r === 'function' ? r() : r}</p></details>`).join('')}</div>
         </section>
         <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>O Prisma com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
       </div>`;
     },
     montar() {
+      const redesenhar = () => {
+        $('#pl-cartoes').innerHTML = cartoesDosPlanos(Planos.estado.periodo);
+        $('#pl-cab-tabela').innerHTML = cabecaDaTabelaDosPlanos(Planos.estado.periodo);
+        ajustarSelos($('#pl-cartoes'));
+      };
       $('#pl-periodo')?.addEventListener('click', (ev) => {
         const b = ev.target.closest('button[data-per]');
         if (!b || b.dataset.per === Planos.estado.periodo) return;
         Planos.estado.periodo = b.dataset.per;
         $$('#pl-periodo button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-        $('#pl-cartoes').innerHTML = cartoesDosPlanos(Planos.estado.periodo);
-        $('#pl-cab-tabela').innerHTML = cabecaDaTabelaDosPlanos(Planos.estado.periodo);
-        ajustarSelos($('#pl-cartoes'));
+        redesenhar();
+      });
+      // Resgatar o cupom: vale nesta visita (sessionStorage), troca o preço do cartão e vai no link da compra.
+      $('#pl-cartoes')?.addEventListener('click', (ev) => {
+        const b = ev.target.closest('button[data-cupom]');
+        if (!b || b.dataset.cupom !== cupomDoBlack()?.codigo) return;
+        try { sessionStorage.setItem(CHAVE_CUPOM, b.dataset.cupom); } catch (e) { /* sem armazenamento: o cupom não fica */ }
+        redesenhar();
+        if (cupomResgatado()) avisar(`Cupom ${b.dataset.cupom} aplicado no Black.`); else avisar('Não deu para guardar o cupom neste navegador.');
       });
     },
   };
@@ -4397,6 +4468,56 @@
   // informes da CVM (patrimônio, valor patrimonial, imóveis, vacância), os rendimentos e o Raio-X contra o segmento. Se o
   // arquivo não vier, o site segue sem a página e sem o grupo na busca.
   if (window.PrismaFii?.pagina) VIEWS.fii = window.PrismaFii.pagina({ G, $, $$, esc, num, brl, grande, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, velasDoPapel, baixarLongo, IC });
+  // Mercados, Juros e Economia (research/mercados.js e research/macro.js, desde 24/11/2026): índices globais, câmbio,
+  // commodities e índices da B3 como ativos, e as páginas de juros e de economia com os números oficiais do painel
+  // macro. Se os arquivos não vierem, o site segue sem as páginas.
+  const ddMercados = { G, $, $$, esc, num, pct, deltaS, cls, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, carregarGraficoAvancado, IC, EMP, linkAcao };
+  if (window.PrismaMercados?.pagina) VIEWS.mercados = window.PrismaMercados.pagina(ddMercados);
+  // Aprender e Encontrar ações (research/aprender.js e research/encontrar.js, desde 24/11/2026): os 40 tópicos do Prisma
+  // interno, com a conta feita com os números do site, e o filtro livre sobre o pacote do dia.
+  if (window.PrismaAprender?.pagina) VIEWS.aprender = window.PrismaAprender.pagina({ $, $$, esc, num, aoSair, EMP, linkAcao });
+  if (window.PrismaEncontrar?.pagina) VIEWS.encontrar = window.PrismaEncontrar.pagina({ $, $$, esc, num, pct, brl, aoSair, P, LISTA, empCel, recChip, linkAcao, nomeSetor });
+  // Simulador (research/simulador.js, desde 24/11/2026): atrás da conta grátis do site; sem conta, um exemplo com dado
+  // público e o convite. O login é perguntado só em PrismaSimulador.temConta().
+  if (window.PrismaSimulador?.pagina) VIEWS.simulador = window.PrismaSimulador.pagina({ G, $, $$, esc, num, pct, css, dataBr, aoSair, baixarLongo });
+  // Agenda corporativa (research/agenda-corporativa.js, desde 24/11/2026): data com, pagamento, resultados, assembleias
+  // e ofertas, do pacote do dia e da base IPE da CVM.
+  if (window.PrismaAgendaCorp?.pagina) VIEWS['agenda-corporativa'] = window.PrismaAgendaCorp.pagina({ $, $$, esc, num, brl, pct, dataBr, aoSair, P, EMP, linkAcao, logo });
+  // Histórico das recomendações (research/recomendacoes.js, desde 24/11/2026): página própria e uma seção na página da
+  // ação, posta depois que ela monta (a página da ação não muda: o bloco Nossa visão é de outra frente).
+  if (window.PrismaRecomendacoes?.pagina) {
+    VIEWS['historico-recomendacoes'] = window.PrismaRecomendacoes.pagina({ $, $$, esc, num, brl, pct, dataBr, aoSair, EMP, linkAcao, recChip });
+    const montarAcao = VIEWS.acao.montar;
+    VIEWS.acao.montar = function (t, ...resto) {
+      const r = montarAcao.call(this, t, ...resto);
+      let vivo = true; aoSair(() => { vivo = false; });
+      VIEWS['historico-recomendacoes'].secaoDaAcao(String(t || '').toUpperCase(), { vivo: () => vivo });
+      return r;
+    };
+  }
+  // Guias setoriais e Temporada de resultados (research/setores.js, desde 24/11/2026): gerados dos dados, sem texto da
+  // equipe.
+  if (window.PrismaSetores?.paginas) {
+    const ps = window.PrismaSetores.paginas({ $, $$, esc, num, brl, pct, deltaS, dataBr, aoSair, P, LISTA, EMP, linkAcao, recChip, chipV, empCel, nomeSetor, G, css });
+    VIEWS.setores = ps.Setores; VIEWS.resultados = ps.Resultados;
+  }
+  // Administradores e controladores (research/insiders.js, desde 25/11/2026): página e seção da ação, dos formulários da CVM.
+  if (window.PrismaInsiders?.pagina) {
+    VIEWS.insiders = window.PrismaInsiders.pagina({ $, $$, esc, num, aoSair, EMP, linkAcao, empCel });
+    const montarAcao = VIEWS.acao.montar;
+    VIEWS.acao.montar = function (t, ...resto) {
+      const r = montarAcao.call(this, t, ...resto);
+      let vivo = true; aoSair(() => { vivo = false; });
+      VIEWS.insiders.secaoDaAcao(String(t || '').toUpperCase(), { vivo: () => vivo });
+      return r;
+    };
+  }
+  // Bancos emissores e fundos de ações (research/rendafixa.js, desde 25/11/2026): números do IF.data e cota da CVM.
+  if (window.PrismaRendaFixa?.paginas) {
+    const rf = window.PrismaRendaFixa.paginas({ G, $, $$, esc, num, pct, deltaS, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, baixarLongo });
+    VIEWS.bancos = rf.Bancos; VIEWS.fundos = rf.Fundos;
+  }
+  if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.
   if (BETA && typeof window.MeuPrisma === 'function') {
@@ -4416,49 +4537,64 @@
   /* ============================================================ BUSCA ⌘K */
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
-  const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações da equipe e Sistema de valor'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações e preço-alvo da equipe'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
   if (VIEWS.mapa) PAGINAS.push(['Mapa do S&P 500', '#/mapa/sp500', 'As 500 empresas do índice americano, pela variação do dia'], ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', 'As 100 maiores da Nasdaq, pela variação do dia']);
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
-  if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As dez maiores por valor de mercado, com o gráfico de cada uma']);
+  if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As 50 maiores por valor de mercado, com o gráfico de cada uma']);
   if (VIEWS.etf) PAGINAS.push(['ETFs', '#/etf', 'Os da B3, os BDRs de ETF e os maiores dos EUA, com o gráfico de cada um']);
   if (VIEWS.fii) PAGINAS.push(['FIIs', '#/fii', 'Fundos imobiliários: rendimento, P/VP, imóveis e vacância de cada um']);
+  if (VIEWS.mercados) PAGINAS.push(['Mercados', '#/mercados', 'Bolsas do mundo, câmbio, commodities e índices da B3'], ['Índices da B3', '#/mercados', 'IFIX, Small Caps, IDIV, IBrX 100 e os setoriais, com a carteira teórica'], ['Prêmio de ADR e BDR', '#/mercados/premios', 'PBR, VALE, ITUB em Nova York contra a B3, e cada BDR contra a ação lá fora']);
+  if (VIEWS.encontrar) PAGINAS.push(['Encontrar ações', '#/encontrar', 'Filtro livre: P/L, dividend yield, ROE, dívida, crescimento']);
+  if (VIEWS['agenda-corporativa']) PAGINAS.push(['Agenda corporativa', '#/agenda-corporativa', 'Data com, pagamento de proventos, resultados, assembleias e ofertas'], ['Proventos', '#/agenda-corporativa', 'Data com e pagamento de dividendos e JCP nos próximos dias']);
+  if (VIEWS['historico-recomendacoes']) PAGINAS.push(['Histórico das recomendações', '#/historico-recomendacoes', 'Cada recomendação e alvo da equipe, com o retorno desde então contra o Ibovespa']);
+  if (VIEWS.setores) PAGINAS.push(['Guias setoriais', '#/setores', 'Cada setor em números: múltiplos, desempenho, recomendações da equipe e rankings'], ['Temporada de resultados', '#/resultados', 'Quem já divulgou o trimestre, com o resumo dos números, e quem vai divulgar']);
+  if (VIEWS.insiders) PAGINAS.push(['Administradores e controladores', '#/insiders', 'O que controladores, conselheiros e diretores compraram e venderam da própria companhia']);
+  if (VIEWS.bancos) PAGINAS.push(['Bancos emissores', '#/bancos', 'Quem emite CDB, LCI e LCA: ativo, Basileia, lucro e ROE pelo Banco Central'], ['Fundos de ações', '#/fundos', 'Os maiores fundos de ações pela cota da CVM, com retorno e volatilidade']);
+  if (VIEWS.simulador) PAGINAS.push(['Simulador de carteiras', '#/simulador', 'Monte uma carteira por peso e veja o histórico (conta grátis)']);
+  if (VIEWS.aprender) PAGINAS.push(['Aprender', '#/aprender', 'O que é cada indicador, como se calcula e onde engana']);
+  if (VIEWS.juros) PAGINAS.push(['Juros', '#/juros', 'Curva do DI futuro, ETTJ, Tesouro Direto, Treasuries, Selic'], ['Economia', '#/economia', 'IPCA, Focus, PIB, desemprego, contas públicas, EUA']);
+  /*
+   * Grupos da busca que vêm de módulos (research/cripto.js, etf.js, fii.js, mercados.js): cada um com `achar` e
+   * `linhaBusca`. O grupo vai antes das ações quando o texto é o código ou o nome inteiro de um item dele (BTC, BOVA11,
+   * HGLG11, dólar), para o Enter abrir esse item. A ordem de `itens` tem de ser a mesma do desenho.
+   */
+  const PROVEDORES = [
+    ['Mercados', () => window.PrismaMercados, 6, (x) => `#/mercados/${encodeURIComponent(x.id)}`, (x) => window.PrismaMercados.linhaBusca(x, { esc, num, deltaS })],
+    ['ETFs', () => window.PrismaEtf, 6, (x) => `#/etf/${encodeURIComponent(x.t)}`, (x) => window.PrismaEtf.linhaBusca(x, { esc, brl, deltaS })],
+    ['FIIs', () => window.PrismaFii, 6, (x) => `#/fii/${encodeURIComponent(x.t)}`, (x) => window.PrismaFii.linhaBusca(x, { esc, brl, deltaS })],
+    ['Aprender', () => window.PrismaAprender, 4, (x) => `#/aprender/${encodeURIComponent(x.id)}`, (x) => window.PrismaAprender.linhaBusca(x, { esc })],
+    ['Fundos', () => window.PrismaRendaFixa, 5, (x) => `#/fundos/${encodeURIComponent(x.cnpj)}`, (x) => window.PrismaRendaFixa.linhaBusca(x, { esc })],
+    ['Criptomoedas', () => window.PrismaCripto, 10, (x) => `#/cripto/${encodeURIComponent(x.s)}`, (x) => window.PrismaCripto.linhaBusca(x, { esc, num, deltaS })],
+  ];
+  // Páginas que respondem a uma palavra curta: "ibov" leva ao Ibovespa antes das ações que têm "ibov" no nome.
+  const ATALHOS = [[/^ibov(espa)?$/, '#/ibovespa'], [/^(juros?|di|di futuro|curva|selic|tesouro( direto)?|treasur(y|ies)|ettj)$/, '#/juros'], [/^(economia|ipca|inflacao|focus|pib|desemprego)$/, '#/economia'], [/^(mercados?|indices|commodities|cambio)$/, '#/mercados']];
   function buscar(q) {
     const n = norm(q).trim();
     // Sem nada digitado: o que a pessoa abriu por último e as mais negociadas, que são dado do site.
     const vistos = n ? [] : lerVistos().slice(0, 4).map((t) => EMP[t]);
     const emp = n ? acharEmpresas(q, 7) : maisNegociadas(5, vistos.map((e) => e.t));
     const cars = P.carteiras.filter((c) => !n || norm(c.nome).includes(n));
-    const pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
-    // Criptomoedas (research/cripto.js): o grupo vem antes das ações quando o texto é o símbolo ou o nome inteiro de
-    // uma delas (BTC, bitcoin), para o Enter abrir a moeda. A ordem de `itens` tem de ser a mesma do desenho.
-    const cri = n && window.PrismaCripto ? window.PrismaCripto.achar(q, 10) : [];
-    const criAntes = cri.some((c) => c.exata);
-    const itensCri = cri.map((c) => ({ href: `#/cripto/${encodeURIComponent(c.s)}` }));
-    // ETFs (research/etf.js): mesma regra, com o código inteiro (BOVA11) ou "etf" pondo o grupo antes das ações.
-    const etf = n && window.PrismaEtf ? window.PrismaEtf.achar(q, 6) : [];
-    const etfAntes = etf.some((x) => x.exata);
-    const itensEtf = etf.map((x) => ({ href: `#/etf/${encodeURIComponent(x.t)}` }));
-    // FIIs (research/fii.js): mesma regra, com o código inteiro (HGLG11) ou "fii" pondo o grupo antes das ações.
-    const fii = n && window.PrismaFii ? window.PrismaFii.achar(q, 6) : [];
-    const fiiAntes = fii.some((x) => x.exata);
-    const itensFii = fii.map((x) => ({ href: `#/fii/${encodeURIComponent(x.t)}` }));
+    const atalho = n ? ATALHOS.find(([re]) => re.test(n))?.[1] : null;
+    let pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
+    if (atalho) pags = [...PAGINAS.filter((p) => p[1] === atalho).slice(0, 1), ...pags.filter((p) => p[1] !== atalho)];
+    const grupos = n ? PROVEDORES.map(([nome, mod, max, href, linhaG]) => { const m = mod(); const r = m?.achar ? m.achar(q, max) : []; return { nome, r, antes: r.some((x) => x.exata), href, linhaG }; }).filter((g) => g.r.length) : [];
+    const antes = grupos.filter((g) => g.antes); const depois = grupos.filter((g) => !g.antes);
     const itensAcoes = [...vistos, ...emp].map((e) => ({ href: linkAcao(e.t) }));
-    const antes = [...(criAntes ? itensCri : []), ...(etfAntes ? itensEtf : []), ...(fiiAntes ? itensFii : [])];
-    const depois = [...(etfAntes ? [] : itensEtf), ...(fiiAntes ? [] : itensFii), ...(criAntes ? [] : itensCri)];
-    itens = [...antes, ...itensAcoes, ...depois, ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pags.map((p) => ({ href: p[1] }))];
+    const pagsAntes = atalho ? pags.slice(0, 1) : [];
+    const pagsDepois = atalho ? pags.slice(1) : pags;
+    itens = [...pagsAntes.map((p) => ({ href: p[1] })), ...antes.flatMap((g) => g.r.map((x) => ({ href: g.href(x) }))), ...itensAcoes, ...depois.flatMap((g) => g.r.map((x) => ({ href: g.href(x) }))), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pagsDepois.map((p) => ({ href: p[1] }))];
     sel = Math.min(sel, Math.max(0, itens.length - 1));
     let k = 0;
     const it = (html) => `<div class="busca-item${k === sel ? ' on' : ''}" data-k="${k++}">${html}</div>`;
     const acao = (e) => it(`${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(e.guia?.rec)}</span>`);
-    const grupoCri = () => (cri.length ? `<div class="busca-grupo">Criptomoedas</div>${cri.map((c) => it(window.PrismaCripto.linhaBusca(c, { esc, num, deltaS }))).join('')}` : '');
-    const grupoEtf = () => (etf.length ? `<div class="busca-grupo">ETFs</div>${etf.map((x) => it(window.PrismaEtf.linhaBusca(x, { esc, brl, deltaS }))).join('')}` : '');
-    const grupoFii = () => (fii.length ? `<div class="busca-grupo">FIIs</div>${fii.map((x) => it(window.PrismaFii.linhaBusca(x, { esc, brl, deltaS }))).join('')}` : '');
-    // A ordem dos grupos é a de `itens`: antes, ações, depois.
-    res.innerHTML = `${criAntes ? grupoCri() : ''}${etfAntes ? grupoEtf() : ''}${fiiAntes ? grupoFii() : ''}${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
+    const pagina = (p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`);
+    const grupo = (g) => `<div class="busca-grupo">${g.nome}</div>${g.r.map((x) => it(g.linhaG(x))).join('')}`;
+    // A ordem dos grupos é a de `itens`.
+    res.innerHTML = `${pagsAntes.length ? `<div class="busca-grupo">Página</div>${pagsAntes.map(pagina).join('')}` : ''}${antes.map(grupo).join('')}${vistos.length ? `<div class="busca-grupo">Vistos por você</div>${vistos.map(acao).join('')}` : ''}
       ${emp.length ? `<div class="busca-grupo">${n ? 'Ações' : 'Mais negociadas'}</div>${emp.map(acao).join('')}` : ''}
-      ${etfAntes ? '' : grupoEtf()}${fiiAntes ? '' : grupoFii()}${criAntes ? '' : grupoCri()}
+      ${depois.map(grupo).join('')}
       ${cars.length ? `<div class="busca-grupo">Carteiras da casa</div>${cars.map((c) => it(`<span class="emp"><span class="logo s" style="background:${c.cor}"></span><span class="emp-txt"><span class="emp-t">${esc(c.nome)}</span><span class="emp-n">desde ${dataBr(c.desde)}</span></span></span><span class="dir ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</span>`)).join('')}` : ''}
-      ${pags.length ? `<div class="busca-grupo">Páginas</div>${pags.map((p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`)).join('')}` : ''}
+      ${pagsDepois.length ? `<div class="busca-grupo">Páginas</div>${pagsDepois.map(pagina).join('')}` : ''}
       ${!itens.length ? '<div class="busca-grupo" style="text-transform:none;letter-spacing:0">Nada encontrado.</div>' : ''}`;
   }
   /*
@@ -4476,6 +4612,9 @@
     // A lista dos ETFs (~100 KB) só desce quando alguém abre a busca; quando chega, os resultados são refeitos (abaixo).
     window.PrismaEtf?.carregarLista?.();
     window.PrismaFii?.carregarLista?.();
+    window.PrismaMercados?.carregarLista?.();
+    window.PrismaAprender?.prepararBusca?.();
+    window.PrismaRendaFixa?.carregarFundos?.().then(() => { if (caixa.classList.contains('aberta') && campo.value) buscar(campo.value); });
   }
   function fecharTudo() { veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
   campo.addEventListener('input', () => { sel = 0; buscar(campo.value); });
@@ -4490,6 +4629,7 @@
   window.PrismaCripto?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
   window.PrismaEtf?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
   window.PrismaFii?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
+  window.PrismaMercados?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
   veu.addEventListener('click', fecharTudo);
   document.addEventListener('keydown', (ev) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();
@@ -4622,7 +4762,8 @@
     // O botão "Assinar" das travas abre os planos no anual, mesmo que a pessoa tenha trocado o período antes.
     if ('anual' in a.dataset) Planos.estado.periodo = 'anual';
   }, true);
-  const PLANO_DO_BOTAO = { investidor: 'investidor', pro: 'pro', 'pro-sem-desafio': 'proSemDesafio' };
+  // O botão diz o nome da tela; o plano é a chave do servidor (o Black é `pro`; `proSemDesafio` é o Black sem o Desafio, para quem já é aluno).
+  const PLANO_DO_BOTAO = { investidor: 'investidor', semDesafio: 'proSemDesafio', black: 'pro' };
   document.addEventListener('click', async (ev) => {
     const a = ev.target.closest('[data-assinar]');
     if (!a) return;
@@ -4641,10 +4782,10 @@
         const periodo = a.dataset.periodo || 'anual';
         const conta = await pl.sessao();
         if (!conta) {
-          if (await pl.loginDisponivel()) { pl.guardarCompra(plano, periodo); avisar('Entre na sua conta para assinar. A compra continua em seguida.'); location.hash = '#/minha-carteira'; } else avisar('As assinaturas ainda não abriram. Por enquanto o acesso está liberado.');
+          if (await pl.loginDisponivel()) { pl.guardarCompra(plano, periodo, cupomDoPlano(plano)?.codigo); avisar('Entre na sua conta para assinar. A compra continua em seguida.'); location.hash = '#/minha-carteira'; } else avisar('As assinaturas ainda não abriram. Por enquanto o acesso está liberado.');
           return;
         }
-        const link = pl.linkDeCompra(plano, periodo, conta);
+        const link = pl.linkDeCompra(plano, periodo, conta, cupomDoPlano(plano)?.codigo);
         if (link) { location.href = link; return; }
         avisar('A compra deste plano ainda não está aberta. Tente de novo em instantes.');
         return;

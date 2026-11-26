@@ -48,3 +48,10 @@
   .etf-tabela .logo { display: none; }
   .etf-tabela .emp-n { max-width: 100px; }
 }
+/* Leituras: posição no grupo, régua neutra (sem verde e vermelho: é posição, não juízo). */
+.etf-leituras td { vertical-align: middle; }
+.etf-lei-reg { width: 22%; min-width: 120px; }
+.etf-lei-reg .regua-trilho { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--fundo-2); }
+.etf-lei-reg .regua-trilho i { position: absolute; top: -3px; width: 4px; height: 12px; border-radius: 2px; background: var(--cobalto); transform: translateX(-50%); }
+.etf-lei-reg small { display: block; font-size: 10.5px; color: var(--tinta-4); margin-top: 4px; }
+@media (max-width: 560px) { .etf-leituras th:nth-child(3), .etf-leituras td:nth-child(3), .etf-lei-reg { display: none; } }

@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="/research/mapas.css">
 <link rel="stylesheet" href="/research/cripto.css">
 <link rel="stylesheet" href="/research/etf.css">
+<link rel="stylesheet" href="/research/mercados.css">
 <link rel="stylesheet" href="/research/fii.css">
 <link rel="stylesheet" href="/research/estante.css">
 </head>
@@ -89,6 +90,7 @@
       <a href="#/etf" data-rota="etf">ETFs</a>
       <a href="#/fii" data-rota="fii">FIIs</a>
       <a href="#/ibovespa" data-rota="ibovespa">Ibovespa</a>
+      <a href="#/mercados" data-rota="mercados">Mercados</a>
       <a href="#/ideias" data-rota="ideias">Ideias</a>
       <a href="#/carteiras" data-rota="carteiras">Carteiras</a>
       <a href="#/noticias" data-rota="noticias">Notícias</a>
@@ -96,7 +98,7 @@
     </nav>
   </div>
   <nav class="nav-movel" id="nav-movel" aria-label="Principal no celular">
-    <a href="#/" data-rota="">Mercado</a><a href="#/acoes" data-rota="acoes">Ações</a><a href="#/etf" data-rota="etf">ETFs</a><a href="#/fii" data-rota="fii">FIIs</a><a href="#/ibovespa" data-rota="ibovespa">Ibovespa</a><a href="#/ideias" data-rota="ideias">Ideias</a><a href="#/carteiras" data-rota="carteiras">Carteiras</a><a href="#/noticias" data-rota="noticias">Notícias</a><a href="#/planos" data-rota="planos">Planos</a>
+    <a href="#/" data-rota="">Mercado</a><a href="#/acoes" data-rota="acoes">Ações</a><a href="#/etf" data-rota="etf">ETFs</a><a href="#/fii" data-rota="fii">FIIs</a><a href="#/ibovespa" data-rota="ibovespa">Ibovespa</a><a href="#/mercados" data-rota="mercados">Mercados</a><a href="#/ideias" data-rota="ideias">Ideias</a><a href="#/carteiras" data-rota="carteiras">Carteiras</a><a href="#/noticias" data-rota="noticias">Notícias</a><a href="#/planos" data-rota="planos">Planos</a>
   </nav>
 </div>
 <div class="fita"><div class="fita-linha" id="fita"></div></div>
@@ -113,8 +115,8 @@
       <img class="rodape-tlr" src="/research/marca/the-link-research_assinatura_negativo.svg" alt="The Link Research">
       <p>Research independente da bolsa brasileira: as recomendações e os alvos da equipe da The Link Research, o Sistema de valor e as carteiras da casa, num lugar só.</p>
     </div>
-    <div><h5>Plataforma</h5><a href="#/acoes">Ações</a><a href="#/ibovespa">Ibovespa</a><a href="#/alugadas">Mais alugadas</a><a href="#/ideias">Ideias</a><a href="#/carteiras">Carteiras</a><a href="#/noticias">Notícias</a></div>
-    <div><h5>Research</h5><a href="#/ideias">Recomendações</a><a href="#/ideias/sistema">Sistema de valor</a><a href="#/noticias">Abertura e fechamento</a></div>
+    <div><h5>Plataforma</h5><a href="#/acoes">Ações</a><a href="#/ibovespa">Ibovespa</a><a href="#/alugadas">Mais alugadas</a><a href="#/encontrar">Encontrar ações</a><a href="#/simulador">Simulador</a><a href="#/agenda-corporativa">Agenda corporativa</a><a href="#/mercados">Mercados</a><a href="#/juros">Juros</a><a href="#/economia">Economia</a><a href="#/ideias">Ideias</a><a href="#/carteiras">Carteiras</a><a href="#/noticias">Notícias</a></div>
+    <div><h5>Research</h5><a href="#/ideias">Recomendações</a><a href="#/historico-recomendacoes">Histórico das recomendações</a><a href="#/setores">Guias setoriais</a><a href="#/resultados">Temporada de resultados</a><a href="#/insiders">Administradores e controladores</a><a href="#/bancos">Bancos emissores</a><a href="#/fundos">Fundos de ações</a><a href="#/noticias">Abertura e fechamento</a><a href="#/aprender">Aprender</a></div>
     <div><h5>The Link</h5><a href="#/planos">Planos</a><a href="#/planos">Para assessorias</a><a href="#/planos" data-assinar>Fale com a equipe</a></div>
   </div>
   <div class="rodape-legal"><div class="wrap">
@@ -125,7 +127,7 @@
 
 <div class="previa" id="previa" role="group" aria-label="Ver o site como visitante, assinante do Investidor ou do Pro">
   <span class="previa-rot">Ver como</span>
-  <div class="seg" id="ver-como"><button type="button" data-v="gratuito">Visitante</button><button type="button" data-v="investidor">Investidor</button><button type="button" data-v="pro" class="on">Pro</button></div>
+  <div class="seg" id="ver-como"><button type="button" data-v="gratuito">Visitante</button><button type="button" data-v="investidor">Investidor</button><button type="button" data-v="pro" class="on">Black</button></div>
 </div>
 
 <div class="veu" id="veu"></div>
@@ -158,6 +160,16 @@
 <script src="/research/bancos-fora.js"></script>
 <script src="/research/etf.js"></script>
 <script src="/research/fii.js"></script>
+<script src="/research/macro.js"></script>
+<script src="/research/mercados.js"></script>
+<script src="/research/aprender.js"></script>
+<script src="/research/encontrar.js"></script>
+<script src="/research/simulador.js"></script>
+<script src="/research/agenda-corporativa.js"></script>
+<script src="/research/recomendacoes.js"></script>
+<script src="/research/setores.js"></script>
+<script src="/research/rendafixa.js"></script>
+<script src="/research/insiders.js"></script>
 <script src="/research/estante.js"></script>
 <script src="/research/fotos-capa.js"></script>
 <script src="/research/periodos.js"></script>

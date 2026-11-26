@@ -146,7 +146,12 @@
    *     utm_content=<papel ou carteira>), que a Guru guarda ao lado.
    * O nome exato dos parâmetros que a Guru aceita no link ainda precisa ser conferido num checkout real.
    */
-  function linkDeCompra(plano, periodo, conta) {
+  // O cupom que o servidor informa (o que está cadastrado na Guru), só se valer para o plano.
+  const cupomDoPlano = (plano, codigo) => {
+    const c = estado.config?.cupom;
+    return c && c.plano === plano && c.codigo && c.codigo === codigo ? c : null;
+  };
+  function linkDeCompra(plano, periodo, conta, cupom) {
     const cfg = estado.config;
     const base = cfg?.checkoutPorPeriodo?.[plano]?.[periodo] || (periodo === 'mensal' ? cfg?.checkout?.[plano] : null);
     if (!base) return null;
@@ -159,6 +164,10 @@
     u.searchParams.set('utm_campaign', o?.o || 'planos');
     if (o?.x) u.searchParams.set('utm_content', o.x);
     if (conta?.id && /^[0-9a-f-]{36}$/i.test(conta.id)) u.searchParams.set('source', conta.id);
+    // Cupom resgatado na tela dos planos: só vai o código que o servidor informou para este plano. O nome do
+    // parâmetro vem da configuração (GURU_CUPOM_PARAMETRO), porque o da Guru ainda não foi conferido num checkout real.
+    const c = cupomDoPlano(plano, cupom);
+    if (c) u.searchParams.set(/^[a-z_]{2,24}$/i.test(c.parametro || '') ? c.parametro : 'coupon', c.codigo);
     return u.toString();
   }
 
@@ -170,7 +179,7 @@
    */
   const CHAVE_COMPRA = 'prisma.site.compra-pendente';
   const loginDisponivel = async () => !!(await configConta());
-  function guardarCompra(plano, periodo) { gravar(CHAVE_COMPRA, JSON.stringify({ plano, periodo, em: Date.now() }), sessionStorage); }
+  function guardarCompra(plano, periodo, cupom) { gravar(CHAVE_COMPRA, JSON.stringify({ plano, periodo, cupom: cupom || null, em: Date.now() }), sessionStorage); }
   function compraPendente() {
     try { const j = JSON.parse(ler(CHAVE_COMPRA, sessionStorage) || 'null'); return j && Date.now() - j.em < 30 * 60 * 1000 ? j : null; } catch (e) { return null; }
   }
@@ -179,7 +188,7 @@
     const c = compraPendente();
     try { sessionStorage.removeItem(CHAVE_COMPRA); } catch (e) { /* sem armazenamento */ }
     if (!c || !estado.cobranca) return false;
-    const link = linkDeCompra(c.plano, c.periodo, await sessao());
+    const link = linkDeCompra(c.plano, c.periodo, await sessao(), c.cupom);
     if (link) { location.href = link; return true; }
     return false;
   }
@@ -206,7 +215,7 @@
   /** O modo do "Ver como" que corresponde ao plano real. */
   const modoDoNivel = (n) => (n === 'pro' ? 'pro' : n === 'investidor' ? 'investidor' : 'gratuito');
   function publico() {
-    return { pronto: estado.pronto, cobranca: estado.cobranca, vitrine: estado.vitrine, nivel: estado.nivel, entrou: estado.entrou, falha: estado.falha, teto: estado.cobranca || estado.vitrine ? modoDoNivel(estado.nivel) : 'pro' };
+    return { pronto: estado.pronto, cobranca: estado.cobranca, vitrine: estado.vitrine, nivel: estado.nivel, entrou: estado.entrou, falha: estado.falha, cupom: estado.config?.cupom || null, teto: estado.cobranca || estado.vitrine ? modoDoNivel(estado.nivel) : 'pro' };
   }
 
   const pronto = carregar();

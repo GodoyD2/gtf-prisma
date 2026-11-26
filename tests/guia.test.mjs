@@ -347,17 +347,36 @@ const lerB = (token, query = {}) => executarGuia({ acao: 'ler', livro: 'bdrs', m
 const editarB = (token, ops) => executarGuia({ acao: 'editar', livro: 'bdrs', method: 'POST', body: { ops }, token });
 const publicarB = (token, body = {}) => executarGuia({ acao: 'publicar', livro: 'bdrs', method: 'POST', body, token });
 
-test('Guia de BDRs: os 50 da lista, as mesmas áreas e linhas próprias no sx_base', async () => {
+test('Guia de BDRs: todo BDR com página no site, as mesmas áreas e linhas próprias no sx_base', async () => {
   const r = await lerB('tok-adm');
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.livro, 'bdrs');
-  assert.equal(r.body.linhas.length, 50);
+  // Desde 25/11/2026 a cobertura é a regra do site (volume médio de R$ 200 mil por dia), não a lista dos 50.
+  assert.ok(r.body.linhas.length > 80, `${r.body.linhas.length} linhas`);
+  // Os que o dono tirou em 25/11/2026 não voltam nem com volume nem com recomendação gravada.
+  for (const t of ['D1DG34', 'F1TN34', 'N2ET34', 'N1OW34', 'RYTT34', 'BCSA34']) assert.equal(r.body.linhas.some((l) => l.t === t), false, t);
   const tickers = new Set(r.body.linhas.map((l) => l.t));
+  for (const t of ['NVDC34', 'DISB34', 'MSCD34', 'WALM34', 'JNJB34', 'SPCX34', 'ANTH34']) assert.equal(tickers.has(t), true, t);
+  assert.ok(r.body.linhas.every((l) => l.liq >= 200_000), 'sem posição da equipe, só entra quem passa do piso');
+  assert.ok(r.body.linhas.every((l) => l.faixa !== 'Outros'), 'todo BDR de hoje tem faixa escrita na tabela');
   // Os BDRs que o Guia de Ações já cobre ficam lá, para a mesma empresa não ter duas recomendações.
   for (const t of ['ROXO34', 'INBR34', 'XPBR31', 'AURA33']) assert.equal(tickers.has(t), false, t);
   // Desde 15/11/2026 o valor de mercado é o da companhia lá fora (balanço da SEC, preço do BDR x
   // paridade): vazio quando não há balanço, nunca o do programa de BDR da B3.
   assert.ok(r.body.linhas.every((l) => l.us && l.faixa && (l.vm === null || l.vm > 0)), 'código lá fora e faixa em toda linha, valor de mercado vazio ou da companhia');
+
+  // BDR abaixo do piso só entra, e fica, com posição da equipe gravada: a cobertura não muda no meio do
+  // mês porque o volume caiu.
+  const universo = JSON.parse(fs.readFileSync(new URL('../cache/universo.json', import.meta.url), 'utf8'));
+  const fraco = Object.values(universo.empresas).find((e) => e.tipo === 'bdr' && e.liquidez > 0 && e.liquidez < 200_000);
+  if (fraco) {
+    assert.equal(tickers.has(fraco.ticker), false, `${fraco.ticker} abaixo do piso`);
+    linhas.set('guia-bdrs:rascunho', { id: 'guia-bdrs:rascunho', payload: { versao: 1, papeis: { [fraco.ticker]: { rec: 'NEUTRO' } }, registro: [] }, atualizado_em: new Date().toISOString() });
+    const comPosicao = await lerB('tok-adm');
+    assert.equal(comPosicao.status, 200, JSON.stringify(comPosicao.body).slice(0, 300));
+    assert.equal(comPosicao.body.linhas.some((l) => l.t === fraco.ticker && l.rec === 'NEUTRO'), true, `${fraco.ticker} fica com a recomendação`);
+    linhas.delete('guia-bdrs:rascunho');
+  }
 
   // Mesmas áreas do Guia de Ações.
   assert.equal((await lerB('tok-sem')).status, 403);
@@ -400,5 +419,5 @@ test('PDF do Guia de BDRs: colunas próprias, sem múltiplos', async () => {
   assert.match(html, /Guia de BDRs/);
   assert.match(html, /Lá fora/);
   assert.doesNotMatch(html, /EV\/EBITDA|P\/VPA|Guia de Ações/);
-  assert.equal((html.match(/class="gui-pl"/g) || []).length, 50);
+  assert.equal((html.match(/class="gui-pl"/g) || []).length, r.body.linhas.length);
 });

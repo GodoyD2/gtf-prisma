@@ -1,0 +1,1276 @@
+{
+ "livro": "acoes",
+ "comecaEm": "2026-11-24",
+ "entradas": [
+  {
+   "t": "ABCB4",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 30.61,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ABEV3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 16.8,
+   "faixa": "Alimentos e bebidas",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ALOS3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 22.71,
+   "faixa": "Shoppings e propriedades",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ALPA4",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 15,
+   "faixa": "Moda e calçados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ALUP11",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 41.6,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ANIM3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 3.2,
+   "faixa": "Educação",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ARML3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 6.28,
+   "faixa": "Serviços industriais",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ASAI3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 11,
+   "faixa": "Supermercados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "AUAU3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 4,
+   "faixa": "Varejo e consumo",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "AURA33",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 121.11,
+   "faixa": "Mineração e siderurgia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "AURE3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 13.6,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "AXIA3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 65,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "AZZA3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 19.5,
+   "faixa": "Moda e calçados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "B3SA3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 11.93,
+   "faixa": "Serviços financeiros",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BBAS3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 18.61,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BBDC4",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 23.82,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BBSE3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 41.43,
+   "faixa": "Seguradoras",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BEEF3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 4.5,
+   "faixa": "Alimentos e bebidas",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BLAU3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 11.83,
+   "faixa": "Farmácias e medicamentos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BMEB4",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 67.6,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BMGB4",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 5.7,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BMOB3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 20.39,
+   "faixa": "Tecnologia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BPAC11",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 65.06,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BRAP4",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 16.78,
+   "faixa": "Mineração e siderurgia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BRAV3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 14.74,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BRBI11",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 11.9,
+   "faixa": "Serviços financeiros",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BRKM5",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 7,
+   "faixa": "Química",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BRSR6",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 13.91,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "BRST3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 4,
+   "faixa": "Telecomunicações",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CAML3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 6.5,
+   "faixa": "Alimentos e bebidas",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CASH3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 6.23,
+   "faixa": "Tecnologia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CBAV3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 7.62,
+   "faixa": "Mineração e siderurgia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CEAB3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 13,
+   "faixa": "Moda e calçados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CMIG4",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 12.25,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CMIN3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 5.16,
+   "faixa": "Mineração e siderurgia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "COGN3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 1.6,
+   "faixa": "Educação",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CPFE3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 48.11,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CPLE3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 19,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CSAN3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 8,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CSMG3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 73,
+   "faixa": "Saneamento",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CSNA3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 8.75,
+   "faixa": "Mineração e siderurgia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CURY3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 42,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CVCB3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 1.38,
+   "faixa": "Viagens e lazer",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CXSE3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 12.97,
+   "faixa": "Seguradoras",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "CYRE3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 40,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "DASA3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 4.4,
+   "faixa": "Saúde",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "DIRR3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 19.5,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "DXCO3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 7.6,
+   "faixa": "Material de construção",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ECOR3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 6.4,
+   "faixa": "Concessões",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "EGIE3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 31.5,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "EMBJ3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 94.12,
+   "faixa": "Bens de capital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ENEV3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 31,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ENGI11",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 69,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "EQTL3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 53,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "EVEN3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 9,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "EZTC3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 18,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "FLRY3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 25,
+   "faixa": "Saúde",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "FRAS3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 14.9,
+   "faixa": "Autopeças",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "GGBR4",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 18.67,
+   "faixa": "Mineração e siderurgia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "GGPS3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 13.95,
+   "faixa": "Serviços industriais",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "GMAT3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 4.25,
+   "faixa": "Supermercados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "HYPE3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 33,
+   "faixa": "Farmácias e medicamentos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "IGTI11",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 18.91,
+   "faixa": "Shoppings e propriedades",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "INTB3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 17.27,
+   "faixa": "Tecnologia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "IRBR3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 45.71,
+   "faixa": "Seguradoras",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ISAE4",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 31.16,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ITUB4",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 45.84,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "JALL3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 4.66,
+   "faixa": "Agronegócio",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "JHSF3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 14,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "JSLG3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 8.15,
+   "faixa": "Logística e transportes",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "KLBN11",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 13.49,
+   "faixa": "Papel, celulose e madeira",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "LAVV3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 19,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "LEVE3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 37.7,
+   "faixa": "Autopeças",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "LIGT3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 4,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "LOGG3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 45.51,
+   "faixa": "Shoppings e propriedades",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "LREN3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 13.5,
+   "faixa": "Moda e calçados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "LWSA3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 3.69,
+   "faixa": "Tecnologia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MBRF3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 22,
+   "faixa": "Alimentos e bebidas",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MDIA3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 21.5,
+   "faixa": "Alimentos e bebidas",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MDNE3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 43.5,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MELK3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 4.8,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MGLU3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 9.9,
+   "faixa": "Varejo e consumo",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MILS3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 18.83,
+   "faixa": "Serviços industriais",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MOTV3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 14.1,
+   "faixa": "Concessões",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MOVI3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 14.38,
+   "faixa": "Aluguel de veículos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MRVE3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 7.5,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MULT3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 27.53,
+   "faixa": "Shoppings e propriedades",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "MYPK3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 14.9,
+   "faixa": "Autopeças",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "NATU3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 9.5,
+   "faixa": "Varejo e consumo",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "OPCT3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 3.09,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ORVR3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 21.99,
+   "faixa": "Saneamento",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "PCAR3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 3.7,
+   "faixa": "Supermercados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "PETR4",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 61.43,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "PINE4",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 21.38,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "PLPL3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 13,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "PNVL3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 17,
+   "faixa": "Farmácias e medicamentos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "POMO4",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 5.79,
+   "faixa": "Autopeças",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "PRIO3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 67.2,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "PSSA3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 51.4,
+   "faixa": "Seguradoras",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RADL3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 25,
+   "faixa": "Farmácias e medicamentos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RAIL3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 13.41,
+   "faixa": "Logística e transportes",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RAIZ4",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 0.16,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RANI3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 9.36,
+   "faixa": "Papel, celulose e madeira",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RAPT4",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 6.52,
+   "faixa": "Autopeças",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RDOR3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 45,
+   "faixa": "Saúde",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RECV3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 15.97,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RENT3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 36.54,
+   "faixa": "Aluguel de veículos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "RIAA3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 10,
+   "faixa": "Moda e calçados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "ROXO34",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 16.38,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SANB11",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 33.39,
+   "faixa": "Bancos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SAPR11",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 42.5,
+   "faixa": "Saneamento",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SAUD3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 19,
+   "faixa": "Saúde",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SBSP3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 34,
+   "faixa": "Saneamento",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SEER3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 12.8,
+   "faixa": "Educação",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SIMH3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 8.1,
+   "faixa": "Logística e transportes",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SLCE3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 23,
+   "faixa": "Agronegócio",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SMFT3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 22.67,
+   "faixa": "Viagens e lazer",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SMTO3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 22.5,
+   "faixa": "Agronegócio",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SOJA3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 9,
+   "faixa": "Agronegócio",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "SUZB3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 49.98,
+   "faixa": "Papel, celulose e madeira",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TAEE11",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 37,
+   "faixa": "Energia elétrica",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TEND3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 46,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TIMS3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 26,
+   "faixa": "Telecomunicações",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TOTS3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 27.4,
+   "faixa": "Tecnologia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TRIS3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 9,
+   "faixa": "Construção civil",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TTEN3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 19,
+   "faixa": "Agronegócio",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "TUPY3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 24.06,
+   "faixa": "Autopeças",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "UGPA3",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 27.62,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "UNIP6",
+   "data": "2026-11-24",
+   "rec": "venda",
+   "alvo": 38.82,
+   "faixa": "Química",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "USIM5",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 8.52,
+   "faixa": "Mineração e siderurgia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "VALE3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 58.99,
+   "faixa": "Mineração e siderurgia",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "VAMO3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 3.41,
+   "faixa": "Aluguel de veículos",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "VBBR3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 32.44,
+   "faixa": "Petróleo, gás e combustíveis",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "VIVA3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 28,
+   "faixa": "Moda e calçados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "VIVT3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 36,
+   "faixa": "Telecomunicações",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "VTRU3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 18.8,
+   "faixa": "Educação",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "VULC3",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 16,
+   "faixa": "Moda e calçados",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "WEGE3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 55.17,
+   "faixa": "Bens de capital",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "WIZC3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 7.23,
+   "faixa": "Seguradoras",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "XPBR31",
+   "data": "2026-11-24",
+   "rec": "compra",
+   "alvo": 114.13,
+   "faixa": "Serviços financeiros",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  },
+  {
+   "t": "YDUQ3",
+   "data": "2026-11-24",
+   "rec": "neutro",
+   "alvo": 10.75,
+   "faixa": "Educação",
+   "fonte": "Guia de Novembro 2026 em edição",
+   "antes": null
+  }
+ ],
+ "atualizadoEm": "2026-11-25T02:33:52.756Z"
+}

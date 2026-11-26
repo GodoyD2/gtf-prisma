@@ -23,6 +23,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { jsonDoYahoo } from './_yahoo-apple.mjs';
+import { urlsDoYahoo, lerSeriesDoYahoo, conferirComSec, trimestresConferidos, unirTrimestres } from './_trimestres-yahoo.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RAIZ, 'cache');
@@ -1449,7 +1451,10 @@ async function principal() {
   const arqTriNasdaq = path.join(PASTA, 'nasdaq-trimestres.json');
   const triNasdaq = lerJson(arqTriNasdaq, {});
   const bdrs = {};
-  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], semHistorico: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [], trimestreNasdaq: [], nasdaqNaoBate: [], dividaDiverge: [], semEbitda: [] };
+  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], semHistorico: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [], trimestreNasdaq: [], nasdaqNaoBate: [], dividaDiverge: [], semEbitda: [], trimestresYahoo: [], semTrimestres: [] };
+  // Trimestres do Yahoo já conferidos, guardados: ele só devolve cinco, e a união faz o histórico crescer.
+  const arqTriYahoo = path.join(PASTA, 'yahoo-trimestres.json');
+  const triYahoo = lerJson(arqTriYahoo, {});
   for (const [bdr, t] of Object.entries(TICKER_LA_FORA)) {
     const linha = linhaDe.get(bdr);
     const r = { t: bdr, tickerEua: t, nome: ciks[bdr]?.nome || null, cik: ciks[bdr]?.cik || null, financeira: FINANCEIRAS.has(bdr), avisos: [] };
@@ -1780,9 +1785,49 @@ async function principal() {
       if (mt?.erro) { r.avisos.push(`múltiplo no tempo: ${mt.erro}`); relatorio.semHistorico.push(`${bdr} (${mt.erro})`); }
       else if (mt) r.multiplosNoTempo = mt;
     }
+    /*
+     * Trimestres de quem só entrega o anual à SEC (20-F): o trimestre sai em 6-K, sem dado estruturado, e a
+     * tabela trimestral da Nasdaq volta vazia. Vêm do Yahoo, só com os exercícios dele batendo com os da SEC
+     * (scripts/_trimestres-yahoo.mjs). Fica no FIM de propósito: é só o que a tela mostra. `soAnual`, os doze
+     * meses, o balanço e os múltiplos continuam os do exercício; nada do que foi escolhido acima lê estes números.
+     */
+    if (r.soAnual && r.tickerEua && r.moeda && (r.anual || []).length && String(r.fonte || '').startsWith('SEC')) {
+      const g = triYahoo[r.tickerEua];
+      let novos = null; let conf = null; let motivo = null;
+      if (process.env.BDRS_SEM_YAHOO === '1') motivo = 'ensaio sem o Yahoo';
+      else {
+        try {
+          const s = lerSeriesDoYahoo(await jsonDoYahoo(urlsDoYahoo(r.tickerEua, { desde: `${Number(hoje.slice(0, 4)) - 6}-01-01`, ate: hoje })));
+          if (!s.anos.length && !s.trimestres.length) motivo = 'o Yahoo não respondeu';
+          else {
+            conf = conferirComSec({ anos: s.anos, anualSec: r.anual, moeda: r.moeda, fora: r.nasdaq?.exercicio ? [r.nasdaq.exercicio] : [] });
+            if (conf.erro) motivo = conf.erro;
+            else { novos = trimestresConferidos({ trimestres: s.trimestres, moeda: r.moeda, ...conf }); if (!novos.length) motivo = 'o Yahoo não tem trimestre: a companhia divulga por semestre'; }
+          }
+        } catch (e) { motivo = `o Yahoo não respondeu (${e.message})`; }
+      }
+      if (novos?.length) {
+        triYahoo[r.tickerEua] = { buscadoEm: hoje, moeda: r.moeda, linhaDoLucro: conf.campoLucro, receitaOk: conf.receitaOk, conferido: conf.conferido, trimestres: unirTrimestres(g?.moeda === r.moeda ? g.trimestres : [], novos) };
+      } else if (conf?.erro && g) {
+        // Hoje o Yahoo respondeu e NÃO bateu com a SEC: o guardado sai, em vez de ficar valendo sem conferência.
+        delete triYahoo[r.tickerEua];
+      }
+      const vale = triYahoo[r.tickerEua];
+      if (vale?.trimestres?.length && vale.moeda === r.moeda) {
+        r.trimestral = vale.trimestres.slice(-12).map((t) => ({ fim: t.fim, receita: t.receita ?? null, lucro: t.lucro ?? null }));
+        r.trimestralFonte = { fonte: 'Yahoo Finance', buscadoEm: vale.buscadoEm, conferidoNosExercicios: (vale.conferido?.anos || []).map((x) => x.slice(0, 4)), semReceita: !vale.receitaOk };
+        r.avisos.push(`trimestres pelo Yahoo (a SEC só tem o 20-F anual): ${r.trimestral.length}, até ${r.trimestral[r.trimestral.length - 1].fim}; exercícios de ${r.trimestralFonte.conferidoNosExercicios.join(', ')} conferidos com a SEC${vale.receitaOk ? '' : ', sem a receita'}${vale.buscadoEm !== hoje ? ` (consulta de ${vale.buscadoEm}: ${motivo})` : ''}`);
+        relatorio.trimestresYahoo.push(bdr);
+      } else {
+        r.avisos.push(`sem trimestres: a SEC só tem o 20-F anual, e ${motivo}`);
+        relatorio.semTrimestres.push(`${bdr} (${motivo})`);
+      }
+      await espera(300);
+    }
     bdrs[bdr] = r;
   }
 
+  if (process.env.BDRS_SEM_YAHOO !== '1') fs.writeFileSync(arqTriYahoo, JSON.stringify(triYahoo));
   fs.writeFileSync(arqTriNasdaq, JSON.stringify(triNasdaq));
   if (process.env.BDRS_SEM_NASDAQ !== '1') fs.writeFileSync(arqGuardadoNq(), JSON.stringify(guardado()));
   const saida = {
@@ -1802,6 +1847,8 @@ async function principal() {
   if (relatorio.pelaNasdaq.length) console.log(`  exercício pela Nasdaq (a SEC parou no anterior): ${relatorio.pelaNasdaq.join(' ')}`);
   if (relatorio.defasados.length) console.log(`  balanço velho na SEC: ${relatorio.defasados.join(' ')}`);
   if (relatorio.trimestreNasdaq.length) console.log(`  completados pelo trimestre da Nasdaq: ${relatorio.trimestreNasdaq.join(' ')}`);
+  if (relatorio.trimestresYahoo.length) console.log(`  trimestres pelo Yahoo (só 20-F na SEC): ${relatorio.trimestresYahoo.join(' ')}`);
+  if (relatorio.semTrimestres.length) console.log(`  só 20-F na SEC e sem trimestres: ${relatorio.semTrimestres.join(' · ')}`);
   if (relatorio.nasdaqNaoBate.length) console.log(`  trimestre da Nasdaq não usado: ${relatorio.nasdaqNaoBate.join(' · ')}`);
   if (relatorio.dividaDiverge.length) console.log(`  dívida SEC x Nasdaq (fica a SEC): ${relatorio.dividaDiverge.join(' · ')}`);
   if (relatorio.semEbitda.length) console.log(`  sem EBITDA (depreciação da SEC e da Nasdaq não batem): ${relatorio.semEbitda.join(' ')}`);

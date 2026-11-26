@@ -272,6 +272,49 @@ if [ -z "$SO_DEPLOY" ]; then
   # 429 para as da rodada. Uns 2 minutos. Falhou, ficam os arquivos anteriores (saída 3 avisa, sem derrubar nada).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs de fora"; npm run --silent etfs:fora 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "ETFs de fora do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # ETFs de renda fixa e FI-Infra do site (historico/etfs/rf.json e historico/etfs/rf/, grupos da página #/etf): as listas
+  # ETF-RF e FI-INFRA da B3 (guardadas pelo passo dos ETFs acima) com a série do Yahoo, que é a única: esses fundos não
+  # estão no COTAHIST. Uma consulta por segundo, uns 2 minutos e meio. Falhou, fica a lista anterior (saída 3 avisa).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs de renda fixa"; npm run --silent etfs:rf 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "ETFs de renda fixa do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # Histórico das recomendações do site (historico/recomendacoes/, página #/historico-recomendacoes): o que o site mostra
+  # de cada Guia, lido do Supabase (só leitura), comparado com o registro em dados/recomendacoes/ (no repositório), que
+  # ganha uma linha quando a recomendação muda ou o alvo anda 1%; o retorno sai de historico/precos/. Uns segundos.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') histórico das recomendações"; npm run --silent site:recomendacoes 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "histórico das recomendações do site não refeito (segue o anterior; ver prisma-historico.log)"
+  # Temporada de resultados do site (historico/resultados/temporada.json, página #/resultados): o trimestre mais novo,
+  # quem já entregou (com o resumo de modelo fixo dos números) e quem vai entregar, dos balanços e das marcas de evento
+  # refeitos acima e do pacote do site. Só lê arquivos; uns segundos.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') temporada de resultados"; npm run --silent site:temporada 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "temporada de resultados do site não refeita (segue a anterior; ver prisma-historico.log)"
+  # Agenda corporativa do site (historico/agenda/corporativa.json, página #/agenda-corporativa): assembleias convocadas
+  # e ofertas públicas recentes das empresas do site, da base IPE da CVM que a rodada do site baixa. Só lê arquivos; uns
+  # segundos. Falhou, fica o arquivo anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') agenda corporativa"; npm run --silent site:agenda-corporativa 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "agenda corporativa do site não refeita (segue a anterior; ver prisma-historico.log)"
+  # Juros e Economia do site (historico/macro/, páginas #/juros e #/economia): campos oficiais do painel macro
+  # (cache/bw-macro.json, refeito no começo desta rodada), o DI guardado em dados/bw-di/ e as taxas do Tesouro do
+  # cache/tesouro-precos.csv refeito acima. Só lê arquivos; ~1 s. Falhou, sobe a pasta anterior.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') juros e economia"; npm run --silent site:macro 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "juros e economia do site não refeitos (segue o que havia; ver prisma-historico.log)"
+  # Mercados do site (historico/mercados/, página #/mercados): índices globais, câmbio, commodities e VIX pelo Yahoo,
+  # os índices da B3 e a carteira teórica de cada um, e a PTAX do BCB. Uns 2 minutos e meio. Ativo que falha fica com o
+  # arquivo da noite anterior (saída 3 avisa, sem derrubar nada).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') mercados"; npm run --silent site:mercados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "mercados do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # Prêmio de ADR e de BDR do site (historico/mercados/premios.json, página #/mercados/premios): as ADRs brasileiras pelo
+  # Yahoo e os BDRs pelas velas lá fora, contra a B3, pelo dólar do passo de cima. Uns 25 s. Falhou, fica o arquivo
+  # anterior (saída 3 avisa).
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') prêmios de ADR e BDR"; npm run --silent site:premios 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "prêmios de ADR e BDR do site não refeitos (segue o que havia; ver prisma-historico.log)"
+  # Bancos emissores (números do IF.data, sem o nível do Research) e fundos de ações (cota da CVM do simulador) do site:
+  # historico/rendafixa/bancos.json e historico/fundos/, páginas #/bancos e #/fundos. Lê só arquivos locais, uns 5 s.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') bancos e fundos"; npm run --silent site:rendafixa 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "bancos e fundos do site não refeitos (segue o que havia; ver prisma-historico.log)"
+  # Movimentação de administradores e controladores (historico/insiders/, página #/insiders e seção da ação): formulários
+  # do art. 11 da Resolução CVM 44, dados abertos, rebaixados com mais de 20 horas. Falhou, fica o que havia.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') administradores e controladores"; npm run --silent site:insiders 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "movimentação de administradores do site não refeita (segue o que havia; ver prisma-historico.log)"
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

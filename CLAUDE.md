@@ -1181,6 +1181,21 @@ calcularmos também quantas x lucro".
   do exercício. Sem EBIT (EV/EBITDA fica de fora) e sem dividendos pagos (DY fica de fora). Em
   16/11/2026: ROXO34 a 22,2x o lucro de 2025 (12,7x o projetado), XPBR31 a 8,8x, PAGS34 a 6,2x,
   STOC34 a 4,7x.
+- **Trimestres de quem só entrega o 20-F** (25/11/2026, pergunta do dono: "por que não tem balanços trimestrais da
+  TSM?"). A SEC só estrutura o balanço ANUAL do emissor estrangeiro (20-F); o trimestre sai em 6-K, comunicado sem
+  dado estruturado, e a tabela trimestral da Nasdaq volta vazia para eles: 19 BDRs com `soAnual` ficavam sem trimestre
+  nenhum. Agora vêm do Yahoo (`fundamentals-timeseries`, pelo `jsonDoYahoo`; `scripts/_trimestres-yahoo.mjs`, puro,
+  testes em `tests/trimestres-yahoo.test.mjs`), na moeda da companhia, e só entram com os EXERCÍCIOS do Yahoo batendo
+  com os da SEC a 1,5% nos anos em comum (o exercício que veio da Nasdaq não serve de gabarito). O lucro é a linha do
+  Yahoo que bate (do acionista comum; o líquido na Alibaba, na Baidu e no Santander); a receita é conferida à parte e
+  sai vazia se não bater (Nu, StoneCo, Santander). Em 25/11/2026: 16 com trimestres; ficam sem, com o motivo no
+  relatório (`semTrimestres`), Rio Tinto e Sibanye (divulgam por semestre) e Sigma Lithium (o Yahoo em dólar, a SEC em
+  dólar canadense). O Yahoo só devolve cinco trimestres: os conferidos ficam em `cache/sec/yahoo-trimestres.json` e a
+  união faz o histórico crescer e segura a noite sem resposta; se o Yahoo responder e NÃO bater, o guardado sai.
+  **É só o que a tela mostra**: o bloco fica no fim do laço de cada BDR, e `soAnual`, os doze meses, o balanço e os
+  múltiplos continuam os do exercício (o P/L da TSMC segue sobre o lucro de 2025). Na página, a coluna de 12 meses
+  desses BDRs leva a data ("12 meses até 3T26") e a nota diz a fonte (`trimestralFonte` no cache, `triFonte` no
+  pacote). `BDRS_SEM_YAHOO=1` ensaia sem o Yahoo. Passar os múltiplos para os 12 meses é decisão à parte.
 - **P/L e P/VP no tempo** (`multiplosNoTempoSec`): o preço do BDR volta à escala de hoje pelos
   eventos do BDR (sem isso a NVIDIA saía a 606x em dez/22), o balanço vale da entrega (ou fim + 45
   dias), e a série só sai se o último ponto fechar com o P/L e o P/VP de hoje (2%). Quem só entrega
@@ -2881,6 +2896,19 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     as setas monta um gráfico por papel, e só o último vai ao Yahoo). Sem velas, fica no período de antes com um aviso
     (e, ao abrir, no diário). A página da ação não tem os botões (não passa `op.intradiario`). Testes:
     `tests/intradiario.test.mjs`.
+- **Indicadores configuráveis, desenho à mão livre, mais períodos e Comparar (24 e 25/11/2026, pedidos do dono).**
+  - Cada indicador é uma instância (`estado.lista`: período, cor da paleta do site, espessura, preço base), gravada a cada
+    mudança nas escolhas do gráfico e válida para qualquer papel; o nome na legenda abre a configuração. VWAP (só no 5min,
+    15min, 30min e 1h), Estocástico 14 3 3, ATR e OBV são contas puras exportadas e testadas.
+  - Lápis (P; no Trader, Alt+P), texto (Alt+N), borracha e a lixeira com confirmação na página. A lista de Linhas e Formas
+    só abre no segundo clique do botão do grupo: aberta no primeiro, ela cobria o canto do gráfico e comia o primeiro
+    ponto do desenho. A vela do clique sai do x do próprio clique (`velaNoX`), não da cruz, que anda um quadro atrasada.
+  - 15min e 30min são as velas de 5min agrupadas, e 4h as de 1h de quatro em quatro dentro do pregão (`agregarIntra`):
+    o Yahoo não tem 4h e o 15 e o 30 dele cobrem o mesmo que o 5. A legenda diz até quando vai o dado.
+  - Comparar (até 3: Ibovespa e CDI de `historico/precos/`, dólar da PTAX do pacote, só um ano, e qualquer papel): a série
+    é levada à escala do papel no primeiro ponto à vista (`baseDaComparacao`) e o eixo passa a mostrar a variação em %;
+    zoom e rolagem refazem a base. O papel continua em preço por dentro, então indicadores, desenhos e marcas seguem só
+    dele. Vale no D, no S e no M.
 - **Tirar o indicador no próprio painel** (24/11/2026, pedido do dono: "dê a opção de remover o volume, no próprio
   indicador e não apenas lá em cima"): um × na legenda do Volume, do IFR e do MACD (`data-tirar`), como no
   TradingView. É o caminho do Indicadores: desliga, refaz as séries na mesma janela, desmarca a caixa de lá e grava a
@@ -3596,13 +3624,26 @@ Item "Guia de BDRs" logo abaixo do Guia de Ações no menu Estudo. É o MESMO c�
 `guia-bdrs-publicar` pelo `/api/data`. As permissões são as três áreas do Guia de Ações: quem cuida
 de um cuida do outro. Testes no fim de `tests/guia.test.mjs`.
 
-- **Cobertura: lista fixa (`COBERTURA_BDRS`)**, os 50 BDRs mais negociados em 12/11/2026 pelo volume
-  de 2 meses, pedido da equipe ("por agora"). Fixa porque o 50º troca quase todo dia e a cobertura
-  não pode mudar no meio do mês com recomendação dada. Fora os que o Guia de Ações já cobre (XPBR31,
-  ROXO34, AURA33, INBR34): a mesma empresa não tem duas recomendações. Trocar a lista é mexer ali.
-- **Faixas escritas à mão** junto da lista, com o código lá fora (`us`). O setor que o universo traz
-  para BDR está errado em vários papéis (Cloudflare em Materiais Básicos, ServiceNow em Utilidade
-  Pública, Applied Materials em Saúde): a B3 não classifica BDR e a reserva de lá erra.
+- **Cobertura: todo BDR com página no site** (desde 25/11/2026, pedido do dono: "incluir os BDRs importantes que
+  não estão lá"): `tipo` bdr no universo com volume médio de 2 meses de R$ 200 mil por dia (`LIQUIDEZ_DO_SITE`, que
+  passou a morar em `app/js/site-regras.js` porque `scripts/` não sobe no deploy; `scripts/_site-regras.mjs` só
+  reexporta). Fora os que o Guia de Ações já cobre (XPBR31, ROXO34, AURA33, INBR34: `noGuiaDeAcoes`), para a mesma
+  empresa não ter duas recomendações. Em 25/11/2026: 122 linhas, 72 novas (Disney, Mastercard, Walmart, J&J, SpaceX,
+  Anthropic...), que entram sem recomendação até a equipe preencher; o site só conta e mostra linha com recomendação
+  ou alvo (`guiaPor` no site-dados). Até então era a lista fixa dos 50 mais negociados em 12/11/2026, fixa para a
+  cobertura não mudar no meio do mês com recomendação dada. Essa garantia agora é `temPosicao`: BDR com
+  recomendação, alvo ou nota no rascunho fica no guia mesmo com o volume abaixo do piso. Por isso `L.linhas` recebe
+  o rascunho inteiro, não só a `config`.
+- **Fora por decisão do dono** (`FORA_DO_GUIA_DE_BDRS`, 25/11/2026, olhando a lista automática: "aqui não precisa"):
+  ServiceNow, Cadence, Synopsys, Datadog, Zscaler, Okta, Akamai, Rapid7, Fortinet, Cloudflare, Snowflake, Eve, United
+  Airlines, Vertiv, Eaton, RTX, Corning, Nokia, NetApp, Applied Digital, Rigetti, Amphenol, Santander (BCSA34), FMC
+  e, numa segunda leva, Baidu, Ternium, Freeport, MP Materials, Newmont, Sigma Lithium e American Express.
+  Vence o piso e a posição gravada: Datadog, Fortinet, Cloudflare e Freeport tinham recomendação e saíram com ela
+  (91 linhas no guia). No histórico das recomendações (`site-recomendacoes.mjs`), papel que sai do guia ou fica sem
+  recomendação ganha `fim` na última entrada (`encerrar`), nos dois guias; antes seguia "vigente" para sempre.
+- **Faixas e código lá fora escritos à mão** (`BDRS_POR_FAIXA`, 17 faixas, todos os BDRs do universo de 25/11/2026):
+  a B3 não classifica BDR. BDR novo que passar do piso entra sozinho, com a faixa pelo setor do universo
+  (`FAIXA_DO_SETOR`) e o código lá fora do balanço (`fonteBalanco.tickerLaFora`), até ganhar a linha na tabela.
 - **Colunas: preço, volume, 1 mês, no ano, 12 meses, volatilidade e distância da máxima**, todas da
   B3 e em reais (o desempenho carrega o câmbio). Sem valor de mercado, lucro e múltiplos: para BDR a
   B3 descreve o programa, não a companhia lá fora. Nenhum indicador aceita valor digitado
@@ -4624,6 +4665,9 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
 - **Criptomoedas (`#/cripto` e `#/cripto/<SÍMBOLO>`, desde 24/11/2026, pedido do dono: "adicionar as principais
   criptos também pra conseguirmos pesquisar e ver gráfico. bota top 10 marketcap")**: `research/cripto.js` e
   `research/cripto.css` (prefixo `cr-`), no molde dos mapas; o app.js só registra a rota, a busca e a lista.
+  - **As 50 maiores desde 25/11/2026** (bloco 7 das melhorias; eram 10, `QUANTAS`, `CRIPTO_QUANTAS` no ensaio). Moeda sem
+    série no Yahoo nem na Binance (Mantle, Rain em 25/11/2026) fica na lista com o retrato da CoinGecko e a página diz por que
+    não tem gráfico. A faixa do topo pede as 40 maiores; a página pede pelos ids as que ficaram sem preço de agora.
   - **Base** (`scripts/historico-cripto.mjs`, `npm run historico:cripto`, na rodada da noite depois dos mapas, ~25 s):
     `historico/cripto/lista.json` e um `<SÍMBOLO>.json` por moeda (`d`, `c`, `fonte`). A LISTA sai do valor de
     mercado da CoinGecko (`/coins/markets`), nunca à mão: as dez maiores sem stablecoin (a categoria "stablecoins"
@@ -4764,6 +4808,23 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   demais rotas desconhecidas continuam caindo no app.
 - Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).
 
+## Páginas novas do site: o molde (desde 25/11/2026, melhorias da plataforma)
+
+Juros, Economia, Mercados (e prêmio ADR/BDR), Aprender, Encontrar ações, Simulador, Agenda corporativa, Histórico das
+recomendações, Guias setoriais, Temporada de resultados, Bancos emissores, Fundos de ações e Administradores e
+controladores. Cada uma é um script comum em `research/<nome>.js` que deixa `window.Prisma<Nome>` e é registrado no
+`app.js` como `VIEWS[rota]`; os dados saem prontos de `historico/<pasta>/` por um `scripts/site-*.mjs` na rodada da noite
+(passo que não derruba os outros), com a fonte em `docs/fontes-e-licencas.md`. O molde que toda página nova segue:
+- **Fonte e data no próprio cartão** (`.mq-fonte`): de onde vem o número e de quando é ("cotas até 06/11", "data-base
+  06/2026", "fechamento de 24/11"). Número sem data não sai.
+- **Uma voz só.** Quem recomenda é a equipe (Guia); o que o sistema calcula é fato, nunca compra ou venda: Bancos sem o
+  nível do Research (ainda rascunho), Administradores sem ler intenção, Temporada em frases de modelo fixo.
+- **Sell-side nunca sai**, e o Research não cita a The Link Investimentos.
+- **Conferido a 390 px** sem rolagem lateral: tabela larga dentro de `.tabela-envolve`; fileira de botões que não cabe
+  rola de lado (`#ac-filtro`, `#in-mes`).
+- CSS com prefixo próprio em `research/mercados.css` (`mq-`, `ap-`, `en-`, `si-`, `ac-`, `gs-`, `tr-`, `rc-`); `mk-` já é
+  das marcas de evento do gráfico.
+
 ## Funil de assinatura do site (desde 24/11/2026, vale quando a cobrança ligar)
 
 Hoje a cobrança está desligada (`PRISMA_COBRANCA` diferente de `1` na Vercel) e o site segue liberado, com o "Ver
@@ -4838,6 +4899,20 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   - **Aluguel e opções são do Investidor**, como a tabela de planos já dizia: as duas seções da página do papel
     ficam atrás da trava para o visitante. A trava é visual (os arquivos de `historico/derivados/` seguem
     públicos); o ranking Mais alugadas e o quadro da home continuam abertos, como vitrine.
+- **Planos na vitrine e cupom do Black (25/11/2026, pedidos do dono).** A tela mostra DOIS planos pagos, Investidor e
+  Black ("senão vai ficar muita assinatura pro cara escolher"); o grátis saiu dos cartões e da tabela (fica uma linha
+  para a Minha Carteira). **Só o nome mudou**: o Black é o plano `pro` do servidor e da Guru (com o Desafio de opções), e
+  o nível continua `pro` no código; `NOME_DO_TOPO` no app.js é o nome na tela (travas, Ver como, planos). O
+  `proSemDesafio` é a linha "Já é aluno do Desafio?" embaixo do cartão do Black (`PLANO_DO_BOTAO`). Preço por período
+  em `PRECO_POR_MES` (centavos por mês), não mais por percentual; o semestral entrou no lugar do trimestral
+  (`GURU_CHECKOUT_<PLANO>_SEMESTRAL`). O Black parte do Desafio a R$ 250 por mês em 2027: fica acima dele e abaixo da
+  soma com o resto, e só tem semestral e anual (com o período em Mensal, o cartão mostra o semestral e diz isso;
+  `periodoDoPlano`). Ele tem "Resgatar cupom": o preço de tela é o que paga quem não resgata, e o cupom (10%) vale na
+  assinatura inteira, renovações também, então na Guru ele tem de ser recorrente. Com a cobrança ligada o botão só aparece se a rota de configuração informar o cupom
+  (`GURU_CUPOM_BLACK`, `GURU_CUPOM_BLACK_DESCONTO` e, se o nome do parâmetro do link não for `coupon`,
+  `GURU_CUPOM_PARAMETRO`), que tem de existir na Guru com o mesmo código e desconto; desligada, vale o da prévia
+  (`CUPOM_DA_PREVIA`). O resgate fica na sessão do navegador e vai no link de compra e na compra guardada para depois
+  do login. **O nome do parâmetro de cupom da Guru não foi conferido num checkout real.**
 - **Arquivos pagos de `historico/` (25/11/2026)**: balanços desde 2010 (`historico/balancos/`), aluguel e opções
   (`historico/derivados/`) e bancos lá fora (`historico/bancos-fora/`) eram estáticos públicos com a trava só na
   tela. Regras em `scripts/_historico-pago.mjs` (puro), testes em `tests/historico-pago.test.mjs`.
@@ -4974,6 +5049,9 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 - **Cores**: as do gráfico avançado, lidas das variáveis do site, que o `pro.css` declara com as cores do Pro (os
   valores do tema escuro do site); calls em azul e puts em âmbar (`--call` e `--put`, com o mesmo azul e âmbar de
   antes como reserva).
+- **Atalhos do Trader (25/11/2026)**: letra fora de campo abre a busca de papel com ela; 1 a 8 trocam o período na
+  ordem dos botões; ↑ ↓ andam na lista; ? (ou o botão "?" do topo) lista os atalhos. Por isso, no Trader, lápis e log são
+  Alt+P e Alt+L (`atalhosComAlt` no `montar`); na página da ação continuam P e L. D, S e M deixaram de trocar o período.
 - **FIIs e ETFs no Trader** (`research/pro-fundos.js`, desde 24/11/2026; pedido do dono: "pq tem papéis que não estão no
   modo trader? etfs e fiis", e "não precisa tirar do painel as coisas, é só quando for FIIs, substituir por outra coisa
   automaticamente.. vacância, etc."). Eles não estão no pacote do dia: entram no MESMO `EMP` depois de lidas as listas das

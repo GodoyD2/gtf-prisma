@@ -925,7 +925,7 @@ async function principal() {
       l.financeira = !!b.financeira;
       l.temFundamentos = true;
       l.fonteBalanco = { fonte: b.fonte, moeda: b.moeda, cambio: b.cambio, cik: b.cik, tickerLaFora: b.tickerEua, nome: b.nome, ...(b.nasdaq ? { exercicioNasdaq: b.nasdaq.exercicio, acoes: b.acoes?.fonte } : {}) };
-      fichas[chave] = { ...(fichas[chave] || {}), historicoLaFora: { moeda: b.moeda, anual: b.anual, trimestral: b.trimestral } };
+      fichas[chave] = { ...(fichas[chave] || {}), historicoLaFora: { moeda: b.moeda, anual: b.anual, trimestral: b.trimestral, ...(b.trimestralFonte ? { trimestralFonte: b.trimestralFonte } : {}) } };
       bdrsComBalanco += 1;
     } else if (b.fonte === 'CVM' && b.prefixoCvm && l.paridade && fin(b.acoes?.valor)) {
       const fundamentos = await consultarFundamentos(b.prefixoCvm);

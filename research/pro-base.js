@@ -298,7 +298,7 @@
       this.parar?.(); this.parar = null; this.controles = null; this.diarioBase = null; this.chaveVela = null;
       this.el.innerHTML = '';
       this.parar = GA.montar(this.el, {
-        ...op, prefs: 'prisma.site.pro.grafico', indPadrao: PADRAO_PRO, semPe: true,
+        ...op, prefs: 'prisma.site.pro.grafico', indPadrao: PADRAO_PRO, semPe: true, atalhosComAlt: true,
         podeTeclar: () => !document.body.classList.contains('editando'),
         controles: (c) => { this.controles = c; },
       });

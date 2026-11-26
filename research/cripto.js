@@ -237,7 +237,7 @@
       const st = (l.fora || []).filter((x) => x.motivo === 'stablecoin').map((x) => x.s);
       const tk = (l.fora || []).filter((x) => x.motivo !== 'stablecoin').map((x) => x.n || x.s);
       const sem = [st.length ? `stablecoins (${st.join(', ')})` : 'stablecoins', tk.length ? `tokens de outro ativo (${tk.join(', ')})` : null].filter(Boolean).join(' e ');
-      return `Lista: as dez maiores por valor de mercado na CoinGecko, sem ${esc(sem)}, refeita toda noite.`;
+      return `Lista: as ${l.criptos?.length || ''} maiores por valor de mercado na CoinGecko, sem ${esc(sem)}, refeita toda noite.`;
     };
     const quandoVivas = () => { const ems = [...vivas.values()].map((x) => x.em).filter(fin); return ems.length ? Math.max(...ems) : null; };
     const retratoTxt = (l) => { const em = Date.parse(l.mercadoEm || ''); return fin(em) ? `CoinGecko, retrato de ${diaBr(em)} às ${horaBr(em)}` : 'CoinGecko'; };
@@ -276,7 +276,9 @@
       const rodar = async (forcar, abrindo) => {
         if (!vivo || (document.hidden && !abrindo)) return;
         const antes = vivasEm;
-        if (forcar || Date.now() - vivasEm > VIVAS_MS) await atualizarVivas();
+        // A faixa do topo pede as 40 maiores; da lista de 50, a que ficou sem preço de agora pede de novo, pelos ids.
+        const faltam = (lista?.criptos || []).some((c) => !vivas.has(String(c.s).toUpperCase()));
+        if (forcar || faltam || Date.now() - vivasEm > VIVAS_MS) await atualizarVivas();
         if (vivo) await aoAtualizar(vivasEm !== antes);
       };
       rodar(false, true);
@@ -287,7 +289,7 @@
     };
 
     const htmlLista = () => `<div class="wrap">
-        <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">Criptomoedas</h1><p class="pag-sub">As dez maiores por valor de mercado, em dólares, com o gráfico de cada uma.</p></div></div>
+        <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">Criptomoedas</h1><p class="pag-sub">As maiores por valor de mercado, em dólares, com o gráfico de cada uma.</p></div></div>
         <section class="card" id="cr-lista"><p class="mudo" style="padding:22px;margin:0">Carregando…</p></section>
         <p class="mudo cr-nota" id="cr-lista-nota"></p>
       </div>`;
@@ -314,7 +316,7 @@
       if (!vivo || !$('#cr-corpo')) return;
       const c = l && l.criptos.find((x) => x.s === s);
       if (!c) {
-        $('#cr-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(s)}</h1><p class="pag-sub" style="margin:12px auto">${l ? 'O Prisma mostra as dez maiores criptomoedas por valor de mercado, e esta não está entre elas hoje.' : 'A lista das criptomoedas ainda não saiu. Ela é refeita toda noite.'}</p><a class="btn" href="#/cripto">Ver as criptomoedas</a></div>`;
+        $('#cr-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(s)}</h1><p class="pag-sub" style="margin:12px auto">${l ? `O Prisma mostra as ${l.criptos.length} maiores criptomoedas por valor de mercado, e esta não está entre elas hoje.` : 'A lista das criptomoedas ainda não saiu. Ela é refeita toda noite.'}</p><a class="btn" href="#/cripto">Ver as criptomoedas</a></div>`;
         return;
       }
       document.title = `${c.n} (${c.s}) · Prisma by The Link Research`;
@@ -340,7 +342,7 @@
           <p class="mudo cr-nota cr-nota-card" id="cr-fonte"></p>
         </section>
         <section class="card" style="margin-top:18px">
-          <div class="card-cab"><div><h3 class="card-titulo">As dez maiores criptomoedas</h3><p class="card-sub">Por valor de mercado, sem stablecoins</p></div></div>
+          <div class="card-cab"><div><h3 class="card-titulo">As maiores criptomoedas</h3><p class="card-sub">Por valor de mercado, sem stablecoins</p></div></div>
           <div class="cr-corpo-tabela" id="cr-tabela">${tabela(l, c.s)}</div>
         </section>`;
       ligarTabela($('#cr-tabela'));
@@ -352,16 +354,16 @@
         const comViva = !!(v && fin(v.preco));
         const fimArq = arq ? arq.d[arq.d.length - 1] : c.ate;
         // Cabeçalho: o preço de agora, ou o último fechamento com a data.
-        $('#cr-preco').textContent = usd(comViva ? v.preco : arq ? arq.c[arq.c.length - 1] : c.ult);
+        $('#cr-preco').textContent = usd(comViva ? v.preco : arq ? arq.c[arq.c.length - 1] : c.ult ?? c.preco);
         $('#cr-d1').innerHTML = comViva && fin(v.d1) ? deltaS(v.d1, 2) : '';
         $('#cr-d1-rot').textContent = comViva && fin(v.d1) ? 'em 24 horas' : '';
-        $('#cr-quando').textContent = comViva ? `${v.fonte}, ${diaBr(v.em)} às ${horaBr(v.em)}` : fimArq ? `Fechamento de ${dataBr(fimArq)}, 21h de Brasília` : '';
+        $('#cr-quando').textContent = comViva ? `${v.fonte}, ${diaBr(v.em)} às ${horaBr(v.em)}` : fimArq ? `Fechamento de ${dataBr(fimArq)}, 21h de Brasília` : Date.parse(c.em || '') ? `CoinGecko, ${diaBr(Date.parse(c.em))} às ${horaBr(Date.parse(c.em))}` : '';
         const vm = (comViva && fin(v.vm) ? v.vm : null) ?? c.vm;
         const vol = (comViva && fin(v.vol) ? v.vol : null) ?? c.vol;
         const fonteAgora = comViva ? `${esc(v.fonte)}, ${diaBr(v.em)} às ${horaBr(v.em)}` : retratoTxt(l);
         if (!arq) {
           $('#cr-periodo').textContent = '';
-          $('#g-cripto').innerHTML = '<p class="mudo" style="margin:0">O histórico desta moeda ainda não saiu. Ele é refeito toda noite.</p>';
+          $('#g-cripto').innerHTML = `<p class="mudo" style="margin:0">${c.fonte ? 'O histórico desta moeda ainda não saiu. Ele é refeito toda noite.' : 'Sem série diária desta moeda nas fontes abertas que o Prisma usa (Yahoo Finance e Binance): a página mostra só o retrato da CoinGecko.'}</p>`;
           $('#cr-mini').innerHTML = `<div>Valor de mercado<b>${usdGrande(vm)}</b></div><div>Volume em 24 horas<b>${usdGrande(vol)}</b></div><div>Posição<b>nº ${c.pos}</b></div><div>Símbolo<b>${esc(c.s)}</b></div>`;
           $('#cr-fonte').innerHTML = `Preço de agora, variação em 24 horas e valor de mercado: ${fonteAgora}. ${regraTxt(l)}`;
           pintarTabela();

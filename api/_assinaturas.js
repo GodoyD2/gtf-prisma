@@ -353,6 +353,14 @@ async function loginDaCasa(deps, cabecalhos) {
 
 /* ------------------------------------------------------------ a rota */
 
+function cupomDoBlack(env) {
+  const codigo = texto(env.GURU_CUPOM_BLACK).toUpperCase();
+  const desconto = Number(env.GURU_CUPOM_BLACK_DESCONTO);
+  if (!/^[A-Z0-9_-]{3,24}$/.test(codigo) || !(desconto > 0 && desconto < 100)) return null;
+  const parametro = texto(env.GURU_CUPOM_PARAMETRO);
+  return { plano: 'pro', codigo, desconto, parametro: /^[a-z_]{2,24}$/i.test(parametro) ? parametro : 'coupon' };
+}
+
 /**
  * POST ?acao=guru  aviso da Guru (assinatura ou venda)
  * GET  ?acao=config  configuração pública da cobrança (ligada ou não, links de compra, portal da Guru)
@@ -411,11 +419,15 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
       corpo: {
         cobranca: env.PRISMA_COBRANCA === '1',
         checkout: { investidor: texto(env.GURU_CHECKOUT_INVESTIDOR) || null, pro: texto(env.GURU_CHECKOUT_PRO) || null, proSemDesafio: texto(env.GURU_CHECKOUT_PRO_SEM_DESAFIO) || null },
-        // Trimestral e anual (23/11/2026): um link de compra por período, com o sufixo _TRIMESTRAL ou _ANUAL na mesma
+        // Semestral e anual (o semestral entrou no lugar do trimestral em 25/11/2026): um link de compra por período, com o sufixo _SEMESTRAL ou _ANUAL na mesma
         // variável (GURU_CHECKOUT_INVESTIDOR_ANUAL...). O `checkout` de cima continua sendo o do mensal. As ofertas
         // novas entram nas mesmas listas GURU_PRODUTOS_INVESTIDOR e GURU_PRODUTOS_PRO, sem mudar nada aqui.
         checkoutPorPeriodo: Object.fromEntries([['investidor', 'GURU_CHECKOUT_INVESTIDOR'], ['pro', 'GURU_CHECKOUT_PRO'], ['proSemDesafio', 'GURU_CHECKOUT_PRO_SEM_DESAFIO']]
-          .map(([plano, nome]) => [plano, { mensal: texto(env[nome]) || null, trimestral: texto(env[`${nome}_TRIMESTRAL`]) || null, anual: texto(env[`${nome}_ANUAL`]) || null }])),
+          .map(([plano, nome]) => [plano, { mensal: texto(env[nome]) || null, semestral: texto(env[`${nome}_SEMESTRAL`]) || null, anual: texto(env[`${nome}_ANUAL`]) || null }])),
+        // Cupom do Black (25/11/2026): o botão "Resgatar cupom" da tela dos planos só aparece, com a cobrança ligada,
+        // se o cupom estiver aqui, e ele tem de existir na Guru com o mesmo código e o mesmo desconto. O plano é a
+        // chave do servidor ('pro' é o Pro com o Desafio, que a tela chama de Black).
+        cupom: cupomDoBlack(env),
         portal: PORTAL_GURU,
       },
     };

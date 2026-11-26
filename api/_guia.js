@@ -46,6 +46,7 @@ import { acessoDe } from './_permissoes.js';
 import { consultarAtivo } from './_sellside.js';
 import { serieDoAtivo } from './_precos-ativo.js';
 import { diasEntre, mediana, fonteLimpa, mesmaFonte, fPreco } from '../app/js/guia-regras.js';
+import { LIQUIDEZ_DO_SITE } from '../app/js/site-regras.js';
 import { RECS, CAMPOS_MANUAIS, CAMPOS_MANUAIS_BDRS, ok, contagens, mudancas, agrupar, mesDaEdicao, mesSeguinte } from '../app/js/guia-regras.js';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
 
@@ -260,34 +261,84 @@ function linhasDoUniverso(universo, config) {
 // ------------------------------------------------------------ Guia de BDRs
 
 /*
- * Os 50 BDRs mais negociados da B3 em 12/11/2026, pelo volume médio de 2 meses (pedido da equipe em
- * 13/11/2026: "50 BDRs mais líquidos da bolsa, por agora").
+ * Cobertura do Guia de BDRs: todo BDR com página no site (o mesmo piso, `LIQUIDEZ_DO_SITE`, volume médio
+ * de 2 meses), menos os que o Guia de Ações já cobre (XPBR31, ROXO34, AURA33 e INBR34), para a mesma
+ * empresa não ter duas recomendações.
  *
- * Lista fixa de propósito: o corte por liquidez troca o 50º papel quase todo dia (GSGI34 a R$ 2,5 mi
- * e L1RC34 a R$ 2,4 mi), e a cobertura não pode mudar no meio do mês com recomendação já dada.
- * Ficam de fora os BDRs que o Guia de Ações já cobre (XPBR31, ROXO34, AURA33 e INBR34), para a mesma
- * empresa não ter duas recomendações; o 51º ao 54º da lista entraram no lugar deles.
+ * Até 25/11/2026 era uma lista fixa dos 50 mais negociados em 12/11/2026, e ficavam de fora Disney,
+ * Mastercard, Walmart, Johnson & Johnson, Salesforce, SpaceX, Anthropic e dezenas de outros (pedido do dono:
+ * "incluir os BDRs importantes que não estão lá"). A lista era fixa para a cobertura não mudar no meio do
+ * mês com recomendação já dada; essa garantia agora é a segunda regra: BDR com recomendação, alvo ou nota
+ * gravados no rascunho continua no guia mesmo se o volume cair abaixo do piso.
  *
- * As faixas são escritas aqui porque a B3 não classifica BDR, e o setor que o universo traz para
- * eles é de outra empresa em vários casos (Cloudflare em Materiais Básicos, ServiceNow em Utilidade
- * Pública, Applied Materials em Saúde). O segundo campo é o código da ação lá fora.
+ * A faixa e o código lá fora são escritos aqui (`BDRS_POR_FAIXA`) porque a B3 não classifica BDR. BDR novo
+ * que passar do piso entra sozinho: a faixa sai do setor do universo (`FAIXA_DO_SETOR`) e o código lá fora
+ * do balanço (`fonteBalanco.tickerLaFora`), até alguém pôr a linha dele na tabela.
  */
-const COBERTURA_BDRS = {
+const BDRS_POR_FAIXA = {
   'Semicondutores': [['NVDC34', 'NVDA'], ['TSMC34', 'TSM'], ['AVGO34', 'AVGO'], ['MUTC34', 'MU'], ['A1MD34', 'AMD'], ['ASML34', 'ASML'],
-    ['ITLC34', 'INTC'], ['QCOM34', 'QCOM'], ['A1MT34', 'AMAT'], ['L1RC34', 'LRCX'], ['M2RV34', 'MRVL']],
+    ['ITLC34', 'INTC'], ['QCOM34', 'QCOM'], ['A1MT34', 'AMAT'], ['L1RC34', 'LRCX'], ['M2RV34', 'MRVL'], ['SKHY34', 'SKHY'], ['K1LA34', 'KLAC'],
+    ['TEXA34', 'TXN']],
   'Software e segurança digital': [['MSFT34', 'MSFT'], ['ORCL34', 'ORCL'], ['P2LT34', 'PLTR'], ['C2RW34', 'CRWD'], ['P2AN34', 'PANW'],
-    ['N2ET34', 'NET'], ['F1TN34', 'FTNT'], ['D1DG34', 'DDOG']],
-  'Hardware e armazenamento': [['AAPL34', 'AAPL'], ['D1EL34', 'DELL'], ['W1DC34', 'WDC'], ['S1TX34', 'STX']],
-  'Internet e mídia': [['GOGL34', 'GOOGL'], ['M1TA34', 'META'], ['NFLX34', 'NFLX']],
-  'Comércio eletrônico': [['AMZO34', 'AMZN'], ['MELI34', 'MELI'], ['BABA34', 'BABA']],
-  'Consumo e mobilidade': [['TSLA34', 'TSLA'], ['U1BE34', 'UBER'], ['BKNG34', 'BKNG'], ['NIKE34', 'NKE']],
-  'Alimentos e bebidas': [['JBSS32', 'JBS'], ['COCA34', 'KO']],
-  'Bancos': [['JPMC34', 'JPM'], ['BOAC34', 'BAC'], ['CTGP34', 'C'], ['GSGI34', 'GS']],
-  'Serviços financeiros': [['BERK34', 'BRK.B'], ['VISA34', 'V'], ['STOC34', 'STNE'], ['PAGS34', 'PAGS']],
+    ['N2ET34', 'NET'], ['F1TN34', 'FTNT'], ['D1DG34', 'DDOG'], ['ANTH34', 'ANT'], ['O1KT34', 'OKTA'], ['S1NP34', 'SNPS'], ['A1KA34', 'AKAM'],
+    ['S2NW34', 'SNOW'], ['Z2SC34', 'ZS'], ['C1DN34', 'CDNS'], ['N1OW34', 'NOW'], ['SSFO34', 'CRM'], ['ADBE34', 'ADBE'], ['R2PD34', 'RPD'],
+    ['IBMB34', 'IBM'], ['A1PP34', 'APP'], ['S2HO34', 'SHOP']],
+  'Hardware e armazenamento': [['AAPL34', 'AAPL'], ['D1EL34', 'DELL'], ['W1DC34', 'WDC'], ['S1TX34', 'STX'], ['A1NE34', 'ANET'], ['N1TA34', 'NTAP'],
+    ['G1LW34', 'GLW'], ['CSCO34', 'CSCO'], ['A1PH34', 'APH'], ['NOKI34', 'NOK'], ['A1PL34', 'APLD'], ['RGTI34', 'RGTI']],
+  'Internet e mídia': [['GOGL34', 'GOOGL'], ['M1TA34', 'META'], ['NFLX34', 'NFLX'], ['DISB34', 'DIS'], ['T1TW34', 'TTWO'], ['S1PO34', 'SPOT'],
+    ['BIDU34', 'BIDU']],
+  'Telecomunicações': [['VERZ34', 'VZ'], ['ATTB34', 'T']],
+  'Comércio eletrônico': [['AMZO34', 'AMZN'], ['MELI34', 'MELI'], ['BABA34', 'BABA'], ['S2EA34', 'SE'], ['P1DD34', 'PDD']],
+  'Consumo e mobilidade': [['TSLA34', 'TSLA'], ['U1BE34', 'UBER'], ['BKNG34', 'BKNG'], ['NIKE34', 'NKE'], ['MCDC34', 'MCD'], ['HOME34', 'HD'],
+    ['AIRB34', 'ABNB'], ['A2FY34', 'AFYA']],
+  'Alimentos e bebidas': [['JBSS32', 'JBS'], ['COCA34', 'KO'], ['PEPB34', 'PEP']],
+  'Varejo e consumo básico': [['WALM34', 'WMT'], ['COWC34', 'COST'], ['PGCO34', 'PG']],
+  'Bancos': [['JPMC34', 'JPM'], ['BOAC34', 'BAC'], ['CTGP34', 'C'], ['GSGI34', 'GS'], ['WFCO34', 'WFC'], ['MSBR34', 'MS'], ['BCSA34', 'SAN']],
+  'Serviços financeiros': [['BERK34', 'BRK.B'], ['VISA34', 'V'], ['STOC34', 'STNE'], ['PAGS34', 'PAGS'], ['MSCD34', 'MA'], ['SPGI34', 'SPGI'],
+    ['PYPL34', 'PYPL'], ['BLAK34', 'BLK'], ['AXPB34', 'AXP']],
   'Cripto': [['M2ST34', 'MSTR'], ['C2OI34', 'COIN']],
-  'Saúde': [['LILY34', 'LLY'], ['M1RN34', 'MRNA']],
-  'Petróleo e mineração': [['EXXO34', 'XOM'], ['CHVX34', 'CVX'], ['FCXO34', 'FCX']],
+  'Saúde': [['LILY34', 'LLY'], ['M1RN34', 'MRNA'], ['JNJB34', 'JNJ'], ['UNHH34', 'UNH'], ['N1VO34', 'NVO'], ['MRCK34', 'MRK'], ['PFIZ34', 'PFE']],
+  'Petróleo e mineração': [['EXXO34', 'XOM'], ['CHVX34', 'CVX'], ['FCXO34', 'FCX'], ['N1EM34', 'NEM'], ['RIOT34', 'RIO'], ['S2GM34', 'SGML'],
+    ['TXSA34', 'TX'], ['M2PM34', 'MP'], ['S1BS34', 'SBSW'], ['COPH34', 'COP'], ['OXYP34', 'OXY']],
+  'Indústria, defesa e transporte': [['SPCX34', 'SPCX'], ['CATP34', 'CAT'], ['RYTT34', 'RTX'], ['BOEI34', 'BA'], ['E1TN34', 'ETN'], ['V1RT34', 'VRT'],
+    ['U1AL34', 'UAL'], ['AALL34', 'AAL'], ['EVEB31', 'EVEX'], ['Q2SC34', 'QS']],
+  'Energia elétrica': [['V1ST34', 'VST'], ['NEXT34', 'NEE'], ['G2EV34', 'GEV'], ['FSLR34', 'FSLR']],
+  'Agronegócio': [['DEEC34', 'DE'], ['F1MC34', 'FMC'], ['MOSC34', 'MOS']],
 };
+/*
+ * Fora do Guia de BDRs por decisão do dono (25/11/2026, olhando a lista automática: "aqui não precisa"). Vence o
+ * piso de volume e a posição gravada: Datadog, Fortinet e Cloudflare tinham recomendação e saíram com ela.
+ * As linhas continuam em `BDRS_POR_FAIXA`, para o papel voltar com faixa e código se sair daqui.
+ */
+const FORA_DO_GUIA_DE_BDRS = new Set([
+  'N1OW34', 'C1DN34', 'S1NP34', 'D1DG34', 'Z2SC34', 'O1KT34', 'A1KA34', 'R2PD34', 'F1TN34', 'N2ET34', 'S2NW34', // software e segurança
+  'G1LW34', 'NOKI34', 'N1TA34', 'A1PL34', 'RGTI34', 'A1PH34', // hardware e redes
+  'EVEB31', 'U1AL34', 'V1RT34', 'E1TN34', 'RYTT34', // indústria
+  'BCSA34', 'F1MC34', // Santander e FMC
+  'BIDU34', 'TXSA34', 'FCXO34', 'M2PM34', 'N1EM34', 'S2GM34', 'AXPB34', // segunda leva, no mesmo dia (Freeport tinha recomendação)
+]);
+
+const DO_BDR = new Map(Object.entries(BDRS_POR_FAIXA).flatMap(([faixa, papeis]) => papeis.map(([t, us]) => [t, { faixa, us }])));
+
+/** BDR fora da tabela: a faixa pelo setor do universo (taxonomia da B3, da tabela conferida do simulador). */
+const FAIXA_DO_SETOR = {
+  'Tecnologia da Informação': 'Software e segurança digital',
+  'Comunicações': 'Internet e mídia',
+  'Consumo Cíclico': 'Consumo e mobilidade',
+  'Consumo não Cíclico': 'Varejo e consumo básico',
+  'Financeiro': 'Serviços financeiros',
+  'Saúde': 'Saúde',
+  'Petróleo. Gás e Biocombustíveis': 'Petróleo e mineração',
+  'Materiais Básicos': 'Petróleo e mineração',
+  'Bens Industriais': 'Indústria, defesa e transporte',
+  'Utilidade Pública': 'Energia elétrica',
+};
+
+/** BDRs que o Guia de Ações cobre: lá só entram pela lista fixa ou pela de inclusão forçada (a regra automática é de ação e unit). */
+const noGuiaDeAcoes = (e) => [e.ticker, ...(e.tickers || [])].some((t) => FAIXA_FIXA[t] || INCLUIR_SEMPRE.has(t));
+
+/** A equipe já se posicionou no papel (recomendação, alvo ou nota no rascunho): ele não sai por volume. */
+const temPosicao = (rascunho, t) => { const m = rascunho?.papeis?.[t]; return !!(m && typeof m === 'object' && (m.rec || m.alvo || m.nota)); };
 
 /*
  * Linha do BDR: preço, volume e desempenho da B3, em reais (o desempenho inclui o câmbio). Valor de
@@ -295,47 +346,46 @@ const COBERTURA_BDRS = {
  * CVM para Inter, Aura e JBS N.V., com o preço do BDR e a paridade (scripts/bdrs-sec.mjs e o passo
  * 8b do universo). `plf` é o P/L dos próximos 12 meses pelo consenso de lá (Zacks, pela Nasdaq).
  */
-function linhasDeBdrs(universo) {
-  const porTicker = new Map();
-  for (const e of Object.values(universo?.empresas || {})) for (const t of [e.ticker, ...(e.tickers || [])]) porTicker.set(t, e);
+function linhasDeBdrs(universo, rascunho) {
   const saida = [];
-  for (const [faixa, papeis] of Object.entries(COBERTURA_BDRS)) {
-    for (const [t, us] of papeis) {
-      const e = porTicker.get(t);
-      if (!e) continue;
-      const research = e.research || {};
-      const ret = e.retornos || {};
-      const risco = e.risco || {};
-      saida.push({
-        t,
-        n: e.nome,
-        nome: nomeDaEmpresa(t, e.nome) || t,
-        s: faixa,
-        ss: '',
-        seg: '',
-        faixa,
-        us,
-        p: num(e.preco),
-        dp: e.dataPreco || null,
-        a: num(research.alvoMediano),
-        nc: research.comPrecoAlvo || 0,
-        ult: research.ultimo || null,
-        vm: num(e.valorDeMercado),
-        liq: num(e.liquidez),
-        l: num(e.indicadores?.lucro12m),
-        roe: num(e.indicadores?.roe),
-        pvp: num(e.indicadores?.pvp),
-        pl: num(e.indicadores?.pl),
-        plf: num(e.projecaoLaFora?.ntm?.pl),
-        ev: num(e.indicadores?.evEbitda),
-        dy: num(e.indicadores?.dy),
-        m1: num(ret.m1),
-        ytd: num(ret.ytd),
-        a1: num(ret.a1),
-        vol: num(risco.vol1a),
-        dmax: num(risco.distMax52),
-      });
-    }
+  for (const e of Object.values(universo?.empresas || {})) {
+    const t = e.ticker;
+    if (e.tipo !== 'bdr' || e.sucedidaPor || noGuiaDeAcoes(e) || FORA_DO_GUIA_DE_BDRS.has(t)) continue;
+    if (!((e.liquidez || 0) >= LIQUIDEZ_DO_SITE) && !temPosicao(rascunho, t)) continue;
+    const faixa = DO_BDR.get(t)?.faixa || FAIXA_DO_SETOR[e.setor] || 'Outros';
+    const us = DO_BDR.get(t)?.us || e.fonteBalanco?.tickerLaFora || null;
+    const research = e.research || {};
+    const ret = e.retornos || {};
+    const risco = e.risco || {};
+    saida.push({
+      t,
+      n: e.nome,
+      nome: nomeDaEmpresa(t, e.nome) || t,
+      s: faixa,
+      ss: '',
+      seg: '',
+      faixa,
+      us,
+      p: num(e.preco),
+      dp: e.dataPreco || null,
+      a: num(research.alvoMediano),
+      nc: research.comPrecoAlvo || 0,
+      ult: research.ultimo || null,
+      vm: num(e.valorDeMercado),
+      liq: num(e.liquidez),
+      l: num(e.indicadores?.lucro12m),
+      roe: num(e.indicadores?.roe),
+      pvp: num(e.indicadores?.pvp),
+      pl: num(e.indicadores?.pl),
+      plf: num(e.projecaoLaFora?.ntm?.pl),
+      ev: num(e.indicadores?.evEbitda),
+      dy: num(e.indicadores?.dy),
+      m1: num(ret.m1),
+      ytd: num(ret.ytd),
+      a1: num(ret.a1),
+      vol: num(risco.vol1a),
+      dmax: num(risco.distMax52),
+    });
   }
   return saida.sort((a, b) => a.t.localeCompare(b.t));
 }
@@ -350,12 +400,12 @@ const LIVROS = {
   acoes: {
     id: 'acoes', nome: 'Guia de Ações', rascunho: 'guia:rascunho', edicao: 'guia:edicao:',
     arquivo: 'guia.json', pastaEdicoes: 'guia-edicoes', campos: CAMPOS_MANUAIS,
-    linhas: (universo, config) => linhasDoUniverso(universo, config),
+    linhas: (universo, rascunho) => linhasDoUniverso(universo, rascunho.config),
   },
   bdrs: {
     id: 'bdrs', nome: 'Guia de BDRs', rascunho: 'guia-bdrs:rascunho', edicao: 'guia-bdrs:edicao:',
     arquivo: 'guia-bdrs.json', pastaEdicoes: 'guia-bdrs-edicoes', campos: CAMPOS_MANUAIS_BDRS,
-    linhas: (universo) => linhasDeBdrs(universo),
+    linhas: (universo, rascunho) => linhasDeBdrs(universo, rascunho),
   },
 };
 const livroDe = (id) => LIVROS[id] || LIVROS.acoes;
@@ -607,7 +657,7 @@ async function montarRascunho(L) {
   if (!universo) return null;
   const [{ rascunho, carimbo }, publicadas] = await Promise.all([lerRascunho(L), listarEdicoes(L)]);
   const hoje = hojeEmBrasilia();
-  const linhas = L.linhas(universo, rascunho.config).map((l) => juntar(l, manualDe(rascunho, l.t, L)));
+  const linhas = L.linhas(universo, rascunho).map((l) => juntar(l, manualDe(rascunho, l.t, L)));
   const id = idDoRascunho(publicadas, hoje);
   const anterior = publicadas.length ? resumoDaAnterior(await lerEdicao(L, publicadas[publicadas.length - 1].id)) : null;
   return { universo, rascunho, carimbo, hoje, linhas, publicadas, id, anterior };
@@ -751,7 +801,7 @@ async function responderCasas(L, query) {
   if (!/^[A-Z0-9]{4,8}$/.test(ticker)) return { status: 400, body: { erro: 'Informe o papel: /api/guia-casas?ticker=ITUB4.' } };
   const universo = await lerUniverso();
   if (!universo) return SEM_UNIVERSO;
-  const linha = L.linhas(universo, (await lerRascunho(L)).rascunho.config).find((l) => l.t === ticker);
+  const linha = L.linhas(universo, (await lerRascunho(L)).rascunho).find((l) => l.t === ticker);
   if (!linha) return { status: 404, body: { erro: `${ticker}: fora da cobertura do guia.` } };
   const d = await casasDoPapel(ticker, linha.p, hojeEmBrasilia());
   // `consensoDaTabela` é o que a linha do guia usa (universo da noite): a tela avisa se o acervo já andou.
@@ -901,7 +951,7 @@ async function editar(L, body, quem) {
    */
   for (let tentativa = 1; ; tentativa++) {
     const { rascunho, carimbo } = await lerRascunho(L);
-    const cobertura = new Map(L.linhas(universo, rascunho.config).map((l) => [l.t, l]));
+    const cobertura = new Map(L.linhas(universo, rascunho).map((l) => [l.t, l]));
     const quando = new Date().toISOString();
     const tocados = new Map();
     const novos = [];
@@ -1036,6 +1086,32 @@ export async function executarGuia({ acao, livro = 'acoes', method = 'GET', quer
   return { status: 404, body: { erro: 'Rota não encontrada' } };
 }
 
+/** A linha que o site público pode mostrar (ver coberturaPublica): recomendação, alvo e faixa. */
+function paraOPublico(r) {
+  const rec = RECS.includes(r.rec) ? r.rec : null;
+  const gravado = ok(r.alvoProprio?.v) && r.alvoProprio.v > 0 ? r.alvoProprio.v : null;
+  const daMediana = !gravado && rec && ok(r.a) && r.a > 0 ? r.a : null;
+  return {
+    t: r.t, faixa: r.faixa || null, rec,
+    alvo: gravado ?? daMediana,
+    alvoEm: gravado ? (r.alvoProprio.em ? String(r.alvoProprio.em).slice(0, 10) : null) : daMediana && r.ult ? String(r.ult).slice(0, 10) : null,
+  };
+}
+
+/**
+ * Todas as edições publicadas de um guia, da mais antiga para a mais nova, com as linhas no formato público. Para o
+ * histórico das recomendações do site (scripts/site-recomendacoes.mjs). Só leitura.
+ */
+export async function edicoesPublicas(livro = 'acoes') {
+  const L = livroDe(livro);
+  const out = [];
+  for (const cab of await listarEdicoes(L)) {
+    const e = await lerEdicao(L, cab.id);
+    if (e) out.push({ id: e.id, mes: mesDaEdicao(e.id), em: e.publicadaEm || null, linhas: (e.linhas || []).map(paraOPublico) });
+  }
+  return out;
+}
+
 /*
  * O que o site público (research/, scripts/site-dados.mjs) pode mostrar de um guia: a recomendação,
  * o alvo que a equipe escolheu (de qualquer origem: quem decidiu foi a equipe) e a faixa. Nunca a
@@ -1053,24 +1129,14 @@ export async function coberturaPublica(livro = 'acoes') {
    * recomendação saíam no site sem alvo. A mediana só conta com recomendação: sem ela a equipe não
    * se posicionou. A data é a do alvo gravado ou a do relatório mais recente da mediana.
    */
-  const publico = (r) => {
-    const rec = RECS.includes(r.rec) ? r.rec : null;
-    const gravado = ok(r.alvoProprio?.v) && r.alvoProprio.v > 0 ? r.alvoProprio.v : null;
-    const daMediana = !gravado && rec && ok(r.a) && r.a > 0 ? r.a : null;
-    return {
-      t: r.t, faixa: r.faixa || null, rec,
-      alvo: gravado ?? daMediana,
-      alvoEm: gravado ? (r.alvoProprio.em ? String(r.alvoProprio.em).slice(0, 10) : null) : daMediana && r.ult ? String(r.ult).slice(0, 10) : null,
-    };
-  };
   const publicadas = await listarEdicoes(L);
   if (publicadas.length) {
     const e = await lerEdicao(L, publicadas[publicadas.length - 1].id);
-    if (e) return { livro: L.id, fonte: 'edicao', id: e.id, mes: mesDaEdicao(e.id), em: e.publicadaEm || null, linhas: (e.linhas || []).map(publico) };
+    if (e) return { livro: L.id, fonte: 'edicao', id: e.id, mes: mesDaEdicao(e.id), em: e.publicadaEm || null, linhas: (e.linhas || []).map(paraOPublico) };
   }
   const universo = await lerUniverso();
   const { rascunho } = await lerRascunho(L);
   const id = idDoRascunho(publicadas, hojeEmBrasilia());
-  const linhas = universo ? L.linhas(universo, rascunho.config).map((l) => juntar(l, manualDe(rascunho, l.t, L))) : [];
-  return { livro: L.id, fonte: 'rascunho', id, mes: mesDaEdicao(id), em: rascunho.salvoEm || null, linhas: linhas.map(publico) };
+  const linhas = universo ? L.linhas(universo, rascunho).map((l) => juntar(l, manualDe(rascunho, l.t, L))) : [];
+  return { livro: L.id, fonte: 'rascunho', id, mes: mesDaEdicao(id), em: rascunho.salvoEm || null, linhas: linhas.map(paraOPublico) };
 }
