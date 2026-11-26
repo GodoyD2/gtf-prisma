@@ -189,7 +189,7 @@ export async function executarAdmin({ metodo = 'GET', acao = '', cabecalhos = {}
   let admin = false;
   try { admin = usuario.confirmado && usuario.email && (fixos.has(usuario.email) || await b.ehAdmin(usuario.email)); } catch (e) {
     console.error(`admin: falha ao conferir o administrador (${e.message})`);
-    return { status: 502, corpo: { erro: 'não deu para conferir o acesso agora' } };
+    return { status: 502, corpo: { erro: 'Falha do servidor ao conferir o acesso. Tente de novo em instantes.' } };
   }
   if (!admin) return { status: 403, corpo: { erro: 'Esta página é só para os administradores do site.' } };
   const por = usuario.email;

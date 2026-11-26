@@ -166,8 +166,15 @@
         desenhar();
       } catch (e) {
         if (!vivo) return;
-        const entrar = e.status === 401;
-        $('#adm-corpo').innerHTML = `<div class="card adm-card adm-vazio"><p>${esc(e.message)}</p>${entrar ? '<a class="btn btn-cobalto" href="#/minha-carteira">Entrar na conta</a>' : ''}</div>`;
+        // Sem login ou sem ser administrador: um recado e o caminho, nunca a tela quebrada.
+        const recado = e.status === 401 ? 'Entre com uma conta de administrador para abrir o painel.'
+          : e.status === 403 ? 'Esta conta não é de administrador. Entre com uma conta de administrador para abrir o painel.'
+          : e.message; // 5xx: o servidor já diz que a falha é dele (502) ou da configuração (503)
+        const botao = e.status === 401 ? '<a class="btn btn-cobalto" href="#/entrar">Entrar</a>'
+          : e.status === 403 ? '<a class="btn" href="#/conta">Minha conta</a>' : '';
+        $('#adm-corpo').innerHTML = `<div class="card adm-card adm-vazio"><p>${esc(recado)}</p>${botao}</div>`;
+        // "Entrar" pela conta do site, que guarda a volta para #/admin depois do login.
+        $('#adm-corpo a[href="#/entrar"]')?.addEventListener('click', (ev) => { if (window.PrismaConta?.entrar) { ev.preventDefault(); window.PrismaConta.entrar(); } });
       }
     }
 

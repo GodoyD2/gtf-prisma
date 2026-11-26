@@ -67,7 +67,7 @@ export function chaveDe({ balancos, eventos }) {
  * O pacote de fatos de uma empresa, em texto, e as fontes (comunicados da CVM) que o texto pode citar.
  * `e` é a linha do pacote do site; `hoje` e `dataPreco` em ISO.
  */
-export function montarPacote({ e, balancos, perfil, eventos, dataPreco, hoje }) {
+export function montarPacote({ e, balancos, perfil, eventos, dataPreco, hoje, contexto = '' }) {
   const L = [];
   const fontes = new Map();
   const fin_ = !!(balancos?.financeira || e.fin);
@@ -195,7 +195,9 @@ export function montarPacote({ e, balancos, perfil, eventos, dataPreco, hoje }) 
     L.push('');
   }
   if (e.proximoBalanco?.data) L.push(`## Próximo balanço\n- Data prevista: ${dataBr(e.proximoBalanco.data)}.\n`);
-  return { texto: L.join('\n'), fontes, trimestre: q ? rotuloTri(q.fim) : null };
+  // Setor, pares e cenário econômico (_relatorio-dados.mjs, textoDoContexto), desde a versão em PDF.
+  if (contexto) L.push(contexto);
+  return { texto: L.join('\n'), fontes, trimestre: q ? rotuloTri(q.fim) : null, contexto: !!contexto };
 }
 
 // Juízo de valor e previsão: o texto descreve, quem avalia é a equipe (Guia) e o leitor.
@@ -206,8 +208,12 @@ export const SECOES = [
   ['resultado', 'O último resultado'],
   ['balanco', 'Balanço e caixa'],
   ['bolsa', 'Na bolsa'],
+  ['setor', 'Setor e pares'],
+  ['cenario', 'Cenário econômico'],
   ['comunicados', 'Comunicados recentes'],
 ];
+/** Versão do texto: a 2 tem setor, pares e cenário e vai em PDF. A 1 (26/11/2026, só a empresa) é reescrita. */
+export const VERSAO_TEXTO = 2;
 
 export const ESQUEMA = {
   type: 'object', additionalProperties: false, required: ['titulo', 'linhaFina', 'destaques', 'secoes', 'fontes'],
@@ -244,8 +250,9 @@ export function conferirRelatorio(t, pac) {
   if (t.destaques.some((d) => d.length > 160)) erros.push('destaque com mais de 160 caracteres');
   for (const k of ['empresa', 'resultado', 'bolsa']) if (!t.secoes[k].length) erros.push(`a seção "${k}" está vazia`);
   const pars = SECOES.flatMap(([k]) => t.secoes[k]);
-  if (pars.length > 12) erros.push('mais de 12 parágrafos');
+  if (pars.length > 16) erros.push('mais de 16 parágrafos');
   if (pars.some((p) => p.length > 900)) erros.push('parágrafo com mais de 900 caracteres');
+  if (pac.contexto) for (const k of ['setor', 'cenario']) if (!t.secoes[k].length) erros.push(`a seção "${k}" está vazia`);
   if (!pac.fontes.size && t.secoes.comunicados.length) erros.push('a seção "comunicados" tem de ficar vazia: o pacote não tem comunicados');
   for (const f of t.fontes) if (!pac.fontes.has(f)) erros.push(`fonte que não existe no pacote: ${f}`);
   return erros;
@@ -258,9 +265,10 @@ Regras, todas obrigatórias:
 2. Descreva, não avalie. Proibido recomendar, prever ou julgar o preço: nada de "barata", "cara", "atrativa", "oportunidade", "vale a pena", "deve subir", "tende a", "esperamos", "acreditamos", nem preço-alvo. Diga o que aconteceu e compare com a história da própria empresa; o leitor tira a conclusão.
 3. Lucro é sempre o lucro dos controladores. Quando uma ponta é prejuízo, não há variação percentual: diga em palavras ("voltou ao lucro", "o prejuízo diminuiu").
 4. Número de mercado (preço, valor de mercado, múltiplos, dividend yield) sempre com a data do fechamento do pacote ("no fechamento de 25/11/2026").
-5. Comunicados: o pacote traz só o assunto, não o conteúdo. Diga que a empresa comunicou à CVM tal assunto, na data; não invente o que o documento diz. Cite a fonte pelo id entre colchetes no fim da frase, como [C1], e liste os ids usados em "fontes". Sem comunicados no pacote, a seção fica vazia.
-6. Empresa financeira (banco, seguradora): não fale de EBITDA, margem EBITDA nem dívida líquida.
-7. Sem travessão (—), sem emoji, sem exclamação, sem adjetivos de marketing. Não cite casas de análise, bancos de investimento nem a The Link.
+5. Setor e cenário: compare a empresa com os pares e o setor só com os números do pacote ("o ROE de 31,4% fica acima da mediana de 18,2% do segmento"), sem dizer se isso é bom ou ruim para a ação. O Focus é a mediana das expectativas do mercado coletada pelo Banco Central: escreva "o mercado espera, segundo o Focus", nunca como previsão sua. Ligue o cenário à empresa só pelo que o pacote mostra (o preço da commodity do setor, a reação histórica da ação ao juro, o beta), sem inventar mecanismo que o pacote não traz.
+6. Comunicados: o pacote traz só o assunto, não o conteúdo. Diga que a empresa comunicou à CVM tal assunto, na data; não invente o que o documento diz. Cite a fonte pelo id entre colchetes no fim da frase, como [C1], e liste os ids usados em "fontes". Sem comunicados no pacote, a seção fica vazia.
+7. Empresa financeira (banco, seguradora): não fale de EBITDA, margem EBITDA nem dívida líquida.
+8. Sem travessão (—), sem emoji, sem exclamação, sem adjetivos de marketing. Não cite casas de análise, bancos de investimento nem a The Link.
 
 Formato:
 - titulo: até 100 caracteres, o fato mais importante do último resultado ou da empresa, como manchete ("Lucro da WEG sobe 7,6% no 3T26 e margem EBITDA fica em 22%").
@@ -270,5 +278,7 @@ Formato:
 - secoes.resultado: 1 a 3 parágrafos (último trimestre contra o mesmo trimestre do ano anterior e contra o anterior, 12 meses, trajetória dos exercícios).
 - secoes.balanco: 1 parágrafo (patrimônio, caixa e dívida, geração de caixa, proventos pagos).
 - secoes.bolsa: 1 a 2 parágrafos (preço, variação, múltiplos contra a própria história, dividend yield).
+- secoes.setor: 1 parágrafo (o setor contra o Ibovespa em 12 meses e a empresa contra a mediana dos pares). Vazio se o pacote não tiver a seção.
+- secoes.cenario: 1 a 2 parágrafos (juros, inflação e o que o Focus espera, dólar, exterior, a commodity do setor e como a ação costuma reagir ao juro). Vazio se o pacote não tiver a seção.
 - secoes.comunicados: 0 a 2 parágrafos.
-Cada parágrafo com até 700 caracteres.`;
+Cada parágrafo com até 700 caracteres. O texto vai num relatório em PDF, com tabelas e gráficos ao lado: não repita em fila os números que já estão nas tabelas; escolha os que contam a história.`;

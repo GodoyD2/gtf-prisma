@@ -4854,6 +4854,27 @@ depois de Nossa visão, com a aba "Relatório". BDR fica de fora (o balanço é 
 - Ensaio: `RELATORIOS_PREVIA=1` grava os pacotes de 5 empresas (ou as de `RELATORIOS_SO=WEGE,PETR`) em
   `cache/relatorios-pacotes/` sem chamar a API; `RELATORIOS_SAIDA=<pasta>` escreve fora do que vai ao ar;
   `PRISMA_RAIZ_DADOS=<pasta>` lê os dados de outra cópia. Testes em `tests/relatorio-empresa.test.mjs`.
+- **PDF com a marca, micro e macro (desde 26/11/2026, pedido do dono: "um PDF e não um texto enorme; a pessoa baixa e
+  lê se quiser; tem que ser um relatório muito bom, com micro, macro e nossa marca")**. `historico/relatorios/<PREFIXO>.pdf`,
+  A4 de 5 a 6 páginas: capa escura com a manchete, números da capa, destaques e o preço contra o índice; depois A empresa,
+  O último resultado, Balanço e caixa, Na bolsa, Setor e pares, Cenário econômico, comunicados e "Sobre este relatório".
+  - **A foto dos números** (`montarDados` em `scripts/_relatorio-dados.mjs`, puro) vai no JSON (`dados`) e é o que o PDF
+    desenha. Pares: o segmento da B3, subindo para subsetor e setor com menos de três (`paresDe`, sem BDR nem segunda
+    classe). Cenário: Selic, IPCA, Focus (este ano e o seguinte), curva da ANBIMA, DI de jan/31, dólar, PIB, Treasury e
+    Fed, de `cache/bw-macro.json` e do pacote do site. Commodity só onde o painel tem o preço que move o setor
+    (`commodityDoSetor`: Brent, minério, ouro, soja); celulose, boi e açúcar não estão lá, e pôr outra no lugar seria
+    inventar a relação. Sensibilidade ao juro e beta como medida do passado; o dólar fica de fora (sem significância).
+  - **O texto ganhou Setor e pares e Cenário econômico** (`VERSAO_TEXTO = 2`): `textoDoContexto` entra no pacote fechado e
+    a conferência é a mesma. O Focus é sempre "o mercado espera, segundo o Focus", nunca previsão do Prisma. Relatório da
+    versão 1 entra na fila logo depois das empresas sem relatório (`antigos`) e conta como primeira rodada no orçamento.
+  - **Desenho** em `scripts/_relatorio-pdf.mjs` (`htmlDoRelatorio`, puro; `VERSAO_PDF`): gráficos em SVG escritos ali,
+    rodapé e número de página por caixas de margem do `@page`, `.abre` segurando o título da seção junto do primeiro bloco
+    (sem isso o "Comunicados" ficava sozinho no pé da página). Impresso pelo Chrome sem tela no Mac (`imprimirPdfs`),
+    sem API: toda rodada imprime quem não tem PDF, tem desenho de versão mais velha ou teve o texto reescrito
+    (`precisaDePdf`); PDF com menos de 10 KB é recusado. Relatório da versão 1 sem `dados` ganha a foto do dia na
+    primeira impressão. `RELATORIOS_SO_PDF=1` só imprime. Mudou o desenho: suba `VERSAO_PDF` e todos saem de novo.
+  - **Na página**: com `pdf` no JSON, a seção é um cartão com a capa em miniatura, os destaques e "Baixar o relatório
+    (PDF)"; o texto fica na página, fechado ("Ler aqui"). Sem PDF, o texto aberto de antes.
 
 ## Guias em PDF no site (#/guia/acoes e #/guia/bdrs, desde 26/11/2026)
 
@@ -5049,6 +5070,15 @@ assinaturas vigentes". É o espelho da tela de Acessos do Prisma interno, no pro
   abre sempre em `pro` e só com a confirmação põe `body.ver-admin` (a barra `.previa` some sem ela, por CSS com
   `!important`, porque o JS mexe no `style.display` dela) e aplica o modo de `?ver=` ou `prisma.site.ver`. No modo
   Trader a trava por `?ver=` também só vale para administrador; a do plano real continua.
+- **Acesso ao painel** (26/11/2026, "e o painel cadê?"): link "Painel" na barra do "Ver como" e botão "Painel de
+  usuários" na página Minha conta (`#/conta`), os dois com `data-so-admin`, escondidos por CSS sem `body.ver-admin`.
+  `#/admin` aberto sem login mostra "Entre com uma conta de administrador" com Entrar (pela `PrismaConta.entrar`, que
+  guarda a volta); conta que não é administradora recebe o recado e "Minha conta"; falha do servidor diz que é dele.
+- **A chave de serviço precisa de GRANT nas tabelas.** Este projeto do Supabase não dá SELECT, INSERT, UPDATE e DELETE
+  ao `service_role` em tabela criada por SQL (só REFERENCES, TRIGGER e TRUNCATE), e o PostgREST respondia 403 a
+  `site_admins`: o painel dizia "não deu para conferir o acesso agora" com o dono logado e na lista, e o webhook da
+  Guru também não gravaria em `assinaturas`. Concedido em 26/11/2026 (fim de `supabase/meu-prisma-assinaturas.sql`).
+  Tabela nova lida pela chave de serviço leva o mesmo `grant`.
 
 ## Modo Pro do site, hoje "Trader" (research/pro.html, desde 24/11/2026)
 
