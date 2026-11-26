@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import '../research/conta.js';
 import { executarAssinatura } from '../api/_assinaturas.js';
 
-const { TERMOS_VERSAO, emailValido, codigoValido, sessaoDe, aceitou, lerVolta, mensagemDeErro, iniciais, voltaSegura } = globalThis.PrismaConta.puro;
+const { TERMOS_VERSAO, emailValido, codigoValido, sessaoDe, aceitou, lerVolta, mensagemDeErro, iniciais, voltaSegura, pedidoConfere } = globalThis.PrismaConta.puro;
 
 test('volta do login: código do Google, sessão do link do e-mail e erros', () => {
   assert.deepEqual(lerVolta('?code=abc123', ''), { codigo: 'abc123' });
@@ -29,6 +29,8 @@ test('mensagens de erro: link vencido, e-mail não confirmado, limite de envio',
   assert.match(mensagemDeErro({ error_code: 'over_email_send_rate_limit' }), /Espere um minuto/);
   assert.match(mensagemDeErro({ msg: 'For security purposes, you can only request this after 42 seconds.' }), /Espere um minuto/);
   assert.match(mensagemDeErro({ error_code: 'email_address_invalid' }), /não foi aceito/);
+  // Quem recusa é o serviço de envio, não o endereço: a saída é o Google.
+  assert.match(mensagemDeErro({ error_code: 'email_address_not_authorized', msg: 'Email address not authorized' }), /Entre com o Google/);
   assert.match(mensagemDeErro({ error_code: 'signup_disabled' }), /fechada/);
   assert.match(mensagemDeErro({ error_code: 'email_provider_disabled' }, 'email'), /Use o Google/);
   assert.match(mensagemDeErro({ codigo: 'access_denied' }), /cancelada/);
@@ -61,6 +63,20 @@ test('depois do login só se volta para rota do próprio site', () => {
   assert.equal(voltaSegura('#/acao/PETR4'), '#/acao/PETR4');
   assert.equal(voltaSegura('#/planos'), '#/planos');
   for (const ruim of ['', null, '#/entrar', '#/conta', 'https://exemplo.com', '#//exemplo.com?x=1', 'javascript:alert(1)', '#/a<b']) assert.equal(voltaSegura(ruim), '#/minha-carteira', String(ruim));
+});
+
+test('o link do e-mail só entra direto no navegador que pediu aquele e-mail, e por uma hora', () => {
+  const agora = 10_000_000;
+  assert.equal(pedidoConfere({ email: 'a@b.co', em: agora - 60_000 }, 'A@B.co', agora), true);
+  assert.equal(pedidoConfere({ email: 'a@b.co', em: agora - 61 * 60_000 }, 'a@b.co', agora), false, 'pedido velho');
+  assert.equal(pedidoConfere({ email: 'outra@b.co', em: agora - 60_000 }, 'a@b.co', agora), false, 'outra conta');
+  assert.equal(pedidoConfere(null, 'a@b.co', agora), false, 'navegador que não pediu');
+  assert.equal(pedidoConfere({ email: '', em: agora }, '', agora), false);
+  assert.equal(pedidoConfere({ email: 'a@b.co', em: agora + 60_000 }, 'a@b.co', agora), false, 'relógio adiantado não vale');
+  // Na volta por link a sessão passa pelo `confirmar`; e a caixa de aceite nunca vem marcada.
+  const fonte = fs.readFileSync(new URL('../research/conta.js', import.meta.url), 'utf8');
+  assert.match(fonte, /admitir\(cfg, sessaoDe\(v\.tokens\), r\.j, \{ confirmar: !pedidoConfere\(/);
+  assert.ok(!/id="ct-aceite"[^>]*checked/.test(fonte));
 });
 
 const ANON = `x.${Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url')}.y`;

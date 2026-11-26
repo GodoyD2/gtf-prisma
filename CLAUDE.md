@@ -4933,7 +4933,11 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
     `#/entrar`; o `meu-prisma.js` não vê mais o `?code=`.
   - **Termos e privacidade (LGPD)**: caixa de aceite antes de entrar; o aceite fica na conta (`user_metadata.termos`
     = `TERMOS_VERSAO`, e `termos_em`). Sem o aceite a sessão não nasce: quem chega pelo link em outro aparelho, com
-    conta antiga sem aceite, vê "Falta um passo". Mudou o texto de um jeito que pede novo aceite: subir
+    conta antiga sem aceite, vê "Falta um passo". A caixa nunca vem marcada, e o aceite guardado no navegador
+    (para atravessar a ida ao Google) é apagado quando vai para a conta e ao sair.
+  - **O link do e-mail só entra direto no navegador que pediu aquele e-mail** (`pedidoConfere`, uma hora). Em
+    outro, a tela pergunta "Entrar como fulano?" e espera o clique: sem isso, um link montado com a sessão de
+    outra pessoa logaria quem clicasse na conta dela, e a Minha Carteira subiria a carteira local para lá. Mudou o texto de um jeito que pede novo aceite: subir
     `TERMOS_VERSAO`. Os textos de `#/termos` e `#/privacidade` são base, marcados "em revisão jurídica", com os
     campos `[A DEFINIR PELO JURÍDICO]`.
   - **Sessão**: continua na chave da Minha Carteira e renovada por ela ou pelo `plano.js`. Cada entrada ou saída

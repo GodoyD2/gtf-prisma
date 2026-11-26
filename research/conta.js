@@ -6,6 +6,9 @@
  *     a pessoa pediu. Recuperar o acesso é o mesmo caminho: não existe senha para esquecer;
  *   - aceite dos Termos de Uso e da Política de Privacidade, uma vez por versão, gravado na própria conta
  *     (user_metadata do Supabase: `termos` e `termos_em`). Sem o aceite a sessão não nasce;
+ *   - o link do e-mail só abre a sessão direto no navegador que pediu aquele e-mail. Em qualquer outro, a tela
+ *     pergunta "Entrar como fulano?": sem isso, um link montado com a sessão de outra pessoa logaria quem
+ *     clicasse na conta dela, e a Minha Carteira subiria a carteira local para lá;
  *   - sair, a página da conta (e-mail e plano), as páginas de termos e privacidade e o botão do topo.
  *
  * A CHAVE: o login só existe para quem recebe a configuração do Supabase do público. Ela sai para todos com
@@ -29,6 +32,9 @@
   const CHAVE_ACEITE = 'prisma.site.conta.aceite';
   const CHAVE_PENDENTE = 'prisma.site.conta.pendente';
   const CHAVE_EMAIL = 'prisma.site.conta.email';
+  const CHAVE_PEDIDO = 'prisma.site.conta.pedido';
+  // O link do e-mail do Supabase vale uma hora por padrão; o pedido deste navegador vale o mesmo tempo.
+  const PEDIDO_VALE_MS = 60 * 60 * 1000;
   // Versão dos Termos e da Política. Mudou o texto de um jeito que pede novo aceite: suba a versão.
   const TERMOS_VERSAO = '2026-11';
   const REENVIO_S = 60;
@@ -70,7 +76,8 @@
     if (tem('otp_expired', 'expired', 'invalid or has expired')) return onde === 'codigo' ? 'Código incorreto ou vencido. Confira os números ou peça outro.' : 'O link venceu ou já foi usado. Peça um novo e-mail abaixo.';
     if (tem('email_not_confirmed', 'not confirmed')) return 'Este e-mail ainda não foi confirmado. Abra o link ou digite o código do e-mail que enviamos; se não achou, peça outro.';
     if (tem('over_email_send_rate_limit', 'over_request_rate_limit', 'rate limit', 'security purposes')) return 'Muitos pedidos em pouco tempo. Espere um minuto e tente de novo.';
-    if (tem('email_address_invalid', 'email_address_not_authorized', 'invalid format', 'unable to validate email')) return 'Este e-mail não foi aceito. Confira o endereço.';
+    if (tem('email_address_not_authorized', 'not authorized')) return 'O envio de e-mail para este endereço não está liberado agora. Entre com o Google.';
+    if (tem('email_address_invalid', 'invalid format', 'unable to validate email')) return 'Este e-mail não foi aceito. Confira o endereço.';
     if (tem('signup_disabled', 'signups not allowed')) return 'A criação de contas está fechada no momento.';
     if (tem('email_provider_disabled', 'otp_disabled', 'provider is not enabled', 'unsupported provider')) return onde === 'google' ? 'A entrada pelo Google não está disponível agora. Use o e-mail.' : 'A entrada por e-mail não está disponível agora. Use o Google.';
     if (tem('access_denied')) return 'A entrada foi cancelada. Tente de novo quando quiser.';
@@ -85,7 +92,9 @@
   /** Só rota do próprio site serve de destino depois do login. */
   const voltaSegura = (h) => (/^#\/[\w\-/.,%]*$/.test(String(h || '')) && !/^#\/(entrar|conta\b)/.test(h) ? h : '#/minha-carteira');
   const NOME_DO_PLANO = { essencial: 'Conta grátis', investidor: 'Investidor', pro: 'Black' };
-  const puro = { TERMOS_VERSAO, emailValido, codigoValido, sessaoDe, aceitou, lerVolta, mensagemDeErro, iniciais, voltaSegura };
+  /** O link do e-mail entra direto só se este navegador pediu aquele e-mail há pouco (`pedido` = { email, em }). */
+  const pedidoConfere = (pedido, email, agora = Date.now()) => Boolean(pedido && texto(email) && texto(pedido.email).toLowerCase() === texto(email).toLowerCase() && agora - Number(pedido.em) >= 0 && agora - Number(pedido.em) < PEDIDO_VALE_MS);
+  const puro = { TERMOS_VERSAO, emailValido, codigoValido, sessaoDe, aceitou, lerVolta, mensagemDeErro, iniciais, voltaSegura, pedidoConfere };
 
   if (!doc) { raiz.PrismaConta = { puro }; return; }
 
@@ -186,13 +195,19 @@
    * A sessão que acabou de nascer (`s`, com o `usuario` completo do Supabase em `u`). Só vira a sessão do site
    * com os termos aceitos: aceitos nesta visita, grava na conta; sem aceite nenhum, fica pendente e a tela pede.
    */
-  async function admitir(cfg, s, u) {
+  async function admitir(cfg, s, u, { confirmar = false } = {}) {
     if (!s?.access_token || !u?.id) { estado.erro = 'Não deu para concluir a entrada agora. Tente de novo.'; return false; }
     s.usuario = { id: u.id, email: u.email || null };
+    const esperar = (extra) => { estado.pendente = { ...s, ...extra }; gravar(CHAVE_PENDENTE, JSON.stringify(estado.pendente), SS); return false; };
+    // Link que este navegador não pediu: nada acontece sem o clique de quem está na tela.
+    if (confirmar) return esperar({ confirmar: true, aceito: aceitou(u) });
     if (!aceitou(u)) {
-      if (!aceiteLocal()) { estado.pendente = s; gravar(CHAVE_PENDENTE, JSON.stringify(s), SS); return false; }
-      if (!(await gravarAceite(cfg, s.access_token))) { estado.erro = 'Não deu para registrar o aceite dos termos agora. Tente de novo.'; estado.pendente = s; gravar(CHAVE_PENDENTE, JSON.stringify(s), SS); return false; }
+      if (!aceiteLocal()) return esperar({ aceito: false });
+      if (!(await gravarAceite(cfg, s.access_token))) { estado.erro = 'Não deu para registrar o aceite dos termos agora. Tente de novo.'; return esperar({ aceito: false }); }
     }
+    // O aceite já está na conta: o deste navegador não fica valendo para a próxima pessoa que o usar.
+    gravar(CHAVE_ACEITE, null); gravar(CHAVE_PEDIDO, null);
+    delete s.confirmar; delete s.aceito;
     estado.pendente = null; gravar(CHAVE_PENDENTE, null, SS);
     estado.email = null; gravar(CHAVE_EMAIL, null, SS);
     gravar(CHAVE_SESSAO, JSON.stringify(s));
@@ -227,7 +242,7 @@
         if (r.ok) ok = await admitir(cfg, sessaoDe(r.j), r.j?.user); else estado.erro = mensagemDeErro(r.j, 'google');
       } else if (v.tokens) {
         const r = await auth(cfg, 'user', { token: v.tokens.access_token });
-        if (r.ok) ok = await admitir(cfg, sessaoDe(v.tokens), r.j); else estado.erro = mensagemDeErro(r.j, 'link');
+        if (r.ok) ok = await admitir(cfg, sessaoDe(v.tokens), r.j, { confirmar: !pedidoConfere(lerJson(CHAVE_PEDIDO), r.j?.email) }); else estado.erro = mensagemDeErro(r.j, 'link');
       }
       estado.ocupado = false;
       if (ok) await seguir(); else redesenhar();
@@ -256,7 +271,7 @@
     // verificador do PKCE não existe. O link devolve a sessão no fragmento e o código vale por /verify.
     const r = await auth(cfg, `otp?redirect_to=${encodeURIComponent(voltaDoLogin())}`, { metodo: 'POST', corpo: { email, create_user: true, data: { termos: TERMOS_VERSAO, termos_em: aceiteLocal()?.em || new Date().toISOString() } } });
     estado.ocupado = false;
-    if (r.ok) { estado.email = email; estado.enviadoEm = Date.now(); gravar(CHAVE_EMAIL, email, SS); estado.aviso = null; } else estado.erro = r.status ? mensagemDeErro(r.j, 'email') : 'Sem resposta do servidor. Confira a internet e tente de novo.';
+    if (r.ok) { estado.email = email; estado.enviadoEm = Date.now(); gravar(CHAVE_EMAIL, email, SS); gravar(CHAVE_PEDIDO, JSON.stringify({ email, em: Date.now() })); estado.aviso = null; } else estado.erro = r.status ? mensagemDeErro(r.j, 'email') : 'Sem resposta do servidor. Confira a internet e tente de novo.';
     redesenhar();
   }
   async function conferirCodigo(codigo) {
@@ -275,7 +290,8 @@
     const cfg = await config();
     const s = estado.pendente;
     if (!cfg || !s) return;
-    marcarAceite();
+    // O clique nesta tela é a confirmação; a caixa de aceite só aparece para quem ainda não aceitou.
+    if (!s.aceito) marcarAceite();
     estado.ocupado = true; estado.erro = null; redesenhar();
     const r = await auth(cfg, 'user', { token: s.access_token });
     const ok = r.ok ? await admitir(cfg, s, r.j) : (estado.erro = 'A entrada venceu. Entre de novo.', estado.pendente = null, gravar(CHAVE_PENDENTE, null, SS), false);
@@ -286,7 +302,7 @@
   async function sair() {
     const s = sessaoGuardada();
     const cfg = await config();
-    gravar(CHAVE_SESSAO, null);
+    gravar(CHAVE_SESSAO, null); gravar(CHAVE_ACEITE, null); gravar(CHAVE_PEDIDO, null);
     avisarMudanca();
     pintarTopo();
     // Encerra a sessão também no servidor (o token de renovação deixa de valer). Não respondeu: já saiu daqui.
@@ -337,7 +353,8 @@
   /* ------------------------------------------------------------ telas */
   let redesenhar = () => {};
   const emRevisao = '<p class="ct-revisao">Texto-base em revisão jurídica. Vale a versão publicada depois da revisão.</p>';
-  const caixaAceite = (marcado) => `<label class="ct-aceite"><input type="checkbox" id="ct-aceite" ${marcado ? 'checked' : ''}><span>Li e aceito os <a href="#/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="#/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>`;
+  // Nunca vem marcada: o aceite é de quem está na tela agora.
+  const caixaAceite = () => `<label class="ct-aceite"><input type="checkbox" id="ct-aceite"><span>Li e aceito os <a href="#/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="#/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>`;
   const recado = () => `${estado.erro ? `<p class="ct-erro" role="alert">${esc(estado.erro)}</p>` : ''}${estado.aviso ? `<p class="ct-aviso" role="status">${esc(estado.aviso)}</p>` : ''}`;
   const IC_GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
@@ -349,9 +366,13 @@
     const s = sessaoGuardada();
     if (s) return `<div class="card ct-cartao">${cab('Você já entrou', `Conectado como <b>${esc(s.usuario?.email || 'sua conta')}</b>.`)}<p class="ct-bts"><a class="btn btn-cobalto" href="#/minha-carteira">Minha Carteira</a><a class="btn" href="#/conta">Minha conta</a></p></div>`;
     if (estado.pendente) {
-      return `<div class="card ct-cartao">${cab('Falta um passo', `Para concluir a conta de <b>${esc(estado.pendente.usuario?.email || 'seu e-mail')}</b>, leia e aceite os termos.`)}${recado()}
-        ${caixaAceite(false)}
-        <p class="ct-bts"><button type="button" class="btn btn-cobalto btn-g" data-ct="aceitar" ${estado.ocupado ? 'disabled' : ''}>Aceitar e continuar</button><button type="button" class="btn btn-g" data-ct="desistir">Cancelar</button></p></div>`;
+      const p = estado.pendente; const quem = `<b>${esc(p.usuario?.email || 'seu e-mail')}</b>`;
+      const topo = p.confirmar
+        ? cab(`Entrar como ${esc(p.usuario?.email || 'esta conta')}?`, `Este link abre a conta de ${quem} neste aparelho. Continue só se foi você quem pediu o e-mail de acesso.`)
+        : cab('Falta um passo', `Para concluir a conta de ${quem}, leia e aceite os termos.`);
+      return `<div class="card ct-cartao">${topo}${recado()}
+        ${p.aceito ? '' : caixaAceite()}
+        <p class="ct-bts"><button type="button" class="btn btn-cobalto btn-g" data-ct="aceitar" ${estado.ocupado ? 'disabled' : ''}>${p.confirmar ? 'Entrar' : 'Aceitar e continuar'}</button><button type="button" class="btn btn-g" data-ct="desistir">Cancelar</button></p></div>`;
     }
     if (estado.email) {
       const falta = Math.max(0, REENVIO_S - Math.floor((Date.now() - estado.enviadoEm) / 1000));
@@ -364,9 +385,8 @@
         </form>
         <p class="ct-nota">Não chegou? Olhe a caixa de spam. <button type="button" class="ct-link" data-ct="reenviar" ${falta ? 'disabled' : ''}>${falta ? `Enviar de novo em ${falta} s` : 'Enviar de novo'}</button> · <button type="button" class="ct-link" data-ct="outro">Usar outro e-mail</button></p></div>`;
     }
-    const marcado = !!aceiteLocal();
     return `<div class="card ct-cartao">${cab(compra ? 'Entre para continuar a assinatura' : 'Entrar ou criar conta', compra ? 'A assinatura fica ligada à sua conta. Depois de entrar, a compra continua sozinha.' : 'A conta é grátis. Com ela a sua carteira fica guardada e aparece no celular e no computador.')}${recado()}
-      ${caixaAceite(marcado)}
+      ${caixaAceite()}
       <button type="button" class="btn btn-g ct-google" data-ct="google">${IC_GOOGLE}<span>Continuar com Google</span></button>
       <div class="ct-ou"><span>ou por e-mail</span></div>
       <form class="ct-form" data-ct-form="email" novalidate>
@@ -440,15 +460,17 @@
         redesenhar = () => {
           // O que a pessoa já digitou no e-mail não se perde num redesenho.
           const digitado = doc.querySelector('#ct-email')?.value;
+          const marcada = doc.querySelector('#ct-aceite')?.checked;
           pintar('#ct-entrar', entrarHtml(cfgAtual));
           const campo = doc.querySelector('#ct-email'); if (campo && digitado) campo.value = digitado;
+          const cx = doc.querySelector('#ct-aceite'); if (cx && marcada) cx.checked = true;
           foco();
         };
         config().then(async (cfg) => { cfgAtual = cfg; redesenhar(); await concluirVolta(); redesenhar(); });
         // O contador do "Enviar de novo" anda sozinho.
         relogio = raiz.setInterval(() => { const b = doc.querySelector('[data-ct="reenviar"]'); if (b && estado.email) { const falta = Math.max(0, REENVIO_S - Math.floor((Date.now() - estado.enviadoEm) / 1000)); b.disabled = falta > 0; b.textContent = falta ? `Enviar de novo em ${falta} s` : 'Enviar de novo'; } }, 1000);
         const raizEl = doc.querySelector('#ct-entrar');
-        const exigirAceite = () => { if (doc.querySelector('#ct-aceite')?.checked) return true; estado.erro = 'Marque que leu e aceita os Termos de Uso e a Política de Privacidade.'; redesenhar(); return false; };
+        const exigirAceite = () => { const cx = doc.querySelector('#ct-aceite'); if (!cx || cx.checked) return true; estado.erro = 'Marque que leu e aceita os Termos de Uso e a Política de Privacidade.'; redesenhar(); return false; };
         const clique = (ev) => {
           const b = ev.target.closest('[data-ct]');
           if (!b || b.disabled) return;
