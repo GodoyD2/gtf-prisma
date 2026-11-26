@@ -3710,8 +3710,9 @@ e VP mês a mês, cotistas, composição do ativo, imóveis, cadastro e os parec
 `gtf-prisma.vercel.app/research/`: o research da casa para o público, com a cara de TradeMap,
 Status Invest e Investidor10 e a marca The Link Research. Mora na pasta `research/` (HTML, CSS e JS
 puros, sem build, como o resto) e não toca no Prisma interno. Liberado por enquanto (pedido do dono):
-não há login nem cobrança, e o controle "Ver como: Assinante | Visitante" mostra os dois lados
-(`?ver=gratuito` no link; a escolha fica no navegador em `prisma.site.ver`). A trava de assinante é
+não há cobrança, e o controle "Ver como: Visitante | Investidor | Black" mostra os lados. **Desde 26/11/2026 o
+"Ver como" é só de administrador logado** (ver "Painel de usuários do site"): para os demais a barra não aparece e
+o site abre como ele é (Black, com a cobrança desligada), ignorando `?ver=` e `prisma.site.ver`. A trava de assinante é
 só visual: tudo que está em `research/dados.js` é público. `noindex` até o dono decidir.
 
 - **Endereço público: `prismabythelink.vercel.app`** (16/11/2026, escolha do dono; o
@@ -3818,12 +3819,11 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       e guarda só no navegador. Variável nova só vale a partir do deploy seguinte. A rota entrega a chave a
       qualquer visitante, então só sai `sb_publishable_` ou JWT de papel `anon`: a secreta ou a `service_role`
       colada por engano passaria por cima do RLS; aí a página fica sem login e a rota responde `semLogin`.
-    - **Login em teste (17/11/2026, com o Meu Prisma liberado para todos):** enquanto o app do Google estiver
-      em teste, só quem abriu a página uma vez com `?login=1` (chave `prisma.site.meu-prisma.login-teste` no
-      navegador; `?login=0` desliga) vê o "Entrar com Google": a página pede a configuração com `?teste=1` e
-      a rota só a entrega assim. Os outros veriam o "acesso bloqueado" do Google. Publicado o app no Google
-      (Branding com página inicial e política de privacidade, e "Publicar app"), `MEUPRISMA_LOGIN_ABERTO=1`
-      na Vercel abre para todos, sem mexer no código.
+    - **Login aberto a todos desde 26/11/2026** (o app do Google foi publicado; pedido do dono). De 17 a 26/11 ele
+      esteve em teste: só quem abriu a página uma vez com `?login=1` (chave `prisma.site.meu-prisma.login-teste`;
+      `?login=0` desliga) recebia a configuração (`?teste=1`). Hoje é o padrão do código, sem variável;
+      `MEUPRISMA_LOGIN_ABERTO=0` na Vercel volta ao modo de teste (a configuração e o `login` de
+      `/api/assinatura?acao=config` só saem com `?teste=1`).
   - **Importação (17/11/2026, pedido do dono: "com conexões com open finance talvez, corretoras, b3...
     deixe completo")**, botão Importar: `research/importar.js` (módulo puro, `import()` na hora, testes em
     `tests/importar-carteira.test.mjs` com arquivos fictícios montados no próprio teste). Lê no navegador,
@@ -4916,8 +4916,9 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
     meia hora (`prisma.site.compra-pendente`), leva à Minha Carteira para entrar e, nascida a sessão, vai sozinho
     ao link da Guru com o `source` da conta (`PrismaPlano.aposLogin`). Com o login indisponível, o aviso de que as
     assinaturas ainda não abriram. Sair da conta com a cobrança ligada recarrega a página (`aposSair`).
-  - **Minha Carteira pede a conta por padrão** quando o login está disponível (`MEUPRISMA_EXIGIR_CONTA=0`
-    desliga). Com o login em teste a configuração não sai para o público e a página segue aberta.
+  - **Minha Carteira pede a conta só com a cobrança ligada** (`PRISMA_COBRANCA=1`; desde 26/11/2026, quando o login
+    abriu a todos: exigir a conta antes trancaria quem já usa a Minha Carteira sem conta). Com a cobrança desligada
+    a conta é convite. `MEUPRISMA_EXIGIR_CONTA=1` exige sempre, `=0` nunca.
   - **Raio-X**: com a cobrança ligada a rota exige a conta e conta SÓ a carteira guardada nela, lida com o token
     da própria pessoa (RLS); a lista do corpo é ignorada. Fecha a descoberta do rótulo comparando duas listas.
     Desligada, conta a lista do corpo, como antes.
@@ -4969,8 +4970,8 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   site (os links já saem só para o Pro em `/api/assinatura`).
 - **Cadastro e login do site (`research/conta.js`, 26/11/2026)**: o ponto único de entrada na conta
   (`window.PrismaConta`), carregado antes do `meu-prisma.js`. Testes em `tests/conta-site.test.mjs`.
-  - **A chave**: `MEUPRISMA_LOGIN_ABERTO=1` na Vercel (sai como `login` em `/api/assinatura?acao=config`, que o
-    `plano.js` já lê) ou `?login=1` no navegador de teste. Desligada: nenhum pedido novo, topo igual, `#/entrar`
+  - **A chave**: aberta por padrão desde 26/11/2026 (sai como `login` em `/api/assinatura?acao=config`, que o
+    `plano.js` já lê); `MEUPRISMA_LOGIN_ABERTO=0` na Vercel fecha, e aí só vale `?login=1` no navegador de teste. Desligada: nenhum pedido novo, topo igual, `#/entrar`
     diz que a conta abre em breve. Ligada: "Entrar" no topo e no menu do celular (`body.com-login`), e o selo com
     as iniciais leva a `#/conta`.
   - **Entrar**: Google (PKCE, como era) ou e-mail SEM senha. O e-mail usa `/auth/v1/otp` sem `code_challenge`, de
@@ -5022,6 +5023,13 @@ assinaturas vigentes". É o espelho da tela de Acessos do Prisma interno, no pro
   seguinte da Guru não a desfaz (o upsert só grava as colunas que manda). A cobrança continua: cancelar é na Guru.
 - A tabela `assinaturas` não existia no Supabase até 26/11/2026 (o webhook da Guru falharia): criada junto, com o SQL
   de `supabase/meu-prisma-assinaturas.sql`. Testes: `tests/admin-site.test.mjs`.
+- **"Ver como" só para administrador** (26/11/2026, pedido do dono, que via a barra numa aba anônima):
+  `?acao=admin-eu` devolve SEMPRE `{ admin }` com 200 e `private, no-store` (sem token, sem banco, token inválido ou
+  falha: `false`, sem dizer por quê), com a mesma regra de quem entra no painel. O `plano.js` pergunta ao abrir a
+  página, depois do login e ao sair (`conferirAdmin`, evento `prisma:admin`, `PrismaPlano.ehAdmin()`). O `app.js`
+  abre sempre em `pro` e só com a confirmação põe `body.ver-admin` (a barra `.previa` some sem ela, por CSS com
+  `!important`, porque o JS mexe no `style.display` dela) e aplica o modo de `?ver=` ou `prisma.site.ver`. No modo
+  Trader a trava por `?ver=` também só vale para administrador; a do plano real continua.
 
 ## Modo Pro do site, hoje "Trader" (research/pro.html, desde 24/11/2026)
 

@@ -4845,8 +4845,26 @@
     avisar(sim ? (b.dataset.seguir === SEGUINDO ? `Você segue ${nome}. Ela fica no topo da home, neste navegador.` : `Você segue ${nome}, neste navegador.`) : `Você deixou de seguir ${nome}.`);
   });
 
-  const verLembrado = (() => { try { return localStorage.getItem('prisma.site.ver'); } catch (e) { return null; } })();
-  verComo((/[?&]ver=(gratuito|investidor|pro)\b/.exec(location.search) || [])[1] || (MODOS_VER.includes(verLembrado) ? verLembrado : 'pro'));
+  // "Ver como" só para administrador logado (26/11/2026, pedido do dono): a barra fica escondida (body.ver-admin a
+  // mostra) e o site abre como ele é, sem ler o modo guardado nem o ?ver= do link. Quando o servidor confirma que a
+  // sessão é de administrador (evento prisma:admin, do plano.js), a barra aparece e o modo pedido passa a valer;
+  // ao sair da conta, volta ao site como ele é.
+  verComo('pro');
+  const aoAdmin = (ehAdmin) => {
+    if (ehAdmin === document.body.classList.contains('ver-admin')) return;
+    document.body.classList.toggle('ver-admin', ehAdmin);
+    let modo = 'pro';
+    if (ehAdmin) {
+      const lembrado = (() => { try { return localStorage.getItem('prisma.site.ver'); } catch (e) { return null; } })();
+      modo = (/[?&]ver=(gratuito|investidor|pro)\b/.exec(location.search) || [])[1] || (MODOS_VER.includes(lembrado) ? lembrado : 'pro');
+    }
+    if (modo === modoPedido) return;
+    verComo(modo);
+    rolar = false; const y = window.scrollY; rotear(); window.scrollTo(0, y);
+  };
+  window.addEventListener('prisma:admin', (ev) => aoAdmin(ev.detail?.admin === true));
+  // A conferência pode ter terminado antes de o evento ter quem o ouvisse.
+  window.PrismaPlano?.ehAdmin?.().then((a) => aoAdmin(a === true));
   desenharFita();
   carregarCriptos();
   window.PrismaCripto?.carregarLista?.();

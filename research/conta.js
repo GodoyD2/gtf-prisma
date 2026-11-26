@@ -11,10 +11,10 @@
  *     clicasse na conta dela, e a Minha Carteira subiria a carteira local para lá;
  *   - sair, a página da conta (e-mail e plano), as páginas de termos e privacidade e o botão do topo.
  *
- * A CHAVE: o login só existe para quem recebe a configuração do Supabase do público. Ela sai para todos com
- * MEUPRISMA_LOGIN_ABERTO=1 na Vercel (o `login` de /api/assinatura?acao=config, que o plano.js já lê) ou, em
- * teste, para o navegador aberto uma vez com ?login=1. Sem isso: nenhum pedido novo, topo igual, nenhuma rota
- * nova ligada em lugar nenhum.
+ * A CHAVE: o login só existe para quem recebe a configuração do Supabase do público. Ela sai para todos por padrão
+ * desde 26/11/2026 (o `login` de /api/assinatura?acao=config, que o plano.js já lê); MEUPRISMA_LOGIN_ABERTO=0 na
+ * Vercel fecha, e aí só o navegador aberto uma vez com ?login=1 recebe. Sem ela: nenhum pedido novo, topo igual,
+ * nenhuma rota nova ligada em lugar nenhum.
  *
  * A sessão continua na chave da Minha Carteira (prisma.site.meu-prisma.sessao), e quem a renova continua sendo
  * ela (window.MeuPrisma.token) ou o plano.js. Aqui ela só nasce e morre; cada mudança dispara `prisma:conta`.

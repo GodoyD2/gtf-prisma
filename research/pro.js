@@ -6,11 +6,13 @@
  * painéis do mercado que a pessoa põe no lugar dos outros, de research/pro-layout.js e research/pro-paineis.js.
  */
 (function () {
-  const ver = (() => {
+  // O "Ver como" (modo guardado e ?ver= do link) só vale para administrador logado (26/11/2026): para os demais o
+  // modo Trader abre como o site é, e a trava do plano só aparece pelo plano real, logo abaixo.
+  const verPedido = () => {
     const q = /[?&]ver=(gratuito|investidor|pro)\b/.exec(location.search);
     try { if (q) localStorage.setItem('prisma.site.ver', q[1]); return q ? q[1] : (localStorage.getItem('prisma.site.ver') || 'pro'); } catch { return q ? q[1] : 'pro'; }
-  })();
-  if (ver !== 'pro') document.getElementById('pro-plano').hidden = false;
+  };
+  window.PrismaPlano?.ehAdmin?.().then((a) => { if (a === true && verPedido() !== 'pro') document.getElementById('pro-plano').hidden = false; });
   // Com a cobrança ligada quem decide é o plano real (research/plano.js): o "Ver como" só rebaixa. O link de
   // planos leva a origem do clique (modo Trader) até a compra.
   document.querySelector('#pro-plano a.forte')?.addEventListener('click', () => window.PrismaPlano?.marcarOrigem('trader'));

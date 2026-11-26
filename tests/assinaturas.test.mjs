@@ -204,7 +204,7 @@ test('rota: configuração pública e plano de quem está logado', async () => {
     },
     cupom: null,
     portal: 'https://digitalmanager.guru/myorders',
-    login: false,
+    login: true, // o ENV tem o Supabase do site, e o login é aberto por padrão desde 26/11/2026
     emailParametro: null,
   });
   const comCupom = await executarAssinatura({ url: '/api/assinatura?acao=config' }, { env: { ...ENV, GURU_CUPOM_BLACK: 'black10', GURU_CUPOM_BLACK_DESCONTO: '10' } });

@@ -162,6 +162,22 @@ export async function executarAdmin({ metodo = 'GET', acao = '', cabecalhos = {}
   const fetchFn = deps.fetch || globalThis.fetch;
   const agora = deps.agora ? deps.agora() : new Date();
   const b = banco(env, fetchFn);
+
+  // "Sou administrador?" (26/11/2026): o site só mostra o "Ver como" a quem o servidor confirma aqui. Nunca erro:
+  // sem token, sem banco, token inválido ou falha na conferência, a resposta é sempre { admin: false }, sem dizer
+  // por quê, e nada além do booleano sai daqui.
+  if (acao === 'admin-eu') {
+    let admin = false;
+    const tk = texto(cabecalhos.authorization || cabecalhos.Authorization).replace(/^Bearer\s+/i, '');
+    if (b && tk) {
+      try {
+        const u = await usuarioDoToken(env, fetchFn, tk);
+        admin = Boolean(u?.confirmado && u.email && (adminsFixos(env).has(u.email) || await b.ehAdmin(u.email)));
+      } catch { admin = false; }
+    }
+    return { status: 200, cache: 'private, no-store', corpo: { admin } };
+  }
+
   if (!b) return { status: 503, corpo: { erro: 'O banco do site não está configurado (falta MEUPRISMA_SUPABASE_SERVICE).' } };
 
   const token = texto(cabecalhos.authorization || cabecalhos.Authorization).replace(/^Bearer\s+/i, '');

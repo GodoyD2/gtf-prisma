@@ -6,7 +6,7 @@ import handler from '../api/meu-prisma-config.js';
 
 const ANON = `x.${Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url')}.y`;
 const SERVICO = `x.${Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url')}.y`;
-const NOMES = ['MEUPRISMA_SUPABASE_URL', 'MEUPRISMA_SUPABASE_ANON', 'MEUPRISMA_LOGIN_ABERTO', 'MEUPRISMA_EXIGIR_CONTA'];
+const NOMES = ['MEUPRISMA_SUPABASE_URL', 'MEUPRISMA_SUPABASE_ANON', 'MEUPRISMA_LOGIN_ABERTO', 'MEUPRISMA_EXIGIR_CONTA', 'PRISMA_COBRANCA'];
 
 function pedir(env, url = '/api/meu-prisma-config') {
   const antes = Object.fromEntries(NOMES.map((k) => [k, process.env[k]]));
@@ -25,10 +25,10 @@ test('sem as variáveis, a página segue sem login', () => {
   assert.deepEqual(pedir({}), {});
 });
 
-test('login em teste: a configuração só sai para quem pede', () => {
-  assert.deepEqual(pedir(BASE), { semLogin: 'login em teste' });
-  assert.deepEqual(pedir(BASE, '/api/meu-prisma-config?teste=1'), { url: 'https://exemplo.supabase.co', anon: ANON, exigirConta: true });
-  assert.deepEqual(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1', MEUPRISMA_EXIGIR_CONTA: '0' }), { url: 'https://exemplo.supabase.co', anon: ANON });
+test('login aberto por padrão; MEUPRISMA_LOGIN_ABERTO=0 volta ao login em teste', () => {
+  assert.deepEqual(pedir(BASE), { url: 'https://exemplo.supabase.co', anon: ANON });
+  assert.deepEqual(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '0' }), { semLogin: 'login em teste' });
+  assert.deepEqual(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '0' }, '/api/meu-prisma-config?teste=1'), { url: 'https://exemplo.supabase.co', anon: ANON });
 });
 
 test('a chave de serviço nunca sai', () => {
@@ -37,10 +37,12 @@ test('a chave de serviço nunca sai', () => {
   assert.ok(r.semLogin);
 });
 
-test('exigir conta: é o padrão com o login disponível, e a variável em 0 desliga', () => {
-  assert.equal(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1' }).exigirConta, true);
-  assert.equal(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '1', MEUPRISMA_EXIGIR_CONTA: '0' }).exigirConta, undefined);
-  // Login em teste e sem pedir: não vem configuração, então a página não tem como exigir nada.
-  assert.equal(pedir({ ...BASE, MEUPRISMA_EXIGIR_CONTA: '1' }).exigirConta, undefined);
+test('exigir conta: só com a cobrança ligada, ou com MEUPRISMA_EXIGIR_CONTA=1; =0 nunca', () => {
+  assert.equal(pedir(BASE).exigirConta, undefined);
+  assert.equal(pedir({ ...BASE, PRISMA_COBRANCA: '1' }).exigirConta, true);
+  assert.equal(pedir({ ...BASE, PRISMA_COBRANCA: '1', MEUPRISMA_EXIGIR_CONTA: '0' }).exigirConta, undefined);
+  assert.equal(pedir({ ...BASE, MEUPRISMA_EXIGIR_CONTA: '1' }).exigirConta, true);
+  // Login fechado e sem pedir: não vem configuração, então a página não tem como exigir nada.
+  assert.equal(pedir({ ...BASE, MEUPRISMA_LOGIN_ABERTO: '0', MEUPRISMA_EXIGIR_CONTA: '1' }).exigirConta, undefined);
   assert.equal(pedir({ MEUPRISMA_EXIGIR_CONTA: '1' }).exigirConta, undefined);
 });

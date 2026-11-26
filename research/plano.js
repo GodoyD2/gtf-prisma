@@ -189,6 +189,7 @@
     try { const j = JSON.parse(ler(CHAVE_COMPRA, sessionStorage) || 'null'); return j && Date.now() - j.em < 30 * 60 * 1000 ? j : null; } catch (e) { return null; }
   }
   async function aposLogin() {
+    conferirAdmin();
     await carregar();
     const c = compraPendente();
     try { sessionStorage.removeItem(CHAVE_COMPRA); } catch (e) { /* sem armazenamento */ }
@@ -197,7 +198,33 @@
     if (link) { location.href = link; return true; }
     return false;
   }
-  function aposSair() { if (estado.cobranca || estado.vitrine) location.reload(); }
+  function aposSair() { conferirAdmin(); if (estado.cobranca || estado.vitrine) location.reload(); }
+
+  /*
+   * "Ver como" só para administrador (26/11/2026, pedido do dono): o servidor diz se a sessão deste navegador é de
+   * um administrador do site (/api/assinatura?acao=admin-eu, sempre { admin } e nunca erro). Sem sessão nem se
+   * pergunta. A resposta chega no evento `prisma:admin` ({ admin }), que o site e o modo Trader escutam; quem não
+   * é administrador vê o site como ele é e não tem o "Ver como".
+   */
+  let admin = false;
+  let conferindo = null;
+  function conferirAdmin() {
+    conferindo = (async () => {
+      let a = false;
+      try {
+        const s = await sessao();
+        if (s?.token) {
+          const r = await fetch('/api/assinatura?acao=admin-eu', { headers: { Authorization: `Bearer ${s.token}` } });
+          const j = r.ok ? await r.json().catch(() => null) : null;
+          a = j?.admin === true;
+        }
+      } catch (e) { a = false; }
+      admin = a;
+      try { window.dispatchEvent(new CustomEvent('prisma:admin', { detail: { admin: a } })); } catch (e) { /* navegador sem CustomEvent */ }
+      return a;
+    })();
+    return conferindo;
+  }
 
   /*
    * Arquivos pagos de historico/ (balanços, aluguel e opções, bancos lá fora; 25/11/2026). A página lê o estático
@@ -224,6 +251,7 @@
   }
 
   const pronto = carregar();
+  conferirAdmin();
   window.PrismaPlano = {
     pronto,                 // promessa: resolve quando o plano está decidido
     estado: publico,
@@ -243,5 +271,7 @@
       } catch (e) { return null; }
     },
     recarregar: carregar,
+    /** Promessa com true se a sessão deste navegador é de administrador do site (o último resultado conferido). */
+    ehAdmin: () => conferindo || Promise.resolve(admin),
   };
 })();

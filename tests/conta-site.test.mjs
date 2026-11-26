@@ -83,8 +83,9 @@ const ANON = `x.${Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64
 const ENV = { MEUPRISMA_SUPABASE_URL: 'https://exemplo.supabase.co', MEUPRISMA_SUPABASE_ANON: ANON };
 const config = async (env) => (await executarAssinatura({ url: '/api/assinatura?acao=config' }, { env })).corpo;
 
-test('a chave do login na configuração pública: só com MEUPRISMA_LOGIN_ABERTO=1 e o Supabase configurado', async () => {
-  assert.equal((await config(ENV)).login, false);
+test('a chave do login na configuração pública: aberta por padrão com o Supabase configurado; MEUPRISMA_LOGIN_ABERTO=0 fecha', async () => {
+  assert.equal((await config(ENV)).login, true);
+  assert.equal((await config({})).login, false);
   assert.equal((await config({ ...ENV, MEUPRISMA_LOGIN_ABERTO: '0' })).login, false);
   assert.equal((await config({ MEUPRISMA_LOGIN_ABERTO: '1' })).login, false);
   assert.equal((await config({ ...ENV, MEUPRISMA_LOGIN_ABERTO: '1' })).login, true);

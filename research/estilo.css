@@ -837,6 +837,8 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 /* controle da prévia */
 .previa { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); z-index: 70; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--escuro); color: rgba(255, 255, 255, 0.7); font-size: 12px; box-shadow: var(--sombra-3); border: 1px solid rgba(255, 255, 255, 0.1); }
 .previa b { color: #fff; font-weight: 600; }
+/* Só para administrador logado (body.ver-admin, posto pelo app.js quando o servidor confirma). */
+body:not(.ver-admin) .previa { display: none !important; }
 .previa .seg { background: rgba(255, 255, 255, 0.08); }
 .previa .seg button { color: rgba(255, 255, 255, 0.65); font-size: 12px; padding: 4px 11px; }
 .previa .seg button.on { background: #fff; color: var(--escuro); }

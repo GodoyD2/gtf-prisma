@@ -59,6 +59,21 @@ test('a rota de assinatura desvia as ações admin- para o painel', async () => 
   assert.equal(r.status, 403);
 });
 
+test('admin-eu: só o booleano, nunca erro; true só para administrador confirmado', async () => {
+  const { fetch } = banco({ usuarios: { ...USUARIOS, tnc: { id: UID_B, email: 'dono@x.com' } } });
+  const eu = (tok, env = ENV, f = fetch) => executarAssinatura({ url: '/api/assinatura?acao=admin-eu', cabecalhos: tok ? { authorization: `Bearer ${tok}` } : {} }, { env, fetch: f, agora: () => AGORA });
+  for (const [tok, esperado] of [[null, false], ['nada', false], ['toutro', false], ['tnc', false], ['tdono', true]]) {
+    const r = await eu(tok);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.corpo, { admin: esperado });
+    assert.equal(r.cache, 'private, no-store');
+  }
+  // Sem a chave de serviço, ou com o banco fora do ar: falso, sem erro.
+  const { MEUPRISMA_SUPABASE_SERVICE, ...semServico } = ENV;
+  assert.deepEqual((await eu('tdono', semServico)).corpo, { admin: false });
+  assert.deepEqual((await eu('tdono', ENV, async () => { throw new Error('fora'); })).corpo, { admin: false });
+});
+
 test('painel junta contas e assinaturas pelo id ou pelo e-mail confirmado', () => {
   const contas = [pessoa(UID_ADMIN, 'dono@x.com'), { ...pessoa(UID_B, 'b@x.com'), email_confirmed_at: null }];
   const linhas = [
