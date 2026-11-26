@@ -19,6 +19,13 @@
  *   RELATORIOS_SO=WEGE,PETR        só essas empresas (ignora a fila, respeita o orçamento)
  *   RELATORIOS_SAIDA=<pasta>       grava os relatórios lá, sem tocar em historico/relatorios
  *   PRISMA_RAIZ_DADOS=<pasta>      lê historico/ e research/dados.js de outra cópia
+ *   RELATORIOS_SO_PDF=1            só refaz os PDFs que faltam ou ficaram velhos, sem chamar a API
+ *
+ * O PDF (historico/relatorios/<PREFIXO>.pdf, desde 26/11/2026, pedido do dono: "um PDF e não um texto enorme, com
+ * micro, macro e nossa marca") é desenhado por _relatorio-pdf.mjs e impresso pelo Chrome sem tela. Não custa API: toda
+ * rodada imprime o de quem não tem PDF, tem PDF de versão de desenho mais velha ou teve o texto reescrito. O relatório
+ * de texto da versão 1 (sem setor e cenário) entra na fila logo depois das empresas sem relatório; até ser reescrito,
+ * o PDF dele sai com o texto antigo e os quadros de setor e cenário montados com os dados do dia.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +34,10 @@ import { fileURLToPath } from 'node:url';
 import { carregarEnv } from '../api/_core.js';
 import { chamarClaude, MODELO, temChave } from '../api/_claude.js';
 import { resumoDoUso, limitesVigentes } from '../api/_ia-limite.js';
-import { montarPacote, chaveDe, conferirRelatorio, limpar, SISTEMA, ESQUEMA, SECOES } from './_relatorio-empresa.mjs';
+import { execFileSync } from 'node:child_process';
+import { montarPacote, chaveDe, conferirRelatorio, limpar, SISTEMA, ESQUEMA, SECOES, VERSAO_TEXTO } from './_relatorio-empresa.mjs';
+import { montarDados, textoDoContexto } from './_relatorio-dados.mjs';
+import { htmlDoRelatorio, VERSAO_PDF } from './_relatorio-pdf.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DADOS = process.env.PRISMA_RAIZ_DADOS ? path.resolve(process.env.PRISMA_RAIZ_DADOS) : RAIZ;
@@ -50,10 +60,11 @@ const hojeSp = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America
 
 /** A fila, pura: quem escrever e em que ordem. `existentes` por prefixo: { chave, em }. */
 export function montarFila(linhas, existentes, agora = new Date().toISOString()) {
-  const novos = []; const mudaram = []; const velhos = [];
+  const novos = []; const antigos = []; const mudaram = []; const velhos = [];
   for (const l of linhas) {
     const x = existentes[l.prefixo];
     if (!x) { novos.push(l); continue; }
+    if ((x.versao || 1) < VERSAO_TEXTO) { antigos.push(l); continue; }
     if (x.chave !== l.chave) {
       const [tri, anual] = l.chave.split('|'); const [triA, anualA] = String(x.chave).split('|');
       const soFr = tri === triA && anual === anualA;
@@ -63,9 +74,10 @@ export function montarFila(linhas, existentes, agora = new Date().toISOString())
   }
   const ultimoEvento = (l) => l.chave.split('|').sort().pop();
   novos.sort((a, b) => (b.liq || 0) - (a.liq || 0));
+  antigos.sort((a, b) => (b.liq || 0) - (a.liq || 0));
   mudaram.sort((a, b) => ultimoEvento(b).localeCompare(ultimoEvento(a)) || (b.liq || 0) - (a.liq || 0));
   velhos.sort((a, b) => a.em.localeCompare(b.em));
-  return { novos, mudaram, velhos, fila: [...novos, ...mudaram, ...velhos] };
+  return { novos, antigos, mudaram, velhos, fila: [...novos, ...antigos, ...mudaram, ...velhos] };
 }
 
 /** Orçamento da rodada, puro. `custos`: [{em, usd, primeira}]. */
@@ -123,35 +135,39 @@ async function main() {
     const eventos = lerJson(path.join(DADOS, 'historico', 'eventos', `${prefixo}.json`));
     linhas.push({ prefixo, e, balancos, eventos, liq: e.liq, chave: chaveDe({ balancos, eventos }) });
   }
+  const macro = lerJson(path.join(RAIZ, 'cache', 'bw-macro.json'));
+  const hoje = hojeSp();
+  const dadosDe = (l) => montarDados({ e: l.e, P, balancos: l.balancos, perfil: lerJson(path.join(DADOS, 'historico', 'empresas', `${l.prefixo}.json`)), eventos: l.eventos, macro, hoje });
+  const pacoteDe = (l, dados) => montarPacote({ e: l.e, balancos: l.balancos, perfil: lerJson(path.join(DADOS, 'historico', 'empresas', `${l.prefixo}.json`)), eventos: l.eventos, dataPreco: P.dataPreco, hoje, contexto: textoDoContexto(dados) });
   const indiceArq = path.join(SAIDA, 'indice.json');
   const indice = lerJson(indiceArq, { empresas: {} });
   const existentes = Object.fromEntries(Object.entries(indice.empresas || {}).filter(([p]) => fs.existsSync(path.join(SAIDA, `${p}.json`))));
-  const { novos, mudaram, velhos, fila: filaToda } = montarFila(linhas, existentes);
+  const { novos, antigos, mudaram, velhos, fila: filaToda } = montarFila(linhas, existentes);
   const fila = so.length ? linhas.filter((l) => so.includes(l.prefixo)) : filaToda;
 
   const base = lerJson(CUSTOS, { custos: [] });
   let gastoMes = NaN; let tetoMes = NaN;
   try { const [u, l] = await Promise.all([resumoDoUso(), limitesVigentes()]); gastoMes = u.gastoMes; tetoMes = l.tetoMesUsd; } catch (e) { console.log(`  uso do mês sem leitura (${e.message}); segue só com o teto próprio`); }
-  const hoje = hojeSp();
-  const orc = orcamento({ custos: base.custos, faltamNovos: novos.length, gastoMes, tetoMes, hoje });
-  console.log(`relatórios: ${linhas.length} empresas · ${novos.length} sem relatório, ${mudaram.length} com balanço ou fato novo, ${velhos.length} velhos · teto desta rodada US$ ${orc.teto.toFixed(2)} (${orc.primeira ? `primeira rodada, US$ ${orc.gastoPrimeira.toFixed(2)} de ${TETO_PRIMEIRA}` : `semana, US$ ${orc.gastoSemana.toFixed(2)} de ${TETO_SEMANAL}`}${Number.isFinite(gastoMes) ? `; IA no mês US$ ${gastoMes.toFixed(2)} de ${tetoMes}` : ''})`);
+  const orc = orcamento({ custos: base.custos, faltamNovos: novos.length + antigos.length, gastoMes, tetoMes, hoje });
+  console.log(`relatórios: ${linhas.length} empresas · ${novos.length} sem relatório, ${antigos.length} sem setor e cenário, ${mudaram.length} com balanço ou fato novo, ${velhos.length} velhos · teto desta rodada US$ ${orc.teto.toFixed(2)} (${orc.primeira ? `primeira rodada, US$ ${orc.gastoPrimeira.toFixed(2)} de ${TETO_PRIMEIRA}` : `semana, US$ ${orc.gastoSemana.toFixed(2)} de ${TETO_SEMANAL}`}${Number.isFinite(gastoMes) ? `; IA no mês US$ ${gastoMes.toFixed(2)} de ${tetoMes}` : ''})`);
 
   if (previa) {
     const pasta = path.join(RAIZ, 'cache', 'relatorios-pacotes'); fs.mkdirSync(pasta, { recursive: true });
     for (const l of fila.slice(0, so.length ? 99 : 5)) {
-      const pac = montarPacote({ e: l.e, balancos: l.balancos, perfil: lerJson(path.join(DADOS, 'historico', 'empresas', `${l.prefixo}.json`)), eventos: l.eventos, dataPreco: P.dataPreco, hoje });
+      const pac = pacoteDe(l, dadosDe(l));
       fs.writeFileSync(path.join(pasta, `${l.prefixo}.txt`), pac.texto);
     }
     console.log(`  prévia: fila de ${fila.length}, cabem ~${Math.floor(orc.teto / PREVISAO)} nesta rodada; pacotes em cache/relatorios-pacotes/`);
     return;
   }
-  if (!temChave()) { console.log('  sem ANTHROPIC_API_KEY: nada a fazer'); return; }
+  const soPdf = process.env.RELATORIOS_SO_PDF === '1';
+  if (!soPdf && !temChave()) console.log('  sem ANTHROPIC_API_KEY: só os PDFs');
 
   let gasto = 0; let feitos = 0; let recusados = 0;
-  for (const l of fila) {
+  for (const l of soPdf || !temChave() ? [] : fila) {
     if (gasto + PREVISAO > orc.teto) break;
-    const perfil = lerJson(path.join(DADOS, 'historico', 'empresas', `${l.prefixo}.json`));
-    const pac = montarPacote({ e: l.e, balancos: l.balancos, perfil, eventos: l.eventos, dataPreco: P.dataPreco, hoje });
+    const dados = dadosDe(l);
+    const pac = pacoteDe(l, dados);
     const r = await redigir(pac, `${l.e.n} (${l.e.t})`);
     gasto += r.custo;
     if (r.custo) base.custos.push({ em: new Date().toISOString(), usd: Number(r.custo.toFixed(4)), primeira: orc.primeira, p: l.prefixo });
@@ -164,20 +180,71 @@ async function main() {
     }
     const usadas = r.texto.fontes.map((id) => ({ id, ...pac.fontes.get(id) })).filter((f) => f.url);
     const arquivo = {
-      geradoEm: new Date().toISOString(), prefixo: l.prefixo, ticker: l.e.t, nome: l.e.n, chave: l.chave,
+      geradoEm: new Date().toISOString(), versao: VERSAO_TEXTO, prefixo: l.prefixo, ticker: l.e.t, nome: l.e.n, chave: l.chave,
       dataPreco: P.dataPreco, trimestre: pac.trimestre, modelo: r.modelo,
       titulo: r.texto.titulo, linhaFina: r.texto.linhaFina, destaques: r.texto.destaques,
       secoes: SECOES.map(([k, titulo]) => ({ k, titulo, paragrafos: r.texto.secoes[k] })).filter((s) => s.paragrafos.length),
-      fontes: usadas,
+      fontes: usadas, dados,
     };
     gravarJson(path.join(SAIDA, `${l.prefixo}.json`), arquivo);
-    indice.empresas = { ...(indice.empresas || {}), [l.prefixo]: { chave: l.chave, em: arquivo.geradoEm, t: l.e.t } };
+    indice.empresas = { ...(indice.empresas || {}), [l.prefixo]: { chave: l.chave, em: arquivo.geradoEm, t: l.e.t, versao: VERSAO_TEXTO } };
     indice.geradoEm = arquivo.geradoEm;
     gravarJson(indiceArq, indice);
     feitos++;
     console.log(`  ${l.prefixo}: ok, US$ ${r.custo.toFixed(3)}${r.tentativas > 1 ? ' (2ª tentativa)' : ''}`);
   }
   console.log(`relatórios: ${feitos} escritos, ${recusados} recusados, US$ ${gasto.toFixed(2)} nesta rodada; ${Object.keys(indice.empresas || {}).length} empresas com relatório`);
+  imprimirPdfs({ indice, indiceArq, porLinha: new Map(linhas.map((l) => [l.prefixo, l])), dadosDe });
+}
+
+/** O Chrome da máquina, o mesmo do relatorio-pdf.mjs. */
+const CHROME = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser', '/Applications/Chromium.app/Contents/MacOS/Chromium', process.env.PRISMA_CHROME].filter(Boolean).find((x) => fs.existsSync(x));
+
+/** Quem precisa de PDF novo, puro: sem PDF, PDF de desenho mais velho ou texto reescrito depois do PDF. */
+export function precisaDePdf(x, pdfExiste) {
+  if (!pdfExiste || !x?.pdf) return true;
+  if ((x.pdf.versao || 0) < VERSAO_PDF) return true;
+  return String(x.pdf.em || '') < String(x.em || '');
+}
+
+function imprimirPdfs({ indice, indiceArq, porLinha, dadosDe }) {
+  if (!CHROME) { console.log('  PDF: sem Chrome nesta máquina'); return; }
+  const marca = {
+    negativo: fs.readFileSync(path.join(RAIZ, 'research', 'marca', 'the-link-research_assinatura_negativo.svg'), 'utf8'),
+    cor: fs.readFileSync(path.join(RAIZ, 'research', 'marca', 'the-link-research_assinatura_cor.svg'), 'utf8'),
+  };
+  const tmp = path.join(RAIZ, 'cache', 'relatorios-html'); fs.mkdirSync(tmp, { recursive: true });
+  let feitos = 0; let falhas = 0;
+  for (const [prefixo, x] of Object.entries(indice.empresas || {})) {
+    const json = path.join(SAIDA, `${prefixo}.json`); const pdf = path.join(SAIDA, `${prefixo}.pdf`);
+    if (!fs.existsSync(json) || !precisaDePdf(x, fs.existsSync(pdf))) continue;
+    const rel = lerJson(json); if (!rel?.titulo) continue;
+    // Relatório da versão 1 não tem a foto dos números: ela é montada com os dados de hoje e guardada junto, para o
+    // PDF sair igual se for impresso de novo.
+    if (!rel.dados) {
+      const l = porLinha.get(prefixo); if (!l) continue;
+      rel.dados = dadosDe(l); gravarJson(json, rel);
+    }
+    const html = path.join(tmp, `${prefixo}.html`);
+    fs.writeFileSync(html, htmlDoRelatorio(rel, marca));
+    try { fs.rmSync(`${pdf}.parcial.pdf`, { force: true }); } catch {}
+    try {
+      execFileSync(CHROME, ['--headless', '--disable-gpu', '--no-pdf-header-footer', '--virtual-time-budget=8000', `--print-to-pdf=${pdf}.parcial.pdf`, `file://${html}`], { stdio: 'ignore', timeout: 90000 });
+      const t = fs.statSync(`${pdf}.parcial.pdf`).size;
+      if (t < 10000) throw new Error(`PDF de ${t} bytes`);
+      fs.renameSync(`${pdf}.parcial.pdf`, pdf);
+      const em = new Date().toISOString();
+      rel.pdf = { versao: VERSAO_PDF, em, kb: Math.round(t / 1024) }; gravarJson(json, rel);
+      indice.empresas[prefixo] = { ...x, pdf: { versao: VERSAO_PDF, em, kb: Math.round(t / 1024) } };
+      indice.geradoEm = em;
+      gravarJson(indiceArq, indice);
+      feitos++;
+    } catch (e) {
+      falhas++;
+      console.log(`  ${prefixo}: PDF falhou (${String(e.message).split('\n')[0]})`);
+    }
+  }
+  console.log(`relatórios: ${feitos} PDFs impressos${falhas ? `, ${falhas} falharam` : ''}; ${Object.values(indice.empresas || {}).filter((x) => x.pdf).length} empresas com PDF`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
