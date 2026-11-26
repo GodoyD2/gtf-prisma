@@ -67,7 +67,10 @@ export function chaveDe({ balancos, eventos }) {
  * O pacote de fatos de uma empresa, em texto, e as fontes (comunicados da CVM) que o texto pode citar.
  * `e` é a linha do pacote do site; `hoje` e `dataPreco` em ISO.
  */
-export function montarPacote({ e, balancos, perfil, eventos, dataPreco, hoje, contexto = '' }) {
+export function montarPacote({ e, balancos, perfil, eventos, dataPreco, hoje, contexto = '', carimbo = null }) {
+  // Nas rodadas do pregão o preço do pacote é o do momento, e os múltiplos ficam no último fechamento.
+  const precoEm = carimbo?.texto || `fechamento de ${dataBr(dataPreco)}`;
+  const multEm = `fechamento de ${dataBr(carimbo?.indicadores || dataPreco)}`;
   const L = [];
   const fontes = new Map();
   const fin_ = !!(balancos?.financeira || e.fin);
@@ -157,7 +160,7 @@ export function montarPacote({ e, balancos, perfil, eventos, dataPreco, hoje, co
   for (const [k, v, f] of par) if (fin(v)) L.push(`- ${k}: ${f(v)}.`);
   L.push('');
 
-  L.push(`## Na bolsa (fechamento de ${dataBr(dataPreco)})`);
+  L.push(`## Na bolsa (preço e variações: ${precoEm}; múltiplos e dividend yield: ${multEm})`);
   L.push(`- Preço de ${e.t}: ${brl(e.preco)}. Valor de mercado: ${reais(e.vm)}. Giro médio diário: ${reais(e.liq)}.`);
   const ret = e.ret || {};
   const rets = [['em 1 mês', ret.m1], ['em 6 meses', ret.m6], ['no ano', ret.ytd], ['em 12 meses', ret.a1], ['em 5 anos', ret.a5]].filter(([, v]) => fin(v));
@@ -264,7 +267,7 @@ Regras, todas obrigatórias:
 1. Só os fatos do PACOTE. Todo número do texto tem de estar no pacote; pode arredondar (R$ 10,86 bi vira R$ 10,9 bi), mas não pode fazer conta nova (soma, diferença, variação que o pacote não traz). Nome de pessoa, empresa, lugar ou produto, só se estiver no pacote.
 2. Descreva, não avalie. Proibido recomendar, prever ou julgar o preço: nada de "barata", "cara", "atrativa", "oportunidade", "vale a pena", "deve subir", "tende a", "esperamos", "acreditamos", nem preço-alvo. Diga o que aconteceu e compare com a história da própria empresa; o leitor tira a conclusão.
 3. Lucro é sempre o lucro dos controladores. Quando uma ponta é prejuízo, não há variação percentual: diga em palavras ("voltou ao lucro", "o prejuízo diminuiu").
-4. Número de mercado (preço, valor de mercado, múltiplos, dividend yield) sempre com a data do fechamento do pacote ("no fechamento de 25/11/2026").
+4. Número de mercado sempre com a data que o título da seção "Na bolsa" dá para ele: preço, valor de mercado e variações com a data do preço ("no fechamento de 25/11/2026" ou, com o pregão em andamento, "na cotação de 26/11/2026 às 15h45"); múltiplos e dividend yield com a data deles. Nunca chame de fechamento uma cotação do pregão em andamento.
 5. Setor e cenário: compare a empresa com os pares e o setor só com os números do pacote ("o ROE de 31,4% fica acima da mediana de 18,2% do segmento"), sem dizer se isso é bom ou ruim para a ação. O Focus é a mediana das expectativas do mercado coletada pelo Banco Central: escreva "o mercado espera, segundo o Focus", nunca como previsão sua. Ligue o cenário à empresa só pelo que o pacote mostra (o preço da commodity do setor, a reação histórica da ação ao juro, o beta), sem inventar mecanismo que o pacote não traz.
 6. Comunicados: o pacote traz só o assunto, não o conteúdo. Diga que a empresa comunicou à CVM tal assunto, na data; não invente o que o documento diz. Cite a fonte pelo id entre colchetes no fim da frase, como [C1], e liste os ids usados em "fontes". Sem comunicados no pacote, a seção fica vazia.
 7. Empresa financeira (banco, seguradora): não fale de EBITDA, margem EBITDA nem dívida líquida.

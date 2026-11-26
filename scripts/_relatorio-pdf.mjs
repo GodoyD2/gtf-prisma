@@ -14,7 +14,7 @@
  * - Cores com `print-color-adjust: exact`, senão a capa sai branca.
  */
 
-export const VERSAO_PDF = 1;
+export const VERSAO_PDF = 2;
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const NF = {};
@@ -188,7 +188,7 @@ function tabelaTrimestre(D) {
   ];
   const cel = (v) => `<td class="n">${v}</td>`;
   const varCel = (a, b, margem) => {
-    if (margem) { if (!fin(a) || !fin(b)) return `<td class="n">${TRACO}</td>`; const d = (a - b) * 100; return `<td class="n ${sinal(d)}">${d > 0 ? '+' : d < 0 ? '-' : ''}${nf(1).format(Math.abs(d))} p.p.</td>`; }
+    if (margem) { if (!fin(a) || !fin(b)) return `<td class="n">${TRACO}</td>`; const d = Math.round((a - b) * 1000) / 10; return `<td class="n ${sinal(d)}">${d > 0 ? '+' : d < 0 ? '-' : ''}${nf(1).format(Math.abs(d))} p.p.</td>`; }
     const v = variacao(a, b); return `<td class="n ${sinal(v)}">${pct(v)}</td>`;
   };
   return `<table class="tab"><thead><tr><th>R$ bilhões</th><th class="n">${q.r}</th>${ano ? `<th class="n">${ano.r}</th><th class="n">no ano</th>` : ''}${ant ? `<th class="n">${ant.r}</th><th class="n">no tri.</th>` : ''}</tr></thead><tbody>
@@ -297,7 +297,7 @@ export function htmlDoRelatorio(rel, marca = {}) {
 
   // Capa: os números da casa, sem juízo.
   const tiles = [
-    ['Preço', brl(B.preco), `fechamento de ${dataBr(B.data)}`],
+    ['Preço', brl(B.preco), B.carimbo || `fechamento de ${dataBr(B.data)}`],
     ['Valor de mercado', reais(B.vm), ''],
     ['12 meses', pct(B.ret.a1), 'variação do preço', sinal(B.ret.a1)],
     [fin_ ? 'P/VP' : 'P/L', vezes(fin_ ? B.pvp : B.pl), fin_ ? 'preço sobre patrimônio' : 'preço sobre lucro'],
@@ -313,7 +313,7 @@ export function htmlDoRelatorio(rel, marca = {}) {
   const grafMarg = !fin_ && D.tri.filter((x) => fin(x.mEbitda)).length >= 3 ? svgLinhas({ d: D.tri.map((x) => x.fim), series: [{ v: D.tri.map((x) => (fin(x.mEbitda) ? x.mEbitda * 100 : null)), cor: COR.e4, grossa: true }, { v: D.tri.map((x) => (fin(x.mLiq) ? x.mLiq * 100 : null)), cor: COR.cobalto, grossa: true }], W: 316, H: 170, fmt: (x) => `${nf(0).format(x)}%`, rotulos: 4 }) : '';
   const grafAnual = D.anual.length >= 3 ? svgBarras({ cats: D.anual.map((x) => x.ano), grupos: [{ nome: 'Receita', cor: COR.cobaltoClaro, v: D.anual.map((x) => (fin(x.receita) ? x.receita / 1e9 : null)) }, { nome: 'Lucro', cor: COR.cobalto, v: D.anual.map((x) => (fin(x.lucro) ? x.lucro / 1e9 : null)) }], W: 336, H: 190, fmt: (x) => nf(Math.abs(x) >= 10 ? 0 : 1).format(x) }) : '';
   const mt = D.multiplo;
-  const grafMult = mt ? svgLinhas({ d: mt.d, series: [{ v: mt.v, cor: COR.cobalto, area: true, grossa: true }], W: 336, H: 180, fmt: (x) => `${nf(0).format(x)}x`, ref: fin(mt.mediana) ? { valor: mt.mediana, rotulo: `mediana desde ${mt.desde.slice(0, 4)}: ${vezes(mt.mediana)}` } : null, rotulos: 5 }) : '';
+  const grafMult = mt ? svgLinhas({ d: mt.d, series: [{ v: mt.v, cor: COR.cobalto, area: true, grossa: true }], W: 336, H: 180, fmt: (x) => `${nf(0).format(x)}x`, ref: fin(mt.mediana) ? { valor: mt.mediana } : null, rotulos: 5 }) : '';
   const grafPreco = pr ? svgLinhas({ d: pr.d, series: [{ v: pr.ib, cor: COR.tinta4 }, { v: pr.p, cor: COR.cobalto, area: true, grossa: true }], W: 316, H: 180, rotulos: 4 }) : '';
   const S = D.setor;
   const grafSetor = S ? svgHorizontais({ linhas: [{ nome: E.t, v: B.ret.a1, eu: true }, { nome: `Setor ${S.nome}`.slice(0, 24), v: S.a1, cor: COR.e3 }, ...(fin(S.ibovA1) ? [{ nome: 'Ibovespa', v: S.ibovA1, cor: COR.tinta4 }] : []), ...(D.pares && fin(D.pares.mediana.a1) ? [{ nome: `Mediana dos pares`, v: D.pares.mediana.a1, cor: COR.e4 }] : [])], W: 316, fmt: (v) => pct(v), alturaLinha: 28 }) : '';
@@ -374,11 +374,11 @@ export function htmlDoRelatorio(rel, marca = {}) {
   </section>
 
   <section class="sec">
-    ${cabecalho(prox(), 'Na bolsa', `fechamento de ${dataBr(B.data)}`)}
+    ${cabecalho(prox(), 'Na bolsa', B.carimbo && B.indicadores !== B.data ? `preço: ${B.carimbo}; múltiplos: fechamento de ${dataBr(B.indicadores)}` : `fechamento de ${dataBr(B.data)}`)}
     <div class="texto texto-largo">${textoDe(rel, 'bolsa', refs)}</div>
     <div class="duas">
       ${quadro(`${E.t} contra o ${pr?.fonteIbov || 'Ibovespa'}, 12 meses (base 100)`, grafPreco ? grafPreco + legenda([[COR.cobalto, E.t], [COR.tinta4, pr.fonteIbov]]) : '', 'Preço sem proventos.')}
-      ${quadro(`${mt?.nome || 'Múltiplo'} mês a mês, 5 anos`, grafMult, mt ? `Tracejado: mediana mês a mês desde ${mesCurto(mt.desde)}. O de hoje está no percentil ${fin(mt.percentil) ? nf(0).format(mt.percentil) : '-'} da própria série.` : '')}
+      ${quadro(`${mt?.nome || 'Múltiplo'} mês a mês, 5 anos`, grafMult, mt ? `Tracejado: mediana mês a mês desde ${mesCurto(mt.desde)}${fin(mt.mediana) ? `, ${vezes(mt.mediana)}` : ''}. O de hoje está no percentil ${fin(mt.percentil) ? nf(0).format(mt.percentil) : '-'} da própria série.` : '')}
     </div>
     ${quadro('Preço e múltiplos', tabelaBolsa(D), '* Mediana mês a mês da própria empresa desde 2011 (ou desde o primeiro balanço publicado). Múltiplos de 12 meses.')}
   </section>
@@ -386,7 +386,7 @@ export function htmlDoRelatorio(rel, marca = {}) {
   <section class="sec">
     <div class="abre">${cabecalho(prox(), 'Setor e pares', D.pares ? `${esc(D.pares.recorte)} ${esc(D.pares.nome)}` : esc(E.s || ''))}
     ${temSetorTexto ? `<div class="texto texto-largo">${textoDe(rel, 'setor', refs)}</div>` : ''}
-    ${quadro(D.pares ? `As maiores do ${D.pares.recorte}, pelo valor de mercado` : 'Pares', tabelaPares(D), D.pares ? `Múltiplos de 12 meses no fechamento de ${dataBr(B.data)}. Em destaque, ${esc(E.n)}. P/L só com lucro.` : '')}</div>
+    ${quadro(D.pares ? `As maiores do ${D.pares.recorte}, pelo valor de mercado` : 'Pares', tabelaPares(D), D.pares ? `Múltiplos de 12 meses no fechamento de ${dataBr(B.indicadores || B.data)}. Em destaque, ${esc(E.n)}. P/L só com lucro.` : '')}</div>
     ${quadro('Variação do preço em 12 meses', grafSetor, S ? `Setor: média ponderada pelo valor de mercado das ${S.n} empresas do setor com página no Prisma.` : '', 'estreito')}
   </section>
 
@@ -416,7 +416,7 @@ export function htmlDoRelatorio(rel, marca = {}) {
       <div class="sobre-marca">${marca.cor || '<b>The Link Research</b>'}</div>
       <h3>Sobre este relatório</h3>
       <p>${esc(AVISO)}</p>
-      <p><b>Fontes.</b> Demonstrações financeiras: CVM (DFP e ITR, consolidadas quando a companhia publica), trimestre isolado e lucro dos controladores. Cadastro e acionistas: formulário de referência e FCA da CVM. Cotações, índices e classificação setorial: B3. Juros e inflação: Banco Central, IBGE e ANBIMA. Exterior: Tesouro e Federal Reserve dos Estados Unidos. ${C ? `${esc(C.nome)}: ${esc(C.fonte)}.` : ''} Preços de ${dataBr(B.data)}; relatório gerado em ${dataBr(em)}.</p>
+      <p><b>Fontes.</b> Demonstrações financeiras: CVM (DFP e ITR, consolidadas quando a companhia publica), trimestre isolado e lucro dos controladores. Cadastro e acionistas: formulário de referência e FCA da CVM. Cotações, índices e classificação setorial: B3. Juros e inflação: Banco Central, IBGE e ANBIMA. Exterior: Tesouro e Federal Reserve dos Estados Unidos. ${C ? `${esc(C.nome)}: ${esc(C.fonte)}.` : ''} Preços: ${B.carimbo || `fechamento de ${dataBr(B.data)}`}; relatório gerado em ${dataBr(em)}.</p>
       <p class="mudo">prismabythelink.vercel.app · ${esc(E.n)} (${esc(E.t)})</p>
     </div>
   </section>`;

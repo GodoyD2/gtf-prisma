@@ -36,7 +36,7 @@ import { chamarClaude, MODELO, temChave } from '../api/_claude.js';
 import { resumoDoUso, limitesVigentes } from '../api/_ia-limite.js';
 import { execFileSync } from 'node:child_process';
 import { montarPacote, chaveDe, conferirRelatorio, limpar, SISTEMA, ESQUEMA, SECOES, VERSAO_TEXTO } from './_relatorio-empresa.mjs';
-import { montarDados, textoDoContexto } from './_relatorio-dados.mjs';
+import { montarDados, textoDoContexto, carimboDoPreco } from './_relatorio-dados.mjs';
 import { htmlDoRelatorio, VERSAO_PDF } from './_relatorio-pdf.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -138,7 +138,7 @@ async function main() {
   const macro = lerJson(path.join(RAIZ, 'cache', 'bw-macro.json'));
   const hoje = hojeSp();
   const dadosDe = (l) => montarDados({ e: l.e, P, balancos: l.balancos, perfil: lerJson(path.join(DADOS, 'historico', 'empresas', `${l.prefixo}.json`)), eventos: l.eventos, macro, hoje });
-  const pacoteDe = (l, dados) => montarPacote({ e: l.e, balancos: l.balancos, perfil: lerJson(path.join(DADOS, 'historico', 'empresas', `${l.prefixo}.json`)), eventos: l.eventos, dataPreco: P.dataPreco, hoje, contexto: textoDoContexto(dados) });
+  const pacoteDe = (l, dados) => montarPacote({ e: l.e, balancos: l.balancos, perfil: lerJson(path.join(DADOS, 'historico', 'empresas', `${l.prefixo}.json`)), eventos: l.eventos, dataPreco: P.dataPreco, hoje, contexto: textoDoContexto(dados), carimbo: carimboDoPreco(P) });
   const indiceArq = path.join(SAIDA, 'indice.json');
   const indice = lerJson(indiceArq, { empresas: {} });
   const existentes = Object.fromEntries(Object.entries(indice.empresas || {}).filter(([p]) => fs.existsSync(path.join(SAIDA, `${p}.json`))));
@@ -221,7 +221,9 @@ function imprimirPdfs({ indice, indiceArq, porLinha, dadosDe }) {
     const rel = lerJson(json); if (!rel?.titulo) continue;
     // Relatório da versão 1 não tem a foto dos números: ela é montada com os dados de hoje e guardada junto, para o
     // PDF sair igual se for impresso de novo.
-    if (!rel.dados) {
+    // A foto sem `carimbo` é de antes de 26/11/2026 e pode ter o preço do pregão em andamento com a data do
+    // fechamento anterior: num texto da versão 1, que ainda vai ser reescrito, ela é refeita.
+    if (!rel.dados || (!rel.dados.bolsa?.carimbo && (rel.versao || 1) < VERSAO_TEXTO)) {
       const l = porLinha.get(prefixo); if (!l) continue;
       rel.dados = dadosDe(l); gravarJson(json, rel);
     }

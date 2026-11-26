@@ -152,6 +152,22 @@ function ibov12m(P) {
 }
 
 /**
+ * A data do preço do pacote do site. Nas rodadas do pregão (`P.aoVivo` de um dia depois do
+ * `dataPreco`) o preço e as variações são do momento, e múltiplos e indicadores continuam no
+ * último fechamento do COTAHIST: chamar os dois de "fechamento" foi o erro de 26/11/2026.
+ */
+export function carimboDoPreco(P) {
+  const dp = P?.dataPreco || '';
+  const v = P?.aoVivo;
+  if (v?.dia && v.dia > dp) {
+    const hora = /^\d{2}:\d{2}/.test(String(v.em || '')) ? String(v.em).slice(0, 5).replace(':', 'h') : '';
+    const fechou = v.modo === 'fechamento';
+    return { data: v.dia, vivo: !fechou, hora, indicadores: dp, texto: fechou ? `fechamento de ${dataBr(v.dia)}` : `cotação de ${dataBr(v.dia)}${hora ? ` às ${hora}` : ''}, com o pregão em andamento` };
+  }
+  return { data: dp, vivo: false, hora: '', indicadores: dp, texto: `fechamento de ${dataBr(dp)}` };
+}
+
+/**
  * A foto que vai no JSON do relatório e que o PDF desenha. `e` é a linha do pacote do site, `P` o pacote inteiro,
  * `macro` o painel da BW (pode faltar: o PDF sai sem o bloco).
  */
@@ -178,7 +194,7 @@ export function montarDados({ e, P, balancos, perfil, eventos, macro, hoje }) {
       freeFloat: perfil?.freeFloat ?? null, empregados: perfil?.empregados ?? null,
     },
     bolsa: {
-      data: P.dataPreco, preco: e.preco ?? null, vm: e.vm ?? null, liq: e.liq ?? null,
+      data: carimboDoPreco(P).data, carimbo: carimboDoPreco(P).texto, indicadores: carimboDoPreco(P).indicadores, preco: e.preco ?? null, vm: e.vm ?? null, liq: e.liq ?? null,
       ret: { m1: e.ret?.m1 ?? null, m6: e.ret?.m6 ?? null, ytd: e.ret?.ytd ?? null, a1: e.ret?.a1 ?? null, a5: e.ret?.a5 ?? null }, retT1: e.retT?.a1 ?? null,
       min52: e.risco?.min52 ?? null, max52: e.risco?.max52 ?? null, vol1a: e.risco?.vol1a ?? null, beta: e.risco?.beta1a ?? null,
       pl: fin(ind.pl) && ind.pl > 0 ? ind.pl : null, pvp: ind.pvp ?? null, evEbitda: financeira ? null : ind.evEbitda ?? null, dy: ind.dy ?? null,
@@ -213,7 +229,7 @@ export function textoDoContexto(d) {
   const L = [];
   const { pares, setor, macro: m, commodity: c, sens, empresa: E } = d;
   if (pares || setor) {
-    L.push('## Setor e pares (pacote do site; múltiplos de 12 meses no fechamento de ' + dataBr(d.bolsa.data) + ')');
+    L.push('## Setor e pares (pacote do site; múltiplos de 12 meses no fechamento de ' + dataBr(d.bolsa.indicadores || d.bolsa.data) + ')');
     if (setor) L.push(`- Setor ${setor.nome} na B3 (as ${setor.n} empresas com página no site, média ponderada pelo valor de mercado): ${pct(setor.a1)} em 12 meses e ${pct(setor.m1)} em 1 mês.${fin(setor.ibovA1) ? ` Ibovespa em 12 meses: ${pct(setor.ibovA1)}.` : ''}`);
     if (pares) {
       L.push(`- Pares no ${pares.recorte} ${pares.nome} (${pares.n} empresas no site; abaixo as maiores pelo valor de mercado):`);

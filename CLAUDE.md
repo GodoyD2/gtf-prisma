@@ -4873,6 +4873,10 @@ depois de Nossa visão, com a aba "Relatório". BDR fica de fora (o balanço é 
     sem API: toda rodada imprime quem não tem PDF, tem desenho de versão mais velha ou teve o texto reescrito
     (`precisaDePdf`); PDF com menos de 10 KB é recusado. Relatório da versão 1 sem `dados` ganha a foto do dia na
     primeira impressão. `RELATORIOS_SO_PDF=1` só imprime. Mudou o desenho: suba `VERSAO_PDF` e todos saem de novo.
+  - **Preço do pregão em andamento** (`carimboDoPreco`, 26/11/2026): nas rodadas do pregão o pacote do site traz o
+    preço e as variações do momento (`P.aoVivo`) e os múltiplos do último fechamento. O pacote do texto e o PDF dizem as
+    duas datas ("cotação de 26/11/2026 às 15h45, com o pregão em andamento"; múltiplos no fechamento de 25/11); antes os
+    dois saíam como "fechamento de 25/11" com o preço das 15h45. Foto sem `carimbo` num texto da versão 1 é refeita.
   - **Na página**: com `pdf` no JSON, a seção é um cartão com a capa em miniatura, os destaques e "Baixar o relatório
     (PDF)"; o texto fica na página, fechado ("Ler aqui"). Sem PDF, o texto aberto de antes.
 

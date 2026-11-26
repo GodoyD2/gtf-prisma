@@ -194,3 +194,17 @@ test('na página: com PDF, cartão com download e o texto fechado', () => {
   assert.match(h, /href="\/historico\/relatorios\/FICT\.pdf" download=/);
   assert.match(h, /data-re-mais hidden/);
 });
+
+test('carimbo do preço: pregão em andamento não vira fechamento', async () => {
+  const { carimboDoPreco } = await import('../scripts/_relatorio-dados.mjs');
+  const { montarPacote } = await import('../scripts/_relatorio-empresa.mjs');
+  const fech = carimboDoPreco({ dataPreco: '2026-11-25' });
+  assert.equal(fech.texto, 'fechamento de 25/11/2026');
+  const vivo = carimboDoPreco({ dataPreco: '2026-11-25', aoVivo: { modo: 'abertura', dia: '2026-11-26', em: '15:45' } });
+  assert.equal(vivo.texto, 'cotação de 26/11/2026 às 15h45, com o pregão em andamento');
+  assert.equal(vivo.indicadores, '2026-11-25');
+  const fim = carimboDoPreco({ dataPreco: '2026-11-25', aoVivo: { modo: 'fechamento', dia: '2026-11-26', em: '18:05' } });
+  assert.equal(fim.texto, 'fechamento de 26/11/2026');
+  const { texto } = montarPacote({ e: { t: 'WEGE3', n: 'WEG', preco: 50.73, ind: {} }, dataPreco: '2026-11-25', hoje: '2026-11-26', carimbo: vivo });
+  assert.match(texto, /Na bolsa \(preço e variações: cotação de 26\/11\/2026 às 15h45, com o pregão em andamento; múltiplos e dividend yield: fechamento de 25\/11\/2026\)/);
+});
