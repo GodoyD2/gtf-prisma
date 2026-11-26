@@ -47,7 +47,8 @@ const lerJson = (arq, vazio = null) => { try { return JSON.parse(fs.readFileSync
 const gravarJson = (arq, obj) => { fs.mkdirSync(path.dirname(arq), { recursive: true }); fs.writeFileSync(`${arq}.parcial`, JSON.stringify(obj)); fs.renameSync(`${arq}.parcial`, arq); };
 
 export const TETO_PRIMEIRA = 12;
-export const TETO_NOITE_PRIMEIRA = 4;
+// RELATORIOS_TETO_NOITE sobe o teto de uma noite da primeira rodada, só a pedido do Arthur (26/11/2026: reescrever os 117 no mesmo dia).
+export const TETO_NOITE_PRIMEIRA = Number(process.env.RELATORIOS_TETO_NOITE) > 0 ? Number(process.env.RELATORIOS_TETO_NOITE) : 4;
 export const TETO_SEMANAL = 5;
 export const FOLGA_DO_MES = 12;
 const PREVISAO = 0.07; // por empresa, com folga para a segunda tentativa
