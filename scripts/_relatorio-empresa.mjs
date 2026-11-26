@@ -223,8 +223,8 @@ export const ESQUEMA = {
   },
 };
 
-/** Tira o travessão (convenção da casa) e espaços sobrando; o resto fica como veio. */
-const limparFrase = (s) => String(s || '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+/** Tira o travessão (convenção da casa), troca o sinal de menos tipográfico pelo hífen do resto do texto e tira espaços sobrando. */
+const limparFrase = (s) => String(s || '').replace(/\s*[—–]\s*/g, ', ').replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim();
 export function limpar(t) {
   return {
     titulo: limparFrase(t.titulo), linhaFina: limparFrase(t.linhaFina),

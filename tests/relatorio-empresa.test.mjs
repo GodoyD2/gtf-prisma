@@ -72,6 +72,7 @@ test('a conferência recusa número inventado, recomendação, fonte que não ex
   assert.match(erros, /deve subir/i);
   assert.match(erros, /C9/);
   assert.equal(limpar({ ...textoBom(), titulo: 'Lucro — alta' }).titulo, 'Lucro, alta');
+  assert.equal(limpar({ ...textoBom(), titulo: 'Receita (−1,6%)' }).titulo, 'Receita (-1,6%)');
 });
 
 test('fila: novos pela liquidez, depois quem mudou, depois os velhos; fato relevante sozinho espera 7 dias', () => {
