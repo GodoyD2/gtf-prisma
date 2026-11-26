@@ -379,6 +379,16 @@ if [ -z "$SO_DEPLOY" ] || [ -n "$SO_SITE" ]; then
   fi
 fi
 
+# Relatório automático por empresa (historico/relatorios/, seção Relatório da página da ação, desde 26/11/2026): Claude
+# escreve o perfil e o último resultado de quem soltou ITR, DFP ou fato relevante, ou de quem tem texto com mais de 45
+# dias, a partir do pacote do site e dos arquivos de historico/ refeitos acima; cada número é conferido. Orçamento do
+# dono: US$ 12 na primeira rodada (US$ 4 por noite) e depois US$ 5 por semana, sempre US$ 12 abaixo do teto mensal de IA.
+# Só na rodada da noite (nem SO_DEPLOY nem DRY_RUN: são chamadas pagas); falhou, ficam os textos anteriores.
+if [ -z "$SO_SITE" ] && [ -z "$SO_DEPLOY" ] && [ -z "$DRY_RUN" ]; then
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') relatórios"; npm run --silent site:relatorios 2>&1; } >>"$HOME/Library/Logs/prisma-relatorios.log" \
+    || aviso "relatórios por empresa não refeitos (seguem os anteriores; ver prisma-relatorios.log)"
+fi
+
 # ---- Cópia limpa para o deploy ---------------------------------------------------------------
 # Worktree destacado no commit do main: o main pode continuar aberto na pasta de trabalho, e o
 # reset + clean a cada rodada garante que nada além do commit e dos GERADOS sobe.

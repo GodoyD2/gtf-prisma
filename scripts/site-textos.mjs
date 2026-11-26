@@ -259,10 +259,13 @@ const ESQUEMA = {
 
 const arred = (v, c) => Math.round(v * 10 ** c) / 10 ** c;
 const VETADO = /\b(recomendamos|recomenda(?:mos)? a compra|vale a pena comprar|compre|aproveite|oportunidade de compra|deve subir|deve cair|tende a subir|tende a cair)\b/i;
-export function conferir(texto, pacoteTexto, fontes) {
+/**
+ * Número, ticker e nome próprio do texto que não estão no pacote, e termo vetado. Comum aos textos do site e ao
+ * relatório por empresa (scripts/_relatorio-empresa.mjs): uma regra só para "só o que está no pacote".
+ */
+export function errosDeConteudo(todo, pacoteTexto, vetado = VETADO) {
   const erros = [];
   const permitidos = extrairNumeros(pacoteTexto);
-  const todo = [texto.titulo, texto.linhaFina, ...(texto.corpo || [])].join('\n');
   for (const n of extrairNumeros(todo)) {
     const achou = permitidos.some((p) => p.casas >= n.casas && Math.abs(arred(p.absoluto, n.casas) - n.absoluto) < 1e-9);
     if (!achou) erros.push(`número que não está no pacote: "${n.bruto}"`);
@@ -275,7 +278,13 @@ export function conferir(texto, pacoteTexto, fontes) {
   const nomes = new Set();
   for (const m of todo.matchAll(/(?<=[^\n.!?:]\s|[(“"'‘])\p{Lu}[\p{L}'’-]{2,}/gu)) nomes.add(m[0]);
   for (const nome of nomes) if (!pacoteTexto.includes(nome) && !pacoteMin.includes(nome.toLowerCase())) erros.push(`nome que não está no pacote: ${nome}`);
-  if (VETADO.test(todo)) erros.push(`termo de recomendação ou previsão: "${todo.match(VETADO)[0]}"`);
+  if (vetado.test(todo)) erros.push(`termo de recomendação ou previsão: "${todo.match(vetado)[0]}"`);
+  return erros;
+}
+
+export function conferir(texto, pacoteTexto, fontes) {
+  const todo = [texto.titulo, texto.linhaFina, ...(texto.corpo || [])].join('\n');
+  const erros = errosDeConteudo(todo, pacoteTexto);
   if (!texto.titulo || texto.titulo.length > 140) erros.push('título vazio ou com mais de 140 caracteres');
   if (!texto.linhaFina || texto.linhaFina.length > 440) erros.push('linha fina vazia ou com mais de 440 caracteres');
   if (!Array.isArray(texto.corpo) || texto.corpo.length < 3 || texto.corpo.length > 7) erros.push('o corpo precisa ter de 4 a 6 parágrafos');

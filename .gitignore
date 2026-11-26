@@ -130,3 +130,7 @@ api/_historico/
 api/_historico.novo/
 api/_historico.velho/
 cache/alertas-guia.json
+# Relatório automático por empresa (scripts/site-relatorios.mjs): gasto por chamada e os pacotes do ensaio.
+cache/relatorios-custos.json
+cache/relatorios-pacotes/
+cache/relatorio-ensaio/
