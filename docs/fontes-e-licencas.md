@@ -41,6 +41,7 @@ assinaturas.** Coluna "Situação": `oficial` é dado público de órgão de gov
 | BDR: balanço lá fora | SEC (data.sec.gov) | oficial |
 | BDR: ações, tabela trimestral, consenso | Nasdaq (api.nasdaq.com, Zacks) | termos |
 | BDR: paridade | CBOE (fechamento atrasado) | termos |
+| BDR: múltiplo mês a mês de antes de 2020 (preço e desdobramentos da ação lá fora) | Yahoo Finance; balanços da SEC | termos (Yahoo); oficial (SEC) |
 | BDR: trimestres de quem só entrega o balanço anual à SEC (20-F: TSMC, ASML, Nu, Alibaba...) | Yahoo Finance (fundamentals-timeseries), conferido pelos exercícios da SEC | termos |
 | Bancos lá fora, velas lá fora, ETFs americanos | Yahoo Finance | termos |
 | Mapas do S&P 500 e Nasdaq-100 | State Street (SPY), Nasdaq, CNBC (cotação no navegador) | termos |

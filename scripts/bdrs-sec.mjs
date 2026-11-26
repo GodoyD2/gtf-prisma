@@ -799,15 +799,19 @@ function acoesNoTempoSec(f, refFim, preferir = 'basica') {
   if (atual(capaOk)) { base = 'capa'; pontos = capaOk; }
   else if (mediaAtual && escalaOk(mediaAtual[1])) [base, pontos] = mediaAtual;
   else return null;
-  const REDONDOS = [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50];
+  // 7 entrou em 26/11/2026: o 7 por 1 da Apple (2014) ficava de fora e o P/L de antes dele saía sete vezes menor.
+  const REDONDOS = [2, 3, 4, 5, 6, 7, 8, 10, 15, 20, 25, 30, 40, 50];
   const fatores = pontos.map(() => 1);
+  const saltos = [];
   for (let k = pontos.length - 1; k > 0; k--) {
     const r = pontos[k].valor / pontos[k - 1].valor;
     const n = r >= 1.7 ? REDONDOS.find((x) => Math.abs(r / x - 1) < 0.07) : r <= 0.6 ? REDONDOS.find((x) => Math.abs(r * x - 1) < 0.07) && 1 / REDONDOS.find((x) => Math.abs(r * x - 1) < 0.07) : null;
-    if (n) for (let j = 0; j < k; j++) fatores[j] *= n;
+    if (n) { for (let j = 0; j < k; j++) fatores[j] *= n; saltos.push({ em: pontos[k].em, razao: n }); }
   }
   const out = pontos.map((p, k) => ({ em: p.em, valor: p.valor * fatores[k] }));
   Object.defineProperty(out, 'base', { value: base, enumerable: false });
+  // Os saltos lidos como desdobramento, do mais novo para o mais velho (limiteDosSaltos os confere com os do Yahoo).
+  Object.defineProperty(out, 'saltos', { value: saltos, enumerable: false });
   return out;
 }
 /*
@@ -818,7 +822,7 @@ function acoesNoTempoSec(f, refFim, preferir = 'basica') {
  * Só para quem reporta em dólar e tem os trimestres na SEC. Quem não fecha com o P/L de hoje (a 2%)
  * fica sem a série: número de mercado errado não sai.
  */
-function multiplosNoTempoSec(r, f, { serie, datas, ptax, fxMapa = null, hoje, precoHoje, eventos = [], comoDivida = 'padrao', comoDepreciacao = 'padrao' }) {
+function multiplosNoTempoSec(r, f, { serie, datas, ptax, fxMapa = null, hoje, precoHoje, eventos = [], comoDivida = 'padrao', comoDepreciacao = 'padrao', fora = null }) {
   const moeda = r.moeda;
   // Câmbio em reais por unidade da moeda da companhia: PTAX do dólar; euro e coroa pela PTAX deles; dólar
   // de Taiwan, yuan e rand pelo FRED cruzado com a PTAX do dólar (fxLongo).
@@ -896,16 +900,18 @@ function multiplosNoTempoSec(r, f, { serie, datas, ptax, fxMapa = null, hoje, pr
   }
   const fxEm = (d) => { if (moeda === 'BRL') return 1; let melhor = null; for (const [k, v] of mapaFx) if (k <= d && (!melhor || k > melhor[0])) melhor = [k, v]; return melhor?.[1] ?? null; };
   const par = r.paridade.valor;
-  const ponto = (d, precoBdr) => {
+  // `precoNaMoeda`: o preço de uma ação lá fora (na escala de hoje), na moeda em que a companhia reporta.
+  const multiplosEm = (d, precoNaMoeda) => {
     const b = [...pontos].reverse().find((x) => x.pub <= d);
-    const fx = fxEm(d); const n0 = acoesEm(d); const n = fin(n0) ? n0 * escalaAcoes : null;
-    if (!b || dias(b.fim, d) > (anual ? 520 : 460) || !fin(fx) || !fin(n) || !fin(precoBdr)) return null;
-    const vm = (precoBdr * par / fx) * n;
+    const n0 = acoesEm(d); const n = fin(n0) ? n0 * escalaAcoes : null;
+    if (!b || dias(b.fim, d) > (anual ? 520 : 460) || !fin(n) || !fin(precoNaMoeda)) return null;
+    const vm = precoNaMoeda * n;
     return {
       pl: b.lucro > 0 ? vm / b.lucro : null, pvp: b.patrimonio > 0 ? vm / b.patrimonio : null,
       evEbitda: !r.financeira && b.ebitda > 0 && fin(b.dividaLiquida) ? (vm + b.dividaLiquida) / b.ebitda : null,
     };
   };
+  const ponto = (d, precoBdr) => { const fx = fxEm(d); return fin(fx) && fin(precoBdr) ? multiplosEm(d, (precoBdr * par) / fx) : null; };
   // Último pregão de cada mês, nos últimos 5 anos, na escala de hoje: a base do simulador guarda o preço
   // negociado e os eventos à parte (razão de preço, a partir do primeiro pregão na escala nova). Sem
   // isso a NVDC34 saía a 606 vezes lucro em dez/2022, dez vezes o certo, pelo desdobramento de 2024.
@@ -924,7 +930,97 @@ function multiplosNoTempoSec(r, f, { serie, datas, ptax, fxMapa = null, hoje, pr
   const agora = ponto(hoje, precoHoje);
   const ok = (a, b) => !fin(a) || !fin(b) || Math.abs(a / b - 1) < 0.02;
   if (!agora || !ok(agora.pl, r.indicadores?.pl) || !ok(agora.pvp, r.indicadores?.pvp)) return { erro: `não fecha com hoje (P/L ${agora?.pl?.toFixed(2)} contra ${r.indicadores?.pl?.toFixed(2)}, P/VP ${agora?.pvp?.toFixed(2)} contra ${r.indicadores?.pvp?.toFixed(2)})` };
+  /*
+   * O passado além dos 5 anos (pedido do dono, 26/11/2026: "aumentar o histórico do P/L das empresas lá de
+   * fora"). O BDR quase nunca existia antes de 2020, mas a ação lá fora sim: o mesmo múltiplo com o preço DELA
+   * (Yahoo, já na escala de hoje), levado à moeda do balanço. Só vale se, nos meses em que as duas séries
+   * existem, a de lá reproduzir a do BDR (`emendaDoLongo`); então entram os meses de antes do primeiro do BDR.
+   */
+  if (fora?.meses?.length) {
+    const taxaEm = (d) => { if (moeda === 'USD') return 1; if (!fora.porDolar) return null; let v = null; for (const [k, x] of fora.porDolar) { if (k <= d) v = x; else break; } return v; };
+    // Só até onde os desdobramentos que a contagem de ações supôs são os que a ação teve de fato.
+    const limite = limiteDosSaltos(acoes.saltos || [], fora.splits || [], acoes[0]?.em);
+    const longa = { d: [], pl: [], pvp: [], evEbitda: [] };
+    for (const [d, pUsd] of fora.meses) {
+      if (limite && d <= limite) continue;
+      const taxa = taxaEm(d);
+      const x = fin(taxa) ? multiplosEm(d, pUsd * taxa) : null;
+      if (!x) continue;
+      longa.d.push(d); longa.pl.push(x.pl); longa.pvp.push(x.pvp); longa.evEbitda.push(x.evEbitda);
+    }
+    Object.defineProperty(out, 'longo', { value: emendaDoLongo(out, longa), enumerable: false });
+  }
   return out;
+}
+
+/**
+ * Junta a série da ação lá fora (`longa`) à do BDR (`curta`, a conferida contra hoje): os meses de antes do
+ * primeiro mês da curta vêm da longa; daí em diante, a curta, intacta. Só com a longa reproduzindo a curta nos
+ * meses em comum: mediana do desvio de até 4% (o BDR fecha 16h55 de Brasília e a ação lá fora às 18h, e o
+ * último pregão do mês nem sempre é o mesmo dia) e pelo menos 12 comparações. Devolve { serie } ou { erro }.
+ */
+export function emendaDoLongo(curta, longa, { tolerancia = 0.04, minimo = 12 } = {}) {
+  if (!curta?.d?.length || !longa?.d?.length) return { erro: 'sem a série da ação lá fora' };
+  const mesDe = (d) => d.slice(0, 7);
+  const idx = new Map(longa.d.map((d, k) => [mesDe(d), k]));
+  const desvios = [];
+  for (const campo of ['pl', 'pvp']) {
+    curta.d.forEach((d, k) => { const j = idx.get(mesDe(d)); const a = curta[campo][k]; const b = j === undefined ? null : longa[campo][j]; if (fin(a) && fin(b) && a > 0 && b > 0) desvios.push(Math.abs(Math.log(b / a))); });
+  }
+  if (desvios.length < minimo) return { erro: `só ${desvios.length} meses em comum com a série do BDR para conferir` };
+  desvios.sort((a, b) => a - b);
+  const mediana = desvios[Math.floor(desvios.length / 2)];
+  if (mediana > tolerancia) return { erro: `a série da ação lá fora fica a ${(mediana * 100).toFixed(1)}% da do BDR nos meses em comum` };
+  // No mês da emenda as duas têm de se encontrar: degrau ali apareceria no gráfico como queda ou alta que não houve
+  // (a Amphenol, com o começo da série do BDR no dobro da de lá, em 26/11/2026).
+  const j0 = idx.get(mesDe(curta.d[0]));
+  for (const campo of ['pl', 'pvp']) {
+    const a = curta[campo][0]; const b = j0 === undefined ? null : longa[campo][j0];
+    if (fin(a) && fin(b) && a > 0 && b > 0 && Math.abs(Math.log(b / a)) > Math.log(1.2)) return { erro: `degrau na emenda: ${campo === 'pl' ? 'P/L' : 'P/VP'} de ${b.toFixed(1)} pela ação lá fora e ${a.toFixed(1)} pelo BDR em ${mesDe(curta.d[0])}` };
+  }
+  const corte = mesDe(curta.d[0]);
+  const antes = longa.d.map((d, k) => k).filter((k) => mesDe(longa.d[k]) < corte);
+  // Começa no primeiro mês com algum múltiplo: meses só de prejuízo no começo não esticam o eixo à toa.
+  const primeiro = antes.findIndex((k) => fin(longa.pl[k]) || fin(longa.pvp[k]) || fin(longa.evEbitda[k]));
+  const uso = primeiro < 0 ? [] : antes.slice(primeiro);
+  if (uso.length < 6) return { erro: 'a ação lá fora não acrescenta passado ao BDR' };
+  const serie = {};
+  for (const campo of ['d', 'pl', 'pvp', 'evEbitda']) serie[campo] = [...uso.map((k) => longa[campo][k]), ...curta[campo]];
+  return { serie, mediana, meses: uso.length };
+}
+
+/**
+ * Até onde a série de ações no tempo é confiável para o passado longo. A contagem da SEC é levada à escala de
+ * hoje por saltos de razão redonda (`saltos`, do mais novo para o mais velho), sem saber se houve desdobramento;
+ * o Yahoo sabe (`splits`: [{ em, razao }]). Os dois são casados do mais novo para o mais velho, pela razão (7%):
+ * o salto pode aparecer antes da data do desdobramento, porque a companhia reapresenta as médias dos anos
+ * anteriores. No primeiro par que não casa (desdobramento de 3 por 2 que a regra não lê, salto que foi emissão,
+ * troca da razão do ADR), devolve a data mais nova entre os dois: de lá para trás o múltiplo não sai.
+ * Desdobramento de antes do primeiro ponto da série (`desde`) não conta. Tudo casado: null.
+ */
+export function limiteDosSaltos(saltos, splits, desde = null) {
+  const a = [...saltos].sort((x, y) => (x.em < y.em ? 1 : -1));
+  const b = [...splits].filter((x) => !desde || x.em > desde).sort((x, y) => (x.em < y.em ? 1 : -1));
+  for (let k = 0; k < Math.max(a.length, b.length); k++) {
+    const x = a[k]; const y = b[k];
+    if (x && y && Math.abs(Math.log(x.razao / y.razao)) < 0.07) continue;
+    return [x?.em, y?.em].filter(Boolean).sort().pop();
+  }
+  return null;
+}
+
+/** Último fechamento de cada mês de um arquivo de velas lá fora (historico/velas-fora): [[data, preço em dólar]]. */
+export function mesesDasVelasFora(arq) {
+  if (!arq?.d0 || !Array.isArray(arq.dd) || !Array.isArray(arq.c)) return [];
+  const por = new Map();
+  let t = Date.parse(`${arq.d0}T00:00:00Z`);
+  for (let k = 0; k < arq.c.length; k++) {
+    if (k) t += arq.dd[k] * 864e5;
+    if (!fin(arq.c[k]) || !(arq.c[k] > 0)) continue;
+    const d = new Date(t).toISOString().slice(0, 10);
+    por.set(d.slice(0, 7), [d, arq.c[k]]);
+  }
+  return [...por.values()];
 }
 
 // ---------------------------------------------------------------- reserva: o 20-F que a SEC não estruturou
@@ -1330,6 +1426,94 @@ async function acoesNaCvm(cnpjs) {
 
 const lerJson = (arq, padrao = null) => { try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { return padrao; } };
 
+/*
+ * O preço da ação lá fora mês a mês (historico/velas-fora, da rodada da noite anterior) e, para quem não
+ * reporta em dólar, quantas unidades da moeda do balanço valem um dólar em cada dia: FRED (dólar de Taiwan,
+ * yuan, rand), PTAX do dólar (quem reporta em real) ou a PTAX do dólar sobre a da moeda (euro, coroa).
+ */
+const PASTA_VELAS_FORA = path.join(RAIZ, 'historico', 'velas-fora');
+const porDolarLongoCache = new Map();
+function porDolarLongo(moeda, hoje) {
+  if (moeda === 'USD') return Promise.resolve(null);
+  if (!porDolarLongoCache.has(moeda)) {
+    porDolarLongoCache.set(moeda, (async () => {
+      const ordenar = (m) => (m ? [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)) : null);
+      if (FRED_POR_DOLAR[moeda]) return ordenar(await fredSerie(FRED_POR_DOLAR[moeda]));
+      if (!porDolarLongoCache.has('__usd')) porDolarLongoCache.set('__usd', ptaxPeriodo('USD', '2005-01-01', hoje).catch(() => null));
+      const usd = await porDolarLongoCache.get('__usd');
+      if (!usd) return null;
+      if (moeda === 'BRL') return ordenar(usd);
+      const outra = await ptaxPeriodo(moeda, '2005-01-01', hoje).catch(() => null);
+      if (!outra) return null;
+      return ordenar(new Map([...usd].filter(([d]) => outra.get(d) > 0).map(([d, v]) => [d, v / outra.get(d)])));
+    })().catch(() => null));
+  }
+  return porDolarLongoCache.get(moeda);
+}
+/*
+ * Desdobramentos da ação lá fora pelo gráfico do Yahoo (events=split), guardados 7 dias em
+ * cache/sec/yahoo-splits.json. Sem resposta e sem guardado, o BDR fica sem o passado longo: lista vazia
+ * seria "nunca desdobrou", e é null.
+ */
+let splitsGuardados = null;
+const arqSplits = () => path.join(PASTA, 'yahoo-splits.json');
+async function splitsDoYahoo(ticker, hoje) {
+  if (!splitsGuardados) splitsGuardados = lerJson(arqSplits(), {});
+  const g = splitsGuardados[ticker];
+  if (g && dias(g.buscadoEm, hoje) < 7) return g.splits;
+  if (process.env.BDRS_SEM_YAHOO === '1') return g?.splits ?? null;
+  try {
+    const t = encodeURIComponent(ticker);
+    const q = `interval=3mo&period1=0&period2=${Math.floor(Date.now() / 1000)}&events=split`;
+    const j = await jsonDoYahoo(['query1', 'query2'].map((h) => `https://${h}.finance.yahoo.com/v8/finance/chart/${t}?${q}`));
+    const res = j?.chart?.result?.[0];
+    if (!res?.meta) return g?.splits ?? null;
+    const splits = Object.values(res.events?.splits || {}).filter((x) => x.numerator > 0 && x.denominator > 0)
+      .map((x) => ({ em: new Date(x.date * 1000).toISOString().slice(0, 10), razao: x.numerator / x.denominator })).sort((x, y) => (x.em < y.em ? -1 : 1));
+    splitsGuardados[ticker] = { buscadoEm: hoje, splits };
+    return splits;
+  } catch { return g?.splits ?? null; }
+}
+async function foraDoBdr(r, hoje) {
+  if (!r.tickerEua || !r.moeda) return null;
+  const arq = lerJson(path.join(PASTA_VELAS_FORA, `${r.tickerEua}.json`), null);
+  if (arq?.moeda && arq.moeda !== 'USD') return { erro: `a ação lá fora é cotada em ${arq.moeda}` };
+  const meses = mesesDasVelasFora(arq);
+  if (!meses.length) return { erro: 'sem as velas da ação lá fora' };
+  const porDolar = await porDolarLongo(r.moeda, hoje);
+  if (r.moeda !== 'USD' && !porDolar) return { erro: `sem o câmbio longo de ${r.moeda}` };
+  const splits = await splitsDoYahoo(r.tickerEua, hoje);
+  if (!splits) return { erro: 'sem os desdobramentos da ação lá fora' };
+  return { meses, porDolar, splits };
+}
+
+/*
+ * historico/bdrs/<BDR>.json: o múltiplo mês a mês desde que há balanço na SEC, para as janelas de 10 anos e
+ * Máx do site (a página do BDR baixa só este arquivo; o pacote do dia continua com os 5 anos). A pasta é
+ * montada ao lado e trocada no fim. Em ensaio (BDRS_SAIDA), vai para uma pasta ao lado da saída.
+ */
+function gravarMultiplosLongos(bdrs) {
+  const destino = process.env.BDRS_SAIDA ? `${SAIDA}-longos` : path.join(RAIZ, 'historico', 'bdrs');
+  const rd = (x, n) => (fin(x) ? Number(x.toFixed(n)) : null);
+  const com = Object.values(bdrs).filter((b) => b.multiplosLongo?.d?.length);
+  if (!com.length) return;
+  // A pasta de troca fica em cache/, fora de historico/: carga que cai no meio não vai no deploy.
+  const nova = process.env.BDRS_SAIDA ? `${destino}.novo` : path.join(CACHE, '.historico-bdrs-novo');
+  const velha = process.env.BDRS_SAIDA ? `${destino}.velho` : path.join(CACHE, '.historico-bdrs-velho');
+  fs.rmSync(nova, { recursive: true, force: true });
+  fs.mkdirSync(nova, { recursive: true });
+  for (const b of com) {
+    const m = b.multiplosLongo;
+    fs.writeFileSync(path.join(nova, `${b.t}.json`), JSON.stringify({ t: b.t, us: b.tickerEua, moeda: b.moeda, fonte: 'SEC (balanços) e Yahoo Finance (preço da ação lá fora)', emenda: m.emenda,
+      multiplos: { d: m.d, pl: m.pl.map((x) => rd(x, 1)), pvp: m.pvp.map((x) => rd(x, 2)), evEbitda: m.evEbitda.map((x) => rd(x, 1)) } }));
+  }
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  fs.rmSync(velha, { recursive: true, force: true });
+  if (fs.existsSync(destino)) fs.renameSync(destino, velha);
+  fs.renameSync(nova, destino);
+  fs.rmSync(velha, { recursive: true, force: true });
+}
+
 async function principal() {
   fs.mkdirSync(PASTA, { recursive: true });
   const hoje = new Date().toISOString().slice(0, 10);
@@ -1451,7 +1635,7 @@ async function principal() {
   const arqTriNasdaq = path.join(PASTA, 'nasdaq-trimestres.json');
   const triNasdaq = lerJson(arqTriNasdaq, {});
   const bdrs = {};
-  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], semHistorico: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [], trimestreNasdaq: [], nasdaqNaoBate: [], dividaDiverge: [], semEbitda: [], trimestresYahoo: [], semTrimestres: [] };
+  const relatorio = { semCik: [], semParidade: [], defasados: [], pelaNasdaq: [], semMoeda: [], semHistorico: [], conferidosPeloBdrx: 0, divergentesDoBdrx: [], trimestreNasdaq: [], nasdaqNaoBate: [], dividaDiverge: [], semEbitda: [], trimestresYahoo: [], semTrimestres: [], multiploLongo: [], semMultiploLongo: [] };
   // Trimestres do Yahoo já conferidos, guardados: ele só devolve cinco, e a união faz o histórico crescer.
   const arqTriYahoo = path.join(PASTA, 'yahoo-trimestres.json');
   const triYahoo = lerJson(arqTriYahoo, {});
@@ -1781,9 +1965,14 @@ async function principal() {
       r.preco = { bdr: linha?.preco ?? null, data: linha?.dataPreco ?? null };
       r.indicadores = indicadoresDoBdr(r, { precoBdr: linha?.preco, cambio: fx[1], dataPreco: linha?.dataPreco });
       const fxMapa = await fxLongo(r.moeda, ptaxLonga, `${Number(hoje.slice(0, 4)) - 6}-01-01`, hoje);
-      const mt = multiplosNoTempoSec(r, f, { serie: precos?.series?.[bdr], datas: precos?.datas || [], ptax: ptaxLonga, fxMapa, hoje: linha?.dataPreco || hoje, precoHoje: linha?.preco, eventos: eventosBase[bdr] || [], comoDivida: r.comoDivida === 'nasdaq' ? (r.balanco?.dividaBruta === 0 ? 'semDivida' : 'padrao') : r.comoDivida || 'padrao', comoDepreciacao: r.comoDepreciacao === undefined ? 'padrao' : r.comoDepreciacao === 'nasdaq' ? null : r.comoDepreciacao });
+      const fora = await foraDoBdr(r, hoje).catch(() => null);
+      const mt = multiplosNoTempoSec(r, f, { fora, serie: precos?.series?.[bdr], datas: precos?.datas || [], ptax: ptaxLonga, fxMapa, hoje: linha?.dataPreco || hoje, precoHoje: linha?.preco, eventos: eventosBase[bdr] || [], comoDivida: r.comoDivida === 'nasdaq' ? (r.balanco?.dividaBruta === 0 ? 'semDivida' : 'padrao') : r.comoDivida || 'padrao', comoDepreciacao: r.comoDepreciacao === undefined ? 'padrao' : r.comoDepreciacao === 'nasdaq' ? null : r.comoDepreciacao });
       if (mt?.erro) { r.avisos.push(`múltiplo no tempo: ${mt.erro}`); relatorio.semHistorico.push(`${bdr} (${mt.erro})`); }
-      else if (mt) r.multiplosNoTempo = mt;
+      else if (mt) {
+        r.multiplosNoTempo = mt;
+        if (mt.longo?.serie) { r.multiplosLongo = { ...mt.longo.serie, emenda: mt.d[0], conferido: { mediana: mt.longo.mediana, meses: mt.longo.meses } }; relatorio.multiploLongo.push(bdr); }
+        else relatorio.semMultiploLongo.push(`${bdr} (${mt.longo?.erro || fora?.erro || 'sem as velas da ação lá fora'})`);
+      }
     }
     /*
      * Trimestres de quem só entrega o anual à SEC (20-F): o trimestre sai em 6-K, sem dado estruturado, e a
@@ -1828,6 +2017,7 @@ async function principal() {
   }
 
   if (process.env.BDRS_SEM_YAHOO !== '1') fs.writeFileSync(arqTriYahoo, JSON.stringify(triYahoo));
+  if (splitsGuardados) fs.writeFileSync(arqSplits(), JSON.stringify(splitsGuardados));
   fs.writeFileSync(arqTriNasdaq, JSON.stringify(triNasdaq));
   if (process.env.BDRS_SEM_NASDAQ !== '1') fs.writeFileSync(arqGuardadoNq(), JSON.stringify(guardado()));
   const saida = {
@@ -1840,6 +2030,7 @@ async function principal() {
   };
   fs.writeFileSync(`${SAIDA}.parcial`, JSON.stringify(saida));
   fs.renameSync(`${SAIDA}.parcial`, SAIDA);
+  gravarMultiplosLongos(bdrs);
   const com = Object.values(bdrs).filter((b) => b.indicadores?.pl != null || b.fonte === 'CVM');
   console.log(`\n  BDRs: ${Object.keys(bdrs).length} na tabela · ${Object.values(bdrs).filter((b) => b.indicadores).length} com indicadores da SEC · ${[...PELA_CVM].length} pela CVM`);
   console.log(`  paridade: ${Object.values(bdrs).filter((b) => b.paridade?.valor).length} pela cotação, ${relatorio.conferidosPeloBdrx} conferidas também pela carteira do BDRX${relatorio.divergentesDoBdrx.length ? `; diferem do BDRX: ${relatorio.divergentesDoBdrx.join(' · ')}` : ''}`);
@@ -1849,6 +2040,7 @@ async function principal() {
   if (relatorio.trimestreNasdaq.length) console.log(`  completados pelo trimestre da Nasdaq: ${relatorio.trimestreNasdaq.join(' ')}`);
   if (relatorio.trimestresYahoo.length) console.log(`  trimestres pelo Yahoo (só 20-F na SEC): ${relatorio.trimestresYahoo.join(' ')}`);
   if (relatorio.semTrimestres.length) console.log(`  só 20-F na SEC e sem trimestres: ${relatorio.semTrimestres.join(' · ')}`);
+  console.log(`  múltiplo além dos 5 anos (pela ação lá fora): ${relatorio.multiploLongo.length} BDRs${relatorio.semMultiploLongo.length ? `; sem: ${relatorio.semMultiploLongo.join(' · ')}` : ''}`);
   if (relatorio.nasdaqNaoBate.length) console.log(`  trimestre da Nasdaq não usado: ${relatorio.nasdaqNaoBate.join(' · ')}`);
   if (relatorio.dividaDiverge.length) console.log(`  dívida SEC x Nasdaq (fica a SEC): ${relatorio.dividaDiverge.join(' · ')}`);
   if (relatorio.semEbitda.length) console.log(`  sem EBITDA (depreciação da SEC e da Nasdaq não batem): ${relatorio.semEbitda.join(' ')}`);

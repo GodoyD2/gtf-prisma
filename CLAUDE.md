@@ -1214,6 +1214,25 @@ calcularmos também quantas x lucro".
   (Visa). Erro de escala da SEC volta para a escala da entrega mais nova (a PDD deu as ações em milhares
   no 20-F de 2024; a PagSeguro, mil vezes a mais até 2024). 100 BDRs com a série em 16/11/2026; ficam
   sem a Berkshire (nenhuma contagem na SEC desde 2015) e a StoneCo (a recompra de 2025 não está na SEC).
+- **Múltiplo do BDR além dos 5 anos** (26/11/2026, pedido do dono: "n tem como aumentar o histórico do p/l das empresa
+  lá de fora?"; as janelas 10A e Máx do gráfico ficavam apagadas). O BDR quase nunca existia antes de 2020, mas a ação lá
+  fora e o balanço da SEC sim (desde 2009). `multiplosNoTempoSec` faz a mesma conta com o preço DELA
+  (`historico/velas-fora`, último fechamento do mês, já na escala de hoje), levado à moeda do balanço (`porDolarLongo`:
+  FRED, PTAX do dólar ou PTAX do dólar sobre a da moeda), e `emendaDoLongo` põe os meses de antes do primeiro mês do
+  BDR na frente da série de 5 anos, que fica intacta. Três travas, todas com o motivo no relatório
+  (`semMultiploLongo`): a série de lá tem de reproduzir a do BDR nos meses em comum (mediana de 4%, 12 comparações);
+  sem degrau no mês da emenda (20%: a Amphenol tinha o começo da série do BDR no dobro); e **só até onde os
+  desdobramentos conferem** (`limiteDosSaltos`): a contagem de ações da SEC vai à escala de hoje por saltos de razão
+  redonda, sem saber se houve desdobramento, e os saltos são casados com os do Yahoo (`events=split`, guardados 7 dias
+  em `cache/sec/yahoo-splits.json`); no primeiro que não casa, o passado para ali. Foi essa conferência que nasceu do
+  primeiro ensaio: o 7 por 1 da Apple (2014) não estava na lista de razões e o P/L de 2010 saía 3,0 no lugar de 21,1
+  (o 7 entrou em `REDONDOS`). Sai em `historico/bdrs/<BDR>.json` (gravado pelo próprio `bdrs-sec.mjs`, pasta de troca
+  em `cache/`; em ensaio, `<BDRS_SAIDA>-longos/`), que a página do BDR baixa para o gráfico; tabela e lente continuam
+  com os 5 anos do pacote. A nota do gráfico diz até quando o múltiplo é pelo preço da ação lá fora. Conferido:
+  Apple 21,1 em dez/2010, Microsoft 11,6, JPMorgan 10,5. Quem só entrega o 20-F vai até onde há exercícios (TSMC e
+  ASML desde 2017). P/L de 70 da Coca-Cola e de 224 da J&J em dez/2018 são o lucro contábil da reforma tributária
+  americana, não erro. Testes em `tests/bdrs-multiplo-longo.test.mjs`. Com a cobrança ligada, a pasta ainda é pública
+  (não entrou no `historico-pago`).
 - O Guia de BDRs ganhou valor de mercado e múltiplos (conjunto Valuation); o
   Completo continua igual ao PDF.
 - **Página do BDR no site público** (`research/#/acao/<BDR>`, 16/11/2026, pedido do dono: "os BDRs tão
