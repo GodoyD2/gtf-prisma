@@ -4513,6 +4513,8 @@
     const rf = window.PrismaRendaFixa.paginas({ G, $, $$, esc, num, pct, deltaS, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, baixarLongo });
     VIEWS.bancos = rf.Bancos; VIEWS.fundos = rf.Fundos;
   }
+  // Painel de usuários e acessos do site (research/admin.js, desde 26/11/2026): só administradores, pelo endereço #/admin.
+  if (window.PrismaAdmin?.pagina) VIEWS.admin = window.PrismaAdmin.pagina({ $, $$, esc, aoSair });
   if (window.PrismaMacro?.paginaJuros) { VIEWS.juros = window.PrismaMacro.paginaJuros(ddMercados); VIEWS.economia = window.PrismaMacro.paginaEconomia(ddMercados); }
   // Minha Carteira (era "Meu Prisma" até 17/11/2026; o arquivo e as chaves guardadas seguem com o nome antigo):
   // só com a chave ligada e o arquivo carregado; se ele não vier, o site segue sem a tela.

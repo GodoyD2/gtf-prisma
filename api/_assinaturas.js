@@ -41,7 +41,8 @@ export const NIVEIS = ['essencial', 'investidor', 'pro'];
 const ORDEM = { essencial: 0, investidor: 1, pro: 2 };
 export const CARENCIA_DIAS = 5;
 export const PORTAL_GURU = 'https://digitalmanager.guru/myorders';
-const STATUS_COM_ACESSO = new Set(['active', 'trial']);
+// 'cortesia' é o acesso dado à mão pelo painel de usuários (api/_admin-site.js); a Guru nunca manda esse status.
+const STATUS_COM_ACESSO = new Set(['active', 'trial', 'cortesia']);
 const VENDA_QUE_CORTA = new Set(['refunded', 'chargeback']);
 const ID_SEGURO = /^[\w-]{1,191}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -143,7 +144,8 @@ export function acessoDoAviso(a, { carenciaDias = CARENCIA_DIAS, agora = new Dat
 
 /** Se a linha guardada dá acesso agora. */
 export function temAcesso(linha, agora = new Date()) {
-  if (!linha || linha.estornada) return false;
+  // Bloqueada: o administrador cortou o acesso pelo painel, sem mexer no que a Guru manda.
+  if (!linha || linha.estornada || linha.bloqueada) return false;
   if (linha.ate) return new Date(linha.ate) > agora;
   return STATUS_COM_ACESSO.has(linha.status);
 }
@@ -221,7 +223,7 @@ function supabase(env, fetchFn) {
     async daPessoa(usuario) {
       const partes = [`user_id.eq.${usuario.id}`];
       if (usuario.email && usuario.confirmado) partes.push(`email.eq."${usuario.email.replace(/"/g, '')}"`);
-      const r = await fetchFn(`${url}/rest/v1/assinaturas?select=plano,status,ate,estornada,cancela_no_fim,proximo_produto,produto&or=${encodeURIComponent(`(${partes.join(',')})`)}`, { headers: cab });
+      const r = await fetchFn(`${url}/rest/v1/assinaturas?select=plano,status,ate,estornada,bloqueada,cancela_no_fim,proximo_produto,produto&or=${encodeURIComponent(`(${partes.join(',')})`)}`, { headers: cab });
       if (!r.ok) throw new Error(`supabase leitura ${r.status}`);
       return r.json();
     },
@@ -349,6 +351,12 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
   const agora = deps.agora ? deps.agora() : new Date();
   let acao = '';
   try { acao = new URL(url, 'http://local').searchParams.get('acao') || ''; } catch { acao = ''; }
+
+  // Painel de usuários do site (#/admin): só administradores, conferido lá dentro.
+  if (acao.startsWith('admin-')) {
+    const { executarAdmin } = await import('./_admin-site.js');
+    return executarAdmin({ metodo, acao, cabecalhos, corpo }, deps);
+  }
 
   if (acao === 'guru') {
     if (metodo !== 'POST') return { status: 405, corpo: { erro: 'use POST' } };

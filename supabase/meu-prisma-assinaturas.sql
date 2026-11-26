@@ -28,3 +28,17 @@ create index if not exists assinaturas_user on public.assinaturas (user_id);
 create index if not exists assinaturas_ids on public.assinaturas using gin (guru_ids);
 alter table public.assinaturas enable row level security;
 -- Sem "create policy": de propósito (ver o cabeçalho).
+
+-- Painel de usuários do site (#/admin, api/_admin-site.js), desde 26/11/2026. Cortesia é uma linha desta tabela
+-- com origem 'manual' e status 'cortesia'; bloqueada corta o acesso de uma assinatura da Guru sem mexer nela.
+alter table public.assinaturas add column if not exists origem text not null default 'guru';
+alter table public.assinaturas add column if not exists bloqueada boolean not null default false;
+alter table public.assinaturas add column if not exists nota text;
+alter table public.assinaturas add column if not exists por text;
+-- Quem abre o painel. RLS ligado e sem política, como a de assinaturas: só a rota, com a chave de serviço.
+create table if not exists public.site_admins (
+  email text primary key,
+  por text,
+  criado_em timestamptz not null default now()
+);
+alter table public.site_admins enable row level security;

@@ -4950,6 +4950,25 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
 - Ensaio local: `PORT=5181 PRISMA_COBRANCA=1 node server.js` com um `research/dados.js` de vitrine e o
   `api/_site-pago.js` gerados por `separar` (o `server.js` responde `/api/assinatura` e `/api/meu-prisma-config`).
 
+## Painel de usuários do site (#/admin, desde 26/11/2026)
+
+Pedido do dono: "um gerenciador de usuários para mim... ter liberdade de dar acessos e ver os usuários com acesso e
+assinaturas vigentes". É o espelho da tela de Acessos do Prisma interno, no projeto Supabase do público (meu-prisma).
+`api/_admin-site.js` (servidor, pela mesma Function de `/api/assinatura`, `?acao=admin-*`, desviado no começo do
+`executarAssinatura`), `research/admin.js` e `admin.css` (prefixo `adm-`). Sem item no menu: só pelo endereço.
+
+- **Quem entra:** conta do site com e-mail CONFIRMADO que está na tabela `site_admins` (RLS sem política, só a chave de
+  serviço) ou em `MEUPRISMA_ADMINS` (fixos, a tela não remove). O resto recebe 403. Ninguém tira o próprio acesso.
+- **Lista:** contas do Auth (`/auth/v1/admin/users`) juntadas às linhas de `assinaturas` pelo `user_id` ou pelo e-mail
+  confirmado, a regra do `daPessoa`; quem comprou na Guru sem ter conta aparece como "sem conta no site".
+- **Dar acesso** é uma linha da MESMA tabela `assinaturas`: `origem: 'manual'`, guru_id `cortesia-<uuid>`, status
+  `cortesia` (que o `temAcesso` aceita), prazo opcional até o fim do dia em Brasília, `nota` e `por`. Vale para o
+  e-mail mesmo antes de a conta existir. Encerrar põe `revogada` e `ate` agora, sem apagar.
+- **Assinatura da Guru não se edita daqui:** `bloqueada: true` corta o acesso (o `temAcesso` a recusa) e o aviso
+  seguinte da Guru não a desfaz (o upsert só grava as colunas que manda). A cobrança continua: cancelar é na Guru.
+- A tabela `assinaturas` não existia no Supabase até 26/11/2026 (o webhook da Guru falharia): criada junto, com o SQL
+  de `supabase/meu-prisma-assinaturas.sql`. Testes: `tests/admin-site.test.mjs`.
+
 ## Modo Pro do site, hoje "Trader" (research/pro.html, desde 24/11/2026)
 
 **O nome na tela é Trader desde 24/11/2026** (pedido do dono: "troque o nome modo Pro por Trader"): o botão "Modo
