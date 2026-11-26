@@ -181,10 +181,10 @@ kbd { font: 500 11px/1 var(--f-ui); padding: 3px 6px; border-radius: 5px; backgr
 .topo-pro svg { width: 15px; height: 15px; color: var(--cobalto-claro); }
 @media (max-width: 1099px) { .topo-pro { display: none; } }
 .conta { display: none; flex: none; width: 34px; height: 34px; border-radius: 50%; place-items: center; background: var(--cobalto); color: #fff; font-size: 12px; font-weight: 700; }
-body.assinante .conta { display: grid; }
 /* No escuro o cobalto clareia (#7c97ff) e a letra branca ficava com contraste de 2,7:1; como no .btn-cobalto, ela escurece. */
 :root[data-tema='escuro'] .conta { color: #050608; }
-body.assinante .topo-entrar, body.assinante #btn-assinar { display: none; }
+/* O círculo de conta e o "Entrar" seguem a sessão deste navegador (body.logado, posto pelo conta.js), nunca o
+   "Ver como": com body.assinante o visitante anônimo via um "PR" fixo e perdia o Entrar e o Assinar. */
 
 /* Gruda embaixo da linha do logo. O filete de cima separa a faixa do menu (no alto da página) ou da
    linha do logo (depois que o menu subiu). */
