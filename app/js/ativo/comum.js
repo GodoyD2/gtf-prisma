@@ -556,6 +556,11 @@ export function baixarHistoricoLongo(prefixo) {
   if (!historicosLongos.has(prefixo)) {
     historicosLongos.set(prefixo, fetch(`/historico/balancos/${encodeURIComponent(prefixo)}.json`)
       .then((r) => { if (r.ok) return r.json(); if (r.status !== 404) historicosLongos.delete(prefixo); return null; })
+      // Com a cobrança do site ligada o estático é a versão de vitrine (os últimos períodos): quem está logado no
+      // Prisma recebe o arquivo inteiro pela rota do site, que confere o login da casa (api/_assinaturas.js).
+      .then((j) => (j && j.vitrine ? cabecalho()
+        .then((h) => fetch(`/api/assinatura?acao=arquivo&pasta=balancos&nome=${encodeURIComponent(prefixo)}&casa=1`, { headers: h }))
+        .then((r) => (r.ok ? r.json() : j)).catch(() => j) : j))
       .catch(() => { historicosLongos.delete(prefixo); return null; }));
   }
   return historicosLongos.get(prefixo);

@@ -47,7 +47,9 @@ api/_ativo-fundamentos.js api/_ativo-universo.js api/_ativo-fichas.js api/_resea
 api/_agenda-dados.js research/dados.js api/_site-pago.js"
 # historico: o preço desde 1995, um arquivo por papel (scripts/historico-precos.mjs), que o site e o
 # Prisma baixam nas janelas 5A, 10A e Máx.
-GERADOS_PASTAS="api/_relatorios historico"
+# api/_historico: o lado pago de historico/ (balanços, aluguel e opções, bancos lá fora), refeito por
+# scripts/historico-pago.mjs logo antes de toda cópia de deploy; só sai por /api/assinatura?acao=arquivo.
+GERADOS_PASTAS="api/_relatorios historico api/_historico"
 
 # Rodadas do pregão (de 30 em 30 min das 10h20 às 17h50, e 18h20): só o pacote do site, sobre a cópia que está no ar. Não coletam,
 # não refazem pacote e não levam o main novo: o que as sessões commitam ou regeram de dia continua
@@ -415,6 +417,10 @@ else
   git -C "$DEPLOY" checkout -q --detach -f main && git -C "$DEPLOY" reset -q --hard main \
     && git -C "$DEPLOY" clean -q -fdx -e /.vercel || erro "não consegui limpar $DEPLOY"
 
+  # Lado pago de historico/ no bundle da Function de assinatura, do que está na pasta de trabalho agora (~2 s).
+  # Falhou com a pasta já existindo: sobe a anterior, com aviso.
+  node scripts/historico-pago.mjs >>"$HOME/Library/Logs/prisma-historico.log" 2>&1 \
+    || aviso "lado pago de historico/ não refeito (segue o api/_historico anterior; ver prisma-historico.log)"
   for f in $GERADOS; do
     [ -s "$RAIZ/$f" ] || erro "falta $f na pasta de trabalho; não publico sem ele"
     cp -p "$RAIZ/$f" "$DEPLOY/$f" || erro "não copiei $f"
@@ -423,6 +429,10 @@ else
     [ -d "$RAIZ/$d" ] || erro "falta a pasta $d na pasta de trabalho; não publico sem ela"
     rm -rf "${DEPLOY:?}/$d" && cp -Rp "$RAIZ/$d" "$DEPLOY/$d" || erro "não copiei $d"
   done
+  # Com a cobrança ligada, os arquivos pagos da CÓPIA viram a versão de vitrine (a pasta de trabalho fica
+  # inteira). Desligada, o script não toca em nada. Não conseguiu aparar: não publica.
+  node scripts/historico-pago.mjs --aparar="$DEPLOY/historico" >>"$HOME/Library/Logs/prisma-historico.log" 2>&1 \
+    || erro "não aparei os arquivos pagos da cópia de deploy (ver prisma-historico.log)"
   mkdir -p "$DEPLOY/.vercel" && cp -p "$RAIZ/.vercel/project.json" "$DEPLOY/.vercel/project.json" \
     || erro "não copiei o vínculo .vercel/project.json"
 fi

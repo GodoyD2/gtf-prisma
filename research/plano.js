@@ -164,6 +164,11 @@
     u.searchParams.set('utm_campaign', o?.o || 'planos');
     if (o?.x) u.searchParams.set('utm_content', o.x);
     if (conta?.id && /^[0-9a-f-]{36}$/i.test(conta.id)) u.searchParams.set('source', conta.id);
+    // O e-mail da conta já preenchido na compra, para a assinatura nascer com o mesmo e-mail (é por ele que o
+    // servidor liga a compra à conta quando o `source` não volta). Só vai se o servidor informar o nome do
+    // parâmetro (GURU_CHECKOUT_PARAMETRO_EMAIL), que ainda precisa ser conferido num checkout real da Guru.
+    const pe = cfg?.emailParametro;
+    if (pe && /^[a-z_]{2,24}$/i.test(pe) && conta?.email) u.searchParams.set(pe, conta.email);
     // Cupom resgatado na tela dos planos: só vai o código que o servidor informou para este plano. O nome do
     // parâmetro vem da configuração (GURU_CUPOM_PARAMETRO), porque o da Guru ainda não foi conferido num checkout real.
     const c = cupomDoPlano(plano, cupom);
@@ -194,10 +199,28 @@
   }
   function aposSair() { if (estado.cobranca || estado.vitrine) location.reload(); }
 
+  /*
+   * Arquivos pagos de historico/ (balanços, aluguel e opções, bancos lá fora; 25/11/2026). A página lê o estático
+   * como sempre; com a cobrança ligada ele vem marcado `vitrine` (a versão do visitante), e quem tem o plano
+   * recebe o arquivo inteiro pela rota. Sem a marca, devolve o que veio: com a cobrança desligada nada muda.
+   */
+  async function completar(pasta, nome, j) {
+    if (!j || !j.vitrine) return j;
+    await pronto;
+    if (publico().teto === 'gratuito') return j;
+    try {
+      const s = await sessao();
+      const r = await fetch(`/api/assinatura?acao=arquivo&pasta=${encodeURIComponent(pasta)}&nome=${encodeURIComponent(nome)}`, s ? { headers: { Authorization: `Bearer ${s.token}` } } : undefined);
+      const c = r.ok ? await r.json() : null;
+      if (c && typeof c === 'object' && !c.erro) return c;
+    } catch (e) { /* fica a vitrine */ }
+    return j;
+  }
+
   /** O modo do "Ver como" que corresponde ao plano real. */
   const modoDoNivel = (n) => (n === 'pro' ? 'pro' : n === 'investidor' ? 'investidor' : 'gratuito');
   function publico() {
-    return { pronto: estado.pronto, cobranca: estado.cobranca, vitrine: estado.vitrine, nivel: estado.nivel, entrou: estado.entrou, falha: estado.falha, cupom: estado.config?.cupom || null, teto: estado.cobranca || estado.vitrine ? modoDoNivel(estado.nivel) : 'pro' };
+    return { pronto: estado.pronto, cobranca: estado.cobranca, vitrine: estado.vitrine, nivel: estado.nivel, entrou: estado.entrou, falha: estado.falha, login: !!estado.config?.login, cupom: estado.config?.cupom || null, teto: estado.cobranca || estado.vitrine ? modoDoNivel(estado.nivel) : 'pro' };
   }
 
   const pronto = carregar();
@@ -209,6 +232,7 @@
     origem,
     linkDeCompra,
     loginDisponivel, guardarCompra, compraPendente, aposLogin, aposSair,
+    completar,
     /** Conta de papéis com recomendação, para o raio-X de quem não tem o plano. Só números. */
     async raioX(papeis) {
       try {

@@ -125,6 +125,10 @@ cache/universo-classes.json
 # Funil de assinatura: a última resposta do site sobre a cobrança (scripts/_site-separar.mjs) e a foto do Guia
 # que o motor de alertas compara (scripts/alertas.mjs --guardar).
 cache/site-cobranca.json
+# Lado pago de historico/ (scripts/historico-pago.mjs): gerado toda noite, vai ao deploy pela GERADOS_PASTAS.
+api/_historico/
+api/_historico.novo/
+api/_historico.velho/
 cache/alertas-guia.json
 # Relatório automático por empresa (scripts/site-relatorios.mjs): gasto por chamada e os pacotes do ensaio.
 cache/relatorios-custos.json

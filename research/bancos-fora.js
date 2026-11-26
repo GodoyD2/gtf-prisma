@@ -31,7 +31,9 @@
     if (!baixados.has(us)) {
       baixados.set(us, fetch(`/historico/bancos-fora/${encodeURIComponent(us)}.json`)
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => (d && Array.isArray(d.bancos) && d.bancos.length ? d : null))
+        // Arquivo marcado `vitrine` (cobrança ligada): o resumo é aberto e quem tem o plano recebe o banco a banco.
+        .then((d) => (d && d.vitrine && window.PrismaPlano?.completar ? window.PrismaPlano.completar('bancos-fora', us, d) : d))
+        .then((d) => (d && ((Array.isArray(d.bancos) && d.bancos.length) || d.vitrine?.bancos) ? d : null))
         .catch(() => { baixados.delete(us); return null; }));
     }
     return baixados.get(us);
@@ -64,7 +66,10 @@
   /** A seção inteira (id s-bancos), ou '' sem banco nenhum. x: { e (a empresa do BDR), esc, dataBr, pro }. */
   function bloco(d, x) {
     const { e, esc, dataBr, pro } = x;
-    if (!d?.bancos?.length) return '';
+    if (!d?.bancos?.length && !d?.vitrine?.bancos) return '';
+    // Vitrine: sem a lista dos bancos, só quantos são; a tabela entra com enchimento atrás da trava.
+    const bancos = d.bancos || [];
+    const nBancos = bancos.length || d.vitrine?.bancos || 0;
     const r = d.resumo || {};
     const ref = d.em;
     const us = d.t || e?.us || '';
@@ -72,25 +77,26 @@
     const pot = (a) => (fin(a) && fin(d.preco) && d.preco > 0 ? a / d.preco - 1 : null);
     const sobre = fin(d.preco) ? ` sobre ${usd(d.preco)}` : '';
     const resumo = `<div class="faixa-mini bf-resumo">
-      <div>Recomendações<b>${r.compra ?? 0} compra · ${r.neutro ?? 0} neutro · ${r.venda ?? 0} venda</b>${bancosTxt(r.n ?? d.bancos.length)} em 12 meses${r.semClasse ? ` (${r.semClasse} sem classe)` : ''}</div>
+      <div>Recomendações<b>${r.compra ?? 0} compra · ${r.neutro ?? 0} neutro · ${r.venda ?? 0} venda</b>${bancosTxt(r.n ?? nBancos)} em 12 meses${r.semClasse ? ` (${r.semClasse} sem classe)` : ''}</div>
       <div>Preço-alvo mediano<b>${usd(r.alvoMed)}</b>${r.comAlvo ? `${r.comAlvo} com alvo · ${variacao(pot(r.alvoMed))}${sobre}` : 'nenhum alvo publicado'}</div>
       <div>Faixa dos alvos<b>${r.comAlvo > 1 ? `${usd(r.alvoMin)} a ${usd(r.alvoMax)}` : '—'}</b>${r.comAlvo > 1 ? 'menor e maior' : ''}</div>
       <div>Mais recente<b>${r.ate ? dataBr(r.ate) : '—'}</b>${d.em ? `lido em ${dataBr(d.em)}` : ''}</div>
     </div>`;
     const linha = (b, i) => `<tr${i >= VISIVEIS ? ' class="bf-mais" hidden' : ''}><td><b>${esc(b.c)}</b></td><td>${b.r ? esc(b.r) : '<span class="mudo">—</span>'}</td><td class="num">${fin(b.a) ? usd(b.a) : '<span class="mudo">sem alvo</span>'}</td><td class="num">${variacao(pot(b.a))}</td><td class="num mudo">${dmA(b.d, ref)}</td></tr>`;
     const grupo = (txt, escondido) => `<tr class="bf-grupo${escondido ? ' bf-mais' : ''}"${escondido ? ' hidden' : ''}><td colspan="5">${txt}</td></tr>`;
-    const { grandes, outras } = ordenar(d.bancos);
+    const { grandes, outras } = ordenar(bancos);
     const dois = grandes.length > 0 && outras.length > 0;
     const corpo = [...(dois ? [grupo('Grandes bancos', false)] : []), ...grandes.map((b, i) => linha(b, i)),
       ...(dois ? [grupo('Outras casas', grandes.length >= VISIVEIS)] : []), ...outras.map((b, i) => linha(b, grandes.length + i))];
-    const mais = d.bancos.length > VISIVEIS ? `<button class="btn bf-ver" type="button" data-bf-ver aria-expanded="false">Ver os ${d.bancos.length} bancos</button>` : '';
+    const mais = bancos.length > VISIVEIS ? `<button class="btn bf-ver" type="button" data-bf-ver aria-expanded="false">Ver os ${bancos.length} bancos</button>` : '';
+    if (!bancos.length) corpo.push(...Array.from({ length: Math.min(nBancos, VISIVEIS) }, (_, i) => `<tr class="oculta"><td colspan="5"><span class="oculta-barra" style="width:${92 - ((i * 37) % 55)}%"></span></td></tr>`));
     const tabela = `<div class="tabela-envolve"><table class="tabela"><thead><tr><th>Banco</th><th>Recomendação</th><th class="num">Preço-alvo</th><th class="num">Sobre o preço de hoje</th><th class="num">Data</th></tr></thead><tbody>
       ${corpo.join('')}
     </tbody></table></div>${mais}`;
     const mud = (d.mudancas || []).slice(0, MUDANCAS);
     const resto = (d.mudancas || []).length - mud.length;
     const mudHtml = mud.length ? `<h4 class="bf-h4">O que mudou em ${d.mudancasDias || 30} dias</h4><ul class="bf-lista">${mud.map((m) => `<li><span class="mudo">${dataBr(m.d)}</span> · <b>${esc(m.c)}</b>: ${esc(textoMudanca(m))}</li>`).join('')}${resto > 0 ? `<li class="mudo">e mais ${resto}</li>` : ''}</ul>` : '';
-    const ajustou = d.bancos.some((b) => b.aj);
+    const ajustou = bancos.some((b) => b.aj);
     return `<section id="s-bancos" class="secao" style="margin-top:36px">
       <div class="secao-cab"><div><p class="sobre">Bancos lá fora</p><h2 class="titulo-secao">O que os bancos dizem de ${esc(e?.n || us)} (${esc(us)})</h2><p class="sub-secao">Recomendação e preço-alvo de cada banco para a ação ${bolsa ? `na ${esc(bolsa)}` : 'lá fora'}, em dólares. Não é a recomendação da The Link Research: a da equipe está em Nossa visão.</p></div></div>
       <div class="card"><div class="card-corpo">${resumo}

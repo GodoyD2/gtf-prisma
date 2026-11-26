@@ -4943,10 +4943,64 @@ sozinho quando ela ligar. Assinaturas: `api/_assinaturas.js` (webhook da Guru, p
   `GURU_CUPOM_PARAMETRO`), que tem de existir na Guru com o mesmo código e desconto; desligada, vale o da prévia
   (`CUPOM_DA_PREVIA`). O resgate fica na sessão do navegador e vai no link de compra e na compra guardada para depois
   do login. **O nome do parâmetro de cupom da Guru não foi conferido num checkout real.**
-- **Ainda público, com a trava só visual** (cada um pede servir por Function em vez de estático): os balanços
-  desde 2010 e a planilha (`historico/balancos/`), aluguel e opções (`historico/derivados/`), os bancos lá fora
-  (`historico/bancos-fora/`). Análise com IA, setoriais e links da sala ainda não existem no
+- **Arquivos pagos de `historico/` (25/11/2026)**: balanços desde 2010 (`historico/balancos/`), aluguel e opções
+  (`historico/derivados/`) e bancos lá fora (`historico/bancos-fora/`) eram estáticos públicos com a trava só na
+  tela. Regras em `scripts/_historico-pago.mjs` (puro), testes em `tests/historico-pago.test.mjs`.
+  - **Lado pago no bundle**: `scripts/historico-pago.mjs` gera `api/_historico/` (um módulo por arquivo, com o
+    JSON como texto, e `_indice.js` com um `import()` literal por arquivo, como o `api/_relatorios/`). São ~730
+    arquivos e 38 MB, só no bundle da Function de assinatura, e cada pedido carrega um arquivo. Roda antes de toda
+    cópia de deploy (rodada da noite e `SO_DEPLOY`), está em `GERADOS_PASTAS` e fora do git. Sem uma das três
+    pastas em `historico/`, mantém o `api/_historico/` anterior.
+  - **Vitrine na CÓPIA de deploy**: `--aparar=<cópia>/historico` troca cada arquivo pago pela versão do visitante
+    quando a cobrança está ligada (a mesma `cobrancaLigada` do site-dados); desligada, não toca em nada. Balanços:
+    os 6 últimos exercícios, 9 trimestres e 60 meses de múltiplos, sem as estatísticas da série inteira, com
+    `vitrine: { anual, trimestral, meses, desde }`. Derivados: `{ t, vitrine: { aluguel, opcoes } }`, sem número.
+    Bancos lá fora: o resumo, sem `bancos` nem `mudancas`. **A pasta de trabalho nunca é aparada** (o script
+    recusa): ela é a fonte do lado pago. `ranking-aluguel.json` e `indice.json` seguem abertos.
+  - **Rota**: `GET /api/assinatura?acao=arquivo&pasta=...&nome=...` devolve o JSON como texto. Cobrança
+    desligada: a qualquer um. Ligada: Investidor ou Pro (token do público) ou, com `casa=1`, o login da casa com a
+    área de ações (`barrarArea`), porque o Prisma interno lê os mesmos balanços (`baixarHistoricoLongo`). Sem o
+    plano é 403 antes do 404: quem não tem não descobre o que existe.
+  - **Leitores**: todos leem o estático como sempre e só vão à rota se o arquivo vier com `vitrine`
+    (`PrismaPlano.completar` no site e no Trader; `comum.js` no Prisma interno). Com a cobrança desligada nenhum
+    pedido novo acontece. O visitante vê Aluguel, Opções e o banco a banco trancados, com enchimento, e as travas
+    de Resultados e Indicadores ficam à mostra mesmo sem coluna a mais no arquivo.
+  - `--forcar-vitrine` apara uma cópia com a cobrança desligada, para ensaio. Análise com IA, setoriais e links da sala ainda não existem no
   site (os links já saem só para o Pro em `/api/assinatura`).
+- **Cadastro e login do site (`research/conta.js`, 26/11/2026)**: o ponto único de entrada na conta
+  (`window.PrismaConta`), carregado antes do `meu-prisma.js`. Testes em `tests/conta-site.test.mjs`.
+  - **A chave**: `MEUPRISMA_LOGIN_ABERTO=1` na Vercel (sai como `login` em `/api/assinatura?acao=config`, que o
+    `plano.js` já lê) ou `?login=1` no navegador de teste. Desligada: nenhum pedido novo, topo igual, `#/entrar`
+    diz que a conta abre em breve. Ligada: "Entrar" no topo e no menu do celular (`body.com-login`), e o selo com
+    as iniciais leva a `#/conta`.
+  - **Entrar**: Google (PKCE, como era) ou e-mail SEM senha. O e-mail usa `/auth/v1/otp` sem `code_challenge`, de
+    propósito: o link abre em outra aba ou outro aparelho, onde o verificador do PKCE não existe. O link devolve a
+    sessão no fragmento (`#access_token=`) e o código digitado vale por `/auth/v1/verify`. Recuperar o acesso é o
+    mesmo caminho. **O código só chega se o modelo de e-mail do Supabase tiver `{{ .Token }}`** (os modelos
+    "Magic Link" e "Confirm signup" padrão só trazem o link).
+  - **A volta do login** (`lerVolta`): `?code=` (Google), `#access_token=` (link) e erro na query ou no fragmento
+    (`error_code=otp_expired`: link vencido). O conta.js trata a volta antes de o roteador ler o endereço e leva a
+    `#/entrar`; o `meu-prisma.js` não vê mais o `?code=`.
+  - **Termos e privacidade (LGPD)**: caixa de aceite antes de entrar; o aceite fica na conta (`user_metadata.termos`
+    = `TERMOS_VERSAO`, e `termos_em`). Sem o aceite a sessão não nasce: quem chega pelo link em outro aparelho, com
+    conta antiga sem aceite, vê "Falta um passo". A caixa nunca vem marcada, e o aceite guardado no navegador
+    (para atravessar a ida ao Google) é apagado quando vai para a conta e ao sair.
+  - **O link do e-mail só entra direto no navegador que pediu aquele e-mail** (`pedidoConfere`, uma hora). Em
+    outro, a tela pergunta "Entrar como fulano?" e espera o clique: sem isso, um link montado com a sessão de
+    outra pessoa logaria quem clicasse na conta dela, e a Minha Carteira subiria a carteira local para lá. Mudou o texto de um jeito que pede novo aceite: subir
+    `TERMOS_VERSAO`. Os textos de `#/termos` e `#/privacidade` são base, marcados "em revisão jurídica", com os
+    campos `[A DEFINIR PELO JURÍDICO]`.
+  - **Sessão**: continua na chave da Minha Carteira e renovada por ela ou pelo `plano.js`. Cada entrada ou saída
+    dispara `prisma:conta`; a Minha Carteira escuta e larga a sessão em memória. Sair chama `/auth/v1/logout`.
+  - **Compra**: o botão do plano sem sessão guarda a compra e leva a `#/entrar`; depois do login o `seguir()` chama
+    `PrismaPlano.aposLogin()`, que vai ao link da Guru com `source=<id da conta>` e, se `GURU_CHECKOUT_PARAMETRO_EMAIL`
+    estiver na Vercel, o e-mail nesse parâmetro. O vínculo por e-mail confirmado quando o `source` não volta já
+    existia (`daPessoa` no `_assinaturas.js`).
+  - **Supabase do público pausa sozinho no plano grátis** (26/11/2026: o endereço sumiu do DNS depois de uma semana
+    sem uso, e o login inteiro parou sem aviso). Antes de lançar, plano pago ou uso diário garantido.
+  - Ensaio: `scratchpad/supabase-falso.mjs` da sessão não fica no repositório; para refazer, um servidor que responda
+    `authorize`, `token`, `otp`, `verify`, `user`, `logout` e `rest/v1/meu_prisma_carteiras`, com
+    `MEUPRISMA_SUPABASE_URL` apontando para ele e `MEUPRISMA_LOGIN_ABERTO=1` no `server.js`.
 - Ensaio local: `PORT=5181 PRISMA_COBRANCA=1 node server.js` com um `research/dados.js` de vitrine e o
   `api/_site-pago.js` gerados por `separar` (o `server.js` responde `/api/assinatura` e `/api/meu-prisma-config`).
 
