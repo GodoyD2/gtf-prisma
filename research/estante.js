@@ -57,11 +57,11 @@
 
     const lista = [];
     if (nAcoes) {
-      lista.push({ id: 'guia', kicker: 'Stock Guide', titulo: 'Guia de Ações', ed: mes, desc: `Recomendação e preço-alvo da equipe para ${nAcoes} empresas, com a tese de cada uma.`, href: '#/ideias/equipe', trava: true,
+      lista.push({ id: 'guia', kicker: 'Stock Guide', titulo: 'Guia de Ações', ed: mes, desc: `Recomendação e preço-alvo da equipe para ${nAcoes} empresas, com a tese de cada uma.`, href: '#/guia/acoes', trava: true,
         pe: [[nf.format(nAcoes), 'empresas'], ...(compras ? [[String(compras), compras === 1 ? 'compra' : 'compras']] : [])] });
     }
     if (nBdrs) {
-      lista.push({ id: 'bdrs', kicker: 'Stock Guide', titulo: 'Guia de BDRs', ed: mesB, desc: `Os ${nBdrs} BDRs mais negociados da B3, com preço e alvo em reais.`, href: '#/ideias/equipe', trava: true,
+      lista.push({ id: 'bdrs', kicker: 'Stock Guide', titulo: 'Guia de BDRs', ed: mesB, desc: `Os ${nBdrs} BDRs mais negociados da B3, com preço e alvo em reais.`, href: '#/guia/bdrs', trava: true,
         pe: [[String(nBdrs), 'BDRs'], ['R$', 'alvo em', true]] });
     }
     lista.push({ id: 'setor', kicker: 'Setoriais', titulo: 'Guias setoriais', ed: 'Em breve', breve: true, trava: true, setores: setores.slice(0, 5),

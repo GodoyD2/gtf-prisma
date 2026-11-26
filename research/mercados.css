@@ -190,3 +190,13 @@ body.gratuito #s-historico-rec .rc-tab tr.so-pro td { filter: blur(6px); user-se
 .tr-nums b { display: block; font: 650 15px/1.3 var(--f-ui); font-variant-numeric: tabular-nums; }
 .tr-txt { font: 400 14.5px/1.55 var(--f-texto); color: var(--tinta-2); margin: 0; }
 @media (max-width: 560px) { .tr-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Guias em PDF (#/guia/acoes e #/guia/bdrs), prefixo gp- */
+.gp-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.gp-nota { margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--cobalto); background: var(--papel-2); color: var(--tinta-2); font-size: 14px; }
+.gp-quadro { padding: 0; overflow: hidden; }
+.gp-pdf { display: block; width: 100%; height: calc(100vh - var(--fixo, 100px) - 200px); min-height: 560px; border: 0; }
+.gp-msg { padding: 24px; margin: 0; }
+.gp-trava { padding: 40px 24px; text-align: center; display: grid; justify-items: center; gap: 10px; }
+.gp-trava h3 { margin: 0; }
+@media (max-width: 640px) { .gp .pag-cab { flex-direction: column; align-items: stretch; } }

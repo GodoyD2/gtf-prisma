@@ -39,7 +39,7 @@ test('a seção: links, selo de assinante, em breve sem link e texto escapado', 
   assert.equal((h.match(/<a class="est-item"/g) || []).length, 4);
   assert.equal((h.match(/<div class="est-item est-item-breve"/g) || []).length, 1);
   assert.equal((h.match(/class="est-cad"/g) || []).length, 4, 'guias, setoriais e carteiras; a abertura é aberta');
-  assert.match(h, /href="#\/ideias\/equipe"/); assert.match(h, /href="#\/carteiras"/); assert.match(h, /href="#\/planos"/);
+  assert.match(h, /href="#\/guia\/acoes"/); assert.match(h, /href="#\/guia\/bdrs"/); assert.match(h, /href="#\/carteiras"/); assert.match(h, /href="#\/planos"/);
   assert.ok(h.includes('Petrobras &lt;eleva&gt; investimento') && !h.includes('<eleva>'));
   assert.match(h, /class="est-moldura" aria-hidden="true"/, 'a capa é decoração; quem lê é o texto embaixo');
 });

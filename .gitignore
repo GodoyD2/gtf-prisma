@@ -78,6 +78,9 @@ dados/operacoes/
 # Pacotes gerados para o deploy: os PDFs dos relatórios (scripts/publicar-relatorios.mjs, 40+ MB)
 # e o catálogo de research de terceiros (scripts/publicar-research.mjs). Saem dos scripts.
 api/_relatorios/
+# PDF do Guia de Ações e do Guia de BDRs para o site (scripts/site-guias-pdf.mjs): traz recomendação e alvo.
+api/_guias/
+cache/guias/
 api/_research-dados.js
 # Base local da Brazil Wealth (cartas, propostas de cliente, regras) sem Supabase.
 data/bw.json

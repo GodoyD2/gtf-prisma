@@ -1049,7 +1049,7 @@
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
     if (V.montar) V.montar(arg, extra);
     atualizarAoVivo(true);
-    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' || rota === 'insiders' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' || rota === 'bancos' || rota === 'fundos' ? 'mercados' : VIEWS[rota] ? rota : '';
+    const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' || rota === 'insiders' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'guia' ? 'ideias' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' || rota === 'bancos' || rota === 'fundos' ? 'mercados' : VIEWS[rota] ? rota : '';
     $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
@@ -3548,6 +3548,7 @@
       return `<div class="wrap">
         <div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Ideias</h1><p class="pag-sub">A recomendação e o preço-alvo são da equipe da The Link Research. O Sistema de valor lê só os números da bolsa inteira todo dia: desconto contra a própria história, lucro e juro.</p></div>
           <div class="card" style="padding:14px 18px;display:flex;gap:22px;align-items:center">${semDado ? `<div><div class="mudo" style="font-size:12px">Com recomendação</div><b style="font:800 24px var(--f-display)">${COM_REC}</b></div>` : `<div><div class="mudo" style="font-size:12px">Compra</div><b style="font:800 24px var(--f-display)" class="alta">${cont.compra}</b></div><div><div class="mudo" style="font-size:12px">Neutro</div><b style="font:800 24px var(--f-display)">${cont.neutro}</b></div><div><div class="mudo" style="font-size:12px">Venda</div><b style="font:800 24px var(--f-display)" class="baixa">${cont.venda}</b></div>`}<div style="border-left:1px solid var(--linha);padding-left:18px"><div class="mudo" style="font-size:12px">Edição</div><b style="font-size:14px">${esc(MES_DO_GUIA.replace(/^ de /, '').replace(/^./, (c) => c.toUpperCase()) || 'Rascunho')}</b></div></div></div>
+        ${VIEWS.guia ? '<div class="gp-acoes" style="margin:-8px 0 18px"><a class="btn" href="#/guia/acoes">Guia de Ações em PDF</a><a class="btn" href="#/guia/bdrs">Guia de BDRs em PDF</a></div>' : ''}
         <div id="ideias-corpo"></div>
         ${st.aba === 'equipe' ? `<section class="secao"><div class="secao-cab"><div><p class="sobre">Destaques</p><h2 class="titulo-secao">Compras com mais espaço até o alvo</h2></div></div>${pro(`<div class="grade g-4">${destaques.map(cardIdeia).join('')}</div>`, 'Destaques da equipe')}</section>` : ''}
       </div>`;
@@ -4550,6 +4551,8 @@
   }
   // Painel de usuários e acessos do site (research/admin.js, desde 26/11/2026): só administradores, pelo endereço #/admin.
   if (window.PrismaAdmin?.pagina) VIEWS.admin = window.PrismaAdmin.pagina({ $, $$, esc, aoSair });
+  // Guias em PDF (research/guias.js, desde 26/11/2026): #/guia/acoes e #/guia/bdrs abrem o documento do mês.
+  if (window.PrismaGuias?.pagina) VIEWS.guia = window.PrismaGuias.pagina({ $, esc, aoSair });
   // Conta do site (research/conta.js): entrar, a conta, termos e privacidade. As rotas existem sempre; só são
   // ligadas no topo e nas telas com o login disponível.
   if (window.PrismaConta?.pagina) {
@@ -4587,6 +4590,7 @@
   if (VIEWS['agenda-corporativa']) PAGINAS.push(['Agenda corporativa', '#/agenda-corporativa', 'Data com, pagamento de proventos, resultados, assembleias e ofertas'], ['Proventos', '#/agenda-corporativa', 'Data com e pagamento de dividendos e JCP nos próximos dias']);
   if (VIEWS['historico-recomendacoes']) PAGINAS.push(['Histórico das recomendações', '#/historico-recomendacoes', 'Cada recomendação e alvo da equipe, com o retorno desde então contra o Ibovespa']);
   if (VIEWS.setores) PAGINAS.push(['Guias setoriais', '#/setores', 'Cada setor em números: múltiplos, desempenho, recomendações da equipe e rankings'], ['Temporada de resultados', '#/resultados', 'Quem já divulgou o trimestre, com o resumo dos números, e quem vai divulgar']);
+  if (VIEWS.guia) PAGINAS.push(['Guia de Ações (PDF)', '#/guia/acoes', 'O documento do mês com a recomendação e o preço-alvo da equipe'], ['Guia de BDRs (PDF)', '#/guia/bdrs', 'O documento do mês dos BDRs, com alvo em reais']);
   if (VIEWS.insiders) PAGINAS.push(['Administradores e controladores', '#/insiders', 'O que controladores, conselheiros e diretores compraram e venderam da própria companhia']);
   if (VIEWS.bancos) PAGINAS.push(['Bancos emissores', '#/bancos', 'Quem emite CDB, LCI e LCA: ativo, Basileia, lucro e ROE pelo Banco Central'], ['Fundos de ações', '#/fundos', 'Os maiores fundos de ações pela cota da CVM, com retorno e volatilidade']);
   if (VIEWS.simulador) PAGINAS.push(['Simulador de carteiras', '#/simulador', 'Monte uma carteira por peso e veja o histórico (conta grátis)']);

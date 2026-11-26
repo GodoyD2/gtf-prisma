@@ -1140,3 +1140,35 @@ export async function coberturaPublica(livro = 'acoes') {
   const linhas = universo ? L.linhas(universo, rascunho).map((l) => juntar(l, manualDe(rascunho, l.t, L))) : [];
   return { livro: L.id, fonte: 'rascunho', id, mes: mesDaEdicao(id), em: rascunho.salvoEm || null, linhas: linhas.map(paraOPublico) };
 }
+
+/*
+ * O documento do guia para o site público (scripts/site-guias-pdf.mjs): as mesmas folhas que a aba PDF da tela
+ * imprime (app/js/guia-pdf.js), com a última edição PUBLICADA e, enquanto não houver nenhuma, o rascunho, que sai
+ * com a marca d'água (pedido do dono, 26/11/2026: "nem que seja um rascunho do que temos atualmente"). Sem a nota
+ * interna e sem quem definiu cada alvo, como para quem só lê. Script do servidor, sem token.
+ */
+export async function documentoDoGuia(livro = 'acoes') {
+  const L = livroDe(livro);
+  const publicadas = await listarEdicoes(L);
+  if (publicadas.length) {
+    const e = await lerEdicao(L, publicadas[publicadas.length - 1].id);
+    if (e) {
+      const linhas = (e.linhas || []).map(linhaParaLeitor);
+      return {
+        livro: L.id, nome: L.nome, estado: 'publicada', rascunho: false,
+        edicao: { id: e.id, mes: mesDaEdicao(e.id), publicadaEm: e.publicadaEm || null },
+        hoje: e.elaboradoEm, precosDe: e.precosDe, anterior: e.anterior || null,
+        mudancas: e.diff || mudancas(linhas, e.anterior || null), linhas,
+      };
+    }
+  }
+  const m = await montarRascunho(L);
+  if (!m) return null;
+  const linhas = m.linhas.map(linhaParaLeitor);
+  return {
+    livro: L.id, nome: L.nome, estado: 'rascunho', rascunho: true,
+    edicao: { id: m.id, mes: mesDaEdicao(m.id) },
+    hoje: m.hoje, precosDe: m.universo.dataPreco || null, anterior: m.anterior,
+    mudancas: mudancas(linhas, m.anterior), linhas,
+  };
+}

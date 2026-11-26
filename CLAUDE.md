@@ -4855,6 +4855,25 @@ depois de Nossa visão, com a aba "Relatório". BDR fica de fora (o balanço é 
   `cache/relatorios-pacotes/` sem chamar a API; `RELATORIOS_SAIDA=<pasta>` escreve fora do que vai ao ar;
   `PRISMA_RAIZ_DADOS=<pasta>` lê os dados de outra cópia. Testes em `tests/relatorio-empresa.test.mjs`.
 
+## Guias em PDF no site (#/guia/acoes e #/guia/bdrs, desde 26/11/2026)
+
+Pedido do dono: "quando abrir o guia de ações e guia de BDRs, já abrir direto pra aquele PDF, nem q seja um rascunho".
+Os cartões do Guia de Ações e do Guia de BDRs da estante da home, a busca e os botões no topo de Ideias abrem o
+documento do mês; a tabela interativa continua em `#/ideias/equipe`, com link na própria página.
+
+- **É o PDF do Guia interno**, o mesmo `paginasDoGuia` e `folhasHtml` de `app/js/guia-pdf.js` (A4 deitado, com o
+  `guia.css`), impresso pelo Chrome sem janela em `scripts/site-guias-pdf.mjs` (`npm run site:guias-pdf`). Vale a última
+  edição PUBLICADA do livro e, sem ela, o rascunho, com a marca RASCUNHO e o aviso na página (`documentoDoGuia` em
+  `api/_guia.js`, que tira a nota interna e o e-mail de quem editou, como o leitor do Guia).
+- **Não é estático**: o PDF traz recomendação e alvo. Vai em `api/_guias/<livro>.js` (base64) com `_indice.js` (um
+  `import()` literal por livro, como o `api/_relatorios/`), fora do git e em `GERADOS_PASTAS`, e sai por
+  `/api/assinatura?acao=guia-pdf&livro=acoes|bdrs`: cobrança desligada, para qualquer um; ligada, Investidor ou Black
+  (ou o login da casa com `casa=1`). `?acao=guias` dá o mês, o estado, a data dos preços e as páginas, sem o PDF.
+- Roda toda noite e em todo `SO_DEPLOY` (não custa nada), log em `prisma-site.log`. Guia que falha fica com o PDF
+  anterior; o script só sai com erro se os dois falharem. `GUIAS_PDF_SAIDA=<pasta>` ensaia sem tocar em `api/_guias/`.
+- Na página (`research/guias.js`, CSS `gp-` no `mercados.css`): PDF dentro da página no computador; no celular, botão
+  "Abrir o PDF" (o Safari do iPhone só mostra a primeira folha de um PDF embutido). Testes em `tests/guias-pdf.test.mjs`.
+
 ## Funil de assinatura do site (desde 24/11/2026, vale quando a cobrança ligar)
 
 Hoje a cobrança está desligada (`PRISMA_COBRANCA` diferente de `1` na Vercel) e o site segue liberado, com o "Ver

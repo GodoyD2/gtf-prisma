@@ -338,6 +338,12 @@ async function indiceDoHistorico(deps) {
   try { return (await import('./_historico/_indice.js')).CARREGAR || null; } catch { return null; }
 }
 
+/** O índice dos guias em PDF no bundle (api/_guias/, gerado e fora do git). null sem ele. */
+async function indiceDosGuias(deps) {
+  if (deps.guias !== undefined) return deps.guias;
+  try { return await import('./_guias/_indice.js'); } catch { return null; }
+}
+
 /** O login da casa (o Prisma interno lê os mesmos balanços): vale quem entra na área de ações. Erro é "não". */
 async function loginDaCasa(deps, cabecalhos) {
   if (deps.casa) return deps.casa(cabecalhos);
@@ -483,6 +489,39 @@ export async function executarAssinatura({ metodo = 'GET', url = '/', cabecalhos
     } catch (e) {
       console.error(`arquivo: falha ao carregar ${pasta}/${nome} (${e.message})`);
       return { status: 500, corpo: { erro: 'falha ao ler o arquivo' } };
+    }
+  }
+
+  // O Guia de Ações e o de BDRs em PDF (scripts/site-guias-pdf.mjs). ?acao=guias diz o que existe (só o cabeçalho:
+  // mês, páginas, se é rascunho), aberto a todos; ?acao=guia-pdf entrega o arquivo, que traz recomendação e alvo da
+  // equipe: com a cobrança ligada, só para Investidor e Pro (ou o login da casa, com casa=1).
+  if (acao === 'guias' || acao === 'guia-pdf') {
+    if (metodo !== 'GET') return { status: 405, corpo: { erro: 'use GET' } };
+    let q;
+    try { q = new URL(url, 'http://local').searchParams; } catch { q = new URLSearchParams(); }
+    const guias = await indiceDosGuias(deps);
+    if (!guias) return { status: 503, corpo: { erro: 'os guias em PDF ainda não foram gerados' } };
+    const ligada = env.PRISMA_COBRANCA === '1';
+    if (acao === 'guias') return { status: 200, cache: 'public, max-age=300, s-maxage=300', corpo: { cobranca: ligada, guias: guias.META || {} } };
+    const livro = texto(q.get('livro'));
+    if (!Object.hasOwn(guias.CARREGAR || {}, livro)) return { status: 404, corpo: { erro: 'guia não encontrado' } };
+    if (ligada) {
+      const pode = q.get('casa') === '1'
+        ? await loginDaCasa(deps, cabecalhos)
+        : (ORDEM[(await planoDoPedido(env, fetchFn, cabecalhos, agora)).nivel] || 0) >= ORDEM.investidor;
+      if (!pode) return { status: 403, corpo: { erro: 'o guia completo é dos planos Investidor e Black' } };
+    }
+    try {
+      const mod = await guias.CARREGAR[livro]();
+      const meta = (guias.META || {})[livro] || {};
+      return {
+        status: 200, binario: Buffer.from(mod.default, 'base64'), tipo: 'application/pdf',
+        arquivo: meta.arquivo || `${livro}.pdf`,
+        ...(ligada ? {} : { cache: 'public, max-age=600, s-maxage=600' }),
+      };
+    } catch (e) {
+      console.error(`guia-pdf: falha ao carregar ${livro} (${e.message})`);
+      return { status: 500, corpo: { erro: 'falha ao ler o guia' } };
     }
   }
 

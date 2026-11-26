@@ -49,7 +49,7 @@ api/_agenda-dados.js research/dados.js api/_site-pago.js"
 # Prisma baixam nas janelas 5A, 10A e Máx.
 # api/_historico: o lado pago de historico/ (balanços, aluguel e opções, bancos lá fora), refeito por
 # scripts/historico-pago.mjs logo antes de toda cópia de deploy; só sai por /api/assinatura?acao=arquivo.
-GERADOS_PASTAS="api/_relatorios historico api/_historico"
+GERADOS_PASTAS="api/_relatorios historico api/_historico api/_guias"
 
 # Rodadas do pregão (de 30 em 30 min das 10h20 às 17h50, e 18h20): só o pacote do site, sobre a cópia que está no ar. Não coletam,
 # não refazem pacote e não levam o main novo: o que as sessões commitam ou regeram de dia continua
@@ -387,6 +387,14 @@ fi
 if [ -z "$SO_SITE" ] && [ -z "$SO_DEPLOY" ] && [ -z "$DRY_RUN" ]; then
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') relatórios"; npm run --silent site:relatorios 2>&1; } >>"$HOME/Library/Logs/prisma-relatorios.log" \
     || aviso "relatórios por empresa não refeitos (seguem os anteriores; ver prisma-relatorios.log)"
+fi
+
+# Guia de Ações e Guia de BDRs em PDF (api/_guias/, #/guia/acoes e #/guia/bdrs do site, desde 26/11/2026): o mesmo
+# documento que o Guia interno imprime, da última edição publicada ou, sem ela, do rascunho, pelo Chrome sem janela.
+# Também no SO_DEPLOY (não custa nada e o deploy de código sai com o PDF do dia); falhou, fica o PDF anterior.
+if [ -z "$SO_SITE" ]; then
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') guias em PDF"; npm run --silent site:guias-pdf 2>&1; } >>"$HOME/Library/Logs/prisma-site.log" \
+    || aviso "PDF dos guias não refeito (segue o anterior; ver prisma-site.log)"
 fi
 
 # ---- Cópia limpa para o deploy ---------------------------------------------------------------
