@@ -97,3 +97,43 @@ export function leituraTecnica(precos) {
 }
 
 export const ROTULO_TENDENCIA = { alta: 'Alta', baixa: 'Baixa', lateral: 'Lateral' };
+
+const reais = (v) => `R$ ${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)}`;
+const inteiro = (v) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(v);
+
+/**
+ * O argumento técnico da posição, uma frase curta, pela mesma regra do `CRITERIO_TECNICO`.
+ * Vai por padrão no fim do racional da tese de cada papel, sem ninguém escrever. Os valores das
+ * médias já estão na faixa ao lado do gráfico, então a frase só diz a leitura. Em tendência de
+ * baixa não inventa sinal de compra: aponta o suporte como o nível que a posição observa. Sem
+ * série suficiente, devolve null e o racional sai como foi escrito.
+ */
+export function argumentoTecnico(tec) {
+  if (!tec || !Number.isFinite(tec.preco)) return null;
+  const { preco, mm50, mm200, tendencia, ifr14, zonaIfr, suporte } = tec;
+  const partes = [];
+
+  if (tendencia === 'alta') partes.push('tendência de alta, com o preço acima das médias de 50 e 200 pregões e a de 50 acima da de 200');
+  else if (tendencia === 'lateral') {
+    if (preco > mm200 && mm50 > mm200) partes.push('tendência de longo prazo de alta, com o preço e a média de 50 pregões acima da de 200');
+    else if (preco > mm50 && preco > mm200) partes.push('preço acima das médias de 50 e 200 pregões, ainda sem a de 50 cruzar a de 200');
+    else if (preco > mm200) partes.push('preço acima da média de 200 pregões');
+    else if (preco > mm50) partes.push('preço de volta acima da média de 50 pregões');
+    else partes.push('tendência lateral, com o preço abaixo das médias de 50 e 200 pregões');
+  } else if (tendencia === 'baixa') partes.push('tendência ainda de baixa, com o preço abaixo das médias de 50 e 200 pregões');
+  else if (Number.isFinite(mm50)) partes.push(`preço ${preco >= mm50 ? 'acima' : 'abaixo'} da média de 50 pregões, sem histórico para a de 200`);
+
+  if (Number.isFinite(ifr14)) {
+    const zona = zonaIfr === 'sobrevenda' ? 'em sobrevenda' : zonaIfr === 'sobrecompra' ? 'em sobrecompra, o que pede atenção à entrada' : 'fora das zonas extremas';
+    partes.push(`IFR 14 em ${inteiro(ifr14)}, ${zona}`);
+  }
+
+  if (Number.isFinite(suporte)) {
+    const folga = preco / suporte - 1;
+    partes.push(`suporte de 3 meses em ${reais(suporte)}${folga > 0.005 ? `, ${inteiro(folga * 100)}% abaixo do preço,` : ''} como nível de referência da posição`);
+  }
+
+  if (!partes.length) return null;
+  const frase = partes.join('; ');
+  return `Argumento técnico: ${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`;
+}

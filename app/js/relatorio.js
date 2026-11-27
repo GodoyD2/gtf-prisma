@@ -14,7 +14,7 @@
 import * as fmt from './fmt.js';
 import { retornoPorAtivo, contribuicaoPorAtivo, razao as razaoDaCarteira, ajustarSeriesPorEvento } from './engine.js';
 import { drawdown, indicadores } from './metrics.js';
-import { leituraTecnica, serieMediaSimples, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
+import { leituraTecnica, serieMediaSimples, argumentoTecnico, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
 
 /*
  * Quem assina as carteiras automatizadas (Dividendos, Agressiva e BDRs), num lugar só:
@@ -974,6 +974,7 @@ function paginaAtivo(d, posicao, n, total) {
   const mm50 = corte252(serieMediaSimples(completos, 50));
   const mm200 = corte252(serieMediaSimples(completos, 200));
   const tec = leituraTecnica(completos);
+  const argTec = argumentoTecnico(tec);
   const num = (v) => (Number.isFinite(v) ? fmt.numero(v, 2) : '–');
   const texto = d.textos[posicao.ticker] || {};
   const noMes = d.doPapelNaJanela.get(posicao.ticker);
@@ -1007,14 +1008,25 @@ function paginaAtivo(d, posicao, n, total) {
           <div><div class="rot">Suporte · resistência 3M</div><div class="val">${num(tec?.suporte)} · ${num(tec?.resistencia)}</div></div>
         </div>
       </div>
-      <div class="rel-bloco">
+      <div class="rel-bloco${densidadeDoTexto(texto, argTec)}">
         <h3>Histórico da companhia</h3>
         <div class="rel-texto">${texto.historico ? paragrafos(texto.historico) : '<p style="color:#b6bccd">Sem texto cadastrado.</p>'}</div>
-        <h3 style="margin-top:18px">Racional da tese</h3>
-        <div class="rel-texto">${texto.tese ? paragrafos(texto.tese) : '<p style="color:#b6bccd">Sem texto cadastrado.</p>'}</div>
+        <h3 style="margin-top:14px">Racional da tese</h3>
+        <div class="rel-texto">${texto.tese ? paragrafos(texto.tese) : (argTec ? '' : '<p style="color:#b6bccd">Sem texto cadastrado.</p>')}${argTec ? `<p class="rel-argtec">${esc(argTec)}</p>` : ''}</div>
       </div>
     </div>`,
   });
+}
+
+/*
+ * Os textos dos papéis foram escritos para encher a coluna, e o argumento técnico, gerado
+ * sozinho, vem por cima deles. Sem ajuste ele passava do pé da página nos papéis de texto mais
+ * longo (PETR4, WEGE3). O impresso não roda script para medir, então a letra desce um degrau
+ * pela contagem de caracteres, com limites tirados dos textos de novembro de 2026.
+ */
+function densidadeDoTexto(texto, argTec) {
+  const n = (texto.historico || '').length + (texto.tese || '').length + (argTec || '').length;
+  return n > 2400 ? ' rel-ativo-denso rel-ativo-mais' : n > 2000 ? ' rel-ativo-denso' : n > 1750 ? ' rel-ativo-compacto' : '';
 }
 
 function paginaInformacoes(d, n, total) {

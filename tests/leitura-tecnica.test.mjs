@@ -42,3 +42,17 @@ test('disclaimer assinado por CNPI-T e sem o analista antigo', () => {
   assert.ok(d.includes('CNPI-T'));
   assert.ok(!d.includes('Eduardo'));
 });
+
+test('argumento técnico: alta, baixa e sem série', async () => {
+  const { leituraTecnica, argumentoTecnico } = await import('../app/js/leitura-tecnica.js');
+  const sobe = Array.from({ length: 260 }, (_, i) => 10 + i * 0.1 + (i % 3) * 0.05);
+  const a = argumentoTecnico(leituraTecnica(sobe));
+  assert.match(a, /^Argumento técnico: Tendência de alta/);
+  assert.match(a, /suporte de 3 meses em R\$/);
+  const desce = sobe.slice().reverse();
+  const b = argumentoTecnico(leituraTecnica(desce));
+  assert.match(b, /ainda de baixa/);
+  assert.doesNotMatch(b, /tendência de alta/);
+  assert.equal(argumentoTecnico(leituraTecnica([10])), null);
+  assert.equal(argumentoTecnico(null), null);
+});

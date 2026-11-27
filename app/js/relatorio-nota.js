@@ -11,6 +11,7 @@
 // o rodapé.
 
 import * as fmt from './fmt.js';
+import { leituraTecnica, argumentoTecnico } from './leitura-tecnica.js';
 import {
   linhaAcumulada, barrasAtivos, miniLinha,
   esc, sinal, mesPorExtenso, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, ASSINATURA,
@@ -227,6 +228,7 @@ function tese(d, posicao) {
   const s = d.ajustadas?.[posicao.ticker] || d.series?.[posicao.ticker];
   const ate = s?.d ? s.d.findLastIndex((dt) => dt <= d.corte) + 1 : 0;
   const valores = s?.c ? s.c.slice(0, ate).slice(-252) : [];
+  const argTec = argumentoTecnico(leituraTecnica(s?.c ? s.c.slice(0, ate) : []));
   const datas = s?.d ? s.d.slice(0, ate).slice(-252) : [];
   const texto = d.textos[posicao.ticker] || {};
   const noMes = d.doPapelNaJanela.get(posicao.ticker);
@@ -257,8 +259,8 @@ function tese(d, posicao) {
     </div>
     <div class="nota-texto">
       ${texto.historico ? `<p><strong>Histórico da companhia.</strong></p>${paragrafos(texto.historico)}` : ''}
-      ${texto.tese ? `<p><strong>Racional da tese.</strong></p>${paragrafos(texto.tese)}` : ''}
-      ${!texto.historico && !texto.tese ? '<p style="color:#b6bccd">Sem texto cadastrado.</p>' : ''}
+      ${texto.tese || argTec ? `<p><strong>Racional da tese.</strong></p>${texto.tese ? paragrafos(texto.tese) : ''}${argTec ? `<p class="nota-argtec">${esc(argTec)}</p>` : ''}` : ''}
+      ${!texto.historico && !texto.tese && !argTec ? '<p style="color:#b6bccd">Sem texto cadastrado.</p>' : ''}
     </div>
   </div>`;
 }

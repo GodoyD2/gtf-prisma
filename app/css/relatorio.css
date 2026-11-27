@@ -439,3 +439,10 @@
   }
   .rel-pagina:last-child { page-break-after: auto; break-after: auto; }
 }
+
+/* Argumento técnico no fim do racional: gerado pela regra fixa, em letra menor para caber na página. */
+.rel-texto p.rel-argtec { font-size: 12px; line-height: 1.5; margin: 6px 0 0; padding-left: 8px; border-left: 2px solid #3d6fd8; color: var(--tinta); }
+.rel-ativo-compacto .rel-texto { font-size: 13px; line-height: 1.55; }
+.rel-ativo-denso .rel-texto { font-size: 12.5px; line-height: 1.5; }
+.rel-ativo-denso .rel-texto p { margin-bottom: 8px; }
+.rel-ativo-mais .rel-texto { font-size: 12px; line-height: 1.45; }
