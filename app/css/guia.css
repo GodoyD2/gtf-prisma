@@ -592,6 +592,32 @@ html[data-gui-papel="leitor"] .gui-rec3 button,html[data-gui-papel="leitor"] .gu
 .gui-ci span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gui-ci i{font-style:normal;color:var(--doc-tinta-3)}
 .gui-ci b{min-width:13px;text-align:right;font-weight:700;color:var(--doc-acento-txt)}
+/* livro · a capa do PDF do site (27/11/2026): a folha inteira na tinta do relatório (o fundo vem no elemento), o
+   desenho dele à direita, o título em Archivo e os números da edição no pé. Só sai quando pedem `capa: 'livro'`. */
+.gui-capa-l{display:flex;flex-direction:column;padding:14mm 16mm 8mm;color:#fff;background:#0b0d12}
+.gui-capa-l>*{position:relative;z-index:2}
+.gui-capa-l .gui-cl-luz{position:absolute;inset:0;z-index:0;background:radial-gradient(110% 80% at 88% 0%,rgba(255,255,255,.2),rgba(255,255,255,0) 60%)}
+.gui-capa-l .gui-cl-arte{position:absolute;z-index:1;right:9mm;top:17mm;width:158mm;height:auto;overflow:visible}
+.gui-capa-l .gui-logo-capa{width:74mm}
+.gui-capa-l .gui-logo-capa path[fill="#7C97FF"]{fill:rgba(255,255,255,.6)}
+.gui-capa-l .gui-cl-meio{margin-top:auto;max-width:150mm}
+.gui-capa-l .gui-capa-kicker{display:flex;align-items:center;gap:10px;font-size:10.5px;letter-spacing:.2em;color:rgba(255,255,255,.72)}
+.gui-capa-l .gui-capa-kicker b{font-weight:700;color:#fff}
+.gui-capa-l .gui-capa-kicker b::before{content:'·';margin-right:10px;color:rgba(255,255,255,.5)}
+.gui-capa-l .gui-capa-kicker i{padding:3px 8px 2.5px;border-radius:999px;border:1px solid rgba(255,255,255,.5);font-style:normal;font-size:8.5px;letter-spacing:.16em;color:#fff}
+.gui-capa-l .gui-t1{margin:10px 0 0 -4px;font-family:Archivo,Inter,sans-serif;font-size:104px;font-weight:800;font-stretch:118%;letter-spacing:-.025em;line-height:.98;color:#fff}
+.gui-capa-l .gui-cl-base{display:grid;grid-template-columns:minmax(0,1fr) 108mm;gap:14mm;align-items:end;margin-top:11mm;padding-top:6mm;border-top:1.5px solid rgba(255,255,255,.22)}
+.gui-capa-l .gui-capa-meta{margin:0;padding:0;border:0;gap:30px;color:rgba(255,255,255,.66)}
+.gui-capa-l .gui-capa-meta b{color:#fff;font-size:13px}
+.gui-capa-l .gui-t3{margin-bottom:9px;padding-bottom:0;border:0;color:rgba(255,255,255,.72)}
+.gui-capa-l .gui-cd-barra{margin-bottom:10px}
+.gui-capa-l .gui-d-vazio{background:rgba(255,255,255,.3)}
+.gui-capa-l .gui-cd-n b{font-size:24px;color:#fff}
+.gui-capa-l .gui-cd-n span{color:rgba(255,255,255,.72)}
+.gui-capa-l .gui-cd-n .gui-fraco b{color:rgba(255,255,255,.6)}
+.gui-capa-l .gui-capa-pe{margin-top:6mm;border-top-color:rgba(255,255,255,.16);color:rgba(255,255,255,.6)}
+.gui-capa-l .gui-capa-pe b{color:rgba(255,255,255,.82)}
+.gui-capa-l .gui-agua{position:absolute;z-index:1;color:rgba(255,255,255,.06)}
 .gui-capa .gui-t3{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;padding-bottom:7px;border-bottom:1px solid var(--doc-linha);font-size:8.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--doc-tinta-2)}
 .gui-capa .gui-t3 small{margin-left:auto;font-size:8.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--doc-tinta-3)}
 .gui-cd-barra{display:flex;gap:2px;height:7px;margin-bottom:14px}

@@ -10,6 +10,10 @@
 // traz recomendação e alvo da equipe, que com a cobrança ligada são do plano Investidor. Quem entrega é
 // /api/assinatura?acao=guia-pdf&livro=acoes|bdrs, e ?acao=guias diz o que existe (mês, páginas, se é rascunho).
 //
+// A capa (desde 27/11/2026, pedido do dono: as capas do vídeo de divulgação "também no próprio site") é a do livro do
+// relatório, com a tinta e o desenho de research/capas-arte.js, a mesma arte da estante da home. Só o PDF do site a
+// pede (`capa: 'livro'`): o Guia interno continua abrindo direto na tabela, como a equipe pediu em 11/11/2026.
+//
 // Guia que falha (Supabase fora, universo ausente, Chrome que não imprime) mantém o PDF anterior dele.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +24,8 @@ import { carregarEnv } from '../api/_core.js';
 import { documentoDoGuia } from '../api/_guia.js';
 import { paginasDoGuia, folhasHtml } from '../app/js/guia-pdf.js';
 import { moduloDoPdf, moduloDoIndiceDosGuias, LIVROS_DO_SITE, nomeDoArquivo } from './_guias-pdf.mjs';
+// Script comum do site, sem export: deixa a arte das capas em globalThis.PrismaCapas.
+import '../research/capas-arte.js';
 
 carregarEnv();
 const executar = promisify(execFile);
@@ -36,11 +42,13 @@ const CHROME = [
 const css = fs.readFileSync(path.join(RAIZ, 'app/css/guia.css'), 'utf8');
 
 function paginaHtml(doc) {
-  const { paginas } = paginasDoGuia({ ...doc, ids: 'guip' });
+  const C = globalThis.PrismaCapas;
+  const { paginas } = paginasDoGuia({ ...doc, ids: 'guip', capa: 'livro', arte: { svg: C.arte(doc.livro, { cls: 'gui-cl-arte', id: 'guip' }), fundo: C.fundo(doc.livro) } });
   // A cópia de impressão do Guia é a mesma do botão "Imprimir ou salvar em PDF": só que aqui é o documento inteiro.
   return {
     paginas: paginas.length,
     html: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${doc.nome} - ${doc.edicao.mes}${doc.rascunho ? ' (rascunho)' : ''}</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@118,800&display=swap" rel="stylesheet">
 <style>${css}
 @page { size: A4 landscape; margin: 0; }
 html,body{margin:0;padding:0;background:#fff}

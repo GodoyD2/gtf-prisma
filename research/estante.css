@@ -18,7 +18,6 @@
 /* A marca-d'água fica no alto: a barra a 64° termina acima do título, sem cruzar o texto. */
 .est-tl { position: absolute !important; z-index: 0 !important; right: -14%; top: 5%; height: 52%; width: auto; }
 .est-capa-dia .est-tl { height: 42%; top: 4%; }
-.est-capa-setor .est-tl { display: none; }
 .est-tl path { fill: var(--marca); }
 .est-tl .b { fill: var(--barra); }
 .est-capa-topo { display: flex; justify-content: space-between; gap: 0.6em; font: 700 0.4em/1 var(--f-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #8f97ad; }
@@ -30,15 +29,19 @@
 .est-capa-pe b { color: #fff; font-weight: 750; font-size: 1.3em; margin-right: 0.15em; }
 .est-capa-pe i { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; margin-right: 0.4em; vertical-align: -0.05em; }
 
-/* Guia de BDRs: o mesmo livro, outra tinta. */
-.est-capa-bdrs { --ac: #6cc6ff; --barra: #1e9bf0; background: radial-gradient(120% 70% at 100% 0%, rgba(30, 155, 240, 0.26), transparent 60%), #0a0e14; }
-/* Setoriais: a foto da casa, em tom de tinta. */
-.est-capa-setor { --ac: #9fb3ff; --marca: rgba(255, 255, 255, 0.07); background: #0b0d12; }
-.est-capa-foto { position: absolute !important; z-index: 0 !important; inset: 0; background: url(/research/fotos/bancos.jpg) center / cover; filter: grayscale(1) contrast(1.15) brightness(0.62); }
-.est-capa-foto::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(36, 80, 240, 0.34), rgba(11, 13, 18, 0.55) 38%, #0b0d12 88%); }
-.est-capa-lista { list-style: none; margin: 0.9em 0 0; padding: 0; display: grid; gap: 0.32em; font: 500 0.47em/1.2 var(--f-ui); color: #d7dbe6; }
-.est-capa-lista li { display: flex; justify-content: space-between; gap: 0.8em; padding-bottom: 0.32em; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.est-capa-lista b { color: var(--ac); font-weight: 700; }
+/* Relatórios (os dois guias e os setoriais): cada um com a sua tinta e o seu desenho (research/capas-arte.js). O fundo
+   vem no próprio elemento; aqui ficam o brilho, o lugar do desenho e o texto branco por cima. */
+.est-capa-rel { padding: 1.2em 1.2em 1.05em 1.45em; }
+.est-capa > .est-capa-luz { position: absolute; z-index: 0; inset: 0; background: radial-gradient(120% 70% at 85% 0%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 60%); pointer-events: none; }
+.est-capa > .est-capa-arte { position: absolute; z-index: 0; left: 0; top: 10%; width: 100%; height: auto; overflow: visible; }
+.est-capa-rel .est-capa-topo { justify-content: flex-start; font-weight: 600; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.84); }
+.est-capa-rel .est-capa-topo span { display: inline-flex; align-items: center; gap: 0.7em; }
+.est-capa-marca { height: 1.9em; width: auto; flex: none; }
+.est-capa-marca path { fill: #fff; }
+.est-capa-marca .b { fill: rgba(255, 255, 255, 0.55); }
+.est-capa-rel .est-capa-ed { font: 600 0.42em/1 var(--f-ui); letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+.est-capa-rel .est-capa-tit { margin: 0.3em 0 0; font-size: 2.05em; line-height: 1.02; }
+.est-capa-rel .est-capa-pe { margin-top: 0.85em; border-top-color: rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.8); }
 /* Carteiras: três barras, uma por carteira, nas cores do site. */
 .est-capa-cart { --ac: #35d6a4; --barra: #35d6a4; --marca: #13171f; }
 .est-capa-barras { position: absolute !important; right: 1.2em; top: 2.6em; height: 46%; width: 38%; display: flex; align-items: flex-end; gap: 0.35em; }

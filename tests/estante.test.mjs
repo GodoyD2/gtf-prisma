@@ -2,6 +2,7 @@
 // globalThis.PrismaEstante). Pacote fictício, nenhuma chamada à rede.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../research/capas-arte.js';
 import '../research/estante.js';
 
 const S = globalThis.PrismaEstante;
@@ -63,4 +64,23 @@ test('sem dado, o relatório sai; sem nenhum, a seção some; post de outro dia 
   assert.equal(l.at(-1).ed, '23 de novembro, 18:21'); assert.equal(l.at(-1).fech, true);
   assert.equal(S.html({}, {}), '', 'só o "em breve" não justifica a seção');
   assert.equal(S.html(null, {}), '');
+});
+
+test('capas dos relatórios: cada um com a sua tinta e o seu desenho, e os setoriais levam à página de setores', () => {
+  const C = globalThis.PrismaCapas;
+  assert.deepEqual(C.RELATORIOS, ['acoes', 'bdrs', 'setores']);
+  assert.equal(new Set(C.RELATORIOS.map((r) => C.fundo(r))).size, 3, 'uma tinta por relatório');
+  assert.equal(new Set(C.RELATORIOS.map((r) => C.arte(r))).size, 3, 'um desenho por relatório');
+  assert.match(C.arte('acoes', { cls: 'x', id: 'y' }), /^<svg class="x" viewBox="0 0 400 250" aria-hidden="true">/);
+  assert.match(C.arte('acoes', { id: 'y' }), /id="y-acoes-b"/, 'ids internos separados por quem pede');
+  assert.equal(C.arte('outro'), ''); assert.equal(C.fundo('outro'), '');
+
+  const h = S.html(pacote(), { setores: true });
+  assert.equal((h.match(/class="est-capa-arte"/g) || []).length, 3, 'os dois guias e os setoriais');
+  for (const r of C.RELATORIOS) assert.ok(h.includes(`style="background:${C.fundo(r)}"`), `tinta de ${r}`);
+  assert.equal((h.match(/<a class="est-item"/g) || []).length, 5);
+  assert.match(h, /href="#\/setores"/); assert.doesNotMatch(h, /est-item-breve/);
+  assert.equal((h.match(/class="est-cad"/g) || []).length, 3, 'a página de setores é aberta');
+  const setor = S.itens(pacote(), undefined, { setores: true }).find((x) => x.id === 'setor');
+  assert.equal(setor.href, '#/setores'); assert.equal(setor.trava, false);
 });

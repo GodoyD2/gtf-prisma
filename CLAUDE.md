@@ -4139,6 +4139,14 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   de amanhã sai na véspera com a data de amanhã, e até as 7h vale o fechamento de hoje. Selo "Assinantes" só com
   `body.gratuito`. No celular a estante rola de lado até a borda, com o recuo do `.wrap` (20 e 16 px): maior que ele, a
   página rolaria de lado. Testes em `tests/estante.test.mjs`.
+  - **Capa própria de cada relatório (27/11/2026, pedido do dono: no vídeo de divulgação as capas ganharam desenho, e
+    as do site eram "muito genérico e igual um ao outro"; "faltou você atualizar os relatórios também no próprio site").**
+    A tinta e o desenho moram em `research/capas-arte.js` (`PrismaCapas`, script comum, no site e no Node): velas e a
+    linha que sobe no azul (Guia de Ações), o globo e a rota no verde-água (Guia de BDRs), a rosca de setores no âmbar
+    (Guias setoriais). É só desenho: os números da capa (mês, empresas, compras) continuam vindo do pacote. A mesma arte
+    abre o PDF dos dois guias (ver "Guias em PDF no site"). Os Guias setoriais deixaram de ser "Em breve" e levam à
+    página `#/setores`, aberta (sem o selo de assinante); sem ela registrada (`deps.setores` falso), volta o "Em breve".
+    Os guias abrem `#/guia/acoes` e `#/guia/bdrs`. Carteiras e o post do dia seguem com a capa de antes.
 - **Home (desde 15/11/2026, pedido do dono: "o cliente precisa entrar e já ter os gatilhos de
   curiosidade para explorar; tem texto exagerado, com pouca informação útil")**. Referências:
   TradeMap, Investidor10, Status Invest e Google Finance. Segunda versão no mesmo dia ("passa a
@@ -4917,6 +4925,16 @@ documento do mês; a tabela interativa continua em `#/ideias/equipe`, com link n
   anterior; o script só sai com erro se os dois falharem. `GUIAS_PDF_SAIDA=<pasta>` ensaia sem tocar em `api/_guias/`.
 - Na página (`research/guias.js`, CSS `gp-` no `mercados.css`): PDF dentro da página no computador; no celular, botão
   "Abrir o PDF" (o Safari do iPhone só mostra a primeira folha de um PDF embutido). Testes em `tests/guias-pdf.test.mjs`.
+- **O PDF do site abre na capa do relatório; o Guia interno, não (27/11/2026).** `site-guias-pdf.mjs` chama
+  `paginasDoGuia` com `capa: 'livro'` e `arte: { svg, fundo }` (de `research/capas-arte.js`, a arte da estante da home):
+  uma folha escura na tinta do relatório, com o mês, o título, a data de elaboração, a data dos preços, a cobertura e a
+  distribuição das recomendações (`.gui-capa-l` no `guia.css`; título em Archivo, que só o gerador do site carrega).
+  `MARCA.comCapa` segue `false`: a aba PDF do Prisma interno continua abrindo na tabela, como a equipe pediu em
+  11/11/2026. A arte entra como dado para o `guia-pdf.js` não ganhar import (ele é módulo do app, com `modulepreload`).
+  O número de páginas do índice passou a contar a capa. A capa não leva a assinatura da casa (`peC(false)`).
+  **Filho direto de `.gui-capa-l` ganha `position: relative`** (para ficar acima da arte): o que é absoluto ali (a marca
+  d'água do rascunho, a luz, a arte) precisa dizer `position: absolute` de novo, senão entra no fluxo e empurra o logo
+  para o meio da folha.
 
 ## Funil de assinatura do site (desde 24/11/2026, vale quando a cobrança ligar)
 

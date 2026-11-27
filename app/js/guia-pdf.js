@@ -30,6 +30,8 @@ export const MARCA = {
   capa: 'b',
   // Sem capa desde 11/11/2026 (pedido da equipe): o PDF abre direto na tabela. A data de elaboração
   // segue no topo de cada página e no disclaimer. Para voltar, `comCapa: true`.
+  // O PDF do site público é outro caso (27/11/2026, pedido do dono): quem o gera pede `capa: 'livro'` e entrega a arte
+  // do relatório em `arte` (scripts/site-guias-pdf.mjs). O Guia interno não pede, e segue abrindo na tabela.
   comCapa: false,
 };
 const logoSvg = (cls, paths, caixa = MARCA.caixa.horizontal) => `<svg class="${cls}" viewBox="${caixa}" role="img" aria-label="The Link Research">${paths}</svg>`;
@@ -223,7 +225,9 @@ function disclaimer(hoje) {
 // ------------------------------------------------------------------ folhas
 
 /**
- * @param d { linhas, edicao: { id, mes }, hoje, precosDe, anterior, mudancas, rascunho, ids }
+ * @param d { linhas, edicao: { id, mes }, hoje, precosDe, anterior, mudancas, rascunho, ids, capa, arte }
+ *   `capa: 'livro'` põe na frente a capa do site, na tinta e com o desenho do relatório: `arte` é { svg, fundo }, de
+ *   research/capas-arte.js, entregue por quem chama (este módulo roda no app interno, que não carrega a arte).
  *   `ids` é o prefixo dos ids do símbolo desta cópia (padrão 'gui'; a cópia de impressão usa outro).
  *   `hoje` é a data de elaboração; `mudancas` vem de guia-regras.mudancas().
  * @returns { paginas: [{ rotulo, html }], total, tabelas }
@@ -235,7 +239,8 @@ export function paginasDoGuia(dados) {
   const m = d.mudancas;
   const tot = d.linhas.length;
   const pags = paginar(grupos);
-  const capas = MARCA.comCapa ? 1 : 0;
+  const capaLivro = d.capa === 'livro';
+  const capas = MARCA.comCapa || capaLivro ? 1 : 0;
   const total = pags.length + 2 + capas;
   const agua = d.rascunho ? '<div class="gui-agua">RASCUNHO</div>' : '';
 
@@ -255,7 +260,7 @@ export function paginasDoGuia(dados) {
     ? 'Primeira edição do guia: não há edição anterior para comparar.'
     : 'Sem mudanças em relação à edição anterior.';
   // As três capas usam os mesmos blocos; o que muda é a composição (MARCA.capa).
-  const tipo = qualCapa(d.capa);
+  const tipo = capaLivro ? 'livro' : qualCapa(d.capa);
   const aguaC = (zona = '') => (d.rascunho ? `<div class="gui-agua${zona && ` gui-agua-${zona}`}">RASCUNHO</div>` : '');
   const prisma = `<svg class="gui-capa-prisma" viewBox="${MARCA.caixa.simbolo}" aria-hidden="true">${MARCA.simbolo}</svg>`;
   const doc = docDe(d);
@@ -297,6 +302,13 @@ export function paginasDoGuia(dados) {
       <div class="gui-capa-grade">${dist}${mud}</div>
       ${ind}
       ${peC(false)}</div></div>`,
+    // livro · a capa do site: a folha inteira na tinta do relatório, o desenho dele à direita e os números da edição no pé.
+    livro: () => `<div class="gui-pg gui-capa gui-capa-l"${d.arte?.fundo ? ` style="background:${esc(d.arte.fundo)}"` : ''}><div class="gui-cl-luz"></div>${d.arte?.svg || ''}${aguaC()}
+    ${logoSvg('gui-logo-capa', MARCA.faixaNegativo, MARCA.caixa.faixa)}
+    <div class="gui-cl-meio"><div class="gui-capa-kicker">Guia mensal de cobertura<b>${esc(d.edicao.mes)}</b>${d.rascunho ? '<i>Rascunho</i>' : ''}</div>
+      <div class="gui-t1" role="heading" aria-level="1">${doc.titulo}</div></div>
+    <div class="gui-cl-base">${meta}${dist}</div>
+    ${peC(false)}</div>`,
   };
   const capa = capas ? CAPAS[tipo]() : '';
 

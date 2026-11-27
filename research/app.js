@@ -1668,7 +1668,7 @@
       };
       const secao = (sobre, titulo, link) => `<div class="secao-cab"><div><p class="sobre">${sobre}</p><h2 class="titulo-secao">${titulo}</h2></div>${link || ''}</div>`;
       // Estante de relatórios (research/estante.js), logo depois da faixa escura: se faltar ou falhar, a home segue sem ela.
-      const estante = (() => { try { return window.PrismaEstante?.html ? window.PrismaEstante.html(P, { esc, IC, agora: agoraSp() }) : ''; } catch (err) { console.warn('Estante de relatórios:', err); return ''; } })();
+      const estante = (() => { try { return window.PrismaEstante?.html ? window.PrismaEstante.html(P, { esc, IC, agora: agoraSp(), setores: !!VIEWS.setores }) : ''; } catch (err) { console.warn('Estante de relatórios:', err); return ''; } })();
       return `<section class="home-faixa"><div class="wrap">
           ${seguidos.length || vistos.length ? `<div class="hf-vistos">${seguidos.length ? '<span>Seguindo</span>' : ''}${[...seguidos, ...(vistos.length ? ['|'] : []), ...vistos].map((t) => { if (t === '|') return `<span${seguidos.length ? ' class="hf-sep"' : ''}>Vistos por você</span>`; const e = EMP[t]; return `<a class="hf-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn" data-vp="${esc(t)}">${brl(e.preco)}</span><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span></a>`; }).join('')}</div>` : ''}
           <div class="hf-grade${slides.length ? '' : ' so-ibov'}">
