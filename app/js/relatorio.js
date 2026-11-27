@@ -14,6 +14,16 @@
 import * as fmt from './fmt.js';
 import { retornoPorAtivo, contribuicaoPorAtivo, razao as razaoDaCarteira, ajustarSeriesPorEvento } from './engine.js';
 import { drawdown, indicadores } from './metrics.js';
+import { leituraTecnica, serieMediaSimples, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
+
+/*
+ * Quem assina as carteiras automatizadas (Dividendos, Agressiva e BDRs), num lugar só:
+ * capa, nota, material comercial e disclaimer leem daqui. Desde 27/11/2026 é o Arthur,
+ * credenciado CNPI-T (análise técnica); até ali era o Eduardo Augusto Stumpp Curvo, CNPI.
+ * Os PDFs que já circularam continuam com o nome de antes.
+ */
+export const ANALISTA = { nome: 'Arthur Godoy Bezerra', credencial: 'CNPI-T' };
+export const ASSINATURA = `${ANALISTA.nome}, ${ANALISTA.credencial}`;
 
 const MARCA = '#202456';
 const ALTA = '#0e8a5f';
@@ -317,7 +327,7 @@ export function barrasAtivos({ itens, largura = 560, alturaLinha = 27, alturaAlv
  * mínimo, meio e máximo; eixo horizontal com o mês, um rótulo a cada dois meses
  * para não empilhar texto.
  */
-export function miniLinha({ valores, datas = [], largura = 560, altura = 230 }) {
+export function miniLinha({ valores, datas = [], largura = 560, altura = 230, medias = [] }) {
   const limpos = valores.filter(Number.isFinite);
   if (limpos.length < 2) return '';
 
@@ -333,8 +343,10 @@ export function miniLinha({ valores, datas = [], largura = 560, altura = 230 }) 
   const la = largura - m.esq - m.dir;
   const aa = altura - m.topo - m.base;
 
-  const min = Math.min(...limpos);
-  const max = Math.max(...limpos);
+  // As médias móveis entram na escala: senão a de 200 sai do quadro num papel que subiu forte.
+  const todos = limpos.concat(...medias.map((m) => m.valores.filter(Number.isFinite)));
+  const min = Math.min(...todos);
+  const max = Math.max(...todos);
   const folga = (max - min) * 0.08 || 1;
   const baixo = min - folga;
   const alto = max + folga;
@@ -383,6 +395,16 @@ export function miniLinha({ valores, datas = [], largura = 560, altura = 230 }) 
     </linearGradient></defs>
     ${grade}
     <path d="${area}" fill="url(#${id})"/>
+    ${medias.map((mm) => {
+      let caminho = '';
+      let novo = true;
+      mm.valores.forEach((v, i) => {
+        if (!Number.isFinite(v)) { novo = true; return; }
+        caminho += `${novo ? 'M' : 'L'}${px(i).toFixed(1)} ${py(v).toFixed(1)} `;
+        novo = false;
+      });
+      return caminho ? `<path d="${caminho}" fill="none" stroke="${mm.cor}" stroke-width="1.4" stroke-dasharray="${mm.traco || '5 3'}"/>` : '';
+    }).join('')}
     <path d="${d}" fill="none" stroke="${cor}" stroke-width="2" stroke-linejoin="round"/>
     <circle cx="${px(valores.length - 1).toFixed(1)}" cy="${py(ultimo).toFixed(1)}" r="3.5" fill="${cor}"/>
     <text x="${(px(valores.length - 1) + 8).toFixed(1)}" y="${(py(ultimo) + 4).toFixed(1)}"
@@ -700,7 +722,7 @@ function capa(d) {
       <div>Relatório elaborado em <b>${esc(fmt.data(d.corte))}</b></div>
       <div>Fechamento em <b>${esc(fmt.data(d.corte))}</b>, com as cotações de encerramento do pregão</div>
       <div>Frequência de atualização: <b>mensal</b> &middot; Perfil: <b>${esc(d.carteira?.perfil || 'agressivo')}</b></div>
-      <div>Analista: <b>Eduardo Augusto Stumpp Curvo, CNPI</b></div>
+      <div>Analista: <b>${esc(ASSINATURA)}</b></div>
     </div>
   </section>`;
 }
@@ -944,15 +966,22 @@ function paginaAtivo(d, posicao, n, total) {
    */
   const s = d.ajustadas?.[posicao.ticker] || d.series?.[posicao.ticker];
   const ateCorte = s?.d ? s.d.findLastIndex((dt) => dt <= d.corte) + 1 : 0;
-  const valores = s?.c ? s.c.slice(0, ateCorte).slice(-252) : [];
+  const completos = s?.c ? s.c.slice(0, ateCorte) : [];
+  const valores = completos.slice(-252);
   const datasDoPapel = s?.d ? s.d.slice(0, ateCorte).slice(-252) : [];
+  // Médias calculadas na série inteira e só depois cortadas: a de 200 precisa de 200 pregões antes do gráfico.
+  const corte252 = (serie) => serie.slice(-252);
+  const mm50 = corte252(serieMediaSimples(completos, 50));
+  const mm200 = corte252(serieMediaSimples(completos, 200));
+  const tec = leituraTecnica(completos);
+  const num = (v) => (Number.isFinite(v) ? fmt.numero(v, 2) : '–');
   const texto = d.textos[posicao.ticker] || {};
   const noMes = d.doPapelNaJanela.get(posicao.ticker);
   const doze = valores.length > 1 ? valores[valores.length - 1] / valores[0] - 1 : null;
   const paragrafos = (t) => esc(t).split('\n').filter((x) => x.trim()).map((x) => `<p>${x}</p>`).join('');
 
   return moldura(d, {
-    titulo: 'Tese',
+    titulo: 'Tese e leitura técnica',
     sub: esc(posicao.ticker),
     numero: n,
     total,
@@ -963,13 +992,19 @@ function paginaAtivo(d, posicao, n, total) {
     </div>
     <div class="rel-duas larga-dir" style="gap:28px">
       <div class="rel-bloco">
-        <h3>Preço, 12 meses</h3>
-        <div class="rel-grafico" style="height:230px;overflow:hidden">${miniLinha({ valores, datas: datasDoPapel })}</div>
-        <div class="rel-mini" style="grid-template-columns:1fr 1fr;margin-top:16px">
+        <h3>Preço, 12 meses, com as médias de 50 e 200 pregões</h3>
+        <div class="rel-grafico" style="height:196px;overflow:hidden">${miniLinha({
+          valores, datas: datasDoPapel, altura: 196,
+          medias: [{ valores: mm50, cor: '#3d6fd8' }, { valores: mm200, cor: '#b07a1c', traco: '2 3' }],
+        })}</div>
+        <div class="rel-legenda-mm"><span class="mm50"></span>MMS 50 ${num(tec?.mm50)}<span class="mm200"></span>MMS 200 ${num(tec?.mm200)}</div>
+        <div class="rel-mini rel-mini-3" style="margin-top:10px">
           <div><div class="rot">No mês</div><div class="val ${Number.isFinite(noMes) ? sinal(noMes) : ''}">${Number.isFinite(noMes) ? fmt.pct(noMes, 1) : '–'}</div></div>
           <div><div class="rot">12 meses</div><div class="val ${doze === null ? '' : sinal(doze)}">${doze === null ? '–' : fmt.pct(doze, 1)}</div></div>
-          <div><div class="rot">Peso na carteira</div><div class="val">${fmt.pct(posicao.peso, 1, false)}</div></div>
-          <div><div class="rot">Preço de entrada</div><div class="val">${fmt.numero(posicao.preco ?? posicao.pm)}</div></div>
+          <div><div class="rot">Peso · entrada</div><div class="val">${fmt.pct(posicao.peso, 1, false)} · ${fmt.numero(posicao.preco ?? posicao.pm)}</div></div>
+          <div><div class="rot">Tendência</div><div class="val">${tec?.tendencia ? ROTULO_TENDENCIA[tec.tendencia] : '–'}</div></div>
+          <div><div class="rot">IFR 14${tec?.zonaIfr && tec.zonaIfr !== 'neutro' ? ` · ${tec.zonaIfr}` : ''}</div><div class="val">${Number.isFinite(tec?.ifr14) ? fmt.numero(tec.ifr14, 0) : '–'}</div></div>
+          <div><div class="rot">Suporte · resistência 3M</div><div class="val">${num(tec?.suporte)} · ${num(tec?.resistencia)}</div></div>
         </div>
       </div>
       <div class="rel-bloco">
@@ -990,7 +1025,7 @@ function paginaInformacoes(d, n, total) {
     corpo: `<div class="rel-duas">
       <div class="rel-bloco"><h3>Como funciona</h3><div class="rel-texto">
         <p><strong>Público-alvo.</strong> Investidores que buscam valorização do patrimônio e geração de renda através
-        de operações de médio e longo prazo com base em análise fundamentalista.</p>
+        de operações de médio e longo prazo.</p>
         <p><strong>Rebalanceamento.</strong> Todo primeiro dia útil do mês, no fechamento. As posições vigentes são
         encerradas e a nova composição é montada com as cotações de encerramento do mesmo pregão.</p>
         <p><strong>Aplicação mínima sugerida.</strong> R$ 25.000.</p>
@@ -1002,6 +1037,13 @@ function paginaInformacoes(d, n, total) {
         <p><strong>Rentabilidade.</strong> Time-weighted, calculada sobre a série diária da carteira, com provento
         creditado na data com e reinvestido.</p>
         <p><strong>Comparação.</strong> O índice de referência é medido no mesmo intervalo de datas da carteira.</p>
+      </div>
+        <h3 style="margin-top:18px">Critério técnico</h3><div class="rel-texto">
+        <p>Cada posição é acompanhada pela mesma regra técnica, fixa, em todos os papéis e todos os meses, e o
+        resultado está na página de cada ativo.</p>
+        <p><strong>Tendência.</strong> ${esc(CRITERIO_TECNICO.tendencia.replace(/^Tendência pelas/, 'Pelas'))}</p>
+        <p><strong>Momento.</strong> ${esc(CRITERIO_TECNICO.momento.replace(/^Momento pelo/, 'Pelo'))}</p>
+        <p><strong>Suporte e resistência.</strong> ${esc(CRITERIO_TECNICO.niveis.replace(/^Suporte e resistência pela/, 'Pela'))}</p>
       </div></div>
     </div>
     <div class="rel-nota">Documento gerado pelo Prisma em ${esc(fmt.data(fmt.hoje()))} a partir da base de transações da carteira.</div>`,
@@ -1013,17 +1055,19 @@ function paginaInformacoes(d, n, total) {
  * pela compliance (Resolução CVM 20, arts. 20 e 21) e não se resume nem se omite
  * trecho: em out/2026 a supervisão do analista cobrou o texto completo e a data de
  * elaboração. Adaptações permitidas: a data entra na primeira frase e "a companhia
- * analisada" vai para o plural, porque a carteira tem várias. Os dois parágrafos
- * finais são acréscimo da casa, não substituem nada do texto.
+ * analisada" vai para o plural, porque a carteira tem várias. Os três parágrafos
+ * finais são acréscimo da casa, não substituem nada do texto: o da credencial CNPI-T
+ * entrou em 27/11/2026, com a troca de analista.
  */
 export function disclaimerCompleto(corte) {
   const paragrafos = [
-    ['', `Este documento foi elaborado em ${fmt.data(corte)} pelo analista Eduardo Augusto Stumpp Curvo unicamente para uso do destinatário original, e tem como objetivo somente informar os investidores, não constituindo oferta de compra ou de venda de nenhum título ou valor mobiliário contido neste relatório. As decisões de investimentos e estratégias financeiras devem ser realizadas pelo próprio leitor. O analista elabora o presente relatório de forma independente, e o conteúdo do mesmo não pode ser copiado, reproduzido ou distribuído, no todo ou em parte, a terceiros, sem prévia e expressa autorização. Todas as informações utilizadas neste documento foram redigidas com base em informações públicas, de fontes consideradas fidedignas. Embora tenham sido tomadas todas as medidas razoáveis para assegurar que as informações aqui contidas não são incertas ou equívocas no momento de sua publicação, o analista não responde pela veracidade das informações do conteúdo. Em observância aos Artigos 20 e 21 da Resolução CVM nº 20/2021, o analista Eduardo Augusto Stumpp Curvo declara que:`],
+    ['', `Este documento foi elaborado em ${fmt.data(corte)} pelo analista ${ANALISTA.nome}, ${ANALISTA.credencial}, unicamente para uso do destinatário original, e tem como objetivo somente informar os investidores, não constituindo oferta de compra ou de venda de nenhum título ou valor mobiliário contido neste relatório. As decisões de investimentos e estratégias financeiras devem ser realizadas pelo próprio leitor. O analista elabora o presente relatório de forma independente, e o conteúdo do mesmo não pode ser copiado, reproduzido ou distribuído, no todo ou em parte, a terceiros, sem prévia e expressa autorização. Todas as informações utilizadas neste documento foram redigidas com base em informações públicas, de fontes consideradas fidedignas. Embora tenham sido tomadas todas as medidas razoáveis para assegurar que as informações aqui contidas não são incertas ou equívocas no momento de sua publicação, o analista não responde pela veracidade das informações do conteúdo. Em observância aos Artigos 20 e 21 da Resolução CVM nº 20/2021, o analista ${ANALISTA.nome} declara que:`],
     ['(I)', 'É inteiramente responsável pelas informações e afirmações contidas neste relatório de análise;'],
     ['(II)', 'As recomendações contidas neste relatório refletem única e exclusivamente sua opinião pessoal sobre as companhias analisadas e seus valores mobiliários e foram elaboradas de forma independente e autônoma;'],
     ['(III)', 'Que as informações, opiniões, estimativas e projeções contidas neste documento referem-se à data presente e estão sujeitas a mudanças, não implicando necessariamente na obrigação de qualquer comunicação no sentido de atualização ou revisão com respeito a tal mudança;'],
     ['(IV)', 'Declaro que não possuo qualquer vínculo, interesse financeiro direto ou indireto, ou qualquer outra situação que possa comprometer minha imparcialidade ou configurar conflito de interesses em relação aos valores mobiliários mencionados neste relatório. Caso haja qualquer alteração relevante neste sentido, comprometo-me a divulgar tal informação de maneira clara e com o devido destaque no disclaimer dos relatórios de análise subsequentes.'],
     ['', 'Para mais informações consulte a Resolução CVM nº 20, de 25 de fevereiro de 2021, e também o Código de Conduta da Apimec para o Analista de Valores Mobiliários. Este relatório é destinado exclusivamente ao cliente que o contratou. A sua reprodução ou distribuição não autorizada, sob qualquer forma, no todo ou em parte, implicará em sanções cíveis e criminais cabíveis, incluindo a obrigação de reparação de todas as perdas e danos causados, nos termos da Lei nº 9.610/98 e de outras aplicáveis.'],
+    ['', `O analista é credenciado pela Apimec como ${ANALISTA.credencial}, habilitação em análise técnica. A leitura técnica de cada ativo segue critérios fixos e objetivos, descritos em "Mais informações": tendência pelas médias móveis de 50 e 200 pregões, momento pelo IFR de 14 pregões, e suporte e resistência pela mínima e pela máxima dos últimos 3 meses. Indicadores técnicos descrevem o comportamento passado do preço e não asseguram o comportamento futuro.`],
     ['', 'Rentabilidade passada não representa garantia de rentabilidade futura. Investimentos em renda variável estão sujeitos a perdas, inclusive superiores ao capital aplicado no caso de operações alavancadas. Antes de investir, leia atentamente as informações do produto, avalie sua adequação ao seu perfil de risco e, se necessário, consulte seu assessor de investimentos.'],
   ];
   return paragrafos.map(([marca, texto]) => `<p>${marca ? `<b>${marca}</b> ` : ''}${esc(texto)}</p>`).join('');

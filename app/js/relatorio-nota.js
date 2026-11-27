@@ -13,7 +13,7 @@
 import * as fmt from './fmt.js';
 import {
   linhaAcumulada, barrasAtivos, miniLinha,
-  esc, sinal, mesPorExtenso, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS,
+  esc, sinal, mesPorExtenso, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, ASSINATURA,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -59,7 +59,7 @@ function capa(d) {
       <div>Relatório elaborado em <b>${esc(fmt.data(d.corte))}</b></div>
       <div>Fechamento em <b>${esc(fmt.data(d.corte))}</b>, com as cotações de encerramento do pregão</div>
       <div>Frequência de atualização: <b>mensal</b> &middot; Perfil: <b>${esc(d.carteira?.perfil || 'agressivo')}</b></div>
-      <div>Analista: <b>Eduardo Augusto Stumpp Curvo, CNPI</b></div>
+      <div>Analista: <b>${esc(ASSINATURA)}</b></div>
     </div>
   </div>`;
 }

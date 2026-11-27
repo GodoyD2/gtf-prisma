@@ -15,7 +15,7 @@
 import * as fmt from './fmt.js';
 import { retornoPorAtivo } from './engine.js';
 import {
-  linhaAcumulada, miniLinha, esc, sinal, mesPorExtenso, rotuloBench, MOSTRA_YIELD, NOMES_LONGOS, CAPAS,
+  linhaAcumulada, miniLinha, esc, sinal, mesPorExtenso, rotuloBench, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, ASSINATURA,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -156,10 +156,10 @@ const NARRATIVA = {
       'Histórico consistente de pagamento de dividendos',
       'Presença no IDIV, o índice de dividendos da B3',
       'Empresas sólidas e lucrativas',
-      'Análise fundamentalista focada em geração de caixa',
+      'Acompanhamento técnico: tendência, momento e suporte e resistência',
     ],
     risco: [
-      ['Critérios de seleção rigorosos', 'A análise fundamentalista é a principal ferramenta para escolher ativos que ofereçam dividendos consistentes e proteção patrimonial.'],
+      ['Critérios de seleção rigorosos', 'Histórico de dividendos e presença no IDIV definem o universo, e uma regra técnica fixa (médias móveis de 50 e 200 pregões, IFR e suporte e resistência) acompanha cada posição.'],
       ['Controle de concentração', 'Limite de 20% por ativo e de 40% por setor protege a carteira de concentrações excessivas.'],
       ['Acompanhamento macroeconômico', 'Taxa de juros, inflação e contexto regulatório têm peso relevante na análise, dada a relação direta desses fatores com empresas pagadoras de dividendos.'],
     ],
@@ -179,7 +179,7 @@ const NARRATIVA = {
     solucao: [
       'BDRs de empresas líderes globais, ampliando o universo de oportunidades',
       'Diversificação internacional, reduzindo concentração geográfica e setorial',
-      'Seleção baseada em análise fundamentalista e assimetria de preço',
+      'Seleção com critério técnico e assimetria de preço',
       'Atuação ativa e disciplinada, com critérios claros',
       'Foco na maturação das teses ao longo do tempo',
     ],
@@ -192,11 +192,11 @@ const NARRATIVA = {
     metodologia: [
       'Teses com assimetria clara de retorno',
       'Identificação de catalisadores relevantes',
-      'Análise fundamentalista aliada ao cenário macroeconômico',
+      'Critério técnico de tendência e momento, aliado ao cenário macroeconômico',
       'Empresas líderes nos seus setores, com vantagem competitiva durável',
     ],
     risco: [
-      ['Critérios de seleção rigorosos', 'A análise fundamentalista é a principal ferramenta para selecionar BDRs de empresas globais com potencial de valorização, a partir de teses consistentes e assimetrias de preço.'],
+      ['Critérios de seleção rigorosos', 'BDRs de empresas líderes globais, acompanhados por regra técnica fixa (médias móveis de 50 e 200 pregões, IFR e suporte e resistência) e por teses com assimetria de preço.'],
       ['Controle de concentração', 'Limite de 15% por ativo reduz riscos excessivos e evita concentração indesejada em uma única empresa.'],
       ['Acompanhamento macroeconômico', 'Juros, inflação, câmbio e política monetária internacional têm peso relevante na análise, com influência direta sobre o desempenho dos BDRs.'],
     ],
@@ -229,11 +229,11 @@ const NARRATIVA = {
     metodologia: [
       'Teses com assimetria clara de retorno',
       'Identificação de catalisadores relevantes',
-      'Análise fundamentalista aliada ao cenário macroeconômico',
+      'Critério técnico de tendência e momento, aliado ao cenário macroeconômico',
       'Universo amplo: small caps, crescimento, valor e reestruturação',
     ],
     risco: [
-      ['Critérios de seleção rigorosos', 'A análise fundamentalista é a principal ferramenta para escolher ativos com elevado potencial de valorização, a partir de teses consistentes e assimetrias de preço.'],
+      ['Critérios de seleção rigorosos', 'Ativos com potencial de valorização, acompanhados por regra técnica fixa (médias móveis de 50 e 200 pregões, IFR e suporte e resistência) e por teses com assimetria de preço.'],
       ['Controle de concentração', 'Limite de 15% por ativo e de 30% por setor protege a carteira de concentrações excessivas.'],
       ['Acompanhamento macroeconômico', 'Taxa de juros, inflação e contexto regulatório têm peso relevante na análise, pelo efeito direto que exercem sobre o apetite a risco do mercado.'],
     ],
@@ -270,7 +270,7 @@ function capa(d, n) {
     </div>
     <div class="rel-ficha">
       <div>Perfil de risco: <b>${esc(n.perfil)}</b> &middot; Frequência de atualização: <b>mensal</b></div>
-      <div>Analista: <b>Eduardo Augusto Stumpp Curvo, CNPI</b></div>
+      <div>Analista: <b>${esc(ASSINATURA)}</b></div>
       <div>Dados de desempenho com fechamento em <b>${esc(fmt.data(d.corte))}</b></div>
     </div>
   </section>`;
@@ -482,7 +482,7 @@ function comoInvestir(d, numero, total) {
         <div class="qr-rotulo">Aponte a câmera para falar com o time</div>
       </div>
     </div>
-    <div class="com-miudos">Material publicitário, elaborado pelo analista Eduardo Augusto Stumpp Curvo, CNPI, com
+    <div class="com-miudos">Material publicitário, elaborado pelo analista ${esc(ASSINATURA)}, com
     dados de fechamento de ${esc(fmt.data(d.corte))}. Não constitui oferta de compra ou venda de valor mobiliário.
     Rentabilidade passada não representa garantia de rentabilidade futura. Investimentos em renda variável estão
     sujeitos a perdas. Antes de investir, avalie a adequação da estratégia ao seu perfil de risco.</div>`,
@@ -552,7 +552,7 @@ export function paginasComercial(d) {
           <div class="qr-rotulo">Aponte a câmera para falar com o time</div>
         </div>
       </div>
-      <div class="com-miudos">Material publicitário, elaborado pelo analista Eduardo Augusto Stumpp Curvo, CNPI, com
+      <div class="com-miudos">Material publicitário, elaborado pelo analista ${esc(ASSINATURA)}, com
       dados de fechamento de ${esc(fmt.data(d.corte))}. Não constitui oferta de compra ou venda de valor mobiliário.
       Rentabilidade passada não representa garantia de rentabilidade futura. Investimentos em renda variável estão
       sujeitos a perdas. Antes de investir, avalie a adequação da estratégia ao seu perfil de risco.</div></div>

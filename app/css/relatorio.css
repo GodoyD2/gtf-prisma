@@ -343,6 +343,14 @@
 .rel-mini div { background: var(--papel-2); border: 1px solid var(--risco); border-radius: 8px; padding: 9px 11px; }
 .rel-mini .rot { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tinta-3); font-weight: 600; }
 .rel-mini .val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; margin-top: 3px; }
+.rel-mini.rel-mini-3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rel-mini.rel-mini-3 > div { padding: 7px 10px; }
+.rel-mini.rel-mini-3 > div > div { background: none; border: 0; border-radius: 0; padding: 0; }
+.rel-mini.rel-mini-3 .val { font-size: 14.5px; white-space: nowrap; }
+.rel-legenda-mm { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 10.5px; color: var(--tinta-3); margin-top: 4px; }
+.rel-legenda-mm span { display: inline-block; width: 16px; height: 0; border-top: 1.6px dashed #3d6fd8; margin-left: 10px; }
+.rel-legenda-mm span:first-child { margin-left: 0; }
+.rel-legenda-mm span.mm200 { border-top: 1.6px dotted #b07a1c; }
 
 .rel-disclaimer { font-size: 11px; line-height: 1.7; color: var(--tinta-2); column-count: 2; column-gap: 34px; }
 
