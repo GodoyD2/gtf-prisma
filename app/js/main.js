@@ -672,9 +672,10 @@ function telaDeLogin(recado = '', { jaEntrou = false, aoEntrar = null } = {}) {
       <header class="pt-topo">
         <div class="pt-marca">
           <svg class="so-classico"><use href="#i-prisma"/></svg>
-          <b class="so-classico">prisma</b>
+          <b class="so-classico">prisma</b><span class="so-classico pt-interno">Interno</span>
           <svg class="so-novo pt-simbolo-novo" aria-hidden="true"><use href="#i-prisma-novo"/></svg>
           <svg class="so-novo pt-palavra-novo" role="img" aria-label="Prisma"><use href="#i-prisma-palavra"/></svg>
+          <span class="so-novo pt-interno">Interno</span>
         </div>
         <button class="pt-tema chanfro" id="pt-tema" type="button" title="Alternar tema">
           <svg><use href="#i-tema"/></svg>
@@ -926,7 +927,7 @@ iniciar().catch((erro) => {
   console.error(erro);
   document.getElementById('tela').innerHTML =
     `<div class="tela-conteudo"><div class="cartao"><div class="cartao-corpo">
-      <h3 style="margin-bottom:8px">O Prisma não subiu</h3>
+      <h3 style="margin-bottom:8px">O Prisma Interno não subiu</h3>
       <p class="mudo">${erro.message}</p></div></div></div>`;
 });
 

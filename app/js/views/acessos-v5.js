@@ -34,10 +34,10 @@ function resumo(r, areas) {
 function formulario(r, dados, { fixo = false, ehPadrao = false } = {}) {
   const lista = r.carteiras === 'todas' ? null : new Set(r.carteiras);
   return `<form id="f-acesso" class="empilha" style="gap:18px">
-    ${fixo ? '<div class="ajuda">Administrador fixo do Prisma: não pode ser restringido pela tela.</div>' : ''}
+    ${fixo ? '<div class="ajuda">Administrador fixo do Prisma Interno: não pode ser restringido pela tela.</div>' : ''}
     ${ehPadrao ? '<div class="ajuda">Vale para todo login que não tem regra própria, inclusive quem entrar pela primeira vez.</div>' : `
     <div class="empilha" style="gap:10px">
-      ${interruptor('bloqueado', r.bloqueado, 'Bloquear acesso ao Prisma', fixo ? 'disabled' : '')}
+      ${interruptor('bloqueado', r.bloqueado, 'Bloquear acesso ao Prisma Interno', fixo ? 'disabled' : '')}
       ${interruptor('admin', r.admin, 'Administrador (vê e edita tudo, gerencia acessos)', fixo ? 'disabled' : '')}
     </div>`}
     <div class="campo" data-regular>
@@ -75,7 +75,7 @@ function formulario(r, dados, { fixo = false, ehPadrao = false } = {}) {
         <option value="">Abrir como sempre (última carteira usada)</option>
         ${dados.carteiras.map((c) => `<option value="${esc(c.id)}" ${r.inicial === c.id ? 'selected' : ''}>Ir direto para ${esc(c.nome)}</option>`).join('')}
       </select>
-      <div class="ajuda">Opcional. Vale quando a pessoa abre o endereço do Prisma; link direto para outra tela continua abrindo a tela pedida.</div>
+      <div class="ajuda">Opcional. Vale quando a pessoa abre o endereço do Prisma Interno; link direto para outra tela continua abrindo a tela pedida.</div>
     </div>
     <div class="campo" data-regular>
       <label>Áreas da plataforma</label>
@@ -242,7 +242,7 @@ export default {
             <tbody>${linhas}</tbody></table></div>`
         : estadoVazio({
           titulo: 'Nenhum login nesta cópia',
-          texto: 'As contas vêm do login do Prisma (Supabase), que não está ligado aqui. Com ele ligado, cada conta aparece com a entrada, as carteiras e as áreas dela. Regra gravada pelo "Convidar login" também aparece, mesmo antes do primeiro acesso.',
+          texto: 'As contas vêm do login do Prisma Interno (Supabase), que não está ligado aqui. Com ele ligado, cada conta aparece com a entrada, as carteiras e as áreas dela. Regra gravada pelo "Convidar login" também aparece, mesmo antes do primeiro acesso.',
         });
       raiz.innerHTML = `<div class="ax">
         <section class="ax-padrao">
@@ -262,7 +262,7 @@ export default {
         titulo: 'Convidar login',
         corpo: `<div class="empilha" style="gap:12px">
           <div class="campo"><label for="ax-email">E-mail</label><input class="entrada" id="ax-email" type="email" autocomplete="off" placeholder="nome@empresa.com.br"></div>
-          <div class="ajuda">A regra fica gravada antes do primeiro acesso e vale quando a pessoa entrar. A conta em si é criada no login do Prisma (Supabase).</div>
+          <div class="ajuda">A regra fica gravada antes do primeiro acesso e vale quando a pessoa entrar. A conta em si é criada no login do Prisma Interno (Supabase).</div>
         </div>`,
         pe: '<button class="btn" data-cancelar>Cancelar</button><button class="btn btn-primario" data-seguir>Escolher o acesso</button>',
       });

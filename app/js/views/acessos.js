@@ -34,10 +34,10 @@ function resumo(r, areas) {
 function formulario(r, dados, { fixo = false, ehPadrao = false } = {}) {
   const lista = r.carteiras === 'todas' ? null : new Set(r.carteiras);
   return `<form id="f-acesso" class="empilha" style="gap:18px">
-    ${fixo ? '<div class="ajuda">Administrador fixo do Prisma: não pode ser restringido pela tela.</div>' : ''}
+    ${fixo ? '<div class="ajuda">Administrador fixo do Prisma Interno: não pode ser restringido pela tela.</div>' : ''}
     ${ehPadrao ? '<div class="ajuda">Vale para todo login que não tem regra própria, inclusive quem entrar pela primeira vez.</div>' : `
     <div class="empilha" style="gap:10px">
-      ${interruptor('bloqueado', r.bloqueado, 'Bloquear acesso ao Prisma', fixo ? 'disabled' : '')}
+      ${interruptor('bloqueado', r.bloqueado, 'Bloquear acesso ao Prisma Interno', fixo ? 'disabled' : '')}
       ${interruptor('admin', r.admin, 'Administrador (vê e edita tudo, gerencia acessos)', fixo ? 'disabled' : '')}
     </div>`}
     <div class="campo" data-regular>
@@ -66,7 +66,7 @@ function formulario(r, dados, { fixo = false, ehPadrao = false } = {}) {
         <option value="">Abrir como sempre (última carteira usada)</option>
         ${dados.carteiras.map((c) => `<option value="${esc(c.id)}" ${r.inicial === c.id ? 'selected' : ''}>Ir direto para ${esc(c.nome)}</option>`).join('')}
       </select>
-      <div class="ajuda">Opcional. Vale quando a pessoa abre o endereço do Prisma; link direto para outra tela continua abrindo a tela pedida.</div>
+      <div class="ajuda">Opcional. Vale quando a pessoa abre o endereço do Prisma Interno; link direto para outra tela continua abrindo a tela pedida.</div>
     </div>
     <div class="campo" data-regular>
       <label>Áreas da plataforma</label>
@@ -95,7 +95,7 @@ function lerFormulario(f, anterior) {
 
 export default {
   precisaCarteira: false,
-  titulo: () => '<h1>Acessos</h1><span class="rotulo">quem entra no Prisma e o que pode fazer</span>',
+  titulo: () => '<h1>Acessos</h1><span class="rotulo">quem entra no Prisma Interno e o que pode fazer</span>',
 
   async montar(raiz) {
     raiz.innerHTML = '<div class="cartao"><div class="cartao-corpo mudo-2">Carregando os logins...</div></div>';
@@ -177,7 +177,7 @@ export default {
             <tbody>${linhas}</tbody>
           </table></div>
           <div class="cartao-corpo mudo-2" style="font-size:12px">
-            As contas vêm do login do Prisma (Supabase). A regra é conferida no servidor a cada ação:
+            As contas vêm do login do Prisma Interno (Supabase). A regra é conferida no servidor a cada ação:
             o que a pessoa não pode ver não sai do servidor, e alteração sem permissão é ignorada.
           </div>
         </div>

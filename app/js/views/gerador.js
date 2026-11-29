@@ -25,7 +25,7 @@ function carregarAssets() {
 }
 export default {
   precisaCarteira: false,
-  titulo: () => '<h1>Assessoria patrimonial</h1><span class="rotulo">GTF Prisma · propostas e alocação</span>',
+  titulo: () => '<h1>Assessoria patrimonial</h1><span class="rotulo">Prisma Interno · propostas e alocação</span>',
   acoes: () => '',
   async montar(raiz) {
     raiz.innerHTML='<p class="mudo">Carregando ações, teses e carteiras…</p>';

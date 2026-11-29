@@ -84,7 +84,7 @@ function desenharExemplos() {
 }
 
 function saudacao() {
-  return `<div class="bwi-assist-oi">${bonecoSvg({ tamanho: 90 })}<p>Oi, eu sou o Carlos. Pergunte sobre carteiras, ações, indicadores, a carta macro, as regras do motor ou qualquer tela do Prisma. Respondo com os números do próprio site.</p></div><div class="bwi-assist-exemplos"></div>`;
+  return `<div class="bwi-assist-oi">${bonecoSvg({ tamanho: 90 })}<p>Oi, eu sou o Carlos. Pergunte sobre carteiras, ações, indicadores, a carta macro, as regras do motor ou qualquer tela do Prisma Interno. Respondo com os números do próprio site.</p></div><div class="bwi-assist-exemplos"></div>`;
 }
 
 // --------------------------------------------------------- casca nova
@@ -128,13 +128,13 @@ export function iniciarAssistente() {
   const casca = cascaLigada();
   el = document.createElement('div');
   el.className = 'bwi-assist';
-  el.innerHTML = `<button class="bwi-assist-abrir" type="button" title="Assistente do Prisma">${bonecoSvg({ tamanho: 44, rotulo: 'Assistente' })}<span>Assistente</span></button>
+  el.innerHTML = `<button class="bwi-assist-abrir" type="button" title="Assistente do Prisma Interno">${bonecoSvg({ tamanho: 44, rotulo: 'Assistente' })}<span>Assistente</span></button>
     <aside class="bwi-assist-painel"${casca ? ' aria-label="Carlos"' : ''} hidden>
       ${casca ? `<header><span class="bwi-assist-quem">${bonecoSvg({ tamanho: 30, rotulo: 'Carlos' })}<span class="bwi-assist-marca" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="2"/><path d="M12 8V4M9 13v2M15 13v2"/></svg></span><span class="bwi-assist-nome"><b>Carlos</b><small class="bwi-assist-vendo"></small></span></span><span class="bwi-assist-botoes"><button class="btn btn-fantasma btn-p" type="button" data-nova title="Começar outra conversa">Nova</button><button class="btn btn-fantasma btn-p bwi-assist-fechar" type="button" data-x aria-label="Recolher o Carlos" title="Recolher o Carlos"><span>Fechar</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></span></header>`
         : `<header><span class="bwi-assist-quem">${bonecoSvg({ tamanho: 30, rotulo: 'Carlos' })}<b>Carlos</b></span><span><button class="btn btn-fantasma btn-p" type="button" data-nova title="Começar outra conversa">Nova</button><button class="btn btn-fantasma btn-p" type="button" data-x>Fechar</button></span></header>`}
       <div class="bwi-assist-msgs">${saudacao()}</div>
       ${casca ? `<form><div class="bwi-assist-caixa"><textarea class="entrada" rows="2" aria-label="Pergunte ao Carlos" placeholder="Pergunte ou peça uma mudança"></textarea><button class="btn btn-primario" type="submit">Enviar</button></div><small class="mudo-2">Responde com os dados do Prisma, no acesso do seu login.</small></form>`
-        : `<form><textarea class="entrada" rows="3" placeholder="Pergunte ou peça uma mudança"></textarea><div class="bw-linha"><small class="mudo-2">Respostas com os dados do Prisma, no acesso do seu login</small><button class="btn btn-primario" type="submit">Enviar</button></div></form>`}
+        : `<form><textarea class="entrada" rows="3" placeholder="Pergunte ou peça uma mudança"></textarea><div class="bw-linha"><small class="mudo-2">Respostas com os dados do Prisma Interno, no acesso do seu login</small><button class="btn btn-primario" type="submit">Enviar</button></div></form>`}
     </aside>`;
   document.body.appendChild(el);
   const painel = el.querySelector('aside');

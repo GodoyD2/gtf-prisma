@@ -545,3 +545,19 @@
   color: var(--txt-2);
   font-weight: 600;
 }
+
+/* Prisma Interno (29/11/2026): o painel da equipe se chama Prisma Interno, para não ser confundido
+   com o Prisma by The Link Research, que é o produto vendido. O selo vem sempre junto da marca. */
+.pt-interno {
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--entrada-tinta);
+  opacity: 0.85;
+  line-height: 1;
+}
+.cs-interno, .cc-interno { color: var(--txt-2); font-weight: 500; }

@@ -25,7 +25,7 @@ function estado(situacao, texto) {
 export default {
   precisaCarteira: false,
 
-  titulo: () => `<h1>Ajustes</h1><span class="rotulo">Prisma · GTF Capital</span>`,
+  titulo: () => `<h1>Ajustes</h1><span class="rotulo">Prisma Interno · GTF Capital</span>`,
 
   acoes: () => `<button class="btn btn-fantasma btn-icone" data-acao="tema" title="Alternar tema">${icone('tema')}</button>`,
 
@@ -163,7 +163,7 @@ export default {
 
       ${admin ? bloco('Zona de perigo', 'não tem desfazer', `
         <div class="entre" style="gap:16px;flex-wrap:wrap">
-          <span class="mudo" style="font-size:13px">Apagar todas as carteiras e transações deste Prisma.</span>
+          <span class="mudo" style="font-size:13px">Apagar todas as carteiras e transações deste Prisma Interno.</span>
           <button class="btn btn-perigo btn-p" data-apagar-tudo>Apagar tudo</button>
         </div>`) : ''}
 
@@ -171,7 +171,7 @@ export default {
         <div class="cartao-corpo" style="display:flex;gap:16px;align-items:flex-start">
           <svg style="width:34px;height:34px;color:var(--brand-vivo);flex-shrink:0"><use href="#i-prisma"/></svg>
           <div class="empilha" style="gap:6px">
-            <b style="font-size:13.5px;letter-spacing:0.1em">PRISMA</b>
+            <b style="font-size:13.5px;letter-spacing:0.1em">PRISMA INTERNO</b>
             <span class="mudo" style="font-size:12.5px;line-height:1.65;max-width:640px">
               Um prisma separa o que chega inteiro. É o que este painel faz com o retorno das carteiras da GTF:
               quanto veio de preço, quanto veio de provento, quanto veio de câmbio, e quanto sobra depois de

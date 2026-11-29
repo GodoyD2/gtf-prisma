@@ -497,7 +497,7 @@ function desenharMenu() {
   const temCarteira = !!(atual.carteiraId && store.carteira(atual.carteiraId));
   const area = areaAtual();
   const miolo = area.id === 'hoje' ? menuDeHoje() : area.id === 'carteiras' ? menuDeCarteiras() : menuDaArea(area, temCarteira);
-  menu.innerHTML = `<div class="cs-marca">PRISMA</div>${miolo}`;
+  menu.innerHTML = `<div class="cs-marca">PRISMA <span class="cs-interno">INTERNO</span></div>${miolo}`;
   menu.setAttribute('aria-label', area.id === 'hoje' ? 'Atalhos' : area.nome);
 }
 
@@ -544,8 +544,8 @@ function desenharTopo() {
 
   if (quem === 'cliente') {
     topo.innerHTML = `<div class="cs-topo-miolo">
-      <svg class="cs-logo" width="30" height="30" role="img" aria-label="Prisma"><use href="#i-prisma-novo"/></svg>
-      <div class="cs-casa"><b>PRISMA</b><span>GTF Capital</span></div>
+      <svg class="cs-logo" width="30" height="30" role="img" aria-label="Prisma Interno"><use href="#i-prisma-novo"/></svg>
+      <div class="cs-casa"><b>PRISMA INTERNO</b><span>GTF Capital</span></div>
       <span class="cs-cresce"></span>
       <span data-cs-estado>${estadoHtml()}</span>
       ${verComo}
@@ -585,7 +585,7 @@ function desenharTrilho() {
     return `<a href="${destino(a)}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${svg(IC[a.id])}<span>${esc(a.nome)}</span></a>`;
   };
   const comItens = AREAS.filter((a) => visiveis(a, temCarteira).length && !(a.soAdmin && papel() !== 'admin'));
-  trilho.innerHTML = `<a class="cs-logo" href="#/${rotaDeEntrada()}" aria-label="Prisma"><svg width="30" height="30" role="img" aria-label="Prisma"><use href="#i-prisma-novo"/></svg></a>
+  trilho.innerHTML = `<a class="cs-logo" href="#/${rotaDeEntrada()}" aria-label="Prisma Interno"><svg width="30" height="30" role="img" aria-label="Prisma Interno"><use href="#i-prisma-novo"/></svg></a>
     ${comItens.filter((a) => !a.noPe).map(link).join('')}<span class="cs-cresce"></span>${comItens.filter((a) => a.noPe).map(link).join('')}`;
 }
 

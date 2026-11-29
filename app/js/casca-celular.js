@@ -112,7 +112,7 @@ export function montarCelular({ app, principal, casca }) {
     const papel = casca.papel();
     const conta = `<button type="button" class="cc-bt" data-cc-conta aria-label="Conta">${ic(CONTA)}</button>`;
     if (papel === 'cliente') {
-      topo.innerHTML = `<a class="cc-marca" href="#/" aria-label="Prisma"><svg width="28" height="28" aria-hidden="true"><use href="#i-prisma-novo"/></svg><b>PRISMA</b></a><span class="cc-cresce"></span>${conta}`;
+      topo.innerHTML = `<a class="cc-marca" href="#/" aria-label="Prisma Interno"><svg width="28" height="28" aria-hidden="true"><use href="#i-prisma-novo"/></svg><b>PRISMA <span class="cc-interno">INTERNO</span></b></a><span class="cc-cresce"></span>${conta}`;
       return;
     }
     const areas = casca.areas();
