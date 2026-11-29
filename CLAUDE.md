@@ -5248,6 +5248,13 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
     gravaria a PETR4 no lugar do FII aberto da última vez.
   - **A referência do preço ao vivo** do fundo é o fechamento da lista dele (`precoEm`), não o do pacote de hoje.
   A linha fina do mês sai de `historico/precos/<T>.json`, só das 40 primeiras linhas da lista aberta.
+- **ETFs dos EUA e criptomoedas no Trader** (29/11/2026, pedido do dono: "todos os ativos do prisma no modo trader... tentei
+  entrar em um ETF lá de fora, não consegui"). O `pro-fundos.js` lê também `historico/etfs/fora.json` (os ETFs americanos,
+  `g: 'eua'`) e `historico/cripto/lista.json`, e cada um entra no `EMP` com `moeda: 'USD'` e `ext` (arquivo de velas,
+  formato `fora` ou `cripto`, código do Yahoo). Listas prontas "ETFs dos EUA" e "Criptos"; preço em US$ (`precoCurto`).
+  O gráfico abre pela ação lá fora (`abrirExt`: velas do arquivo, a de hoje pelo Yahoo de 5 em 5 minutos, 5min e 1h com
+  `lafora`), sem eventos nem marcas do Prisma; o preço ao vivo da B3 não pede esses papéis. Trilho e doca mostram o fundo
+  (patrimônio, taxa, dividendos) ou a moeda (posição e valor de mercado), e os retornos e o risco da série (365 dias na cripto).
 
 ## Trade Ideas: acesso para usuários com login
 

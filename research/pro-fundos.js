@@ -14,6 +14,11 @@
  *   aluguel, resultados e comunicados: rendimentos, imóveis, VP e P/VP, composição e ficha (FII); retornos, rendimentos e
  *   ficha (ETF). Nada é recalculado aqui além de juntar, fora a faixa de 52 semanas e a volatilidade do FII, que a lista
  *   dele não traz e saem das velas do gráfico.
+ * - ETFs DOS EUA E CRIPTOMOEDAS (29/11/2026, pedido do dono: "todos os ativos do prisma no modo trader... tentei entrar
+ *   em um ETF lá de fora, não consegui"). Os 88 ETFs americanos de historico/etfs/fora.json e as 50 criptos de
+ *   historico/cripto/lista.json entram no mesmo EMP, em DÓLARES, com `ext` (de onde vêm as velas e o código no Yahoo).
+ *   Com `ext`, o gráfico lê as velas da noite e a vela de hoje pelo Yahoo (/api/cotacao-b3?fora=, como a ação lá fora do
+ *   BDR), o preço ao vivo da B3 não os consulta, e a lista do Terminal tem as duas prontas: "ETFs dos EUA" e "Criptos".
  */
 (function (raiz) {
   'use strict';
@@ -30,11 +35,20 @@
 
   /* ---------------------------------------------------------------- as listas */
   let listaFii = null; let rendDesde = null; let pronto = null;
+  const nfx = (c) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+  const decimais = (v) => (!fin(v) ? 2 : v >= 1 ? 2 : v >= 0.01 ? 4 : 6);
+  /** Dólar, com mais casas para o que vale centavos (cripto). */
+  const usd = (v, c) => (fin(v) ? `US$ ${nfx(c ?? decimais(v)).format(v)}` : '—');
+  const usdGrande = (v) => (!fin(v) ? '—' : v >= 1e12 ? `US$ ${nfx(2).format(v / 1e12)} tri` : v >= 1e9 ? `US$ ${nfx(1).format(v / 1e9)} bi` : v >= 1e6 ? `US$ ${nfx(1).format(v / 1e6)} mi` : `US$ ${nfx(0).format(v)}`);
+  // A marca do ETF americano pelo começo do nome, a mesma regra da página de ETFs do site (MARCAS_EUA em research/etf.js).
+  const MARCAS_EUA = [[/^iShares/i, 'ishares'], [/^Vanguard/i, 'vanguard'], [/^(State Street|SPDR)/i, 'spdr'], [/^Invesco/i, 'invesco'], [/^Schwab/i, 'schwab'], [/^Global X/i, 'globalx'], [/^VanEck/i, 'vaneck'], [/^(DFA|Dimensional)/i, 'dimensional']];
+  const marcaEua = (n) => MARCAS_EUA.find(([re]) => re.test(String(n || '')))?.[1] || null;
+  const ehEua = (e) => e?.tipo === 'etf' && e.fundo?.g === 'eua';
   /** Lê as listas uma vez e põe cada fundo no EMP e na busca. Falha de rede: o Trader segue com ações e BDRs. */
   function carregar() {
     if (pronto) return pronto;
-    pronto = Promise.all([baixarJson('/historico/fii/lista.json'), baixarJson('/historico/etfs/lista.json'), baixarJson('/historico/etfs/fora.json')])
-      .then(([fii, etf, fora]) => {
+    pronto = Promise.all([baixarJson('/historico/fii/lista.json'), baixarJson('/historico/etfs/lista.json'), baixarJson('/historico/etfs/fora.json'), baixarJson('/historico/cripto/lista.json')])
+      .then(([fii, etf, fora, cripto]) => {
         const busca = P.busca || (P.busca = []);
         const pos = (x) => fin(x) && x > 0;
         // Código que já é papel do pacote (ação, unit, BDR) não é trocado.
@@ -52,17 +66,41 @@
           // `ret` é cópia: o preço ao vivo escreve em EMP[t].ret, e a linha da lista fica como veio.
           novo(x.t, { t: x.t, n: x.n, tipo: 'etf', fundo: x, preco: x.preco, precoEm: x.dataPreco, ret: { ...(x.ret || {}) }, liq: x.liq, risco: x.risco || null, sg: GRUPO_ETF[x.g] || 'ETF' });
         }
+        // ETFs dos EUA: em dólar, velas de historico/etfs/eua e a vela de hoje pelo Yahoo.
+        for (const x of Array.isArray(fora?.etfs) ? fora.etfs : []) {
+          const m = marcaEua(x.n);
+          novo(x.t, {
+            t: x.t, n: x.n, tipo: 'etf', moeda: 'USD', fundo: { ...x, g: 'eua' }, preco: x.preco, precoEm: x.dataPreco, ret: { ...(x.ret || {}) },
+            liq: x.volUsd, risco: x.risco ? { ...x.risco } : null, sg: `ETF dos EUA · ${x.bolsa || 'EUA'}`,
+            ext: { velas: `/historico/etfs/eua/${encodeURIComponent(x.t)}.json`, formato: 'fora', yahoo: x.t, bolsa: x.bolsa || null },
+            logoSrc: m ? `/research/logos/etf/marca-${m}.svg` : null,
+          });
+        }
+        // Criptomoedas: as 50 maiores por valor de mercado (sem stablecoin), velas de historico/cripto, em dólar.
+        for (const x of Array.isArray(cripto?.criptos) ? cripto.criptos : []) {
+          if (!x.s || !x.simbolo) continue; // sem série no Yahoo nem na Binance: só na página do site
+          novo(x.s, {
+            t: x.s, n: x.n, tipo: 'cripto', moeda: 'USD', fundo: x, preco: x.preco, precoEm: String(x.em || x.ate || '').slice(0, 10), ret: { d1: x.d1 },
+            liq: x.vol, sg: `Cripto · ${x.pos}ª em valor de mercado`,
+            ext: { velas: `/historico/cripto/${encodeURIComponent(x.s)}.json`, formato: 'cripto', yahoo: x.simbolo, bolsa: 'Cripto' },
+            logoSrc: `/research/logos/${encodeURIComponent(x.s)}.svg`, logoReserva: x.img || null,
+          });
+        }
         return true;
       })
       .catch(() => false);
     return pronto;
   }
-  const doTipo = (tipo) => Object.values(EMP).filter((e) => e.tipo === tipo && ehFundo(e)).sort((a, b) => (b.liq || 0) - (a.liq || 0)).map((e) => e.t);
+  // Reais e dólares nunca na mesma ordem: os ETFs da B3 numa lista, os dos EUA noutra (como as abas da página de ETFs).
+  const GRUPOS = { fii: (e) => e.tipo === 'fii', etf: (e) => e.tipo === 'etf' && !ehEua(e), eua: ehEua, cripto: (e) => e.tipo === 'cripto' };
+  const doTipo = (tipo) => Object.values(EMP).filter((e) => ehFundo(e) && GRUPOS[tipo](e)).sort((a, b) => (tipo === 'cripto' ? (a.fundo.pos || 99) - (b.fundo.pos || 99) : (b.liq || 0) - (a.liq || 0))).map((e) => e.t);
   PP.LISTAS.fii = { rot: 'FIIs', papeis: () => doTipo('fii') };
   PP.LISTAS.etf = { rot: 'ETFs', papeis: () => doTipo('etf') };
-  /** "fii" ou "etf" na busca: os mais negociados do tipo, como no site. */
+  PP.LISTAS.eua = { rot: 'ETFs dos EUA', papeis: () => doTipo('eua') };
+  PP.LISTAS.cripto = { rot: 'Criptos', papeis: () => doTipo('cripto') };
+  /** "fii", "etf", "eua" ou "cripto" na busca: os mais negociados do tipo (as criptos pelo valor de mercado). */
   function buscarTipo(z, n) {
-    const tipo = /^fiis?$/.test(z) ? 'fii' : /^etfs?$/.test(z) ? 'etf' : null;
+    const tipo = /^fiis?$/.test(z) ? 'fii' : /^etfs?$/.test(z) ? 'etf' : /^(eua|etfs? (dos )?eua|etfs? americanos?)$/.test(z) ? 'eua' : /^(criptos?|criptomoedas?)$/.test(z) ? 'cripto' : null;
     return tipo ? doTipo(tipo).slice(0, n).map((t) => ({ t, n: EMP[t].n, s: EMP[t].sg })) : null;
   }
 
@@ -77,7 +115,8 @@
         PP.diarioDe(t).catch(() => null),
       ]).then(([arq, dia]) => {
         const det = { fii: arq || null, serie: dia?.d?.length ? dia : null };
-        if (e && !e.risco && det.serie) e.risco = riscoDaSerie(det.serie);
+        if (e && !e.risco && det.serie) e.risco = riscoDaSerie(det.serie, e.tipo === 'cripto' ? 365 : 252);
+        if (e && det.serie && e.tipo === 'cripto') e.ret = { ...retornosDaSerie(det.serie), ...e.ret };
         prontos.set(t, det);
         return det;
       });
@@ -87,10 +126,10 @@
   }
   const det = (t) => prontos.get(t) || null;
   /** Faixa de 52 semanas, volatilidade de um ano e média de 200 pregões, das velas (o FII não traz na lista). */
-  function riscoDaSerie(s) {
+  function riscoDaSerie(s, ano = 252) {
     const n = s.c.length;
     if (n < 60) return null;
-    const i0 = Math.max(0, n - 252);
+    const i0 = Math.max(0, n - ano);
     let max52 = -Infinity; let min52 = Infinity;
     for (let i = i0; i < n; i++) {
       const h = fin(s.h?.[i]) ? s.h[i] : s.c[i]; const l = fin(s.l?.[i]) ? s.l[i] : s.c[i];
@@ -99,19 +138,30 @@
     const r = [];
     for (let i = Math.max(1, i0); i < n; i++) if (s.c[i] > 0 && s.c[i - 1] > 0) r.push(Math.log(s.c[i] / s.c[i - 1]));
     const m = r.reduce((a, b) => a + b, 0) / (r.length || 1);
-    const vol1a = r.length > 20 ? Math.sqrt((r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length - 1)) * 252) : null;
+    const vol1a = r.length > 20 ? Math.sqrt((r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length - 1)) * ano) : null;
     const ult = s.c.slice(-200).filter(fin);
     return { max52: fin(max52) ? max52 : null, min52: fin(min52) ? min52 : null, vol1a, mm200: ult.length >= 150 ? ult.reduce((a, b) => a + b, 0) / ult.length : null };
+  }
+  /** Retornos de calendário da série (último fechamento contra o último até N meses antes), para a cripto. */
+  function retornosDaSerie(s) {
+    const n = s.d.length; if (n < 2) return {};
+    const ult = s.d[n - 1]; const cu = s.c[n - 1];
+    const antes = (iso) => { for (let i = n - 1; i >= 0; i--) if (s.d[i] <= iso && s.c[i] > 0) return s.c[i]; return null; };
+    const menos = (meses) => { const x = new Date(`${ult}T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() - meses); return x.toISOString().slice(0, 10); };
+    const r = (meses) => { const b = antes(menos(meses)); return fin(b) && s.d[0] <= menos(meses) ? cu / b - 1 : null; };
+    const ini = antes(`${Number(ult.slice(0, 4)) - 1}-12-31`);
+    return { m1: r(1), m3: r(3), m6: r(6), a1: r(12), a3: r(36), a5: r(60), ytd: fin(ini) ? cu / ini - 1 : null };
   }
   /** Rendimentos do fundo como [data com, valor, pagamento, tipo] (o ETF guarda [data com, pagamento, valor, tipo]). */
   function rendimentos(e) {
     if (e?.tipo === 'fii') return det(e.t)?.fii?.rend?.lista || [];
+    if (e?.ext) return [];
     return (e?.fundo?.rend?.lista || []).map(([com, pag, v, tipo]) => [com, v, pag, tipo]);
   }
   /** As marcas de provento do gráfico (letra D), pela data com, como as do dividendo das ações. */
   async function eventos(t) {
     const e = EMP[t];
-    if (!ehFundo(e)) return [];
+    if (!ehFundo(e) || e.ext) return [];
     await detalhe(t);
     return rendimentos(e).filter(([com, v]) => com && fin(v) && v > 0)
       .map(([com, v, , tipo]) => ({ data: com, tipo: 'prov', titulo: `${tipo === 'restituicao' ? 'Restituição de capital' : 'Rendimento'} de ${brl(v, v < 1 ? 4 : 2)} por cota (data com)`, link: null }));
@@ -126,7 +176,7 @@
     const proximo = () => {
       while (ativosSp < 4 && filaSp.size) {
         const t = filaSp.values().next().value; filaSp.delete(t); ativosSp++;
-        baixarJson(`/historico/precos/${encodeURIComponent(t)}.json`)
+        (EMP[t].ext ? PP.diarioDe(t).catch(() => null) : baixarJson(`/historico/precos/${encodeURIComponent(t)}.json`))
           .then((a) => { if (EMP[t]) { EMP[t].sp = (a?.c || []).filter(fin).slice(-23); aoChegar?.(t); } })
           .finally(() => { ativosSp--; proximo(); });
       }
@@ -136,7 +186,31 @@
 
   /* ---------------------------------------------------------------- cabeçalho */
   const chip = (rot, val, titulo = '') => `<span class="cp-chip"${titulo ? ` title="${esc(titulo)}"` : ''}><span class="cp-fonte">${rot}</span><b>${val}</b></span>`;
+  /** De quando é o preço do topo: a vela de hoje do Yahoo ou o fechamento da lista da noite. */
+  const quandoExt = (e) => (e.vivoEm ? `Yahoo Finance, ${PP.dataBr(e.vivoEm.slice(0, 10))}${e.vivoAberta ? ', em andamento' : ''}` : `Fechamento de ${dataBr(e.precoEm)}`);
+  function cabecalhoExt(e, { grande: g = true, link = false } = {}) {
+    const f = e.fundo; const cr = e.tipo === 'cripto';
+    const id = `<div class="cp-t">${esc(e.t)}<span class="cp-tipo">${cr ? 'Cripto' : 'ETF dos EUA'}</span></div><div class="cp-n" title="${esc(e.n)}">${esc(e.n)} · ${esc(e.sg)}</div>`;
+    const href = `/research/#/${cr ? 'cripto' : 'etf'}/${encodeURIComponent(e.t)}`;
+    const chips = cr ? [
+      fin(f.vm) ? chip('Valor de mercado', usdGrande(f.vm), `CoinGecko, ${dataBr(String(f.em || '').slice(0, 10))}`) : '',
+      fin(f.vol) ? chip('Volume 24h', usdGrande(f.vol), 'CoinGecko') : '',
+      fin(e.ret?.a1) ? chip('12 meses', `<span class="${cls(e.ret.a1)}">${pct(e.ret.a1, 1, true)}</span>`, 'Pelo fechamento diário') : '',
+    ] : [
+      fin(f.aum) ? chip('Patrimônio', usdGrande(f.aum), 'Yahoo Finance') : '',
+      fin(f.taxa) ? chip('Taxa', pct(f.taxa, 2), 'Taxa de administração ao ano') : '',
+      fin(f.yield) && f.yield > 0 ? chip('Dividendos 12m', pct(f.yield, 2), 'Dividend yield do Yahoo Finance') : '',
+      fin(f.ret?.a1) ? chip('12 meses', `<span class="${cls(f.ret.a1)}">${pct(f.ret.a1, 1, true)}</span>`, 'Só o preço, em dólar') : '',
+    ];
+    return `<div class="cp">
+      ${PP.logo(e.t, g ? 34 : 26)}
+      ${link ? `<a class="cp-id cp-ir" href="${href}" title="Abrir a página completa de ${esc(e.t)} no site">${id}</a>` : `<div class="cp-id">${id}</div>`}
+      <div class="cp-p" title="${esc(quandoExt(e))}"><b>${usd(e.preco)}</b><span>${delta(e.ret?.d1, 2)}</span></div>
+      <div class="cp-chips">${chips.join('')}</div>
+    </div>`;
+  }
   function cabecalho(e, { grande: g = true, link = false } = {}) {
+    if (e.ext) return cabecalhoExt(e, { grande: g, link });
     const f = e.fundo;
     const tipo = e.tipo === 'fii' ? 'FII' : f.g === 'bdr' ? 'BDR de ETF' : 'ETF';
     const id = `<div class="cp-t">${esc(e.t)}<span class="cp-tipo">${tipo}</span></div><div class="cp-n" title="${esc(f.oficial || e.n)}">${esc(e.n)} · ${esc(e.sg)}</div>`;
@@ -232,7 +306,53 @@
         ${f.g === 'bdr' ? '<div class="bl-nota">No BDR de ETF, o que a B3 pagou ao BDR, já sem o imposto retido lá fora.</div>' : rd.n12m ? '<div class="bl-nota">Valores brutos: o ETF da B3 retém 15% de IR na fonte (Lei 14.754/2023).</div>' : ''}</div>`,
     ].join('');
   }
-  const trilho = (e) => (e.tipo === 'fii' ? trilhoFii(e) : trilhoEtf(e));
+  const faixa52Usd = (e) => {
+    const r = e.risco;
+    if (!r || !fin(r.max52) || !fin(r.min52) || !fin(e.preco) || !(r.max52 > r.min52)) return '';
+    const p = (e.preco - r.min52) / (r.max52 - r.min52);
+    return `<div class="rk-faixa"><span>${usd(r.min52)}</span><span class="rk-b"><i style="left:${(Math.max(0, Math.min(1, p)) * 100).toFixed(1)}%"></i></span><span>${usd(r.max52)}</span></div>
+      <div class="bl-nota" style="margin-top:4px">Faixa de 52 semanas · ${pct(e.preco / r.max52 - 1, 1, true)} da máxima</div>`;
+  };
+  const JANELAS = [['1 mês', 'm1'], ['3 meses', 'm3'], ['6 meses', 'm6'], ['No ano', 'ytd'], ['12 meses', 'a1'], ['3 anos', 'a3'], ['5 anos', 'a5']];
+  const retornosKv = (ret) => `<div class="kv-g" style="margin-top:4px">${JANELAS.filter(([, k]) => fin(ret?.[k])).map(([rot, k]) => `<div><span>${rot}</span>${sinal(ret[k])}</div>`).join('') || '<p class="mudo bl-p">Série curta.</p>'}</div>`;
+  function trilhoEua(e) {
+    const f = e.fundo;
+    return [
+      `<div class="bl"><div class="bl-t">O fundo</div>
+        <div class="kv-g" style="margin-top:4px">${[
+          `<div><span>Bolsa</span><b>${esc(f.bolsa || '—')}</b></div>`,
+          fin(f.aum) ? `<div><span>Patrimônio</span><b>${usdGrande(f.aum)}</b></div>` : '',
+          fin(f.taxa) ? `<div><span>Taxa ao ano</span><b>${pct(f.taxa, 2)}</b></div>` : '',
+          fin(f.yield) ? `<div><span>Dividend yield</span><b>${pct(f.yield, 2)}</b></div>` : '',
+          f.desde ? `<div><span>Negocia desde</span><b>${dataBr(f.desde)}</b></div>` : '',
+          fin(f.volUsd) ? `<div><span>Giro por dia</span><b>${usdGrande(f.volUsd)}</b></div>` : '',
+          f.bdr ? `<div><span>BDR na B3</span><b>${esc(f.bdr)}</b></div>` : '',
+        ].join('')}</div>
+        <div class="bl-nota">Yahoo Finance. ETF listado nos Estados Unidos, em dólares; não negocia na B3${f.bdr ? `, mas tem o BDR ${esc(f.bdr)}` : ''}.</div></div>`,
+      `<div class="bl"><div class="bl-t">Retornos <span class="bl-tm">só o preço, em dólar</span></div>${retornosKv(f.ret)}
+        <div class="bl-nota">Fechamentos até ${dataBr(f.dataPreco)}, ajustados por desdobramento.</div></div>`,
+      `<div class="bl"><div class="bl-t">Preço e risco</div>${faixa52Usd(e)}
+        <div class="kv-g"><div><span>Volatilidade 1 ano</span><b>${pct(e.risco?.vol1a, 0)}</b></div></div></div>`,
+    ].join('');
+  }
+  function trilhoCripto(e) {
+    const f = e.fundo;
+    return [
+      `<div class="bl"><div class="bl-t">A moeda</div>
+        <div class="kv-g" style="margin-top:4px">
+          <div><span>Posição</span><b>${f.pos}ª</b><small>${f.rankCg && f.rankCg !== f.pos ? `${f.rankCg}ª na CoinGecko, com stablecoins` : 'em valor de mercado'}</small></div>
+          <div><span>Valor de mercado</span><b>${usdGrande(f.vm)}</b></div>
+          <div><span>Volume 24h</span><b>${usdGrande(f.vol)}</b></div>
+          <div><span>Série desde</span><b>${dataBr(f.de)}</b></div>
+        </div>
+        <div class="bl-nota">CoinGecko, ${dataBr(String(f.em || '').slice(0, 10))}. Negocia 24 horas, todos os dias; o dia da vela é o UTC (fecha às 21h de Brasília).</div></div>`,
+      `<div class="bl"><div class="bl-t">Retornos <span class="bl-tm">em dólar</span></div>${det(e.t) ? retornosKv(e.ret) : '<p class="mudo bl-p">Carregando…</p>'}
+        <div class="bl-nota">${esc(f.fonte || 'Yahoo Finance')}, fechamento diário.</div></div>`,
+      `<div class="bl"><div class="bl-t">Preço e risco</div>${faixa52Usd(e)}
+        <div class="kv-g"><div><span>Volatilidade 1 ano</span><b>${pct(e.risco?.vol1a, 0)}</b></div><div><span>Média de 200 dias</span><b>${usd(e.risco?.mm200)}</b></div></div></div>`,
+    ].join('');
+  }
+  const trilho = (e) => (e.tipo === 'cripto' ? trilhoCripto(e) : ehEua(e) ? trilhoEua(e) : e.tipo === 'fii' ? trilhoFii(e) : trilhoEtf(e));
 
   /* ---------------------------------------------------------------- doca */
   const ABAS_FII = [['rd', 'Rendimentos'], ['im', 'Imóveis'], ['vp', 'VP e P/VP'], ['cp', 'Composição'], ['fc', 'Ficha']];
@@ -326,7 +446,31 @@
     }
     return { abas, aba, info, html };
   }
-  const doca = (e, aba) => (e.tipo === 'fii' ? docaFii(e, aba) : docaEtf(e, aba));
+  /** Doca do ETF americano e da cripto: retornos em barras e a ficha, com o link para a página do site. */
+  function docaExt(e, aba) {
+    const f = e.fundo; const cr = e.tipo === 'cripto';
+    const ret = cr ? e.ret : f.ret;
+    if (!['rt', 'fc'].includes(aba)) aba = 'rt';
+    const abas = [['rt', 'Retornos', true], ['fc', 'Ficha', true]];
+    let html = ''; let info = '';
+    if (aba === 'rt') {
+      const jan = JANELAS.filter(([, k]) => fin(ret?.[k]));
+      const mx = Math.max(...jan.map(([, k]) => Math.abs(ret[k])), 0.0001);
+      html = `<div class="res-dois"><div class="sb">${jan.map(([r, k]) => `<div class="sb-l"><span class="sb-n">${r}</span><span class="sb-b"><i class="${ret[k] >= 0 ? 'pos' : 'neg'}" style="width:${((Math.abs(ret[k]) / mx) * 50).toFixed(1)}%"></i></span><b class="${cls(ret[k])}">${pct(ret[k], 1, true)}</b></div>`).join('') || (cr && !det(e.t) ? '<p class="mudo">Carregando…</p>' : '<p class="mudo">Série curta.</p>')}</div>
+        <div>${kv(cr ? [['Valor de mercado', usdGrande(f.vm), 'CoinGecko'], ['Volume 24h', usdGrande(f.vol), ''], ['Volatilidade 1 ano', pct(e.risco?.vol1a, 0), ''], ['Desde', dataBr(f.de), 'na série']]
+          : [['Patrimônio', usdGrande(f.aum), ''], ['Giro por dia', usdGrande(f.volUsd), ''], ['Volatilidade 1 ano', pct(e.risco?.vol1a, 0), ''], ['Taxa ao ano', pct(f.taxa, 2), '']])}
+          <div class="bl-nota">Em dólar${cr ? '' : ', só o preço; o dividend yield do fundo é de ' + pct(f.yield, 2)}.</div></div></div>`;
+      info = cr ? `${f.fonte || 'Yahoo Finance'} · em dólar` : `Yahoo Finance, fechamento de ${dataBr(f.dataPreco)}`;
+    } else {
+      html = cr ? `${kv([['Nome', esc(f.n), ''], ['Símbolo', esc(f.s), ''], ['No Yahoo', esc(f.simbolo), ''], ['Na CoinGecko', esc(f.id), ''], ['Posição', `${f.pos}ª`, 'sem stablecoins'], ['Série', `${dataBr(f.de)} a ${dataBr(f.ate)}`, '']])}
+        <div class="fx-links"><a href="/research/#/cripto/${encodeURIComponent(e.t)}" target="_blank" rel="noopener">Página completa no site</a></div>`
+        : `${kv([['Nome', esc(f.n), ''], ['Código', esc(f.t), ''], ['Bolsa', esc(f.bolsa || '—'), ''], ['Negocia desde', dataBr(f.desde), ''], ['Taxa ao ano', pct(f.taxa, 2), ''], ['BDR na B3', esc(f.bdr || '—'), '']])}
+        <div class="fx-links"><a href="/research/#/etf/${encodeURIComponent(e.t)}" target="_blank" rel="noopener">Página completa no site</a></div>`;
+      info = cr ? 'CoinGecko e Yahoo Finance' : 'Yahoo Finance';
+    }
+    return { abas, aba, info, html };
+  }
+  const doca = (e, aba) => (e.ext ? docaExt(e, aba) : e.tipo === 'fii' ? docaFii(e, aba) : docaEtf(e, aba));
 
-  PP.fundos = { carregar, buscarTipo, detalhe, det, eventos, sparks, cabecalho, trilho, doca, ehFundo, rendimentos };
+  PP.fundos = { carregar, buscarTipo, detalhe, det, eventos, sparks, cabecalho, trilho, doca, ehFundo, rendimentos, usd };
 })(window);
