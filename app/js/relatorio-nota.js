@@ -14,7 +14,7 @@ import * as fmt from './fmt.js';
 import { leituraTecnica, argumentoTecnico } from './leitura-tecnica.js';
 import {
   linhaAcumulada, barrasAtivos, miniLinha,
-  esc, sinal, mesPorExtenso, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, ASSINATURA,
+  esc, sinal, mesPorExtenso, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, assinaturaDe, formatoTecnico,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -60,7 +60,7 @@ function capa(d) {
       <div>Relatório elaborado em <b>${esc(fmt.data(d.corte))}</b></div>
       <div>Fechamento em <b>${esc(fmt.data(d.corte))}</b>, com as cotações de encerramento do pregão</div>
       <div>Frequência de atualização: <b>mensal</b> &middot; Perfil: <b>${esc(d.carteira?.perfil || 'agressivo')}</b></div>
-      <div>Analista: <b>${esc(ASSINATURA)}</b></div>
+      <div>Analista: <b>${esc(assinaturaDe(d.corte))}</b></div>
     </div>
   </div>`;
 }
@@ -228,7 +228,8 @@ function tese(d, posicao) {
   const s = d.ajustadas?.[posicao.ticker] || d.series?.[posicao.ticker];
   const ate = s?.d ? s.d.findLastIndex((dt) => dt <= d.corte) + 1 : 0;
   const valores = s?.c ? s.c.slice(0, ate).slice(-252) : [];
-  const argTec = argumentoTecnico(leituraTecnica(s?.c ? s.c.slice(0, ate) : []));
+  // A leitura técnica só entra a partir do fechamento de dezembro de 2026; o de antes sai como saiu.
+  const argTec = formatoTecnico(d.corte) ? argumentoTecnico(leituraTecnica(s?.c ? s.c.slice(0, ate) : [])) : null;
   const datas = s?.d ? s.d.slice(0, ate).slice(-252) : [];
   const texto = d.textos[posicao.ticker] || {};
   const noMes = d.doPapelNaJanela.get(posicao.ticker);

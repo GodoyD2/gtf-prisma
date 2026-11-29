@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leituraTecnica, ifr, serieMediaSimples, mediaSimples } from '../app/js/leitura-tecnica.js';
-import { disclaimerCompleto, ASSINATURA } from '../app/js/relatorio.js';
+import { disclaimerCompleto, assinaturaDe, formatoTecnico } from '../app/js/relatorio.js';
 
 test('médias simples e a série batem', () => {
   const v = Array.from({ length: 60 }, (_, i) => i + 1);
@@ -36,11 +36,26 @@ test('suporte e resistência de 3 meses e distância da máxima', () => {
   assert.ok(t.daMaxima52 <= 0);
 });
 
-test('disclaimer assinado por CNPI-T e sem o analista antigo', () => {
+test('de dezembro de 2026 em diante: assinado por CNPI-T e sem o analista antigo', () => {
   const d = disclaimerCompleto('2026-12-01');
-  assert.match(ASSINATURA, /CNPI-T$/);
+  assert.match(assinaturaDe('2026-12-01'), /CNPI-T$/);
   assert.ok(d.includes('CNPI-T'));
+  assert.ok(d.includes('credenciado pela Apimec'));
   assert.ok(!d.includes('Eduardo'));
+  assert.equal(formatoTecnico('2027-01-04'), true);
+});
+
+// Pedido do dono (29/11/2026): o formato novo vale a partir dos relatórios de dezembro, e os
+// fechamentos já publicados continuam como saíram, com o analista e o texto da época.
+test('até novembro de 2026: o relatório sai como saía antes, com o analista CNPI', () => {
+  for (const corte of ['2026-11-03', '2026-10-01', '2025-07-01']) {
+    const d = disclaimerCompleto(corte);
+    assert.equal(formatoTecnico(corte), false);
+    assert.equal(assinaturaDe(corte), 'Eduardo Augusto Stumpp Curvo, CNPI');
+    assert.ok(d.includes('Eduardo Augusto Stumpp Curvo'));
+    assert.ok(!d.includes('CNPI-T'));
+    assert.ok(!d.includes('credenciado'));
+  }
 });
 
 test('argumento técnico: alta, baixa e sem série', async () => {

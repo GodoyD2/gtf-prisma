@@ -452,17 +452,22 @@ impressão vira "Imprimir".
   data do corte (o giro do primeiro dia útil). Não remover: a supervisão do analista cobrou a falta.
   O disclaimer dos dois é o texto COMPLETO da compliance (`disclaimerCompleto` no relatorio.js,
   usado também pela nota), sem resumo nem omissão; só a data e o plural de "companhias" foram adaptados.
-- **Assinatura CNPI-T (desde 27/11/2026, pedido do dono).** Quem assina as três carteiras da casa é o Arthur,
-  CNPI-T (análise técnica); até ali era o Eduardo Augusto Stumpp Curvo, CNPI. O nome mora só em `ANALISTA` no
-  relatorio.js (capa, nota, comercial e disclaimer leem dali); PDFs que já circularam ficam como saíram. Para o texto
-  ficar coerente com a habilitação, cada página de ativo virou "Tese e leitura técnica": médias móveis de 50 e 200
-  pregões no gráfico, tendência, IFR 14 e suporte e resistência de 3 meses, pela regra fixa de
-  `app/js/leitura-tecnica.js` (`CRITERIO_TECNICO` é o texto e a conta ao mesmo tempo; testes em
-  `tests/leitura-tecnica.test.mjs`). "Mais informações" ganhou o bloco "Critério técnico", o público-alvo deixou de
-  dizer "com base em análise fundamentalista", o comercial trocou "a análise fundamentalista é a principal
-  ferramenta" pela regra técnica, e o disclaimer ganhou um parágrafo da casa com a credencial. O histórico da
-  companhia e o racional da tese continuam: se o CNPI-T pode assiná-los é pergunta do compliance, não do código.
-  Trade ideas continuam com o analista antigo (fora do pedido).
+- **Assinatura CNPI-T, do fechamento de 01/12/2026 em diante (pedidos do dono de 27 e 29/11/2026).** Quem assina as
+  três carteiras da casa é o Arthur, CNPI-T (análise técnica); até ali era o Eduardo Augusto Stumpp Curvo, CNPI.
+  **O formato é escolhido pela data do corte do relatório** (`FORMATO_TECNICO_DESDE` e `formatoTecnico(corte)` no
+  relatorio.js; o nome por `analistaDe(corte)` e `assinaturaDe(corte)`): a tela Relatório redesenha qualquer
+  fechamento antigo com o código de hoje, e em 29/11 o dono pediu "os antigos você deve deixar como estavam antes".
+  Até o de 03/11/2026 sai byte a byte como saía (conferido nas três carteiras, nos três formatos, em set, out e nov:
+  Eduardo, CNPI, página "Tese", sem leitura técnica, narrativa fundamentalista no comercial). No formato novo, cada
+  página de ativo é "Tese e leitura técnica": médias móveis de 50 e 200 pregões no gráfico, tendência, IFR 14 e
+  suporte e resistência de 3 meses, pela regra fixa de `app/js/leitura-tecnica.js` (`CRITERIO_TECNICO` é o texto e a
+  conta ao mesmo tempo), e o racional da tese ganha sempre o argumento técnico de compra (`argumentoTecnico`, deck e
+  nota). "Mais informações" ganha o bloco "Critério técnico", o público-alvo deixa de dizer "com base em análise
+  fundamentalista", o comercial troca a narrativa pela regra técnica (`NARRATIVA_TECNICA`, por cima da `NARRATIVA`)
+  e o disclaimer ganha o parágrafo da credencial. Testes em `tests/leitura-tecnica.test.mjs`, com as duas datas. O
+  histórico da companhia e o racional escrito continuam: se o CNPI-T pode assiná-los é pergunta do compliance, não
+  do código. PDFs que já circularam ficam como saíram. Trade ideas continuam com o analista antigo (fora do pedido).
+  `miniLinha` sem médias sai como saía antes delas: é isso que deixa o gráfico dos fechamentos antigos idêntico.
 - O PDF baixado é o que a mesa gerou no fechamento. Tese editada pela tela depois disso só entra
   no arquivo gerando e publicando de novo; a tela e o "Imprimir" mostram sempre o texto atual.
 
