@@ -65,9 +65,20 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const ultimoFin = (arr) => { for (let i = (arr || []).length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return null; };
   const iniciais = (t) => String(t || '').replace(/\d+$/, '').slice(0, 2);
-  const logo = (t, tam = 20) => `<span class="lg" style="--t:${tam}px" data-i="${esc(iniciais(t))}"><img src="/research/logos/${encodeURIComponent(t)}.svg" alt="" loading="lazy" onerror="this.parentNode.classList.add('sem');this.remove()"></span>`;
+  // ETF dos EUA e cripto (research/pro-fundos.js) trazem o próprio logo: a marca da gestora ou o da moeda, com a imagem da
+  // CoinGecko de reserva.
+  const logo = (t, tam = 20) => {
+    const e = EMP[t];
+    const src = e?.ext ? e.logoSrc : `/research/logos/${encodeURIComponent(t)}.svg`;
+    const reserva = e?.ext && e.logoReserva ? e.logoReserva : null;
+    if (!src && !reserva) return `<span class="lg sem" style="--t:${tam}px" data-i="${esc(iniciais(t))}"></span>`;
+    const erro = reserva ? `if(this.dataset.r){this.parentNode.classList.add('sem');this.remove()}else{this.dataset.r=1;this.src='${esc(reserva)}'}` : "this.parentNode.classList.add('sem');this.remove()";
+    return `<span class="lg" style="--t:${tam}px" data-i="${esc(iniciais(t))}"><img src="${esc(src || reserva)}" alt="" loading="lazy" onerror="${erro}"></span>`;
+  };
+  /** Preço com a moeda do papel: em dólar (ETF dos EUA e cripto) leva "US$" e mais casas no que vale centavos. */
+  const precoCurto = (e) => (!fin(e?.preco) ? '—' : e.moeda === 'USD' ? `US$ ${num(e.preco, e.preco >= 1 ? 2 : e.preco >= 0.01 ? 4 : 6)}` : num(e.preco, 2));
   const nomeCurto = (e) => (e?.n || e?.t || '');
-  const tipoPapel = (e) => (e?.tipo === 'bdr' ? 'BDR' : e?.tipo === 'unit' ? 'Unit' : e?.tipo === 'fii' ? 'FII' : e?.tipo === 'etf' ? (e.fundo?.g === 'bdr' ? 'BDR de ETF' : 'ETF') : 'Ação');
+  const tipoPapel = (e) => (e?.tipo === 'bdr' ? 'BDR' : e?.tipo === 'unit' ? 'Unit' : e?.tipo === 'fii' ? 'FII' : e?.tipo === 'etf' ? (e.fundo?.g === 'bdr' ? 'BDR de ETF' : e.fundo?.g === 'eua' ? 'ETF dos EUA' : 'ETF') : e?.tipo === 'cripto' ? 'Cripto' : 'Ação');
 
   /** Linha fina com a cor pela direção da própria janela (subiu: alta; caiu: baixa). */
   function spark(vals, w = 64, h = 20, cor) {
@@ -194,6 +205,21 @@
   }
   const horaBr = (iso) => { const x = new Date(iso); return Number.isNaN(x.getTime()) ? '' : x.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h'); };
   async function diarioDe(t) {
+    const ext = EMP[t]?.ext;
+    if (ext) {
+      // ETF dos EUA (velas-fora: d0 e dd) e cripto (d, o, h, l, c, v por dia, todos os dias).
+      const a = await baixarJson(ext.velas);
+      if (ext.formato === 'fora') return GA.velasForaDoArquivo?.(a) || null;
+      if (!Array.isArray(a?.d) || !Array.isArray(a?.c)) return null;
+      const out = { d: [], o: [], h: [], l: [], c: [], v: [], soFechamento: !Array.isArray(a.o) };
+      a.d.forEach((d, i) => {
+        const c = a.c[i];
+        if (!fin(c) || !(c > 0) || (out.d.length && d <= out.d[out.d.length - 1])) return;
+        const o = fin(a.o?.[i]) ? a.o[i] : c; const h = fin(a.h?.[i]) ? a.h[i] : c; const l = fin(a.l?.[i]) ? a.l[i] : c;
+        out.d.push(d); out.o.push(o); out.h.push(Math.max(h, o, c)); out.l.push(Math.min(l, o, c)); out.c.push(c); out.v.push(fin(a.v?.[i]) ? a.v[i] : null);
+      });
+      return out.d.length ? out : null;
+    }
     const [cal, arq] = await Promise.all([baixarJson('/historico/precos/datas.json'), baixarJson(`/historico/velas/${encodeURIComponent(t)}.json`)]);
     let d = velasDoArquivo(arq, cal?.datas);
     if (!d) d = fechamentoDoArquivo(await baixarJson(`/historico/precos/${encodeURIComponent(t)}.json`), cal?.datas);
@@ -304,6 +330,7 @@
       });
     }
     async abrir(t) {
+      if (EMP[t]?.ext) { this.abrirExt(t); return; }
       this.pararFora();
       const ger = ++this.geracao;
       this.fonte = 'b3'; this.t = t; this.e = EMP[t]; this.us = null;
@@ -360,19 +387,58 @@
       this.relogioFora = setInterval(() => this.buscarVelaDeFora(), 5 * 60 * 1000);
       this.op.aoAbrir?.(this);
     }
+    /**
+     * ETF dos EUA ou cripto (`ext`, research/pro-fundos.js), em dólares: as velas da noite e, por cima, a de hoje pelo
+     * Yahoo (as regras do abrirFora). Sem marcas do Prisma (são do papel da B3) e sem eventos. O preço de hoje vai para o
+     * topo e para a lista (`aoPreco`): a B3 não cota esses papéis.
+     */
+    abrirExt(t) {
+      this.pararFora();
+      const ger = ++this.geracao;
+      const e = EMP[t]; const ext = e.ext;
+      this.fonte = 'ext'; this.us = ext.yahoo; this.t = t; this.e = e; this.eventos = []; this.der = null;
+      this.vencPerfil = null; this.perfilLinhas = null;
+      const cr = e.tipo === 'cripto';
+      this.montarGA({
+        t, nome: e.n, sub: `${ext.bolsa || 'EUA'} · US$`, eventos: null,
+        intradiario: (intervalo) => velasIntradiariasDe(ext.yahoo, intervalo, true),
+        notaDoDia: (h) => (h.aberta && h.em ? `Vela de ${dataDM(h.d)} aberta: último preço das ${horaBr(h.em)}, pelo Yahoo Finance` : `Vela de ${dataDM(h.d)} pelo Yahoo Finance${cr ? ' (dia UTC)' : ''}, até o arquivo da noite`),
+        carregar: async () => {
+          const [base, q] = await Promise.all([diarioDe(t), cotacaoDeFora(ext.yahoo)]);
+          if (ger !== this.geracao || !base) return base;
+          this.diarioBase = base; this.cotacaoFora = q;
+          const dia = comVelaDeFora(base, q); this.chaveVela = chaveDaVela(dia);
+          this.precoDoDia(dia, q);
+          return dia;
+        },
+      });
+      this.relogioFora = setInterval(() => this.buscarVelaDeFora(), 5 * 60 * 1000);
+      this.op.aoAbrir?.(this);
+    }
+    /** Último fechamento da série com a vela de hoje: preço e variação do dia do papel em dólar. */
+    precoDoDia(dia, q) {
+      const e = this.e; const n = dia?.c?.length;
+      if (this.fonte !== 'ext' || !e || !dia?.doDia || n < 2) return;
+      const c = dia.c[n - 1]; const ant = dia.c[n - 2];
+      if (!(c > 0) || !(ant > 0)) return;
+      e.preco = c; (e.ret ||= {}).d1 = c / ant - 1;
+      e.vivoEm = q?.em || null; e.vivoAberta = !!dia.doDia.aberta;
+      this.op.aoPreco?.(this.t);
+    }
     async buscarVelaDeFora() {
-      if (this.fonte !== 'fora' || document.hidden || !this.us) return;
+      if ((this.fonte !== 'fora' && this.fonte !== 'ext') || document.hidden || !this.us) return;
       const us = this.us;
       const q = await cotacaoDeFora(us);
-      if (this.fonte !== 'fora' || this.us !== us || !q) return;
+      if ((this.fonte !== 'fora' && this.fonte !== 'ext') || this.us !== us || !q) return;
       this.cotacaoFora = q;
       this.atualizarVelaDoDia();
+      if (this.fonte === 'ext') this.precoDoDia(comVelaDeFora(this.diarioBase, q), q);
     }
     pararFora() { clearInterval(this.relogioFora); this.relogioFora = null; }
     /** A vela do dia nova (o pregão ou o preço de lá) vai para o gráfico só quando mudou; com desenho em curso, o montar espera. */
     atualizarVelaDoDia() {
       if (!this.diarioBase || !this.controles) return;
-      const novo = this.fonte === 'fora' ? comVelaDeFora(this.diarioBase, this.cotacaoFora) : comVelaDoDia(this.diarioBase, this.t);
+      const novo = this.fonte === 'fora' || this.fonte === 'ext' ? comVelaDeFora(this.diarioBase, this.cotacaoFora) : comVelaDoDia(this.diarioBase, this.t);
       const k = chaveDaVela(novo);
       if (!k || k === this.chaveVela) return;
       this.chaveVela = k;
@@ -596,7 +662,7 @@
   };
   function linhaLista(t, { sel = false, extra = '' } = {}) {
     const e = EMP[t];
-    return `<button type="button" class="wl-l${sel ? ' on' : ''}" data-t="${esc(t)}">${logo(t, 22)}<span class="wl-id"><b>${esc(t)}</b><small>${esc(nomeCurto(e))}</small></span>${spark(serieDoPacote(t, 23), 54, 22)}<span class="wl-p"><b>${num(e.preco, 2)}</b><small>${delta(e.ret?.d1, 2)}</small></span>${extra}</button>`;
+    return `<button type="button" class="wl-l${sel ? ' on' : ''}" data-t="${esc(t)}">${logo(t, 22)}<span class="wl-id"><b>${esc(t)}</b><small>${esc(nomeCurto(e))}</small></span>${spark(serieDoPacote(t, 23), 54, 22)}<span class="wl-p"><b>${precoCurto(e)}</b><small>${delta(e.ret?.d1, 2)}</small></span>${extra}</button>`;
   }
 
   /* ------------------------------------------------------------------ mercado */
@@ -739,7 +805,7 @@
   async function atualizarAoVivo(lista, soNovos) {
     if (vivoPedindo || document.hidden || !noPregao()) return false;
     const agora = Date.now();
-    const marcados = [...new Set([...lista(), 'IBOV', 'DI1F31'])].filter((k) => k === 'IBOV' || k === 'DI1F31' || EMP[k]);
+    const marcados = [...new Set([...lista(), 'IBOV', 'DI1F31'])].filter((k) => k === 'IBOV' || k === 'DI1F31' || (EMP[k] && !EMP[k].ext));
     const pedir = marcados.filter((k) => (soNovos ? !vivoEm.has(k) : agora - (vivoEm.get(k) || 0) >= VIVO_A_CADA - 15000)).sort().slice(0, 80);
     if (!pedir.length) return false;
     pedir.forEach((k) => refDe(k));
@@ -845,7 +911,7 @@
     const pintar = () => {
       if (!itens.length) { res.hidden = true; return; }
       res.hidden = false;
-      res.innerHTML = itens.map((b, i) => { const e = EMP[b.t]; return `<button type="button" class="br-l${i === sel ? ' on' : ''}" data-t="${esc(b.t)}">${logo(b.t, 22)}<span class="br-id"><b>${esc(b.t)}</b><small>${esc(b.n)}${b.s ? ` · ${esc(b.s)}` : ''}</small></span><span class="br-p"><b>${num(e.preco, 2)}</b><small>${delta(e.ret?.d1, 2)}</small></span>${e.guia?.rec ? recChip(e.guia.rec) : '<span></span>'}</button>`; }).join('');
+      res.innerHTML = itens.map((b, i) => { const e = EMP[b.t]; return `<button type="button" class="br-l${i === sel ? ' on' : ''}" data-t="${esc(b.t)}">${logo(b.t, 22)}<span class="br-id"><b>${esc(b.t)}</b><small>${esc(b.n)}${b.s ? ` · ${esc(b.s)}` : ''}</small></span><span class="br-p"><b>${precoCurto(e)}</b><small>${delta(e.ret?.d1, 2)}</small></span>${e.guia?.rec ? recChip(e.guia.rec) : '<span></span>'}</button>`; }).join('');
     };
     const ir = (t) => { inp.value = ''; itens = []; pintar(); inp.blur(); escolher(t); };
     inp.addEventListener('input', () => { itens = buscar(inp.value); sel = 0; pintar(); });
@@ -864,7 +930,7 @@
 
   raiz.PP = {
     P, M, EMP, LISTA, fin, nf, num, brl, pct, bp, mult, grande, qtdGrande, qtdCurta, dataBr, dataDM, mesAno, cls, delta, deltaS, esc, taxaAa, norm,
-    VER, REC, recChip, chipV, MES_DO_GUIA, $, $$, ultimoFin, logo, nomeCurto, tipoPapel, spark, serieDoPacote,
+    VER, REC, recChip, chipV, MES_DO_GUIA, $, $$, ultimoFin, logo, precoCurto, nomeCurto, tipoPapel, spark, serieDoPacote,
     ao, emitir, escolher, papelInicial, papelPedido, get papel() { return papelAtual; },
     baixarJson, diarioDe, eventosDe, derivadosDe, opcoesValem, vencPrincipal, porStrike, emAbertoDoVenc, colunasDe, MARCAS, NOME_PROVENTO,
     CORES, alfa, Grafico, sma, ema, agregar,

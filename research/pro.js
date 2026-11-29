@@ -66,7 +66,7 @@
       return com.sort((x, y) => (ordem.indexOf(x) + 1 || 999) - (ordem.indexOf(y) + 1 || 999) || (EMP[y].vm || 0) - (EMP[x].vm || 0));
     } catch { return []; }
   }
-  const PRONTAS = [['ibov', 'Ibovespa'], ['compra', 'Compras da equipe'], ['bdr', 'BDRs'], ['fii', 'FIIs'], ['etf', 'ETFs'], ['altas', 'Maiores variações do dia'], ['carteira', 'Minha Carteira']];
+  const PRONTAS = [['ibov', 'Ibovespa'], ['compra', 'Compras da equipe'], ['bdr', 'BDRs'], ['fii', 'FIIs'], ['etf', 'ETFs'], ['eua', 'ETFs dos EUA'], ['cripto', 'Criptos'], ['altas', 'Maiores variações do dia'], ['carteira', 'Minha Carteira']];
   const listaDoUsuario = (id) => LS.listas.find((x) => x.id === id) || null;
   const nomeDaLista = (id) => listaDoUsuario(id)?.nome || PRONTAS.find(([k]) => k === id)?.[1] || 'Ibovespa';
   if (!listaDoUsuario(LS.atual) && !PRONTAS.some(([k]) => k === LS.atual)) LS.atual = 'ibov';
@@ -205,7 +205,13 @@
   // O gráfico é o avançado da página da ação (desde 24/11/2026; ver o Grafico em research/pro-base.js): período, médias,
   // indicadores, Log, Ajustar, tela cheia, desenhos e as marcas do Prisma (alvo, 52 semanas, eventos e opções) ficam na
   // barra dele. Abre só com o volume (pedido do dono, 24/11/2026). Aqui em cima sobra a chave do BDR.
-  const g = new PP.Grafico($('#grafico'), { aoAbrir: () => { pintarBarra(); pintarDoca(); } });
+  // ETF dos EUA e cripto: o preço de hoje vem do Yahoo pelo gráfico (a B3 não os cota), e o topo e a lista acompanham.
+  const aoPreco = (t) => {
+    if (t !== PP.papel) return;
+    const corpo = $('.tm-lista .pn-corpo'); const rolagem = corpo?.scrollTop;
+    pintarCabecalho(t); pintarLista(); if (corpo) corpo.scrollTop = rolagem;
+  };
+  const g = new PP.Grafico($('#grafico'), { aoAbrir: () => { pintarBarra(); pintarDoca(); }, aoPreco });
   function pintarBarra() {
     // No BDR, a chave troca o BDR na B3 (R$) pela ação na bolsa de lá (US$), com a vela de hoje ao vivo (pedido do
     // dono, 24/11/2026). Abre sempre no BDR; trocar de papel volta ao BDR. As marcas do Prisma são do papel da B3.
