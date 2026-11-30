@@ -42,6 +42,7 @@
     "site:mercados": "node scripts/site-mercados.mjs",
     "site:insiders": "node scripts/site-insiders.mjs",
     "site:rendafixa": "node scripts/site-rendafixa.mjs",
+    "site:rotacao": "node scripts/site-rotacao.mjs",
     "site:premios": "node scripts/site-premios.mjs",
     "etfs:fora": "node scripts/etfs-fora.mjs",
     "etfs:composicao": "node scripts/etfs-composicao.mjs",

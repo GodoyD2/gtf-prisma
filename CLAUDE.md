@@ -4881,6 +4881,16 @@ reescritas aqui, com a origem no comentário do arquivo. Passos na rodada da noi
   e SGOV voltam zerados e ficam sem cartão (83 de 88 em 30/11/2026); setor só em fundo com metade em ações (o BNDX dizia
   100% num setor). Pasta à parte: `fora.json` e `eua/` sobem antes do código.
 
+- **Rotação dos setores** (`npm run site:rotacao`, `historico/rotacao/rotacao.json`, `research/rotacao.js`, `#/rotacao`, com
+  link em Mercados e Guias setoriais): força e impulso semanais contra o índice, em z-score das 52 semanas ANTERIORES a
+  cada ponto. O `relative_rotation.py` usa z-score da amostra inteira (o passado desenhado muda a cada semana) e momento
+  12 meses menos 1; aqui o impulso é a mudança da força em 4 semanas. Não usar na tela os nomes de marca (RRG, JdK). Três
+  grupos: cestas de pesos iguais dos setores da B3 COM proventos (o Ibovespa é de retorno total; preço puro empurraria
+  todo setor para trás), índices setoriais da B3, e ações dos BDRs em dólar contra o S&P (os dois só preço). As cestas são
+  as empresas de hoje, e a página diz. Precisa de 112 semanas: a janela do pacote (três anos) basta por pouco.
+- **Regime (tendência ou lateral)** no gráfico avançado e no Trader (`adx`, `choppiness`, `regime` em
+  `grafico-avancado.js`): a barra é o ADX e a cor, a classificação do `signals/regime.py`, na mesma ordem de testes.
+
 ## Relatório automático por empresa (seção Relatório da página da ação, desde 26/11/2026)
 
 Pedido do dono depois da comparação com a Parla Research ("Sim" à primeira das três lacunas): o relatório escrito por

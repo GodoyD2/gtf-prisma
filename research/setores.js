@@ -40,7 +40,7 @@
     /* ------------------------------------------------------------ setores */
     const Setores = {
       titulo: (arg) => (arg ? `Guia setorial: ${nomeSetor(SETORES.find((s) => s.slug === arg)?.nome || arg)}` : 'Guias setoriais'),
-      html: (arg) => (arg ? `<div class="wrap mq gs" id="gs-pag"></div>` : `<div class="wrap mq gs"><div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Guias setoriais</h1><p class="pag-sub">Cada setor da bolsa em números: múltiplos e medianas, desempenho, quem está abaixo da própria história, as recomendações da equipe e os rankings. Refeito todo dia com o fechamento.</p></div></div>
+      html: (arg) => (arg ? `<div class="wrap mq gs" id="gs-pag"></div>` : `<div class="wrap mq gs"><div class="pag-cab"><div><p class="sobre">Research</p><h1 class="pag-titulo">Guias setoriais</h1><p class="pag-sub">Cada setor da bolsa em números: múltiplos e medianas, desempenho, quem está abaixo da própria história, as recomendações da equipe e os rankings. Refeito todo dia com o fechamento.</p></div><div class="mq-atalhos"><a class="btn" href="#/rotacao">Rotação dos setores</a></div></div>
         <div class="gs-grade">${SETORES.map((s) => `<a class="card gs-card" href="#/setores/${s.slug}"><h3 class="card-titulo">${esc(nomeSetor(s.nome))}</h3><p class="card-sub">${s.emps.length} empresas · ${s.emps.slice(0, 3).map((e) => esc(e.t)).join(', ')}</p>
           <div class="gs-mini">${MULT.filter((m) => ['P/L', 'Dividend yield', 'ROE', 'Retorno em 12 meses'].includes(m[0])).map(([rot, fn, tipo, pos]) => `<div><span>${rot}</span><b>${f(medianaDe(s.emps, fn, { positivo: pos }), tipo)}</b></div>`).join('')}</div></a>`).join('')}</div>
         <p class="mq-fonte">${esc(fonte)}</p></div>`),

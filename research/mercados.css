@@ -215,3 +215,12 @@ body.gratuito #s-historico-rec .rc-tab tr.so-pro td { filter: blur(6px); user-se
 .cp-mini { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12.5px; color: var(--tinta-3); margin-top: 12px; }
 .cp-mini b { color: var(--tinta); font-variant-numeric: tabular-nums; }
 @media (max-width: 860px) { .cp-grade { grid-template-columns: minmax(0, 1fr); } }
+
+/* Rotação dos setores (research/rotacao.js), prefixo rr-. */
+.rr-grade { gap: 18px; } .rr-grade .card { margin-top: 0 !important; }
+.rr-ler { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; font-size: 13px; color: var(--tinta-2); }
+.rr-ler i, .rr-cor { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
+.rr-item { cursor: pointer; } #rr-t tr.on td { background: var(--cobalto-fundo); }
+#rr-d svg { display: block; }
+.ac-ctl .rolavel { max-width: 100%; overflow-x: auto; }
+@media (max-width: 640px) { .rr-ler { grid-template-columns: minmax(0, 1fr); } #rr-t td, #rr-t th { padding-left: 6px; padding-right: 6px; font-size: 12px; } #rr-t td:first-child, #rr-t th:first-child { padding-left: 16px; } #rr-t .rr-cor { margin-right: 5px; } }

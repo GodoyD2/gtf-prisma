@@ -129,6 +129,49 @@
     }
     return out;
   }
+  /**
+   * ADX de Wilder: força da tendência, sem direção. Os movimentos direcionais e a amplitude são suavizados por Wilder a
+   * partir da segunda vela; o ADX é a média de Wilder do DX, e o primeiro sai na vela 2n - 1.
+   */
+  function adx(h, l, c, n = 14) {
+    const out = new Array(c.length).fill(null);
+    let tr = 0; let mais = 0; let menos = 0; let s = 0; let a = null;
+    for (let i = 1; i < c.length; i++) {
+      const cima = h[i] - h[i - 1]; const baixo = l[i - 1] - l[i];
+      const t = Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1]));
+      const p = cima > baixo && cima > 0 ? cima : 0; const m = baixo > cima && baixo > 0 ? baixo : 0;
+      if (i <= n) { tr += t; mais += p; menos += m; } else { tr = tr - tr / n + t; mais = mais - mais / n + p; menos = menos - menos / n + m; }
+      if (i < n) continue;
+      const soma = tr > 0 ? (mais + menos) / tr : 0;
+      const dx = soma > 0 ? (Math.abs(mais - menos) / (mais + menos)) * 100 : 0;
+      if (i < 2 * n - 1) { s += dx; continue; }
+      a = a == null ? (s + dx) / n : (a * (n - 1) + dx) / n;
+      out[i] = a;
+    }
+    return out;
+  }
+  /** Choppiness (E. W. Dreiss): 100 × log10(soma das amplitudes verdadeiras ÷ faixa de n velas) ÷ log10(n). Perto de 100, lateral. */
+  function choppiness(h, l, c, n = 14) {
+    const tr = c.map((_, i) => (i === 0 ? null : Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1]))));
+    return c.map((_, i) => {
+      if (i < n || n < 2) return null;
+      let s = 0; let hh = -Infinity; let ll = Infinity;
+      for (let j = i - n + 1; j <= i; j++) { s += tr[j]; if (h[j] > hh) hh = h[j]; if (l[j] < ll) ll = l[j]; }
+      return hh > ll && s > 0 ? (100 * Math.log10(s / (hh - ll))) / Math.log10(n) : null;
+    });
+  }
+  /*
+   * Regime: tendência ou lateral, pelo ADX e pelo Choppiness. A classificação e a ordem dos testes são as de
+   * openbb_technical/signals/regime.py (OpenBB, Copyright (c) 2021-2026 OpenBB Inc., Apache License 2.0), reescritas
+   * aqui. Descreve o que o preço fez nas últimas velas; não diz direção nem o que vem depois.
+   */
+  const REGIMES = { forte: ['Tendência forte', '--e4'], fraca: ['Tendência fraca', '--e3'], lateral: ['Lateral', '--e5'], transicao: ['Transição', '--tinta-3'] };
+  function regime(a, ch, corte = 25, lateral = 61.8) {
+    if (!fin(a) || !fin(ch)) return 'transicao';
+    if (a > corte && ch < lateral) return 'forte';
+    if (a > corte / 2) return 'fraca';
+    return ch > lateral ? 'lateral' : 'transicao';
+  }
   /** OBV: soma o volume no dia de alta e subtrai no de baixa. Vela sem volume não mexe; sem volume nenhum, nulo. */
   function obv(c, v) {
     if (!v || !v.some((x) => fin(x))) return c.map(() => null);
@@ -404,9 +447,10 @@
     macd: { nome: 'MACD', sigla: 'MACD', lugar: 'painel', fonte: true, cor: '--e2', params: [{ k: 'a', nome: 'Rápida', min: 1, max: 200, padrao: 12 }, { k: 'b', nome: 'Lenta', min: 2, max: 400, padrao: 26 }, { k: 's', nome: 'Sinal', min: 1, max: 200, padrao: 9 }], busca: 'convergencia divergencia medias' },
     esto: { nome: 'Estocástico lento', sigla: 'Estocástico', lugar: 'painel', cor: '--e3', params: [{ k: 'k', nome: '%K', min: 1, max: 200, padrao: 14 }, { k: 'suav', nome: 'Suavização do %K', min: 1, max: 50, padrao: 3 }, { k: 'd', nome: '%D', min: 1, max: 50, padrao: 3 }, { k: 'sup', nome: 'Nível de cima', min: 1, max: 99, padrao: 80 }, { k: 'inf', nome: 'Nível de baixo', min: 1, max: 99, padrao: 20 }], busca: 'stochastic stoch oscilador' },
     atr: { nome: 'ATR (amplitude média verdadeira)', sigla: 'ATR', lugar: 'painel', cor: '--e4', params: [{ k: 'n', nome: 'Período', min: 1, max: 200, padrao: 14 }], busca: 'average true range volatilidade amplitude' },
+    regime: { nome: 'Regime (tendência ou lateral)', sigla: 'Regime', lugar: 'painel', cor: '--e4', params: [{ k: 'n', nome: 'Período', min: 2, max: 100, padrao: 14 }, { k: 'corte', nome: 'ADX de tendência', min: 5, max: 80, padrao: 25 }], busca: 'adx choppiness tendencia lateral forca dmi' },
     obv: { nome: 'OBV (saldo de volume)', sigla: 'OBV', lugar: 'painel', cor: '--e2', params: [], precisaVolume: true, busca: 'on balance volume saldo' },
   };
-  const ORDEM_TIPOS = ['mme', 'mms', 'bb', 'vwap', 'ifr', 'macd', 'esto', 'atr', 'obv'];
+  const ORDEM_TIPOS = ['mme', 'mms', 'bb', 'vwap', 'ifr', 'macd', 'esto', 'atr', 'regime', 'obv'];
   /** As cores que um indicador pode ter: variáveis do site (os dois temas), com a reserva para fora dele. */
   const PALETA = [['--e1', '#7a5af0', 'Violeta'], ['--e2', '#2450f0', 'Cobalto'], ['--e3', '#1e9bf0', 'Azul'], ['--e4', '#12a89d', 'Verde-água'], ['--e5', '#e8a23a', 'Âmbar'], ['--e6', '#ef6b4d', 'Coral'], ['--cmp-5', '#d6409f', 'Magenta'], ['--tinta-3', '#656d83', 'Cinza']];
   const FONTES = { c: 'Fechamento', h: 'Máxima', l: 'Mínima' };
@@ -1976,7 +2020,7 @@
       for (const x of estado.lista) {
         if (TIPOS[x.tipo].lugar !== 'painel') continue;
         if (x.tipo === 'obv' && !temVolume) { estado.falta[x.id] = 'sem volume nestas velas'; continue; }
-        if ((x.tipo === 'esto' || x.tipo === 'atr') && soF) { estado.falta[x.id] = 'pede máxima e mínima, e este papel só tem o fechamento'; continue; }
+        if ((x.tipo === 'esto' || x.tipo === 'atr' || x.tipo === 'regime') && soF) { estado.falta[x.id] = 'pede máxima e mínima, e este papel só tem o fechamento'; continue; }
         pane++;
         const cor = corDe(x);
         if (x.tipo === 'ifr') {
@@ -1997,6 +2041,14 @@
         } else if (x.tipo === 'atr') {
           const v = atr(b.map((y) => y.high), b.map((y) => y.low), fech, x.p.n); estado.calc[x.id] = v;
           adicionar(LineSeries, linhaPainel(cor, x, { lastValueVisible: true, crosshairMarkerVisible: true, priceFormat: formatoPreco() }), pane).setData(pontos(v));
+        } else if (x.tipo === 'regime') {
+          const hs = b.map((y) => y.high); const ls = b.map((y) => y.low);
+          const va = adx(hs, ls, fech, x.p.n); const vc = choppiness(hs, ls, fech, x.p.n);
+          const r = va.map((v, i) => (fin(v) ? regime(v, vc[i], x.p.corte) : null));
+          estado.calc[x.id] = { adx: va, r };
+          // A altura da barra é o ADX e a cor, o regime da vela.
+          adicionar(HistogramSeries, { priceFormat: { type: 'custom', minMove: 0.1, formatter: (v) => nf(0).format(v) }, priceLineVisible: false, lastValueVisible: false }, pane)
+            .setData(va.map((v, i) => (fin(v) ? { time: b[i].time, value: v, color: alfa(C[REGIMES[r[i]][1]] || C.texto, 0.75) } : { time: b[i].time })));
         } else if (x.tipo === 'obv') {
           const v = obv(fech, b.map((y) => y.v)); estado.calc[x.id] = v;
           adicionar(LineSeries, linhaPainel(cor, x, { lastValueVisible: true, crosshairMarkerVisible: true, priceFormat: { type: 'custom', minMove: 1, formatter: compacto } }), pane).setData(pontos(v));
@@ -2200,6 +2252,7 @@
         else if (y.tipo === 'esto') html = `${itemInd(y, `%K <b>${um(cv?.k[k])}</b>`)}${item(segundaCor(y), '%D', um(cv?.d[k]))}<span class="ga-mudo">níveis ${nf(0).format(y.p.inf)} e ${nf(0).format(y.p.sup)}</span>`;
         else if (y.tipo === 'macd') html = `${itemInd(y, `<b>${um(cv?.linha[k], 2)}</b>`)}${item(segundaCor(y), 'sinal', um(cv?.sinal[k], 2))}<span class="ga-item">hist <b>${um(cv?.hist[k], 2)}</b></span>`;
         else if (y.tipo === 'atr') html = itemInd(y, `<b>${valor(cv)}</b>`);
+        else if (y.tipo === 'regime') { const R = REGIMES[cv?.r?.[k]]; html = `${itemInd(y, `<b>${R ? R[0] : '—'}</b>`)}<span class="ga-mudo">ADX ${um(cv?.adx?.[k])}</span>`; }
         else if (y.tipo === 'obv') html = itemInd(y, `<b>${cv?.[k] != null ? compacto(cv[k]) : '—'}</b>`);
         blocos.push({ pane: y.id, html: `<div class="ga-linha">${html}</div>` });
       }
@@ -2872,6 +2925,6 @@
 
   raiz.PrismaGraficoAvancado = { sma, ema, rsi, bollinger, macd, inicioDaSemana, agregar, velasDoArquivo, fechamentoDoArquivo, velasForaDoArquivo, montar, velasIntradiarias, cortarPelaEscala, diaDoTempo, rotuloDeTempo };
   Object.assign(raiz.PrismaGraficoAvancado, { agregarIntra, alinharComparacao, baseDaComparacao,
-    estocastico, atr, obv, vwap, smaNulos, TIPOS, instanciaNova, instanciaValida, listaDasEscolhas, rotuloDaInstancia, tiposDaBusca });
+    estocastico, atr, adx, choppiness, regime, REGIMES, obv, vwap, smaNulos, TIPOS, instanciaNova, instanciaValida, listaDasEscolhas, rotuloDaInstancia, tiposDaBusca });
   Object.assign(raiz.PrismaGraficoAvancado, { distanciaAoSegmento, parteNoPonto, desenhos: criarDesenhos, velaDoDiaEm, pontoNoPainel, PerfilOpcoes, colunasDeOpcoes, emAbertoDoVenc, vencPrincipal, porStrike, perfilDeOpcoes });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

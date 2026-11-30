@@ -317,7 +317,8 @@ if [ -z "$SO_DEPLOY" ]; then
     || aviso "movimentação de administradores do site não refeita (segue o que havia; ver prisma-historico.log)"
   # Passos das ideias do OpenBB (desde 30/11/2026), cada um independente: um que falha avisa e fica com o arquivo anterior.
   # etfs:composicao: as maiores posições, os setores e as classes dos ETFs americanos (Yahoo; cada ETF uma vez por semana).
-  for passo in etfs:composicao; do
+  # site:rotacao: a rotação relativa dos setores (só arquivos locais e o dados.js da rodada anterior).
+  for passo in etfs:composicao site:rotacao; do
     { echo "--- $(date '+%Y-%m-%d %H:%M:%S') $passo"; npm run --silent "$passo" 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
       || aviso "$passo não refeito por inteiro (segue o que havia; ver prisma-historico.log)"
   done
