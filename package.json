@@ -46,6 +46,7 @@
     "cripto:derivativos": "node scripts/cripto-derivativos.mjs",
     "site:cot": "node scripts/site-cot.mjs",
     "vendidos:eua": "node scripts/vendidos-eua.mjs",
+    "site:global": "node scripts/site-global.mjs",
     "site:premios": "node scripts/site-premios.mjs",
     "etfs:fora": "node scripts/etfs-fora.mjs",
     "etfs:composicao": "node scripts/etfs-composicao.mjs",

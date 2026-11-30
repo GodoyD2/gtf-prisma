@@ -329,7 +329,7 @@ export function contarRaioX(pago, papeis) {
 
 // As pastas de historico/ com conteúdo de assinante (scripts/_historico-pago.mjs): com a cobrança ligada a cópia
 // pública é a de vitrine e o arquivo inteiro só sai por aqui.
-const PASTAS_PAGAS = new Set(['balancos', 'derivados', 'bancos-fora']);
+const PASTAS_PAGAS = new Set(['balancos', 'derivados', 'bancos-fora', 'vendidos-eua']);
 const NOME_DE_ARQUIVO = /^[A-Za-z0-9][A-Za-z0-9.-]{0,23}$/;
 
 /** O índice dos arquivos no bundle (api/_historico/, gerado e fora do git). null sem ele. */
@@ -375,7 +375,7 @@ function cupomDoBlack(env) {
  * GET              o plano de quem está logado (Authorization: Bearer <token do Supabase do público>)
  * GET  ?acao=conteudo  o lado pago do pacote do site, pelo plano de quem pede (token opcional). Com a cobrança
  *                      desligada entrega tudo a qualquer um, como o site sempre fez.
- * GET  ?acao=arquivo&pasta=balancos|derivados|bancos-fora&nome=PETR   um arquivo de historico/ inteiro (devolve
+ * GET  ?acao=arquivo&pasta=balancos|derivados|bancos-fora|vendidos-eua&nome=PETR   um arquivo de historico/ inteiro (devolve
  *                      `texto`, o JSON como está). Cobrança desligada: a qualquer um. Ligada: Investidor ou Pro
  *                      (token do público) ou, com `casa=1`, o login da casa com a área de ações
  * POST ?acao=raiox     quantos papéis têm recomendação e de que tipo, só números. Com a cobrança desligada conta a

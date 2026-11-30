@@ -4906,13 +4906,22 @@ reescritas aqui, com a origem no comentário do arquivo. Passos na rodada da noi
   todas as bolsas. A da Nasdaq, que o OpenBB usa, só tem papel listado nela (JPM, TSM e NU voltam vazias). Série na escala
   de hoje pelos desdobramentos de `cache/sec/yahoo-splits.json` (Booking 25:1, KLA 10:1, Netflix 10:1). BRK-B é `BRKB`.
   Fatia sobre as ações da companhia, nunca "do float"; companhia de 20-F conta ações comuns e a FINRA conta ADRs (a
-  Ternium dava 0,02%), então ela só tem fatia com a contagem em ADR. Aberto a todos, ao contrário do aluguel daqui.
+  Ternium dava 0,02%), então ela só tem fatia com a contagem em ADR. De assinante, como o aluguel (decisão do dono,
+  30/11/2026): trava na tela e `vendidos-eua` em `PASTAS_PAGAS` (`_historico-pago.mjs` e `_assinaturas.js`).
 
 - **Risco de cada posição** (`research/risco.js`, aba Rentabilidade da Minha Carteira e página das carteiras da casa):
   decomposição de Euler com os pesos de HOJE e os retornos de até 252 pregões (só preço), com `covariancia` e `desvio` do
   `metrics.js` sem mudar nada nele. Roda SEMPRE no navegador: a composição das carteiras da casa é conteúdo pago, e um
   arquivo com o risco por papel a entregaria na vitrine (sem composição, o cartão nem existe). O papel mais novo encurta
   a janela de todos; com menos de 60 pregões, ou preço parado há mais de dez, sai da conta e é listado.
+
+- **Economia global** (`npm run site:global`, `historico/global/`, `research/global.js`, `#/global`, link em Mercados e
+  Economia): quatro partes, cada uma com o seu arquivo e a sua falha; a que falta não aparece. A OCDE responde 500 ao
+  `Accept-Language: *` que o fetch do Node manda (o cabeçalho vai escrito). O FMI é o `api.imf.org`; o datamapper antigo
+  responde 403 a robô. Futuros do VIX pelo CSV de ajuste da Cboe, só os mensais (as semanais repetem o preço do mensal);
+  `cdn-api.cboe.com` está bloqueado por Cloudflare para robô. **PortWatch**: o serviço da ArcGIS alterna entre responder
+  e "Invalid URL" por períodos de minutos (cada conexão fica presa a um servidor: pedido com `agent: false`), até 40
+  tentativas, e a noite que falha fica com o arquivo anterior.
 
 ## Relatório automático por empresa (seção Relatório da página da ação, desde 26/11/2026)
 

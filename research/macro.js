@@ -316,7 +316,7 @@
     const pc = pecas(dd);
     const { taxa, mesBr, carimbo, ladrilho } = pc;
     const html = () => `<div class="wrap mq">
-      <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">Economia</h1><p class="pag-sub">Inflação, juros, atividade, contas públicas e externas do Brasil, as expectativas do Focus e os principais números dos Estados Unidos, todos de fonte oficial.</p></div></div>
+      <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">Economia</h1><p class="pag-sub">Inflação, juros, atividade, contas públicas e externas do Brasil, as expectativas do Focus e os principais números dos Estados Unidos, todos de fonte oficial.</p></div><div class="mq-atalhos"><a class="btn" href="#/global">Economia global</a></div></div>
       <div id="ec-corpo"><p class="mudo">Carregando…</p></div>
     </div>`;
     const sec = (titulo, sub, corpo, id) => `<section class="card mq-sec"${id ? ` id="${id}"` : ''}><div class="card-cab"><div><h3 class="card-titulo">${titulo}</h3>${sub ? `<p class="card-sub">${sub}</p>` : ''}</div></div><div class="card-corpo">${corpo}</div></section>`;

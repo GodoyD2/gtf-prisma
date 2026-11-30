@@ -112,7 +112,7 @@
 
     const htmlHub = () => `<div class="wrap mq">
       <div class="pag-cab"><div><p class="sobre">Mercado</p><h1 class="pag-titulo">Mercados</h1><p class="pag-sub">Bolsas do mundo, câmbio, commodities e os índices da B3, com o gráfico de cada um. Juros e economia têm páginas próprias.</p></div>
-        <div class="mq-atalhos"><a class="btn" href="#/juros">Juros</a><a class="btn" href="#/economia">Economia</a><a class="btn" href="#/ibovespa">Ibovespa</a><a class="btn" href="#/mercados/premios">Prêmio de ADR e BDR</a><a class="btn" href="#/rotacao">Rotação dos setores</a><a class="btn" href="#/posicoes">Posições em futuros</a></div></div>
+        <div class="mq-atalhos"><a class="btn" href="#/juros">Juros</a><a class="btn" href="#/economia">Economia</a><a class="btn" href="#/ibovespa">Ibovespa</a><a class="btn" href="#/mercados/premios">Prêmio de ADR e BDR</a><a class="btn" href="#/rotacao">Rotação dos setores</a><a class="btn" href="#/posicoes">Posições em futuros</a><a class="btn" href="#/global">Economia global</a></div></div>
       <div id="mq-hub"><p class="mudo">Carregando…</p></div>
     </div>`;
     async function montarHub() {

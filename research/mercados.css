@@ -246,3 +246,8 @@ body.gratuito #s-historico-rec .rc-tab tr.so-pro td { filter: blur(6px); user-se
 .ri-b i { display: block; height: 6px; border-radius: 3px; min-width: 2px; } .ri-peso { background: var(--tinta-4); } .ri-risco { background: var(--cobalto); } .ri-b .ri-neg { background: repeating-linear-gradient(45deg, var(--cobalto) 0 2px, transparent 2px 4px); }
 .ri-tab td:first-child { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .ri-tab .mq-esconde { display: none; } .ri-tab td, .ri-tab th { padding-left: 6px; padding-right: 6px; font-size: 12.5px; } .ri-tab td:first-child { max-width: 96px; } }
+
+/* Economia global (research/global.js), prefixo gl-. */
+.gl-tab tr.on td { background: var(--cobalto-fundo); }
+.gl-tab td, .gl-tab th { padding-left: 8px; padding-right: 8px; }
+@media (max-width: 560px) { .gl-tab td, .gl-tab th { padding-left: 5px; padding-right: 5px; font-size: 12.5px; } }
