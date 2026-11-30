@@ -785,7 +785,7 @@
       : `Cotação de ${dataBr(P.aoVivo.dia)} às ${String(P.aoVivo.em || '').replace(':', 'h')}, com atraso de 15 min`;
   const VIVO_A_CADA = 5 * 60 * 1000;
   const vivoEm = new Map();
-  const REF = new Map();
+  const REF = new Map(); const REF_ALT = new Map();
   const refDe = (k) => {
     if (!REF.has(k)) {
       if (k === 'DI1F31') {
@@ -796,10 +796,11 @@
       }
       const [p, d] = k === 'IBOV' ? [M.ibovNivel, M.ibovD1] : [EMP[k]?.preco, EMP[k]?.ret?.d1];
       // Papel ainda sem negócio na rodada do pacote (sem `vela`) está com o preço e a variação do pregão anterior: a referência é
-      // o próprio preço. Sem isso ele falhava na trava de 1% e ficava o dia sem preço ao vivo.
+      // o próprio preço. A anterior também vale (REF_ALT): a B3 às vezes dá o preço de hoje sem abertura, máxima e mínima. Sem isso ele falhava na trava de 1% e ficava o dia sem preço ao vivo.
       // FII e ETF (research/pro-fundos.js): o preço é o fechamento da lista dele, de `precoEm`; só é o de hoje se a lista for de hoje.
       const hoje = EMP[k]?.fundo ? EMP[k].precoEm === agoraSp().dia : vivoHoje() && (k === 'IBOV' || Array.isArray(EMP[k]?.vela));
       REF.set(k, !fin(p) ? null : hoje ? (fin(d) ? p / (1 + d) : null) : p);
+      if (!hoje && vivoHoje() && !EMP[k]?.fundo && fin(p) && fin(d)) REF_ALT.set(k, p / (1 + d));
     }
     return REF.get(k);
   };
@@ -824,7 +825,7 @@
         const preco = Number(q?.regularMarketPrice);
         const d = Number(q?.regularMarketChangePercent) / 100;
         const ref = REF.get(k);
-        if (!fin(preco) || preco <= 0 || !fin(d) || !fin(ref) || Math.abs(preco / (1 + d) / ref - 1) > 0.01) continue;
+        if (!fin(preco) || preco <= 0 || !fin(d) || !fin(ref) || ![ref, REF_ALT.get(k)].some((x) => fin(x) && Math.abs(preco / (1 + d) / x - 1) <= 0.01)) continue;
         if (k === 'DI1F31') { M.di31 = preco; M.di31D = preco - ref; mudou = true; continue; }
         if (k === 'IBOV') { M.ibovNivel = preco; M.ibovD1 = d; } else {
           EMP[k].preco = preco; (EMP[k].ret ||= {}).d1 = d;
