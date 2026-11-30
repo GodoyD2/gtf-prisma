@@ -4580,6 +4580,16 @@
       return r;
     };
   }
+  // SEC na página do BDR (research/sec-bdr.js, desde 30/11/2026): receita por segmento, 13F e Formulário 4.
+  if (window.PrismaSecBdr?.montar) {
+    const montarAcao = VIEWS.acao.montar;
+    VIEWS.acao.montar = function (t, ...resto) {
+      const r = montarAcao.call(this, t, ...resto);
+      let vivo = true; aoSair(() => { vivo = false; });
+      window.PrismaSecBdr.montar(String(t || '').toUpperCase(), { vivo: () => vivo, dd: { esc, num, dataBr, EMP } });
+      return r;
+    };
+  }
   // Economia global (research/global.js, desde 30/11/2026): OCDE, FMI, curva do VIX e navios nos estreitos.
   if (window.PrismaGlobal?.pagina) VIEWS.global = window.PrismaGlobal.pagina({ G, $, $$, esc, num, css, dataBr, aoSair });
   // Bancos emissores e fundos de ações (research/rendafixa.js, desde 25/11/2026): números do IF.data e cota da CVM.

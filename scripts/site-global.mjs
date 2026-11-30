@@ -6,7 +6,7 @@
 // - FMI: api.imf.org (a API nova). A antiga, www.imf.org/external/datamapper, responde 403 a robô e não é usada.
 // - Cboe: ajuste diário dos futuros. cdn-api.cboe.com (cotações) está bloqueado por Cloudflare e não é usado.
 // - PortWatch: o serviço da ArcGIS responde "Invalid URL" na maioria das vezes e volta sozinho (30/11/2026): até 40
-//   tentativas, 5 s entre elas, por pedido. Atualiza às terças, com cerca de uma semana de atraso. Falhou, fica o arquivo anterior.
+//   tentativas, 5 s entre elas, por pedido, e 6 minutos ao todo (SITE_GLOBAL_MIN). Atualiza às terças, com cerca de uma semana de atraso. Falhou, fica o arquivo anterior.
 import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
@@ -54,9 +54,13 @@ const partes = {
   },
   async rotas() {
     const R = 'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query';
-    const consulta = async (q) => { for (let k = 0; k < 40; k++) { if (k) await pausa(5000); try { const j = JSON.parse(await pedirSolto(`${R}?${new URLSearchParams({ ...q, f: 'json' })}`)); if (j.features) return j; } catch { /* tenta de novo */ } } throw new Error('PortWatch sem resposta'); };
-    const itens = [];
-    for (const [id, n, sub] of ROTAS) {
+    const limite = Date.now() + Number(process.env.SITE_GLOBAL_MIN || 6) * 60e3; const antes = (() => { try { return JSON.parse(fs.readFileSync(path.join(SAIDA, 'rotas.json'), 'utf8')).itens; } catch { return []; } })();
+    const consulta = async (q) => { for (let k = 0; k < 40 && Date.now() < limite; k++) { if (k) await pausa(5000); try { const j = JSON.parse(await pedirSolto(`${R}?${new URLSearchParams({ ...q, f: 'json' })}`)); if (j.features) return j; } catch { /* tenta de novo */ } } throw new Error('PortWatch sem resposta'); };
+    const itens = []; const faltou = [];
+    // Uma rota por vez, a mais velha primeiro: o que veio fica, mesmo que o serviço caia no meio.
+    const idade = new Map(antes.map((x) => [x.id, x.em || ''])); const ordem = [...ROTAS].sort((a, b) => (idade.get(a[0]) || '').localeCompare(idade.get(b[0]) || ''));
+    for (const [id, n, sub] of ordem) {
+      try {
       const dias = [];
       for (let o = 0; ; o += 1000) {
         const j = await consulta({ where: `portid='${id}' AND year>=2023`, outFields: 'date,n_total,n_tanker', orderByFields: 'ObjectId', resultOffset: o, resultRecordCount: 1000, returnGeometry: false });
@@ -65,9 +69,12 @@ const partes = {
       }
       const u = [...new Map(dias.map((x) => [x[0], x])).values()].sort((a, b) => a[0].localeCompare(b[0]));
       if (u.length < 400) throw new Error(`${n}: ${u.length} dias`);
-      itens.push({ id, n, sub, ...resumoRota(u), s: media7(u) });
+      itens.push({ id, n, sub, em: new Date().toISOString(), ...resumoRota(u), s: media7(u) });
+      } catch (e) { const v = antes.find((x) => x.id === id); if (v) itens.push(v); faltou.push(n); }
     }
-    gravar('rotas', { itens }); return itens.map((x) => `${x.n} ${x.ate} ${x.m7?.toFixed(1)} (ano antes ${x.m7ano?.toFixed(1)}, 2023 ${x.m2023?.toFixed(1)})`).join('; ');
+    if (!itens.length || faltou.length === ROTAS.length) throw new Error('PortWatch sem resposta');
+    itens.sort((a, b) => ROTAS.findIndex((r) => r[0] === a.id) - ROTAS.findIndex((r) => r[0] === b.id));
+    gravar('rotas', { itens }); return `${faltou.length ? `faltaram ${faltou.join(', ')}; ` : ''}` + itens.map((x) => `${x.n} ${x.ate} ${x.m7?.toFixed(1)} (ano antes ${x.m7ano?.toFixed(1)}, 2023 ${x.m2023?.toFixed(1)})`).join('; ');
   },
 };
 let falhas = 0;

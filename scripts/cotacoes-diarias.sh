@@ -320,8 +320,9 @@ if [ -z "$SO_DEPLOY" ]; then
   # site:rotacao: a rotação relativa dos setores (só arquivos locais e o dados.js da rodada anterior).
   # cripto:derivativos: DVOL, funding, futuros e opções de BTC e ETH (Deribit, API pública).
   # site:global: OCDE, FMI, curva do VIX e navios nos estreitos (o PortWatch falha muito e tenta 40 vezes).
+  # sec:bdr: receita por segmento, 13F e Formulário 4 das companhias dos BDRs (SEC; sem SEC_CONTATO no .env.local, não faz nada).
   # site:cot: posições dos não comerciais (CFTC). vendidos:eua: short interest das ações dos BDRs (FINRA).
-  for passo in etfs:composicao site:rotacao cripto:derivativos site:cot vendidos:eua site:global; do
+  for passo in etfs:composicao site:rotacao cripto:derivativos site:cot vendidos:eua site:global sec:bdr; do
     { echo "--- $(date '+%Y-%m-%d %H:%M:%S') $passo"; npm run --silent "$passo" 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
       || aviso "$passo não refeito por inteiro (segue o que havia; ver prisma-historico.log)"
   done
