@@ -119,14 +119,16 @@ export function contextPackDaCarta(carta, grupos = {}) {
   const mes = carta.mes;
   const nome = `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
   const cat = catalogoDoPainel(carta.painel);
-  const ultimo = (pref) => cat.filter((x) => x.id === pref || x.id.startsWith(`${pref}@`)).sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))[0];
+  // Carta importada da edição que circulou leva a data dos dados dela (`dataDados`): leitura depois disso não entra.
+  const ate = carta.dataDados || null;
+  const ultimo = (pref) => cat.filter((x) => (x.id === pref || x.id.startsWith(`${pref}@`)) && (!ate || !x.data || String(x.data) <= ate)).sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))[0];
   const lista = classesDaCarta(carta);
   const grade = lista.map((cl) => (carta.grade?.classes || []).find((l) => l.classe === cl)).filter(Boolean);
   const pesos = carta.alocacao?.pesos || {};
   const politica = carta.alocacao?.politica || POLITICA_ANTERIOR;
   const bandas = carta.alocacao?.bandas || bandasDa(politicaDaEdicao(carta)) || {};
   const maximo = (cl, k) => bandas[cl]?.[k]?.[2];
-  const corte = carta.painel?.referencia || carta.comite || '';
+  const corte = carta.dataDados || carta.painel?.referencia || carta.comite || '';
   const vigencia = fimDaVigencia(mes);
   const status = carta.status === 'publicada' ? 'VIGENTE' : 'RASCUNHO, não usar em análise de cliente';
   const secoes = Object.values(grupos).flatMap((g) => g?.secoes || []);
@@ -197,7 +199,8 @@ export function contextPackDaCarta(carta, grupos = {}) {
   if (!temFii) L.push('', 'Carta de 10 classes: fundo imobiliário entra pela sub-classe (Tijolo em RV Conservadora; papel, híbrido e FoF em RV Agressiva; Fiagro em Alternativos), e a sub-classe fica registrada na posição.');
   L.push('');
 
-  const diretrizes = diretrizesDaCarta(grupos);
+  // Carta importada não tem grupos: a diretriz de cada classe vem gravada na edição (`diretrizes`), tirada do texto dela.
+  const diretrizes = { ...(carta.diretrizes || {}), ...diretrizesDaCarta(grupos) };
   L.push('## 2d. DIRETRIZES DE IMPLEMENTAÇÃO (texto da carta, sem edição)', '', '| Classe | Diretriz |', '|---|---|');
   for (const cl of lista) L.push(`| ${cl} | ${diretrizes[cl] ? diretrizes[cl].replace(/\|/g, '/') : SEM_DIRETRIZ} |`);
   L.push('');

@@ -142,3 +142,6 @@ cache/relatorio-ensaio/
 cache/bancos-bacen.json
 cache/bancos-bacen.json.novo
 cache/.bancos-bacen-*/
+# BW: carta e notas do comitê (confidenciais) e as prévias geradas pelo bw-auto
+dados/bw-privado/
+cache/bw-auto/

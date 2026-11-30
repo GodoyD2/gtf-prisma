@@ -323,7 +323,7 @@ async function diFuturo(ref) {
   const serie = fs.readdirSync(DIR_DI).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f) && f.slice(0, 10) <= ref).sort()
     .map((f) => JSON.parse(fs.readFileSync(path.join(DIR_DI, f), 'utf8')));
   if (!serie.length) return null;
-  return { ...serie.at(-1), serie, fonte: 'B3 · DI1 futuro, último negócio do dia (cotacao.b3.com.br); arquivo do Prisma desde 04/11/2026' };
+  return { ...serie.at(-1), serie, fonte: 'B3 · DI1 futuro, último negócio do dia (cotacao.b3.com.br); arquivo da Brazil Wealth desde 04/11/2026' };
 }
 
 async function yahooSerie(codigo, ref) {
@@ -414,13 +414,13 @@ async function ibovespaValuation() {
     data: (r.header?.date || '').split('/').reverse().map((x, i) => (i === 0 ? `20${x}` : x)).join('-') || null,
     lucroSobrePreco: lp * 100, pl: 1 / lp, papeis: carteira.length, cobertura: pesoCoberto / pesoTotal, fora, comPrejuizo,
     baseLucro: universo.geradoEm?.slice(0, 10) || null,
-    fonte: 'B3 · carteira teórica do Ibovespa do dia; lucro de 12 meses dos controladores pela CVM (universo do Prisma)',
+    fonte: 'B3 · carteira teórica do Ibovespa do dia; lucro de 12 meses dos controladores pela CVM (universo da Brazil Wealth)',
   };
 }
 
 async function principal() {
   carregarEnv();
-  const hojeIso = iso(new Date());
+  const hojeIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()); // dia de Brasília: depois das 21h o UTC já é amanhã
   const ref = dataPedida || hojeIso;
   console.log(`\n  Painel macro BW · referência ${ref}\n`);
 
@@ -595,7 +595,7 @@ async function principal() {
       nominal12m: ultimo(nominal12) && { data: ultimo(nominal12).data, valor: -ultimo(nominal12).valor, fonte: 'BCB · SGS 5727 (NFSP nominal, 12 meses, % do PIB), sinal invertido: negativo é déficit' },
       juros12m: (() => {
         const n = ultimo(nominal12); const p = nfspPrimario?.find((x) => x.data === n?.data);
-        return n && p ? { data: n.data, valor: n.valor - p.valor, fonte: 'Cálculo Prisma · SGS 5727 menos SGS 5793 (juros nominais, 12 meses, % do PIB)' } : null;
+        return n && p ? { data: n.data, valor: n.valor - p.valor, fonte: 'Cálculo Brazil Wealth · SGS 5727 menos SGS 5793 (juros nominais, 12 meses, % do PIB)' } : null;
       })(),
     },
     externo: {

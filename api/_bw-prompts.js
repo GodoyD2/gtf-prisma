@@ -4,6 +4,9 @@
 import { TERMOS_VETADOS } from './_bw-verificar.js';
 import { SERIES, JANELAS_VALIDAS } from '../app/js/bw-series.js';
 
+/** Projeções da casa que a carta publica (tabela BW × Focus): o vocabulário do esquema e da regravação da impressa. */
+export const INDICADORES_PROJECAO = ['PIB real', 'IPCA', 'Selic (fim)', 'Dólar (fim)', 'Fed Funds (teto, fim)'];
+
 // Princípio: o modelo REDIGE, não decide nem inventa. Decisão (score, alocação do
 // motor, projeção da casa) é confirmada por gente na tela; número vem do painel,
 // da transcrição, das notas da rodada ou da carta anterior, sempre declarado, e
@@ -88,6 +91,12 @@ REGRAS INEGOCIÁVEIS
    "PCA mais" é IPCA+, "WWZ" é EWZ, "Magnísky" é Magnitsky). Use o sentido, mas
    número só com trecho literal que o contenha. Gíria e palavrão da reunião não
    entram no texto: o comitê pediu isso explicitamente.
+   A carta vai ao cliente, e a reunião mistura o mercado com assunto interno:
+   só o mercado entra. Nome de cliente ou de prospect, assunto da casa
+   (plataformas, produtos, contratos, parceiros, assinaturas, contratações,
+   transferências) e nome de pessoa da equipe nunca aparecem no texto, nem como
+   exemplo. Na dúvida se um trecho da fala é mercado ou assunto interno, deixe
+   de fora.
 5. Continuidade: a carta anterior é o molde de estrutura, tom e vocabulário. Mude
    o que os fatos novos mudaram e diga o porquê.
 6. Voz BW: nota de research de mesa, não carta institucional. Analista sênior
@@ -356,7 +365,7 @@ export const ESQUEMA_PROPOSTA = {
         type: 'object', additionalProperties: false,
         required: ['indicador', 'ano', 'valor', 'citacao'],
         properties: {
-          indicador: { type: 'string', enum: ['PIB real', 'IPCA', 'Selic (fim)', 'Dólar (fim)', 'Fed Funds (teto, fim)'] },
+          indicador: { type: 'string', enum: INDICADORES_PROJECAO },
           ano: { type: 'string' },
           valor: { type: 'number' },
           citacao: { type: 'string', description: 'Trecho literal da transcrição que dá o número. Vazio se a projeção é mantida da carta anterior.' },

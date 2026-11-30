@@ -392,6 +392,9 @@ async function lerCartaCompleta(mes) {
   if (!reg) throw erro(404, `Não existe carta de ${nomeDoMes(mes)}.`);
   const carta = reg.payload;
   const grupos = {};
+  // Carta importada (a edição que circulou, regravada do PDF) é o texto dela: grupo redigido que ficou de um
+  // rascunho anterior não pode se misturar a ela no documento nem no Context Pack.
+  if (carta.importada) return { carta, versao: reg.atualizado_em, grupos };
   for (const g of Object.keys(GRUPOS)) {
     // Especial de uma pauta antiga não entra na carta depois que a pauta deixou de pedi-la.
     if (!grupoAtivo(g, carta)) continue;
@@ -471,7 +474,7 @@ async function criar({ mes, comite, anteriorMes }) {
     if (a.status !== 'publicada') throw erro(409, `A carta de ${nomeDoMes(anteriorMes)} ainda não foi publicada.`);
     const antes = Object.fromEntries((a.grade?.classes || []).map((c) => [c.classe, c.anterior]));
     anterior = {
-      mes: a.mes, texto: a.texto || '', dataDados: a.painel?.referencia || null,
+      mes: a.mes, texto: a.texto || '', dataDados: a.dataDados || a.painel?.referencia || null,
       scoresAntesDela: lista.filter((c) => fin(antes[c])).map((c) => `${c} ${antes[c]}`).join('; ') || null,
       // Base das variações do mês: os pesos como saíram impressos na edição anterior.
       pesos: (a.importada && a.alocacao?.lidaDoPdf) || a.alocacao?.pesos || null,
@@ -953,12 +956,14 @@ export function mesDaEdicao(comite) {
 
 /**
  * A carta inteira sem ninguém apertar botão (pedido do dono, 30/11/2026): cria a edição, anexa a transcrição e o que
- * veio junto (deck da reunião), pesquisa, propõe, redige os grupos, corrige o que a conferência barrou e PUBLICA se
- * nada ficou bloqueado. É o mesmo caminho do botão "Gerar carta" da tela, feito aqui no servidor e sem o limite de
+ * veio junto (deck da reunião), pesquisa, propõe, redige os grupos e corrige o que a conferência barrou. Publica só
+ * com `publicarSePuder` e nada bloqueado: o padrão é parar no rascunho, para a equipe conferir antes dos clientes. É o mesmo caminho do botão "Gerar carta" da tela, feito aqui no servidor e sem o limite de
  * tempo da Function: roda no Mac (scripts/bw-auto.mjs). Retoma de onde parou: etapa feita não é refeita, então
  * rodar de novo depois de uma falha só gasta o que falta. Transcrição nova (o comitê reenviou) refaz tudo.
+ * Scores sem confirmação depois da proposta (Fundos Imobiliários na primeira edição com a classe, decisão D11) param
+ * a carta ANTES da redação, como na tela: volta `parou: 'scores'` e nada é redigido até alguém confirmar.
  */
-export async function gerarCartaAutomatica({ comite, mes = mesDaEdicao(comite), transcricao, notas = '', publicarSePuder = true, log = () => {} }) {
+export async function gerarCartaAutomatica({ comite, mes = mesDaEdicao(comite), transcricao, notas = '', publicarSePuder = false, log = () => {} }) {
   if (!RE_MES.test(mes || '')) throw erro(400, 'Mês inválido.');
   if (!transcricao?.texto || transcricao.texto.trim().length < 500) throw erro(400, 'A transcrição veio vazia ou curta demais.');
   const existente = await lerRegistro(idDaCarta(mes));
@@ -991,6 +996,12 @@ export async function gerarCartaAutomatica({ comite, mes = mesDaEdicao(comite), 
   if (!carta.grade?.proposta) { await propor({ mes }); log('scores, tese e pauta propostos pelo modelo e aplicados'); }
   let grupos;
   ({ carta, grupos } = await lerCartaCompleta(mes));
+  // Sem scores confirmados a redação voltaria 409 em cada parte: para aqui e diz o que falta (D11).
+  if (!carta.grade?.confirmada) {
+    const fii = carta.grade.classes.find((l) => l.classe === 'Fundos Imobiliários');
+    log(fiiConfirmado(carta) ? 'scores sem confirmação: nada foi redigido' : `Fundos Imobiliários sem confirmação (proposta do modelo: ${fii?.score ?? 'sem score'}): nada foi redigido`);
+    return { mes, publicada: false, parou: 'scores', fiiPendente: !fiiConfirmado(carta), fii: fii ? { score: fii.score, justificativa: fii.justificativa || '' } : null, custo: custoDaCarta(carta, grupos) };
+  }
   const desde = carta.grade.proposta.em;
   const faltam = () => Object.keys(GRUPOS).filter((g) => grupoAtivo(g, carta) && (!grupos[g]?.secoes?.length || (grupos[g].geradoEm || '') < desde));
   // O primeiro grava o cache dos insumos; os outros saem juntos e só leem. Quem falha tenta de novo, um por vez.
@@ -1004,7 +1015,7 @@ export async function gerarCartaAutomatica({ comite, mes = mesDaEdicao(comite), 
   if (c.body.corrigidos || c.body.removidos) log(`conferência: ${c.body.corrigidos} trecho(s) corrigido(s), ${c.body.removidos} frase(s) sem fonte removida(s)`);
   ({ carta, grupos } = await lerCartaCompleta(mes));
   const v = verificar(carta, grupos);
-  const custo = Math.round(((carta.custos || []).reduce((a, x) => a + (x.usd || 0), 0) + Object.values(grupos).reduce((a, g) => a + (g.custo || 0), 0)) * 100) / 100;
+  const custo = custoDaCarta(carta, grupos);
   let publicada = false;
   if (v.podePublicar && publicarSePuder) {
     await publicar({ mes, usuario: { email: 'automatico@prisma' } });
@@ -1014,8 +1025,38 @@ export async function gerarCartaAutomatica({ comite, mes = mesDaEdicao(comite), 
   return { mes, publicada, custo, resumo: v.resumo, gruposFaltando: v.gruposFaltando, podePublicar: v.podePublicar };
 }
 
-/** Carta + grupos para quem monta o PDF fora da tela (scripts/bw-auto.mjs). */
+const custoDaCarta = (carta, grupos = {}) => Math.round(((carta.custos || []).reduce((a, x) => a + (x.usd || 0), 0) + Object.values(grupos).reduce((a, g) => a + (g.custo || 0), 0)) * 100) / 100;
+
+/**
+ * Confirmação de scores fora da tela (scripts/bw-auto.mjs --confirmar): o toque humano da D11 quando a pessoa respondeu
+ * por mensagem. A linha confirmada guarda quem foi; as outras continuam como o modelo propôs, e a carta continua
+ * marcada `decisoesPeloModelo` (só a tela, com "conferidos", tira essa marca). Score mudado perde a justificativa
+ * da proposta, como no `decidir`.
+ */
+export async function confirmarScores({ mes, scores = [], email }) {
+  if (!email) throw erro(400, 'Diga quem confirmou os scores.');
+  if (!scores.length) throw erro(400, 'Nenhum score para confirmar.');
+  const salvo = await salvarCarta(mes, null, (c) => {
+    for (const x of scores) {
+      const linha = c.grade.classes.find((l) => l.classe === x.classe);
+      if (!linha) throw erro(400, `Classe desconhecida nesta edição: ${x.classe}.`);
+      const s = Number(x.score);
+      if (!Number.isInteger(s) || s < 0 || s > scoreMaximo(linha.classe)) throw erro(400, `${linha.classe}: score ${x.score} fora da banda [0-${scoreMaximo(linha.classe)}].`);
+      if (s !== linha.score) { linha.justificativa = ''; linha.citacoes = []; }
+      linha.score = s;
+      linha.confirmadoPor = { email, em: new Date().toISOString() };
+    }
+    c.grade.confirmada = Boolean(c.tese) && c.grade.classes.every((l) => Number.isInteger(l.score)) && fiiConfirmado(c);
+    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos);
+    c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false, politica: c.alocacao?.politica, bandas: c.alocacao?.bandas, classes: c.alocacao?.classes };
+    recalcularGrades(c);
+  });
+  return { versao: salvo.atualizado_em };
+}
+
+/** Carta + grupos para quem monta o PDF fora da tela (scripts/bw-auto.mjs), com as definições das classes. */
 export async function cartaParaDocumento(mes) {
   const { carta, grupos } = await lerCartaCompleta(mes);
-  return { carta, grupos, ordem: Object.keys(GRUPOS) };
+  const definicoes = Object.fromEntries(classesDaCarta(carta).map((cl) => [cl, DEFINICOES_CLASSES[cl]]).filter(([, t]) => t));
+  return { carta, grupos, ordem: Object.keys(GRUPOS), definicoes };
 }

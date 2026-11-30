@@ -187,7 +187,7 @@ export function catalogoDoPainel(m) {
   for (const [k, nome] of Object.entries(nomesNucleo)) um(`nucleo.${k}12@${inf.nucleos?.[k]?.data?.slice(0, 7)}`, `Núcleo do IPCA (${nome}) em 12 meses (${mesBr(inf.nucleos?.[k]?.data)})`, inf.nucleos?.[k], '%', 2);
   const contas = contasDaCasa(m);
   const mn = contas.mediaNucleos;
-  if (mn) add(`nucleo.media12@${mn.data.slice(0, 7)}`, `Média dos quatro núcleos do IPCA no painel (MS, MA, EX0, DP) em 12 meses (${mesBr(mn.data)})`, mn.valor, '%', 2, mn.data, 'Cálculo Prisma · BCB');
+  if (mn) add(`nucleo.media12@${mn.data.slice(0, 7)}`, `Média dos quatro núcleos do IPCA no painel (MS, MA, EX0, DP) em 12 meses (${mesBr(mn.data)})`, mn.valor, '%', 2, mn.data, 'Cálculo Brazil Wealth · BCB');
   um(`ipca.servicos12@${inf.servicos12?.data?.slice(0, 7)}`, `IPCA serviços em 12 meses (${mesBr(inf.servicos12?.data)})`, inf.servicos12, '%', 2);
   um(`ipca.livres12@${inf.livres12?.data?.slice(0, 7)}`, `IPCA itens livres em 12 meses (${mesBr(inf.livres12?.data)})`, inf.livres12, '%', 2);
   um(`ipca.monitorados12@${inf.monitorados12?.data?.slice(0, 7)}`, `IPCA preços monitorados em 12 meses (${mesBr(inf.monitorados12?.data)})`, inf.monitorados12, '%', 2);
@@ -252,34 +252,34 @@ export function catalogoDoPainel(m) {
   const meta = { teto: 4.5 };
   const selicV = j.selic?.valor;
   const ipcaV = inf.ipca12?.valor;
-  if (fin(selicV) && fin(ipcaV)) add('casa.cdireal', `CDI real ex-post: (1 + Selic ${selicV.toLocaleString("pt-BR")}%) / (1 + IPCA 12m ${ipcaV.toLocaleString("pt-BR")}%) − 1`, ((1 + selicV / 100) / (1 + ipcaV / 100) - 1) * 100, '%', 1, j.selic?.data, 'Cálculo Prisma · BCB');
-  if (fin(selicV) && fin(ff?.alvoAte)) add('casa.selicmenosfed', `Diferencial Selic menos teto do Fed Funds (pp)`, selicV - ff.alvoAte, 'pp', 2, ff?.data, 'Cálculo Prisma · BCB · NY Fed');
+  if (fin(selicV) && fin(ipcaV)) add('casa.cdireal', `CDI real ex-post: (1 + Selic ${selicV.toLocaleString("pt-BR")}%) / (1 + IPCA 12m ${ipcaV.toLocaleString("pt-BR")}%) − 1`, ((1 + selicV / 100) / (1 + ipcaV / 100) - 1) * 100, '%', 1, j.selic?.data, 'Cálculo Brazil Wealth · BCB');
+  if (fin(selicV) && fin(ff?.alvoAte)) add('casa.selicmenosfed', `Diferencial Selic menos teto do Fed Funds (pp)`, selicV - ff.alvoAte, 'pp', 2, ff?.data, 'Cálculo Brazil Wealth · BCB · NY Fed');
   const verticeDe = (c, a) => c?.vertices?.find((v) => Math.abs(v.anos - a) < 1e-9);
   const reais = (j.curvaAtual?.vertices || []).filter((v) => fin(v.ipca) && v.anos >= 1 && v.anos <= 10 && Number.isInteger(v.anos));
   if (reais.length) {
     const pico = reais.reduce((a, b) => (b.ipca > a.ipca ? b : a));
     add('casa.juroreal.pico', `Juro real (ETTJ IPCA+) mais alto entre 1 e 10 anos, no vértice de ${pico.anos} anos (${br(j.curvaAtual.data)})`, pico.ipca, '%', 2, j.curvaAtual.data, j.fonteCurva);
-    add('casa.juroreal.distancia8', `Distância do pico do juro real ao limiar de alerta de 8% (pp; negativo = abaixo)`, pico.ipca - 8, 'pp', 2, j.curvaAtual.data, 'Cálculo Prisma · ANBIMA');
+    add('casa.juroreal.distancia8', `Distância do pico do juro real ao limiar de alerta de 8% (pp; negativo = abaixo)`, pico.ipca - 8, 'pp', 2, j.curvaAtual.data, 'Cálculo Brazil Wealth · ANBIMA');
   }
   for (const a of [1, 5, 10]) {
     const v = verticeDe(j.curvaAtual, a)?.implicita;
-    if (fin(v)) add(`casa.implicita.${a}a.menosteto`, `Inflação implícita de ${a} ano(s) menos o teto da meta de 4,50% (pp)`, v - meta.teto, 'pp', 2, j.curvaAtual.data, 'Cálculo Prisma · ANBIMA');
+    if (fin(v)) add(`casa.implicita.${a}a.menosteto`, `Inflação implícita de ${a} ano(s) menos o teto da meta de 4,50% (pp)`, v - meta.teto, 'pp', 2, j.curvaAtual.data, 'Cálculo Brazil Wealth · ANBIMA');
   }
   const p1 = verticeDe(j.curvaAtual, 1)?.pre;
   const p10 = verticeDe(j.curvaAtual, 10)?.pre;
-  if (fin(p1) && fin(p10)) add('casa.pre.inclinacao', 'Inclinação da curva pré: vértice de 10 anos menos o de 1 ano (pp)', p10 - p1, 'pp', 2, j.curvaAtual.data, 'Cálculo Prisma · ANBIMA');
+  if (fin(p1) && fin(p10)) add('casa.pre.inclinacao', 'Inclinação da curva pré: vértice de 10 anos menos o de 1 ano (pp)', p10 - p1, 'pp', 2, j.curvaAtual.data, 'Cálculo Brazil Wealth · ANBIMA');
   // Juro real EX-ANTE (contra a inflação esperada, que é o que a política monetária mira), prêmio da
   // bolsa sobre o juro real longo e a distância dos núcleos ao teto. Fórmulas em app/js/bw-contas.js.
   const v2 = (x) => x.toFixed(2).replace('.', ',');
   const ja = contas.jurorealExAnte;
-  if (ja) add('casa.jurorealexante', `Juro real ex-ante de 1 ano: (1 + pré 1 ano ETTJ ${v2(ja.pre1)}%) / (1 + IPCA esperado 12m Focus ${v2(ja.exp12)}%) − 1`, ja.valor, '%', 2, ja.data, 'Cálculo Prisma · ANBIMA · BCB');
+  if (ja) add('casa.jurorealexante', `Juro real ex-ante de 1 ano: (1 + pré 1 ano ETTJ ${v2(ja.pre1)}%) / (1 + IPCA esperado 12m Focus ${v2(ja.exp12)}%) − 1`, ja.valor, '%', 2, ja.data, 'Cálculo Brazil Wealth · ANBIMA · BCB');
   const sr = contas.selicRealExAnte;
-  if (sr) add('casa.selicrealexante', `Selic real ex-ante: (1 + Selic ${v2(sr.selic)}%) / (1 + IPCA esperado 12m ${v2(sr.exp12)}%) − 1`, sr.valor, '%', 2, sr.data, 'Cálculo Prisma · BCB');
+  if (sr) add('casa.selicrealexante', `Selic real ex-ante: (1 + Selic ${v2(sr.selic)}%) / (1 + IPCA esperado 12m ${v2(sr.exp12)}%) − 1`, sr.valor, '%', 2, sr.data, 'Cálculo Brazil Wealth · BCB');
   const pb = contas.premioBolsa;
-  if (pb) add('casa.premiobolsa', `Prêmio da bolsa: lucro sobre preço do Ibovespa (${v2(pb.lucroSobrePreco)}%) menos o juro real de 10 anos da ETTJ IPCA+ (${v2(pb.real10)}%), em pp`, pb.valor, 'pp', 2, pb.data, 'Cálculo Prisma · B3 · CVM · ANBIMA');
-  if (mn) add('casa.nucleos.menosteto', 'Média dos núcleos do IPCA em 12 meses menos o teto da meta de 4,50% (pp)', mn.menosTeto, 'pp', 2, mn.data, 'Cálculo Prisma · BCB');
+  if (pb) add('casa.premiobolsa', `Prêmio da bolsa: lucro sobre preço do Ibovespa (${v2(pb.lucroSobrePreco)}%) menos o juro real de 10 anos da ETTJ IPCA+ (${v2(pb.real10)}%), em pp`, pb.valor, 'pp', 2, pb.data, 'Cálculo Brazil Wealth · B3 · CVM · ANBIMA');
+  if (mn) add('casa.nucleos.menosteto', 'Média dos núcleos do IPCA em 12 meses menos o teto da meta de 4,50% (pp)', mn.menosTeto, 'pp', 2, mn.data, 'Cálculo Brazil Wealth · BCB');
   const et = contas.expectativaMenosTeto;
-  if (et) add('casa.expectativa.menosteto', 'IPCA esperado para 12 meses (Focus) menos o teto da meta de 4,50% (pp)', et.valor, 'pp', 2, et.data, 'Cálculo Prisma · BCB');
+  if (et) add('casa.expectativa.menosteto', 'IPCA esperado para 12 meses (Focus) menos o teto da meta de 4,50% (pp)', et.valor, 'pp', 2, et.data, 'Cálculo Brazil Wealth · BCB');
   // r − g: primário que estabiliza a dívida, s* = (r − g) / (1 + g) · d (fórmula da carta de nov/2026),
   // com r = juro real da ETTJ e g = PIB do Focus. As hipóteses vão no rótulo.
   const d = m.fiscal?.dividaBruta?.valor;
@@ -289,14 +289,14 @@ export function catalogoDoPainel(m) {
     for (const prazo of [5, 10]) {
       const r = verticeDe(j.curvaAtual, prazo)?.ipca;
       if (fin(d) && fin(g) && fin(r)) {
-        add(`casa.primarioestabiliza.r${prazo}a.g${ano}`, `Primário que estabiliza a dívida, % do PIB: s* = (r − g)/(1 + g) × dívida, com r = juro real ETTJ ${prazo} anos (${r.toFixed(2).replace('.', ',')}%), g = PIB Focus ${ano} (${g.toFixed(2).replace('.', ',')}%), dívida bruta ${d.toFixed(1).replace('.', ',')}% do PIB`, ((r - g) / (100 + g)) * d, '%', 1, j.curvaAtual?.data, 'Cálculo Prisma · ANBIMA · BCB');
+        add(`casa.primarioestabiliza.r${prazo}a.g${ano}`, `Primário que estabiliza a dívida, % do PIB: s* = (r − g)/(1 + g) × dívida, com r = juro real ETTJ ${prazo} anos (${r.toFixed(2).replace('.', ',')}%), g = PIB Focus ${ano} (${g.toFixed(2).replace('.', ',')}%), dívida bruta ${d.toFixed(1).replace('.', ',')}% do PIB`, ((r - g) / (100 + g)) * d, '%', 1, j.curvaAtual?.data, 'Cálculo Brazil Wealth · ANBIMA · BCB');
       }
     }
   }
   const prim = m.fiscal?.primario12m?.valor;
   if (fin(prim)) {
     const melhor = fatos.filter((f) => f.id.startsWith('casa.primarioestabiliza.')).map((f) => f.valor);
-    if (melhor.length) add('casa.distanciafiscal', `Distância entre o menor primário que estabiliza a dívida e o primário observado em 12 meses (${prim.toFixed(2).replace('.', ',')}%), em pp do PIB`, Math.min(...melhor) - prim, 'pp', 1, m.fiscal.primario12m.data, 'Cálculo Prisma · BCB');
+    if (melhor.length) add('casa.distanciafiscal', `Distância entre o menor primário que estabiliza a dívida e o primário observado em 12 meses (${prim.toFixed(2).replace('.', ',')}%), em pp do PIB`, Math.min(...melhor) - prim, 'pp', 1, m.fiscal.primario12m.data, 'Cálculo Brazil Wealth · BCB');
   }
 
   // Id repetido quebraria a verificação em silêncio: o último venceria.
