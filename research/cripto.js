@@ -341,11 +341,13 @@
           <div class="faixa-mini" id="cr-mini"></div>
           <p class="mudo cr-nota cr-nota-card" id="cr-fonte"></p>
         </section>
-        <section class="card" style="margin-top:18px">
+        <section class="card" style="margin-top:18px" id="cr-maiores">
           <div class="card-cab"><div><h3 class="card-titulo">As maiores criptomoedas</h3><p class="card-sub">Por valor de mercado, sem stablecoins</p></div></div>
           <div class="cr-corpo-tabela" id="cr-tabela">${tabela(l, c.s)}</div>
         </section>`;
       ligarTabela($('#cr-tabela'));
+      // Volatilidade, futuros e opções de BTC e ETH (research/deribit.js).
+      raiz.PrismaDeribit?.montar({ s: c.s, alvo: $('#cr-maiores'), vivo: () => vivo, dd: { G, $, $$, esc, num, css, dataBr, aoSair } });
       const arq = await baixarSerie(c.s);
       if (!vivo || !$('#g-cripto')) return;
       const desenhar = () => {

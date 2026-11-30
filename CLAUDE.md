@@ -4891,6 +4891,13 @@ reescritas aqui, com a origem no comentário do arquivo. Passos na rodada da noi
 - **Regime (tendência ou lateral)** no gráfico avançado e no Trader (`adx`, `choppiness`, `regime` em
   `grafico-avancado.js`): a barra é o ADX e a cor, a classificação do `signals/regime.py`, na mesma ordem de testes.
 
+- **Derivativos de BTC e ETH** (`npm run cripto:derivativos`, `historico/cripto-derivativos/`, `research/deribit.js`, seção em
+  `#/cripto/BTC` e `#/cripto/ETH`): API pública da Deribit, com CORS. DVOL desde 24/03/2021 (1.000 pontos por pedido, com
+  `continuation`) e funding (744 horas por pedido, 180 dias na primeira rodada) vêm da noite; a foto da curva e das opções
+  é pedida também no navegador e montada pela MESMA função `resumo`. Futuro e perpétuo são inversos (em aberto em
+  DÓLARES), opção é em MOEDA: não somar. O `funding_8h` do resumo é de um instante e não é usado. A taxa ao ano do futuro
+  só sai a uma semana do vencimento ou mais. Em fim de semana e feriado a noite não roda e o DVOL para no último dia útil.
+
 ## Relatório automático por empresa (seção Relatório da página da ação, desde 26/11/2026)
 
 Pedido do dono depois da comparação com a Parla Research ("Sim" à primeira das três lacunas): o relatório escrito por
