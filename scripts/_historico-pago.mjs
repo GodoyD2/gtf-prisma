@@ -1,8 +1,9 @@
 // Arquivos de historico/ que são de assinante (funil de assinatura, 25/11/2026). PURO.
 //
-// Quatro pastas do site têm conteúdo pago: os balanços desde 2010 (historico/balancos/), aluguel e opções
+// Cinco pastas do site têm conteúdo pago: os balanços desde 2010 (historico/balancos/), aluguel e opções
 // (historico/derivados/), os bancos lá fora (historico/bancos-fora/) e os vendidos a descoberto nos EUA
-// (historico/vendidos-eua/, decisão do dono de 30/11/2026: a mesma trava do aluguel). São estáticos públicos, então a trava
+// (historico/vendidos-eua/, decisão do dono de 30/11/2026: a mesma trava do aluguel)
+// e a SEC na página do BDR (historico/sec-bdr/, mesma data). São estáticos públicos, então a trava
 // na tela era só visual. Com a cobrança ligada:
 //   - a CÓPIA DE DEPLOY de cada arquivo vira a versão de vitrine (o que o visitante vê, marcada `vitrine`);
 //   - o arquivo inteiro vai no bundle da Function de assinatura (api/_historico/, um módulo por arquivo) e só
@@ -20,6 +21,7 @@ export const PASTAS_PAGAS = {
   derivados: { abertos: ['ranking-aluguel.json'] },
   'bancos-fora': { abertos: [] },
   'vendidos-eua': { abertos: [] },
+  'sec-bdr': { abertos: [] },
 };
 export const NOME_DE_ARQUIVO = /^[A-Za-z0-9][A-Za-z0-9.-]{0,23}$/;
 
@@ -63,7 +65,14 @@ export function vitrineDosVendidos(j) {
   return { t: j.t, em: j.em || null, data: j.data || null, vitrine: { vendidos: true } };
 }
 
-export const VITRINE_DA_PASTA = { balancos: vitrineDoBalanco, derivados: vitrineDosDerivados, 'bancos-fora': vitrineDosBancos, 'vendidos-eua': vitrineDosVendidos };
+/** SEC na página do BDR: só o que existe, sem número nenhum. O link do 10-K, que é público, fica. */
+export function vitrineDaSec(j) {
+  if (!j || typeof j !== 'object') return j;
+  const s = j.seg;
+  return { t: j.t, em: j.em || null, doc: j.doc || null, vitrine: { receita: !!(s && (s.segmento || s.produto || s.regiao)), gestoras: !!j.inst, administradores: !!j.neg } };
+}
+
+export const VITRINE_DA_PASTA = { balancos: vitrineDoBalanco, derivados: vitrineDosDerivados, 'bancos-fora': vitrineDosBancos, 'vendidos-eua': vitrineDosVendidos, 'sec-bdr': vitrineDaSec };
 
 /** O módulo de um arquivo: o texto JSON como está, para a rota devolver sem ler nem escrever de novo. */
 export const moduloDoArquivo = (textoJson) => `export default ${JSON.stringify(textoJson)};\n`;
