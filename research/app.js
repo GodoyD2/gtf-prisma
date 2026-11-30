@@ -3319,7 +3319,7 @@
         const corte = RES_VISIVEL[per] + (cols[0]?.doze ? 1 : 0);
         // BDR sem o balanço lá fora (o de emissor estrangeiro na SEC, em IFRS, ainda não entra): diz isso, sem falar em CVM.
         const usRes = e.us ? ` (${esc(e.us)})` : '';
-        const bdrSemBalanco = e.tipo === 'bdr' && dadosRes.fonte !== 'SEC';
+        const bdrSemBalanco = e.tipo === 'bdr' && dadosRes.fonte !== 'SEC' && !dadosRes.prefixo;
         $('#res-tabela').innerHTML = cols.length ? tabelaRes(dadosRes, dem, per, cols, corte) : `<div class="res-vazio">${bdrSemBalanco ? `O balanço da companhia lá fora${usRes} ainda não está na base.` : 'A companhia não tem demonstrações na base.'}</div>`;
         $('#res-pe').innerHTML = cols.length ? notaRes(dem, per, cols, dadosRes) : '';
         $('#res-un').textContent = dem === 'indicadores' || !cols.length ? '' : `Valores em ${moedaRes(dadosRes)} milhões`;
@@ -3365,8 +3365,10 @@
           nota: gratuito() && cols.length > corte ? `Visitante vê os últimos ${RES_VISIVEL[per]} ${per === 'anual' ? 'exercícios' : 'trimestres'}. A série completa é dos assinantes.` : '',
         });
       });
-      // O arquivo de balanços é da CVM: BDR não tem, e o prefixo dele podia cruzar com o de uma companhia daqui.
-      if (e.tipo !== 'bdr') baixarBalancos(e.p).then((d) => { if (vivo && d?.anual?.length) { dadosRes = d; desenharRes(); } });
+      // O arquivo de balanços é da CVM, e o prefixo do BDR pode cruzar com o de uma companhia daqui: só vale o do BDR
+      // que entrega à CVM (Inter, Aura, JBS N.V.), e o próprio arquivo tem de dizer que é dele (`bdr`).
+      const prefixoRes = e.tipo !== 'bdr' ? e.p : e.fonteBalanco?.fonte === 'CVM' ? e.fonteBalanco.prefixoCvm : null;
+      if (prefixoRes) baixarBalancos(prefixoRes).then((d) => { if (vivo && (d?.anual?.length || d?.trimestral?.length) && (e.tipo !== 'bdr' || d.bdr === t)) { dadosRes = d; desenharRes(); } });
       $('#res-dem').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-dem]'); if (!b) return; est.dem = b.dataset.dem; $$('#res-dem button').forEach((x) => x.classList.toggle('on', x === b)); desenharRes(); });
       $('#res-per').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-per]'); if (!b) return; est.per = b.dataset.per; $$('#res-per button').forEach((x) => x.classList.toggle('on', x === b)); desenharRes(); });
       $('#res-csv').addEventListener('click', () => {

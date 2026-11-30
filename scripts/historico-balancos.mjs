@@ -35,6 +35,37 @@ const ANO = new Date().getFullYear();
 const DESDE = 2010;
 const CACHE = path.join(RAIZ, 'cache');
 
+/*
+ * BDR cuja companhia entrega demonstração à CVM (Inter, Aura, JBS N.V.): a ficha não tem o histórico deles, e o arquivo sai
+ * inteiro do bruto. Prefixo de BDR cruza com o de companhia daqui, então vale só com o CNPJ desta tabela, conferido à mão
+ * em 30/11/2026. `desde`: antes disso a companhia era a casca sem operação (JBS N.V.). `semPlanoIndustrial`: banco que
+ * preencheu o plano de indústria (Inter até 2023): a "receita" de lá é a de tarifas, e só lucro e balanço servem.
+ * `semResultado`: trimestre da troca de plano do Inter em 2024 (o 2T24 saiu com 1/3 da receita, e o 4T24, derivado, com o dobro).
+ * Sem múltiplos: o do BDR passa pela paridade e mora em historico/bdrs/.
+ */
+export const BDRS_DA_CVM = {
+  INBR: { bdr: 'INBR34', cnpj: '42737954000121', financeira: true, semPlanoIndustrial: true, semResultado: ['2024-06-30', '2024-12-31'] },
+  AURA: { bdr: 'AURA33', cnpj: '07857093000114', financeira: false },
+  JBSS: { bdr: 'JBSS32', cnpj: '49115815000105', financeira: false, desde: '2025-06-01' },
+};
+const DO_RESULTADO = ['receita', 'receitaBruta', 'custo', 'lucroBruto', 'despesasVendas', 'despesasGerais', 'ebit', 'resultadoFinanceiro', 'depreciacaoAmortizacao', 'margemBruta', 'margemEbit', 'margemLiquida'];
+export async function balancoDoBdr(prefixo, bruto) {
+  const c = BDRS_DA_CVM[prefixo]; const cru = bruto.empresas?.[prefixo];
+  if (!c || !cru || String(cru.cnpj).padStart(14, '0') !== c.cnpj) return null;
+  const periodos = cru.periodos.filter((p) => p.inicio < p.fim && (!c.desde || p.fim >= c.desde));
+  const f = await consultarFundamentos(prefixo, { base: { ...bruto, empresas: { [prefixo]: { ...cru, periodos } } } });
+  if (!f?.encontrado) return null;
+  const h = historicoDeIndicadores(f, { financeira: c.financeira });
+  const limpar = (p) => {
+    const trocou = p.mesesDoFluxo !== 12 && c.semResultado?.includes(p.fim);
+    if (!trocou && (!c.semPlanoIndustrial || (p.plano && p.plano !== 'industrial'))) return p;
+    const x = { ...p, motivosDescarte: { ...(p.motivosDescarte || {}) } };
+    for (const k of DO_RESULTADO) if (x[k] != null) { x[k] = null; x.motivosDescarte[k] = trocou ? 'a companhia trocou de plano de contas no ano, e o trimestre não fecha com os vizinhos' : 'a companhia preencheu o plano de contas de indústria, e a linha não é comparável'; }
+    return x;
+  };
+  return { anual: h.anual.map(limpar).map(enxugar), trimestral: h.trimestral.map(limpar).map(enxugar), financeira: c.financeira };
+}
+
 function coletar() {
   console.log(`  lendo a CVM de ${DESDE} a ${ANO} (DFP e ITR) em ${path.relative(RAIZ, BRUTO)}...`);
   execFileSync(process.execPath, ['--max-old-space-size=8192', path.join(RAIZ, 'scripts', 'fundamentos.mjs'), String(DESDE), String(ANO), `--saida=${path.relative(RAIZ, BRUTO)}`], { cwd: RAIZ, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -114,6 +145,21 @@ async function principal() {
   const agora = new Date().toISOString();
   const indice = {};
   let bytes = 0; let iguais = 0; let semLongo = 0;
+  const gravar = async (prefixo, corpo, doLongo) => {
+    // Mesmos números da noite anterior: fica o geradoEm (e o arquivo) de antes.
+    let geradoEm = agora;
+    const anterior = path.join(PUBLICO, `${prefixo}.json`);
+    if (fs.existsSync(anterior)) {
+      try {
+      const { geradoEm: g, ...resto } = JSON.parse(fs.readFileSync(anterior, 'utf8'));
+      if (JSON.stringify(resto) === JSON.stringify(corpo)) { geradoEm = g; iguais += 1; }
+      } catch { /* arquivo velho ilegível: grava o novo */ }
+    }
+    const texto = JSON.stringify({ geradoEm, ...corpo });
+    fs.writeFileSync(path.join(nova, `${prefixo}.json`), texto);
+    bytes += texto.length;
+    indice[prefixo] = { geradoEm, ...corpo.periodo, emenda: corpo.emenda, doLongo };
+  };
   const prefixos = Object.keys(fichas).filter((p) => fichas[p]?.historico);
   for (const prefixo of prefixos) {
     const ficha = fichas[prefixo].historico;
@@ -139,7 +185,7 @@ async function principal() {
       comMultiplos += 1;
       if (multiplos.acoes) comAcoes += 1;
     }
-    const corpo = {
+    await gravar(prefixo, {
       prefixo,
       periodo: {
         anual: anual.lista.length ? { de: anual.lista[0].fim, ate: anual.lista[anual.lista.length - 1].fim } : null,
@@ -152,20 +198,17 @@ async function principal() {
       trimestral: trimestral.lista,
       // Mês a mês desde 2011, com a quantidade de ações da época (ver multiplosLongos); null sem preço ou sem valor de mercado.
       multiplos,
-    };
-    // Mesmos números da noite anterior: fica o geradoEm (e o arquivo) de antes.
-    let geradoEm = agora;
-    const anterior = path.join(PUBLICO, `${prefixo}.json`);
-    if (fs.existsSync(anterior)) {
-      try {
-        const { geradoEm: g, ...resto } = JSON.parse(fs.readFileSync(anterior, 'utf8'));
-        if (JSON.stringify(resto) === JSON.stringify(corpo)) { geradoEm = g; iguais += 1; }
-      } catch { /* arquivo velho ilegível: grava o novo */ }
-    }
-    const texto = JSON.stringify({ geradoEm, ...corpo });
-    fs.writeFileSync(path.join(nova, `${prefixo}.json`), texto);
-    bytes += texto.length;
-    indice[prefixo] = { geradoEm, ...corpo.periodo, emenda: corpo.emenda, doLongo: { anual: anual.doLongo, trimestral: trimestral.doLongo } };
+    }, { anual: anual.doLongo, trimestral: trimestral.doLongo });
+  }
+  for (const prefixo of Object.keys(BDRS_DA_CVM)) {
+    if (indice[prefixo]) continue;
+    const b = await balancoDoBdr(prefixo, bruto);
+    if (!b) { console.error(`  aviso: ${BDRS_DA_CVM[prefixo].bdr} sem balanço na CVM (CNPJ não confere ou sem períodos)`); continue; }
+    const faixa = (l) => (l.length ? { de: l[0].fim, ate: l[l.length - 1].fim } : null);
+    await gravar(prefixo, {
+      prefixo, periodo: { anual: faixa(b.anual), trimestral: faixa(b.trimestral) }, emenda: { anual: null, trimestral: null },
+      financeira: b.financeira, bdr: BDRS_DA_CVM[prefixo].bdr, anual: b.anual, trimestral: b.trimestral, multiplos: null,
+    }, { anual: b.anual.length, trimestral: b.trimestral.length });
   }
   fs.writeFileSync(path.join(nova, 'indice.json'), JSON.stringify({ geradoEm: agora, fonte: bruto.fonte, brutoGeradoEm: bruto.geradoEm, empresas: indice }));
   // Troca no fim: carga que cai no meio deixa a pasta da noite anterior inteira.
@@ -183,4 +226,4 @@ async function principal() {
   console.log(`  bruto de ${bruto.geradoEm?.slice(0, 10)} · ${((Date.now() - inicio) / 1000).toFixed(0)} s\n`);
 }
 
-principal().catch((e) => { console.error('\n  Falhou:', e.stack || e.message, '\n'); process.exit(1); });
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) principal().catch((e) => { console.error('\n  Falhou:', e.stack || e.message, '\n'); process.exit(1); });

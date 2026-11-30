@@ -222,7 +222,7 @@ function extrasDoBdr(l, sec, laFora, cvmTri = null) {
     campos: {
       acoesLaFora: sec?.acoes?.valor ?? null, paridade: sec?.paridade?.valor ?? l.paridade ?? null, acoesFonte: sec?.acoes?.fonte || null,
       cadastro: c ? { nome: c.nome, atividade: c.atividade, sic: c.sic, bolsas: c.bolsas, fimExercicio: c.fimExercicio, constituida: c.constituida, sede: c.sede } : null,
-      fonteBalanco: sec?.fonte ? { fonte: sec.fonte, exercicioNasdaq: sec.nasdaq?.exercicio || null } : null,
+      fonteBalanco: sec?.fonte ? { fonte: sec.fonte, exercicioNasdaq: sec.nasdaq?.exercicio || null, ...(sec.fonte === 'CVM' && sec.prefixoCvm ? { prefixoCvm: sec.prefixoCvm } : {}) } : null,
       triLaFora, lucroAnos, projLaFora, retLaFora, provB3: !!sec?.proventosB3Ok && Array.isArray(pb), fatEntre: l.fatoresEntre || null,
       // Comunicados à SEC dos últimos 90 dias (8-K pelo assunto, 6-K, balanços entregues), como os da CVM.
       secDocs: (sec?.comunicadosSec || []).slice(0, 8).map((x) => ({ dt: x.dt, form: x.form, titulo: x.titulo, link: x.link })),
