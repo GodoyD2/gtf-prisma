@@ -242,6 +242,7 @@ Regras que não podem ser quebradas:
 6. O leitor não sabe que existe um pacote: nunca escreva "pacote", "segundo os dados fornecidos" ou algo parecido. Sem primeira pessoa, sem clichê ("investidores de olho", "dia agitado", "em compasso de espera", "no radar dos investidores"), sem pergunta retórica, sem exclamação.
 7. Ticker entre parênteses na primeira menção de cada empresa, com o ticker exato do pacote.
 8. Horários como no pacote ("às 10h30"). Datas por extenso curto ("nesta segunda").
+9. Sem atribuir fonte: escreva o fato como fato. Nunca "segundo o Valor", "segundo a Bloomberg", "de acordo com o InfoMoney", "informou o Estadão", nem nome de jornal ou site em lugar nenhum do texto. Vale também para órgão e instituição: em vez de "o IPCA subiu 0,4%, segundo o IBGE", escreva "o IPCA subiu 0,4% em outubro". A instituição entra só quando ela é o sujeito do fato ("o Copom manteve a Selic", "o Focus elevou a projeção"). Fala de pessoa continua com quem disse ("Galípolo disse que...").
 
 Formato:
 - titulo: manchete informativa de até 110 caracteres, com o fato principal do dia (não uma lista de assuntos).
@@ -282,9 +283,15 @@ export function errosDeConteudo(todo, pacoteTexto, vetado = VETADO) {
   return erros;
 }
 
+// "Segundo o Valor", "de acordo com a Bloomberg": o dono pediu em 30/11/2026 o fato sem a fonte ("está repetindo
+// sempre segundo tal lugar"). O texto que insistir volta para a segunda tentativa com o erro.
+const ATRIBUICAO = /\b(?:segundo|de acordo com|conforme)\s+(?:o|a|os|as|dados d[oa]s?)\s+\p{Lu}[\p{L}&.-]*|\b(?:informou|informa|apurou|noticiou|publicou)\s+(?:o|a)\s+(?:Valor|InfoMoney|Bloomberg|Estad[ãa]o|Money Times|Reuters|Folha|CNN|Exame)\b/u;
+
 export function conferir(texto, pacoteTexto, fontes) {
   const todo = [texto.titulo, texto.linhaFina, ...(texto.corpo || [])].join('\n');
   const erros = errosDeConteudo(todo, pacoteTexto);
+  const atrib = todo.match(ATRIBUICAO);
+  if (atrib) erros.push(`atribuição de fonte (escreva só o fato, sem "segundo"): "${atrib[0]}"`);
   if (!texto.titulo || texto.titulo.length > 140) erros.push('título vazio ou com mais de 140 caracteres');
   if (!texto.linhaFina || texto.linhaFina.length > 440) erros.push('linha fina vazia ou com mais de 440 caracteres');
   if (!Array.isArray(texto.corpo) || texto.corpo.length < 3 || texto.corpo.length > 7) erros.push('o corpo precisa ter de 4 a 6 parágrafos');
