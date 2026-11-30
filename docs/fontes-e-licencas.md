@@ -57,6 +57,10 @@ assinaturas.** Coluna "Situação": `oficial` é dado público de órgão de gov
 As ideias e parte das contas vêm do OpenBB (github.com/OpenBB-finance/OpenBB, Apache License 2.0), reescritas em JavaScript;
 o OpenBB não é instalado nem chamado. Onde a conta segue a de lá, o arquivo diz qual e cita a licença.
 
+Os indicadores de estrutura do gráfico avançado (swings, BOS, CHoCH, OB e FVG) têm a lógica portada de
+smart-money-concepts (github.com/joshyattridge/smart-money-concepts, licença MIT, Copyright (c) 2020 NeuralNine), reescrita
+em JavaScript; o texto da licença está em `research/vendor/LICENSE-smart-money-concepts.txt`.
+
 | página | série | fonte | situação |
 | --- | --- | --- | --- |
 | ETFs, composição | dez maiores posições, setores e classes de ativo dos ETFs americanos | Yahoo Finance (quoteSummary, dado da Morningstar) | termos (Yahoo e Morningstar) |

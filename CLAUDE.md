@@ -2944,6 +2944,24 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     é levada à escala do papel no primeiro ponto à vista (`baseDaComparacao`) e o eixo passa a mostrar a variação em %;
     zoom e rolagem refazem a base. O papel continua em preço por dentro, então indicadores, desenhos e marcas seguem só
     dele. Vale no D, no S e no M.
+- **Indicadores de estrutura (30/11/2026, pedido do dono)**, grupo "Estrutura" da lista de Indicadores (com um "?" que
+  explica cada um), todos desligados de fábrica e nas duas páginas, do 5min ao mensal: estrutura (topos, fundos, BOS e
+  CHoCH), liquidez (swings que o preço ainda não tocou), blocos de ordem (OB), lacunas (FVG), perfil de volume das velas à
+  vista com o POC e a Banda de tendência (ATR), a conta do SuperTrend. **Só visual: nada de alvo, TP, seta de compra ou
+  venda, nem sinal** (só a equipe recomenda), e nada em inglês na tela além de sigla (o nome em inglês só vai na busca).
+  - **Licença**: a lógica de swing, quebra, OB e FVG foi portada de joshyattridge/smart-money-concepts (MIT, "Copyright (c)
+    2020 NeuralNine"; texto em `research/vendor/LICENSE-smart-money-concepts.txt` e crédito no código). Nada é dependência.
+  - **Difere da biblioteca de propósito, para não redesenhar o passado**: ela inventa um swing na primeira e na última
+    vela, decide o BOS pelos quatro swings seguintes e força alternância de topo e fundo. Aqui o swing só existe confirmado
+    n velas depois (nenhum nas n últimas) e a quebra é o FECHAMENTO além do último swing já confirmado: no sentido da
+    anterior é BOS, no contrário CHoCH. O bloco de ordem não usa volume. O teste compara a série cortada com a inteira.
+  - OB morre quando o preço o atravessa; FVG, quando o preço volta a tocá-la. Aparecem só os mais recentes de cada lado
+    (a liquidez, os mais perto do preço): em vinte anos de diário sobram dezenas de zonas velhas.
+  - Contas puras em `PrismaGraficoEstrutura`; `montarEstrutura` calcula uma vez por `montarSeries` e pinta numa primitiva
+    da série (`camadaDeEstrutura`), em índice de vela (`logicalToCoordinate`), por isso vale em todo período. O perfil é
+    refeito no próprio desenho, com memória da janela; com o de opções ligado, vai para a esquerda dele. Volume em ações,
+    espalhado entre a mínima e a máxima de cada vela. Papel sem volume ou só com fechamento diz o motivo na legenda.
+  - A cor destes não é trocada pela regra da cor livre (`instanciaNova`): o par para cima e para baixo é igual em todos.
 - **Tirar o indicador no próprio painel** (24/11/2026, pedido do dono: "dê a opção de remover o volume, no próprio
   indicador e não apenas lá em cima"): um × na legenda do Volume, do IFR e do MACD (`data-tirar`), como no
   TradingView. É o caminho do Indicadores: desliga, refaz as séries na mesma janela, desmarca a caixa de lá e grava a
