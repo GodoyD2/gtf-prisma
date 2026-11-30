@@ -64,7 +64,7 @@
         for (const x of etfs) {
           if (x.g === 'eua') continue;
           // `ret` é cópia: o preço ao vivo escreve em EMP[t].ret, e a linha da lista fica como veio.
-          novo(x.t, { t: x.t, n: x.n, tipo: 'etf', fundo: x, preco: x.preco, precoEm: x.dataPreco, ret: { ...(x.ret || {}) }, liq: x.liq, risco: x.risco || null, sg: GRUPO_ETF[x.g] || 'ETF' });
+          novo(x.t, { t: x.t, n: x.n, tipo: 'etf', fundo: x, preco: x.preco, precoEm: x.dataPreco, ret: { ...(x.ret || {}) }, liq: x.liq, risco: x.risco || null, sg: GRUPO_ETF[x.g] || 'ETF', logoSrc: `/research/logos/etf/${encodeURIComponent(x.t)}.svg` });
         }
         // ETFs dos EUA: em dólar, velas de historico/etfs/eua e a vela de hoje pelo Yahoo.
         for (const x of Array.isArray(fora?.etfs) ? fora.etfs : []) {

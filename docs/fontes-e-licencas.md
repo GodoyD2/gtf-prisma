@@ -27,6 +27,7 @@ assinaturas.** Coluna "Situação": `oficial` é dado público de órgão de gov
 | Mercados | Commodities (Brent, WTI, gás, ouro, prata, cobre, minério, soja, milho, café, açúcar) | Yahoo Finance, contratos futuros contínuos (primeiro vencimento, sem ajuste de rolagem) | termos (Yahoo; os preços são de CME/NYMEX/COMEX/ICE/SGX) |
 | Mercados | VIX | Yahoo Finance (^VIX, da Cboe) | termos (Cboe) |
 | ETFs | ETFs de renda fixa e FI-Infra: série diária (fora do COTAHIST) | Yahoo Finance, `<CÓDIGO>11.SA`; lista pelas listas ETF-RF e FI-INFRA da B3 | termos (Yahoo e B3) |
+| Logos | Ícones de empresas, fundos e moedas (`scripts/logos.mjs`) | icons.brapi.dev, Financial Modeling Prep, CoinGecko, site da gestora ou da administradora (endereço do cadastro da CVM) e favicons do Google | termos (as marcas são dos donos; conferir os termos de cada serviço) |
 | Prêmio de ADR e BDR | ADRs brasileiras (PBR, VALE, ITUB...), dólar BRL=X e ação lá fora dos BDRs | Yahoo Finance; ações e BDRs da B3 | termos (Yahoo e B3) |
 | Índices da B3 | IFIX, SMLL, IDIV, IBrX 100, IMOB, IFNC, UTIL, IMAT, ICON: fechamento diário e carteira teórica | B3, `indexStatisticsProxy` e `indexProxy/GetPortfolioDay` | termos (B3: índices são marca da B3; difusão comercial de índice exige licença) |
 

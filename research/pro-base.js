@@ -69,11 +69,10 @@
   // CoinGecko de reserva.
   const logo = (t, tam = 20) => {
     const e = EMP[t];
-    const src = e?.ext ? e.logoSrc : `/research/logos/${encodeURIComponent(t)}.svg`;
-    const reserva = e?.ext && e.logoReserva ? e.logoReserva : null;
-    if (!src && !reserva) return `<span class="lg sem" style="--t:${tam}px" data-i="${esc(iniciais(t))}"></span>`;
-    const erro = reserva ? `if(this.dataset.r){this.parentNode.classList.add('sem');this.remove()}else{this.dataset.r=1;this.src='${esc(reserva)}'}` : "this.parentNode.classList.add('sem');this.remove()";
-    return `<span class="lg" style="--t:${tam}px" data-i="${esc(iniciais(t))}"><img src="${esc(src || reserva)}" alt="" loading="lazy" onerror="${erro}"></span>`;
+    // Em cadeia: o arquivo do repositório, o que a rodada da noite achou (scripts/logos.mjs) e a imagem da CoinGecko.
+    const r = [e?.logoSrc || (e?.ext ? null : `/research/logos/${encodeURIComponent(t)}.svg`), `/historico/logos/${encodeURIComponent(t)}.svg`, e?.logoReserva].filter(Boolean);
+    const erro = "var r=this.dataset.r?this.dataset.r.split('|'):[];if(r.length){this.dataset.r=r.slice(1).join('|');this.src=r[0]}else{this.parentNode.classList.add('sem');this.remove()}";
+    return `<span class="lg" style="--t:${tam}px" data-i="${esc(iniciais(t))}"><img src="${esc(r[0])}" alt="" loading="lazy" data-r="${esc(r.slice(1).join('|'))}" onerror="${erro}"></span>`;
   };
   /** Preço com a moeda do papel: em dólar (ETF dos EUA e cripto) leva "US$" e mais casas no que vale centavos. */
   const precoCurto = (e) => (!fin(e?.preco) ? '—' : e.moeda === 'USD' ? `US$ ${num(e.preco, e.preco >= 1 ? 2 : e.preco >= 0.01 ? 4 : 6)}` : num(e.preco, 2));

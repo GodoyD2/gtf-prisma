@@ -259,7 +259,9 @@
   /* ------------------------------------------------------------ peças */
   const CLASSE_TIPO = { tijolo: 'fii-ti', papel: 'fii-pa', fof: 'fii-fo', hibrido: 'fii-hi', desenv: 'fii-de' };
   function logoFii(f, tam, esc) {
-    return `<span class="logo ${tam || ''} fii-logo ${CLASSE_TIPO[f.tipo] || 'fii-hi'}"><span class="mono">${esc(String(f.t).slice(0, 4))}</span></span>`;
+    // Arquivo do repositório, depois o que a rodada da noite achou (scripts/logos.mjs), depois as letras.
+    const t = encodeURIComponent(f.t); const s4 = esc(String(f.t).slice(0, 4));
+    return `<span class="logo ${tam || ''} fii-logo ${CLASSE_TIPO[f.tipo] || 'fii-hi'}"><img src="/research/logos/${t}.svg" alt="" loading="lazy" data-r="/historico/logos/${t}.svg" onerror="var r=this.dataset.r?this.dataset.r.split('|'):[];if(r.length){this.dataset.r=r.slice(1).join('|');this.src=r[0]}else{this.outerHTML='<span class=mono>${s4}</span>'}"></span>`;
   }
   function linhaBusca(f, { esc, brl, deltaS }) {
     const v = vivaDe(f.t);

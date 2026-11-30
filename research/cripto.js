@@ -473,13 +473,14 @@
   /*
    * Logo da moeda: a cópia do site, `research/logos/<SÍMBOLO>.svg`, como o das empresas. As dez de 24/11/2026 vieram da
    * CoinGecko, a pedido do dono ("coloca os logos das criptos também"), para não depender do endereço de lá. Sem o
-   * arquivo (moeda que entrou na lista depois), vale o da CoinGecko; sem os dois, o símbolo.
+   * arquivo (moeda que entrou na lista depois), vale o da rodada da noite (historico/logos) e o da CoinGecko; sem eles, o símbolo.
    */
   function logoCripto(c, tam, esc) {
     const img = vivas.get(c.s)?.img || c.img;
     const s4 = esc(String(c.s).slice(0, 4));
-    const reserva = /^https:\/\//.test(img || '') ? ` data-reserva="${esc(img)}"` : '';
-    return `<span class="logo ${tam || ''}"><img src="/research/logos/${encodeURIComponent(c.s)}.svg" alt="" loading="lazy" referrerpolicy="no-referrer"${reserva} onerror="if(this.dataset.reserva){this.src=this.dataset.reserva;this.removeAttribute('data-reserva')}else{this.outerHTML='<span class=mono>${s4}</span>'}"></span>`;
+    const t = encodeURIComponent(c.s);
+    const r = [`/historico/logos/${t}.svg`, ...(/^https:/.test(img || '') ? [img] : [])].map(esc).join('|');
+    return `<span class="logo ${tam || ''}"><img src="/research/logos/${t}.svg" alt="" loading="lazy" referrerpolicy="no-referrer" data-r="${r}" onerror="var r=this.dataset.r?this.dataset.r.split('|'):[];if(r.length){this.dataset.r=r.slice(1).join('|');this.src=r[0]}else{this.outerHTML='<span class=mono>${s4}</span>'}"></span>`;
   }
   /** A linha da busca do topo (o app.js põe dentro do item dele). */
   function linhaBusca(c, { esc, num, deltaS }) {

@@ -4863,8 +4863,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
   pelo ticker (`LOGOS` no app.js é a lista do pacote, das carteiras e do Ibovespa) e, sem arquivo, mostra as
   iniciais. Em 24/11/2026 entraram mais 67, das empresas e dos BDRs que chegaram à lista, conferidos um a um numa
   folha (pedido do dono: "baixe o logo de todas as empresas novas que chegaram"). O INBR34 usa o do INBR32,
-  porque a brapi não tem o código novo. Ficam com as iniciais a PepsiCo (o PEPB34 da brapi é um globo),
-  a SK Hynix e a Anthropic (sem ícone na brapi, que responde 404).
+  porque a brapi não tem o código novo.
+  **Nenhum ticker fica sem logo, e nada é à mão (30/11/2026, pedido do dono).** `npm run logos` (`scripts/logos.mjs`, regras
+  em `_logos.mjs`) monta a lista de tudo que o site mostra e procura para quem não tem arquivo: outra classe da empresa,
+  brapi, Financial Modeling Prep pelo código lá fora (PEPB34, SKHY34, ANTH34), CoinGecko e, no FII, a mesma gestora pelo CNPJ
+  e o ícone do site dela (endereço do cadastro de gestores da CVM, com o favicon do Google de reserva), e por último a
+  administradora. Roda toda noite depois dos ETFs e grava em `historico/logos/` (sem fonte fica em `sem-fonte.json`, com nova
+  tentativa em 7 dias); com `--repo` grava em `research/logos`, para commitar. O front tenta `research/logos`, depois
+  `historico/logos`, e só então as letras. Ícone errado visto na tela entra por hash em `RECUSADOS` (favicon padrão do
+  Next.js no site da Urca, o da B3 no RZLC11). SVG de site de gestora é rasterizado: vem sem fundo e some num dos temas.
 - O `server.js` abre o `index.html` de uma pasta que tenha um (o `research/`), como a Vercel. As
   demais rotas desconhecidas continuam caindo no app.
 - Protótipo e estudo de origem: `prototipo/site` e `prototipo/estudo` (fora do git e do deploy).

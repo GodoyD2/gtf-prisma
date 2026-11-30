@@ -277,6 +277,10 @@ if [ -z "$SO_DEPLOY" ]; then
   # estão no COTAHIST. Uma consulta por segundo, uns 2 minutos e meio. Falhou, fica a lista anterior (saída 3 avisa).
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') ETFs de renda fixa"; npm run --silent etfs:rf 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "ETFs de renda fixa do site não refeitos por inteiro (segue o que havia; ver prisma-historico.log)"
+  # Logo de todo ticker do site (scripts/logos.mjs), depois das listas de FII, cripto e ETF: só procura para quem não tem
+  # arquivo, e grava em historico/logos/. Nunca derruba nada.
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') logos"; node scripts/logos.mjs 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+    || aviso "logos do site não conferidos (ver prisma-historico.log)"
   # Histórico das recomendações do site (historico/recomendacoes/, página #/historico-recomendacoes): o que o site mostra
   # de cada Guia, lido do Supabase (só leitura), comparado com o registro em dados/recomendacoes/ (no repositório), que
   # ganha uma linha quando a recomendação muda ou o alvo anda 1%; o retorno sai de historico/precos/. Uns segundos.

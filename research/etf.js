@@ -708,8 +708,9 @@
   };
   function logoEtf(e, tam, esc) {
     const txt = esc(String(e.g === 'eua' ? e.t : e.a || e.t).slice(0, 4));
-    const src = logoDe(e);
-    return `<span class="logo ${tam || ''} etf-logo ${CLASSE_DO_GRUPO[e.g] || 'etf-rv'}">${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mono>${txt}</span>'">` : `<span class="mono">${txt}</span>`}</span>`;
+    // Sem o arquivo do repositório, o que a rodada da noite achou (scripts/logos.mjs), depois as letras.
+    const novo = `/historico/logos/${encodeURIComponent(e.t)}.svg`; const src = logoDe(e);
+    return `<span class="logo ${tam || ''} etf-logo ${CLASSE_DO_GRUPO[e.g] || 'etf-rv'}"><img src="${src || (e.g === 'eua' ? `/research/logos/etf/${encodeURIComponent(e.t)}.svg` : novo)}" alt="" loading="lazy" data-r="${novo}" onerror="var r=this.dataset.r?this.dataset.r.split('|'):[];if(r.length){this.dataset.r=r.slice(1).join('|');this.src=r[0]}else{this.outerHTML='<span class=mono>${txt}</span>'}"></span>`;
   }
   /** A linha da busca do topo (o app.js põe dentro do item dele). */
   function linhaBusca(e, { esc, brl, deltaS }) {

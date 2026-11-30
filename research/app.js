@@ -175,7 +175,17 @@
   const linkAcao = (t) => `#/acao/${encodeURIComponent(t)}`;
   const LOGOS = new Set([...LISTA.map((e) => e.t), ...(M.ibov || []).map((x) => x.t), 'BOVA11', 'IVVB11', 'DIVO11', 'SMAL11', ...P.carteiras.flatMap((c) => c.composicao.map((p) => p.t))]);
   const logoSrc = (t) => `/research/logos/${encodeURIComponent(t)}.svg`;
-  const logo = (t, tam = '') => `<span class="logo ${tam}">${LOGOS.has(t) ? `<img src="${logoSrc(t)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mono>${esc(String(t).slice(0, 4))}</span>'">` : `<span class="mono">${esc(String(t).slice(0, 4))}</span>`}</span>`;
+  /*
+   * O logo tenta, em ordem, research/logos (no repositório), research/logos/etf (fundo na Minha Carteira) e
+   * historico/logos (o que a rodada da noite achou para ticker novo, scripts/logos.mjs); só então vão as letras.
+   */
+  const logo = (t, tam = '') => {
+    const s4 = esc(String(t || '').slice(0, 4));
+    if (!/^[A-Z0-9]{4,8}$/.test(t || '')) return `<span class="logo ${tam}"><span class="mono">${s4}</span></span>`;
+    const r = [`/historico/logos/${t}.svg`];
+    if (!LOGOS.has(t) && /(11|39)$/.test(t)) r.unshift(`/research/logos/etf/${t}.svg`);
+    return `<span class="logo ${tam}"><img src="${logoSrc(t)}" alt="" loading="lazy" data-r="${r.join('|')}" onerror="var r=this.dataset.r?this.dataset.r.split('|'):[];if(r.length){this.dataset.r=r.slice(1).join('|');this.src=r[0]}else{this.outerHTML='<span class=mono>${s4}</span>'}"></span>`;
+  };
   const empCel = (e, tam = 's') => `<span class="emp">${logo(e.t, tam)}<span class="emp-txt"><span class="emp-t">${esc(e.t)}</span><span class="emp-n">${esc(e.n)}</span></span></span>`;
   const empLink = (t, tam = 's') => { const e = EMP[t]; return e ? `<a class="emp" href="${linkAcao(t)}">${logo(t, tam)}<span class="emp-txt"><span class="emp-t">${esc(t)}</span><span class="emp-n">${esc(e.n)}</span></span></a>` : `<span class="emp">${logo(t, tam)}<span class="emp-txt"><span class="emp-t">${esc(t)}</span></span></span>`; };
   // A leitura do Sistema de valor diz o que os números mostram, nunca compra ou venda: no site, a
