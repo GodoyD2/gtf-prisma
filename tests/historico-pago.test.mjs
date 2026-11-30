@@ -144,3 +144,9 @@ test('vendidos a descoberto nos EUA: na vitrine só que existe e a data, sem nú
   const v = VITRINE_DA_PASTA['vendidos-eua']({ t: 'NVDA', em: '2026-11-30', data: '2026-11-13', vendido: 305, volume: 312, dias: 0.9, pct: 0.01, s: [['2026-11-13', 305, 312]] });
   assert.deepEqual(v, { t: 'NVDA', em: '2026-11-30', data: '2026-11-13', vitrine: { vendidos: true } });
 });
+
+test('SEC na página do BDR: na vitrine só o que existe e o link do 10-K', async () => {
+  const { VITRINE_DA_PASTA } = await import('../scripts/_historico-pago.mjs');
+  const doc = { forma: '10-K', link: 'https://www.sec.gov/x' };
+  assert.deepEqual(VITRINE_DA_PASTA['sec-bdr']({ t: 'X', em: 'e', neg: { n: 3, l: [[1]] }, inst: null, seg: { total: 9, produto: [['a', 1]] }, doc }), { t: 'X', em: 'e', doc, vitrine: { receita: true, gestoras: false, administradores: true } });
+});

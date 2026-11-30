@@ -40,11 +40,15 @@
   }
   async function montar(t, { vivo, dd }) {
     const e = dd.EMP?.[t]; if (e?.tipo !== 'bdr' || !e.us) return;
-    const j = await fetch(`/historico/sec-bdr/${encodeURIComponent(e.us)}.json`).then((r) => (r.ok ? r.text() : null)).then((x) => { try { return JSON.parse(x); } catch (er) { return null; } }).catch(() => null);
+    let j = await fetch(`/historico/sec-bdr/${encodeURIComponent(e.us)}.json`).then((r) => (r.ok ? r.text() : null)).then((x) => { try { return JSON.parse(x); } catch (er) { return null; } }).catch(() => null);
+    // De assinante, como os vendidos (30/11/2026): na vitrine o arquivo vem sem número e o plano pago o completa pela rota.
+    if (j?.vitrine && raiz.PrismaPlano?.completar) j = await raiz.PrismaPlano.completar('sec-bdr', e.us, j);
     const alvo = document.getElementById('s-noticias') || document.querySelector('#conteudo .secao:last-of-type');
     if (!vivo() || !j?.t || !alvo || document.getElementById('s-sec')) return;
-    const h = secao(j, { ...dd, us: e.us }); if (!h) return;
-    alvo.insertAdjacentHTML('beforebegin', h);
+    const v = j.vitrine;
+    const h = v ? (v.receita || v.gestoras || v.administradores ? `<section id="s-sec" class="secao mq" style="margin-top:36px"><div class="secao-cab"><div><p class="sobre">Na SEC</p><h2 class="titulo-secao">Receita, gestoras e administradores</h2></div></div><div class="card"><div class="tabela-envolve"><table class="tabela"><tbody>${dd.linhasOcultas ? dd.linhasOcultas(9, 1) : ''}</tbody></table></div></div></section>` : '') : secao(j, { ...dd, us: e.us });
+    if (!h) return;
+    alvo.insertAdjacentHTML('beforebegin', dd.pro ? dd.pro(h, 'Receita, gestoras e administradores', 'De onde vem a receita, quem tem mais ações e o que os administradores negociaram ficam com os planos Investidor e Pro.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }) : h);
     const s = document.getElementById('s-sec');
     s.addEventListener('click', (ev) => {
       if (ev.target.closest('#sb-ver')) { s.querySelectorAll('.sb-mais').forEach((x) => { x.hidden = false; }); ev.target.closest('#sb-ver').remove(); return; }

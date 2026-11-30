@@ -4586,7 +4586,7 @@
     VIEWS.acao.montar = function (t, ...resto) {
       const r = montarAcao.call(this, t, ...resto);
       let vivo = true; aoSair(() => { vivo = false; });
-      window.PrismaSecBdr.montar(String(t || '').toUpperCase(), { vivo: () => vivo, dd: { esc, num, dataBr, EMP } });
+      window.PrismaSecBdr.montar(String(t || '').toUpperCase(), { vivo: () => vivo, dd: { esc, num, dataBr, EMP, pro, linhasOcultas } });
       return r;
     };
   }

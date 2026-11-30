@@ -4956,7 +4956,8 @@ reescritas aqui, com a origem no comentário do arquivo. Passos na rodada da noi
     sobre quantidade a 1% do fechamento, na escala da época), porque tabela de CUSIP é paga. O nome vem invertido
     ("DISNEY WALT CO"); papel com menos de 40 gestoras é CUSIP errado e fica sem o cartão. Emenda RESTATEMENT troca o
     relatório, NEW HOLDINGS soma;
-  - 403 ou 429 param a rodada. Fatores de risco: só o link do 10-K (traduzir ou resumir pede IA, que é paga).
+  - 403 ou 429 param a rodada. Fatores de risco: só o link do 10-K (traduzir ou resumir pede IA, que é paga);
+  - de assinante, como os vendidos (30/11/2026): trava na tela e `sec-bdr` em `PASTAS_PAGAS`, nos dois arquivos.
 
 ## Relatório automático por empresa (seção Relatório da página da ação, desde 26/11/2026)
 
