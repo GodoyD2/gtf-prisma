@@ -795,8 +795,10 @@
         return REF.get(k);
       }
       const [p, d] = k === 'IBOV' ? [M.ibovNivel, M.ibovD1] : [EMP[k]?.preco, EMP[k]?.ret?.d1];
+      // Papel ainda sem negócio na rodada do pacote (sem `vela`) está com o preço e a variação do pregão anterior: a referência é
+      // o próprio preço. Sem isso ele falhava na trava de 1% e ficava o dia sem preço ao vivo.
       // FII e ETF (research/pro-fundos.js): o preço é o fechamento da lista dele, de `precoEm`; só é o de hoje se a lista for de hoje.
-      const hoje = EMP[k]?.fundo ? EMP[k].precoEm === agoraSp().dia : vivoHoje();
+      const hoje = EMP[k]?.fundo ? EMP[k].precoEm === agoraSp().dia : vivoHoje() && (k === 'IBOV' || Array.isArray(EMP[k]?.vela));
       REF.set(k, !fin(p) ? null : hoje ? (fin(d) ? p / (1 + d) : null) : p);
     }
     return REF.get(k);
@@ -805,8 +807,8 @@
   async function atualizarAoVivo(lista, soNovos) {
     if (vivoPedindo || document.hidden || !noPregao()) return false;
     const agora = Date.now();
-    const marcados = [...new Set([...lista(), 'IBOV', 'DI1F31'])].filter((k) => k === 'IBOV' || k === 'DI1F31' || (EMP[k] && !EMP[k].ext));
-    const pedir = marcados.filter((k) => (soNovos ? !vivoEm.has(k) : agora - (vivoEm.get(k) || 0) >= VIVO_A_CADA - 15000)).sort().slice(0, 80);
+    const marcados = [...new Set(['IBOV', 'DI1F31', ...lista()])].filter((k) => k === 'IBOV' || k === 'DI1F31' || (EMP[k] && !EMP[k].ext));
+    const pedir = marcados.filter((k) => (soNovos ? !vivoEm.has(k) : agora - (vivoEm.get(k) || 0) >= VIVO_A_CADA - 15000)).slice(0, 80).sort(); // o corte vem antes da ordem: o papel aberto nunca fica de fora
     if (!pedir.length) return false;
     pedir.forEach((k) => refDe(k));
     vivoPedindo = true;

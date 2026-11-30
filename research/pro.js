@@ -87,7 +87,14 @@
       ? `<button type="button" class="wl-ic" data-acao="add" title="Adicionar papel">${IC.mais}</button><button type="button" class="wl-ic" data-acao="divisor" title="Novo divisor (por exemplo: Ações, BDRs)">${IC.divisor}</button><button type="button" class="wl-ic" data-acao="mais" title="Renomear ou apagar a lista">${IC.pontos}</button>`
       : `<button type="button" class="wl-ic" data-acao="mais" title="Copiar para uma lista sua">${IC.pontos}</button>`;
   }
+  // A lista aberta para os painéis (a Varredura técnica); `lista` avisa quando os papéis dela mudam.
+  PP.listaAberta = () => papeisDaLista.slice();
   function pintarLista() {
+    const antes = papeisDaLista.join();
+    desenharLista();
+    if (papeisDaLista.join() !== antes) PP.emitir('lista');
+  }
+  function desenharLista() {
     const minha = listaDoUsuario(LS.atual);
     const el = $('#wl');
     if (!minha) {
@@ -409,7 +416,7 @@
     setTimeout(semPapel, 4000); // as listas dos fundos demoram: o Trader não fica sem papel
   } else semPapel();
   sparksDaLista();
-  pedirNovos = PP.iniciarAoVivo(() => [PP.papel, ...papeisDaLista.slice(0, 40)], () => {
+  pedirNovos = PP.iniciarAoVivo(() => [PP.papel, ...papeisDaLista.slice(0, 40), ...(PP.papeisDosPaineis?.() || [])], () => {
     const t = PP.papel;
     const rolagem = $('.tm-lista .pn-corpo').scrollTop;
     pintarCabecalho(t); pintarLista(); $('.tm-lista .pn-corpo').scrollTop = rolagem;
@@ -419,4 +426,5 @@
     PP.emitir('vivo'); // os painéis do mercado (research/pro-paineis.js) se repintam
   });
   PP.ao('papel', () => setTimeout(pedirNovos, 0));
+  PP.ao('layout', () => setTimeout(pedirNovos, 0)); // painel que entrou pode pedir papéis que a lista não tem
 })();
