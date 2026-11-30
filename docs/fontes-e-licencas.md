@@ -76,3 +76,4 @@ o OpenBB não é instalado nem chamado. Onde a conta segue a de lá, o arquivo d
 | Economia global | World Economic Outlook | FMI, api.imf.org | oficial (FMI, citar a fonte; conferir o uso comercial) |
 | Economia global | ajuste dos futuros do VIX e fechamento do VIX | Cboe, CSVs públicos | termos (Cboe) |
 | Economia global | navios por dia em estreitos e canais | FMI e Universidade de Oxford, PortWatch (ArcGIS) | termos (PortWatch: citar a fonte; conferir o uso comercial) |
+| BDR, SEC | Formulário 4, 13F e receita por segmento do 10-K | SEC EDGAR (www.sec.gov e data.sec.gov) | oficial (governo dos EUA) |

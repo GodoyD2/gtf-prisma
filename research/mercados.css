@@ -251,3 +251,12 @@ body.gratuito #s-historico-rec .rc-tab tr.so-pro td { filter: blur(6px); user-se
 .gl-tab tr.on td { background: var(--cobalto-fundo); }
 .gl-tab td, .gl-tab th { padding-left: 8px; padding-right: 8px; }
 @media (max-width: 560px) { .gl-tab td, .gl-tab th { padding-left: 5px; padding-right: 5px; font-size: 12.5px; } }
+
+/* SEC na página do BDR (research/sec-bdr.js), prefixo sb-. */
+.sb-linha { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 40px 52px; } .sb-linha em { font-style: normal; text-align: right; color: var(--tinta-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sb-tab td, .sb-tab th { padding-left: 8px; padding-right: 8px; } .sb-papel { display: block; font-size: 11.5px; font-weight: 400; }
+#sb-inst .sb-tab td:first-child { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #s-sec #sb-neg { margin-top: 18px; } #s-sec .mq-grade2 > .card { margin-top: 0; } #sb-seg .mq-h4:first-child { margin-top: 0; } .sb-doc { margin-top: 14px; }
+.sb-tab td a, .sb-doc a { color: var(--cobalto-texto); }
+@media (max-width: 560px) { .sb-tab .mq-esconde { display: none; } .sb-tab td, .sb-tab th { padding-left: 5px; padding-right: 5px; font-size: 12.5px; } #sb-inst .sb-tab td:first-child { max-width: 150px; } .sb-linha { grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) 38px 46px; gap: 8px; } }
+.sb-quem { max-width: 300px; } .sb-quem b, .sb-quem .sb-papel { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .sb-quem { max-width: 106px; } #sb-neg .sb-tab td:first-child, #sb-neg .sb-tab th:first-child { padding-left: 0; } #sb-neg .sb-tab td:nth-child(4), #sb-neg .sb-tab th:nth-child(4) { padding-right: 0; } #sb-neg .sb-tab td { font-size: 12px; } }

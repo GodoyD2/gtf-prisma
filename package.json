@@ -48,6 +48,7 @@
     "vendidos:eua": "node scripts/vendidos-eua.mjs",
     "trader:varredura": "node scripts/trader-varredura.mjs",
     "site:global": "node scripts/site-global.mjs",
+    "sec:bdr": "node scripts/sec-bdr.mjs",
     "site:premios": "node scripts/site-premios.mjs",
     "etfs:fora": "node scripts/etfs-fora.mjs",
     "etfs:composicao": "node scripts/etfs-composicao.mjs",
