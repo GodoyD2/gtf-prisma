@@ -5359,6 +5359,32 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
   `lafora`), sem eventos nem marcas do Prisma; o preço ao vivo da B3 não pede esses papéis. Trilho e doca mostram o fundo
   (patrimônio, taxa, dividendos) ou a moeda (posição e valor de mercado), e os retornos e o risco da série (365 dias na cripto).
 
+### Ferramentas do Trader (desde 30/11/2026)
+
+Três painéis do catálogo do Layout (fora do layout padrão), no fim do `pro-paineis.js`; contas puras em
+`research/pro-ferramentas.js` (`PrismaFerramentas`), testes em `tests/pro-ferramentas.test.mjs`. É FATO, nunca sinal: nada
+de compra, venda, oportunidade, sobrevendido ou alvo, e a casa não sugere regra nem parâmetro. Médias e IFR são os do
+gráfico avançado (`GA.sma`, `GA.ema`, `GA.rsi`), chamados, não copiados.
+- **Quem mais se mexe** (`mexe`): ações e units do Ibovespa com giro de R$ 5 milhões. Amplitude (máxima menos mínima, sobre
+  a abertura) da vela do preço ao vivo, da do pacote (`e.vela`) ou, fora do pregão, de `historico/trader/varredura.json`
+  (`npm run trader:varredura`, na rodada da noite: a última vela de cada papel, ~39 KB, para não baixar 16 MB de velas).
+  Um dia só por vez: papel sem a vela do dia fica sem amplitude. Volatilidade de 20 sobre a de 250 pregões, das séries do
+  pacote, só com pregões encerrados.
+- **Varredura técnica** (`varredura`): IFR 14 abaixo de 30 ou acima de 70, cruzamento da média de 200 nos últimos 5
+  pregões, máxima e mínima de 52 semanas (252 pregões, pelo fechamento), no Ibovespa ou na lista aberta (`PP.listaAberta`,
+  evento `lista`). Séries de `P.series`, com o preço ao vivo no último ponto, marcado; FII e ETF pela série longa; ETF dos
+  EUA e cripto ficam de fora, contados. Conferido: IFR e média de 200 iguais aos das velas do gráfico nas 76 do Ibovespa.
+- **Testar uma regra** (`regra`): cruzamento de médias, IFR 14 ou rompimento, no papel aberto, sobre as velas do gráfico
+  até o último pregão encerrado. Só comprado, entrada e saída no fechamento do evento; médias usam a história de antes do
+  período; a janela do rompimento não inclui o próprio pregão; custo uma vez por operação e uma vez no comprar e segurar;
+  operação aberta no fim entra no acumulado e fica fora dos acertos. Preço sem proventos, e a tela diz. Nenhuma regra vem
+  escolhida, trocar de papel limpa o resultado, e não há busca da melhor regra.
+- **O pacote do pregão repete o preço anterior no dia de quem ainda não negociou** (papel sem `vela`): a varredura descarta
+  esse ponto. E a referência do preço ao vivo (`refDe`) desses papéis é o próprio preço: antes eles falhavam na trava de 1%
+  e ficavam sem preço ao vivo (18 das 76 do Ibovespa na manhã de 30/11/2026). O `research/app.js` ainda tem a regra antiga.
+- Com um dos dois primeiros painéis na tela, o preço ao vivo pede o Ibovespa inteiro (`PP.papeisDosPaineis`); o corte dos
+  80 papéis por pedido vem antes da ordem alfabética, com Ibovespa, DI e o papel aberto na frente.
+
 ## Trade Ideas: acesso para usuários com login
 
 Tela `trade-ideas`, fora do fluxo de carteira. Monta o documento de operação
