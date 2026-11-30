@@ -4427,7 +4427,7 @@
         <ol class="rk">${r.empresas.map(item).join('')}</ol>
         <p class="rk-pe">Como é feita: em cada indicador, a melhor das comparadas leva 100 pontos, a pior leva 0 e as do meio ficam em degraus iguais; empate divide. A nota é a média dos indicadores em que a empresa tem número, todos com o mesmo peso. Quem está sem múltiplo por causa de prejuízo fica em último naquele indicador. Não entram a recomendação da equipe, o Sistema de valor nem os percentis do Prisma, mesmo tendo seta na tabela.</p></section>`;
     },
-    tabela(emps) {
+    linhasDaTabela(grupos, emps) {
       const n = emps.length + 1;
       const seta = (l) => (l.dir ? `<span class="cmp-dir" title="${l.dir > 0 ? 'Maior é melhor' : 'Menor é melhor'}">${l.dir > 0 ? '↑' : '↓'}</span>` : '');
       const celula = (l, e, melhores) => {
@@ -4438,10 +4438,13 @@
       };
       // O título do grupo vai num span (.cmp-grupo) que fica parado quando a tabela rola de lado: a célula ocupa a
       // tabela inteira, e o sticky dela não tem para onde ir.
-      const corpo = GRUPOS_CMP.map((g) => `<tr class="sep"><td colspan="${n}"><span class="cmp-grupo">${esc(g.nome)}${g.pro ? `<a class="pill-pro cmp-trava" href="#/planos">${IC.cadeado} Assinantes</a>` : ''}</span></td></tr>${g.linhas.map((l) => {
+      return grupos.map((g) => `<tr class="sep"><td colspan="${n}"><span class="cmp-grupo">${esc(g.nome)}${g.pro ? `<a class="pill-pro cmp-trava" href="#/planos">${IC.cadeado} Assinantes</a>` : ''}</span></td></tr>${g.linhas.map((l) => {
         const melhores = melhoresDaLinha(l, emps);
         return `<tr${g.pro ? ' class="so-pro"' : ''}><td>${esc(l.rot)}${seta(l)}</td>${emps.map((e) => celula(l, e, melhores)).join('')}</tr>`;
       }).join('')}`).join('');
+    },
+    tabela(emps) {
+      const corpo = Comparar.linhasDaTabela(GRUPOS_CMP, emps);
       // O cabeçalho com as empresas mora numa faixa própria, FORA da caixa que rola de lado: dentro dela o sticky
       // se prende à caixa e nunca enxerga a página, e era por isso que ele sumia ao descer a tabela. As duas
       // tabelas têm as mesmas classes e o mesmo colgroup, então as colunas batem; o montar() copia a rolagem
@@ -4504,6 +4507,17 @@
       let parar = null;
       let vez = 0; let vivo = true;
       aoSair(() => { vivo = false; parar?.(); });
+      // Bancos: crédito, capital e composição da carteira pelo IF.data (research/bancos-bacen.js). Só com banco na lista, e
+      // fora do ranking: entram depois, quando os arquivos chegam.
+      if (window.PrismaBacen?.comparar && emps.some((e) => e.fin)) {
+        Promise.all(emps.map(async (e) => [e.t, e.fin ? await window.PrismaBacen.baixar(e.t) : null])).then((pares) => {
+          const corpoT = $('#cmp-corpo tbody');
+          const c = vivo && corpoT ? window.PrismaBacen.comparar(Object.fromEntries(pares), { num }) : null;
+          if (!c) return;
+          corpoT.insertAdjacentHTML('beforeend', Comparar.linhasDaTabela(c.grupos, emps));
+          if (c.barras.length) corpoT.closest('section').insertAdjacentHTML('beforebegin', window.PrismaBacen.quadroComparar(c, { esc, num }));
+        });
+      }
       const desenhar = async () => {
         const minha = ++vez;
         let datas = P.datas;

@@ -1641,6 +1641,8 @@ grava `historico/bancos-bacen/<TICKER>.json` (15 bancos, 23 papéis, até 50 tri
 - `$filter=CodInst eq 'A' or ...` funciona e reproduz a resposta inteira (~150 MB por data-base sem ele).
 - Papel -> banco pelo CNPJ base (B1 ou B2) ou pela `A_MAO`; CNPJ "0" (XP na B3) não é o Banco do Brasil. StoneCo e PagSeguro
   ficam fora: a carteira do SCR delas é recebível de lojista (0,02% de atraso).
+- **No Comparar** (30/11/2026): com banco na lista, crédito, capital e composição da carteira por modalidade, todos na MESMA
+  data-base (`comparar` no `bancos-bacen.js`), e as barras empilhadas. Fora do ranking; a composição não tem direção.
 - **Balanço da CVM nos BDRs** (Inter, Aura, JBS N.V.): `BDRS_DA_CVM` no `historico-balancos.mjs`, com o CNPJ conferido; a página
   usa pelo `fonteBalanco.prefixoCvm` e só se o arquivo disser `bdr` igual. O Inter preencheu o plano de indústria até o 1T24:
   receita e resultado desses anos ficam vazios, e os do 2T24 e 4T24 também (troca de plano). JBS N.V. só desde o 2T25.

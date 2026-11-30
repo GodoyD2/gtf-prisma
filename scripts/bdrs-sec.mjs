@@ -2021,7 +2021,7 @@ async function principal() {
         const t6 = await trimestresDo6k(r, regra6k, hoje);
         if (t6?.trimestres.some((t) => fin(t.receita))) {
           r.trimestral = t6.trimestres.slice(-20);
-          r.trimestralFonte = { fonte: 'balanço trimestral da companhia (6-K)', tipo: '6k', buscadoEm: hoje, conferidoNosExercicios: t6.conferencia.filter((c) => c.receita.ok && !c.receita.emCurso).map((c) => c.ano), semReceita: false };
+          r.trimestralFonte = { fonte: 'balanço trimestral, 6-K', tipo: '6k', buscadoEm: hoje, conferidoNosExercicios: t6.conferencia.filter((c) => c.receita.ok && !c.receita.emCurso).map((c) => c.ano), semReceita: false };
           r.avisos.push(`trimestres pelo balanço do 6-K: ${r.trimestral.length}, até ${r.trimestral[r.trimestral.length - 1].fim}`);
           (relatorio.trimestres6k ||= []).push(`${bdr} (${t6.conferencia.map((c) => `${c.ano}: ${c.receita.emCurso ? 'em curso' : c.receita.ok ? `soma ${((c.receita.soma / c.receita.sec - 1) * 100).toFixed(1)}% do exercício` : 'não bate'}`).join(', ')})`);
         } else r.avisos.push('o balanço do 6-K não fechou com o exercício: ficam os trimestres do Yahoo');

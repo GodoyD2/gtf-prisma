@@ -80,6 +80,73 @@
     paradas.push(G.barras($('bb-g4'), { categorias: ult.map((t) => tri(t.am)), valores: ult.map((t) => (fin(t.tri?.lucro) ? t.tri.lucro / 1e9 : null)), cor: css('--e4'), altura: 230, passoMultiplo: 4, fmt: (x) => num(x, Math.abs(x) < 10 ? 2 : 1) }));
     return () => paradas.forEach((f) => f?.());
   }
+  /* ------------------------------------------------------------ Comparar (30/11/2026): os bancos lado a lado */
+  /** Modalidade de exibição, na ordem do quadro: [chave, rótulo, nomes do IF.data em PF, nomes em PJ, cor]. */
+  const MODALIDADES = [
+    ['cartao', 'Cartão de crédito', ['Cartão de Crédito'], [], '--e1'],
+    ['consignado', 'Consignado', ['Empréstimo com Consignação em Folha'], [], '--e2'],
+    ['pessoal', 'Empréstimo pessoal sem consignação', ['Empréstimo sem Consignação em Folha'], [], '--e3'],
+    ['habitacao', 'Habitacional', ['Habitação'], ['Habitacional'], '--e4'],
+    ['veiculos', 'Veículos (pessoa física)', ['Veículos'], [], '--e5'],
+    ['rural', 'Rural e agroindustrial', ['Rural e Agroindustrial'], ['Rural e Agroindustrial'], '--cmp-6'],
+    ['giro', 'Capital de giro', [], ['Capital de Giro', 'Capital de Giro Rotativo'], '--cmp-5'],
+    ['outrosPf', 'Outros, pessoa física', null, [], '--tinta-4'],
+    ['outrosPj', 'Outros, pessoa jurídica', [], null, '--tinta-3'],
+  ];
+  /** A carteira no Brasil por modalidade de exibição: { chave: { v, venc } }. `null` na tabela é "o que sobrou". */
+  function composicao(j) {
+    const out = {};
+    const soma = (xs) => ({ v: xs.reduce((a, x) => a + (fin(x[1]) ? x[1] : 0), 0), venc: xs.length && xs.every((x) => fin(x[2]) || !x[1]) ? xs.reduce((a, x) => a + (x[2] || 0), 0) : null });
+    const usado = (i) => new Set(MODALIDADES.flatMap((m) => m[i] || []));
+    const u = { 2: usado(2), 3: usado(3) };
+    for (const m of MODALIDADES) {
+      const pega = (i, xs) => (m[i] === null ? xs.filter((x) => !u[i].has(x[0])) : xs.filter((x) => m[i].includes(x[0])));
+      out[m[0]] = soma([...pega(2, j.modalidades?.pf || []), ...pega(3, j.modalidades?.pj || [])]);
+    }
+    const total = Object.values(out).reduce((a, x) => a + x.v, 0);
+    return { total, partes: out };
+  }
+  /**
+   * Os grupos do Comparar, no formato do GRUPOS_CMP do app.js. `arqs`: { ticker: arquivo }. Todas na mesma data-base, a
+   * mais nova entre elas; banco em outra data-base fica com traço. Sem `rank`: não entra no ranking da comparação.
+   */
+  function comparar(arqs, { num }) {
+    const todos = Object.values(arqs).filter(Boolean);
+    if (!todos.length) return null;
+    const ref = todos.map((j) => j.base).sort().pop();
+    const val = {};
+    for (const [t, j] of Object.entries(arqs)) if (j && j.base === ref) val[t] = { u: j.t[j.t.length - 1], c: composicao(j) };
+    const de = (k) => (e) => valor(val[e.t]?.u, k) ?? null;
+    const pct = (c) => (x) => `${num(x * 100, c)}%`;
+    const bi = (x) => `R$ ${Math.abs(x) >= 1e12 ? `${num(x / 1e12, 2)} tri` : `${num(x / 1e9, Math.abs(x) < 1e10 ? 2 : 1)} bi`}`;
+    const parte = (k) => (e) => { const c = val[e.t]?.c; return c && c.total > 0 ? c.partes[k].v / c.total : null; };
+    const atraso = (k) => (e) => { const p = val[e.t]?.c.partes[k]; return p && p.v > 0 && fin(p.venc) ? p.venc / p.v : null; };
+    const tem = (f) => Object.keys(val).some((t) => fin(f({ t })) && f({ t }) !== 0);
+    const M = MODALIDADES;
+    const grupos = [
+      { nome: `Crédito no Banco Central, ${base(ref)}`, linhas: [
+        { rot: 'Carteira de crédito', v: de('carteira'), f: bi }, { rot: 'Carteira no Brasil', v: de('brasil'), f: bi },
+        { rot: 'Pessoa física', v: (e) => { const x = val[e.t]?.u; return fin(x?.pf) && x.brasil > 0 ? x.pf / x.brasil : null; }, f: pct(0) },
+        { rot: 'Pessoa jurídica', v: (e) => { const x = val[e.t]?.u; return fin(x?.pj) && x.brasil > 0 ? x.pj / x.brasil : null; }, f: pct(0) },
+        { rot: 'Clientes com crédito', v: de('clientes'), f: (x) => (x >= 1e6 ? `${num(x / 1e6, 1)} mi` : `${num(x / 1e3, 0)} mil`) },
+        { rot: 'Inadimplência', dir: -1, v: de('inadimplencia'), f: pct(2) }, { rot: 'Vencido há 15 dias ou mais', dir: -1, v: de('vencido15'), f: pct(2) },
+        { rot: 'Perda esperada sobre a carteira', v: de('provisaoPct'), f: pct(1) }, { rot: 'Cobertura da inadimplência', dir: 1, v: de('cobertura'), f: pct(0) },
+        { rot: 'Basileia', dir: 1, v: de('basileia'), f: pct(1) }, { rot: 'Capital principal', dir: 1, v: de('capitalPrincipal'), f: pct(1) },
+        { rot: 'ROE em 12 meses, no Banco Central', dir: 1, v: de('roe'), f: pct(1) }, { rot: 'Depósitos', v: de('depositos'), f: bi },
+      ] },
+      // Composição sem direção: ter mais cartão ou mais agro não é melhor nem pior.
+      { nome: 'Composição da carteira no Brasil', linhas: M.filter((m) => tem(parte(m[0]))).map((m) => ({ rot: m[1], v: parte(m[0]), f: pct(1) })) },
+      { nome: 'Vencido há 15 dias ou mais, por modalidade', linhas: M.filter((m) => tem(atraso(m[0]))).map((m) => ({ rot: m[1], dir: -1, v: atraso(m[0]), f: pct(1) })) },
+    ];
+    const barras = Object.entries(arqs).filter(([t]) => val[t]).map(([t]) => ({ t, total: val[t].c.total, partes: M.map((m) => [m[1], val[t].c.partes[m[0]].v / val[t].c.total, m[4]]).filter((p) => p[1] > 0) })).filter((b) => b.total > 0);
+    const fora = Object.entries(arqs).filter(([t]) => !val[t]).map(([t, j]) => (j ? `${t}: a última data-base é ${base(j.base)}` : `${t}: não é banco no IF.data`));
+    return { ref, grupos, barras, fora };
+  }
+  /** O quadro da composição: uma barra empilhada por banco. */
+  function quadroComparar(c, { esc, num }) {
+    const cores = MODALIDADES.filter((m) => c.barras.some((b) => b.partes.some((p) => p[0] === m[1])));
+    return `<section class="secao card" id="cmp-bacen"><div class="card-cab"><div><h3 class="card-titulo">De que é feita a carteira de crédito</h3><p class="card-sub">Percentual da carteira no Brasil por modalidade, data-base ${base(c.ref)}</p></div></div><div class="card-corpo">${c.barras.map((b) => `<div class="bb-emp"><div class="bb-emp-rot"><b>${esc(b.t)}</b><span>R$ ${num(b.total / 1e9, 1)} bi</span></div><div class="bb-emp-barra" role="img" aria-label="${esc(b.t)}: ${b.partes.map((p) => `${p[0]} ${num(p[1] * 100, 1)}%`).join(', ')}">${b.partes.map((p) => `<i style="width:${(p[1] * 100).toFixed(2)}%;background:var(${p[2]})" title="${esc(p[0])}: ${num(p[1] * 100, 1)}%"></i>`).join('')}</div></div>`).join('')}<div class="bb-leg bb-leg-cmp">${cores.map((m) => `<span><i style="background:var(${m[4]})"></i>${m[1]}</span>`).join('')}</div><p class="mq-fonte">Fonte: IF.data, Banco Central, data-base ${base(c.ref)}, a mesma para todos. Inadimplência: carteira inadimplida arrastada sobre a carteira no Brasil. No Nubank, no Inter e na XP é a operação no Brasil. A composição não tem destaque: ter mais de uma modalidade não é melhor nem pior. Estes números não entram no ranking.${c.fora.length ? ` Sem número: ${c.fora.map(esc).join('; ')}.` : ''}</p></div></section>`;
+  }
   const baixar = (t) => fetch(`/historico/bancos-bacen/${encodeURIComponent(t)}.json`).then((r) => (r.ok ? r.text() : null)).then((x) => { try { const j = JSON.parse(x); return j?.t?.length ? j : null; } catch (e) { return null; } }).catch(() => null);
-  raiz.PrismaBacen = { secao, desenhar, baixar, tri, GRUPOS };
+  raiz.PrismaBacen = { secao, desenhar, baixar, tri, GRUPOS, MODALIDADES, composicao, comparar, quadroComparar };
 })(typeof window !== 'undefined' ? window : globalThis);

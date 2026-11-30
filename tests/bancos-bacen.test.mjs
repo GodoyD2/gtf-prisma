@@ -53,3 +53,26 @@ test('balanço da CVM do BDR só com o CNPJ conferido', async () => {
   assert.equal(await balancoDoBdr('PETR', { empresas: { PETR: { cnpj: '1', periodos: [] } } }), null);
   assert.deepEqual(Object.values(BDRS_DA_CVM).map((x) => x.bdr).sort(), ['AURA33', 'INBR34', 'JBSS32']);
 });
+
+const B = globalThis.PrismaBacen;
+const arq = (ts) => ({ base: ts.at(-1).am, t: ts, modalidades: { pf: ts.at(-1).modPf, pj: ts.at(-1).modPj } });
+const numF = (v, c) => v.toFixed(c);
+test('Comparar: a composição soma a carteira no Brasil e o cartão do Nu e do Itaú confere', () => {
+  for (const ts of [itau, nu]) { const c = B.composicao(arq(ts)); perto(c.total / ts.at(-1).brasil, 1, 1e-9); }
+  const i = B.composicao(arq(itau)); perto(i.partes.cartao.v, 151294834668.42, 1);
+  perto(i.partes.cartao.v / i.total, 0.188, 1e-3); perto(i.partes.rural.v, 6029637501.27 + 18746468423.84, 1);
+});
+test('Comparar: direção só onde é clara, fora do ranking, e quem não tem dado fica sem número', () => {
+  const c = B.comparar({ ITUB4: arq(itau), ROXO34: arq(nu), PETR4: null }, { num: numF });
+  assert.ok(c.grupos.every((g) => !g.rank)); assert.ok(c.grupos[1].linhas.every((l) => !l.dir));
+  const l = c.grupos[0].linhas.find((x) => x.rot === 'Inadimplência'); assert.equal(l.dir, -1); perto(l.v({ t: 'ITUB4' }), 0.03447); assert.equal(l.v({ t: 'PETR4' }), null);
+  assert.match(c.fora.join(), /PETR4/); assert.match(c.grupos[0].nome, /06\/2026/);
+  for (const b of c.barras) perto(b.partes.reduce((a, p) => a + p[1], 0), 1, 1e-9);
+  assert.doesNotMatch(B.quadroComparar(c, { esc: String, num: numF }), /NaN|undefined|—/);
+  assert.equal(B.comparar({ PETR4: null }, { num: numF }), null);
+});
+test('Comparar: banco em outra data-base não é comparado', () => {
+  const velho = { ...arq(itau.slice(0, -1)), base: '202603' };
+  const c = B.comparar({ ITUB4: velho, ROXO34: arq(nu) }, { num: numF });
+  assert.equal(c.grupos[0].linhas[0].v({ t: 'ITUB4' }), null); assert.match(c.fora.join(), /03\/2026/);
+});
