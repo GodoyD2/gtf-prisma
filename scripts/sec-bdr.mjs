@@ -109,13 +109,15 @@ async function trimestres() {
   gravar(path.join(CACHE, '13f.json'), { em: new Date().toISOString(), t }); return t;
 }
 let t13 = []; try { t13 = await trimestres(); } catch (e) { console.error(`13F: ${e.message} (fica o guardado)`); t13 = ler(path.join(CACHE, '13f.json'))?.t || []; }
+// A fatia só sai quando a contagem é da mesma coisa que o 13F conta: com as classes somadas (Alphabet, Berkshire) o CUSIP é
+// de uma classe e o denominador, de todas.
 function institucional(t, b) {
   const [a, c] = t13; const x = a?.papeis?.[t];
   // Poucas gestoras num papel destes é CUSIP errado (uma classe sem negócio), não falta de interesse.
   if (!x || x.n < 40) return null;
   const fa = ESCALA(t, a.fim); const y = c?.papeis?.[t]?.n >= 40 ? c.papeis[t] : null; const fc = y ? ESCALA(t, c.fim) : 1;
-  const emAdr = /ADR/.test(b.acoes?.fonte || ''); const acoes = b.acoes?.valor; const antes = new Map((y?.maiores || []).map((m) => [m[0], m[2] * fc]));
-  return { fim: a.fim, antes: y ? c.fim : null, n: x.n, nAntes: y?.n ?? null, total: Math.round(x.total * fa), totalAntes: y ? Math.round(y.total * fc) : null, pct: acoes > 0 && (!b.soAnual || emAdr) && x.total * fa <= acoes ? (x.total * fa) / acoes : null,
+  const umaClasse = /ADR|^capa do relatório/.test(b.acoes?.fonte || '') && t !== 'BRK-B'; const acoes = b.acoes?.valor; const antes = new Map((y?.maiores || []).map((m) => [m[0], m[2] * fc]));
+  return { fim: a.fim, antes: y ? c.fim : null, n: x.n, nAntes: y?.n ?? null, total: Math.round(x.total * fa), totalAntes: y ? Math.round(y.total * fc) : null, pct: acoes > 0 && umaClasse && (!b.soAnual || /ADR/.test(b.acoes.fonte)) && x.total * fa <= acoes ? (x.total * fa) / acoes : null,
     // Quem não estava entre as 40 maiores do trimestre anterior fica sem a comparação: pode ter estado na 41ª.
     maiores: x.maiores.slice(0, 10).map(([cik, nome, q]) => [nome, Math.round(q * fa), antes.has(cik) ? Math.round(antes.get(cik)) : null]) };
 }
@@ -147,11 +149,11 @@ for (const [t, b] of alvos) {
     const ik = f.form.findIndex((x) => x === '10-K' || x === '20-F' || x === '40-F'); let seg = velho?.seg || null; let doc = null;
     if (ik >= 0) {
       const a = f.accessionNumber[ik]; doc = { forma: f.form[ik], data: f.filingDate[ik], fim: f.reportDate[ik] || null, link: base(b.cik, a) + f.primaryDocument[ik] };
-      if ((seg?.acc !== a || seg.ver !== 4) && pedidos < MAX) {
+      if ((seg?.acc !== a || seg.ver !== 5) && pedidos < MAX) {
         const ix = JSON.parse(await (await pedir(`${base(b.cik, a)}index.json`)).text()).directory.item.map((x) => x.name);
         const inst = ix.find((x) => /_htm\.xml$/.test(x)); const lab = ix.find((x) => /_lab\.xml$/.test(x)) || ix.find((x) => /\.xsd$/.test(x)); let q = null;
         if (inst) { q = receitaPorSegmento(await (await pedir(base(b.cik, a) + inst)).text()); if (q) { const L = lab ? rotulos(await (await pedir(base(b.cik, a) + lab)).text()) : new Map(); for (const k of ['segmento', 'produto', 'regiao']) if (q[k]) q[k] = q[k].map((x) => [rotuloDoMembro(x.m, L), x.v, x.antes]); } }
-        seg = { acc: a, forma: f.form[ik], link: doc.link, ver: 4, ...(q || { vazio: true }) };
+        seg = { acc: a, forma: f.form[ik], link: doc.link, ver: 5, ...(q || { vazio: true }) };
       }
     }
     const inst = institucional(t, b);

@@ -4939,16 +4939,19 @@ reescritas aqui, com a origem no comentário do arquivo. Passos na rodada da noi
   responde 403 a robô. Futuros do VIX pelo CSV de ajuste da Cboe, só os mensais (as semanais repetem o preço do mensal);
   `cdn-api.cboe.com` está bloqueado por Cloudflare para robô. **PortWatch**: o serviço da ArcGIS alterna entre responder
   e "Invalid URL" por períodos de minutos (cada conexão fica presa a um servidor: pedido com `agent: false`), até 40
-  tentativas, e a noite que falha fica com o arquivo anterior.
+  tentativas, 6 minutos por noite; cada rota é gravada
+  por si, a mais velha primeiro, e a que falha fica com o dado anterior.
 
 - **SEC na página do BDR** (`npm run sec:bdr`, `historico/sec-bdr/`, `research/sec-bdr.js`): receita por segmento, produto e
   região (dados estruturados do último 10-K), gestoras do 13F e compras e vendas do Formulário 4 em 12 meses. O
   `www.sec.gov` exige contato no User-Agent: variável `SEC_CONTATO`, SÓ no `.env.local`, nunca em código, teste, log ou
   commit; sem ela o passo termina sem fazer nada. Armadilhas medidas:
   - no mesmo eixo a companhia publica os produtos e os grupos deles: `quebraQueFecha` acha o maior conjunto que soma o
-    total com a folga do arredondamento (com 0,5% a Oracle fechava com o grupo e as partes juntos), e o eixo que não fecha não sai. Os segmentos às vezes trazem o eixo de consolidação junto;
+    total com a folga do arredondamento (com 0,5% a Oracle fechava com o grupo e as partes juntos), e o eixo que não fecha não sai
+    (32 a 37 das 134 ficam sem: 20-F sem divisão, eliminações, um produto só);
+    fatia da companhia só com a contagem da capa ou em ADR (GOOGL e BRK-B têm duas classes). Os segmentos às vezes trazem o eixo de consolidação junto;
   - Formulário 4: só P e S; exercício, imposto, doação e prêmio ficam fora. Formulário lido não muda e fica em
-    `cache/sec/form4/`; a primeira carga leva cerca de uma hora e a noite só busca os novos (`SEC_BDR_MAX`, 2.500);
+    `cache/sec/form4/`; a primeira carga pediu uns 8 mil arquivos (meia hora a uma hora) e a noite só busca os novos (`SEC_BDR_MAX`, 2.500);
   - 13F: zip trimestral de 100 MB, lido por `unzip -p` e apagado. O CUSIP vem do nome e do PREÇO do fim do trimestre (valor
     sobre quantidade a 1% do fechamento, na escala da época), porque tabela de CUSIP é paga. O nome vem invertido
     ("DISNEY WALT CO"); papel com menos de 40 gestoras é CUSIP errado e fica sem o cartão. Emenda RESTATEMENT troca o

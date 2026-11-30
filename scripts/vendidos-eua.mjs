@@ -41,7 +41,8 @@ for (const t of us) {
   if (s.length < 2 || Date.now() - Date.parse(s.at(-1)[0]) > 75 * 864e5) { sem.push(t); continue; }
   const [d, q, v] = s.at(-1); const b = porUs.get(t); const acoes = b.acoes?.valor; const emAdr = /ADR/.test(b.acoes?.fonte || '');
   // Companhia que só entrega o 20-F conta ações comuns, e a FINRA conta ADRs (a Ternium dava 0,02%): sem fatia, salvo em ADR.
-  const pct = acoes > 0 && (!b.soAnual || emAdr) ? q / acoes : null;
+  // Contagem com as classes somadas (Alphabet, Berkshire) também: a posição vendida é de uma classe só.
+  const pct = acoes > 0 && (emAdr || (!b.soAnual && /^capa do relatório/.test(b.acoes.fonte))) ? q / acoes : null;
   const arq = path.join(SAIDA, `${t}.json`);
   fs.writeFileSync(`${arq}.tmp`, JSON.stringify({ t, em: new Date().toISOString(), data: d, vendido: q, volume: v, dias: diasParaCobrir(q, v), pct: pct > 0 && pct < 0.8 ? pct : null, adr: emAdr, s }));
   fs.renameSync(`${arq}.tmp`, arq); n += 1; if (d > ultima) ultima = d;
