@@ -266,3 +266,4 @@ body.gratuito #s-historico-rec .rc-tab tr.so-pro td { filter: blur(6px); user-se
 .bb-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--tinta-2); margin-bottom: 8px; } .bb-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 .bb-tab em { font-style: normal; color: var(--tinta-4); font-size: 11px; } .bb .bb-grupo td { font-weight: 600; color: var(--tinta); padding-top: 14px; }
 @media (max-width: 640px) { .bb-mod td, .bb-mod th { padding-left: 6px; padding-right: 6px; } .bb-mod td:first-child { white-space: normal; } .bb-tab .res-rot { min-width: 130px; max-width: 150px; white-space: normal; } }
+.bb > .mq-grade2 { align-items: stretch; } @media (min-width: 900px) { .bb > .mq-lads { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

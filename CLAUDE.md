@@ -1616,6 +1616,29 @@ data-base anterior, a comparação com o cartão que a proposta usa hoje e o PDF
 - Testes: `tests/emissores.test.mjs`, com o IF.data de 06/2026 das 129 instituições em
   `tests/fixtures/ifdata-resumo-2026-06.json`.
 
+## Banco Central na página do banco (seção `#s-bacen`, desde 30/11/2026)
+
+Pedido do dono: "inadimplência em todos os bancos", dados mais profundos, e por que Nubank e Inter não tinham trimestre.
+`npm run bancos:bacen` (`scripts/bancos-bacen.mjs`; contas puras em `_bancos-bacen.mjs`, testes em `tests/bancos-bacen.test.mjs`)
+grava `historico/bancos-bacen/<TICKER>.json` (15 bancos, 23 papéis, até 50 trimestres desde 03/2014) no laço da noite.
+`research/bancos-bacen.js` desenha. Só vai à API por data-base nova e, por 60 dias, pela mais recente; o resto sai do
+`cache/bancos-bacen.json` (fora do git). Aberto ao visitante, só fato. Medido na API em 30/11/2026:
+
+- **Inadimplência** é a conta 148834 do relatório 16 ("carteira ativa inadimplida arrastada"), sobre o Total Geral menos o
+  Exterior (é nessa base que C1 a C5 fecham); só existe desde 03/2025. A descrição não diz 90 dias, e a tela também não. Na
+  soma do sistema dá 4,78%, contra 4,59% da SGS 21082. "Vencido há 15 dias" (relatórios 11 e 13) é só o valor vencido.
+- **O crédito muda de lugar em 03/2025**: até 12/2024 só no conglomerado FINANCEIRO (TipoInstituicao 2, outro código) e depois
+  no prudencial (1). No Nu o financeiro deixa a instituição de pagamento de fora (65,5 bi contra 135,4): abaixo de 80% o
+  crédito antigo sai, com o motivo (Nu, BMG, BR Partners). 12/2024 sai para todos: a carteira por modalidade salta até 77% e volta no trimestre seguinte.
+- As contas de ativo, passivo e DRE trocam em 03/2025 (4.966); as de capital e de modalidade não. E-H só até 2024, problemáticos
+  só depois. `Saldo` nulo não é zero. DRE acumulada no semestre, isolada aqui.
+- `$filter=CodInst eq 'A' or ...` funciona e reproduz a resposta inteira (~150 MB por data-base sem ele).
+- Papel -> banco pelo CNPJ base (B1 ou B2) ou pela `A_MAO`; CNPJ "0" (XP na B3) não é o Banco do Brasil. StoneCo e PagSeguro
+  ficam fora: a carteira do SCR delas é recebível de lojista (0,02% de atraso).
+- **Balanço da CVM nos BDRs** (Inter, Aura, JBS N.V.): `BDRS_DA_CVM` no `historico-balancos.mjs`, com o CNPJ conferido; a página
+  usa pelo `fonteBalanco.prefixoCvm` e só se o arquivo disser `bdr` igual. O Inter preencheu o plano de indústria até o 1T24:
+  receita e resultado desses anos ficam vazios, e os do 2T24 e 4T24 também (troca de plano). JBS N.V. só desde o 2T25.
+
 ## Renda fixa da BW (#/bw-rf, desde 23/11/2026)
 
 Menu Brazil Wealth · Renda fixa, área `bw` (fechada). Pedido do dono depois de o Corleta passar a guardar os runs de

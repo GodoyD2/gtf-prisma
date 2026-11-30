@@ -3531,15 +3531,15 @@
       // Banco Central (research/bancos-bacen.js, historico/bancos-bacen/<TICKER>.json, desde 30/11/2026): IF.data dos bancos.
       if (e.fin && window.PrismaBacen) {
         window.PrismaBacen.baixar(t).then((d) => {
-          const antes = $('#s-indicadores') || $('#s-noticias');
-          if (!vivo || !d || !antes || $('#s-bacen')) return;
+          const res = $('#s-resultados');
+          if (!vivo || !d || !res || $('#s-bacen')) return;
           const ddB = { esc, num, dataBr };
           const ligarTodos = () => $('#bb-todos')?.addEventListener('click', () => {
             const tmp = document.createElement('div'); tmp.innerHTML = window.PrismaBacen.secao(d, ddB, { todos: true });
             $('#bb-tab').replaceWith(tmp.querySelector('#bb-tab'));
           });
-          antes.insertAdjacentHTML('beforebegin', window.PrismaBacen.secao(d, ddB));
-          $(`#subnav a[href="#${antes.id}"]`)?.insertAdjacentHTML('beforebegin', '<a href="#s-bacen">Banco Central</a>');
+          res.insertAdjacentHTML('afterend', window.PrismaBacen.secao(d, ddB));
+          $('#subnav a[href="#s-resultados"]')?.insertAdjacentHTML('afterend', '<a href="#s-bacen">Banco Central</a>');
           ligarTodos();
           aoSair(window.PrismaBacen.desenhar(d, { G, css, num, el: $('#s-bacen') }));
           religar(); marcada = null; marcar();
