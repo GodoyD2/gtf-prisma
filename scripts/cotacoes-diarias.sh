@@ -315,6 +315,12 @@ if [ -z "$SO_DEPLOY" ]; then
   # do art. 11 da Resolução CVM 44, dados abertos, rebaixados com mais de 20 horas. Falhou, fica o que havia.
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') administradores e controladores"; npm run --silent site:insiders 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
     || aviso "movimentação de administradores do site não refeita (segue o que havia; ver prisma-historico.log)"
+  # Passos das ideias do OpenBB (desde 30/11/2026), cada um independente: um que falha avisa e fica com o arquivo anterior.
+  # etfs:composicao: as maiores posições, os setores e as classes dos ETFs americanos (Yahoo; cada ETF uma vez por semana).
+  for passo in etfs:composicao; do
+    { echo "--- $(date '+%Y-%m-%d %H:%M:%S') $passo"; npm run --silent "$passo" 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
+      || aviso "$passo não refeito por inteiro (segue o que havia; ver prisma-historico.log)"
+  done
 
   npm run --silent publicar:cache >/dev/null 2>&1 || erro "no publicar:cache"
   npm run --silent publicar:ativo >/dev/null 2>&1 || erro "no publicar:ativo"

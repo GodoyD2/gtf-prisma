@@ -387,7 +387,7 @@
         <nav class="migalhas"><a href="#/etf">ETFs</a><span class="barra">/</span><span id="etf-migalha">${esc(t)}</span></nav>
         <div id="etf-corpo"><p class="mudo" style="margin-top:24px">Carregando…</p></div>
       </div>`;
-    const ficha = (titulo, sub, linhas, fonte) => `<section class="card" style="margin-top:18px">
+    const ficha = (titulo, sub, linhas, fonte) => `<section class="card" id="etf-ficha-sec" style="margin-top:18px">
         <div class="card-cab"><div><h3 class="card-titulo">${titulo}</h3><p class="card-sub">${sub}</p></div></div>
         <dl class="etf-ficha">${linhas.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
         <p class="mudo etf-nota etf-nota-card">${fonte}</p>
@@ -539,6 +539,9 @@
           <div id="etf-outros">${tabela(outros, false)}</div>
         </section>` : ''}`;
       ligarLinhas($('#etf-outros'));
+      // Composição (research/composicao.js): nos americanos e no BDR com o ETF de lá confirmado pelo preço.
+      const usDoEtf = dolar ? e.t : e.g === 'bdr' ? e.us : null;
+      if (usDoEtf) raiz.PrismaComposicao?.montar({ us: usDoEtf, alvo: $('#etf-ficha-sec'), vivo: () => vivo, dd: { esc, num, dataBr } });
 
       // A série: a da B3 nos daqui, as velas do Yahoo nos americanos.
       let base = null; let velasEua = null; let pos = new Map();

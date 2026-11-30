@@ -44,6 +44,7 @@
     "site:rendafixa": "node scripts/site-rendafixa.mjs",
     "site:premios": "node scripts/site-premios.mjs",
     "etfs:fora": "node scripts/etfs-fora.mjs",
+    "etfs:composicao": "node scripts/etfs-composicao.mjs",
     "cotacoes:conferir": "node scripts/conferir-cotacoes.mjs",
     "sellside": "node scripts/sellside.mjs",
     "empresas": "node scripts/empresas-b3.mjs",

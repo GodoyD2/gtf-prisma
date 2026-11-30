@@ -4868,6 +4868,19 @@ controladores. Cada uma é um script comum em `research/<nome>.js` que deixa `wi
 - CSS com prefixo próprio em `research/mercados.css` (`mq-`, `ap-`, `en-`, `si-`, `ac-`, `gs-`, `tr-`, `rc-`); `mk-` já é
   das marcas de evento do gráfico.
 
+## Ideias do OpenBB no site (desde 30/11/2026)
+
+Pedido do dono ("adicione tudo") sobre o repositório OpenBB (Apache 2.0): nada dele é instalado; fontes e contas são
+reescritas aqui, com a origem no comentário do arquivo. Passos na rodada da noite, num laço só no `cotacoes-diarias.sh`
+(`for passo in ...`), cada um independente. Fontes em `docs/fontes-e-licencas.md`.
+
+- **Composição dos ETFs americanos** (`npm run etfs:composicao`, `historico/etfs/composicao/`, `research/composicao.js`,
+  cartão na página do ETF americano e do BDR de ETF ligado, cada ETF uma vez por semana). A Nasdaq que o OpenBB usa
+  devolveu as linhas nulas (QQQ, SPY, IVV); vale o `topHoldings` do Yahoo pelo buscador do macOS. Ele não dá países nem a
+  data da carteira, e nenhum dos dois é deduzido (sufixo do código não serve: `ITUB4` vem sem `.SA`). Ouro, prata, bitcoin
+  e SGOV voltam zerados e ficam sem cartão (83 de 88 em 30/11/2026); setor só em fundo com metade em ações (o BNDX dizia
+  100% num setor). Pasta à parte: `fora.json` e `eua/` sobem antes do código.
+
 ## Relatório automático por empresa (seção Relatório da página da ação, desde 26/11/2026)
 
 Pedido do dono depois da comparação com a Parla Research ("Sim" à primeira das três lacunas): o relatório escrito por

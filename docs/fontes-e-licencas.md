@@ -51,3 +51,12 @@ assinaturas.** Coluna "Situação": `oficial` é dado público de órgão de gov
 | Fundos de ações (`historico/fundos/`) | CVM, informe diário e cadastro (dados abertos) | dado público |
 | Manchetes | RSS dos veículos (só título, veículo e link) | termos |
 | Textos de abertura, fechamento e panorama | redação pelo Claude sobre os dados acima | |
+
+## Fontes das ideias do OpenBB (branch openbb-ideias, desde 30/11/2026)
+
+As ideias e parte das contas vêm do OpenBB (github.com/OpenBB-finance/OpenBB, Apache License 2.0), reescritas em JavaScript;
+o OpenBB não é instalado nem chamado. Onde a conta segue a de lá, o arquivo diz qual e cita a licença.
+
+| página | série | fonte | situação |
+| --- | --- | --- | --- |
+| ETFs, composição | dez maiores posições, setores e classes de ativo dos ETFs americanos | Yahoo Finance (quoteSummary, dado da Morningstar) | termos (Yahoo e Morningstar) |
