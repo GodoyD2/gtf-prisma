@@ -782,3 +782,84 @@ export async function executarBwCarta({ method = 'GET', query = {}, body = {}, t
     return { status: e.status || 500, body: { erro: e.message } };
   }
 }
+
+// ------------------------------------------------------------------ carta automática
+
+const MES_SEGUINTE = (iso) => { const [a, m] = iso.split('-').map(Number); return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`; };
+/**
+ * A edição de uma reunião do Comitê: a reunião do fim do mês faz a carta do mês seguinte (comitê de 28/10/2026 fez a
+ * de novembro), e a da primeira quinzena, a do próprio mês. Exportado para o teste.
+ */
+export function mesDaEdicao(comite) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(comite || '')) throw erro(400, 'Data do comitê inválida.');
+  return Number(comite.slice(8, 10)) >= 15 ? MES_SEGUINTE(comite.slice(0, 7)) : comite.slice(0, 7);
+}
+
+/**
+ * A carta inteira sem ninguém apertar botão (pedido do dono, 30/11/2026): cria a edição, anexa a transcrição e o que
+ * veio junto (deck da reunião), pesquisa, propõe, redige os grupos, corrige o que a conferência barrou e PUBLICA se
+ * nada ficou bloqueado. É o mesmo caminho do botão "Gerar carta" da tela, feito aqui no servidor e sem o limite de
+ * tempo da Function: roda no Mac (scripts/bw-auto.mjs). Retoma de onde parou: etapa feita não é refeita, então
+ * rodar de novo depois de uma falha só gasta o que falta. Transcrição nova (o comitê reenviou) refaz tudo.
+ */
+export async function gerarCartaAutomatica({ comite, mes = mesDaEdicao(comite), transcricao, notas = '', publicarSePuder = true, log = () => {} }) {
+  if (!RE_MES.test(mes || '')) throw erro(400, 'Mês inválido.');
+  if (!transcricao?.texto || transcricao.texto.trim().length < 500) throw erro(400, 'A transcrição veio vazia ou curta demais.');
+  const existente = await lerRegistro(idDaCarta(mes));
+  if (existente?.payload?.status === 'publicada') return { mes, publicada: true, jaEstava: true };
+  if (!existente) {
+    const anteriorMes = (await lerRegistros('bw:carta:'))
+      .filter((r) => /^bw:carta:\d{4}-\d{2}$/.test(r.id) && r.payload?.status === 'publicada' && r.payload.mes < mes)
+      .map((r) => r.payload.mes).sort().pop() || null;
+    await criar({ mes, comite, anteriorMes });
+    log(`edição ${mes} criada (anterior: ${anteriorMes || 'nenhuma'})`);
+  }
+  // Insumos: a transcrição que chegou vale; se mudou, as etapas que dependiam dela recomeçam.
+  await salvarCarta(mes, null, (c) => {
+    const mudou = c.transcricao?.texto !== transcricao.texto;
+    if (mudou) {
+      c.transcricao = { nome: transcricao.nome || 'transcrição do comitê', texto: transcricao.texto, enviadaEm: new Date().toISOString(), automatica: true };
+      delete c.levantamento;
+      if (c.grade) c.grade.proposta = null;
+    }
+    if (notas && c.notas !== notas) { c.notas = notas; if (c.grade) c.grade.proposta = null; }
+    c.comite = comite || c.comite;
+    c.automatico = { ...(c.automatico || {}), inicio: c.automatico?.inicio || new Date().toISOString() };
+  });
+  let { carta } = await lerCartaCompleta(mes);
+  if (!carta.levantamento) {
+    // A pesquisa complementa: sem ela a carta sai com o painel, o comitê e a carta anterior.
+    try { const r = await levantar({ mes }); log(`pesquisa: ${r.body.fatos} fatos com fonte`); } catch (e) { log(`pesquisa falhou (segue sem): ${e.message}`); }
+  }
+  ({ carta } = await lerCartaCompleta(mes));
+  if (!carta.grade?.proposta) { await propor({ mes }); log('scores, tese e pauta propostos pelo modelo e aplicados'); }
+  let grupos;
+  ({ carta, grupos } = await lerCartaCompleta(mes));
+  const desde = carta.grade.proposta.em;
+  const faltam = () => Object.keys(GRUPOS).filter((g) => grupoAtivo(g, carta) && (!grupos[g]?.secoes?.length || (grupos[g].geradoEm || '') < desde));
+  // O primeiro grava o cache dos insumos; os outros saem juntos e só leem. Quem falha tenta de novo, um por vez.
+  for (let rodada = 0; rodada < 2 && faltam().length; rodada++) {
+    const [primeiro, ...resto] = faltam();
+    const um = async (g) => { try { await redigir({ mes, grupo: g }); log(`redigido: ${GRUPOS[g].rotulo}`); } catch (e) { log(`redação de ${GRUPOS[g].rotulo} falhou: ${e.message}`); } };
+    if (rodada === 0) { await um(primeiro); await Promise.all(resto.map(um)); } else for (const g of [primeiro, ...resto]) await um(g);
+    ({ carta, grupos } = await lerCartaCompleta(mes));
+  }
+  const c = await corrigir({ mes });
+  if (c.body.corrigidos || c.body.removidos) log(`conferência: ${c.body.corrigidos} trecho(s) corrigido(s), ${c.body.removidos} frase(s) sem fonte removida(s)`);
+  ({ carta, grupos } = await lerCartaCompleta(mes));
+  const v = verificar(carta, grupos);
+  const custo = Math.round(((carta.custos || []).reduce((a, x) => a + (x.usd || 0), 0) + Object.values(grupos).reduce((a, g) => a + (g.custo || 0), 0)) * 100) / 100;
+  let publicada = false;
+  if (v.podePublicar && publicarSePuder) {
+    await publicar({ mes, usuario: { email: 'automatico@prisma' } });
+    publicada = true;
+    log(`publicada (US$ ${custo})`);
+  }
+  return { mes, publicada, custo, resumo: v.resumo, gruposFaltando: v.gruposFaltando, podePublicar: v.podePublicar };
+}
+
+/** Carta + grupos para quem monta o PDF fora da tela (scripts/bw-auto.mjs). */
+export async function cartaParaDocumento(mes) {
+  const { carta, grupos } = await lerCartaCompleta(mes);
+  return { carta, grupos, ordem: Object.keys(GRUPOS) };
+}
