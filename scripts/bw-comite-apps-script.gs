@@ -1,74 +1,86 @@
 /**
  * Prisma · Comitê BW
  *
- * Cole este arquivo UMA vez em script.google.com, logado na conta da Brazil Wealth,
- * e rode a função `instalar` (o Google pede autorização de Drive e Documentos).
+ * Cole este arquivo UMA vez em script.google.com (Novo projeto), logado na conta da Brazil Wealth,
+ * e rode a função `instalar` (o Google pede autorização de Drive, Documentos e Apresentações).
  *
- * O que ele faz, sozinho, de 30 em 30 minutos:
- *  - procura as anotações do Gemini das reuniões do Comitê de Investimentos
- *    (documento com "Comitê" ou "Comite" no nome e "Gemini" ou "Anotações" ou "Notes");
- *  - copia o TEXTO de cada uma, uma vez só, para a pasta "Prisma · Comitê BW"
- *    (`AAAA-MM-DD comite.txt`, com a data da reunião);
+ * O que ele faz, sozinho, de 15 em 15 minutos:
+ *  - procura as anotações do Gemini e a transcrição das reuniões do Comitê dos últimos dias
+ *    (documento do Google com "Gemini", "Anotações", "Transcrição" ou "Transcript" no nome e, no
+ *    nome ou no texto, o Comitê);
+ *  - copia o TEXTO de cada uma, com todas as abas, para a pasta "Prisma · Comitê BW" do Drive
+ *    pessoal do Arthur (`AAAA-MM-DD anotacoes.txt`, `AAAA-MM-DD transcricao.txt`, com a data da
+ *    reunião). A pasta é sincronizada no Mac do Prisma, que gera a carta a partir dela;
  *  - copia também, como texto, a apresentação do Comitê do mês, se houver
  *    (`AAAA-MM-DD apresentacao.txt`).
  *
- * A pasta é compartilhada (leitor) com o e-mail pessoal abaixo. Nesse e-mail, adicione
- * a pasta ao "Meu Drive" (atalho) uma vez: é por ela que o Mac do Prisma lê.
- * Nada aqui apaga, move ou altera documento original.
+ * Cada versão de documento é copiada uma vez. Nada aqui apaga, move ou altera documento original.
  */
 
-const PASTA = 'Prisma · Comitê BW';
-const COMPARTILHAR_COM = 'arthurgodoybezerra@gmail.com';
+const PASTA_ID = '1JtsBizBSpfM_wU7Rf5H_ygprrldMPZsW'; // "Prisma · Comitê BW", compartilhada com esta conta
 const DIAS_PARA_TRAS = 10;
 
 function instalar() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('verificar').timeBased().everyMinutes(30).create();
-  pasta_();
+  DriveApp.getFolderById(PASTA_ID); // sem a pasta compartilhada com esta conta, para aqui com o erro
+  ScriptApp.newTrigger('verificar').timeBased().everyMinutes(15).create();
   verificar();
 }
 
-function pasta_() {
-  const it = DriveApp.getFoldersByName(PASTA);
-  const p = it.hasNext() ? it.next() : DriveApp.createFolder(PASTA);
-  const leitores = p.getViewers().map(u => u.getEmail()).concat(p.getEditors().map(u => u.getEmail()));
-  if (leitores.indexOf(COMPARTILHAR_COM) < 0) p.addViewer(COMPARTILHAR_COM);
-  return p;
-}
-
 function verificar() {
+  const pasta = DriveApp.getFolderById(PASTA_ID);
   const props = PropertiesService.getScriptProperties();
   const feitos = JSON.parse(props.getProperty('feitos') || '{}');
   const desde = new Date(Date.now() - DIAS_PARA_TRAS * 86400000).toISOString();
   const q = `mimeType = 'application/vnd.google-apps.document' and modifiedDate > '${desde}' and trashed = false`
-    + ` and (title contains 'Comitê' or title contains 'Comite' or title contains 'comitê' or title contains 'comite')`;
+    + ` and (title contains 'Gemini' or title contains 'Anota' or title contains 'Transcri' or title contains 'Notes')`;
   const docs = DriveApp.searchFiles(q);
-  const pasta = pasta_();
+  const datas = {};
   while (docs.hasNext()) {
     const f = docs.next();
     const nome = f.getName();
-    if (!/gemini|anota|notes/i.test(nome)) continue;
     const versao = f.getId() + '@' + f.getLastUpdated().getTime();
     if (feitos[versao]) continue;
-    const texto = DocumentApp.openById(f.getId()).getBody().getText();
+    const texto = textoDoDocumento_(f.getId());
     if (texto.length < 500) continue; // o Gemini ainda está escrevendo
+    if (!doComite_(nome, texto)) { feitos[versao] = 'fora'; continue; }
     const data = dataDe_(nome, f.getDateCreated());
-    gravar_(pasta, `${data} comite.txt`, `${nome}\n${f.getUrl()}\n\n${texto}`);
+    const tipo = /transcri/i.test(nome) ? 'transcricao' : 'anotacoes';
+    gravar_(pasta, `${data} ${tipo}.txt`, `${nome}\n${f.getUrl()}\n\n${texto}`);
     feitos[versao] = data;
-    apresentacao_(pasta, data);
+    datas[data] = true;
   }
+  Object.keys(datas).forEach(d => apresentacao_(pasta, d));
   props.setProperty('feitos', JSON.stringify(feitos));
 }
 
+// Reunião do Comitê: o nome diz, ou o texto fala do Comitê e de carta, alocação ou score.
+function doComite_(nome, texto) {
+  const sem = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/comit/.test(sem(nome))) return true;
+  const t = sem(texto);
+  return /comite/.test(t) && /(carta macro|carta|aloca|score)/.test(t);
+}
+
+// Texto de todas as abas (as anotações do Gemini trazem a transcrição numa aba própria).
+function textoDoDocumento_(id) {
+  const doc = DocumentApp.openById(id);
+  const partes = [];
+  const ler = tabs => tabs.forEach(t => {
+    try { partes.push(`## ${t.getTitle()}\n${t.asDocumentTab().getBody().getText()}`); } catch (e) {}
+    try { ler(t.getChildTabs()); } catch (e) {}
+  });
+  try { ler(doc.getTabs()); } catch (e) {}
+  if (!partes.length) partes.push(doc.getBody().getText());
+  return partes.join('\n\n').trim();
+}
+
 function apresentacao_(pasta, data) {
-  const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-  const d = new Date(data + 'T12:00:00');
-  const alvos = [meses[d.getMonth()], meses[(d.getMonth() + 1) % 12]];
-  const it = DriveApp.searchFiles(`mimeType = 'application/vnd.google-apps.presentation' and trashed = false and (title contains 'Comite' or title contains 'Comitê')`);
+  const desde = new Date(Date.now() - 20 * 86400000).toISOString();
+  const it = DriveApp.searchFiles(`mimeType = 'application/vnd.google-apps.presentation' and trashed = false and modifiedDate > '${desde}' and (title contains 'Comit' or title contains 'comit')`);
   let melhor = null;
   while (it.hasNext()) {
     const f = it.next();
-    if (!alvos.some(m => f.getName().indexOf(m) >= 0)) continue;
     if (!melhor || f.getLastUpdated() > melhor.getLastUpdated()) melhor = f;
   }
   if (!melhor) return;
