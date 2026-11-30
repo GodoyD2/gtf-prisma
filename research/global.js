@@ -77,7 +77,7 @@
             $('#gl-rot-l').innerHTML = `<div class="tabela-envolve sem-cartoes"><table class="tabela mq-tab gl-tab"><thead><tr><th>Rota</th><th class="num">Por dia</th><th class="num">Em 1 ano</th><th class="num">Contra 2023</th></tr></thead><tbody>${rotas.itens.map((y) => `<tr class="link${y.id === x.id ? ' on' : ''}" data-r="${y.id}"><td><b>${esc(y.n)}</b></td><td class="num">${fin(y.m7) ? num(y.m7, 0) : '—'}</td><td class="num">${pc(y.m7, y.m7ano)}</td><td class="num">${pc(y.m7, y.m2023)}</td></tr>`).join('')}</tbody></table></div>`;
           };
           pintar(); $('#gl-rot-l').addEventListener('click', (ev) => { const tr = ev.target.closest('[data-r]'); if (tr) { estado.rota = tr.dataset.r; pintar(); } });
-          $('#gl-rot-f').textContent = `Fonte: FMI e Universidade de Oxford, PortWatch, por sinais de satélite dos navios, até ${dataBr(rotas.itens.map((x) => x.ate).sort()[0])}. Conta as passagens, não a carga. "Contra 2023" compara com a média daquele ano, antes dos ataques no Mar Vermelho. O PortWatch publica com cerca de uma semana de atraso e revisa os dias recentes.`;
+          $('#gl-rot-f').textContent = `Fonte: FMI e Universidade de Oxford, PortWatch, por sinais de satélite dos navios, até ${dataBr(rotas.itens.map((x) => x.ate).sort()[0])}. Conta as passagens, não a carga, e navio com o sinal desligado ou embaralhado não aparece. "Contra 2023" compara com a média daquele ano, antes dos ataques no Mar Vermelho. O PortWatch publica com cerca de uma semana de atraso e revisa os dias recentes.`;
         }
       },
     };
