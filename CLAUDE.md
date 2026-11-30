@@ -453,7 +453,7 @@ impressão vira "Imprimir".
   O disclaimer dos dois é o texto COMPLETO da compliance (`disclaimerCompleto` no relatorio.js,
   usado também pela nota), sem resumo nem omissão; só a data e o plural de "companhias" foram adaptados.
 - **Assinatura CNPI-T, do fechamento de 01/12/2026 em diante (pedidos do dono de 27 e 29/11/2026).** Quem assina as
-  três carteiras da casa é o Arthur, CNPI-T (análise técnica); até ali era o Eduardo Augusto Stumpp Curvo, CNPI.
+  três carteiras da casa é o Arthur Godoy Bezerra de Souza, CNPI-T (análise técnica; nome confirmado por ele em 30/11); até ali era o Eduardo Augusto Stumpp Curvo, CNPI.
   **O formato é escolhido pela data do corte do relatório** (`FORMATO_TECNICO_DESDE` e `formatoTecnico(corte)` no
   relatorio.js; o nome por `analistaDe(corte)` e `assinaturaDe(corte)`): a tela Relatório redesenha qualquer
   fechamento antigo com o código de hoje, e em 29/11 o dono pediu "os antigos você deve deixar como estavam antes".

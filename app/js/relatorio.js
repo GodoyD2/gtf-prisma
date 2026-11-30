@@ -29,7 +29,7 @@ import { leituraTecnica, serieMediaSimples, argumentoTecnico, CRITERIO_TECNICO, 
  */
 export const FORMATO_TECNICO_DESDE = '2026-12-01';
 export const formatoTecnico = (corte) => String(corte || '') >= FORMATO_TECNICO_DESDE;
-export const ANALISTA = { nome: 'Arthur Godoy Bezerra', credencial: 'CNPI-T' };
+export const ANALISTA = { nome: 'Arthur Godoy Bezerra de Souza', credencial: 'CNPI-T' };
 const ANALISTA_ATE_NOV_2026 = { nome: 'Eduardo Augusto Stumpp Curvo', credencial: 'CNPI' };
 export const analistaDe = (corte) => (formatoTecnico(corte) ? ANALISTA : ANALISTA_ATE_NOV_2026);
 export const assinaturaDe = (corte) => `${analistaDe(corte).nome}, ${analistaDe(corte).credencial}`;
