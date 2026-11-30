@@ -260,3 +260,9 @@ body.gratuito #s-historico-rec .rc-tab tr.so-pro td { filter: blur(6px); user-se
 @media (max-width: 560px) { .sb-tab .mq-esconde { display: none; } .sb-tab td, .sb-tab th { padding-left: 5px; padding-right: 5px; font-size: 12.5px; } #sb-inst .sb-tab td:first-child { max-width: 150px; } .sb-linha { grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) 38px 46px; gap: 8px; } }
 .sb-quem { max-width: 300px; } .sb-quem b, .sb-quem .sb-papel { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .sb-quem { max-width: 106px; } #sb-neg .sb-tab td:first-child, #sb-neg .sb-tab th:first-child { padding-left: 0; } #sb-neg .sb-tab td:nth-child(4), #sb-neg .sb-tab th:nth-child(4) { padding-right: 0; } #sb-neg .sb-tab td { font-size: 12px; } }
+
+/* Banco Central na página do banco (research/bancos-bacen.js): prefixo bb-. */
+.bb #bb-mod, .bb #bb-tab { margin-top: 18px; } .bb .mq-grade2 > .card { margin-top: 0; min-width: 0; }
+.bb-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--tinta-2); margin-bottom: 8px; } .bb-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.bb-tab em { font-style: normal; color: var(--tinta-4); font-size: 11px; } .bb .bb-grupo td { font-weight: 600; color: var(--tinta); padding-top: 14px; }
+@media (max-width: 640px) { .bb-mod td, .bb-mod th { padding-left: 6px; padding-right: 6px; } .bb-mod td:first-child { white-space: normal; } .bb-tab .res-rot { min-width: 130px; max-width: 150px; white-space: normal; } }

@@ -327,7 +327,8 @@ if [ -z "$SO_DEPLOY" ]; then
   # sec:bdr: receita por segmento, 13F e Formulário 4 das companhias dos BDRs (SEC; sem SEC_CONTATO no .env.local, não faz nada).
   # site:cot: posições dos não comerciais (CFTC). vendidos:eua: short interest das ações dos BDRs (FINRA).
   # trader:varredura: a última vela de cada papel, para o painel "Quem mais se mexe" do modo Trader (só arquivos locais).
-  for passo in etfs:composicao site:rotacao cripto:derivativos site:cot vendidos:eua trader:varredura site:global sec:bdr; do
+  # bancos:bacen: IF.data do Banco Central por banco listado (só vai à API por data-base nova ou recente).
+  for passo in etfs:composicao site:rotacao cripto:derivativos site:cot vendidos:eua trader:varredura site:global sec:bdr bancos:bacen; do
     { echo "--- $(date '+%Y-%m-%d %H:%M:%S') $passo"; npm run --silent "$passo" 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
       || aviso "$passo não refeito por inteiro (segue o que havia; ver prisma-historico.log)"
   done
