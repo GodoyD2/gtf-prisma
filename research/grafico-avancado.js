@@ -202,6 +202,163 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- estrutura de mercado (puras)
+  /*
+   * Topos e fundos de swing, quebra de estrutura (BOS), mudança de caráter (CHoCH), blocos de ordem e lacunas: a lógica
+   * foi portada de smart-money-concepts (https://github.com/joshyattridge/smart-money-concepts, licença MIT,
+   * "Copyright (c) 2020 NeuralNine"; o texto inteiro em research/vendor/LICENSE-smart-money-concepts.txt). O que muda
+   * em relação a ela, de propósito: nada é desenhado com vela que ainda não existia (a biblioteca inventa um swing na
+   * primeira e na última vela, decide o BOS pelos quatro swings seguintes e só fica com topos e fundos alternados, o
+   * que apaga e redesenha o passado); o bloco de ordem não usa volume. Tudo em passadas únicas sobre as velas
+   * ({ high, low, open, close }): o gráfico refaz as contas a cada vela nova.
+   */
+  /**
+   * Os topos (dir 1) e fundos (dir -1) de swing: a máxima maior que as das n velas anteriores e não menor que as das n
+   * seguintes (no empate vale a primeira). Só existe confirmado, n velas depois (`conf`): as n últimas velas não têm
+   * swing. Em ordem de vela; uma vela pode ser os dois.
+   */
+  function swings(b, n = 10) {
+    const out = [];
+    for (let i = n; i < b.length - n; i++) {
+      let topo = true; let fundo = true;
+      for (let k = 1; k <= n && (topo || fundo); k++) {
+        if (b[i - k].high >= b[i].high || b[i + k].high > b[i].high) topo = false;
+        if (b[i - k].low <= b[i].low || b[i + k].low < b[i].low) fundo = false;
+      }
+      if (topo) out.push({ i, dir: 1, p: b[i].high, conf: i + n });
+      if (fundo) out.push({ i, dir: -1, p: b[i].low, conf: i + n });
+    }
+    return out;
+  }
+  /**
+   * As quebras de estrutura: o FECHAMENTO passa do último topo (ou fundo) já confirmado. No sentido da quebra anterior
+   * (ou a primeira) é BOS; no sentido contrário, CHoCH. Cada topo e cada fundo quebra uma vez só. { i: vela do swing,
+   * j: vela da quebra, p: preço, dir, tipo }.
+   */
+  function quebrasDeEstrutura(b, sw) {
+    const out = [];
+    const porConf = sw.slice().sort((x, y) => x.conf - y.conf);
+    let k = 0; let topo = null; let fundo = null; let tend = 0;
+    for (let j = 0; j < b.length; j++) {
+      // O swing confirmado nesta mesma vela só vale da seguinte em diante.
+      while (k < porConf.length && porConf[k].conf < j) { if (porConf[k].dir > 0) topo = porConf[k]; else fundo = porConf[k]; k++; }
+      for (const s of [topo, fundo]) {
+        if (!s || (s.dir > 0 ? !(b[j].close > s.p) : !(b[j].close < s.p))) continue;
+        out.push({ i: s.i, j, p: s.p, dir: s.dir, tipo: tend && tend !== s.dir ? 'CHoCH' : 'BOS' });
+        tend = s.dir;
+        if (s.dir > 0) topo = null; else fundo = null;
+      }
+    }
+    return out;
+  }
+  /**
+   * A primeira vela depois de cada `de` em que o preço passa do nível, para uma lista de { p, dir, de }: dir 1 espera a
+   * máxima (>= p, ou > p com `estrito`), dir -1 a mínima. null quando ninguém chegou. As pendências ficam em ordem de
+   * preço, então cada uma é olhada quando entra e quando sai, e não a cada vela.
+   */
+  function primeiraPassagem(b, itens, estrito = false) {
+    const res = new Array(itens.length).fill(null);
+    const ordem = itens.map((_, k) => k).sort((x, y) => itens[x].de - itens[y].de);
+    // Pilhas com o nível mais perto do preço no fim: o topo mais baixo e o fundo mais alto são os primeiros a cair.
+    const cima = []; const baixo = [];
+    const por = (pilha, k, antes) => {
+      let lo = 0; let hi = pilha.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (antes(itens[pilha[m]].p, itens[k].p)) lo = m + 1; else hi = m; }
+      pilha.splice(lo, 0, k);
+    };
+    let z = 0;
+    for (let j = 0; j < b.length; j++) {
+      for (; z < ordem.length && itens[ordem[z]].de <= j; z++) { const k = ordem[z]; if (itens[k].dir > 0) por(cima, k, (a, p) => a >= p); else por(baixo, k, (a, p) => a <= p); }
+      while (cima.length && (estrito ? b[j].high > itens[cima.at(-1)].p : b[j].high >= itens[cima.at(-1)].p)) res[cima.pop()] = j;
+      while (baixo.length && (estrito ? b[j].low < itens[baixo.at(-1)].p : b[j].low <= itens[baixo.at(-1)].p)) res[baixo.pop()] = j;
+    }
+    return res;
+  }
+  /** Liquidez: os swings que o preço ainda não tocou (a máxima de nenhuma vela seguinte chegou ao topo, nem a mínima ao fundo). */
+  function liquidez(b, sw) {
+    const toque = primeiraPassagem(b, sw.map((s) => ({ p: s.p, dir: s.dir, de: s.i + 1 })));
+    return sw.filter((_, k) => toque[k] == null);
+  }
+  /**
+   * Blocos de ordem: em cada quebra para cima, a vela de menor mínima entre o topo quebrado e a quebra (no empate, a
+   * última); para baixo, a de maior máxima. A zona é a vela inteira e vale da quebra em diante, até o preço atravessá-la
+   * (mínima abaixo da base; máxima acima do alto): `fim` é a vela em que isso aconteceu, null enquanto não.
+   */
+  function blocosDeOrdem(b, quebras) {
+    const out = quebras.map((q) => {
+      let m = q.i + 1;
+      for (let k = q.i + 2; k < q.j; k++) if (q.dir > 0 ? b[k].low <= b[m].low : b[k].high >= b[m].high) m = k;
+      return { i: m, j: q.j, dir: q.dir, alto: b[m].high, base: b[m].low };
+    });
+    const fim = primeiraPassagem(b, out.map((z) => ({ p: z.dir > 0 ? z.base : z.alto, dir: -z.dir, de: z.j })), true);
+    // Duas quebras podem sair da mesma vela: fica a primeira.
+    const vistas = new Set();
+    return out.map((z, k) => ({ ...z, fim: fim[k] })).filter((z) => { const c = `${z.i}|${z.dir}`; if (vistas.has(c)) return false; vistas.add(c); return true; });
+  }
+  /**
+   * Lacunas de preço (FVG): três velas em que a máxima da primeira fica abaixo da mínima da terceira, com a do meio de
+   * alta (ou o espelho, de baixa). A zona é o vão; `fim` é a primeira vela depois da terceira que volta a tocá-la.
+   */
+  function lacunas(b) {
+    const out = [];
+    for (let i = 1; i + 1 < b.length; i++) {
+      const a = b[i - 1]; const c = b[i + 1];
+      if (b[i].close > b[i].open && a.high < c.low) out.push({ i, dir: 1, alto: c.low, base: a.high });
+      else if (b[i].close < b[i].open && a.low > c.high) out.push({ i, dir: -1, alto: a.low, base: c.high });
+    }
+    const fim = primeiraPassagem(b, out.map((z) => ({ p: z.dir > 0 ? z.alto : z.base, dir: -z.dir, de: z.i + 2 })));
+    return out.map((z, k) => ({ ...z, fim: fim[k] }));
+  }
+  /**
+   * Banda de tendência por ATR: ponto médio da vela ± k × ATR. A banda de baixo só sobe e a de cima só desce enquanto o
+   * fechamento não as atravessa; vale a de baixo com o preço acima (dir 1) e a de cima com o preço abaixo (dir -1), e ela
+   * troca de lado quando o fechamento atravessa a que valia. Começa na primeira vela com ATR, do lado em que o
+   * fechamento está do ponto médio. Só visual: não é sinal.
+   */
+  function bandaAtr(b, n = 10, k = 3) {
+    const at = atr(b.map((x) => x.high), b.map((x) => x.low), b.map((x) => x.close), n);
+    const v = new Array(b.length).fill(null); const dir = new Array(b.length).fill(0);
+    let sup = null; let inf = null; let d = 0;
+    for (let i = 0; i < b.length; i++) {
+      if (at[i] == null) continue;
+      const m = (b[i].high + b[i].low) / 2; const s0 = m + k * at[i]; const i0 = m - k * at[i];
+      if (sup == null) { sup = s0; inf = i0; d = b[i].close >= m ? 1 : -1; } else {
+        const ant = b[i - 1].close;
+        sup = s0 < sup || ant > sup ? s0 : sup;
+        inf = i0 > inf || ant < inf ? i0 : inf;
+        if (d > 0 && b[i].close < inf) d = -1; else if (d < 0 && b[i].close > sup) d = 1;
+      }
+      dir[i] = d; v[i] = d > 0 ? inf : sup;
+    }
+    return { v, dir };
+  }
+  /**
+   * Perfil de volume das velas de i0 a i1 (inclusive): a faixa de preço delas dividida em `n` partes iguais, com o volume
+   * de cada vela espalhado por igual entre a mínima e a máxima dela (o negócio a negócio não existe aqui). poc é a
+   * parte de maior volume (no empate, a mais baixa). null sem volume na janela.
+   */
+  function perfilDeVolume(b, i0, i1, n = 40) {
+    const a = Math.max(0, i0); const z = Math.min(b.length - 1, i1);
+    let lo = Infinity; let hi = -Infinity; let total = 0;
+    for (let i = a; i <= z; i++) { if (!(b[i].v > 0)) continue; lo = Math.min(lo, b[i].low); hi = Math.max(hi, b[i].high); total += b[i].v; }
+    if (!(total > 0)) return null;
+    if (hi === lo) return { lo, hi, passo: 0, vol: [total], poc: 0, pocPreco: lo, total };
+    const passo = (hi - lo) / n; const vol = new Array(n).fill(0);
+    const parte = (p) => Math.min(n - 1, Math.max(0, Math.floor((p - lo) / passo)));
+    for (let i = a; i <= z; i++) {
+      const x = b[i];
+      if (!(x.v > 0)) continue;
+      const k0 = parte(x.low); const k1 = parte(x.high); const vao = x.high - x.low;
+      if (k0 === k1 || !(vao > 0)) { vol[k0] += x.v; continue; }
+      for (let k = k0; k <= k1; k++) { const fatia = Math.min(x.high, lo + (k + 1) * passo) - Math.max(x.low, lo + k * passo); if (fatia > 0) vol[k] += (x.v * fatia) / vao; }
+    }
+    let poc = 0;
+    for (let k = 1; k < n; k++) if (vol[k] > vol[poc] * (1 + 1e-9)) poc = k;
+    return { lo, hi, passo, vol, poc, pocPreco: lo + (poc + 0.5) * passo, total };
+  }
+  // Global à parte, como o PrismaGraficoDesenho: para os testes (tests/grafico-estrutura.test.mjs).
+  raiz.PrismaGraficoEstrutura = { swings, quebrasDeEstrutura, primeiraPassagem, liquidez, blocosDeOrdem, lacunas, bandaAtr, perfilDeVolume };
+
   // ---------------------------------------------------------------- velas (puras)
   function inicioDaSemana(d) {
     const t = Date.parse(`${d}T00:00:00Z`);
@@ -449,8 +606,15 @@
     atr: { nome: 'ATR (amplitude média verdadeira)', sigla: 'ATR', lugar: 'painel', cor: '--e4', params: [{ k: 'n', nome: 'Período', min: 1, max: 200, padrao: 14 }], busca: 'average true range volatilidade amplitude' },
     regime: { nome: 'Regime (tendência ou lateral)', sigla: 'Regime', lugar: 'painel', cor: '--e4', params: [{ k: 'n', nome: 'Período', min: 2, max: 100, padrao: 14 }, { k: 'corte', nome: 'ADX de tendência', min: 5, max: 80, padrao: 25 }], busca: 'adx choppiness tendencia lateral forca dmi' },
     obv: { nome: 'OBV (saldo de volume)', sigla: 'OBV', lugar: 'painel', cor: '--e2', params: [], precisaVolume: true, busca: 'on balance volume saldo' },
+    // Estrutura (30/11/2026): só visual. `nota` é a linha curta do menu e `ajuda` a explicação do "?" e da configuração.
+    estr: { nome: 'Estrutura: topos, fundos, BOS e CHoCH', sigla: 'Estrutura', grupo: 'estrutura', lugar: 'preco', cor: '--e4', params: [{ k: 'n', nome: 'Velas do swing', min: 1, max: 100, padrao: 10 }], ajuda: 'Topo (ou fundo) é a máxima (ou mínima) maior que a das velas vizinhas de cada lado. BOS, tracejada: o fechamento passou do último topo ou fundo no mesmo sentido da quebra anterior. CHoCH, contínua: passou no sentido contrário. O topo só aparece depois de confirmado pelas velas seguintes', busca: 'smc smart money swing break of structure change of character market structure topo fundo quebra' },
+    liq: { nome: 'Liquidez: topos e fundos sem toque', sigla: 'Liquidez', grupo: 'estrutura', lugar: 'preco', cor: '--e4', params: [{ k: 'n', nome: 'Velas do swing', min: 1, max: 100, padrao: 10 }, { k: 'max', nome: 'Linhas por lado', min: 1, max: 40, padrao: 6 }], ajuda: 'Linhas nas máximas e mínimas de swing a que o preço ainda não voltou, as mais perto do preço de agora. A linha some quando o preço chega nela', busca: 'smc smart money liquidity swing suporte resistencia maxima minima' },
+    ob: { nome: 'Blocos de ordem (OB)', sigla: 'OB', grupo: 'estrutura', lugar: 'preco', cor: '--e4', semEsp: true, params: [{ k: 'n', nome: 'Velas do swing', min: 1, max: 100, padrao: 10 }, { k: 'max', nome: 'Blocos por lado', min: 1, max: 40, padrao: 4 }], ajuda: 'A vela mais baixa antes de uma quebra de estrutura para cima (ou a mais alta antes de uma para baixo). Só os mais recentes que o preço ainda não atravessou', busca: 'smc smart money order block bloco oferta demanda' },
+    fvg: { nome: 'Lacunas de preço (FVG)', sigla: 'FVG', grupo: 'estrutura', lugar: 'preco', cor: '--e3', semEsp: true, params: [{ k: 'max', nome: 'Lacunas por lado', min: 1, max: 40, padrao: 4 }], ajuda: 'O vão entre a primeira e a terceira de três velas seguidas, quando elas não se encostam. Só as mais recentes a que o preço ainda não voltou', busca: 'smc smart money fair value gap imbalance desequilibrio lacuna' },
+    pvol: { nome: 'Perfil de volume', sigla: 'Perfil de volume', grupo: 'estrutura', lugar: 'preco', cor: '--e2', semEsp: true, precisaVolume: true, params: [{ k: 'n', nome: 'Faixas de preço', min: 10, max: 200, padrao: 48 }], ajuda: 'O volume das velas à vista por faixa de preço, com o da vela espalhado entre a mínima e a máxima dela. POC é o preço de maior volume. Refeito com o zoom e a rolagem', busca: 'volume profile poc point of control vpvr histograma' },
+    batr: { nome: 'Banda de tendência (ATR)', sigla: 'Banda ATR', grupo: 'estrutura', lugar: 'preco', cor: '--e4', esp: 2, params: [{ k: 'n', nome: 'Período', min: 1, max: 200, padrao: 10 }, { k: 'k', nome: 'Multiplicador', min: 0.1, max: 20, padrao: 3, passo: 0.1 }], ajuda: 'Acompanha o preço à distância de algumas vezes a amplitude média (ATR) e troca de lado e de cor quando o fechamento a atravessa. Só visual: não é recomendação', busca: 'supertrend super trend atr tendencia' },
   };
-  const ORDEM_TIPOS = ['mme', 'mms', 'bb', 'vwap', 'ifr', 'macd', 'esto', 'atr', 'regime', 'obv'];
+  const ORDEM_TIPOS = ['mme', 'mms', 'bb', 'vwap', 'ifr', 'macd', 'esto', 'atr', 'regime', 'obv', 'estr', 'liq', 'ob', 'fvg', 'pvol', 'batr'];
   /** As cores que um indicador pode ter: variáveis do site (os dois temas), com a reserva para fora dele. */
   const PALETA = [['--e1', '#7a5af0', 'Violeta'], ['--e2', '#2450f0', 'Cobalto'], ['--e3', '#1e9bf0', 'Azul'], ['--e4', '#12a89d', 'Verde-água'], ['--e5', '#e8a23a', 'Âmbar'], ['--e6', '#ef6b4d', 'Coral'], ['--cmp-5', '#d6409f', 'Magenta'], ['--tinta-3', '#656d83', 'Cinza']];
   const FONTES = { c: 'Fechamento', h: 'Máxima', l: 'Mínima' };
@@ -470,8 +634,9 @@
     const p = Object.fromEntries(T.params.map((x) => [x.k, x.padrao]));
     if (T.seq) { const usados = new Set(lista.filter((x) => x.tipo === tipo).map((x) => x.p.n)); p.n = T.seq.find((n) => !usados.has(n)) ?? T.seq[0]; }
     const usadas = new Set(lista.map((x) => x.cor));
-    const cor = usadas.has(T.cor) ? (PALETA.find(([v]) => !usadas.has(v))?.[0] || T.cor) : T.cor;
-    return { id: novoId(), tipo, p, cor, esp: 1, fonte: 'c' };
+    // Os de estrutura guardam a cor deles: o par de cores (para cima e para baixo) é o mesmo em todos.
+    const cor = !T.grupo && usadas.has(T.cor) ? (PALETA.find(([v]) => !usadas.has(v))?.[0] || T.cor) : T.cor;
+    return { id: novoId(), tipo, p, cor, esp: T.esp || 1, fonte: 'c' };
   }
   /** Confere uma instância lida do navegador: tipo conhecido, parâmetros dentro dos limites, cor da paleta. */
   function instanciaValida(x) {
@@ -1778,6 +1943,17 @@
     }
   }
 
+  /*
+   * Os indicadores de estrutura (grupo 'estrutura' dos TIPOS) são pintados numa primitiva da série principal, atrás ou à
+   * frente das velas: andam com o zoom e a rolagem sem evento daqui. `pintar(ctx, w, h)` só lê o que o montarSeries já
+   * calculou (o perfil de volume, o das velas à vista, com memória da última janela).
+   */
+  function camadaDeEstrutura({ atras, frente, eixo }) {
+    const vista = (f, z) => ({ zOrder: () => z, renderer: () => ({ draw: (alvo) => alvo.useMediaCoordinateSpace(({ context: ctx, mediaSize: t }) => { ctx.save(); f(ctx, t.width, t.height); ctx.restore(); }) }) });
+    const vistas = [atras && vista(atras, 'bottom'), frente && vista(frente, 'top')].filter(Boolean);
+    return { updateAllViews() {}, paneViews: () => vistas, priceAxisViews: () => (eixo ? [eixo] : []) };
+  }
+
   /**
    * Monta o gráfico dentro de `el`. op: { t, nome, carregar: async () => diário ({d,o,h,l,c,v,soFechamento}),
    * eventos: async () => [{ data, tipo: 'fr'|'res'|'cap'|'prov', titulo, link }] | null }. Opcionais, para a ação
@@ -1925,6 +2101,133 @@
       chart.panes().forEach((_, i) => chart.priceScale('right', i).applyOptions({ mode: i === 0 && estado.log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal }));
     }
 
+    // -------------------------------------------------------------- indicadores de estrutura
+    /* Só visual (regra do projeto: quem recomenda é a equipe): nada de alvo, seta de compra ou venda, nem sinal. */
+    const segundaCorDe = (x) => (x.cor === '--e6' ? C['--e5'] : C['--e6']);
+    // Na mesma linha da direita moram o perfil de opções e o de volume: com os dois, o de volume vai para a esquerda dele.
+    const larguraOpcoes = (w) => (estado.ind.opcoes && PR.opcoes?.linhas?.length ? Math.min(170, w * 0.2) + 8 : 0);
+    function perfilDaJanela(x) {
+      const r = pedida || chart.timeScale().getVisibleLogicalRange();
+      if (!r) return null;
+      const i0 = Math.ceil(r.from); const i1 = Math.floor(r.to);
+      const m = estado.calc[x.id];
+      if (!m) return null;
+      if (m.i0 !== i0 || m.i1 !== i1) { m.i0 = i0; m.i1 = i1; m.perfil = perfilDeVolume(estado.barras, i0, i1, x.p.n); }
+      return m.perfil;
+    }
+    const rotulo = (ctx, txt, x, y, cor, alinhar = 'center') => {
+      ctx.font = `600 10px ${C.fonte}`; ctx.textAlign = alinhar; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 3; ctx.strokeStyle = C.fundo; ctx.strokeText(txt, x, y);
+      ctx.fillStyle = cor; ctx.fillText(txt, x, y);
+    };
+    /** Os n primeiros de cada lado (dir 1 e -1) na ordem dada. */
+    const deCadaLado = (lista, n) => { const c = { 1: 0, '-1': 0 }; return lista.filter((z) => c[z.dir]++ < n); };
+    function montarEstrutura(x) {
+      const b = estado.barras; const ts = chart.timeScale(); const serie = s.principal;
+      const X = (i) => ts.logicalToCoordinate(i); const Y = (p) => serie.priceToCoordinate(p);
+      const corDe = (dir) => (dir > 0 ? C[x.cor] : segundaCorDe(x));
+      const espaco = () => ts.options().barSpacing;
+      const aVista = () => { const r = ts.getVisibleLogicalRange(); return r ? [r.from - 1, r.to + 1] : [0, b.length]; };
+      const linha = (ctx, x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, Math.round(y1) + 0.5); ctx.lineTo(x2, Math.round(y2) + 0.5); ctx.stroke(); };
+      if (x.tipo === 'estr') {
+        const sw = swings(b, x.p.n); const qs = quebrasDeEstrutura(b, sw);
+        estado.calc[x.id] = { sw, qs };
+        serie.attachPrimitive(camadaDeEstrutura({ frente: (ctx) => {
+          const [de, ate] = aVista();
+          for (const q of qs) {
+            if (q.j < de || q.i > ate) continue;
+            const x1 = X(q.i); const x2 = X(q.j); const y = Y(q.p);
+            if (x1 == null || x2 == null || y == null || x2 - x1 < 4) continue;
+            const cor = corDe(q.dir);
+            ctx.strokeStyle = alfa(cor, 0.85); ctx.lineWidth = x.esp; ctx.setLineDash(q.tipo === 'CHoCH' ? [] : [4, 3]);
+            linha(ctx, x1, y, x2, y);
+            if (x2 - x1 >= 34) rotulo(ctx, q.tipo, (x1 + x2) / 2, y + (q.dir > 0 ? -8 : 8), cor);
+          }
+          ctx.setLineDash([]);
+          const e = espaco();
+          if (e < 1) return; // longe demais: as marcas virariam um borrão
+          const r = Math.min(3, 1 + e / 4);
+          for (const w of sw) {
+            if (w.i < de || w.i > ate) continue;
+            const px = X(w.i); const py = Y(w.p);
+            if (px == null || py == null) continue;
+            ctx.fillStyle = corDe(-w.dir); ctx.beginPath(); ctx.arc(px, py - w.dir * (r + 3), r, 0, Math.PI * 2); ctx.fill();
+          }
+        } }));
+      } else if (x.tipo === 'liq') {
+        const ult = b[b.length - 1]?.close ?? 0;
+        const livres = liquidez(b, swings(b, x.p.n)).sort((m, n) => Math.abs(m.p - ult) - Math.abs(n.p - ult));
+        const linhas = deCadaLado(livres, x.p.max);
+        estado.calc[x.id] = { linhas };
+        serie.attachPrimitive(camadaDeEstrutura({ atras: (ctx, w) => {
+          ctx.setLineDash([2, 3]); ctx.lineWidth = x.esp;
+          for (const z of linhas) {
+            const x1 = X(z.i); const y = Y(z.p);
+            if (x1 == null || y == null || x1 > w) continue;
+            ctx.strokeStyle = alfa(corDe(-z.dir), 0.9); linha(ctx, Math.max(0, x1), y, w, y);
+          }
+        } }));
+      } else if (x.tipo === 'ob' || x.tipo === 'fvg') {
+        const todasZonas = x.tipo === 'ob' ? blocosDeOrdem(b, quebrasDeEstrutura(b, swings(b, x.p.n))) : lacunas(b);
+        // As mais recentes de cada lado: em vinte anos de diário sobram dezenas de zonas velhas que o preço nunca revisitou.
+        const zonas = deCadaLado(todasZonas.filter((z) => z.fim == null).sort((m, n) => n.i - m.i), x.p.max);
+        estado.calc[x.id] = { zonas };
+        const sigla = x.tipo === 'ob' ? 'OB' : 'FVG';
+        const caixas = (w) => zonas.map((z) => { const x1 = X(z.i); const ya = Y(z.alto); const yb = Y(z.base); return x1 == null || ya == null || yb == null || x1 > w ? null : { z, x1: Math.max(-2, x1), ya, h: Math.max(1, yb - ya) }; }).filter(Boolean);
+        serie.attachPrimitive(camadaDeEstrutura({
+          atras: (ctx, w) => {
+            for (const c of caixas(w)) {
+              const cor = corDe(c.z.dir);
+              ctx.fillStyle = alfa(cor, x.tipo === 'ob' ? 0.18 : 0.12); ctx.fillRect(c.x1, c.ya, w - c.x1, c.h);
+              ctx.strokeStyle = alfa(cor, 0.55); ctx.lineWidth = 1; ctx.setLineDash(x.tipo === 'ob' ? [] : [3, 3]);
+              linha(ctx, c.x1, c.ya, w, c.ya); linha(ctx, c.x1, c.ya + c.h, w, c.ya + c.h);
+            }
+          },
+          frente: (ctx, w) => { for (const c of caixas(w)) if (c.h >= 9 && w - c.x1 > 40) rotulo(ctx, sigla, w - 6, c.ya + c.h / 2, corDe(c.z.dir), 'right'); },
+        }));
+      } else if (x.tipo === 'pvol') {
+        estado.calc[x.id] = { i0: null, i1: null, perfil: null };
+        const yPoc = () => { const pf = perfilDaJanela(x); return pf ? Y(pf.pocPreco) : null; };
+        serie.attachPrimitive(camadaDeEstrutura({
+          atras: (ctx, w) => {
+            const pf = perfilDaJanela(x);
+            if (!pf) return;
+            const maior = pf.vol[pf.poc]; const dir = w - 1 - larguraOpcoes(w); const larg = Math.min(220, w * 0.22);
+            for (let k = 0; k < pf.vol.length; k++) {
+              if (!(pf.vol[k] > 0)) continue;
+              const y1 = Y(pf.lo + (k + 1) * pf.passo); const y2 = Y(pf.lo + k * pf.passo);
+              if (y1 == null || y2 == null) continue;
+              const l = (pf.vol[k] / maior) * larg;
+              ctx.fillStyle = alfa(C[x.cor], k === pf.poc ? 0.85 : 0.38);
+              ctx.fillRect(dir - l, y1, l, Math.max(1, y2 - y1 - 1));
+            }
+            const y = yPoc();
+            if (y != null) { ctx.strokeStyle = C[x.cor]; ctx.lineWidth = 1; ctx.setLineDash([5, 4]); linha(ctx, 0, y, w, y); }
+          },
+          eixo: { coordinate: () => yPoc() ?? -100, text: () => { const pf = perfilDaJanela(x); return pf ? num(pf.pocPreco, casas()) : ''; }, textColor: () => '#ffffff', backColor: () => C[x.cor], visible: () => yPoc() != null, tickVisible: () => true },
+        }));
+      } else if (x.tipo === 'batr') {
+        const m = bandaAtr(b, x.p.n, x.p.k); estado.calc[x.id] = m;
+        // A cor do ponto pinta o trecho até o seguinte: na virada ele fica transparente, para não ligar as duas bandas.
+        adicionar(LineSeries, linhaSimples(C[x.cor], { lineWidth: x.esp })).setData(m.v.map((v, i) => (v == null ? null
+          : { time: b[i].time, value: v, color: i + 1 < b.length && m.dir[i + 1] !== m.dir[i] ? 'rgba(0,0,0,0)' : corDe(m.dir[i]) })).filter(Boolean));
+      }
+    }
+    /** O que a legenda diz de um indicador de estrutura na vela k (HTML). */
+    function legendaEstrutura(x, k) {
+      const cv = estado.calc[x.id]; const p = (v) => num(v, casas());
+      if (!cv) return '';
+      const lados = (sobe, desce) => `<span class="ga-item"><i class="ga-sw" style="background:${C[x.cor]}"></i>${sobe}</span><span class="ga-item"><i class="ga-sw" style="background:${segundaCorDe(x)}"></i>${desce}</span>`;
+      // A última quebra, a mesma em toda vela: com a da vela sob a cruz o texto mudava de largura, e o × da linha andava
+      // quando o mouse saía do gráfico para clicar nele.
+      if (x.tipo === 'estr') { const u = cv.qs.at(-1); return u ? `<b>${u.tipo} ${p(u.p)}</b><span class="ga-mudo">${u.dir > 0 ? 'para cima' : 'para baixo'}, ${rotuloDeTempo(estado.barras[u.j].time)}</span>` : '<span class="ga-mudo">sem quebra</span>'; }
+      if (x.tipo === 'liq') { const a = cv.linhas.filter((z) => z.dir > 0).length; const f = cv.linhas.length - a; return `<span class="ga-mudo">${a} ${a === 1 ? 'topo' : 'topos'} e ${f} ${f === 1 ? 'fundo' : 'fundos'} sem toque</span>`; }
+      if (x.tipo === 'ob' || x.tipo === 'fvg') { const a = cv.zonas.filter((z) => z.dir > 0).length; return lados(`de alta <b>${a}</b>`, `de baixa <b>${cv.zonas.length - a}</b>`); }
+      if (x.tipo === 'pvol') { const pf = perfilDaJanela(x); return pf ? `POC <b>${p(pf.pocPreco)}</b><span class="ga-mudo">nas velas à vista</span>` : '<span class="ga-mudo">sem volume nas velas à vista</span>'; }
+      if (x.tipo === 'batr') return cv.v[k] == null ? '<b>—</b>' : `<b>${p(cv.v[k])}</b>`;
+      return '';
+    }
+
     // A janela pedida só vale no quadro seguinte. Se as séries forem refeitas antes disso (a vela do dia que chega logo
     // depois de o gráfico abrir, como no modo Pro), "manter a janela" leria a do motor, não a pedida: o diário abria
     // em uns 5 meses (a largura dividida pelo espaço padrão entre velas) em vez de um ano. Até valer, vale a pedida.
@@ -1961,6 +2264,12 @@
       estado.falta = {};
       for (const x of estado.lista) {
         if (TIPOS[x.tipo].lugar !== 'preco') continue;
+        if (TIPOS[x.tipo].grupo === 'estrutura') {
+          if (soF) estado.falta[x.id] = 'pede máxima e mínima, e este papel só tem o fechamento';
+          else if (x.tipo === 'pvol' && !b.some((y) => y.v > 0)) estado.falta[x.id] = 'sem volume nestas velas';
+          else montarEstrutura(x);
+          continue;
+        }
         const cor = corDe(x); const lw = x.esp;
         if (x.tipo === 'mme' || x.tipo === 'mms') {
           const v = x.tipo === 'mme' ? ema(fonteDe(x), x.p.n) : sma(fonteDe(x), x.p.n);
@@ -2143,7 +2452,7 @@
       estado.tiposNaTela = tipos;
     }
     let espera = null;
-    const aoMudarJanela = () => { clearTimeout(espera); espera = setTimeout(atualizarMarcadores, 120); };
+    const aoMudarJanela = () => { clearTimeout(espera); espera = setTimeout(() => { atualizarMarcadores(); if (vivo && estado.lista.some((x) => x.tipo === 'pvol')) atualizarLegendas(null); }, 120); };
     chart.timeScale().subscribeVisibleLogicalRangeChange(aoMudarJanela);
     /** Os tipos de evento que têm marca desenhada nesta vela (a régua do zoom tira os fatos relevantes de longe). */
     function tiposNaVela(t) {
@@ -2217,7 +2526,8 @@
         const cv = estado.calc[x.id];
         if (estado.falta[x.id]) { medias.push(itemInd(x, `<span class="ga-mudo">${esc(estado.falta[x.id])}</span>`)); continue; }
         if (TIPOS[x.tipo].lugar !== 'preco') continue;
-        if (x.tipo === 'bb') medias.push(itemInd(x, `<b>${valor(cv?.inf)} · ${valor(cv?.sup)}</b>`));
+        if (TIPOS[x.tipo].grupo === 'estrutura') medias.push(itemInd(x, legendaEstrutura(x, k), x.tipo === 'batr' && estado.calc[x.id]?.dir[k] < 0 ? segundaCorDe(x) : C[x.cor]));
+        else if (x.tipo === 'bb') medias.push(itemInd(x, `<b>${valor(cv?.inf)} · ${valor(cv?.sup)}</b>`));
         else medias.push(itemInd(x, `<b>${valor(cv)}</b>`));
       }
       // Sem a cruz sobre o gráfico, duas notas que vieram da legenda do modo Pro: o strike com mais contratos em aberto
@@ -2540,12 +2850,15 @@
     // O alvo do clique pode ter saído da página (o menu é redesenhado no próprio clique): vale o caminho do evento.
     const noCaminho = (ev, sel) => ev.composedPath().some((n) => n instanceof Element && n.matches(sel));
     const menuAberto = () => !q('painel-ind').hidden;
+    let ajudaAberta = null; // o tipo com a explicação aberta no menu (o "?")
     function pintarMenu() {
       const busca = q('busca-ind').value; const qb = semAcento(busca).trim();
       const tipos = tiposDaBusca(busca);
-      q('lista-tipos').innerHTML = `<div class="ga-painel-tit">Adicionar</div>${tipos.length
-        ? tipos.map((t, i) => `<button type="button" class="ga-add${i === 0 && qb ? ' on' : ''}" data-add="${t}"><span>${esc(TIPOS[t].nome)}${TIPOS[t].nota ? `<small>${esc(TIPOS[t].nota)}</small>` : ''}</span><b aria-hidden="true">+</b></button>`).join('')
-        : '<p class="ga-vazio">Nenhum indicador com esse nome.</p>'}`;
+      const linhaTipo = (t) => `<div class="ga-add-l"><button type="button" class="ga-add${t === tipos[0] && qb ? ' on' : ''}" data-add="${t}"><span>${esc(TIPOS[t].nome)}${TIPOS[t].nota ? `<small>${esc(TIPOS[t].nota)}</small>` : ''}</span><b aria-hidden="true">+</b></button>${TIPOS[t].ajuda ? `<button type="button" class="ga-ajuda" data-ajuda="${t}" title="${esc(TIPOS[t].ajuda)}." aria-label="O que é: ${esc(TIPOS[t].nome)}" aria-expanded="${ajudaAberta === t}">?</button>` : ''}</div>${ajudaAberta === t ? `<p class="ga-ajuda-txt">${esc(TIPOS[t].ajuda)}.</p>` : ''}`;
+      const classicos = tipos.filter((t) => !TIPOS[t].grupo); const estrutura = tipos.filter((t) => TIPOS[t].grupo === 'estrutura');
+      q('lista-tipos').innerHTML = tipos.length
+        ? `${classicos.length ? `<div class="ga-painel-tit">Adicionar</div>${classicos.map(linhaTipo).join('')}` : ''}${estrutura.length ? `<div class="ga-painel-tit">Estrutura</div>${estrutura.map(linhaTipo).join('')}` : ''}`
+        : '<div class="ga-painel-tit">Adicionar</div><p class="ga-vazio">Nenhum indicador com esse nome.</p>';
       const naTela = estado.lista.filter((x) => !qb || tipos.includes(x.tipo));
       q('na-tela').innerHTML = naTela.length ? `<div class="ga-painel-tit">No gráfico</div>${naTela.map((x) => `<div class="ga-ativo"><i class="ga-sw" style="background:${C[x.cor]}"></i><button type="button" class="ga-ativo-nome" data-cfg="${esc(x.id)}" title="Configurar ${esc(TIPOS[x.tipo].nome)}">${esc(rotuloDaInstancia(x))}${estado.falta[x.id] ? `<small>${esc(estado.falta[x.id])}</small>` : ''}</button><button type="button" class="ga-tirar" data-tirar="${esc(x.id)}" title="Tirar do gráfico" aria-label="Tirar ${esc(rotuloDaInstancia(x))} do gráfico">${svg('fechar', 12)}</button></div>`).join('')}` : '';
       for (const bloco of [q('caixas'), q('marcas')]) {
@@ -2563,7 +2876,7 @@
     }
     function fecharMenu({ devolverFoco = false } = {}) {
       if (!menuAberto()) return;
-      q('painel-ind').hidden = true; q('busca-ind').value = '';
+      q('painel-ind').hidden = true; q('busca-ind').value = ''; ajudaAberta = null;
       q('btn-ind').setAttribute('aria-expanded', 'false'); q('btn-ind').classList.remove('on');
       if (devolverFoco) q('btn-ind').focus({ preventScroll: true });
     }
@@ -2598,6 +2911,8 @@
       }
     });
     ouvir(q('painel-ind'), 'click', (ev) => {
+      const aj = ev.target.closest('[data-ajuda]');
+      if (aj) { ajudaAberta = ajudaAberta === aj.dataset.ajuda ? null : aj.dataset.ajuda; pintarMenu(); return; }
       const add = ev.target.closest('[data-add]');
       if (add) { adicionarInd(add.dataset.add); return; }
       const cfg = ev.target.closest('[data-cfg]');
@@ -2784,11 +3099,11 @@
       const passo = (d) => d.passo || 1;
       q('cfg').innerHTML = `
         <div class="ga-cfg-cab"><b>${esc(T.nome)}</b><button type="button" class="ga-cfg-x" data-cfg-fechar aria-label="Fechar">${svg('fechar', 12)}</button></div>
-        ${T.nota ? `<p class="ga-cfg-nota">${esc(T.nota[0].toUpperCase() + T.nota.slice(1))}.</p>` : ''}
+        ${T.ajuda ? `<p class="ga-cfg-nota">${esc(T.ajuda)}.</p>` : ''}${T.nota ? `<p class="ga-cfg-nota">${esc(T.nota[0].toUpperCase() + T.nota.slice(1))}.</p>` : ''}
         ${T.params.length ? `<div class="ga-cfg-campos">${T.params.map((d) => `<label><span>${esc(d.nome)}</span><input type="number" inputmode="${d.passo ? 'decimal' : 'numeric'}" data-p="${d.k}" min="${d.min}" max="${d.max}" step="${passo(d)}" value="${x.p[d.k]}"></label>`).join('')}</div>` : ''}
         ${T.fonte ? `<div class="ga-cfg-linha"><span>Preço</span><div class="seg" role="group" aria-label="Preço usado na conta">${Object.entries(FONTES).map(([k, n]) => `<button type="button" data-fonte="${k}" class="${x.fonte === k ? 'on' : ''}" aria-pressed="${x.fonte === k}">${n}</button>`).join('')}</div></div>` : ''}
         <div class="ga-cfg-linha"><span>Cor</span><div class="ga-cores" role="group" aria-label="Cor">${PALETA.map(([v, , n]) => `<button type="button" data-cor="${v}" title="${n}" aria-label="${n}" aria-pressed="${x.cor === v}" style="background:var(${v})"></button>`).join('')}</div></div>
-        <div class="ga-cfg-linha"><span>Espessura</span><div class="seg ga-esp" role="group" aria-label="Espessura da linha">${[1, 2, 3, 4].map((n) => `<button type="button" data-esp="${n}" class="${x.esp === n ? 'on' : ''}" aria-pressed="${x.esp === n}" aria-label="${n} px" title="${n} px"><i style="height:${n}px"></i></button>`).join('')}</div></div>
+        ${T.semEsp ? '' : `<div class="ga-cfg-linha"><span>Espessura</span><div class="seg ga-esp" role="group" aria-label="Espessura da linha">${[1, 2, 3, 4].map((n) => `<button type="button" data-esp="${n}" class="${x.esp === n ? 'on' : ''}" aria-pressed="${x.esp === n}" aria-label="${n} px" title="${n} px"><i style="height:${n}px"></i></button>`).join('')}</div></div>`}
         <p class="ga-cfg-erro" data-ga="cfg-erro" role="alert" hidden></p>
         <div class="ga-cfg-pe"><button type="button" class="ga-cfg-tirar" data-cfg-tirar>${svg('lixo', 14)}Remover</button><button type="button" class="comp" data-cfg-fechar>Pronto</button></div>`;
       const caixa = q('cfg');

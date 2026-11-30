@@ -241,3 +241,11 @@
 .ga-add[disabled] { opacity: 0.45; cursor: default; }
 .ga-add[disabled]:hover { background: none; }
 .ga-cmp b { font-variant-numeric: tabular-nums; }
+
+/* Grupo Estrutura do menu (30/11/2026): o "?" ao lado do indicador abre a explicação curta embaixo dele. */
+.ga-add-l { display: flex; align-items: center; gap: 2px; }
+.ga-add-l .ga-add { flex: 1; min-width: 0; }
+.ga-ajuda { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tinta-3); font: 600 12px var(--f-ui); cursor: pointer; }
+.ga-ajuda:hover, .ga-ajuda[aria-expanded="true"] { background: var(--papel-2); color: var(--tinta); }
+.ga-ajuda-txt { margin: 0 8px 6px; color: var(--tinta-2, var(--tinta-3)); font-size: 12px; line-height: 1.4; }
+@media (pointer: coarse) { .ga-ajuda { width: 32px; height: 32px; } }
