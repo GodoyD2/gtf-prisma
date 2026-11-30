@@ -127,6 +127,18 @@ export function fatosDoComite(carta) {
     }
   }
   for (const p of carta?.projecoes || []) if (fin(p.valor)) mapa.set(`projecao.${p.indicador}.${p.ano}`, p.valor);
+  // Grades condicionadas aprovadas pelo Comitê (ESPECIFICACAO-CARTA §2.4): os mesmos ids que vão nas decisões.
+  for (const g of carta?.grades || []) {
+    if (!g.confirmada) continue;
+    for (const [classe, v] of Object.entries(g.scores || {})) if (fin(v)) mapa.set(`grade.${g.nome}.score.${classe}`, v);
+    for (const [perfil, classes] of Object.entries(g.pesos || {})) {
+      for (const [classe, v] of Object.entries(classes)) {
+        mapa.set(`grade.${g.nome}.alocacao.${perfil}.${classe}`, v);
+        const principal = carta?.alocacao?.pesos?.[perfil]?.[classe];
+        if (fin(principal)) mapa.set(`grade.${g.nome}.alocacao_delta.${perfil}.${classe}`, v - principal);
+      }
+    }
+  }
   return mapa;
 }
 
@@ -246,11 +258,25 @@ function conferir(d, n, { porId, comite, transcricaoN, anteriorN, notasN, pesqui
 // Regras da especificação BW Plataforma (seções 5.3 e 8.3), que vêm do `bw-voice-guide`.
 
 // Termos vetados pela voz BW, comparados sem acento e sem caixa.
+// Lista do pacote BW-motores-v3 (3-carta-macro/termos-vetados.js). Sem acento e em minúsculas (a conferência
+// normaliza o texto antes de comparar). Fonte: guia de voz da Brazil Wealth, embutido em REGRAS §6.
+// Fora da trava de propósito (falso positivo): "ancora" ("o BC ancora as expectativas" é técnico),
+// "ponte", "trilho", "motor" (nome do motor de alocação). O prompt continua desencorajando.
 export const TERMOS_VETADOS = [
-  'nossa conviccao', 'acreditamos', 'vemos', 'gostamos', 'traducao:', 'em termos praticos', 'vale notar',
-  'importante notar', 'em outras palavras', 'tabuleiro', 'pulmao', 'abrigo', 'colchao', 'porto seguro',
-  'calcanhar de aquiles', 'elevadissimo', 'extremamente', 'robusto', 'robusta', 'claramente', 'evidentemente',
-  'obviamente', 'materialmente',
+  // primeira pessoa e hedge
+  'nossa conviccao', 'nossa leitura', 'nossa visao', 'nosso cenario', 'acreditamos', 'entendemos que', 'vemos', 'gostamos',
+  'o cenario sugere', 'ha quem argumente',
+  // conectivos retóricos
+  'traducao:', 'em termos praticos', 'operacionalmente', 'vale notar', 'vale observar', 'importante notar',
+  'importante observar', 'a leitura e de que', 'a historia mostra', 'como sabemos', 'em outras palavras',
+  'em sintese', 'para resumir',
+  // metáfora
+  'tabuleiro', 'pulmao', 'abrigo', 'colchao', 'porto seguro', 'calcanhar de aquiles', 'evento estruturante',
+  'canal de transmissao', 'alavanca',
+  // adjetivo enfático
+  'elevadissimo', 'elevadissima', 'extremamente', 'robusto', 'robusta', 'claramente', 'evidentemente', 'obviamente',
+  'materialmente', 'historicamente baixo', 'historicamente baixa', 'historicamente alto', 'historicamente alta',
+  'estruturalmente forte', 'muito alto', 'muito alta', 'muito baixo', 'muito baixa',
 ];
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const RE_VETADOS = new RegExp(`(?<![\\p{L}])(${TERMOS_VETADOS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}])`, 'gu');
@@ -286,10 +312,22 @@ const BANDAS_DE_SCORE = [['0-10', 0, 10], ['11-39', 11, 39], ['40-59', 40, 59], 
  * As checagens automáticas dos scores (especificação, 5.3). Não bloqueiam: o
  * Comitê pode seguir, e a tela mostra o alerta ao lado do grid.
  */
-export function checarScores(classes, painel) {
+export function checarScores(classes, painel, { grades = [], comite = null, alocacao = null } = {}) {
   const s = Object.fromEntries((classes || []).map((c) => [c.classe, c.score]));
-  if (!Object.values(s).every(Number.isInteger)) return [];
+  // Grades condicionadas (ESPECIFICACAO-CARTA §3): alertam, não bloqueiam, mesmo antes de todo score fechar.
+  const alertasDeGrade = [];
+  for (const g of grades || []) {
+    if (g.data && comite && g.data < comite) alertasDeGrade.push(`Grade "${g.nome}": o evento (${g.data.split('-').reverse().join('/')}) é anterior ao comitê (${comite.split('-').reverse().join('/')}). Evento já ocorreu: é grade ou é decisão?`);
+    const n = Object.keys(g.scores || {}).length;
+    if (n > 5) alertasDeGrade.push(`Grade "${g.nome}" muda ${n} classes: é grade ou é outra carta?`);
+  }
+  if (!Object.values(s).every(Number.isInteger)) return alertasDeGrade;
   const alertas = [];
+  // Fundos Imobiliários com score acima de zero põe peso no Conservador (banda 0 · 0 · 5, só Papel High Grade).
+  if (s['Fundos Imobiliários'] > 0) {
+    const peso = alocacao?.pesos?.Conservador?.['Fundos Imobiliários'];
+    alertas.push(`Fundos Imobiliários com score ${s['Fundos Imobiliários']}: ${fin(peso) ? `${peso.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% do Conservador` : 'parte do Conservador'} vai para a classe (banda 0 · 0 · 5, só Papel High Grade). Confirme.`);
+  }
   const ipca12 = painel?.inflacao?.ipca12?.valor;
   const selic = painel?.juros?.selic?.valor;
   const vs = painel?.juros?.curvaAtual?.vertices || [];
@@ -306,7 +344,7 @@ export function checarScores(classes, painel) {
     const n = Object.values(s).filter((v) => v >= de && v <= ate).length;
     if (n > 4) alertas.push(`${n} classes na faixa extrema ${rotulo}: convicção concentrada demais para uma faixa extrema.`);
   }
-  return alertas;
+  return [...alertas, ...alertasDeGrade];
 }
 
 /** Contagem de classes por faixa de convicção (gráfico 3 da especificação). */

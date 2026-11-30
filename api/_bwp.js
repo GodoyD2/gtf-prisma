@@ -14,6 +14,8 @@ import { CASO_SINTETICO_01 } from './_bwp-exemplo.js';
 import { CARTOES } from './_bwp-cartoes.js';
 import { regrasVigentes } from './_bw-regras.js';
 import { lerTaxa } from '../app/js/taxa.js';
+import { SUBCLASSES_FII, SUBCLASSE_A_CONFIRMAR } from '../app/js/bw-classes.js';
+import { politicaDaEdicao, classesDa } from './_bw-motor.js';
 import { SUBCLASSES, TIPOS_EMISSOR, lerExtrato, TETO_LEITURA_USD, PREVISAO_LEITURA_USD } from './_bwp-leitura.js';
 import { temChave } from './_claude.js';
 import { extrairPremissas, PREVISAO_CALL_USD } from './_bwp-call.js';
@@ -31,7 +33,7 @@ export const PERFIS = ['Conservador', 'Moderado', 'Arrojado', 'Agressivo'];
 export const OBJETIVOS = ['renda', 'preservacao', 'crescimento', 'sucessao', 'evento', 'reducao_custo', 'não_declarado'];
 const FLAGS = ['[P/L CEGO]', '[A CONFIRMAR]', '[PRELIMINAR]', '[NÃO IDENTIFICADO]'];
 const NUMERICOS = ['taxa', 'valor', 'aplicado', 'quantidade', 'precoMedio', 'valorOriginal', 'aplicadoOriginal', 'valorUsd', 'taxaAdm', 'rebate', 'plFundoMM', 'volumeDiarioMM', 'historicoMeses', 'concentracaoDevedor', 'prazoAnos', 'retorno24m', 'benchmark24m'];
-const TEXTOS = ['moeda', 'aid', 'descricao', 'classe', 'subclasse', 'emissor', 'emissorTipo', 'custodia', 'vencimento', 'liquidez', 'indexador', 'ticker', 'gestora', 'setor', 'domicilio', 'regimePrev', 'rating'];
+const TEXTOS = ['moeda', 'aid', 'descricao', 'classe', 'subclasse', 'subclasseFii', 'emissor', 'emissorTipo', 'custodia', 'vencimento', 'liquidez', 'indexador', 'ticker', 'gestora', 'setor', 'domicilio', 'regimePrev', 'rating'];
 
 /**
  * Posição saneada. Recusa o que tornaria a análise errada sem aviso: classe fora das 10, valor que
@@ -75,7 +77,8 @@ export function sanearPosicao(p, i, { usdBrl = null } = {}) {
   if (out.moeda === 'USD') { if (!fin(out.valorOriginal) && fin(out.valor) && !fin(p.cambio)) out.valorOriginal = out.valor; converterMoeda(out, usdBrl); }
   // Aplicado = quantidade × preço médio quando a fonte não traz o aplicado: é o que dá o P/L.
   if (out.moeda === 'BRL' && !fin(out.aplicado) && fin(out.quantidade) && fin(out.precoMedio)) out.aplicado = Math.round(out.quantidade * out.precoMedio * 100) / 100;
-  if (!CLASSES.includes(out.classe)) throw erro(400, `Linha ${i + 1} (${out.aid}): classe "${out.classe || ''}" não é uma das 10 classes BW. Ativo que não encaixa vai em Alternativos com [NÃO IDENTIFICADO].`);
+  if (!CLASSES.includes(out.classe)) throw erro(400, `Linha ${i + 1} (${out.aid}): classe "${out.classe || ''}" não é uma das 11 classes BW. Ativo que não encaixa vai em Alternativos com [NÃO IDENTIFICADO].`);
+  if (out.subclasseFii && ![...SUBCLASSES_FII, SUBCLASSE_A_CONFIRMAR].includes(out.subclasseFii)) throw erro(400, `Linha ${i + 1} (${out.aid}): sub-classe de FII "${out.subclasseFii}" desconhecida (${SUBCLASSES_FII.join(', ')} ou ${SUBCLASSE_A_CONFIRMAR}).`);
   if (!fin(out.valor) || out.valor < 0) throw erro(400, `Linha ${i + 1} (${out.aid}): valor ausente.`);
   if (out.subclasse && !SUBCLASSES.includes(out.subclasse)) throw erro(400, `Linha ${i + 1} (${out.aid}): subclasse "${out.subclasse}" desconhecida.`);
   if (out.emissorTipo && !TIPOS_EMISSOR.includes(out.emissorTipo)) throw erro(400, `Linha ${i + 1} (${out.aid}): tipo de emissor "${out.emissorTipo}" desconhecido.`);
@@ -127,6 +130,8 @@ export function perguntasDaFase1(p) {
   if (!b.objetivoPrimario || b.objetivoPrimario === 'não_declarado') q.push('Objetivo primário do cliente, nas palavras dele.');
   if (!b.necessidadeCaixa || b.necessidadeCaixa.tipo === 'não_declarado') q.push('Necessidade de caixa: retirada mensal, evento com data ou nenhuma.');
   for (const x of (p.posicoes || []).filter((y) => (y.flags || []).includes('[NÃO IDENTIFICADO]'))) q.push(`O que é "${x.descricao || x.aid}"?`);
+  // Sub-classe de FII só pela fonte (relatório do fundo); sem ela, pergunta (Regras da casa §3).
+  for (const x of (p.posicoes || []).filter((y) => y.subclasse === 'FII' && (!y.subclasseFii || y.subclasseFii === SUBCLASSE_A_CONFIRMAR))) q.push(`Sub-classe do fundo imobiliário "${x.descricao || x.aid}": Tijolo, Papel High Grade, Papel High Yield, Híbrido ou FoF? Pelo relatório do fundo, nunca pelo nome.`);
   for (const dv of b.divergenciasCall || []) q.push(`[A CONFIRMAR] Call diverge do extrato: ${dv} O extrato prevalece até a confirmação.`);
   const semCambio = (p.posicoes || []).filter((x) => x.moeda === 'USD' && !fin(x.cambio)).length;
   if (semCambio) q.push(`Cotação do dólar: ${semCambio} posição(ões) em dólar ficam zeradas até ela ser informada.`);
@@ -159,7 +164,9 @@ export async function cartaVigente() {
   const ult = regs.sort((a, b) => b.id.localeCompare(a.id))[0];
   if (!ult) return null;
   const c = ult.payload;
-  return { mes: c.mes, publicadaEm: c.publicadaEm, pesos: c.alocacao?.pesos || null, grade: (c.grade?.classes || []).map((l) => ({ classe: l.classe, score: l.score, anterior: l.anterior ?? null })), tese: String(c.tese || '').replace(/\*/g, ''), comite: c.comite || null, referencias: referenciasDaCarta(c.painel), curva: c.painel?.juros?.curvaAtual || null };
+  // A versão SAA da carta vai junto: a proposta mede o cliente contra as bandas e as classes DELA (10 ou 11).
+  const politica = politicaDaEdicao(c);
+  return { mes: c.mes, publicadaEm: c.publicadaEm, politica, classes: classesDa(politica), pesos: c.alocacao?.pesos || null, grade: (c.grade?.classes || []).map((l) => ({ classe: l.classe, score: l.score, anterior: l.anterior ?? null })), tese: String(c.tese || '').replace(/\*/g, ''), comite: c.comite || null, referencias: referenciasDaCarta(c.painel), curva: c.painel?.juros?.curvaAtual || null };
 }
 
 /**
@@ -176,7 +183,7 @@ export async function analisar(p, carta, regrasEmTeste = null) {
     const fim = new Date(Date.UTC(a, m + 1, 0)).toISOString().slice(0, 10);
     macro = { ...macro, dataCorte: String(carta.publicadaEm || '').slice(0, 10) || null, vigenciaAte: fim, carta: carta.mes };
   }
-  return analisarCarteira(p, { alvoMotor: carta?.pesos?.[p.bloco0?.perfil] || null, regras, curva: carta?.curva || null, cartoes: { ...CARTOES, ...vig, 'macro-vigente': macro } });
+  return analisarCarteira(p, { alvoMotor: carta?.pesos?.[p.bloco0?.perfil] || null, regras, curva: carta?.curva || null, politica: carta?.politica || null, cartoes: { ...CARTOES, ...vig, 'macro-vigente': macro } });
 }
 
 function resumo(r) {
@@ -303,7 +310,7 @@ export async function executarBwProposta({ method = 'GET', query = {}, body = {}
       const analise = p.selo && selo.status === 'FECHA' ? await analisar(p, carta) : null;
       const movimentos = analise ? movimentosPropostos(p, analise, carta) : [];
       const trocas = analise ? trocasDeterminadas(p, analise) : [];
-      return { status: 200, body: { proposta: p, versao: r.atualizado_em, selo, movimentos, trocas, temChave: temChave(), gastoUsd: gastoDa(p), tetoUsd: TETO_LEITURA_USD(), perguntas: perguntasDaFase1(p), analise, carta, dominios: { classes: CLASSES, subclasses: SUBCLASSES, tiposEmissor: TIPOS_EMISSOR, perfis: PERFIS, objetivos: OBJETIVOS } } };
+      return { status: 200, body: { proposta: p, versao: r.atualizado_em, selo, movimentos, trocas, temChave: temChave(), gastoUsd: gastoDa(p), tetoUsd: TETO_LEITURA_USD(), perguntas: perguntasDaFase1(p), analise, carta, dominios: { classes: CLASSES, subclasses: SUBCLASSES, subclassesFii: [...SUBCLASSES_FII, SUBCLASSE_A_CONFIRMAR], tiposEmissor: TIPOS_EMISSOR, perfis: PERFIS, objetivos: OBJETIVOS } } };
     }
     if (method === 'PUT' && acao === 'proposta-bloco0') {
       const s = await salvar(id, body.versao, (p) => {

@@ -113,6 +113,8 @@ export function catalogoDoPainel(m) {
   const b = m.bolsa || {};
   pontosDaSerie(fatos, { prefixo: 'ibov', rotulo: 'Ibovespa, fechamento (pontos)', unidade: 'pts', casas: 0, fonte: b.ibovespa?.fonte, serie: [...(b.serie || []), ...(b.ibovespa ? [b.ibovespa] : [])], referencia: ref });
   add('ibov.recorde', `Ibovespa, máxima de fechamento registrada no painel (em ${br(b.maxima?.data)})`, b.maxima?.valor, 'pts', 0, b.maxima?.data, b.ibovespa?.fonte);
+  const fii = m.fii || {};
+  pontosDaSerie(fatos, { prefixo: 'ifix', rotulo: 'IFIX, fechamento (pontos)', unidade: 'pts', casas: 2, fonte: fii.ifix?.fonte, serie: [...(fii.serie || []), ...(fii.ifix ? [fii.ifix] : [])], referencia: ref });
 
   const fo = m.focus;
   // Focus enxuto (dono, 04/11/2026: a carta não gasta espaço com o Focus). Só IPCA, Selic, câmbio

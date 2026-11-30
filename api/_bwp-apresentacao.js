@@ -16,7 +16,6 @@ const fin = Number.isFinite;
 const erro = (status, message) => Object.assign(new Error(message), { status });
 export const PREVISAO_SLIDES_USD = 0.3;
 export const CHAVES = ['visao', 'diagnostico', 'cenario', 'alocacao', 'implementacao', 'tributacao', 'liquidez', 'produtos', 'custos', 'plano_fase1', 'plano_fase2', 'plano_fase3', 'proximos'];
-const CLASSES = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'Multimercados', 'RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos', 'Previdência'];
 
 const br = (v, c = 2) => (fin(v) ? v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : 'n.d.');
 const reais = (v) => `R$ ${br(v, 0)}`;
@@ -28,7 +27,8 @@ const reais = (v) => `R$ ${br(v, 0)}`;
 export function movimentosPropostos(p, a, carta) {
   const alvo = alvoDaProposta(a.alocacao.classes, carta?.pesos?.[p.bloco0?.perfil]);
   if (!alvo) return [];
-  return CLASSES.map((cl) => {
+  // As classes da carta em que a proposta se apoia (10 ou 11), as mesmas da análise.
+  return a.alocacao.classes.map((c) => c.classe).map((cl) => {
     const atual = a.alocacao.classes.find((c) => c.classe === cl);
     const alvoPct = alvo[cl] ?? 0;
     const alvoR = (alvoPct / 100) * a.pl;

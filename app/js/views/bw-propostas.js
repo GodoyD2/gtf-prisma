@@ -21,7 +21,7 @@ const SEV = { C: 'Crítico', A: 'Alto', M: 'Médio', I: 'Info' };
 const OBJETIVO = { renda: 'Renda', preservacao: 'Preservação', crescimento: 'Crescimento', sucessao: 'Sucessão', evento: 'Evento programado', reducao_custo: 'Redução de custo', 'não_declarado': 'Não declarado' };
 // Colunas da planilha de posições, na ordem do Protocolo de Dossiê. A tabela colada do Excel vem
 // separada por tabulação; digitada à mão, por ponto e vírgula.
-const COLUNAS = ['aid', 'descricao', 'classe', 'subclasse', 'emissor', 'emissorTipo', 'custodia', 'quantidade', 'precoMedio', 'valor', 'aplicado', 'vencimento', 'liquidez', 'ticker', 'gestora', 'setor', 'domicilio', 'valorUsd', 'flags', 'taxaAdm', 'rebate', 'plFundoMM', 'regimePrev', 'prazoAnos', 'marcadoMercado', 'rating'];
+const COLUNAS = ['aid', 'descricao', 'classe', 'subclasse', 'subclasseFii', 'emissor', 'emissorTipo', 'custodia', 'quantidade', 'precoMedio', 'valor', 'aplicado', 'vencimento', 'liquidez', 'ticker', 'gestora', 'setor', 'domicilio', 'valorUsd', 'flags', 'taxaAdm', 'rebate', 'plFundoMM', 'regimePrev', 'prazoAnos', 'marcadoMercado', 'rating'];
 
 async function api(metodo, acao, { id, corpo } = {}) {
   const q = new URLSearchParams({ acao, ...(id ? { id } : {}) });
@@ -109,7 +109,8 @@ const DETALHE = [
 const MARCAS = ['[P/L CEGO]', '[A CONFIRMAR]', '[NÃO IDENTIFICADO]'];
 const num = (v) => (fin(v) ? fmt.numero(v, Number.isInteger(v) ? 0 : 2) : '');
 
-function linhaDePosicao(x, i, dom, aberta, custodias = []) {
+function linhaDePosicao(x, i, dom, aberta, custodias = [], naCarta = null) {
+  const eFii = x.subclasse === 'FII' || x.subclasse === 'Fiagro' || x.classe === 'Fundos Imobiliários';
   const pl = fin(x.valor) && fin(x.aplicado) ? x.valor - x.aplicado : null;
   const usd = x.moeda === 'USD';
   const nomesCust = [...new Set([...custodias.map((c) => c.nome), ...(x.custodia ? [x.custodia] : [])])];
@@ -117,8 +118,8 @@ function linhaDePosicao(x, i, dom, aberta, custodias = []) {
   const inp = (nome, v, extra = '') => `<input class="entrada" name="${nome}" value="${esc(v ?? '')}" ${extra}>`;
   return `<tr data-linha="${i}">
       <td class="txt">${inp('descricao', x.descricao, 'placeholder="Nome da posição"')}</td>
-      <td class="txt">${sel('classe', dom.classes, x.classe)}</td>
-      <td class="txt">${sel('subclasse', dom.subclasses, x.subclasse)}</td>
+      <td class="txt">${sel('classe', dom.classes, x.classe)}${naCarta && naCarta !== x.classe ? `<small class="mudo-2 bwp-na-carta" title="A carta usada na análise tem outra régua de classes (fundo imobiliário vai pela sub-classe na carta de 10 classes).">na carta: ${esc(naCarta)}</small>` : ''}</td>
+      <td class="txt">${sel('subclasse', dom.subclasses, x.subclasse)}${eFii && dom.subclassesFii ? `<span class="bwp-subfii" title="Sub-classe do fundo imobiliário, pela fonte (relatório do fundo)">${sel('subclasseFii', dom.subclassesFii, x.subclasseFii || '[A CONFIRMAR]')}</span>` : ''}</td>
       <td class="txt">${sel('custodia', nomesCust, x.custodia)}</td>
       <td>${inp('quantidade', num(x.quantidade), 'inputmode="decimal"')}</td>
       <td>${inp('precoMedio', num(x.precoMedio), 'inputmode="decimal"')}</td>
@@ -178,7 +179,7 @@ function blocoPosicoes(d, linhas, abertas) {
     <div class="cartao-corpo">
       ${blocoLeitura(d)}
       <div class="tabela-envolve"><table class="tabela sem-cartoes bwp-editavel"><thead><tr><th class="txt">Posição</th><th class="txt">Classe</th><th class="txt">Tipo</th><th class="txt">Custódia</th><th>Quantidade</th><th>Preço médio</th><th>Valor atual</th><th>Em R$ · resultado</th><th class="txt">Taxa</th><th></th></tr></thead>
-        <tbody>${linhas.map((x, i) => linhaDePosicao(x, i, d.dominios, abertas.has(i), d.proposta.bloco0?.custodias || [])).join('')}</tbody></table></div>
+        <tbody>${linhas.map((x, i) => linhaDePosicao(x, i, d.dominios, abertas.has(i), d.proposta.bloco0?.custodias || [], x.aid ? d.analise?.classeNaCarta?.[x.aid] : null)).join('')}</tbody></table></div>
       <div class="bw-linha"><div class="bw-linha"><button class="btn" type="button" data-bwp="linha">Adicionar posição</button>
         <details class="bwp-colar"><summary class="btn btn-fantasma">Colar do Excel</summary><div><small class="mudo-2">Primeira linha com os nomes das colunas: ${esc(COLUNAS.join(', '))}.</small><textarea class="entrada bwp-planilha" data-planilha rows="5" spellcheck="false"></textarea><button class="btn" type="button" data-bwp="colar">Acrescentar à tabela</button></div></details></div>
         <button class="btn btn-primario" data-bwp="posicoes">Salvar posições</button></div>

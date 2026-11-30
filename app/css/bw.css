@@ -303,3 +303,15 @@
 body:has(.bwr-barra) .bwi-assist-abrir { bottom: 92px; }
 .bwr .cartao-cabeca h2 { white-space: nowrap; }
 .bwr-lista select.entrada { min-width: 150px; }
+
+/* Carta de 11 classes (pacote BW-motores-v3): classe nova pede confirmação humana (D11) e grades condicionadas. */
+.bw-grade tr.bw-pendente td { background: color-mix(in srgb, var(--alerta, #c9a227) 10%, transparent); }
+.bw-nova { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 12px; font-weight: 400; }
+.bw-grades td { vertical-align: top; }
+.bw-grades textarea.bw-area { min-width: 180px; }
+.bw-grades input[data-gcampo="nome"] { min-width: 130px; }
+.bw-grades input[data-gcampo="evento"] { min-width: 220px; }
+/* Proposta: a classe da posição na carta usada e a sub-classe de FII ficam embaixo do campo, não ao lado. */
+.bwp-editavel .bwp-na-carta { display: block; margin-top: 3px; white-space: nowrap; }
+.bwp-editavel .bwp-subfii { display: block; margin-top: 4px; }
+.bwp-editavel .bwp-subfii select { min-width: 150px; }

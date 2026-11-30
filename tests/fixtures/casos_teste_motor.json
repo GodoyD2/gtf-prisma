@@ -1,0 +1,1063 @@
+{
+ "_doc": "Casos de teste do motor. Tolerancia: 0,01 pp em peso e R$ 1 em valor. Gerados por motor_referencia.py.",
+ "casos": [
+  {
+   "id": "C1",
+   "descricao": "Integridade Revisao 1: scores de nov/2026, pesos como a carta publica (devem bater com a carta republicada)",
+   "tipo": "carta",
+   "versao_saa": "2026-11-04",
+   "scores": {
+    "RF Pós-fixada": 100,
+    "RF Inflação": 60,
+    "RF Pré": 30,
+    "RF Exterior": 80,
+    "RV Conservadora": 50,
+    "RV Agressiva": 25,
+    "RV Exterior": 60,
+    "Alternativos": 20
+   },
+   "esperado": {
+    "Conservador": {
+     "RF Pós-fixada": 63.61,
+     "RF Inflação": 14.34,
+     "RF Pré": 9.68,
+     "RF Exterior": 12.37,
+     "Multimercados": 0.0,
+     "RV Conservadora": 0.0,
+     "RV Agressiva": 0.0,
+     "RV Exterior": 0.0,
+     "Alternativos": 0.0,
+     "Previdência": 0.0
+    },
+    "Moderado": {
+     "RF Pós-fixada": 28.94,
+     "RF Inflação": 15.04,
+     "RF Pré": 8.87,
+     "RF Exterior": 10.8,
+     "Multimercados": 0.0,
+     "RV Conservadora": 12.05,
+     "RV Agressiva": 10.61,
+     "RV Exterior": 10.03,
+     "Alternativos": 3.66,
+     "Previdência": 0.0
+    },
+    "Arrojado": {
+     "RF Pós-fixada": 16.91,
+     "RF Inflação": 17.01,
+     "RF Pré": 5.36,
+     "RF Exterior": 7.24,
+     "Multimercados": 0.0,
+     "RV Conservadora": 16.45,
+     "RV Agressiva": 15.04,
+     "RV Exterior": 17.01,
+     "Alternativos": 4.98,
+     "Previdência": 0.0
+    },
+    "Agressivo": {
+     "RF Pós-fixada": 7.57,
+     "RF Inflação": 5.56,
+     "RF Pré": 4.04,
+     "RF Exterior": 6.57,
+     "Multimercados": 0.0,
+     "RV Conservadora": 15.15,
+     "RV Agressiva": 22.73,
+     "RV Exterior": 31.31,
+     "Alternativos": 7.07,
+     "Previdência": 0.0
+    }
+   }
+  },
+  {
+   "id": "C2",
+   "descricao": "Politica 2026 original: reproduz a primeira impressao de nov/2026 (a que o Prisma importou)",
+   "tipo": "carta",
+   "versao_saa": "2026",
+   "scores": {
+    "RF Pós-fixada": 100,
+    "RF Inflação": 60,
+    "RF Pré": 30,
+    "RF Exterior": 80,
+    "RV Conservadora": 50,
+    "RV Agressiva": 25,
+    "RV Exterior": 60,
+    "Alternativos": 20
+   },
+   "esperado": {
+    "Conservador": {
+     "RF Pós-fixada": 43.58,
+     "RF Inflação": 17.82,
+     "RF Pré": 10.34,
+     "RF Exterior": 13.22,
+     "Multimercados": 0.0,
+     "RV Conservadora": 4.79,
+     "RV Agressiva": 3.83,
+     "RV Exterior": 5.17,
+     "Alternativos": 1.25,
+     "Previdência": 0.0
+    },
+    "Moderado": {
+     "RF Pós-fixada": 28.94,
+     "RF Inflação": 15.04,
+     "RF Pré": 8.87,
+     "RF Exterior": 10.8,
+     "Multimercados": 0.0,
+     "RV Conservadora": 12.05,
+     "RV Agressiva": 10.61,
+     "RV Exterior": 10.03,
+     "Alternativos": 3.66,
+     "Previdência": 0.0
+    },
+    "Arrojado": {
+     "RF Pós-fixada": 16.91,
+     "RF Inflação": 17.01,
+     "RF Pré": 5.36,
+     "RF Exterior": 7.24,
+     "Multimercados": 0.0,
+     "RV Conservadora": 16.45,
+     "RV Agressiva": 15.04,
+     "RV Exterior": 17.01,
+     "Alternativos": 4.98,
+     "Previdência": 0.0
+    },
+    "Agressivo": {
+     "RF Pós-fixada": 7.57,
+     "RF Inflação": 5.56,
+     "RF Pré": 4.04,
+     "RF Exterior": 6.57,
+     "Multimercados": 0.0,
+     "RV Conservadora": 15.15,
+     "RV Agressiva": 22.73,
+     "RV Exterior": 31.31,
+     "Alternativos": 7.07,
+     "Previdência": 0.0
+    }
+   }
+  },
+  {
+   "id": "C3-FII0",
+   "descricao": "Revisao 2 com scores de nov/2026 e Fundos Imobiliarios = 0 (sensibilidade da 11a classe)",
+   "tipo": "carta",
+   "versao_saa": "2026-12",
+   "scores": {
+    "RF Pós-fixada": 100,
+    "RF Inflação": 60,
+    "RF Pré": 30,
+    "RF Exterior": 80,
+    "RV Conservadora": 50,
+    "RV Agressiva": 25,
+    "RV Exterior": 60,
+    "Alternativos": 20,
+    "Fundos Imobiliários": 0
+   },
+   "esperado": {
+    "Conservador": {
+     "RF Pós-fixada": 63.61,
+     "RF Inflação": 14.34,
+     "RF Pré": 9.68,
+     "RF Exterior": 12.37,
+     "Multimercados": 0.0,
+     "RV Conservadora": 0.0,
+     "RV Agressiva": 0.0,
+     "Fundos Imobiliários": 0.0,
+     "RV Exterior": 0.0,
+     "Alternativos": 0.0,
+     "Previdência": 0.0
+    },
+    "Moderado": {
+     "RF Pós-fixada": 29.49,
+     "RF Inflação": 15.34,
+     "RF Pré": 9.05,
+     "RF Exterior": 11.01,
+     "Multimercados": 0.0,
+     "RV Conservadora": 9.83,
+     "RV Agressiva": 6.39,
+     "Fundos Imobiliários": 4.92,
+     "RV Exterior": 10.23,
+     "Alternativos": 3.74,
+     "Previdência": 0.0
+    },
+    "Arrojado": {
+     "RF Pós-fixada": 17.23,
+     "RF Inflação": 17.34,
+     "RF Pré": 5.46,
+     "RF Exterior": 7.38,
+     "Multimercados": 0.0,
+     "RV Conservadora": 13.41,
+     "RV Agressiva": 11.97,
+     "Fundos Imobiliários": 4.79,
+     "RV Exterior": 17.34,
+     "Alternativos": 5.08,
+     "Previdência": 0.0
+    },
+    "Agressivo": {
+     "RF Pós-fixada": 7.74,
+     "RF Inflação": 5.67,
+     "RF Pré": 4.12,
+     "RF Exterior": 6.7,
+     "Multimercados": 0.0,
+     "RV Conservadora": 12.37,
+     "RV Agressiva": 21.13,
+     "Fundos Imobiliários": 3.09,
+     "RV Exterior": 31.96,
+     "Alternativos": 7.22,
+     "Previdência": 0.0
+    }
+   }
+  },
+  {
+   "id": "C3-FII50",
+   "descricao": "Revisao 2 com scores de nov/2026 e Fundos Imobiliarios = 50 (sensibilidade da 11a classe)",
+   "tipo": "carta",
+   "versao_saa": "2026-12",
+   "scores": {
+    "RF Pós-fixada": 100,
+    "RF Inflação": 60,
+    "RF Pré": 30,
+    "RF Exterior": 80,
+    "RV Conservadora": 50,
+    "RV Agressiva": 25,
+    "RV Exterior": 60,
+    "Alternativos": 20,
+    "Fundos Imobiliários": 50
+   },
+   "esperado": {
+    "Conservador": {
+     "RF Pós-fixada": 62.23,
+     "RF Inflação": 14.02,
+     "RF Pré": 9.47,
+     "RF Exterior": 12.09,
+     "Multimercados": 0.0,
+     "RV Conservadora": 0.0,
+     "RV Agressiva": 0.0,
+     "Fundos Imobiliários": 2.19,
+     "RV Exterior": 0.0,
+     "Alternativos": 0.0,
+     "Previdência": 0.0
+    },
+    "Moderado": {
+     "RF Pós-fixada": 28.78,
+     "RF Inflação": 14.97,
+     "RF Pré": 8.83,
+     "RF Exterior": 10.75,
+     "Multimercados": 0.0,
+     "RV Conservadora": 9.6,
+     "RV Agressiva": 6.24,
+     "Fundos Imobiliários": 7.2,
+     "RV Exterior": 9.98,
+     "Alternativos": 3.65,
+     "Previdência": 0.0
+    },
+    "Arrojado": {
+     "RF Pós-fixada": 16.84,
+     "RF Inflação": 16.93,
+     "RF Pré": 5.33,
+     "RF Exterior": 7.2,
+     "Multimercados": 0.0,
+     "RV Conservadora": 13.1,
+     "RV Agressiva": 11.69,
+     "Fundos Imobiliários": 7.02,
+     "RV Exterior": 16.93,
+     "Alternativos": 4.96,
+     "Previdência": 0.0
+    },
+    "Agressivo": {
+     "RF Pós-fixada": 7.5,
+     "RF Inflação": 5.5,
+     "RF Pré": 4.0,
+     "RF Exterior": 6.5,
+     "Multimercados": 0.0,
+     "RV Conservadora": 12.0,
+     "RV Agressiva": 20.5,
+     "Fundos Imobiliários": 6.0,
+     "RV Exterior": 31.0,
+     "Alternativos": 7.0,
+     "Previdência": 0.0
+    }
+   }
+  },
+  {
+   "id": "C3-FII100",
+   "descricao": "Revisao 2 com scores de nov/2026 e Fundos Imobiliarios = 100 (sensibilidade da 11a classe)",
+   "tipo": "carta",
+   "versao_saa": "2026-12",
+   "scores": {
+    "RF Pós-fixada": 100,
+    "RF Inflação": 60,
+    "RF Pré": 30,
+    "RF Exterior": 80,
+    "RV Conservadora": 50,
+    "RV Agressiva": 25,
+    "RV Exterior": 60,
+    "Alternativos": 20,
+    "Fundos Imobiliários": 100
+   },
+   "esperado": {
+    "Conservador": {
+     "RF Pós-fixada": 60.89,
+     "RF Inflação": 13.72,
+     "RF Pré": 9.26,
+     "RF Exterior": 11.84,
+     "Multimercados": 0.0,
+     "RV Conservadora": 0.0,
+     "RV Agressiva": 0.0,
+     "Fundos Imobiliários": 4.29,
+     "RV Exterior": 0.0,
+     "Alternativos": 0.0,
+     "Previdência": 0.0
+    },
+    "Moderado": {
+     "RF Pós-fixada": 28.12,
+     "RF Inflação": 14.62,
+     "RF Pré": 8.62,
+     "RF Exterior": 10.5,
+     "Multimercados": 0.0,
+     "RV Conservadora": 9.37,
+     "RV Agressiva": 6.09,
+     "Fundos Imobiliários": 9.37,
+     "RV Exterior": 9.75,
+     "Alternativos": 3.56,
+     "Previdência": 0.0
+    },
+    "Arrojado": {
+     "RF Pós-fixada": 16.46,
+     "RF Inflação": 16.54,
+     "RF Pré": 5.21,
+     "RF Exterior": 7.04,
+     "Multimercados": 0.0,
+     "RV Conservadora": 12.8,
+     "RV Agressiva": 11.43,
+     "Fundos Imobiliários": 9.14,
+     "RV Exterior": 16.54,
+     "Alternativos": 4.84,
+     "Previdência": 0.0
+    },
+    "Agressivo": {
+     "RF Pós-fixada": 7.28,
+     "RF Inflação": 5.34,
+     "RF Pré": 3.88,
+     "RF Exterior": 6.31,
+     "Multimercados": 0.0,
+     "RV Conservadora": 11.65,
+     "RV Agressiva": 19.9,
+     "Fundos Imobiliários": 8.74,
+     "RV Exterior": 30.1,
+     "Alternativos": 6.8,
+     "Previdência": 0.0
+    }
+   }
+  },
+  {
+   "id": "P1",
+   "descricao": "Moderado, Hibrido, sem liquidez",
+   "tipo": "cliente",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 5000000,
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20,
+     "Fundos Imobiliários": 50
+    },
+    "perfil": "Moderado"
+   },
+   "esperado": {
+    "carteira": [
+     {
+      "classe": "RF Pós-fixada",
+      "peso_tatico_pct": 28.7908,
+      "peso_final_pct": 28.7908,
+      "valor_rs": 1439539.35
+     },
+     {
+      "classe": "RF Inflação",
+      "peso_tatico_pct": 14.9712,
+      "peso_final_pct": 14.9712,
+      "valor_rs": 748560.46
+     },
+     {
+      "classe": "RF Pré",
+      "peso_tatico_pct": 8.8292,
+      "peso_final_pct": 8.8292,
+      "valor_rs": 441458.73
+     },
+     {
+      "classe": "RF Exterior",
+      "peso_tatico_pct": 10.7486,
+      "peso_final_pct": 10.7486,
+      "valor_rs": 537428.02
+     },
+     {
+      "classe": "Multimercados",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "RV Conservadora",
+      "peso_tatico_pct": 9.5969,
+      "peso_final_pct": 9.5969,
+      "valor_rs": 479846.45
+     },
+     {
+      "classe": "RV Agressiva",
+      "peso_tatico_pct": 6.238,
+      "peso_final_pct": 6.238,
+      "valor_rs": 311900.19
+     },
+     {
+      "classe": "Fundos Imobiliários",
+      "peso_tatico_pct": 7.1977,
+      "peso_final_pct": 7.1977,
+      "valor_rs": 359884.84
+     },
+     {
+      "classe": "RV Exterior",
+      "peso_tatico_pct": 9.9808,
+      "peso_final_pct": 9.9808,
+      "valor_rs": 499040.31
+     },
+     {
+      "classe": "Alternativos",
+      "peso_tatico_pct": 3.6468,
+      "peso_final_pct": 3.6468,
+      "valor_rs": 182341.65
+     },
+     {
+      "classe": "Previdência",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     }
+    ],
+    "avisos": [],
+    "soma_pct": 100.0
+   }
+  },
+  {
+   "id": "P2",
+   "descricao": "Moderado, Hibrido, R$ 600 mil de liquidez 12m (LDI: volta em RF Pos)",
+   "tipo": "cliente",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 5000000,
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20,
+     "Fundos Imobiliários": 50
+    },
+    "perfil": "Moderado",
+    "necessidade_liquidez": 600000
+   },
+   "esperado": {
+    "carteira": [
+     {
+      "classe": "RF Pós-fixada",
+      "peso_tatico_pct": 28.7908,
+      "peso_final_pct": 37.3359,
+      "valor_rs": 1866794.63
+     },
+     {
+      "classe": "RF Inflação",
+      "peso_tatico_pct": 14.9712,
+      "peso_final_pct": 13.1747,
+      "valor_rs": 658733.21
+     },
+     {
+      "classe": "RF Pré",
+      "peso_tatico_pct": 8.8292,
+      "peso_final_pct": 7.7697,
+      "valor_rs": 388483.69
+     },
+     {
+      "classe": "RF Exterior",
+      "peso_tatico_pct": 10.7486,
+      "peso_final_pct": 9.4587,
+      "valor_rs": 472936.66
+     },
+     {
+      "classe": "Multimercados",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "RV Conservadora",
+      "peso_tatico_pct": 9.5969,
+      "peso_final_pct": 8.4453,
+      "valor_rs": 422264.88
+     },
+     {
+      "classe": "RV Agressiva",
+      "peso_tatico_pct": 6.238,
+      "peso_final_pct": 5.4894,
+      "valor_rs": 274472.17
+     },
+     {
+      "classe": "Fundos Imobiliários",
+      "peso_tatico_pct": 7.1977,
+      "peso_final_pct": 6.334,
+      "valor_rs": 316698.66
+     },
+     {
+      "classe": "RV Exterior",
+      "peso_tatico_pct": 9.9808,
+      "peso_final_pct": 8.7831,
+      "valor_rs": 439155.47
+     },
+     {
+      "classe": "Alternativos",
+      "peso_tatico_pct": 3.6468,
+      "peso_final_pct": 3.2092,
+      "valor_rs": 160460.65
+     },
+     {
+      "classe": "Previdência",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     }
+    ],
+    "avisos": [],
+    "soma_pct": 100.0
+   }
+  },
+  {
+   "id": "P3",
+   "descricao": "Moderado, DELEGADOR (bandas encolhidas 50%)",
+   "tipo": "cliente",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 5000000,
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20,
+     "Fundos Imobiliários": 50
+    },
+    "perfil": "Moderado",
+    "discricionariedade": "DELEGADOR"
+   },
+   "esperado": {
+    "carteira": [
+     {
+      "classe": "RF Pós-fixada",
+      "peso_tatico_pct": 26.9344,
+      "peso_final_pct": 26.9344,
+      "valor_rs": 1346718.9
+     },
+     {
+      "classe": "RF Inflação",
+      "peso_tatico_pct": 14.9853,
+      "peso_final_pct": 14.9853,
+      "valor_rs": 749265.43
+     },
+     {
+      "classe": "RF Pré",
+      "peso_tatico_pct": 9.4025,
+      "peso_final_pct": 9.4025,
+      "valor_rs": 470127.33
+     },
+     {
+      "classe": "RF Exterior",
+      "peso_tatico_pct": 10.382,
+      "peso_final_pct": 10.382,
+      "valor_rs": 519098.92
+     },
+     {
+      "classe": "Multimercados",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "RV Conservadora",
+      "peso_tatico_pct": 9.7943,
+      "peso_final_pct": 9.7943,
+      "valor_rs": 489715.96
+     },
+     {
+      "classe": "RV Agressiva",
+      "peso_tatico_pct": 6.856,
+      "peso_final_pct": 6.856,
+      "valor_rs": 342801.18
+     },
+     {
+      "classe": "Fundos Imobiliários",
+      "peso_tatico_pct": 7.3457,
+      "peso_final_pct": 7.3457,
+      "valor_rs": 367286.97
+     },
+     {
+      "classe": "RV Exterior",
+      "peso_tatico_pct": 9.9902,
+      "peso_final_pct": 9.9902,
+      "valor_rs": 499510.28
+     },
+     {
+      "classe": "Alternativos",
+      "peso_tatico_pct": 4.3095,
+      "peso_final_pct": 4.3095,
+      "valor_rs": 215475.02
+     },
+     {
+      "classe": "Previdência",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     }
+    ],
+    "avisos": [],
+    "soma_pct": 100.0
+   }
+  },
+  {
+   "id": "P4",
+   "descricao": "Arrojado, PARTICIPATIVO (bandas expandidas 50%)",
+   "tipo": "cliente",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 5000000,
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20,
+     "Fundos Imobiliários": 50
+    },
+    "perfil": "Arrojado",
+    "discricionariedade": "PARTICIPATIVO"
+   },
+   "esperado": {
+    "carteira": [
+     {
+      "classe": "RF Pós-fixada",
+      "peso_tatico_pct": 18.0389,
+      "peso_final_pct": 18.0389,
+      "valor_rs": 901942.65
+     },
+     {
+      "classe": "RF Inflação",
+      "peso_tatico_pct": 17.0213,
+      "peso_final_pct": 17.0213,
+      "valor_rs": 851063.83
+     },
+     {
+      "classe": "RF Pré",
+      "peso_tatico_pct": 4.9029,
+      "peso_final_pct": 4.9029,
+      "valor_rs": 245143.39
+     },
+     {
+      "classe": "RF Exterior",
+      "peso_tatico_pct": 7.6781,
+      "peso_final_pct": 7.6781,
+      "valor_rs": 383903.79
+     },
+     {
+      "classe": "Multimercados",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "RV Conservadora",
+      "peso_tatico_pct": 12.951,
+      "peso_final_pct": 12.951,
+      "valor_rs": 647548.57
+     },
+     {
+      "classe": "RV Agressiva",
+      "peso_tatico_pct": 11.1008,
+      "peso_final_pct": 11.1008,
+      "valor_rs": 555041.63
+     },
+     {
+      "classe": "Fundos Imobiliários",
+      "peso_tatico_pct": 6.938,
+      "peso_final_pct": 6.938,
+      "valor_rs": 346901.02
+     },
+     {
+      "classe": "RV Exterior",
+      "peso_tatico_pct": 17.0213,
+      "peso_final_pct": 17.0213,
+      "valor_rs": 851063.83
+     },
+     {
+      "classe": "Alternativos",
+      "peso_tatico_pct": 4.3478,
+      "peso_final_pct": 4.3478,
+      "valor_rs": 217391.3
+     },
+     {
+      "classe": "Previdência",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     }
+    ],
+    "avisos": [],
+    "soma_pct": 100.0
+   }
+  },
+  {
+   "id": "P5",
+   "descricao": "Moderado, restricao: rejeita RV Agressiva (multiplicador 0) e meio peso em Alternativos",
+   "tipo": "cliente",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 5000000,
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20,
+     "Fundos Imobiliários": 50
+    },
+    "perfil": "Moderado",
+    "multiplicadores": {
+     "RV Agressiva": 0,
+     "Alternativos": 0.5
+    }
+   },
+   "esperado": {
+    "carteira": [
+     {
+      "classe": "RF Pós-fixada",
+      "peso_tatico_pct": 28.7908,
+      "peso_final_pct": 31.3152,
+      "valor_rs": 1565762.0
+     },
+     {
+      "classe": "RF Inflação",
+      "peso_tatico_pct": 14.9712,
+      "peso_final_pct": 16.2839,
+      "valor_rs": 814196.24
+     },
+     {
+      "classe": "RF Pré",
+      "peso_tatico_pct": 8.8292,
+      "peso_final_pct": 9.6033,
+      "valor_rs": 480167.01
+     },
+     {
+      "classe": "RF Exterior",
+      "peso_tatico_pct": 10.7486,
+      "peso_final_pct": 11.691,
+      "valor_rs": 584551.15
+     },
+     {
+      "classe": "Multimercados",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "RV Conservadora",
+      "peso_tatico_pct": 9.5969,
+      "peso_final_pct": 10.4384,
+      "valor_rs": 521920.67
+     },
+     {
+      "classe": "RV Agressiva",
+      "peso_tatico_pct": 6.238,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "Fundos Imobiliários",
+      "peso_tatico_pct": 7.1977,
+      "peso_final_pct": 7.8288,
+      "valor_rs": 391440.5
+     },
+     {
+      "classe": "RV Exterior",
+      "peso_tatico_pct": 9.9808,
+      "peso_final_pct": 10.8559,
+      "valor_rs": 542797.49
+     },
+     {
+      "classe": "Alternativos",
+      "peso_tatico_pct": 3.6468,
+      "peso_final_pct": 1.9833,
+      "valor_rs": 99164.93
+     },
+     {
+      "classe": "Previdência",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     }
+    ],
+    "avisos": [],
+    "soma_pct": 100.0
+   }
+  },
+  {
+   "id": "P6",
+   "descricao": "Moderado, cliente mantem R$ 1,2 MM em NTN-B ate o vencimento (RF Inflacao fixada, acima do teto de 18%)",
+   "tipo": "cliente",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 5000000,
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20,
+     "Fundos Imobiliários": 50
+    },
+    "perfil": "Moderado",
+    "classes_fixas_rs": {
+     "RF Inflação": 1200000
+    }
+   },
+   "esperado": {
+    "carteira": [
+     {
+      "classe": "RF Pós-fixada",
+      "peso_tatico_pct": 28.7908,
+      "peso_final_pct": 25.7336,
+      "valor_rs": 1286681.72
+     },
+     {
+      "classe": "RF Inflação",
+      "peso_tatico_pct": 14.9712,
+      "peso_final_pct": 24.0,
+      "valor_rs": 1200000.0
+     },
+     {
+      "classe": "RF Pré",
+      "peso_tatico_pct": 8.8292,
+      "peso_final_pct": 7.8916,
+      "valor_rs": 394582.39
+     },
+     {
+      "classe": "RF Exterior",
+      "peso_tatico_pct": 10.7486,
+      "peso_final_pct": 9.6072,
+      "valor_rs": 480361.17
+     },
+     {
+      "classe": "Multimercados",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "RV Conservadora",
+      "peso_tatico_pct": 9.5969,
+      "peso_final_pct": 8.5779,
+      "valor_rs": 428893.91
+     },
+     {
+      "classe": "RV Agressiva",
+      "peso_tatico_pct": 6.238,
+      "peso_final_pct": 5.5756,
+      "valor_rs": 278781.04
+     },
+     {
+      "classe": "Fundos Imobiliários",
+      "peso_tatico_pct": 7.1977,
+      "peso_final_pct": 6.4334,
+      "valor_rs": 321670.43
+     },
+     {
+      "classe": "RV Exterior",
+      "peso_tatico_pct": 9.9808,
+      "peso_final_pct": 8.921,
+      "valor_rs": 446049.66
+     },
+     {
+      "classe": "Alternativos",
+      "peso_tatico_pct": 3.6468,
+      "peso_final_pct": 3.2596,
+      "valor_rs": 162979.68
+     },
+     {
+      "classe": "Previdência",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     }
+    ],
+    "avisos": [
+     "RF Inflação fixada acima do teto da banda (24.00% contra 18%): desvio declarado"
+    ],
+    "soma_pct": 100.0
+   }
+  },
+  {
+   "id": "P7",
+   "descricao": "Conservador com R$ 400 mil em acoes: RV Conservadora fora da SAA (banda 0), mantida na transicao",
+   "tipo": "cliente",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 5000000,
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20,
+     "Fundos Imobiliários": 50
+    },
+    "perfil": "Conservador",
+    "necessidade_liquidez": 300000,
+    "classes_fixas_rs": {
+     "RV Conservadora": 400000
+    }
+   },
+   "esperado": {
+    "carteira": [
+     {
+      "classe": "RF Pós-fixada",
+      "peso_tatico_pct": 62.2261,
+      "peso_final_pct": 59.5145,
+      "valor_rs": 2975723.05
+     },
+     {
+      "classe": "RF Inflação",
+      "peso_tatico_pct": 14.0228,
+      "peso_final_pct": 12.0596,
+      "valor_rs": 602979.84
+     },
+     {
+      "classe": "RF Pré",
+      "peso_tatico_pct": 9.4654,
+      "peso_final_pct": 8.1402,
+      "valor_rs": 407011.39
+     },
+     {
+      "classe": "RF Exterior",
+      "peso_tatico_pct": 12.0947,
+      "peso_final_pct": 10.4014,
+      "valor_rs": 520070.11
+     },
+     {
+      "classe": "Multimercados",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "RV Conservadora",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 8.0,
+      "valor_rs": 400000.0
+     },
+     {
+      "classe": "RV Agressiva",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "Fundos Imobiliários",
+      "peso_tatico_pct": 2.1911,
+      "peso_final_pct": 1.8843,
+      "valor_rs": 94215.6
+     },
+     {
+      "classe": "RV Exterior",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "Alternativos",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     },
+     {
+      "classe": "Previdência",
+      "peso_tatico_pct": 0.0,
+      "peso_final_pct": 0.0,
+      "valor_rs": 0.0
+     }
+    ],
+    "avisos": [
+     "RV Conservadora fixada acima do teto da banda (8.00% contra 0%): desvio declarado"
+    ],
+    "soma_pct": 100.0
+   }
+  },
+  {
+   "id": "E1",
+   "descricao": "Liquidez maior que o patrimonio",
+   "tipo": "erro",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 5000000,
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20,
+     "Fundos Imobiliários": 50
+    },
+    "perfil": "Moderado",
+    "necessidade_liquidez": 6000000
+   },
+   "esperado_erro": "ERRO FATAL: necessidade de liquidez maior que o patrimonio"
+  },
+  {
+   "id": "E2",
+   "descricao": "Versao 2026-12 sem score de Fundos Imobiliarios",
+   "tipo": "erro",
+   "entrada": {
+    "versao_saa": "2026-12",
+    "patrimonio": 1000000.0,
+    "perfil": "Moderado",
+    "scores": {
+     "RF Pós-fixada": 100,
+     "RF Inflação": 60,
+     "RF Pré": 30,
+     "RF Exterior": 80,
+     "RV Conservadora": 50,
+     "RV Agressiva": 25,
+     "RV Exterior": 60,
+     "Alternativos": 20
+    }
+   },
+   "esperado_erro": "scores com classes erradas para 2026-12: ['Fundos Imobiliários']"
+  }
+ ]
+}

@@ -57,7 +57,13 @@ test('caso sintético 01: magnitudes do gabarito', () => {
   assert.deepEqual(doId(r, 'T-LIQ-06')[0].aids, ['A09', 'A13', 'A14', 'A15', 'A16']);
   assert.ok(!r.liquidez.buckets.Imediata.aids.includes('A07'), 'Tesouro D+1 marcado não é reserva');
   assert.ok(!r.liquidez.buckets.Imediata.aids.includes('A19'), 'não identificado não é reserva');
-  assert.deepEqual(doId(r, 'T-ALO-02').map((g) => g.aids[0]).sort(), ['RF Inflação', 'RF Pós-fixada']);
+  // T-ALO pela SAA do perfil, na versão da carta usada (régua única, D3, 12/11/2026). Sem carta, a do mês da
+  // análise (agosto/2026: a 2026, cujo Moderado é o mesmo da 2026-11-04). O gabarito de agosto, feito com as
+  // bandas de mandato, esperava RF Pós (25% contra 30-50) e RF Inflação (10% contra 15-30); pela SAA do
+  // Moderado saem RF Exterior (0% contra 8-12), RV Agressiva (3,44% contra 9,5-15,5) e Alternativos (12,19%
+  // contra 3-7, com os três FIIs dentro). Revisão do gabarito com o dono do caso: pendência P8 do pacote.
+  assert.deepEqual(doId(r, 'T-ALO-02').map((g) => g.aids[0]).sort(), ['Alternativos', 'RF Exterior', 'RV Agressiva']);
+  assert.match(doId(r, 'T-ALO-04')[0].formula, /RF Pré 12,5% contra teto de 12% do perfil Moderado/, 'teto do perfil, não 10% fixo');
   assert.match(doId(r, 'T-PROD-06')[0].formula, /CSPX/);
   assert.deepEqual(doId(r, 'T-PROD-09')[0].aids.length, 18, 'small caps caem em T-PROD-09, não em T-PROD-01/02');
   assert.deepEqual(doId(r, 'T-PROD-02').map((g) => g.aids[0]), ['A10'], 'MGLU3 a 2,8% do PL é Médio');
@@ -92,10 +98,44 @@ test('variante B: sem o SPY e com R$ 400 mil num CDB Itaú de liquidez diária',
   const itau = doId(r, 'T-CRED-03').find((g) => g.aids.includes('A20'));
   assert.equal(itau.principal, 352000);
   assert.equal(itau.sev, 'M', 'Itaú é Tier 1');
-  assert.ok(!doId(r, 'T-ALO-02').some((g) => g.aids[0] === 'RF Pós-fixada'));
+  // Gabarito (bandas de mandato, RF Pós 30-50): sem T-ALO-02 em RF Pós. Pela SAA do Moderado (20-30), os
+  // R$ 1,2 MM em RF Pós são 37,5% do PL, 7,5 pp acima do teto: dispara. Pendência P8 (revisar o gabarito).
+  assert.match(doId(r, 'T-ALO-02').find((g) => g.aids[0] === 'RF Pós-fixada')?.formula || '', /RF Pós-fixada 37,5% contra a banda \[20-30\] do perfil Moderado: 7,5 pp/);
   for (const id of ['T-LIQ-01', 'T-LIQ-02', 'T-LIQ-07', 'T-TRIB-05', 'T-PROD-06']) assert.ok(!achados.has(id), `${id} não deveria disparar`);
   assert.deepEqual(doId(r, 'T-LIQ-06')[0].aids, ['A09', 'A13', 'A14', 'A15'], 'perde só o A16');
   assert.equal(r.dor.primaria.id, 'T-CRED-01', 'Itaú em Tier 1 é Médio e não entra na comparação de Críticos');
+});
+
+test('régua única (D3, 12/11/2026): caso 01 na carta de 10 classes e na de 11, T-ALO pela SAA do Moderado', () => {
+  // Antes e depois, para a revisão do gabarito com o dono do caso (pendência P8; nenhum ID esperado foi mudado
+  // para o teste passar: a régua mudou por decisão do Comitê).
+  // ANTES, bandas de mandato da skill v2 (gabarito de agosto): T-ALO-02 em RF Pós-fixada (25% contra 30-50) e
+  //   RF Inflação (10% contra 15-30); T-ALO-04 com RF Pré 12,5% contra o teto fixo de 10%.
+  // DEPOIS, SAA do Moderado na versão da carta usada:
+  //   2026-11-04 (10 classes): RF Exterior 0% contra 8-12, RV Agressiva 3,44% contra 9,5-15,5 e Alternativos
+  //   12,19% contra 3-7 (os três FIIs sem sub-classe ficam em Alternativos);
+  //   2026-12 (11 classes): só RF Exterior; os FIIs vão para Fundos Imobiliários (7,5%, dentro de 5-10).
+  //   T-ALO-04 nas duas: 12,5% contra o teto de 12% do Moderado.
+  const t = (r) => doId(r, 'T-ALO-02').map((g) => g.aids[0]).sort();
+  const nov = analisarCarteira(copia(), { politica: '2026-11-04' });
+  const dez = analisarCarteira(copia(), { politica: '2026-12' });
+  assert.deepEqual([nov.politica.id, nov.politica.classes.length, dez.politica.id, dez.politica.classes.length], ['2026-11-04', 10, '2026-12', 11]);
+  assert.deepEqual(t(nov), ['Alternativos', 'RF Exterior', 'RV Agressiva']);
+  assert.deepEqual(t(dez), ['RF Exterior']);
+  for (const r of [nov, dez]) assert.match(doId(r, 'T-ALO-04')[0].formula, /RF Pré 12,5% contra teto de 12% do perfil Moderado/);
+  const fii = dez.alocacao.classes.find((c) => c.classe === 'Fundos Imobiliários');
+  assert.deepEqual([fii.valor, fii.pct, fii.min, fii.max, fii.desvio], [240000, 7.5, 5, 10, 0]);
+  assert.deepEqual(['A13', 'A14', 'A15'].map((aid) => [nov.classeNaCarta[aid], dez.classeNaCarta[aid]]), Array(3).fill(['Alternativos', 'Fundos Imobiliários']), 'o dossiê não muda: a classe é a da carta usada');
+  // Fora do T-ALO-02, a análise é a mesma nas duas versões, e a Dor Primária também.
+  const semAlo02 = (r) => r.gatilhos.filter((g) => g.id !== 'T-ALO-02').map((g) => `${g.id}:${(g.aids || []).join(',')}`).sort();
+  assert.deepEqual(semAlo02(dez), semAlo02(nov));
+  assert.equal(nov.dor.primaria.id, 'T-CRED-01'); assert.equal(dez.dor.primaria.id, 'T-CRED-01');
+  // Com a sub-classe informada, a carta de 10 classes segue a regra de transição (D5): papel em RV Agressiva.
+  const comSub = copia();
+  for (const x of comSub.posicoes.filter((y) => ['A13', 'A14'].includes(y.aid))) x.subclasseFii = 'Papel High Grade';
+  const nov2 = analisarCarteira(comSub, { politica: '2026-11-04' });
+  assert.deepEqual([nov2.classeNaCarta.A13, nov2.classeNaCarta.A14, nov2.classeNaCarta.A15], ['RV Agressiva', 'RV Agressiva', 'Alternativos']);
+  assert.ok(!doId(nov2, 'T-PROD-09').some((g) => g.aids.includes('A13')), 'FII de papel em RV Agressiva tem cartão: não é "sem universo"');
 });
 
 test('tier pelo lookup do cartão e gestora de FII por palavra-chave', () => {
@@ -183,7 +223,7 @@ test('endpoint: criar, posições, selo que não fecha, selo que fecha, análise
     // classe inventada é recusada, não adivinhada
     const ruim = await chamar('PUT', 'proposta-posicoes', { id, corpo: { versao: r.body.versao, posicoes: [{ descricao: 'X', classe: 'Renda Fixa', valor: 100 }] } });
     assert.equal(ruim.status, 400);
-    assert.match(ruim.body.erro, /10 classes/);
+    assert.match(ruim.body.erro, /11 classes/);
     const caso = structuredClone(CASO);
     r = await chamar('PUT', 'proposta-bloco0', { id, corpo: { versao: r.body.versao, bloco0: { ...caso.bloco0, usdBrl: 5.5, patrimonioDeclarado: 3000000 } } });
     assert.equal(r.status, 200, r.body.erro);
@@ -301,8 +341,9 @@ test('leitura pelo endpoint: Sonnet barato, posições somadas, custódia nova, 
     assert.equal(pedidos[0].output_config.effort, 'low');
     const conteudo = pedidos[0].messages[0].content;
     assert.ok(conteudo.some((c) => c.type === 'text' && /PLANILHA extrato-xp\.xlsx/.test(c.text)), 'planilha vai como texto, não como arquivo');
-    assert.match(pedidos[0].system[0].text, /- FII \(Fundo imobiliário, de papel ou de tijolo; também chamado .*\): classe Alternativos/, 'regra de classe vem da tabela de tipos');
-    assert.match(pedidos[0].system[0].text, /- Fiagro .*classe Alternativos.*Nunca RF Inflação/, 'Fiagro nunca é RF Inflação');
+    assert.match(pedidos[0].system[0].text, /- FII \(Fundo imobiliário, de papel ou de tijolo; também chamado .*\): classe Fundos Imobiliários/, 'regra de classe vem da tabela de tipos');
+    assert.match(pedidos[0].system[0].text, /- Fiagro .*classe Fundos Imobiliários.*Nunca RF Inflação/, 'Fiagro nunca é RF Inflação');
+    assert.match(pedidos[0].system[0].text, /"subclasseFii"[\s\S]*SÓ se a fonte disser/, 'sub-classe de FII só pela fonte');
     assert.match(pedidos[0].system[0].text, /- FII .*cota ou ação, sai pelo preço do dia/, 'FII é cota');
     assert.match(pedidos[0].system[0].text, /- CDB .*título com vencimento/, 'CDB é título');
     r = await chamar('GET', 'proposta', { id });
@@ -740,14 +781,23 @@ test('assistente: pedido vira alteração conferida; aplicar muda a posição e 
 test('tabela de tipos: a classe sai do tipo, não da corretora nem do modelo', async () => {
   const { classePelaTabela, conferirLeitura } = await import('../api/_bwp-leitura.js');
   const fiagro = classePelaTabela({ descricao: 'FIAGRO XYZ11', subclasse: 'Fiagro', classe: 'RF Inflação', indexador: 'IPCA+' });
-  assert.equal(fiagro.classe, 'Alternativos', 'Fiagro com meta IPCA+ continua Alternativos');
-  assert.match(fiagro.aviso, /trocada de RF Inflação para Alternativos/);
+  assert.equal(fiagro.classe, 'Fundos Imobiliários', 'Fiagro com meta IPCA+ é fundo imobiliário, nunca RF Inflação');
+  assert.match(fiagro.aviso, /trocada de RF Inflação para Fundos Imobiliários/);
+  // Carta de 10 classes (novembro/2026): o FII entra pela sub-classe (Regras da casa §2.1, D5).
+  const { CLASSES_10 } = await import('../app/js/bw-classes.js');
+  const em10 = (x) => classePelaTabela({ descricao: 'X', classe: 'Alternativos', ...x }, undefined, { classes: CLASSES_10 }).classe;
+  assert.equal(em10({ subclasse: 'Fiagro' }), 'Alternativos');
+  assert.equal(em10({ subclasse: 'FII', subclasseFii: 'Tijolo' }), 'RV Conservadora');
+  assert.equal(em10({ subclasse: 'FII', subclasseFii: 'Papel High Grade' }), 'RV Agressiva');
+  assert.equal(em10({ subclasse: 'FII', subclasseFii: 'FoF' }), 'RV Agressiva');
+  assert.equal(em10({ subclasse: 'FII', subclasseFii: '[A CONFIRMAR]' }), 'Alternativos', 'sem sub-classe, onde o FII estava (pendência levada à diretoria)');
   assert.equal(classePelaTabela({ descricao: 'CDB X', subclasse: 'CDB', classe: 'RF Pré', indexador: 'CDI%' }).classe, 'RF Pós-fixada', 'CDB em % do CDI é Pós, pelo indexador');
   assert.equal(classePelaTabela({ descricao: 'Bond', subclasse: 'Deb', classe: 'RF Pós-fixada', indexador: 'Pré', domicilio: 'US' }).classe, 'RF Exterior');
   const fia = classePelaTabela({ descricao: 'FIA', subclasse: 'Fundo de ações', classe: 'RF Inflação' });
   assert.equal(fia.classe, 'RV Conservadora'); assert.ok(fia.confirmar);
-  const lido = conferirLeitura({ posicoes: [{ descricao: 'FIAGRO XYZ11', subclasse: 'Fiagro', classe: 'RF Inflação', valor: 1000, flags: [] }] }, null);
-  assert.equal(lido.posicoes[0].classe, 'Alternativos');
+  const lido = conferirLeitura({ posicoes: [{ descricao: 'FIAGRO XYZ11', subclasse: 'Fiagro', classe: 'RF Inflação', valor: 1000, flags: [] }, { descricao: 'KNCR11', subclasse: 'FII', classe: 'Alternativos', valor: 500, flags: [] }, { descricao: 'CDB', subclasse: 'CDB', classe: 'RF Pós-fixada', indexador: 'CDI%', subclasseFii: 'Tijolo', valor: 100, flags: [] }] }, null);
+  assert.equal(lido.posicoes[0].classe, 'Fundos Imobiliários');
+  assert.deepEqual(lido.posicoes.map((x) => x.subclasseFii), ['Fiagro', '[A CONFIRMAR]', undefined], 'Fiagro é a própria sub-classe; FII sem fonte fica a confirmar; quem não é FII não tem');
   assert.ok(lido.avisos.some((a) => /pela tabela de tipos/.test(a)));
 });
 

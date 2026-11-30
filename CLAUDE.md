@@ -1876,11 +1876,12 @@ paralelo) → revisão → publicar.
 Regras vindas da "BW Plataforma · Especificação técnica" (Felipe, 04/11/2026), que descreve o
 sistema irmão `bw-plataforma` (Next.js + Neon):
 - **Motor** (seções 6.2 e 6.3): peso = mín + (máx − mín) × score/100, normalizado, bandas da
-  política SAA 2026 por perfil; o caso da carta é Híbrido com liquidez zero. Peso por perfil nunca
+  versão SAA da edição por perfil (desde o pacote BW-motores-v3, as do `saa.json`; ver "BW v3"
+  abaixo); o caso da carta é Híbrido com liquidez zero. Peso por perfil nunca
   é digitado nem editável. Arredondamento da carta: cada classe a duas casas e o centésimo que
   sobra vai para RF Pós-fixada; com isso os 40 pesos e as 40 variações (contra outubro) da carta
-  de novembro saem iguais ao impresso (`tests/bw-carta.test.mjs`). Política nova = chave nova em
-  `POLITICAS`, nunca edição da vigente.
+  de novembro saem iguais ao impresso (`tests/bw-carta.test.mjs`). Versão nova = chave nova no
+  `saa.json`, nunca edição da vigente.
 - **Checagens de coerência dos scores** (5.3, `checarScores`): IPCA 12m acima do teto com RF
   Inflação < 40, Selic ≥ 13% com RF Pós < 40, curva pré inclinada com RF Pré < 40, Multimercados ou
   Previdência ≠ 0, mais de 4 classes numa faixa extrema. Alertam, não bloqueiam. A checagem
@@ -1933,18 +1934,18 @@ sistema irmão `bw-plataforma` (Next.js + Neon):
   edição sem chamada ao modelo (scores, pesos do motor, painel) e é gravado NA MESMA publicação do
   texto (`carta.contextPack`): publicar uma sem a outra é o que faz a IA aplicar algo que a casa
   não disse. `conferirContextPack` roda a parte testável do checklist de aceite.
-  - **Conflito de bandas, pendência do Comitê, NÃO resolvido aqui:** as bandas da skill de carteira
-    (SKILL.md §Agente 4: Conservador RF Pós 55-75, RF Pré e RF Exterior com teto de 10% e 5%) não
-    são as SAA do motor da carta (Conservador RF Pré 9-15, RF Exterior 9-15). A carta de novembro
-    põe o Conservador com 10,34% em RF Pré, então o T-ALO-04 da skill dispara contra a própria
-    carteira-modelo. O pack declara isso na linha R1a em vez de escolher um lado.
+  - **Conflito de bandas: resolvido pela decisão D3 (12/11/2026).** As bandas de mandato da skill v2
+    (SKILL.md §Agente 4) deixaram de existir; carta e proposta usam a mesma SAA, da versão da carta.
+    Até lá o pack declarava o conflito na linha R1a; no formato novo do pack (Etapa 2 do pacote) ela sai.
   - **Revisão do motor (Felipe, 03/11/2026):** o motor daqui é o mesmo da reimplementação dele
     (bandas iguais, MM e Previdência lineares de 0 a 10%). Dos oito pontos em aberto, dois viraram
     leitura automática, sem mudar peso nenhum: o efeito cruzado da normalização (`efeitoCruzado`:
     classe com score parado que mudou de peso, ex. Alternativos +0,05 a +0,45 pp em novembro), que
     vai para o PDF ("Leitura do motor"), para o pack e para as decisões do modelo; e o peso final
     fora da banda (`foraDaBanda`: Agressivo com RF Pós 7,57% contra teto de 7,5% em novembro).
-    As metas do Arrojado somavam 104,5%: desde 05/11/2026 vale a política 2026b, com RV Conservadora, RV Agressiva e RV Exterior do Arrojado em 13-16-19 (era 14,5-17,5-20,5). Novembro foi publicada com a 2026 e continua reproduzível por ela; carta sem `alocacao.politica` gravada é lida como 2026.
+    As metas do Arrojado somam 104,5% nas três versões do `saa.json`, e a tabela fica assim: o motor
+    normaliza (decisão D2). A correção caseira `2026b` (05/11/2026) saiu do código (D4); nenhuma carta
+    publicada a usou. Carta sem `alocacao.politica` gravada é lida como 2026.
   - A visão da casa do cartão 00 (exterior redutor de risco, ciclo por CDI e IPCA+ e não por pré,
     MM alvo 0, sem "acreditamos que") entrou no `REGRAS` dos prompts: a carta é a fonte N2 que os
     agentes de carteira aplicam, então não pode contradizê-la.
@@ -2060,8 +2061,10 @@ Cultrera, ago/2026) e a "Especificação técnica" do Felipe, §7.
   banco conhecidos (guia, prateleira, runs) só as quatro grafias da Caixa Geral mudam. A fórmula do T-CRED-02
   diz "sem dados no IF.data" também para banco que o guia classifica: aqui "sem dados" é "fora da lista da
   casa". Exceção nova da mesma espécie vai em `FALSOS_DA_CASA`.
-- **Bandas:** os gatilhos T-ALO usam as do mandato (SKILL.md §Agente 4, `BANDAS_MANDATO`), que NÃO
-  são as SAA do motor da carta. Pendência do Comitê.
+- **Bandas: régua única (D3, 12/11/2026).** T-ALO-01/02 medem a carteira contra a banda SAA do perfil
+  na versão da carta em que a proposta se apoia; T-ALO-04 usa o máximo da banda de RF Pré do perfil
+  (15 · 12 · 8,5 · 7,5), não 10% fixo. `BANDAS_MANDATO` e `mandato.bandas` saíram. No caso sintético 01
+  isso troca os T-ALO-02 do gabarito (antes e depois no teste; revisar com o dono do caso, P8).
 - **Duas leituras minhas onde o cartão não fixa a regra:** secundárias são uma por família, a mais
   severa, na ordem com a promoção do objetivo, juntando gatilhos sobre as mesmas posições; e
   T-LIQ-06 dispara com necessidade de caixa declarada e cota marcada a mercado no bucket Curto (a
@@ -2085,7 +2088,7 @@ Cultrera, ago/2026) e a "Especificação técnica" do Felipe, §7.
   `api/_bw-registros.js`, compartilhada pelas duas.
   - **Os agentes só rodam com o Bloco 1 selado** e o SELO-1 fechando (soma dentro de 0,5% do
     patrimônio declarado). Salvar posições desfaz o selo: o selado é imutável.
-  - Classe fora das 10 é recusada com o erro na tela, não adivinhada.
+  - Classe fora das 11 é recusada com o erro na tela, não adivinhada.
 - **Leitura do extrato (Agente 1, `api/_bwp-leitura.js`, botão "Enviar extratos")**: PDF de
   corretora, print, .xlsx ou CSV, UM arquivo por chamada (a Function recusa corpo acima de 4,5 MB;
   limite de 3,2 MB por arquivo). Sonnet em esforço baixo, cerca de US$ 0,10 a 0,20 por arquivo
@@ -2096,9 +2099,9 @@ Cultrera, ago/2026) e a "Especificação técnica" do Felipe, §7.
     do PDF e deixa conferir cada número. Valor que não aparece na planilha ganha [A CONFIRMAR];
     soma lida contra o total da própria fonte acima de 0,5% vira aviso. No PDF não há texto para
     conferir: o que vale é o selo contra o total do extrato. .xls antigo é recusado (salvar como .xlsx).
-  - As regras de classe vão no prompt a partir da SKILL.md §Agente 1 (FII é Alternativos). A
-    especificação do Felipe (§7.2) separa FII de tijolo e de papel em RV; a matriz de consistência
-    põe a SKILL como fonte da verdade, então vale a SKILL até o Comitê decidir.
+  - FII e Fiagro são **Fundos Imobiliários** (Revisão 2, 06/11/2026) e a leitura devolve a sub-classe
+    (`subclasseFii`: Tijolo, Papel High Grade, Papel High Yield, Híbrido, FoF ou Fiagro) só quando a
+    fonte diz; sem ela, `[A CONFIRMAR]` e pergunta na Fase 1. Ver "BW v3" abaixo.
   - Total do extrato vira o patrimônio declarado quando o consultor não digitou outro
     (`patrimonioOrigem: 'fonte'`).
   - **Excel da XP ("Posição Consolidada") é lido em CÓDIGO** (`api/_bwp-xp.js`): custo zero e exato.
@@ -2151,7 +2154,9 @@ Cultrera, ago/2026) e a "Especificação técnica" do Felipe, §7.
     05/11/2026 com o caso sintético: **US$ 0,06, 19 s, 132 números conferidos**. Na primeira rodada
     o modelo somou C6 e BMG (R$ 220 mil) por conta própria; a conferência barrou.
   - **Trava da especificação: sem Carta Macro PUBLICADA o Agente 7 não roda** (409). A carta de
-    novembro de 2026 ainda está em rascunho.
+    novembro de 2026 que está publicada no Prisma é a edição de TESTE do gerador (publicada em
+    05/11, política 2026, scores diferentes dos impressos); a regravação com a 2026-11-04 espera a
+    decisão do Felipe (P3).
   - `movimentosPropostos`: alvo da carta (motor, perfil do cliente) contra o atual, em R$.
     Multimercado e previdência cortam só o excesso acima do teto da banda (AV-11, AV-12): a
     primeira versão mandava resgatar o VGBL inteiro. Compra em classe com cartão vencido sai
@@ -2192,7 +2197,7 @@ Cultrera, ago/2026) e a "Especificação técnica" do Felipe, §7.
 
 ## Regras do motor da BW como dado (#/bw-regras, desde 05/11/2026)
 
-Bandas da carta (SAA) e do mandato, reserva mínima, custos, garantias, listas da casa (ações, FIIs,
+Bandas SAA (a régua única da carta e da proposta), reserva mínima, custos, garantias, listas da casa (ações, FIIs,
 gestoras, ETFs, substitutos, bancos por tier), validade dos cartões, a TABELA DE TIPOS DE ATIVO e
 instruções livres a cada modelo moram na linha `bw:regras` do sx_base (`api/_bw-regras.js`); cada
 gravação cria `bw:regras:v<n>` com quem, quando e por quê. Sem nada gravado vale `regrasPadrao()`,
@@ -2210,10 +2215,12 @@ que é exatamente o que o código fazia. Qualquer login da área `bw` edita (dec
   CVM 175, RV, exterior, previdência, COE, cripto): classe BW fixa, "pela taxa" (indexador) ou "pelo
   mandato" (classes permitidas), tributação, FGC, cota e crédito. A leitura do extrato escolhe o
   TIPO e `classePelaTabela` aplica a classe por código, com aviso quando troca: Fiagro com meta
-  IPCA+ continua Alternativos. A tabela também decide o que o FGC cobre: **Letra Financeira e LIG
+  IPCA+ é Fundos Imobiliários, nunca RF Inflação. A tabela também decide o que o FGC cobre: **Letra Financeira e LIG
   não têm FGC**, e até 05/11/2026 o motor contava a LF.
-- **Metas do mandato da SKILL somam 95% no Conservador e no Moderado**: aviso na tela, não trava (a
-  proposta usa só mínimo e máximo). Pendência do Comitê.
+- **Metas da SAA que não somam 100% são aviso, não trava**: o Arrojado soma 104,5% e o motor normaliza
+  (D2). As bandas de mandato (que somavam 95% no Conservador e no Moderado) saíram com a D3.
+- **Regra gravada antes da Revisão 2** (`normalizarRegras`): política SAA sem a lista de classes é de
+  10 classes e não vale para carta nova, então cai na vigente do `saa.json`; `mandato.bandas` some.
 - **O cartão "macro vigente" é a Carta publicada**: vale da publicação até o fim do mês seguinte ao da
   carta. Antes contava como vencido desde 30/06 e suspendia compra em RF e multimercados.
 - **Instruções da casa** (leitura, apresentação, carta, Carlos) entram no fim das instruções de cada
@@ -2233,6 +2240,42 @@ que é exatamente o que o código fazia. Qualquer login da área `bw` edita (dec
   descritas no texto das regras que o Carlos lê. Para refazer o teste, rode as mesmas oito perguntas.
 - Testes: `tests/bw-regras.test.mjs` e os de tabela de tipos, LF, spread e rebate em
   `tests/bw-proposta.test.mjs`.
+
+## BW v3: pacote BW-motores-v3 (Felipe Corleta, 12/11/2026; em andamento no branch `bw-v3`)
+
+Documentos em `docs/bw-v3/` (fora do deploy pelo `.vercelignore`). Decisões D1 a D16 em
+`docs/bw-v3/DECISOES.md`; a regra do Felipe é chamar antes de adaptar o que não fecha com o código.
+
+- **SAA como dado:** `api/_saa.js` é o `saa.json` do pacote, cópia exata (o teste confere). Fica em
+  `api/` com `_` de propósito: arquivo em `app/` é estático público, e as bandas eram privadas numa área
+  fechada. Três versões: `2026` (cartas até outubro e a primeira impressão de novembro), `2026-11-04`
+  (Revisão 1, novembro republicado: Conservador sem RV e sem Alternativos) e `2026-12` (Revisão 2,
+  vigente: 11 classes). O motor é o do pacote (`app/js/motor.js`, só código, recebe a SAA como argumento);
+  `api/_bw-motor.js` é a casca e **exige a versão** (`versaoDa` lança erro sem ela): o padrão antigo, a
+  vigente, virou outra régua quando a vigente passou a ter 11 classes.
+- **Classes:** `app/js/bw-classes.js` tem a ordem canônica das 11 (Fundos Imobiliários entre RV Agressiva
+  e RV Exterior), sem banda nenhuma, para a tela e o servidor. Cada carta mostra só as da versão dela.
+- **Versão da edição:** escolhida pelo mês no `criar` e no `importar` (`politicaDoMes`): até outubro a
+  2026, novembro a 2026-11-04, dezembro em diante a vigente (ou a política editada em `#/bw-regras`, com
+  as 11 classes). Gravada em `alocacao.politica`; `politicaDaEdicao` (em `_bw-motor.js`) é quem lê, e a
+  proposta usa a versão da carta em que se apoia (`cartaVigente` devolve `politica` e `classes`).
+- **Primeira edição com FII (D11):** a linha de Fundos Imobiliários nasce `nova` (a carta anterior não a
+  tem), sem score e sem anterior; `grade.confirmada` só vira true com toque humano na linha
+  (`confirmadoPor`, PUT decisoes mexendo no score ou com `confirmar: true`). A proposta do modelo
+  reescrevendo o score apaga a confirmação. O "Gerar carta" para antes da redação quando os scores não
+  estão confirmados (`fiiPendente` na resposta). Variação de FII em dezembro: "nova", não zero.
+- **Grades condicionadas (Etapa 2):** `c.grades` com nome, evento, data, scores que mudam e confirmação
+  por grade; o motor calcula os pesos de cada grade confirmada (`pesosDaGrade`); ids `grade.<nome>.*`
+  nas decisões. O status (materializada ou descartada, com fonte) só muda pela ação `grade-status`,
+  depois da data, e vale com a carta publicada: refaz o Context Pack, o texto não muda.
+- **Score de Multimercados e Previdência:** a tela e o servidor seguem limitando a 10 (`scoreMaximo`);
+  o pacote fala em 0 a 100. Pendência levada ao Felipe; a resposta muda uma linha.
+- **FII na proposta:** a posição guarda a sub-classe (`subclasseFii`) e a análise lê a classe na régua da
+  carta usada (`classeNaVersao`): na de 11, Fundos Imobiliários; na de 10 (D5), Tijolo em RV
+  Conservadora, papel, híbrido e FoF em RV Agressiva, Fiagro em Alternativos. Sem sub-classe, a de 10
+  deixa onde estava (Alternativos): a regra não diz, pendência levada ao Felipe. O dossiê selado não
+  muda; a tela mostra "na carta: <classe>" quando difere. FII de papel em RV Agressiva tem cartão, então
+  não entra no T-PROD-09.
 
 ## Assistente do Prisma, o Carlos (o robozinho, desde 05/11/2026)
 

@@ -20,6 +20,8 @@ cache/
 .claude/
 /private
 tests/
+# Documentos internos da BW (regras da casa, decisões, especificações do pacote BW-motores-v3): nunca públicos.
+docs/
 dev-*.html
 dev-*.json
 

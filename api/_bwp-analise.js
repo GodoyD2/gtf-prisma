@@ -14,22 +14,21 @@
 import { CARTOES, gestoraElegivel, tierDoEmissor as tierPelaLista, vigenciaDosCartoes, alertasDosCartoes } from './_bwp-cartoes.js';
 import { regrasPadrao, PELA_TAXA } from './_bw-regras.js';
 import { tiersSemFalsos } from './_rf-nomes.js';
+import { versaoDa } from './_bw-motor.js';
+import { politicaDoMes } from './_saa.js';
+import { CLASSES as CLASSES_11, classeNaVersao, eFundoImobiliario } from '../app/js/bw-classes.js';
 
 const fin = Number.isFinite;
 const r2 = (v) => Math.round(v * 100) / 100;
-export const CLASSES = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'Multimercados', 'RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos', 'Previdência'];
+const br = (v) => String(r2(v)).replace('.', ',');
+// Classes que uma posição pode ter (as 11 da Revisão 2). A análise usa as da versão SAA da carta em que a
+// proposta se apoia (10 até novembro/2026), e fundo imobiliário muda de classe com ela (classeNaVersao).
+export const CLASSES = CLASSES_11;
 const CLASSES_RF = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior'];
 const CLASSES_RV = ['RV Conservadora', 'RV Agressiva', 'RV Exterior'];
 
-// Bandas [mín, alvo, máx] do mandato de análise de carteira (SKILL.md §Agente 4, fonte da verdade
-// das bandas pela matriz de consistência). NÃO são as bandas SAA do motor da carta: a divergência
-// é pendência do Comitê e está no CLAUDE.md. Os gatilhos T-ALO usam estas.
-export const BANDAS_MANDATO = {
-  Conservador: [[55, 65, 75], [15, 20, 25], [0, 5, 10], [0, 0, 5], [0, 0, 10], [0, 5, 10], [0, 0, 5], [0, 0, 5], [0, 0, 5], [0, 0, 10]],
-  Moderado: [[30, 40, 50], [15, 20, 30], [0, 5, 10], [0, 5, 10], [0, 0, 10], [5, 10, 20], [0, 5, 15], [0, 5, 15], [0, 5, 10], [0, 0, 10]],
-  Arrojado: [[15, 25, 35], [10, 15, 25], [0, 5, 10], [0, 5, 10], [0, 0, 10], [10, 15, 25], [5, 15, 25], [5, 15, 25], [0, 5, 10], [0, 0, 10]],
-  Agressivo: [[5, 15, 25], [5, 10, 20], [0, 5, 10], [0, 5, 10], [0, 0, 10], [10, 15, 25], [10, 20, 35], [10, 20, 35], [0, 10, 15], [0, 0, 10]],
-};
+// Uma régua só (decisão D3, 12/11/2026): os gatilhos T-ALO usam a banda SAA do perfil, na versão da carta
+// usada. As bandas de mandato da skill v2 (BANDAS_MANDATO) saíram do código.
 export const RESERVA_MINIMA = { Conservador: 15, Moderado: 10, Arrojado: 8, Agressivo: 8 };
 export const TAXA_BW = { aliquotaAnual: 0.5, pisoMensal: 600 };
 // Premissas de custo implícito (SKILL.md §Agente 5). Toda cifra que usa uma delas sai [ESTIMATIVA].
@@ -42,7 +41,7 @@ function indexar(r) {
   const com = (f) => (r.tipos || []).filter(f).map((t) => t.tipo);
   return {
     ...r, tipos,
-    bandasMandato: r.mandato.bandas, reservaMinima: r.mandato.reservaMinima,
+    reservaMinima: r.mandato.reservaMinima,
     taxaBw: r.custos.taxaBw, custos: r.custos, fgcTeto: r.garantias.fgcPorInstituicao, estateTax: r.garantias.estateTax,
     acoes: r.universo.acoesConservadoras, mandatoAcoes: r.universo.mandatoAcoes,
     gestoras: r.universo.gestorasFii, fiis: r.universo.fiisRecomendados, filtroFii: r.universo.filtroFii, mandatoFii: r.universo.mandatoFii,
@@ -166,17 +165,17 @@ function agenteLiquidez(d, ctx) {
 // ================================================================ Agente 4 · Alocação
 
 function agenteAlocacao(d, ctx) {
-  const { pl } = ctx;
+  const { pl, V } = ctx;
   const perfil = d.bloco0.perfil;
-  const bandas = R.bandasMandato[perfil];
-  const classes = CLASSES.map((cl, i) => {
+  const k = V.perfis.indexOf(perfil);
+  const classes = V.classes.map((cl) => {
     const valor = d.posicoes.filter((p) => p.classe === cl).reduce((a, p) => a + p.valor, 0);
     const pct = (valor / pl) * 100;
-    const [min, alvo, max] = bandas ? bandas[i] : [null, null, null];
-    const desvio = !bandas ? null : pct < min ? pct - min : pct > max ? pct - max : 0;
+    const [min, alvo, max] = k >= 0 ? V.bandas[cl][k] : [null, null, null];
+    const desvio = k < 0 ? null : pct < min ? pct - min : pct > max ? pct - max : 0;
     return { classe: cl, valor, pct, min, alvo, max, desvio, dentro: desvio === 0 };
   });
-  return { perfil, classes, alvoMotor: ctx.alvoMotor || null };
+  return { perfil, politica: V.id, classes, alvoMotor: ctx.alvoMotor || null };
 }
 
 // ================================================================ Agente 5 · Custos
@@ -376,7 +375,7 @@ function catalogo(d, ctx, b) {
   if (l.necessidade.tipo === 'evento' && !d.posicoes.some((p) => dataDoVencimento(p.vencimento) && p.vencimento.slice(0, 7) <= String(l.necessidade.data || '').slice(0, 7) && p.valor >= l.necessidade.valor)) add('T-LIQ-05', 'A', [], { formula: 'evento programado sem ativo vincendo casado' });
   const marcadosCurto = d.posicoes.filter((p, i) => l.porAid[i].bucket === 'Curto' && ['Fundo', 'FII', 'ETF'].includes(p.subclasse) && p.classe !== 'Previdência');
   if (l.necessidade.tipo !== 'nenhuma' && marcadosCurto.length) add('T-LIQ-06', 'M', marcadosCurto.map((p) => p.aid), { formula: 'cobertura de caixa recairia sobre cota marcada a mercado', estimativa: true });
-  const temRv = d.posicoes.some((p) => CLASSES_RV.includes(p.classe) || p.subclasse === 'FII');
+  const temRv = d.posicoes.some((p) => CLASSES_RV.includes(p.classe) || eFundoImobiliario(p));
   const reservaEmergencia = l.necessidade.tipo === 'mensal' ? 6 * l.necessidade.valor : l.reservaMin;
   if (l.imediata < reservaEmergencia && (temRv || b0.dependentes)) add('T-LIQ-07', 'A', [], { formula: `imediata ${l.imediata} < reserva de ${reservaEmergencia}` });
 
@@ -385,15 +384,20 @@ function catalogo(d, ctx, b) {
   for (const c of a.classes) {
     if (c.desvio === null || c.desvio === 0) continue;
     const ad = Math.abs(c.desvio);
-    if (ad > 10) add('T-ALO-01', 'A', [c.classe], { formula: `${c.classe} ${r2(c.pct)}% contra [${c.min}-${c.max}]: ${r2(c.desvio)} pp` });
-    else if (ad >= 5) add('T-ALO-02', 'M', [c.classe], { formula: `${c.classe} ${r2(c.pct)}% contra [${c.min}-${c.max}]: ${r2(c.desvio)} pp` });
+    // Banda com meio ponto (9,5 a 15,5) já sai escrita em pt-BR: o emPtBr não mexe em número colado a hífen.
+    const texto = `${c.classe} ${br(c.pct)}% contra a banda [${br(c.min)}-${br(c.max)}] do perfil ${b0.perfil}: ${br(c.desvio)} pp`;
+    if (ad > 10) add('T-ALO-01', 'A', [c.classe], { formula: texto });
+    else if (ad >= 5) add('T-ALO-02', 'M', [c.classe], { formula: texto });
   }
   const rvExt = a.classes.find((c) => c.classe === 'RV Exterior');
   if (rvExt.valor === 0 && ['Moderado', 'Arrojado', 'Agressivo'].includes(b0.perfil)) add('T-ALO-03', b0.perfil === 'Arrojado' ? 'C' : 'A', [], { formula: `RV Exterior 0% em perfil ${b0.perfil}` });
+  // T-ALO-04: teto = máximo da banda SAA de RF Pré do perfil (Cons 15 · Mod 12 · Arroj 8,5 · Agres 7,5), não 10% fixo.
   const pre = a.classes.find((c) => c.classe === 'RF Pré');
-  if (pre.pct > 10) add('T-ALO-04', 'A', d.posicoes.filter((p) => p.classe === 'RF Pré').map((p) => p.aid), { formula: `RF Pré ${r2(pre.pct)}% contra teto de 10%` });
+  if (fin(pre.max) && pre.pct > pre.max) add('T-ALO-04', 'A', d.posicoes.filter((p) => p.classe === 'RF Pré').map((p) => p.aid), { formula: `RF Pré ${br(pre.pct)}% contra teto de ${br(pre.max)}% do perfil ${b0.perfil}` });
+  // T-ALO-05: o teto é o máximo da banda (10% em todos os perfis), lido da SAA.
   const mm = a.classes.find((c) => c.classe === 'Multimercados');
-  if (mm.pct > 10) add('T-ALO-05', 'M', d.posicoes.filter((p) => p.classe === 'Multimercados').map((p) => p.aid), { formula: `Multimercados ${r2(mm.pct)}% contra teto de 10%` });
+  const tetoMm = fin(mm.max) ? mm.max : 10;
+  if (mm.pct > tetoMm) add('T-ALO-05', 'M', d.posicoes.filter((p) => p.classe === 'Multimercados').map((p) => p.aid), { formula: `Multimercados ${r2(mm.pct)}% contra teto de ${r2(tetoMm)}%` });
   const maior = a.classes.reduce((x, y) => (y.pct > x.pct ? y : x));
   if (maior.pct > 70) add('T-ALO-06', 'A', [maior.classe], { formula: `${maior.classe} em ${r2(maior.pct)}%` });
   if (d.posicoes.some((p) => p.domicilio && p.domicilio !== 'BR') && (b0.residenciaFiscal === '[A CONFIRMAR]' || d.posicoes.some((p) => p.domicilio === '[A CONFIRMAR]'))) add('T-ALO-07', 'I', [], { formula: 'domicílio a confirmar' });
@@ -418,7 +422,8 @@ function catalogo(d, ctx, b) {
   if (pr.caps.length) add('T-PROD-08', 'M', [...new Set(pr.caps.map((c) => c.aid).filter(Boolean))], { formula: pr.caps.map((c) => c.item).join('; ') });
   // Cripto, câmbio alavancado, derivativo, [NÃO IDENTIFICADO] e classe sem cartão de universo
   // (RV Agressiva), acima de 2% do PL. A última vem do Caso Sintético (armadilha 12).
-  const semMandato = d.posicoes.filter((p) => ['Cripto', 'Derivativo', 'Câmbio alavancado'].includes(p.subclasse) || naoIdentificado(p) || p.classe === 'RV Agressiva');
+  // Fundo imobiliário que a carta de 10 classes põe em RV Agressiva (papel, híbrido, FoF) tem cartão: fica fora.
+  const semMandato = d.posicoes.filter((p) => ['Cripto', 'Derivativo', 'Câmbio alavancado'].includes(p.subclasse) || naoIdentificado(p) || (p.classe === 'RV Agressiva' && !eFundoImobiliario(p)));
   const grupos = {};
   for (const p of semMandato) { const k = naoIdentificado(p) ? 'NI' : p.classe === 'RV Agressiva' ? 'RV Agressiva' : p.subclasse; (grupos[k] = grupos[k] || []).push(p); }
   for (const [k, ps] of Object.entries(grupos)) { const v = ps.reduce((s, p) => s + p.valor, 0); if (v / pl > 0.02) add('T-PROD-09', 'A', ps.map((p) => p.aid), { principal: v, formula: `${k}: ${r2((v / pl) * 100)}% do PL, sem cartão de universo` }); }
@@ -518,28 +523,38 @@ export function emPtBr(t) {
     });
 }
 
-/** Roda os agentes 2 a 6, o catálogo de gatilhos e a Dor Primária sobre o dossiê selado. */
-export function analisarCarteira(dossie, { cartoes = null, alvoMotor = null, regras = null, curva = null } = {}) {
+/**
+ * Roda os agentes 2 a 6, o catálogo de gatilhos e a Dor Primária sobre o dossiê selado. `politica` é a versão
+ * SAA da carta em que a proposta se apoia (id do saa.json ou a política gravada nela); sem carta, a do mês da
+ * análise (a que a carta daquele mês usaria). Fundo imobiliário é lido na régua dessa versão: classe própria
+ * na de 11 classes, pela sub-classe na de 10 (decisão D5). O dossiê selado não muda.
+ */
+export function analisarCarteira(dossie, { cartoes = null, alvoMotor = null, regras = null, curva = null, politica = null } = {}) {
   R = indexar(regras || regrasPadrao());
   // Vigência dos cartões: a das regras (editável); o macro vigente é a Carta publicada, que a rota
   // passa em `cartoes` quando existe.
   cartoes ||= { ...CARTOES, ...Object.fromEntries(Object.entries(R.universo.vigencias || {}).map(([id, v]) => [id, { ...CARTOES[id], ...v }])) };
   const b0 = dossie.bloco0;
   const dataAnalise = b0.dataAnalise;
-  const pl = dossie.posicoes.reduce((a, p) => a + p.valor, 0);
-  const ctx = { pl, dataAnalise, alvoMotor, curva, vigencias: vigenciaDosCartoes(dataAnalise, cartoes) };
+  const V = versaoDa(politica || politicaDoMes(String(dataAnalise || new Date().toISOString()).slice(0, 7)));
+  // As posições na régua da versão: só fundo imobiliário pode mudar de classe.
+  const d = { ...dossie, posicoes: dossie.posicoes.map((p) => { const classe = classeNaVersao(p, V.classes); return classe === p.classe ? p : { ...p, classe, classeGravada: p.classe }; }) };
+  const pl = d.posicoes.reduce((a, p) => a + p.valor, 0);
+  const ctx = { pl, dataAnalise, alvoMotor, curva, V, vigencias: vigenciaDosCartoes(dataAnalise, cartoes) };
   const b = {};
-  b.tributacao = agenteTributacao(dossie, ctx);
-  b.liquidez = agenteLiquidez(dossie, ctx);
-  b.alocacao = agenteAlocacao(dossie, ctx);
-  b.custos = agenteCustos(dossie, ctx);
-  b.produtos = agenteProdutos(dossie, ctx);
-  b.rendaFixa = agenteRendaFixa(dossie, ctx);
-  const gatilhos = catalogo(dossie, ctx, b).map((g) => ({ ...g, formula: emPtBr(g.formula), meses: g.meses }));
+  b.tributacao = agenteTributacao(d, ctx);
+  b.liquidez = agenteLiquidez(d, ctx);
+  b.alocacao = agenteAlocacao(d, ctx);
+  b.custos = agenteCustos(d, ctx);
+  b.produtos = agenteProdutos(d, ctx);
+  b.rendaFixa = agenteRendaFixa(d, ctx);
+  const gatilhos = catalogo(d, ctx, b).map((g) => ({ ...g, formula: emPtBr(g.formula), meses: g.meses }));
   const selo = seloDoBloco1(dossie, pl);
+  // Classe de cada posição na carta usada (a tabela da tela mostra a gravada e esta, quando diferem).
+  const classeNaCarta = Object.fromEntries(d.posicoes.map((p) => [p.aid, p.classe]));
   // Cartão vencido não suspende compra (D13, 17/11/2026): só alerta ao consultor, fora da Dor Primária e da
   // apresentação. `semCompra` fica sempre vazio, para quem ainda lê o campo.
-  return { pl, selo, ...b, gatilhos, dor: dorPrimaria(gatilhos, b0), vigencias: ctx.vigencias, alertas: alertasDosCartoes(ctx.vigencias), semCompra: [] };
+  return { pl, selo, politica: { id: V.id, classes: V.classes }, classeNaCarta, ...b, gatilhos, dor: dorPrimaria(gatilhos, b0), vigencias: ctx.vigencias, alertas: alertasDosCartoes(ctx.vigencias), semCompra: [] };
 }
 
 /** SELO-1 (Protocolo de Dossiê, §2): soma contra o patrimônio declarado, tolerância de 0,5%. */

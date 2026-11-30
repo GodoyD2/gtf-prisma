@@ -11,7 +11,11 @@ import { textoDoDocx, executarBwCarta, herdarDeclaracoes, alocacaoDosScores, fat
 import { pesosPublicaveis, pesosExatos } from '../api/_bw-motor.js';
 import { verificarVoz, checarScores } from '../api/_bw-verificar.js';
 import { lerStream } from '../api/_claude.js';
-import { CLASSES, PERFIS } from '../api/_bw-prompts.js';
+import { CLASSES as CLASSES_11, CLASSES_10, PERFIS } from '../api/_bw-prompts.js';
+
+// As cartas de setembro a novembro de 2026 têm 10 classes (sem Fundos Imobiliários): os testes delas usam a
+// lista de 10. Dezembro em diante tem 11 (Revisão 2 do Comitê), e os testes de dezembro usam CLASSES_11.
+const CLASSES = CLASSES_10;
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const PAINEL_3010 = path.join(AQUI, 'fixtures', 'bw-macro-2026-10-30.json');
@@ -166,8 +170,9 @@ test('motor reproduz os 40 pesos e as 40 variações da carta de novembro, ao ce
   // Sem arredondar, o motor fica a menos de 0,015 pp do impresso (critério da especificação, 6.4).
   const exatos = pesosExatos(NOVEMBRO, '2026');
   for (const p of PERFIS) for (const c of CLASSES) assert.ok(Math.abs(exatos[p][c] - impressa.pesos[p][c]) < 0.015, `${p} ${c}`);
-  assert.throws(() => pesosPublicaveis({ ...NOVEMBRO, 'RF Pré': 120 }), /inválido/);
-  assert.equal(alocacaoDosScores(CLASSES.map((c) => ({ classe: c, score: c === 'RF Pré' ? null : 50 }))), null, 'score faltando não gera alocação');
+  assert.throws(() => pesosPublicaveis({ ...NOVEMBRO, 'RF Pré': 120 }, '2026'), /inválido/);
+  assert.throws(() => pesosPublicaveis(NOVEMBRO), /versão SAA/, 'sem versão, erro: a vigente tem 11 classes');
+  assert.equal(alocacaoDosScores(CLASSES.map((c) => ({ classe: c, score: c === 'RF Pré' ? null : 50 })), '2026'), null, 'score faltando não gera alocação');
 });
 
 // Tabelas impressas (Carta Macro técnica do Comitê): setembro e outubro de 2026, na ordem das classes.
@@ -338,8 +343,12 @@ test('fluxo: criar, transcrição, proposta, decisões, redação, bloqueio e pu
       assert.equal(c.grade.confirmada, true); assert.equal(c.teseConfirmada, true);
       assert.equal(c.grade.classes.find((l) => l.classe === 'RF Inflação').justificativa, '', 'score mudado pela equipe perde a justificativa da proposta');
       assert.equal(c.grade.classes.find((l) => l.classe === 'RF Pré').justificativa, 'teste', 'score igual ao proposto mantém a justificativa');
+      // Novembro criado agora nasce na 2026-11-04, a versão da carta republicada (Revisão 1: Conservador sem RV).
+      assert.equal(c.alocacao.politica, '2026-11-04');
+      assert.equal(c.alocacao.pesos.Conservador['RF Pós-fixada'], 63.61, 'RF Pós do Conservador da carta republicada');
+      assert.equal(c.alocacao.pesos.Conservador['RV Conservadora'], 0, 'Revisão 1: Conservador sem RV');
       assert.equal(c.alocacao.pesos.Moderado['RF Pós-fixada'], 28.94, 'alocação calculada pelo motor, igual à impressa');
-      assert.equal(c.alocacao.variacoes.Conservador['RF Pré'], -2.1);
+      assert.equal(c.alocacao.variacoes.Conservador['RF Pré'], -2.15, 'contra outubro, pela mesma versão');
       assert.equal(c.alocacao.confirmada, true);
     }
 
@@ -382,10 +391,27 @@ test('fluxo: criar, transcrição, proposta, decisões, redação, bloqueio e pu
     assert.equal(r.status, 201, JSON.stringify(r.body));
     const dez = (await executarBwCarta({ method: 'GET', query: { acao: 'carta', mes: '2026-12' } })).body;
     assert.equal(dez.carta.grade.classes.find((c) => c.classe === 'RF Pré').anterior, 30);
+    // Revisão 2: 11 classes, Fundos Imobiliários entre RV Agressiva e RV Exterior, sem score herdado.
+    assert.deepEqual(dez.carta.grade.classes.map((c) => c.classe), CLASSES_11);
+    assert.equal(dez.carta.alocacao.politica, '2026-12');
+    const fiiDez = dez.carta.grade.classes.find((c) => c.classe === 'Fundos Imobiliários');
+    assert.deepEqual([fiiDez.score, fiiDez.anterior, fiiDez.nova], [null, null, true], 'classe nova: sem score, sem anterior');
+    assert.equal(dez.fiiPendente, true);
     r = await executarBwCarta({ method: 'PUT', query: { acao: 'decisoes', mes: '2026-12' }, body: { versao: dez.versao, classes: [] } });
-    const dezAloc = (await executarBwCarta({ method: 'GET', query: { acao: 'carta', mes: '2026-12' } })).body.carta.alocacao;
-    assert.equal(dezAloc.anteriores.Conservador['RF Pós-fixada'], 43.58, 'a alocação anterior de dezembro é a publicada em novembro');
-    assert.equal(dezAloc.variacoes.Conservador['RF Pós-fixada'], 0);
+    assert.equal((await executarBwCarta({ method: 'GET', query: { acao: 'carta', mes: '2026-12' } })).body.carta.alocacao.pesos, null, 'sem o score de FII não há alocação');
+    // O toque humano na linha de FII (D11): 50 é o neutro da classe, e no Conservador (0 · 0 · 5) já põe 2,19%.
+    r = await executarBwCarta({ method: 'PUT', query: { acao: 'decisoes', mes: '2026-12' }, body: { versao: r.body.versao, classes: [{ classe: 'Fundos Imobiliários', score: 50 }], tese: 'Liquidez no teto.', confirmarGrade: true } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const dezDepois = (await executarBwCarta({ method: 'GET', query: { acao: 'carta', mes: '2026-12' } })).body;
+    const dezAloc = dezDepois.carta.alocacao;
+    assert.equal(dezDepois.carta.grade.confirmada, true, 'FII mexido na tela: confirma');
+    assert.equal(dezDepois.fiiPendente, false);
+    assert.ok(dezDepois.carta.grade.classes.find((c) => c.classe === 'Fundos Imobiliários').confirmadoPor);
+    assert.equal(dezAloc.anteriores.Conservador['RF Pós-fixada'], 63.61, 'a alocação anterior de dezembro é a publicada em novembro (2026-11-04)');
+    assert.equal(dezAloc.pesos.Conservador['Fundos Imobiliários'], 2.19, 'caso C3-FII50 do pacote');
+    assert.equal(dezAloc.variacoes.Conservador['Fundos Imobiliários'], null, 'classe nova: variação "nova", não zero');
+    assert.equal(dezAloc.variacoes.Conservador['RF Pós-fixada'], -1.38, 'os mesmos scores, com 2,19% indo para FII');
+    assert.equal(dezAloc.agregados.Moderado['Renda variável total'], Math.round((dezAloc.pesos.Moderado['RV Conservadora'] + dezAloc.pesos.Moderado['RV Agressiva'] + dezAloc.pesos.Moderado['Fundos Imobiliários'] + dezAloc.pesos.Moderado['RV Exterior']) * 100) / 100);
     assert.equal(dez.carta.anterior.mes, '2026-11');
     const lista = (await executarBwCarta({ method: 'GET', query: { acao: 'lista' } })).body.cartas.map((c) => `${c.mes}:${c.status}`);
     assert.deepEqual(lista, ['2026-12:rascunho', '2026-11:publicada']);
@@ -505,15 +531,26 @@ test('Context Pack: macro-vigente.md sai da edição, passa no checklist e decla
   const classes = CLASSES.map((c) => ({ classe: c, score: NOVEMBRO[c], anterior: OUTUBRO[c] }));
   const alocacao = { ...alocacaoDosScores(classes, '2026', OUTUBRO_IMPRESSO), confirmada: true };
   const carta = { mes: '2026-11', comite: '2026-10-28', status: 'publicada', tese: 'Liquidez no teto, *juro real contratado*.', painel, grade: { classes, confirmada: true }, alocacao, projecoes: [{ indicador: 'IPCA', ano: '2026', valor: 5.2 }] };
-  const md = contextPackDaCarta(carta, { posicionamento: { secoes: [{ id: 'posicionamento', manchete: 'Sete scores revistos, *liquidez no teto*.' }] } });
+  const diretrizes = { secoes: [{ id: 'classes', manchete: 'Carrego e inflação.', blocos: CLASSES.flatMap((c) => [{ tipo: 'classe', titulo: c, texto: `Leitura de ${c}.` }, { tipo: 'diretriz', titulo: c, texto: `Diretriz de ${c}: instrumento e prazo.` }]) }] };
+  const grupos = { posicionamento: { secoes: [{ id: 'posicionamento', manchete: 'Sete scores revistos, *liquidez no teto*.' }, ...diretrizes.secoes] } };
+  const md = contextPackDaCarta(carta, grupos);
   assert.deepEqual(conferirContextPack(md), []);
-  assert.match(md, /^vigencia_ate: 2026-11-30$/m);
+  assert.match(md, /^vigencia_ate: 2026-12-31$/m, 'a carta vale até o fim do mês seguinte (Regras da casa §7)');
+  assert.match(md, /^politica_saa: 2026$/m); assert.match(md, /^classes: 10$/m);
   assert.match(md, /status: VIGENTE/);
+  const json = JSON.parse(md.match(/```json\n([\s\S]*?)\n```/)[1]);
+  assert.deepEqual([json.versao, json.politica_saa, Object.keys(json.scores).length, json.grades], ['2026-11', '2026', 10, []]);
   assert.match(md, /\| RF Pré \| 30 \| 75 \| Underweight \|/);
   assert.match(md, /\| Multimercados \| 0 \| 0 \| Sem alocação/, 'score 0 em MM é o neutro, não Strong UW');
-  assert.match(md, /\| RF Pós-fixada \| 43,58 \(\+2,56\) \| 28,94 \(\+2,17\)/, 'pesos impressos na carta de novembro');
-  assert.match(md, /R1a .*Conservador 10,34%/, 'peso do motor acima do teto de 10% em RF Pré vira pendência declarada');
+  assert.match(md, /\| RF Pós-fixada \| 43,58 \| 28,94 \|/, 'pesos impressos na carta de novembro');
+  assert.match(md, /R1 .*teto = máximo da banda do perfil: Conservador 15%, Moderado 12%, Arrojado 8,5%, Agressivo 7,5%/, 'teto de RF Pré por perfil (régua única)');
+  assert.doesNotMatch(md, /\| R1a \|/, 'o conflito de bandas acabou com a régua única (D3)');
+  assert.doesNotMatch(md, /\| R5 \||\| R6 \||AV-13/, 'a 2026 dá RV ao Conservador e não tem Fundos Imobiliários');
+  assert.match(md, /\| RF Inflação \| Diretriz de RF Inflação: instrumento e prazo\. \|/, '§2d com o texto da carta, sem edição');
+  assert.match(md, /Carta de 10 classes: fundo imobiliário entra pela sub-classe/);
   assert.ok(!/\*(liquidez|juro)/.test(md), 'marca de destaque do modelo não vai para a versão máquina');
+  assert.deepEqual(conferirContextPack(contextPackDaCarta(carta, {})), ['§2d sem diretriz para RF Pós-fixada, RF Inflação, RF Pré, RF Exterior, Multimercados, RV Conservadora, RV Agressiva, RV Exterior, Alternativos e Previdência']);
+  assert.deepEqual(conferirContextPack(md.replace(/```json[\s\S]*?```/, '')), ['sem o bloco JSON (versao, politica_saa, scores, grades)']);
   // Alternativos ficou em 20 e subiu de 0,05 a 0,45 pp (revisão do motor, 03/11/2026).
   const alt = efeitoCruzado(carta).find((x) => x.classe === 'Alternativos');
   assert.equal(alt.de, 0.05);
@@ -597,14 +634,247 @@ test('pauta: estrutura proposta pelo modelo, seção especial com gráfico do pa
   }
 });
 
-test('política 2026b: metas neutras do Arrojado somam 100, o resto igual à 2026', async () => {
-  const { POLITICAS, POLITICA_VIGENTE } = await import('../api/_bw-motor.js');
-  assert.equal(POLITICA_VIGENTE, '2026b');
-  PERFIS.forEach((p, k) => {
-    const soma = CLASSES.reduce((s, c) => s + POLITICAS['2026b'][c][k][1], 0);
-    assert.equal(Math.round(soma * 100) / 100, 100, `${p}: metas somam ${soma}`);
-  });
-  assert.equal(CLASSES.reduce((s, c) => s + POLITICAS['2026'][c][2][1], 0), 104.5, 'a 2026 fica como estava, para novembro continuar reproduzível');
-  assert.deepEqual(POLITICAS['2026b']['RV Exterior'][2], [13, 16, 19]);
-  assert.deepEqual(POLITICAS['2026b']['RF Pós-fixada'], POLITICAS['2026']['RF Pós-fixada']);
+test('saa.json: três versões, a 2026b saiu (D4) e os alvos do Arrojado somam 104,5 nas três (D2)', async () => {
+  const { POLITICAS, POLITICA_VIGENTE, classesDa } = await import('../api/_bw-motor.js');
+  assert.equal(POLITICA_VIGENTE, '2026-12');
+  assert.deepEqual(Object.keys(POLITICAS).sort(), ['2026', '2026-11-04', '2026-12']);
+  assert.deepEqual(classesDa('2026'), CLASSES_10);
+  assert.deepEqual(classesDa('2026-11-04'), CLASSES_10);
+  assert.deepEqual(classesDa('2026-12'), CLASSES_11);
+  for (const id of Object.keys(POLITICAS)) {
+    const somas = PERFIS.map((p, k) => Math.round(classesDa(id).reduce((s, c) => s + POLITICAS[id][c][k][1], 0) * 100) / 100);
+    assert.deepEqual(somas, [100, 100, 104.5, 100], `${id}: o motor normaliza o Arrojado, a tabela fica`);
+  }
+  // Revisão 1: o Conservador sai de RV e de Alternativos; o resto da 2026 fica.
+  for (const c of ['RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos']) assert.deepEqual(POLITICAS['2026-11-04'][c][0], [0, 0, 0], c);
+  assert.deepEqual(POLITICAS['2026-11-04']['RF Pós-fixada'][0], [51, 61, 71]);
+  assert.deepEqual(POLITICAS['2026-12']['Fundos Imobiliários'], [[0, 0, 5], [5, 7.5, 10], [5, 7.5, 10], [3, 6, 9]]);
+});
+
+test('casos C1 a C3 do pacote pelo _bw-motor.js do Prisma, ao centésimo', async () => {
+  const casos = JSON.parse(fs.readFileSync(path.join(AQUI, 'fixtures', 'casos_teste_motor.json'), 'utf8'));
+  const { pesosPublicaveis: publicaveis } = await import('../api/_bw-motor.js');
+  const daCarta = casos.casos.filter((c) => /^C[123]/.test(c.id));
+  assert.deepEqual(daCarta.map((c) => c.id), ['C1', 'C2', 'C3-FII0', 'C3-FII50', 'C3-FII100']);
+  for (const caso of daCarta) {
+    // Os casos omitem Multimercados e Previdência, que o motor do pacote completa com 0; a carta do Prisma
+    // sempre grava o score de toda classe, e o _bw-motor.js exige.
+    const pesos = publicaveis({ Multimercados: 0, Previdência: 0, ...caso.scores }, caso.versao_saa);
+    for (const perfil of PERFIS) {
+      assert.deepEqual(Object.keys(pesos[perfil]), Object.keys(caso.esperado[perfil]), `${caso.id} ${perfil}: as classes da versão, na ordem`);
+      for (const [classe, v] of Object.entries(caso.esperado[perfil])) assert.ok(Math.abs(pesos[perfil][classe] - v) <= 0.01 + 1e-9, `${caso.id} ${perfil} ${classe}: ${pesos[perfil][classe]} contra ${v}`);
+    }
+  }
+});
+
+// ------------------------------------------------------------------ grades condicionadas (pacote v3, Etapa 2)
+
+test('grades condicionadas: saneadas, pesos pelo motor, ids nas decisões, status só pela ação e depois da data', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prisma-bw-'));
+  process.env.PRISMA_BW_ARQUIVO = path.join(dir, 'bw.json');
+  process.env.PRISMA_BW_PAINEL = PAINEL_3010;
+  try {
+    const { decisoesEmTexto } = await import('../api/_bw-carta.js');
+    const { fatosDoComite } = await import('../api/_bw-verificar.js');
+    const { lerRegistro, gravarRegistro } = await import('../api/_bw-registros.js');
+    const { contextPackDaCarta, conferirContextPack } = await import('../api/_bw-contexto.js');
+    const chamar = (method, acao, body = {}) => executarBwCarta({ method, query: { acao, mes: '2026-12' }, body });
+    let r = await chamar('POST', 'criar', { mes: '2026-12', comite: '2026-11-26' });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const NOV = { ...NOVEMBRO, 'Fundos Imobiliários': 50 };
+    const grades = [
+      { nome: 'Alternância', evento: 'Segundo turno com troca de governo', data: '2026-11-10', scores: { 'RF Pré': 50, 'RV Agressiva': 45, Inexistente: 10 }, confirmada: true, status: 'materializada', statusFonte: 'quem gravou' },
+      { nome: 'Continuidade', evento: 'Copom de janeiro', data: '2027-01-15', scores: { 'RF Pré': 20 }, confirmada: true },
+      { nome: 'Talvez', evento: 'x', data: '2026-11-01', scores: { 'RF Exterior': 90 }, confirmada: false },
+      { nome: 'Alternância', evento: 'repetida', scores: { 'RF Pré': 0 }, confirmada: true },
+      { nome: 'Vazia', evento: 'sem score', scores: {}, confirmada: true },
+      { nome: 'Larga', evento: 'muda tudo', data: '2027-02-01', scores: { 'RF Pós-fixada': 50, 'RF Inflação': 50, 'RF Pré': 50, 'RF Exterior': 50, 'RV Conservadora': 50, 'RV Agressiva': 50 }, confirmada: false },
+    ];
+    r = await chamar('PUT', 'decisoes', { versao: r.body.versao, classes: CLASSES_11.map((c) => ({ classe: c, score: NOV[c] })), tese: 'Carrego e inflação.', confirmarGrade: true, grades });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    let d = (await chamar('GET', 'carta')).body;
+    const c = d.carta;
+    assert.deepEqual(c.grades.map((g) => g.nome), ['Alternância', 'Continuidade', 'Talvez', 'Larga'], 'nome repetido e grade sem score saem');
+    const alt = c.grades[0];
+    assert.deepEqual(alt.scores, { 'RF Pré': 50, 'RV Agressiva': 45 }, 'classe que a carta não tem sai');
+    assert.deepEqual([alt.status, alt.statusFonte], ['pendente', undefined], 'o status não vem de quem grava a grade');
+    // Pesos da grade: a grade principal com as classes que ela troca, pelo mesmo motor e a mesma versão.
+    assert.deepEqual(alt.pesos, pesosPublicaveis({ ...NOV, 'RF Pré': 50, 'RV Agressiva': 45 }, '2026-12'));
+    assert.equal(c.grades[2].pesos, undefined, 'grade não aprovada não tem pesos');
+    // Alertas que não bloqueiam (ESPECIFICACAO-CARTA §3).
+    assert.ok(d.alertasScores.some((a) => /Fundos Imobiliários com score 50: 2,19% do Conservador/.test(a)), d.alertasScores.join(' | '));
+    assert.ok(d.alertasScores.some((a) => /Grade "Alternância": o evento \(10\/11\/2026\) é anterior ao comitê \(26\/11\/2026\)/.test(a)));
+    assert.ok(d.alertasScores.some((a) => /Grade "Larga" muda 6 classes/.test(a)));
+    // Ids por extenso nas decisões e na conferência de números (origem "comite").
+    const texto = decisoesEmTexto(c);
+    assert.match(texto, /- grade\.Alternância\.evento: Segundo turno com troca de governo/);
+    assert.match(texto, /- grade\.Alternância\.score\.RF Pré = 50/);
+    assert.match(texto, new RegExp(`- grade\\.Alternância\\.alocacao\\.Moderado\\.RF Pré = ${String(alt.pesos.Moderado['RF Pré']).replace('.', ',')}`));
+    assert.doesNotMatch(texto, /grade\.Talvez/, 'grade não aprovada não vai ao modelo');
+    const fatos = fatosDoComite(c);
+    assert.equal(fatos.get('grade.Alternância.score.RV Agressiva'), 45);
+    assert.equal(fatos.get('grade.Alternância.alocacao.Arrojado.RV Agressiva'), alt.pesos.Arrojado['RV Agressiva']);
+    assert.ok(!fatos.has('grade.Talvez.score.RF Exterior'));
+    // Status só pela ação, depois da data, com fonte e só em grade aprovada.
+    let v = d.versao;
+    assert.equal((await chamar('PUT', 'grade-status', { versao: v, nome: 'Talvez', status: 'descartada', fonte: 'x' })).status, 409, 'não aprovada');
+    assert.equal((await chamar('PUT', 'grade-status', { versao: v, nome: 'Continuidade', status: 'materializada', fonte: 'x' })).status, 409, 'antes da data do evento');
+    assert.equal((await chamar('PUT', 'grade-status', { versao: v, nome: 'Alternância', status: 'materializada' })).status, 400, 'sem fonte');
+    assert.equal((await chamar('PUT', 'grade-status', { versao: v, nome: 'Nenhuma', status: 'materializada', fonte: 'x' })).status, 404);
+    r = await chamar('PUT', 'grade-status', { versao: v, nome: 'Alternância', status: 'materializada', fonte: 'TSE, resultado oficial de 10/11/2026' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const depois = (await lerRegistro('bw:carta:2026-12')).payload.grades[0];
+    assert.deepEqual([depois.status, depois.statusFonte], ['materializada', 'TSE, resultado oficial de 10/11/2026']);
+    // Regravar as grades pela tela não desfaz o status.
+    r = await chamar('PUT', 'decisoes', { versao: r.body.versao, grades: grades.slice(0, 2).map((g) => ({ ...g, status: 'pendente' })) });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal((await lerRegistro('bw:carta:2026-12')).payload.grades[0].status, 'materializada');
+    // Carta publicada: o texto não muda, o status sim, e o Context Pack sai de novo com ele.
+    const reg = await lerRegistro('bw:carta:2026-12');
+    const pub = { ...reg.payload, status: 'publicada', publicadaEm: '2026-11-28T12:00:00Z' };
+    pub.contextPack = contextPackDaCarta(pub, {});
+    await gravarRegistro('bw:carta:2026-12', pub, reg.atualizado_em);
+    d = (await chamar('GET', 'carta')).body;
+    assert.equal((await chamar('PUT', 'decisoes', { versao: d.versao, tese: 'outra' })).status, 409, 'carta publicada não recebe decisão');
+    r = await chamar('PUT', 'grade-status', { versao: d.versao, nome: 'Alternância', status: 'descartada', fonte: 'Recontagem do TSE' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const pack = (await lerRegistro('bw:carta:2026-12')).payload.contextPack;
+    assert.match(pack, /\*\*Grade "Alternância"\*\* · evento: Segundo turno com troca de governo · data: 10\/11\/2026 · \*\*status: descartada\*\* \(fonte: Recontagem do TSE\)/);
+    const json = JSON.parse(pack.match(/```json\n([\s\S]*?)\n```/)[1]);
+    assert.deepEqual(json.grades.map((g) => [g.nome, g.status]), [['Alternância', 'descartada'], ['Continuidade', 'pendente']], 'só as aprovadas, com o status');
+    assert.match(pack, /^politica_saa: 2026-12$/m); assert.match(pack, /^classes: 11$/m);
+    assert.match(pack, /\| R5 \| Classe com banda 0 · 0 · 0 no perfil \(hoje: RV Conservadora, RV Agressiva, RV Exterior e Alternativos no Conservador\)/);
+    assert.match(pack, /\| R6 \| Fundos Imobiliários no Conservador \| só Papel High Grade, até 5%/);
+    assert.match(pack, /AV-13/); assert.match(pack, /\| Fundos Imobiliários \| 50 \| nova \| Neutro \| Alvo na meta neutra da banda; no Conservador, só Papel High Grade \|/);
+    assert.match(pack, /\| \*\*Renda variável total \(RV Brasil \+ FII \+ RV Exterior\)\*\* \| 2,19 \|/);
+    assert.deepEqual(conferirContextPack(pack), ['§2d sem diretriz para RF Pós-fixada, RF Inflação, RF Pré, RF Exterior, Multimercados, RV Conservadora, RV Agressiva, Fundos Imobiliários, RV Exterior, Alternativos e Previdência'], 'sem o texto da carta, a §2d fica cobrada');
+  } finally {
+    delete process.env.PRISMA_BW_ARQUIVO; delete process.env.PRISMA_BW_PAINEL;
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+test('IFIX no painel: catálogo com ids ifix@data, cardápio de gráficos e linha no Context Pack', async () => {
+  const { serieDoPainel, cardapioDeSeries } = await import('../app/js/bw-series.js');
+  const serie = Array.from({ length: 40 }, (_, i) => ({ data: `2026-10-${String(i % 30 + 1).padStart(2, '0')}`, valor: 3500 + i })).filter((p, i, a) => a.findIndex((x) => x.data === p.data) === i);
+  const comFii = { ...painel, fii: { ifix: { data: '2026-10-30', valor: 3646.62, fonte: 'B3 · IFIX, fechamento diário' }, serie, fonte: 'B3 · IFIX, fechamento diário' } };
+  const cat = catalogoDoPainel(comFii);
+  const f = cat.find((x) => x.id === 'ifix@2026-10-30');
+  assert.ok(f, 'o último fechamento entra no catálogo da carta');
+  assert.equal(f.valor, 3646.62);
+  assert.ok(serieDoPainel(comFii, 'ifix'), 'série disponível para gráfico');
+  assert.ok(cardapioDeSeries(comFii).some((x) => x.id === 'ifix'));
+  assert.equal(serieDoPainel(painel, 'ifix'), null, 'painel antigo, sem IFIX: fica de fora, sem erro');
+  const { contextPackDaCarta } = await import('../api/_bw-contexto.js');
+  const classes = CLASSES.map((c) => ({ classe: c, score: NOVEMBRO[c], anterior: OUTUBRO[c] }));
+  const md = contextPackDaCarta({ mes: '2026-11', comite: '2026-10-28', status: 'rascunho', painel: comFii, grade: { classes }, alocacao: alocacaoDosScores(classes, '2026-11-04') }, {});
+  assert.match(md, /\| IFIX \| 3\.646,62 pts \| 30\/10\/2026 \|/);
+});
+
+test('pronto da Etapa 2: carta de dezembro com 11 classes gera, para no FII, confere, publica e sai com o Context Pack completo', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prisma-bw-'));
+  const fetchOriginal = globalThis.fetch;
+  process.env.PRISMA_BW_ARQUIVO = path.join(dir, 'bw.json');
+  process.env.PRISMA_BW_PAINEL = PAINEL_3010;
+  process.env.ANTHROPIC_API_KEY = 'teste-sem-valor';
+  const DEZ = { ...NOVEMBRO, 'Fundos Imobiliários': 50 };
+  // API simulada: nenhuma chamada sai da máquina.
+  globalThis.fetch = async (url, req) => {
+    assert.equal(url, 'https://api.anthropic.com/v1/messages');
+    const tarefa = JSON.parse(req.body).messages[0].content.at(-1).text;
+    if (/PROPOR/.test(tarefa)) {
+      assert.match(tarefa, /11 classes/, 'a proposta pede os 11 scores');
+      return sse({
+        teses: [{ tese: 'Carrego e inflação.', quandoVale: 'Continuidade.' }], fatos: [], pendencias: ['Score de Fundos Imobiliários sem decisão do Comitê na transcrição: confirmar.'], projecoes: [],
+        scores: CLASSES_11.map((c) => ({ classe: c, score: DEZ[c], justificativa: 'teste', citacoes: [] })),
+        grades: [{ nome: 'Alternância', evento: 'Copom de janeiro corta a Selic', data: '2027-01-27', scores: [{ classe: 'RF Pré', score: 50 }], citacoes: ['se o Copom cortar em janeiro, a pré volta'] }],
+      });
+    }
+    const ids = (tarefa.match(/- id "([a-z]+)"/g) || []).map((x) => x.slice(6, -1));
+    const secao = (s) => (s === 'classes'
+      ? { id: s, titulo: 'Visão por Classe de Ativo', manchete: 'Carrego e inflação.', blocos: CLASSES_11.flatMap((c) => [{ tipo: 'classe', titulo: c, texto: `Leitura de ${c}: sem mudança de tese.` }, { tipo: 'diretriz', titulo: c, texto: c === 'Fundos Imobiliários' ? 'Preferência por Papel High Grade, depois Tijolo; no Conservador, só Papel High Grade.' : `Implementação de ${c} por título público e emissor de primeira linha.` }]) }
+      : { id: s, titulo: s, manchete: 'Selic em 13,75%.', blocos: [{ tipo: 'paragrafo', titulo: '', texto: 'Carrego em CDI.' }] });
+    return sse({ secoes: ids.map(secao), numeros: [{ trecho: '13,75%', origem: 'painel', ref: 'selic', conta: '', citacao: '' }], pendencias: [] });
+  };
+  try {
+    const { lerRegistro, gravarRegistro } = await import('../api/_bw-registros.js');
+    const { conferirContextPack } = await import('../api/_bw-contexto.js');
+    // Novembro republicado (2026-11-04), como a carta anterior de dezembro.
+    const nov = CLASSES.map((c) => ({ classe: c, score: NOVEMBRO[c], anterior: OUTUBRO[c] }));
+    await gravarRegistro('bw:carta:2026-11', { mes: '2026-11', status: 'publicada', publicadaEm: '2026-11-05T12:00:00Z', comite: '2026-10-28', tese: 'Liquidez no teto.', texto: 'Carta de novembro.', painel, grade: { classes: nov, confirmada: true }, alocacao: { ...alocacaoDosScores(nov, '2026-11-04'), confirmada: true }, projecoes: [], custos: [] }, null);
+    const chamar = (method, acao, body = {}) => executarBwCarta({ method, query: { acao, mes: '2026-12' }, body });
+    let r = await chamar('POST', 'criar', { mes: '2026-12', comite: '2026-11-26', anteriorMes: '2026-11' });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    r = await chamar('PUT', 'transcricao', { versao: r.body.versao, nome: 'comite.txt', texto: 'Comitê de dezembro. '.repeat(40) + 'Se o Copom cortar em janeiro, a pré volta.' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    r = await chamar('POST', 'propor');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    let d = (await chamar('GET', 'carta')).body;
+    assert.equal(d.carta.grade.confirmada, false, 'D11: score de FII só do modelo não confirma');
+    assert.equal(d.fiiPendente, true);
+    assert.equal(d.carta.grades[0].confirmada, false, 'grade proposta pelo modelo nasce sem aprovação');
+    assert.equal((await chamar('POST', 'redigir', { grupo: 'abertura' })).status, 409, 'sem a confirmação, não redige (nem cobra)');
+    // O Comitê confirma o FII na tela e aprova a grade.
+    r = await chamar('PUT', 'decisoes', { versao: d.versao, classes: [{ classe: 'Fundos Imobiliários', score: 50, confirmar: true }], tese: 'Carrego e inflação.', confirmarGrade: true, grades: d.carta.grades.map((g) => ({ ...g, confirmada: true })) });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    d = (await chamar('GET', 'carta')).body;
+    assert.equal(d.carta.grade.confirmada, true);
+    assert.equal(d.carta.alocacao.politica, '2026-12');
+    assert.equal(d.carta.alocacao.pesos.Conservador['Fundos Imobiliários'], 2.19);
+    assert.equal(d.carta.alocacao.anteriores.Conservador['RF Pós-fixada'], 63.61, 'variação contra novembro republicado');
+    assert.ok(d.carta.grades[0].pesos, 'o motor calcula a grade aprovada');
+    assert.deepEqual(Object.keys(d.definicoes), CLASSES_11, 'a tela recebe as definições das 11 classes');
+    for (const grupo of ['abertura', 'posicionamento', 'internacional', 'domestico', 'economia', 'politica']) {
+      r = await chamar('POST', 'redigir', { grupo });
+      assert.equal(r.status, 200, `${grupo}: ${JSON.stringify(r.body)}`);
+    }
+    d = (await chamar('GET', 'carta')).body;
+    assert.equal(d.verificacao.podePublicar, true, JSON.stringify(d.verificacao.resumo));
+    r = await chamar('POST', 'publicar', { versao: d.versao });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const pub = (await lerRegistro('bw:carta:2026-12')).payload;
+    assert.equal(pub.status, 'publicada');
+    assert.match(pub.texto, /\| Fundos Imobiliários \|/, 'o texto publicado traz as 11 classes');
+    const pack = pub.contextPack;
+    assert.deepEqual(conferirContextPack(pack), [], 'Context Pack completo: JSON, 11 linhas na §2 e §2d preenchida');
+    const json = JSON.parse(pack.match(/```json\n([\s\S]*?)\n```/)[1]);
+    assert.equal(Object.keys(json.scores).length, 11);
+    assert.deepEqual(json.grades.map((g) => [g.nome, g.status, g.scores]), [['Alternância', 'pendente', { 'RF Pré': 50 }]]);
+    assert.match(pack, /\| Fundos Imobiliários \| Preferência por Papel High Grade, depois Tijolo; no Conservador, só Papel High Grade\. \|/);
+    // O documento em PDF sai com as 11 linhas, a tabela de definições e o quadro da grade.
+    const { documentoDaCarta } = await import('../app/js/bw-documento.js').catch(() => ({}));
+    if (documentoDaCarta) {
+      const html = documentoDaCarta({ ...pub, definicoes: d.definicoes }, (await chamar('GET', 'carta')).body.grupos, ['abertura', 'posicionamento', 'internacional', 'domestico', 'economia', 'politica']);
+      assert.match(html, /O que entra em cada classe/);
+      assert.match(html, /Grade condicionada · Alternância/);
+      assert.match(html, /Renda variável total \(RV Brasil \+ FII \+ RV Exterior\)/);
+      assert.match(html, /Conservador: banda 0 · 0 · 5, só Papel High Grade/);
+    }
+  } finally {
+    globalThis.fetch = fetchOriginal;
+    delete process.env.PRISMA_BW_ARQUIVO; delete process.env.PRISMA_BW_PAINEL; delete process.env.ANTHROPIC_API_KEY;
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+test('campo vazio não vira score zero confirmado, e a grade respeita o teto de score da classe', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prisma-bw-'));
+  process.env.PRISMA_BW_ARQUIVO = path.join(dir, 'bw.json');
+  process.env.PRISMA_BW_PAINEL = PAINEL_3010;
+  try {
+    const chamar = (method, acao, body = {}) => executarBwCarta({ method, query: { acao, mes: '2026-12' }, body });
+    let r = await chamar('POST', 'criar', { mes: '2026-12', comite: '2026-11-26' });
+    // A tela manda '' no campo de score vazio (e na confirmação da classe nova, se marcada sem número).
+    r = await chamar('PUT', 'decisoes', { versao: r.body.versao, classes: [{ classe: 'Fundos Imobiliários', score: '', anterior: null, confirmar: true }, { classe: 'RF Pré', score: 30 }],
+      grades: [{ nome: 'Larga', evento: 'x', data: '2027-01-15', scores: { Multimercados: 50, 'RF Pré': 120 }, confirmada: false }] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const c = (await chamar('GET', 'carta')).body.carta;
+    const fii = c.grade.classes.find((l) => l.classe === 'Fundos Imobiliários');
+    assert.deepEqual([fii.score, fii.confirmadoPor], [null, undefined], 'vazio fica sem score e sem confirmação (Number("") é 0)');
+    assert.equal(c.grade.classes.find((l) => l.classe === 'RF Pré').score, 30);
+    assert.deepEqual(c.grades[0].scores, { Multimercados: 10, 'RF Pré': 100 }, 'mesmo teto da grade principal (scoreMaximo)');
+  } finally {
+    delete process.env.PRISMA_BW_ARQUIVO; delete process.env.PRISMA_BW_PAINEL;
+    fs.rmSync(dir, { recursive: true });
+  }
 });

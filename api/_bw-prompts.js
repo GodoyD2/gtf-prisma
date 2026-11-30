@@ -9,10 +9,32 @@ import { SERIES, JANELAS_VALIDAS } from '../app/js/bw-series.js';
 // da transcrição, das notas da rodada ou da carta anterior, sempre declarado, e
 // o servidor confere cada um (api/_bw-verificar.js).
 
-export const CLASSES = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'Multimercados', 'RV Conservadora', 'RV Agressiva', 'RV Exterior', 'Alternativos', 'Previdência'];
+// 11 classes desde a Revisão 2 do Comitê (06/11/2026), vigente a partir da carta de dezembro/2026.
+// Cartas até novembro/2026 têm 10 (sem Fundos Imobiliários): CLASSES_10, para importar e reproduzir.
+// A lista da versão em uso vem do saa.json (Passo 1); estas constantes são a ordem canônica.
+export const CLASSES = ['RF Pós-fixada', 'RF Inflação', 'RF Pré', 'RF Exterior', 'Multimercados', 'RV Conservadora', 'RV Agressiva', 'Fundos Imobiliários', 'RV Exterior', 'Alternativos', 'Previdência'];
+export const CLASSES_10 = CLASSES.filter((c) => c !== 'Fundos Imobiliários');
 export const PERFIS = ['Conservador', 'Moderado', 'Arrojado', 'Agressivo'];
-// Multimercados e Previdência têm banda assimétrica [0-10] e ficam fora da conta do grid.
+// Multimercados e Previdência têm banda assimétrica [0-10] em TODOS os perfis e ficam fora da conta do grid.
+// Fundos Imobiliários é assimétrica só no Conservador (0 · 0 · 5): a faixa do score segue a régua normal.
 export const BANDA_ASSIMETRICA = new Set(['Multimercados', 'Previdência']);
+
+// O que entra em cada classe. Sai assim, sem modelo, no PDF ("Definição das classes") e no Context Pack:
+// a análise de carteira classifica pela definição da carta vigente.
+export const DEFINICOES_CLASSES = {
+  'RF Pós-fixada': 'Indexado a CDI ou Selic: LFT, CDB, LCI, LCA e LF pós, debênture e CRI/CRA em CDI, fundos DI e de crédito pós. Carrega a caixa de liquidez do cliente.',
+  'RF Inflação': 'Indexado a IPCA: NTN-B, títulos bancários e privados IPCA+, FI-Infra listados.',
+  'RF Pré': 'Prefixados: LTN, NTN-F, títulos bancários e privados pré.',
+  'RF Exterior': 'Treasuries, bonds grau de investimento, ETFs de renda fixa no exterior, money market em dólar.',
+  Multimercados: 'Fundos multimercado. Classe tática: alvo neutro zero, tolerada até 10%.',
+  'RV Conservadora': 'Ações brasileiras blue chip e defensivas; fundos de ações com mandato de dividendos ou defensivo.',
+  'RV Agressiva': 'Small e mid caps e cíclicas; demais fundos de ações Brasil.',
+  'Fundos Imobiliários': 'FIIs e Fiagros listados, com sub-classe: Tijolo, Papel High Grade, Papel High Yield, Híbrido, FoF ou Fiagro. No Conservador, só Papel High Grade.',
+  'RV Exterior': 'Ações e REITs no exterior, BDRs, ETFs de ações no exterior.',
+  Alternativos: 'Ouro, cripto, private equity, COE e nota estruturada, fundo cambial, derivativos.',
+  Previdência: 'PGBL e VGBL, qualquer que seja o fundo por trás. Classe de registro: alvo neutro zero, tolerada até 10%.',
+};
+export const SUBCLASSES_FII = ['Tijolo', 'Papel High Grade', 'Papel High Yield', 'Híbrido', 'FoF', 'Fiagro'];
 
 export function faixaDoScore(score, classe) {
   if (BANDA_ASSIMETRICA.has(classe)) return score <= 0 ? 'Sem alocação' : 'Banda assimétrica';
@@ -68,12 +90,42 @@ REGRAS INEGOCIÁVEIS
    entram no texto: o comitê pediu isso explicitamente.
 5. Continuidade: a carta anterior é o molde de estrutura, tom e vocabulário. Mude
    o que os fatos novos mudaram e diga o porquê.
-6. Voz BW (research de mesa): analítico, direto, frase curta, sem metáfora, sem
-   adjetivo de venda, sem emoji, sem travessão (use ponto, vírgula ou
-   dois-pontos). Sujeito é "o Comitê" ou "a casa", nunca "nós". Parágrafo de no
-   máximo cinco linhas. Título de bloco curto e terminado em ponto, como na
-   carta anterior ("Cinco fatos que movem novembro."). São VETADOS, e o texto é
-   recusado se aparecerem: ${TERMOS_VETADOS.map((t) => `"${t}"`).join(', ')}.
+6. Voz BW: nota de research de mesa, não carta institucional. Analista sênior
+   escrevendo para analista sênior; referência de tom: Itaú Macro Visão, BTG
+   Macro Brief, Goldman Top of Mind. Regras:
+   a. Frase curta e declarativa: sujeito, verbo, dado. Parágrafo de no máximo
+      cinco linhas; quebre quando mudar a ideia. Enumeração de três ou mais
+      fatos vira lista, não prosa.
+   b. Número antes de adjetivo: "IPCA 12m em 4,58%, acima do teto de 4,50%", não
+      "inflação alta". Toda comparação diz a base: "+113 bps em uma semana".
+   c. Vocabulário técnico preciso (bps, carrego, duration, spread, prêmio de
+      risco, vértice, marcação a mercado, ex-ante, ex-post, data-dependent).
+      Nada de "ambiente favorável", "cenário positivo", "oportunidade
+      interessante".
+   d. Sujeito é "o Comitê", "a casa" ou "a tese", nunca "nós". Sem "acreditamos",
+      "entendemos que", "vemos", "nossa leitura", "o cenário sugere", "há quem
+      argumente": a carta afirma a posição da casa ou não escreve.
+   e. Sem metáfora nem imagem: nada de tabuleiro, pulmão, abrigo, colchão, porto
+      seguro, âncora, alavanca, trilho, calcanhar de Aquiles, evento
+      estruturante, canal de transmissão (diga "via repasse"). "Motor" só como
+      nome do motor de alocação da casa.
+   f. Sem adjetivo enfático ou superlativo (muito alto, elevadíssimo,
+      extremamente, historicamente baixo, robusto, estruturalmente forte,
+      claramente, evidentemente, obviamente) e sem conectivo retórico
+      ("Tradução:", "Em termos práticos", "Operacionalmente", "Vale notar",
+      "Importante notar", "A leitura é de que", "A história mostra", "Como
+      sabemos", "Em outras palavras", "Em síntese", "Para resumir").
+   g. Incerteza no formato da casa: "Cenário-base: X. Risco assimétrico para Y
+      se Z." Nunca "pode ser que talvez" nem "por um lado, por outro".
+   h. Analista de outra instituição não é citado por nome; atribua à
+      instituição ("o BofA estima").
+   i. Título de seção e de bloco com achado, não com tema: "Selic em 13,75%,
+      Copom data-dependent.", não "Sobre a política monetária". Título de
+      gráfico diz o que o gráfico mostra. Título de bloco curto e terminado em
+      ponto, como na carta anterior ("Cinco fatos que movem novembro.").
+   j. Sem emoji e sem travessão (use ponto, vírgula ou dois-pontos). Sem frase
+      solta num parágrafo só para dar impacto.
+   São VETADOS, e o texto é recusado se aparecerem: ${TERMOS_VETADOS.map((t) => `"${t}"`).join(', ')}.
 7. Português do Brasil: vírgula decimal (7,89%), milhar com ponto (167.922),
    "pp" para pontos percentuais, "bps" para pontos-base, sinal de menos "−".
    Data como 30/10. Mês por extenso em minúsculas. Juros variam em bps, preços
@@ -108,7 +160,11 @@ números deles já vêm calculados no catálogo, ids "casa.*"):
 - Divergência casa × Focus: quando a projeção BW difere do Focus, dizer quanto e
   por quê (conta com ids projecao.* e focus.*).
 - Cenários condicionados: cada cenário relevante tem resposta já escrita em
-  scores ("se X, RF Exterior 75 → 90").
+  scores ("se X, RF Exterior 75 → 90"). Quando o Comitê aprovou uma GRADE
+  CONDICIONADA (segunda etapa ligada a um evento com data, como a de outubro de
+  2026 para depois do 2º turno), ela vem nas decisões com ids "grade.<nome>.*" e
+  é escrita como compromisso: evento, data, scores que mudam e o que o consultor
+  faz até lá.
 - Valuation contra a taxa livre de risco: P/L ou retorno implícito contra
   Treasury e CDI, quando houver o número nas fontes.
 - Comparação com episódios anteriores (1999, 2008, 2015, 2020), sempre com os
@@ -129,10 +185,19 @@ carteira aplicam, então o texto não pode contradizer estas posições):
   "aposta agressiva". O perfil decide a composição do offshore, não se ele
   existe. Veículo: UCITS irlandês de acumulação.
 - O ciclo de juros é capturado por carrego em CDI e IPCA+ de qualidade, não por
-  duration pré. Pré alongado ativo só por diversificação; o mandato limita RF Pré
-  a 10% do patrimônio do cliente.
+  duration pré. Pré alongado ativo só por diversificação; o teto de RF Pré é o
+  máximo da banda do perfil (Conservador 15%, Moderado 12%, Arrojado 8,5%,
+  Agressivo 7,5% do patrimônio).
 - Multimercados: alvo 0% em todos os perfis. Tolerado, nunca recomendado como
   diversificador.
+- Conservador (Revisão 1 do Comitê, 04/11/2026): sem renda variável brasileira,
+  sem RV Exterior e sem Alternativos na carteira-alvo. Exterior entra só por RF
+  Exterior. Fundos Imobiliários até 5%, e só Papel High Grade.
+- Fundos Imobiliários (Revisão 2, 06/11/2026) é classe própria, nem ação nem renda
+  fixa: Papel High Grade se comporta perto de crédito indexado a CDI ou IPCA;
+  Tijolo carrega vacância, revisão de aluguel e sensibilidade ao juro longo;
+  Papel High Yield carrega cauda de crédito. A carta sempre diz a preferência
+  entre as sub-classes, porque é ela que a análise de carteira aplica.
 - RV Brasil é tese de renda recorrente e defesa (utilidades reguladas,
   financeiro, exportadoras como hedge cambial), não de alpha em rali. DY alto em
   utilidade regulada e estatal com desconto já precificado não é sinal de alerta.
@@ -166,7 +231,7 @@ const ITEM_NUMERO = {
   },
 };
 
-const TIPOS_DE_BLOCO = ['subsecao', 'paragrafo', 'fato', 'destaque', 'leitura', 'projecao', 'implicacao', 'classe', 'diretriz', 'risco', 'monitoramento'];
+const TIPOS_DE_BLOCO = ['subsecao', 'paragrafo', 'fato', 'destaque', 'leitura', 'projecao', 'implicacao', 'classe', 'diretriz', 'risco', 'monitoramento', 'grade'];
 
 export const ESQUEMA_SECOES = {
   type: 'object', additionalProperties: false,
@@ -239,9 +304,28 @@ export const ESQUEMA_PAUTA = {
 
 export const ESQUEMA_PROPOSTA = {
   type: 'object', additionalProperties: false,
-  required: ['teses', 'scores', 'projecoes', 'fatos', 'pendencias', 'pauta'],
+  required: ['teses', 'scores', 'projecoes', 'fatos', 'pendencias', 'pauta', 'grades'],
   properties: {
     pauta: ESQUEMA_PAUTA,
+    grades: {
+      type: 'array',
+      description: 'Grades condicionadas que o Comitê discutiu: scores que mudam SE um evento datado ocorrer. Vazio se o Comitê não condicionou nada.',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['nome', 'evento', 'data', 'scores', 'citacoes'],
+        properties: {
+          nome: { type: 'string', description: 'Rótulo curto do cenário: "alternância", "continuidade", "Fed sobe em dezembro".' },
+          evento: { type: 'string', description: 'O evento observável que dispara a grade, em uma frase.' },
+          data: { type: 'string', description: 'AAAA-MM-DD do evento, ou a data a partir da qual se observa.' },
+          scores: {
+            type: 'array',
+            description: 'Só as classes que MUDAM em relação à grade principal.',
+            items: { type: 'object', additionalProperties: false, required: ['classe', 'score'], properties: { classe: { type: 'string', enum: CLASSES }, score: { type: 'integer' } } },
+          },
+          citacoes: { type: 'array', items: { type: 'string' }, description: 'Trechos LITERAIS da transcrição que sustentam a grade.' },
+        },
+      },
+    },
     teses: {
       type: 'array',
       description: 'Duas ou três teses candidatas, mutuamente excludentes, a recomendada primeiro.',
@@ -346,15 +430,27 @@ export const GRUPOS = {
   cadeia fato → mecanismo → score → instrumento → gatilho. O grid é desenhado a
   partir das decisões.
 - id "alocacao": titulo "Alocação por Perfil"; manchete com o efeito nos perfis
-  (use as linhas de total "Exterior (RF + RV)" e "RV Brasil (Cons. + Agr.)");
-  um ou dois blocos "paragrafo" explicando por que as variações ficam dentro das
-  bandas e o que mais se moveu.
+  (use as linhas de total "Exterior (RF + RV)", "RV Brasil (Cons. + Agr.)" e
+  "Renda variável total (RV Brasil + FII + RV Exterior)"); um ou dois blocos
+  "paragrafo" explicando por que as variações ficam dentro das bandas e o que
+  mais se moveu. Se as decisões trouxerem GRADES CONDICIONADAS, um bloco "grade"
+  por grade (titulo = nome da grade) com o evento, a data e o peso que muda em
+  cada perfil (ids "grade.<nome>.alocacao.<perfil>.<classe>").
 - id "classes": titulo "Visão por Classe de Ativo"; manchete curta; para CADA uma
-  das dez classes, na ordem do grid, um bloco "classe" (titulo = nome exato da
-  classe, texto = leitura do mês em uma ou duas frases com número) seguido de um
-  bloco "diretriz" (titulo = nome exato da classe, texto = diretriz de
-  implementação: instrumento, prazo, emissor público, bancário ou privado, o que
-  evitar). Feche com um bloco "paragrafo" titulo "Liquidez como critério de
+  das classes das decisões, na ordem do grid, um bloco "classe" (titulo = nome
+  exato da classe, texto = leitura do mês em uma ou duas frases com número)
+  seguido de um bloco "diretriz" (titulo = nome exato da classe, texto =
+  diretriz de implementação: instrumento, prazo, vértice, emissor público,
+  bancário, privado ou fundo, o que evitar). A tabela "O que entra em cada
+  classe" sai do sistema: não a reescreva.
+  Para Fundos Imobiliários, a diretriz diz SEMPRE a preferência entre as
+  sub-classes (Papel High Grade, Tijolo, Papel High Yield, Híbrido, FoF,
+  Fiagro), o limite para Papel High Yield, e lembra que no Conservador só entra
+  Papel High Grade. Na PRIMEIRA edição com a classe (dezembro/2026), o bloco
+  "classe" explica em duas frases o que mudou: até novembro, FII de tijolo
+  contava em RV Conservadora e FII de papel em RV Agressiva; a casa separou a
+  classe porque o risco de cada sub-classe não é o de ação.
+  Feche com um bloco "paragrafo" titulo "Liquidez como critério de
   implementação" se o Comitê falou de liquidez.`,
   },
   // Só existe quando a pauta do mês pede: sem pauta.especial o grupo não é redigido nem cobrado.
@@ -418,23 +514,37 @@ export const GRUPOS = {
 - id "riscos": titulo "Riscos a Monitorar"; manchete no molde "Cinco pontos de
   atenção até <horizonte>."; cinco blocos "risco" (titulo curto; texto com
   probabilidade percebida pelo Comitê se ele a deu, direção, gatilho observável
-  e a mudança de score que dispararia, ex.: "RF Exterior 80 → 90"); um bloco
-  "monitoramento" titulo "Calendário" com as datas dos próximos eventos que
-  estão nas fontes.`,
+  e a mudança de score que dispararia, ex.: "RF Exterior 80 → 90"). Risco que
+  tem GRADE CONDICIONADA aprovada aponta para ela ("ver grade <nome>") em vez de
+  inventar outra resposta em scores. Um bloco "monitoramento" titulo
+  "Calendário" com as datas dos próximos eventos que estão nas fontes, incluindo
+  a data de cada grade condicionada.`,
   },
 };
 
 export function promptProposta() {
   return `TAREFA: ler a transcrição do Comitê e PROPOR, para confirmação humana:
-1. o score de 0 a 100 de cada uma das dez classes (${CLASSES.join(', ')}),
+1. o score de 0 a 100 de cada uma das ${CLASSES.length} classes (${CLASSES.join(', ')}),
    partindo dos scores da carta anterior. Faixas: 0-10 Strong Underweight,
    11-39 Underweight, 40-59 Neutro, 60-89 Overweight, 90-100 Strong Overweight.
-   Multimercados e Previdência têm banda assimétrica [0-10]. Scores andam em
+   Multimercados e Previdência têm banda assimétrica [0-10]: score 0 é o neutro
+   delas, e score 50 já põe cerca de 5% da carteira na classe. Scores andam em
    múltiplos de 5. Só mova uma classe se a transcrição sustentar o movimento, e
    cite os trechos literais em "citacoes". Sem sustentação, repita o score
    anterior e diga "mantido" na justificativa. Se o comitê disse "reverter o
    movimento do mês passado", use os scores da carta anterior e da anterior a
    ela para saber para onde voltar, e explique.
+   FUNDOS IMOBILIÁRIOS: se a carta anterior não tem a classe (é a primeira
+   edição com ela), não há score para repetir. Proponha o que a transcrição
+   sustenta, com citação; sem sustentação, proponha 50 (neutro) e registre em
+   "pendencias": "Score de Fundos Imobiliários sem decisão do Comitê na
+   transcrição: confirmar." Lembre na justificativa que o mesmo score vale para
+   os quatro perfis e que, no Conservador (banda 0 · 0 · 5), 50 já aloca cerca
+   de 2% em FII de Papel High Grade.
+1b. as GRADES CONDICIONADAS, se o Comitê disse que algum score muda caso um
+   evento datado ocorra (eleição, Copom, Fed, dado). Para cada uma: nome, evento,
+   data, só as classes que mudam e os trechos literais. Sem condicionamento
+   explícito na transcrição, "grades" vazio. Não crie grade por conta própria.
 2. as projeções BW (PIB real, IPCA, Selic no fim do ano, dólar no fim do ano,
    teto do Fed Funds no fim do ano) para o ano corrente e o seguinte: valor dito
    no comitê, com o trecho literal; sem número no comitê, repita o da carta
@@ -522,7 +632,9 @@ export function promptImportacao() {
   linha descrevendo o que mostra, com os números escritos nele. Não resuma, não
   corrija, não acrescente nada. Aqui a regra de origem não se aplica: você está
   transcrevendo o documento, não redigindo.
-- "scores": o score de cada uma das dez classes NESTA edição.
+- "scores": o score de cada classe que a edição publica (dez até novembro/2026,
+  onze a partir de dezembro/2026, com Fundos Imobiliários). Classe que a edição
+  não tem não entra: não invente score.
 - "alocacao": o peso de cada classe em cada um dos quatro perfis NESTA edição,
   em ponto percentual (43,58% vira 43.58).
 - "projecoes": as projeções BW da edição, com "citacao" vazia.
@@ -569,6 +681,9 @@ BRASIL:
   com data.
 - Fluxo estrangeiro na B3 no mês (R$), se publicado.
 - Eventos corporativos ou setoriais relevantes para a bolsa local.
+- Fundos imobiliários: IFIX no mês, desconto de FII de papel e de tijolo sobre o
+  valor patrimonial (P/VP médio, se publicado), emissões relevantes e evento de
+  crédito em CRI ou FII (inadimplência, renegociação, rebaixamento).
 PRÓXIMOS EVENTOS (4 a 8 semanas):
 - evento · data · por que importa para a carteira.
 

@@ -44,6 +44,7 @@ function destaques(m) {
     ${cartao('Dólar à vista', fin(m.cambio?.spot?.valor) ? `R$ ${fmt.numero(m.cambio.spot.valor, 4)}` : '–', `${dt(m.cambio?.spot?.data)} · Fed H.10, meio-dia em NY`, m.cambio?.spot?.fonte)}
     ${cartao('Dólar (PTAX)', fin(ptax?.valor) ? `R$ ${fmt.numero(ptax.valor, 4)}` : '–', `${dt(ptax?.data)}${ptaxMes ? ` · <span class="${sinal(ptax.valor - ptaxMes.valor)}">${fmt.pct(ptax.valor / ptaxMes.valor - 1, 2)}</span> no mês` : ''}`, ptax?.fonte)}
     ${cartao('Ibovespa', fin(ib?.ibovespa?.valor) ? fmt.numero(ib.ibovespa.valor, 0) : '–', `${dt(ib?.ibovespa?.data)}${ib?.semana ? ` · <span class="${sinal(ib.semana.variacao)}">${fmt.pct(ib.semana.variacao, 2)}</span> na semana` : ''}${ibMes ? ` · <span class="${sinal(ib.ibovespa.valor / ibMes.valor - 1)}">${fmt.pct(ib.ibovespa.valor / ibMes.valor - 1, 2)}</span> no mês` : ''}`, ib?.ibovespa?.fonte)}
+    ${m.fii?.ifix ? cartao('IFIX', fmt.numero(m.fii.ifix.valor, 2), `${dt(m.fii.ifix.data)}${m.fii.semana ? ` · <span class="${sinal(m.fii.semana.variacao)}">${fmt.pct(m.fii.semana.variacao, 2)}</span> na semana` : ''}`, m.fii.ifix.fonte) : ''}
     ${cartao('IPCA 12 meses', p2(m.inflacao?.ipca12?.valor), `${mesAno(m.inflacao?.ipca12?.data)} · ${p2(m.inflacao?.ipcaMes?.valor)} no mês`, m.inflacao?.ipca12?.fonte)}
   </div>`;
 }
