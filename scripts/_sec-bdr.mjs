@@ -51,7 +51,7 @@ const IGNORAR = new Set(['ConsolidationItemsAxis']);
 /** Contextos do documento: id -> { de, ate, dims: { eixo: membro } }. */
 export function contextos(xml) {
   const m = new Map();
-  for (const c of xml.match(/<(?:xbrli:)?context [\s\S]*?<\/(?:xbrli:)?context>/g) || []) {
+  for (const c of xml.match(/<(?:xbrli:)?context\s[\s\S]*?<\/(?:xbrli:)?context>/g) || []) {
     const de = /startDate>([\d-]{10})/.exec(c)?.[1]; const ate = /endDate>([\d-]{10})/.exec(c)?.[1]; const id = /id="([^"]+)"/.exec(c)?.[1];
     if (!de || !ate || !id) continue;
     const dims = {}; let tipado = /typedMember/.test(c);
@@ -61,15 +61,18 @@ export function contextos(xml) {
   return m;
 }
 /**
- * O subconjunto de itens cuja soma é o total (0,5%), com o MAIOR número de itens: as companhias publicam no mesmo eixo os
- * produtos e os grupos deles, e somar tudo contaria duas vezes. Nulo se não fecha, ou com mais de 18 itens.
+ * O subconjunto de itens cuja soma é o total, com o MAIOR número de itens: as companhias publicam no mesmo eixo os
+ * produtos e os grupos deles, e somar tudo contaria duas vezes. A folga é só a do arredondamento
+ * (as contas vêm em milhões): com 0,5% a Oracle fechava por coincidência com o grupo Software E as duas partes dele, sem a
+ * nuvem. Pelo mesmo motivo sai o conjunto em que um item é a soma de outros dois ou três. Nulo se não fecha, ou acima de 18.
  */
 export function quebraQueFecha(itens, total) {
   const xs = itens.filter((x) => x.v !== 0).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
   if (xs.length < 2 || xs.length > 18 || !(total > 0)) return null;
-  let melhor = null; const tol = total * 0.005;
+  let melhor = null; const tol = total >= 1e9 ? 4e6 : total * 0.002;
+  const temGrupo = (c) => c.some((g) => { const o = c.filter((x) => x !== g && x.v > 0); for (let i = 0; i < o.length; i++) for (let k = i + 1; k < o.length; k++) { if (Math.abs(o[i].v + o[k].v - g.v) <= tol / 2) return true; for (let m = k + 1; m < o.length; m++) if (Math.abs(o[i].v + o[k].v + o[m].v - g.v) <= tol / 2) return true; } return false; });
   const ir = (i, soma, usados) => {
-    if (Math.abs(soma - total) <= tol && usados.length >= 2 && (!melhor || usados.length > melhor.length)) melhor = [...usados];
+    if (Math.abs(soma - total) <= tol && usados.length >= 2 && (!melhor || usados.length > melhor.length) && !temGrupo(usados)) melhor = [...usados];
     if (i >= xs.length || (melhor && usados.length + xs.length - i <= melhor.length)) return;
     usados.push(xs[i]); ir(i + 1, soma + xs[i].v, usados); usados.pop(); ir(i + 1, soma, usados);
   };
@@ -80,7 +83,7 @@ const dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
 /** As quebras da receita do exercício: { fim, moeda, total, segmento, produto, regiao }, cada uma só se as partes fecham. */
 export function receitaPorSegmento(xml) {
   const ctx = contextos(xml); const fatos = [];
-  for (const f of xml.matchAll(/<(?:us-gaap|ifrs-full):(\w+) ([^>]*)>\s*(-?[\d.]+)\s*</g)) {
+  for (const f of xml.matchAll(/<(?:us-gaap|ifrs-full):(\w+)\s+([^>]*)>\s*(-?[\d.]+)\s*</g)) {
     if (!RECEITAS.includes(f[1])) continue;
     const c = ctx.get(/contextRef="([^"]+)"/.exec(f[2])?.[1]); if (c && dias(c.de, c.ate) > 340 && dias(c.de, c.ate) < 380) fatos.push({ k: f[1], c, v: Number(f[3]), u: /unitRef="([^"]+)"/.exec(f[2])?.[1] || '' });
   }
@@ -107,10 +110,10 @@ export function receitaPorSegmento(xml) {
 }
 /** Rótulos curtos do linkbase (_lab.xml): "nvda_DataCenterMember" -> "Data Center". */
 export function rotulos(lab) {
-  const loc = new Map(); for (const l of lab.matchAll(/<(?:link:)?loc [^>]*>/g)) { const h = /href="[^"#]*#([^"]+)"/.exec(l[0])?.[1]; const k = /xlink:label="([^"]+)"/.exec(l[0])?.[1]; if (h && k) loc.set(k, h); }
-  const arco = new Map(); for (const a of lab.matchAll(/<(?:link:)?labelArc [^>]*>/g)) { const f = /xlink:from="([^"]+)"/.exec(a[0])?.[1]; const t = /xlink:to="([^"]+)"/.exec(a[0])?.[1]; if (f && t) arco.set(t, f); }
+  const loc = new Map(); for (const l of lab.matchAll(/<(?:link:)?loc\s[^>]*>/g)) { const h = /href="[^"#]*#([^"]+)"/.exec(l[0])?.[1]; const k = /xlink:label="([^"]+)"/.exec(l[0])?.[1]; if (h && k) loc.set(k, h); }
+  const arco = new Map(); for (const a of lab.matchAll(/<(?:link:)?labelArc\s[^>]*>/g)) { const f = /xlink:from="([^"]+)"/.exec(a[0])?.[1]; const t = /xlink:to="([^"]+)"/.exec(a[0])?.[1]; if (f && t) arco.set(t, f); }
   const out = new Map();
-  for (const l of lab.matchAll(/<(?:link:)?label ([^>]*)>([\s\S]*?)<\/(?:link:)?label>/g)) {
+  for (const l of lab.matchAll(/<(?:link:)?label\s+([^>]*)>([\s\S]*?)<\/(?:link:)?label>/g)) {
     const k = /xlink:label="([^"]+)"/.exec(l[1])?.[1]; const papelDe = /role="([^"]+)"/.exec(l[1])?.[1] || ''; const id = loc.get(arco.get(k)); if (!id || /documentation/i.test(papelDe)) continue;
     const t = ent(l[2]).replace(/\s*\[(Member|Domain)\]\s*$/i, ''); if (!out.has(id) || /terseLabel/.test(papelDe)) out.set(id, t.replace(/\s+Segment$/i, ''));
   }

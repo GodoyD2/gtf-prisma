@@ -4946,7 +4946,7 @@ reescritas aqui, com a origem no comentário do arquivo. Passos na rodada da noi
   `www.sec.gov` exige contato no User-Agent: variável `SEC_CONTATO`, SÓ no `.env.local`, nunca em código, teste, log ou
   commit; sem ela o passo termina sem fazer nada. Armadilhas medidas:
   - no mesmo eixo a companhia publica os produtos e os grupos deles: `quebraQueFecha` acha o maior conjunto que soma o
-    total (0,5%), e o eixo que não fecha não sai. Os segmentos às vezes trazem o eixo de consolidação junto;
+    total com a folga do arredondamento (com 0,5% a Oracle fechava com o grupo e as partes juntos), e o eixo que não fecha não sai. Os segmentos às vezes trazem o eixo de consolidação junto;
   - Formulário 4: só P e S; exercício, imposto, doação e prêmio ficam fora. Formulário lido não muda e fica em
     `cache/sec/form4/`; a primeira carga leva cerca de uma hora e a noite só busca os novos (`SEC_BDR_MAX`, 2.500);
   - 13F: zip trimestral de 100 MB, lido por `unzip -p` e apagado. O CUSIP vem do nome e do PREÇO do fim do trimestre (valor

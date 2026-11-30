@@ -147,11 +147,11 @@ for (const [t, b] of alvos) {
     const ik = f.form.findIndex((x) => x === '10-K' || x === '20-F' || x === '40-F'); let seg = velho?.seg || null; let doc = null;
     if (ik >= 0) {
       const a = f.accessionNumber[ik]; doc = { forma: f.form[ik], data: f.filingDate[ik], fim: f.reportDate[ik] || null, link: base(b.cik, a) + f.primaryDocument[ik] };
-      if (seg?.acc !== a && pedidos < MAX) {
+      if ((seg?.acc !== a || seg.ver !== 3) && pedidos < MAX) {
         const ix = JSON.parse(await (await pedir(`${base(b.cik, a)}index.json`)).text()).directory.item.map((x) => x.name);
         const inst = ix.find((x) => /_htm\.xml$/.test(x)); const lab = ix.find((x) => /_lab\.xml$/.test(x)); let q = null;
         if (inst) { q = receitaPorSegmento(await (await pedir(base(b.cik, a) + inst)).text()); if (q) { const L = lab ? rotulos(await (await pedir(base(b.cik, a) + lab)).text()) : new Map(); for (const k of ['segmento', 'produto', 'regiao']) if (q[k]) q[k] = q[k].map((x) => [rotuloDoMembro(x.m, L), x.v, x.antes]); } }
-        seg = { acc: a, forma: f.form[ik], link: doc.link, ...(q || { vazio: true }) };
+        seg = { acc: a, forma: f.form[ik], link: doc.link, ver: 3, ...(q || { vazio: true }) };
       }
     }
     const inst = institucional(t, b);

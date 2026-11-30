@@ -17,10 +17,16 @@ test('quebra: o maior conjunto que soma o total, sem contar o grupo e as partes'
   assert.deepEqual(q.map((x) => x.m).sort(), ['a', 'b', 'c']);
   assert.equal(quebraQueFecha([{ m: 'a', v: 40 }, { m: 'b', v: 20 }], 100), null);
 });
+test('quebra: coincidência com o grupo e as partes dele não vale, e a folga é só a do arredondamento', () => {
+  const q = quebraQueFecha([{ m: 'software', v: 50e9 }, { m: 'suporte', v: 30e9 }, { m: 'licenca', v: 20e9 }, { m: 'nuvem', v: 100.1e9 }, { m: 'outro', v: 7e9 }], 157.1e9);
+  assert.deepEqual(q.map((x) => x.m).sort(), ['licenca', 'nuvem', 'outro', 'suporte']);
+  assert.equal(quebraQueFecha([{ m: 'a', v: 60e9 }, { m: 'b', v: 39.8e9 }], 100e9), null);
+});
 const ctx = (id, ate, dim = '') => `<context id="${id}"><entity>${dim}</entity><period><startDate>${Number(ate.slice(0, 4)) - 1}-12-31</startDate><endDate>${ate}</endDate></period></context>`;
 const mem = (e, m) => `<segment><xbrldi:explicitMember dimension="us-gaap:${e}">${m}</xbrldi:explicitMember></segment>`;
 const op = '<segment><xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember><xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">x:BMember</xbrldi:explicitMember></segment>';
-const rec = (c, v, k = 'Revenues') => `<us-gaap:${k} contextRef="${c}" unitRef="usd" decimals="-6">${v}</us-gaap:${k}>`;
+const rec = (c, v, k = 'Revenues') => `<us-gaap:${k}
+      contextRef="${c}" unitRef="usd" decimals="-6">${v}</us-gaap:${k}>`;
 test('receita por segmento: fecha com o total, com o ano anterior; eixo que não fecha não sai', () => {
   const x = ctx('t', '2025-12-31') + ctx('u', '2024-12-31') + ctx('a', '2025-12-31', mem('StatementBusinessSegmentsAxis', 'x:AMember')) + ctx('a0', '2024-12-31', mem('StatementBusinessSegmentsAxis', 'x:AMember')) + ctx('b', '2025-12-31', op) + ctx('g', '2025-12-31', mem('StatementGeographicalAxis', 'country:US'))
     + rec('t', 100) + rec('u', 80) + rec('a', 70) + rec('a0', 50) + rec('b', 30) + rec('g', 55);
