@@ -675,7 +675,7 @@ function montarEntrada(l) {
     anual: (f.historicoLaFora.anual || []).map((x) => ({ fim: x.fim, receita: x.receita ?? null, lucro: x.lucro ?? null, ebit: x.ebit ?? null, patrimonio: x.patrimonio ?? null, margemLiquida: rd(x.margemLiquida, 4), roe: rd(x.roe, 4) })),
     trimestral: (f.historicoLaFora.trimestral || []).map((x) => ({ fim: x.fim, receita: x.receita ?? null, lucro: x.lucro ?? null })),
     // Quem só entrega o anual à SEC (20-F): os trimestres vêm de outra fonte, e a página diz qual.
-    ...(f.historicoLaFora.trimestralFonte ? { triFonte: { fonte: f.historicoLaFora.trimestralFonte.fonte, anos: f.historicoLaFora.trimestralFonte.conferidoNosExercicios || [] } } : {}),
+    ...(f.historicoLaFora.trimestralFonte ? { triFonte: { fonte: f.historicoLaFora.trimestralFonte.fonte, anos: f.historicoLaFora.trimestralFonte.conferidoNosExercicios || [], ...(f.historicoLaFora.trimestralFonte.tipo ? { tipo: f.historicoLaFora.trimestralFonte.tipo } : {}) } } : {}),
   } : null;
   const i = l.indicadores || {};
   const a = avaliadas.get(l.ticker);

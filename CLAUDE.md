@@ -1230,6 +1230,12 @@ calcularmos também quantas x lucro".
   (Visa). Erro de escala da SEC volta para a escala da entrega mais nova (a PDD deu as ações em milhares
   no 20-F de 2024; a PagSeguro, mil vezes a mais até 2024). 100 BDRs com a série em 16/11/2026; ficam
   sem a Berkshire (nenhuma contagem na SEC desde 2015) e a StoneCo (a recompra de 2025 não está na SEC).
+- **Receita trimestral da Nu pelo 6-K** (30/11/2026, pedido do dono): o TotalRevenue do Yahoo para a Nu é juros líquidos mais
+  tarifas (US$ 5.632 mi em 2023, contra 8.029 da receita total do 20-F), e nenhuma linha dele bate. `scripts/_trimestres-6k.mjs`
+  (puro, testes) lê a DRE do balanço em HTML (`nufs<n>q<aa>_6k.htm`), pelo `bdrs-sec.mjs`, com o SEC_CONTATO; documento lido fica em
+  `cache/sec/6k-NU.json`. O 4T é o exercício menos os nove meses, e o ano só vale se os trimestres fecham com o acumulado e a
+  soma bate com o exercício a 1,5%. Em 2025 a soma é 0,8% menor que o exercício da base (15.775 contra 15.905, da Nasdaq). StoneCo e
+  Santander ficam sem: a SEC não dá a receita anual deles, e não há gabarito.
 - **Múltiplo do BDR além dos 5 anos** (26/11/2026, pedido do dono: "n tem como aumentar o histórico do p/l das empresa
   lá de fora?"; as janelas 10A e Máx do gráfico ficavam apagadas). O BDR quase nunca existia antes de 2020, mas a ação lá
   fora e o balanço da SEC sim (desde 2009). `multiplosNoTempoSec` faz a mesma conta com o preço DELA

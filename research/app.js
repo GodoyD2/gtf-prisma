@@ -2275,7 +2275,9 @@
     // Micron, até 03/09/2026, sai 3T26). O trimestre que a companhia não informa à parte vem da diferença de acumulados.
     if (per === 'trimestral') {
       // Emissor estrangeiro: a SEC só tem o balanço anual (20-F) estruturado, e os trimestres vêm de outra fonte.
-      t.push(dados?.fonte === 'SEC' && dados.triFonte
+      t.push(dados?.fonte === 'SEC' && dados.triFonte?.tipo === '6k'
+        ? `Trimestre isolado, lido do balanço que a companhia entrega à SEC em 6-K. A receita é a linha "receita total" (juros, tarifas e comissões, antes do custo de captação e das perdas de crédito), a mesma do 20-F. O último trimestre do ano é o exercício menos os nove meses. Conferido: a soma dos quatro bate com o exercício${dados.triFonte.anos?.length ? ` (${dados.triFonte.anos.join(', ')})` : ''} a 1,5%.`
+        : dados?.fonte === 'SEC' && dados.triFonte
         ? `Trimestre isolado. A companhia entrega à SEC só o balanço anual (20-F); o resultado do trimestre sai em comunicado, sem dado estruturado. Os trimestres são os do ${esc(dados.triFonte.fonte)}, usados porque os exercícios dele${dados.triFonte.anos?.length ? ` (${dados.triFonte.anos.join(', ')})` : ''} batem com os da SEC.`
         : dados?.fonte === 'SEC'
         ? 'Trimestre isolado, com o nome do trimestre do calendário em que termina, que nem sempre é o do exercício da companhia. A SEC não recebe 10-Q do último trimestre do exercício: quando a companhia não informa esse trimestre à parte, ele é o exercício menos os nove meses anteriores.'

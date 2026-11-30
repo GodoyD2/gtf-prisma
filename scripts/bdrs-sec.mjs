@@ -24,6 +24,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jsonDoYahoo } from './_yahoo-apple.mjs';
+import { BALANCOS_6K, lerBalanco6k, trimestresDos6k, candidatos6k } from './_trimestres-6k.mjs';
+import { carregarEnv } from '../api/_core.js';
 import { urlsDoYahoo, lerSeriesDoYahoo, conferirComSec, trimestresConferidos, unirTrimestres } from './_trimestres-yahoo.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -2012,6 +2014,18 @@ async function principal() {
         relatorio.semTrimestres.push(`${bdr} (${motivo})`);
       }
       await espera(300);
+      // Balanço trimestral do 6-K (scripts/_trimestres-6k.mjs), no lugar do Yahoo: só a Nu por ora. Documento lido não
+      // muda e fica em cache/sec/6k-<TICKER>.json; sem SEC_CONTATO ou sem resposta, vale o que já foi lido.
+      const regra6k = BALANCOS_6K[r.tickerEua];
+      if (regra6k) {
+        const t6 = await trimestresDo6k(r, regra6k, hoje);
+        if (t6?.trimestres.some((t) => fin(t.receita))) {
+          r.trimestral = t6.trimestres.slice(-20);
+          r.trimestralFonte = { fonte: 'balanço trimestral da companhia (6-K)', tipo: '6k', buscadoEm: hoje, conferidoNosExercicios: t6.conferencia.filter((c) => c.receita.ok && !c.receita.emCurso).map((c) => c.ano), semReceita: false };
+          r.avisos.push(`trimestres pelo balanço do 6-K: ${r.trimestral.length}, até ${r.trimestral[r.trimestral.length - 1].fim}`);
+          (relatorio.trimestres6k ||= []).push(`${bdr} (${t6.conferencia.map((c) => `${c.ano}: ${c.receita.emCurso ? 'em curso' : c.receita.ok ? `soma ${((c.receita.soma / c.receita.sec - 1) * 100).toFixed(1)}% do exercício` : 'não bate'}`).join(', ')})`);
+        } else r.avisos.push('o balanço do 6-K não fechou com o exercício: ficam os trimestres do Yahoo');
+      }
     }
     bdrs[bdr] = r;
   }
@@ -2039,6 +2053,7 @@ async function principal() {
   if (relatorio.defasados.length) console.log(`  balanço velho na SEC: ${relatorio.defasados.join(' ')}`);
   if (relatorio.trimestreNasdaq.length) console.log(`  completados pelo trimestre da Nasdaq: ${relatorio.trimestreNasdaq.join(' ')}`);
   if (relatorio.trimestresYahoo.length) console.log(`  trimestres pelo Yahoo (só 20-F na SEC): ${relatorio.trimestresYahoo.join(' ')}`);
+  if (relatorio.trimestres6k?.length) console.log(`  trimestres pelo balanço do 6-K: ${relatorio.trimestres6k.join(' · ')}`);
   if (relatorio.semTrimestres.length) console.log(`  só 20-F na SEC e sem trimestres: ${relatorio.semTrimestres.join(' · ')}`);
   console.log(`  múltiplo além dos 5 anos (pela ação lá fora): ${relatorio.multiploLongo.length} BDRs${relatorio.semMultiploLongo.length ? `; sem: ${relatorio.semMultiploLongo.join(' · ')}` : ''}`);
   if (relatorio.nasdaqNaoBate.length) console.log(`  trimestre da Nasdaq não usado: ${relatorio.nasdaqNaoBate.join(' · ')}`);
@@ -2049,6 +2064,29 @@ async function principal() {
   console.log(`  comunicados à SEC em 90 dias: ${Object.values(bdrs).filter((b) => b.comunicadosSec?.length).length} BDRs, ${Object.values(bdrs).reduce((t, b) => t + (b.comunicadosSec?.length || 0), 0)} documentos`);
   console.log(`  cadastro na SEC: ${Object.values(bdrs).filter((b) => b.cadastro).length} · proventos na B3: ${Object.values(bdrs).filter((b) => b.proventosB3?.length).length} com pagamento (${consultasB3} consultas hoje)`);
   console.log(`  ${com.length} com P/L ou balanço da CVM · gravado em ${path.relative(RAIZ, SAIDA)}\n`);
+}
+
+/** Lê os balanços novos do 6-K e devolve os trimestres conferidos; null sem nenhum lido. O contato nunca é impresso nem gravado. */
+async function trimestresDo6k(r, regra, hoje) {
+  const arq = path.join(PASTA, `6k-${r.tickerEua}.json`);
+  const g = lerJson(arq, { docs: {} });
+  carregarEnv();
+  const contato = String(process.env.SEC_CONTATO || '').trim();
+  if (contato) {
+    try {
+      const cab = { 'User-Agent': `Prisma Research ${contato}` };
+      const sub = await fetch(`https://data.sec.gov/submissions/CIK${String(r.cik).padStart(10, '0')}.json`, { headers: cab, signal: AbortSignal.timeout(60000) }).then((x) => (x.ok ? x.json() : null));
+      for (const c of candidatos6k(sub?.filings?.recent, regra, g.docs, hoje)) {
+        const resp = await fetch(`https://www.sec.gov/Archives/edgar/data/${Number(r.cik)}/${c.acc.replace(/-/g, '')}/${c.doc}`, { headers: cab, signal: AbortSignal.timeout(90000) });
+        if (!resp.ok) break; // limite da SEC: o resto fica para a próxima noite
+        g.docs[c.acc] = { em: c.em, doc: c.doc, linhas: lerBalanco6k(await resp.text()) };
+        await espera(300);
+      }
+      fs.writeFileSync(arq, JSON.stringify(g));
+    } catch { r.avisos.push('o 6-K da SEC não respondeu: valem os balanços já lidos'); }
+  }
+  const docs = Object.values(g.docs).filter((d) => d.linhas).sort((a, b) => a.em.localeCompare(b.em)).map((d) => d.linhas);
+  return docs.length ? trimestresDos6k(docs, r.anual) : null;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
