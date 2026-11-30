@@ -2218,11 +2218,13 @@
       const cv = estado.calc[x.id]; const p = (v) => num(v, casas());
       if (!cv) return '';
       const lados = (sobe, desce) => `<span class="ga-item"><i class="ga-sw" style="background:${C[x.cor]}"></i>${sobe}</span><span class="ga-item"><i class="ga-sw" style="background:${segundaCorDe(x)}"></i>${desce}</span>`;
-      if (x.tipo === 'estr') { let u = null; for (let q = cv.qs.length - 1; q >= 0; q--) if (cv.qs[q].j <= k) { u = cv.qs[q]; break; } return u ? `<b>${u.tipo} ${p(u.p)}</b><span class="ga-mudo">${u.dir > 0 ? 'para cima' : 'para baixo'}, ${rotuloDeTempo(estado.barras[u.j].time)}</span>` : '<span class="ga-mudo">sem quebra até aqui</span>'; }
+      // A última quebra, a mesma em toda vela: com a da vela sob a cruz o texto mudava de largura, e o × da linha andava
+      // quando o mouse saía do gráfico para clicar nele.
+      if (x.tipo === 'estr') { const u = cv.qs.at(-1); return u ? `<b>${u.tipo} ${p(u.p)}</b><span class="ga-mudo">${u.dir > 0 ? 'para cima' : 'para baixo'}, ${rotuloDeTempo(estado.barras[u.j].time)}</span>` : '<span class="ga-mudo">sem quebra</span>'; }
       if (x.tipo === 'liq') { const a = cv.linhas.filter((z) => z.dir > 0).length; const f = cv.linhas.length - a; return `<span class="ga-mudo">${a} ${a === 1 ? 'topo' : 'topos'} e ${f} ${f === 1 ? 'fundo' : 'fundos'} sem toque</span>`; }
       if (x.tipo === 'ob' || x.tipo === 'fvg') { const a = cv.zonas.filter((z) => z.dir > 0).length; return lados(`de alta <b>${a}</b>`, `de baixa <b>${cv.zonas.length - a}</b>`); }
       if (x.tipo === 'pvol') { const pf = perfilDaJanela(x); return pf ? `POC <b>${p(pf.pocPreco)}</b><span class="ga-mudo">nas velas à vista</span>` : '<span class="ga-mudo">sem volume nas velas à vista</span>'; }
-      if (x.tipo === 'batr') return cv.v[k] == null ? '<b>—</b>' : `<b>${p(cv.v[k])}</b><span class="ga-mudo">preço ${cv.dir[k] > 0 ? 'acima' : 'abaixo'}</span>`;
+      if (x.tipo === 'batr') return cv.v[k] == null ? '<b>—</b>' : `<b>${p(cv.v[k])}</b>`;
       return '';
     }
 
@@ -2524,7 +2526,7 @@
         const cv = estado.calc[x.id];
         if (estado.falta[x.id]) { medias.push(itemInd(x, `<span class="ga-mudo">${esc(estado.falta[x.id])}</span>`)); continue; }
         if (TIPOS[x.tipo].lugar !== 'preco') continue;
-        if (TIPOS[x.tipo].grupo === 'estrutura') medias.push(itemInd(x, legendaEstrutura(x, k)));
+        if (TIPOS[x.tipo].grupo === 'estrutura') medias.push(itemInd(x, legendaEstrutura(x, k), x.tipo === 'batr' && estado.calc[x.id]?.dir[k] < 0 ? segundaCorDe(x) : C[x.cor]));
         else if (x.tipo === 'bb') medias.push(itemInd(x, `<b>${valor(cv?.inf)} · ${valor(cv?.sup)}</b>`));
         else medias.push(itemInd(x, `<b>${valor(cv)}</b>`));
       }
