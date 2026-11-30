@@ -43,8 +43,11 @@ async function baixar(am, bancos, nomes) {
   const novo = am >= NOVO; const pru = [...new Set(bancos.map((b) => b.prudencial))]; const fi = [...new Set(bancos.map((b) => b.financeiro))];
   const pedidos = [...['1', '2', '3', '4', '5'].map((r) => [1, r, pru]), ...(novo ? ['7', '10', '11', '13', '16'].map((r) => [1, r, pru]) : ['8', '10', '11', '13'].map((r) => [2, r, fi]))];
   const dados = {};
-  for (const [tipo, rel, cods] of pedidos) {
-    for (const v of await valores(am, tipo, rel, cods)) {
+  // Três pedidos por vez: em fila, uma data-base passava de um minuto.
+  const respostas = [];
+  for (let i = 0; i < pedidos.length; i += 3) respostas.push(...await Promise.all(pedidos.slice(i, i + 3).map(([tipo, rel, cods]) => valores(am, tipo, rel, cods))));
+  for (const [i, [tipo, rel]] of pedidos.entries()) {
+    for (const v of respostas[i]) {
       if (!v.CodInst) continue;
       nomes[v.Conta] = [v.Grupo ? v.Grupo.trim() : null, String(v.NomeColuna || '').replace(/\s+/g, ' ').trim()];
       ((dados[`${tipo}-${v.CodInst}`] ||= {})[rel] ||= {})[v.Conta] = Number.isFinite(v.Saldo) ? v.Saldo : null;
@@ -104,7 +107,7 @@ async function principal() {
       const com = bancos.filter((b) => dados[`1-${b.prudencial}`]?.['1']).length;
       if (am === maisNova && com < bancos.length * 0.8) throw new Error(`só ${com} de ${bancos.length} bancos com o Resumo: data-base incompleta`);
       cache.bases[am] = { primeira: g?.primeira || agora.toISOString(), em: agora.toISOString(), bancos: chaves, dados };
-      baixadas += 1; seguidas = 0; gravarCache();
+      baixadas += 1; seguidas = 0; gravarCache(); console.log(`  ${am} baixada`);
     } catch (e) { avisos.push(`${am}: ${e.message}`); if (++seguidas >= 3) { avisos.push('três data-bases seguidas falharam: o resto fica para a próxima noite'); break; } }
   }
   gravarCache();

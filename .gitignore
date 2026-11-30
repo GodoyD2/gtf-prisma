@@ -137,3 +137,8 @@ cache/alertas-guia.json
 cache/relatorios-custos.json
 cache/relatorios-pacotes/
 cache/relatorio-ensaio/
+
+# Cache do IF.data por banco (scripts/bancos-bacen.mjs): refeito pela API quando falta.
+cache/bancos-bacen.json
+cache/bancos-bacen.json.novo
+cache/.bancos-bacen-*/
