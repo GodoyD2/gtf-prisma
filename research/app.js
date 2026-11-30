@@ -4061,6 +4061,7 @@
         ${automatizadaHtml(c)}
         ${provHtml}
         <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas || linhasOcultas(c.composicaoN, 7)}</tbody></table></div></div>`, c.composicaoN ? `Composição da carteira: ${c.composicaoN} papéis` : 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com o plano Pro.', 'pro', { botao: 'Assinar o Pro', origem: 'carteiras', x: c.id })}</section>
+        ${c.composicao.length && window.PrismaRisco ? `<section class="secao" style="margin-top:22px">${pro('<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Risco de cada posição</h3><p class="card-sub">Quanto cada papel contribui para a volatilidade e o beta da carteira de hoje</p></div></div><div class="card-corpo" id="cart-risco"><p class="mudo">Calculando…</p></div></div>', 'Risco de cada posição', 'A parte de cada papel na volatilidade da carteira fica com o plano Pro.', 'pro', { botao: 'Assinar o Pro', origem: 'carteiras', x: c.id })}</section>` : ''}
         <section class="secao card" style="margin-top:22px"><div class="card-cab"><div><h3 class="card-titulo">Retorno mês a mês</h3><p class="card-sub">Retorno total, com proventos; o mês corrente vai até ${dataBr(P.dataPreco)}</p></div></div><div class="card-corpo">${mensais}</div></section>
       </div>`;
     },
@@ -4068,6 +4069,18 @@
       const c = P.carteiras.find((x) => x.id === id) || P.carteiras[0];
       const series = [{ nome: c.nome, cor: c.cor, valores: c.pontos.map((p) => p[1]), area: true }, ...Object.values(c.bench).map((b) => ({ nome: b.nome, cor: css(COR_BENCH[b.nome] || '--tinta-4'), valores: b.a, tracejada: b.nome === 'CDI' }))];
       aoSair(G.linha($('#g-cart'), { datas: c.pontos.map((p) => p[0]), series, altura: 300, fmtY: (x) => pct(x, 0, true), fmtDica: (x) => pct(x, 2, true) }));
+      // Risco por papel (research/risco.js): feito aqui, com a composição que o plano da pessoa trouxe.
+      if ($('#cart-risco')) {
+        let vivo = true; aoSair(() => { vivo = false; });
+        const serie = (v) => { const d = []; const k = []; (v || []).forEach((x, i) => { if (fin(x)) { d.push(P.datas[i]); k.push(x); } }); return { d, c: k }; };
+        const refT = /Dividendos/.test(c.nome) ? 'DIVO11' : /BDR/.test(c.nome) ? 'IVVB11' : 'BOVA11';
+        import('/app/js/metrics.js').then((Met) => {
+          if (!vivo || !$('#cart-risco')) return;
+          const series = Object.fromEntries(c.composicao.map((p) => [p.t, serie(P.series?.[p.t] || P.benchmarks?.[p.t]?.c)]));
+          const r = window.PrismaRisco.decompor({ posicoes: c.composicao.map((p) => ({ id: p.t, valor: p.peso })), series, ref: serie(P.benchmarks?.[refT]?.c), M: Met });
+          $('#cart-risco').innerHTML = window.PrismaRisco.html(r, { num, dataBr, refNome: `${esc(P.benchmarks[refT].nome)} (${refT})`, nome: (t, curto) => (!curto && EMP[t] ? `<a href="${linkAcao(t)}"><b>${esc(t)}</b></a>` : `<b>${esc(t)}</b>`) });
+        }).catch(() => { if (vivo && $('#cart-risco')) $('#cart-risco').closest('.secao').remove(); });
+      }
       const pv = c.prov12;
       if (pv?.n && $('#g-prov')) {
         // A janela é de 365 dias, então as duas pontas são meses incompletos (o último vai até o pregão).
@@ -4556,6 +4569,17 @@
   }
   // Rotação relativa dos setores (research/rotacao.js, desde 30/11/2026): força e impulso contra o índice.
   if (window.PrismaRotacao?.pagina) VIEWS.rotacao = window.PrismaRotacao.pagina({ $, $$, esc, num, css, dataBr, aoSair, nomeSetor });
+  // Posições lá fora (research/posicoes.js, desde 30/11/2026): COT da CFTC e, na página do BDR, o short interest da FINRA.
+  if (window.PrismaPosicoes?.pagina) {
+    VIEWS.posicoes = window.PrismaPosicoes.pagina({ G, $, $$, esc, num, css, dataBr, aoSair, EMP });
+    const montarAcao = VIEWS.acao.montar;
+    VIEWS.acao.montar = function (t, ...resto) {
+      const r = montarAcao.call(this, t, ...resto);
+      let vivo = true; aoSair(() => { vivo = false; });
+      VIEWS.posicoes.secaoDaAcao(String(t || '').toUpperCase(), { vivo: () => vivo });
+      return r;
+    };
+  }
   // Bancos emissores e fundos de ações (research/rendafixa.js, desde 25/11/2026): números do IF.data e cota da CVM.
   if (window.PrismaRendaFixa?.paginas) {
     const rf = window.PrismaRendaFixa.paginas({ G, $, $$, esc, num, pct, deltaS, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, baixarLongo });
@@ -4599,6 +4623,7 @@
   if (VIEWS.fii) PAGINAS.push(['FIIs', '#/fii', 'Fundos imobiliários: rendimento, P/VP, imóveis e vacância de cada um']);
   if (VIEWS.mercados) PAGINAS.push(['Mercados', '#/mercados', 'Bolsas do mundo, câmbio, commodities e índices da B3'], ['Índices da B3', '#/mercados', 'IFIX, Small Caps, IDIV, IBrX 100 e os setoriais, com a carteira teórica'], ['Prêmio de ADR e BDR', '#/mercados/premios', 'PBR, VALE, ITUB em Nova York contra a B3, e cada BDR contra a ação lá fora']);
   if (VIEWS.rotacao) PAGINAS.push(['Rotação dos setores', '#/rotacao', 'Que setores ganham ou perdem força contra o índice, semana a semana']);
+  if (VIEWS.posicoes) PAGINAS.push(['Posições em futuros (COT)', '#/posicoes', 'Comprados e vendidos no real, dólar, petróleo, ouro e S&P 500, pela CFTC']);
   if (VIEWS.encontrar) PAGINAS.push(['Encontrar ações', '#/encontrar', 'Filtro livre: P/L, dividend yield, ROE, dívida, crescimento']);
   if (VIEWS['agenda-corporativa']) PAGINAS.push(['Agenda corporativa', '#/agenda-corporativa', 'Data com, pagamento de proventos, resultados, assembleias e ofertas'], ['Proventos', '#/agenda-corporativa', 'Data com e pagamento de dividendos e JCP nos próximos dias']);
   if (VIEWS['historico-recomendacoes']) PAGINAS.push(['Histórico das recomendações', '#/historico-recomendacoes', 'Cada recomendação e alvo da equipe, com o retorno desde então contra o Ibovespa']);

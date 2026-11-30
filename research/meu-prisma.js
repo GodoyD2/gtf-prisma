@@ -793,7 +793,8 @@
       return `${card('Rentabilidade acumulada', `${dataBr(pts[0].dt)} a ${dataBr(pts[pts.length - 1].dt)} · time-weighted, com proventos`, `<div class="mp-bench">${chips.join('')}</div><div class="grafico" id="mp-g-rent"></div>`)}
         ${card('Indicadores', `${ind ? `${ind.dias} pregões · ` : ''}base: ${esc(nomeBench(principal))} e CDI`, indicadores, baseSel)}
         ${mensaisHtml(pts)}
-        <div class="mp-grade-2">${card('Drawdown', 'queda desde o topo anterior', `<div class="grafico" id="mp-g-dd"></div><p class="mp-graf-nota">${ddTxt(ind)}</p>`)}${porAtivoHtml(pts)}</div>`;
+        <div class="mp-grade-2">${card('Drawdown', 'queda desde o topo anterior', `<div class="grafico" id="mp-g-dd"></div><p class="mp-graf-nota">${ddTxt(ind)}</p>`)}${porAtivoHtml(pts)}</div>
+        ${riscoHtml()}`;
     }
     function ddTxt(ind) {
       const dd = ind?.drawdown;
@@ -837,6 +838,14 @@
       if (!ra.length) return '';
       const max = Math.max(...ra.map((x) => Math.abs(x.retorno))) || 1;
       return card('Retorno por ativo', 'só os dias em que o papel esteve na carteira, com proventos', `<div class="mp-barras-h">${ra.map((x) => `<div class="mp-bh"><span class="mp-bh-t" title="${esc(ehRf(x.ticker) ? rfNome(rfItem(x.ticker) || {}) : x.ticker)}">${esc(ehRf(x.ticker) ? rfSigla(rfItem(x.ticker) || {}) : x.ticker)}</span><span class="mp-bh-trilho"><i class="${x.retorno >= 0 ? 'pos' : 'neg'}" style="width:${(Math.abs(x.retorno) / max * 100).toFixed(1)}%"></i></span><b class="${cls(x.retorno)}">${pct(x.retorno, 1, true)}</b></div>`).join('')}</div>`);
+    }
+    /** Risco de cada posição (research/risco.js): quanto cada uma contribui para a volatilidade e o beta da carteira de hoje. */
+    function riscoHtml() {
+      const R = window.PrismaRisco; const ab = ctx.cons.abertas.filter((p) => p.valorMercado > 0);
+      if (!R || !ab.length) return '';
+      const r = R.decompor({ posicoes: ab.map((p) => ({ id: p.ticker, valor: p.valorMercado })), series: ctx.series, ref: serieBench(principal), M: motor.M });
+      const rot = (t) => (ehRf(t) ? rfNome(rfItem(t) || {}) || t : t);
+      return card('Risco de cada posição', `volatilidade e beta da carteira de hoje, no último ano`, R.html(r, { num, dataBr, refNome: esc(nomeBench(principal)), nome: (t, curto) => (curto ? esc(rot(t)) : EMP[t] ? `<a href="${linkAcao(t)}"><b>${esc(t)}</b></a>` : `<b>${esc(rot(t))}</b>`) }));
     }
     function montarRentabilidade() {
       const pts = recorte(ctx.pontos);

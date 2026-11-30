@@ -319,7 +319,8 @@ if [ -z "$SO_DEPLOY" ]; then
   # etfs:composicao: as maiores posições, os setores e as classes dos ETFs americanos (Yahoo; cada ETF uma vez por semana).
   # site:rotacao: a rotação relativa dos setores (só arquivos locais e o dados.js da rodada anterior).
   # cripto:derivativos: DVOL, funding, futuros e opções de BTC e ETH (Deribit, API pública).
-  for passo in etfs:composicao site:rotacao cripto:derivativos; do
+  # site:cot: posições dos não comerciais (CFTC). vendidos:eua: short interest das ações dos BDRs (FINRA).
+  for passo in etfs:composicao site:rotacao cripto:derivativos site:cot vendidos:eua; do
     { echo "--- $(date '+%Y-%m-%d %H:%M:%S') $passo"; npm run --silent "$passo" 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log" \
       || aviso "$passo não refeito por inteiro (segue o que havia; ver prisma-historico.log)"
   done

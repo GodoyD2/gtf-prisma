@@ -4916,6 +4916,22 @@ reescritas aqui, com a origem no comentário do arquivo. Passos na rodada da noi
   DÓLARES), opção é em MOEDA: não somar. O `funding_8h` do resumo é de um instante e não é usado. A taxa ao ano do futuro
   só sai a uma semana do vencimento ou mais. Em fim de semana e feriado a noite não roda e o DVOL para no último dia útil.
 
+- **Posições em futuros** (`npm run site:cot`, `historico/posicoes/`, `research/posicoes.js`, `#/posicoes`): COT da CFTC, 16
+  contratos, dez anos, não comerciais. Tudo vem como texto; a data é a da TERÇA e o relatório sai na sexta (em 30/11/2026 o
+  último era de 17/11, por causa do feriado americano). Código de contrato conferido pelo NOME no dataset: WTI é 067651,
+  e há uma dúzia de contratos de WTI. A variação só sai contra a semana imediatamente anterior.
+- **Vendidos a descoberto nos EUA** (`npm run vendidos:eua`, `historico/vendidos-eua/`, seção da página do BDR): FINRA,
+  todas as bolsas. A da Nasdaq, que o OpenBB usa, só tem papel listado nela (JPM, TSM e NU voltam vazias). Série na escala
+  de hoje pelos desdobramentos de `cache/sec/yahoo-splits.json` (Booking 25:1, KLA 10:1, Netflix 10:1). BRK-B é `BRKB`.
+  Fatia sobre as ações da companhia, nunca "do float"; companhia de 20-F conta ações comuns e a FINRA conta ADRs (a
+  Ternium dava 0,02%), então ela só tem fatia com a contagem em ADR. Aberto a todos, ao contrário do aluguel daqui.
+
+- **Risco de cada posição** (`research/risco.js`, aba Rentabilidade da Minha Carteira e página das carteiras da casa):
+  decomposição de Euler com os pesos de HOJE e os retornos de até 252 pregões (só preço), com `covariancia` e `desvio` do
+  `metrics.js` sem mudar nada nele. Roda SEMPRE no navegador: a composição das carteiras da casa é conteúdo pago, e um
+  arquivo com o risco por papel a entregaria na vitrine (sem composição, o cartão nem existe). O papel mais novo encurta
+  a janela de todos; com menos de 60 pregões, ou preço parado há mais de dez, sai da conta e é listado.
+
 ## Relatório automático por empresa (seção Relatório da página da ação, desde 26/11/2026)
 
 Pedido do dono depois da comparação com a Parla Research ("Sim" à primeira das três lacunas): o relatório escrito por

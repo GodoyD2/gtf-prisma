@@ -234,3 +234,15 @@ body.gratuito #s-historico-rec .rc-tab tr.so-pro td { filter: blur(6px); user-se
 .dr-p em, .dr-c em { font-style: normal; font-size: 11px; color: var(--tinta-3); }
 .dr-agora { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--cobalto-texto); margin: 2px 0; } .dr-agora::before, .dr-agora::after { content: ''; flex: 1; border-top: 1px dashed var(--cobalto); }
 .dr-tab td, .dr-tab th { padding-left: 8px; padding-right: 8px; } #cr-deriv .mq-grade2 { margin-top: 18px; } #cr-deriv .mq-grade2 > .card { margin-top: 0; }
+
+/* Posições lá fora (research/posicoes.js), prefixo ps-. Régua neutra: é posição, não juízo. */
+.ps-tab tr.on td { background: var(--cobalto-fundo); }
+.ps-r { position: relative; display: block; width: 100%; min-width: 70px; max-width: 200px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--fundo-2) 49.5%, var(--tinta-4) 49.5% 50.5%, var(--fundo-2) 50.5%); }
+.ps-r i { position: absolute; top: -3px; width: 4px; height: 12px; border-radius: 2px; background: var(--cobalto); transform: translateX(-50%); }
+@media (max-width: 560px) { .ps-tab .mq-esconde { display: none; } .ps-tab td, .ps-tab th { padding-left: 7px; padding-right: 7px; font-size: 12.5px; } .ps-tab td:first-child, .ps-tab th:first-child { padding-left: 16px; } .ps-r { min-width: 34px; } }
+
+/* Risco de cada posição (research/risco.js), prefixo ri-. */
+.ri-mini { margin: 0 0 4px; } .ri-cel { width: 34%; } .ri-b { display: grid; gap: 3px; min-width: 60px; }
+.ri-b i { display: block; height: 6px; border-radius: 3px; min-width: 2px; } .ri-peso { background: var(--tinta-4); } .ri-risco { background: var(--cobalto); } .ri-b .ri-neg { background: repeating-linear-gradient(45deg, var(--cobalto) 0 2px, transparent 2px 4px); }
+.ri-tab td:first-child { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .ri-tab .mq-esconde { display: none; } .ri-tab td, .ri-tab th { padding-left: 6px; padding-right: 6px; font-size: 12.5px; } .ri-tab td:first-child { max-width: 96px; } }
