@@ -4556,6 +4556,17 @@
   }
   // Rotação relativa dos setores (research/rotacao.js, desde 30/11/2026): força e impulso contra o índice.
   if (window.PrismaRotacao?.pagina) VIEWS.rotacao = window.PrismaRotacao.pagina({ $, $$, esc, num, css, dataBr, aoSair, nomeSetor });
+  // Posições lá fora (research/posicoes.js, desde 30/11/2026): COT da CFTC e, na página do BDR, o short interest da FINRA.
+  if (window.PrismaPosicoes?.pagina) {
+    VIEWS.posicoes = window.PrismaPosicoes.pagina({ G, $, $$, esc, num, css, dataBr, aoSair, EMP });
+    const montarAcao = VIEWS.acao.montar;
+    VIEWS.acao.montar = function (t, ...resto) {
+      const r = montarAcao.call(this, t, ...resto);
+      let vivo = true; aoSair(() => { vivo = false; });
+      VIEWS.posicoes.secaoDaAcao(String(t || '').toUpperCase(), { vivo: () => vivo });
+      return r;
+    };
+  }
   // Bancos emissores e fundos de ações (research/rendafixa.js, desde 25/11/2026): números do IF.data e cota da CVM.
   if (window.PrismaRendaFixa?.paginas) {
     const rf = window.PrismaRendaFixa.paginas({ G, $, $$, esc, num, pct, deltaS, css, dataBr, aoSair, inicioDaJanela, FAIXAS, NOME_DA_FAIXA, rotuloFaixa, baixarLongo });
@@ -4599,6 +4610,7 @@
   if (VIEWS.fii) PAGINAS.push(['FIIs', '#/fii', 'Fundos imobiliários: rendimento, P/VP, imóveis e vacância de cada um']);
   if (VIEWS.mercados) PAGINAS.push(['Mercados', '#/mercados', 'Bolsas do mundo, câmbio, commodities e índices da B3'], ['Índices da B3', '#/mercados', 'IFIX, Small Caps, IDIV, IBrX 100 e os setoriais, com a carteira teórica'], ['Prêmio de ADR e BDR', '#/mercados/premios', 'PBR, VALE, ITUB em Nova York contra a B3, e cada BDR contra a ação lá fora']);
   if (VIEWS.rotacao) PAGINAS.push(['Rotação dos setores', '#/rotacao', 'Que setores ganham ou perdem força contra o índice, semana a semana']);
+  if (VIEWS.posicoes) PAGINAS.push(['Posições em futuros (COT)', '#/posicoes', 'Comprados e vendidos no real, dólar, petróleo, ouro e S&P 500, pela CFTC']);
   if (VIEWS.encontrar) PAGINAS.push(['Encontrar ações', '#/encontrar', 'Filtro livre: P/L, dividend yield, ROE, dívida, crescimento']);
   if (VIEWS['agenda-corporativa']) PAGINAS.push(['Agenda corporativa', '#/agenda-corporativa', 'Data com, pagamento de proventos, resultados, assembleias e ofertas'], ['Proventos', '#/agenda-corporativa', 'Data com e pagamento de dividendos e JCP nos próximos dias']);
   if (VIEWS['historico-recomendacoes']) PAGINAS.push(['Histórico das recomendações', '#/historico-recomendacoes', 'Cada recomendação e alvo da equipe, com o retorno desde então contra o Ibovespa']);

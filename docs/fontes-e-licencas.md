@@ -62,3 +62,5 @@ o OpenBB não é instalado nem chamado. Onde a conta segue a de lá, o arquivo d
 | ETFs, composição | dez maiores posições, setores e classes de ativo dos ETFs americanos | Yahoo Finance (quoteSummary, dado da Morningstar) | termos (Yahoo e Morningstar) |
 | Rotação dos setores | índices da B3, preços e proventos das ações, ações americanas dos BDRs e S&P 500 | B3 e Yahoo Finance (arquivos que o site já usa) | termos (B3 e Yahoo) |
 | Criptomoedas, derivativos | DVOL, funding, futuros e opções de BTC e ETH | Deribit, API pública sem chave | termos (Deribit: redistribuição comercial a conferir) |
+| Posições em futuros | COT, relatório legado, só futuros | CFTC, API Socrata pública | oficial (governo dos EUA) |
+| BDR, vendidos a descoberto | short interest quinzenal consolidado | FINRA, API pública (consolidatedShortInterest) | termos (FINRA: conferir o uso comercial) |
