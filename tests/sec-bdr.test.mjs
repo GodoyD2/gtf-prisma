@@ -20,7 +20,8 @@ test('quebra: o maior conjunto que soma o total, sem contar o grupo e as partes'
 test('quebra: coincidência com o grupo e as partes dele não vale, e a folga é só a do arredondamento', () => {
   const q = quebraQueFecha([{ m: 'software', v: 50e9 }, { m: 'suporte', v: 30e9 }, { m: 'licenca', v: 20e9 }, { m: 'nuvem', v: 100.1e9 }, { m: 'outro', v: 7e9 }], 157.1e9);
   assert.deepEqual(q.map((x) => x.m).sort(), ['licenca', 'nuvem', 'outro', 'suporte']);
-  assert.equal(quebraQueFecha([{ m: 'a', v: 60e9 }, { m: 'b', v: 39.8e9 }], 100e9), null);
+  assert.equal(quebraQueFecha([{ m: 'a', v: 60e9 }, { m: 'b', v: 39.8e9 }], 100e9).length, 2);
+  assert.equal(quebraQueFecha([{ m: 'a', v: 60e9 }, { m: 'b', v: 39e9 }], 100e9), null);
 });
 const ctx = (id, ate, dim = '') => `<context id="${id}"><entity>${dim}</entity><period><startDate>${Number(ate.slice(0, 4)) - 1}-12-31</startDate><endDate>${ate}</endDate></period></context>`;
 const mem = (e, m) => `<segment><xbrldi:explicitMember dimension="us-gaap:${e}">${m}</xbrldi:explicitMember></segment>`;

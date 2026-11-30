@@ -69,8 +69,12 @@ export function contextos(xml) {
 export function quebraQueFecha(itens, total) {
   const xs = itens.filter((x) => x.v !== 0).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
   if (xs.length < 2 || xs.length > 18 || !(total > 0)) return null;
+  // A lista inteira soma o total a 0,5%: não há grupo no meio, e a diferença é hedge ou eliminação (Alphabet, Intel).
+  const inteira = xs.reduce((a, x) => a + x.v, 0); if (Math.abs(inteira - total) <= total * 0.005) return xs;
   let melhor = null; const tol = total >= 1e9 ? 4e6 : total * 0.002;
-  const temGrupo = (c) => c.some((g) => { const o = c.filter((x) => x !== g && x.v > 0); for (let i = 0; i < o.length; i++) for (let k = i + 1; k < o.length; k++) { if (Math.abs(o[i].v + o[k].v - g.v) <= tol / 2) return true; for (let m = k + 1; m < o.length; m++) if (Math.abs(o[i].v + o[k].v + o[m].v - g.v) <= tol / 2) return true; } return false; });
+  // Quem publica em milhares tem listas em que a + b ≈ c por acaso: a folga do grupo é a da unidade do documento.
+  const tg = xs.every((x) => x.v % 1e6 === 0) ? 2e6 : Math.min(3e3, total * 1e-6);
+  const temGrupo = (c) => c.some((g) => { const o = c.filter((x) => x !== g && x.v > 0); for (let i = 0; i < o.length; i++) for (let k = i + 1; k < o.length; k++) { if (Math.abs(o[i].v + o[k].v - g.v) <= tg) return true; for (let m = k + 1; m < o.length; m++) if (Math.abs(o[i].v + o[k].v + o[m].v - g.v) <= tg) return true; } return false; });
   const ir = (i, soma, usados) => {
     if (Math.abs(soma - total) <= tol && usados.length >= 2 && (!melhor || usados.length > melhor.length) && !temGrupo(usados)) melhor = [...usados];
     if (i >= xs.length || (melhor && usados.length + xs.length - i <= melhor.length)) return;
