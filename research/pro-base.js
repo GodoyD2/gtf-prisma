@@ -804,12 +804,14 @@
     }
     return REF.get(k);
   };
-  let vivoPedindo = false;
+  let vivoPedindo = false; let vivoDeNovo = false; // pedido que chegou no meio de outro sai logo depois dele
   async function atualizarAoVivo(lista, soNovos) {
-    if (vivoPedindo || document.hidden || !noPregao()) return false;
+    if (vivoPedindo) { vivoDeNovo = true; return false; }
+    if (document.hidden || !noPregao()) return false;
     const agora = Date.now();
     const marcados = [...new Set(['IBOV', 'DI1F31', ...lista()])].filter((k) => k === 'IBOV' || k === 'DI1F31' || (EMP[k] && !EMP[k].ext));
-    const pedir = marcados.filter((k) => (soNovos ? !vivoEm.has(k) : agora - (vivoEm.get(k) || 0) >= VIVO_A_CADA - 15000)).slice(0, 80).sort(); // o corte vem antes da ordem: o papel aberto nunca fica de fora
+    const devidos = marcados.filter((k) => (soNovos ? !vivoEm.has(k) : agora - (vivoEm.get(k) || 0) >= VIVO_A_CADA - 15000));
+    const pedir = devidos.slice(0, 80).sort(); // o corte vem antes da ordem: o papel aberto nunca fica de fora
     if (!pedir.length) return false;
     pedir.forEach((k) => refDe(k));
     vivoPedindo = true;
@@ -819,6 +821,7 @@
       if (!r.ok) return false;
       const { cotacoes = {} } = await r.json();
       let quando = null;
+      if (devidos.length > 80) vivoDeNovo = true; // o resto que nunca foi pedido sai logo depois (só no sucesso: com a rota fora do ar viraria laço)
       for (const k of pedir) {
         vivoEm.set(k, agora);
         const q = cotacoes[k]?.data;
@@ -872,6 +875,7 @@
     const passo = async (soNovos) => {
       const pacote = soNovos ? false : await atualizarPacote();
       const vivo = await atualizarAoVivo(lista, soNovos);
+      if (vivoDeNovo && !vivoPedindo) { vivoDeNovo = false; setTimeout(() => passo(true), 0); }
       if (!pacote && !vivo) return;
       const c = document.querySelector('#carimbo span');
       if (c) c.textContent = rotuloPreco;
