@@ -350,7 +350,8 @@ const publicarB = (token, body = {}) => executarGuia({ acao: 'publicar', livro: 
 test('Guia de BDRs: todo BDR com página no site, as mesmas áreas e linhas próprias no sx_base', async (t) => {
   // O universo versionado pode ser de antes da regra nova da base (23/11/2026); a rodada da noite o regrava na pasta de trabalho.
   const deHoje = JSON.parse(fs.readFileSync(new URL('../cache/universo.json', import.meta.url), 'utf8')).empresas;
-  if (!deHoje.SPCX34 || !deHoje.ANTH34) return t.skip('cache/universo.json desta cópia é de antes de 23/11/2026 (sem SPCX34 e ANTH34): rode npm run universo ou copie o da pasta de trabalho');
+  const papeis = new Set(Object.values(deHoje).map((e) => e.ticker));
+  if (!papeis.has('SPCX34') || !papeis.has('ANTH34')) return t.skip('cache/universo.json desta cópia é de antes de 23/11/2026 (sem SPCX34 e ANTH34): rode npm run universo ou copie o da pasta de trabalho');
   const r = await lerB('tok-adm');
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.livro, 'bdrs');
