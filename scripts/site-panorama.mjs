@@ -186,6 +186,7 @@ Regras que não podem ser quebradas:
 8. Sem recomendação de compra ou venda, sem previsão de preço, sem "pode ser uma oportunidade". Nada de notícia sem relação com economia, mercado ou empresas (crime comum, celebridade, esporte).
 9. O leitor não sabe que existe um pacote: nunca escreva "pacote" ou "segundo os dados". Sem primeira pessoa, sem clichê ("investidores de olho", "dia agitado", "no radar dos investidores"), sem pergunta retórica, sem exclamação.
 10. Ticker da B3 entre parênteses na primeira menção de cada empresa, com o ticker exato do pacote; ADR é "o ADR da Petrobras em Nova York", sem inventar código. Horários e datas como no pacote ("às 10h30", "nesta sexta").
+11. Sem atribuir fonte: escreva o fato como fato. Nunca "segundo o Valor", "segundo a Bloomberg", "de acordo com a Reuters", nem nome de jornal ou site em lugar nenhum do texto. A instituição entra só quando é o sujeito do fato ("o Fed manteve os juros"). Fala de pessoa continua com quem disse.
 
 Formato:
 - titulo: manchete de até 100 caracteres com o acontecimento principal, em palavras (pode ter um número, não uma lista).

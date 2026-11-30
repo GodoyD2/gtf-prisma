@@ -52,16 +52,21 @@
       /** A seção da página do BDR, antes das Notícias. */
       async secaoDaAcao(t, { vivo }) {
         const e = dd.EMP?.[t]; if (e?.tipo !== 'bdr' || !e.us) return;
-        const j = await ler(`/historico/vendidos-eua/${encodeURIComponent(e.us)}.json`);
+        let j = await ler(`/historico/vendidos-eua/${encodeURIComponent(e.us)}.json`);
+        // De assinante, como o aluguel (30/11/2026): na vitrine o arquivo vem sem número e o plano pago o completa pela rota.
+        if (j?.vitrine && raiz.PrismaPlano?.completar) j = await raiz.PrismaPlano.completar('vendidos-eua', e.us, j);
         const alvo = document.getElementById('s-noticias') || document.querySelector('#conteudo .secao:last-of-type');
-        if (!vivo() || !j?.s?.length || !alvo || document.getElementById('s-vendidos')) return;
+        if (!vivo() || !j || !alvo || document.getElementById('s-vendidos')) return;
+        const trancar = (h) => (dd.pro ? dd.pro(h, 'Vendidos a descoberto nos Estados Unidos', 'Quantas ações estão vendidas, os dias para cobrir e a série ficam com os planos Investidor e Pro.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }) : h);
+        if (j.vitrine && !j.s) { alvo.insertAdjacentHTML('beforebegin', trancar(`<section id="s-vendidos" class="secao mq" style="margin-top:36px"><div class="secao-cab"><div><p class="sobre">Lá fora</p><h2 class="titulo-secao">Vendidos a descoberto nos Estados Unidos</h2></div></div><div class="card"><div class="tabela-envolve"><table class="tabela"><tbody>${dd.linhasOcultas ? dd.linhasOcultas(7, 1) : ''}</tbody></table></div></div></section>`)); return; }
+        if (!j.s?.length) return;
         const qtd = (v) => (v >= 1e9 ? `${num(v / 1e9, 2)} bi` : v >= 1e6 ? `${num(v / 1e6, 1)} mi` : `${num(v / 1e3, 0)} mil`);
         const ant = j.s.at(-2); const d1 = ant ? j.vendido / ant[1] - 1 : null;
         const anoAlvo = `${Number(j.data.slice(0, 4)) - 1}${j.data.slice(4)}`; const ha1 = [...j.s].reverse().find((x) => x[0] <= anoAlvo); const da = ha1 ? j.vendido / ha1[1] - 1 : null;
         const pct = (v) => `${v > 0 ? '+' : ''}${num(v * 100, 1)}%`;
-        alvo.insertAdjacentHTML('beforebegin', `<section id="s-vendidos" class="secao mq" style="margin-top:36px"><div class="secao-cab"><div><p class="sobre">Lá fora</p><h2 class="titulo-secao">Vendidos a descoberto nos Estados Unidos</h2><p class="pag-sub">Quantas ações de ${esc(e.us)} estão vendidas a descoberto no mercado americano, na posição de ${dataBr(j.data)}.</p></div></div>
+        alvo.insertAdjacentHTML('beforebegin', trancar(`<section id="s-vendidos" class="secao mq" style="margin-top:36px"><div class="secao-cab"><div><p class="sobre">Lá fora</p><h2 class="titulo-secao">Vendidos a descoberto nos Estados Unidos</h2><p class="pag-sub">Quantas ações de ${esc(e.us)} estão vendidas a descoberto no mercado americano, na posição de ${dataBr(j.data)}.</p></div></div>
           <div class="mq-lads">${[['Ações vendidas', qtd(j.vendido), fin(d1) ? `${pct(d1)} contra ${dataBr(ant[0]).slice(0, 5)}` : ''], fin(j.pct) ? ['Das ações da companhia', `${num(j.pct * 100, 2)}%`, 'todas as classes'] : null, fin(j.dias) ? ['Dias para cobrir', num(j.dias, 1), 'pelo volume médio do período'] : null, fin(da) ? ['Em um ano', pct(da), `contra ${dataBr(ha1[0])}`] : null].filter(Boolean).map(([r, v, s]) => `<div class="mq-lad"><span class="mq-lad-rot">${r}</span><b class="mq-lad-val">${v}</b><span class="mq-lad-sub">${s}</span></div>`).join('')}</div>
-          <div class="card" style="margin-top:14px"><div class="card-corpo"><div class="grafico" id="vd-g"></div><p class="mq-fonte">Fonte: FINRA, posição consolidada em todas as bolsas, duas vezes por mês, publicada cerca de oito dias úteis depois da data. Na quantidade de ações de hoje (posição de antes de um desdobramento é ajustada). Dias para cobrir: ações vendidas sobre o volume médio diário do período. ${fin(j.pct) ? `A fatia é sobre as ações da companhia${j.adr ? ', em ADRs' : ''}, não sobre o free float. ` : ''}Venda a descoberto pode ser aposta na queda ou proteção de outra posição: o número não diz qual.</p></div></div></section>`);
+          <div class="card" style="margin-top:14px"><div class="card-corpo"><div class="grafico" id="vd-g"></div><p class="mq-fonte">Fonte: FINRA, posição consolidada em todas as bolsas, duas vezes por mês, publicada cerca de oito dias úteis depois da data. Na quantidade de ações de hoje (posição de antes de um desdobramento é ajustada). Dias para cobrir: ações vendidas sobre o volume médio diário do período. ${fin(j.pct) ? `A fatia é sobre as ações da companhia${j.adr ? ', em ADRs' : ''}, não sobre o free float. ` : ''}Venda a descoberto pode ser aposta na queda ou proteção de outra posição: o número não diz qual.</p></div></div></section>`));
         const parar = j.s.length > 2 ? G.linha($('#vd-g'), { datas: j.s.map((x) => x[0]), series: [{ nome: 'Ações vendidas', cor: css('--cobalto'), valores: j.s.map((x) => x[1]), area: true }], altura: 230, fmtY: qtd, fmtDica: (v) => `${qtd(v)} de ações` }) : null;
         if (!parar) $('#vd-g').remove();
         aoSair(() => parar?.());

@@ -52,10 +52,17 @@ assinaturas.** Coluna "Situação": `oficial` é dado público de órgão de gov
 | Manchetes | RSS dos veículos (só título, veículo e link) | termos |
 | Textos de abertura, fechamento e panorama | redação pelo Claude sobre os dados acima | |
 
+## Código portado no gráfico avançado
+
+Os indicadores de estrutura do gráfico avançado (swings, BOS, CHoCH, OB e FVG) têm a lógica portada de
+smart-money-concepts (github.com/joshyattridge/smart-money-concepts, licença MIT, Copyright (c) 2020 NeuralNine), reescrita
+em JavaScript; o texto da licença está em `research/vendor/LICENSE-smart-money-concepts.txt`.
+
 ## Fontes das ideias do OpenBB (branch openbb-ideias, desde 30/11/2026)
 
 As ideias e parte das contas vêm do OpenBB (github.com/OpenBB-finance/OpenBB, Apache License 2.0), reescritas em JavaScript;
 o OpenBB não é instalado nem chamado. Onde a conta segue a de lá, o arquivo diz qual e cita a licença.
+
 
 | página | série | fonte | situação |
 | --- | --- | --- | --- |
@@ -64,3 +71,8 @@ o OpenBB não é instalado nem chamado. Onde a conta segue a de lá, o arquivo d
 | Criptomoedas, derivativos | DVOL, funding, futuros e opções de BTC e ETH | Deribit, API pública sem chave | termos (Deribit: redistribuição comercial a conferir) |
 | Posições em futuros | COT, relatório legado, só futuros | CFTC, API Socrata pública | oficial (governo dos EUA) |
 | BDR, vendidos a descoberto | short interest quinzenal consolidado | FINRA, API pública (consolidatedShortInterest) | termos (FINRA: conferir o uso comercial) |
+| Risco de cada posição | preços e índices que o site já usa | B3 | termos (B3) |
+| Economia global | indicador composto antecedente (CLI) | OCDE, sdmx.oecd.org | oficial (OCDE, citar a fonte) |
+| Economia global | World Economic Outlook | FMI, api.imf.org | oficial (FMI, citar a fonte; conferir o uso comercial) |
+| Economia global | ajuste dos futuros do VIX e fechamento do VIX | Cboe, CSVs públicos | termos (Cboe) |
+| Economia global | navios por dia em estreitos e canais | FMI e Universidade de Oxford, PortWatch (ArcGIS) | termos (PortWatch: citar a fonte; conferir o uso comercial) |

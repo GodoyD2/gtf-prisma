@@ -138,3 +138,9 @@ test('arquivo: pedido torto, arquivo que não existe e bundle ausente', async ()
   assert.equal((await executarAssinatura({ metodo: 'GET', url: '/api/assinatura?acao=arquivo&pasta=balancos&nome=AAAA' }, { env: ENV, indice: null })).status, 503);
   assert.equal((await executarAssinatura({ metodo: 'POST', url: '/api/assinatura?acao=arquivo&pasta=balancos&nome=AAAA' }, { env: ENV, indice: INDICE })).status, 405);
 });
+
+test('vendidos a descoberto nos EUA: na vitrine só que existe e a data, sem número', async () => {
+  const { VITRINE_DA_PASTA } = await import('../scripts/_historico-pago.mjs');
+  const v = VITRINE_DA_PASTA['vendidos-eua']({ t: 'NVDA', em: '2026-11-30', data: '2026-11-13', vendido: 305, volume: 312, dias: 0.9, pct: 0.01, s: [['2026-11-13', 305, 312]] });
+  assert.deepEqual(v, { t: 'NVDA', em: '2026-11-30', data: '2026-11-13', vitrine: { vendidos: true } });
+});

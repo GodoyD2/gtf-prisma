@@ -1,7 +1,8 @@
 // Arquivos de historico/ que são de assinante (funil de assinatura, 25/11/2026). PURO.
 //
-// Três pastas do site têm conteúdo pago: os balanços desde 2010 (historico/balancos/), aluguel e opções
-// (historico/derivados/) e os bancos lá fora (historico/bancos-fora/). São estáticos públicos, então a trava
+// Quatro pastas do site têm conteúdo pago: os balanços desde 2010 (historico/balancos/), aluguel e opções
+// (historico/derivados/), os bancos lá fora (historico/bancos-fora/) e os vendidos a descoberto nos EUA
+// (historico/vendidos-eua/, decisão do dono de 30/11/2026: a mesma trava do aluguel). São estáticos públicos, então a trava
 // na tela era só visual. Com a cobrança ligada:
 //   - a CÓPIA DE DEPLOY de cada arquivo vira a versão de vitrine (o que o visitante vê, marcada `vitrine`);
 //   - o arquivo inteiro vai no bundle da Function de assinatura (api/_historico/, um módulo por arquivo) e só
@@ -18,6 +19,7 @@ export const PASTAS_PAGAS = {
   balancos: { abertos: ['indice.json'] },
   derivados: { abertos: ['ranking-aluguel.json'] },
   'bancos-fora': { abertos: [] },
+  'vendidos-eua': { abertos: [] },
 };
 export const NOME_DE_ARQUIVO = /^[A-Za-z0-9][A-Za-z0-9.-]{0,23}$/;
 
@@ -55,7 +57,13 @@ export function vitrineDosBancos(j) {
   return { ...resto, vitrine: { bancos: (bancos || []).length, mudancas: (mudancas || []).length } };
 }
 
-export const VITRINE_DA_PASTA = { balancos: vitrineDoBalanco, derivados: vitrineDosDerivados, 'bancos-fora': vitrineDosBancos };
+/** Vendidos a descoberto nos EUA: só que existe e de quando é, sem número nenhum. */
+export function vitrineDosVendidos(j) {
+  if (!j || typeof j !== 'object') return j;
+  return { t: j.t, em: j.em || null, data: j.data || null, vitrine: { vendidos: true } };
+}
+
+export const VITRINE_DA_PASTA = { balancos: vitrineDoBalanco, derivados: vitrineDosDerivados, 'bancos-fora': vitrineDosBancos, 'vendidos-eua': vitrineDosVendidos };
 
 /** O módulo de um arquivo: o texto JSON como está, para a rota devolver sem ler nem escrever de novo. */
 export const moduloDoArquivo = (textoJson) => `export default ${JSON.stringify(textoJson)};\n`;
