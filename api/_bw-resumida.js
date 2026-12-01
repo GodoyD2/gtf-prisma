@@ -5,11 +5,12 @@
 // jargão de mesa e parágrafo longo pedem revisão. A voz é a mesma da técnica (verificarVoz). O sigilo (nomes,
 // termos da casa) é conferido sobre o documento inteiro pelo script, com a mesma varredura da técnica.
 
-import { extrairNumeros, verificarVoz } from './_bw-verificar.js';
+import { createHash } from 'node:crypto';
+import { extrairNumeros, verificarVoz, RE_ANTITESE } from './_bw-verificar.js';
 import { ESTRUTURA, frasesDoTexto } from '../app/js/bw-resumida-regras.js';
 
 const fin = Number.isFinite;
-const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const ddmm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '');
 
@@ -24,6 +25,17 @@ export function textosDaTecnica(grupos, ordem, carta) {
     }
   }
   return out;
+}
+
+/**
+ * Impressão digital do que a versão dos clientes leva da técnica: o texto, a grade (classe, score de hoje e o
+ * anterior) e as datas do comitê e dos dados. Gravada junto do texto dos clientes; se a técnica mudar depois, a
+ * tela avisa que o texto dos clientes saiu de outra versão e precisa ser conferido ou refeito.
+ */
+export function hashDaTecnica({ carta, grupos, ordem }) {
+  const grade = (carta?.grade?.classes || []).map((l) => [l.classe, l.score ?? null, l.anterior ?? null]);
+  const base = JSON.stringify({ textos: textosDaTecnica(grupos, ordem, carta), grade, comite: carta?.comite || null, dados: carta?.painel?.referencia || null });
+  return createHash('sha256').update(base).digest('hex').slice(0, 16);
 }
 
 /** Pesos e variações do motor, com duas casas e sem sinal: nenhum deles pode sair na versão dos clientes. */
@@ -59,7 +71,13 @@ const familia = (n, depois) => {
 };
 const depoisDe = (texto, n) => { const i = String(texto).indexOf(n.bruto, n.inicio); return String(texto).slice((i < 0 ? n.inicio : i) + n.bruto.length); };
 // O texto vem com acento ("março"); a lista é sem acento para o indexOf.
-const RE_DIA_DO_MES = new RegExp(`^\\s+de\\s+(${MESES.map((m) => (m === 'marco' ? 'mar[cç]o' : m)).join('|')})\\b`, 'i');
+const MESES_RE = MESES.map((m) => (m === 'marco' ? 'mar[cç]o' : m)).join('|');
+const RE_DIA_DO_MES = new RegExp(`^\\s+de\\s+(${MESES_RE})\\b`, 'i');
+// "9 e 10 de dezembro": o primeiro dia é data do mesmo mês.
+const RE_PAR_DO_MES = new RegExp(`^\\s*(?:e|a|-)\\s*(\\d{1,2})\\s+de\\s+(${MESES_RE})\\b`, 'i');
+// Datas por extenso na técnica ("10 de dezembro", "9 e 10 de dezembro") também sustentam um "10/12" no texto dos clientes.
+const RE_DATA_EXTENSO = new RegExp(`(?<!\\d)(\\d{1,2})(?:\\s*(?:e|a|-)\\s*(\\d{1,2}))?\\s+de\\s+(${MESES_RE})\\b`, 'gi');
+const numMes = (nome) => String(MESES.indexOf(semAcento(nome)) + 1).padStart(2, '0');
 const contexto = (t, i, tam = 60) => String(t).slice(Math.max(0, i - tam), i + tam);
 
 /** Palavras de mesa que o cliente não precisa ler: pedem revisão, não bloqueiam. */
@@ -70,7 +88,7 @@ export const JARGAO = [
   'payroll', 'yield', 'yields', 'treasury', 'treasuries', 'fomc', 'dominancia fiscal', 'ex-post', 'ex-ante', 'transcricao',
 ];
 // Siglas que só são jargão em caixa alta ("ow" pode ser parte de nome próprio).
-const JARGAO_SIGLAS = ['OW', 'UW', 'SEP', 'HY', 'IG', 'DI', 'NTN-B', 'LTN', 'p.p.'];
+export const JARGAO_SIGLAS = ['OW', 'UW', 'SEP', 'HY', 'IG', 'DI', 'NTN-B', 'LTN', 'p.p.'];
 const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const RE_JARGAO = new RegExp(`(?<![\\p{L}\\p{N}])(${JARGAO.map(escRe).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
 const RE_SIGLAS = new RegExp(`(?<![\\p{L}\\p{N}])(${JARGAO_SIGLAS.map(escRe).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
@@ -128,6 +146,11 @@ export function conferirResumida({ texto, carta, grupos, ordem, fontesExtras = [
   }
   const datasDaFonte = new Set();
   for (const f of fontes) for (const m of f.matchAll(/(?<!\d)(\d{1,2})\/(\d{2})(?![\d])/g)) datasDaFonte.add(`${m[1].padStart(2, '0')}/${m[2]}`);
+  for (const f of fontes) {
+    for (const m of f.matchAll(RE_DATA_EXTENSO)) {
+      for (const dia of [m[1], m[2]]) if (dia && Number(dia) >= 1 && Number(dia) <= 31) datasDaFonte.add(`${dia.padStart(2, '0')}/${numMes(m[3])}`);
+    }
+  }
   for (const iso of [carta?.comite, carta?.painel?.referencia]) if (iso) datasDaFonte.add(ddmm(iso));
   const proibidos = pesosProibidos(carta);
   const scores = scoresDaGrade(carta);
@@ -135,7 +158,13 @@ export function conferirResumida({ texto, carta, grupos, ordem, fontesExtras = [
   let conferidos = 0;
   const achado = (caminho, t, i, trecho, status, origem, motivo) => itens.push({ caminho, trecho, contexto: contexto(t, i), status, origem, motivo });
 
+  let antiteses = 0;
   for (const { caminho, texto: t } of frasesDoTexto(texto)) {
+    // "Não é X, é Y" no máximo uma vez na carta inteira. A segunda dentro do mesmo campo o verificarVoz já marca;
+    // aqui fica a primeira de cada campo depois da primeira da carta.
+    const reenquadra = [...t.matchAll(RE_ANTITESE)];
+    if (reenquadra.length && antiteses) achado(caminho, t, reenquadra[0].index, reenquadra[0][0], 'revisar', 'voz', 'Reenquadramento "não é X, é Y" de novo: na carta dos clientes, no máximo um. Diga direto o que é.');
+    antiteses += reenquadra.length;
     for (const m of t.matchAll(/\[VERIFICAR/gi)) achado(caminho, t, m.index, m[0], 'bloqueado', 'verificar', 'Marca [VERIFICAR] ainda no texto.');
 
     // Datas no formato dd/mm: a técnica tem de dizer a mesma data.
@@ -148,9 +177,11 @@ export function conferirResumida({ texto, carta, grupos, ordem, fontesExtras = [
       const depois = depoisDe(t, n);
       // "27 de novembro" é data: confere como dd/mm.
       const mes = depois.match(RE_DIA_DO_MES);
-      if (mes && !n.unidade && !n.casas && n.absoluto >= 1 && n.absoluto <= 31) {
-        const d = `${String(n.absoluto).padStart(2, '0')}/${String(MESES.indexOf(semAcento(mes[1])) + 1).padStart(2, '0')}`;
-        if (!datasDaFonte.has(d)) achado(caminho, t, n.inicio, `${n.bruto}${mes[0]}`, 'bloqueado', 'data', `A data ${d} não aparece na carta técnica.`);
+      const par = mes ? null : depois.match(RE_PAR_DO_MES);
+      const nomeMes = mes?.[1] || par?.[2];
+      if (nomeMes && !n.unidade && !n.casas && n.absoluto >= 1 && n.absoluto <= 31) {
+        const d = `${String(n.absoluto).padStart(2, '0')}/${numMes(nomeMes)}`;
+        if (!datasDaFonte.has(d)) achado(caminho, t, n.inicio, `${n.bruto}${(mes || par)[0]}`, 'bloqueado', 'data', `A data ${d} não aparece na carta técnica.`);
         continue;
       }
       total += 1;
@@ -183,6 +214,7 @@ export function conferirResumida({ texto, carta, grupos, ordem, fontesExtras = [
     for (const m of t.matchAll(RE_SIGLAS)) achado(caminho, t, m.index, m[0], 'revisar', 'jargao', `"${m[0]}" é sigla de mesa: diga em palavras do cliente.`);
 
     for (const v of verificarVoz([{ id: caminho, blocos: [{ texto: t }] }])) itens.push({ caminho, trecho: v.trecho, contexto: v.contexto, status: v.status, origem: 'voz', motivo: v.motivo });
+    for (const m of t.matchAll(/[—–]/g)) achado(caminho, t, m.index, m[0], 'revisar', 'voz', 'Travessão no texto dos clientes: use ponto ou vírgula.');
   }
 
   itens.push(...conferirEstrutura(texto, carta));

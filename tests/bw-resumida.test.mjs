@@ -12,7 +12,11 @@ globalThis.document ??= { addEventListener() {}, getElementById() { return null;
 const {
   leituraDoScore, mudanca, linhasDaGrade, resumoDasMudancas, CLASSES_CLIENTE, GRUPOS_CLIENTE,
 } = await import('../app/js/bw-resumida-regras.js');
-const { conferirResumida, conferirEstrutura, pesosProibidos, textosDaTecnica } = await import('../api/_bw-resumida.js');
+const {
+  conferirResumida, conferirEstrutura, pesosProibidos, textosDaTecnica, hashDaTecnica, JARGAO, JARGAO_SIGLAS,
+} = await import('../api/_bw-resumida.js');
+const P = await import('../api/_bw-resumida-prompts.js');
+const { TERMOS_VETADOS } = await import('../api/_bw-verificar.js');
 const { documentoResumido, paginasResumida, rodapeResumida } = await import('../app/js/bw-resumida-doc.js');
 const { graficoLinhas } = await import('../app/js/bw-documento.js');
 const PAINEL = JSON.parse(fs.readFileSync(path.join(AQUI, 'fixtures', 'bw-macro-2026-10-30.json'), 'utf8'));
@@ -296,4 +300,190 @@ test('gráfico: com ultimoLivre, o último valor fica do lado de onde a linha n�
   assert.equal(ultimo(g(desce, true), 12), 12, 'chegando descendo, o número vai para baixo do ponto');
   assert.equal(ultimo(g(sobe, true), 16), -6, 'chegando subindo, fica em cima');
   assert.equal(ultimo(g(desce, false), 12), -6, 'sem a opção, sai como a técnica sempre saiu');
+});
+
+test('conferência: data por extenso na técnica sustenta o dd/mm e o par de dias, e só eles', () => {
+  const extra = ['O Copom se reúne em 9 e 10 de abril.'];
+  const t = structuredClone(TEXTO);
+  t.fechamento.calendario = [{ quando: '09/04', o: 'Copom, primeiro dia' }, { quando: '10/04', o: 'Decisão do Copom' }];
+  t.brasil.blocos[1].texto = 'O Copom se reúne em 9 e 10 de abril.';
+  const ok = conferirResumida({ texto: t, carta: CARTA, grupos: GRUPOS, ordem: ORDEM, fontesExtras: extra });
+  assert.deepEqual(ok.itens, []);
+  t.fechamento.calendario.push({ quando: '11/04', o: 'Ata do Copom' });
+  t.brasil.blocos[1].texto = 'O Copom se reúne em 8 e 9 de abril.';
+  const r = conferirResumida({ texto: t, carta: CARTA, grupos: GRUPOS, ordem: ORDEM, fontesExtras: extra });
+  assert.deepEqual(r.itens.map((i) => [i.caminho, i.trecho, i.origem, i.status]), [
+    ['brasil.blocos[1].texto', '8 e 9 de abril', 'data', 'bloqueado'],
+    ['fechamento.calendario[2].quando', '11/04', 'data', 'bloqueado'],
+  ]);
+});
+
+test('conferência: travessão e a segunda antítese da carta pedem revisão; uma só passa', () => {
+  const t = structuredClone(TEXTO);
+  t.exterior.blocos = [
+    { titulo: 'Bolsas', texto: 'As bolsas subiram — e os juros ficaram parados.' },
+    { titulo: 'Risco', texto: 'O risco não é o juro, é o fiscal.' },
+  ];
+  assert.deepEqual(conferir(t).itens.map((i) => [i.caminho, i.trecho, i.status, i.origem]), [
+    ['exterior.blocos[0].texto', '—', 'revisar', 'voz'],
+  ], 'uma antítese na carta inteira passa');
+  t.brasil.blocos[1].texto = 'A alta não vem do câmbio, vem do serviço.';
+  const duas = conferir(t);
+  assert.deepEqual(duas.itens.map((i) => [i.caminho, i.status, i.origem]), [
+    ['exterior.blocos[0].texto', 'revisar', 'voz'],
+    ['brasil.blocos[1].texto', 'revisar', 'voz'],
+  ]);
+  assert.match(duas.itens[1].trecho, /^não vem do câmbio, vem/);
+  t.brasil.blocos[1].texto = 'A alta não vem do câmbio, vem do serviço. O ganho não foi do preço, foi do volume.';
+  const noCampo = conferir(t).itens.filter((i) => i.caminho === 'brasil.blocos[1].texto');
+  assert.equal(noCampo.length, 2, 'cada antítese a mais marcada uma vez, sem repetir');
+  assert.notEqual(noCampo[0].trecho, noCampo[1].trecho);
+});
+
+test('impressão digital da técnica: muda com o texto, a grade e as datas; a alocação não conta', () => {
+  const h = (carta = CARTA, grupos = GRUPOS) => hashDaTecnica({ carta, grupos, ordem: ORDEM });
+  assert.match(h(), /^[0-9a-f]{16}$/);
+  assert.equal(h(structuredClone(CARTA), structuredClone(GRUPOS)), h());
+  const aloc = structuredClone(GRUPOS);
+  aloc.alocacao.secoes[0].blocos[0].texto = 'O Moderado fica com 40,00% em RF Pós-fixada.';
+  assert.equal(h(CARTA, aloc), h(), 'a seção de alocação não sustenta número da carta dos clientes');
+  assert.equal(h({ ...CARTA, alocacao: { pesos: { Moderado: { 'RF Pós-fixada': 40 } } } }), h());
+  const texto = structuredClone(GRUPOS);
+  texto.resumo.secoes[0].blocos[1].texto = 'O dólar fechou em R$ 4,9875, queda de 1,12% no mês.';
+  const score = structuredClone(CARTA);
+  score.grade.classes[0].score = 91;
+  for (const [nome, outro] of [
+    ['texto', h(CARTA, texto)],
+    ['score', h(score)],
+    ['comitê', h({ ...CARTA, comite: '2031-03-27' })],
+    ['dados', h({ ...CARTA, painel: { referencia: '2031-03-30' } })],
+  ]) assert.notEqual(outro, h(), `${nome} mudou e a impressão digital não`);
+});
+
+test('insumos: a técnica sem a alocação, a grade em palavras e nunca score, citação ou justificativa', () => {
+  const carta = structuredClone(CARTA);
+  carta.grade.classes = carta.grade.classes.map((l) => ({ ...l, citacoes: ['Trecho da reunião que não sai.'], justificativa: 'Justificativa interna que não sai.' }));
+  const ins = P.insumosResumida({ carta, grupos: GRUPOS, ordem: ORDEM });
+  assert.ok(ins.includes('O Tesouro IPCA+ 2041 paga 6,85% acima da inflação em 27/03.'));
+  assert.ok(ins.includes(CARTA.tese));
+  for (const fora of ['41,73', '3,33', 'Trecho da reunião', 'Justificativa interna']) assert.ok(!ins.includes(fora), `${fora} vazou para os insumos`);
+  for (const s of [92, 95, 75, 68, 58, 52, 47]) assert.doesNotMatch(ins, new RegExp(`(?<![\\d,])${s}(?![\\d,])`), `score ${s} nos insumos`);
+  assert.match(ins, /- RF Pós-fixada \(para o cliente: "Renda fixa pós-fixada"\): Forte preferência; preferência menor que na carta anterior\./);
+  assert.match(ins, /- Fundos Imobiliários \(para o cliente: "Fundos imobiliários"\): Neutro; entrou na carta neste mês\./);
+  assert.match(ins, /- Multimercados \(para o cliente: "Fundos multimercado"\): Sem alocação; mesma preferência da carta anterior\./);
+  assert.ok(ins.includes('Reunião do Comitê: 28/03/2031. Dados até: 31/03/2031. Próxima edição: Maio de 2031.'));
+  assert.ok(!ins.includes('MODELO DE TOM'), 'sem carta anterior, sem o bloco de tom');
+  const comAnterior = P.insumosResumida({ carta, grupos: GRUPOS, ordem: ORDEM, anterior: TEXTO });
+  assert.ok(comAnterior.startsWith(ins), 'a carta anterior vai no fim, depois da técnica');
+  assert.ok(comAnterior.includes('CARTA DOS CLIENTES DE MARÇO (SÓ MODELO DE TOM)'));
+  assert.ok(comAnterior.includes('posicionamento.classes.RF Pré: Leitura do Comitê para RF Pré.'));
+});
+
+/** Todo nó do esquema, com o caminho, para conferir o que a API exige. */
+function nosDoEsquema(no, caminho = '', out = []) {
+  if (!no || typeof no !== 'object') return out;
+  out.push([caminho || '(raiz)', no]);
+  for (const [k, v] of Object.entries(no.properties || {})) nosDoEsquema(v, `${caminho}.${k}`, out);
+  if (no.items) nosDoEsquema(no.items, `${caminho}[]`, out);
+  return out;
+}
+
+test('tarefa e esquema: as classes da grade, na ordem, e nada que a API recuse', () => {
+  const classes = GRADE.classes.map((l) => l.classe);
+  const tarefa = P.promptResumida({ carta: CARTA });
+  assert.ok(tarefa.includes('abril de 2031'));
+  assert.ok(tarefa.includes(classes.join('; ')));
+  const esquema = P.esquemaResumida(classes);
+  assert.deepEqual(esquema.properties.posicionamento.properties.classes.items.properties.classe.enum, classes);
+  for (const e of [esquema, P.ESQUEMA_RESUMIDA_CORRECAO]) {
+    for (const [onde, no] of nosDoEsquema(e)) {
+      assert.ok(!('minItems' in no) && !('maxItems' in no), `${onde}: a API não aceita mínimo e máximo de itens`);
+      if (no.type === 'object') {
+        assert.equal(no.additionalProperties, false, `${onde} aceita campo a mais`);
+        assert.deepEqual(no.required, Object.keys(no.properties), `${onde}: todo campo é obrigatório`);
+      }
+    }
+  }
+});
+
+test('regras: os termos vetados e de mesa estão todos no texto do modelo, e nenhum exemplo traz número', () => {
+  for (const t of [...TERMOS_VETADOS, ...JARGAO, ...JARGAO_SIGLAS]) assert.ok(P.REGRAS_CLIENTES.includes(`"${t}"`), `"${t}" fora das regras`);
+  for (const [nome, txt] of [['regras', P.REGRAS_CLIENTES], ['tarefa', P.promptResumida({ carta: CARTA })], ['correção', P.promptCorrecaoResumida([], [])]]) {
+    assert.doesNotMatch(txt, /\d,\d/, `${nome} com número de exemplo`);
+  }
+});
+
+test('normalização: classes na ordem da grade, listas no tamanho, itálico só onde cabe e a prática final do sistema', () => {
+  const j = structuredClone(TEXTO);
+  j.posicionamento.classes = [
+    ...Object.entries(TEXTO.posicionamento.classes).reverse().map(([classe, texto]) => ({ classe, texto })),
+    { classe: 'Criptomoedas', texto: 'Classe que a grade não tem.' },
+    { classe: 'RF Pré', texto: 'Segunda entrada da mesma classe.' },
+  ];
+  j.praticas.itens = ['Mantenha a reserva de emergência.', '  ', 'Faça a transição em etapas.', 'Fale com o seu consultor antes de mudar: o peso depende do seu perfil.'];
+  j.resumo.tese = 'O juro real alto *sustenta* a renda fixa pós-fixada.';
+  j.capa.titulo = 'O juro real alto *sustenta a renda fixa.';
+  j.fechamento.calendario = [{ quando: '28 de março', o: 'Copom' }];
+  const n = P.normalizarResumida(j, CARTA);
+  assert.deepEqual(Object.keys(n.posicionamento.classes), GRADE.classes.map((l) => l.classe));
+  assert.equal(n.posicionamento.classes['RF Pré'], 'Leitura do Comitê para RF Pré.', 'a primeira entrada da classe vale');
+  assert.deepEqual(n.praticas.itens, ['Mantenha a reserva de emergência.', 'Faça a transição em etapas.', P.PRATICA_FINAL]);
+  assert.equal(n.resumo.tese, TEXTO.resumo.tese, 'asterisco fora dos campos de itálico sai');
+  assert.equal(n.capa.titulo, 'O juro real alto sustenta a renda fixa.', 'asterisco sem par sai');
+  assert.equal(n.resumo.titulo, TEXTO.resumo.titulo, 'itálico em par fica');
+  assert.deepEqual(n.fechamento.calendario, [{ quando: '28/03', o: 'Copom' }]);
+  assert.deepEqual(conferirEstrutura(n, CARTA), []);
+  assert.deepEqual(conferir(n).itens, []);
+  const nada = P.normalizarResumida(null, CARTA);
+  assert.deepEqual(nada.praticas.itens, [P.PRATICA_FINAL]);
+  assert.ok(conferirEstrutura(nada, CARTA).length > 10, 'resposta vazia vira erro de estrutura, nunca exceção');
+});
+
+test('caminhos: lidos, gravados e recusados', () => {
+  assert.deepEqual(P.partesDoCaminho('resumo.destaques[1].texto'), ['resumo', 'destaques', 1, 'texto']);
+  assert.deepEqual(P.partesDoCaminho('posicionamento.classes.RF Pré'), ['posicionamento', 'classes', 'RF Pré']);
+  for (const c of ['capa', 'outra.titulo', '__proto__.titulo', 'capa.__proto__', 'capa.constructor.x', 'resumo.destaques[x]', '', 'capa..titulo', null]) {
+    assert.equal(P.partesDoCaminho(c), null, `"${c}" devia ser recusado`);
+  }
+  assert.equal(P.lerCampo(TEXTO, 'resumo.destaques[1].texto'), 'A bolsa subiu 4,35% no mês.');
+  assert.equal(P.lerCampo(TEXTO, 'posicionamento.classes.RF Pré'), 'Leitura do Comitê para RF Pré.');
+  for (const c of ['resumo.destaques[9].texto', 'capa.toString', 'capa', 'exterior.intro']) assert.equal(P.lerCampo(TEXTO, c), undefined, c);
+  const novo = P.definirCampo(TEXTO, 'exterior.blocos[2].texto', 'Terceiro bloco.');
+  assert.deepEqual(novo.exterior.blocos[2], { texto: 'Terceiro bloco.' });
+  assert.equal(TEXTO.exterior.blocos.length, 2, 'a original não muda');
+  assert.equal(P.definirCampo(TEXTO, 'exterior.intro', 'Abertura.').exterior.intro, 'Abertura.');
+  assert.equal(P.definirCampo(TEXTO, 'capa.titulo', 'Outro título.').capa.titulo, 'Outro título.');
+  for (const [c, v] of [
+    ['exterior.blocos[4].texto', 'Buraco na lista.'],
+    ['resumo.destaques', 'Lista virando texto.'],
+    ['capa.titulo.x', 'Campo dentro de texto.'],
+    ['capa.titulo', 5],
+    ['capa[0].x', 'Índice em objeto.'],
+    ['__proto__.x', 'Protótipo.'],
+  ]) assert.equal(P.definirCampo(TEXTO, c, v), null, `${c} devia ser recusado`);
+  assert.equal({}.x, undefined, 'nada escrito no protótipo');
+});
+
+test('calendário: a data vira dd/mm', () => {
+  assert.equal(P.dataDoCalendario('9/4'), '09/04');
+  assert.equal(P.dataDoCalendario(' 28/03 '), '28/03');
+  assert.equal(P.dataDoCalendario('9 de abril'), '09/04');
+  assert.equal(P.dataDoCalendario('28 de Março'), '28/03');
+  assert.equal(P.dataDoCalendario('Fim do mês'), 'Fim do mês', 'o que não é data fica como veio, e a conferência decide');
+});
+
+test('correção: cada problema com caminho, trecho e motivo, e os campos como estão', () => {
+  const p = P.promptCorrecaoResumida(
+    [
+      { caminho: 'exterior.blocos[0].texto', trecho: '9,99%', motivo: '9,99% não aparece na carta técnica.', contexto: 'As bolsas subiram 9,99% no mês.' },
+      { caminho: 'riscos', trecho: '', motivo: 'Falta a parte "riscos".' },
+    ],
+    [{ caminho: 'exterior.blocos[0].texto', texto: 'As bolsas subiram 9,99% no mês.' }],
+  );
+  assert.ok(p.includes('1. [exterior.blocos[0].texto] "9,99%": 9,99% não aparece na carta técnica.'));
+  assert.ok(p.includes('   contexto: As bolsas subiram 9,99% no mês.'));
+  assert.ok(p.includes('2. [riscos]: Falta a parte "riscos".'));
+  assert.ok(p.includes('CAMPOS COMO ESTÃO HOJE:\n[exterior.blocos[0].texto] As bolsas subiram 9,99% no mês.'));
+  assert.equal(P.mesAnterior('2031-04'), '2031-03');
+  assert.equal(P.mesAnterior('2031-01'), '2030-12');
 });
