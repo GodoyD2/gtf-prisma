@@ -94,7 +94,7 @@ export function lerArgs(argv) {
 }
 
 /** A pasta principal do repositório (a que tem o .env.local), também quando o comando roda numa worktree. */
-function raizPrincipal() {
+export function raizPrincipal() {
   try {
     const comum = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     return comum ? path.dirname(comum) : RAIZ;
@@ -102,7 +102,7 @@ function raizPrincipal() {
 }
 
 /** O .env.local, sem passar por cima do que já está no ambiente e sem imprimir valor nenhum. */
-function carregarAmbiente(raizes) {
+export function carregarAmbiente(raizes) {
   const lidos = [];
   for (const r of [...new Set(raizes)]) {
     const arq = path.join(r, '.env.local');

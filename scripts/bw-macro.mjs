@@ -633,7 +633,7 @@ async function principal() {
       brent: brent?.length ? {
         ...brent.at(-1), mes: fimDoMesAnterior(brent, brent.at(-1).data), anoAnterior: brent.filter((x) => x.data < `${brent.at(-1).data.slice(0, 4)}-01-01`).at(-1) || null,
         maxima: brent.reduce((m2, x) => (x.valor > m2.valor ? x : m2), brent[0]), serie: brent.slice(-300),
-        fonte: 'Yahoo Finance · Brent futuro NYMEX (BZ), primeiro contrato não vencido; a carta usa ICE via TradingView (diferença de centavos)',
+        fonte: 'Yahoo Finance · Brent futuro NYMEX (BZ), primeiro contrato não vencido',
       } : null,
       pce12: pce ? { ...doze(pce), fonte: 'FRED · PCEPI (BEA), variação em 12 meses' } : null,
       pceNucleo12: pceNucleo ? { ...doze(pceNucleo), fonte: 'FRED · PCEPILFE (BEA), variação em 12 meses' } : null,

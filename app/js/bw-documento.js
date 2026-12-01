@@ -41,6 +41,9 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 const nomeMes = (mes) => MESES[Number(mes.slice(5, 7)) - 1];
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const dt = (iso) => (iso ? fmt.data(String(iso).slice(0, 10)) : '');
+const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+// Série mensal do BCB vem datada no dia 1º: "01/10/2026" era o mês de outubro inteiro.
+const mesAno = (iso) => (iso ? `${MES_CURTO[Number(String(iso).slice(5, 7)) - 1]}/${String(iso).slice(0, 4)}` : '');
 const ddmm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '');
 const num = (v, c = 2) => fmt.numero(v, c);
 const p2 = (v, c = 2) => (fin(v) ? `${num(v, c)}%` : '–');
@@ -69,6 +72,36 @@ function corpo(t) {
   return esc(s).replace(/(?<![\w/,.])([+−-]?(?:R\$|US\$)\s?\d[\d.]*(?:,\d+)?|[+−-]?\d[\d.]*(?:,\d+)?\s?(?:%|bps|pp))/, (x) => (feito ? x : ((feito = true), `<em>${x}</em>`)));
 }
 
+/**
+ * Texto de corpo em parágrafo, com as linhas que começam por "- " em lista. Sem lista, sai igual
+ * ao que sempre saiu. O modelo escreve listas com quebra de linha, e o HTML juntava tudo numa
+ * linha só: "contra 30/10: - 2 anos: ... - 5 anos: ...".
+ */
+function blocoDeTexto(t, { classe = '', prefixo = '' } = {}) {
+  const p = (x) => `<p${classe ? ` class="${classe}"` : ''}>${x}</p>`;
+  const html = corpo(t);
+  if (!/(?:^|\n)\s*[-•]\s+\S/.test(String(t || ''))) return p(`${prefixo}${html}`);
+  const out = [];
+  let itens = [];
+  let primeiro = true;
+  const fecha = () => { if (itens.length) out.push(`<ul class="bwd-lista">${itens.map((x) => `<li>${x}</li>`).join('')}</ul>`); itens = []; };
+  for (const linha of html.split('\n')) {
+    const item = linha.match(/^\s*[-•]\s+(.*\S)\s*$/);
+    if (item) {
+      if (primeiro && prefixo) out.push(p(prefixo.trim()));
+      primeiro = false;
+      itens.push(item[1]);
+      continue;
+    }
+    if (!linha.trim()) continue;
+    fecha();
+    out.push(p(`${primeiro ? prefixo : ''}${linha.trim()}`));
+    primeiro = false;
+  }
+  fecha();
+  return out.join('');
+}
+
 const logo = (escuro = false) => `<div class="bwd-logo${escuro ? ' claro' : ''}"><b>BRAZIL</b><span>wealth</span><i></i></div>`;
 // Cada seção é uma página NOMEADA do @page: o logo e o sobretítulo da seção saem nas caixas de margem
 // de TODA folha dela, e o texto corre de uma folha para a seguinte. Com cabeçalho no HTML, cada
@@ -89,7 +122,10 @@ const KICKERS = {
 let CONTEXTO_KICKER = null;
 const pagina = (chave, conteudo, classe = '') => `<section class="bwd-pag ${classe}" style="page: bw-${chave}"><header class="bwd-cab">${logo()}<span>${esc(KICKERS[chave](CONTEXTO_KICKER))}</span></header>${conteudo}</section>`;
 const sobretitulo = (t) => `<p class="bwd-sobre">${esc(t)}</p>`;
-const fonte = (t) => `<p class="bwd-fonte">Fonte: ${esc(t)}</p>`;
+// Nota de origem escrita para a tela do painel ("; a carta usa ICE via TradingView") não vale dentro da própria carta,
+// que é feita com a série do painel: a oração que fala da carta sai. Painel fotografado antes da troca ainda a traz.
+export const semNotaDaCarta = (t) => String(t ?? '').replace(/\s*;\s*a carta\b[^;·]*?(?=\s*(?:[;·]|$))/giu, '').trim();
+const fonte = (t) => `<p class="bwd-fonte">Fonte: ${esc(semNotaDaCarta(t))}</p>`;
 
 function tabelaPreta(cab, linhas, { classe = '' } = {}) {
   return `<table class="bwd-tab ${classe}"><thead><tr>${cab.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
@@ -98,14 +134,23 @@ function tabelaPreta(cab, linhas, { classe = '' } = {}) {
 
 // ------------------------------------------------------------------ capa
 
+// Número de cartão: com moeda, unidade ou faixa. Data não é número de cartão ("30/11" dava "30").
+const NUMERO_DO_CARTAO = /(?<![\w/.,])(?:[+−-]?(?:R\$|US\$)\s?\d[\d.]*(?:,\d+)?|[+−-]?\d[\d.]*(?:,\d+)?\s?(?:%|bps|pp)?(?:-\d[\d.]*(?:,\d+)?%)?)(?![\d/])/g;
+
 /** "167.922 pontos em 03/11. Recuo de…" → valor grande e nota, como os cartões da capa. */
-function valorENota(texto) {
-  const s = String(texto || '').replace(/\*/g, '');
-  const m = s.match(/([+−-]?(?:R\$|US\$)\s?\d[\d.]*(?:,\d+)?|[+−-]?\d[\d.]*(?:,\d+)?\s?(?:%|bps|pp)?(?:-\d[\d.]*(?:,\d+)?%)?)/);
-  if (!m) return { valor: '', nota: s };
-  const nota = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).replace(/^[\s.·,:;-]+/, '').trim();
-  return { valor: m[0].trim(), nota };
+export function valorENota(texto) {
+  const s = String(texto || '').replace(/\*/g, '').trim();
+  const achados = [...s.matchAll(NUMERO_DO_CARTAO)];
+  if (!achados.length) return { valor: '', nota: s };
+  // O número que abre o texto é o do cartão; no meio da frase, o primeiro com unidade.
+  const m = achados[0].index === 0 ? achados[0] : achados.find((x) => /%|bps|pp|R\$|US\$/.test(x[0])) || achados[0];
+  // O número só sai da nota quando abre o texto. Tirado do meio da frase, ele deixava a nota
+  // quebrada: a carta de dezembro de 2026 saiu com "é de  do PIB" e "Faixa em , efetiva".
+  if (m.index > 0) return { valor: m[0].trim(), nota: s };
+  return { valor: m[0].trim(), nota: s.slice(m[0].length).replace(/^[\s.·,:;-]+/, '').trim() };
 }
+/** Rótulo de cartão é rótulo, não frase: sem o ponto final que o modelo às vezes põe. */
+const rotuloCartao = (t) => String(t || '').replace(/\s*\.\s*$/, '');
 
 function capa(c, secCapa) {
   const destaques = (secCapa?.blocos || []).filter((b) => b.tipo === 'destaque').slice(0, 4);
@@ -116,7 +161,7 @@ function capa(c, secCapa) {
       <h1>Carta Macro<br><span class="ouro">Brazil Wealth</span><br>${esc(cap(nomeMes(c.mes)))} ${c.mes.slice(0, 4)}.</h1>
       ${secCapa?.manchete ? `<p class="bwd-capa-texto">${esc(secCapa.manchete.replace(/\*/g, ''))}</p>` : ''}
     </div>
-    <div class="bwd-kpis">${destaques.map((b) => { const { valor, nota } = valorENota(b.texto); return `<div><span>${esc(b.titulo)}</span><b>${esc(valor)}</b><small>${esc(nota)}</small></div>`; }).join('')}</div>
+    <div class="bwd-kpis">${destaques.map((b) => { const { valor, nota } = valorENota(b.texto); return `<div><span>${esc(rotuloCartao(b.titulo))}</span><b>${esc(valor)}</b><small>${esc(nota)}</small></div>`; }).join('')}</div>
   </section>`;
 }
 
@@ -139,7 +184,7 @@ function sumario(c, secoes, secCapa) {
     <div class="bwd-tese"><span>Tese central · ${esc(nomeMes(c.mes))}/${c.mes.slice(0, 4)}</span><p>${rico(c.tese || '')}</p></div>
     <p class="bwd-rotulo-lista">Conteúdo desta edição</p>
     <ol class="bwd-indice">${linhas}</ol>
-    ${decisao ? `<div class="bwd-caixa amarela"><span>Decisão do Comitê${c.comite ? ` · ${ddmm(c.comite)}` : ''}</span><p>${corpo(decisao.texto)}</p></div>` : ''}
+    ${decisao ? `<div class="bwd-caixa amarela"><span>Decisão do Comitê${c.comite ? ` · ${ddmm(c.comite)}` : ''}</span>${blocoDeTexto(decisao.texto)}</div>` : ''}
     ${sobre ? `<p class="bwd-nota-rodape">${esc(sobre.texto.replace(/\*/g, ''))}</p>` : ''}`);
 }
 
@@ -169,16 +214,22 @@ function distribuicao(c) {
     <div class="bwd-dist">${FAIXAS.map((f) => {
       const dentro = cls.filter((l) => l.score >= f.de && l.score <= f.ate && !(assimetrica(l.classe) && l.score === 0));
       const estrut = f.de === 0 ? cls.filter((l) => assimetrica(l.classe) && l.score === 0) : [];
-      return `<div style="border-top-color:${f.cor}"><b style="color:${f.cor}">${dentro.length}</b><span>${esc(f.rotulo)}</span>
+      // A faixa numérica não se parte: "Strong UW · 0-10" quebrava no hífen e o "10" descia sozinho.
+      const [nomeF, faixa] = f.rotulo.split(' · ');
+      return `<div style="border-top-color:${f.cor}"><b style="color:${f.cor}">${dentro.length}</b><span>${esc(nomeF)}${faixa ? ` · <i class="bwd-faixa">${esc(faixa)}</i>` : ''}</span>
         <p>${dentro.map((l) => `${esc(l.classe)} (${l.score})`).join('<br>')}${estrut.length ? `${dentro.length ? '<br>' : ''}${estrut.map((l) => esc(l.classe)).join(' e ')} em 0 estrutural, fora da contagem` : ''}</p></div>`;
     }).join('')}</div>
     ${fonte(`Comitê de Investimentos BW${c.comite ? ` · ${dt(c.comite)}` : ''}`)}
   </div>`;
 }
 
-function termometros(c, manchete) {
-  return `<div class="bwd-cartao-grafico">
-    <div class="bwd-graf-topo"><div><p class="bwd-graf-rot">Gráfico 1 · Termômetros 0-100 das ${ordenadas(c).length} classes</p><p class="bwd-graf-tit">${titulo(manchete)}</p></div>
+// Sem manchete, o cartão abre só com o rótulo e a legenda numa linha. Na página de posicionamento a manchete é o
+// título da própria página, logo acima: repetida no cartão, ela gastava a linha que faltava para as quatro colunas
+// de baixo caberem na folha (a terceira coluna de dezembro de 2026 passava duas linhas para uma folha quase vazia).
+function termometros(c, manchete = '') {
+  const tit = String(manchete || '').trim();
+  return `<div class="bwd-cartao-grafico bwd-term-cartao${tit ? '' : ' sem-tit'}">
+    <div class="bwd-graf-topo"><div><p class="bwd-graf-rot">Gráfico 1 · Termômetros 0-100 das ${ordenadas(c).length} classes</p>${tit ? `<p class="bwd-graf-tit">${titulo(tit)}</p>` : ''}</div>
       <div class="bwd-leg"><span><i class="atual"></i>${esc(cap(nomeMes(c.mes)))}</span><span><i class="antes"></i>Edição anterior</span></div></div>
     <div class="bwd-term">
       <div class="bwd-term-cab"><span>#</span><span>Classe</span><span class="escala"><em>UW</em><em>Neutro</em><em>OW</em></span><span>Score</span><span>Posição · Δ</span></div>
@@ -262,7 +313,7 @@ function alocacao(c, sec) {
     if (!fin(a.agregados?.[PERFIS[0]]?.[nome])) continue;
     linhas.push({ c: [`<b>${esc(ROTULO_AGREGADO[nome] || nome)}</b>`, ...PERFIS.map((p) => cel(a.agregados[p][nome], fin(a.agregadosAntes?.[p]?.[nome]) ? Math.round((a.agregados[p][nome] - a.agregadosAntes[p][nome]) * 100) / 100 : null))] });
   }
-  const notas = (sec?.blocos || []).map((b) => `<p>${b.titulo ? `<b>${esc(b.titulo)}</b> ` : ''}${corpo(b.texto)}</p>`).join('');
+  const notas = (sec?.blocos || []).map((b) => blocoDeTexto(b.texto, { prefixo: b.titulo ? `<b>${esc(b.titulo)}</b> ` : '' })).join('');
   const cruz = efeitoCruzadoDoc(c);
   return pagina('aloc', `
     ${sobretitulo('02 · Alocação por perfil')}
@@ -437,7 +488,7 @@ function mapaFiscal({ numero, painel }) {
   return `<div class="bwd-cartao-grafico">
     <p class="bwd-graf-rot">Gráfico ${numero} · Primário que estabiliza a dívida (% do PIB)</p>
     <p class="bwd-graf-tit">Com juro real de <em>${num(r5)}%</em> na ETTJ de 5 anos, estabilizar a dívida de ${num(d, 1)}% do PIB exige primário de <em>${num(s(r5, gs[0]), 1)}%</em>${fin(obs) ? `; o observado em 12 meses é ${obs < 0 ? '−' : ''}${num(Math.abs(obs))}%` : ''}.</p>
-    <table class="bwd-calor"><thead><tr><th></th>${gs.map((g) => `<th>PIB real ${num(g, 1)}%${fin(gF) && g === Math.round(gF * 100) / 100 ? ' (Focus)' : ''}</th>`).join('')}</tr></thead>
+    <table class="bwd-calor"><thead><tr><th></th>${gs.map((g) => `<th>PIB real ${num(g, 1)}%${fin(gF) && g === Math.round(gF * 100) / 100 ? ` (Focus ${ano + 1})` : ''}</th>`).join('')}</tr></thead>
     <tbody>${rs.map((r) => `<tr><th>Juro real ${num(r, r === Math.round(r5 * 100) / 100 ? 2 : 1)}%${r === Math.round(r5 * 100) / 100 ? ' (ETTJ 5a)' : ''}</th>${gs.map((g) => `<td style="background:${cor(s(r, g))}" class="${s(r, g) > (mn + mx) / 2 ? 'forte' : ''}">${num(s(r, g), 1)}%</td>`).join('')}</tr>`).join('')}</tbody></table>
     <div class="bwd-graf-pe"><p>s* = (r − g) / (1 + g) × dívida bruta. Quanto mais escuro, maior o esforço fiscal.</p>${fonte(`Cálculo Brazil Wealth · ANBIMA · BCB · ${dt(cv?.data)}`)}</div>
   </div>`;
@@ -475,8 +526,8 @@ function cartoesFiscais(painel) {
   const g = painel?.focus?.tabela?.find((l) => l.indicador === 'PIB Total' && l.ano === String(ano + 1))?.hoje;
   const est = fin(d) && fin(r5) && fin(g) ? ((r5 - g) / (100 + g)) * d : null;
   const itens = [
-    ['Dívida bruta', fin(d) ? `${num(d, 1)}%` : null, `do PIB · ${dt(f.dividaBruta?.data)}`],
-    ['Primário 12 meses', fin(p) ? `${p < 0 ? '−' : ''}${num(Math.abs(p))}%` : null, `do PIB · ${dt(f.primario12m?.data)}`],
+    ['Dívida bruta', fin(d) ? `${num(d, 1)}%` : null, `do PIB · ${mesAno(f.dividaBruta?.data)}`],
+    ['Primário 12 meses', fin(p) ? `${p < 0 ? '−' : ''}${num(Math.abs(p))}%` : null, `do PIB · ${mesAno(f.primario12m?.data)}`],
     ['Primário que estabiliza', fin(est) ? `${num(est, 1)}%` : null, `juro real ETTJ 5a e PIB Focus ${ano + 1}`],
     ['Distância', fin(est) && fin(p) ? `${num(est - p, 1)} pp` : null, 'entre o necessário e o observado'],
   ].filter((x) => x[1]);
@@ -493,7 +544,7 @@ const par = (...html) => { const h = html.filter(Boolean); return h.length ? `<d
 /** Cartão de indicador: "Fed Funds · 28/10" / 3,75-4,00% / nota. */
 function cartaoIndicador(b) {
   const { valor, nota } = valorENota(b.texto);
-  return `<div class="bwd-ind"><span>${esc(b.titulo)}</span><b>${esc(valor)}</b><p>${esc(nota)}</p></div>`;
+  return `<div class="bwd-ind"><span>${esc(rotuloCartao(b.titulo))}</span><b>${esc(valor)}</b><p>${esc(nota)}</p></div>`;
 }
 
 function blocosDeCenario(blocos) {
@@ -504,7 +555,7 @@ function blocosDeCenario(blocos) {
     if (b.tipo === 'destaque') {
       const fila = [];
       while (blocos[i]?.tipo === 'destaque') fila.push(blocos[i++]);
-      out.push(`<div class="bwd-inds n${Math.min(fila.length, 3) === 3 && fila.length !== 4 ? 3 : 2}">${fila.map(cartaoIndicador).join('')}</div>`);
+      out.push(`<div class="bwd-inds n${fila.length === 1 ? 1 : Math.min(fila.length, 3) === 3 && fila.length !== 4 ? 3 : 2}">${fila.map(cartaoIndicador).join('')}</div>`);
       continue;
     }
     if ((b.tipo === 'projecao' || b.tipo === 'implicacao') && ['projecao', 'implicacao'].includes(blocos[i + 1]?.tipo)) {
@@ -512,22 +563,22 @@ function blocosDeCenario(blocos) {
       i += 2;
       continue;
     }
-    out.push(['projecao', 'implicacao', 'leitura', 'diretriz'].includes(b.tipo) ? caixa(b) : b.tipo === 'risco' ? `<div class="bwd-risco"><b>${esc(b.titulo)}</b><p>${corpo(b.texto)}</p></div>` : `<p class="bwd-par-texto">${b.titulo ? `<b>${esc(b.titulo)}</b> ` : ''}${corpo(b.texto)}</p>`);
+    out.push(['projecao', 'implicacao', 'leitura', 'diretriz'].includes(b.tipo) ? caixa(b) : b.tipo === 'risco' ? `<div class="bwd-risco"><b>${esc(b.titulo)}</b>${blocoDeTexto(b.texto)}</div>` : blocoDeTexto(b.texto, { classe: 'bwd-par-texto', prefixo: b.titulo ? `<b>${esc(b.titulo)}</b> ` : '' }));
     i++;
   }
   return out.join('');
 }
 
 function caixa(b) {
-  if (b.tipo === 'leitura') return `<div class="bwd-caixa escura"><span>${esc(b.titulo || 'Leitura da casa')}</span><p>${corpo(b.texto)}</p></div>`;
-  if (b.tipo === 'projecao') return `<div class="bwd-caixa azul"><span>${esc(b.titulo || 'Projeção BW')}</span><p>${corpo(b.texto)}</p></div>`;
+  if (b.tipo === 'leitura') return `<div class="bwd-caixa escura"><span>${esc(b.titulo || 'Leitura da casa')}</span>${blocoDeTexto(b.texto)}</div>`;
+  if (b.tipo === 'projecao') return `<div class="bwd-caixa azul"><span>${esc(b.titulo || 'Projeção BW')}</span>${blocoDeTexto(b.texto)}</div>`;
   if (b.tipo === 'implicacao') {
     const l = (GRADE || []).find((x) => new RegExp(`\\b${x.classe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(`${b.titulo || ''}`));
     const sc = l ? (() => { const p = posicao(l.score, l.classe); return `<div class="bwd-selo-score"><b>${l.score}</b><span style="color:${p.cor}">${esc(p.nome)}</span>${l.nova ? '<small>classe nova</small>' : fin(l.anterior) && l.anterior !== l.score ? `<small>era ${l.anterior}</small>` : '<small>mantido</small>'}${l.classe === 'Fundos Imobiliários' ? `<small>${NOTA_FII_CONSERVADOR}</small>` : ''}</div>`; })() : '';
-    const miolo = `<span>Implicação de alocação${b.titulo ? ` · ${esc(b.titulo)}` : ''}</span><p>${corpo(b.texto)}</p>`;
+    const miolo = `<span>Implicação de alocação${b.titulo ? ` · ${esc(b.titulo)}` : ''}</span>${blocoDeTexto(b.texto)}`;
     return sc ? `<div class="bwd-caixa amarela com-score">${sc}<div>${miolo}</div></div>` : `<div class="bwd-caixa amarela">${miolo}</div>`;
   }
-  return `<div class="bwd-caixa cinza"><span>${esc(b.titulo)}</span><p>${corpo(b.texto)}</p></div>`;
+  return `<div class="bwd-caixa cinza"><span>${esc(b.titulo)}</span>${blocoDeTexto(b.texto)}</div>`;
 }
 
 /** Uma seção de cenário vira uma página por subseção, como nas cartas: sobretítulo com o tema e o título-tese. */
@@ -544,13 +595,13 @@ function paginasDeCenario(sec, numero, nome, graficos = [], { chave = null } = {
   // Gráfico entra na subseção cujo tema ele ilustra; o que nenhuma subseção pediu vai para o fim
   // da seção, como o apêndice das cartas, em vez de sumir.
   const vivas = partes.filter((p) => p.blocos.length);
-  // Primeiro pelo título da subseção, que é o tema dela; só depois pela frase, que cita de tudo.
   const onde = graficos.map((g) => {
     if (!g.html) return -1;
     // Gráfico da pauta vai na subseção que o pediu, pelo título exato; os fixos, pelo tema.
     if (g.subsecao) { const k = vivas.findIndex((p) => normTitulo(p.titulo) === normTitulo(g.subsecao)); if (k >= 0) return k; }
-    const k = vivas.findIndex((p) => p.titulo && g.tema.test(p.titulo));
-    return k >= 0 ? k : vivas.findIndex((p) => g.tema.test(p.frase || ''));
+    // Par com dois temas (Ibovespa e dólar) vai depois da última subseção que trata de um deles.
+    const ks = (g.temas || []).map((termos) => subsecaoDoTema(vivas, termos)).filter((k) => k >= 0);
+    return ks.length ? Math.max(...ks) : -1;
   });
   const usados = new Set(onde.map((k, n) => (k >= 0 ? n : -1)).filter((n) => n >= 0));
   const miolos = vivas.map((p, k) => {
@@ -563,6 +614,37 @@ function paginasDeCenario(sec, numero, nome, graficos = [], { chave = null } = {
   const sobra = graficos.filter((g, n) => g.html && !usados.has(n) && g.sempre).map((g) => g.html).join('');
   return pagina(chave || (numero === '05' ? 's04' : `s${numero}`), `${miolos.join('')}${sobra ? `<div class="bwd-sub">${sobretitulo(`${numero ? `${numero} · ` : ''}${nome} · Apêndice`)}${sobra}</div>` : ''}`, numero === '05' ? 'continua' : '');
 }
+
+// Termo de tema só casa no começo da palavra: solto, "dívida" casava com "endividadas", e o quadro
+// fiscal de um rascunho de dezembro de 2026 foi parar na página de atividade. E cada termo é
+// procurado em todos os títulos antes de o seguinte ser tentado, na ordem da lista: o título da
+// subseção de curva citava o prêmio eleitoral e puxava para lá o Ibovespa e o dólar; agora "ibov"
+// acha a subseção do Ibovespa antes de "elei" entrar.
+const RE_TERMO = new Map();
+const casaTermo = (termo, texto) => {
+  if (!RE_TERMO.has(termo)) RE_TERMO.set(termo, new RegExp(`(?<![\\p{L}\\p{N}])(?:${termo})`, 'iu'));
+  return RE_TERMO.get(termo).test(texto);
+};
+/** Subseção de um tema: termo a termo, na ordem de prioridade, primeiro nos títulos (o tema da subseção) e só depois nas frases, que citam de tudo. */
+export function subsecaoDoTema(vivas, termos) {
+  for (const campo of ['titulo', 'frase']) {
+    for (const t of termos) {
+      const k = vivas.findIndex((p) => p[campo] && casaTermo(t, p[campo]));
+      if (k >= 0) return k;
+    }
+  }
+  return -1;
+}
+// Temas dos gráficos fixos, do termo mais específico para o mais geral.
+export const TEMAS_DOS_GRAFICOS = {
+  treasuries: ['fed(?!\\p{L})', 'federal reserve', 'treasur', 'juro', 'curva', 'infla'],
+  brent: ['brent', 'petr[óo]leo', 'commodit', 'energia', 'geopol'],
+  ouro: ['ouro', 'cripto', 'bitcoin', 'alternativ'],
+  ibovespa: ['ibov', 'bolsa', 'mercado', 'elei', 'choque', 'circuit'],
+  dolar: ['d[óo]lar', 'c[âa]mbio', 'ptax'],
+  curvas: ['curva', 'juro', 'di(?!\\p{L})', 'pr[ée](?!\\p{L})', 'prefixad', 'ipca\\+', 'tesouro'],
+  fiscal: ['fiscal', 'd[íi]vida', 'prim[áa]rio', 'r − g', 'r - g', 'domin'],
+};
 
 const normTitulo = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const CORES_SERIE = ['#13285a', '#c9a227', '#8B2C2C', '#6B9BC4'];
@@ -585,7 +667,7 @@ function graficoDaPauta(g, painel) {
 
 /** Gráficos da pauta para uma seção, cada um preso à subseção que o pediu. */
 function graficosDaPauta(subsecoes, painel) {
-  return (subsecoes || []).flatMap((sub) => (sub.graficos || []).map((g) => ({ subsecao: sub.titulo, tema: /$^/, html: graficoDaPauta(g, painel), sempre: true })));
+  return (subsecoes || []).flatMap((sub) => (sub.graficos || []).map((g) => ({ subsecao: sub.titulo, html: graficoDaPauta(g, painel), sempre: true })));
 }
 const pautaDa = (c, secao) => (c.pauta?.secoes || []).find((x) => x.secao === secao)?.subsecoes || [];
 
@@ -629,14 +711,14 @@ function classes(c, sec) {
     ${definicoes(c)}
     ${tabelaPreta(['Classe', 'Score', `Leitura de ${nomeMes(c.mes)}`, 'Diretriz de implementação'], linhas, { classe: 'classes' })}
     ${fonte(`Comitê de Investimentos BW${c.comite ? ` · ${dt(c.comite)}` : ''}`)}
-    ${extras.map((b) => `<div class="bwd-caixa azul"><span>${esc(b.titulo || '')}</span><p>${corpo(b.texto)}</p></div>`).join('')}`);
+    ${extras.map((b) => `<div class="bwd-caixa azul"><span>${esc(b.titulo || '')}</span>${blocoDeTexto(b.texto)}</div>`).join('')}`);
 }
 
 function riscos(sec) {
   if (!sec) return '';
   const lista = (sec.blocos || []).filter((b) => b.tipo === 'risco');
   return pagina('s06', `${sobretitulo('07 · Riscos a monitorar')}<h2>${titulo(sec.manchete)}</h2>
-    <div class="bwd-riscos">${lista.map((b, i) => `<div><b class="n">${String(i + 1).padStart(2, '0')}</b><div><p class="t">${esc(b.titulo)}</p><p>${corpo(b.texto)}</p></div></div>`).join('')}</div>`, 'continua');
+    <div class="bwd-riscos">${lista.map((b, i) => `<div><b class="n">${String(i + 1).padStart(2, '0')}</b><div><p class="t">${esc(b.titulo)}</p>${blocoDeTexto(b.texto)}</div></div>`).join('')}</div>`, 'continua');
 }
 
 /** "04/11: decisão do Copom. 30/11: …" → linhas do calendário. */
@@ -694,39 +776,43 @@ export function documentoDaCarta(c, grupos, ordem, { semCaixasDeMargem = false }
     graficoLinhas({ numero: 12, rotulo: 'Dólar (PTAX)', tit: 'R$ por US$.', series: [{ nome: 'PTAX', cor: '#8B2C2C', pontos: m?.cambio?.serie }], sufixo: '', casas: 2, fonteTxt: m?.cambio?.fonte || 'BCB', meia: true }));
   const fiscal = `${mapaFiscal({ numero: 13, painel: m })}${par(graficoPrimario({ numero: 14, painel: m }), cartoesFiscais(m))}`;
   const resumo = por.resumo;
-  return `<div class="bwd${semCaixasDeMargem ? ' sem-caixas' : ''}">
+  const html = `<div class="bwd${semCaixasDeMargem ? ' sem-caixas' : ''}">
     ${capa(c, por.capa)}
     ${sumario(c, secoes, por.capa)}
     ${resumo ? pagina('s01', `${sobretitulo('01 · Resumo executivo')}<h2>${titulo(resumo.manchete)}</h2>
       <div class="bwd-fatos">${(resumo.blocos || []).filter((b) => b.tipo === 'fato' || b.tipo === 'paragrafo').map((b, i) => {
         const tt = String(b.titulo || '').replace(/^\s*0?\d+\s*/, '');
-        return `<div><b class="n">${String(i + 1).padStart(2, '0')}</b><div><p class="t">${esc(tt)}</p><p>${corpo(b.texto)}</p></div></div>`;
+        return `<div><b class="n">${String(i + 1).padStart(2, '0')}</b><div><p class="t">${esc(tt)}</p>${blocoDeTexto(b.texto)}</div></div>`;
       }).join('')}</div>${distribuicao(c)}`) : ''}
     ${por.posicionamento ? pagina('s02', `${sobretitulo('02 · Posicionamento tático por classe')}<h2>${titulo(por.posicionamento.manchete)}</h2>
-      ${termometros(c, por.posicionamento.manchete)}
-      <div class="bwd-colunas${(por.posicionamento.blocos || []).length >= 4 ? ' n4' : ''}">${(por.posicionamento.blocos || []).map((b) => `<div><p class="t">${titulo(b.titulo || '')}</p><p>${corpo(b.texto)}</p></div>`).join('')}</div>`) : ''}
+      ${termometros(c)}
+      <div class="bwd-colunas${(por.posicionamento.blocos || []).length >= 4 ? ' n4' : ''}">${(por.posicionamento.blocos || []).map((b) => `<div><p class="t">${titulo(b.titulo || '')}</p>${blocoDeTexto(b.texto)}</div>`).join('')}</div>`) : ''}
     ${alocacao(c, por.alocacao)}
     ${por.especial ? paginasDeCenario(por.especial, '', `Em foco · ${c.pauta?.especial?.sobretitulo || por.especial.titulo}`, graficosDaPauta(c.pauta?.especial?.subsecoes, m), { chave: 'esp' }) : ''}
     ${por.internacional ? paginasDeCenario(por.internacional, '03', 'Cenário internacional', [
       ...graficosDaPauta(pautaDa(c, 'internacional'), m),
-      { tema: /fed|treasur|juro|curva|infla/i, html: treasuries, sempre: true },
-      { tema: /petr[óo]leo|brent|commodit|energia|geopol/i, html: brent, sempre: true },
-      { tema: /ouro|cripto|bitcoin|alternativ/i, html: ouro },
+      { temas: [TEMAS_DOS_GRAFICOS.treasuries], html: treasuries, sempre: true },
+      { temas: [TEMAS_DOS_GRAFICOS.brent], html: brent, sempre: true },
+      { temas: [TEMAS_DOS_GRAFICOS.ouro], html: ouro },
     ]) : ''}
     ${por.domestico ? paginasDeCenario(por.domestico, '04', 'Cenário doméstico', [
       ...graficosDaPauta(pautaDa(c, 'domestico'), m),
-      { tema: /mercado|bolsa|ibov|d[óo]lar|c[âa]mbio|elei|choque|circuit/i, html: mercado, sempre: true },
-      { tema: /juro|curva|pr[ée]|ipca\+|tesouro|di /i, html: `${curvas}${tesouro(m?.tesouroDireto)}`, sempre: true },
+      { temas: [TEMAS_DOS_GRAFICOS.ibovespa, TEMAS_DOS_GRAFICOS.dolar], html: mercado, sempre: true },
+      { temas: [TEMAS_DOS_GRAFICOS.curvas], html: `${curvas}${tesouro(m?.tesouroDireto)}`, sempre: true },
     ]) : ''}
     ${por.economia ? paginasDeCenario(por.economia, '04', 'Cenário doméstico', [
       ...graficosDaPauta(pautaDa(c, 'economia'), m),
-      { tema: /fiscal|d[íi]vida|prim[áa]rio|r − g|r - g|domin/i, html: fiscal, sempre: true },
+      { temas: [TEMAS_DOS_GRAFICOS.fiscal], html: fiscal, sempre: true },
     ]) : ''}
     ${por.politica ? paginasDeCenario(por.politica, '05', 'Política', graficosDaPauta(pautaDa(c, 'politica'), m)) : ''}
     ${classes(c, por.classes)}
     ${riscos(por.riscos)}
     ${fechamento(c, por.riscos, por.capa)}
   </div>`;
+  // Gráficos numerados na ordem de leitura. Os fixos nascem com número próprio, mas a subseção em
+  // que cada um cai muda a cada mês: a carta de dezembro de 2026 saía com 3, 1, 2, 15, 8...
+  let n = 0;
+  return html.replace(/(<p class="bwd-graf-rot">Gráfico )\d+/g, (_, a) => `${a}${++n}`);
 }
 
 /** Rodapé de cada página clara (caixas de margem do @page), como nas cartas. Capa e fechamento usam a página "escura", sem margem. */

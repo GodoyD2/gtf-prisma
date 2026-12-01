@@ -2277,6 +2277,41 @@ Documentos em `docs/bw-v3/` (fora do deploy pelo `.vercelignore`). Decisões D1 
   muda; a tela mostra "na carta: <classe>" quando difere. FII de papel em RV Agressiva tem cartão, então
   não entra no T-PROD-09.
 
+## Carta Macro pelo terminal: `bw-auto.mjs` e `bw-corrigir.mjs` (desde 01/12/2026)
+
+Pedido do dono: o fluxo automático da Carta Macro completa, simples de usar e com a carta impecável.
+
+- **`scripts/bw-auto.mjs`** lê a reunião do Comitê que o Apps Script copiou para o Drive, escolhe o painel
+  com o fechamento do mês, gera a carta pelo caminho do "Gerar carta" da tela e imprime o PDF com a
+  conferência e a varredura de nomes e assuntos internos (`cache/bw-auto/<mês>/`). Sem `--autorizar` só
+  mostra o que faria e quanto custa: a geração é paga, e o agente pede ao dono antes de cada carta.
+  `--pdf --mes=AAAA-MM` refaz só o documento, sem custo. Nunca publica.
+- **`scripts/bw-corrigir.mjs`** aplica a revisão sem chamar o modelo, pelo caminho do "Salvar" da tela
+  (`herdarDeclaracoes`): trocas de trecho, campos, origem dos números, pendências, projeções, pauta,
+  blocos movidos e inseridos, num JSON que fica em `dados/bw-privado/` (fora do git). Sem `--gravar` só
+  confere (cada troca, a conferência antes e depois, parágrafos longos, gráficos da pauta e a varredura
+  de sigilo); com ele, copia todos os registros da edição para `dados/bw-privado/backups/` e grava cada
+  um condicionado ao que leu; `--restaurar=<cópia>` desfaz. Toda troca exige o trecho de origem uma vez
+  só na seção: se o texto mudou desde a revisão, a correção para com o nome dela em vez de cair no lugar
+  errado. Saída 3 quando a correção criaria bloqueio na conferência ou poria nome ou assunto interno no
+  texto. Testes em `tests/bw-corrigir.test.mjs`, com carta fictícia.
+- **Desenho do PDF: o que a carta de dezembro de 2026 mostrou** (`app/js/bw-documento.js`, testes em
+  `tests/bw-documento.test.mjs`):
+  - **Número de cartão** (`valorENota`): vale o que abre o texto; no meio da frase, o primeiro com
+    unidade, e aí a frase fica INTEIRA na nota (tirar o número do meio deixava "é de  do PIB"). Data não
+    é número de cartão.
+  - **Gráfico no assunto:** o da pauta vai pelo título exato da subseção; os fixos pelo tema
+    (`TEMAS_DOS_GRAFICOS`, `subsecaoDoTema`), no título antes da frase. O termo casa com borda de palavra
+    à esquerda ("dívida" casava "endividadas" e o gráfico fiscal ia para outra subseção) e a ordem dos
+    termos é a prioridade (o par Ibovespa e dólar busca "ibov" antes de "elei"). Gráfico essencial que
+    nenhuma subseção chama vai para o "Apêndice" da seção, e "Gráfico N" é renumerado no fim, na ordem
+    em que aparecem.
+  - Linha do modelo que começa por "- " vira lista (`blocoDeTexto`); antes tudo saía numa linha só.
+  - O termômetro da página de posicionamento sai sem título (`sem-tit`): repetia o título da página e
+    empurrava a última coluna para uma folha quase vazia.
+  - A nota de fonte escrita para a tela do painel ("; a carta usa ...") sai pelo `semNotaDaCarta`, porque
+    o painel fotografado antes da troca ainda a traz. A faixa "0-10" da distribuição não quebra no hífen.
+
 ## Assistente do Prisma, o Carlos (o robozinho, desde 05/11/2026)
 
 Um painel só para o app inteiro (`app/js/assistente.js`, montado no login pelo `main.js`; boneco em

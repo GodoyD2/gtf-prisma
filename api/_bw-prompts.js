@@ -240,7 +240,7 @@ const ITEM_NUMERO = {
   },
 };
 
-const TIPOS_DE_BLOCO = ['subsecao', 'paragrafo', 'fato', 'destaque', 'leitura', 'projecao', 'implicacao', 'classe', 'diretriz', 'risco', 'monitoramento', 'grade'];
+export const TIPOS_DE_BLOCO = ['subsecao', 'paragrafo', 'fato', 'destaque', 'leitura', 'projecao', 'implicacao', 'classe', 'diretriz', 'risco', 'monitoramento', 'grade'];
 
 export const ESQUEMA_SECOES = {
   type: 'object', additionalProperties: false,

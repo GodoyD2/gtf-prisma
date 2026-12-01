@@ -281,7 +281,7 @@ export const TERMOS_VETADOS = [
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const RE_VETADOS = new RegExp(`(?<![\\p{L}])(${TERMOS_VETADOS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}])`, 'gu');
 // Parágrafo com mais de cinco linhas na página da carta (~110 caracteres por linha).
-const LIMITE_PARAGRAFO = 5 * 110;
+export const LIMITE_PARAGRAFO = 5 * 110;
 
 /** Violações da voz BW num conjunto de seções: bloqueiam (termo e formato) ou pedem revisão (tamanho). */
 export function verificarVoz(secoes) {
