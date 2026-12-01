@@ -484,8 +484,11 @@ export function serieDiaria(transacoes, series, { ate = null, precosAtuais = {} 
           cobertos++;
         }
       }
-      // No último dia, a cotação em tempo real manda.
-      if (dia === hojeIso && Number.isFinite(precosAtuais[ticker])) {
+      // No último dia, a cotação em tempo real manda, a não ser que a série já traga o fechamento do próprio dia
+      // (giro publicado no dia): a B3 às vezes para a cotação no último negócio antes do leilão. Em 01/12/2026 a
+      // NVDC34 vinha a 18,26 com o leilão a 18,40, e o mês dos BDR saía 3,01% na tela e 3,05% no PDF.
+      const fechouHoje = cursor && cursor.i >= 0 && cursor.d[cursor.i] === dia;
+      if (dia === hojeIso && !fechouHoje && Number.isFinite(precosAtuais[ticker])) {
         precosVistos.set(ticker, precosAtuais[ticker]);
         if (!cursor || cursor.i < 0) cobertos++;
       }
