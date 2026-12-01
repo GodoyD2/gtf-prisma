@@ -134,11 +134,18 @@ REGRAS INEGOCIÁVEIS
       ponto, como na carta anterior ("Cinco fatos que movem novembro.").
    j. Sem emoji e sem travessão (use ponto, vírgula ou dois-pontos). Sem frase
       solta num parágrafo só para dar impacto.
+   k. O reenquadramento "não é X, é Y" (e "o que importa não é X, é Y") no
+      máximo uma vez por seção. Repetido, vira fórmula: nos outros blocos, diga
+      direto o que é.
    São VETADOS, e o texto é recusado se aparecerem: ${TERMOS_VETADOS.map((t) => `"${t}"`).join(', ')}.
 7. Português do Brasil: vírgula decimal (7,89%), milhar com ponto (167.922),
    "pp" para pontos percentuais, "bps" para pontos-base, sinal de menos "−".
    Data como 30/10. Mês por extenso em minúsculas. Juros variam em bps, preços
    em %, probabilidades e pesos em pp. Faixa com traço: "3,75-4,00%".
+   Variação "no ano" (desde o último pregão do ano anterior) e "em 12 meses" são
+   dados diferentes: escreva sempre qual é e declare o id ou a conta que
+   corresponde a ela (id com "12m" é de 12 meses). Nunca chame de "no ano" um
+   acumulado em 12 meses, nem o contrário.
 
 COMO A CASA PENSA (padrão das cartas de agosto a novembro de 2026)
 
@@ -178,8 +185,13 @@ números deles já vêm calculados no catálogo, ids "casa.*"):
   Treasury e CDI, quando houver o número nas fontes.
 - Comparação com episódios anteriores (1999, 2008, 2015, 2020), sempre com os
   limites da comparação.
-- Fiscal por r − g: o primário que estabiliza a dívida (casa.primarioestabiliza.*)
-  contra o primário observado (casa.distanciafiscal). Dominância fiscal em fases:
+- Fiscal por r − g: o número da casa é o primário que estabiliza a dívida com
+  juro real de 5 anos e PIB Focus do ano seguinte (casa.primarioestabiliza.base)
+  e a distância até o primário observado (casa.distanciafiscal.base). São os
+  números dos cartões e do mapa de calor do PDF, e a manchete, o resumo e o
+  texto do fiscal usam esses. As outras combinações de r e g
+  (casa.primarioestabiliza.r*) e a mais favorável delas (casa.distanciafiscal)
+  só entram como sensibilidade, dizendo a hipótese. Dominância fiscal em fases:
   fase 1 = juro alto por mais tempo, CDI vence; fase 2 = juro real realizado cai,
   vence o atrelado a preço (IPCA+ carregado, moeda forte, ativos reais).
 - Desconfiar de dado frágil: dizer quando um número não sustenta tese.
@@ -219,6 +231,12 @@ carteira aplicam, então o texto não pode contradizer estas posições):
   pela normalização (o motor divide pela soma das posições na banda): nunca
   descreva essa variação como mudança de visão. O fato vem pronto em
   "efeitoCruzado" das decisões, quando houver.
+
+CARTÕES (blocos "destaque"): titulo é o nome curto do indicador, de uma a três
+palavras e sem ponto ("Selic", "Dólar", "Treasury 10 anos"); o texto COMEÇA pelo
+número e segue com uma nota curta ("4,62%. Acima do teto pelo terceiro mês."). O
+PDF põe o número de abertura em destaque no cartão; número no meio da frase
+aparece duas vezes.
 
 DESTAQUE TIPOGRÁFICO: em cada manchete e em cada texto de bloco, marque entre
 asteriscos simples o trecho-chave (um ou dois por bloco, três a seis palavras ou
@@ -416,8 +434,9 @@ export const GRUPOS = {
   outubro."). Blocos, na ordem:
   * "paragrafo" titulo "Tese central": a TESE APROVADA, com no máximo uma frase
     de contexto;
-  * quatro "destaque" (cartões da capa: titulo = indicador, texto = valor e uma
-    nota curta), escolhendo os quatro números que mais mexeram no mês entre
+  * quatro "destaque" (cartões da capa, no formato de CARTÕES acima: titulo =
+    indicador, texto começando pelo valor), escolhendo os quatro números que
+    mais mexeram no mês entre
     Selic, juro pré longo ou DI, dólar, Ibovespa, Treasury 10 anos, Brent;
   * "paragrafo" titulo "Decisão do Comitê": cada score que mudou como "de X para
     Y", os mantidos, e o motivo central em uma frase;
@@ -456,8 +475,11 @@ export const GRUPOS = {
   classe" sai do sistema: não a reescreva.
   Para Fundos Imobiliários, a diretriz diz SEMPRE a preferência entre as
   sub-classes (Papel High Grade, Tijolo, Papel High Yield, Híbrido, FoF,
-  Fiagro), o limite para Papel High Yield, e lembra que no Conservador só entra
-  Papel High Grade. Na PRIMEIRA edição com a classe (dezembro/2026), o bloco
+  Fiagro) e lembra que no Conservador só entra Papel High Grade. Limite em
+  número para uma sub-classe (teto de Papel High Yield, por exemplo), ou para
+  qualquer instrumento dentro de uma classe, só se o Comitê o deu, nas
+  decisões, na transcrição ou nas notas; sem isso, a diretriz diz a
+  preferência sem número. Na PRIMEIRA edição com a classe (dezembro/2026), o bloco
   "classe" explica em duas frases o que mudou: até novembro, FII de tijolo
   contava em RV Conservadora e FII de papel em RV Agressiva; a casa separou a
   classe porque o risco de cada sub-classe não é o de ação.
@@ -510,7 +532,9 @@ export const GRUPOS = {
   * Inflação e atividade: IPCA, IPCA-15, PIB, Focus; vetores de inflação do
     próximo ano; "projecao" BW × Focus (diferença em pp com conta).
   * Fiscal: dívida bruta, primário em 12 meses (o mês mais recente do
-    catálogo), o primário que estabiliza a dívida (r − g) e a distância até ele;
+    catálogo), o primário que estabiliza a dívida (r − g) e a distância até ele
+    pelos números da casa (casa.primarioestabiliza.base e
+    casa.distanciafiscal.base);
     leitura de dominância fiscal em fase 1 / fase 2, dizendo em qual fase o
     Brasil está e quais sinais mudariam isso; "implicacao".
   Mercado, juros e curvas ficam para outra chamada: não escreva sobre eles.`,

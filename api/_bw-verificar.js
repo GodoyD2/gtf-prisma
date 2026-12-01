@@ -282,12 +282,20 @@ const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, ''
 const RE_VETADOS = new RegExp(`(?<![\\p{L}])(${TERMOS_VETADOS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}])`, 'gu');
 // Parágrafo com mais de cinco linhas na página da carta (~110 caracteres por linha).
 export const LIMITE_PARAGRAFO = 5 * 110;
+// O reenquadramento "não é X, é Y" (e "não é X, mas é Y"): uma vez por seção é ênfase, repetido vira fórmula.
+// \b não serve depois de "é": em JavaScript o acento não é letra para \b, e "não é o juro, é o fiscal" passava.
+const VERBO_ANTITESE = '(?:é|são|está|estão|foi|foram|era|eram|vem|vêm|seria|seriam)';
+export const RE_ANTITESE = new RegExp(`(?<!\\p{L})n[aã]o\\s+${VERBO_ANTITESE}(?!\\p{L})[^.;:!?\\n]{1,140}?[,;:]\\s*(?:e sim\\s+|mas\\s+)?${VERBO_ANTITESE}(?!\\p{L})`, 'giu');
 
 /** Violações da voz BW num conjunto de seções: bloqueiam (termo e formato) ou pedem revisão (tamanho). */
 export function verificarVoz(secoes) {
   const itens = [];
   for (const s of secoes || []) {
     const textos = [['manchete', s.manchete], ...(s.blocos || []).flatMap((b, i) => [[`bloco ${i + 1} titulo`, b.titulo], [`bloco ${i + 1}`, b.texto]])];
+    const antiteses = textos.flatMap(([onde, texto]) => [...String(texto || '').matchAll(RE_ANTITESE)].map((m) => ({ onde, texto: String(texto), m })));
+    for (const { onde, texto, m } of antiteses.slice(1)) {
+      itens.push({ secao: s.id, onde, origem: 'voz', ref: '', trecho: m[0], contexto: texto.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60), status: 'revisar', motivo: `Reenquadramento "não é X, é Y" usado ${antiteses.length} vezes na seção: a voz BW pede no máximo um. Nos outros, diga direto o que é.` });
+    }
     for (const [onde, texto] of textos) {
       if (!texto) continue;
       const base = { secao: s.id, onde, origem: 'voz', ref: '' };

@@ -293,10 +293,15 @@ export function catalogoDoPainel(m) {
       }
     }
   }
+  // O número da casa é o dos cartões e do mapa de calor do PDF (juro real de 5 anos, PIB Focus do ano
+  // seguinte): com as quatro combinações soltas, a manchete do fiscal saía com uma e os cartões com outra.
+  const base = fatos.find((f) => f.id === `casa.primarioestabiliza.r5a.g${anoFocus + 1}`);
+  if (base) add('casa.primarioestabiliza.base', `${base.rotulo}. É o número da casa, o dos cartões e do mapa de calor do PDF`, base.valor, '%', 1, base.data, base.fonte);
   const prim = m.fiscal?.primario12m?.valor;
   if (fin(prim)) {
-    const melhor = fatos.filter((f) => f.id.startsWith('casa.primarioestabiliza.')).map((f) => f.valor);
-    if (melhor.length) add('casa.distanciafiscal', `Distância entre o menor primário que estabiliza a dívida e o primário observado em 12 meses (${prim.toFixed(2).replace('.', ',')}%), em pp do PIB`, Math.min(...melhor) - prim, 'pp', 1, m.fiscal.primario12m.data, 'Cálculo Brazil Wealth · BCB');
+    const melhor = fatos.filter((f) => /^casa\.primarioestabiliza\.r\d/.test(f.id)).map((f) => f.valor);
+    if (melhor.length) add('casa.distanciafiscal', `Distância entre o menor primário que estabiliza a dívida, a combinação de r e g mais favorável, e o primário observado em 12 meses (${prim.toFixed(2).replace('.', ',')}%), em pp do PIB. Sensibilidade, não o número da casa`, Math.min(...melhor) - prim, 'pp', 1, m.fiscal.primario12m.data, 'Cálculo Brazil Wealth · BCB');
+    if (base) add('casa.distanciafiscal.base', `Distância entre o primário que estabiliza a dívida no número da casa (juro real ETTJ 5 anos, PIB Focus ${anoFocus + 1}) e o primário observado em 12 meses (${prim.toFixed(2).replace('.', ',')}%), em pp do PIB. É o número dos cartões do PDF`, base.valor - prim, 'pp', 1, m.fiscal.primario12m.data, 'Cálculo Brazil Wealth · ANBIMA · BCB');
   }
 
   // Id repetido quebraria a verificação em silêncio: o último venceria.

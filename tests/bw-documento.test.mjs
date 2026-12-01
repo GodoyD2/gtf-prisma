@@ -97,6 +97,22 @@ function cartaDeTeste() {
   return { c, grupos };
 }
 
+test('mapa fiscal: o título usa o PIB Focus do ano seguinte, o mesmo dos cartões', () => {
+  // Com o Focus acima de 1,5%, a menor coluna do mapa é 1,5 e não o Focus: o título lia a menor coluna e
+  // dizia um primário diferente do cartão "Primário que estabiliza" logo abaixo.
+  const { c, grupos } = cartaDeTeste();
+  const painel = structuredClone(PAINEL);
+  painel.focus.tabela.find((l) => l.indicador === 'PIB Total' && l.ano === '2027').hoje = 2;
+  c.painel = painel;
+  const html = documentoDaCarta(c, grupos, ['abertura', 'posicionamento', 'internacional', 'domestico', 'economia']);
+  const titulo = html.match(/estabilizar a dívida de [\d,]+% do PIB exige primário de <em>([\d,]+)%<\/em>/);
+  const cartao = html.match(/<span>Primário que estabiliza<\/span><b>([\d,]+)%<\/b>/);
+  assert.ok(titulo && cartao, 'título e cartão no documento');
+  assert.equal(titulo[1], cartao[1]);
+  assert.equal(titulo[1], '4,9', '(7,9965 − 2) / 102 × 82,93');
+  assert.match(html, /<th>PIB real 1,5%<\/th><th>PIB real 2,0% \(Focus 2027\)<\/th>/, 'a menor coluna continua 1,5');
+});
+
 test('documento: cartões, listas, gráficos no lugar e numeração em ordem', () => {
   const { c, grupos } = cartaDeTeste();
   const html = documentoDaCarta(c, grupos, ['abertura', 'posicionamento', 'internacional', 'domestico', 'economia']);

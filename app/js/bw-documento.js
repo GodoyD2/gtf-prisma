@@ -487,12 +487,14 @@ function mapaFiscal({ numero, painel }) {
   const rs = [...new Set([Math.round(r5 * 100) / 100, 6.5, 5.5].map((x) => Math.round(x * 100) / 100))].sort((a, b) => b - a);
   const gs = [...new Set([fin(gF) ? Math.round(gF * 100) / 100 : 1.5, 1.5, 2.5])].sort((a, b) => a - b);
   const s = (r, g) => ((r - g) / (100 + g)) * d;
+  // O título fala do PIB Focus do ano seguinte, como os cartões fiscais; a menor coluna só sem o Focus.
+  const gTitulo = fin(gF) ? gF : gs[0];
   const todos = rs.flatMap((r) => gs.map((g) => s(r, g)));
   const mx = Math.max(...todos); const mn = Math.min(...todos);
   const cor = (v) => { const f = (v - mn) / ((mx - mn) || 1); return `rgba(${Math.round(196 - 40 * f)}, ${Math.round(110 - 70 * f)}, ${Math.round(106 - 66 * f)}, ${(0.28 + 0.62 * f).toFixed(2)})`; };
   return `<div class="bwd-cartao-grafico">
     <p class="bwd-graf-rot">Gráfico ${numero} · Primário que estabiliza a dívida (% do PIB)</p>
-    <p class="bwd-graf-tit">Com juro real de <em>${num(r5)}%</em> na ETTJ de 5 anos, estabilizar a dívida de ${num(d, 1)}% do PIB exige primário de <em>${num(s(r5, gs[0]), 1)}%</em>${fin(obs) ? `; o observado em 12 meses é ${obs < 0 ? '−' : ''}${num(Math.abs(obs))}%` : ''}.</p>
+    <p class="bwd-graf-tit">Com juro real de <em>${num(r5)}%</em> na ETTJ de 5 anos, estabilizar a dívida de ${num(d, 1)}% do PIB exige primário de <em>${num(s(r5, gTitulo), 1)}%</em>${fin(obs) ? `; o observado em 12 meses é ${obs < 0 ? '−' : ''}${num(Math.abs(obs))}%` : ''}.</p>
     <table class="bwd-calor"><thead><tr><th></th>${gs.map((g) => `<th>PIB real ${num(g, 1)}%${fin(gF) && g === Math.round(gF * 100) / 100 ? ` (Focus ${ano + 1})` : ''}</th>`).join('')}</tr></thead>
     <tbody>${rs.map((r) => `<tr><th>Juro real ${num(r, r === Math.round(r5 * 100) / 100 ? 2 : 1)}%${r === Math.round(r5 * 100) / 100 ? ' (ETTJ 5a)' : ''}</th>${gs.map((g) => `<td style="background:${cor(s(r, g))}" class="${s(r, g) > (mn + mx) / 2 ? 'forte' : ''}">${num(s(r, g), 1)}%</td>`).join('')}</tr>`).join('')}</tbody></table>
     <div class="bwd-graf-pe"><p>s* = (r − g) / (1 + g) × dívida bruta. Quanto mais escuro, maior o esforço fiscal.</p>${fonte(`Cálculo Brazil Wealth · ANBIMA · BCB · ${dt(cv?.data)}`)}</div>

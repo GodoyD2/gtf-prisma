@@ -212,6 +212,28 @@ test('voz BW: termo vetado e número fora do padrão bloqueiam; palavra parecida
   assert.equal(verificarVoz([{ id: 's', manchete: '', blocos: [{ titulo: '', texto: 'x'.repeat(600) }] }])[0].status, 'revisar');
 });
 
+test('voz BW: "não é X, é Y" mais de uma vez na seção pede revisão; uma vez não', () => {
+  const um = verificarVoz([{ id: 's', manchete: 'O problema não é o juro, é o fiscal.', blocos: [{ titulo: 'Inflação', texto: 'A meta não foi alterada, e a transição segue. Não é possível dizer, e sim esperar.' }] }]);
+  assert.deepEqual(um, [], 'uma vez é ênfase, e "não foi alterada, e a transição" não é reenquadramento');
+  const tres = verificarVoz([{ id: 's', manchete: 'O problema não é o juro, é o fiscal.', blocos: [{ titulo: '', texto: 'A inflação não está no teto: está acima. O dólar não vem do exterior, mas vem daqui.' }] }]);
+  assert.deepEqual(tres.map((i) => [i.onde, i.trecho, i.status]), [['bloco 1', 'não está no teto: está', 'revisar'], ['bloco 1', 'não vem do exterior, mas vem', 'revisar']]);
+  assert.match(tres[0].motivo, /3 vezes na seção/);
+  const separadas = verificarVoz([{ id: 'a', blocos: [{ texto: 'Não é o juro, é o fiscal.' }] }, { id: 'b', blocos: [{ texto: 'Não é o câmbio, é o serviço.' }] }]);
+  assert.deepEqual(separadas, [], 'cada seção conta a sua');
+});
+
+test('regras da redação: as lições da revisão da carta de dezembro de 2026', async () => {
+  const { REGRAS, promptSecoes } = await import('../api/_bw-prompts.js');
+  assert.match(REGRAS, /"não é X, é Y"[^.]*no\s+máximo uma vez por seção/);
+  assert.match(REGRAS, /Variação "no ano"[^.]*"em 12 meses" são\s+dados diferentes/);
+  assert.match(REGRAS, /casa\.primarioestabiliza\.base[\s\S]*casa\.distanciafiscal\.base[\s\S]*só entram como sensibilidade/);
+  assert.match(REGRAS, /CARTÕES \(blocos "destaque"\)[\s\S]*COMEÇA pelo\s+número/);
+  assert.match(promptSecoes('abertura', null), /formato de CARTÕES/);
+  assert.match(promptSecoes('posicionamento', null), /Limite em\s+número para uma sub-classe[\s\S]*só se o Comitê o deu/);
+  assert.doesNotMatch(promptSecoes('posicionamento', null), /o limite para Papel High Yield/, 'o teto não é pedido ao modelo sem decisão do Comitê');
+  assert.match(promptSecoes('economia', null), /casa\.distanciafiscal\.base/);
+});
+
 test('checagens de coerência dos scores (especificação 5.3) com o painel de 30/10', () => {
   const classes = (s) => CLASSES.map((c) => ({ classe: c, score: s[c] }));
   // Novembro: curva pré inclinada com RF Pré em 30 gera alerta; o resto passa.
@@ -445,10 +467,18 @@ test('contas da casa no catálogo: CDI real, diferencial, limiar de 8% e r − g
   assert.equal(v('casa.selicmenosfed'), 9.75);
   assert.equal(v('casa.juroreal.pico').toFixed(2), '8.01', 'a carta de novembro: "8,00-8,01% nos vértices de 4 e 5 anos"');
   assert.ok(Math.abs(v('casa.juroreal.distancia8') - (v('casa.juroreal.pico') - 8)) < 1e-12);
-  const s = catalogo.filter((f) => f.id.startsWith('casa.primarioestabiliza.'));
+  const s = catalogo.filter((f) => /^casa\.primarioestabiliza\.r\d/.test(f.id));
   assert.equal(s.length, 4);
   for (const f of s) assert.ok(f.valor > 4 && f.valor < 7, `${f.id} = ${f.valor}`);
   assert.ok(v('casa.distanciafiscal') > 5, 'o primário observado é déficit');
+  // O número da casa é o dos cartões e do mapa de calor do PDF: juro real de 5 anos e PIB Focus do ano
+  // seguinte. Na revisão de dezembro de 2026 a manchete saiu com outra combinação de r e g.
+  const prim = painel.fiscal.primario12m.valor;
+  assert.equal(v('casa.primarioestabiliza.base'), v('casa.primarioestabiliza.r5a.g2027'));
+  assert.equal(v('casa.distanciafiscal.base'), v('casa.primarioestabiliza.r5a.g2027') - prim);
+  // A distância de sempre continua sendo a combinação mais favorável: carta já escrita cita esse id.
+  assert.equal(v('casa.distanciafiscal'), Math.min(...s.map((f) => f.valor)) - prim);
+  assert.match(catalogo.find((f) => f.id === 'casa.distanciafiscal').rotulo, /Sensibilidade, não o número da casa/);
 });
 
 test('pesquisa na web: só trecho citado vira fato; conferência usa o texto da fonte', () => {
