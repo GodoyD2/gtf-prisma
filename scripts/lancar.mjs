@@ -37,6 +37,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { razao } from '../app/js/engine.js';
 import { lerData, lerNumero, normalizarTicker } from '../app/js/fmt.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -163,6 +164,14 @@ export function planejar(payload, carteiraId, linhas, { forcar = false, gerarId 
       erros.push(`${l.dt} venda de ${l.qtd} ${l.ticker}: a carteira só tem ${p.qtd}. Confira a quantidade (ou use --forcar).`);
       continue;
     }
+    // Compra sobre posição vendida COBRE o vendido: devolve a garantia e credita no saldo só o resultado,
+    // como a contrapartida() do store.js. Passar do zero na mesma ordem é recusado (parte cobre, parte abre comprado).
+    let vendido = null;
+    if (l.tipo === 'compra' && l.ticker !== 'CAIXA' && !p.evento && p.qtd < -1e-6) {
+      if (l.qtd > -p.qtd + 1e-6) { erros.push(`${l.dt} compra de ${l.qtd} ${l.ticker}: o vendido é de ${-p.qtd}. Divida a ordem em cobertura e compra.`); continue; }
+      vendido = razao([...existentes, ...novas].filter((t) => t.ticker === l.ticker && t.dt <= l.dt)).get(l.ticker);
+      if (!(vendido?.qtd < 0)) { erros.push(`${l.dt} compra de ${l.ticker}: posição negativa sem venda a descoberto marcada.`); continue; }
+    }
     p.qtd += l.tipo === 'compra' ? l.qtd : -l.qtd;
 
     const tx = { id: gerarId(), carteiraId, dt: l.dt, tipo: l.tipo, ticker: l.ticker, qtd: l.qtd, preco: l.preco,
@@ -170,7 +179,11 @@ export function planejar(payload, carteiraId, linhas, { forcar = false, gerarId 
     novas.push(tx);
     // CAIXA lançado à mão já É o dinheiro: contrapartida dele anularia o próprio lançamento.
     // Venda a descoberto não mexe no saldo (o recebido é garantia), igual ao store.js.
-    if (carteira.caixaAutomatico && tx.ticker !== 'CAIXA' && !tx.descoberto) { const c = contrapartida(tx); if (c) novas.push(c); }
+    if (vendido) {
+      tx.cobre = true;
+      const resultado = vendido.pm * tx.qtd - (tx.qtd * tx.preco + tx.taxas);
+      if (carteira.caixaAutomatico && Math.abs(resultado) >= 0.005) novas.push({ ...contrapartida({ ...tx, taxas: 0 }), tipo: resultado > 0 ? 'compra' : 'venda', qtd: Math.abs(resultado), obs: `resultado do vendido em ${tx.ticker}`, semFluxo: true });
+    } else if (carteira.caixaAutomatico && tx.ticker !== 'CAIXA' && !tx.descoberto) { const c = contrapartida(tx); if (c) novas.push(c); }
   }
   return { carteira, novas, puladas, erros, posicaoDepois: pos };
 }

@@ -104,3 +104,13 @@ test('posição ignora CAIXA e marca papel com evento societário', () => {
   assert.equal(pos.CAIXA, undefined);
   assert.equal(pos.MGLUK610.evento, true);
 });
+
+test('compra que cobre o vendido credita no saldo só o resultado', () => {
+  const base = { carteiras: [{ id: 'x', caixaAutomatico: true }], transacoes: [{ id: 'v', carteiraId: 'x', dt: '2026-11-06', tipo: 'venda', ticker: 'AAAA3', qtd: 100, preco: 10, taxas: 0, descoberto: true }] };
+  const l = (qtd, preco) => ({ dt: '2026-11-26', tipo: 'compra', ticker: 'AAAA3', qtd, preco, taxas: 0, obs: '' });
+  const { novas, erros } = planejar(base, 'x', [l(40, 12), l(60, 9)]);
+  assert.deepEqual(erros, []);
+  assert.deepEqual(novas.filter((t) => t.par).map((t) => [t.tipo, t.qtd, t.semFluxo]), [['venda', 80, true], ['compra', 60, true]]);
+  assert.ok(novas.filter((t) => !t.par).every((t) => t.cobre));
+  assert.equal(planejar(base, 'x', [l(101, 9)]).erros.length, 1);
+});
