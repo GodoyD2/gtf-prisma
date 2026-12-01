@@ -51,14 +51,23 @@ export function efeitoCruzado(carta, limiar = 0.05) {
 }
 
 export function fraseDoEfeitoCruzado(itens, carta = null) {
-  if (!itens.length) return '';
   const pp = (v) => (Math.abs(v) < 0.005 ? '0,00' : `${v > 0 ? '+' : '−'}${br(Math.abs(v))}`);
-  const partes = itens.map((x) => `${x.classe} (score ${x.score} mantido) variou de ${pp(x.de)} a ${pp(x.ate)} pp entre os perfis`);
-  // Versão SAA diferente da anterior (Revisão 2 em dezembro/2026): a variação não é só normalização.
+  const parte = (x) => `${x.classe} (score ${x.score} mantido) variou de ${pp(x.de)} a ${pp(x.ate)} pp entre os perfis`;
+  // Primeira edição com Fundos Imobiliários (dezembro/2026): a classe nova e as que cederam banda a ela vêm na
+  // frase da transição (api/_bw-carta.js), com a conta; as demais com score mantido mudaram pela normalização.
+  // Nenhuma das frases cita a versão da política: elas vão para a carta.
+  const tr = carta?.alocacao?.transicao;
+  const fora = new Set(tr?.frase ? [tr.classe, ...(tr.afetadas || [])] : []);
+  const demais = itens.filter((x) => !fora.has(x.classe)).map(parte);
   const antes = carta?.anterior?.politica;
   const agora = carta?.alocacao?.politica;
-  if (antes && agora && antes !== agora) return `Mudança de política, não de visão: a SAA passou de ${antes} para ${agora}, com bandas novas, então os pesos das classes com score mantido também mudaram: ${partes.join('; ')}. Ler a visão pelo score, não pela variação do peso.`;
-  return `Efeito da normalização, não mudança de visão: ${partes.join('; ')}. O motor divide os pesos pela soma das posições na banda, então mexer no score de uma classe move as demais.`;
+  let leitura = '';
+  if (demais.length) {
+    if (tr?.frase && tr.afetadas?.length) leitura = `Nas demais classes com score mantido, a variação é efeito da normalização: ${demais.join('; ')}.`;
+    else if (antes && agora && antes !== agora) leitura = `Mudança de política, não de visão: as bandas da política de alocação mudaram nesta edição, então os pesos das classes com score mantido também mudaram: ${demais.join('; ')}. Ler a visão pelo score, não pela variação do peso.`;
+    else leitura = `Efeito da normalização, não mudança de visão: ${demais.join('; ')}. O motor divide os pesos pela soma das posições na banda, então mexer no score de uma classe move as demais.`;
+  }
+  return [tr?.frase || '', leitura].filter(Boolean).join(' ');
 }
 
 /** Peso final fora da banda [mín, máx] da política (a normalização pode empurrar para fora). */

@@ -206,16 +206,23 @@ function efeitoCruzadoDoc(c) {
   const v = c.alocacao?.variacoes;
   if (!v) return '';
   const pp = (x) => (Math.abs(x) < 0.005 ? '0,00' : `${x > 0 ? '+' : '−'}${num(Math.abs(x))}`);
-  const itens = ordenadas(c).filter((l) => fin(l.anterior) && l.score === l.anterior).map((l) => {
+  // Primeira edição com Fundos Imobiliários (dezembro/2026): a classe nova e as que cederam banda a ela vêm na
+  // frase da transição, gravada pelo servidor com a conta; as demais com score mantido mudaram pela normalização.
+  const tr = c.alocacao?.transicao;
+  const fora = new Set(tr?.frase ? [tr.classe, ...(tr.afetadas || [])] : []);
+  const itens = ordenadas(c).filter((l) => !fora.has(l.classe) && fin(l.anterior) && l.score === l.anterior).map((l) => {
     const mov = PERFIS.map((p) => v[p]?.[l.classe]).filter(fin);
     return mov.length && Math.max(...mov.map(Math.abs)) >= 0.05 ? `${l.classe} (score ${l.score} mantido) variou de ${pp(Math.min(...mov))} a ${pp(Math.max(...mov))} pp entre os perfis` : '';
   }).filter(Boolean);
-  if (!itens.length) return '';
-  // Versão SAA diferente da anterior (Revisão 2 em dezembro/2026): a variação não é só normalização.
   const antes = c.anterior?.politica;
   const agora = c.alocacao?.politica;
-  if (antes && agora && antes !== agora) return `Mudança de política, não de visão: a SAA passou de ${antes} para ${agora}, com bandas novas, então os pesos das classes com score mantido também mudaram: ${itens.join('; ')}. Ler a visão pelo score, não pela variação do peso.`;
-  return `Efeito da normalização, não mudança de visão: ${itens.join('; ')}. O motor divide os pesos pela soma das posições na banda, então mexer no score de uma classe move as demais.`;
+  let leitura = '';
+  if (itens.length) {
+    if (tr?.frase && tr.afetadas?.length) leitura = `Nas demais classes com score mantido, a variação é efeito da normalização: ${itens.join('; ')}.`;
+    else if (antes && agora && antes !== agora) leitura = `Mudança de política, não de visão: as bandas da política de alocação mudaram nesta edição, então os pesos das classes com score mantido também mudaram: ${itens.join('; ')}. Ler a visão pelo score, não pela variação do peso.`;
+    else leitura = `Efeito da normalização, não mudança de visão: ${itens.join('; ')}. O motor divide os pesos pela soma das posições na banda, então mexer no score de uma classe move as demais.`;
+  }
+  return [tr?.frase || '', leitura].filter(Boolean).join(' ');
 }
 
 function rosca(pesos) {
@@ -229,6 +236,15 @@ function rosca(pesos) {
     return arco;
   }).join('');
   return `<svg viewBox="0 0 120 120" class="bwd-rosca">${arcos}<circle r="35" cx="60" cy="60" fill="#fff"/></svg>`;
+}
+
+/** Na estreia de uma classe, o lead da página diz por que a tabela tem linha sem variação. */
+function avisoDaTransicao(a) {
+  const tr = a?.transicao;
+  if (!tr?.frase) return '';
+  const sem = (tr.semComparacao || []).map((n) => ROTULO_AGREGADO[n] || n);
+  const linhas = sem.length === 1 ? `a linha ${sem[0]} fica sem variação` : sem.length ? `as linhas ${sem.join(' e ')} ficam sem variação` : '';
+  return ` A classe ${tr.classe} estreia nesta edição${linhas ? ` e ${linhas}` : ''}: a leitura do motor, abaixo da tabela, explica.`;
 }
 
 function alocacao(c, sec) {
@@ -251,7 +267,7 @@ function alocacao(c, sec) {
   return pagina('aloc', `
     ${sobretitulo('02 · Alocação por perfil')}
     <h2>Alocação por perfil · <em>${esc(nomeMes(c.mes))}/${c.mes.slice(0, 4)}</em>.</h2>
-    <p class="bwd-lead">Pesos do motor BW para cliente Híbrido (bandas originais), liquidez zero. Entre parênteses, a variação em pontos percentuais contra a edição anterior.</p>
+    <p class="bwd-lead">Pesos do motor BW para cliente Híbrido (bandas originais), liquidez zero. Entre parênteses, a variação em pontos percentuais contra a edição anterior.${esc(avisoDaTransicao(a))}</p>
     <div class="bwd-cartao-grafico">
       <p class="bwd-graf-rot">Gráfico 2 · Carteiras recomendadas por perfil</p>
       <p class="bwd-graf-tit">${titulo(sec?.manchete || '')}</p>

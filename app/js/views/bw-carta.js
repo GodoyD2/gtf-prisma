@@ -178,6 +178,7 @@ function tabelaDeAlocacao(c) {
       return `<td>${fmt.numero(v, 2)}%${fin(d) && d !== 0 ? ` <small class="${d > 0 ? 'alta' : 'baixa'}">(${d > 0 ? '+' : '−'}${fmt.numero(Math.abs(d), 2)})</small>` : ''}</td>`;
     }).join('')}</tr>`).join('')}</tbody></table></div>
     <small class="mudo-2">Motor BW, política SAA ${esc(a.politica || '2026')}, cliente Híbrido, liquidez zero. Entre parênteses, a variação contra os pesos publicados na edição anterior. Calculado, não editável.</small>
+    ${a.transicao?.frase ? `<p class="mudo-2"><small>${esc(a.transicao.frase)}</small></p>` : ''}
     ${a.divergencias?.length ? `<div class="bw-aviso">O motor não reproduz estes pesos do PDF importado: ${a.divergencias.map(esc).join(' · ')}</div>` : ''}`;
 }
 

@@ -412,6 +412,23 @@ test('fluxo: criar, transcrição, proposta, decisões, redação, bloqueio e pu
     assert.equal(dezAloc.variacoes.Conservador['Fundos Imobiliários'], null, 'classe nova: variação "nova", não zero');
     assert.equal(dezAloc.variacoes.Conservador['RF Pós-fixada'], -1.38, 'os mesmos scores, com 2,19% indo para FII');
     assert.equal(dezAloc.agregados.Moderado['Renda variável total'], Math.round((dezAloc.pesos.Moderado['RV Conservadora'] + dezAloc.pesos.Moderado['RV Agressiva'] + dezAloc.pesos.Moderado['Fundos Imobiliários'] + dezAloc.pesos.Moderado['RV Exterior']) * 100) / 100);
+    // Estreia dos FIIs: RV Brasil sem comparação, renda variável total contra RV Cons + RV Agr + RV Ext de novembro,
+    // e a frase da transição na alocação, na leitura do motor e nas decisões, sem o nome da política.
+    assert.equal(dezAloc.agregadosAntes.Moderado['RV Brasil (Cons. + Agr.)'], undefined, 'RV Brasil sem comparação na estreia dos FIIs');
+    assert.equal(dezAloc.agregadosAntes.Moderado['Renda variável total'], Math.round((dezAloc.anteriores.Moderado['RV Conservadora'] + dezAloc.anteriores.Moderado['RV Agressiva'] + dezAloc.anteriores.Moderado['RV Exterior']) * 100) / 100);
+    assert.deepEqual(dezAloc.transicao.afetadas, ['RV Conservadora', 'RV Agressiva']);
+    assert.deepEqual(dezAloc.transicao.perfis, ['Moderado', 'Arrojado', 'Agressivo']);
+    assert.deepEqual(dezAloc.transicao.aditivos, ['Conservador']);
+    assert.equal(dezAloc.transicao.mesmaSoma, true);
+    assert.match(dezAloc.transicao.frase, /^Entrada dos Fundos Imobiliários/);
+    assert.ok(dezAloc.transicao.frase.includes('RV Brasil (Cons. + Agr.)'));
+    assert.doesNotMatch(dezAloc.transicao.frase, /2026-11-04|2026-12|SAA/);
+    const ctx = await import('../api/_bw-contexto.js');
+    assert.ok(ctx.fraseDoEfeitoCruzado(ctx.efeitoCruzado(dezDepois.carta), dezDepois.carta).startsWith(dezAloc.transicao.frase));
+    const { decisoesEmTexto: decisoes } = await import('../api/_bw-carta.js');
+    const decDez = decisoes(dezDepois.carta);
+    assert.match(decDez, /PRIMEIRA EDIÇÃO COM FUNDOS IMOBILIÁRIOS/);
+    assert.doesNotMatch(decDez, /política SAA/);
     assert.equal(dez.carta.anterior.mes, '2026-11');
     const lista = (await executarBwCarta({ method: 'GET', query: { acao: 'lista' } })).body.cartas.map((c) => `${c.mes}:${c.status}`);
     assert.deepEqual(lista, ['2026-12:rascunho', '2026-11:publicada']);

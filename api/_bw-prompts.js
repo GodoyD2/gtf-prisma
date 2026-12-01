@@ -442,7 +442,9 @@ export const GRUPOS = {
   (use as linhas de total "Exterior (RF + RV)", "RV Brasil (Cons. + Agr.)" e
   "Renda variável total (RV Brasil + FII + RV Exterior)"); um ou dois blocos
   "paragrafo" explicando por que as variações ficam dentro das bandas e o que
-  mais se moveu. Se as decisões trouxerem GRADES CONDICIONADAS, um bloco "grade"
+  mais se moveu (se as decisões disserem que é a PRIMEIRA EDIÇÃO de uma classe,
+  comece pelo que elas pedem; linha de total sem variação não ganha uma). Se as
+  decisões trouxerem GRADES CONDICIONADAS, um bloco "grade"
   por grade (titulo = nome da grade) com o evento, a data e o peso que muda em
   cada perfil (ids "grade.<nome>.alocacao.<perfil>.<classe>").
 - id "classes": titulo "Visão por Classe de Ativo"; manchete curta; para CADA uma

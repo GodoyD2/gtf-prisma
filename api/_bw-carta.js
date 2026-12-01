@@ -25,7 +25,7 @@ import { lerPainel } from './_bw.js';
 import { chamarClaude, pesquisarNaWeb, temChave, MODELO, MODELO_REDACAO } from './_claude.js';
 import { catalogoDoPainel, catalogoEmTexto } from './_bw-fatos.js';
 import { verificarCarta, normalizar, extrairNumeros, verificarVoz, checarScores, distribuicaoDeScores } from './_bw-verificar.js';
-import { pesosPublicaveis, variacoes, agregados, POLITICA_VIGENTE, POLITICA_ANTERIOR, classesDa, bandasDa, politicaDaEdicao } from './_bw-motor.js';
+import { pesosPublicaveis, variacoes, agregados, agregadosAnteriores, RENDA_VARIAVEL_TOTAL, POLITICA_VIGENTE, classesDa, bandasDa, politicaDaEdicao } from './_bw-motor.js';
 import { politicaDoMes } from './_saa.js';
 import { scoreMaximo } from '../app/js/bw-classes.js';
 import { contextPackDaCarta, conferirContextPack, efeitoCruzado, fraseDoEfeitoCruzado } from './_bw-contexto.js';
@@ -149,8 +149,12 @@ export function textoDoDocx(buf) {
  * anteriores. A diferença existe: a carta de setembro/2026 arredondou o perfil
  * Agressivo tirando o centavo de RV Exterior (30,28%) e não de RF Pós (7,21%), e a
  * de outubro imprimiu −0,59 e −1,44 contra esses números impressos. Exportado para o teste.
+ *
+ * `politicaAntes` é a versão SAA da edição anterior. Quando esta edição estreia uma classe (Fundos
+ * Imobiliários em dezembro/2026), a alocação leva `transicao`: que bandas cederam espaço à classe nova, em
+ * que perfis, e a frase que a tela, o PDF e o modelo usam para explicar a variação.
  */
-export function alocacaoDosScores(classes, politica, publicadosAntes = null) {
+export function alocacaoDosScores(classes, politica, publicadosAntes = null, politicaAntes = null) {
   // As classes são as da VERSÃO (10 até novembro/2026, 11 desde a Revisão 2), na ordem dela. Sem versão,
   // erro (classesDa): o padrão antigo virou outra régua quando a vigente passou a ter 11 classes.
   const lista = classesDa(politica);
@@ -164,11 +168,84 @@ export function alocacaoDosScores(classes, politica, publicadosAntes = null) {
   const completos = (t) => t && lista.filter((c) => c !== 'Fundos Imobiliários').every((c) => tinha(t, c));
   const anteriores = completos(publicadosAntes) ? publicadosAntes
     : lista.every((c) => Number.isInteger(antes[c])) ? pesosPublicaveis(antes, politica) : null;
+  const tot = agregados(pesos);
+  const totAntes = agregadosAnteriores(anteriores, pesos);
+  const transicao = transicaoDaClasseNova({ lista, classes, anteriores, pesos, politica, politicaAntes, tot, totAntes });
   // A política vai gravada com as bandas e as classes: regra editada depois não muda a conta de uma carta já feita.
-  return { pesos, anteriores, politica: idDaPolitica(politica), bandas: bandasDa(politica), classes: lista, motor: 'BW Híbrido, liquidez zero', variacoes: anteriores ? variacoes(pesos, anteriores) : null, agregados: agregados(pesos), agregadosAntes: agregados(anteriores) };
+  return { pesos, anteriores, politica: idDaPolitica(politica), bandas: bandasDa(politica), classes: lista, motor: 'BW Híbrido, liquidez zero', variacoes: anteriores ? variacoes(pesos, anteriores) : null, agregados: tot, agregadosAntes: totAntes, ...(transicao ? { transicao } : {}) };
 }
 
 const idDaPolitica = (politica) => (politica && typeof politica === 'object' ? politica.id : politica);
+
+// ------------------------------------------------------------------ classe nova na alocação
+
+const NOVA = 'Fundos Imobiliários';
+const juntarLista = (l) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`);
+const ppBr = (v) => `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}`;
+
+/**
+ * A Revisão 2 da política de alocação (dezembro/2026) deu aos Fundos Imobiliários bandas tiradas das de
+ * RV Conservadora e RV Agressiva no Moderado, no Arrojado e no Agressivo, com a soma dos alvos das três igual à
+ * das duas na política anterior; no Conservador a classe entra sem tirar banda de ninguém. Sem explicar, a
+ * tabela mostra RV Brasil caindo mais de 5 pp como se fosse decisão do Comitê. Devolve null fora dessa estreia.
+ * A frase não cita versão nem nome de política: ela vai para a carta.
+ */
+function transicaoDaClasseNova({ lista, classes, anteriores, pesos, politica, politicaAntes, tot, totAntes }) {
+  if (!lista.includes(NOVA) || !anteriores || !pesos) return null;
+  if (PERFIS.some((p) => fin(anteriores[p]?.[NOVA]))) return null;
+  const bAgora = bandasDa(politica) || {};
+  const bAntes = politicaAntes ? bandasDa(politicaAntes) : null;
+  const mudou = (cl, k) => JSON.stringify(bAntes?.[cl]?.[k]) !== JSON.stringify(bAgora?.[cl]?.[k]);
+  const porBanda = bAntes ? lista.filter((cl) => cl !== NOVA && PERFIS.some((_, k) => mudou(cl, k))) : [];
+  const conhecidas = Boolean(bAntes) && porBanda.length > 0;
+  const afetadas = conhecidas ? porBanda : [];
+  const perfis = conhecidas ? PERFIS.filter((_, k) => afetadas.some((cl) => mudou(cl, k))) : [];
+  const alvo = (b, cl, k) => (fin(b?.[cl]?.[k]?.[1]) ? b[cl][k][1] : 0);
+  const mesmaSoma = conhecidas && perfis.length > 0 && perfis.every((p) => {
+    const k = PERFIS.indexOf(p);
+    const antes = afetadas.reduce((s, cl) => s + alvo(bAntes, cl, k), 0);
+    const agora = afetadas.reduce((s, cl) => s + alvo(bAgora, cl, k), 0) + alvo(bAgora, NOVA, k);
+    return Math.abs(antes - agora) < 1e-9;
+  });
+  const aditivos = conhecidas ? PERFIS.filter((p) => !perfis.includes(p) && (pesos[p]?.[NOVA] || 0) > 0) : [];
+  const caem = afetadas.filter((cl) => perfis.every((p) => (pesos[p]?.[cl] ?? 0) < (anteriores[p]?.[cl] ?? 0)));
+  const semComparacao = Object.keys(tot?.[PERFIS[0]] || {}).filter((n) => !fin(totAntes?.[PERFIS[0]]?.[n]));
+  const rvTotal = {};
+  for (const p of PERFIS) {
+    const v = tot?.[p]?.['Renda variável total'];
+    const a = totAntes?.[p]?.['Renda variável total'];
+    if (fin(v) && fin(a)) rvTotal[p] = Math.round((v - a) * 100) / 100;
+  }
+  const linha = new Map((classes || []).map((l) => [l.classe, l]));
+  const scoreTxt = (cl) => {
+    const l = linha.get(cl);
+    if (!l || !fin(l.score)) return cl;
+    if (fin(l.anterior) && l.anterior !== l.score) return `${cl} (score de ${l.anterior} para ${l.score})`;
+    return fin(l.anterior) ? `${cl} (score ${l.score} mantido)` : `${cl} (score ${l.score})`;
+  };
+  const semPiora = caem.every((cl) => { const l = linha.get(cl); return !l || !fin(l.anterior) || l.score >= l.anterior; });
+  const nosPerfis = (l) => (l.length === 1 ? `no perfil ${l[0]}` : `nos perfis ${juntarLista(l)}`);
+  const linhasSem = semComparacao.length === 1 ? `a linha ${semComparacao[0]} não tem comparação` : `as linhas ${juntarLista(semComparacao)} não têm comparação`;
+  const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const frases = [];
+  if (conhecidas) {
+    frases.push(mesmaSoma
+      ? `Entrada dos ${NOVA}: a política de alocação passou a ter a classe com bandas próprias, tiradas das de ${juntarLista(afetadas)} ${nosPerfis(perfis)} (${perfis.length === 1 ? 'nele' : 'em cada um deles'}, a soma dos alvos de ${juntarLista([...afetadas, NOVA])} é a mesma da política anterior).`
+      : `Entrada dos ${NOVA}: a política de alocação passou a ter a classe com bandas próprias, e as bandas de ${juntarLista(afetadas)} mudaram ${nosPerfis(perfis)}.`);
+    const cauda = semComparacao.length ? `, e ${linhasSem} com a edição anterior.` : '.';
+    if (caem.length && semPiora) frases.push(`Por isso ${juntarLista(caem.map(scoreTxt))} ${caem.length === 1 ? 'perde' : 'perdem'} peso nesses perfis sem que a visão sobre ${caem.length === 1 ? 'ela' : 'elas'} tenha piorado${cauda}`);
+    else if (caem.length) frases.push(`Por isso parte da queda de peso de ${juntarLista(caem.map(scoreTxt))} nesses perfis vem da troca de bandas, não do score${cauda}`);
+    else if (semComparacao.length) frases.push(`${maiuscula(linhasSem)} com a edição anterior.`);
+    if (aditivos.length) frases.push(`${aditivos.length === 1 ? `No ${aditivos[0]}` : `Nos perfis ${juntarLista(aditivos)}`}, a classe entra sem tirar banda de outra classe, e o peso dela sai das demais pela normalização.`);
+  } else {
+    frases.push(`Entrada dos ${NOVA}: a classe estreia nesta edição.`);
+    if (semComparacao.length) frases.push(`${maiuscula(linhasSem)} com a edição anterior.`);
+  }
+  const comRv = PERFIS.filter((p) => p in rvTotal);
+  if (comRv.length) frases.push(`Somando as classes de renda variável (${juntarLista(RENDA_VARIAVEL_TOTAL['Renda variável total'])}), a variação contra a edição anterior foi de ${juntarLista(comRv.map((p, i) => `${ppBr(rvTotal[p])}${i === 0 ? ' pp' : ''} no ${p}`))}.`);
+  return { classe: NOVA, afetadas, perfis, aditivos, caem, semComparacao, mesmaSoma, rvTotal, frase: frases.join(' ') };
+}
+
 export { politicaDaEdicao };
 /** Classes de uma edição, na ordem da versão dela. */
 export function classesDaCarta(carta) {
@@ -259,7 +336,7 @@ export function decisoesEmTexto(carta) {
     linhas.push(`- ${c.classe}: ${fin(c.anterior) ? `${c.anterior} -> ` : ''}${c.score} (${faixaDoScore(c.score, c.classe)})${c.justificativa ? `. Por quê: ${c.justificativa}` : ''}`, `  ids: ${ids.join(' | ')}`);
   }
   if (carta.alocacao?.confirmada) {
-    linhas.push('', `ALOCAÇÃO POR PERFIL calculada pelo motor BW (política SAA ${carta.alocacao.politica || POLITICA_ANTERIOR}, cliente Híbrido, liquidez zero, R$ 1 MM), em % do patrimônio. A variação é em pp contra os scores anteriores, pelo mesmo motor. Ids exatos:`)
+    linhas.push('', 'ALOCAÇÃO POR PERFIL calculada pelo motor BW (cliente Híbrido, liquidez zero, R$ 1 MM), em % do patrimônio. A variação é em pp contra a alocação da edição anterior: os pesos que ela publicou (a conta que o leitor refaz na tabela) ou, sem eles, o motor rodado nos scores anteriores. Ids exatos:');
     for (const p of PERFIS) {
       for (const c of classesDaCarta(carta)) {
         const v = carta.alocacao.pesos[p][c];
@@ -276,6 +353,15 @@ export function decisoesEmTexto(carta) {
     if (!carta.alocacao.anteriores) linhas.push('(sem alocação anterior: não há variação contra o mês passado)');
     const novas = classesDaCarta(carta).filter((c) => carta.alocacao.anteriores && !fin(carta.alocacao.anteriores?.[PERFIS[0]]?.[c]));
     if (novas.length) linhas.push(`(classe nova nesta edição, sem variação contra o mês passado: ${novas.join(', ')})`);
+    const tr = carta.alocacao.transicao;
+    if (tr?.frase) {
+      const partes = [`PRIMEIRA EDIÇÃO COM ${tr.classe.toUpperCase()}: o fato está em efeitoCruzado, abaixo. Na seção de alocação, diga em uma ou duas frases, antes de comentar as variações, ${tr.afetadas?.length ? (tr.mesmaSoma ? `que a classe ganhou bandas próprias, tiradas das de ${juntarLista(tr.afetadas)}` : `que a classe ganhou bandas próprias e que as bandas de ${juntarLista(tr.afetadas)} mudaram`) : 'que a classe estreia nesta edição'}.`];
+      if (tr.caem?.length) partes.push(`Nunca apresente a queda de peso de ${juntarLista(tr.caem)} como decisão do Comitê.`);
+      if (tr.semComparacao?.length) partes.push(tr.semComparacao.length === 1 ? `A linha ${tr.semComparacao[0]} não tem variação nesta edição: não calcule uma.` : `As linhas ${juntarLista(tr.semComparacao)} não têm variação nesta edição: não calcule nenhuma.`);
+      if (Object.keys(tr.rvTotal || {}).length) partes.push('Para o efeito em renda variável, use os ids alocacao_delta.<perfil>.Renda variável total.');
+      partes.push('Não cite o nome nem o id da política de alocação.');
+      linhas.push(`(${partes.join(' ')})`);
+    }
     const grades = (carta.grades || []).filter((g) => g.confirmada && g.pesos);
     if (grades.length) {
       linhas.push('', 'GRADES CONDICIONADAS APROVADAS PELO COMITÊ (scores que mudam SE o evento ocorrer; a grade principal acima vale até lá). Ids exatos:');
@@ -587,7 +673,7 @@ async function propor({ mes }) {
     c.grade.confirmada = c.grade.classes.every((l) => Number.isInteger(l.score)) && Boolean(c.tese) && fiiConfirmado(c);
     c.teseConfirmada = Boolean(c.tese);
     c.decisoesPeloModelo = true;
-    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos);
+    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos, c.anterior?.politica);
     c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false, politica: c.alocacao?.politica, bandas: c.alocacao?.bandas, classes: c.alocacao?.classes };
     recalcularGrades(c);
     registrarCusto(c, 'proposta', r);
@@ -628,7 +714,7 @@ async function decidir({ mes, versao, classes, projecoes, tese, confirmarGrade, 
       c.projecoes = projecoes.filter((p) => p.indicador && p.ano && fin(Number(p.valor))).map((p) => ({ indicador: p.indicador, ano: String(p.ano), valor: Number(p.valor), citacao: p.citacao || '' }));
     }
     // A alocação acompanha os scores, sempre: recalculada a cada gravação e confirmada junto com eles.
-    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos);
+    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos, c.anterior?.politica);
     c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false, politica: c.alocacao?.politica, bandas: c.alocacao?.bandas, classes: c.alocacao?.classes };
     recalcularGrades(c);
   });
@@ -1047,7 +1133,7 @@ export async function confirmarScores({ mes, scores = [], email }) {
       linha.confirmadoPor = { email, em: new Date().toISOString() };
     }
     c.grade.confirmada = Boolean(c.tese) && c.grade.classes.every((l) => Number.isInteger(l.score)) && fiiConfirmado(c);
-    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos);
+    const aloc = alocacaoDosScores(c.grade.classes, politicaDaEdicao(c), c.anterior?.pesos, c.anterior?.politica);
     c.alocacao = aloc ? { ...aloc, confirmada: c.grade.confirmada } : { pesos: null, anteriores: null, confirmada: false, politica: c.alocacao?.politica, bandas: c.alocacao?.bandas, classes: c.alocacao?.classes };
     recalcularGrades(c);
   });

@@ -106,3 +106,21 @@ export function agregados(pesos) {
   const linhas = { ...AGREGADOS, ...(PERFIS.some((p) => 'Fundos Imobiliários' in (pesos[p] || {})) ? RENDA_VARIAVEL_TOTAL : {}) };
   return Object.fromEntries(PERFIS.map((p) => [p, Object.fromEntries(Object.entries(linhas).map(([nome, cls]) => [nome, Math.round(cls.reduce((a, c) => a + (pesos[p][c] || 0), 0) * 100) / 100]))]));
 }
+
+/**
+ * Totais da edição anterior para comparar com os desta. Na primeira edição com Fundos Imobiliários
+ * (dezembro/2026), a classe nova ganhou bandas tiradas das de RV Conservadora e RV Agressiva: a linha
+ * "RV Brasil (Cons. + Agr.)" deixou de medir a mesma coisa e fica sem comparação, e a "Renda variável total"
+ * compara com a soma das classes de renda variável que a edição anterior tinha (RV Conservadora, RV Agressiva
+ * e RV Exterior).
+ */
+export function agregadosAnteriores(anteriores, atuais) {
+  if (!anteriores) return null;
+  const temFii = (t) => PERFIS.some((p) => fin(t?.[p]?.['Fundos Imobiliários']));
+  if (!temFii(atuais) || temFii(anteriores)) return agregados(anteriores);
+  const soma = (p, cls) => Math.round(cls.reduce((a, c) => a + (anteriores[p]?.[c] || 0), 0) * 100) / 100;
+  return Object.fromEntries(PERFIS.map((p) => [p, {
+    'Exterior (RF + RV)': soma(p, AGREGADOS['Exterior (RF + RV)']),
+    'Renda variável total': soma(p, RENDA_VARIAVEL_TOTAL['Renda variável total']),
+  }]));
+}
