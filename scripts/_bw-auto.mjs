@@ -316,6 +316,11 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
  */
 export function htmlDaCarta({ carta, grupos, ordem, definicoes }, { documentoDaCarta, rodapeDaCarta, paginasNomeadas, PAGINA_ESCURA, css, titulo }) {
   const corpo = documentoDaCarta({ ...carta, definicoes }, grupos, ordem);
+  return paginaParaImprimir({ titulo, css, rodape: rodapeDaCarta(carta), paginas: `${paginasNomeadas(carta)} ${PAGINA_ESCURA}`, corpo });
+}
+
+/** O HTML que o Chrome imprime: fontes da carta, a regra geral do @page com o rodapé e as páginas nomeadas depois dela. */
+export function paginaParaImprimir({ titulo, css, rodape, paginas, corpo }) {
   return `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -325,8 +330,8 @@ ${css}
 :root { color-scheme: light; }
 html, body { margin: 0; padding: 0; background: #fff; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-@page { size: A4; margin: 19mm 15mm 17mm; ${rodapeDaCarta(carta)} }
-${paginasNomeadas(carta)} ${PAGINA_ESCURA}
+@page { size: A4; margin: 19mm 15mm 17mm; ${rodape} }
+${paginas}
 </style></head>
 <body><div class="bwd-folha rel-impressao">${corpo}</div></body></html>`;
 }

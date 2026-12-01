@@ -6,8 +6,9 @@ import { randomUUID } from 'node:crypto';
 import { DATA_DIR } from './_core.js';
 
 const erro = (status, message) => Object.assign(new Error(message), { status });
-// bw:regras (vigente) e bw:regras:v<n> (histórico) são as regras do motor (api/_bw-regras.js).
-const PREFIXOS = /^bw:(carta:|proposta:|regras(:v\d+)?$)/;
+// bw:regras (vigente) e bw:regras:v<n> (histórico) são as regras do motor (api/_bw-regras.js); bw:resumida:<mês> é a
+// carta dos clientes (api/_bw-resumida.js).
+const PREFIXOS = /^bw:(carta:|resumida:|proposta:|regras(:v\d+)?$)/;
 
 
 const arquivoLocal = () => process.env.PRISMA_BW_ARQUIVO || path.join(DATA_DIR, 'bw.json');

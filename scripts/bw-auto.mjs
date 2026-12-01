@@ -267,7 +267,7 @@ async function escolherPainel(o, mes, principal, lerRegistro) {
 
 // ------------------------------------------------------------------ documento
 
-function acharChrome() {
+export function acharChrome() {
   const fixos = [process.env.CHROME, process.env.PRISMA_CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/opt/pw-browsers/chromium'].filter(Boolean);
   for (const c of fixos) { try { if (fs.statSync(c).isFile()) return c; } catch { /* segue */ } }
   for (const n of ['google-chrome', 'chromium', 'chromium-browser']) {
@@ -276,7 +276,7 @@ function acharChrome() {
   return null;
 }
 
-function imprimir(chrome, htmlArq, pdfArq) {
+export function imprimir(chrome, htmlArq, pdfArq) {
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-chrome-'));
   const tmp = path.join(perfil, 'carta.pdf');
   try {

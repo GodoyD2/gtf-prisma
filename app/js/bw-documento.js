@@ -37,22 +37,22 @@ const COR_CLASSE = {
   'RV Conservadora': '#8B2C2C', 'RV Agressiva': '#B84545', 'RV Exterior': '#D87575', Alternativos: '#6B4E8C', Previdência: '#B5B5B5',
   'Fundos Imobiliários': '#A0703A',
 };
-const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const nomeMes = (mes) => MESES[Number(mes.slice(5, 7)) - 1];
-const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const dt = (iso) => (iso ? fmt.data(String(iso).slice(0, 10)) : '');
+export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+export const nomeMes = (mes) => MESES[Number(mes.slice(5, 7)) - 1];
+export const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+export const dt = (iso) => (iso ? fmt.data(String(iso).slice(0, 10)) : '');
 const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 // Série mensal do BCB vem datada no dia 1º: "01/10/2026" era o mês de outubro inteiro.
 const mesAno = (iso) => (iso ? `${MES_CURTO[Number(String(iso).slice(5, 7)) - 1]}/${String(iso).slice(0, 4)}` : '');
-const ddmm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '');
+export const ddmm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '');
 const num = (v, c = 2) => fmt.numero(v, c);
 const p2 = (v, c = 2) => (fin(v) ? `${num(v, c)}%` : '–');
 const sinal = (v, c = 2, suf = '') => (fin(v) && Math.abs(v) > 1e-9 ? `${v > 0 ? '+' : '−'}${num(Math.abs(v), c)}${suf}` : '=');
 // Edição 04 = agosto de 2026, a numeração das cartas publicadas.
-const edicao = (mes) => String((Number(mes.slice(0, 4)) - 2026) * 12 + Number(mes.slice(5, 7)) - 4).padStart(2, '0');
+export const edicao = (mes) => String((Number(mes.slice(0, 4)) - 2026) * 12 + Number(mes.slice(5, 7)) - 4).padStart(2, '0');
 
 /** Texto do modelo: *trecho* vira destaque em itálico serifado azul, como nas cartas. */
-function rico(t) {
+export function rico(t) {
   return esc(t || '').replace(/\*([^*]+?)\*/g, '<em>$1</em>');
 }
 /** Título: se o modelo não marcou destaque, destaca o trecho depois da última vírgula, ou as duas últimas palavras. */
@@ -102,7 +102,7 @@ function blocoDeTexto(t, { classe = '', prefixo = '' } = {}) {
   return out.join('');
 }
 
-const logo = (escuro = false) => `<div class="bwd-logo${escuro ? ' claro' : ''}"><b>BRAZIL</b><span>wealth</span><i></i></div>`;
+export const logo = (escuro = false) => `<div class="bwd-logo${escuro ? ' claro' : ''}"><b>BRAZIL</b><span>wealth</span><i></i></div>`;
 // Cada seção é uma página NOMEADA do @page: o logo e o sobretítulo da seção saem nas caixas de margem
 // de TODA folha dela, e o texto corre de uma folha para a seguinte. Com cabeçalho no HTML, cada
 // bloco tinha de abrir folha nova e sobrava meia página em branco no fim de quase todas.
@@ -125,7 +125,7 @@ const sobretitulo = (t) => `<p class="bwd-sobre">${esc(t)}</p>`;
 // Nota de origem escrita para a tela do painel ("; a carta usa ICE via TradingView") não vale dentro da própria carta,
 // que é feita com a série do painel: a oração que fala da carta sai. Painel fotografado antes da troca ainda a traz.
 export const semNotaDaCarta = (t) => String(t ?? '').replace(/\s*;\s*a carta\b[^;·]*?(?=\s*(?:[;·]|$))/giu, '').trim();
-const fonte = (t) => `<p class="bwd-fonte">Fonte: ${esc(semNotaDaCarta(t))}</p>`;
+export const fonte = (t) => `<p class="bwd-fonte">Fonte: ${esc(semNotaDaCarta(t))}</p>`;
 
 function tabelaPreta(cab, linhas, { classe = '' } = {}) {
   return `<table class="bwd-tab ${classe}"><thead><tr>${cab.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
@@ -438,7 +438,7 @@ function graficoBarrasMensais({ numero, rotulo, tit, serie, prefixo = '', casas 
 }
 
 /** Duas ou mais séries no mesmo eixo, rótulo no último ponto de cada uma. */
-function graficoLinhas({ numero, rotulo, tit, series, sufixo = '%', casas = 2, fonteTxt, meia = false }) {
+export function graficoLinhas({ numero, rotulo, tit, series, sufixo = '%', casas = 2, fonteTxt, meia = false, ultimoLivre = false }) {
   const ss = series.map((x) => ({ ...x, pontos: (x.pontos || []).filter((p) => fin(p.valor)) })).filter((x) => x.pontos.length > 10);
   if (!ss.length) return '';
   const W = meia ? 320 : 640; const H = meia ? 190 : 200; const e = 38; const d = W - (meia ? 34 : 40); const t = 18; const base = H - 26;
@@ -458,9 +458,14 @@ function graficoLinhas({ numero, rotulo, tit, series, sufixo = '%', casas = 2, f
     const u = x.pontos[x.pontos.length - 1];
     const mx = x.pontos.reduce((a, p) => (p.valor > a.valor ? p : a));
     const mn = x.pontos.reduce((a, p) => (p.valor < a.valor ? p : a));
+    // Com `ultimoLivre`, o valor do último ponto vai para o lado de onde a linha não vem: se ela chega descendo, o
+    // número fica embaixo do ponto, senão o traço atravessa o número. Sem a opção, sai como sempre saiu.
+    const antes = x.pontos[Math.max(0, x.pontos.length - 4)];
+    const colado = (a, b) => Math.abs(X(a.data) - X(b.data)) < 30 && Math.abs(Y(a.valor) - Y(b.valor)) < 12;
+    const dyU = ultimoLivre && antes.valor > u.valor && !colado(u, mn) ? 12 : -6;
     const rot = (p, dy) => `<circle cx="${X(p.data)}" cy="${Y(p.valor)}" r="2.6" style="fill:${x.cor}"/><text x="${X(p.data)}" y="${Y(p.valor) + dy}" class="vl" style="fill:${x.cor}">${fmtv(p.valor)}</text>`;
     return `<path d="${x.pontos.map((p, i) => `${i ? 'L' : 'M'}${X(p.data).toFixed(1)},${Y(p.valor).toFixed(1)}`).join(' ')}" class="linha-livre" style="stroke:${x.cor}"/>
-      ${rot(mx, -6)}${mn.data !== mx.data ? rot(mn, 12) : ''}${u.data !== mx.data && u.data !== mn.data ? rot(u, -6) : ''}`;
+      ${rot(mx, -6)}${mn.data !== mx.data ? rot(mn, 12) : ''}${u.data !== mx.data && u.data !== mn.data ? rot(u, dyU) : ''}`;
   }).join('');
   const leg = ss.length > 1 ? `<div class="bwd-leg">${ss.map((x) => `<span><i class="linha" style="background:${x.cor}"></i>${esc(x.nome)}</span>`).join('')}</div>` : '';
   return `<div class="bwd-cartao-grafico${meia ? ' meia' : ''}">
@@ -537,7 +542,7 @@ function cartoesFiscais(painel) {
 
 /** Dois cartões lado a lado (meia largura); um só ocupa a linha inteira. */
 // Cartão de meia largura vai sempre na grade, mesmo sozinho: esticado na linha inteira ele dobrava de altura.
-const par = (...html) => { const h = html.filter(Boolean); return h.length ? `<div class="bwd-graf-par">${h.join('')}</div>` : ''; };
+export const par = (...html) => { const h = html.filter(Boolean); return h.length ? `<div class="bwd-graf-par">${h.join('')}</div>` : ''; };
 
 // ------------------------------------------------------------------ páginas de cenário
 
@@ -722,11 +727,16 @@ function riscos(sec) {
 }
 
 /** "04/11: decisão do Copom. 30/11: …" → linhas do calendário. */
-function calendario(texto) {
+export function calendario(texto) {
   const itens = [];
   const re = /(\d{2}\/\d{2}|[A-ZÁÉÍÓÚ][a-zçãéí]+(?: de [a-zç]+)?)\s*[:·]\s*([^.]+)\./g;
   for (const m of String(texto || '').replace(/\*/g, '').matchAll(re)) itens.push({ quando: m[1], o: cap(m[2].trim()) });
   return itens;
+}
+
+/** O disclaimer das cartas, igual na técnica e na dos clientes. `fecha` é a data de fechamento já em DD/MM/AAAA. */
+export function disclaimerInstitucional(fecha) {
+  return `Documento produzido pelo Comitê de Investimentos da Brazil Wealth com finalidade exclusivamente informativa. Opiniões e recomendações refletem a visão da casa na data de fechamento${fecha ? ` (${fecha})` : ''} e podem mudar sem aviso prévio. Projeções e cenários usam informações públicas e análise interna e não garantem retorno nem protegem contra perdas. Investimentos envolvem riscos, incluindo perda do principal. Rentabilidade passada não garante rentabilidade futura. As alocações sugeridas devem ser adequadas ao perfil de risco (suitability) do investidor. A Brazil Wealth não comenta preferência eleitoral; eventos políticos são tratados apenas pelo efeito sobre preços de ativos.`;
 }
 
 function fechamento(c, secRiscos, secCapa) {
@@ -744,7 +754,7 @@ function fechamento(c, secRiscos, secCapa) {
       <div><p class="bwd-ouro-rot">Carteiras recomendadas</p><p>A Carta Macro define o posicionamento por classe. Nomes, fundos e veículos ficam nas <em>Carteiras Recomendadas</em>, distribuídas em paralelo.</p></div>
     </div>
     <p class="bwd-ouro-rot linha">Disclaimer institucional</p>
-    <p class="bwd-disclaimer">Documento produzido pelo Comitê de Investimentos da Brazil Wealth com finalidade exclusivamente informativa. Opiniões e recomendações refletem a visão da casa na data de fechamento${fecha ? ` (${fecha})` : ''} e podem mudar sem aviso prévio. Projeções e cenários usam informações públicas e análise interna e não garantem retorno nem protegem contra perdas. Investimentos envolvem riscos, incluindo perda do principal. Rentabilidade passada não garante rentabilidade futura. As alocações sugeridas devem ser adequadas ao perfil de risco (suitability) do investidor. A Brazil Wealth não comenta preferência eleitoral; eventos políticos são tratados apenas pelo efeito sobre preços de ativos.</p>
+    <p class="bwd-disclaimer">${disclaimerInstitucional(fecha)}</p>
     <div class="bwd-fim-pe"><div><p>Brazil Wealth · Comitê de Investimentos</p><small>Consultoria de investimentos independente · CVM</small></div><div class="prox"><b>Próxima edição</b><span>${esc(prox)}</span></div></div>
   </section>`;
 }
@@ -826,8 +836,13 @@ export function rodapeDaCarta(c) {
 // imprimir: com a ordem invertida, o Chrome aplicou a margem geral também à capa.
 /** Uma página nomeada por seção, com o logo à esquerda e o sobretítulo à direita no topo de cada folha. */
 export function paginasNomeadas(c) {
-  const logoSvg = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='96' height='15'><text x='0' y='12.5' font-family='Archivo,Helvetica,Arial' font-size='13' fill='%231c1c1c'>BRAZIL</text><text x='57' y='12.5' font-family='Georgia,serif' font-size='8' fill='%231c1c1c'>wealth</text><rect x='88' y='2.5' width='1' height='11' fill='%231c1c1c'/></svg>").replace(/%2523/g, '%23');
-  return Object.entries(KICKERS).map(([chave, k]) => `@page bw-${chave} { @top-left { content: url("${logoSvg}"); vertical-align: bottom; padding-bottom: 5mm; } @top-right { content: "${k(c).toUpperCase()}"; font: 500 6.5pt Archivo, sans-serif; letter-spacing: 0.24em; color: #6b6b6b; vertical-align: bottom; padding-bottom: 5mm; } }`).join('\n');
+  return Object.entries(KICKERS).map(([chave, k]) => paginaNomeada(`bw-${chave}`, k(c))).join('\n');
+}
+
+const LOGO_DA_MARGEM = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='96' height='15'><text x='0' y='12.5' font-family='Archivo,Helvetica,Arial' font-size='13' fill='%231c1c1c'>BRAZIL</text><text x='57' y='12.5' font-family='Georgia,serif' font-size='8' fill='%231c1c1c'>wealth</text><rect x='88' y='2.5' width='1' height='11' fill='%231c1c1c'/></svg>").replace(/%2523/g, '%23');
+/** Regra de uma página nomeada: logo à esquerda e sobretítulo à direita no topo de cada folha dela. */
+export function paginaNomeada(nome, kicker) {
+  return `@page ${nome} { @top-left { content: url("${LOGO_DA_MARGEM}"); vertical-align: bottom; padding-bottom: 5mm; } @top-right { content: "${String(kicker).toUpperCase()}"; font: 500 6.5pt Archivo, sans-serif; letter-spacing: 0.24em; color: #6b6b6b; vertical-align: bottom; padding-bottom: 5mm; } }`;
 }
 
 export const PAGINA_ESCURA = '@page escura { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }';

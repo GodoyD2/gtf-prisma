@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Carta Macro dos clientes em PDF (app/js/bw-resumida-doc.js). Usa a base da
+   carta técnica (bw-documento.css, carregada antes) e só acrescenta o que é
+   desta versão: capa com a manchete do mês, faixa "O que mudou", blocos de
+   cenário e a tabela de posicionamento com a escala em cinco passos.
+   Prefixo bwr-.
+   ========================================================================== */
+
+.bwr { font-size: 9.3pt; line-height: 1.55; }
+.bwr .bwd-lead { font-size: 9.8pt; line-height: 1.55; }
+
+/* ---------- capa ---------- */
+.bwr-capa .bwd-capa-meio { padding-top: 22mm; }
+.bwr-capa h1 { font-size: 40pt; }
+.bwr-capa-titulo { margin-top: 16pt; max-width: 158mm; font: 700 italic 18pt/1.32 var(--serifa); color: #fff; font-variation-settings: 'SOFT' 0, 'WONK' 0; }
+.bwr-capa-titulo em { color: var(--ouro); }
+.bwr .bwd-kpis.n2 { grid-template-columns: repeat(2, 1fr); }
+.bwr .bwd-kpis.n3 { grid-template-columns: repeat(3, 1fr); }
+.bwr .bwd-kpis b { font-size: 19pt; white-space: nowrap; }
+
+/* ---------- resumo ---------- */
+.bwr-fatos > div { padding: 8pt 12pt; }
+.bwr-fatos .t { font-size: 10.2pt; font-weight: 600; color: var(--tinta); }
+.bwr-fatos p + p { margin-top: 4pt; }
+.bwr-mudou { margin-top: 10pt; border-top: 1.2pt solid var(--navy); padding-top: 8pt; break-inside: avoid; }
+.bwr-mudou-rot { font-size: 7pt; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--navy); margin-bottom: 7pt; }
+.bwr-mudou-cols { display: grid; gap: 8pt; }
+.bwr-mudou-cols.n1 { grid-template-columns: 1fr; }
+.bwr-mudou-cols.n2 { grid-template-columns: repeat(2, 1fr); }
+.bwr-mudou-cols.n3 { grid-template-columns: repeat(3, 1fr); }
+.bwr-mudou-cols.n4 { grid-template-columns: repeat(4, 1fr); }
+.bwr-mudou-cols > div { border-left: 2.4pt solid var(--linha); padding: 1pt 0 1pt 8pt; }
+.bwr-mudou-cols span { display: block; font-size: 6.6pt; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 4pt; }
+.bwr-mudou-cols ul { list-style: none; margin: 0; padding: 0; }
+.bwr-mudou-cols li { font-size: 8.3pt; line-height: 1.38; margin: 0 0 2.5pt; color: #262626; }
+.bwr-mudou-cols .sobe { border-left-color: #2d6a42; }
+.bwr-mudou-cols .sobe span { color: #2d6a42; }
+.bwr-mudou-cols .desce { border-left-color: #8b2c2c; }
+.bwr-mudou-cols .desce span { color: #8b2c2c; }
+.bwr-mudou-cols .nova { border-left-color: var(--navy); }
+.bwr-mudou-cols .nova span { color: var(--navy); }
+.bwr-mudou-cols .igual { border-left-color: #9a9a9a; }
+.bwr-mudou-cols .igual span { color: #6b6b6b; }
+
+/* ---------- cenário: título do bloco na margem, texto ao lado ---------- */
+.bwr-blocos { margin: 2pt 0 8pt; border-top: 0.6pt solid var(--linha); }
+.bwr-bloco { display: grid; grid-template-columns: 37mm 1fr; column-gap: 7mm; padding: 7pt 0; border-bottom: 0.6pt solid var(--linha); break-inside: avoid; }
+.bwr-bloco .t { font: 800 italic 11pt/1.25 var(--serifa); color: var(--navy); padding-top: 1pt; font-variation-settings: 'SOFT' 0, 'WONK' 0; }
+.bwr-bloco > div > p + p { margin-top: 4pt; }
+
+/* Valor escrito sobre a linha do gráfico: contorno branco por baixo da letra, para o número não se misturar ao traço. */
+.bwr .bwd-svg .vl { paint-order: stroke; stroke: #fff; stroke-width: 2.6px; stroke-linejoin: round; }
+
+/* ---------- posicionamento ---------- */
+.bwr-escala { display: flex; gap: 12pt; align-items: center; margin: 0 0 8pt; font-size: 7pt; color: #444; }
+.bwr-escala-nota { margin: 0 0 0 auto; font-size: 7pt; font-style: italic; color: var(--mudo); }
+.bwr-escala > div { display: flex; align-items: center; gap: 4pt; }
+.bwr-escala i { display: inline-block; width: 6mm; height: 2.2mm; }
+.bwr-cab, .bwr-linha { display: grid; grid-template-columns: 45mm 1fr 33mm; column-gap: 5mm; }
+.bwr-cab { font-size: 6.4pt; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--mudo); padding-bottom: 3pt; }
+.bwr-grupo { break-inside: avoid; }
+.bwr-grupo-nome { font-size: 7.1pt; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--navy); border-bottom: 1.6pt solid var(--navy); padding: 5pt 0 2.5pt; }
+.bwr-linha { padding: 4pt 0 4.4pt; border-bottom: 0.6pt solid var(--linha); break-inside: avoid; align-items: start; }
+.bwr-classe b { display: block; font-size: 9.4pt; font-weight: 600; line-height: 1.28; color: var(--tinta); }
+.bwr-classe small { display: block; font-size: 7.1pt; line-height: 1.36; color: var(--mudo); margin-top: 1.5pt; }
+.bwr-texto p { font-size: 8.4pt; line-height: 1.42; color: #262626; }
+.bwr-texto p + p { margin-top: 3pt; }
+.bwr-leitura { padding-top: 1.5pt; }
+.bwr-trilho { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.9mm; margin-bottom: 2.8pt; }
+.bwr-trilho i { display: block; height: 2.3mm; background: #e6e6e6; }
+.bwr-leitura b { display: block; font: 800 italic 10.6pt/1.15 var(--serifa); font-variation-settings: 'SOFT' 0, 'WONK' 0; }
+.bwr-mud { display: inline-block; margin-top: 2.4pt; padding: 1.2pt 5pt; font-size: 6.4pt; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.bwr-mud.sobe { color: #2d6a42; background: #e8f2eb; }
+.bwr-mud.desce { color: #8b2c2c; background: #f6e7e6; }
+.bwr-mud.nova { color: var(--navy); background: #e8edf6; }
+.bwr-mud.igual { color: #6b6b6b; background: var(--cinza); }
+.bwr-nota { margin-top: 7pt; font-size: 7.3pt; font-style: italic; line-height: 1.45; color: var(--mudo); }
+
+/* ---------- riscos e boas práticas ---------- */
+.bwr .bwd-riscos > div { padding: 7pt 0; }
+.bwr .bwd-riscos p + p { margin-top: 3pt; }
+.bwr-praticas { margin-top: 12pt; padding: 10pt 13pt; }
+.bwr-praticas .bwd-lista { columns: 2; column-gap: 16pt; margin-bottom: 0; }
+.bwr-praticas .bwd-lista li { break-inside: avoid; margin: 0 0 4pt; font-size: 8.4pt; line-height: 1.45; }
+
+/* ---------- fechamento ---------- */
+.bwr-fim .bwd-fim-tese { font-size: 22pt; }
