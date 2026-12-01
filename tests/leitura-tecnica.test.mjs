@@ -71,3 +71,12 @@ test('argumento técnico: alta, baixa e sem série', async () => {
   assert.equal(argumentoTecnico(leituraTecnica([10])), null);
   assert.equal(argumentoTecnico(null), null);
 });
+
+test('argumento técnico: a distância até o suporte é medida sobre o preço', async () => {
+  const { argumentoTecnico } = await import('../app/js/leitura-tecnica.js');
+  const base = { preco: 3.94, mm50: 2.94, mm200: 2.61, tendencia: 'alta', ifr14: 72, zonaIfr: 'sobrecompra' };
+  assert.match(argumentoTecnico({ ...base, suporte: 2.03 }), /suporte de 3 meses em R\$\s2,03, 48% abaixo do preço,/);
+  assert.match(argumentoTecnico({ ...base, suporte: 1.97 }), /50% abaixo do preço,/);
+  // colado no suporte, a frase não traz distância
+  assert.doesNotMatch(argumentoTecnico({ ...base, suporte: 3.94 }), /abaixo do preço/);
+});

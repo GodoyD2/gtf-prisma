@@ -50,6 +50,16 @@ const SETOR = {
   EMBJ3: 'Indústria', IVVB11: 'Exterior (ETF)',
 };
 
+/*
+ * Papéis que entraram na tabela no giro de 01/12/2026. Ficam à parte porque alguns já tinham passado
+ * pelas carteiras sem setor: os fechamentos anteriores, redesenhados pela tela, continuam saindo como saíram.
+ */
+const SETOR_DESDE_DEZ_2026 = {
+  ABCB4: 'Financeiro', PYPL34: 'Financeiro', GOAU4: 'Commodities', EXXO34: 'Energia',
+  ALOS3: 'Imobiliário', LEVE3: 'Consumo', MCDC34: 'Consumo', AIRB34: 'Consumo',
+  NVDC34: 'Tecnologia', N1VO34: 'Saúde', NASD11: 'Exterior (ETF)',
+};
+
 const PALETA_SETOR = ['#202456', '#4450bd', '#5c6bf5', '#4ea8f5', '#35d6a4', '#e3b341', '#c8385a', '#8b93ab'];
 
 /** Rosca de alocação setorial, plana. A de pizza 3D do deck antigo distorce
@@ -391,7 +401,7 @@ function composicao(d, numero, total) {
    */
   const porSetor = new Map();
   for (const p of d.composicao) {
-    const setor = SETOR[p.ticker] || 'Outros';
+    const setor = SETOR[p.ticker] || (formatoTecnico(d.corte) && SETOR_DESDE_DEZ_2026[p.ticker]) || 'Outros';
     porSetor.set(setor, (porSetor.get(setor) || 0) + p.peso);
   }
   const fatias = [...porSetor.entries()].map(([nome, peso]) => ({ nome, peso })).sort((a, b) => b.peso - a.peso);

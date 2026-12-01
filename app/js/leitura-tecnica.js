@@ -129,7 +129,9 @@ export function argumentoTecnico(tec) {
   }
 
   if (Number.isFinite(suporte)) {
-    const folga = preco / suporte - 1;
+    // Distância medida sobre o PREÇO, que é o que a frase diz. Sobre o suporte, o PCAR3 a 3,94 com
+    // suporte em 2,03 saía "94% abaixo do preço" (o certo é 48%).
+    const folga = 1 - suporte / preco;
     partes.push(`suporte de 3 meses em ${reais(suporte)}${folga > 0.005 ? `, ${inteiro(folga * 100)}% abaixo do preço,` : ''} como nível de referência da posição`);
   }
 

@@ -465,6 +465,39 @@
           "VALE3",
           "VTRU3"
         ]
+      },
+      "2026-12-01": {
+        "entra": [
+          "NASD11",
+          "GOAU4",
+          "EQTL3",
+          "CURY3",
+          "ALOS3"
+        ],
+        "origem": "composição de dezembro enviada pelo Arthur em 01/12/2026 (três prints)",
+        "pesos": {
+          "NASD11": 0.15,
+          "ITUB4": 0.1,
+          "PETR4": 0.1,
+          "PRIO3": 0.075,
+          "EMBJ3": 0.075,
+          "GOAU4": 0.075,
+          "EQTL3": 0.075,
+          "BPAC11": 0.075,
+          "CURY3": 0.05,
+          "ALOS3": 0.05,
+          "CPLE3": 0.05,
+          "SBSP3": 0.05,
+          "ROXO34": 0.05,
+          "PCAR3": 0.025
+        },
+        "sai": [
+          "IVVB11",
+          "AXIA3",
+          "GGBR4",
+          "SUZB3",
+          "CXSE3"
+        ]
       }
     },
     "bdrs": {
@@ -888,6 +921,49 @@
           "PFIZ34",
           "RIOT34"
         ]
+      },
+      "2026-12-01": {
+        "entra": [
+          "EXXO34",
+          "BOAC34",
+          "AMZO34",
+          "PYPL34",
+          "MCDC34",
+          "NVDC34",
+          "AIRB34",
+          "N1VO34",
+          "ASML34"
+        ],
+        "origem": "composição de dezembro enviada pelo Arthur em 01/12/2026 (três prints)",
+        "pesos": {
+          "EXXO34": 0.1,
+          "BOAC34": 0.075,
+          "BERK34": 0.075,
+          "TSLA34": 0.075,
+          "AAPL34": 0.075,
+          "DISB34": 0.075,
+          "AMZO34": 0.075,
+          "P2LT34": 0.05,
+          "PYPL34": 0.05,
+          "MCDC34": 0.05,
+          "S1PO34": 0.05,
+          "NVDC34": 0.05,
+          "AIRB34": 0.05,
+          "N1VO34": 0.05,
+          "TSMC34": 0.05,
+          "ASML34": 0.025,
+          "P2AN34": 0.025
+        },
+        "sai": [
+          "CHVX34",
+          "JPMC34",
+          "MSFT34",
+          "C2RW34",
+          "COCA34",
+          "LILY34",
+          "VISA34",
+          "WALM34"
+        ]
       }
     },
     "dividendos": {
@@ -1255,6 +1331,38 @@
           "EZTC3",
           "TGMA3",
           "VALE3"
+        ]
+      },
+      "2026-12-01": {
+        "entra": [
+          "ABCB4",
+          "GOAU4",
+          "LEVE3",
+          "ALOS3"
+        ],
+        "origem": "composição de dezembro enviada pelo Arthur em 01/12/2026 (três prints)",
+        "pesos": {
+          "PETR4": 0.125,
+          "ITUB4": 0.125,
+          "CXSE3": 0.1,
+          "TIMS3": 0.075,
+          "ABCB4": 0.075,
+          "GOAU4": 0.075,
+          "LEVE3": 0.05,
+          "CPLE3": 0.05,
+          "VBBR3": 0.05,
+          "ALOS3": 0.05,
+          "TAEE11": 0.05,
+          "CMIG4": 0.05,
+          "SAUD3": 0.05,
+          "CSMG3": 0.05,
+          "FLRY3": 0.025
+        },
+        "sai": [
+          "BBSE3",
+          "AXIA3",
+          "GGBR4",
+          "KLBN11"
         ]
       }
     }
