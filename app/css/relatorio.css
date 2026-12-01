@@ -362,6 +362,21 @@
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 12px 16px; background: var(--superficie); border-bottom: 1px solid var(--linha);
 }
+/*
+ * Só na tela, para o PDF não mudar em nada.
+ *
+ * O palco é um contexto de empilhamento próprio: a capa da nota tem z-index 5 (cobre o cabeçalho e o rodapé da
+ * pré-visualização) e, sem isto, disputava com a barra de filtros e passava por cima dela ao rolar.
+ *
+ * E o respiro de cima da área de rolagem vira margem da barra: elemento grudado para ABAIXO do padding, e o
+ * documento aparecia nessa faixa, entre as abas e os filtros.
+ */
+@media screen {
+  .rel-palco { isolation: isolate; }
+  .tela:has(> .tela-conteudo > .rel-barra) { padding-top: 0 !important; }
+  /* A sombra fecha o pixel que sobra em volta da barra durante a animação de entrada e em zoom fracionado. */
+  .tela > .tela-conteudo > .rel-barra { margin-top: 16px; z-index: 6; box-shadow: 0 -2px 0 var(--superficie), -1px 0 0 var(--superficie), 1px 0 0 var(--superficie); }
+}
 
 /* ------------------------------------------------------------ impressão */
 

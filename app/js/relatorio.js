@@ -80,7 +80,13 @@ export const MOSTRA_YIELD = new Set(['gtf-dividendos']);
 
 /** "IDIV" e não "Dividendos": o catálogo guarda o nome longo e o rótulo curto,
  *  e comparar a carteira de Dividendos contra "Dividendos" não diz nada. */
-export const rotuloBench = (d) => d.bench?.curto || d.bench?.nome || String(d.idBench || '').toUpperCase();
+/*
+ * Na tela o índice tem o rótulo curto do painel (IBOV, IVVB11), e o PDF que circula diz Ibovespa e S&P 500 em reais.
+ * Do formato CNPI-T em diante a tela usa o do PDF; os fechamentos anteriores continuam como saíam.
+ */
+const ROTULO_DO_DOCUMENTO = { ibov: 'Ibovespa', sp500: 'S&P 500 em reais' };
+export const rotuloBench = (d) => (formatoTecnico(d.corte) && ROTULO_DO_DOCUMENTO[d.idBench])
+  || d.bench?.curto || d.bench?.nome || String(d.idBench || '').toUpperCase();
 
 /**
  * Nome de empresa em tamanho de relatório.
