@@ -159,3 +159,14 @@ test('documento: gráfico fixo sem subseção do tema vai para o apêndice da se
   assert.ok(html.indexOf('· Treasuries · 2 e 10 anos</p>') > apendice);
   assert.ok(html.indexOf('· Brent · fechamento mensal</p>') > apendice);
 });
+
+test('fechamento: cada item do calendário começa com maiúscula, como o resto da página', () => {
+  const { c, grupos } = cartaDeTeste();
+  grupos.riscos = { secoes: [sec('riscos', 'Manchete dos riscos.', [
+    { tipo: 'monitoramento', titulo: 'Monitoramento', texto: '09/12: decisão do Copom. 15/12: prazo para a votação da proposta. Janeiro: emprego e inflação.' },
+  ])] };
+  const html = documentoDaCarta(c, grupos, ['abertura', 'riscos']);
+  assert.match(html, /<b>09\/12<\/b><span>Decisão do Copom<\/span>/);
+  assert.match(html, /<b>15\/12<\/b><span>Prazo para a votação da proposta<\/span>/, 'o item em minúscula no texto sai com maiúscula');
+  assert.match(html, /<b>Janeiro<\/b><span>Emprego e inflação<\/span>/);
+});

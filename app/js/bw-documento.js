@@ -725,7 +725,7 @@ function riscos(sec) {
 function calendario(texto) {
   const itens = [];
   const re = /(\d{2}\/\d{2}|[A-ZÁÉÍÓÚ][a-zçãéí]+(?: de [a-zç]+)?)\s*[:·]\s*([^.]+)\./g;
-  for (const m of String(texto || '').replace(/\*/g, '').matchAll(re)) itens.push({ quando: m[1], o: m[2].trim() });
+  for (const m of String(texto || '').replace(/\*/g, '').matchAll(re)) itens.push({ quando: m[1], o: cap(m[2].trim()) });
   return itens;
 }
 
