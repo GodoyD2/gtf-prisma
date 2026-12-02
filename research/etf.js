@@ -418,7 +418,7 @@
       if (!linhas.length) return '';
       return `<section class="card" style="margin-top:18px" id="etf-leituras"><div class="card-cab"><div><h3 class="card-titulo">Leituras</h3><p class="card-sub">${esc(e.t)} contra os ${pares.length} ${esc(GRUPO[e.g] ? `do grupo ${GRUPO[e.g].replace(/^ETF de /, '')}` : 'do grupo')}${e.g === 'infra' ? '' : ''}</p></div></div>
         <div class="tabela-envolve sem-cartoes"><table class="tabela etf-leituras"><thead><tr><th>Número</th><th class="num">${esc(e.t)}</th><th class="num">Mediana do grupo</th><th class="num">Posição</th><th></th></tr></thead><tbody>${linhas.join('')}</tbody></table></div>
-        <p class="mudo etf-nota etf-nota-card">Comparação só entre os ETFs do mesmo grupo com página no Prisma, com os números do último fechamento. A barra mostra a posição no grupo; não é recomendação.</p></section>`;
+        <p class="mudo etf-nota etf-nota-card">Comparação só entre os ETFs do mesmo grupo com página no site, com os números do último fechamento. A barra mostra a posição no grupo; não é recomendação.</p></section>`;
     };
     const fichaHtml = (e, l) => {
       if (e.g === 'bdr') {
@@ -450,7 +450,7 @@
           ['Nome oficial', esc(e.oficial)],
           ['Nome no pregão', esc(e.pregao)],
           ['Lista da B3', e.g === 'infra' ? 'Fundos de infraestrutura (FI-Infra)' : 'ETFs de renda fixa'],
-          ['Série no Prisma desde', e.desde ? dataBr(e.desde) : null],
+          ['Série no site desde', e.desde ? dataBr(e.desde) : null],
           ['Tributação', e.g === 'infra' ? 'Rendimento e ganho isentos de IR para pessoa física (Lei 12.431/2011), conforme o regulamento do fundo' : null],
         ], `Fonte: listas de ETF de renda fixa e de FI-Infra da B3 e série do Yahoo Finance.${e.g === 'infra' ? ' A isenção vale para o fundo que cumpre as regras da Lei 12.431; confira no regulamento.' : ''}`);
       }
@@ -499,11 +499,11 @@
       const e = l && l.etfs.find((x) => x.t === t);
       if (!e) {
         const motivo = l?.fora?.[t];
-        $('#etf-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">${!l ? 'A lista dos ETFs ainda não saiu. Ela é refeita toda noite.' : motivo ? `Este papel não tem página de ETF no Prisma: ${esc(motivo)}.` : 'O Prisma mostra os ETFs e BDRs de ETF da B3 com giro de página e os maiores ETFs americanos, e este não está entre eles hoje.'}</p><a class="btn" href="#/etf">Ver os ETFs</a></div>`;
+        $('#etf-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">${!l ? 'A lista dos ETFs ainda não saiu. Ela é refeita toda noite.' : motivo ? `Este papel não tem página de ETF no site: ${esc(motivo)}.` : 'O site mostra os ETFs e BDRs de ETF da B3 com giro de página e os maiores ETFs americanos, e este não está entre eles hoje.'}</p><a class="btn" href="#/etf">Ver os ETFs</a></div>`;
         return;
       }
       const dolar = emDolar(e);
-      document.title = `${e.n} (${e.t}) · Prisma by The Link Research`;
+      document.title = `${e.n} (${e.t}) · The Link`;
       $('#etf-migalha').textContent = e.t;
       const outros = l.etfs.filter((x) => x.g === e.g && x.t !== e.t).slice(0, 8);
       const mini = [

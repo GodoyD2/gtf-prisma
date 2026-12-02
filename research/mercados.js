@@ -166,8 +166,8 @@
       const l = await carregarLista();
       if (!vivo || !$('#mq-corpo')) return;
       const a = doId(id);
-      if (!a) { $('#mq-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(id)}</h1><p class="pag-sub" style="margin:12px auto">${l ? 'Este ativo não está entre os mercados do Prisma.' : 'Os mercados ainda não saíram. Eles são refeitos toda noite.'}</p><a class="btn" href="#/mercados">Ver os mercados</a></div>`; return; }
-      document.title = `${a.n} · Prisma by The Link Research`;
+      if (!a) { $('#mq-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(id)}</h1><p class="pag-sub" style="margin:12px auto">${l ? 'Este ativo não está entre os mercados do site.' : 'Os mercados ainda não saíram. Eles são refeitos toda noite.'}</p><a class="btn" href="#/mercados">Ver os mercados</a></div>`; return; }
+      document.title = `${a.n} · The Link`;
       $('#mq-migalha').textContent = a.n;
       const arq = await baixarSerie(a.id);
       if (!vivo || !$('#mq-corpo')) return;

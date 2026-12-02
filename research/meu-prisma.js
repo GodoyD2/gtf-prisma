@@ -514,7 +514,7 @@
       if (ehRf(t)) { const it = rfItem(t); return `<span class="emp mp-rf-cel"><span class="mp-rf-ico mp-rf-${it ? rfClasseCss(it) : 'rf'}">${it ? esc(rfSigla(it)) : 'RF'}</span><span class="emp-txt"><span class="emp-t">${esc(it ? rfNome(it) : t)}</span><span class="emp-n">${esc(it ? rfDetalhe(it) : '')}</span></span></span>`; }
       if (EMP[t]) return `<a class="mp-emp" href="${linkAcao(t)}">${empCel(EMP[t])}</a>`;
       const i = info(t);
-      return `<span class="emp">${logo(t, 's')}<span class="emp-txt"><span class="emp-t">${esc(t)}${i?.rotulo ? ` <span class="mp-tipo-tag">${esc(i.rotulo)}</span>` : ''}</span><span class="emp-n">${esc(i?.n || 'fora da cobertura do Prisma')}</span></span></span>`;
+      return `<span class="emp">${logo(t, 's')}<span class="emp-txt"><span class="emp-t">${esc(t)}${i?.rotulo ? ` <span class="mp-tipo-tag">${esc(i.rotulo)}</span>` : ''}</span><span class="emp-n">${esc(i?.n || 'fora da cobertura do site')}</span></span></span>`;
     };
     const vazioTxt = (txt) => `<p class="mp-vazio-txt">${txt}</p>`;
 
@@ -546,7 +546,7 @@
       return `<div class="card mp-boas-vindas">
         <span class="mp-rot">Comece por aqui</span>
         <h3>Monte a sua carteira</h3>
-        <p>Lance o que você tem hoje (quantidade e preço médio, como na corretora) ou, se quiser o histórico, as compras e vendas com a data de cada nota. A partir daí o Prisma calcula a rentabilidade contra CDI e Ibovespa, os proventos que você recebeu e vai receber, o resultado de cada operação e o research da The Link em cada papel.</p>
+        <p>Lance o que você tem hoje (quantidade e preço médio, como na corretora) ou, se quiser o histórico, as compras e vendas com a data de cada nota. A partir daí o site calcula a rentabilidade contra CDI e Ibovespa, os proventos que você recebeu e vai receber, o resultado de cada operação e o research da The Link em cada papel.</p>
         <div class="mp-boas-bts">
           <button type="button" class="btn btn-cobalto btn-g" data-novo="inicial">Lançar o que eu já tenho</button>
           <button type="button" class="btn btn-g" data-novo="compra">Lançar uma compra</button>
@@ -554,13 +554,13 @@
           <button type="button" class="btn btn-g" data-rf-novo>Lançar renda fixa</button>
         </div>
         <ul class="mp-boas-lista">
-          <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o Prisma usa o último pregão em que o papel negociou no seu preço médio, para o gráfico ter história, e avisa que é estimada; com a data real (a partir de ${dataBr(primeiroDia)}), o histórico fica exato.</li>
+          <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o site usa o último pregão em que o papel negociou no seu preço médio, para o gráfico ter história, e avisa que é estimada; com a data real (a partir de ${dataBr(primeiroDia)}), o histórico fica exato.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota. Desdobramento, grupamento e bonificação são ajustados sozinhos.</li>
           <li><b>Proventos:</b> entram sozinhos, pela quantidade que você tinha na data-com.</li>
           <li><b>Renda fixa:</b> Tesouro Direto pelo preço oficial do Tesouro; CDB, LCI, LCA, CRI, CRA, debênture e outros pela taxa contratada (% do CDI, CDI +, IPCA + ou prefixado); fundos, previdência e cripto pelo valor que você informar.</li>
           <li><b>Importar:</b> o extrato da Área do Investidor da B3 (todas as corretoras de uma vez), a posição consolidada da XP ou a planilha de outro consolidador. Você confere papel por papel antes de entrar.</li>
         </ul>
-        <p class="mp-nota">Entram as ${Object.keys(EMP).length} ações, units e BDRs que o Prisma cobre${Object.keys(OUTROS).length ? ` e mais ${Object.keys(OUTROS).length} FIIs, Fiagros, ETFs e ações com histórico de preço` : ''}. FI-Infra e os BDRs fora da cobertura ainda não.</p>
+        <p class="mp-nota">Entram as ${Object.keys(EMP).length} ações, units e BDRs que o site cobre${Object.keys(OUTROS).length ? ` e mais ${Object.keys(OUTROS).length} FIIs, Fiagros, ETFs e ações com histórico de preço` : ''}. FI-Infra e os BDRs fora da cobertura ainda não.</p>
       </div>${copiaHtml()}`;
     }
 
@@ -662,7 +662,7 @@
       ], { w: 380, h: 270 });
       const temBdr = ab.some((p) => EMP[p.ticker]?.tipo === 'bdr');
       const semNota = ctx.cons.abertas.some((p) => p.valorMercado > 0 && !EMP[p.ticker]?.fat);
-      return `<section class="card painel prisma-card mp-prisma"><div class="painel-rot"><span>Prisma da carteira</span><span style="color:var(--escuro-tinta-3)">média ponderada pelo peso</span></div><div class="leque">${leque}</div><p>As notas de cada ação, de 0 a 100, pesadas pelo valor na carteira. É uma média de notas, não um percentil${temBdr ? ': nos BDRs, valor, qualidade, crescimento e dividendos comparam com os outros BDRs' : ''}.${semNota ? ' FIIs, ETFs e ações fora da cobertura não têm nota e ficam fora da média.' : ''}</p></section>`;
+      return `<section class="card painel prisma-card mp-prisma"><div class="painel-rot"><span>Fatores da carteira</span><span style="color:var(--escuro-tinta-3)">média ponderada pelo peso</span></div><div class="leque">${leque}</div><p>As notas de cada ação, de 0 a 100, pesadas pelo valor na carteira. É uma média de notas, não um percentil${temBdr ? ': nos BDRs, valor, qualidade, crescimento e dividendos comparam com os outros BDRs' : ''}.${semNota ? ' FIIs, ETFs e ações fora da cobertura não têm nota e ficam fora da média.' : ''}</p></section>`;
     }
     function agendaHtml() {
       const itens = [];
@@ -690,7 +690,7 @@
       if (!est.length) return '';
       const lista = est.map((l) => `<b>${esc(l.t)}</b> desde ${dataBr(l.dt)}`);
       const juntar = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
-      return `<div class="mp-aviso mp-aviso-est"><b>Data de entrada estimada</b> em ${est.length === 1 ? 'uma posição' : `${est.length} posições`}: ${juntar(lista)}. Sem a data da compra, o Prisma usou o último pregão em que cada papel negociou no seu preço médio, para o gráfico ter história; a rentabilidade e os proventos contam a partir daí. <button type="button" class="mp-link" data-ir-lanc="${est.length === 1 ? esc(est[0].t) : ''}">Pôr a data real</button></div>`;
+      return `<div class="mp-aviso mp-aviso-est"><b>Data de entrada estimada</b> em ${est.length === 1 ? 'uma posição' : `${est.length} posições`}: ${juntar(lista)}. Sem a data da compra, o site usou o último pregão em que cada papel negociou no seu preço médio, para o gráfico ter história; a rentabilidade e os proventos contam a partir daí. <button type="button" class="mp-link" data-ir-lanc="${est.length === 1 ? esc(est[0].t) : ''}">Pôr a data real</button></div>`;
     }
 
     /*
@@ -938,7 +938,7 @@
       const filtro = filtroLanc ? `<p class="mp-filtro">Só os lançamentos de <b>${esc(filtroLanc)}</b> · <button type="button" class="mp-link" data-filtro-limpar>mostrar todos</button></p>` : '';
       return `${card('Lançamentos', `${lan.length} ${lan.length === 1 ? 'lançamento' : 'lançamentos'}${filtroLanc ? ` de ${esc(filtroLanc)}` : ''}; os proventos entram sozinhos e não aparecem aqui`, `${desfazer}${filtro}<div class="tabela-envolve"><table class="tabela mp-tabela-simples mp-lanc"><thead><tr><th class="num">Data</th><th>Tipo</th><th>Ativo</th><th class="num">Quantidade</th><th class="num">Preço</th><th class="num">Taxas</th><th class="num">Total</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`, '<span class="mp-pos-bts"><button type="button" class="btn" data-importar>Importar</button><button type="button" class="btn btn-cobalto" data-novo>+ Lançamento</button></span>')}
         <div class="mp-regras card"><h4>Como lançar</h4><ul>
-          <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o Prisma usa o último pregão em que o papel negociou no seu preço médio e marca a data como estimada; com uma data, é o que você tinha nela, com a quantidade e o preço médio daquele dia. Uma por papel, antes das compras e vendas dele; depois dela, lance só o que mudou.</li>
+          <li><b>Posição inicial:</b> a quantidade e o preço médio da corretora. A data é opcional: sem ela, o site usa o último pregão em que o papel negociou no seu preço médio e marca a data como estimada; com uma data, é o que você tinha nela, com a quantidade e o preço médio daquele dia. Uma por papel, antes das compras e vendas dele; depois dela, lance só o que mudou.</li>
           <li><b>Compra e venda:</b> data, quantidade e preço da nota de corretagem, como estavam naquele dia. Desdobramento, grupamento e bonificação depois da data são ajustados sozinhos.</li>
           <li><b>Proventos:</b> não precisa lançar. Entram pela quantidade que você tinha no fim de cada data-com.</li>
           <li><b>Até onde volta:</b> o histórico do site começa em ${dataBr(primeiroDia)}; para antes disso, lance a posição inicial nessa data. Na importação, os negócios de antes viram essa posição inicial sozinhos, com o custo médio deles.</li>
@@ -1166,11 +1166,11 @@
           <div class="seg mp-tipos" role="group" aria-label="Tipo">${Object.entries(TIPOS_LANC).map(([k, r]) => `<button type="button" data-tipo="${k}" class="${k === tipo ? 'on' : ''}">${r}</button>`).join('')}</div>
           <form id="mp-form-lanc" autocomplete="off" novalidate>
             <div class="mp-campo mp-campo-ativo"><label for="mp-ativo">Ativo</label><input class="mp-entrada" id="mp-ativo" value="${esc(l?.t || modal.t || '')}" placeholder="ITUB4 ou Itaú" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-controls="mp-sug"><div class="mp-sug" id="mp-sug" role="listbox" hidden></div></div>
-            <div class="mp-campo"><label for="mp-data">${ini ? 'Na data <span class="mudo">(opcional)</span>' : 'Data da nota'}</label><input class="mp-entrada" id="mp-data" type="date" value="${esc(dtPadrao)}" min="${esc(primeiroDia || '')}" max="${esc(hojeIso())}">${ini && l?.est ? `<small class="mp-campo-nota">Hoje está estimada em ${dataBr(l.dt)}. Em branco, o Prisma estima de novo pelo preço médio.</small>` : ''}</div>
+            <div class="mp-campo"><label for="mp-data">${ini ? 'Na data <span class="mudo">(opcional)</span>' : 'Data da nota'}</label><input class="mp-entrada" id="mp-data" type="date" value="${esc(dtPadrao)}" min="${esc(primeiroDia || '')}" max="${esc(hojeIso())}">${ini && l?.est ? `<small class="mp-campo-nota">Hoje está estimada em ${dataBr(l.dt)}. Em branco, o site estima de novo pelo preço médio.</small>` : ''}</div>
             <div class="mp-campo"><label for="mp-qtd">Quantidade</label><input class="mp-entrada" id="mp-qtd" inputmode="decimal" value="${esc(l ? v(l.qtd, Math.abs(l.qtd - Math.round(l.qtd)) > 1e-6 ? 2 : 0) : '')}" placeholder="100"></div>
             <div class="mp-campo"><label for="mp-preco">${ini ? 'Preço médio' : 'Preço'}</label><input class="mp-entrada" id="mp-preco" inputmode="decimal" value="${esc(l ? v(l.preco, 2) : '')}" placeholder="R$ 32,50"></div>
             ${ini ? '' : `<div class="mp-campo"><label for="mp-taxas">Taxas <span class="mudo">(opcional)</span></label><input class="mp-entrada" id="mp-taxas" inputmode="decimal" value="${esc(l?.taxas ? v(l.taxas, 2) : '')}" placeholder="R$ 0,00"></div>`}
-            <p class="mp-dica" id="mp-dica">${ini ? `A quantidade e o preço médio da corretora. Sem data, o Prisma põe a posição no último pregão em que o papel negociou no seu preço médio, para o gráfico ter história, e avisa que a data é estimada. Com uma data (a partir de ${dataBr(primeiroDia)}), é o que você tinha nela, com a quantidade e o preço médio daquele dia; com a de hoje, a rentabilidade conta daqui em diante. Depois, lance só o que mudou.` : 'Data, quantidade e preço da nota de corretagem, como eram naquele dia. Se houve desdobramento, grupamento ou bonificação depois, o Prisma ajusta sozinho.'}</p>
+            <p class="mp-dica" id="mp-dica">${ini ? `A quantidade e o preço médio da corretora. Sem data, o site põe a posição no último pregão em que o papel negociou no seu preço médio, para o gráfico ter história, e avisa que a data é estimada. Com uma data (a partir de ${dataBr(primeiroDia)}), é o que você tinha nela, com a quantidade e o preço médio daquele dia; com a de hoje, a rentabilidade conta daqui em diante. Depois, lance só o que mudou.` : 'Data, quantidade e preço da nota de corretagem, como eram naquele dia. Se houve desdobramento, grupamento ou bonificação depois, o site ajusta sozinho.'}</p>
             <p class="mp-erro" id="mp-erro" role="alert"></p>
             <div class="mp-modal-bts"><button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn btn-cobalto">${l ? 'Salvar' : 'Lançar'}</button></div>
           </form>
@@ -1212,7 +1212,7 @@
       const t = String(txt || '').trim().toUpperCase();
       if (!t) return 'Escolha o ativo.';
       if (FORA[t]) return `${t} ainda não entra na Minha Carteira: ${FORA[t]}.`;
-      return `${t} não está entre os papéis que o Prisma acompanha. Escolha na lista.`;
+      return `${t} não está entre os papéis que o site acompanha. Escolha na lista.`;
     }
     /** Quantidade do papel no fim do dia `dt`, na escala de hoje, sem o lançamento `exceto`. */
     function quantidadeEm(t, dt, exceto) {
@@ -1255,7 +1255,7 @@
       let est = null;
       if (!dt) {
         if (tipo !== 'inicial') return erro('Data: escolha o dia.');
-        if (String(campoData || '').trim()) return erro('Data: use o calendário, ou deixe em branco para o Prisma estimar.');
+        if (String(campoData || '').trim()) return erro('Data: use o calendário, ou deixe em branco para o site estimar.');
         const pm = lerNumero($('#mp-preco', raiz)?.value);
         if (!fin(pm) || pm <= 0) return erro('Preço médio: o valor em reais, como 32,50.');
         // Antes das compras e vendas que o papel já tem: a posição inicial vem primeiro.
@@ -1395,7 +1395,7 @@
 
     /* ------------------------------------------------------------ cópia */
     function baixarCopia() {
-      const txt = JSON.stringify({ app: 'Prisma by The Link Research', tipo: 'meu-prisma', v: VERSAO, exportadoEm: new Date().toISOString(), ...(cart.nome ? { nome: cart.nome } : {}), ...(cart.ordem ? { ordem: cart.ordem } : {}), lancamentos: cart.lancamentos }, null, 1);
+      const txt = JSON.stringify({ app: 'The Link', tipo: 'meu-prisma', v: VERSAO, exportadoEm: new Date().toISOString(), ...(cart.nome ? { nome: cart.nome } : {}), ...(cart.ordem ? { ordem: cart.ordem } : {}), lancamentos: cart.lancamentos }, null, 1);
       const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
       const a = Object.assign(document.createElement('a'), { href: url, download: `minha-carteira-${hojeIso()}.json` });
       document.body.appendChild(a); a.click(); a.remove();
@@ -2064,7 +2064,7 @@
       const temRfImp = !!imp.planoRf?.linhas.length;
       return `<div class="mp-imp-resumo"><ul>${lidos}</ul><p>${pl.periodo ? `Negócios de ${dataBr(pl.periodo.de)} a ${dataBr(pl.periodo.ate)}. ` : ''}${pl.temPosicaoB3 ? `Conta conferida com a posição da B3${pl.dataPosicao ? ` de ${dataBr(pl.dataPosicao)}` : ''}.` : pl.negocios ? 'Sem a posição da B3, a conta não é conferida: inclua o extrato de posição para conferir.' : ''}</p></div>
         ${imp.erros.length ? `<ul class="mp-imp-erros">${imp.erros.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
-        ${pl.papeis.length ? `${temRfImp ? '<h4 class="mp-imp-sub">Ações, FIIs, ETFs e BDRs</h4>' : ''}<div class="tabela-envolve mp-imp-tab"><table class="tabela mp-tabela-simples"><thead><tr><th>Papel</th><th>No arquivo</th><th>O que fazer</th><th>Observação</th></tr></thead><tbody>${linhas}</tbody></table></div>` : temRfImp ? '' : vazioTxt('Nenhum papel que o Prisma acompanha nesses arquivos.')}
+        ${pl.papeis.length ? `${temRfImp ? '<h4 class="mp-imp-sub">Ações, FIIs, ETFs e BDRs</h4>' : ''}<div class="tabela-envolve mp-imp-tab"><table class="tabela mp-tabela-simples"><thead><tr><th>Papel</th><th>No arquivo</th><th>O que fazer</th><th>Observação</th></tr></thead><tbody>${linhas}</tbody></table></div>` : temRfImp ? '' : vazioTxt('Nenhum papel que o site acompanha nesses arquivos.')}
         ${rfImpHtml()}
         ${fora}
         ${imp.erro ? `<p class="mp-erro" role="alert">${esc(imp.erro)}</p>` : ''}

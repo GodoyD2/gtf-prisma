@@ -35,7 +35,7 @@
 /* ------------------------------------------------------------------ sala ao vivo */
 .pf-vivo { position: relative; overflow: hidden; isolation: isolate; background: var(--escuro); color: var(--escuro-tinta); border-radius: var(--r-l); padding: 26px 28px 28px; }
 .pf-vivo::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--espectro); }
-.pf-vivo::after { content: ''; position: absolute; z-index: -1; right: -140px; top: -180px; width: 460px; height: 460px; border-radius: 50%; background: radial-gradient(circle, rgba(124, 151, 255, 0.26), rgba(122, 90, 240, 0.1) 42%, transparent 70%); }
+.pf-vivo::after { content: ''; position: absolute; z-index: -1; right: -140px; top: -180px; width: 460px; height: 460px; border-radius: 50%; background: radial-gradient(circle, rgba(71, 183, 235, 0.26), rgba(11, 102, 125, 0.13) 42%, transparent 70%); }
 .pf-vivo-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
 .pf-vivo-estado { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--escuro-tinta-2); }
 .pf-vivo h2 { font: 800 32px/1.08 var(--f-display); font-stretch: 106%; letter-spacing: -0.02em; color: #fff; margin: 14px 0 4px; }
@@ -197,8 +197,8 @@
 .pf-cartao li svg { width: 20px; height: 20px; padding: 4.5px; margin-top: 0; border-radius: 50%; color: var(--c-ok); background: var(--c-ok-f); stroke-width: 3.2; }
 .pf-cartao .pf-pe { display: flex; flex-direction: column; gap: 12px; margin-top: auto; padding-top: 6px; }
 .pf-cartao .pf-pe .btn { margin: 0; height: 50px; border-radius: 14px; font-size: 15px; }
-.pf-btn-plano { background: #2450f0; border-color: #2450f0; color: #fff; }
-.pf-btn-plano:hover { background: #1c43d4; border-color: #1c43d4; color: #fff; }
+.pf-btn-plano { background: #0b7baf; border-color: #0b7baf; color: #fff; }
+.pf-btn-plano:hover { background: #0b667d; border-color: #0b667d; color: #fff; }
 .pf-escolha { display: flex; }
 .pf-escolha button { flex: 1; padding: 7px 10px; font-size: 13px; }
 .pf-btn-feito, .pf-btn-feito:hover { cursor: default; gap: 8px; background: var(--c-faixa); border-color: transparent; color: var(--c-fraca); box-shadow: none; }
@@ -206,29 +206,29 @@
 .pf-btn-feito svg { width: 17px; height: 17px; flex: none; }
 
 /* Investidor: claro */
-.pf-research .pf-topo-plano { background: radial-gradient(130% 150% at 100% 0%, #c3d2ff 0%, rgba(195, 210, 255, 0) 62%), linear-gradient(180deg, #e7edff, #f5f7ff); }
+.pf-research .pf-topo-plano { background: radial-gradient(130% 150% at 100% 0%, #bfe5f7 0%, rgba(191, 229, 247, 0) 62%), linear-gradient(180deg, #e3f3fb, #f4fafd); }
 /* No escuro, um azul-ardósia: papel escuro ao lado do Black seriam dois pretos. */
-:root[data-tema='escuro'] .pf-research { --c-tinta: #f3f5fb; --c-leve: #c9d1e6; --c-fraca: #97a3c2; --c-linha: rgba(160, 180, 255, 0.16); --c-faixa: rgba(160, 180, 255, 0.12); --c-ok: #b3c4ff; --c-ok-f: rgba(124, 151, 255, 0.24); background: linear-gradient(180deg, #263150, #1b2339); border-color: rgba(160, 180, 255, 0.22); }
-:root[data-tema='escuro'] .pf-research .pf-topo-plano { background: radial-gradient(130% 150% at 100% 0%, rgba(124, 151, 255, 0.5), transparent 64%), linear-gradient(180deg, #33416b, #2a3659); }
+:root[data-tema='escuro'] .pf-research { --c-tinta: #f3f5fb; --c-leve: #c9d1e6; --c-fraca: #97a3c2; --c-linha: rgba(140, 205, 235, 0.16); --c-faixa: rgba(140, 205, 235, 0.12); --c-ok: #9ad8f4; --c-ok-f: rgba(71, 183, 235, 0.24); background: linear-gradient(180deg, #17384a, #112836); border-color: rgba(140, 205, 235, 0.22); }
+:root[data-tema='escuro'] .pf-research .pf-topo-plano { background: radial-gradient(130% 150% at 100% 0%, rgba(71, 183, 235, 0.5), transparent 64%), linear-gradient(180deg, #1d4a60, #173d50); }
 :root[data-tema='escuro'] .pf-research .pf-logos .logo { box-shadow: 0 0 0 2px #2c375a; }
 
 /* Pro: o azul da marca */
-.pf-desafio { --c-bolso: rgba(13, 28, 110, 0.42); --c-linha: rgba(255, 255, 255, 0.18); --c-tinta: #fff; --c-leve: rgba(255, 255, 255, 0.9); --c-fraca: rgba(255, 255, 255, 0.72); --c-ok: #fff; --c-ok-f: rgba(255, 255, 255, 0.2); --c-off: #fff; --c-off-f: rgba(255, 255, 255, 0.2); --c-faixa: rgba(255, 255, 255, 0.13);
-  border-color: transparent; background: radial-gradient(440px 320px at 100% -6%, #6f8dff 0%, rgba(111, 141, 255, 0) 70%), linear-gradient(170deg, #3260ff 0%, #2450f0 36%, #142c9e 100%); box-shadow: 0 34px 70px -30px rgba(36, 80, 240, 0.75); }
+.pf-desafio { --c-bolso: rgba(4, 45, 64, 0.42); --c-linha: rgba(255, 255, 255, 0.18); --c-tinta: #fff; --c-leve: rgba(255, 255, 255, 0.9); --c-fraca: rgba(255, 255, 255, 0.72); --c-ok: #fff; --c-ok-f: rgba(255, 255, 255, 0.2); --c-off: #fff; --c-off-f: rgba(255, 255, 255, 0.2); --c-faixa: rgba(255, 255, 255, 0.13);
+  border-color: transparent; background: radial-gradient(440px 320px at 100% -6%, #3fb0e6 0%, rgba(63, 176, 230, 0) 70%), linear-gradient(170deg, #1186c0 0%, #0b7baf 36%, #074a66 100%); box-shadow: 0 34px 70px -30px rgba(11, 123, 175, 0.6); }
 .pf-desafio::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(116deg, transparent 58%, rgba(255, 255, 255, 0.09) 58.2%, rgba(255, 255, 255, 0.09) 66%, transparent 66.2%, transparent 69%, rgba(255, 255, 255, 0.06) 69.2%, rgba(255, 255, 255, 0.06) 71%, transparent 71.2%); -webkit-mask-image: linear-gradient(180deg, #000, transparent 46%); mask-image: linear-gradient(180deg, #000, transparent 46%); }
-.pf-desafio .selo { background: #fff; color: #1d42d8; box-shadow: 0 8px 18px -8px rgba(20, 44, 158, 0.7); }
-.pf-desafio .pf-btn-plano { background: #fff; border-color: #fff; color: #1d42d8; }
-.pf-desafio .pf-btn-plano:hover { background: #e9eeff; border-color: #e9eeff; color: #1d42d8; }
+.pf-desafio .selo { background: #fff; color: #0b6b98; box-shadow: 0 8px 18px -8px rgba(7, 74, 102, 0.7); }
+.pf-desafio .pf-btn-plano { background: #fff; border-color: #fff; color: #0b6b98; }
+.pf-desafio .pf-btn-plano:hover { background: #e3f3fb; border-color: #e3f3fb; color: #0b6b98; }
 .pf-desafio .pf-escolha { background: rgba(255, 255, 255, 0.14); }
 .pf-desafio .pf-escolha button { color: rgba(255, 255, 255, 0.8); }
-.pf-desafio .pf-escolha button.on { background: rgba(255, 255, 255, 0.94); color: #1d42d8; }
+.pf-desafio .pf-escolha button.on { background: rgba(255, 255, 255, 0.94); color: #0b6b98; }
 
 /* Black */
-.pf-completo { --c-bolso: rgba(0, 0, 0, 0.5); --c-linha: rgba(255, 255, 255, 0.13); --c-tinta: #fff; --c-leve: #c5cbdb; --c-fraca: #8f97ad; --c-ok: #a9bbff; --c-ok-f: rgba(124, 151, 255, 0.2); --c-off: #5fe0ab; --c-off-f: rgba(79, 212, 156, 0.18); --c-faixa: rgba(255, 255, 255, 0.07);
-  border-color: rgba(124, 151, 255, 0.34); background: radial-gradient(460px 300px at 100% -6%, rgba(36, 80, 240, 0.55), transparent 72%), radial-gradient(480px 340px at -8% 106%, rgba(122, 90, 240, 0.36), transparent 72%), #07080c; box-shadow: 0 34px 70px -28px rgba(5, 6, 8, 0.75); }
+.pf-completo { --c-bolso: rgba(0, 0, 0, 0.5); --c-linha: rgba(255, 255, 255, 0.13); --c-tinta: #fff; --c-leve: #c5cbdb; --c-fraca: #8f97ad; --c-ok: #9ad8f4; --c-ok-f: rgba(71, 183, 235, 0.2); --c-off: #5fe0ab; --c-off-f: rgba(79, 212, 156, 0.18); --c-faixa: rgba(255, 255, 255, 0.07);
+  border-color: rgba(71, 183, 235, 0.34); background: radial-gradient(460px 300px at 100% -6%, rgba(26, 156, 214, 0.39), transparent 72%), radial-gradient(480px 340px at -8% 106%, rgba(11, 102, 125, 0.47), transparent 72%), #07080c; box-shadow: 0 34px 70px -28px rgba(5, 6, 8, 0.75); }
 .pf-completo::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 44px 44px; -webkit-mask-image: radial-gradient(ellipse 90% 60% at 80% 0%, #000 5%, transparent 72%); mask-image: radial-gradient(ellipse 90% 60% at 80% 0%, #000 5%, transparent 72%); }
-.pf-completo .selo { background: linear-gradient(90deg, #2f5cff, #6b4df0); color: #fff; box-shadow: 0 8px 18px -8px rgba(36, 80, 240, 0.9); }
-.pf-completo .pf-btn-plano { background: linear-gradient(90deg, #2f5cff, #6b4df0); border-color: transparent; color: #fff; box-shadow: 0 14px 30px -12px rgba(75, 85, 245, 0.9); }
+.pf-completo .selo { background: linear-gradient(90deg, #0b7baf, #0b667d); color: #fff; box-shadow: 0 8px 18px -8px rgba(11, 123, 175, 0.8); }
+.pf-completo .pf-btn-plano { background: linear-gradient(90deg, #1186c0, #0b667d); border-color: transparent; color: #fff; box-shadow: 0 14px 30px -12px rgba(17, 134, 192, 0.75); }
 .pf-completo .pf-btn-plano:hover { filter: brightness(1.1); color: #fff; }
 .pf-cartao .pl-cupom { z-index: 4; top: 18px; right: 18px; }
 
@@ -238,8 +238,8 @@
 .pf-planos .pl-tabela thead th:not(:first-child) { width: 18%; }
 .pf-planos .pl-tabela thead th b { display: inline-flex; align-items: center; height: 24px; padding: 0 11px; border-radius: 99px; letter-spacing: 0.02em; text-transform: none; font-size: 12.5px; }
 .pl-th-research b { background: color-mix(in srgb, var(--cobalto) 12%, transparent); color: var(--cobalto-texto); }
-.pf-planos .pl-th-desafio b { background: #2450f0; color: #fff; }
-.pf-planos .pl-th-completo b { background: #0b0d12; color: #fff; box-shadow: 0 0 0 1px rgba(124, 151, 255, 0.4); }
+.pf-planos .pl-th-desafio b { background: #0b7baf; color: #fff; }
+.pf-planos .pl-th-completo b { background: #0b0d12; color: #fff; box-shadow: 0 0 0 1px rgba(71, 183, 235, 0.4); }
 
 /* ------------------------------------------------------------------ avisos e o controle da prévia (não vão para o produto) */
 .pf-avisos { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 210; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 24px); }
@@ -276,7 +276,7 @@
 .pf-tr-cad, .pf-tr-acao { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; }
 .pf-tr-cad { color: #fff; }
 .pf-tr-cad .pf-ic { width: 14px; height: 14px; }
-.pf-tr-acao { color: #b3c2ff; }
+.pf-tr-acao { color: #9ad8f4; }
 .pf-tr:hover .pf-tr-acao { color: #fff; }
 
 /* ------------------------------------------------------------------ o controle da prévia (não vai para o produto) */
@@ -498,18 +498,18 @@
 /* ------------------------------------------------------------------ o relatório da empresa, direto (plataforma.js) */
 /* Um cartão escuro, como a faixa do topo da home: a capa grande, o nome da empresa e o botão, e nada mais. */
 .pf-re-card { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 30px; padding: 26px 32px 26px 30px; border: 0; color: #fff;
-  background: var(--espectro) left bottom / 100% 2px no-repeat, radial-gradient(520px 260px at 92% -10%, rgba(36, 80, 240, 0.5), transparent 70%), radial-gradient(420px 240px at 4% 120%, rgba(122, 90, 240, 0.32), transparent 70%), #0b0d12; }
+  background: var(--espectro) left bottom / 100% 2px no-repeat, radial-gradient(520px 260px at 92% -10%, rgba(26, 156, 214, 0.35), transparent 70%), radial-gradient(420px 240px at 4% 120%, rgba(11, 102, 125, 0.42), transparent 70%), #0b0d12; }
 :root[data-tema='escuro'] .pf-re-card { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
 .pf-re-capa { position: relative; flex: none; display: flex; flex-direction: column; gap: 4px; width: 112px; aspect-ratio: 210 / 297; padding: 12px 11px 14px; border-radius: 8px; overflow: hidden; color: #fff; transform: rotate(-3deg);
-  background: radial-gradient(120% 70% at 80% 0%, rgba(36, 80, 240, 0.6), transparent 65%), #10131c; box-shadow: 0 18px 34px -14px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.12); transition: transform 0.2s ease; }
+  background: radial-gradient(120% 70% at 80% 0%, rgba(26, 156, 214, 0.42), transparent 65%), #10131c; box-shadow: 0 18px 34px -14px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.12); transition: transform 0.2s ease; }
 .pf-re-capa:hover { transform: rotate(0deg) translateY(-3px); }
 .pf-re-capa span { font: 700 6.5px/1 var(--f-ui); letter-spacing: 0.08em; color: #fff; }
 .pf-re-capa span i { font-style: normal; font-weight: 400; opacity: 0.7; }
-.pf-re-capa em { margin-top: 34%; font: 650 6.5px/1 var(--f-ui); font-style: normal; letter-spacing: 0.12em; color: #8fa6ff; }
+.pf-re-capa em { margin-top: 34%; font: 650 6.5px/1 var(--f-ui); font-style: normal; letter-spacing: 0.12em; color: #7ecdf1; }
 .pf-re-capa b { font: 800 12px/1.05 var(--f-display); text-transform: uppercase; overflow-wrap: anywhere; }
 .pf-re-capa s { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--espectro); }
 .pf-re-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.pf-re-rot { font: 700 12px/1 var(--f-ui); letter-spacing: 0.14em; text-transform: uppercase; color: #9fb3ff; }
+.pf-re-rot { font: 700 12px/1 var(--f-ui); letter-spacing: 0.14em; text-transform: uppercase; color: #7ecdf1; }
 .pf-re-txt > b { font: 800 34px/1.08 var(--f-display); font-stretch: 106%; letter-spacing: -0.02em; color: #fff; }
 .pf-re-meta { margin-top: 4px; font-size: 12.5px; color: rgba(255, 255, 255, 0.6); }
 .pf-re-baixar { flex: none; gap: 10px; height: 54px; padding: 0 26px; font-size: 16px; border-radius: 14px; }
@@ -522,4 +522,18 @@
   .pf-re-txt { flex-basis: calc(100% - 104px); }
   .pf-re-txt > b { font-size: 26px; }
   .pf-re-baixar { flex: 1 1 100%; justify-content: center; }
+}
+
+/* ======================================================================== marca The Link (02/12/2026) */
+/* Pedido do dono: o site passa a ser The Link, não mais Prisma by The Link. O logo é o da casa, refeito em vetor
+   (research/marca/the-link_*.svg); no topo e no rodapé ele vem do <symbol id="i-thelink"> do index.html, com a
+   palavra na cor do texto (branca na barra escura). No celular, só o símbolo. */
+.lockup { gap: 0; }
+.lk-thelink { display: block; height: 26px; width: auto; color: #fff; }
+.lk-thelink-simbolo { display: none; height: 30px; width: auto; }
+.rodape-marca .lk-thelink { height: 30px; }
+.gaveta-marca svg { width: 24px; height: 30px; }
+@media (max-width: 640px) {
+  .topo-linha .lk-thelink { display: none; }
+  .topo-linha .lk-thelink-simbolo { display: block; }
 }

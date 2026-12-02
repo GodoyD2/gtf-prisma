@@ -422,7 +422,7 @@
 
   const TERMOS = `<h1 class="ct-titulo">Termos de Uso</h1>${emRevisao}
     <p class="ct-nota">Versão ${TERMOS_VERSAO}.</p>
-    <h2>1. O que é o Prisma</h2><p>O Prisma é a plataforma de research da The Link Research: dados de mercado, indicadores, textos e, para assinantes, as recomendações e carteiras preparadas pela equipe de análise.</p>
+    <h2>1. O que é a The Link</h2><p>A The Link reúne o research da The Link Research: dados de mercado, indicadores, textos e, para assinantes, as recomendações e carteiras preparadas pela equipe de análise.</p>
     <h2>2. Conta</h2><p>A conta é pessoal e gratuita. Você entra com a sua conta do Google ou com um código enviado ao seu e-mail; não há senha. Você responde pelo uso feito com o seu acesso e deve manter o e-mail em dia.</p>
     <h2>3. Conteúdo e limites</h2><p>O conteúdo tem caráter informativo. Não é oferta nem recomendação individual de investimento, e não considera os objetivos, a situação financeira ou as necessidades de cada pessoa. Rentabilidade passada não garante resultado futuro. As decisões de investimento são suas.</p>
     <h2>4. Minha Carteira</h2><p>Os lançamentos, importações e cálculos da Minha Carteira dependem do que você informa e de dados públicos de mercado. São estimativas para acompanhamento, e não substituem o extrato da corretora, o informe de rendimentos nem a orientação de um contador.</p>

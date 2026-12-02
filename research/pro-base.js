@@ -279,7 +279,7 @@
   const CORES = {
     fundo: '#0b0d13', texto: '#8e95ab', grade: 'rgba(196,206,255,0.045)', borda: 'rgba(196,206,255,0.09)',
     cruz: 'rgba(196,206,255,0.32)', rotulo: '#1b2030',
-    alta: '#34c48b', baixa: '#ff6b70', acento: '#7c97ff', alvo: '#eef0f6', faixa52: '#6b7390',
+    alta: '#34c48b', baixa: '#ff6b70', acento: '#47b7eb', alvo: '#eef0f6', faixa52: '#6b7390',
     mme9: '#d8659a', mme21: '#c4457a', mms50: '#d8659a', mms200: '#c4457a', bb: '#6b7390',
     rsi: '#9085e9', macd: '#5f80f0', sinal: '#c98500', call: '#3987e5', put: '#c98500',
   };
@@ -537,7 +537,7 @@
   function blocoFatores(e) {
     const f = e?.fat;
     if (!f) return '';
-    return `<div class="bl"><div class="bl-t">Prisma da ${e.tipo === 'bdr' ? 'companhia' : 'ação'} <span class="bl-tm">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
+    return `<div class="bl"><div class="bl-t">Fatores da ${e.tipo === 'bdr' ? 'companhia' : 'ação'} <span class="bl-tm">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
       <div class="ft">${FATORES.map(([k, rot], i) => `<div class="ft-l"><span>${rot}</span><span class="ft-b"><i style="width:${fin(f[k]) ? Math.max(2, f[k]) : 0}%;background:${COR_FATOR[i]}"></i></span><b>${fin(f[k]) ? num(f[k], 0) : '—'}</b></div>`).join('')}</div></div>`;
   }
   function blocoRisco(e) {
@@ -619,7 +619,7 @@
   }
 
   /* ------------------------------------------------------------------ aluguel */
-  function linhaSvg(pontos, { h = 80, cor = '#7c97ff', area = true, fmt = (x) => num(x, 1), fmtX = dataDM } = {}) {
+  function linhaSvg(pontos, { h = 80, cor = '#47b7eb', area = true, fmt = (x) => num(x, 1), fmtX = dataDM } = {}) {
     const v = pontos.filter((p) => fin(p[1]));
     if (v.length < 2) return '';
     const ys = v.map((p) => p[1]);
@@ -906,7 +906,7 @@
   function casca({ rodape = '', dicaBusca = 'Buscar papel ou empresa' } = {}) {
     const topo = document.querySelector('.pro-topo');
     topo.innerHTML = `
-      <a class="marca" href="/research/" title="Prisma by The Link Research"><img src="/research/marca/the-link-research_simbolo_negativo.svg" alt=""><span class="marca-n">Prisma</span><span class="selo-pro">Trader</span></a>
+      <a class="marca" href="/research/" title="The Link"><img class="marca-tl" src="/research/marca/the-link_horizontal_negativo.svg" alt="The Link"><span class="selo-pro">Trader</span></a>
       <label class="busca"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="busca" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(dicaBusca)}"><kbd>/</kbd><div class="busca-res" id="busca-res" hidden></div></label>
       <div class="fita">${fitaMercado()}</div>
       <div class="topo-dir"><div class="modo" role="group" aria-label="Modo de visualização"><a href="/research/" title="Voltar ao site">Clássico</a><span class="on">Trader</span></div><span class="carimbo" id="carimbo"><i></i><span>${esc(rotuloPreco)}</span></span></div>`;

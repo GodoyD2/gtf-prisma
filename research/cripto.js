@@ -316,10 +316,10 @@
       if (!vivo || !$('#cr-corpo')) return;
       const c = l && l.criptos.find((x) => x.s === s);
       if (!c) {
-        $('#cr-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(s)}</h1><p class="pag-sub" style="margin:12px auto">${l ? `O Prisma mostra as ${l.criptos.length} maiores criptomoedas por valor de mercado, e esta não está entre elas hoje.` : 'A lista das criptomoedas ainda não saiu. Ela é refeita toda noite.'}</p><a class="btn" href="#/cripto">Ver as criptomoedas</a></div>`;
+        $('#cr-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(s)}</h1><p class="pag-sub" style="margin:12px auto">${l ? `O site mostra as ${l.criptos.length} maiores criptomoedas por valor de mercado, e esta não está entre elas hoje.` : 'A lista das criptomoedas ainda não saiu. Ela é refeita toda noite.'}</p><a class="btn" href="#/cripto">Ver as criptomoedas</a></div>`;
         return;
       }
-      document.title = `${c.n} (${c.s}) · Prisma by The Link Research`;
+      document.title = `${c.n} (${c.s}) · The Link`;
       $('#cr-migalha').textContent = c.n;
       const naCg = c.rankCg && c.rankCg !== c.pos ? `nº ${c.rankCg} na CoinGecko, contando stablecoins` : '';
       $('#cr-corpo').innerHTML = `
@@ -365,7 +365,7 @@
         const fonteAgora = comViva ? `${esc(v.fonte)}, ${diaBr(v.em)} às ${horaBr(v.em)}` : retratoTxt(l);
         if (!arq) {
           $('#cr-periodo').textContent = '';
-          $('#g-cripto').innerHTML = `<p class="mudo" style="margin:0">${c.fonte ? 'O histórico desta moeda ainda não saiu. Ele é refeito toda noite.' : 'Sem série diária desta moeda nas fontes abertas que o Prisma usa (Yahoo Finance e Binance): a página mostra só o retrato da CoinGecko.'}</p>`;
+          $('#g-cripto').innerHTML = `<p class="mudo" style="margin:0">${c.fonte ? 'O histórico desta moeda ainda não saiu. Ele é refeito toda noite.' : 'Sem série diária desta moeda nas fontes abertas que o site usa (Yahoo Finance e Binance): a página mostra só o retrato da CoinGecko.'}</p>`;
           $('#cr-mini').innerHTML = `<div>Valor de mercado<b>${usdGrande(vm)}</b></div><div>Volume em 24 horas<b>${usdGrande(vol)}</b></div><div>Posição<b>nº ${c.pos}</b></div><div>Símbolo<b>${esc(c.s)}</b></div>`;
           $('#cr-fonte').innerHTML = `Preço de agora, variação em 24 horas e valor de mercado: ${fonteAgora}. ${regraTxt(l)}`;
           pintarTabela();

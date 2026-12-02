@@ -620,12 +620,12 @@ export function resolverCodigo(cod, { conhecido, fora = {} }) {
   if (/^TESOURO|^NTN|^LTN|^LFT/.test(c)) return { motivo: 'Tesouro Direto e renda fixa' };
   if (/F$/.test(c) && !conhecido(c) && c.length > 4) c = c.slice(0, -1); // mercado fracionário: PETR4F é PETR4
   // `de`: o código antigo, quando a empresa trocou de código (o fracionário não é troca).
-  if (!conhecido(c) && CODIGO_DE_HOJE[c]) return conhecido(CODIGO_DE_HOJE[c]) ? { t: CODIGO_DE_HOJE[c], de: c } : { motivo: 'código que o Prisma não acompanha' };
+  if (!conhecido(c) && CODIGO_DE_HOJE[c]) return conhecido(CODIGO_DE_HOJE[c]) ? { t: CODIGO_DE_HOJE[c], de: c } : { motivo: 'código que o site não acompanha' };
   if (conhecido(c)) return { t: c };
   if (fora[c]) return { motivo: fora[c] };
   if (/^[A-Z]{4}[A-X]\d{1,3}[A-Z]?$/.test(c)) return { motivo: 'opção' };
   if (/^[A-Z]{4}(1|2|9|10|12|13|14|15)$/.test(c)) return { motivo: 'direito ou recibo de subscrição' };
-  return { motivo: 'código que o Prisma não acompanha' };
+  return { motivo: 'código que o site não acompanha' };
 }
 
 /* ------------------------------------------------------------ plano */

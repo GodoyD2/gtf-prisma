@@ -35,7 +35,7 @@
     const { $, $$, esc, num, brl, pct, deltaS, dataBr, aoSair, P, LISTA, EMP, linkAcao, recChip, chipV, empCel, nomeSetor, G, css } = dd;
     const f = (v, tipo) => (!fin(v) ? '—' : tipo === 'x' ? `${num(v, 1)}x` : tipo === '%s' ? pct(v, 1, true) : tipo === '%' ? pct(v, 1) : num(v, 2));
     const SETORES = setoresDe(LISTA);
-    const fonte = `Fonte: demonstrações entregues à CVM (12 meses), preços da B3 do fechamento de ${dataBr(P.dataPreco)}, Sistema de valor do Prisma e Guia de Ações da The Link Research. Medianas das ações e units com página no site, uma por empresa; P/L, P/VP e EV/EBITDA só com valor positivo.`;
+    const fonte = `Fonte: demonstrações entregues à CVM (12 meses), preços da B3 do fechamento de ${dataBr(P.dataPreco)}, Sistema de valor e Guia de Ações da The Link Research. Medianas das ações e units com página no site, uma por empresa; P/L, P/VP e EV/EBITDA só com valor positivo.`;
 
     /* ------------------------------------------------------------ setores */
     const Setores = {

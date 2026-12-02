@@ -402,13 +402,13 @@
       const m = a.mensal;
       const serie = (k, n) => m.d.map((x, i) => [x, m[k]?.[i]]).slice(-n);
       html = `<div class="fx-tres">
-        <div><div class="fx-sub">P/VP, mês a mês</div>${PP.linhaSvg(serie('pvp', 60), { h: 120, cor: '#7c97ff', area: false, fmt: (x) => num(x, 2), fmtX: mesAno })}</div>
+        <div><div class="fx-sub">P/VP, mês a mês</div>${PP.linhaSvg(serie('pvp', 60), { h: 120, cor: '#47b7eb', area: false, fmt: (x) => num(x, 2), fmtX: mesAno })}</div>
         <div><div class="fx-sub">Valor patrimonial por cota</div>${PP.linhaSvg(serie(m.vpAj?.length ? 'vpAj' : 'vp', 120), { h: 120, cor: '#34c48b', fmt: (x) => brl(x, 2), fmtX: mesAno })}</div>
         <div><div class="fx-sub">Cotistas</div>${PP.linhaSvg(serie('cotistas', 120), { h: 120, cor: '#9085e9', fmt: (x) => num(x, 0), fmtX: mesAno })}</div></div>`;
       info = 'CVM, informe mensal · VP na escala da cota de hoje';
     } else if (aba === 'cp') {
       const mx = f.mix || {};
-      const partes = [['Imóveis e participações', mx.imoveis, '#34c48b'], ['CRI e crédito', mx.papel, '#7c97ff'], ['Cotas de FII', mx.fii, '#9085e9'], ['Outros', mx.outros, '#8e95ab'], ['Caixa e renda fixa', mx.caixa, '#c98500']].filter(([, v]) => fin(v) && v > 0.0005);
+      const partes = [['Imóveis e participações', mx.imoveis, '#34c48b'], ['CRI e crédito', mx.papel, '#47b7eb'], ['Cotas de FII', mx.fii, '#9085e9'], ['Outros', mx.outros, '#8e95ab'], ['Caixa e renda fixa', mx.caixa, '#c98500']].filter(([, v]) => fin(v) && v > 0.0005);
       html = `<div class="res-dois"><div><div class="fx-sub">Onde está o dinheiro do fundo</div><div class="ft fx-cp">${partes.map(([r, v, c]) => `<div class="ft-l"><span>${r}</span><span class="ft-b"><i style="width:${Math.max(1, v * 100).toFixed(1)}%;background:${c}"></i></span><b>${pct(v, 0)}</b></div>`).join('')}</div>
           <div class="bl-nota">Investido mais o caixa, do informe mensal; o caixa é contado à parte do que o fundo investe.</div></div>
         <div>${kv([['Tipo', esc(TIPO_FII[f.tipo] || '—'), 'pela composição'], ['Ativo total', grande(a?.ativo?.total), a?.ativo?.mes ? mesAno(a.ativo.mes) : ''], ['Passivo', pct(f.alav, 0), 'do ativo'], ['Patrimônio', grande(f.pl), `${num(f.cotistas, 0)} cotistas`]])}</div></div>`;

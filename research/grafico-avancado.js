@@ -2000,7 +2000,7 @@
         PR.faixa52 && '<label><input type="checkbox" data-ind="faixa52"><i class="ga-sw" style="background:var(--tinta-3)"></i>Máxima e mínima de 52 semanas</label>',
         PR.opcoes && `<label><input type="checkbox" data-ind="opcoes"><i class="ga-sw" style="background:var(--call, #3987e5)"></i>Opções: em aberto por strike${PR.opcoes.venc ? ` (vencimento ${dataBr(PR.opcoes.venc)})` : ''}</label>`,
       ].filter(Boolean).join('');
-      return h ? `<div class="ga-painel-tit">Do Prisma</div>${h}` : '';
+      return h ? `<div class="ga-painel-tit">Da The Link</div>${h}` : '';
     };
     const telaCheia = !!(document.fullscreenEnabled && el.requestFullscreen);
 
@@ -3029,7 +3029,7 @@
       const exato = qb && /^[a-z0-9]{4,12}$/.test(qb) && !papeis.some((e) => e.t === qb.toUpperCase()) && qb.toUpperCase() !== op.t ? [{ t: qb.toUpperCase(), n: 'Buscar este código' }] : [];
       const linha = (id, nome, sub) => `<button type="button" class="ga-add" data-cmp="${esc(id)}" data-nome="${esc(nome)}"${usados.has(id) || cheio ? ' disabled' : ''}><span>${esc(nome)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><b aria-hidden="true">${usados.has(id) ? '✓' : '+'}</b></button>`;
       q('cmp-res').innerHTML = `${rapidos.length ? `<div class="ga-painel-tit">Atalhos</div>${rapidos.map(([id, n]) => linha(id, n, id === 'USD' ? 'só o último ano' : '')).join('')}` : ''}${papeis.length || exato.length ? `<div class="ga-painel-tit">Papéis</div>${[...papeis, ...exato].map((e) => linha(e.t, e.t, e.n)).join('')}` : ''}${!rapidos.length && !papeis.length && !exato.length ? '<p class="ga-vazio">Nenhum papel com esse nome.</p>' : ''}${cheio ? '<p class="ga-vazio">Até 3 comparações. Tire uma para pôr outra.</p>' : ''}`;
-      q('cmp-ativas').innerHTML = estado.comp.length ? `<div class="ga-painel-tit">Comparando</div>${estado.comp.map((c) => `<div class="ga-ativo"><i class="ga-sw" style="background:${C[c.cor] || c.cor}"></i><span class="ga-ativo-nome">${esc(c.nome)}${dadosCmp.get(c.id) === null ? '<small>sem série no Prisma</small>' : ''}</span><button type="button" class="ga-tirar" data-tirar-cmp="${esc(c.id)}" aria-label="Tirar ${esc(c.nome)}">${svg('fechar', 12)}</button></div>`).join('')}` : '';
+      q('cmp-ativas').innerHTML = estado.comp.length ? `<div class="ga-painel-tit">Comparando</div>${estado.comp.map((c) => `<div class="ga-ativo"><i class="ga-sw" style="background:${C[c.cor] || c.cor}"></i><span class="ga-ativo-nome">${esc(c.nome)}${dadosCmp.get(c.id) === null ? '<small>sem série no site</small>' : ''}</span><button type="button" class="ga-tirar" data-tirar-cmp="${esc(c.id)}" aria-label="Tirar ${esc(c.nome)}">${svg('fechar', 12)}</button></div>`).join('')}` : '';
     }
     function abrirCmp() {
       fecharMenu(); fecharCfg();
@@ -3054,7 +3054,7 @@
       gravarPrefs(); if (cmpAberto()) pintarCmp();
       await baixarCmp(id);
       if (!vivo) return;
-      if (dadosCmp.get(id) === null) avisar(`Sem série de ${id} no Prisma para comparar.`);
+      if (dadosCmp.get(id) === null) avisar(`Sem série de ${id} no site para comparar.`);
       if (estado.diario) montarSeries({ manterJanela: true });
       if (cmpAberto()) pintarCmp();
     }

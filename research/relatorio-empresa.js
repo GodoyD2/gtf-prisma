@@ -65,7 +65,7 @@
 
   function cartao(d, { esc, dataBr }) {
     const url = `/historico/relatorios/${encodeURIComponent(d.prefixo)}.pdf`;
-    const nome = `Relatório Prisma ${d.ticker || d.prefixo}${d.trimestre ? ` ${d.trimestre}` : ''}.pdf`;
+    const nome = `Relatório The Link Research ${d.ticker || d.prefixo}${d.trimestre ? ` ${d.trimestre}` : ''}.pdf`;
     const em = d.geradoEm ? dataBr(d.geradoEm.slice(0, 10)) : '';
     const dest = (d.destaques || []).length ? `<ul class="re-destaques">${d.destaques.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
     const texto = d.secoes.map((s) => `<div class="re-secao"><h3 class="re-h3">${esc(s.titulo)}</h3>${s.paragrafos.map((p) => `<p>${paragrafo(p, d.fontes, esc)}</p>`).join('')}</div>`).join('');

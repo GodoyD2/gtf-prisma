@@ -470,11 +470,11 @@
     const m = plano('desafio').preco;
     const t = plano('completo').preco;
     return [
-      ['Dá para usar o Prisma sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
+      ['Dá para usar a The Link sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
       ['Como entro no desafio e nas aulas?', 'No Pro e no Black, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
       ['Como funciona o cupom?', c ? `No cartão do Black, toque em "Resgatar cupom": o desconto de ${c.desconto}% vale na assinatura inteira, nas renovações também, e o código já vai aplicado para a compra.` : 'Quando houver um cupom aberto, ele aparece no cartão do Black, com o botão "Resgatar cupom".'],
       ['Como funcionam o semestral e o anual?', `Você paga o período inteiro de uma vez, mais barato por mês. No Investidor, R$ ${reais(r.semestral)} por mês no semestral e R$ ${reais(r.anual)} no anual, contra R$ ${reais(r.mensal)} no mensal. O Pro e o Black não têm mensal: o Pro sai por R$ ${reais(m.semestral)} por mês no semestral e R$ ${reais(m.anual)} no anual, e o Black por R$ ${reais(t.semestral)} e R$ ${reais(t.anual)}. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
-      ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, para quem assina o Black.'],
+      ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área da The Link, para quem assina o Black.'],
       ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
       ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
     ];
@@ -502,7 +502,7 @@
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Dúvidas</p><h2 class="titulo-secao">Perguntas frequentes</h2></div></div>
           <div class="pl-faq">${PERGUNTAS().map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</div>
         </section>
-        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>O Prisma com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul></div></section>
+        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#7ecdf1">Para assessorias e family offices</p><h2>A The Link com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul></div></section>
       </div>`;
     },
   };
@@ -511,7 +511,7 @@
   function salaHTML() {
     const viva = sala === 'aberta';
     const tela = viva && assistindo
-      ? `<div class="pf-tela"><div>${IC('video')}<p>O webinar abre aqui, dentro do Prisma</p><small>Com o link pessoal de quem assina</small></div></div>` : '';
+      ? `<div class="pf-tela"><div>${IC('video')}<p>O webinar abre aqui, dentro do site</p><small>Com o link pessoal de quem assina</small></div></div>` : '';
     return `<section class="pf-vivo${viva ? '' : ' fechada'}">
       <div class="pf-vivo-topo">${viva ? '<span class="pf-aovivo">Ao vivo</span>' : '<span class="pf-vivo-estado">Sala fechada</span>'}</div>
       <h2>${viva ? 'A sala está aberta' : `Próxima sala: ${proximaSala()}`}</h2>
@@ -679,7 +679,7 @@
       case 'op': detalhe(OPS[Number(a.dataset.i)]); break;
       case 'fechar': fecharModal(); break;
       case 'assistir': assistindo = true; if (location.hash === '#/aovivo') redesenhar(); else location.hash = '#/aovivo'; break;
-      case 'zoom': aviso('Abre o webinar com o link pessoal de quem assina. O Prisma faz a inscrição sozinho.'); break;
+      case 'zoom': aviso('Abre o webinar com o link pessoal de quem assina. O site faz a inscrição sozinho.'); break;
       case 'lembrar': aviso('Combinado: um aviso às 7h55, quando a sala abrir.'); break;
       case 'gravacoes': aviso('Abre as gravações na área de cursos.'); break;
       case 'whats': aviso('Abre o grupo do WhatsApp do Trading Floor.'); break;

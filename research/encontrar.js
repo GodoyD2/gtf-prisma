@@ -82,7 +82,7 @@
       const setores = [...new Set(LISTA.map((e) => e.s).filter(Boolean))].sort();
       const grupos = [...new Set(IND.map((x) => x.grupo))];
       return `<div class="wrap mq en">
-      <div class="pag-cab"><div><p class="sobre">Estudo</p><h1 class="pag-titulo">Encontrar ações</h1><p class="pag-sub">Monte o seu filtro com os indicadores do Prisma: ${LISTA.length} ações e BDRs com os números do último fechamento. O filtro vai no endereço da página, para guardar ou mandar.</p></div>
+      <div class="pag-cab"><div><p class="sobre">Estudo</p><h1 class="pag-titulo">Encontrar ações</h1><p class="pag-sub">Monte o seu filtro com os indicadores do site: ${LISTA.length} ações e BDRs com os números do último fechamento. O filtro vai no endereço da página, para guardar ou mandar.</p></div>
         <div class="mq-atalhos"><a class="btn" href="#/acoes">Busca avançada</a><a class="btn" href="#/aprender">Aprender</a></div></div>
       <section class="card"><div class="card-corpo">
         <div class="en-prontos"><span class="mudo">Filtros prontos:</span>${PRONTOS.map((p) => `<a class="chip-f" href="#/encontrar/${encodeURIComponent(p.f)}">${esc(p.rot)}</a>`).join('')}</div>

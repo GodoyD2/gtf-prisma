@@ -560,7 +560,7 @@
    */
   let nCapa = 0;
   const imgLogo = (t, x, y, tam, id, d) => `<g class="an-logo" style="--d:${d || 0}ms"><clipPath id="${id}"><rect x="${x}" y="${y}" width="${tam}" height="${tam}" rx="${tam * 0.26}"/></clipPath><rect x="${x}" y="${y}" width="${tam}" height="${tam}" rx="${tam * 0.26}" fill="#1a1e29"/>${LOGOS.has(t) ? `<image href="${logoSrc(t)}" x="${x}" y="${y}" width="${tam}" height="${tam}" clip-path="url(#${id})"/>` : `<text x="${x + tam / 2}" y="${y + tam * 0.6}" text-anchor="middle" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="${tam * 0.26}" fill="#a9b0c4">${esc(String(t).slice(0, 4))}</text>`}<rect x="${x + 0.5}" y="${y + 0.5}" width="${tam - 1}" height="${tam - 1}" rx="${tam * 0.26 - 0.5}" fill="none" stroke="rgba(255,255,255,0.12)"/></g>`;
-  const ESP_STOPS = '<stop offset="0" stop-color="#7A5AF0"/><stop offset=".22" stop-color="#2450F0"/><stop offset=".42" stop-color="#1E9BF0"/><stop offset=".62" stop-color="#12A89D"/><stop offset=".82" stop-color="#E8A23A"/><stop offset="1" stop-color="#EF6B4D"/>';
+  const ESP_STOPS = '<stop offset="0" stop-color="#0B667D"/><stop offset=".55" stop-color="#1A9CD6"/><stop offset="1" stop-color="#7ECDF1"/>';
   const corArte = (v) => (!fin(v) || Math.abs(v) < 0.00005 ? '#a9b0c4' : v > 0 ? '#34c48b' : '#ff6b70');
   const pctArte = (v, c = 2) => pct(v, c, true).replace('-', '−');
   const curtoArte = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ''));
@@ -581,12 +581,12 @@
       t.parentNode.querySelector('.selo-q')?.setAttribute('x', (64 + larg + 20).toFixed(1));
     });
   }
-  function moldura(k, { rotulo, data, cor = '#2450F0', txt = '#fff', marca = false, luz = true }) {
+  function moldura(k, { rotulo, data, cor = '#1A9CD6', txt = '#fff', marca = false, luz = true }) {
     const d = dia(data);
     const quando = `${SEM_CURTA[d.getDay()].toUpperCase()} · ${d.getDate()} ${MES_C[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
     const larg = rotulo.length * 16.4 + 38;
     const assinatura = marca
-      ? `<g transform="translate(818 52)"><svg x="0" y="0" width="38" height="38" viewBox="0 0 32 32"><use href="#i-prisma-novo"/></svg><svg x="48" y="9" width="112" height="21" viewBox="0 0 131.3 24" style="color:#fff"><use href="#i-prisma-palavra"/></svg><text x="172" y="27" ${FONTE_T} font-size="15" fill="#8d94aa">by The Link Research</text></g>`
+      ? `<svg x="886" y="57" width="250.05" height="30" viewBox="0 0 1000.18 120"><use href="#i-tlr-assinatura"/></svg>`
       : `<path d="M1108 50 H1136 L1116 94 H1088 Z" fill="${cor}"/>`;
     return {
       defs: `<linearGradient id="${k}-esp" x1="0" x2="1">${ESP_STOPS}</linearGradient><radialGradient id="${k}-luz" cx=".06" cy=".05" r=".8"><stop offset="0" stop-color="${cor}" stop-opacity=".24"/><stop offset="1" stop-color="${cor}" stop-opacity="0"/></radialGradient><linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`,
@@ -670,7 +670,7 @@
     const valorProv = (v) => `R$ ${num(v, v >= 0.1 ? 2 : 4)}`;
     const tipoProv = (tp) => (/JCP|JUROS/i.test(tp || '') ? 'JCP' : /REST/i.test(tp || '') ? 'RESTITUIÇÃO' : /REND/i.test(tp || '') ? 'RENDIMENTO' : 'DIVIDENDO');
     // Ordem dentro do dia: banco central, indicador em destaque, balanço, outro indicador, data-com, pagamento.
-    const itemMacro = (e) => ({ ordem: ehBC(e) ? 0 : e.destaque ? 1 : 2.2, hora: e.hora, titulo: e.titulo, cor: e.pais === 'US' ? '#8ea6ff' : '#a9b0c4', meta: [horaAg(e.hora), e.pais === 'US' ? 'EUA' : 'BRASIL'].filter(Boolean).join(' · ') });
+    const itemMacro = (e) => ({ ordem: ehBC(e) ? 0 : e.destaque ? 1 : 2.2, hora: e.hora, titulo: e.titulo, cor: e.pais === 'US' ? '#5abeed' : '#a9b0c4', meta: [horaAg(e.hora), e.pais === 'US' ? 'EUA' : 'BRASIL'].filter(Boolean).join(' · ') });
     const itemBal = (e, ontem) => ({ ordem: 2, t: e.ticker, peso: EMP[e.ticker]?.vm || 0, titulo: e.titulo, cor: '#E8A23A', meta: ['BALANÇO', e.periodo, ontem ? 'SAIU ONTEM À NOITE' : /após/.test(e.hora || '') ? 'APÓS O FECHAMENTO' : ''].filter(Boolean).join(' · ') });
     const itemProv = (p, com) => ({ ordem: com ? 2.5 : 4, t: p.t, peso: EMP[p.t]?.liq || 0, titulo: EMP[p.t]?.n || p.t, cor: '#34c48b', meta: `${com ? 'DATA-COM' : 'PAGAMENTO'} · ${tipoProv(p.tipo)}`, valor: valorProv(p.valor) });
     // A mesma empresa com dois proventos no mesmo dia (dividendo e JCP da Tegma) é uma linha só.
@@ -900,7 +900,7 @@
     const vals = todas.slice(i0);
     const datas = P.datas.slice(i0);
     const idx = vals.map((v, i) => (fin(v) ? i : -1)).filter((i) => i >= 0);
-    const cor = n.cvm ? '#E8A23A' : '#2450F0';
+    const cor = n.cvm ? '#E8A23A' : '#1A9CD6';
     const txt = n.cvm ? '#0B0D12' : '#fff';
     const m = moldura(k, { rotulo: n.rotulo, data: n.data, cor, txt });
     const d1 = e.ret?.d1;
@@ -953,11 +953,11 @@
     const simbolos = $('svg[aria-hidden] defs')?.innerHTML || '';
     const completo = svg.replace('</svg>', `<defs>${simbolos}</defs></svg>`);
     const url = URL.createObjectURL(new Blob([completo], { type: 'image/svg+xml' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `prisma-${post.id}.svg` });
+    const a = Object.assign(document.createElement('a'), { href: url, download: `the-link-${post.id}.svg` });
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
-  const textoWhats = (post) => `*${post.tipo} · ${dataBr(post.data)}*\n${post.titulo}\n\n${post.linhaFina}\n\nPrisma by The Link Research`;
+  const textoWhats = (post) => `*${post.tipo} · ${dataBr(post.data)}*\n${post.titulo}\n\n${post.linhaFina}\n\nThe Link Research`;
 
   /* ------------------------------------------------------------ preço do dia no navegador */
   /*
@@ -1068,7 +1068,7 @@
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
     if (naBarra) { const barra = naBarra.parentElement; const b = naBarra.getBoundingClientRect(); const r = barra.getBoundingClientRect(); if (b.left < r.left || b.right > r.right) barra.scrollLeft += b.left - r.left - 16; }
-    document.title = `${V.titulo ? `${V.titulo(arg)} · ` : ''}Prisma by The Link Research`;
+    document.title = `${V.titulo ? `${V.titulo(arg)} · ` : ''}The Link`;
     if (rolar) window.scrollTo(0, 0);
     rolar = true;
   }
@@ -2263,7 +2263,7 @@
         if (c.doze) k.push('res-doze');
         if (op.sinal && fin(v) && v < 0) k.push('baixa');
         if (est) k.push('res-est');
-        const dica = fora ? `Fora da conta: ${fora}` : est ? 'Estimado pelo Prisma: soma de linhas do fluxo de caixa' : '';
+        const dica = fora ? `Fora da conta: ${fora}` : est ? 'Estimado pelo site: soma de linhas do fluxo de caixa' : '';
         return `<td class="${k.join(' ')}"${dica ? ` title="${esc(dica)}"` : ''}>${valorRes(v, fmt)}</td>`;
       }).join('');
       // Linha com dois períodos ou mais abre a evolução dela (abrirEvolucao).
@@ -2288,7 +2288,7 @@
         : 'Trimestre isolado. <sup>*</sup> Trimestre derivado: o exercício menos os três trimestres anteriores, porque a CVM não recebe ITR do último trimestre do exercício.');
     }
     if (cols.some((c) => c.doze)) t.push(dados?.triFonte ? `12 meses: a soma dos quatro últimos trimestres (${esc(dados.triFonte.fonte)}). Os múltiplos da página continuam sobre o último exercício.` : '12 meses: a soma dos quatro últimos trimestres, com o balanço do último.');
-    if (dem === 'caixa' || dem === 'indicadores') t.push('Capex, dividendos pagos e fluxo de caixa livre (sublinhados) são somas de linhas do fluxo de caixa feitas pelo Prisma.');
+    if (dem === 'caixa' || dem === 'indicadores') t.push('Capex, dividendos pagos e fluxo de caixa livre (sublinhados) são somas de linhas do fluxo de caixa feitas pelo site.');
     if (cols.some((c) => c.p.consolidado === false)) t.push('<sup>i</sup> Demonstração individual: a companhia não publicou consolidado no período.');
     t.push(dados?.fonte === 'SEC'
       ? `– a linha não se aplica ou não veio no período. Fonte: demonstrações da companhia entregues à SEC (Estados Unidos)${dados.triFonte ? `; trimestres pelo ${esc(dados.triFonte.fonte)}` : ''}, ${emMoeda(dados)}.`
@@ -2302,7 +2302,7 @@
     const n = (v, fmt) => (!fin(v) ? '' : String(fmt === 'v' ? Math.round(v / 1e3) : Number((fmt === '%' ? v * 100 : v).toFixed(4))).replace('.', ','));
     const unidade = (fmt) => (fmt === 'v' ? ` (${moedaRes(dados)} mil)` : fmt === '%' ? ' (%)' : ' (vezes)');
     const corpo = [['', ...cols.map((c) => c.rot)], ...linhas.map(([campo, rotulo, fmt]) => [`${rotuloRes(campo, rotulo, plano)}${unidade(fmt)}`, ...cols.map((c) => n(c.p[campo], fmt))])];
-    corpo.push([], [`Fonte: ${dados.fonte === 'SEC' ? `demonstrações entregues à SEC (Estados Unidos)${dados.triFonte ? `; trimestres pelo ${dados.triFonte.fonte}` : ''}, ${emMoeda(dados)}` : 'DFP e ITR entregues à CVM'}. Prisma by The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
+    corpo.push([], [`Fonte: ${dados.fonte === 'SEC' ? `demonstrações entregues à SEC (Estados Unidos)${dados.triFonte ? `; trimestres pelo ${dados.triFonte.fonte}` : ''}, ${emMoeda(dados)}` : 'DFP e ITR entregues à CVM'}. The Link Research, dados de ${dataBr(String(dados.geradoEm || P.geradoEm).slice(0, 10))}.`]);
     const celula = (x) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const csv = `﻿${corpo.map((l) => l.map((x) => celula(String(x))).join(';')).join('\r\n')}\r\n`;
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -2839,7 +2839,7 @@
     html(tk) {
       const t = String(tk || '').toUpperCase();
       const e = EMP[t];
-      if (!e) return `<div class="wrap"><div class="card" style="padding:44px;text-align:center;margin-top:40px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">O Prisma cobre as ${LISTA.length} ações e BDRs com liquidez acima de ${PISO_DO_SITE} por dia.</p><a class="btn" href="#/acoes">Ver todas as ações</a></div></div>`;
+      if (!e) return `<div class="wrap"><div class="card" style="padding:44px;text-align:center;margin-top:40px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">O site cobre as ${LISTA.length} ações e BDRs com liquidez acima de ${PISO_DO_SITE} por dia.</p><a class="btn" href="#/acoes">Ver todas as ações</a></div></div>`;
       const v = e.v || {};
       const g = e.guia;
       const r = e.risco || {};
@@ -2921,7 +2921,7 @@
             <div class="painel-pe">${e.tipo === 'bdr' ? 'O Sistema de valor cobre as ações brasileiras com balanço na CVM: o BDR fica de fora.' : `${g?.rec ? 'Lê só os números; a recomendação da casa é a da equipe. ' : ''}Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.`}</div>
           </div>`, 'Leitura do Sistema de valor', 'A leitura e a explicação ficam com os assinantes.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t })}
           <div class="card painel prisma-card">
-            <div class="painel-rot"><span>Prisma da ${bdr ? 'companhia' : 'ação'}</span><span style="color:var(--escuro-tinta-3)">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
+            <div class="painel-rot"><span>Fatores da ${bdr ? 'companhia' : 'ação'}</span><span style="color:var(--escuro-tinta-3)">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
             <div class="leque">${leque}</div>
             <p>${e.fatEntre === 'bdrs' ? 'Seis fatores de 0 a 100 em percentil. Valor, qualidade, crescimento e dividendos comparam a companhia com os outros BDRs; momento e risco, que saem do preço, com o mercado inteiro. Quanto mais longo o raio, melhor.' : `Seis fatores, cada um de 0 a 100 em percentil contra o mercado. Quanto mais longo o raio, melhor a ação naquele fator.${bdr ? ' No BDR entram só momento e risco, que vêm do preço: os quatro de balanço comparam as ações brasileiras.' : ''}${e.fatDe ? ` Os fatores são da empresa, medidos pela ${esc(e.fatDe)}, o papel mais negociado dela.` : ''}`}</p>
           </div>
@@ -4058,7 +4058,7 @@
     { id: 'xp', nome: 'XP', tel: '5511998429062', logo: '/research/logos/XPBR31.svg' },
     { id: 'btg', nome: 'BTG', completo: 'BTG Pactual', tel: '5511998429062', logo: '/research/logos/BPAC11.svg' },
   ];
-  const linkAutomatizada = (c, k) => `https://wa.me/${k.tel}?text=${encodeURIComponent(`Olá! Vi a carteira ${c.nome} no Prisma e quero aplicá-la de forma automatizada na minha conta da ${k.completo || k.nome}.`)}`;
+  const linkAutomatizada = (c, k) => `https://wa.me/${k.tel}?text=${encodeURIComponent(`Olá! Vi a carteira ${c.nome} na The Link e quero aplicá-la de forma automatizada na minha conta da ${k.completo || k.nome}.`)}`;
   const automatizadaHtml = (c) => `<section class="secao card aut" style="margin-top:22px"><div class="aut-txt"><h3 class="card-titulo">Carteira automatizada</h3><p class="card-sub">Quer esta carteira aplicada e rebalanceada na sua conta? Escolha a corretora e fale com a assessoria pelo WhatsApp.</p></div>
       <div class="aut-corretoras" role="list">${CORRETORAS_AUTOMATIZADA.map((k) => `<a class="aut-btn" role="listitem" href="${linkAutomatizada(c, k)}" target="_blank" rel="noopener" data-corretora="${k.id}" aria-label="Aplicar a carteira ${esc(c.nome)} na ${k.completo || k.nome}, pelo WhatsApp">${k.logo ? `<img src="${k.logo}" alt="" width="28" height="28">` : `<span class="aut-sigla aut-${k.id}" aria-hidden="true">G</span>`}<span>${k.nome}</span></a>`).join('')}</div>
       <p class="aut-aviso">O atendimento é feito por assessoria de investimentos parceira, separada da equipe de análise. Ela confere se a carteira cabe no seu perfil antes de aplicar.</p></section>`;
@@ -4198,12 +4198,12 @@
     ]],
   ];
   const PERGUNTAS_PLANOS = [
-    ['Dá para usar o Prisma sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
+    ['Dá para usar a The Link sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
     ['Já sou aluno do Desafio. Preciso pagar por ele de novo?', () => `Não. Embaixo do cartão do ${NOME_DO_TOPO} há a opção sem o Desafio e o curso, por R$ ${reais(precoNoPeriodo('proSemDesafio', 'anual').porMes)} por mês no anual, com todo o resto: carteiras recomendadas, modo Trader, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
     ['Como entro no Desafio e no curso de opções?', () => `No ${NOME_DO_TOPO}, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.`],
     ['Como funciona o cupom?', () => { const c = cupomDoBlack(); return c ? `No cartão do ${NOME_DO_TOPO}, toque em "Resgatar cupom": o desconto de ${c.desconto}% vale na assinatura inteira, nas renovações também, e o código já vai aplicado para a compra.` : `Quando houver um cupom aberto, ele aparece no cartão do ${NOME_DO_TOPO}, com o botão "Resgatar cupom".`; }],
     ['Como funcionam o semestral e o anual?', () => `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. O ${NOME_DO_TOPO} não tem mensal: sai por R$ ${reais(precoNoPeriodo('pro', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('pro', 'anual').porMes)} no anual. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
-    ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do Prisma, para quem assina o plano com a sala.'],
+    ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área da The Link, para quem assina o plano com a sala.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
     ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
   ];
@@ -4286,7 +4286,7 @@
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Dúvidas</p><h2 class="titulo-secao">Perguntas frequentes</h2></div></div>
           <div class="pl-faq">${PERGUNTAS_PLANOS.map(([p, r]) => `<details><summary>${p}</summary><p>${typeof r === 'function' ? r() : r}</p></details>`).join('')}</div>
         </section>
-        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>O Prisma com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
+        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#7ecdf1">Para assessorias e family offices</p><h2>A The Link com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
       </div>`;
     },
     montar() {
@@ -4375,7 +4375,7 @@
       { rot: 'Volatilidade 1 ano', dir: -1, v: (e) => e.risco?.vol1a, f: (x) => pct(x, 0) },
       { rot: 'Beta 1 ano', v: (e) => e.risco?.beta1a, f: (x) => num(x, 2) },
     ] },
-    { nome: 'Prisma, percentil no mercado', linhas: FATORES_CMP.map(([k, rot]) => ({ rot, dir: 1, v: (e) => e.fat?.[k], f: (x) => num(x, 0) })) },
+    { nome: 'Fatores, percentil no mercado', linhas: FATORES_CMP.map(([k, rot]) => ({ rot, dir: 1, v: (e) => e.fat?.[k], f: (x) => num(x, 0) })) },
   ];
   // Fila de cada linha, destaque e ranking: research/comparar-ranking.js, carregado antes deste arquivo. Sem ele
   // (index.html antigo em cache com este app.js novo) a tabela sai sem destaque e sem o quadro, mas não quebra.
@@ -4442,7 +4442,7 @@
       };
       return `<section class="secao card" id="cmp-ranking"><div class="card-cab"><div><h3 class="card-titulo">Ranking pelos indicadores</h3><p class="card-sub">A posição de cada empresa em ${r.indicadores} indicadores da tabela abaixo: cotação, múltiplos, rentabilidade, dívida e crescimento e risco. É uma conta sobre os números, não uma recomendação.</p></div></div>
         <ol class="rk">${r.empresas.map(item).join('')}</ol>
-        <p class="rk-pe">Como é feita: em cada indicador, a melhor das comparadas leva 100 pontos, a pior leva 0 e as do meio ficam em degraus iguais; empate divide. A nota é a média dos indicadores em que a empresa tem número, todos com o mesmo peso. Quem está sem múltiplo por causa de prejuízo fica em último naquele indicador. Não entram a recomendação da equipe, o Sistema de valor nem os percentis do Prisma, mesmo tendo seta na tabela.</p></section>`;
+        <p class="rk-pe">Como é feita: em cada indicador, a melhor das comparadas leva 100 pontos, a pior leva 0 e as do meio ficam em degraus iguais; empate divide. A nota é a média dos indicadores em que a empresa tem número, todos com o mesmo peso. Quem está sem múltiplo por causa de prejuízo fica em último naquele indicador. Não entram a recomendação da equipe, o Sistema de valor nem os percentis dos fatores, mesmo tendo seta na tabela.</p></section>`;
     },
     linhasDaTabela(grupos, emps) {
       const n = emps.length + 1;
@@ -4805,7 +4805,7 @@
   function sugestoes() {
     const t = tickerDaTela(); const e = t && EMP[t];
     const lista = e ? [`O que a equipe recomenda para ${t}?`, `${t} está barata?`, `Como foi o último trimestre de ${t}?`] : ['Quais são as compras da equipe com mais potencial?', 'Como fechou o mercado ontem?', 'Quem paga dividendos nos próximos dias?'];
-    corpoIA.innerHTML = `<div class="msg-ia"><p>Pergunte sobre qualquer ação, carteira ou o mercado do dia. A resposta vem dos números do Prisma, com a fonte de cada um.</p></div>${lista.map((q) => `<button class="sugestao" type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}`;
+    corpoIA.innerHTML = `<div class="msg-ia"><p>Pergunte sobre qualquer ação, carteira ou o mercado do dia. A resposta vem dos números do site, com a fonte de cada um.</p></div>${lista.map((q) => `<button class="sugestao" type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}`;
   }
   function responder(q) {
     const t = (q.toUpperCase().match(/\b[A-Z]{4}\d{1,2}\b/) || [])[0]; const e = t && EMP[t];
@@ -4818,7 +4818,7 @@
     else if (/compra|potencial|ideia/i.test(q)) r = `<p>As compras da equipe com mais espaço até o alvo:</p><p>${idEscolhidas().slice(0, 6).map((x) => `<a href="${linkAcao(x.t)}" style="font-weight:650;color:var(--cobalto-texto)">${x.t}</a> ${pct(x.guia.potencial, 0, true)}`).join(' · ')}</p>`;
     else if (/fechou|fechamento|mercado/i.test(q)) r = `<p><b>${esc(FECH.titulo)}.</b> ${esc(FECH.linhaFina)}</p><p><a class="mais" href="#/post/${FECH.id}">Ler o fechamento ${IC.seta}</a></p>`;
     else if (/dividend|provent|paga/i.test(q)) r = `<p>Pagamentos nos próximos dias:</p><p>${P.proventos.filter((p) => p.pagamento >= P.hoje && EMP[p.t]).slice(0, 6).map((p) => `<a href="${linkAcao(p.t)}" style="font-weight:650;color:var(--cobalto-texto)">${p.t}</a> ${brl(p.valor, 4)} em ${dataDM(p.pagamento)}`).join(' · ')}</p>`;
-    else r = '<p>Por enquanto o assistente responde às perguntas sugeridas. Em breve, qualquer pergunta, com os números do Prisma e a fonte de cada um.</p>';
+    else r = '<p>Por enquanto o assistente responde às perguntas sugeridas. Em breve, qualquer pergunta, com os números do site e a fonte de cada um.</p>';
     corpoIA.insertAdjacentHTML('beforeend', `<div class="msg-usuario">${esc(q)}</div><div class="msg-ia">${r}</div>`);
     corpoIA.scrollTop = corpoIA.scrollHeight;
   }

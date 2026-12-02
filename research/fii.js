@@ -441,10 +441,10 @@
       if (!vivo || !$('#fii-corpo')) return;
       const f = l && l.fiis.find((x) => x.t === t);
       if (!f) {
-        $('#fii-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">${!l ? 'A lista dos FIIs ainda não saiu. Ela é refeita toda noite.' : 'O Prisma mostra os FIIs que giram uns R$ 100 mil por dia ou mais, e este não está entre eles hoje.'}</p><a class="btn" href="#/fii">Ver os FIIs</a></div>`;
+        $('#fii-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(t)}</h1><p class="pag-sub" style="margin:12px auto">${!l ? 'A lista dos FIIs ainda não saiu. Ela é refeita toda noite.' : 'O site mostra os FIIs que giram uns R$ 100 mil por dia ou mais, e este não está entre eles hoje.'}</p><a class="btn" href="#/fii">Ver os FIIs</a></div>`;
         return;
       }
-      document.title = `${f.n} (${f.t}) · Prisma by The Link Research`;
+      document.title = `${f.n} (${f.t}) · The Link`;
       $('#fii-migalha').textContent = f.t;
       const { itens, pares: p } = analise(f, d, l, fmt);
       const parecidos = p.lista.filter((x) => x.t !== f.t).sort((a, b) => (b.giro || 0) - (a.giro || 0)).slice(0, 8);
