@@ -49,7 +49,7 @@
         try { r = await fetch(`/api/assinatura?acao=guia-pdf&livro=${l}`, { headers: tk ? { Authorization: `Bearer ${tk}` } : {} }); } catch (e) { r = null; }
         if (!vivo) return;
         if (r && r.status === 403) {
-          quadro.innerHTML = `<div class="gp-trava"><h3>O ${esc(NOMES[l])} completo é dos planos Investidor e Black</h3><p class="mudo">Recomendação, preço-alvo e tese de cada papel, no documento do mês.</p><a class="btn btn-cobalto" href="#/planos" data-origem="guia-pdf">Ver planos</a></div>`;
+          quadro.innerHTML = `<div class="gp-trava"><h3>O ${esc(NOMES[l])} completo é dos planos Investidor, Pro e Black</h3><p class="mudo">Recomendação, preço-alvo e tese de cada papel, no documento do mês.</p><a class="btn btn-cobalto" href="#/planos" data-origem="guia-pdf">Ver planos</a></div>`;
           return;
         }
         if (!r || !r.ok) { quadro.innerHTML = '<p class="mudo gp-msg">O PDF do guia ainda não saiu. Ele é gerado toda noite; enquanto isso, a tabela interativa tem os mesmos números.</p>'; return; }

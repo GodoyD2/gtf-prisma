@@ -49,7 +49,7 @@
    * análise dos analistas". A recomendação e o alvo da equipe e a leitura do Sistema de valor em cada papel
    * são do Investidor e do Pro: no modo visitante as duas colunas saem desfocadas, com o selo no título.
    */
-  const CADEADO_PAGO = '<a class="mp-cad pill-pro" href="#/planos" title="Disponível nos planos Investidor e Pro">Assinantes</a>';
+  const CADEADO_PAGO = '<a class="mp-cad pill-pro" href="#/planos" title="Disponível nos planos Investidor, Pro e Black">Assinantes</a>';
   /*
    * IR retido na fonte sobre o JCP: 15% até 2025 e 17,5% desde 1º/01/2026 (Lei Complementar 224/2025, art. 8º,
    * que deu nova redação ao § 2º do art. 9º da Lei 9.249/1995; conferido no Planalto em 16/11/2026). A lei
@@ -726,7 +726,7 @@
           <p>A equipe da The Link Research tem recomendação para <b>${rx.com}</b> ${rx.papeis.length === 1 ? 'do seu <b>1</b> papel' : `dos seus <b>${rx.papeis.length}</b> papéis`}<span id="mp-rx-conta">${contaTxt(conta)}</span>.</p>
           ${detalhe}
           <small>É a recomendação que a equipe publica para todos no Guia, não uma recomendação para a sua carteira.</small></div>
-        <div class="mp-rx-trava"><span>Quais são compra, neutro e venda, com o preço-alvo de cada uma, ficam com os planos Investidor e Pro.</span><a class="btn btn-cobalto" href="#/planos" data-origem="raio-x" data-anual>Assinar</a></div>
+        <div class="mp-rx-trava"><span>Quais são compra, neutro e venda, com o preço-alvo de cada uma, ficam com os planos Investidor, Pro e Black.</span><a class="btn btn-cobalto" href="#/planos" data-origem="raio-x" data-anual>Assinar</a></div>
       </section>`;
     }
     /** A divisão por tipo que vem da rota, para quem não tem o lado pago: pede uma vez por carteira e preenche. */

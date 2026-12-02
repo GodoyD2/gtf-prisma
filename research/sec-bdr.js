@@ -48,7 +48,7 @@
     const v = j.vitrine;
     const h = v ? (v.receita || v.gestoras || v.administradores ? `<section id="s-sec" class="secao mq" style="margin-top:36px"><div class="secao-cab"><div><p class="sobre">Na SEC</p><h2 class="titulo-secao">Receita, gestoras e administradores</h2></div></div><div class="card"><div class="tabela-envolve"><table class="tabela"><tbody>${dd.linhasOcultas ? dd.linhasOcultas(9, 1) : ''}</tbody></table></div></div></section>` : '') : secao(j, { ...dd, us: e.us });
     if (!h) return;
-    alvo.insertAdjacentHTML('beforebegin', dd.pro ? dd.pro(h, 'Receita, gestoras e administradores', 'De onde vem a receita, quem tem mais ações e o que os administradores negociaram ficam com os planos Investidor e Pro.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }) : h);
+    alvo.insertAdjacentHTML('beforebegin', dd.pro ? dd.pro(h, 'Receita, gestoras e administradores', 'De onde vem a receita, quem tem mais ações e o que os administradores negociaram ficam com os planos Investidor, Pro e Black.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }) : h);
     const s = document.getElementById('s-sec');
     s.addEventListener('click', (ev) => {
       if (ev.target.closest('#sb-ver')) { s.querySelectorAll('.sb-mais').forEach((x) => { x.hidden = false; }); ev.target.closest('#sb-ver').remove(); return; }

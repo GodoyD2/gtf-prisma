@@ -57,7 +57,7 @@
         if (j?.vitrine && raiz.PrismaPlano?.completar) j = await raiz.PrismaPlano.completar('vendidos-eua', e.us, j);
         const alvo = document.getElementById('s-noticias') || document.querySelector('#conteudo .secao:last-of-type');
         if (!vivo() || !j || !alvo || document.getElementById('s-vendidos')) return;
-        const trancar = (h) => (dd.pro ? dd.pro(h, 'Vendidos a descoberto nos Estados Unidos', 'Quantas ações estão vendidas, os dias para cobrir e a série ficam com os planos Investidor e Pro.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }) : h);
+        const trancar = (h) => (dd.pro ? dd.pro(h, 'Vendidos a descoberto nos Estados Unidos', 'Quantas ações estão vendidas, os dias para cobrir e a série ficam com os planos Investidor, Pro e Black.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }) : h);
         if (j.vitrine && !j.s) { alvo.insertAdjacentHTML('beforebegin', trancar(`<section id="s-vendidos" class="secao mq" style="margin-top:36px"><div class="secao-cab"><div><p class="sobre">Lá fora</p><h2 class="titulo-secao">Vendidos a descoberto nos Estados Unidos</h2></div></div><div class="card"><div class="tabela-envolve"><table class="tabela"><tbody>${dd.linhasOcultas ? dd.linhasOcultas(7, 1) : ''}</tbody></table></div></div></section>`)); return; }
         if (!j.s?.length) return;
         const qtd = (v) => (v >= 1e9 ? `${num(v / 1e9, 2)} bi` : v >= 1e6 ? `${num(v / 1e6, 1)} mi` : `${num(v / 1e3, 0)} mil`);

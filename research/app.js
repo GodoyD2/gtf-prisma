@@ -204,7 +204,7 @@
   // O nome que a tela dá ao plano de cima (a chave do servidor e o nível continuam `pro`).
   const NOME_DO_TOPO = 'Black';
   const trava = (titulo, texto, nivel, op = {}) => `<div class="pro-trava"><div class="pro-caixa"><span class="pill-pro">${IC.cadeado} ${nivel === 'pro' ? `Plano ${NOME_DO_TOPO}` : 'Assinantes'}</span><h4>${esc(titulo)}</h4><p>${esc(texto)}</p><a class="btn btn-cobalto" href="#/planos"${op.origem ? ` data-origem="${esc(op.origem)}"${op.x ? ` data-origem-x="${esc(op.x)}"` : ''}` : ''}${op.botao ? ' data-anual' : ''}>${esc(op.botao || 'Ver planos')}</a></div></div>`;
-  const pro = (html, titulo, texto, nivel = 'investidor', op = {}) => `<div data-pro${nivel === 'pro' ? '="pro"' : ''}><div class="pro-conteudo">${html}</div>${trava(titulo, texto || (nivel === 'pro' ? `Disponível no plano ${NOME_DO_TOPO}.` : `Disponível nos planos Investidor e ${NOME_DO_TOPO}.`), nivel, op)}</div>`;
+  const pro = (html, titulo, texto, nivel = 'investidor', op = {}) => `<div data-pro${nivel === 'pro' ? '="pro"' : ''}><div class="pro-conteudo">${html}</div>${trava(titulo, texto || (nivel === 'pro' ? `Disponível no plano ${NOME_DO_TOPO}.` : `Disponível nos planos Investidor, Pro e ${NOME_DO_TOPO}.`), nivel, op)}</div>`;
   // Linhas de enchimento para o que está trancado e não veio no pacote (vitrine): barras neutras, sem dado nenhum.
   const linhasOcultas = (n, colunas) => Array.from({ length: Math.max(1, Math.min(n || 8, 25)) }, (_, i) => `<tr class="oculta"><td colspan="${colunas}"><span class="oculta-barra" style="width:${92 - ((i * 37) % 55)}%"></span></td></tr>`).join('');
   const serieDe = (t) => P.series[t] || null;
@@ -1060,7 +1060,11 @@
     if (V.montar) V.montar(arg, extra);
     atualizarAoVivo(true);
     const ativa = rota === 'acao' || rota === 'comparar' || rota === 'alugadas' || rota === 'encontrar' || rota === 'insiders' ? 'acoes' : rota === 'carteira' ? 'carteiras' : rota === 'guia' ? 'ideias' : rota === 'post' ? 'noticias' : rota === 'juros' || rota === 'economia' || rota === 'bancos' || rota === 'fundos' ? 'mercados' : VIEWS[rota] ? rota : '';
-    $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === ativa));
+    // Plataforma (cópia de trabalho, research/plataforma.js): o menu de cima é por área, e cada área ganha a sua linha
+    // de seções no alto da página.
+    const area = window.PrismaPlataforma ? window.PrismaPlataforma.area(rota) : ativa;
+    $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === area));
+    if (window.PrismaPlataforma) conteudo.insertAdjacentHTML('afterbegin', window.PrismaPlataforma.secoes(area, rota, arg, !!VIEWS['minha-carteira']));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
     if (naBarra) { const barra = naBarra.parentElement; const b = naBarra.getBoundingClientRect(); const r = barra.getBoundingClientRect(); if (b.left < r.left || b.right > r.right) barra.scrollLeft += b.left - r.left - 16; }
@@ -2865,7 +2869,7 @@
       const temRec = !!(g?.rec || gv);
       const temAlvo = g?.rec ? fin(g.alvo) : !!gv?.alvo;
       const travaRec = temRec
-        ? [`A equipe tem recomendação${temAlvo ? ' e preço-alvo' : ''} para ${t}`, 'Compra, neutro ou venda, com o alvo e o potencial, nos planos Investidor e Pro.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }]
+        ? [`A equipe tem recomendação${temAlvo ? ' e preço-alvo' : ''} para ${t}`, 'Compra, neutro ou venda, com o alvo e o potencial, nos planos Investidor, Pro e Black.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t }]
         : ['Recomendação e preço-alvo', 'A recomendação e o alvo da equipe ficam com os assinantes.', 'investidor', { origem: 'papel', x: t }];
       const cobrePrincipal = !!(e.principal && (EMP[e.principal]?.guia?.rec || EMP[e.principal]?.guiaV));
       const bdr = e.tipo === 'bdr';
@@ -3487,16 +3491,16 @@
         // entram trancadas, com enchimento no lugar dos números.
         if (d.vitrine && !d.aluguel && !d.opcoes) {
           const oculta = (id, titulo) => `<section id="${id}" class="secao" style="margin-top:36px"><div class="secao-cab"><div><p class="sobre">Mercado</p><h2 class="titulo-secao">${titulo}</h2></div></div><div class="card"><div class="tabela-envolve"><table class="tabela"><tbody>${linhasOcultas(8, 1)}</tbody></table></div></div></section>`;
-          const vit = (d.vitrine.aluguel ? pro(oculta('s-aluguel', `Aluguel de ${esc(t)}`), 'Aluguel de ações', 'Quanto do free float está alugado, a taxa e a série ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '')
-            + (d.vitrine.opcoes ? pro(oculta('s-opcoes', `Opções de ${esc(t)}`), 'Grade de opções', 'A grade, o em aberto e a posição de quem vendeu ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '');
+          const vit = (d.vitrine.aluguel ? pro(oculta('s-aluguel', `Aluguel de ${esc(t)}`), 'Aluguel de ações', 'Quanto do free float está alugado, a taxa e a série ficam com os planos Investidor, Pro e Black.', 'investidor', opTrava) : '')
+            + (d.vitrine.opcoes ? pro(oculta('s-opcoes', `Opções de ${esc(t)}`), 'Grade de opções', 'A grade, o em aberto e a posição de quem vendeu ficam com os planos Investidor, Pro e Black.', 'investidor', opTrava) : '');
           if (!vit) return;
           $('#s-noticias').insertAdjacentHTML('beforebegin', vit);
           $('#subnav a[href="#s-noticias"]')?.insertAdjacentHTML('beforebegin', (d.vitrine.aluguel ? '<a href="#s-aluguel">Aluguel</a>' : '') + (d.vitrine.opcoes ? '<a href="#s-opcoes">Opções</a>' : ''));
           religar(); marcada = null; marcar();
           return;
         }
-        const html = (d.aluguel ? pro(aluguelHtml(t, d.aluguel, e.tipo === 'bdr'), 'Aluguel de ações', 'Quanto do free float está alugado, a taxa e a série ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '')
-          + (opcoesValem(d.opcoes) ? pro(opcoesHtml(t, d.opcoes), 'Grade de opções', 'A grade, o em aberto e a posição de quem vendeu ficam com os planos Investidor e Pro.', 'investidor', opTrava) : '');
+        const html = (d.aluguel ? pro(aluguelHtml(t, d.aluguel, e.tipo === 'bdr'), 'Aluguel de ações', 'Quanto do free float está alugado, a taxa e a série ficam com os planos Investidor, Pro e Black.', 'investidor', opTrava) : '')
+          + (opcoesValem(d.opcoes) ? pro(opcoesHtml(t, d.opcoes), 'Grade de opções', 'A grade, o em aberto e a posição de quem vendeu ficam com os planos Investidor, Pro e Black.', 'investidor', opTrava) : '');
         if (!html) return;
         $('#s-noticias').insertAdjacentHTML('beforebegin', html);
         $('#subnav a[href="#s-noticias"]')?.insertAdjacentHTML('beforebegin', (d.aluguel ? '<a href="#s-aluguel">Aluguel</a>' : '') + (opcoesValem(d.opcoes) ? '<a href="#s-opcoes">Opções</a>' : ''));
@@ -3514,6 +3518,19 @@
           $('#s-visao').insertAdjacentHTML('afterend', html);
           $('#subnav a[href="#s-visao"]')?.insertAdjacentHTML('afterend', '<a href="#s-bancos">Bancos</a>');
           window.PrismaBancosFora.ligar($('#s-bancos'));
+          religar(); marcada = null; marcar();
+        });
+      }
+      // Plataforma (cópia de trabalho): consenso das casas nas ações daqui (research/consenso.js): casa a casa, do acervo
+      // do Prisma interno, ou o resumo de mercado. Entra antes do Raio-X, para a ordem não depender de qual arquivo chega
+      // primeiro.
+      if (e.tipo !== 'bdr' && window.PrismaConsenso) {
+        window.PrismaConsenso.baixar(t).then((d) => {
+          if (!vivo || !d || !$('#s-raiox') || $('#s-consenso')) return;
+          const html = window.PrismaConsenso.bloco(d, { e, esc, dataBr, pro, linkAcao });
+          if (!html) return;
+          $('#s-raiox').insertAdjacentHTML('beforebegin', html);
+          $('#subnav a[href="#s-raiox"]')?.insertAdjacentHTML('beforebegin', '<a href="#s-consenso">Consenso</a>');
           religar(); marcada = null; marcar();
         });
       }
@@ -4081,7 +4098,7 @@
           <div class="card encher" style="--grafico-min:200px"><div class="card-cab"><div><h3 class="card-titulo">Proventos em 12 meses</h3><p class="card-sub">Dividendos e JCP pela data com, de ${dataBr(pv.de)} a ${dataBr(pv.ate)}; * mês incompleto</p></div></div>
             <div class="card-corpo"><div style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px"><div><div class="mudo" style="font-size:12px">Dividend yield</div><b style="font:750 34px var(--f-display);color:${c.cor}">${pct(pv.dy, 1)}</b></div><div><div class="mudo" style="font-size:12px">Média por mês</div><b style="font:750 20px var(--f-display)">${brl(total / 12, 0)}</b></div></div>
             <div class="grafico" id="g-prov"></div></div></div>
-          ${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Quem pagou</h3><p class="card-sub">${pvOculto ? pv.papeisN : pv.papeis.length} ${(pvOculto ? pv.papeisN : pv.papeis.length) === 1 ? 'empresa' : 'empresas'}, inclusive as que já saíram da carteira</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Papel</th><th class="num">Proventos</th><th>Do total</th></tr></thead><tbody>${pvOculto ? linhasOcultas(Math.min(pv.papeisN, 9), 3) : `${topo.map(linhaPapel).join('')}${outras}`}</tbody></table></div></div>`, 'Proventos por empresa', 'Quanto cada empresa pagou à carteira fica com o plano Pro.', 'pro', { botao: 'Assinar o Pro', origem: 'carteiras', x: c.id })}
+          ${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Quem pagou</h3><p class="card-sub">${pvOculto ? pv.papeisN : pv.papeis.length} ${(pvOculto ? pv.papeisN : pv.papeis.length) === 1 ? 'empresa' : 'empresas'}, inclusive as que já saíram da carteira</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th>Papel</th><th class="num">Proventos</th><th>Do total</th></tr></thead><tbody>${pvOculto ? linhasOcultas(Math.min(pv.papeisN, 9), 3) : `${topo.map(linhaPapel).join('')}${outras}`}</tbody></table></div></div>`, 'Proventos por empresa', 'Quanto cada empresa pagou à carteira fica com o plano Black.', 'pro', { botao: 'Assinar o Black', origem: 'carteiras', x: c.id })}
         </section>`;
       }
       const linhas = c.composicao.map((p, i) => { const e = EMP[p.t]; return `<tr class="${e ? 'link' : ''}" data-t="${e ? p.t : ''}"><td class="pos">${i + 1}</td><td>${e ? empCel(e) : `<span class="emp">${logo(p.t, 's')}<span class="emp-txt"><span class="emp-t">${esc(p.t)}</span><span class="emp-n">BDR</span></span></span>`}</td><td><span style="display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:70px;height:6px;border-radius:3px;background:var(--fundo-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, (p.peso / c.composicao[0].peso) * 100)}%;background:${c.cor}"></i></span><b class="tn" style="width:44px;text-align:right">${pct(p.peso, 1)}</b></span></td><td class="num ${cls(p.resultado)}">${pct(p.resultado, 1, true)}</td><td>${recChip(e?.guia?.rec) || '<span class="mudo">—</span>'}</td><td>${chipV(e?.v?.veredito) || '<span class="mudo" style="font-size:12px">—</span>'}</td><td class="num">${e ? pct(e.ind?.dy) : '—'}</td></tr>`; }).join('');
@@ -4091,8 +4108,8 @@
           <div class="grafico" id="g-cart" style="margin-top:18px"></div><div class="legenda" style="padding:6px 0 12px"><span><i style="background:${c.cor}"></i>${esc(c.nome)}</span>${bs.map((b) => `<span><i style="background:var(${COR_BENCH[b.nome] || '--tinta-4'})"></i>${esc(b.nome)}</span>`).join('')}</div></div>
         ${automatizadaHtml(c)}
         ${provHtml}
-        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas || linhasOcultas(c.composicaoN, 7)}</tbody></table></div></div>`, c.composicaoN ? `Composição da carteira: ${c.composicaoN} papéis` : 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com o plano Pro.', 'pro', { botao: 'Assinar o Pro', origem: 'carteiras', x: c.id })}</section>
-        ${c.composicao.length && window.PrismaRisco ? `<section class="secao" style="margin-top:22px">${pro('<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Risco de cada posição</h3><p class="card-sub">Quanto cada papel contribui para a volatilidade e o beta da carteira de hoje</p></div></div><div class="card-corpo" id="cart-risco"><p class="mudo">Calculando…</p></div></div>', 'Risco de cada posição', 'A parte de cada papel na volatilidade da carteira fica com o plano Pro.', 'pro', { botao: 'Assinar o Pro', origem: 'carteiras', x: c.id })}</section>` : ''}
+        <section class="secao" style="margin-top:22px">${pro(`<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Composição</h3><p class="card-sub">Peso a mercado no fechamento de ${dataBr(P.dataPreco)}, com a recomendação da equipe e a leitura do Sistema de valor</p></div></div><div class="tabela-envolve" style="margin-top:10px"><table class="tabela"><thead><tr><th class="pos">#</th><th>Papel</th><th>Peso</th><th class="num">Desde a entrada</th><th>Equipe</th><th>Sistema</th><th class="num">DY</th></tr></thead><tbody>${linhas || linhasOcultas(c.composicaoN, 7)}</tbody></table></div></div>`, c.composicaoN ? `Composição da carteira: ${c.composicaoN} papéis` : 'Composição da carteira', 'Os papéis, os pesos e o rebalanceamento de cada mês ficam com o plano Black.', 'pro', { botao: 'Assinar o Black', origem: 'carteiras', x: c.id })}</section>
+        ${c.composicao.length && window.PrismaRisco ? `<section class="secao" style="margin-top:22px">${pro('<div class="card"><div class="card-cab"><div><h3 class="card-titulo">Risco de cada posição</h3><p class="card-sub">Quanto cada papel contribui para a volatilidade e o beta da carteira de hoje</p></div></div><div class="card-corpo" id="cart-risco"><p class="mudo">Calculando…</p></div></div>', 'Risco de cada posição', 'A parte de cada papel na volatilidade da carteira fica com o plano Black.', 'pro', { botao: 'Assinar o Black', origem: 'carteiras', x: c.id })}</section>` : ''}
         <section class="secao card" style="margin-top:22px"><div class="card-cab"><div><h3 class="card-titulo">Retorno mês a mês</h3><p class="card-sub">Retorno total, com proventos; o mês corrente vai até ${dataBr(P.dataPreco)}</p></div></div><div class="card-corpo">${mensais}</div></section>
       </div>`;
     },
@@ -4658,7 +4675,8 @@
   if (BETA && typeof window.MeuPrisma === 'function') {
     try {
       VIEWS['minha-carteira'] = window.MeuPrisma({ P, G, $, $$, fin, esc, num, brl, pct, deltaS, cls, css, dataBr, EMP, logo, empCel, linkAcao, pro, aoSair, avisar: (t) => avisar(t), acharEmpresas, rotuloPreco: () => ROTULO_PRECO, inicioDaJanela, recChip, chipV });
-      for (const nav of [$('#nav'), $('#nav-movel')]) {
+      // Na plataforma a Minha Carteira fica dentro do Início (linha de seções), não no menu de cima.
+      if (!window.PrismaPlataforma) for (const nav of [$('#nav'), $('#nav-movel')]) {
         if (!nav || nav.querySelector('[data-rota="minha-carteira"]')) continue;
         const a = Object.assign(document.createElement('a'), { href: '#/minha-carteira', textContent: 'Minha Carteira' });
         a.dataset.rota = 'minha-carteira';
@@ -4668,6 +4686,10 @@
       }
     } catch (e) { VIEWS = Object.fromEntries(Object.entries(VIEWS).filter(([k]) => k !== 'minha-carteira')); }
   }
+  // Plataforma (cópia de trabalho, desde 01/12/2026), em research/plataforma.js: a home continua o Mercado, mais curta e
+  // com "Agora na The Link" no alto; entram Desafios, Ao vivo (Trading Floor) e Cursos; Planos vira a escada de três
+  // degraus; a carta do mês das carteiras The Link entra no alto de Carteiras.
+  if (window.PrismaPlataforma?.paginas) Object.assign(VIEWS, window.PrismaPlataforma.paginas({ $, $$, esc, num, pct, brl, P, EMP, logo, linkAcao, aoSair, VIEWS, COM_REC, cupomDoBlack, cupomResgatado, CHAVE_CUPOM }));
 
   /* ============================================================ BUSCA ⌘K */
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
@@ -4788,11 +4810,11 @@
   function responder(q) {
     const t = (q.toUpperCase().match(/\b[A-Z]{4}\d{1,2}\b/) || [])[0]; const e = t && EMP[t];
     let r;
-    if (e && /recomenda|equipe|alvo/i.test(q)) r = e.guia?.rec ? `<p><b>${REC[e.guia.rec]}</b>, pela equipe da The Link Research no ${e.guia.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)}${fin(e.guia.alvo) ? `, com preço-alvo de <b>${brl(e.guia.alvo)}</b> (${pct(e.guia.potencial, 0, true)} sobre o fechamento de ${brl(e.preco)})` : ''}.</p><p><a class="mais" href="${linkAcao(t)}">Abrir ${t} ${IC.seta}</a></p>` : e.guiaV ? `<p>A equipe da The Link Research tem recomendação${e.guiaV.alvo ? ' e preço-alvo' : ''} para ${t}. Ficam com os planos Investidor e Pro.</p><p><a class="mais" href="#/planos" data-origem="papel" data-origem-x="${t}" data-anual>Assinar ${IC.seta}</a></p>` : `<p>${t} ainda não tem recomendação da equipe. O Sistema de valor diz: <b>${VER[e.v?.veredito] || 'fora da régua'}</b>.</p>`;
-    else if (e && /barata|caro|valor/i.test(q) && !e.v?.veredito && e.v?.vV) r = `<p>O Sistema de valor tem leitura de ${t}. Fica com os planos Investidor e Pro.</p><p><a class="mais" href="#/planos" data-origem="papel" data-origem-x="${t}" data-anual>Assinar ${IC.seta}</a></p>`;
+    if (e && /recomenda|equipe|alvo/i.test(q)) r = e.guia?.rec ? `<p><b>${REC[e.guia.rec]}</b>, pela equipe da The Link Research no ${e.guia.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)}${fin(e.guia.alvo) ? `, com preço-alvo de <b>${brl(e.guia.alvo)}</b> (${pct(e.guia.potencial, 0, true)} sobre o fechamento de ${brl(e.preco)})` : ''}.</p><p><a class="mais" href="${linkAcao(t)}">Abrir ${t} ${IC.seta}</a></p>` : e.guiaV ? `<p>A equipe da The Link Research tem recomendação${e.guiaV.alvo ? ' e preço-alvo' : ''} para ${t}. Ficam com os planos Investidor, Pro e Black.</p><p><a class="mais" href="#/planos" data-origem="papel" data-origem-x="${t}" data-anual>Assinar ${IC.seta}</a></p>` : `<p>${t} ainda não tem recomendação da equipe. O Sistema de valor diz: <b>${VER[e.v?.veredito] || 'fora da régua'}</b>.</p>`;
+    else if (e && /barata|caro|valor/i.test(q) && !e.v?.veredito && e.v?.vV) r = `<p>O Sistema de valor tem leitura de ${t}. Fica com os planos Investidor, Pro e Black.</p><p><a class="mais" href="#/planos" data-origem="papel" data-origem-x="${t}" data-anual>Assinar ${IC.seta}</a></p>`;
     else if (e && /barata|caro|valor/i.test(q)) r = `<p><b>${VER[e.v?.veredito] || 'Fora da régua'}.</b> ${esc(e.v?.explicacao?.texto || '')}</p><p class="mudo" style="font-size:12px">Fonte: demonstrações da CVM e preços da B3; mediana de ${M.historiaDe} a ${M.historiaAte}.</p>`;
     else if (e && /trimestre|resultado|lucro/i.test(q)) { const t3 = e.v?.trimestre; r = t3 ? `<p>No <b>${t3.periodo}</b>, a receita ${t3.receitaVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.receitaVar), 0)} e o lucro ${fin(t3.lucroVar) ? `${t3.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.lucroVar), 0)}` : 'não tem comparação'} sobre um ano antes. A margem EBITDA foi de ${pct(t3.margemEbitda)}, contra ${pct(t3.margemEbitdaAnt)}.</p><p class="mudo" style="font-size:12px">Fonte: ITR entregue à CVM.</p>` : '<p>Sem trimestre comparável na CVM.</p>'; }
-    else if (/compra|potencial|ideia/i.test(q) && !idEscolhidas().length && COM_REC) r = `<p>As recomendações da equipe, para ${COM_REC} ações, ficam com os planos Investidor e Pro.</p><p><a class="mais" href="#/planos" data-origem="relatorio" data-anual>Assinar ${IC.seta}</a></p>`;
+    else if (/compra|potencial|ideia/i.test(q) && !idEscolhidas().length && COM_REC) r = `<p>As recomendações da equipe, para ${COM_REC} ações, ficam com os planos Investidor, Pro e Black.</p><p><a class="mais" href="#/planos" data-origem="relatorio" data-anual>Assinar ${IC.seta}</a></p>`;
     else if (/compra|potencial|ideia/i.test(q)) r = `<p>As compras da equipe com mais espaço até o alvo:</p><p>${idEscolhidas().slice(0, 6).map((x) => `<a href="${linkAcao(x.t)}" style="font-weight:650;color:var(--cobalto-texto)">${x.t}</a> ${pct(x.guia.potencial, 0, true)}`).join(' · ')}</p>`;
     else if (/fechou|fechamento|mercado/i.test(q)) r = `<p><b>${esc(FECH.titulo)}.</b> ${esc(FECH.linhaFina)}</p><p><a class="mais" href="#/post/${FECH.id}">Ler o fechamento ${IC.seta}</a></p>`;
     else if (/dividend|provent|paga/i.test(q)) r = `<p>Pagamentos nos próximos dias:</p><p>${P.proventos.filter((p) => p.pagamento >= P.hoje && EMP[p.t]).slice(0, 6).map((p) => `<a href="${linkAcao(p.t)}" style="font-weight:650;color:var(--cobalto-texto)">${p.t}</a> ${brl(p.valor, 4)} em ${dataDM(p.pagamento)}`).join(' · ')}</p>`;

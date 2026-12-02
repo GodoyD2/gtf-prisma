@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="/research/admin.css">
 <link rel="stylesheet" href="/research/fii.css">
 <link rel="stylesheet" href="/research/estante.css">
+<link rel="stylesheet" href="/research/plataforma.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-prisma-novo" viewBox="0 0 32 32">
@@ -56,6 +57,18 @@
         <span class="lk-by">by</span>
         <img class="lk-tlr" src="/research/marca/the-link-research_assinatura_negativo.svg" alt="The Link Research">
       </a>
+      <!-- Plataforma (cópia de trabalho): uma barra só. O menu é por área e fica na linha do logo; as páginas de cada
+           área abrem embaixo do item (plataforma.js, montarMenu). -->
+      <nav class="nav" id="nav" aria-label="Principal">
+        <a href="#/" data-rota="inicio">Início</a>
+        <a href="#/acoes" data-rota="mercado">Mercado</a>
+        <a href="#/ideias" data-rota="research">Research</a>
+        <a href="#/desafios" data-rota="desafios">Desafios</a>
+        <a href="#/aovivo" data-rota="aovivo">Ao vivo</a>
+        <a href="#/cursos" data-rota="cursos">Cursos</a>
+        <a href="#/comunidade" data-rota="comunidade">Comunidade</a>
+        <a href="#/planos" data-rota="planos">Planos</a>
+      </nav>
       <!-- A busca é o maior elemento do topo, no centro da primeira linha (pedido do dono, 17/11/2026):
            o menu desceu para a linha de baixo. O texto longo vale no computador e o curto no celular. -->
       <button class="busca-gatilho" id="abrir-busca" type="button" aria-label="Buscar ação, empresa ou setor">
@@ -84,22 +97,8 @@
 <!-- Menu e faixa são irmãos do topo, não filhos: cada um gruda (ou não) por conta própria. No computador
      o menu sobe com a página e a faixa gruda embaixo da linha do logo; no celular os três ficam fixos. -->
 <div class="topo-menu">
-  <div class="wrap nav-linha">
-    <nav class="nav" id="nav" aria-label="Principal">
-      <a href="#/" data-rota="">Mercado</a>
-      <a href="#/acoes" data-rota="acoes">Ações</a>
-      <a href="#/etf" data-rota="etf">ETFs</a>
-      <a href="#/fii" data-rota="fii">FIIs</a>
-      <a href="#/ibovespa" data-rota="ibovespa">Ibovespa</a>
-      <a href="#/mercados" data-rota="mercados">Mercados</a>
-      <a href="#/ideias" data-rota="ideias">Ideias</a>
-      <a href="#/carteiras" data-rota="carteiras">Carteiras</a>
-      <a href="#/noticias" data-rota="noticias">Notícias</a>
-      <a href="#/planos" data-rota="planos">Planos</a>
-    </nav>
-  </div>
   <nav class="nav-movel" id="nav-movel" aria-label="Principal no celular">
-    <a href="#/" data-rota="">Mercado</a><a href="#/acoes" data-rota="acoes">Ações</a><a href="#/etf" data-rota="etf">ETFs</a><a href="#/fii" data-rota="fii">FIIs</a><a href="#/ibovespa" data-rota="ibovespa">Ibovespa</a><a href="#/mercados" data-rota="mercados">Mercados</a><a href="#/ideias" data-rota="ideias">Ideias</a><a href="#/carteiras" data-rota="carteiras">Carteiras</a><a href="#/noticias" data-rota="noticias">Notícias</a><a href="#/planos" data-rota="planos">Planos</a>
+    <a href="#/" data-rota="inicio">Início</a><a href="#/acoes" data-rota="mercado">Mercado</a><a href="#/ideias" data-rota="research">Research</a><a href="#/desafios" data-rota="desafios">Desafios</a><a href="#/aovivo" data-rota="aovivo">Ao vivo</a><a href="#/cursos" data-rota="cursos">Cursos</a><a href="#/planos" data-rota="planos">Planos</a><a href="#/comunidade" data-rota="comunidade">Comunidade</a>
   </nav>
 </div>
 <div class="fita"><div class="fita-linha" id="fita"></div></div>
@@ -117,7 +116,7 @@
       <p>Research independente da bolsa brasileira: as recomendações e os alvos da equipe da The Link Research, o Sistema de valor e as carteiras da casa, num lugar só.</p>
     </div>
     <div><h5>Plataforma</h5><a href="#/acoes">Ações</a><a href="#/ibovespa">Ibovespa</a><a href="#/alugadas">Mais alugadas</a><a href="#/encontrar">Encontrar ações</a><a href="#/simulador">Simulador</a><a href="#/agenda-corporativa">Agenda corporativa</a><a href="#/mercados">Mercados</a><a href="#/juros">Juros</a><a href="#/economia">Economia</a><a href="#/ideias">Ideias</a><a href="#/carteiras">Carteiras</a><a href="#/noticias">Notícias</a></div>
-    <div><h5>Research</h5><a href="#/ideias">Recomendações</a><a href="#/historico-recomendacoes">Histórico das recomendações</a><a href="#/setores">Guias setoriais</a><a href="#/resultados">Temporada de resultados</a><a href="#/insiders">Administradores e controladores</a><a href="#/bancos">Bancos emissores</a><a href="#/fundos">Fundos de ações</a><a href="#/noticias">Abertura e fechamento</a><a href="#/aprender">Aprender</a></div>
+    <div><h5>Research</h5><a href="#/ideias">Recomendações</a><a href="#/setores">Guias setoriais</a><a href="#/resultados">Temporada de resultados</a><a href="#/insiders">Administradores e controladores</a><a href="#/bancos">Bancos emissores</a><a href="#/fundos">Fundos de ações</a><a href="#/noticias">Abertura e fechamento</a><a href="#/aprender">Aprender</a></div>
     <div><h5>The Link</h5><a href="#/planos">Planos</a><a href="#/planos">Para assessorias</a><a href="#/planos" data-assinar>Fale com a equipe</a></div>
   </div>
   <div class="rodape-legal"><div class="wrap">
@@ -126,7 +125,7 @@
   </div></div>
 </footer>
 
-<div class="previa" id="previa" role="group" aria-label="Ver o site como visitante, assinante do Investidor ou do Pro">
+<div class="previa" id="previa" role="group" aria-label="Ver o site como visitante, assinante do Investidor ou do Black">
   <span class="previa-rot">Ver como</span>
   <div class="seg" id="ver-como"><button type="button" data-v="gratuito">Visitante</button><button type="button" data-v="investidor">Investidor</button><button type="button" data-v="pro" class="on">Black</button></div>
   <a class="previa-painel" href="#/admin" data-so-admin>Painel</a>
@@ -173,7 +172,6 @@
 <script src="/research/encontrar.js"></script>
 <script src="/research/simulador.js"></script>
 <script src="/research/agenda-corporativa.js"></script>
-<script src="/research/recomendacoes.js"></script>
 <script src="/research/setores.js"></script>
 <script src="/research/rotacao.js"></script>
 <script src="/research/posicoes.js"></script>
@@ -188,6 +186,8 @@
 <script src="/research/fotos-capa.js"></script>
 <script src="/research/periodos.js"></script>
 <script src="/research/admin.js"></script>
+<script src="/research/consenso.js"></script>
+<script src="/research/plataforma.js"></script>
 <script src="/research/app.js"></script>
 </body>
 </html>
