@@ -9,7 +9,7 @@
  *   resumo de mercado do papel e o caminho para a classe coberta (o alvo de uma classe não vale para a outra).
  * - Sem casa no acervo: o resumo de mercado do mesmo /api/consenso (Yahoo Finance), sem nome de casa.
  *
- * A seção fica fora de "Nossa visão", sem o selo de recomendação da equipe, e diz que não é a recomendação da The Link
+ * A seção fica fora de "Nossa visão", sem o selo de recomendação da equipe, e diz que não é a recomendação do The Link
  * Research. Cores (dono, 01/12/2026: "coloque verdinho, branco ou vermelho... sem deixar virar um arco íris"): verde
  * para compra, neutro claro e vermelho para venda, na barra e nos selos; o potencial em verde ou vermelho; o resto em
  * cinza. Papel sem 3 casas não tem o resumo.

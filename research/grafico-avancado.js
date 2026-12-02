@@ -2000,7 +2000,7 @@
         PR.faixa52 && '<label><input type="checkbox" data-ind="faixa52"><i class="ga-sw" style="background:var(--tinta-3)"></i>Máxima e mínima de 52 semanas</label>',
         PR.opcoes && `<label><input type="checkbox" data-ind="opcoes"><i class="ga-sw" style="background:var(--call, #3987e5)"></i>Opções: em aberto por strike${PR.opcoes.venc ? ` (vencimento ${dataBr(PR.opcoes.venc)})` : ''}</label>`,
       ].filter(Boolean).join('');
-      return h ? `<div class="ga-painel-tit">Da The Link</div>${h}` : '';
+      return h ? `<div class="ga-painel-tit">Do The Link</div>${h}` : '';
     };
     const telaCheia = !!(document.fullscreenEnabled && el.requestFullscreen);
 

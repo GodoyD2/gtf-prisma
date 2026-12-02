@@ -546,7 +546,7 @@
       return `<div class="card mp-boas-vindas">
         <span class="mp-rot">Comece por aqui</span>
         <h3>Monte a sua carteira</h3>
-        <p>Lance o que você tem hoje (quantidade e preço médio, como na corretora) ou, se quiser o histórico, as compras e vendas com a data de cada nota. A partir daí o site calcula a rentabilidade contra CDI e Ibovespa, os proventos que você recebeu e vai receber, o resultado de cada operação e o research da The Link em cada papel.</p>
+        <p>Lance o que você tem hoje (quantidade e preço médio, como na corretora) ou, se quiser o histórico, as compras e vendas com a data de cada nota. A partir daí o site calcula a rentabilidade contra CDI e Ibovespa, os proventos que você recebeu e vai receber, o resultado de cada operação e o research do The Link em cada papel.</p>
         <div class="mp-boas-bts">
           <button type="button" class="btn btn-cobalto btn-g" data-novo="inicial">Lançar o que eu já tenho</button>
           <button type="button" class="btn btn-g" data-novo="compra">Lançar uma compra</button>

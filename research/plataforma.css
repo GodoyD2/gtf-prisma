@@ -537,3 +537,82 @@
   .topo-linha .lk-thelink { display: none; }
   .topo-linha .lk-thelink-simbolo { display: block; }
 }
+
+/* Notícias da home sem vão em cima dos botões (dono, 02/12/2026: "pq tá com um espaço vazio tão grande, entre o texto e
+   a parte de baixo"). O quadro tem a altura da notícia mais alta (ou do Ibovespa ao lado), e a notícia com os números da
+   empresa e a linha fina ficava mais alta que as outras. Agora: com os números, sem a linha fina (ela continua na
+   matéria); sem os números, a linha fina em até duas linhas. E o gráfico do Ibovespa estica a partir de 150 px, para o
+   quadro dele não ditar a altura da faixa. */
+.hf-noticias .hn-txt:has(.hn-dados) .hn-dek { display: none; }
+.hf-noticias .hn-dek { -webkit-line-clamp: 2; }
+/* Toda notícia com a mesma altura: título em duas linhas, números numa linha só e linha fina em duas. */
+.hf-ibov .grafico { min-height: 130px; }
+@media (min-width: 1021px) {
+  .hf-noticias .hn-tit { min-height: 2.44em; }
+  .hf-noticias .hn-dados { flex-wrap: wrap; height: 30px; overflow: hidden; margin-bottom: 16px; }
+  .hf-noticias .hn-dek { min-height: 46px; }
+}
+/* Em 1.181 a 1.320 px o Ibovespa ditava a altura da faixa: as notícias ganham um pouco mais de largura (e de capa). */
+@media (min-width: 1181px) and (max-width: 1320px) {
+  .hf-grade.pf-com-trilho { grid-template-columns: 200px minmax(0, 58fr) minmax(0, 42fr); }
+  .hf-ibov .grafico { min-height: 110px; }
+}
+@media (min-width: 1181px) and (max-width: 1260px) { .hf-grade.pf-com-trilho { grid-template-columns: 190px minmax(0, 62fr) minmax(0, 38fr); } .hf-ibov .grafico { min-height: 95px; } }
+
+/* Uma prévia só: a do canto direito, com o Painel para quem é administrador. */
+.previa { display: none !important; }
+.pf-previa-painel { align-self: flex-start; font-weight: 650; color: var(--cobalto-texto); }
+
+/* ------------------------------------------------------------------ o Private, o quarto cartão (plataforma.js) */
+/* Preto com dourado: o único dourado do site, para o topo da escada. */
+.pf-private { --c-tinta: #f6efdf; --c-leve: rgba(246, 239, 223, 0.86); --c-fraca: rgba(246, 239, 223, 0.6); --c-ok: #f0d9a2; --c-ok-f: rgba(214, 178, 106, 0.2); --c-off: #f0d9a2; --c-off-f: rgba(214, 178, 106, 0.18); --c-faixa: rgba(214, 178, 106, 0.12); --c-bolso: rgba(0, 0, 0, 0.5); --c-linha: rgba(214, 178, 106, 0.3);
+  border-color: rgba(214, 178, 106, 0.5); background: radial-gradient(460px 300px at 100% -6%, rgba(214, 178, 106, 0.3), transparent 72%), radial-gradient(420px 300px at -8% 106%, rgba(214, 178, 106, 0.14), transparent 72%), #0a0907; box-shadow: 0 34px 70px -28px rgba(0, 0, 0, 0.75); }
+.pf-private .plano-nome { color: #f3dfae; }
+.pf-private .selo { background: linear-gradient(90deg, #d6b26a, #f0d9a2); color: #1a1408; }
+.pf-private .pf-mini { filter: sepia(0.35) saturate(1.1); }
+.pf-private .plano-preco.pf-consulta { font: 800 32px/1.25 var(--f-display); color: #fff; }
+.pf-private .pf-btn-plano { background: linear-gradient(90deg, #d6b26a, #f0d9a2); border-color: transparent; color: #1a1408; }
+.pf-private .pf-btn-plano:hover { filter: brightness(1.06); color: #1a1408; }
+.pf-segundo { margin: 0; font-size: 12.5px; color: var(--c-fraca); text-align: center; }
+.pf-segundo button { border: 0; padding: 0; background: none; font: inherit; font-weight: 650; color: var(--c-tinta); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Azul mais vivo no tema claro (dono, 02/12/2026, sobre o Assinar do topo: "ajuste a cor desse azul aqui, tá muito
+   morto"). Mais perto do azul do logo (#1a9cd6), escuro o bastante para a letra branca. */
+:root:not([data-tema='escuro']) { --cobalto: #0092ec; --cobalto-2: #007dcc; }
+:root[data-tema='escuro'] { --cobalto: #27b0f5; }
+.pf-desafio .pf-segundo { color: rgba(255, 255, 255, 0.8); }
+.pf-desafio .pf-segundo button { color: #fff; }
+
+/* Os quatro planos lado a lado, inteiros na primeira tela (dono, 02/12/2026: "quero que dê pra ver todo o plano quando você
+   abre, e não precisar scrolar"): cabeçalho curto, cartões mais baixos e quatro itens em cada um (o resto está na tabela). */
+.pf-planos .planos, .pf-planos-home .planos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; max-width: 1400px; }
+.pf-planos .pl-cab { padding-top: 18px; margin-bottom: 14px; }
+.pf-planos .pl-cab .pag-titulo { font-size: 32px; }
+.pf-planos .pl-cab .pag-sub { display: none; }
+.pf-planos .pl-periodo { margin-bottom: 22px; }
+.pf-planos .pf-cartao, .pf-planos-home .pf-cartao { gap: 12px; }
+.pf-planos .pf-topo-plano, .pf-planos-home .pf-topo-plano { height: 128px; padding-top: 26px; }
+.pf-planos .pf-cartao .plano-nome, .pf-planos-home .pf-cartao .plano-nome { font-size: 27px; }
+.pf-planos .pf-cartao .pf-lema, .pf-planos-home .pf-cartao .pf-lema { font-size: 12.5px; margin-top: 6px; }
+.pf-planos .pf-cartao .plano-preco, .pf-planos-home .pf-cartao .plano-preco { font-size: 38px; }
+.pf-planos .pf-cartao ul, .pf-planos-home .pf-cartao ul { gap: 8px; font-size: 13px; }
+.pf-planos .pf-de, .pf-planos-home .pf-de { margin-bottom: 4px; }
+.pf-planos .pf-cartao .pf-pe .btn, .pf-planos-home .pf-cartao .pf-pe .btn { height: 44px; }
+.pf-planos .pf-mini, .pf-planos-home .pf-mini { width: 66px; margin-left: -40px; }
+.pf-planos .pf-leque-2 .pf-mini, .pf-planos-home .pf-leque-2 .pf-mini { width: 74px; }
+.pf-planos .pf-leque-4 .pf-mini, .pf-planos-home .pf-leque-4 .pf-mini { width: 56px; margin-left: -34px; }
+@media (min-width: 1021px) and (max-width: 1279px) { .pf-planos .planos, .pf-planos-home .planos { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 900px; } }
+@media (max-width: 1020px) { .pf-planos .planos, .pf-planos-home .planos { grid-template-columns: minmax(0, 1fr); } }
+
+.pf-planos .pl-cab .sobre { display: none; }
+.pf-planos .pl-cab { padding-top: 14px; margin-bottom: 12px; }
+.pf-planos .pl-periodo { margin-bottom: 18px; }
+.pf-planos .pf-cartao .pf-lema, .pf-planos-home .pf-cartao .pf-lema { display: none; }
+.pf-planos .pf-topo-plano, .pf-planos-home .pf-topo-plano { height: 96px; padding-top: 30px; }
+.pf-planos .pf-cartao .pl-ciclo, .pf-planos-home .pf-cartao .pl-ciclo { min-height: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-planos .pf-segundo { white-space: nowrap; font-size: 12px; }
+.pf-planos .pf-escolha button { padding: 5px 10px; font-size: 12.5px; }
+.pf-planos .pf-cartao .pf-pe { gap: 8px; padding-top: 2px; }
+.pf-planos .pl-cab { padding-top: 8px; }
+.pf-planos .pf-cartao .plano-nome, .pf-planos-home .pf-cartao .plano-nome { position: relative; z-index: 1; font-size: 25px; }
+.pf-planos .pf-leque-3 .pf-mini, .pf-planos-home .pf-leque-3 .pf-mini { width: 58px; margin-left: -36px; }

@@ -1,9 +1,9 @@
 /*
- * Plataforma (cópia de trabalho do site do Prisma, desde 01/12/2026, pedido do dono): o portal da The Link, com
+ * Plataforma (cópia de trabalho do site do Prisma, desde 01/12/2026, pedido do dono): o portal do The Link, com
  * todas as unidades numa conta só. Cada produto mantém a sua marca: The Link Research, os Desafios (Opções e Swing
  * Trade), o Trading Floor (a sala ao vivo) e a The Link Educacional (cursos, hoje na Memberkit).
  *
- * - A porta de entrada é o Mercado, que é de graça e de todo dia. No alto dele, "Agora na The Link" mostra o pulso das
+ * - A porta de entrada é o Mercado, que é de graça e de todo dia. No alto dele, "Agora no The Link" mostra o pulso das
  *   unidades: a sala ao vivo, a última operação do Desafio e a leitura do dia da equipe.
  * - O menu é por unidade (Mercado, Research, Desafios, Ao vivo, Cursos, Comunidade). Cada área tem a sua linha de
  *   seções, e as páginas que já existiam só mudam de lugar.
@@ -244,7 +244,7 @@
   /* ================================================================== a página principal: o Mercado do Prisma */
   // A página principal é a home do Prisma, do jeito que ela é (dono, 01/12/2026: "a página principal deve ser a do
   // mercado"; a vitrine "não é pra ser landing page"). Só duas mudanças, nos moldes da própria home:
-  // - logo depois da faixa escura, uma estante com as unidades da The Link, igual à de Relatórios e guias, com as capas
+  // - logo depois da faixa escura, uma estante com as unidades do The Link, igual à de Relatórios e guias, com as capas
   //   dos produtos (recortadas das telas da Memberkit para a prévia; as finais saem dos arquivos originais);
   // - no fim, no lugar do convite dos planos antigos, a escada nova.
   const IMG = (n) => `/research/unidades/${n}.jpg`;
@@ -272,7 +272,7 @@
         linha: '<span class="est-breve">Em breve</span>' },
       { href: '#/cursos', capa: capaFoto(['zero', 'mensais', 'sanita', 'brondi']), titulo: 'Cursos', desc: `${CURSOS.length} cursos, com mentorias e aulas mensais.`,
         linha: '<span class="est-ed">Educacional</span>', trava: !meusCursos().length && 'Black' },
-      { href: '#/comunidade', capa: capaTexto('The Link', 'Fórum', 'Comunidade'), titulo: 'Comunidade', desc: 'O fórum da The Link.',
+      { href: '#/comunidade', capa: capaTexto('The Link', 'Fórum', 'Comunidade'), titulo: 'Comunidade', desc: 'O fórum do The Link.',
         linha: '<span class="est-breve">Em breve</span>' },
     ];
     return `<section class="est pf-unidades" aria-labelledby="pf-unidades-titulo"><div class="wrap">
@@ -312,7 +312,7 @@
   function precoHTML(pl, pedido) {
     const v = valor(pl, pedido);
     const ciclo = v.per === 'mensal' ? 'por mês · cancele quando quiser'
-      : `R$ ${reais(v.total)} ${v.per === 'anual' ? 'por ano' : 'a cada 6 meses'}${v.economia ? ` · <b>economia de R$ ${reais(v.economia)}</b>` : ''}${v.per !== pedido ? ' · sem mensal' : ''}`;
+      : `${v.economia ? `<b>economia de R$ ${reais(v.economia)} ${v.per === 'anual' ? 'no ano' : 'no semestre'}</b>` : `R$ ${reais(v.total)} ${v.per === 'anual' ? 'por ano' : 'a cada 6 meses'}`}${v.per !== pedido ? ' · sem mensal' : ''}`;
     return `<div class="pf-preco-plano"><div class="pf-de">${v.de ? `<s class="pl-de">R$ ${reais(v.de)}/mês</s>` : ''}${v.desconto ? `<span class="pf-off">−${v.desconto}%</span>` : ''}</div>
       <div class="plano-preco"><span class="pl-moeda">R$</span>${reais(v.porMes)}<small>/mês</small></div><span class="pl-ciclo">${ciclo}</span></div>`;
   }
@@ -342,6 +342,29 @@
     const antes = PLANOS[i - 1];
     return `<div class="pf-faixa">${ICONES.check}<b>Tudo do ${antes.nome}</b><span class="pf-faixa-dir"><s>R$ ${reais(tela(antes, pedido))}</s><em>incluso</em></span></div>`;
   }
+  // O segundo desafio para quem já tem o Pro (dono, 02/12/2026: "pra quem já tem o desafio de opções e quiser acessar o
+  // desafio de swing trade? Acho que devia ter alguma opção assim" e, a regra: "quem já tinha o desafio de opções,
+  // consegue o de swing por 50% de desconto"). Metade do preço do Pro no mesmo período.
+  const SEGUNDO = { semestral: 32900 / 2, anual: 29900 / 2 };
+  const segundoHTML = (pedido) => `<p class="pf-segundo">Já faz Opções? <button type="button" data-pf="segundo">Swing com 50% off: R$ ${reais(SEGUNDO[pedido] || SEGUNDO.semestral)}</button></p>`;
+
+  // O Private, acima do Black (dono, 02/12/2026): o time inteiro, o Café com Ferri, seis eventos por ano e tudo o que a
+  // The Link faz e vier a fazer. Sem preço de tabela: sob consulta, com vagas limitadas.
+  const PRIVATE = ['Tudo do Black e todos os produtos do The Link, os de hoje e os que vierem', 'Contato direto com o time completo: analistas, traders e gestores', 'Café com Ferri: a análise da sua carteira com Rafael Ferri', '6 eventos por ano, exclusivos, com empresários e convidados especiais', 'Um gestor de relacionamento só seu, no WhatsApp', 'Relatórios e teses antes de todo mundo', 'Lugar reservado na sala ao vivo e nos encontros presenciais', 'Presente de boas-vindas do The Link'];
+  // O Private ao lado dos outros três, no mesmo cartão (dono, 02/12/2026: "é pro private ficar alí do lado também, não
+  // embaixo... o private precisa de uma imagemzinha também"): preto e dourado, com o leque de tudo o que vem nele.
+  function privateHTML(pedido) {
+    const black = PLANOS[PLANOS.length - 1];
+    const itens = ['Todos os produtos do The Link, os de hoje e os que vierem', 'Café com Ferri: a análise da sua carteira', '6 eventos por ano com empresários e convidados', 'O time completo ao seu lado, no WhatsApp'];
+    return `<div class="plano pf-cartao pf-private"><span class="selo">Vagas limitadas</span>
+      <div class="pf-topo-plano"><div class="pf-leque pf-leque-4" aria-hidden="true">${['tf', 'desafio', 'mensais', 'sanita'].map((q) => `<div class="pf-mini">${capaMini(q)}</div>`).join('')}</div>
+        <span class="plano-nome">Private</span><p class="pf-lema">Para quem quer o The Link inteiro, com o time ao lado.</p></div>
+      <div class="pf-preco-plano"><div class="pf-de"></div><div class="plano-preco pf-consulta">Sob consulta</div><span class="pl-ciclo">atendimento dedicado</span></div>
+      <div class="pf-faixa">${ICONES.check}<b>Tudo do Black</b><span class="pf-faixa-dir"><s>R$ ${reais(tela(black, pedido))}</s><em>incluso</em></span></div>
+      <ul>${itens.slice(0, 3).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
+      <div class="pf-pe"><button type="button" class="btn btn-g pf-btn-plano" data-pf="private">Falar com a equipe</button></div>
+    </div>`;
+  }
   const nomeNoBotao = (pl, qual) => (pl.id === 'desafio' && qual === 'swing' ? 'Entrar na lista do Swing Trade' : `Assinar o ${pl.nome}`);
   function cartoesHTML(pedido, naHome) {
     const nivel = NIVEIS.indexOf(ver);
@@ -359,10 +382,11 @@
           <span class="plano-nome">${pl.nome}</span><p class="pf-lema">${pl.lema}</p></div>
         ${precoHTML(pl, pedido)}
         ${faixaHTML(i, pedido)}
-        <ul>${(naHome ? itens.slice(0, 4) : itens).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
+        <ul>${itens.slice(0, 3).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
+        ${pl.id === 'desafio' && !naHome ? segundoHTML(pedido) : ''}
         <div class="pf-pe">${escolher}${botao}</div>
       </div>`;
-    }).join('');
+    }).join('') + privateHTML(pedido);
   }
   // O que muda com o período, o cupom e a escolha do desafio: os cartões, o seletor e o alto da tabela. O resto da página
   // (perguntas abertas, rolagem) fica como está.
@@ -380,7 +404,7 @@
   // mundo vê.
   function planosHomeHTML() {
     return `<section class="secao pf-planos-home">
-      <div class="secao-cab"><div><p class="sobre">Planos</p><h2 class="titulo-secao">O research da The Link, todo dia</h2></div><a class="mais" href="#/planos">Comparar os planos ${SETA}</a></div>
+      <div class="secao-cab"><div><p class="sobre">Planos</p><h2 class="titulo-secao">O research do The Link, todo dia</h2></div><a class="mais" href="#/planos">Comparar os planos ${SETA}</a></div>
       <div class="planos" id="pf-cartoes-home">${cartoesHTML('anual', true)}</div>
     </section>`;
   }
@@ -470,11 +494,13 @@
     const m = plano('desafio').preco;
     const t = plano('completo').preco;
     return [
-      ['Dá para usar a The Link sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
+      ['Dá para usar o The Link sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
       ['Como entro no desafio e nas aulas?', 'No Pro e no Black, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
+      ['O que é o Private?', 'O plano mais completo do The Link: tudo do Black e todos os produtos, os de hoje e os que vierem, contato direto com o time, o Café com Ferri (a análise da sua carteira), 6 eventos exclusivos por ano e um gestor de relacionamento. As vagas são limitadas e o preço é sob consulta.'],
+      ['Já faço o Desafio de Opções. Posso fazer o Swing Trade também?', `Pode, com 50% de desconto: quem já faz o Desafio de Opções leva o Swing Trade por R$ ${reais(SEGUNDO.anual)} por mês no anual (R$ ${reais(SEGUNDO.semestral)} no semestral). O Black já traz os dois.`],
       ['Como funciona o cupom?', c ? `No cartão do Black, toque em "Resgatar cupom": o desconto de ${c.desconto}% vale na assinatura inteira, nas renovações também, e o código já vai aplicado para a compra.` : 'Quando houver um cupom aberto, ele aparece no cartão do Black, com o botão "Resgatar cupom".'],
       ['Como funcionam o semestral e o anual?', `Você paga o período inteiro de uma vez, mais barato por mês. No Investidor, R$ ${reais(r.semestral)} por mês no semestral e R$ ${reais(r.anual)} no anual, contra R$ ${reais(r.mensal)} no mensal. O Pro e o Black não têm mensal: o Pro sai por R$ ${reais(m.semestral)} por mês no semestral e R$ ${reais(m.anual)} no anual, e o Black por R$ ${reais(t.semestral)} e R$ ${reais(t.anual)}. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
-      ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área da The Link, para quem assina o Black.'],
+      ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do The Link, para quem assina o Black.'],
       ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
       ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
     ];
@@ -491,7 +517,7 @@
         <tbody>${RECURSOS().map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="4" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
       </table>`;
       return `<div class="wrap pf-planos">
-        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No Pro, as operações da mesa. No Black, as carteiras recomendadas, o modo Trader, a sala ao vivo e os dois desafios.</p></div></div>
+        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research do The Link, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No Pro, as operações da mesa. No Black, as carteiras recomendadas, o modo Trader, a sala ao vivo e os dois desafios.</p></div></div>
         <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-pf="periodo" data-v="${k}" aria-pressed="${k === periodo}"${k === periodo ? ' class="on"' : ''}>${per.nome}${seloDoPeriodo(k)}</button>`).join('')}</div></div>
         <div class="planos" id="pl-cartoes">${cartoesHTML(periodo)}</div>
         <p class="pl-garantia">${ICONES.check}<span>Garantia de 7 dias: se você se arrepender, pede o reembolso em até 7 dias da compra e recebe o valor inteiro de volta.</span></p>
@@ -502,7 +528,7 @@
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Dúvidas</p><h2 class="titulo-secao">Perguntas frequentes</h2></div></div>
           <div class="pl-faq">${PERGUNTAS().map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</div>
         </section>
-        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#7ecdf1">Para assessorias e family offices</p><h2>A The Link com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com a The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul></div></section>
+        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#7ecdf1">Para assessorias e family offices</p><h2>O The Link com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com o The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul></div></section>
       </div>`;
     },
   };
@@ -651,9 +677,17 @@
     el.className = `pf-previa${previaAberta ? ' aberta' : ''}`;
     const seg = (act, atual, ops) => `<span class="seg">${ops.map(([k, r]) => `<button type="button" class="${atual === k ? 'on' : ''}" data-pf="${act}" data-v="${k}">${r}</button>`).join('')}</span>`;
     el.innerHTML = previaAberta
-      ? `<div class="pf-previa-cab"><b>Prévia</b><button type="button" class="pf-previa-x" data-pf="previa" aria-label="Fechar a prévia">×</button></div><label>Ver como ${seg('ver', ver, [['visitante', 'Visitante'], ['research', 'Investidor'], ['desafio', 'Pro'], ['completo', 'Black']])}</label><label>Sala ${seg('sala', sala, [['aberta', 'Aberta'], ['fechada', 'Fechada']])}</label>`
+      ? `<div class="pf-previa-cab"><b>Prévia</b><button type="button" class="pf-previa-x" data-pf="previa" aria-label="Fechar a prévia">×</button></div><label>Ver como ${seg('ver', ver, [['visitante', 'Visitante'], ['research', 'Investidor'], ['desafio', 'Pro'], ['completo', 'Black']])}</label><label>Sala ${seg('sala', sala, [['aberta', 'Aberta'], ['fechada', 'Fechada']])}</label><a class="pf-previa-painel" href="#/admin" data-so-admin>Painel</a>`
       : `<button type="button" class="pf-previa-botao" data-pf="previa"><b>Prévia</b><span>${NOMES_NIVEL[ver]} · sala ${sala}</span></button>`;
   }
+  // Uma prévia só (dono, 02/12/2026: "deixe apenas o da direita né.. com o painel"): a barra "Ver como" do site (só de
+  // administrador) some, e o degrau escolhido aqui vale também para as travas do site (Visitante, Investidor ou Black).
+  const MODO_DO_SITE = { visitante: 'gratuito', research: 'investidor', desafio: 'investidor', completo: 'pro' };
+  function verComoNoSite() {
+    const b = document.querySelector(`#ver-como [data-v="${MODO_DO_SITE[ver]}"]`);
+    if (b && !b.classList.contains('on')) b.click();
+  }
+  new MutationObserver(() => { if (document.body.classList.contains('ver-admin')) verComoNoSite(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   // Redesenha a tela aberta sem voltar ao topo (troca de aba, filtro, prévia).
   function redesenhar() { const y = window.scrollY; window.dispatchEvent(new HashChangeEvent('hashchange')); requestAnimationFrame(() => window.scrollTo(0, y)); previa(); }
 
@@ -663,7 +697,7 @@
     const v = a.dataset.v;
     switch (a.dataset.pf) {
       case 'previa': previaAberta = !previaAberta; previa(); break;
-      case 'ver': ver = v; gravar('prisma.plataforma.plano', v); assistindo = false; redesenhar(); break;
+      case 'ver': ver = v; gravar('prisma.plataforma.plano', v); assistindo = false; verComoNoSite(); redesenhar(); break;
       case 'sala': sala = v; gravar('prisma.plataforma.sala', v); assistindo = false; redesenhar(); break;
       case 'aba': abaDesafio = v; redesenhar(); break;
       case 'trader': trader = v; redesenhar(); break;
@@ -690,6 +724,8 @@
         break;
       }
       case 'avisar': aviso('Combinado. Avisamos quando o Swing Trade abrir.'); break;
+      case 'segundo': aviso('Abre o checkout do Swing Trade com 50% de desconto, para quem já faz o Desafio de Opções. O Swing Trade abre em breve.'); break;
+      case 'private': aviso('Abre a conversa com a equipe sobre o Private.'); break;
       case 'carta': aviso('Abre a carta completa do mês.'); break;
       case 'pdf': aviso('Baixa o PDF da carteira.'); break;
       case 'curso': {
