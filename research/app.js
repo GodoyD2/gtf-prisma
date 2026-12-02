@@ -581,7 +581,10 @@
       t.parentNode.querySelector('.selo-q')?.setAttribute('x', (64 + larg + 20).toFixed(1));
     });
   }
-  function moldura(k, { rotulo, data, cor = '#1A9CD6', txt = '#fff', marca = false, luz = true }) {
+  // alto: a arte do quadro da home (1200 x 740, dez/2026). O quadro dá à arte a maior parte da altura do cartão e a largura
+  // não muda, então a arte ganha altura e os elementos crescem dentro dela, em vez de a de 630 ser cortada nas laterais.
+  function moldura(k, { rotulo, data, cor = '#1A9CD6', txt = '#fff', marca = false, luz = true, alto = false }) {
+    const H = alto ? 740 : 630;
     const d = dia(data);
     const quando = `${SEM_CURTA[d.getDay()].toUpperCase()} · ${d.getDate()} ${MES_C[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
     const larg = rotulo.length * 16.4 + 38;
@@ -590,13 +593,14 @@
       : `<path d="M1108 50 H1136 L1116 94 H1088 Z" fill="${cor}"/>`;
     return {
       defs: `<linearGradient id="${k}-esp" x1="0" x2="1">${ESP_STOPS}</linearGradient><radialGradient id="${k}-luz" cx=".06" cy=".05" r=".8"><stop offset="0" stop-color="${cor}" stop-opacity=".24"/><stop offset="1" stop-color="${cor}" stop-opacity="0"/></radialGradient><linearGradient id="${k}-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`,
-      fundo: `<rect width="1200" height="630" fill="#0B0D12"/>${luz ? `<rect width="1200" height="630" fill="url(#${k}-luz)"/>` : ''}<rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>`,
-      topo: `<g class="an" style="--d:0ms"><rect class="selo-r" x="64" y="50" width="${larg.toFixed(1)}" height="44" rx="8" fill="${cor}"/><text class="selo-t" x="83" y="80" ${FONTE_D} font-size="21" fill="${txt}" letter-spacing="2.4">${rotulo}</text><text class="selo-q" x="${(64 + larg + 20).toFixed(1)}" y="80" ${FONTE_T} font-size="21" font-weight="600" fill="#a9b0c4" letter-spacing="1.6">${quando}</text></g>${assinatura}`,
-      painel: `<rect class="an" style="--d:60ms" x="640" y="134" width="496" height="432" rx="28" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>`,
+      fundo: `<rect width="1200" height="${H}" fill="#0B0D12"/>${luz ? `<rect width="1200" height="${H}" fill="url(#${k}-luz)"/>` : ''}<rect x="0" y="${H - 6}" width="1200" height="6" fill="url(#${k}-esp)"/>`,
+      // na alta, selo e assinatura 15% maiores, presos ao canto de cima de cada lado
+      topo: `<g${alto ? ' transform="matrix(1.15 0 0 1.15 -9.6 -7.5)"' : ''}><g class="an" style="--d:0ms"><rect class="selo-r" x="64" y="50" width="${larg.toFixed(1)}" height="44" rx="8" fill="${cor}"/><text class="selo-t" x="83" y="80" ${FONTE_D} font-size="21" fill="${txt}" letter-spacing="2.4">${rotulo}</text><text class="selo-q" x="${(64 + larg + 20).toFixed(1)}" y="80" ${FONTE_T} font-size="21" font-weight="600" fill="#a9b0c4" letter-spacing="1.6">${quando}</text></g></g>${alto ? `<g transform="matrix(1.15 0 0 1.15 -170.4 -7.5)">${assinatura}</g>` : assinatura}`,
+      painel: `<rect class="an" style="--d:60ms" x="640" y="${alto ? 148 : 134}" width="496" height="${alto ? 532 : 432}" rx="28" fill="#11141c" stroke="rgba(255,255,255,0.07)"/>`,
       area: `url(#${k}-area)`,
     };
   }
-  const svgArte = (m, rotulo, corpo) => `<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(rotulo)}"><defs>${m.defs}</defs>${m.fundo}${m.topo}${corpo}</svg>`;
+  const svgArte = (m, rotulo, corpo, H = 630) => `<svg viewBox="0 0 1200 ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(rotulo)}"><defs>${m.defs}</defs>${m.fundo}${m.topo}${corpo}</svg>`;
   // Número com rótulo em cima e variação embaixo, os três blocos do pé da abertura e do fechamento.
   const statArte = (x, rot, val, varTxt, varCor, d) => `<g class="an" style="--d:${d}ms"><text x="${x}" y="516" ${FONTE_T} font-size="17" fill="#8d94aa">${rot}</text><text x="${x}" y="553" ${FONTE_D} font-size="31" fill="#fff">${val}</text>${varTxt ? `<text x="${x}" y="583" ${FONTE_T} font-weight="700" font-size="18" fill="${varCor}">${varTxt}</text>` : ''}</g>`;
   const kickerArte = (x, y, txt, d) => `<text class="an" style="--d:${d}ms" x="${x}" y="${y}" ${FONTE_T} font-size="16" font-weight="700" fill="#8d94aa" letter-spacing="2.4">${txt}</text>`;
@@ -855,36 +859,38 @@
     if (bal.length) return { kicker: 'HOJE · BALANÇO', titulo: `${bal[0].titulo}${bal.length > 1 ? ` e mais ${bal.length - 1} empresas` : ''}` };
     return null;
   }
-  function capaFoto(post, usadas = null) {
+  function capaFoto(post, usadas = null, { alto = false } = {}) {
     const k = `cf${++nCapa}`;
     const panorama = post.tipo === 'Panorama';
     const abertura = post.tipo === 'Abertura';
-    const m = moldura(k, { rotulo: panorama ? 'PANORAMA' : abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, luz: false });
+    const m = moldura(k, { rotulo: panorama ? 'PANORAMA' : abertura ? 'ABERTURA' : 'FECHAMENTO', data: post.data, luz: false, alto });
+    // na alta (quadro da home), a legenda desce os 110 de altura a mais e cresce 10%
+    const H = alto ? 740 : 630; const dy = H - 630; const f = alto ? 1.1 : 1;
     const N = post.mercado || M;
     const princ = abertura ? (post.capaTitulo ? { kicker: post.capaKicker || 'HOJE', titulo: post.capaTitulo } : principalDoDia(post.data)) : null;
     const foto = FS.escolher(opcoesDeFoto(post), usadas || new Set());
     if (usadas) usadas.add(foto);
     // A etiqueta da legenda é maior que a das outras artes: no celular a foto inteira tem 375 px de largura.
-    const etiqueta = (txt) => `<text class="an" style="--d:220ms" x="64" y="494" ${FONTE_T} font-size="21" font-weight="700" fill="#d5dbea" letter-spacing="2.4">${txt}</text>`;
+    const etiqueta = (txt) => `<text class="an" style="--d:220ms" x="64" y="${494 + dy - (f - 1) * 120}" ${FONTE_T} font-size="${21 * f}" font-weight="700" fill="#d5dbea" letter-spacing="2.4">${txt}</text>`;
     let legenda = '';
     if (panorama) {
       legenda = `${etiqueta(esc(post.capaKicker || 'LÁ FORA'))}
-        <text class="an" style="--d:280ms" x="62" y="560" ${FONTE_D} font-size="50" letter-spacing="-1" fill="#fff">${esc(curtoArte(post.capaTitulo || post.titulo, 34))}</text>`;
+        <text class="an" style="--d:280ms" x="62" y="${560 + dy}" ${FONTE_D} font-size="${50 * f}" letter-spacing="-1" fill="#fff">${esc(curtoArte(post.capaTitulo || post.titulo, 34))}</text>`;
     } else if (princ) {
       legenda = `${etiqueta(esc(princ.kicker))}
-        <text class="an" style="--d:280ms" x="62" y="560" ${FONTE_D} font-size="50" letter-spacing="-1" fill="#fff">${esc(curtoArte(princ.titulo, 34))}</text>`;
+        <text class="an" style="--d:280ms" x="62" y="${560 + dy}" ${FONTE_D} font-size="${50 * f}" letter-spacing="-1" fill="#fff">${esc(curtoArte(princ.titulo, 34))}</text>`;
     } else if (!abertura && fin(N.ibovD1)) {
       legenda = `${etiqueta('IBOVESPA')}
-        <text class="an" style="--d:280ms" x="60" y="566" ${FONTE_D} font-size="62" letter-spacing="-2" fill="${corArte(N.ibovD1)}">${pctArte(N.ibovD1, 2)}<tspan dx="18" ${FONTE_T} font-size="28" font-weight="600" fill="#fff" letter-spacing="0">${num(N.ibovNivel, 0)} pontos</tspan></text>`;
+        <text class="an" style="--d:280ms" x="60" y="${566 + dy}" ${FONTE_D} font-size="${62 * f}" letter-spacing="-2" fill="${corArte(N.ibovD1)}">${pctArte(N.ibovD1, 2)}<tspan dx="18" ${FONTE_T} font-size="${28 * f}" font-weight="600" fill="#fff" letter-spacing="0">${num(N.ibovNivel, 0)} pontos</tspan></text>`;
     }
-    const svg = `<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(`${post.tipo} de ${dataBr(post.data)}`)}"><defs>${m.defs}
+    const svg = `<svg viewBox="0 0 1200 ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(`${post.tipo} de ${dataBr(post.data)}`)}"><defs>${m.defs}
       <linearGradient id="${k}-alto" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
       <linearGradient id="${k}-pe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0D12" stop-opacity="0"/><stop offset=".5" stop-color="#0B0D12" stop-opacity=".55"/><stop offset="1" stop-color="#0B0D12" stop-opacity=".94"/></linearGradient></defs>
-      <rect width="1200" height="630" fill="#0B0D12"/>
-      <image class="an-foto" href="/research/fotos/${foto}.jpg" x="0" y="0" width="1200" height="630" preserveAspectRatio="xMidYMid slice"/>
-      <rect width="1200" height="210" fill="url(#${k}-alto)"/>
-      ${legenda ? `<rect y="300" width="1200" height="330" fill="url(#${k}-pe)"/>` : ''}
-      <rect x="0" y="624" width="1200" height="6" fill="url(#${k}-esp)"/>
+      <rect width="1200" height="${H}" fill="#0B0D12"/>
+      <image class="an-foto" href="/research/fotos/${foto}.jpg" x="0" y="0" width="1200" height="${H}" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="1200" height="${alto ? 230 : 210}" fill="url(#${k}-alto)"/>
+      ${legenda ? `<rect y="${300 + dy}" width="1200" height="330" fill="url(#${k}-pe)"/>` : ''}
+      <rect x="0" y="${H - 6}" width="1200" height="6" fill="url(#${k}-esp)"/>
       ${m.topo}${legenda}</svg>`;
     return svg;
   }
@@ -892,7 +898,7 @@
    * Ilustração da manchete e do fato relevante no quadro da home: a empresa citada, o preço do pregão e
    * os 3 meses de preço com o dia da notícia marcado, para a pessoa ver como a ação andou em volta dela.
    */
-  function capaNoticia(n) {
+  function capaNoticia(n, { alto = false } = {}) {
     const k = `cn${++nCapa}`;
     const e = EMP[n.t] || { t: n.t, n: '' };
     const todas = P.series[n.t] || [];
@@ -902,16 +908,18 @@
     const idx = vals.map((v, i) => (fin(v) ? i : -1)).filter((i) => i >= 0);
     const cor = n.cvm ? '#E8A23A' : '#1A9CD6';
     const txt = n.cvm ? '#0B0D12' : '#fff';
-    const m = moldura(k, { rotulo: n.rotulo, data: n.data, cor, txt });
+    const m = moldura(k, { rotulo: n.rotulo, data: n.data, cor, txt, alto });
+    // na alta (quadro da home, 1200 x 740), logo, código, nome, preço e gráfico crescem uns 20%
+    const A = alto;
     const d1 = e.ret?.d1;
     const corD1 = corArte(d1);
     const varTxt = fin(d1) ? pctArte(d1, 2) : '—';
-    const largVar = varTxt.length * 13 + 30;
+    const largVar = varTxt.length * (A ? 15.5 : 13) + (A ? 36 : 30);
     let grafico = '';
     if (idx.length > 2) {
       const vv = idx.map((i) => vals[i]);
       const mn = Math.min(...vv); const mx = Math.max(...vv);
-      const X0 = 680; const X1 = 1096; const Y0 = 246; const Y1 = 456;
+      const X0 = 680; const X1 = 1096; const Y0 = A ? 286 : 246; const Y1 = A ? 566 : 456;
       const X = (i) => X0 + ((i - idx[0]) / (idx[idx.length - 1] - idx[0])) * (X1 - X0);
       const Y = (v) => Y1 - ((v - mn) / (mx - mn || 1)) * (Y1 - Y0);
       const linha = idx.map((i, j) => `${j ? 'L' : 'M'}${X(i).toFixed(1)},${Y(vals[i]).toFixed(1)}`).join('');
@@ -922,14 +930,23 @@
       if (im < 0 || !fin(vals[im])) im = ult;
       const xm = X(Math.max(im, idx[0]));
       const rot = n.cvm ? 'Fato relevante' : 'Notícia';
-      const larg = rot.length * 11 + 34;
+      const larg = rot.length * (A ? 12.5 : 11) + (A ? 38 : 34);
       const xr = Math.min(Math.max(xm - larg / 2, X0 - 6), X1 + 6 - larg);
-      grafico = `${kickerArte(680, 188, '3 MESES', 140)}
-        <text class="an" style="--d:180ms" x="1096" y="192" text-anchor="end" ${FONTE_D} font-size="34" fill="${corArte(v3)}">${pctArte(v3, 1)}</text>
+      grafico = `${A ? `<text class="an" style="--d:140ms" x="680" y="214" ${FONTE_T} font-size="19" font-weight="700" fill="#8d94aa" letter-spacing="2.8">3 MESES</text>` : kickerArte(680, 188, '3 MESES', 140)}
+        <text class="an" style="--d:180ms" x="1096" y="${A ? 220 : 192}" text-anchor="end" ${FONTE_D} font-size="${A ? 42 : 34}" fill="${corArte(v3)}">${pctArte(v3, 1)}</text>
         <path class="an-area" style="--d:1000ms" d="${linha}L${X(ult).toFixed(1)},${Y1 + 34} L${X(idx[0]).toFixed(1)},${Y1 + 34} Z" fill="${m.area}"/>
-        <g class="an" style="--d:1200ms"><line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Y0 - 10}" y2="${Y1 + 26}" stroke="${cor}" stroke-width="2" stroke-dasharray="5 6"/><rect x="${xr.toFixed(1)}" y="${Y1 + 26}" width="${larg.toFixed(1)}" height="38" rx="10" fill="${cor}"/><text x="${(xr + larg / 2).toFixed(1)}" y="${Y1 + 52}" text-anchor="middle" ${FONTE_T} font-size="19" font-weight="700" fill="${txt}">${rot}</text></g>
-        <path class="an-traco" style="--d:300ms" pathLength="1" d="${linha}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-        <circle class="an-ponto" style="--d:1500ms" cx="${X(ult).toFixed(1)}" cy="${Y(vals[ult]).toFixed(1)}" r="7" fill="${corD1}" stroke="#11141c" stroke-width="3"/>`;
+        <g class="an" style="--d:1200ms"><line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Y0 - 10}" y2="${Y1 + 26}" stroke="${cor}" stroke-width="2" stroke-dasharray="5 6"/><rect x="${xr.toFixed(1)}" y="${Y1 + 26}" width="${larg.toFixed(1)}" height="${A ? 44 : 38}" rx="${A ? 11 : 10}" fill="${cor}"/><text x="${(xr + larg / 2).toFixed(1)}" y="${Y1 + (A ? 56 : 52)}" text-anchor="middle" ${FONTE_T} font-size="${A ? 22 : 19}" font-weight="700" fill="${txt}">${rot}</text></g>
+        <path class="an-traco" style="--d:300ms" pathLength="1" d="${linha}" fill="none" stroke="#fff" stroke-width="${A ? 3.5 : 3}" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle class="an-ponto" style="--d:1500ms" cx="${X(ult).toFixed(1)}" cy="${Y(vals[ult]).toFixed(1)}" r="${A ? 8 : 7}" fill="${corD1}" stroke="#11141c" stroke-width="3"/>`;
+    }
+    if (A) {
+      return svgArte(m, `${n.t}: preço dos últimos 3 meses`, `${m.painel}
+      ${imgLogo(n.t, 64, 156, 148, `${k}-lg`, 80)}
+      <text class="an" style="--d:140ms" x="61" y="402" ${FONTE_D} font-size="90" letter-spacing="-2.5" fill="#fff">${esc(n.t)}</text>
+      <text class="an" style="--d:190ms" x="64" y="452" ${FONTE_T} font-size="33" fill="#a9b0c4">${esc(curtoArte(e.n, 30))}</text>
+      <text class="an" style="--d:240ms" x="62" y="566" ${FONTE_D} font-size="60" letter-spacing="-1.8" fill="#fff">${brl(e.preco)}</text>
+      <g class="an" style="--d:290ms"><rect x="64" y="594" width="${largVar.toFixed(1)}" height="50" rx="12" fill="${corD1}" fill-opacity=".16"/><text x="${(64 + largVar / 2).toFixed(1)}" y="628" text-anchor="middle" ${FONTE_T} font-size="26" font-weight="700" fill="${corD1}">${varTxt}</text><text x="${(64 + largVar + 18).toFixed(1)}" y="628" ${FONTE_T} font-size="23" fill="#8d94aa">no pregão de ${dataDM(PREGAO)}</text></g>
+      ${grafico}`, 740);
     }
     return svgArte(m, `${n.t}: preço dos últimos 3 meses`, `${m.painel}
       ${imgLogo(n.t, 64, 146, 124, `${k}-lg`, 80)}
@@ -1405,7 +1422,7 @@
     if (s.tipo === 'post') {
       const p = s.p;
       href = `#/post/${p.id}`;
-      arte = capaFoto(p, usadas);
+      arte = capaFoto(p, usadas, { alto: true });
       meta = `<span class="hn-fonte">The Link Research</span><span>${quandoCurto(p.data, p.hora)}</span>`;
       titulo = p.titulo;
       corpo = `<p class="hn-dek">${semQuebra(esc(p.linhaFina))}</p>`;
@@ -1416,7 +1433,7 @@
       const quando = cvm ? x.dt : String(x.em).slice(0, 10);
       href = cvm ? x.link : x.url;
       alvo = fora;
-      arte = capaNoticia({ t: x.t, data: quando, rotulo: cvm ? 'FATO RELEVANTE' : 'NA IMPRENSA', cvm });
+      arte = capaNoticia({ t: x.t, data: quando, rotulo: cvm ? 'FATO RELEVANTE' : 'NA IMPRENSA', cvm }, { alto: true });
       meta = cvm ? `<span class="hn-fonte">Comunicado à CVM</span><span>${quandoCurto(x.dt)}</span>` : `<span class="hn-fonte">${esc(x.fonte || 'Imprensa')}</span><span>${haQuanto(x.em)}</span>`;
       titulo = cvm ? x.assunto : x.titulo;
       corpo = `<div class="hn-dados">${dadosChips(EMP[x.t])}</div>`;

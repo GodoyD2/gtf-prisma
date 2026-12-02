@@ -833,13 +833,7 @@
     const fresca = Date.now() - d.getTime() < RECENTE;
     return `<li${novo ? ' class="pf-nt-novo"' : ''}><button type="button" class="pf-nt-item" data-i="${i}">
       <span class="pf-nt-linha"><time>${horaLista(d)}</time>${fresca ? '<i class="pf-nt-fresca" aria-label="Agora"></i>' : ''}${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${n.atualizacao ? '<em>Atualização</em>' : ''}</span>
-      <span class="pf-nt-tit">${esc(n.titulo || n.texto || '')}</span><span class="pf-nt-ir" aria-hidden="true">${SETA_NT}</span>${lide(n) ? `<span class="pf-nt-sub" aria-hidden="true">${esc(lide(n))}</span>` : ''}</button></li>`;
-  }
-  // O primeiro parágrafo do texto, embaixo do título. Só aparece de 1.630 px para cima e com até três manchetes na lista
-  // (plataforma.css, pelo data-n da lista): com poucas, a coluna fica cheia em vez de sobrar vão embaixo delas.
-  function lide(n) {
-    if (!n.titulo || typeof n.texto !== 'string') return '';
-    return (n.texto.split(/\n\s*\n/)[0] || '').replace(/\s+/g, ' ').trim().slice(0, 320);
+      <span class="pf-nt-tit">${esc(n.titulo || n.texto || '')}</span><span class="pf-nt-ir" aria-hidden="true">${SETA_NT}</span></button></li>`;
   }
   const avisoHTML = '<li class="pf-nt-aviso"><i class="pf-nt-vivo" aria-hidden="true"></i>Novas manchetes entram aqui sozinhas</li>';
 
