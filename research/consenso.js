@@ -75,7 +75,6 @@
   }
 
   const NOME_REC = { c: 'Compra', n: 'Neutro', v: 'Venda' };
-  const diaSP = (iso) => (iso ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso)) : '');
   const mediana = (v) => { const s = [...v].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
   /** O resumo das linhas da tabela: a mesma conta do consenso do Prisma interno (contagem e mediana dos alvos em real). */
@@ -101,26 +100,22 @@
     const { e, esc, dataBr } = x;
     if (!d) return '';
     const preco = e?.preco;
-    const cab = `<div class="secao-cab"><div><p class="sobre">Consenso</p><h2 class="titulo-secao">O que as casas dizem de ${esc(e?.n || d.t)}</h2></div></div>`;
     const aviso = 'Não é a recomendação da The Link Research, que está em Nossa visão.';
+    const cab = `<div class="secao-cab"><div><p class="sobre">Consenso</p><h2 class="titulo-secao">O que as casas dizem de ${esc(e?.n || d.t)}</h2><p class="sub-secao">${aviso}</p></div></div>`;
     const grade = (s) => `<div class="pf-cs-grade${s.rec && s.alvo ? '' : ' um'}">${s.rec ? recHTML(s.rec) : ''}${s.alvo ? alvoHTML(s.alvo, preco) : ''}</div>`;
     if (d.casas) {
       const s = resumoDasCasas(d.casas);
-      const dia = diaSP(d.em);
       const tabela = tabelaDasCasas(d.casas, preco, dataBr);
       const travada = x.pro ? x.pro(tabela, 'Casa a casa', 'A recomendação e o preço-alvo de cada casa ficam com os assinantes.') : tabela;
       return `<section id="s-consenso" class="secao" style="margin-top:36px">${cab}
-        <div class="card pf-cs">${s.rec || s.alvo ? grade(s) : ''}<h3 class="pf-cs-h3">Casa a casa</h3>${travada}
-          <p class="pf-cs-pe">A última recomendação e o último preço-alvo de cada casa em até 12 meses, com a data; sem alvo é quando a última palavra da casa não trouxe um.${dia ? ` Atualizado em ${dataBr(dia)}.` : ''} ${aviso}</p></div>
+        <div class="card pf-cs">${s.rec || s.alvo ? grade(s) : ''}<h3 class="pf-cs-h3">Casa a casa</h3>${travada}</div>
       </section>`;
     }
     const y = d.yahoo;
     const ir = d.principal ? `<p class="pf-cs-ir">Casa a casa, as casas cobrem a <a href="${x.linkAcao ? x.linkAcao(d.principal) : `#/acao/${d.principal}`}">${esc(d.principal)}</a>: o alvo de uma classe não vale para a outra.</p>` : '';
     if (!y && !ir) return '';
-    const dia = diaSP(y?.em);
     return `<section id="s-consenso" class="secao" style="margin-top:36px">${cab}
-      <div class="card pf-cs">${y ? grade(y) : ''}${ir}
-        ${y ? `<p class="pf-cs-pe">Fonte: Yahoo Finance${dia ? `, lido em ${dataBr(dia)}` : ''}. ${aviso}</p>` : ''}</div>
+      <div class="card pf-cs">${y ? grade(y) : ''}${ir}</div>
     </section>`;
   }
 

@@ -93,15 +93,10 @@
     const tabela = `<div class="tabela-envolve"><table class="tabela"><thead><tr><th>Banco</th><th>Recomendação</th><th class="num">Preço-alvo</th><th class="num">Sobre o preço de hoje</th><th class="num">Data</th></tr></thead><tbody>
       ${corpo.join('')}
     </tbody></table></div>${mais}`;
-    const mud = (d.mudancas || []).slice(0, MUDANCAS);
-    const resto = (d.mudancas || []).length - mud.length;
-    const mudHtml = mud.length ? `<h4 class="bf-h4">O que mudou em ${d.mudancasDias || 30} dias</h4><ul class="bf-lista">${mud.map((m) => `<li><span class="mudo">${dataBr(m.d)}</span> · <b>${esc(m.c)}</b>: ${esc(textoMudanca(m))}</li>`).join('')}${resto > 0 ? `<li class="mudo">e mais ${resto}</li>` : ''}</ul>` : '';
-    const ajustou = bancos.some((b) => b.aj);
     return `<section id="s-bancos" class="secao" style="margin-top:36px">
       <div class="secao-cab"><div><p class="sobre">Bancos lá fora</p><h2 class="titulo-secao">O que os bancos dizem de ${esc(e?.n || us)} (${esc(us)})</h2><p class="sub-secao">Recomendação e preço-alvo de cada banco para a ação ${bolsa ? `na ${esc(bolsa)}` : 'lá fora'}, em dólares. Não é a recomendação da The Link Research: a da equipe está em Nossa visão.</p></div></div>
       <div class="card"><div class="card-corpo">${resumo}
-        ${pro(tabela + mudHtml, 'Banco a banco', 'A recomendação e o preço-alvo de cada banco ficam com os assinantes.')}
-        <p class="mudo bf-pe">A última recomendação de cada banco ou corretora em até 12 meses, com a data: sem alvo é quando a última palavra dele não trouxe um. Os grandes bancos globais vêm primeiro; as outras casas, da mais recente para a mais antiga. Overweight, Outperform, Buy e equivalentes contam como compra; Equal-Weight, Neutral, Hold, Market Perform e equivalentes, como neutro; Underweight, Underperform e Sell, como venda. Preço-alvo em dólares, sobre a ação lá fora (${esc(us)}), não sobre o BDR${fin(d.preco) ? `, contra ${usd(d.preco)}${d.precoEm ? ` de ${dataBr(d.precoEm)}` : ''}` : ''}${ajustou ? '; alvo de antes de um desdobramento vai na escala de hoje' : ''}. Fonte: Yahoo Finance${d.em ? `, lido em ${dataBr(d.em)}` : ''}.</p>
+        ${pro(tabela, 'Banco a banco', 'A recomendação e o preço-alvo de cada banco ficam com os assinantes.')}
       </div></div></section>`;
   }
 
