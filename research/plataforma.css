@@ -616,3 +616,15 @@
 .pf-planos .pl-cab { padding-top: 8px; }
 .pf-planos .pf-cartao .plano-nome, .pf-planos-home .pf-cartao .plano-nome { position: relative; z-index: 1; font-size: 25px; }
 .pf-planos .pf-leque-3 .pf-mini, .pf-planos-home .pf-leque-3 .pf-mini { width: 58px; margin-left: -36px; }
+
+/* Um pouco maiores (dono, 02/12/2026: "diminuiram demais"), ainda inteiros numa tela de 1.440 × 900. */
+.pf-planos .pf-cartao, .pf-planos-home .pf-cartao { gap: 14px; }
+.pf-planos .pf-topo-plano, .pf-planos-home .pf-topo-plano { height: 112px; padding-top: 34px; }
+.pf-planos .pf-cartao .plano-nome, .pf-planos-home .pf-cartao .plano-nome { font-size: 29px; }
+.pf-planos .pf-cartao .plano-preco, .pf-planos-home .pf-cartao .plano-preco { font-size: 44px; }
+.pf-planos .pf-cartao ul, .pf-planos-home .pf-cartao ul { gap: 10px; font-size: 13.5px; }
+.pf-planos .pf-cartao .pf-pe .btn, .pf-planos-home .pf-cartao .pf-pe .btn { height: 48px; }
+.pf-planos .pf-mini, .pf-planos-home .pf-mini { width: 74px; margin-left: -44px; }
+.pf-planos .pf-leque-3 .pf-mini, .pf-planos-home .pf-leque-3 .pf-mini { width: 64px; margin-left: -40px; }
+.pf-planos .pf-leque-4 .pf-mini, .pf-planos-home .pf-leque-4 .pf-mini { width: 60px; margin-left: -37px; }
+.pf-planos .pf-private .plano-preco.pf-consulta, .pf-planos-home .pf-private .plano-preco.pf-consulta { font-size: 34px; white-space: nowrap; line-height: 1.55; }

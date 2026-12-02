@@ -361,7 +361,7 @@
         <span class="plano-nome">Private</span><p class="pf-lema">Para quem quer o The Link inteiro, com o time ao lado.</p></div>
       <div class="pf-preco-plano"><div class="pf-de"></div><div class="plano-preco pf-consulta">Sob consulta</div><span class="pl-ciclo">atendimento dedicado</span></div>
       <div class="pf-faixa">${ICONES.check}<b>Tudo do Black</b><span class="pf-faixa-dir"><s>R$ ${reais(tela(black, pedido))}</s><em>incluso</em></span></div>
-      <ul>${itens.slice(0, 3).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
+      <ul>${itens.slice(0, 4).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
       <div class="pf-pe"><button type="button" class="btn btn-g pf-btn-plano" data-pf="private">Falar com a equipe</button></div>
     </div>`;
   }
@@ -382,7 +382,7 @@
           <span class="plano-nome">${pl.nome}</span><p class="pf-lema">${pl.lema}</p></div>
         ${precoHTML(pl, pedido)}
         ${faixaHTML(i, pedido)}
-        <ul>${itens.slice(0, 3).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
+        <ul>${itens.slice(0, 4).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
         ${pl.id === 'desafio' && !naHome ? segundoHTML(pedido) : ''}
         <div class="pf-pe">${escolher}${botao}</div>
       </div>`;
