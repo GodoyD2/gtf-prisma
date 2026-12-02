@@ -141,6 +141,12 @@ const servidor = http.createServer(async (req, res) => {
       return responderJson(res, r.status, r.body);
     }
 
+    // As últimas notícias do webhook (api/_ultimas.mjs): a lista pública e, com o segredo, o recebimento.
+    if (rota === '/api/ultimas') {
+      const { default: ultimas } = await import('./api/_ultimas.mjs');
+      return ultimas(req, res);
+    }
+
     if (rota === '/api/noticias') {
       const r = await executarNoticias({method:req.method,query:Object.fromEntries(url.searchParams),body:['POST','PUT'].includes(req.method)?await lerCorpo(req):{},token:tokenDoCabecalho(req.headers)});
       return responderJson(res,r.status,r.body);

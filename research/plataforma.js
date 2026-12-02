@@ -446,7 +446,20 @@
         const est = h.indexOf('<section class="est"');
         const casa = est >= 0 ? est : h.indexOf('<div class="wrap home">');
         if (casa >= 0) h = h.slice(0, casa) + unidadesHTML() + h.slice(casa);
+        // As manchetes recebidas dentro do cartão das notícias, à direita do carrossel (dono, 02/12/2026): entram antes do
+        // fecho do cartão, que vem logo antes do quadro do Ibovespa.
+        const ibov = h.indexOf('<div class="hf-card hf-ibov">');
+        const fecho = ibov >= 0 ? h.lastIndexOf('</div>', ibov) : -1;
+        if (h.includes('id="hf-noticias"') && fecho > h.indexOf('id="hf-noticias"') && !h.slice(fecho + 6, ibov).trim()) {
+          h = h.slice(0, fecho) + portalHTML() + h.slice(fecho);
+          h = h.replace('class="hf-grade pf-com-trilho', 'class="hf-grade pf-com-trilho pf-com-ultimas');
+        }
         return h.replace(/<section class="secao home-cta">[\s\S]*?<\/section>/, planosHomeHTML());
+      },
+      montar(...a) {
+        const r = orig.montar ? orig.montar.apply(this, a) : undefined;
+        montarPortal();
+        return r;
       },
     };
   }
@@ -741,6 +754,228 @@
 
   const Comunidade = { html: () => `<div class="wrap pf-pagina"><h1 class="pf-vh">Comunidade</h1><div class="card pf-breve-card">${IC('relogio')}<h2>Em desenvolvimento</h2><p>Comunidade The Link</p></div></div>` };
 
+  /* ================================================================== Últimas notícias (recebidas por webhook) */
+  // Desde 02/12/2026: as notícias que o bot do Felipe Corleta envia ao webhook (api/_ultimas.mjs) aparecem num cartão
+  // na página de Notícias, lidas de /api/ultimas?acao=lista. Sem nome de marca na tela. Aberto a todos, como o resto da página.
+  const HORA_SP = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  const quandoRecebida = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? HORA_SP.format(d).replace(',', '') : ''; };
+  const linkSeguro = (u) => (/^https?:\/\//i.test(u || '') ? u : '');
+  function recebidasHtml(ns, esc) {
+    if (!ns) return '<p class="pf-nr-vazio">Não foi possível carregar as notícias agora.</p>';
+    if (!ns.length) return '<p class="pf-nr-vazio">Nenhuma notícia recebida ainda</p>';
+    return `<ul class="pf-nr-lista">${ns.map((n) => {
+      const href = linkSeguro(n.link);
+      const tit = n.titulo || n.texto || '';
+      const corpo = n.titulo && n.texto ? n.texto : '';
+      const tk = (Array.isArray(n.tickers) ? n.tickers : []).slice(0, 4).map((t) => `<span class="pf-nr-tk">${esc(t)}</span>`).join('');
+      const etiquetas = `${n.categoria ? `<span class="pf-nr-cat">${esc(n.categoria)}</span>` : ''}${n.atualizacao ? '<span class="pf-nr-at">Atualização</span>' : ''}`;
+      const titulo = href ? `<a class="pf-nr-tit" href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">${esc(tit)}</a>` : `<span class="pf-nr-tit">${esc(tit)}</span>`;
+      return `<li><article class="pf-nr-item">${etiquetas ? `<div class="pf-nr-etqs">${etiquetas}</div>` : ''}${titulo}
+        ${corpo ? `<div class="pf-nr-sub">${corpo.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+        ${n.por_que ? `<p class="pf-nr-pq"><b>Por que importa:</b> ${esc(n.por_que)}</p>` : ''}
+        <span class="n-meta">${n.fonte ? `<b>${esc(n.fonte)}</b>` : ''}<span>${quandoRecebida(n.publicado_em || n.recebido_em)}</span>${tk}${href ? `<a class="pf-nr-fonte" href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">Ler na fonte</a>` : ''}</span></article></li>`;
+    }).join('')}</ul>`;
+  }
+  /* ------------------------------------------------------------------ as manchetes recebidas na home */
+  // Dono, 02/12/2026: "um portalzinho de notícias entre esses dois quadrados, mas como se tivesse dentro e junto da parte
+  // dessas notícias da esquerda. O fluxo das notícias grandes vai continuar normal, mas vai ter uma lista com as outras
+  // que também saírem nesse webhook. Só o headline, se a pessoa clica, abre com mais detalhes e link."
+  // - A coluna "Últimas" entra dentro do cartão do carrossel, à direita dele (embaixo, no celular). O carrossel não muda.
+  // - Só manchetes reais, nunca repetidas. Com poucas, um aviso discreto ocupa o resto da coluna.
+  // - Relê a lista a cada minuto com a aba visível. Manchete nova entra no topo com um realce que some.
+  // - O clique abre um <dialog> com o texto, o "por que importa", a fonte e o link; ← e → andam pelas manchetes.
+  //   O diálogo fica dentro do cartão: com o foco nele, o carrossel fica pausado, como já faz com o foco no cartão.
+  const buscarUltimas = (n) => fetch(`/api/ultimas?acao=lista&n=${n}`, { headers: { accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.ok && Array.isArray(j.noticias) ? j.noticias : null)).catch(() => null);
+  const SP_PARTES = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false });
+  const partesSp = (d) => Object.fromEntries(SP_PARTES.formatToParts(d).map((x) => [x.type, x.value]));
+  const diaDe = (p) => `${p.year}-${p.month}-${p.day}`;
+  const SEMANA = { dom: 'Dom', seg: 'Seg', ter: 'Ter', qua: 'Qua', qui: 'Qui', sex: 'Sex', sáb: 'Sáb' };
+  const MESES_NT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const quandoDe = (n) => new Date(n.publicado_em || n.recebido_em);
+  // Na lista: "14:34" hoje, "ontem" e, antes disso, "dd/mm" (horário de Brasília).
+  function horaLista(d) {
+    if (!Number.isFinite(d.getTime())) return '';
+    const p = partesSp(d);
+    const hoje = partesSp(new Date());
+    if (diaDe(p) === diaDe(hoje)) return `${p.hour}:${p.minute}`;
+    if (diaDe(p) === diaDe(partesSp(new Date(Date.now() - 864e5)))) return 'ontem';
+    return `${p.day}/${p.month}`;
+  }
+  // No detalhe: "Qua, 2 dez · 14:34".
+  function dataLonga(d) {
+    if (!Number.isFinite(d.getTime())) return '';
+    const p = partesSp(d);
+    const sem = SEMANA[String(p.weekday).replace('.', '').toLowerCase()] || '';
+    return `${sem ? `${sem}, ` : ''}${Number(p.day)} ${MESES_NT[Number(p.month) - 1]} · ${p.hour}:${p.minute}`;
+  }
+  const RECENTE = 20 * 60 * 1000;
+  const SETA_NT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const SETA_ESQ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+  const FORA_NT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+  const FECHAR_NT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+  function portalHTML() {
+    const esqueleto = Array.from({ length: 4 }, () => '<li class="pf-nt-esq" aria-hidden="true"><i></i><i></i><i></i></li>').join('');
+    return `<aside class="pf-nt" aria-label="Últimas manchetes">
+      <div class="pf-nt-caixa">
+        <div class="pf-nt-cab"><span class="pf-nt-rot"><i class="pf-nt-vivo" aria-hidden="true"></i>Últimas</span><time class="pf-nt-at" aria-label="Atualizado às"></time></div>
+        <ul class="pf-nt-lista" aria-busy="true">${esqueleto}</ul>
+        <div class="pf-nt-pe"><a href="#/noticias">Todas as notícias<span aria-hidden="true">${SETA_NT}</span></a></div>
+      </div>
+      <dialog class="pf-nd" aria-labelledby="pf-nd-tit"><div class="pf-nd-folha"></div></dialog>
+    </aside>`;
+  }
+
+  function itemHTML(n, i, novo) {
+    const esc = dd.esc;
+    const d = quandoDe(n);
+    const fresca = Date.now() - d.getTime() < RECENTE;
+    return `<li${novo ? ' class="pf-nt-novo"' : ''}><button type="button" class="pf-nt-item" data-i="${i}">
+      <span class="pf-nt-linha"><time>${horaLista(d)}</time>${fresca ? '<i class="pf-nt-fresca" aria-label="Agora"></i>' : ''}${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${n.atualizacao ? '<em>Atualização</em>' : ''}</span>
+      <span class="pf-nt-tit">${esc(n.titulo || n.texto || '')}</span><span class="pf-nt-ir" aria-hidden="true">${SETA_NT}</span>${lide(n) ? `<span class="pf-nt-sub" aria-hidden="true">${esc(lide(n))}</span>` : ''}</button></li>`;
+  }
+  // O primeiro parágrafo do texto, embaixo do título. Só aparece de 1.630 px para cima e com até três manchetes na lista
+  // (plataforma.css, pelo data-n da lista): com poucas, a coluna fica cheia em vez de sobrar vão embaixo delas.
+  function lide(n) {
+    if (!n.titulo || typeof n.texto !== 'string') return '';
+    return (n.texto.split(/\n\s*\n/)[0] || '').replace(/\s+/g, ' ').trim().slice(0, 320);
+  }
+  const avisoHTML = '<li class="pf-nt-aviso"><i class="pf-nt-vivo" aria-hidden="true"></i>Novas manchetes entram aqui sozinhas</li>';
+
+  function montarPortal() {
+    const raiz = document.querySelector('.pf-nt');
+    if (!raiz) return;
+    // A foto pode ganhar alguns px de altura (plataforma.css): a arte corta as laterais em vez de sobrar faixa vazia.
+    document.querySelectorAll('#hf-noticias .hn-arte > svg').forEach((svg) => svg.setAttribute('preserveAspectRatio', 'xMidYMid slice'));
+    // De 1.630 px para cima a manchete do carrossel tem até três linhas. A que não cabe nelas desce o corpo da letra em até
+    // quatro passos (plataforma.css, data-aperta) antes de ganhar reticências.
+    const largo = window.matchMedia('(min-width: 1630px)');
+    const ajustarTitulos = () => document.querySelectorAll('#hf-noticias .hn-tit').forEach((t) => {
+      t.removeAttribute('data-aperta');
+      if (!largo.matches) return;
+      for (let i = 1; i <= 4 && t.scrollHeight > t.clientHeight + 1; i += 1) t.dataset.aperta = String(i);
+    });
+    ajustarTitulos();
+    if (document.fonts?.ready) document.fonts.ready.then(ajustarTitulos);
+    let quadro = 0;
+    const aoMudarJanela = () => { cancelAnimationFrame(quadro); quadro = requestAnimationFrame(ajustarTitulos); };
+    window.addEventListener('resize', aoMudarJanela);
+    if (dd.aoSair) dd.aoSair(() => window.removeEventListener('resize', aoMudarJanela));
+    const lista = raiz.querySelector('.pf-nt-lista');
+    const hora = raiz.querySelector('.pf-nt-at');
+    const dlg = raiz.querySelector('.pf-nd');
+    const folha = dlg.querySelector('.pf-nd-folha');
+    let itens = [];
+    let vistos = null;
+    let aberta = -1;
+    let origem = null;
+    let ultima = 0;
+
+    const desenhar = (ns) => {
+      const antes = vistos;
+      vistos = new Set(ns.map((n) => n.id));
+      itens = ns;
+      lista.removeAttribute('aria-busy');
+      lista.dataset.n = String(ns.length);
+      lista.innerHTML = ns.map((n, i) => itemHTML(n, i, antes && !antes.has(n.id))).join('') + (ns.length < 6 ? avisoHTML : '');
+      medir();
+    };
+    // A borda de baixo só esmaece quando há o que rolar.
+    const medir = () => lista.classList.toggle('rola', lista.scrollHeight > lista.clientHeight + 2);
+    if ('ResizeObserver' in window) { const ro = new ResizeObserver(medir); ro.observe(lista); if (dd.aoSair) dd.aoSair(() => ro.disconnect()); }
+    const carregar = async () => {
+      if (document.hidden || !lista.isConnected) return;
+      ultima = Date.now();
+      const ns = await buscarUltimas(60);
+      if (!lista.isConnected) return;
+      const p = partesSp(new Date());
+      hora.textContent = `${p.hour}:${p.minute}`;
+      if (!ns) { if (!vistos) desenhar([]); return; }
+      const mudou = !vistos || ns.length !== itens.length || ns.some((n, i) => n.id !== itens[i]?.id);
+      if (mudou) desenhar(ns);
+    };
+
+    function mostrar(i) {
+      const esc = dd.esc;
+      const n = itens[i];
+      if (!n) return;
+      aberta = i;
+      const href = linkSeguro(n.link);
+      const corpo = n.titulo && n.texto ? n.texto : '';
+      const tk = (Array.isArray(n.tickers) ? n.tickers : []).slice(0, 6).map((t) => `<span>${esc(t)}</span>`).join('');
+      const fonte = n.fonte || '';
+      folha.innerHTML = `<header class="pf-nd-topo">
+          <span class="pf-nd-sobre">${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${n.atualizacao ? '<em>Atualização</em>' : ''}<time>${dataLonga(quandoDe(n))}</time></span>
+          <button type="button" class="pf-nd-x" data-nd="fechar" aria-label="Fechar">${FECHAR_NT}</button>
+        </header>
+        <div class="pf-nd-rolo">
+          <h2 id="pf-nd-tit">${esc(n.titulo || n.texto || '')}</h2>
+          ${corpo ? `<div class="pf-nd-txt">${corpo.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+          ${n.por_que ? `<section class="pf-nd-pq"><h3>Por que importa</h3><p>${esc(n.por_que)}</p></section>` : ''}
+          ${fonte || tk ? `<p class="pf-nd-fonte">${fonte ? `Fonte: <b>${esc(fonte)}</b>` : ''}${tk ? `<span class="pf-nd-tk">${tk}</span>` : ''}</p>` : ''}
+        </div>
+        <footer class="pf-nd-pe">
+          <div class="pf-nd-passos">
+            <button type="button" data-nd="-1" aria-label="Manchete anterior"${i <= 0 ? ' disabled' : ''}>${SETA_ESQ}</button>
+            <span class="pf-nd-cont"><b>${i + 1}</b> / ${itens.length}</span>
+            <button type="button" data-nd="1" aria-label="Próxima manchete"${i >= itens.length - 1 ? ' disabled' : ''}>${SETA_NT}</button>
+          </div>
+          ${href ? `<a class="pf-nd-abrir" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Abrir na fonte${FORA_NT}</a>` : ''}
+        </footer>`;
+      folha.querySelector('.pf-nd-rolo').scrollTop = 0;
+    }
+    const fechar = () => { if (dlg.open) dlg.close(); };
+
+    raiz.addEventListener('click', (e) => {
+      const b = e.target.closest('.pf-nt-item');
+      if (!b || !itens[b.dataset.i]) return;
+      origem = b;
+      mostrar(Number(b.dataset.i));
+      if (!dlg.open) dlg.showModal();
+      dlg.querySelector('.pf-nd-x')?.focus();
+    });
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) { fechar(); return; } // fora da folha: o fundo escurecido
+      const b = e.target.closest('[data-nd]');
+      if (!b) return;
+      if (b.dataset.nd === 'fechar') fechar();
+      else { const i = aberta + Number(b.dataset.nd); if (itens[i]) { mostrar(i); folha.querySelector(`[data-nd="${b.dataset.nd}"]:not([disabled])`)?.focus(); } }
+    });
+    // ← e → andam pelas manchetes; o carrossel do cartão não recebe essas teclas.
+    dlg.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.stopPropagation();
+      if (e.target.closest?.('a, input, textarea')) return;
+      const i = aberta + (e.key === 'ArrowRight' ? 1 : -1);
+      if (itens[i]) { e.preventDefault(); mostrar(i); dlg.querySelector('.pf-nd-x')?.focus(); }
+    });
+    dlg.addEventListener('close', () => {
+      const alvo = origem && origem.isConnected ? origem : lista.querySelector(`[data-i="${aberta}"]`);
+      aberta = -1;
+      alvo?.focus({ preventScroll: true });
+    });
+    // Na lista, as setas também não trocam o slide do carrossel.
+    lista.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation(); });
+
+    carregar();
+    const t = setInterval(carregar, 60000);
+    const aba = () => { if (!document.hidden && Date.now() - ultima > 60000) carregar(); };
+    document.addEventListener('visibilitychange', aba);
+    if (dd.aoSair) dd.aoSair(() => { clearInterval(t); document.removeEventListener('visibilitychange', aba); fechar(); });
+  }
+
+  function montarRecebidas() {
+    const ancora = document.getElementById('posts');
+    if (!ancora || document.getElementById('pf-recebidas')) return;
+    const esc = dd.esc;
+    ancora.insertAdjacentHTML('afterend', `<section class="secao card pf-recebidas" id="pf-recebidas"><div class="card-cab"><div><h3 class="card-titulo">Últimas notícias</h3><p class="card-sub">Da mais recente para a mais antiga, com o link para a fonte</p></div></div><div class="pf-nr-corpo"><p class="pf-nr-vazio">Carregando…</p></div></section>`);
+    const corpo = document.querySelector('#pf-recebidas .pf-nr-corpo');
+    fetch('/api/ultimas?acao=lista&n=100', { headers: { accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((j) => { if (corpo.isConnected) corpo.innerHTML = recebidasHtml(j?.ok ? j.noticias : null, esc); });
+  }
+
   // Recebe os ajudantes do app.js e as telas que já existem; devolve as que entram ou mudam.
   function paginas(ajudantes) {
     dd = ajudantes;
@@ -750,6 +985,7 @@
     const novas = { desafios: Desafios, tf: Desafios, aovivo: AoVivo, cursos: Cursos, comunidade: Comunidade, planos: Planos };
     // A página principal é o Mercado do Prisma (a home dele), com a estante das unidades e os planos novos.
     if (V['']) { const home = envolverMercado(V['']); Object.assign(novas, { '': home, mercado: home, inicio: home }); }
+    if (V.noticias) { const n = V.noticias; novas.noticias = { ...n, montar: (...a) => { if (n.montar) n.montar(...a); montarRecebidas(); } }; }
     if (V.carteiras) { const c = V.carteiras; novas.carteiras = { ...c, html: (...a) => cartaDoMes() + c.html(...a) }; }
     return novas;
   }

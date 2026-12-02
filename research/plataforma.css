@@ -628,3 +628,305 @@
 .pf-planos .pf-leque-3 .pf-mini, .pf-planos-home .pf-leque-3 .pf-mini { width: 64px; margin-left: -40px; }
 .pf-planos .pf-leque-4 .pf-mini, .pf-planos-home .pf-leque-4 .pf-mini { width: 60px; margin-left: -37px; }
 .pf-planos .pf-private .plano-preco.pf-consulta, .pf-planos-home .pf-private .plano-preco.pf-consulta { font-size: 34px; white-space: nowrap; line-height: 1.55; }
+
+/* Últimas notícias (#/noticias), recebidas por webhook desde 02/12/2026 */
+.pf-recebidas .pf-nr-corpo { margin-top: 8px; max-height: 760px; overflow-y: auto; }
+.pf-nr-lista { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 0; }
+.pf-nr-lista li { break-inside: avoid; }
+.pf-nr-lista li:first-child .pf-nr-item { border-top: 0; }
+.pf-nr-item { display: block; padding: 15px 22px; border-top: 1px solid var(--linha-2); }
+.pf-nr-tit { color: inherit; text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 13.5px; line-height: 1.35; }
+.pf-nr-tk { font: 650 11px/1 var(--f-ui); color: var(--tinta-2); background: var(--linha-2); border-radius: 4px; padding: 3px 5px; }
+.pf-nr-vazio { margin: 0; padding: 18px 22px 22px; font-size: 13.5px; color: var(--tinta-3); }
+@media (max-width: 1020px) { .pf-nr-lista { columns: 1; } }
+a.pf-nr-tit:hover { color: var(--cobalto-texto); }
+.pf-nr-etqs { display: flex; gap: 6px; margin-bottom: 6px; }
+.pf-nr-cat, .pf-nr-at { font: 700 10.5px/1 var(--f-ui); letter-spacing: 0.08em; text-transform: uppercase; border-radius: 4px; padding: 4px 6px; }
+.pf-nr-cat { color: #fff; background: var(--cobalto, #2f5bea); }
+.pf-nr-at { color: var(--tinta-2); background: var(--linha-2); }
+.pf-nr-sub { margin-top: 5px; font-size: 12.5px; line-height: 1.45; color: var(--tinta-3); display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.pf-nr-sub p { margin: 0 0 4px; }
+.pf-nr-pq { margin: 8px 0 2px; padding: 7px 10px; font-size: 12.5px; line-height: 1.4; color: var(--tinta-2); background: var(--linha-2); border-left: 3px solid var(--cobalto-texto); border-radius: 0 4px 4px 0; }
+.pf-nr-pq b { color: var(--tinta-1, inherit); }
+.pf-nr-fonte { margin-left: auto; font-weight: 600; color: var(--cobalto-texto); text-decoration: none; }
+.pf-nr-fonte:hover { text-decoration: underline; }
+
+/* ------------------------------------------------------------------ "Últimas": as manchetes recebidas na home
+   (dono, 02/12/2026). Uma coluna dentro do cartão das notícias, à direita do carrossel, separada por um filete; no
+   celular, embaixo dele. A coluna tem a altura do carrossel e rola por dentro. O carrossel não muda.
+   Larguras (medidas em print): de 1.630 px para cima, trilho | notícias com a coluna | Ibovespa (420 px ou mais); de
+   1.181 a 1.629, o Ibovespa desce para a linha de baixo, na largura toda; abaixo disso, uma coluna só. */
+:root { --f-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.pf-com-ultimas { --nt-w: 320px; }
+.pf-com-ultimas .hf-noticias { display: grid; grid-template-columns: minmax(0, 1fr) var(--nt-w); grid-template-rows: auto; }
+.pf-com-ultimas .hn-palco { grid-area: 1 / 1; }
+/* as barras e as setas do carrossel ficam presas à célula dele, não ao cartão inteiro */
+.pf-com-ultimas .hn-prog { position: relative; inset: auto; grid-area: 1 / 1; align-self: start; margin: 10px 16px 0; }
+.pf-com-ultimas .hn-nav { position: relative; inset: auto; grid-area: 1 / 1; align-self: end; justify-self: end; margin: 0 22px 21px 0; }
+
+.pf-nt { grid-area: 1 / 2; position: relative; min-width: 0; min-height: 0; border-left: 1px solid var(--escuro-linha); color: var(--escuro-tinta); }
+.pf-nt-caixa { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
+.pf-nt-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 20px 20px 12px; }
+.pf-nt-rot { display: inline-flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--escuro-tinta-3); }
+.pf-nt-at { font: 500 11.5px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--escuro-tinta-3); }
+.pf-nt-vivo { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--alta-viva); }
+.pf-nt-vivo::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid var(--alta-viva); opacity: 0; animation: pf-nt-pulso 2.8s ease-out infinite; }
+@keyframes pf-nt-pulso { 0% { opacity: 0.55; transform: scale(0.5); } 70%, 100% { opacity: 0; transform: scale(1.35); } }
+
+.pf-nt-lista { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0 0 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--escuro-linha); scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.pf-nt-lista.rola { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 36px), transparent); padding-bottom: 28px; }
+.pf-nt-lista:hover { scrollbar-color: var(--escuro-linha) transparent; }
+.pf-nt-lista::-webkit-scrollbar { width: 6px; }
+.pf-nt-lista::-webkit-scrollbar-thumb { background: transparent; border-radius: 6px; }
+.pf-nt-lista:hover::-webkit-scrollbar-thumb { background: var(--escuro-linha); }
+.pf-nt-lista > li { flex: none; position: relative; }
+.pf-nt-lista > li + li::before { content: ''; position: absolute; top: 0; left: 20px; right: 20px; height: 1px; background: var(--escuro-linha); }
+.pf-nt-item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 14px; gap: 6px 10px; width: 100%; padding: 13px 16px 14px 20px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background 0.15s ease; }
+.pf-nt-item:hover { background: rgba(255, 255, 255, 0.03); }
+.pf-nt-item:focus-visible { outline: 2px solid var(--cobalto-claro); outline-offset: -2px; border-radius: 6px; }
+.pf-nt-linha { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; height: 16px; line-height: 16px; }
+.pf-nt-linha time { font: 500 11.5px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--escuro-tinta-3); }
+.pf-nt-linha b { font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cobalto-claro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 16px; padding-top: 1px; }
+.pf-nt-linha em { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ambar); }
+.pf-nt-fresca { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--cobalto-claro); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cobalto-claro) 22%, transparent); }
+.pf-nt-tit { font-size: 14.5px; font-weight: 500; line-height: 1.38; color: var(--escuro-tinta-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; transition: color 0.15s ease; }
+.pf-nt-item:hover .pf-nt-tit, .pf-nt-item:focus-visible .pf-nt-tit { color: var(--escuro-tinta); }
+.pf-nt-ir { align-self: center; display: grid; place-items: center; color: var(--escuro-tinta-3); opacity: 0; transform: translateX(-4px); transition: opacity 0.15s ease, transform 0.15s ease; }
+.pf-nt-ir svg { width: 14px; height: 14px; }
+.pf-nt-item:hover .pf-nt-ir, .pf-nt-item:focus-visible .pf-nt-ir { opacity: 1; transform: none; color: var(--escuro-tinta); }
+.pf-nt-novo { animation: pf-nt-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.pf-nt-novo .pf-nt-item { animation: pf-nt-realce 2s ease-out both; }
+@keyframes pf-nt-entra { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes pf-nt-realce { from { background: color-mix(in srgb, var(--cobalto-claro) 16%, transparent); } to { background: transparent; } }
+.pf-nt-aviso { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 22px 20px 10px; font-size: 12.5px; color: var(--escuro-tinta-3); text-align: center; }
+.pf-nt-lista > li.pf-nt-aviso::before { content: none; }
+.pf-nt-esq { display: flex; flex-direction: column; gap: 9px; padding: 15px 20px; }
+.pf-nt-esq i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05)) 0 0 / 200% 100%; animation: pf-nt-brilho 1.4s linear infinite; }
+.pf-nt-esq i:nth-child(1) { width: 34%; height: 8px; }
+.pf-nt-esq i:nth-child(3) { width: 72%; }
+@keyframes pf-nt-brilho { to { background-position: -200% 0; } }
+/* o rodapé fica na linha do "Ler a abertura" e do 5/6 (20 px do fim, 38 px de altura, como o .hn-pe) */
+.pf-nt-pe { flex: none; display: flex; align-items: center; height: 38px; margin: 0 20px 20px; padding-top: 0; }
+.pf-nt-pe a { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--escuro-tinta-2); text-decoration: none; }
+.pf-nt-pe a span { display: grid; place-items: center; transition: transform 0.15s ease; }
+.pf-nt-pe a svg { width: 14px; height: 14px; }
+.pf-nt-pe a:hover { color: var(--escuro-tinta); }
+.pf-nt-pe a:hover span { transform: translateX(3px); }
+
+/* o detalhe: <dialog> nativo, no visual das janelas do site */
+.pf-nd { width: min(640px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 0; background: transparent; color: var(--tinta); font-family: var(--f-ui); overflow: visible; }
+.pf-nd::backdrop { background: rgba(5, 6, 8, 0.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.pf-nd[open] { animation: pf-nd-abre 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.pf-nd[open]::backdrop { animation: pf-nd-veu 0.22s ease; }
+@keyframes pf-nd-abre { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
+@keyframes pf-nd-veu { from { opacity: 0; } }
+.pf-nd-folha { display: flex; flex-direction: column; max-height: inherit; background: var(--papel); border: 1px solid var(--linha); border-radius: 20px; box-shadow: var(--sombra-2); overflow: hidden; }
+.pf-nd-topo { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 18px 0 28px; }
+.pf-nd-sobre { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.pf-nd-sobre b { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cobalto-texto); }
+.pf-nd-sobre em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ambar-texto); }
+.pf-nd-sobre time { font: 500 12px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--tinta-3); }
+.pf-nd-x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--tinta-3); cursor: pointer; }
+.pf-nd-x:hover { background: var(--fundo); color: var(--tinta); }
+.pf-nd-x svg { width: 18px; height: 18px; }
+.pf-nd-rolo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 28px 22px; }
+.pf-nd-rolo h2 { margin: 0 0 16px; font: 750 26px/1.2 var(--f-display); font-stretch: 104%; letter-spacing: -0.015em; color: var(--tinta); text-wrap: balance; }
+.pf-nd-txt { font: 400 17px/1.65 var(--f-texto); color: var(--tinta-2); }
+.pf-nd-txt p { margin: 0 0 14px; }
+.pf-nd-pq { margin: 20px 0 0; padding: 14px 18px; border-left: 3px solid var(--cobalto); border-radius: 0 12px 12px 0; background: var(--cobalto-fundo); }
+.pf-nd-pq h3 { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cobalto-texto); }
+.pf-nd-pq p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--tinta); }
+.pf-nd-fonte { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 18px 0 0; font-size: 13px; color: var(--tinta-3); }
+.pf-nd-fonte b { font-weight: 600; color: var(--tinta-2); }
+.pf-nd-tk { display: inline-flex; gap: 6px; }
+.pf-nd-tk span { font: 500 11.5px/1 var(--f-mono); padding: 4px 6px; border-radius: 5px; background: var(--fundo); color: var(--tinta-2); }
+.pf-nd-pe { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 16px 22px; border-top: 1px solid var(--linha); }
+.pf-nd-passos { display: flex; align-items: center; gap: 6px; }
+.pf-nd-passos button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--linha); border-radius: 50%; background: var(--papel); color: var(--tinta-2); cursor: pointer; }
+.pf-nd-passos button:hover:not(:disabled) { border-color: var(--tinta-3); color: var(--tinta); }
+.pf-nd-passos button:disabled { opacity: 0.35; cursor: default; }
+.pf-nd-passos svg { width: 16px; height: 16px; }
+.pf-nd-cont { min-width: 46px; text-align: center; font: 500 12px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--tinta-3); }
+.pf-nd-cont b { font-weight: 600; color: var(--tinta); }
+.pf-nd-abrir { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--cobalto); color: var(--papel); font-size: 14px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.pf-nd-abrir:hover { filter: brightness(1.08); }
+.pf-nd-abrir svg { width: 15px; height: 15px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-nt-vivo::after, .pf-nt-esq i, .pf-nt-novo, .pf-nt-novo .pf-nt-item, .pf-nd[open], .pf-nd[open]::backdrop { animation: none; }
+}
+
+/* larguras */
+@media (min-width: 1630px) {
+  .hf-grade.pf-com-ultimas { --nt-w: 300px; grid-template-columns: 216px minmax(0, 1fr) minmax(420px, 0.5fr); }
+}
+/* De 1.366 a 1.629 px não cabem trilho, carrossel, Últimas e Ibovespa lado a lado: com o Ibovespa embaixo a faixa
+   passava de 1.200 px e a primeira tela perdia a estante. A sala ao vivo e o Desafio saem da faixa nessa largura (são os
+   dois primeiros cartões de "Ao vivo, desafios e cursos", logo embaixo) e ficam notícias com a coluna | Ibovespa. */
+@media (min-width: 1366px) and (max-width: 1629px) {
+  .hf-grade.pf-com-ultimas { --nt-w: clamp(280px, 21vw, 340px); grid-template-columns: minmax(0, 1fr) minmax(420px, 0.48fr); }
+  .pf-com-ultimas .pf-trilho { display: none; }
+  .pf-com-ultimas .hf-noticias { grid-column: 1; grid-row: 1; }
+  .pf-com-ultimas .hf-ibov { grid-column: 2; grid-row: 1; }
+}
+/* Abaixo de 1.366 px: uma coluna, como já era até 1.180 (notícias, Ibovespa e a sala e o Desafio lado a lado). */
+@media (min-width: 1021px) and (max-width: 1365px) {
+  .hf-grade.pf-com-ultimas { grid-template-columns: minmax(0, 1fr); }
+  .pf-com-ultimas .hf-noticias { grid-column: 1; grid-row: 1; }
+  .pf-com-ultimas .hf-ibov { grid-column: 1; grid-row: 2; }
+  .pf-com-ultimas .pf-trilho { grid-column: 1; grid-row: 3; flex-direction: row; gap: 22px; }
+  .pf-com-ultimas .pf-tr { min-height: 168px; }
+  .pf-com-ultimas .pf-tr::before { background-size: 44% auto; background-position: right 80%; -webkit-mask-image: linear-gradient(90deg, transparent 38%, #000 78%); mask-image: linear-gradient(90deg, transparent 38%, #000 78%); }
+  .pf-com-ultimas .hf-ibov .grafico { flex: none; height: 220px; }
+}
+/* A foto do carrossel cresce um pouco com a altura da janela (dono, 02/12/2026: "aumenta também a parte dos widgets
+   que ficam no fundo escuro. mas bem pouquinho"), até 22 px. A arte é cortada nas laterais (preserveAspectRatio slice,
+   no plataforma.js), no máximo 4% de cada lado, onde o desenho tem margem. O Ibovespa e as Últimas acompanham. */
+@media (min-width: 881px) {
+  .pf-com-ultimas .hn-arte { aspect-ratio: auto; height: calc((100cqw - var(--nt-w)) * 0.525 + clamp(0px, (100vh - 860px) * 0.3, 22px)); }
+}
+/* Em janela alta, o texto da notícia ganha uma linha e um pouco de corpo, em vez de sobrar vão no cartão. */
+@media (min-width: 1366px) and (min-height: 930px) {
+  .pf-com-ultimas .hn-tit { font-size: 25px; -webkit-line-clamp: 3; }
+  .pf-com-ultimas .hn-dek { font-size: 15.5px; }
+}
+/* Menos claro entre a faixa e a estante, para a ponta dos cursos aparecer na primeira tela. Dono, 02/12/2026: "reduza
+   um pouco esse espaço branco.. dê levemente mais ênfase aos widgets de cima": da faixa ao topo dos cartões, de 95 para
+   70 px (sobretítulo e título mais juntos), e os cartões da faixa crescem uns 30 px, só em conteúdo. */
+.pf-unidades.est { margin-top: 17px; }
+.pf-unidades .sobre { margin-bottom: 6px; }
+.pf-unidades .secao-cab { margin-bottom: 6px; }
+.pf-unidades .est-estante { padding-top: 0; }
+@media (min-width: 1366px) {
+  /* a foto ganha 14 px fixos e, com a altura da janela, até 6 px: no máximo 20 px além da proporção da arte (ela é
+     cortada nas laterais; com mais que isso, o logo e o ticker encostam na borda do cartão). O resto do crescimento é
+     o título e os números da notícia um pouco maiores. */
+  .pf-com-ultimas .hn-arte { height: calc((100cqw - var(--nt-w)) * 0.525 + 14px + clamp(0px, (100vh - 860px) * 0.3, 6px)); }
+  .pf-com-ultimas .hn-tit { font-size: 25.5px; }
+  .pf-com-ultimas .hn-txt { gap: 14px; padding: 22px 24px 24px; }
+  .pf-com-ultimas .hn-meta { font-size: 13px; }
+  .pf-com-ultimas .hf-noticias .hn-dados { height: 34px; }
+  .pf-com-ultimas .hn-dado { height: 34px; line-height: 32px; font-size: 14.5px; }
+  .hf-grade.pf-com-ultimas .hi-valor .tn { font-size: 50px; }
+  .pf-com-ultimas .pf-nt-tit { font-size: 15px; }
+}
+/* com o trilho (1.630 px para cima), o gráfico do Ibovespa acompanha a notícia, que cresceu */
+@media (min-width: 1630px) { .hf-grade.pf-com-ultimas .hf-ibov .grafico { min-height: 157px; } }
+.pf-nt-sub { display: none; }
+
+/* ------------------------------------------------------------------ a faixa na altura da janela (1.630 px para cima)
+   Dono, 02/12/2026: "quero que fique com mais espaço pros widgets de cima. que tão muito apertados. e aparecendo bem
+   pouquinho os cursos de baixo". A altura dos cartões sai da altura da janela: o que sobra depois do cabeçalho (122 px
+   até o topo dos cartões, mais 48 com a faixa "Vistos por você"), do fim da faixa (34), do claro até os cursos (70) e de
+   uns 20 px da ponta dos cursos. Fica entre 566 px (nunca menos que antes) e 690 px (acima disso o carrossel não tem com
+   o que encher sem cortar a arte, e os cursos aparecem mais). --hf-e é o quanto passou de 566: cada widget gasta esse
+   ganho por dentro, em corpo de letra, respiro e gráfico, nunca em vão. De 1.366 a 1.629 px e abaixo, nada muda. */
+@media (min-width: 1630px) {
+  .hf-grade.pf-com-ultimas {
+    --hf-alt: clamp(566px, calc(100vh - 246px - var(--hf-vis, 0px)), 690px);
+    --hf-alt: clamp(566px, calc(100svh - 246px - var(--hf-vis, 0px)), 690px);
+    --hf-e: calc(var(--hf-alt) - 566px);
+    /* o fim dos botões do carrossel, das setas e do "Todas as notícias" numa linha só */
+    --hn-pb: calc(24px + var(--hf-e) * 0.06);
+    --hn-pe: calc(38px + var(--hf-e) * 0.03);
+    min-height: var(--hf-alt);
+  }
+  .home-faixa:has(.hf-vistos) .hf-grade.pf-com-ultimas { --hf-vis: 48px; }
+
+  /* notícia: título inteiro em até três linhas, números e botões embaixo, presos ao pé do cartão */
+  .hf-grade.pf-com-ultimas .hn-txt { gap: calc(14px + var(--hf-e) * 0.04); padding: calc(22px + var(--hf-e) * 0.06) 28px var(--hn-pb); }
+  /* acima de 624 px, a notícia com os números da empresa gasta o resto em respiro (em cima e entre as linhas), para não
+     sobrar vão entre o título e os números; a abertura e o fechamento já gastam com a terceira linha da linha fina */
+  .hf-grade.pf-com-ultimas .hn-txt:has(.hn-dados) { --hf-e2: clamp(0px, calc(var(--hf-e) - 58px), 80px); gap: calc(14px + var(--hf-e) * 0.04 + var(--hf-e2) * 0.13); padding-top: calc(22px + var(--hf-e) * 0.06 + var(--hf-e2) * 0.12); }
+  .hf-grade.pf-com-ultimas .hn-txt:has(.hn-dados) .hn-tit { font-size: calc((min(28.5px, 25.5px + var(--hf-e) * 0.035) + var(--hf-e2) * 0.05) * var(--aperta, 1)); }
+  .hf-grade.pf-com-ultimas .hn-txt:has(.hn-dados) .hn-dados, .hf-grade.pf-com-ultimas .hn-txt:has(.hn-dados) .hn-dado { height: calc(34px + var(--hf-e) * 0.03 + var(--hf-e2) * 0.08); }
+  .hf-grade.pf-com-ultimas .hn-txt:has(.hn-dados) .hn-dado { line-height: calc(32px + var(--hf-e) * 0.03 + var(--hf-e2) * 0.08); }
+  .hf-grade.pf-com-ultimas .hn-meta { font-size: 13.5px; }
+  .hf-grade.pf-com-ultimas .hn-tit { min-height: 0; -webkit-line-clamp: 3; font-size: calc(min(28.5px, 25.5px + var(--hf-e) * 0.035) * var(--aperta, 1)); line-height: 1.2; }
+  .hf-grade.pf-com-ultimas .hn-tit[data-aperta='1'] { --aperta: 0.93; }
+  .hf-grade.pf-com-ultimas .hn-tit[data-aperta='2'] { --aperta: 0.86; }
+  .hf-grade.pf-com-ultimas .hn-tit[data-aperta='3'] { --aperta: 0.8; }
+  .hf-grade.pf-com-ultimas .hn-txt .hn-tit[data-aperta='4'] { font-size: 22px; }
+  .hf-grade.pf-com-ultimas .hf-noticias .hn-dados { height: calc(34px + var(--hf-e) * 0.03); margin: auto 0 calc(6px + var(--hf-e) * 0.06); gap: 10px; }
+  .hf-grade.pf-com-ultimas .hn-dado { height: calc(34px + var(--hf-e) * 0.03); line-height: calc(32px + var(--hf-e) * 0.03); padding: 0 14px; gap: 8px; border-radius: 10px; font-size: 15px; }
+  .hf-grade.pf-com-ultimas .hn-dado small { font-size: 12.5px; }
+  .hf-grade.pf-com-ultimas .hn-dek { font-size: 16px; line-height: 1.5; }
+  .hf-grade.pf-com-ultimas .hn-pe { min-height: var(--hn-pe); gap: 8px 22px; }
+  .hf-grade.pf-com-ultimas .hn-txt:has(.hn-dados) .hn-pe { margin-top: 0; }
+  .hf-grade.pf-com-ultimas .hn-cta { height: var(--hn-pe); padding: 0 19px; gap: 8px; border-radius: 12px; font-size: 14px; }
+  .hf-grade.pf-com-ultimas .hn-cta2 { font-size: 14px; }
+  .hf-grade.pf-com-ultimas .hn-nav { margin: 0 24px calc(var(--hn-pb) + (var(--hn-pe) - 38px) / 2) 0; gap: 10px; }
+  .hf-grade.pf-com-ultimas .hn-nav button { width: 38px; height: 38px; }
+  .hf-grade.pf-com-ultimas .hn-prog { margin: 12px 18px 0; }
+
+  /* Últimas: mais respiro em cada manchete; com até três, o começo do texto embaixo do título */
+  .hf-grade.pf-com-ultimas .pf-nt-cab { padding: calc(20px + var(--hf-e) * 0.05) 22px 14px; }
+  .hf-grade.pf-com-ultimas .pf-nt-rot { font-size: 12.5px; }
+  .hf-grade.pf-com-ultimas .pf-nt-at { font-size: 12px; }
+  .hf-grade.pf-com-ultimas .pf-nt-item { gap: 7px 10px; padding: calc(14px + var(--hf-e) * 0.03) 18px calc(15px + var(--hf-e) * 0.03) 22px; }
+  .hf-grade.pf-com-ultimas .pf-nt-lista > li + li::before { left: 22px; right: 22px; }
+  .hf-grade.pf-com-ultimas .pf-nt-linha time { font-size: 12px; }
+  .hf-grade.pf-com-ultimas .pf-nt-linha b, .hf-grade.pf-com-ultimas .pf-nt-linha em { font-size: 11px; }
+  .hf-grade.pf-com-ultimas .pf-nt-tit { font-size: 15.5px; line-height: 1.42; }
+  .hf-grade.pf-com-ultimas .pf-nt-lista:is([data-n='1'], [data-n='2'], [data-n='3']) .pf-nt-sub { grid-column: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 2px; font-size: 13.5px; line-height: 1.5; color: var(--escuro-tinta-3); text-wrap: pretty; }
+  .hf-grade.pf-com-ultimas .pf-nt-lista:is([data-n='1'], [data-n='2']) .pf-nt-sub { -webkit-line-clamp: 4; }
+  /* com cinco ou mais, cada manchete em até duas linhas: cabem cinco inteiras em vez de quatro (o texto todo está no diálogo) */
+  .hf-grade.pf-com-ultimas .pf-nt-lista[data-n]:not([data-n='0'], [data-n='1'], [data-n='2'], [data-n='3'], [data-n='4']) .pf-nt-tit { -webkit-line-clamp: 2; }
+  .hf-grade.pf-com-ultimas .pf-nt-pe { height: var(--hn-pe); margin: 0 22px var(--hn-pb); }
+  .hf-grade.pf-com-ultimas .pf-nt-pe a { font-size: 13.5px; }
+
+  /* Ibovespa: número maior com folga em volta; o gráfico fica com o resto da altura */
+  .hf-grade.pf-com-ultimas .hf-ibov { gap: calc(14px + var(--hf-e) * 0.06); padding: calc(22px + var(--hf-e) * 0.06) 26px calc(20px + var(--hf-e) * 0.05); }
+  .hf-grade.pf-com-ultimas .hi-rot { font-size: 12.5px; }
+  .hf-grade.pf-com-ultimas .hi-valor { gap: 14px; margin-top: 10px; }
+  .hf-grade.pf-com-ultimas .hi-valor .tn { font-size: min(56px, calc(50px + var(--hf-e) * 0.05)); }
+  .hf-grade.pf-com-ultimas .hi-pill { height: 32px; padding: 0 12px; border-radius: 10px; font-size: 15px; }
+  .hf-grade.pf-com-ultimas .hi-ctx { gap: 5px 14px; margin-top: 12px; font-size: 13.5px; }
+  .hf-grade.pf-com-ultimas .hf-ibov .seg button { padding-inline: 12px; }
+  .hf-grade.pf-com-ultimas .hi-termo { gap: 16px; padding-top: calc(16px + var(--hf-e) * 0.04); }
+  .hf-grade.pf-com-ultimas .hi-amp-barra { height: 9px; }
+  .hf-grade.pf-com-ultimas .hi-amp-txt, .hf-grade.pf-com-ultimas .hi-pe { font-size: 13px; }
+
+  /* a sala e o Desafio: mais margem, título e número um pouco maiores */
+  .hf-grade.pf-com-ultimas .pf-tr { gap: 12px; padding: calc(20px + var(--hf-e) * 0.04) 20px calc(19px + var(--hf-e) * 0.04); }
+  .hf-grade.pf-com-ultimas .pf-tr-meio { gap: 5px; }
+  .hf-grade.pf-com-ultimas .pf-tr-meio b { font-size: 20.5px; }
+  .hf-grade.pf-com-ultimas .pf-tr-desafio .pf-tr-meio b { font-size: 28px; }
+  .hf-grade.pf-com-ultimas .pf-tr-meio span { font-size: 13.5px; }
+  .hf-grade.pf-com-ultimas .pf-tr-cad, .hf-grade.pf-com-ultimas .pf-tr-acao { font-size: 13.5px; }
+}
+/* a linha fina das aberturas e fechamentos ganha a terceira linha quando os cartões passam de uns 646 px */
+@media (min-width: 1630px) and (min-height: 892px) { .home-faixa:not(:has(.hf-vistos)) .hf-grade.pf-com-ultimas .hn-dek { -webkit-line-clamp: 3; } }
+@media (min-width: 1630px) and (min-height: 940px) { .hf-grade.pf-com-ultimas .hn-dek { -webkit-line-clamp: 3; } }
+/* até 880 px a coluna espremia o carrossel (406 px em 768): vai para baixo dele, no mesmo cartão, com as 5 mais novas */
+@media (max-width: 880px) {
+  .pf-com-ultimas .hf-noticias { grid-template-columns: minmax(0, 1fr); }
+  .pf-nt { grid-area: 2 / 1; border-left: 0; border-top: 1px solid var(--escuro-linha); }
+  .pf-nt-caixa { position: static; }
+  .pf-nt-cab { padding: 16px 16px 10px; }
+  .pf-nt-lista { overflow: visible; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+  .pf-nt-lista.rola { -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+  .pf-nt-lista > li:nth-child(n + 6):not(.pf-nt-aviso) { display: none; }
+  .pf-nt-lista > li + li::before { left: 16px; right: 16px; }
+  .pf-nt-item { padding: 13px 14px 14px 16px; min-height: 44px; }
+  .pf-nt-aviso { padding: 16px; }
+  .pf-nt-pe { margin: 0 16px; height: 48px; border-top: 1px solid var(--escuro-linha); }
+  .pf-nt-pe a { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .pf-com-ultimas .hn-prog { margin: calc(52.5cqw + 6px) 16px 0; }
+  .pf-com-ultimas .hn-nav { margin: 0 14px 16px 0; }
+  /* o diálogo vira folha que sobe de baixo */
+  .pf-nd { width: 100%; max-width: 100%; max-height: 88vh; max-height: 88dvh; margin: auto 0 0; }
+  .pf-nd[open] { animation: pf-nd-sobe 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes pf-nd-sobe { from { transform: translateY(40px); opacity: 0.4; } }
+  .pf-nd-folha { border-radius: 20px 20px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .pf-nd-topo { padding: 12px 10px 0 20px; }
+  .pf-nd-x { width: 44px; height: 44px; }
+  .pf-nd-rolo { padding: 6px 20px 18px; }
+  .pf-nd-rolo h2 { font-size: 22px; }
+  .pf-nd-txt { font-size: 16px; }
+  .pf-nd-pe { padding: 12px 16px 14px; }
+  .pf-nd-passos button { width: 44px; height: 44px; }
+  .pf-nd-abrir { height: 44px; }
+}

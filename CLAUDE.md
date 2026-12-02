@@ -5309,6 +5309,33 @@ assinaturas vigentes". É o espelho da tela de Acessos do Prisma interno, no pro
   Guru também não gravaria em `assinaturas`. Concedido em 26/11/2026 (fim de `supabase/meu-prisma-assinaturas.sql`).
   Tabela nova lida pela chave de serviço leva o mesmo `grant`.
 
+## Últimas notícias e a faixa escura da home (desde 02/12/2026)
+
+Veio do site de teste (`~/prisma-plataforma`), com o aval do dono: a lista "Últimas notícias" dentro do quadro de
+notícias da faixa escura da home, o receptor das notícias e o desenho novo da faixa.
+
+- **Arquivos:** `api/ultimas.mjs` (casca da Function, a 19ª), `api/_ultimas.mjs` (toda a lógica: leitura tolerante do
+  corpo, dedução por id ou conteúdo, banco e a rota), `research/plataforma.js` e `plataforma.css` (o cartão e a faixa),
+  `tests/ultimas.test.mjs`. O `server.js` responde `/api/ultimas` chamando o mesmo módulo.
+- **Rota:** `GET /api/ultimas?acao=lista` é aberta (só os campos limpos, sem o bruto, sem as de `tipo: teste`); `POST`
+  com o segredo grava; `GET` com o segredo responde `{ok:true}`. Sem segredo, 401.
+- **Variáveis (só os nomes):** `NOTICIAS_WEBHOOK_SECRET` (aceito em `Authorization: Bearer`, `X-Webhook-Secret`,
+  `?token=` ou HMAC-SHA256 do corpo), `NOTICIAS_DB_TOKEN`, `SUPABASE_URL` e a chave pública (`SUPABASE_PUBLISHABLE_KEY`
+  ou, aqui, a `SUPABASE_ANON_KEY` que o app já usa). Mesmos valores do site de teste, no `.env.local` e na Vercel.
+- **Banco:** tabela `noticias_recebidas` no Supabase do Prisma (projeto `sextante`), sem acesso público. Grava e lê só
+  pelas funções `noticias_gravar` e `noticias_listar`, com a chave pública e o `NOTICIAS_DB_TOKEN`, cujo sha256 fica em
+  `noticias_privado.config`. Trocar o token: valor novo na Vercel e o sha256 dele nessa tabela. Sem banco (Mac sem as
+  variáveis, testes), guarda em memória; na Vercel sem banco, 503.
+- **Nada leva o nome da marca do TC** (dono, 02/12/2026), nem arquivo, variável, tabela ou texto. `MARCA_PROIBIDA` em
+  `api/_ultimas.mjs` é a trava, e fica: na lista pública, fonte e categoria com esse nome saem vazias e a etiqueta
+  `[TAG]` do título sai. A rota e o cabeçalho antigos (`LEGADO`) existem só no site de teste e NÃO vêm para cá.
+- **O robô do Corleta continua mandando para o site de teste até o lançamento.** Os dois gravam na mesma tabela, então
+  o site daqui já mostra as mesmas notícias. Licença do Broadcast (o conteúdo das notícias) ainda pendente: se o dono
+  pedir para esperar, a lista sai escondida.
+- **Altura da faixa:** de 1.630 px de largura para cima, a faixa acompanha a altura da janela
+  (`clamp(566px, 100svh - 246px - Vistos, 690px)`, `--hf-alt` e `--hf-e` no `plataforma.css`), deixando a ponta dos
+  cursos à vista; de 1.366 a 1.629 px, a sala e o Desafio abrem a seção de baixo.
+
 ## Modo Pro do site, hoje "Trader" (research/pro.html, desde 24/11/2026)
 
 **O nome na tela é Trader desde 24/11/2026** (pedido do dono: "troque o nome modo Pro por Trader"): o botão "Modo
