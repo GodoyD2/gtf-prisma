@@ -547,17 +547,49 @@
   };
 
   /* ================================================================== a sala ao vivo (Trading Floor) */
+  // A sala do dia (desde 03/12/2026): o Apps Script da conta da BW lê o e-mail do Zoom e manda para /api/sala o
+  // início e o link de inscrição do webinar do dia (nunca o link pessoal). Só quem está logado recebe.
+  // salaDia: undefined (ainda não leu), null (nenhuma sala marcada), 'login' (sem sessão) ou { inicio, inscricao }.
+  let salaDia;
+  let salaLida = 0;
+  const QUANDO_SP = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: 'numeric', month: 'short' });
+  const HORA_SALA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
+  const quandoSala = (s) => { const d = new Date(s.inicio); return `${QUANDO_SP.format(d)} · ${HORA_SALA.format(d)}`; };
+  async function lerSala(forcar) {
+    if (!tem('completo') || (!forcar && Date.now() - salaLida < 5 * 60 * 1000)) return;
+    salaLida = Date.now();
+    let novo;
+    try {
+      const s = await window.PrismaPlano?.sessao?.();
+      if (!s?.token) novo = 'login';
+      else {
+        const r = await fetch('/api/sala?acao=hoje', { headers: { Authorization: `Bearer ${s.token}` } });
+        novo = r.status === 401 ? 'login' : r.ok ? ((await r.json()).sala || null) : salaDia;
+      }
+    } catch (e) { novo = salaDia; }
+    if (JSON.stringify(novo) === JSON.stringify(salaDia)) return;
+    salaDia = novo;
+    if (location.hash.startsWith('#/aovivo')) redesenhar();
+  }
+  window.addEventListener('prisma:conta', () => lerSala(true));
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/aovivo')) lerSala(); });
+  lerSala();
+  function entrarBtn() {
+    if (salaDia && typeof salaDia === 'object') return `<a class="btn btn-claro btn-g" href="${salaDia.inscricao.replace(/"/g, '%22')}" target="_blank" rel="noopener noreferrer">${IC('video')}Entrar na sala</a>`;
+    return `<button type="button" class="btn btn-claro btn-g" data-pf="${salaDia === 'login' ? 'entrar-conta' : 'zoom'}">${IC('video')}Entrar na sala</button>`;
+  }
   function salaHTML() {
     const viva = sala === 'aberta';
+    const real = salaDia && typeof salaDia === 'object';
     const tela = viva && assistindo
       ? `<div class="pf-tela"><div>${IC('video')}<p>O webinar abre aqui, dentro do site</p><small>Com o link pessoal de quem assina</small></div></div>` : '';
     return `<section class="pf-vivo${viva ? '' : ' fechada'}">
       <div class="pf-vivo-topo">${viva ? '<span class="pf-aovivo">Ao vivo</span>' : '<span class="pf-vivo-estado">Sala fechada</span>'}</div>
-      <h2>${viva ? 'A sala está aberta' : `Próxima sala: ${proximaSala()}`}</h2>
-      <div class="pf-vivo-estado">${viva ? 'Começou às 8h' : 'Todo dia útil, às 8h'}</div>
+      <h2>${viva ? 'A sala está aberta' : `Próxima sala: ${real ? quandoSala(salaDia) : proximaSala()}`}</h2>
+      ${viva || !real ? `<div class="pf-vivo-estado">${viva ? (real ? quandoSala(salaDia) : 'Começou às 8h') : 'Todo dia útil, às 8h'}</div>` : ''}
       <div class="pf-vivo-acoes">${viva
-        ? `<button type="button" class="btn btn-claro btn-g" data-pf="zoom">${IC('video')}Entrar na sala</button>${assistindo ? '' : `<button type="button" class="btn pf-btn-vidro btn-g" data-pf="assistir">${IC('play')}Assistir aqui</button>`}`
-        : `<button type="button" class="btn pf-btn-vidro btn-g" data-pf="lembrar">${IC('sino')}Me avisar às 8h</button>`}</div>
+        ? `${entrarBtn()}${assistindo ? '' : `<button type="button" class="btn pf-btn-vidro btn-g" data-pf="assistir">${IC('play')}Assistir aqui</button>`}`
+        : real ? entrarBtn() : `<button type="button" class="btn pf-btn-vidro btn-g" data-pf="lembrar">${IC('sino')}Me avisar às 8h</button>`}</div>
       ${tela}
     </section>`;
   }
@@ -710,7 +742,7 @@
     const v = a.dataset.v;
     switch (a.dataset.pf) {
       case 'previa': previaAberta = !previaAberta; previa(); break;
-      case 'ver': ver = v; gravar('prisma.plataforma.plano', v); assistindo = false; verComoNoSite(); redesenhar(); break;
+      case 'ver': ver = v; gravar('prisma.plataforma.plano', v); assistindo = false; verComoNoSite(); redesenhar(); lerSala(true); break;
       case 'sala': sala = v; gravar('prisma.plataforma.sala', v); assistindo = false; redesenhar(); break;
       case 'aba': abaDesafio = v; redesenhar(); break;
       case 'trader': trader = v; redesenhar(); break;
@@ -726,6 +758,7 @@
       case 'op': detalhe(OPS[Number(a.dataset.i)]); break;
       case 'fechar': fecharModal(); break;
       case 'assistir': assistindo = true; if (location.hash === '#/aovivo') redesenhar(); else location.hash = '#/aovivo'; break;
+      case 'entrar-conta': window.PrismaConta?.entrar?.(); break;
       case 'zoom': aviso('Abre o webinar com o link pessoal de quem assina. O site faz a inscrição sozinho.'); break;
       case 'lembrar': aviso('Combinado: um aviso às 7h55, quando a sala abrir.'); break;
       case 'gravacoes': aviso('Abre as gravações na área de cursos.'); break;
