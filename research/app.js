@@ -1914,6 +1914,21 @@
    * lado: é sobre o lucro contábil (o da NVIDIA dá US$ 8,00 por ação em 12 meses; o dos analistas, 6,90), e o
    * consenso usa o dos analistas, em geral sem itens não recorrentes (na CrowdStrike, perto do contábil).
    */
+  /*
+   * P/L do consenso com o preço de agora da ação lá fora (pedido do dono, 04/12/2026: "usar o dólar e o preço ao
+   * vivo"). O lucro esperado está em dólar, e o preço do Yahoo também: o câmbio sai da conta. O pacote da noite traz
+   * o P/L com o fechamento do BDR; aqui ele é refeito com o último preço de lá, se esse preço estiver a menos de 30%
+   * do que o pacote usou (desdobramento que o consenso ainda não tem muda a escala).
+   */
+  async function plComPrecoDeFora(e) {
+    const pj = e?.projLaFora;
+    if (!pj || !e.us || !(pj.preco > 0)) return;
+    const q = await cotacaoDeFora(e.us);
+    const preco = q?.velas?.length ? q.velas[q.velas.length - 1].c : null;
+    if (!(preco > 0) || Math.abs(preco / pj.preco - 1) > 0.3) return;
+    const eps = { ...(pj.ntm ? { ntm: pj.ntm.eps } : {}), ...Object.fromEntries((pj.anos || []).map((x) => [x.fim, x.eps])) };
+    $$('[data-plf]').forEach((el) => { const v = eps[el.dataset.plf]; if (v > 0) el.textContent = mult(preco / v); });
+  }
   function consensoBdrHtml(e, g) {
     const pj = e.projLaFora;
     const pe = `<div class="painel-pe">${g?.rec || e.guiaV ? '' : 'Sem recomendação da equipe para este BDR. '}${pj ? `Consenso Zacks lido na Nasdaq em ${dataBr(pj.em)}, sobre a ação lá fora (${esc(e.us || '')}). O lucro é o dos analistas, em geral sem itens não recorrentes, e nem sempre bate com o contábil do P/L de hoje.` : ''}</div>`;
@@ -1925,13 +1940,14 @@
     const dez = !anos.length || anos[0].fim.slice(5, 7) === '12';
     const porAno = dez ? 'por exercício' : 'por ano fiscal';
     const quando = ntm ? `nos 12 meses até ${mesAno(`${ntm.ate}-01`)}` : `para ${paraAnoFiscal(anos[0].fim)}`;
+    plComPrecoDeFora(e);
     return `<div class="card painel cons-card">
       <div class="painel-rot"><span>Consenso lá fora</span>${ntm?.n || anos[0]?.n ? `<span class="chip">${ntm?.n || anos[0].n} estimativas</span>` : ''}</div>
-      ${fin(plProj) || !fin(ntm?.eps ?? anos[0]?.eps) ? `<div class="cons-num"><b>${mult(plProj)}</b><span>P/L sobre o lucro esperado ${quando}</span></div>`
+      ${fin(plProj) || !fin(ntm?.eps ?? anos[0]?.eps) ? `<div class="cons-num"><b data-plf="${ntm ? 'ntm' : anos[0]?.fim}">${mult(plProj)}</b><span>P/L sobre o lucro esperado ${quando}</span></div>`
         : `<div class="cons-num"><b>US$ ${nf(2).format(ntm?.eps ?? anos[0].eps)}</b><span>Lucro por ação esperado ${quando}: os analistas esperam prejuízo, e sem lucro não há P/L</span></div>`}
       ${anos.length ? `<div class="cons-vis"><div class="cons-rot">Lucro por ação esperado, ${porAno}${dez ? '' : ` (termina em ${MESES[Number(anos[0].fim.slice(5, 7)) - 1]})`}</div>${G.miniBarras(anos.map((x) => x.eps), { w: 360, h: 110, cor: css('--cobalto'), todos: true, rotulos: anos.map((x) => anoFiscal(x.fim)), fmt: (x) => `US$ ${nf(2).format(x)}` })}</div>` : ''}
       ${fin(cresc) ? `<p>De US$ ${nf(2).format(anos[0].eps)} ${dez ? `no exercício de ${anos[0].fim.slice(0, 4)}` : `no ano fiscal de ${mesAno(`${inicioFiscal(anos[0].fim)}-01`)} a ${mesAno(`${anos[0].fim}-01`)}`} para US$ ${nf(2).format(anos[1].eps)} no seguinte (${pct(cresc, 0, true)}).</p>` : ''}
-      ${anos.some((x) => fin(x.pl)) ? `<div class="cons-pl"><span class="cons-rot">P/L com o preço de hoje, ${porAno}</span><div>${anos.filter((x) => fin(x.pl)).map((x) => `<span class="chip"><b>${anoFiscal(x.fim)}</b> ${mult(x.pl)}</span>`).join('')}</div></div>` : ''}
+      ${anos.some((x) => fin(x.pl)) ? `<div class="cons-pl"><span class="cons-rot">P/L com o preço de hoje, ${porAno}</span><div>${anos.filter((x) => fin(x.pl)).map((x) => `<span class="chip"><b>${anoFiscal(x.fim)}</b> <span data-plf="${x.fim}">${mult(x.pl)}</span></span>`).join('')}</div></div>` : ''}
       ${pe}
     </div>`;
   }

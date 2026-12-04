@@ -615,7 +615,7 @@ async function fredSerie(id) {
   }
   return fredCache.get(id);
 }
-async function cambioBcb(moeda, hoje) {
+export async function cambioBcb(moeda, hoje) {
   const br = (iso) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
   const de = new Date(Date.parse(`${hoje}T12:00:00Z`) - 20 * 864e5).toISOString().slice(0, 10);
   const url = `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${moeda}'&@dataInicial='${br(de)}'&@dataFinalCotacao='${br(hoje)}'&$format=json`;
@@ -625,7 +625,7 @@ async function cambioBcb(moeda, hoje) {
   for (const x of (await r.json()).value || []) if (x.tipoBoletim === 'Fechamento' || !mapa.has(String(x.dataHoraCotacao).slice(0, 10))) mapa.set(String(x.dataHoraCotacao).slice(0, 10), x.cotacaoVenda);
   return mapa.size ? mapa : null;
 }
-const ateA = (mapa, d) => { let melhor = null; for (const [k, v] of mapa || []) if (k <= d && fin(v) && (!melhor || k > melhor[0])) melhor = [k, v]; return melhor; };
+export const ateA = (mapa, d) => { let melhor = null; for (const [k, v] of mapa || []) if (k <= d && fin(v) && (!melhor || k > melhor[0])) melhor = [k, v]; return melhor; };
 
 // ---------------------------------------------------------------- cadastro e proventos
 
@@ -2094,10 +2094,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 }
 
 /** O P/L projetado refeito com o preço do BDR do dia (o consenso e a paridade ficam os da coleta). */
-export function projecaoComPreco(b, preco) {
+export function projecaoComPreco(b, preco, dolarDoPreco = null) {
   const p = b?.projecao;
   const par = b?.paridade?.valor;
-  const dolar = p?.dolar?.valor;
+  // O dólar tem de ser o do mesmo dia do preço do BDR; o da coleta do consenso fica só como reserva.
+  const dolar = fin(dolarDoPreco) ? dolarDoPreco : p?.dolar?.valor;
   if (!p || !fin(preco) || !fin(par) || !fin(dolar)) return p || null;
   const laFora = (preco * par) / dolar;
   const pl = (eps) => (eps > 0 ? laFora / eps : null);

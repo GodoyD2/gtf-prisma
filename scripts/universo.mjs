@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 import { serieDoAtivo, precoDaClasse, emissorNegociado } from '../api/_precos-ativo.js';
 import { consultarFundamentos } from '../api/_fundamentos.js';
-import { indicadoresDoBdr, projecaoComPreco, dyDoBdr } from './bdrs-sec.mjs';
+import { indicadoresDoBdr, projecaoComPreco, dyDoBdr, cambioBcb, ateA } from './bdrs-sec.mjs';
 import { multiplosDoAtivo } from '../api/_multiplos.js';
 import { listarCobertos, consultarAtivo, listaDaEmpresa } from '../api/_sellside.js';
 import { valorDaEmpresa } from '../api/_valor.js';
@@ -906,12 +906,14 @@ async function principal() {
    * de lá (Zacks, publicado pela Nasdaq), com o preço do BDR de hoje.
    */
   const bdrsSec = ler('bdrs-sec.json');
+  // PTAX do dia do preço, para o P/L projetado (sem resposta do BC, fica o dólar da coleta do consenso).
+  const dolarDoPreco = ateA(await cambioBcb('USD', dataPreco).catch(() => null), dataPreco)?.[1] ?? null;
   let bdrsComBalanco = 0;
   for (const [chave, l] of Object.entries(linhas)) {
     const b = l.tipo === 'bdr' ? bdrsSec?.bdrs?.[l.ticker] : null;
     if (!b || !fin(l.preco)) continue;
     l.paridade = b.paridade?.valor ?? null;
-    l.projecaoLaFora = projecaoComPreco(b, l.preco);
+    l.projecaoLaFora = projecaoComPreco(b, l.preco, dolarDoPreco);
     const vazio = Object.fromEntries(Object.keys(l.indicadores || {}).map((k) => [k, null]));
     // 'SEC e Nasdaq': o exercício seguinte pela tabela anual da Nasdaq quando a SEC parou de estruturar o
     // 20-F (Nu, XP, Stone, PagSeguro), conferido contra a SEC no ano em comum (reservaNasdaq).
