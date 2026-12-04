@@ -141,39 +141,17 @@
 
   /* ================================================================== a página principal: o Mercado do Prisma */
   // A página principal é a home do Prisma, do jeito que ela é (dono, 01/12/2026: "a página principal deve ser a do
-  // mercado"; a vitrine "não é pra ser landing page"). Só duas mudanças, nos moldes da própria home:
-  // - logo depois da faixa escura, uma estante com os cursos e a comunidade, igual à de Relatórios e guias, com as capas
-  //   dos produtos (recortadas das telas da Memberkit para a prévia; as finais saem dos arquivos originais);
-  // - no fim, no lugar do convite dos planos antigos, a escada nova.
+  // mercado"; a vitrine "não é pra ser landing page"). No fim, no lugar do convite dos planos antigos, a escada nova.
+  // A estante de cursos que vinha logo depois da faixa escura saiu (dono, 04/12/2026: "pode tirar os cursos dessa página
+  // principal"); eles ficam em Cursos.
   const IMG = (n) => `/research/unidades/${n}.jpg`;
   const SETA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const TL = '<svg class="est-tl" viewBox="0 0 103.14 120" aria-hidden="true"><path d="M0 0H53.94V8.94H32.04V66H21.9V8.94H0Z"/><path class="b" d="M15.16 120L22.95 120L81.48 0L73.69 0Z"/><path d="M64.59 54H68.61V116.36H103.14V120H64.59Z"/></svg>';
-  // A capa com a arte do produto; com mais de uma, as capas juntas (Cursos é uma coleção).
-  const capaFoto = (nomes) => `<div class="est-moldura" aria-hidden="true"><div class="est-capa pf-capa-foto">${nomes.length > 1
-    ? `<span class="pf-capa-grade">${nomes.map((n) => `<img src="${IMG(n)}" alt="" loading="lazy">`).join('')}</span>`
-    : `<img src="${IMG(nomes[0])}" alt="" loading="lazy">`}</div></div>`;
   // Sem arte ainda, a capa da família das do Prisma (fundo escuro, a marca-d'água e o título).
   const capaTexto = (topo, kicker, titulo, barras) => `<div class="est-moldura" aria-hidden="true"><div class="est-capa"${barras ? ' style="--ac:#4fd49c"' : ''}>${TL}
     <div class="est-capa-topo"><span>${topo}</span></div>
     ${barras ? `<div class="est-capa-barras">${barras.map((h) => `<i style="--c:#22c55e;--h:${h}%"></i>`).join('')}</div>` : ''}
     <div class="est-capa-meio"><span class="est-capa-kicker">${kicker}</span><b class="est-capa-tit">${titulo}</b></div></div></div>`;
-  const cadeado = (plano) => `<span class="pf-est-cad">${ICONES.cadeado}${plano}</span>`;
-
-  // Logo depois da faixa escura, a estante da The Link Educacional: cada curso com a capa dele, e a Comunidade.
-  function unidadesHTML() {
-    const meus = meusCursos();
-    const itens = [
-      ...CURSOS.map((c) => ({ href: '#/cursos', capa: capaFoto([c.id]), titulo: c.nome, desc: c.sub || 'The Link Educacional',
-        linha: '<span class="est-ed">Educacional</span>', trava: !meus.includes(c.id) && (c.id === 'desafio' ? 'Pro' : 'Black') })),
-      { href: '#/comunidade', capa: capaTexto('The Link Research', 'Fórum', 'Comunidade'), titulo: 'Comunidade', desc: 'O fórum da The Link Research.',
-        linha: '<span class="est-breve">Em breve</span>' },
-    ];
-    return `<section class="est pf-unidades" aria-labelledby="pf-unidades-titulo"><div class="wrap">
-      <div class="secao-cab"><div><p class="sobre">The Link Educacional</p><h2 class="titulo-secao" id="pf-unidades-titulo">Cursos</h2></div><a class="mais" href="#/cursos">Ver os cursos ${SETA}</a></div>
-      <div class="est-estante">${itens.map((it) => `<a class="est-item" href="${it.href}">${it.capa}
-        <div class="est-txt"><div class="est-linha">${it.linha}${it.trava ? cadeado(it.trava) : ''}</div><h3>${esc(it.titulo)}</h3><p>${esc(it.desc)}</p></div></a>`).join('')}</div>
-    </div></section>`;
-  }
 
   /* ================================================================== planos: as contas, o cupom e o cartão */
   // Mesmas regras da página de planos do Prisma (app.js): o riscado é o preço do período mais curto do plano, o desconto
@@ -310,9 +288,6 @@
       titulo: () => 'Início',
       html(...a) {
         let h = orig.html.apply(this, a);
-        const est = h.indexOf('<section class="est"');
-        const casa = est >= 0 ? est : h.indexOf('<div class="wrap home">');
-        if (casa >= 0) h = h.slice(0, casa) + unidadesHTML() + h.slice(casa);
         // As manchetes recebidas dentro do cartão das notícias, à direita do carrossel (dono, 02/12/2026): entram antes do
         // fecho do cartão, que vem logo antes do quadro do Ibovespa.
         const ibov = h.indexOf('<div class="hf-card hf-ibov">');
