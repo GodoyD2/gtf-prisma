@@ -4,7 +4,9 @@
  *
  * - O Trading Floor (a sala ao vivo) e os Desafios (Opções e Swing Trade) NÃO ficam neste site (dono, 04/12/2026: "não
  *   vão poder fazer parte do nosso site. Mas, cursos sim... podem ser vendidos por lá no pacote, mas não podem estar na
- *   mesma plataforma"). Eles só aparecem nos planos, como parte do pacote; o acesso é em outra plataforma.
+ *   mesma plataforma"). Eles só aparecem nos planos, como parte do pacote; o acesso é em outra plataforma. Os cursos
+ *   ficam todos, inclusive o do Desafio de Opções e as gravações do Trading Floor (dono, 04/12/2026: "podia ter deixado
+ *   todos os cursos lá").
  * - A porta de entrada é a home do Prisma (o Mercado), com a estante de cursos e os planos no fim.
  * - Os planos são uma escada, e cada degrau contém o de cima: Investidor, Pro (um desafio, Opções ou Swing Trade) e Black.
  *
@@ -16,6 +18,8 @@
 
   /* ================================================================== cursos (The Link Educacional, na Memberkit) */
   const CURSOS = [
+    { id: 'desafio', nome: 'Desafio de Opções', sub: '23 aulas · 12h19', prog: 0.18 },
+    { id: 'tf', nome: 'Trading Floor', sub: 'Gravações da sala' },
     { id: 'mensais', nome: 'Aulas Mensais com Sérgio Sanita' },
     { id: 'zero', nome: 'Do Zero ao Investidor Profissional' },
     { id: 'sanita', nome: 'Mentoria Sanita' },
@@ -56,7 +60,7 @@
   const LIMPO = Q.has('limpo');
   let previaAberta = false;
   const tem = (nivel) => NIVEIS.indexOf(ver) >= NIVEIS.indexOf(nivel);
-  const meusCursos = () => (tem('completo') ? CURSOS.map((c) => c.id) : []);
+  const meusCursos = () => (tem('completo') ? CURSOS.map((c) => c.id) : tem('desafio') ? ['desafio'] : []);
   let periodo = 'anual';
   let escolha = 'opcoes';
 
@@ -160,7 +164,7 @@
     const meus = meusCursos();
     const itens = [
       ...CURSOS.map((c) => ({ href: '#/cursos', capa: capaFoto([c.id]), titulo: c.nome, desc: c.sub || 'The Link Educacional',
-        linha: '<span class="est-ed">Educacional</span>', trava: !meus.includes(c.id) && 'Black' })),
+        linha: '<span class="est-ed">Educacional</span>', trava: !meus.includes(c.id) && (c.id === 'desafio' ? 'Pro' : 'Black') })),
       { href: '#/comunidade', capa: capaTexto('The Link Research', 'Fórum', 'Comunidade'), titulo: 'Comunidade', desc: 'O fórum da The Link Research.',
         linha: '<span class="est-breve">Em breve</span>' },
     ];
