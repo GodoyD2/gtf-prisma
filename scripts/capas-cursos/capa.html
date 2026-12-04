@@ -1,0 +1,137 @@
+<!doctype html>
+<!--
+  A capa de um curso do site (research/unidades/<id>.jpg, 648 x 848), desde 04/12/2026: capa.html#<id>, fotografada
+  pelo gerar.sh. Pedido do dono: "mais moderna, mas ainda com ao menos o corpo dos mentores". O mentor da capa antiga,
+  recortado (recortes/) e em preto e branco, com a luz e os anéis na cor do curso; o fundo, o selo e o título seguem as
+  capas dos relatórios da home (research/capas-arte.js e research/estante.css). As fontes vêm do Google Fonts.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600;700&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 648px; height: 848px; overflow: hidden; background: #07080b; }
+  .capa {
+    --ac: #7c97ff; --ac-rgb: 124, 151, 255; --fundo: #1a2a8f;
+    position: relative; isolation: isolate; width: 648px; height: 848px; overflow: hidden; color: #fff;
+    background: linear-gradient(160deg, var(--fundo) 0%, #0b0d12 58%, #07080b 100%);
+  }
+  .capa > * { position: absolute; }
+  /* Luz atrás da cabeça. */
+  .luz { inset: 0; background: radial-gradient(48% 34% at var(--cx) var(--cy), rgba(var(--ac-rgb), 0.5), rgba(var(--ac-rgb), 0.14) 55%, transparent 80%); }
+  /* Grade fina, só em volta da figura. */
+  .grade {
+    inset: 0; opacity: 0.55;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+    background-size: 54px 54px; background-position: -1px -1px;
+    -webkit-mask-image: radial-gradient(60% 46% at var(--cx) var(--cy), #000 10%, transparent 78%);
+    mask-image: radial-gradient(60% 46% at var(--cx) var(--cy), #000 10%, transparent 78%);
+  }
+  .aneis { inset: 0; width: 648px; height: 848px; overflow: visible; }
+  .aneis circle { fill: none; }
+  /* A figura some no escuro antes do título. */
+  .fig {
+    inset: 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 var(--some-de, 560px), transparent var(--some-ate, 790px));
+    mask-image: linear-gradient(to bottom, #000 var(--some-de, 560px), transparent var(--some-ate, 790px));
+  }
+  .fig img {
+    position: absolute;
+    filter: grayscale(1) contrast(1.12) brightness(1.04) drop-shadow(0 0 1.5px rgba(var(--ac-rgb), 0.85)) drop-shadow(0 0 26px rgba(var(--ac-rgb), 0.38));
+  }
+  .sombra { left: 0; right: 0; bottom: 0; height: 52%; background: linear-gradient(to bottom, rgba(7, 8, 11, 0), rgba(7, 8, 11, 0.78) 48%, #07080b 92%); }
+  .topo {
+    top: 40px; left: 44px; right: 44px; display: flex; align-items: center; gap: 14px;
+    font: 600 16px/1 Inter, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255, 255, 255, 0.86);
+  }
+  .topo svg { height: 30px; width: auto; flex: none; }
+  .topo svg .a { fill: var(--ac); }
+  .topo svg .b { fill: #fff; }
+  .texto { left: 44px; right: 44px; bottom: 50px; }
+  .kicker { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; font: 700 18px/1 Inter, sans-serif; letter-spacing: 0.26em; text-transform: uppercase; color: var(--ac); }
+  .kicker::before { content: ''; width: 34px; height: 3px; border-radius: 2px; background: var(--ac); }
+  .tit { margin: 0; font-family: Archivo, sans-serif; font-weight: 800; font-stretch: 112%; font-size: 88px; line-height: 0.92; letter-spacing: -0.02em; text-wrap: balance; }
+  .tit em { font-style: normal; color: var(--ac); }
+  .sub { margin-top: 18px; font: 500 24px/1.2 Inter, sans-serif; color: rgba(255, 255, 255, 0.74); }
+  .grao { inset: 0; opacity: 0.07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+</style>
+</head>
+<body>
+<div class="capa" id="capa"></div>
+<script>
+  const SIMBOLO = '<svg viewBox="0 0 89.68 120" aria-hidden="true"><path class="a" d="M84.68 118.88L1.95 48.19C1.35 47.68 -0.13 44.76 0.01 41.91C0.31 35.69 9.27 36.03 10.74 35.96C20.83 35.48 41.1 36.06 45.24 36.12L84.27 115.86Z"/><path class="b" d="M84.49 118.51L28.79 10.68C28.56 10.23 28.06 9.37 28.08 6.49C28.1 2.48 30.29 -1.6 39.05 0.64C45.2 2.21 59.66 6.59 84.55 15.05C86.77 15.81 89.69 17.03 89.68 19.17L89.68 118.32C89.68 119.88 85.81 121.06 84.49 118.51Z"/></svg>';
+
+  // fig: o recorte (648 x 848), a escala, o alto da cabeça no recorte e onde ele fica na capa (alvo; x é a borda
+  // esquerda, sem x o recorte fica no meio); cx/cy: o centro da luz e dos anéis.
+  const CAPAS = {
+    tf: { ac: '#38c6ff', fundo: '#0b4a6e', fig: { src: 'recortes/tf.png', s: 1.25, topo: 268, alvo: 165, x: 41.5 }, cx: 324, cy: 300, r: 240,
+      tit: 'Trading Floor <em>Educação</em>' },
+    desafio: { ac: '#3ee27f', fundo: '#0d5230', fig: { src: 'recortes/desafio.png', s: 1.15, topo: 245, alvo: 150 }, cx: 324, cy: 300, r: 215,
+      tit: 'Desafio de <em>Opções</em>' },
+    zero: { ac: '#7c97ff', fundo: '#1f34a8', fig: null, barras: true, clara: '201, 213, 255', cx: 324, cy: 300, r: 215,
+      tit: 'Do Zero ao Investidor <em>Profissional</em>' },
+    sanita: { ac: '#ff8a3d', fundo: '#7a2f0c', fig: { src: 'recortes/sanita.png', s: 1.15, topo: 250, alvo: 150 }, cx: 324, cy: 300, r: 215,
+      kicker: 'Mentoria', tit: 'Sérgio Sanita' },
+    brondi: { ac: '#ff4d5e', fundo: '#7a1020', fig: { src: 'recortes/brondi.png', s: 1.15, topo: 273, alvo: 150 }, cx: 324, cy: 300, r: 215,
+      kicker: 'Mentoria', tit: 'Gabriel Brondi' },
+    mensais: { ac: '#ffc247', fundo: '#6a4508', fig: { src: 'recortes/mensais.png', s: 1.15, topo: 268, alvo: 150 }, cx: 324, cy: 300, r: 215,
+      tit: 'Aulas <em>Mensais</em>', sub: 'com Sérgio Sanita' },
+  };
+
+  const id = location.hash.slice(1) || 'sanita';
+  const c = CAPAS[id];
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ');
+  const el = document.getElementById('capa');
+  el.style.setProperty('--ac', c.ac);
+  el.style.setProperty('--ac-rgb', rgb(c.ac));
+  el.style.setProperty('--fundo', c.fundo);
+  el.style.setProperty('--cx', `${c.cx}px`);
+  el.style.setProperty('--cy', `${c.cy}px`);
+
+  let fig = '';
+  if (c.fig) {
+    const { src, s, topo, alvo, x } = c.fig;
+    const w = 648 * s, h = 848 * s;
+    fig = `<div class="fig"><img src="${src}" style="width:${w}px;height:${h}px;left:${x ?? (648 - w) / 2}px;top:${alvo - topo * s}px"></div>`;
+  }
+  const aneis = `<svg class="aneis" viewBox="0 0 648 848" aria-hidden="true">
+    <circle cx="${c.cx}" cy="${c.cy}" r="${c.r}" stroke="rgba(${rgb(c.ac)},.55)" stroke-width="1.5"/>
+    <circle cx="${c.cx}" cy="${c.cy}" r="${c.r + 74}" stroke="rgba(${rgb(c.ac)},.2)" stroke-width="1.5"/>
+    <circle cx="${c.cx + c.r * Math.cos(-0.62)}" cy="${c.cy + c.r * Math.sin(-0.62)}" r="6" fill="${c.ac}"/>
+  </svg>`;
+
+  // Sem mentor na capa (Do Zero ao Investidor Profissional): nove barras que sobem, uma por módulo, do zero ao alto.
+  let arte = '';
+  if (c.barras) {
+    const alt = [0, 16, 34, 56, 82, 112, 146, 184, 226];
+    const base = c.cy + 120, larg = 22, vao = 13, x0 = c.cx - (9 * larg + 8 * vao) / 2;
+    arte = `<svg class="aneis" viewBox="0 0 648 848" aria-hidden="true">
+      <defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+      <linearGradient id="ul" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${c.ac}" stop-opacity=".55"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+      <path d="M${x0 - 26} ${base + 0.5}H${x0 + 9 * larg + 8 * vao + 26}" stroke="rgba(255,255,255,.22)" stroke-width="1.5"/>
+      ${alt.map((h, i) => {
+        const x = x0 + i * (larg + vao);
+        if (!h) return `<circle cx="${x + larg / 2}" cy="${base - 13}" r="9" fill="none" stroke="rgba(${c.clara},.6)" stroke-width="4"/>`;
+        const ult = i === alt.length - 1;
+        const op = (0.22 + 0.6 * i / 8).toFixed(2);
+        return `${ult ? `<rect x="${x}" y="${base - h}" width="${larg}" height="${h}" rx="4" fill="${c.ac}" filter="url(#bl)" opacity=".9"/>` : ''}
+          <rect x="${x}" y="${base - h}" width="${larg}" height="${h}" rx="4" fill="${ult ? 'url(#ul)' : `rgba(${c.clara},${op})`}"/>`;
+      }).join('')}
+    </svg>`;
+  }
+
+  el.innerHTML = `<div class="luz"></div><div class="grade"></div>${aneis}${arte}${fig}<div class="sombra"></div>
+    <div class="topo">${SIMBOLO}<span>The Link Educacional</span></div>
+    <div class="texto">${c.kicker ? `<div class="kicker">${c.kicker}</div>` : ''}<h1 class="tit">${c.tit}</h1>${c.sub ? `<div class="sub">${c.sub}</div>` : ''}</div>
+    <div class="grao"></div>`;
+
+  // O título encolhe até caber: nenhuma palavra passa da largura e o bloco não sobe além de 300 px.
+  document.fonts.ready.then(() => {
+    const t = el.querySelector('.tit');
+    let px = 88;
+    while (px > 40 && (t.scrollWidth > t.clientWidth + 1 || t.offsetHeight > 300)) { px -= 2; t.style.fontSize = `${px}px`; }
+    document.body.dataset.pronto = '1';
+  });
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@
  * - O Trading Floor (a sala ao vivo) e os Desafios (Opções e Swing Trade) NÃO ficam neste site (dono, 04/12/2026: "não
  *   vão poder fazer parte do nosso site. Mas, cursos sim... podem ser vendidos por lá no pacote, mas não podem estar na
  *   mesma plataforma"). Eles só aparecem nos planos, como parte do pacote; o acesso é em outra plataforma. Os cursos
- *   ficam todos, inclusive o do Desafio de Opções e as gravações do Trading Floor (dono, 04/12/2026: "podia ter deixado
+ *   ficam todos, inclusive o do Desafio de Opções e o Trading Floor Educação (dono, 04/12/2026: "podia ter deixado
  *   todos os cursos lá").
  * - A porta de entrada é a home do Prisma (o Mercado), com a estante de cursos e os planos no fim.
  * - Os planos são uma escada, e cada degrau contém o de cima: Investidor, Pro (um desafio, Opções ou Swing Trade) e Black.
@@ -17,13 +17,18 @@
   'use strict';
 
   /* ================================================================== cursos (The Link Educacional, na Memberkit) */
+  // Nomes, aulas e horas como estão na Memberkit em 04/12/2026. O Trading Floor Educação são cursos (opções, day trade,
+  // trade book), não gravações da sala (dono, 04/12/2026: "O TF mesmo n são salas gravadas. São cursos mesmo").
+  // As capas (research/unidades/<id>.jpg, 648 x 848) saem de scripts/capas-cursos/: o mentor da capa antiga, recortado e
+  // em preto e branco, sobre o fundo escuro na cor de cada curso, com o título em Archivo (dono, 04/12/2026: "mais
+  // moderna, mas ainda com ao menos o corpo dos mentores").
   const CURSOS = [
     { id: 'desafio', nome: 'Desafio de Opções', sub: '23 aulas · 12h19', prog: 0.18 },
-    { id: 'tf', nome: 'Trading Floor', sub: 'Gravações da sala' },
+    { id: 'tf', nome: 'Trading Floor Educação', sub: '36 aulas · 18h22' },
     { id: 'mensais', nome: 'Aulas Mensais com Sérgio Sanita' },
-    { id: 'zero', nome: 'Do Zero ao Investidor Profissional' },
-    { id: 'sanita', nome: 'Mentoria Sanita' },
-    { id: 'brondi', nome: 'Mentoria Brondi' },
+    { id: 'zero', nome: 'Do Zero ao Investidor Profissional', sub: '96 aulas · 29h01' },
+    { id: 'sanita', nome: 'Mentoria Sanita', sub: '4 aulas · 15h03' },
+    { id: 'brondi', nome: 'Mentoria Brondi', sub: '5 aulas · 20h46' },
   ];
 
   /* ================================================================== planos: uma escada, cada degrau contém o de cima */

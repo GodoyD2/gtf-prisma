@@ -121,7 +121,8 @@
 .pf-capa::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.1); pointer-events: none; }
 :root[data-tema='escuro'] .pf-capa::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
 /* Embaixo: no alto da capa está o nome do curso. */
-.pf-cadeado { position: absolute; bottom: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%; background: rgba(5, 6, 8, 0.62); color: #fff; display: grid; place-items: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* No alto, à direita: nas capas de 04/12/2026 o título fica embaixo e o alto direito fica livre. */
+.pf-cadeado { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; background: rgba(5, 6, 8, 0.62); color: #fff; display: grid; place-items: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .pf-cadeado .pf-ic { width: 15px; height: 15px; }
 .pf-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(5, 6, 8, 0.6); }
 .pf-prog i { display: block; height: 100%; background: var(--cobalto-claro); }
