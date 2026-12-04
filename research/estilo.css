@@ -571,6 +571,13 @@ a.noticia:hover .n-tit { color: var(--cobalto-texto); }
 .tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .tabela th { position: sticky; top: 0; z-index: 1; background: var(--papel); text-align: left; font-size: 11.5px; font-weight: 600; color: var(--tinta-3); padding: 10px 12px; border-bottom: 1px solid var(--linha); white-space: nowrap; }
 .tabela th.ord { cursor: pointer; user-select: none; }
+/* A lista de ações e BDRs com o cabeçalho preso ao rolar (dono, 04/12/2026: "deveria ficar fixo de alguma forma pra eu
+   conseguir ver quais indicadores to vendo em ações lá de baixo"). Se a tabela cabe na largura (.cabe, posto pelo
+   app.js), a caixa não rola de lado e o cabeçalho prende embaixo da fita; se não cabe, a caixa rola nos dois sentidos,
+   na altura da tela, e ele prende no alto dela. */
+#t-acoes.cabe { overflow: visible; }
+#t-acoes.cabe .tabela th { top: var(--fixo); z-index: 3; }
+#t-acoes:not(.cabe) { max-height: calc(100vh - var(--fixo) - 24px); overflow: auto; }
 .tabela th.ord:hover, .tabela th.on { color: var(--tinta); }
 .tabela td { padding: 11px 12px; border-bottom: 1px solid var(--linha-2); white-space: nowrap; vertical-align: middle; }
 .tabela tr:last-child td { border-bottom: 0; }

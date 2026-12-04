@@ -3704,8 +3704,39 @@
    * abas. Em 23/11/2026: 63 dos 68 BDRs com os 12 meses, 2 só com o exercício, 2 com prejuízo esperado e a
    * Berkshire sem consenso.
    */
-  const peFwd = (e) => e.projLaFora?.ntm?.pl ?? e.projLaFora?.anos?.[0]?.pl ?? null;
   const epsFwd = (e) => e.projLaFora?.ntm?.eps ?? e.projLaFora?.anos?.[0]?.eps ?? null;
+  /*
+   * Com o preço de agora lá fora, a mesma conta da página do BDR (plComPrecoDeFora), para a lista e a página darem o
+   * mesmo número (dono, 04/12/2026: "quando entro nela o p/e forward diz uns 9,6 mas aq diz mais"). O do pacote usa o
+   * preço do BDR da rodada da noite e fica de reserva até a cotação chegar, ou se ela vier a mais de 30% dele.
+   */
+  const precoForaAgora = new Map();
+  let foraBuscadoEm = 0;
+  const peFwd = (e) => {
+    const eps = epsFwd(e);
+    const agora = precoForaAgora.get(e.t);
+    if (agora > 0 && eps > 0) return Math.round((agora / eps) * 10) / 10;
+    return e.projLaFora?.ntm?.pl ?? e.projLaFora?.anos?.[0]?.pl ?? null;
+  };
+  async function precosDeForaDaLista(redesenhar) {
+    if (Date.now() - foraBuscadoEm < 5 * 60 * 1000) return;
+    foraBuscadoEm = Date.now();
+    const bdrs = LISTA.filter((e) => e.tipo === 'bdr' && e.us && e.projLaFora?.preco > 0 && epsFwd(e) > 0);
+    const grupos = [];
+    for (let i = 0; i < bdrs.length; i += 5) grupos.push(bdrs.slice(i, i + 5));
+    await Promise.all(grupos.map(async (g) => {
+      try {
+        const r = await fetch(`/api/cotacao-b3?site=1&fora=${encodeURIComponent(g.map((e) => e.us).join(','))}`);
+        const j = r.ok ? await r.json() : null;
+        for (const e of g) {
+          const v = j?.cotacoes?.[e.us]?.velas;
+          const preco = v?.length ? v[v.length - 1].c : null;
+          if (preco > 0 && Math.abs(preco / e.projLaFora.preco - 1) <= 0.3) precoForaAgora.set(e.t, preco);
+        }
+      } catch { /* fica o do pacote */ }
+    }));
+    redesenhar();
+  }
   const COL_PE_FWD = {
     id: 'pl', rot: 'P/E Forward', dica: 'Preço sobre o lucro por ação esperado nos próximos 12 meses, pelo consenso dos analistas lá fora',
     v: (e) => (peFwd(e) > 0 ? peFwd(e) : null),
@@ -3727,7 +3758,7 @@
     },
     montar() {
       const st = Acoes.estado;
-      const desenhar = () => {
+      let desenhar = () => {
         const q = norm(st.busca);
         const cols = colunasDe(st.tipo);
         const col = cols.find((c) => c.id === st.ord);
@@ -3736,9 +3767,18 @@
         $('#t-acoes').innerHTML = `<table class="tabela"><thead><tr>${cols.map((c) => `<th class="${c.v ? 'ord num' : ''}${c.id === st.ord ? ' on' : ''}" data-c="${c.id}"${c.dica ? ` title="${esc(c.dica)}"` : ''}>${c.rot}${c.id === st.ord ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
           ${rows.map((e) => `<tr class="link" data-t="${e.t}"><td>${empCel(e)}</td>${cols.slice(1, -2).map((c) => `<td class="num">${c.f(e)}</td>`).join('')}<td>${recChip(e.guia?.rec) || (e.guiaV ? '<span class="rec rec-oculta">Recomendação</span>' : '<span class="mudo">—</span>')}</td><td>${chipVOuOculto(e) || '<span class="mudo" style="font-size:12px">fora da régua</span>'}</td></tr>`).join('')}</tbody></table>`;
       };
+      // O P/E forward só aparece na aba BDRs: a cotação lá fora é buscada ao abrir a aba.
+      const foraSeBdr = () => { if (st.tipo === 'bdr') precosDeForaDaLista(() => { if ($('#t-acoes') && st.tipo === 'bdr') desenhar(); }); };
+      // O cabeçalho preso ao rolar: com a tabela cabendo na largura, a caixa não rola de lado (ver o estilo.css).
+      const caber = () => { const env = $('#t-acoes'); if (env) env.classList.toggle('cabe', env.scrollWidth <= env.clientWidth + 1); };
+      const desenharTudo = desenhar;
+      desenhar = () => { desenharTudo(); caber(); };
+      Acoes.caber = caber;
+      if (!Acoes.ouveLargura) { Acoes.ouveLargura = true; window.addEventListener('resize', () => Acoes.caber?.()); }
       desenhar();
+      foraSeBdr();
       $('#a-busca').addEventListener('input', (ev) => { st.busca = ev.target.value; desenhar(); });
-      $('#a-tipo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tipo]'); if (!b) return; st.tipo = b.dataset.tipo; $$('#a-tipo button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
+      $('#a-tipo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tipo]'); if (!b) return; st.tipo = b.dataset.tipo; $$('#a-tipo button').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); foraSeBdr(); });
       $('#a-setores').addEventListener('click', (ev) => { const b = ev.target.closest('[data-s]'); if (!b) return; st.setor = b.dataset.s; $$('#a-setores .chip-f').forEach((x) => x.classList.toggle('on', x === b)); desenhar(); });
       $('#t-acoes').addEventListener('click', (ev) => {
         const th = ev.target.closest('th.ord');
