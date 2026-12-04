@@ -107,6 +107,27 @@ export function serieDaBinance(velas, agora = Date.now()) {
   return { ...comVelas(d, porDia), preco: preco ?? (d.length ? porDia.get(d[d.length - 1]).c : null) };
 }
 
+/*
+ * Corta a pré-história da série (pedido do dono, 04/12/2026: "corrige os buracos das outras criptos"). O Yahoo
+ * guarda, antes do lançamento, preços de pré-venda ou de outro token com o mesmo código, em frações de centavo, e
+ * emenda no preço de verdade depois de um buraco: o AVAX tinha 69 dias vazios em 2020, o WLD saltava 312 vezes em
+ * 02/08/2023, a GRAM 1.254 vezes depois de 35 dias sem preço e a NIGHT ia e voltava de 0,000003 a 0,04 em dezembro
+ * de 2025. A série começa no último ponto que vem depois de um buraco de mais de 3 dias ou de um salto de mais de 20
+ * vezes, para cima ou para baixo, em um dia.
+ */
+export function semPreHistoria(serie) {
+  if (!serie?.d?.length) return serie;
+  const dia = (x) => Date.parse(`${x}T00:00:00Z`) / DIA;
+  let k = 0;
+  for (let i = 1; i < serie.d.length; i++) {
+    const r = serie.c[i] / serie.c[i - 1];
+    if (dia(serie.d[i]) - dia(serie.d[i - 1]) > 4 || !(r < 20 && r > 1 / 20)) k = i;
+  }
+  if (!k) return serie;
+  const corta = (v) => (Array.isArray(v) && v.length === serie.d.length ? v.slice(k) : v);
+  return Object.fromEntries(Object.entries(serie).map(([x, v]) => [x, corta(v)]));
+}
+
 /** A série é da moeda certa e está em dia? Devolve null (serve) ou o motivo da recusa. */
 export function recusaDaSerie(serie, precoCg, agora = Date.now()) {
   if (!serie || serie.d.length < MIN_PONTOS) return `só ${serie?.d.length || 0} dias`;
@@ -234,6 +255,7 @@ async function principal() {
       saida.push({ ...m, fonte: null, simbolo: null, de: null, ate: null, ult: null });
       continue;
     }
+    serie = semPreHistoria(serie);
     gravar(arq, { s: m.s, id: m.id, n: m.n, fonte, simbolo, moeda: fonte.startsWith('Binance') ? 'USDT' : 'USD', geradoEm: new Date().toISOString(), d: serie.d, c: serie.c, o: serie.o, h: serie.h, l: serie.l, v: serie.v });
     saida.push({ ...m, fonte, simbolo, de: serie.d[0], ate: serie.d[serie.d.length - 1], ult: serie.c[serie.c.length - 1] });
     console.log(`  ${String(m.pos).padStart(2)} ${m.s.padEnd(5)} ${m.n.padEnd(14)} ${fonte.padEnd(32)} ${serie.d[0]} a ${serie.d[serie.d.length - 1]} (${serie.d.length} dias), último US$ ${serie.c[serie.c.length - 1]}${recusas.length ? ` · recusados: ${recusas.join('; ')}` : ''}`);

@@ -146,3 +146,16 @@ test('fonte legível', () => {
   assert.equal(C.fonteLegivel('Yahoo Finance · HYPE32196-USD'), 'Yahoo Finance (HYPE32196-USD)');
   assert.equal(C.fonteLegivel('Binance · XMR/USDT'), 'Binance (XMR/USDT)');
 });
+
+test('a série começa depois da pré-história: buraco longo ou salto de mais de 20 vezes', async () => {
+  const { semPreHistoria } = await import('../scripts/historico-cripto.mjs');
+  const s = { d: ['2023-07-01', '2023-07-02', '2023-07-20', '2023-07-21', '2023-07-22'], c: [0.01, 0.011, 2.3, 2.4, 2.2], o: [1, 2, 3, 4, 5], preco: 2.2 };
+  const r = semPreHistoria(s);
+  assert.deepEqual(r.d, ['2023-07-20', '2023-07-21', '2023-07-22']);
+  assert.deepEqual(r.o, [3, 4, 5]);
+  assert.equal(r.preco, 2.2);
+  const salto = semPreHistoria({ d: ['2025-12-09', '2025-12-10', '2025-12-11'], c: [0.000004, 0.043, 0.04] });
+  assert.deepEqual(salto.d, ['2025-12-10', '2025-12-11']);
+  const normal = { d: ['2026-01-01', '2026-01-02'], c: [10, 14] };
+  assert.equal(semPreHistoria(normal), normal);
+});
