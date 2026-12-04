@@ -391,11 +391,30 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   /* O topo do painel do gráfico mais fino (24/11/2026, pedido do dono: "levemente mais fina essa parte de cima... pro
      design ficar mais clean"): menos espaço em volta e entre as linhas, as letras iguais. Cabeçalho de 69 para 59 px
      (de 66 para 55 até 1.600 px de tela), a chave do BDR de 42 para 36 e a barra do gráfico (#grafico .ga-barra, lá
-     embaixo) de 46 para 42: num BDR, o gráfico começa 20 px mais alto. */
-  .tm-cab { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--ln); min-width: 0; }
-  .tm-cab .cp { flex: 1; }
-  .tm-cab .cp-n { margin-top: 3px; }
-  .tm-cab .cp-p { gap: 3px; }
+     embaixo) de 46 para 42: num BDR, o gráfico começa 20 px mais alto.
+     Mais fino ainda em 04/12/2026 (dono: "deixe essa faixa mais fina, veja quão mais fina é no trading view"; a barra de
+     cima do TradingView tem uns 38 px): o cabeçalho numa linha só, com o nome ao lado do código, a variação ao lado do
+     preço, logo de 24 px e selos mais baixos, de 59 para 35 px; a barra do gráfico de 42 para 33. Os selos não quebram
+     linha: em painel estreito, sai primeiro o nome da empresa, depois o selo do peso no Ibovespa e por fim o do sistema
+     (que o trilho da direita também mostra). Abaixo de 900 px de gráfico, Indicadores e Comparar ficam só com o ícone, para
+     a barra do gráfico não quebrar em duas linhas por causa do crédito do TradingView. */
+  .tm-cab { display: flex; align-items: center; gap: 12px; padding: 5px 12px; border-bottom: 1px solid var(--ln); min-width: 0; container-type: inline-size; }
+  .tm-cab .cp { flex: 1; gap: 10px; }
+  .tm-cab .cp .lg { --t: 24px !important; }
+  .tm-cab .cp-id { display: flex; align-items: baseline; gap: 10px; min-width: auto; }
+  .tm-cab .cp-t { flex: none; font-size: 17px; gap: 7px; }
+  .tm-cab .cp-tipo { padding: 2px 4px; font-size: 8.5px; }
+  .tm-cab .cp-n { margin-top: 0; max-width: 220px; }
+  .tm-cab .cp-p { flex: none; flex-direction: row; align-items: baseline; gap: 7px; padding-left: 12px; }
+  .tm-cab .cp-p b { font-size: 17px; }
+  .tm-cab .cp-p span { white-space: nowrap; }
+  .tm-cab .cp-chips { flex: none; flex-wrap: nowrap; gap: 6px; margin-left: 4px; }
+  .tm-cab .cp-chip { height: 24px; padding: 0 8px 0 5px; font-size: 11.5px; }
+  .tm-cab .cp-chip.mudo { padding-left: 8px; }
+  .tm-cab .rec { padding: 3px 6px; }
+  @container (max-width: 1000px) { .tm-cab .cp-n { display: none; } }
+  @container (max-width: 900px) { .tm-cab .cp-chips > .cp-chip.mudo:not(:first-child) { display: none; } }
+  @container (max-width: 820px) { .tm-cab .cp-chips > .cp-sis { display: none; } }
   .tm-barra { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--ln); flex: none; min-width: 0; overflow: hidden; }
   .seg-fonte button { font-weight: 650; letter-spacing: 0.02em; }
   .seg-fonte small { font-size: 9.5px; font-weight: 500; color: var(--tx4); }
@@ -431,11 +450,11 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   /* telas de 1440 a 1600 px: mesma estrutura, controles mais justos */
   @media (max-width: 1600px) {
     .tm-lista .seg button { padding: 5px 6px; font-size: 10.5px; }
-    .tm-cab { gap: 10px; padding: 7px 12px; }
-    .tm-cab .cp-n { max-width: 190px; }
-    .tm-cab .cp-p b { font-size: 20px; }
+    .tm-cab { gap: 10px; padding: 5px 10px; }
+    .tm-cab .cp-n { max-width: 160px; }
+    .tm-cab .cp-p b { font-size: 16px; }
     .tm-cab .cp-chips { gap: 6px; }
-    .tm-cab .cp-chip { padding: 4px 8px 4px 5px; font-size: 11.5px; }
+    .tm-cab .cp-chip { padding: 0 7px 0 5px; font-size: 11px; }
     .tm-barra { gap: 6px; padding: 0 10px; }
     .tm-barra .seg button { padding: 5px 6px; }
     .tm-barra .tg { padding: 6px 7px; }
@@ -733,7 +752,10 @@ a.agx-l:hover { color: var(--tx); }
 #p-grafico { overflow: clip; }
 #barra[hidden] { display: none; }
 #grafico.ga { display: flex; flex-direction: column; gap: 0; margin: 0; }
-#grafico .ga-barra { flex: none; padding: 5px 10px; border-bottom: 1px solid var(--ln); }
+#grafico .ga-barra { flex: none; padding: 3px 10px; border-bottom: 1px solid var(--ln); }
+#grafico .ga-barra .seg { padding: 2px; }
+#grafico .ga-barra .seg button { padding: 3px 9px; font-size: 12px; }
+#grafico .ga-barra .comp { height: 26px; }
 /* A chave R$ | US$ do BDR no começo da barra do gráfico (desde 24/11/2026; antes era uma linha só dela, o #barra), com um
    filete separando-a dos períodos. Em painel estreito a barra quebra linha como sempre quebrou. */
 #grafico .ga-barra > .seg-fonte { margin-right: 4px; position: relative; }
@@ -793,9 +815,10 @@ a.agx-l:hover { color: var(--tx); }
    de 640 px de largura do gráfico, Indicadores e Comparar ficam só com o ícone (o nome vai no título do botão) e os
    períodos apertam. */
 #grafico.ga { container-type: inline-size; }
+@container (max-width: 900px) { #grafico .ga-barra .ga-rot { display: none; } }
 @container (max-width: 640px) {
   #grafico .ga-barra .ga-rot { display: none; }
-  #grafico .ga-barra .seg button { padding: 4px 6px; }
+  #grafico .ga-barra .seg button { padding: 3px 6px; }
   #grafico .ga-barra .comp { padding: 0 8px; }
 }
 
