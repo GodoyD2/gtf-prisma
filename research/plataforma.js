@@ -219,14 +219,14 @@
   const SEGUNDO = { semestral: 32900 / 2, anual: 29900 / 2 };
   const segundoHTML = (pedido) => `<p class="pf-segundo">Já faz Opções? <button type="button" data-pf="segundo">Swing com 50% off: R$ ${reais(SEGUNDO[pedido] || SEGUNDO.semestral)}</button></p>`;
 
-  // O Private, acima do Black (dono, 02/12/2026): o time inteiro, o Café com Ferri, seis eventos por ano e tudo o que a
-  // The Link faz e vier a fazer. Sem preço de tabela: sob consulta, com vagas limitadas.
-  const PRIVATE = ['Tudo do Black e todos os produtos da The Link Research, os de hoje e os que vierem', 'Contato direto com o time completo: analistas, traders e gestores', 'Café com Ferri: a análise da sua carteira com Rafael Ferri', '6 eventos por ano, exclusivos, com empresários e convidados especiais', 'Um gestor de relacionamento só seu, no WhatsApp', 'Relatórios e teses antes de todo mundo', 'Lugar reservado na sala ao vivo e nos encontros presenciais', 'Presente de boas-vindas do The Link'];
+  // O Private, acima do Black (dono, 02/12/2026): o time inteiro, a análise recorrente da carteira com os analistas, seis
+  // eventos por ano e os produtos do The Link (dono, 04/12/2026, no lugar de "todos os produtos" e do Café com Ferri). Sem preço de tabela: sob consulta, com vagas limitadas.
+  const PRIVATE = ['Tudo do Black e os produtos do The Link', 'Contato direto com o time completo: analistas, traders e gestores', 'Análise da sua carteira de forma recorrente, com nossos melhores analistas', '6 eventos por ano, exclusivos, com empresários e convidados especiais', 'Um gestor de relacionamento só seu, no WhatsApp', 'Relatórios e teses antes de todo mundo', 'Lugar reservado na sala ao vivo e nos encontros presenciais', 'Presente de boas-vindas do The Link'];
   // O Private ao lado dos outros três, no mesmo cartão (dono, 02/12/2026: "é pro private ficar alí do lado também, não
   // embaixo... o private precisa de uma imagemzinha também"): preto e dourado, com o leque de tudo o que vem nele.
   function privateHTML(pedido) {
     const black = PLANOS[PLANOS.length - 1];
-    const itens = ['Todos os produtos da The Link Research, os de hoje e os que vierem', 'Café com Ferri: a análise da sua carteira', '6 eventos por ano com empresários e convidados', 'O time completo ao seu lado, no WhatsApp'];
+    const itens = ['Produtos do The Link', 'Análise da sua carteira de forma recorrente, com nossos melhores analistas', '6 eventos por ano com empresários e convidados', 'O time completo ao seu lado, no WhatsApp'];
     return `<div class="plano pf-cartao pf-private"><span class="selo">Vagas limitadas</span>
       <div class="pf-topo-plano"><div class="pf-leque pf-leque-4" aria-hidden="true">${['tf', 'desafio', 'mensais', 'sanita'].map((q) => `<div class="pf-mini">${capaMini(q)}</div>`).join('')}</div>
         <span class="plano-nome">Private</span><p class="pf-lema">Para quem quer a The Link Research inteira, com o time ao lado.</p></div>
@@ -351,7 +351,7 @@
     return [
       ['Dá para usar o site sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
       ['Como entro no desafio e nas aulas?', 'No Pro e no Black, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
-      ['O que é o Private?', 'O plano mais completo da The Link Research: tudo do Black e todos os produtos, os de hoje e os que vierem, contato direto com o time, o Café com Ferri (a análise da sua carteira), 6 eventos exclusivos por ano e um gestor de relacionamento. As vagas são limitadas e o preço é sob consulta.'],
+      ['O que é o Private?', 'O plano mais completo da The Link Research: tudo do Black e os produtos do The Link, contato direto com o time, a análise da sua carteira de forma recorrente com os nossos melhores analistas, 6 eventos exclusivos por ano e um gestor de relacionamento. As vagas são limitadas e o preço é sob consulta.'],
       ['Já faço o Desafio de Opções. Posso fazer o Swing Trade também?', `Pode, com 50% de desconto: quem já faz o Desafio de Opções leva o Swing Trade por R$ ${reais(SEGUNDO.anual)} por mês no anual (R$ ${reais(SEGUNDO.semestral)} no semestral). O Black já traz os dois.`],
       ['Como funciona o cupom?', c ? `No cartão do Black, toque em "Resgatar cupom": o desconto de ${c.desconto}% vale na assinatura inteira, nas renovações também, e o código já vai aplicado para a compra.` : 'Quando houver um cupom aberto, ele aparece no cartão do Black, com o botão "Resgatar cupom".'],
       ['Como funcionam o semestral e o anual?', `Você paga o período inteiro de uma vez, mais barato por mês. No Investidor, R$ ${reais(r.semestral)} por mês no semestral e R$ ${reais(r.anual)} no anual, contra R$ ${reais(r.mensal)} no mensal. O Pro e o Black não têm mensal: o Pro sai por R$ ${reais(m.semestral)} por mês no semestral e R$ ${reais(m.anual)} no anual, e o Black por R$ ${reais(t.semestral)} e R$ ${reais(t.anual)}. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
