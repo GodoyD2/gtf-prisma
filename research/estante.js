@@ -127,7 +127,7 @@
     const cad = IC.cadeado || CADEADO;
     const item = (it) => {
       const linha = `<div class="est-linha">${it.breve ? '<span class="est-breve">Em breve</span>' : `<span class="est-ed">${esc(it.ed)}</span>`}${it.trava ? `<span class="est-cad">${cad}Assinantes</span>` : ''}</div>`;
-      const txt = `<div class="est-txt">${linha}<h3>${esc(it.titulo)}</h3><p>${esc(it.desc)}</p></div>`;
+      const txt = `<div class="est-txt">${linha}<h3>${esc(it.titulo)}</h3></div>`;
       return it.href ? `<a class="est-item" href="${esc(it.href)}">${capa(it, esc)}${txt}</a>` : `<div class="est-item est-item-breve">${capa(it, esc)}${txt}</div>`;
     };
     return `<section class="est" aria-labelledby="est-titulo"><div class="wrap">

@@ -1545,7 +1545,7 @@
   // O mapa da home é o do Ibovespa ou, no lugar dele, o do S&P 500 ou o do Nasdaq-100 (research/mapas.js; desde
   // 20/11/2026, pedido do dono: "substituir pelo do ibov, apertando um botão"). Sem o arquivo dos mapas dos EUA,
   // a lista vem vazia e o cartão fica só com o do Ibovespa, sem o seletor.
-  const SUB_MAPA_IBOV = 'Uma empresa por bloco, do tamanho do peso dela no índice';
+  const SUB_MAPA_IBOV = '';
   const mapasEua = () => (VIEWS.mapa?.ligar && window.PrismaMapas?.INDICES) || {};
   // A cor de cada período tem o seu limite: ±3% num dia é muito, num ano é nada.
   const PERIODOS_MAPA = {
@@ -1708,7 +1708,7 @@
               <div class="hi-cab">
                 <div class="hi-num"><span class="hi-rot">Ibovespa</span>
                   <div class="hi-valor"><span class="tn" data-vp="IBOV">${num(M.ibovNivel, 0)}</span><span class="hi-pill ${cls(M.ibovD1)}" data-vpill="IBOV">${delta(M.ibovD1, 2)}</span></div>
-                  <div class="hi-ctx"><span id="home-ibov-ctx"></span><span class="hi-quando" data-vq>${esc(ROTULO_PRECO)}</span><a class="hi-mais" href="#/ibovespa">Desde 1995 e o P/L ${IC.seta}</a></div></div>
+                  <div class="hi-ctx"><span id="home-ibov-ctx"></span><a class="hi-mais" href="#/ibovespa">Desde 1995 e o P/L ${IC.seta}</a></div></div>
                 <div class="seg" id="home-ibov-jan">${Object.keys(JANELAS_IBOV).map((f) => `<button type="button" data-f="${f}"${f === st.ibov ? ' class="on"' : ''}>${f}</button>`).join('')}</div>
               </div>
               <div class="grafico" id="home-ibov-g"></div>
@@ -1839,7 +1839,7 @@
         // diz quantas. A página do mapa dos EUA tem todas.
         let frase = def ? 'Carregando as cotações…' : SUB_MAPA_IBOV; let nota = '';
         const sub = () => { $('#mapa-sub').textContent = `${frase}${nota}`; };
-        const aoDesenhar = ({ mostrados, total }) => { nota = mostrados < total ? ` · as ${mostrados} maiores de ${total}` : ''; sub(); };
+        const aoDesenhar = ({ mostrados, total }) => { nota = ''; sub(); };
         sub();
         if (!def) {
           pararMapa = G.mapa($('#mapa'), gruposDoMapa(st.mapa), { legivel: true, aoDesenhar });
@@ -2928,19 +2928,16 @@
             <div class="painel-rot"><span>Recomendação da equipe</span><img src="/research/marca/the-link-research_assinatura_${document.documentElement.dataset.tema === 'escuro' ? 'negativo' : 'cor'}.svg" alt="The Link Research"></div>
             ${g?.rec ? `<div>${recChip(g.rec, true)}</div><h3>${esc(recTxt)}</h3>` : gv ? '<div><span class="rec rec-oculta g">Recomendação</span></div><h3>A equipe tem recomendação</h3>' : cobrePrincipal ? `<h3>A equipe cobre a ${esc(e.principal)}</h3><p>A recomendação e o preço-alvo da equipe são da ${esc(e.principal)}, a classe mais negociada da empresa: o alvo de uma classe não vale para a outra.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a ${esc(e.principal)} ${IC.seta}</a>` : e.tipo === 'bdr' ? '<h3>Ainda sem recomendação</h3><p>A equipe ainda não publicou recomendação para este BDR.</p>' : '<h3>Fora da cobertura dos analistas</h3><p>A equipe ainda não publicou recomendação para esta ação. O Sistema de valor ao lado cobre a bolsa inteira.</p>'}
             ${fin(g?.alvo) ? `<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>${brl(g.alvo)}</b><span class="${cls(g.potencial)}">${pct(g.potencial, 0, true)}</span></div>${alvoBarra(e.preco, g.alvo)}<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--tinta-3)"><span>Hoje ${brl(e.preco)}</span><span>Alvo ${brl(g.alvo)}</span></div></div>` : g?.rec ? '<p class="mudo">Sem preço-alvo publicado nesta edição.</p>' : gv?.alvo ? '<div><div class="mudo" style="font-size:12px;margin-bottom:6px">Nosso preço-alvo</div><div class="alvo-grande"><b>R$ 00,00</b><span>00%</span></div><div class="oculta-barra" style="width:100%;margin:10px 0"></div></div>' : ''}
-            <div class="painel-pe">${gv ? `${gv.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)}` : g ? `${g.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'}${esc(MES_DO_GUIA)} · ${esc(g.faixa || '')}${g.alvoEm ? ` · alvo de ${dataBr(g.alvoEm)}` : ''}` : e.tipo === 'bdr' ? 'Sem recomendação da equipe para este BDR' : `Cobertura da equipe: ${COM_REC} ações`}</div>
           </div>`, ...travaRec)}
           ${bdr ? consensoBdrHtml(e, g) : pro(`<div class="card painel" style="height:100%">
             <div class="painel-rot"><span>Sistema de valor</span><span class="chip">quantitativo</span></div>
             ${e.principal && !e.v ? `<div><span class="chip">Pela ${esc(e.principal)}</span></div><h3>O Sistema lê a ${esc(e.principal)}</h3><p>A régua compara o preço da classe mais negociada com a história da empresa; a leitura da ${esc(e.principal)} vale para a companhia.</p><a class="mais" href="${linkAcao(e.principal)}">Ver a leitura ${IC.seta}</a>` : `${v.veredito ? `<div>${chipV(v.veredito, true)}</div>` : v.vV ? `<div>${chipOculto(true)}</div>` : '<div><span class="chip">Fora da régua</span></div>'}
             <h3>${esc(v.explicacao?.titulo || (v.vV ? 'O Sistema tem leitura desta ação' : 'Sem avaliação'))}</h3>
             <p>${esc(v.explicacao?.texto || '')}</p>`}
-            <div class="painel-pe">${e.tipo === 'bdr' ? 'O Sistema de valor cobre as ações brasileiras com balanço na CVM: o BDR fica de fora.' : `${g?.rec ? 'Lê só os números; a recomendação da casa é a da equipe. ' : ''}Compara a ação com a própria história de ${M.historiaDe} a ${M.historiaAte}, confere se o lucro acompanha e mede a reação ao juro. Cenário vigente: ${esc(M.cenario?.atual || 'B')}.`}</div>
           </div>`, 'Leitura do Sistema de valor', 'A leitura e a explicação ficam com os assinantes.', 'investidor', { botao: 'Assinar', origem: 'papel', x: t })}
           <div class="card painel prisma-card">
             <div class="painel-rot"><span>Fatores da ${bdr ? 'companhia' : 'ação'}</span><span style="color:var(--escuro-tinta-3)">${e.fatEntre === 'bdrs' ? 'percentil entre os BDRs' : 'percentil no mercado'}</span></div>
             <div class="leque">${leque}</div>
-            <p>${e.fatEntre === 'bdrs' ? 'Seis fatores de 0 a 100 em percentil. Valor, qualidade, crescimento e dividendos comparam a companhia com os outros BDRs; momento e risco, que saem do preço, com o mercado inteiro. Quanto mais longo o raio, melhor.' : `Seis fatores, cada um de 0 a 100 em percentil contra o mercado. Quanto mais longo o raio, melhor a ação naquele fator.${bdr ? ' No BDR entram só momento e risco, que vêm do preço: os quatro de balanço comparam as ações brasileiras.' : ''}${e.fatDe ? ` Os fatores são da empresa, medidos pela ${esc(e.fatDe)}, o papel mais negociado dela.` : ''}`}</p>
           </div>
         </div>
       </section>
