@@ -109,9 +109,9 @@
     if (ARTE_DE[it.id]) return capaDeRelatorio(it, esc);
     const canto = it.id === 'dia' ? dm(it.data) : mesCurto(it.ed);
     let corpo = '';
-    if (it.id === 'cart') corpo = `<div class="est-capa-barras">${it.carteiras.map((c, i) => `<i style="--c:${esc(c.cor || '#47b7eb')};--h:${[58, 82, 70][i] || 60}%"></i>`).join('')}</div>`;
+    if (it.id === 'cart') corpo = `<div class="est-capa-barras">${it.carteiras.map((c, i) => `<i style="--c:${esc(c.cor || '#7c97ff')};--h:${[58, 82, 70][i] || 60}%"></i>`).join('')}</div>`;
     else if (it.id === 'dia') corpo = `<p class="est-capa-manchete">${esc(it.desc)}</p>`;
-    const pe = it.id === 'cart' ? it.carteiras.map((c) => `<span><i style="background:${esc(c.cor || '#47b7eb')}"></i>${esc(c.nome)}</span>`).join('') : peDaCapa(it);
+    const pe = it.id === 'cart' ? it.carteiras.map((c) => `<span><i style="background:${esc(c.cor || '#7c97ff')}"></i>${esc(c.nome)}</span>`).join('') : peDaCapa(it);
     return `<div class="est-moldura" aria-hidden="true"><div class="est-capa est-capa-${it.id}${it.fech ? ' est-capa-fech' : ''}">${TL}
       <div class="est-capa-topo"><span>The Link Research</span><span>${esc(canto)}</span></div>
       <div class="est-capa-meio"><span class="est-capa-kicker">${esc(it.kicker)}</span><b class="est-capa-tit">${esc(it.titulo)}</b>${it.id === 'dia' ? '' : `<span class="est-capa-ed">${esc(it.ed)}</span>`}</div>

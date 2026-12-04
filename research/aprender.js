@@ -97,7 +97,7 @@
       if (!vivo || !$('#ap-corpo')) return;
       const t = C.TOPICO[id];
       if (!t) { $('#ap-corpo').innerHTML = '<div class="card" style="padding:28px"><p>Tópico não encontrado.</p><a class="btn" href="#/aprender">Ver os tópicos</a></div>'; return; }
-      document.title = `${t.nome} · Aprender · The Link`;
+      document.title = `${t.nome} · Aprender · The Link Research`;
       $('#ap-mig').textContent = t.nome;
       const mod = C.MODULOS.find((m) => m.id === t.modulo);
       const irmaos = C.TOPICOS_DO_MODULO(t.modulo);

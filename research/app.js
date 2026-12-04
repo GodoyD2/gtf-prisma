@@ -560,7 +560,7 @@
    */
   let nCapa = 0;
   const imgLogo = (t, x, y, tam, id, d) => `<g class="an-logo" style="--d:${d || 0}ms"><clipPath id="${id}"><rect x="${x}" y="${y}" width="${tam}" height="${tam}" rx="${tam * 0.26}"/></clipPath><rect x="${x}" y="${y}" width="${tam}" height="${tam}" rx="${tam * 0.26}" fill="#1a1e29"/>${LOGOS.has(t) ? `<image href="${logoSrc(t)}" x="${x}" y="${y}" width="${tam}" height="${tam}" clip-path="url(#${id})"/>` : `<text x="${x + tam / 2}" y="${y + tam * 0.6}" text-anchor="middle" font-family="Archivo, Inter, sans-serif" font-weight="800" font-size="${tam * 0.26}" fill="#a9b0c4">${esc(String(t).slice(0, 4))}</text>`}<rect x="${x + 0.5}" y="${y + 0.5}" width="${tam - 1}" height="${tam - 1}" rx="${tam * 0.26 - 0.5}" fill="none" stroke="rgba(255,255,255,0.12)"/></g>`;
-  const ESP_STOPS = '<stop offset="0" stop-color="#0B667D"/><stop offset=".55" stop-color="#1A9CD6"/><stop offset="1" stop-color="#7ECDF1"/>';
+  const ESP_STOPS = '<stop offset="0" stop-color="#1B3FCF"/><stop offset=".55" stop-color="#2450F0"/><stop offset="1" stop-color="#9FB3FF"/>';
   const corArte = (v) => (!fin(v) || Math.abs(v) < 0.00005 ? '#a9b0c4' : v > 0 ? '#34c48b' : '#ff6b70');
   const pctArte = (v, c = 2) => pct(v, c, true).replace('-', '−');
   const curtoArte = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ''));
@@ -583,7 +583,7 @@
   }
   // alto: a arte do quadro da home (1200 x 740, dez/2026). O quadro dá à arte a maior parte da altura do cartão e a largura
   // não muda, então a arte ganha altura e os elementos crescem dentro dela, em vez de a de 630 ser cortada nas laterais.
-  function moldura(k, { rotulo, data, cor = '#1A9CD6', txt = '#fff', marca = false, luz = true, alto = false }) {
+  function moldura(k, { rotulo, data, cor = '#2450F0', txt = '#fff', marca = false, luz = true, alto = false }) {
     const H = alto ? 740 : 630;
     const d = dia(data);
     const quando = `${SEM_CURTA[d.getDay()].toUpperCase()} · ${d.getDate()} ${MES_C[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
@@ -674,7 +674,7 @@
     const valorProv = (v) => `R$ ${num(v, v >= 0.1 ? 2 : 4)}`;
     const tipoProv = (tp) => (/JCP|JUROS/i.test(tp || '') ? 'JCP' : /REST/i.test(tp || '') ? 'RESTITUIÇÃO' : /REND/i.test(tp || '') ? 'RENDIMENTO' : 'DIVIDENDO');
     // Ordem dentro do dia: banco central, indicador em destaque, balanço, outro indicador, data-com, pagamento.
-    const itemMacro = (e) => ({ ordem: ehBC(e) ? 0 : e.destaque ? 1 : 2.2, hora: e.hora, titulo: e.titulo, cor: e.pais === 'US' ? '#5abeed' : '#a9b0c4', meta: [horaAg(e.hora), e.pais === 'US' ? 'EUA' : 'BRASIL'].filter(Boolean).join(' · ') });
+    const itemMacro = (e) => ({ ordem: ehBC(e) ? 0 : e.destaque ? 1 : 2.2, hora: e.hora, titulo: e.titulo, cor: e.pais === 'US' ? '#8ea6ff' : '#a9b0c4', meta: [horaAg(e.hora), e.pais === 'US' ? 'EUA' : 'BRASIL'].filter(Boolean).join(' · ') });
     const itemBal = (e, ontem) => ({ ordem: 2, t: e.ticker, peso: EMP[e.ticker]?.vm || 0, titulo: e.titulo, cor: '#E8A23A', meta: ['BALANÇO', e.periodo, ontem ? 'SAIU ONTEM À NOITE' : /após/.test(e.hora || '') ? 'APÓS O FECHAMENTO' : ''].filter(Boolean).join(' · ') });
     const itemProv = (p, com) => ({ ordem: com ? 2.5 : 4, t: p.t, peso: EMP[p.t]?.liq || 0, titulo: EMP[p.t]?.n || p.t, cor: '#34c48b', meta: `${com ? 'DATA-COM' : 'PAGAMENTO'} · ${tipoProv(p.tipo)}`, valor: valorProv(p.valor) });
     // A mesma empresa com dois proventos no mesmo dia (dividendo e JCP da Tegma) é uma linha só.
@@ -906,7 +906,7 @@
     const vals = todas.slice(i0);
     const datas = P.datas.slice(i0);
     const idx = vals.map((v, i) => (fin(v) ? i : -1)).filter((i) => i >= 0);
-    const cor = n.cvm ? '#E8A23A' : '#1A9CD6';
+    const cor = n.cvm ? '#E8A23A' : '#2450F0';
     const txt = n.cvm ? '#0B0D12' : '#fff';
     const m = moldura(k, { rotulo: n.rotulo, data: n.data, cor, txt, alto });
     // na alta (quadro da home, 1200 x 740), logo, código, nome, preço e gráfico crescem uns 20%
@@ -1085,7 +1085,7 @@
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
     if (naBarra) { const barra = naBarra.parentElement; const b = naBarra.getBoundingClientRect(); const r = barra.getBoundingClientRect(); if (b.left < r.left || b.right > r.right) barra.scrollLeft += b.left - r.left - 16; }
-    document.title = `${V.titulo ? `${V.titulo(arg)} · ` : ''}The Link`;
+    document.title = `${V.titulo ? `${V.titulo(arg)} · ` : ''}The Link Research`;
     if (rolar) window.scrollTo(0, 0);
     rolar = true;
   }
@@ -1767,7 +1767,7 @@
           </section>
 
           <section class="secao home-cta">
-            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo do The Link</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No ${NOME_DO_TOPO}, as carteiras recomendadas, o modo Trader, a sala ao vivo e o Desafio de opções.</span></div>
+            <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link Research</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No ${NOME_DO_TOPO}, as carteiras recomendadas, o modo Trader, a sala ao vivo e o Desafio de opções.</span></div>
             <a class="btn btn-claro btn-g" href="#/planos">Assinar a partir de R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} por mês</a>
           </section>
         </div>`;
@@ -4075,7 +4075,7 @@
     { id: 'xp', nome: 'XP', tel: '5511998429062', logo: '/research/logos/XPBR31.svg' },
     { id: 'btg', nome: 'BTG', completo: 'BTG Pactual', tel: '5511998429062', logo: '/research/logos/BPAC11.svg' },
   ];
-  const linkAutomatizada = (c, k) => `https://wa.me/${k.tel}?text=${encodeURIComponent(`Olá! Vi a carteira ${c.nome} no The Link e quero aplicá-la de forma automatizada na minha conta da ${k.completo || k.nome}.`)}`;
+  const linkAutomatizada = (c, k) => `https://wa.me/${k.tel}?text=${encodeURIComponent(`Olá! Vi a carteira ${c.nome} na The Link Research e quero aplicá-la de forma automatizada na minha conta da ${k.completo || k.nome}.`)}`;
   const automatizadaHtml = (c) => `<section class="secao card aut" style="margin-top:22px"><div class="aut-txt"><h3 class="card-titulo">Carteira automatizada</h3><p class="card-sub">Quer esta carteira aplicada e rebalanceada na sua conta? Escolha a corretora e fale com a assessoria pelo WhatsApp.</p></div>
       <div class="aut-corretoras" role="list">${CORRETORAS_AUTOMATIZADA.map((k) => `<a class="aut-btn" role="listitem" href="${linkAutomatizada(c, k)}" target="_blank" rel="noopener" data-corretora="${k.id}" aria-label="Aplicar a carteira ${esc(c.nome)} na ${k.completo || k.nome}, pelo WhatsApp">${k.logo ? `<img src="${k.logo}" alt="" width="28" height="28">` : `<span class="aut-sigla aut-${k.id}" aria-hidden="true">G</span>`}<span>${k.nome}</span></a>`).join('')}</div>
       <p class="aut-aviso">O atendimento é feito por assessoria de investimentos parceira, separada da equipe de análise. Ela confere se a carteira cabe no seu perfil antes de aplicar.</p></section>`;
@@ -4215,12 +4215,12 @@
     ]],
   ];
   const PERGUNTAS_PLANOS = [
-    ['Dá para usar o The Link sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
+    ['Dá para usar o site sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
     ['Já sou aluno do Desafio. Preciso pagar por ele de novo?', () => `Não. Embaixo do cartão do ${NOME_DO_TOPO} há a opção sem o Desafio e o curso, por R$ ${reais(precoNoPeriodo('proSemDesafio', 'anual').porMes)} por mês no anual, com todo o resto: carteiras recomendadas, modo Trader, sala Trading Floor, aula mensal, análise da carteira com IA e contato com os analistas.`],
     ['Como entro no Desafio e no curso de opções?', () => `No ${NOME_DO_TOPO}, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.`],
     ['Como funciona o cupom?', () => { const c = cupomDoBlack(); return c ? `No cartão do ${NOME_DO_TOPO}, toque em "Resgatar cupom": o desconto de ${c.desconto}% vale na assinatura inteira, nas renovações também, e o código já vai aplicado para a compra.` : `Quando houver um cupom aberto, ele aparece no cartão do ${NOME_DO_TOPO}, com o botão "Resgatar cupom".`; }],
     ['Como funcionam o semestral e o anual?', () => `Você paga o período inteiro de uma vez, mais barato por mês que no mensal. No Investidor, R$ ${reais(precoNoPeriodo('investidor', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('investidor', 'anual').porMes)} no anual, contra R$ ${reais(PRECO_MENSAL.investidor)} no mensal. O ${NOME_DO_TOPO} não tem mensal: sai por R$ ${reais(precoNoPeriodo('pro', 'semestral').porMes)} por mês no semestral e R$ ${reais(precoNoPeriodo('pro', 'anual').porMes)} no anual. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
-    ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do The Link, para quem assina o plano com a sala.'],
+    ['Onde passa a aula mensal?', 'No Zoom, para quem assina o Black. O acesso é liberado no e-mail da compra.'],
     ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
     ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
   ];
@@ -4291,7 +4291,7 @@
         <tbody>${RECURSOS_PLANOS.map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="3" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
       </table>`;
       return `<div class="wrap">
-        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research do The Link, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No ${NOME_DO_TOPO}, as carteiras recomendadas, o modo Trader, a sala ao vivo e o Desafio de opções.</p></div></div>
+        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link Research, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No ${NOME_DO_TOPO}, as carteiras recomendadas, o modo Trader, a sala ao vivo e o Desafio de opções.</p></div></div>
         <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-per="${k}" aria-pressed="${k === st.periodo}"${k === st.periodo ? ' class="on"' : ''}>${per.nome}${seloDoPeriodo(k)}</button>`).join('')}</div></div>
         <div class="planos" id="pl-cartoes">${cartoesDosPlanos(st.periodo)}</div>
         <p class="pl-garantia">${IC.check}<span>Garantia de 7 dias: se você se arrepender, pede o reembolso em até 7 dias da compra e recebe o valor inteiro de volta.</span></p>
@@ -4303,7 +4303,7 @@
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Dúvidas</p><h2 class="titulo-secao">Perguntas frequentes</h2></div></div>
           <div class="pl-faq">${PERGUNTAS_PLANOS.map(([p, r]) => `<details><summary>${p}</summary><p>${typeof r === 'function' ? r() : r}</p></details>`).join('')}</div>
         </section>
-        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#7ecdf1">Para assessorias e family offices</p><h2>O The Link com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com o The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
+        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>A The Link Research com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com o The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${IC.check}<span>${t}</span></li>`).join('')}</ul></div></section>
       </div>`;
     },
     montar() {

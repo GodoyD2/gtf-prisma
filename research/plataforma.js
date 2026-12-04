@@ -1,12 +1,11 @@
 /*
- * Plataforma (cópia de trabalho do site do Prisma, desde 01/12/2026, pedido do dono): o portal do The Link, com
- * todas as unidades numa conta só. Cada produto mantém a sua marca: The Link Research, os Desafios (Opções e Swing
- * Trade), o Trading Floor (a sala ao vivo) e a The Link Educacional (cursos, hoje na Memberkit).
+ * Plataforma (desde 01/12/2026, pedido do dono): o site da The Link Research, com o research da equipe e os cursos
+ * da The Link Educacional (hoje na Memberkit) numa conta só.
  *
- * - A porta de entrada é o Mercado, que é de graça e de todo dia. No alto dele, "Agora no The Link" mostra o pulso das
- *   unidades: a sala ao vivo, a última operação do Desafio e a leitura do dia da equipe.
- * - O menu é por unidade (Mercado, Research, Desafios, Ao vivo, Cursos, Comunidade). Cada área tem a sua linha de
- *   seções, e as páginas que já existiam só mudam de lugar.
+ * - O Trading Floor (a sala ao vivo) e os Desafios (Opções e Swing Trade) NÃO ficam neste site (dono, 04/12/2026: "não
+ *   vão poder fazer parte do nosso site. Mas, cursos sim... podem ser vendidos por lá no pacote, mas não podem estar na
+ *   mesma plataforma"). Eles só aparecem nos planos, como parte do pacote; o acesso é em outra plataforma.
+ * - A porta de entrada é a home do Prisma (o Mercado), com a estante de cursos e os planos no fim.
  * - Os planos são uma escada, e cada degrau contém o de cima: Investidor, Pro (um desafio, Opções ou Swing Trade) e Black.
  *
  * Registrado no app.js como as outras páginas: window.PrismaPlataforma.paginas(dd) devolve as telas novas e embrulha
@@ -15,73 +14,8 @@
 (() => {
   'use strict';
 
-  /* ================================================================== Desafio de Opções */
-  // Copiado do painel dos traders em 30/11/2026: as 15 abertas e as encerradas desde 19/10. Quando o painel for ligado,
-  // estas linhas saem e os números passam a vir de lá.
-  // [entrada, saída, trader, opção, C/P, strike, vencimento, preço de entrada, preço atual ou de saída, quantidade]
-  const RESUMO = { acumulado: 162815, acerto: 0.782, operacoes: 194, abertas: 15, em: '30/11' };
-  const LINHAS = [
-    ['30/11', null, 'Sanita', 'ECORA800', 'C', 8.06, '15/01/2027', 0.88, 0.91, 2300],
-    ['30/11', null, 'Sanita', 'MBRFA186', 'C', 18.69, '15/01/2027', 1.37, 1.40, 1400],
-    ['30/11', null, 'Ferri', 'MGLUL110', 'C', 10.10, '18/12/2026', 1.12, 2.34, 1800],
-    ['30/11', null, 'Sanita', 'VAMOA356', 'C', 3.56, '15/01/2027', 0.27, 0.31, 7400],
-    ['27/11', null, 'Artur Horta', 'ENEVA310', 'C', 31.00, '15/01/2027', 1.00, 0.84, 2000],
-    ['27/11', null, 'Artur Horta', 'JHSFA111', 'C', 11.15, '15/01/2027', 0.64, 0.66, 3200],
-    ['27/11', null, 'Sanita', 'NATUA500', 'C', 5.00, '15/01/2027', 0.67, 0.38, 2900],
-    ['27/11', null, 'Sanita', 'CSNAA501', 'C', 5.01, '15/01/2027', 0.13, 0.12, 14300],
-    ['18/11', null, 'Ferri', 'PCAR3', 'C', 2.97, null, 2.97, 2.97, 600],
-    ['17/11', null, 'Artur Horta', 'EMBJA113', 'C', 113.89, '15/01/2027', 5.24, 2.91, 300],
-    ['10/11', null, 'Ferri', 'MGLUL605', 'C', 6.05, '18/12/2026', 0.85, 6.12, 3000],
-    ['10/11', null, 'Artur Horta', 'CXSEL234', 'C', 21.17, '18/12/2026', 1.38, 0.18, 1400],
-    ['09/11', null, 'Sanita', 'CSNAL480', 'C', 4.80, '18/12/2026', 0.39, 0.02, 5100],
-    ['05/11', null, 'Artur Horta', 'VALEL693', 'C', 64.20, '18/12/2026', 2.36, 0.15, 800],
-    ['27/10', null, 'Ferri', 'MGLUL505', 'C', 5.05, '18/12/2026', 1.18, 7.03, 1600],
-    ['26/11', '27/11', 'Ferri', 'MOVIL608', 'C', null, null, 0.96, 2.32, 2000],
-    ['26/11', '30/11', 'Sanita', 'COGNA185', 'C', 1.84, '15/01/2027', 0.15, 0.27, 13300],
-    ['25/11', '27/11', 'Artur Horta', 'EQTLA350', 'C', 34.99, '15/01/2027', 1.83, 5.25, 1000],
-    ['23/11', '30/11', 'Sanita', 'BBDCA148', 'C', 14.09, '15/01/2027', 0.62, 2.27, 3200],
-    ['19/11', '26/11', 'Sanita', 'GOAUL121', 'C', 11.95, '18/12/2026', 0.30, 0.48, 6600],
-    ['16/11', '19/11', 'Sanita', 'VBBRL30', 'C', 30.19, '18/12/2026', 1.59, 1.70, 1200],
-    ['13/11', '27/11', 'Sanita', 'ROXOL12', 'C', 12.00, '18/12/2026', 0.71, 1.00, 2800],
-    ['13/11', '26/11', 'Artur Horta', 'UGPAL324', 'C', 32.75, '18/12/2026', 1.02, 1.48, 1800],
-    ['12/11', '13/11', 'Sanita', 'LWSAX326', 'P', 3.26, null, 0.31, 0.32, 6400],
-    ['11/11', '19/11', 'Ferri', 'COGNK139', 'C', 1.39, null, 0.13, 0.20, 15400],
-    ['10/11', '27/11', 'Sanita', 'GGBRL263', 'C', 26.37, null, 1.09, 1.38, 1800],
-    ['09/11', '12/11', 'Sanita', 'BEEFL287', 'C', 2.87, null, 0.23, 0.25, 8700],
-    ['06/11', '27/11', 'Ferri', 'ITUBL448', 'C', null, null, 1.60, 4.30, 1200],
-    ['05/11', '09/11', 'Sanita', 'SBSPL130', 'C', null, null, 1.09, 2.20, 1900],
-    ['04/11', '10/11', 'Sanita', 'BBDCL153', 'C', null, null, 0.37, 0.74, 5400],
-    ['03/11', '04/11', 'Sanita', 'PRIOX640', 'P', null, null, 1.70, 3.40, 1200],
-    ['03/11', '05/11', 'Sanita', 'SUZBL521', 'C', null, null, 1.45, 2.10, 1400],
-    ['29/10', '10/11', 'Artur Horta', 'EMBJL106', 'C', null, null, 4.17, 10.40, 400],
-    ['27/10', '16/11', 'Ferri', 'PETRX551', 'P', null, null, 1.48, 7.10, 1300],
-    ['27/10', '03/11', 'Sanita', 'ABEVW151', 'P', null, null, 0.33, 0.66, 6000],
-    ['23/10', '19/11', 'Ferri', 'MRVEK830', 'C', null, null, 1.21, 0.00, 1600],
-    ['22/10', '27/10', 'Sanita', 'SAUDK170', 'C', null, null, 0.62, 0.18, 3200],
-    ['21/10', '27/10', 'Sanita', 'TIMSK213', 'C', null, null, 0.31, 0.10, 6500],
-    ['21/10', '27/10', 'Sanita', 'VIVTK343', 'C', null, null, 1.10, 0.32, 1800],
-    ['21/10', '27/10', 'Sanita', 'POMOK484', 'C', null, null, 0.40, 0.07, 5000],
-    ['21/10', '19/11', 'Ferri', 'ROXOK127', 'C', null, null, 0.92, 0.00, 2000],
-    ['21/10', '27/10', 'Sanita', 'ASAIL177', 'C', null, null, 0.64, 0.01, 3100],
-    ['20/10', '27/10', 'Ferri', 'BHIA3', 'C', null, null, 1.30, 0.99, 1300],
-    ['20/10', '19/11', 'Artur Horta', 'BBDCK236', 'C', null, null, 0.54, 0.00, 3700],
-    ['20/10', '27/10', 'Sanita', 'CVCBK180', 'C', null, null, 0.14, 0.01, 14300],
-    ['20/10', '19/11', 'Ferri', 'ITUBK501', 'C', null, null, 2.58, 0.00, 800],
-    ['20/10', '27/10', 'Sanita', 'LRENK181', 'C', null, null, 0.44, 0.01, 4500],
-    ['19/10', '19/11', 'Artur Horta', 'CEABK140', 'C', null, null, 1.40, 0.00, 1400],
-    ['19/10', '27/10', 'Sanita', 'MRVEL900', 'C', null, null, 0.93, 0.06, 2200],
-    ['19/10', '27/10', 'Sanita', 'RADLK232', 'C', null, null, 0.80, 0.02, 2500],
-    ['19/10', '22/10', 'Sanita', 'LWSAK590', 'C', null, null, 0.32, 0.48, 6200],
-  ];
-  const TRADERS = ['Sanita', 'Ferri', 'Artur Horta'];
-  const MESES = { 10: 'Outubro', 11: 'Novembro', 12: 'Dezembro' };
-  // Nome da empresa quando o papel não está no pacote do Prisma.
-  const NOMES = { JHSF: 'JHSF', NATU: 'Natura', PCAR: 'GPA', ROXO: 'Nubank', LWSA: 'Locaweb', BEEF: 'Minerva', POMO: 'Marcopolo', BHIA: 'Casas Bahia', CVCB: 'CVC' };
-
   /* ================================================================== cursos (The Link Educacional, na Memberkit) */
   const CURSOS = [
-    { id: 'desafio', nome: 'Desafio de Opções', sub: '23 aulas · 12h19', prog: 0.18 },
-    { id: 'tf', nome: 'Trading Floor', sub: 'Gravações da sala' },
     { id: 'mensais', nome: 'Aulas Mensais com Sérgio Sanita' },
     { id: 'zero', nome: 'Do Zero ao Investidor Profissional' },
     { id: 'sanita', nome: 'Mentoria Sanita' },
@@ -114,33 +48,25 @@
   // maioria chega, e quem tiver o link não vê as posições abertas sem escolher outro degrau.
   const ler = (k, p) => { try { return localStorage.getItem(k) || p; } catch (e) { return p; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* aba anônima */ } };
-  // O link também escolhe: ?ver=completo, ?sala=fechada (e ?limpo esconde a prévia, para fotos).
+  // O link também escolhe: ?ver=completo (e ?limpo esconde a prévia, para fotos).
   const Q = new URLSearchParams(location.search);
   const doLink = (k, chave, validos) => { const v = Q.get(k); if (v && validos.includes(v)) { gravar(chave, v); return v; } return null; };
   let ver = doLink('ver', 'prisma.plataforma.plano', NIVEIS) || ler('prisma.plataforma.plano', 'visitante');
   if (!NIVEIS.includes(ver)) ver = 'visitante';
-  let sala = doLink('sala', 'prisma.plataforma.sala', ['aberta', 'fechada']) || ler('prisma.plataforma.sala', 'aberta');
-  if (!['aberta', 'fechada'].includes(sala)) sala = 'aberta';
   const LIMPO = Q.has('limpo');
   let previaAberta = false;
   const tem = (nivel) => NIVEIS.indexOf(ver) >= NIVEIS.indexOf(nivel);
-  const meusCursos = () => (tem('completo') ? CURSOS.map((c) => c.id) : tem('desafio') ? ['desafio'] : []);
-  let assistindo = false;
-  let abaDesafio = 'abertas';
-  let trader = 'todos';
+  const meusCursos = () => (tem('completo') ? CURSOS.map((c) => c.id) : []);
   let periodo = 'anual';
   let escolha = 'opcoes';
 
   let dd = null; // os ajudantes do app.js (esc, num, pct, logo, P, EMP...), entregues em paginas()
-  let OPS = [];
 
   /* ================================================================== áreas e seções */
   const AREAS = {
     inicio: ['', 'mercado', 'inicio'],
     comunidade: ['comunidade'],
     research: ['ideias', 'guia', 'carteiras', 'carteira', 'noticias', 'post', 'setores', 'resultados', 'insiders', 'bancos', 'fundos'],
-    desafios: ['desafios', 'tf'],
-    aovivo: ['aovivo'],
     cursos: ['cursos'],
     planos: ['planos'],
     nenhuma: ['admin', 'entrar'],
@@ -161,16 +87,14 @@
       ['Relatórios', '#/guia/acoes', ['guia']], ['Notícias', '#/noticias', ['noticias', 'post']],
       ['Setores', '#/setores', ['setores']], ['Resultados', '#/resultados', ['resultados']],
     ],
-    desafios: () => [['Opções', '#/desafios', ['desafios', 'tf']], ['Swing Trade', '#/desafios/swing', ['desafios:swing', 'tf:swing'], 'em breve']],
     cursos: () => (meusCursos().length ? [['Meus cursos', '#/cursos', ['cursos']], ['Todos', '#/cursos/todos', ['cursos:todos']]] : []),
   };
   function secoes(a, rota, arg, temCarteira) {
-    marcarAoVivo();
-    const ch = ['desafios', 'tf', 'cursos'].includes(rota) && arg ? `${rota}:${arg}` : rota;
+    const ch = rota === 'cursos' && arg ? `${rota}:${arg}` : rota;
     montarMenu(ch, temCarteira);
     const lista = SECOES[a] ? SECOES[a](temCarteira) : [];
     if (!lista.length) return '';
-    const chave = ['desafios', 'tf', 'cursos'].includes(rota) && arg ? `${rota}:${arg}` : rota;
+    const chave = rota === 'cursos' && arg ? `${rota}:${arg}` : rota;
     return `<nav class="pf-secoes" aria-label="Seções"><div class="wrap">${lista.map(([rot, href, rotas, extra]) => `<a href="${href}" class="${rotas.includes(chave) ? 'on' : ''}">${rot}${extra ? `<span class="pf-breve">${extra}</span>` : ''}</a>`).join('')}</div></nav>`;
   }
   // No computador as páginas de cada área abrem embaixo do item do menu; a linha de seções fica só para o celular.
@@ -192,18 +116,12 @@
     cx.addEventListener('mouseleave', () => cx.classList.remove('fechado'), { once: true });
     setTimeout(() => cx.classList.remove('fechado'), 1200);
   });
-  // "Ao vivo" no menu ganha o ponto vermelho enquanto a sala está aberta.
-  function marcarAoVivo() {
-    document.querySelectorAll('#nav a[data-rota="aovivo"], #nav-movel a[data-rota="aovivo"]').forEach((a) => a.classList.toggle('pf-no-ar', sala === 'aberta'));
-  }
-
   /* ================================================================== peças */
   const esc = (s) => dd.esc(s);
   const nf2 = (v) => dd.num(v, 2);
   const sinal = (v) => (v > 0.00005 ? 'alta' : v < -0.00005 ? 'baixa' : '');
   const pctS = (v, c = 1) => (v < -0.00005 ? `−${dd.pct(-v, c)}` : dd.pct(v, c, true));
   const rs = (v) => { const r = Math.round(v); return `${r > 0 ? '+' : r < 0 ? '−' : ''}R$ ${dd.num(Math.abs(r), 0)}`; };
-  const tfMarca = (cls = '') => `<span class="pf-tf ${cls}" aria-label="Trading Floor"><b>TRADING</b><span>FLOOR</span></span>`;
   const ICONES = {
     video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13.5" height="12" rx="2.5"/><path d="m16 10.5 5.5-3.5v10l-5.5-3.5"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
@@ -217,34 +135,10 @@
   };
   const IC = (n) => `<span class="pf-ic">${ICONES[n] || ''}</span>`;
 
-  // Hora de São Paulo, para a sala das 8h.
-  function sp() {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', weekday: 'short', hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-    return { h: Number(p.hour) % 24, dia: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) };
-  }
-  function proximaSala() {
-    const s = sp();
-    if (s.dia >= 1 && s.dia <= 5 && s.h < 8) return 'hoje, às 8h';
-    let n = 1;
-    while ([0, 6].includes((s.dia + n) % 7)) n++;
-    return n === 1 ? 'amanhã, às 8h' : `${['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][(s.dia + n) % 7]}, às 8h`;
-  }
-
-  function montarOps() {
-    const tickers = Object.keys(dd.EMP || {});
-    OPS = LINHAS.map(([ent, sai, quem, ativo, tipo, strike, venc, pe, pr, qtd]) => {
-      const base = ativo.slice(0, 4);
-      const tk = tickers.find((t) => t.startsWith(base)) || null;
-      return { ent, sai, quem, ativo, tipo: tipo === 'P' ? 'put' : 'call', strike, venc, pe, pr, qtd, aberta: !sai, f: pr / pe - 1, rs: (pr - pe) * qtd, tk, empresa: (tk && dd.EMP[tk].n) || NOMES[base] || base };
-    });
-  }
-  const chaveData = (d) => d.slice(3, 5) + d.slice(0, 2);
-  const ultimaEntrada = () => OPS.filter((o) => o.aberta).sort((a, b) => chaveData(b.ent).localeCompare(chaveData(a.ent)))[0];
-
   /* ================================================================== a página principal: o Mercado do Prisma */
   // A página principal é a home do Prisma, do jeito que ela é (dono, 01/12/2026: "a página principal deve ser a do
   // mercado"; a vitrine "não é pra ser landing page"). Só duas mudanças, nos moldes da própria home:
-  // - logo depois da faixa escura, uma estante com as unidades do The Link, igual à de Relatórios e guias, com as capas
+  // - logo depois da faixa escura, uma estante com os cursos e a comunidade, igual à de Relatórios e guias, com as capas
   //   dos produtos (recortadas das telas da Memberkit para a prévia; as finais saem dos arquivos originais);
   // - no fim, no lugar do convite dos planos antigos, a escada nova.
   const IMG = (n) => `/research/unidades/${n}.jpg`;
@@ -261,24 +155,19 @@
     <div class="est-capa-meio"><span class="est-capa-kicker">${kicker}</span><b class="est-capa-tit">${titulo}</b></div></div></div>`;
   const cadeado = (plano) => `<span class="pf-est-cad">${ICONES.cadeado}${plano}</span>`;
 
+  // Logo depois da faixa escura, a estante da The Link Educacional: cada curso com a capa dele, e a Comunidade.
   function unidadesHTML() {
-    const viva = sala === 'aberta';
+    const meus = meusCursos();
     const itens = [
-      { href: '#/aovivo', capa: capaFoto(['tf']), titulo: 'Sala ao vivo', desc: 'O Trading Floor, todo dia útil às 8h.',
-        linha: viva ? '<span class="pf-aovivo">Ao vivo</span>' : '<span class="est-ed">Trading Floor</span>', trava: !tem('completo') && 'Black' },
-      { href: '#/desafios', capa: capaFoto(['desafio']), titulo: 'Desafio de Opções', desc: `${rs(RESUMO.acumulado)} no acumulado, com ${dd.num(RESUMO.acerto * 100, 1)}% de acerto.`,
-        linha: '<span class="est-ed">Trading Floor</span>', trava: !tem('desafio') && 'Pro' },
-      { href: '#/desafios/swing', capa: capaTexto('Trading Floor', 'Desafio', 'Swing Trade', [46, 64, 82]), titulo: 'Swing Trade', desc: 'O desafio de ações.',
-        linha: '<span class="est-breve">Em breve</span>' },
-      { href: '#/cursos', capa: capaFoto(['zero', 'mensais', 'sanita', 'brondi']), titulo: 'Cursos', desc: `${CURSOS.length} cursos, com mentorias e aulas mensais.`,
-        linha: '<span class="est-ed">Educacional</span>', trava: !meusCursos().length && 'Black' },
-      { href: '#/comunidade', capa: capaTexto('The Link', 'Fórum', 'Comunidade'), titulo: 'Comunidade', desc: 'O fórum do The Link.',
+      ...CURSOS.map((c) => ({ href: '#/cursos', capa: capaFoto([c.id]), titulo: c.nome, desc: c.sub || 'The Link Educacional',
+        linha: '<span class="est-ed">Educacional</span>', trava: !meus.includes(c.id) && 'Black' })),
+      { href: '#/comunidade', capa: capaTexto('The Link Research', 'Fórum', 'Comunidade'), titulo: 'Comunidade', desc: 'O fórum da The Link Research.',
         linha: '<span class="est-breve">Em breve</span>' },
     ];
     return `<section class="est pf-unidades" aria-labelledby="pf-unidades-titulo"><div class="wrap">
-      <div class="secao-cab"><div><p class="sobre">The Link</p><h2 class="titulo-secao" id="pf-unidades-titulo">Ao vivo, desafios e cursos</h2></div></div>
-      <div class="est-estante">${itens.map((it) => `<a class="est-item" href="${it.href}"${it.fora ? ' target="_blank" rel="noopener"' : ''}>${it.capa}
-        <div class="est-txt"><div class="est-linha">${it.linha}${it.trava ? cadeado(it.trava) : ''}</div><h3>${it.titulo}</h3><p>${it.desc}</p></div></a>`).join('')}</div>
+      <div class="secao-cab"><div><p class="sobre">The Link Educacional</p><h2 class="titulo-secao" id="pf-unidades-titulo">Cursos</h2></div><a class="mais" href="#/cursos">Ver os cursos ${SETA}</a></div>
+      <div class="est-estante">${itens.map((it) => `<a class="est-item" href="${it.href}">${it.capa}
+        <div class="est-txt"><div class="est-linha">${it.linha}${it.trava ? cadeado(it.trava) : ''}</div><h3>${esc(it.titulo)}</h3><p>${esc(it.desc)}</p></div></a>`).join('')}</div>
     </div></section>`;
   }
 
@@ -329,7 +218,7 @@
     const rel = { acoes: 'Guia de Ações', bdrs: 'Guia de BDRs', setores: 'Guias setoriais' }[qual];
     if (!rel) return `<img src="${IMG(qual)}" alt="" width="324" height="424">`;
     const C = window.PrismaCapas;
-    if (!C?.fundo) return capaTexto('The Link', 'Research', rel);
+    if (!C?.fundo) return capaTexto('The Link Research', 'Research', rel);
     return `<div class="est-moldura"><div class="est-capa est-capa-rel" style="background:${C.fundo(qual)}"><div class="est-capa-luz"></div>${C.arte(qual, { cls: 'est-capa-arte', id: 'pl' })}
       <div class="est-capa-topo"><span>The Link Research</span></div><div class="est-capa-meio"><b class="est-capa-tit">${rel}</b></div></div></div>`;
   }
@@ -350,15 +239,15 @@
 
   // O Private, acima do Black (dono, 02/12/2026): o time inteiro, o Café com Ferri, seis eventos por ano e tudo o que a
   // The Link faz e vier a fazer. Sem preço de tabela: sob consulta, com vagas limitadas.
-  const PRIVATE = ['Tudo do Black e todos os produtos do The Link, os de hoje e os que vierem', 'Contato direto com o time completo: analistas, traders e gestores', 'Café com Ferri: a análise da sua carteira com Rafael Ferri', '6 eventos por ano, exclusivos, com empresários e convidados especiais', 'Um gestor de relacionamento só seu, no WhatsApp', 'Relatórios e teses antes de todo mundo', 'Lugar reservado na sala ao vivo e nos encontros presenciais', 'Presente de boas-vindas do The Link'];
+  const PRIVATE = ['Tudo do Black e todos os produtos da The Link Research, os de hoje e os que vierem', 'Contato direto com o time completo: analistas, traders e gestores', 'Café com Ferri: a análise da sua carteira com Rafael Ferri', '6 eventos por ano, exclusivos, com empresários e convidados especiais', 'Um gestor de relacionamento só seu, no WhatsApp', 'Relatórios e teses antes de todo mundo', 'Lugar reservado na sala ao vivo e nos encontros presenciais', 'Presente de boas-vindas do The Link'];
   // O Private ao lado dos outros três, no mesmo cartão (dono, 02/12/2026: "é pro private ficar alí do lado também, não
   // embaixo... o private precisa de uma imagemzinha também"): preto e dourado, com o leque de tudo o que vem nele.
   function privateHTML(pedido) {
     const black = PLANOS[PLANOS.length - 1];
-    const itens = ['Todos os produtos do The Link, os de hoje e os que vierem', 'Café com Ferri: a análise da sua carteira', '6 eventos por ano com empresários e convidados', 'O time completo ao seu lado, no WhatsApp'];
+    const itens = ['Todos os produtos da The Link Research, os de hoje e os que vierem', 'Café com Ferri: a análise da sua carteira', '6 eventos por ano com empresários e convidados', 'O time completo ao seu lado, no WhatsApp'];
     return `<div class="plano pf-cartao pf-private"><span class="selo">Vagas limitadas</span>
       <div class="pf-topo-plano"><div class="pf-leque pf-leque-4" aria-hidden="true">${['tf', 'desafio', 'mensais', 'sanita'].map((q) => `<div class="pf-mini">${capaMini(q)}</div>`).join('')}</div>
-        <span class="plano-nome">Private</span><p class="pf-lema">Para quem quer o The Link inteiro, com o time ao lado.</p></div>
+        <span class="plano-nome">Private</span><p class="pf-lema">Para quem quer a The Link Research inteira, com o time ao lado.</p></div>
       <div class="pf-preco-plano"><div class="pf-de"></div><div class="plano-preco pf-consulta">Sob consulta</div><span class="pl-ciclo">atendimento dedicado</span></div>
       <div class="pf-faixa">${ICONES.check}<b>Tudo do Black</b><span class="pf-faixa-dir"><s>R$ ${reais(tela(black, pedido))}</s><em>incluso</em></span></div>
       <ul>${itens.slice(0, 4).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
@@ -404,30 +293,9 @@
   // mundo vê.
   function planosHomeHTML() {
     return `<section class="secao pf-planos-home">
-      <div class="secao-cab"><div><p class="sobre">Planos</p><h2 class="titulo-secao">O research do The Link, todo dia</h2></div><a class="mais" href="#/planos">Comparar os planos ${SETA}</a></div>
+      <div class="secao-cab"><div><p class="sobre">Planos</p><h2 class="titulo-secao">O research da The Link Research, todo dia</h2></div><a class="mais" href="#/planos">Comparar os planos ${SETA}</a></div>
       <div class="planos" id="pf-cartoes-home">${cartoesHTML('anual', true)}</div>
     </section>`;
-  }
-
-  // Na faixa escura, do lado das notícias, uma coluna com a sala ao vivo e o Desafio (dono, 01/12/2026: "aquela
-  // salinha na front page... de forma vertical do lado das notícias... talvez do desafio"). Quem não tem o plano vê o
-  // cadeado com o nome dele.
-  function trilhoHTML() {
-    const viva = sala === 'aberta';
-    const cad = (plano) => `<span class="pf-tr-cad">${IC('cadeado')}No plano ${plano}</span>`;
-    const acao = (txt) => `<span class="pf-tr-acao">${txt}${SETA}</span>`;
-    return `<div class="pf-trilho">
-      <a class="hf-card pf-tr pf-tr-sala${viva ? ' viva' : ''}" href="#/aovivo" style="--arte:url(${IMG('tf')})">
-        <div class="pf-tr-topo">${tfMarca('claro p')}${viva ? '<span class="pf-aovivo">Ao vivo</span>' : ''}</div>
-        <div class="pf-tr-meio"><b>${viva ? 'A sala está aberta' : 'Próxima sala'}</b><span>${viva ? 'Começou às 8h' : proximaSala()}</span></div>
-        ${tem('completo') ? acao(viva ? 'Entrar na sala' : 'Gravações') : cad('Black')}
-      </a>
-      <a class="hf-card pf-tr pf-tr-desafio" href="#/desafios" style="--arte:url(${IMG('desafio')})">
-        <div class="pf-tr-topo"><span class="pf-tr-rot">Desafio de Opções</span></div>
-        <div class="pf-tr-meio"><b>${rs(RESUMO.acumulado)}</b><span>${dd.num(RESUMO.acerto * 100, 1)}% de acerto</span></div>
-        ${tem('desafio') ? acao('Ver as operações') : cad('Pro')}
-      </a>
-    </div>`;
   }
 
   // A home do Prisma com estas mudanças. O resto (as notícias e o Ibovespa da faixa escura, Relatórios e guias, mapa,
@@ -438,11 +306,6 @@
       titulo: () => 'Início',
       html(...a) {
         let h = orig.html.apply(this, a);
-        const g = h.indexOf('<div class="hf-grade');
-        if (g >= 0) {
-          const fimTag = h.indexOf('>', g);
-          h = h.slice(0, g) + h.slice(g, fimTag).replace('class="hf-grade', 'class="hf-grade pf-com-trilho') + '>' + trilhoHTML() + h.slice(fimTag + 1);
-        }
         const est = h.indexOf('<section class="est"');
         const casa = est >= 0 ? est : h.indexOf('<div class="wrap home">');
         if (casa >= 0) h = h.slice(0, casa) + unidadesHTML() + h.slice(casa);
@@ -452,7 +315,7 @@
         const fecho = ibov >= 0 ? h.lastIndexOf('</div>', ibov) : -1;
         if (h.includes('id="hf-noticias"') && fecho > h.indexOf('id="hf-noticias"') && !h.slice(fecho + 6, ibov).trim()) {
           h = h.slice(0, fecho) + portalHTML() + h.slice(fecho);
-          h = h.replace('class="hf-grade pf-com-trilho', 'class="hf-grade pf-com-trilho pf-com-ultimas');
+          h = h.replace('<div class="hf-grade', '<div class="hf-grade pf-com-ultimas');
         }
         return h.replace(/<section class="secao home-cta">[\s\S]*?<\/section>/, planosHomeHTML());
       },
@@ -507,13 +370,13 @@
     const m = plano('desafio').preco;
     const t = plano('completo').preco;
     return [
-      ['Dá para usar o The Link sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
+      ['Dá para usar o site sem assinar?', 'Dá. A Minha Carteira (importação da B3 e da XP, rentabilidade, proventos e imposto de renda), a página de cada empresa com 5 anos de resultados, a abertura e o fechamento do mercado, as notícias e a agenda são abertos. A recomendação, o alvo e o Sistema de valor ficam com os planos.'],
       ['Como entro no desafio e nas aulas?', 'No Pro e no Black, o acesso ao Edu e ao app do Desafio é liberado no e-mail da compra, assim que o pagamento é confirmado.'],
-      ['O que é o Private?', 'O plano mais completo do The Link: tudo do Black e todos os produtos, os de hoje e os que vierem, contato direto com o time, o Café com Ferri (a análise da sua carteira), 6 eventos exclusivos por ano e um gestor de relacionamento. As vagas são limitadas e o preço é sob consulta.'],
+      ['O que é o Private?', 'O plano mais completo da The Link Research: tudo do Black e todos os produtos, os de hoje e os que vierem, contato direto com o time, o Café com Ferri (a análise da sua carteira), 6 eventos exclusivos por ano e um gestor de relacionamento. As vagas são limitadas e o preço é sob consulta.'],
       ['Já faço o Desafio de Opções. Posso fazer o Swing Trade também?', `Pode, com 50% de desconto: quem já faz o Desafio de Opções leva o Swing Trade por R$ ${reais(SEGUNDO.anual)} por mês no anual (R$ ${reais(SEGUNDO.semestral)} no semestral). O Black já traz os dois.`],
       ['Como funciona o cupom?', c ? `No cartão do Black, toque em "Resgatar cupom": o desconto de ${c.desconto}% vale na assinatura inteira, nas renovações também, e o código já vai aplicado para a compra.` : 'Quando houver um cupom aberto, ele aparece no cartão do Black, com o botão "Resgatar cupom".'],
       ['Como funcionam o semestral e o anual?', `Você paga o período inteiro de uma vez, mais barato por mês. No Investidor, R$ ${reais(r.semestral)} por mês no semestral e R$ ${reais(r.anual)} no anual, contra R$ ${reais(r.mensal)} no mensal. O Pro e o Black não têm mensal: o Pro sai por R$ ${reais(m.semestral)} por mês no semestral e R$ ${reais(m.anual)} no anual, e o Black por R$ ${reais(t.semestral)} e R$ ${reais(t.anual)}. No fim do período a assinatura renova pelo mesmo prazo, e dá para cancelar a renovação quando quiser no portal de pedidos da Guru.`],
-      ['Onde passam a sala e a aula mensal?', 'No Zoom. O link fica na sua área do The Link, para quem assina o Black.'],
+      ['Onde passam a sala e a aula mensal?', 'No Zoom, para quem assina o Black. O acesso é liberado no e-mail da compra.'],
       ['Posso trocar de plano ou cancelar?', 'Quando quiser, no portal de pedidos da Guru, onde também se troca o cartão. Quem cancela continua com acesso até o fim do período já pago.'],
       ['E se eu me arrepender?', 'Você tem 7 dias de garantia, o direito de arrependimento das compras feitas pela internet: pedindo o reembolso em até 7 dias da compra, recebe o valor inteiro de volta, em qualquer plano e período.'],
     ];
@@ -530,7 +393,7 @@
         <tbody>${RECURSOS().map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="4" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
       </table>`;
       return `<div class="wrap pf-planos">
-        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research do The Link, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No Pro, as operações da mesa. No Black, as carteiras recomendadas, o modo Trader, a sala ao vivo e os dois desafios.</p></div></div>
+        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link Research, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No Pro, as operações da mesa. No Black, as carteiras recomendadas, o modo Trader, a sala ao vivo e os dois desafios.</p></div></div>
         <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-pf="periodo" data-v="${k}" aria-pressed="${k === periodo}"${k === periodo ? ' class="on"' : ''}>${per.nome}${seloDoPeriodo(k)}</button>`).join('')}</div></div>
         <div class="planos" id="pl-cartoes">${cartoesHTML(periodo)}</div>
         <p class="pl-garantia">${ICONES.check}<span>Garantia de 7 dias: se você se arrepender, pede o reembolso em até 7 dias da compra e recebe o valor inteiro de volta.</span></p>
@@ -541,123 +404,10 @@
         <section class="secao"><div class="secao-cab"><div><p class="sobre">Dúvidas</p><h2 class="titulo-secao">Perguntas frequentes</h2></div></div>
           <div class="pl-faq">${PERGUNTAS().map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</div>
         </section>
-        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#7ecdf1">Para assessorias e family offices</p><h2>O The Link com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com o The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul></div></section>
+        <section class="secao"><div class="cta"><div><p class="sobre" style="color:#9fb3ff">Para assessorias e family offices</p><h2>A The Link Research com a sua equipe e os seus clientes</h2><p>Contas para cada assessor, a carteira de cada cliente lida pelo Sistema de valor, relatório com a marca do escritório e as imagens do dia prontas para mandar.</p><div class="hero-acoes"><a class="btn btn-claro btn-g" href="#/planos" data-assinar="contato">Falar com o The Link</a></div></div><ul class="cta-lista">${['Carteira do cliente contra as carteiras da casa', 'Relatório mensal com a marca do escritório', 'Abertura e fechamento com o logo da assessoria', 'Acesso por assessor, com permissões'].map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul></div></section>
       </div>`;
     },
   };
-
-  /* ================================================================== a sala ao vivo (Trading Floor) */
-  // A sala do dia (desde 03/12/2026): o Apps Script da conta da BW lê o e-mail do Zoom e manda para /api/sala o
-  // início e o link de inscrição do webinar do dia (nunca o link pessoal). Só quem está logado recebe.
-  // salaDia: undefined (ainda não leu), null (nenhuma sala marcada), 'login' (sem sessão) ou { inicio, inscricao }.
-  let salaDia;
-  let salaLida = 0;
-  const QUANDO_SP = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: 'numeric', month: 'short' });
-  const HORA_SALA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
-  const quandoSala = (s) => { const d = new Date(s.inicio); return `${QUANDO_SP.format(d)} · ${HORA_SALA.format(d)}`; };
-  async function lerSala(forcar) {
-    if (!tem('completo') || (!forcar && Date.now() - salaLida < 5 * 60 * 1000)) return;
-    salaLida = Date.now();
-    let novo;
-    try {
-      const s = await window.PrismaPlano?.sessao?.();
-      if (!s?.token) novo = 'login';
-      else {
-        const r = await fetch('/api/sala?acao=hoje', { headers: { Authorization: `Bearer ${s.token}` } });
-        novo = r.status === 401 ? 'login' : r.ok ? ((await r.json()).sala || null) : salaDia;
-      }
-    } catch (e) { novo = salaDia; }
-    if (JSON.stringify(novo) === JSON.stringify(salaDia)) return;
-    salaDia = novo;
-    if (location.hash.startsWith('#/aovivo')) redesenhar();
-  }
-  window.addEventListener('prisma:conta', () => lerSala(true));
-  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/aovivo')) lerSala(); });
-  lerSala();
-  function entrarBtn() {
-    if (salaDia && typeof salaDia === 'object') return `<a class="btn btn-claro btn-g" href="${salaDia.inscricao.replace(/"/g, '%22')}" target="_blank" rel="noopener noreferrer">${IC('video')}Entrar na sala</a>`;
-    return `<button type="button" class="btn btn-claro btn-g" data-pf="${salaDia === 'login' ? 'entrar-conta' : 'zoom'}">${IC('video')}Entrar na sala</button>`;
-  }
-  function salaHTML() {
-    const viva = sala === 'aberta';
-    const real = salaDia && typeof salaDia === 'object';
-    const tela = viva && assistindo
-      ? `<div class="pf-tela"><div>${IC('video')}<p>O webinar abre aqui, dentro do site</p><small>Com o link pessoal de quem assina</small></div></div>` : '';
-    return `<section class="pf-vivo${viva ? '' : ' fechada'}">
-      <div class="pf-vivo-topo">${viva ? '<span class="pf-aovivo">Ao vivo</span>' : '<span class="pf-vivo-estado">Sala fechada</span>'}</div>
-      <h2>${viva ? 'A sala está aberta' : `Próxima sala: ${real ? quandoSala(salaDia) : proximaSala()}`}</h2>
-      ${viva || !real ? `<div class="pf-vivo-estado">${viva ? (real ? quandoSala(salaDia) : 'Começou às 8h') : 'Todo dia útil, às 8h'}</div>` : ''}
-      <div class="pf-vivo-acoes">${viva
-        ? `${entrarBtn()}${assistindo ? '' : `<button type="button" class="btn pf-btn-vidro btn-g" data-pf="assistir">${IC('play')}Assistir aqui</button>`}`
-        : real ? entrarBtn() : `<button type="button" class="btn pf-btn-vidro btn-g" data-pf="lembrar">${IC('sino')}Me avisar às 8h</button>`}</div>
-      ${tela}
-    </section>`;
-  }
-  const AoVivo = {
-    titulo: () => 'Ao vivo',
-    html() {
-      const corpo = tem('completo')
-        ? `${salaHTML()}<div class="pf-links"><button type="button" data-pf="gravacoes">${IC('play')}Gravações</button><button type="button" data-pf="whats">${IC('whats')}Grupo do WhatsApp</button></div>`
-        : `<section class="card pf-oferta">${tfMarca()}<p>A sala ao vivo, todo dia às 8h, faz parte do plano Black, com os dois desafios e o research da equipe.</p><div class="pf-preco"><small>a partir de</small>R$ 499<small>/mês</small></div><a class="btn btn-cobalto btn-g" href="#/planos">Ver os planos</a></section>`;
-      return `<div class="wrap pf-cab">${tfMarca()}<h1 class="pf-vh">Ao vivo: Trading Floor</h1></div><div class="wrap pf-pagina">${corpo}</div>`;
-    },
-  };
-
-  /* ================================================================== Desafios */
-  const tipoHTML = (o) => `<span class="pf-tipo ${o.tipo}">${o.tipo === 'put' ? 'PUT' : 'CALL'}</span>`;
-  function opHTML(o) {
-    return `<button type="button" class="pf-op" data-pf="op" data-i="${OPS.indexOf(o)}">
-      ${dd.logo(o.tk || o.ativo, 's')}
-      <div class="pf-op-meio"><div class="t1">${o.ativo}${tipoHTML(o)}</div><div class="t2">${esc(o.empresa)} · ${esc(o.quem)}</div></div>
-      <div class="pf-op-dir"><b class="${sinal(o.f)}">${pctS(o.f)}</b><small>${o.aberta ? `${nf2(o.pe)} → ${nf2(o.pr)}` : rs(o.rs)}</small></div>
-    </button>`;
-  }
-  function desafioHTML() {
-    const filtro = (o) => trader === 'todos' || o.quem === trader;
-    const abertas = OPS.filter((o) => o.aberta && filtro(o));
-    const fechadas = OPS.filter((o) => !o.aberta && filtro(o));
-    const nums = `<section class="card pf-nums">
-        <div><small>Resultado acumulado</small><b class="alta">${rs(RESUMO.acumulado)}</b></div>
-        <div><small>Taxa de acerto</small><b>${dd.num(RESUMO.acerto * 100, 1)}%</b></div>
-        <div><small>Abertas</small><b>${RESUMO.abertas}</b></div>
-      </section>
-      <p class="pf-fonte">${RESUMO.operacoes} operações · painel dos traders em ${RESUMO.em}</p>`;
-    const barra = `<div class="pf-barra">
-        <div class="seg" role="tablist"><button type="button" class="${abaDesafio === 'abertas' ? 'on' : ''}" data-pf="aba" data-v="abertas">Abertas</button><button type="button" class="${abaDesafio === 'encerradas' ? 'on' : ''}" data-pf="aba" data-v="encerradas">Encerradas</button></div>
-        <div class="seg">${[['todos', 'Todos'], ...TRADERS.map((t) => [t, t])].map(([k, r]) => `<button type="button" class="${trader === k ? 'on' : ''}" data-pf="trader" data-v="${esc(k)}">${esc(r)}</button>`).join('')}</div>
-      </div>`;
-    let lista;
-    if (abaDesafio === 'abertas') {
-      lista = tem('desafio')
-        ? `<section class="card pf-lista">${abertas.map(opHTML).join('') || '<p class="pf-nota">Nenhuma posição aberta com esse filtro.</p>'}</section>`
-        : `<section class="card pf-lista pf-trancado"><div class="pf-borrado">${abertas.slice(0, 4).map(opHTML).join('')}</div><div class="pf-trava"><div>${IC('cadeado')}<h3>As posições abertas são de quem assina</h3><p>Entre na hora em que a mesa entra.</p><a class="btn btn-cobalto" href="#/planos">Ver os planos</a></div></div></section>`;
-    } else {
-      let mes = '';
-      const rows = fechadas.map((o) => { const m = Number(o.ent.slice(3, 5)); const t = m !== mes ? `<div class="pf-mes">${MESES[m] || ''}</div>` : ''; mes = m; return t + opHTML(o); }).join('');
-      lista = `<section class="card pf-lista">${rows || '<p class="pf-nota">Nenhuma operação com esse filtro.</p>'}<p class="pf-nota">Nesta cópia, as encerradas desde 19/10.</p></section>`;
-    }
-    return nums + barra + lista;
-  }
-  const Desafios = {
-    titulo: (arg) => (arg === 'swing' ? 'Desafio Swing Trade' : 'Desafio de Opções'),
-    html(arg) {
-      if (arg === 'swing') return `<div class="wrap pf-pagina"><section class="card pf-breve-card">${IC('relogio')}<h2>Desafio Swing Trade</h2><p>Operações de ações com entrada, alvo e stop. Chega em breve.</p><button type="button" class="btn btn-cobalto" data-pf="avisar">Me avisar quando abrir</button></section></div>`;
-      return `<div class="wrap pf-pagina"><h1 class="pf-titulo">Desafio de Opções</h1>${desafioHTML()}</div>`;
-    },
-  };
-  function detalhe(o) {
-    const campo = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
-    abrirModal(`<div class="pf-det-cab">${dd.logo(o.tk || o.ativo, '')}<div><h2>${o.ativo}${tipoHTML(o)}</h2><p>${esc(o.empresa)} · ${esc(o.quem)}</p></div></div>
-      <div class="pf-det">
-        ${campo(`Entrada · ${o.ent}`, nf2(o.pe))}
-        ${campo(o.aberta ? 'Agora' : `Saída · ${o.sai}`, nf2(o.pr))}
-        ${campo('Quantidade', dd.num(o.qtd, 0))}
-        ${campo('Resultado', `<span class="${sinal(o.f)}">${rs(o.rs)} · ${pctS(o.f)}</span>`)}
-        ${campo('Strike', o.strike ? `R$ ${nf2(o.strike)}` : '—')}
-        ${campo('Vencimento', o.venc || '—')}
-      </div>
-      <button type="button" class="btn pf-cheio" data-pf="fechar">Fechar</button>`);
-  }
 
   /* ================================================================== Cursos */
   const Cursos = {
@@ -722,8 +472,8 @@
     el.className = `pf-previa${previaAberta ? ' aberta' : ''}`;
     const seg = (act, atual, ops) => `<span class="seg">${ops.map(([k, r]) => `<button type="button" class="${atual === k ? 'on' : ''}" data-pf="${act}" data-v="${k}">${r}</button>`).join('')}</span>`;
     el.innerHTML = previaAberta
-      ? `<div class="pf-previa-cab"><b>Prévia</b><button type="button" class="pf-previa-x" data-pf="previa" aria-label="Fechar a prévia">×</button></div><label>Ver como ${seg('ver', ver, [['visitante', 'Visitante'], ['research', 'Investidor'], ['desafio', 'Pro'], ['completo', 'Black']])}</label><label>Sala ${seg('sala', sala, [['aberta', 'Aberta'], ['fechada', 'Fechada']])}</label><a class="pf-previa-painel" href="#/admin" data-so-admin>Painel</a>`
-      : `<button type="button" class="pf-previa-botao" data-pf="previa"><b>Prévia</b><span>${NOMES_NIVEL[ver]} · sala ${sala}</span></button>`;
+      ? `<div class="pf-previa-cab"><b>Prévia</b><button type="button" class="pf-previa-x" data-pf="previa" aria-label="Fechar a prévia">×</button></div><label>Ver como ${seg('ver', ver, [['visitante', 'Visitante'], ['research', 'Investidor'], ['desafio', 'Pro'], ['completo', 'Black']])}</label><a class="pf-previa-painel" href="#/admin" data-so-admin>Painel</a>`
+      : `<button type="button" class="pf-previa-botao" data-pf="previa"><b>Prévia</b><span>${NOMES_NIVEL[ver]}</span></button>`;
   }
   // Uma prévia só (dono, 02/12/2026: "deixe apenas o da direita né.. com o painel"): a barra "Ver como" do site (só de
   // administrador) some, e o degrau escolhido aqui vale também para as travas do site (Visitante, Investidor ou Black).
@@ -742,10 +492,7 @@
     const v = a.dataset.v;
     switch (a.dataset.pf) {
       case 'previa': previaAberta = !previaAberta; previa(); break;
-      case 'ver': ver = v; gravar('prisma.plataforma.plano', v); assistindo = false; verComoNoSite(); redesenhar(); lerSala(true); break;
-      case 'sala': sala = v; gravar('prisma.plataforma.sala', v); assistindo = false; redesenhar(); break;
-      case 'aba': abaDesafio = v; redesenhar(); break;
-      case 'trader': trader = v; redesenhar(); break;
+      case 'ver': ver = v; gravar('prisma.plataforma.plano', v); verComoNoSite(); redesenhar(); break;
       case 'periodo': periodo = v; pintarPlanos(); break;
       case 'escolha': escolha = v; pintarPlanos(); break;
       case 'cupom': {
@@ -755,21 +502,13 @@
         aviso(dd.cupomResgatado() ? `Cupom ${v} aplicado no Black.` : 'Não deu para guardar o cupom neste navegador.');
         break;
       }
-      case 'op': detalhe(OPS[Number(a.dataset.i)]); break;
       case 'fechar': fecharModal(); break;
-      case 'assistir': assistindo = true; if (location.hash === '#/aovivo') redesenhar(); else location.hash = '#/aovivo'; break;
-      case 'entrar-conta': window.PrismaConta?.entrar?.(); break;
-      case 'zoom': aviso('Abre o webinar com o link pessoal de quem assina. O site faz a inscrição sozinho.'); break;
-      case 'lembrar': aviso('Combinado: um aviso às 7h55, quando a sala abrir.'); break;
-      case 'gravacoes': aviso('Abre as gravações na área de cursos.'); break;
-      case 'whats': aviso('Abre o grupo do WhatsApp do Trading Floor.'); break;
       case 'assinar-plano': {
         const pl = plano(a.dataset.plano);
         const val = valor(pl, document.querySelector('#pl-cartoes') ? periodo : 'anual');
         aviso(pl.id === 'desafio' && v === 'swing' ? 'O Swing Trade abre em breve: entra na lista de espera.' : `Abre o checkout do ${pl.nome}${pl.id === 'desafio' ? ', com o Desafio de Opções' : ''} (R$ ${reais(val.porMes)} por mês${val.cupom ? `, com o cupom ${val.cupom.codigo}` : ''}).`);
         break;
       }
-      case 'avisar': aviso('Combinado. Avisamos quando o Swing Trade abrir.'); break;
       case 'segundo': aviso('Abre o checkout do Swing Trade com 50% de desconto, para quem já faz o Desafio de Opções. O Swing Trade abre em breve.'); break;
       case 'private': aviso('Abre a conversa com a equipe sobre o Private.'); break;
       case 'carta': aviso('Abre a carta completa do mês.'); break;
@@ -783,9 +522,9 @@
     }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharModal(); });
-  window.addEventListener('hashchange', () => { if (location.hash !== '#/aovivo') assistindo = false; fecharModal(); });
+  window.addEventListener('hashchange', () => fecharModal());
 
-  const Comunidade = { html: () => `<div class="wrap pf-pagina"><h1 class="pf-vh">Comunidade</h1><div class="card pf-breve-card">${IC('relogio')}<h2>Em desenvolvimento</h2><p>Comunidade The Link</p></div></div>` };
+  const Comunidade = { html: () => `<div class="wrap pf-pagina"><h1 class="pf-vh">Comunidade</h1><div class="card pf-breve-card">${IC('relogio')}<h2>Em desenvolvimento</h2><p>Comunidade The Link Research</p></div></div>` };
 
   /* ================================================================== Últimas notícias (recebidas por webhook) */
   // Desde 02/12/2026: as notícias que o bot do Felipe Corleta envia ao webhook (api/_ultimas.mjs) aparecem num cartão
@@ -1006,11 +745,10 @@
   // Recebe os ajudantes do app.js e as telas que já existem; devolve as que entram ou mudam.
   function paginas(ajudantes) {
     dd = ajudantes;
-    montarOps();
     previa();
     const V = ajudantes.VIEWS || {};
-    const novas = { desafios: Desafios, tf: Desafios, aovivo: AoVivo, cursos: Cursos, comunidade: Comunidade, planos: Planos };
-    // A página principal é o Mercado do Prisma (a home dele), com a estante das unidades e os planos novos.
+    const novas = { cursos: Cursos, comunidade: Comunidade, planos: Planos };
+    // A página principal é o Mercado do Prisma (a home dele), com a estante de cursos e os planos novos.
     if (V['']) { const home = envolverMercado(V['']); Object.assign(novas, { '': home, mercado: home, inicio: home }); }
     if (V.noticias) { const n = V.noticias; novas.noticias = { ...n, montar: (...a) => { if (n.montar) n.montar(...a); montarRecebidas(); } }; }
     if (V.carteiras) { const c = V.carteiras; novas.carteiras = { ...c, html: (...a) => cartaDoMes() + c.html(...a) }; }

@@ -141,11 +141,6 @@ const servidor = http.createServer(async (req, res) => {
       return responderJson(res, r.status, r.body);
     }
 
-    // A sala do dia do Trading Floor (api/_sala.mjs).
-    if (rota === '/api/sala') {
-      const { default: sala } = await import('./api/_sala.mjs');
-      return sala(req, res);
-    }
     // As últimas notícias do webhook (api/_ultimas.mjs): a lista pública e, com o segredo, o recebimento.
     if (rota === '/api/ultimas') {
       const { default: ultimas } = await import('./api/_ultimas.mjs');

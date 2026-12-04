@@ -503,7 +503,7 @@
         return;
       }
       const dolar = emDolar(e);
-      document.title = `${e.n} (${e.t}) · The Link`;
+      document.title = `${e.n} (${e.t}) · The Link Research`;
       $('#etf-migalha').textContent = e.t;
       const outros = l.etfs.filter((x) => x.g === e.g && x.t !== e.t).slice(0, 8);
       const mini = [

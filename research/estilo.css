@@ -22,11 +22,11 @@
   --linha: #e0e3ea;
   --linha-2: #eceef3;
 
-  --cobalto: #0b7baf;
-  --cobalto-2: #0b667d;
-  --cobalto-texto: #0b6b98;
-  --cobalto-fundo: #e6f4fb;
-  --cobalto-claro: #47b7eb;
+  --cobalto: #2450f0;
+  --cobalto-2: #1b3fcf;
+  --cobalto-texto: #1d42d6;
+  --cobalto-fundo: #eaf0ff;
+  --cobalto-claro: #7c97ff;
 
   --escuro: #0b0d12;
   --escuro-2: #12151d;
@@ -52,7 +52,7 @@
   --e1: #7a5af0; --e2: #2450f0; --e3: #1e9bf0; --e4: #12a89d; --e5: #e8a23a; --e6: #ef6b4d;
   /* 5ª e 6ª linhas do comparador: fora do espectro de propósito, longe das quatro primeiras e da linha do Ibovespa nos dois temas. */
   --cmp-5: #d6409f; --cmp-6: #6b8e23;
-  --espectro: linear-gradient(90deg, #0b667d, #1a9cd6 55%, #7ecdf1);
+  --espectro: linear-gradient(90deg, #1b3fcf, #2450f0 55%, #9fb3ff);
 
   --sombra-1: 0 1px 2px rgba(11, 13, 18, 0.05);
   --sombra-2: 0 18px 40px -22px rgba(11, 13, 18, 0.35);
@@ -87,10 +87,10 @@
   --tinta-4: #5d6480;
   --linha: rgba(220, 226, 255, 0.1);
   --linha-2: rgba(220, 226, 255, 0.06);
-  --cobalto: #1a9cd6;
-  --cobalto-2: #5abeed;
-  --cobalto-texto: #6cc5ef;
-  --cobalto-fundo: rgba(26, 156, 214, 0.16);
+  --cobalto: #7c97ff;
+  --cobalto-2: #9fb3ff;
+  --cobalto-texto: #a6b8ff;
+  --cobalto-fundo: rgba(124, 151, 255, 0.14);
   --escuro: #050608;
   --escuro-2: #0d0f15;
   --escuro-3: #151822;
@@ -176,12 +176,12 @@ kbd { font: 500 11px/1 var(--f-ui); padding: 3px 6px; border-radius: 5px; backgr
 /* Modo Trader (research/pro.html): o terminal em tela cheia. Só no computador. Contorno de uma cor só, no azul da marca
    (24/11/2026: o dono achou o contorno no espectro, em arco-íris, colorido demais); o selo TRADER do terminal (pro.css)
    segue igual. */
-.topo-pro { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 10px; border-radius: 9px; border: 1px solid rgba(71, 183, 235, 0.55); background: #0d1017; color: #fff; text-decoration: none; font: 700 11px/1 var(--f-display); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.topo-pro { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 10px; border-radius: 9px; border: 1px solid rgba(124, 151, 255, 0.55); background: #0d1017; color: #fff; text-decoration: none; font: 700 11px/1 var(--f-display); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
 .topo-pro:hover { border-color: var(--cobalto-claro); background: #171b27; }
 .topo-pro svg { width: 15px; height: 15px; color: var(--cobalto-claro); }
 @media (max-width: 1099px) { .topo-pro { display: none; } }
 .conta { display: none; flex: none; width: 34px; height: 34px; border-radius: 50%; place-items: center; background: var(--cobalto); color: #fff; font-size: 12px; font-weight: 700; }
-/* No escuro o azul clareia (#1a9cd6, o do logo) e a letra branca ficaria com contraste de 3,1:1; como no .btn-cobalto, ela escurece. */
+/* No escuro o cobalto clareia (#7c97ff) e a letra branca ficaria com contraste de 2,7:1; como no .btn-cobalto, ela escurece. */
 :root[data-tema='escuro'] .conta { color: #050608; }
 /* O círculo de conta e o "Entrar" seguem a sessão deste navegador (body.logado, posto pelo conta.js), nunca o
    "Ver como": com body.assinante o visitante anônimo via um "PR" fixo e perdia o Entrar e o Assinar. */
@@ -747,14 +747,14 @@ body.gratuito [data-pro] > .pro-trava, body.nivel-investidor [data-pro='pro'] > 
 [data-tema='escuro'] .pl-selo { color: #050608; }
 /* Cupom do Black: um bilhete no canto de cima do cartão, por cima da barra da marca. */
 .plano .pl-cupom { position: absolute; top: 16px; right: 16px; z-index: 1; display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 9px 14px 9px 12px; border: 0; border-radius: 10px; background: #fff; color: #0b0d12; font: 700 12px/1 var(--f-ui); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.7); transition: transform 0.15s ease; }
-.plano .pl-cupom b { font: 800 20px/1 var(--f-ui); letter-spacing: -0.01em; color: #0b7baf; padding-right: 10px; border-right: 1.5px dashed rgba(11, 13, 18, 0.28); }
+.plano .pl-cupom b { font: 800 20px/1 var(--f-ui); letter-spacing: -0.01em; color: #2450f0; padding-right: 10px; border-right: 1.5px dashed rgba(11, 13, 18, 0.28); }
 .plano .pl-cupom em { font-style: normal; }
 .plano button.pl-cupom:hover { transform: translateY(-1px) rotate(-1.5deg); }
 .plano button.pl-cupom:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .plano .pl-cupom.on { cursor: default; gap: 7px; }
 .plano .pl-cupom.on b { font-size: 13px; letter-spacing: 0.04em; color: #0b0d12; padding-right: 9px; }
-.plano .pl-cupom.on em { font-size: 14px; font-weight: 800; color: #0b7baf; }
-.plano .pl-cupom.on svg { width: 15px; height: 15px; flex: none; color: #0b7baf; }
+.plano .pl-cupom.on em { font-size: 14px; font-weight: 800; color: #2450f0; }
+.plano .pl-cupom.on svg { width: 15px; height: 15px; flex: none; color: #2450f0; }
 @media (prefers-reduced-motion: reduce) { .plano button.pl-cupom { transition: none; } }
 @media (max-width: 360px) { .plano .pl-cupom { position: static; order: -1; align-self: flex-end; margin: 4px 0 -4px; } }
 .pl-gratis { text-align: center; font-size: 13px; color: var(--tinta-3); margin: 10px 0 0; }
@@ -1126,7 +1126,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
    lado. Abaixo, um bloco por função. Nenhum cartão com branco dentro: o gráfico do Ibovespa e o mapa
    esticam até a altura do vizinho, e proventos e agenda mostram os itens que cabem. */
 .home-faixa {
-  --hf-linha: #5abeed;
+  --hf-linha: #8ea6ff;
   --grade: rgba(255, 255, 255, 0.06); --eixo: rgba(226, 231, 245, 0.42); --surface: #121620;
   position: relative; isolation: isolate; overflow: hidden; color: var(--escuro-tinta);
   padding-block: 26px 34px;
@@ -1135,7 +1135,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 /* A luz da marca anda devagar (22 s, ida e volta): a faixa parece viva sem nada pedir atenção. */
 .home-faixa::after {
   content: ''; position: absolute; inset: -30% -12%; z-index: -2; pointer-events: none;
-  background: radial-gradient(640px 360px at 88% 12%, rgba(26, 156, 214, 0.25), transparent 70%), radial-gradient(560px 320px at 8% 88%, rgba(11, 102, 125, 0.29), transparent 70%);
+  background: radial-gradient(640px 360px at 88% 12%, rgba(36, 80, 240, 0.25), transparent 70%), radial-gradient(560px 320px at 8% 88%, rgba(27, 63, 207, 0.29), transparent 70%);
   animation: hf-luz 22s ease-in-out infinite alternate;
 }
 @keyframes hf-luz { from { transform: translate3d(-3%, -2%, 0) scale(1); } to { transform: translate3d(3%, 3%, 0) scale(1.08); } }
@@ -1153,7 +1153,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .home-faixa .seg button:hover { color: #fff; }
 .home-faixa .seg button.on { background: #fff; color: #0b0d12; box-shadow: none; }
 .home-faixa .grafico .dica { background: #fff; color: #0b0d12; }
-.home-faixa .tag-post, :root[data-tema='escuro'] .home-faixa .tag-post { background: #0b7baf; color: #fff; }
+.home-faixa .tag-post, :root[data-tema='escuro'] .home-faixa .tag-post { background: #2450f0; color: #fff; }
 .home-faixa .tag-fr { background: rgba(232, 162, 58, 0.18); color: #f5c26e; }
 .home-faixa .tag-imp { background: rgba(255, 255, 255, 0.1); color: #e8ecf8; }
 .home-faixa .logo { box-shadow: none; background: #1a1e29; }
@@ -1222,7 +1222,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hn-cta { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 11px; background: #fff; color: #0b0d12; font-size: 13.5px; font-weight: 650; transition: background 0.15s; }
 .hn-cta:hover { background: #e3e8f7; }
 .hn-cta svg { width: 14px; height: 14px; }
-.hn-cta2 { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: #9ad8f4; }
+.hn-cta2 { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: #b3c2ff; }
 .hn-cta2:hover { color: #fff; }
 .hn-cta2 svg { width: 14px; height: 14px; }
 /* Barras de progresso por cima da ilustração, uma por notícia; a da aberta enche no tempo dela. */
@@ -1256,7 +1256,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .hi-ctx { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 13px; color: var(--escuro-tinta-2); }
 .hi-quando { color: var(--escuro-tinta-3); }
 .hf-ibov .grafico { position: relative; flex: 1; min-height: 200px; }
-.hi-mais { display: inline-flex; align-items: center; gap: 4px; color: #7ecdf1; font-weight: 600; text-decoration: none; }
+.hi-mais { display: inline-flex; align-items: center; gap: 4px; color: #9fb3ff; font-weight: 600; text-decoration: none; }
 .hi-mais:hover { color: #fff; }
 .hi-mais svg { width: 12px; height: 12px; }
 /* Ibovespa no tempo (#/ibovespa, 18/11/2026): a linha "sem as maiores" em âmbar, validada com o cobalto no dataviz. */
@@ -1270,7 +1270,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .ib-kpis { border-radius: 12px; border: 1px solid var(--linha-2); }
 .ib-nota { font-size: 12px; line-height: 1.55; margin: 14px 0 0; max-width: 980px; }
 .hf-ibov .grafico > svg { position: absolute; left: 0; top: 0; }
-.hf-ibov .grafico path[fill='none'] { filter: drop-shadow(0 0 8px rgba(90, 190, 237, 0.5)); }
+.hf-ibov .grafico path[fill='none'] { filter: drop-shadow(0 0 8px rgba(120, 150, 255, 0.5)); }
 .g-traco { stroke-dasharray: 1; animation: an-traco 1.4s cubic-bezier(0.45, 0.05, 0.2, 1) both; }
 .g-area { animation: an-fade 0.9s ease 0.7s both; }
 .g-ponto { transform-box: fill-box; transform-origin: center; animation: an-ponto 0.55s cubic-bezier(0.2, 0.8, 0.2, 1.4) 1.3s both; }
@@ -1291,7 +1291,7 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .ht-stat b.neg { color: #ff6b70; }
 .ht-nota { font-size: 12px; line-height: 1.4; color: var(--escuro-tinta-3); }
 .ht-medidor { position: relative; height: 4px; margin: 2px 0; border-radius: 2px; background: rgba(255, 255, 255, 0.1); }
-.ht-medidor i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: #5abeed; }
+.ht-medidor i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: #8ea6ff; }
 .ht-medidor u { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255, 255, 255, 0.5); }
 @media (max-width: 440px) { .ht-grade { grid-template-columns: 1fr; } }
 .hi-amp-barra { display: flex; gap: 2px; height: 8px; }
@@ -1393,9 +1393,9 @@ body.gratuito .res-tab .res-pro { filter: blur(4px); user-select: none; }
 .home .cart-card > svg { width: 100%; height: auto; }
 
 .home-cta { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 32px 36px; border-radius: 22px; color: #fff; margin-bottom: 8px;
-  background: var(--espectro) left bottom / 100% 2px no-repeat, radial-gradient(460px 240px at 88% -10%, rgba(26, 156, 214, 0.35), transparent 70%), radial-gradient(400px 220px at 6% 120%, rgba(11, 102, 125, 0.42), transparent 70%), #0b0d12; }
+  background: var(--espectro) left bottom / 100% 2px no-repeat, radial-gradient(460px 240px at 88% -10%, rgba(36, 80, 240, 0.35), transparent 70%), radial-gradient(400px 220px at 6% 120%, rgba(27, 63, 207, 0.42), transparent 70%), #0b0d12; }
 .home-cta > div { display: flex; flex-direction: column; gap: 6px; }
-.home-cta-sobre { font: 700 11.5px/1 var(--f-ui); letter-spacing: 0.12em; text-transform: uppercase; color: #7ecdf1; }
+.home-cta-sobre { font: 700 11.5px/1 var(--f-ui); letter-spacing: 0.12em; text-transform: uppercase; color: #9fb3ff; }
 .home-cta b { font: 750 22px/1.2 var(--f-display); }
 .home-cta > div > span:last-child { font-size: 14px; color: rgba(255, 255, 255, 0.72); max-width: 640px; }
 
@@ -1537,11 +1537,11 @@ tr[data-mk].on .evo-ic { opacity: 1; }
 .re-fontes a { color: var(--cobalto-texto); overflow-wrap: anywhere; }
 /* Cartão do relatório em PDF: a capa em miniatura, escura como a do PDF, com o espectro no pé. */
 .re-cartao-corpo { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 28px; align-items: start; }
-.re-capa { position: relative; display: flex; flex-direction: column; gap: 6px; aspect-ratio: 210 / 297; padding: 16px 14px 18px; border-radius: 8px; overflow: hidden; text-decoration: none; color: #fff; background: radial-gradient(120% 70% at 85% 10%, rgba(26, 156, 214, 0.39), transparent 60%), #0b0d12; box-shadow: 0 10px 28px rgba(11, 13, 18, .22); transition: transform .2s ease; }
+.re-capa { position: relative; display: flex; flex-direction: column; gap: 6px; aspect-ratio: 210 / 297; padding: 16px 14px 18px; border-radius: 8px; overflow: hidden; text-decoration: none; color: #fff; background: radial-gradient(120% 70% at 85% 10%, rgba(36, 80, 240, 0.39), transparent 60%), #0b0d12; box-shadow: 0 10px 28px rgba(11, 13, 18, .22); transition: transform .2s ease; }
 .re-capa:hover { transform: translateY(-2px); }
 .re-capa-marca { font: 700 9px/1 Archivo, sans-serif; letter-spacing: .06em; }
 .re-capa-marca i { font-style: normal; font-weight: 400; opacity: .75; }
-.re-capa-t { margin-top: 28%; font: 600 9px/1 Inter, sans-serif; letter-spacing: .1em; color: #7ecdf1; }
+.re-capa-t { margin-top: 28%; font: 600 9px/1 Inter, sans-serif; letter-spacing: .1em; color: #9fb3ff; }
 .re-capa-n { font: 800 20px/1.05 Archivo, sans-serif; text-transform: uppercase; overflow-wrap: anywhere; }
 .re-capa-tit { margin-top: auto; font: 500 11px/1.35 'Source Serif 4', Georgia, serif; color: rgba(255, 255, 255, .85); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .re-capa-esp { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--espectro); }

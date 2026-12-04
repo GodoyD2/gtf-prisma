@@ -55,7 +55,7 @@
       c.classList.add('ibx');
       c.innerHTML = '<div class="ibx-k"></div><div class="ibx-g"><div class="ibx-area"></div></div>';
       const chart = L().createChart(c.querySelector('.ibx-area'), opcoesGrafico({ localization: { locale: 'pt-BR', dateFormat: 'dd/MM/yyyy', priceFormatter: (p) => num(p, 0) } }));
-      const s = chart.addSeries(L().AreaSeries, { lineColor: '#47b7eb', lineWidth: 2, topColor: 'rgba(71,183,235,0.2)', bottomColor: 'rgba(71,183,235,0)', priceLineColor: '#47b7eb' });
+      const s = chart.addSeries(L().AreaSeries, { lineColor: '#7c97ff', lineWidth: 2, topColor: 'rgba(124,151,255,0.2)', bottomColor: 'rgba(124,151,255,0)', priceLineColor: '#7c97ff' });
       let linhaMax = null;
       let fx = '6M';
       const FX = [['3M', 3], ['6M', 6], ['1A', 12], ['Tudo', 0]];

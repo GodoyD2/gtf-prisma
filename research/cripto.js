@@ -319,7 +319,7 @@
         $('#cr-corpo').innerHTML = `<div class="card" style="padding:44px;text-align:center;margin-top:24px"><h1 class="pag-titulo">${esc(s)}</h1><p class="pag-sub" style="margin:12px auto">${l ? `O site mostra as ${l.criptos.length} maiores criptomoedas por valor de mercado, e esta não está entre elas hoje.` : 'A lista das criptomoedas ainda não saiu. Ela é refeita toda noite.'}</p><a class="btn" href="#/cripto">Ver as criptomoedas</a></div>`;
         return;
       }
-      document.title = `${c.n} (${c.s}) · The Link`;
+      document.title = `${c.n} (${c.s}) · The Link Research`;
       $('#cr-migalha').textContent = c.n;
       const naCg = c.rankCg && c.rankCg !== c.pos ? `nº ${c.rankCg} na CoinGecko, contando stablecoins` : '';
       $('#cr-corpo').innerHTML = `
