@@ -514,6 +514,8 @@
   // Desde 02/12/2026: as notícias que o bot do Felipe Corleta envia ao webhook (api/_ultimas.mjs) aparecem num cartão
   // na página de Notícias, lidas de /api/ultimas?acao=lista. Sem nome de marca na tela. Aberto a todos, como o resto da página.
   const HORA_SP = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  // A marca "Atualização" só quando a categoria já não é ela (dono, 06/12/2026: "atualização da atualização? 2x?").
+  const marcaAtualizacao = (n) => n.atualizacao && !/^atualiza/i.test(String(n.categoria || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim());
   const quandoRecebida = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? HORA_SP.format(d).replace(',', '') : ''; };
   const linkSeguro = (u) => (/^https?:\/\//i.test(u || '') ? u : '');
   function recebidasHtml(ns, esc) {
@@ -524,7 +526,7 @@
       const tit = n.titulo || n.texto || '';
       const corpo = n.titulo && n.texto ? n.texto : '';
       const tk = (Array.isArray(n.tickers) ? n.tickers : []).slice(0, 4).map((t) => `<span class="pf-nr-tk">${esc(t)}</span>`).join('');
-      const etiquetas = `${n.categoria ? `<span class="pf-nr-cat">${esc(n.categoria)}</span>` : ''}${n.atualizacao ? '<span class="pf-nr-at">Atualização</span>' : ''}`;
+      const etiquetas = `${n.categoria ? `<span class="pf-nr-cat">${esc(n.categoria)}</span>` : ''}${marcaAtualizacao(n) ? '<span class="pf-nr-at">Atualização</span>' : ''}`;
       const titulo = href ? `<a class="pf-nr-tit" href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">${esc(tit)}</a>` : `<span class="pf-nr-tit">${esc(tit)}</span>`;
       return `<li><article class="pf-nr-item">${etiquetas ? `<div class="pf-nr-etqs">${etiquetas}</div>` : ''}${titulo}
         ${corpo ? `<div class="pf-nr-sub">${corpo.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
@@ -588,7 +590,7 @@
     const d = quandoDe(n);
     const fresca = Date.now() - d.getTime() < RECENTE;
     return `<li${novo ? ' class="pf-nt-novo"' : ''}><button type="button" class="pf-nt-item" data-i="${i}">
-      <span class="pf-nt-linha"><time>${horaLista(d)}</time>${fresca ? '<i class="pf-nt-fresca" aria-label="Agora"></i>' : ''}${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${n.atualizacao ? '<em>Atualização</em>' : ''}</span>
+      <span class="pf-nt-linha"><time>${horaLista(d)}</time>${fresca ? '<i class="pf-nt-fresca" aria-label="Agora"></i>' : ''}${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${marcaAtualizacao(n) ? '<em>Atualização</em>' : ''}</span>
       <span class="pf-nt-tit">${esc(n.titulo || n.texto || '')}</span><span class="pf-nt-ir" aria-hidden="true">${SETA_NT}</span></button></li>`;
   }
   const avisoHTML = '<li class="pf-nt-aviso"><i class="pf-nt-vivo" aria-hidden="true"></i>Novas manchetes entram aqui sozinhas</li>';
@@ -656,7 +658,7 @@
       const tk = (Array.isArray(n.tickers) ? n.tickers : []).slice(0, 6).map((t) => `<span>${esc(t)}</span>`).join('');
       const fonte = n.fonte || '';
       folha.innerHTML = `<header class="pf-nd-topo">
-          <span class="pf-nd-sobre">${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${n.atualizacao ? '<em>Atualização</em>' : ''}<time>${dataLonga(quandoDe(n))}</time></span>
+          <span class="pf-nd-sobre">${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${marcaAtualizacao(n) ? '<em>Atualização</em>' : ''}<time>${dataLonga(quandoDe(n))}</time></span>
           <button type="button" class="pf-nd-x" data-nd="fechar" aria-label="Fechar">${FECHAR_NT}</button>
         </header>
         <div class="pf-nd-rolo">
