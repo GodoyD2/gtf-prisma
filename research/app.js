@@ -827,7 +827,7 @@
    * leva só o selo e uma legenda.
    */
   /*
-   * Desde 20/11/2026 ("seja mais criativo nas fotos das matérias"), 54 fotos no catálogo de research/fotos-capa.js
+   * Desde 20/11/2026 ("seja mais criativo nas fotos das matérias"), as fotos do catálogo de research/fotos-capa.js
    * (window.FotosSite). A foto de cada matéria é a que a redação escolheu (`post.fotos`, três da mais específica
    * para a mais geral) ou, sem ela, a das palavras do próprio texto; e o quadro da home não repete foto: cada
    * matéria fica com a primeira opção dela que as anteriores ainda não usaram (`usadas`, passado pelo carrossel).

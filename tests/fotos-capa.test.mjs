@@ -40,7 +40,7 @@ test('pelo texto: o assunto específico vem antes da bolsa e do dólar, na ordem
   const fech = F.porTexto(['Ibovespa cai 0,69% e dólar fecha a R$ 5,93 com indefinição na Fazenda e tombo em Nova York'], { ibovD1: -0.0069 });
   assert.equal(fech[0], 'brasilia');
   // Específicas na ordem do título (Fazenda, Nova York); depois as genéricas, também na ordem (Ibovespa, dólar).
-  assert.deepEqual(fech, ['brasilia', 'tres-poderes', 'wall-street', 'wall-street-placa', 'bolsa-queda', 'bolsa', 'dolar', 'dolar-nota', 'real']);
+  assert.deepEqual(fech, ['brasilia', 'tres-poderes', 'congresso', 'wall-street', 'wall-street-placa', 'bolsa-queda', 'bolsa', 'dolar', 'dolar-nota', 'real']);
   assert.deepEqual(F.porTexto(['Petróleo sobe com tensão no Irã']).slice(0, 2), ['petroleo', 'petroleiro']);
   assert.deepEqual(F.porTexto(['Boletim Focus']), ['copom', 'real']);
 });
@@ -59,10 +59,29 @@ test('pelo texto: a foto da bolsa segue o dia, e palavra comum não vira assunto
   assert.ok(!F.porTexto(['IRÃ · PETRÓLEO']).includes('impostos'));
   assert.ok(F.porTexto(['Receita muda o IR das empresas']).includes('impostos'));
   assert.deepEqual(F.porTexto(['a ira do mercado']), []);
-  assert.equal(F.porTexto(['Preço do café dispara'])[0], 'colheita');
+  assert.equal(F.porTexto(['Preço do café dispara'])[0], 'cafe');
   // "Rumo" só a empresa, com maiúscula; "sem rumo" é a bolsa.
   assert.ok(!F.porTexto(['Bolsa segue sem rumo']).includes('ferrovia'));
   assert.equal(F.porTexto(['Rumo (RAIL3) sobe'])[0], 'ferrovia');
+});
+
+test('pelo texto: os temas de 07/12/2026 têm foto própria em vez de cair no genérico', () => {
+  const primeira = (s) => F.porTexto([s])[0];
+  assert.equal(primeira('Soja sobe com compras da China'), 'soja');
+  assert.equal(primeira('Sabesp lucra mais no 3T26'), 'saneamento');
+  assert.equal(primeira('Pânico em Wall Street derruba bolsas'), 'tempestade');
+  assert.equal(primeira('Vendas de Natal crescem 4%'), 'natal');
+  assert.equal(primeira('Rússia ataca Ucrânia e petróleo sobe'), 'russia');
+  assert.equal(primeira('Milei anuncia pacote na Argentina'), 'argentina');
+  assert.equal(primeira('Eleição americana mexe com o dólar'), 'eleicoes-eua', 'a eleição de lá não é Brasília');
+  assert.equal(primeira('Congresso americano aprova orçamento'), 'casa-branca');
+  assert.equal(primeira('Câmara dos Deputados aprova isenção do IR'), 'congresso');
+  assert.equal(primeira('BYD amplia fábrica na Bahia'), 'carro-eletrico');
+  assert.equal(primeira('Leilão de energia solar e eólica'), 'solar');
+  assert.equal(primeira('Gás natural sobe na Europa'), 'gas');
+  assert.equal(primeira('CCR muda de nome'), 'rodovias');
+  assert.equal(primeira('TIM e Vivo disputam o 5G'), 'telecom');
+  assert.deepEqual(F.porTexto(['Itaú lucra R$ 11 bi']), ['bancos', 'bancos-predio', 'sao-paulo']);
 });
 
 test('legenda da abertura: conferida à parte; recusada, sai sem ela e o texto fica', () => {
