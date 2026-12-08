@@ -73,7 +73,7 @@ export function decomporDia(ctx, pontos, dia, dolar = null) {
     // Preço que não é do dia clicado: o papel entrou com o último fechamento que havia.
     let precoDe = null;
     if (x.ticker !== 'CAIXA') {
-      const u = ultimoAte(ctx.series?.[x.ticker], dia);
+      const u = ultimoAte(series[x.ticker], dia);
       const aoVivo = ehHoje && !SEM_COTACAO_AO_VIVO.has(x.ticker) && !fechamentoAntigo.has(x.ticker) && ctx.cotacoes?.[x.ticker];
       if (!aoVivo && u && u.d < dia) precoDe = u.d;
       if (!aoVivo && !u) precoDe = '?';

@@ -2389,6 +2389,14 @@ código alterado na última hora (essa trava saiu). Consequências:
   `Error: fetch failed`), cada uma precedida do `vercel whoami` que renova o token.
 - Não mexa à mão em `~/gtf-prisma-deploy`: tudo nele é apagado na rodada seguinte.
 
+**As carteiras sobem logo depois da coleta (desde 08/12/2026).** Passada a trava do pregão novo, a rodada roda o
+`publicar:cache` e uma publicação filha (`RODADA_FILHA=1 SO_DEPLOY=1`, a mesma cópia limpa do `main` com os pacotes da
+pasta de trabalho), que não toma a trava, não grava batimento e não marca o pregão. O deploy do fim continua com tudo.
+Motivo: a rodada de 07/12 dormiu com o Mac no meio dos passos do site e só publicou às 10h59 do dia seguinte; as
+carteiras ficaram com o preço de 03/12, sem 04 e 07/12 no gráfico. Cuidado: a filha sobe o `main` do momento com os
+pacotes da véspera, então mudança de FORMATO de pacote commitada de dia vai ao ar antes do pacote novo.
+`SEM_ANTECIPADA=1` desliga a filha.
+
 Modos: `DRY_RUN=1` faz tudo menos o `vercel` e a marca em `cache/.cotacoes-publicadas`;
 `SO_DEPLOY=1` pula coleta e pacotes e sobe o que já está gerado (republicar depois de um commit);
 `DRY_RUN=1 SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh` monta a cópia e para antes de subir.
@@ -3214,6 +3222,17 @@ sem separar os três casos a conversa vira opinião.
 - **Acervo e catálogo de research** (~4,5 MB cada no Supabase) são renovados por trás e só baixados
   quando o `hashConteudo` muda (`api/_nuvem-renovavel.js`); antes a cada minuto alguém esperava o
   download inteiro (a lista de relatórios da Início levava 4,8 s).
+
+## O que mexeu no dia (clique no gráfico do Resumo, desde 08/12/2026)
+
+Pedido do dono: clicar num dia da "Evolução do patrimônio" e ver o que puxou a carteira. `app/js/dia-detalhe.js`
+(`decomporDia`, `htmlDoDia`, testes em `tests/dia-detalhe.test.mjs`) usa o `contribuicaoPorAtivo` com o período de um
+pregão, do ponto anterior ao clicado. O motor commitado não devolve `resultado` em reais nem aceita `precosAtuais`: o
+resultado é contribuição vezes o patrimônio anterior (fator 1 num pregão), e a cotação de agora entra como último ponto da
+série, como no gráfico. Câmbio APROXIMADO: exposição do fechamento anterior vezes a variação da PTAX (SGS crua, pelo
+`serieBcb`; o `carregarBenchmarks` reindexa e repetiria a de ontem num dia sem PTAX), só nos papéis da lista
+`DOLARIZADOS` e nos BDRs 34, 35 e 39. Papel sem preço do dia sai marcado ("preço de DD/MM"): foi assim que 04/12 e 07/12
+repetiam valor quando a publicação atrasou. Só na tela nova (`resumo-v5.js`); a `resumo.js` antiga não tem.
 
 ## Convenções de código
 

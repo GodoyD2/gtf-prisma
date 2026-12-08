@@ -6,6 +6,7 @@
 #   Rodar à mão:   bash scripts/cotacoes-diarias.sh
 #   Ensaio:        DRY_RUN=1 bash scripts/cotacoes-diarias.sh   (tudo, menos o vercel e a marca
 #                  de publicado)
+#   Sem publicar as carteiras antes dos passos do site: SEM_ANTECIPADA=1 (RODADA_FILHA é só da própria rodada)
 #   Só publicar:   SO_DEPLOY=1 bash scripts/cotacoes-diarias.sh (pula coleta e pacotes; sobe o que
 #                  já está gerado. Junto com DRY_RUN=1 confere o deploy sem subir nada)
 #   Só o site:     SO_SITE=abertura|fechamento bash scripts/cotacoes-diarias.sh (as rodadas do

@@ -396,20 +396,21 @@ export default {
     // O que mexeu num dia: abre no último ponto e troca com o clique no gráfico.
     const alvoDia = $('#rs-dia', raiz);
     let dolarDoDia = null;
-    let diaEscolhido = datas[datas.length - 1];
+    // Fechado até o clique: abre só quando alguém pergunta por um dia.
+    let diaEscolhido = null;
     const mostrarDia = (dt) => {
       if (!dt || !vivo) return;
       diaEscolhido = dt;
       alvoDia.innerHTML = htmlDoDia(decomporDia(ctx, ctx.pontos, dt, dolarDoDia), NOMES_ESPECIAIS);
     };
-    mostrarDia(diaEscolhido);
+    alvoDia.innerHTML = htmlDoDia(null);
     if (ctx.datas?.length && ctx.consolidado.abertas.some((p) => p.ticker !== 'CAIXA')) {
       // PTAX crua, sem o reindexar dos benchmarks: ele repetiria a de ontem num dia sem PTAX ainda.
       const de = ctx.datas[Math.max(0, ctx.datas.length - 400)];
       serieBcb('dolar', { de }).catch(() => null).then((corpo) => {
         if (!vivo || !corpo?.pontos?.length) return;
         dolarDoDia = { d: corpo.pontos.map((p) => p.data), c: corpo.pontos.map((p) => p.valor) };
-        mostrarDia(diaEscolhido);
+        if (diaEscolhido) mostrarDia(diaEscolhido);
       });
     }
 
