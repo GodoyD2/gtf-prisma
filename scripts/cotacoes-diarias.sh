@@ -77,7 +77,10 @@ erro() { log "ERRO $*"; RESUMO="ERRO $*"; exit 1; }
 
 # Trava com o PID de quem a tomou (08/12/2026): trava de processo que já morreu (Mac desligado no meio, processo
 # morto) é retomada em vez de barrar todas as rodadas seguintes.
-if ! mkdir "$LOCK" 2>/dev/null; then
+# RODADA_FILHA: a publicação antecipada das carteiras (abaixo), chamada pela própria rodada da noite, que já tem a
+# trava e o batimento. Ela não toma a trava, não grava batimento e não marca o pregão como publicado.
+if [ -n "$RODADA_FILHA" ]; then :
+elif ! mkdir "$LOCK" 2>/dev/null; then
   dono=$(cat "$LOCK/pid" 2>/dev/null)
   if [ -n "$dono" ] && ! kill -0 "$dono" 2>/dev/null; then
     log "trava de uma rodada que já terminou (PID $dono), retomada"
@@ -85,7 +88,7 @@ if ! mkdir "$LOCK" 2>/dev/null; then
     log "outra rodada em andamento, saindo"; exit 0
   fi
 fi
-echo $$ >"$LOCK/pid"
+[ -n "$RODADA_FILHA" ] || echo $$ >"$LOCK/pid"
 terminar() {
   local codigo=$1 estado=ok
   rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null
@@ -95,7 +98,7 @@ terminar() {
   # A rodada do pregão tem batimento próprio (saude:site) para não esconder o da noite.
   node "$RAIZ/scripts/saude.mjs" "$JOB" "$estado" "$INICIO" "$msg"
 }
-trap 'terminar $?' EXIT
+[ -n "$RODADA_FILHA" ] || trap 'terminar $?' EXIT
 # O Mac não dorme no meio da rodada (despertar escuro deixa a rede parada e o deploy morre).
 caffeinate -i -w $$ >/dev/null 2>&1 &
 
@@ -132,6 +135,19 @@ if [ -z "$SO_DEPLOY" ] && [ -n "$publicada" ] && [[ ! "$depois" > "$publicada" ]
   RESUMO="sem pregão novo desde $publicada, nada a publicar"
   log "$RESUMO"
   exit 0
+fi
+
+# Carteiras no ar antes dos passos do site (08/12/2026, pedido do dono). Os passos abaixo levam horas, e com o Mac
+# dormindo no meio a rodada de 07/12 só chegou ao deploy às 10h59 do dia seguinte: até lá as carteiras ficaram com o
+# preço de 03/12, sem 04 e 07/12 no gráfico. Aqui sobe o pacote das carteiras (publicar:cache) com o main e os outros
+# pacotes como estão; o deploy do fim continua, com tudo. Falhou: fica para o deploy do fim, com aviso.
+if [ -z "$SO_DEPLOY" ] && [ -z "$SO_SITE" ] && [ -z "$DRY_RUN" ] && [ -z "$SEM_ANTECIPADA" ]; then
+  if npm run --silent publicar:cache >/dev/null 2>&1 \
+    && RODADA_FILHA=1 SO_DEPLOY=1 bash "$RAIZ/scripts/cotacoes-diarias.sh"; then
+    log "carteiras publicadas com cotações até $depois, antes dos passos do site"
+  else
+    aviso "publicação antecipada das carteiras falhou (sobem no deploy do fim)"
+  fi
 fi
 
 if [ -z "$SO_DEPLOY" ]; then
@@ -353,7 +369,7 @@ fi
 # um novo. Toda noite refaz api/_agenda-dados.js (a janela anda com a data). Nunca derruba a
 # publicação: falhou, segue o pacote anterior. Batimento próprio: saude:agenda. A rodada do pregão
 # não refaz: o pacote dela não sobe (só o do site), e o site lê a agenda já gravada.
-if [ -z "$SO_SITE" ]; then
+if [ -z "$SO_SITE" ] && [ -z "$RODADA_FILHA" ]; then
   INICIO_AGENDA=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   SAIDA_AGENDA=$(node scripts/agenda.mjs 2>&1)
   codigo_agenda=$?
@@ -419,7 +435,7 @@ fi
 # Guia de Ações e Guia de BDRs em PDF (api/_guias/, #/guia/acoes e #/guia/bdrs do site, desde 26/11/2026): o mesmo
 # documento que o Guia interno imprime, da última edição publicada ou, sem ela, do rascunho, pelo Chrome sem janela.
 # Também no SO_DEPLOY (não custa nada e o deploy de código sai com o PDF do dia); falhou, fica o PDF anterior.
-if [ -z "$SO_SITE" ]; then
+if [ -z "$SO_SITE" ] && [ -z "$RODADA_FILHA" ]; then
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S') guias em PDF"; npm run --silent site:guias-pdf 2>&1; } >>"$HOME/Library/Logs/prisma-site.log" \
     || aviso "PDF dos guias não refeito (segue o anterior; ver prisma-site.log)"
 fi
@@ -513,6 +529,8 @@ if [ -n "$publicou" ]; then
     # Só o site subiu: os pacotes no ar são os da última rodada da noite, e a marca do pregão
     # publicado fica com ela (gravar aqui faria a noite achar que já publicou).
     RESUMO="site publicado ($SO_SITE$([ "$SO_SITE" = panorama ] || echo ', cotação do dia')) sobre a cópia no ar (main $commit)"
+  elif [ -n "$RODADA_FILHA" ]; then
+    RESUMO="carteiras publicadas (main $commit) com cotações até $depois"
   else
     echo "$depois" > "$PUBLICADA_ARQ"
     RESUMO="publicado em produção (main $commit) com cotações até $depois"
