@@ -52,4 +52,23 @@ if [ "$modo" = manha ] && [ "$agora" -ge $(( 8 * 60 + 45 )) ] && node -e '
 ' "$HOME/gtf-prisma/cache/site-textos.json" "$HOME/Library/Logs/prisma-site.log" 2>/dev/null; then
   echo "$(date '+%Y-%m-%d %H:%M:%S') repescagem da manhã pulada: a abertura de hoje já saiu redigida e publicada"; exit 0
 fi
+# Abertura redigida FORA da trava (08/12/2026). A rodada da noite de 07/12 ficou presa das 22h às 9h29 com o Mac
+# dormindo e segurou a trava a manhã inteira: as rodadas das 8h30, 8h50 e 10h20 saíram em "outra rodada em
+# andamento" e o automático ficou no ar. Agora, sem a abertura de hoje redigida no cache, ela é redigida aqui só para
+# o cache (SITE_SAIDA: o research/dados.js e o lado pago não mudam): na manhã quando a trava está tomada, e nas
+# rodadas do pregão até as 13h (segunda chance, se a manhã falhou ou não rodou). A primeira rodada que publicar leva o
+# texto. Tentativas por dia limitadas pelo site-textos.mjs.
+abertura_ok() {
+  node -e '
+    const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    try { const t = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[`abertura-${hoje}`]; process.exit(t?.ok || (t?.tentativasTotal || 0) >= 6 ? 0 : 1); } catch { process.exit(1); }
+  ' "$HOME/gtf-prisma/cache/site-textos.json"
+}
+if { [ "$modo" = manha ] && [ -d /tmp/prisma-cotacoes.lock ]; } || { [ "$modo" = abertura ] && [ "$agora" -lt $(( 13 * 60 )) ]; }; then
+  if ! abertura_ok; then
+    tmp=$(mktemp -t prisma-abertura)
+    cd "$HOME/gtf-prisma" && { echo "--- $(date '+%Y-%m-%d %H:%M:%S') (abertura fora da trava, só o texto)"; SITE_SAIDA="$tmp" node scripts/site-dados.mjs --redigir=abertura 2>&1 | grep -E "^texto|aviso: texto|ERRO|Error" ; } >>"$HOME/Library/Logs/prisma-site.log"
+    rm -f "$tmp" "$tmp.pago.js"
+  fi
+fi
 SO_SITE=$modo exec /bin/bash "$HOME/gtf-prisma/scripts/cotacoes-diarias.sh"

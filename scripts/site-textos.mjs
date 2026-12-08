@@ -55,6 +55,10 @@ export const horaSp = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone:
 
 export function lerCache() { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch { return {}; } }
 export function gravarCache(c) {
+  // Desde 08/12/2026 a abertura também é redigida fora da trava da rodada (scripts/site-agendado.sh), ao mesmo tempo
+  // que a noite pode gravar o fechamento: relê o arquivo e, em cada id, fica a entrada mais nova.
+  const disco = lerCache();
+  for (const [k, v] of Object.entries(disco)) if (!c[k] || String(v?.em || '') > String(c[k]?.em || '')) c[k] = v;
   // Só os 30 posts mais novos.
   const ids = Object.keys(c).sort((a, b) => String(c[b].em || '').localeCompare(String(c[a].em || ''))).slice(0, 30);
   const fino = Object.fromEntries(ids.map((k) => [k, c[k]]));
@@ -179,7 +183,7 @@ function pacote(tipo, ctx, ext, gerais) {
       ...focus,
       vigente && fin(vigente.paraA) ? `- Sistema de valor da casa: cenário ${vigente.atual}; faltam ${num(vigente.paraA * 100, 0)} pontos-base de queda no DI longo para o cenário A` : null,
     ]),
-    ...bloco(`Exterior (cotações na hora, Yahoo)`, ext),
+    ...bloco(`Exterior (cotações na hora: Estados Unidos e Wall Street, Europa, Ásia, China, Japão, commodities)`, ext),
     ...bloco(tipo === 'abertura' ? 'Resultados divulgados depois do fechamento anterior' : 'Resultados que saem depois do fechamento de hoje', depois.map(agendaLinha)),
     ...bloco(tipo === 'abertura' ? `Agenda de hoje (${dataBr(PROX)})` : `Agenda de hoje (${dataBr(DIA)}): o que estava marcado`, (tipo === 'abertura' ? agenda.prox : agenda.dia).map(agendaLinha)),
     ...(tipo === 'fechamento' ? bloco(`Agenda do próximo pregão (${dataBr(PROX)})`, [...agenda.prox.map(agendaLinha), ...balProx.slice(0, 8).map(agendaLinha)]) : []),
@@ -323,15 +327,22 @@ async function redigir(tipo, ctx, avisar) {
   fs.writeFileSync(path.join(RAIZ, 'cache', `site-textos-pacote-${tipo}.txt`), pac.texto);
   if (process.env.SITE_TEXTOS_PREVIA === '1') return { previa: true, caracteres: pac.texto.length };
   const tarefa = `Escreva o texto de ${tipo === 'abertura' ? 'ABERTURA (antes do pregão)' : 'FECHAMENTO (depois do pregão)'} a partir do pacote acima. Responda no formato pedido.`;
-  let custo = 0; let erros = [];
-  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+  let custo = 0; let erros = []; let ultimo = null; let falhasRede = 0; let tentativa = 0;
+  // Até 08/12/2026 eram duas voltas no total: um tempo esgotado e uma recusa (04/12, "Europa" e "Moody's")
+  // deixavam o automático no ar o dia inteiro. Agora erro de rede ou tempo não gasta a vez da conferência (até 2
+  // erros), e são até 3 redações conferidas; a terceira no Sonnet, mais rápido e barato.
+  while (tentativa < 3) {
+    tentativa++;
+    const modelo = tentativa === 3 ? MODELO : MODELO_REDACAO;
     const extra = erros.length ? `\n\nA versão anterior foi recusada pela conferência automática. Corrija exatamente isto, sem mudar o resto do que estava certo:\n${erros.map((e) => `- ${e}`).join('\n')}` : '';
     let r;
-    try { r = await chamarClaude({ rotulo: { origem: 'site-textos' }, sistema: SISTEMA, insumos: pac.texto, tarefa: tarefa + extra, esquema: ESQUEMA[tipo], esforco: 'medium', maxTokens: 24000, modelo: MODELO_REDACAO }); } catch (e) {
+    try { r = await chamarClaude({ rotulo: { origem: 'site-textos' }, sistema: SISTEMA, insumos: pac.texto, tarefa: tarefa + extra, esquema: ESQUEMA[tipo], esforco: 'medium', maxTokens: 24000, modelo }); } catch (e) {
       // Tempo esgotado ou rede (17/11/2026: a abertura das 8h18 ficou no automático o dia inteiro por um tempo
-      // esgotado, e só a rodada da manhã redige a abertura): mais uma tentativa nesta rodada, 10 s depois.
-      if (tentativa === 2) throw e;
+      // esgotado): mais uma chamada nesta rodada, 10 s depois, sem gastar a vez da conferência.
+      falhasRede++;
+      if (falhasRede > 2) { if (ultimo) break; throw e; }
       avisar(`texto ${tipo}: tentativa ${tentativa} falhou (${String(e.message).split('\n')[0]}); tentando de novo`);
+      tentativa--;
       await new Promise((ok) => setTimeout(ok, 10000));
       continue;
     }
@@ -339,17 +350,47 @@ async function redigir(tipo, ctx, avisar) {
     const t = r.json;
     t.corpo = (t.corpo || []).map((p) => String(p).trim()).filter(Boolean);
     erros = conferir(t, pac.texto, pac.fontes);
-    if (!erros.length) {
+    ultimo = { t, erros, modelo: r.modelo || modelo };
+    if (!erros.length) return await aprovado(t, ultimo.modelo);
+    // Só nome ou número fora do pacote, num parágrafo ou dois: sem eles o texto passa com quatro ou mais, e não
+    // se paga outra redação por isso.
+    const corte = recortar(t, erros, pac, 4);
+    if (corte) { avisar(`texto ${tipo}: tentativa ${tentativa} publicada sem ${t.corpo.length - corte.corpo.length} parágrafo(s) (${erros.slice(0, 3).join('; ')})`); return await aprovado(corte, ultimo.modelo); }
+    avisar(`texto ${tipo}: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
+  }
+  // Recusado nas três: tira do corpo os parágrafos com o que a conferência barrou (nome ou número fora do pacote) e
+  // publica o resto se ele passar inteiro na conferência, com pelo menos três parágrafos. O guarda não afrouxa: o que
+  // ficou foi conferido; só o que não dava para conferir saiu.
+  if (ultimo) {
+    const recorte = recortar(ultimo.t, ultimo.erros, pac);
+    if (recorte) { avisar(`texto ${tipo}: publicado sem ${ultimo.t.corpo.length - recorte.corpo.length} parágrafo(s) recusado(s)`); return await aprovado(recorte, ultimo.modelo); }
+  }
+  return { ok: false, erros, custo };
+
+  async function aprovado(t, modeloUsado) {
       const usadas = [...new Set((t.fontes || []).map((f) => f.replace(/[[\]]/g, '')))].map((f) => pac.fontes.get(f)).filter((x) => x?.url).slice(0, 8);
       const capa = tipo === 'abertura' ? legendaDaCapa(t, pac, (e) => avisar(`texto ${tipo}: legenda da capa recusada (${e}); a home usa a da agenda`)) : {};
       const legenda = capa.capaTitulo ? `${capa.capaKicker} · ${capa.capaTitulo}` : '';
       const f = await escolherFotos({ tipo, titulo: t.titulo, linhaFina: t.linhaFina, legenda, corpo: t.corpo, avisar });
       custo += f.custo;
-      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, fotos: f.fotos, ...capa, custo, tentativas: tentativa, modelo: r.modelo || MODELO_REDACAO };
-    }
-    avisar(`texto ${tipo}: tentativa ${tentativa} recusada (${erros.slice(0, 4).join('; ')})`);
+      return { ok: true, titulo: t.titulo.trim(), linhaFina: t.linhaFina.trim(), corpo: t.corpo, fontes: usadas, fotos: f.fotos, ...capa, custo, tentativas: tentativa, modelo: modeloUsado };
   }
-  return { ok: false, erros, custo };
+}
+
+/** O texto recusado sem os parágrafos que trazem o que a conferência barrou; null se não sobra texto que passe. */
+export function recortar(t, erros, pac, minimo = 3) {
+  const termos = [];
+  for (const e of erros) {
+    const m = e.match(/^(?:nome|ticker) que não está no pacote: (.+)$/) || e.match(/^número que não está no pacote: "(.+)"$/);
+    if (!m) return null; // erro de outra espécie (recomendação, atribuição, tamanho): não se recorta
+    termos.push(m[1]);
+  }
+  const tem = (p) => termos.some((x) => p.includes(x));
+  if (tem(t.titulo) || tem(t.linhaFina)) return null;
+  const corpo = t.corpo.filter((p) => !tem(p));
+  if (corpo.length < minimo) return null;
+  const novo = { ...t, corpo };
+  return conferir(novo, pac.texto, pac.fontes).length ? null : novo;
 }
 
 /**
@@ -361,7 +402,7 @@ export async function aplicarTextos({ posts, redigir: pedir, ctx, avisar = conso
   let mudou = false;
   for (const [tipo, post] of Object.entries(posts)) {
     let r = cache[post.id];
-    const podeTentar = pedir.has(tipo) && !(r?.ok) && (r?.tentativasTotal || 0) < 4;
+    const podeTentar = pedir.has(tipo) && !(r?.ok) && (r?.tentativasTotal || 0) < 6;
     if (podeTentar) {
       if (!temChave()) { avisar(`texto ${tipo}: sem ANTHROPIC_API_KEY, fica o automático`); continue; }
       try {

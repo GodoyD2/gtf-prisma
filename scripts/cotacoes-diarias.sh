@@ -75,10 +75,20 @@ aviso() { log "aviso: $*"; AVISOS="${AVISOS:+$AVISOS; }$*"; }
 erro() { log "ERRO $*"; RESUMO="ERRO $*"; exit 1; }
 [ -n "$DRY_RUN" ] && log "DRY_RUN: nada sobe para a Vercel nesta rodada"
 
-if ! mkdir "$LOCK" 2>/dev/null; then log "outra rodada em andamento, saindo"; exit 0; fi
+# Trava com o PID de quem a tomou (08/12/2026): trava de processo que já morreu (Mac desligado no meio, processo
+# morto) é retomada em vez de barrar todas as rodadas seguintes.
+if ! mkdir "$LOCK" 2>/dev/null; then
+  dono=$(cat "$LOCK/pid" 2>/dev/null)
+  if [ -n "$dono" ] && ! kill -0 "$dono" 2>/dev/null; then
+    log "trava de uma rodada que já terminou (PID $dono), retomada"
+  else
+    log "outra rodada em andamento, saindo"; exit 0
+  fi
+fi
+echo $$ >"$LOCK/pid"
 terminar() {
   local codigo=$1 estado=ok
-  rmdir "$LOCK" 2>/dev/null
+  rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null
   [ "$codigo" -ne 0 ] && estado=falha
   local msg="${RESUMO:-código $codigo}${AVISOS:+ · avisos: $AVISOS}"
   [ -n "$DRY_RUN" ] && msg="DRY_RUN, sem deploy · $msg"

@@ -77,6 +77,10 @@ if (PANORAMA && MODO) { console.error('--panorama não vai com --ao-vivo'); proc
 // O pregão que os textos e o preço descrevem: o do COTAHIST, ou hoje no fechamento ao vivo.
 let DIA = DATA;
 let PROX = PROXIMO;
+// A abertura é sempre a de hoje quando hoje tem pregão (08/12/2026): com a base parada (o COTAHIST da noite falhou em
+// 02 e 03/12), PROX saía do último fechamento da base e a rodada de 04/12 redigiu a "abertura de 03/12", enquanto a
+// de hoje nunca era tentada. O texto continua falando do pregão anterior que a base tem, com a data dele.
+if (!PANORAMA && PROXIMO < hojeBR() && temPregao(hojeBR())) PROX = hojeBR();
 
 // ------------------------------------------------------------------ Supabase (só leitura)
 async function linhaDoBanco(id) {
