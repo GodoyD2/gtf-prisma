@@ -102,13 +102,14 @@ function pintarNovo(elemento, propriedade, cor) {
 /**
  * @param elemento  contêiner
  * @param config    { datas, series:[{id,nome,cor,valores,area,tracejada,largura,oculta}],
- *                    altura, formatar, formatarEixo, zeroBase, aoPassar }
+ *                    altura, formatar, formatarEixo, zeroBase, aoPassar, aoClicar }
+ *                  `aoClicar(i, data)`: clique ou toque num ponto da série.
  */
 export function graficoTempo(elemento, config) {
   const {
     datas = [], series = [], altura = 300,
     formatar = (v) => moeda(v), formatarEixo = (v) => moedaCurta(v),
-    zeroBase = false, suave = true, aoPassar = null,
+    zeroBase = false, suave = true, aoPassar = null, aoClicar = null,
     // Série diária de poucos meses repetiria "jun/26" no eixo; quem desenha semanas passa a data curta.
     formatarData = mesAno,
   } = config;
@@ -310,12 +311,15 @@ export function graficoTempo(elemento, config) {
     };
     const mira = seguidor(pintarMira, { tau: 55 });
 
+    const indiceDo = (ev) => {
+      const caixa = svg.getBoundingClientRect();
+      const x = (ev.clientX - caixa.left) * (largura / caixa.width);
+      const razao = (x - margem.esquerda) / larguraArea;
+      return Math.max(0, Math.min(datas.length - 1, Math.round(razao * (datas.length - 1))));
+    };
     const mover = (ev) => {
       const caixa = svg.getBoundingClientRect();
-      const escala = largura / caixa.width;
-      const x = (ev.clientX - caixa.left) * escala;
-      const razao = (x - margem.esquerda) / larguraArea;
-      const i = Math.max(0, Math.min(datas.length - 1, Math.round(razao * (datas.length - 1))));
+      const i = indiceDo(ev);
 
       const aparecendo = cursor.getAttribute('opacity') !== '1';
       cursor.setAttribute('opacity', '1');
@@ -347,6 +351,10 @@ export function graficoTempo(elemento, config) {
     captura.style.touchAction = 'pan-y';
     captura.addEventListener('pointermove', mover);
     captura.addEventListener('pointerdown', mover);
+    if (aoClicar) {
+      captura.style.cursor = 'pointer';
+      captura.addEventListener('click', (ev) => aoClicar(indiceDo(ev), datas[indiceDo(ev)]));
+    }
     captura.addEventListener('mouseleave', () => { cursor.setAttribute('opacity', '0'); dica.style.opacity = '0'; mira.soltar(); aoPassar?.(null); });
     if (novo) {
       // Toque: o cursor aparece já no pointerdown (acima) e some quando o dedo sai.

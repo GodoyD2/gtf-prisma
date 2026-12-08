@@ -10,7 +10,7 @@ import { moeda, sinalMoeda, pct, numero, quantidade, dataCurta, data as fmtData 
 import { indicadores } from '../metrics.js';
 import { operacoesDeTrading } from '../engine.js';
 import { BENCHMARKS, carregarBenchmarks, rotuloBenchmark } from '../benchmarks.js';
-import { FORA_DA_B3 } from '../api.js';
+import { FORA_DA_B3, serieBcb } from '../api.js';
 import { esc, icone, estadoVazio, $ } from '../ui.js';
 import { recortar, faixaPeriodo, periodoAtual, ir } from '../main.js';
 import { temAba, pref } from '../store.js';
@@ -19,6 +19,7 @@ import { pegarNomesDosPapeis, nomesJaCarregados, nomeSetor, nomeBonito } from '.
 import { abrirFormularioTransacao } from './transacoes.js';
 import * as movimento from '../motion.js';
 import { NOMES_ESPECIAIS } from './operacoes.js';
+import { decomporDia, htmlDoDia } from '../dia-detalhe.js';
 
 /*
  * Vinte e quatro cores por papel. O Resumo não pinta mais por papel (a alocação
@@ -333,6 +334,7 @@ export default {
         </div>
         <div id="g-patrimonio"></div>
         <p class="rs-nota rs-comparar-nota" hidden>Índice em reais: o mesmo dinheiro da carteira, entrando e saindo nas mesmas datas, rendendo o índice.</p>
+        <div class="dd" id="rs-dia" aria-live="polite"></div>
       </section>
 
       <div class="rs-duas" data-rs-modo-atual="${modo}">
@@ -391,6 +393,26 @@ export default {
     const eixoPorDia = datas.length > 1 && datas.length < 170;
     const diaMes = (iso) => fmtData(iso).slice(0, 5);
 
+    // O que mexeu num dia: abre no último ponto e troca com o clique no gráfico.
+    const alvoDia = $('#rs-dia', raiz);
+    let dolarDoDia = null;
+    let diaEscolhido = datas[datas.length - 1];
+    const mostrarDia = (dt) => {
+      if (!dt || !vivo) return;
+      diaEscolhido = dt;
+      alvoDia.innerHTML = htmlDoDia(decomporDia(ctx, ctx.pontos, dt, dolarDoDia), NOMES_ESPECIAIS);
+    };
+    mostrarDia(diaEscolhido);
+    if (ctx.datas?.length && ctx.consolidado.abertas.some((p) => p.ticker !== 'CAIXA')) {
+      // PTAX crua, sem o reindexar dos benchmarks: ele repetiria a de ontem num dia sem PTAX ainda.
+      const de = ctx.datas[Math.max(0, ctx.datas.length - 400)];
+      serieBcb('dolar', { de }).catch(() => null).then((corpo) => {
+        if (!vivo || !corpo?.pontos?.length) return;
+        dolarDoDia = { d: corpo.pontos.map((p) => p.data), c: corpo.pontos.map((p) => p.valor) };
+        mostrarDia(diaEscolhido);
+      });
+    }
+
     let limparGrafico = () => {};
     const desenharGrafico = () => {
       limparGrafico();
@@ -401,7 +423,7 @@ export default {
           ? { id: o.id, nome: o.rotulo, cor: o.cor, valores: patrimonioNoIndice(pontos, seriesDeIndice.get(o.id)), largura: 1.5 }
           : { id: o.id, nome: o.rotulo, cor: o.cor, valores: pontos.map((p) => p.fluxo), tracejada: true, largura: 1.3 })),
       ];
-      limparGrafico = graficoTempo(alvoPatrimonio, { datas, series, altura: 232, ...(eixoPorDia ? { formatarData: diaMes } : {}) });
+      limparGrafico = graficoTempo(alvoPatrimonio, { datas, series, altura: 232, aoClicar: (_i, dt) => mostrarDia(dt), ...(eixoPorDia ? { formatarData: diaMes } : {}) });
       for (const botao of cartaoGrafico.querySelectorAll('[data-rs-comparar]')) {
         const o = opcoes.find((x) => x.id === botao.dataset.rsComparar);
         botao.disabled = !disponivel(o);

@@ -271,3 +271,24 @@
 
 /* Dentro do cartão das posições o recuo já é o do cartão. */
 .rs-posicoes .rs-blocos { padding: 4px 0 12px; }
+
+/* ----------------------------------------- o que mexeu no dia (clique no gráfico) */
+
+.dd { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linha); }
+.dd-cabeca { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; }
+.dd-cabeca h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.dd-total { font-family: var(--mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; }
+.dd-dolar { margin-bottom: 6px; }
+.dd-tabela { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.dd-tabela th { text-align: left; font-weight: 500; color: var(--txt-3); font-size: 11.5px; padding: 4px 8px 4px 0; }
+.dd-tabela td { padding: 6px 8px 6px 0; border-top: 1px solid var(--linha); vertical-align: top; }
+.dd-tabela .num { text-align: right; font-family: var(--mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dd-nome { color: var(--txt-3); }
+.dd-tag, .dd-velho { display: inline-block; padding: 0 6px; border-radius: 999px; font-size: 10.5px; line-height: 16px; border: 1px solid var(--linha-forte); color: var(--txt-2); }
+.dd-velho { color: var(--alerta, #e0a040); border-color: currentColor; }
+.dd-cambio { color: var(--txt-3); font-size: 11.5px; margin-top: 2px; }
+.dd-barra-cel { width: 18%; min-width: 60px; vertical-align: middle !important; }
+.dd-barra { display: block; height: 6px; border-radius: 3px; background: var(--txt-3); }
+.dd-barra.alta { background: var(--alta, #3fb67b); }
+.dd-barra.baixa { background: var(--baixa, #e5534b); }
+.dd-aviso { color: var(--txt-2); margin-top: 6px; }
