@@ -403,10 +403,19 @@ if [ -z "$SO_DEPLOY" ] || [ -n "$SO_SITE" ]; then
     panorama) ARGS_SITE="--panorama" ;;
     abertura) ARGS_SITE="--ao-vivo=abertura" ;;
     fechamento) ARGS_SITE="--ao-vivo=fechamento --redigir=fechamento" ;;
-    *) ARGS_SITE="--redigir=fechamento" ;;
+    # A rodada da noite que escorrega para a manhã (Mac dormindo, deploy lento; 08 e 09/12/2026) redige também a
+    # abertura de hoje, ou leva a que já está no cache: antes ela publicava o site sem a abertura do dia.
+    *) ARGS_SITE="--redigir=fechamento"; [ "$(date +%H)" -lt 13 ] && ARGS_SITE="--redigir=fechamento,abertura" ;;
   esac
   SAIDA_SITE=$(node scripts/site-dados.mjs $ARGS_SITE 2>&1)
   codigo_site=$?
+  # Sem cotação do dia na abertura (09/12/2026: às 10h24 a B3 ainda não tinha cotado nenhuma ação), publica o pacote
+  # da manhã, sem o preço do dia, para a abertura redigida não esperar a próxima rodada.
+  if [ "$SO_SITE" = abertura ] && [ "$codigo_site" -eq 3 ] && [ "$(date +%H)" -lt 13 ]; then
+    { echo "--- $(date '+%Y-%m-%d %H:%M:%S') (abertura sem cotação do dia)"; echo "$SAIDA_SITE"; } >>"$HOME/Library/Logs/prisma-site.log"
+    SAIDA_SITE=$(node scripts/site-dados.mjs --redigir=abertura 2>&1)
+    codigo_site=$?
+  fi
   { echo "--- $(date '+%Y-%m-%d %H:%M:%S')${SO_SITE:+ ($SO_SITE)}"; echo "$SAIDA_SITE"; } >>"$HOME/Library/Logs/prisma-site.log"
   if [ "$codigo_site" -eq 0 ]; then
     log "site: $(echo "$SAIDA_SITE" | grep '^research/dados.js' | tail -1)"

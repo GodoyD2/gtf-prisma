@@ -35,7 +35,8 @@ fi
 # Claude (scripts/site-textos.mjs), com o exterior da madrugada e as notícias da noite. Às 8h30, com
 # repescagem às 8h50 (pedido do dono, 17/11/2026: a abertura "deveria sair 8:45, não 10 e pouca"; a das
 # 8h18 de 17/11 esgotou o tempo da redação, ficou o texto automático, e a redigida só saiu às 10h01,
-# refeita à mão). Até 17/11 era uma rodada só, às 8h15.
+# refeita à mão). Até 17/11 era uma rodada só, às 8h15. Desde 09/12/2026 (pedido do dono: "tente de 15 em 15 min")
+# a manhã também roda às 9h05, 9h20, 9h35 e 9h50: cada uma redige se faltar e publica se ainda não saiu.
 agora=$(( 10#$(date +%H) * 60 + 10#$(date +%M) ))
 if [ "$agora" -ge $(( 18 * 60 + 20 )) ]; then modo=fechamento; elif [ "$agora" -lt $(( 10 * 60 )) ]; then modo=manha; else modo=abertura; fi
 # A repescagem (manhã depois das 8h45) só roda se a abertura de hoje não saiu redigida E publicada: com a
@@ -47,9 +48,11 @@ if [ "$modo" = manha ] && [ "$agora" -ge $(( 8 * 60 + 45 )) ] && node -e '
   const t = JSON.parse(fs.readFileSync(process.argv[1], "utf8"))[`abertura-${hoje}`];
   if (!t?.ok) process.exit(1);
   const em = new Date(t.em).toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  const pub = fs.readFileSync(process.argv[2], "utf8").split("\n").filter((l) => l.startsWith(hoje) && l.includes("site publicado (manha"));
+  // Qualquer publicação do site depois da redação vale (a da manhã, a do pregão ou a da noite que escorregou).
+  const linhas = [process.argv[2], process.argv[3]].flatMap((f) => { try { return fs.readFileSync(f, "utf8").split("\n"); } catch { return []; } });
+  const pub = linhas.filter((l) => l.startsWith(hoje) && (l.includes("site publicado") || l.includes("publicado em produção")));
   process.exit(pub.some((l) => l.slice(0, 19) >= em) ? 0 : 1);
-' "$HOME/gtf-prisma/cache/site-textos.json" "$HOME/Library/Logs/prisma-site.log" 2>/dev/null; then
+' "$HOME/gtf-prisma/cache/site-textos.json" "$HOME/Library/Logs/prisma-site.log" "$HOME/Library/Logs/prisma-cotacoes.log" 2>/dev/null; then
   echo "$(date '+%Y-%m-%d %H:%M:%S') repescagem da manhã pulada: a abertura de hoje já saiu redigida e publicada"; exit 0
 fi
 # Abertura redigida FORA da trava (08/12/2026). A rodada da noite de 07/12 ficou presa das 22h às 9h29 com o Mac
