@@ -1328,7 +1328,7 @@
       lista: () => LISTA.filter((e) => daBolsa(e) && e.ind?.pl > 0 && !lucroDistorcido(e)).sort((a, b) => a.ind.pl - b.ind.pl), valor: (e) => `<b>${mult(e.ind.pl)}</b>`, barra: (e) => e.ind.pl },
     { titulo: 'Maiores altas em 12 meses', sub: 'Variação do preço, sem proventos', ord: 'a1', ic: IC.lucro, cor: '--alta-viva',
       lista: () => LISTA.filter((e) => daBolsa(e) && fin(e.ret?.a1)).sort((a, b) => b.ret.a1 - a.ret.a1), valor: (e) => `<b>${deltaS(e.ret.a1, 0)}</b>`, barra: (e) => e.ret.a1 },
-    { titulo: 'Mais longe da máxima', sub: 'Preço de hoje contra a máxima de 52 semanas', ord: 'dmax', dir: 1, ic: ICL.queda, cor: '--baixa-viva',
+    { titulo: 'Mais longe da máxima', sub: 'Preço de hoje contra a máxima de 52 semanas', ic: ICL.queda, cor: '--baixa-viva',
       lista: () => LISTA.filter((e) => daBolsa(e) && daMaxima52(e) < 0).sort((a, b) => daMaxima52(a) - daMaxima52(b)), valor: (e) => `<b>${deltaS(daMaxima52(e), 0)}</b>`, barra: (e) => -daMaxima52(e) },
     { titulo: 'Compra com mais potencial', sub: 'Recomendação e preço-alvo da equipe', destino: '#/ideias', pe: 'Todas as recomendações', pro: true, ic: ICL.alvo, cor: '--e5',
       lista: () => idEscolhidas().filter(daBolsa).sort((a, b) => b.guia.potencial - a.guia.potencial), valor: (e) => `<b class="alta">${pct(e.guia.potencial, 0, true)}</b><small>até o alvo</small>`, barra: (e) => e.guia.potencial },
@@ -3688,7 +3688,12 @@
     { id: 'preco', rot: 'Preço', v: (e) => e.preco, f: (e) => brl(e.preco) },
     { id: 'd1', rot: 'Dia', v: (e) => e.ret?.d1, f: (e) => deltaS(e.ret?.d1, 2) },
     { id: 'a1', rot: '12 meses', v: (e) => e.ret?.a1, f: (e) => deltaS(e.ret?.a1, 0) },
-    { id: 'dmax', rot: 'Da máxima', v: daMaxima52, f: (e) => deltaS(daMaxima52(e), 0) },
+    /*
+     * Dívida líquida/EBITDA no lugar de "Da máxima" (pedido do dono, 08/12/2026). Banco e seguradora não têm EBITDA:
+     * n/a, e ficam fora da ordem. EBITDA negativo diz isso em vez de traço; negativo é caixa líquido.
+     */
+    { id: 'dle', rot: 'Dív. líq./EBITDA', dica: 'Dívida líquida sobre o EBITDA de 12 meses. Negativo é caixa líquido; não se aplica a banco e seguradora',
+      v: (e) => (e.fin ? null : e.ind?.dle), f: (e) => (e.fin ? '<span class="mudo" title="Não se aplica a banco e seguradora">n/a</span>' : fin(e.ind?.dle) ? mult(e.ind.dle) : fin(e.ind?.ebitda12m) && e.ind.ebitda12m <= 0 ? '<span class="mudo">EBITDA neg.</span>' : '—') },
     { id: 'pl', rot: 'P/L', v: (e) => (e.ind?.pl > 0 ? e.ind.pl : null), f: (e) => mult(e.ind?.pl) },
     { id: 'pvp', rot: 'P/VP', v: (e) => e.ind?.pvp, f: (e) => mult(e.ind?.pvp, 2) },
     { id: 'dy', rot: 'DY', v: (e) => e.ind?.dy, f: (e) => pct(e.ind?.dy) },
