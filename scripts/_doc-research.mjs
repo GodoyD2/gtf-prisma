@@ -363,6 +363,29 @@ h1.titulo { font: 600 21px/1.3 var(--f-ui); color: var(--tinta); margin: 8px 0 1
 .legenda i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; }
 .legenda i.tr { background: none !important; border-top: 2px dashed; height: 0; }
 .fonte { font-size: 10px; color: var(--tinta-3); margin-top: 6px; }
+.heroi { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 210px; background: linear-gradient(100deg, #e9eeff 0%, #f4f6fb 55%, #fafbfd 100%); border-left: 3px solid var(--cobalto); }
+.heroi .esq { padding: 18px 22px 16px; }
+.heroi .kick { font: 600 10px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--cobalto); }
+.heroi .tk { display: flex; align-items: baseline; gap: 14px; margin-top: 6px; }
+.heroi .tk b { font: 800 46px/1 var(--f-ui); letter-spacing: -0.035em; color: var(--marinho); }
+.heroi .tk span { font: 500 17px var(--f-ui); color: var(--tinta-2); }
+.heroi .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: 11px; color: var(--tinta-3); }
+.heroi .meta span { white-space: nowrap; }
+.heroi .meta b { font: 500 11.5px var(--f-mono); color: var(--tinta); margin-left: 4px; }
+.recbox { color: #fff; padding: 16px 20px; display: flex; flex-direction: column; justify-content: center; }
+.recbox.alta { background: #0a7a52; } .recbox.baixa { background: #b8323a; } .recbox.neutro { background: #4b5266; }
+.recbox .r { font: 600 9.5px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; opacity: .78; }
+.recbox .v { font: 800 27px/1.1 var(--f-ui); letter-spacing: .03em; text-transform: uppercase; margin-top: 3px; }
+.recbox .s { font-size: 11.5px; opacity: .9; margin-top: 8px; line-height: 1.4; }
+.recbox .s b { color: #fff; font: 600 15px var(--f-ui); display: block; }
+.niveis { display: grid; margin-top: 14px; border-top: 2px solid var(--marinho); }
+.niveis > div { padding: 9px 12px 9px; border-left: 1px solid var(--linha-2); }
+.niveis > div:first-child { border-left: 0; padding-left: 0; }
+.niveis .r { font: 600 9.5px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-3); }
+.niveis .v { font: 500 21px/1.25 var(--f-mono); letter-spacing: -0.02em; margin-top: 2px; }
+.niveis .s { font-size: 10.8px; color: var(--tinta-3); }
+.racional { margin-top: 16px; }
+.racional .pontos li { font-size: 13px; }
 .rodape1 { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--linha); display: flex; justify-content: space-between; font-size: 9.5px; color: var(--tinta-3); }
 
 /* ---------- corpo ---------- */

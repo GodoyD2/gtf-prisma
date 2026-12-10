@@ -167,37 +167,34 @@ function folha1(d, m) {
       <tr><td>Div. yield</td><td>${pct(d.base.dividendos / d.valorMercado, 1)}</td>${mp.slice(0, 2).map((x) => `<td>${pct(x.dy, 1)}</td>`).join('')}</tr>
     </tbody></table>`;
   const g = d.grafico;
-  const grafico = svgLinhas({ datas: g.datas, series: [{ nome: d.ticker, cor: '#1b2540', valores: g.serieP }, { nome: 'Ibovespa', cor: '#9aa0b2', valores: g.serieI }], W: 694, H: 250, refLinha: 100, area: false });
+  const grafico = svgLinhas({ datas: g.datas, series: [{ nome: d.ticker, cor: '#1b2540', valores: g.serieP }, { nome: 'Ibovespa', cor: '#9aa0b2', valores: g.serieI }], W: 694, H: 196, refLinha: 100, area: false });
+  const mp1 = mp[0];
   return `<div class="folha1">
   ${d.exemplo ? '<div class="exemplo">Exemplo de diagramação</div>' : ''}
   <div class="faixa"><div class="logo">${m.cor}</div><div class="tipo">Início de cobertura · Análise fundamentalista<span>${dataExtenso(d.data)}</span></div></div>
-  <div class="p1">
-    <main>
-      <div class="kicker">${esc(d.nome)} <span>· ${esc(d.ticker)} · ${esc(d.setor.split(' · ').pop())}</span></div>
-      <h1 class="titulo">${tx(d.manchete, d)}</h1>
-      <ul class="pontos lead">${d.tese.slice(0, 3).map((t) => `<li>${tx(t, d)}</li>`).join('')}</ul>
-    </main>
-    <aside class="lado">
-      <div class="bloco"><div class="r">Recomendação</div><div class="rec ${d.rec.cor}">${esc(d.rec.rotulo)}</div></div>
-      <div class="bloco">
-        <div class="r">Preço-alvo dez/${String(d.modelo.dataAlvo).slice(2)}</div><div class="grande">${reais(d.alvo)}</div>
-        <div class="l" style="margin-top:4px"><span>Potencial</span><b class="${d.potencial >= 0 ? 'alta-t' : 'baixa-t'}">${pct(d.potencial, 1, true)}</b></div>
-        <div class="l"><span>Preço (${dataBr(d.dataPreco).slice(0, 5)})</span><b>${num(d.preco)}</b></div>
-      </div>
-      <div class="bloco">
-        <div class="l"><span>Valor de mercado</span><b>${bi(d.valorMercado)}</b></div>
-        <div class="l"><span>Valor da firma</span><b>${bi(d.ev)}</b></div>
-        <div class="l"><span>Liquidez diária</span><b>${bi(d.liquidez, 0)}</b></div>
-        <div class="l"><span>52 semanas</span><b>${num(d.min52)} a ${num(d.max52)}</b></div>
-      </div>
-      <div class="bloco" style="border-bottom:0"><div class="r">Analista</div><div class="quem"><b>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b>The Link Research</div></div>
-    </aside>
+  <div class="heroi">
+    <div class="esq">
+      <div class="kick">${esc(d.setor.split(' · ').pop())}</div>
+      <div class="tk"><b>${esc(d.nome)}</b><span>${esc(d.ticker)}</span></div>
+      <div class="meta"><span>Preço (${dataBr(d.dataPreco).slice(0, 5)})<b>${reais(d.preco)}</b></span><span>Valor de mercado<b>${bi(d.valorMercado)}</b></span><span>Liquidez diária<b>${bi(d.liquidez, 0)}</b></span></div>
+    </div>
+    <div class="recbox ${d.rec.cor}"><div class="r">Recomendação</div><div class="v">${esc(d.rec.rotulo)}</div><div class="s">Preço-alvo dez/${String(d.modelo.dataAlvo).slice(2)}<b>${reais(d.alvo)} · ${pct(d.potencial, 1, true)}</b></div></div>
+  </div>
+  <div class="niveis" style="grid-template-columns: repeat(5, 1fr)">
+    <div><div class="r">Preço-alvo</div><div class="v">${num(d.alvo)}</div><div class="s">dezembro de ${d.modelo.dataAlvo}</div></div>
+    <div><div class="r">Potencial</div><div class="v ${d.potencial >= 0 ? 'alta-t' : 'baixa-t'}">${pct(d.potencial, 1, true)}</div><div class="s">sobre ${reais(d.preco)}</div></div>
+    <div><div class="r">P/L ${mp1.ano}E</div><div class="v">${mult(mp1.pl)}</div><div class="s">histórico: ${mult(d.plHist?.est.mediana)}</div></div>
+    <div><div class="r">EV/EBITDA ${mp1.ano}E</div><div class="v">${mult(mp1.evEbitda)}</div><div class="s">${mp[1].ano}E: ${mult(mp[1].evEbitda)}</div></div>
+    <div><div class="r">Div. yield ${mp1.ano}E</div><div class="v">${pct(mp1.dy, 1)}</div><div class="s">payout de ${pct(d.premissas.payout, 0)}</div></div>
+  </div>
+  <div class="racional">
+    <div class="rotulo">Racional da recomendação</div>
+    <ul class="pontos">${d.tese.slice(0, 3).map((t) => `<li>${tx(t, d)}</li>`).join('')}</ul>
   </div>
   <div class="col2 f1b">
     <div class="figura" style="margin-top:0">
       <div class="fcab"><div class="ft">Figura 1: Estimativas</div></div>
       ${tabela}
-      <div class="fonte">Realizado: CVM. Estimativas (E): The Link Research.</div>
     </div>
     <div class="figura" style="margin-top:0">
       <div class="fcab"><div class="ft">Figura 2: Indicadores</div></div>
@@ -208,9 +205,9 @@ function folha1(d, m) {
     <div class="fcab"><div class="ft">Figura 3: ${esc(d.ticker)} contra o Ibovespa <span>· dois anos, base 100</span></div>
       <div class="legenda"><span><i style="background:#1b2540"></i>${esc(d.ticker)}</span><span><i style="background:#9aa0b2"></i>Ibovespa</span></div></div>
     ${grafico}
-    <div class="fonte">Fonte: B3, preços ajustados por evento societário até ${dataBr(d.dataPreco)}.</div>
   </div>
-  <footer class="rodape1"><span>Leia as informações importantes na última página.</span><span>The Link Research</span></footer>
+  <div class="fonte">Fonte: CVM e B3, preços até ${dataBr(d.dataPreco)}. Estimativas (E): The Link Research.</div>
+  <footer class="rodape1"><span><b style="color:var(--tinta)">${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b> · Analista de valores mobiliários</span><span>Leia as informações importantes na última página.</span></footer>
 </div>`;
 }
 
@@ -382,6 +379,7 @@ function secaoRiscos(d) {
 
 const CSS_COB = `<style>
 .f1b { margin-top: 18px; }
+.f1b svg.g .ex { font-size: 9.5px; }
 table.t-mini { font-size: 11.2px; } table.t-mini td { padding: 4px 6px; } table.t-mini th { padding: 0 6px 5px; }
 table.t-mini thead tr th:empty { padding: 0; border-bottom-width: 1px; }
 .tese-bloco { break-inside: avoid; margin-top: 4px; }

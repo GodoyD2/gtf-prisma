@@ -115,36 +115,30 @@ function folha1(d, m) {
   const grafico = svgVelas({
     velas: d.grafico.velas,
     mm: [{ valores: d.grafico.mm50, cor: '#2450f0' }, { valores: d.grafico.mm200, cor: '#8a92a6', traco: '5 3' }],
-    niveis, ifr: d.grafico.ifr, H: 470,
+    niveis, ifr: d.grafico.ifr, H: 462,
   });
   const melhor = d.alvos[d.alvos.length - 1];
   const F = d.fundamentos;
   return `<div class="folha1">
   ${d.exemplo ? '<div class="exemplo">Exemplo de diagramação</div>' : ''}
   <div class="faixa"><div class="logo">${m.cor}</div><div class="tipo">Trade Idea · Análise técnica<span>${dataExtenso(d.data)}</span></div></div>
-  <div class="p1">
-    <main>
-      <div class="kicker">${esc(d.ticker)} <span>· ${esc(d.nome)} · ${esc(d.setor.split(' · ').pop())}</span></div>
-      <h1 class="titulo">${txt(d.manchete)}</h1>
-      <ul class="pontos lead">${d.tecnico.slice(0, 3).map((t) => `<li>${txt(t)}</li>`).join('')}</ul>
-    </main>
-    <aside class="lado">
-      <div class="bloco"><div class="r">Recomendação</div><div class="rec ${d.rec.cor}">${esc(d.rec.rotulo)}</div><div class="l" style="padding-top:0"><span>Horizonte</span><b style="font-family:var(--f-ui)">${esc(d.horizonte)}</b></div></div>
-      <div class="bloco">
-        <div class="l"><span>Entrada</span><b>${num(d.entrada)}</b></div>
-        <div class="l"><span>Stop</span><b class="baixa-t">${num(d.stop.valor)}<small>${pct(-d.stop.perda, 1)}</small></b></div>
-        ${d.alvos.map((a) => `<div class="l"><span>${a.rotulo}</span><b class="alta-t">${num(a.valor)}<small>${pct(a.ganho, 1, true)}</small></b></div>`).join('')}
-        <div class="l"><span>Retorno/risco</span><b>${num(melhor.rr, 1)}x</b></div>
-        ${d.entradaNota ? `<div style="font-size:10.5px;color:var(--tinta-3);margin-top:3px">Entrada no preço atual ${esc(d.entradaNota)}.</div>` : ''}
-      </div>
-      <div class="bloco">
-        <div class="l"><span>Preço (${dataBr(d.dataPreco).slice(0, 5)})</span><b>${num(d.preco)}</b></div>
-        <div class="l"><span>Valor de mercado</span><b>${bi(F.valorDeMercado)}</b></div>
-        <div class="l"><span>Liquidez diária</span><b>${bi(F.liquidez, 0)}</b></div>
-        <div class="l"><span>Máx. 52 sem.</span><b>${num(d.leitura.max52)}</b></div>
-      </div>
-      <div class="bloco" style="border-bottom:0"><div class="r">Analista</div><div class="quem"><b>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b>The Link Research</div></div>
-    </aside>
+  <div class="heroi">
+    <div class="esq">
+      <div class="kick">${esc(d.setor.split(' · ').pop())}</div>
+      <div class="tk"><b>${esc(d.ticker)}</b><span>${esc(d.nome)}</span></div>
+      <div class="meta"><span>Preço (${dataBr(d.dataPreco).slice(0, 5)})<b>${reais(d.preco)}</b></span><span>Valor de mercado<b>${bi(F.valorDeMercado)}</b></span><span>Liquidez diária<b>${bi(F.liquidez, 0)}</b></span></div>
+    </div>
+    <div class="recbox ${d.rec.cor}"><div class="r">Recomendação</div><div class="v">${esc(d.rec.rotulo)}</div><div class="s">Horizonte<b>${esc(d.horizonte)}</b></div></div>
+  </div>
+  <div class="niveis" style="grid-template-columns: 1.1fr 1fr 1fr 1fr 1fr">
+    <div><div class="r">Entrada</div><div class="v">${num(d.entrada)}</div><div class="s">${esc(d.entradaNota || 'preço atual')}</div></div>
+    <div><div class="r">Stop</div><div class="v baixa-t">${num(d.stop.valor)}</div><div class="s">${pct(-d.stop.perda, 1)} da entrada</div></div>
+    ${d.alvos.map((a) => `<div><div class="r">${a.rotulo}</div><div class="v alta-t">${num(a.valor)}</div><div class="s">${pct(a.ganho, 1, true)} da entrada</div></div>`).join('')}
+    <div><div class="r">Retorno/risco</div><div class="v">${num(melhor.rr, 1)}x</div><div class="s">${d.alvos.length > 1 ? `${num(d.alvos[0].rr, 1)}x no alvo 1` : 'no alvo'}</div></div>
+  </div>
+  <div class="racional">
+    <div class="rotulo">Racional da recomendação</div>
+    <ul class="pontos">${d.tecnico.slice(0, 3).map((t) => `<li>${txt(t)}</li>`).join('')}</ul>
   </div>
   <div class="figura">
     <div class="fcab"><div class="ft">Figura 1: ${esc(d.ticker)}, gráfico diário <span>· ${PREGOES_GRAFICO} pregões, R$</span></div>
@@ -152,7 +146,7 @@ function folha1(d, m) {
     ${grafico}
     <div class="fonte">Fonte: B3, preços ajustados por evento societário até ${dataBr(d.dataPreco)}. The Link Research.</div>
   </div>
-  <footer class="rodape1"><span>Leia as informações importantes na última página.</span><span>The Link Research</span></footer>
+  <footer class="rodape1"><span><b style="color:var(--tinta)">${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b> · Analista de valores mobiliários</span><span>Leia as informações importantes na última página.</span></footer>
 </div>`;
 }
 
