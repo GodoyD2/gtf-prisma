@@ -285,7 +285,7 @@ export function disclaimer({ analista, data }) {
 
 // ------------------------------------------------------------------ documento
 
-const FONTES = '<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=block" rel="stylesheet">';
+const FONTES = '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=block" rel="stylesheet">';
 
 /**
  * O HTML inteiro, pronto para o Chrome imprimir. A primeira folha é desenhada (altura fixa, sem margem do @page);
@@ -336,7 +336,7 @@ p + p { margin-top: 8px; }
 .p1 { display: grid; grid-template-columns: 1fr 206px; gap: 30px; margin-top: 18px; }
 .kicker { font: 600 10.5px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--cobalto); }
 .kicker span { color: var(--tinta-3); font-weight: 500; letter-spacing: .06em; }
-h1.titulo { font: 600 26px/1.2 var(--f-serif); color: var(--tinta); margin: 8px 0 14px; letter-spacing: -0.005em; }
+h1.titulo { font: 600 21px/1.3 var(--f-ui); color: var(--tinta); margin: 8px 0 14px; letter-spacing: -0.01em; }
 .lead { font-size: 13.3px; color: var(--tinta-2); }
 .pontos { list-style: none; }
 .pontos li { position: relative; padding-left: 15px; margin-bottom: 9px; color: var(--tinta-2); }
@@ -346,7 +346,7 @@ h1.titulo { font: 600 26px/1.2 var(--f-serif); color: var(--tinta); margin: 8px 
 .lado .bloco { padding: 9px 0; border-bottom: 1px solid var(--linha-2); }
 .lado .bloco:first-child { padding-top: 0; }
 .lado .r { font: 600 9.5px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--tinta-3); }
-.lado .rec { font: 600 22px var(--f-serif); margin-top: 1px; }
+.lado .rec { font: 700 18px var(--f-ui); letter-spacing: .04em; text-transform: uppercase; margin-top: 2px; }
 .rec.alta { color: var(--alta); } .rec.baixa { color: var(--baixa); } .rec.neutro { color: var(--neutro); }
 .lado .grande { font: 600 19px var(--f-mono); letter-spacing: -0.02em; margin-top: 1px; }
 .lado .l { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
@@ -366,7 +366,7 @@ h1.titulo { font: 600 26px/1.2 var(--f-serif); color: var(--tinta); margin: 8px 
 .rodape1 { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--linha); display: flex; justify-content: space-between; font-size: 9.5px; color: var(--tinta-3); }
 
 /* ---------- corpo ---------- */
-h2.secao { font: 600 17px var(--f-serif); margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--tinta); break-after: avoid; }
+h2.secao { font: 600 15.5px var(--f-ui); margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--tinta); break-after: avoid; }
 h3 { font: 600 13.5px var(--f-ui); margin: 14px 0 4px; break-after: avoid; }
 .rotulo { font: 600 10px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--marinho); margin-bottom: 6px; }
 section.s { margin-top: 24px; }
