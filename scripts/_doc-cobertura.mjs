@@ -7,7 +7,7 @@
 
 import {
   ANALISTAS, RECOMENDACOES, documento, disclaimer, svgLinhas, svgBarras, svgBanda,
-  num, reais, pct, mult, bi, dataBr, mesAno, txt, esc, marca,
+  num, reais, pct, mult, bi, dataBr, dataExtenso, mesAno, txt, esc, marca,
 } from './_doc-research.mjs';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
 
@@ -150,20 +150,12 @@ function preencher(s, d) {
 }
 const tx = (s, d) => txt(preencher(s, d));
 
-const iniciais = (nome) => nome.split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('');
 const ano2 = (a, est) => `${a}${est ? 'E' : ''}`;
 
 function folha1(d, m) {
-  const ficha = [
-    ['Preço', reais(d.preco), `fechamento de ${dataBr(d.dataPreco)}`],
-    ['Valor de mercado', bi(d.valorMercado), ''],
-    ['Liquidez média diária', bi(d.liquidez, 0), ''],
-    ['52 semanas', `${num(d.min52)} a ${num(d.max52)}`, ''],
-    ['Beta · 12 meses', num(d.beta, 2), ''],
-  ];
   const est = [d.hist[d.hist.length - 1], ...d.modelo.proj.slice(0, 2)];
-  const linhaEst = (rot, f) => `<tr><td>${rot}</td>${est.map((x, k) => `<td>${f(x, k)}</td>`).join('')}</tr>`;
   const mp = d.multiplosProj;
+  const linhaEst = (rot, f) => `<tr><td>${rot}</td>${est.map((x, k) => `<td>${f(x, k)}</td>`).join('')}</tr>`;
   const tabela = `<table class="t t-mini">
     <thead><tr><th>R$ bi</th>${est.map((x, k) => `<th>${ano2(x.ano, k > 0)}</th>`).join('')}</tr></thead>
     <tbody>
@@ -172,65 +164,68 @@ function folha1(d, m) {
       ${linhaEst('Lucro', (x) => num(x.lucro / 1e9, 2))}
       <tr><td>P/L</td><td>${mult(d.preco / (d.base.lucro / d.acoes))}</td>${mp.slice(0, 2).map((x) => `<td>${mult(x.pl)}</td>`).join('')}</tr>
       <tr><td>EV/EBITDA</td><td>${mult(d.ev / d.base.ebitda)}</td>${mp.slice(0, 2).map((x) => `<td>${mult(x.evEbitda)}</td>`).join('')}</tr>
-      <tr><td>Dividend yield</td><td>${pct(d.base.dividendos / d.valorMercado, 1)}</td>${mp.slice(0, 2).map((x) => `<td>${pct(x.dy, 1)}</td>`).join('')}</tr>
+      <tr><td>Div. yield</td><td>${pct(d.base.dividendos / d.valorMercado, 1)}</td>${mp.slice(0, 2).map((x) => `<td>${pct(x.dy, 1)}</td>`).join('')}</tr>
     </tbody></table>`;
   const g = d.grafico;
-  const grafico = svgLinhas({ datas: g.datas, series: [{ nome: d.ticker, cor: '#2450f0', valores: g.serieP }, { nome: 'Ibovespa', cor: '#9aa0b2', valores: g.serieI }], W: 432, H: 236, refLinha: 100 });
+  const grafico = svgLinhas({ datas: g.datas, series: [{ nome: d.ticker, cor: '#1b2540', valores: g.serieP }, { nome: 'Ibovespa', cor: '#9aa0b2', valores: g.serieI }], W: 694, H: 250, refLinha: 100, area: false });
   return `<div class="folha1">
-  <header class="topo-escuro">
-    ${d.exemplo ? '<div class="exemplo">Exemplo de diagramação</div>' : ''}
-    <div class="cab"><div class="logo">${m.negativo}</div><div class="tipo"><b>Início de cobertura</b> &nbsp;·&nbsp; ${dataBr(d.data)}</div></div>
-    <div class="ativo">
-      <h1>${esc(d.nome)}</h1>
-      <div class="nome">${esc(d.ticker)}<small>${esc(d.setor)}</small></div>
-    </div>
-    <div class="alvo-linha">
-      <span class="selo ${d.rec.cor}">${esc(d.rec.rotulo)}</span>
-      <div><span>Preço-alvo dez/${String(d.modelo.dataAlvo).slice(2)}</span><b>${reais(d.alvo)}</b></div>
-      <div><span>Potencial</span><b class="${d.potencial >= 0 ? 'pos' : 'neg'}">${pct(d.potencial, 1, true)}</b></div>
-      <div><span>Preço em ${dataBr(d.dataPreco).slice(0, 5)}</span><b>${reais(d.preco)}</b></div>
-    </div>
-    <h2 class="manchete">${tx(d.manchete, d)}</h2>
-  </header>
-  <div class="corpo1">
-    <div class="col-lat" style="grid-template-columns: 1fr 250px; gap: 28px">
-      <div>
-        <div class="rotulo">A tese em três pontos</div>
-        <ul class="pontos tese">${d.tese.slice(0, 3).map((t) => `<li>${tx(t, d)}</li>`).join('')}</ul>
-        <div class="rotulo" style="margin-top:14px;display:flex;justify-content:space-between"><span>Dois anos, base 100</span><span class="legenda" style="margin:0;letter-spacing:0;text-transform:none;font-weight:400"><span><i style="background:#2450f0"></i>${esc(d.ticker)}</span><span><i style="background:#9aa0b2"></i>Ibovespa</span></span></div>
-        ${grafico}
+  ${d.exemplo ? '<div class="exemplo">Exemplo de diagramação</div>' : ''}
+  <div class="faixa"><div class="logo">${m.cor}</div><div class="tipo">Início de cobertura · Análise fundamentalista<span>${dataExtenso(d.data)}</span></div></div>
+  <div class="p1">
+    <main>
+      <div class="kicker">${esc(d.nome)} <span>· ${esc(d.ticker)} · ${esc(d.setor.split(' · ').pop())}</span></div>
+      <h1 class="titulo">${tx(d.manchete, d)}</h1>
+      <ul class="pontos lead">${d.tese.slice(0, 3).map((t) => `<li>${tx(t, d)}</li>`).join('')}</ul>
+    </main>
+    <aside class="lado">
+      <div class="bloco"><div class="r">Recomendação</div><div class="rec ${d.rec.cor}">${esc(d.rec.rotulo)}</div></div>
+      <div class="bloco">
+        <div class="r">Preço-alvo dez/${String(d.modelo.dataAlvo).slice(2)}</div><div class="grande">${reais(d.alvo)}</div>
+        <div class="l" style="margin-top:4px"><span>Potencial</span><b class="${d.potencial >= 0 ? 'alta-t' : 'baixa-t'}">${pct(d.potencial, 1, true)}</b></div>
+        <div class="l"><span>Preço (${dataBr(d.dataPreco).slice(0, 5)})</span><b>${num(d.preco)}</b></div>
       </div>
-      <aside>
-        <div class="ficha">
-          ${ficha.map(([r, v, s]) => `<div class="l"><span>${r}${s ? `<br><small>${s}</small>` : ''}</span><b>${v}</b></div>`).join('')}
-        </div>
-        <div class="rotulo" style="margin-top:16px">Estimativas</div>
-        ${tabela}
-      </aside>
-    </div>
-    ${numeros(d)}
+      <div class="bloco">
+        <div class="l"><span>Valor de mercado</span><b>${bi(d.valorMercado)}</b></div>
+        <div class="l"><span>Valor da firma</span><b>${bi(d.ev)}</b></div>
+        <div class="l"><span>Liquidez diária</span><b>${bi(d.liquidez, 0)}</b></div>
+        <div class="l"><span>52 semanas</span><b>${num(d.min52)} a ${num(d.max52)}</b></div>
+      </div>
+      <div class="bloco" style="border-bottom:0"><div class="r">Analista</div><div class="quem"><b>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b>The Link Research</div></div>
+    </aside>
   </div>
-  <footer class="rodape1">
-    <div class="assina"><div class="ini">${esc(iniciais(d.analista.nome))}</div><div class="q"><b>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b>Analista de valores mobiliários</div></div>
-    <div style="text-align:right">The Link Research · Início de cobertura<br>Leia o disclaimer na última página</div>
-  </footer>
+  <div class="col2 f1b">
+    <div class="figura" style="margin-top:0">
+      <div class="fcab"><div class="ft">Figura 1: Estimativas</div></div>
+      ${tabela}
+      <div class="fonte">Realizado: CVM. Estimativas (E): The Link Research.</div>
+    </div>
+    <div class="figura" style="margin-top:0">
+      <div class="fcab"><div class="ft">Figura 2: Indicadores</div></div>
+      ${numeros(d)}
+    </div>
+  </div>
+  <div class="figura">
+    <div class="fcab"><div class="ft">Figura 3: ${esc(d.ticker)} contra o Ibovespa <span>· dois anos, base 100</span></div>
+      <div class="legenda"><span><i style="background:#1b2540"></i>${esc(d.ticker)}</span><span><i style="background:#9aa0b2"></i>Ibovespa</span></div></div>
+    ${grafico}
+    <div class="fonte">Fonte: B3, preços ajustados por evento societário até ${dataBr(d.dataPreco)}.</div>
+  </div>
+  <footer class="rodape1"><span>Leia as informações importantes na última página.</span><span>The Link Research</span></footer>
 </div>`;
 }
 
 function numeros(d) {
   const A = d.atuais;
-  const ultimo = d.hist[d.hist.length - 1];
-  const t = (r, v, s) => `<div><div class="r">${r}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-  return `<div style="margin-top:22px">
-    <div class="rotulo">A empresa em números</div>
-    <div class="kpis kpis-p" style="grid-template-columns: repeat(5, 1fr)">
-      ${t('Receita · 5 anos', pct(A.cagrReceita5, 1), 'crescimento ao ano')}
-      ${t('Lucro · 5 anos', pct(A.cagrLucro5, 1), 'crescimento ao ano')}
-      ${t('Margem EBIT', pct(ultimo.ebit / ultimo.receita, 1), `em ${ultimo.ano}`)}
-      ${t('ROE', pct(A.roe, 1), `ROIC: ${pct(A.roic, 1)}`)}
-      ${t('Dív. líq./EBITDA', `${num(A.divLiqEbitda, 1)}x`, A.divLiqEbitda < 0 ? 'caixa líquido' : `em ${dataBr(d.balanco.data).slice(3)}`)}
-    </div>
-  </div>`;
+  const u = d.hist[d.hist.length - 1];
+  const linhas = [
+    ['Receita, crescimento em 5 anos', `${pct(A.cagrReceita5, 1)} a.a.`],
+    ['Lucro, crescimento em 5 anos', `${pct(A.cagrLucro5, 1)} a.a.`],
+    [`Margem EBIT ${u.ano}`, pct(u.ebit / u.receita, 1)],
+    [`Margem EBITDA ${u.ano}`, pct(u.ebitda / u.receita, 1)],
+    ['ROE, 12 meses', pct(A.roe, 1)],
+    [`Dív. líq./EBITDA (${dataBr(d.balanco.data).slice(3)})`, `${num(A.divLiqEbitda, 1)}x`],
+  ];
+  return `<table class="t t-mini"><thead><tr><th></th><th></th></tr></thead><tbody>${linhas.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function secaoEmpresa(d) {
@@ -238,18 +233,18 @@ function secaoEmpresa(d) {
   const grafico = svgBarras({
     cats: h.map((x) => String(x.ano)),
     grupos: [
-      { nome: 'Lucro', cor: '#2450f0', valores: h.map((x) => x.lucro / 1e9), rotulo: true },
-      { nome: 'Caixa livre', cor: '#12a89d', valores: h.map((x) => x.fcl / 1e9), rotulo: true },
-      { nome: 'Dividendos', cor: '#c9d5ff', valores: h.map((x) => x.dividendos / 1e9), rotulo: true },
+      { nome: 'Lucro', cor: '#1b2540', valores: h.map((x) => x.lucro / 1e9), rotulo: true },
+      { nome: 'Caixa livre', cor: '#2450f0', valores: h.map((x) => x.fcl / 1e9), rotulo: true },
+      { nome: 'Dividendos', cor: '#b9bfcc', valores: h.map((x) => x.dividendos / 1e9), rotulo: true },
     ],
     H: 172, formato: (v) => num(v, 2),
   });
   return `<section class="s">
-  <h2 class="secao"><span class="num">01</span>A empresa</h2>
+  <h2 class="secao">A empresa</h2>
   <div style="margin-top:12px">${d.empresaTexto.map((p) => `<p>${tx(p, d)}</p>`).join('')}</div>
   <div class="inteiro" style="margin-top:18px">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="rotulo" style="margin:0">R$ bilhões</div>
-    <div class="legenda" style="margin:0"><span><i style="background:#2450f0"></i>Lucro dos controladores</span><span><i style="background:#12a89d"></i>Caixa livre</span><span><i style="background:#c9d5ff"></i>Dividendos e JCP pagos</span></div></div>
+    <div class="legenda" style="margin:0"><span><i style="background:#1b2540"></i>Lucro dos controladores</span><span><i style="background:#2450f0"></i>Caixa livre</span><span><i style="background:#b9bfcc"></i>Dividendos e JCP pagos</span></div></div>
     <div style="margin-top:6px">${grafico}</div>
     <div class="fonte">Demonstrações consolidadas entregues à CVM. Caixa livre: caixa das operações menos capex.</div>
   </div>
@@ -258,8 +253,8 @@ function secaoEmpresa(d) {
 
 function secaoTese(d) {
   return `<section class="s">
-  <h2 class="secao"><span class="num">02</span>Tese de investimento</h2>
-  ${d.teseDetalhe.map((x, k) => `<div class="tese-bloco inteiro"><div class="tese-n">${k + 1}</div><div><h3>${esc(x.titulo)}</h3>${(x.texto || []).map((p) => `<p>${tx(p, d)}</p>`).join('')}</div></div>`).join('')}
+  <h2 class="secao">Tese de investimento</h2>
+  ${d.teseDetalhe.map((x, k) => `<div class="tese-bloco"><div><h3>${k + 1}. ${esc(x.titulo)}</h3>${(x.texto || []).map((p) => `<p>${tx(p, d)}</p>`).join('')}</div></div>`).join('')}
 </section>`;
 }
 
@@ -269,7 +264,7 @@ function secaoProjecoes(d) {
   const linha = (rot, f, cls = '') => `<tr class="${cls}"><td>${rot}</td>${linhas.map((x, k) => `<td class="${x.est ? 'proj' : ''}">${f(x, k)}</td>`).join('')}</tr>`;
   const P = d.premissas;
   return `<section class="s inteiro">
-  <h2 class="secao"><span class="num">03</span>Projeções</h2>
+  <h2 class="secao">Projeções</h2>
   <table class="t" style="margin-top:14px">
     <thead><tr><th>R$ milhões</th>${linhas.map((x) => `<th class="${x.est ? 'proj' : ''}">${ano2(x.ano, x.est)}</th>`).join('')}</tr></thead>
     <tbody>
@@ -292,13 +287,13 @@ function graficoProjecao(d) {
   const serie = [...d.hist.map((x) => ({ ...x, est: false })), ...d.modelo.proj.map((x) => ({ ...x, est: true }))];
   const g = svgBarras({
     cats: serie.map((x) => ano2(x.ano, x.est)),
-    grupos: [{ nome: 'Receita', cor: '#c9d5ff', valores: serie.map((x) => x.receita / 1e9) }, { nome: 'Lucro', cor: '#2450f0', valores: serie.map((x) => x.lucro / 1e9) }],
-    linha: { nome: 'Margem EBITDA', cor: '#e8a23a', valores: serie.map((x) => x.ebitda / x.receita) },
+    grupos: [{ nome: 'Receita', cor: '#b9c3dc', valores: serie.map((x) => x.receita / 1e9) }, { nome: 'Lucro', cor: '#1b2540', valores: serie.map((x) => x.lucro / 1e9) }],
+    linha: { nome: 'Margem EBITDA', cor: '#2450f0', valores: serie.map((x) => x.ebitda / x.receita) },
     H: 230, formato: (v) => num(v, v >= 10 ? 0 : 1), destacarDesde: d.hist.length,
   });
   return `<div class="inteiro" style="margin-top:20px">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="rotulo" style="margin:0">Realizado e projetado, R$ bilhões</div>
-    <div class="legenda" style="margin:0"><span><i style="background:#c9d5ff"></i>Receita</span><span><i style="background:#2450f0"></i>Lucro</span><span><i style="background:#e8a23a"></i>Margem EBITDA</span></div></div>
+    <div class="legenda" style="margin:0"><span><i style="background:#b9c3dc"></i>Receita</span><span><i style="background:#1b2540"></i>Lucro</span><span><i style="background:#2450f0"></i>Margem EBITDA</span></div></div>
     <div style="margin-top:6px">${g}</div>
   </div>`;
 }
@@ -311,7 +306,7 @@ function secaoValuation(d) {
     <thead><tr><th>WACC \\ g</th>${M.passosG.map((dg) => `<th>${pct(P.g + dg, 1)}</th>`).join('')}</tr></thead>
     <tbody>${M.passosW.map((dw, i) => `<tr><td>${pct(P.wacc + dw, 1)}</td>${M.passosG.map((dg, j) => {
       const v = M.sensibilidade[i][j]; const pot = v / d.preco - 1;
-      return `<td class="${i === 2 && j === 2 ? 'centro' : ''}" style="background:${pot >= 0 ? `rgba(14,159,110,${Math.min(0.22, pot * 0.5).toFixed(3)})` : `rgba(229,72,77,${Math.min(0.22, -pot * 0.5).toFixed(3)})`}">${num(v, 1)}</td>`;
+      return `<td class="${i === 2 && j === 2 ? 'centro' : ''}" style="background:${pot >= 0 ? `rgba(27,37,64,${Math.min(0.16, 0.03 + pot * 0.3).toFixed(3)})` : `rgba(184,50,58,${Math.min(0.16, 0.03 - pot * 0.3).toFixed(3)})`}">${num(v, 1)}</td>`;
     }).join('')}</tr>`).join('')}</tbody></table>`;
   const C = M.central;
   const pon = [
@@ -326,7 +321,7 @@ function secaoValuation(d) {
   const ph = d.plHist;
   const banda = ph ? svgBanda({ datas: ph.datas, valores: ph.valores, media: ph.est.media, inferior: ph.est.banda.inferior, superior: ph.est.banda.superior, W: 330, H: 176 }) : '';
   return `<section class="s valuation">
-  <h2 class="secao"><span class="num">05</span>Valuation</h2>
+  <h2 class="secao">Valuation</h2>
   <p style="margin-top:12px">Preço-alvo de <b>${reais(d.alvo)}</b> para dezembro de ${M.dataAlvo}, por fluxo de caixa descontado ao custo médio de capital (WACC de ${pct(P.wacc, 1)}, nominal em reais) com crescimento na perpetuidade de ${pct(P.g, 1)}. A perpetuidade responde por ${pct(C.pesoTerminal, 0)} do valor.</p>
   <div class="col2 inteiro" style="margin-top:14px;grid-template-columns: 1.35fr 1fr">
     <div>
@@ -345,19 +340,19 @@ function secaoValuation(d) {
     </div>
     <div>
       <div class="rotulo">Do valor da firma ao alvo</div>
-      <div class="ficha" style="padding:10px 14px 6px">${pon.map(([r, v], k) => `<div class="l${k === pon.length - 2 ? ' tot' : ''}${k === pon.length - 1 ? ' alvo' : ''}"><span>${r}</span><b>${v}</b></div>`).join('')}</div>
+      <div class="ficha">${pon.map(([r, v], k) => `<div class="l${k === pon.length - 2 ? ' tot' : ''}${k === pon.length - 1 ? ' alvo' : ''}"><span>${r}</span><b>${v}</b></div>`).join('')}</div>
     </div>
   </div>
   <div class="col2 inteiro" style="margin-top:20px">
     <div>
       <div class="rotulo">Sensibilidade do valor por ação, R$</div>
       ${sens}
-      <div class="fonte">Verde: acima do preço de ${reais(d.preco)}; vermelho: abaixo.</div>
+      <div class="fonte">Mais escuro, maior o potencial sobre ${reais(d.preco)}; em vermelho, abaixo do preço.</div>
     </div>
     <div>
       <div class="rotulo">P/L mês a mês desde 2011</div>
       ${banda}
-      <div class="fonte">Faixa: média harmônica (${mult(ph?.est.media)}) com um desvio para cada lado. Hoje: ${mult(ph?.est.atual)}.</div>
+      <div class="fonte">Linha tracejada: média harmônica (${mult(ph?.est.media)}); faixa: um desvio para cada lado. Hoje: ${mult(ph?.est.atual)}. Meses acima de ${mult(ph?.est.banda.superior * 1.5, 0)}, de lucro deprimido, ficam fora da escala.</div>
     </div>
   </div>
   ${secaoPares(d)}
@@ -377,35 +372,31 @@ function secaoPares(d) {
 
 function secaoRiscos(d) {
   return `<section class="s inteiro">
-  <h2 class="secao"><span class="num">04</span>Riscos e catalisadores</h2>
+  <h2 class="secao">Riscos e catalisadores</h2>
   <div class="col2" style="margin-top:14px">
-    <div><div class="rotulo" style="color:var(--baixa)">Riscos</div><ul class="pontos risco">${d.riscos.map((x) => `<li>${tx(x, d)}</li>`).join('')}</ul></div>
-    <div><div class="rotulo" style="color:var(--alta)">Catalisadores</div><ul class="pontos cat">${d.catalisadores.map((x) => `<li>${tx(x, d)}</li>`).join('')}</ul></div>
+    <div><div class="rotulo">Riscos</div><ul class="pontos risco">${d.riscos.map((x) => `<li>${tx(x, d)}</li>`).join('')}</ul></div>
+    <div><div class="rotulo">Catalisadores</div><ul class="pontos cat">${d.catalisadores.map((x) => `<li>${tx(x, d)}</li>`).join('')}</ul></div>
   </div>
 </section>`;
 }
 
 const CSS_COB = `<style>
-.alvo-linha { display: flex; align-items: center; gap: 26px; margin-top: 20px; }
-.alvo-linha > div { display: flex; flex-direction: column; }
-.alvo-linha span { font: 600 10px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: #8e95ab; }
-.alvo-linha b { font: 600 20px var(--f-mono); color: #fff; letter-spacing: -0.02em; margin-top: 2px; }
-.alvo-linha b.pos { color: #4fd4a2; } .alvo-linha b.neg { color: #ff8a8e; }
-.ativo h1 { font-size: 58px; }
-.pontos.tese li { margin-bottom: 11px; font-size: 13.2px; }
-.ficha small { font-size: 10.5px; color: var(--tinta-4); }
-.ficha .l b { white-space: nowrap; }
-.ficha .l.tot { border-top: 2px solid var(--tinta); border-bottom: 0; margin-top: 2px; }
-.ficha .l.alvo span, .ficha .l.alvo b { color: var(--cobalto); font-weight: 700; }
-table.t-mini { font-size: 11.8px; } table.t-mini td { padding: 5px 6px; } table.t-mini th { padding: 0 6px 6px; }
-.tese-bloco { display: grid; grid-template-columns: 34px 1fr; gap: 6px; margin-top: 8px; }
-.tese-bloco h3 { margin-top: 12px; }
-.tese-n { font: 700 22px var(--f-display); color: var(--cobalto); line-height: 1.2; margin-top: 10px; }
-table.sens td, table.sens th { text-align: center !important; padding: 6px 4px; }
+.f1b { margin-top: 18px; }
+table.t-mini { font-size: 11.2px; } table.t-mini td { padding: 4px 6px; } table.t-mini th { padding: 0 6px 5px; }
+table.t-mini thead tr th:empty { padding: 0; border-bottom-width: 1px; }
+.tese-bloco { break-inside: avoid; margin-top: 4px; }
+.tese-bloco h3 { margin-top: 14px; }
+table.sens td, table.sens th { text-align: center !important; padding: 5px 4px; }
 table.sens td:first-child { text-align: left !important; font-family: var(--f-mono); color: var(--tinta-3); }
-table.sens td.centro { outline: 2px solid var(--tinta); outline-offset: -2px; font-weight: 700; }
+table.sens td.centro { outline: 1.5px solid var(--tinta); outline-offset: -2px; font-weight: 700; }
+.ficha .l { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--linha-2); font-size: 11.8px; }
+.ficha .l span { color: var(--tinta-2); }
+.ficha .l b { font: 500 11.8px var(--f-mono); white-space: nowrap; }
+.ficha .l.tot { border-top: 1px solid var(--tinta); }
+.ficha .l.tot span, .ficha .l.tot b { font-weight: 600; color: var(--tinta); }
+.ficha .l.alvo span, .ficha .l.alvo b { font-weight: 700; color: var(--tinta); }
 .valuation { break-before: page; }
-.pontos.risco li::before { background: var(--baixa); } .pontos.cat li::before { background: var(--alta); }
+
 </style>`;
 
 export function htmlCobertura(d, m = marca()) {

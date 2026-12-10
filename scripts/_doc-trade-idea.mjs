@@ -9,10 +9,10 @@
 import { leituraTecnica, serieMediaSimples, ifr as ifrDe, ROTULO_TENDENCIA, PREGOES_3M } from '../app/js/leitura-tecnica.js';
 import {
   ANALISTAS, RECOMENDACOES, documento, disclaimer, svgVelas, svgLinhas,
-  num, reais, pct, mult, bi, dataBr, txt, esc, marca,
+  num, reais, pct, mult, bi, dataBr, dataExtenso, txt, esc, marca,
 } from './_doc-research.mjs';
 
-const PREGOES_GRAFICO = 150;
+const PREGOES_GRAFICO = 120;
 
 /** Série do IFR 14 ponto a ponto (Wilder, a mesma conta do `ifr` da leitura técnica). */
 function serieIfr(c, n = 14) {
@@ -105,10 +105,8 @@ export function dadosDoTradeIdea({ ideia, velas, empresa, balancos, ibov }) {
 
 // ------------------------------------------------------------------ desenho
 
-const iniciais = (nome) => nome.split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('');
 
 function folha1(d, m) {
-  const L = d.leitura;
   const niveis = [
     { valor: d.entrada, rotulo: 'Entrada', tipo: 'entrada' },
     { valor: d.stop.valor, rotulo: 'Stop', tipo: 'stop' },
@@ -116,65 +114,65 @@ function folha1(d, m) {
   ];
   const grafico = svgVelas({
     velas: d.grafico.velas,
-    mm: [{ valores: d.grafico.mm50, cor: '#e8a23a' }, { valores: d.grafico.mm200, cor: '#2450f0' }],
-    niveis, ifr: d.grafico.ifr, H: 384,
+    mm: [{ valores: d.grafico.mm50, cor: '#2450f0' }, { valores: d.grafico.mm200, cor: '#8a92a6', traco: '5 3' }],
+    niveis, ifr: d.grafico.ifr, H: 470,
   });
   const melhor = d.alvos[d.alvos.length - 1];
+  const F = d.fundamentos;
   return `<div class="folha1">
-  <header class="topo-escuro">
-    ${d.exemplo ? '<div class="exemplo">Exemplo de diagramação</div>' : ''}
-    <div class="cab"><div class="logo">${m.negativo}</div><div class="tipo"><b>Trade Idea</b> &nbsp;·&nbsp; Análise técnica &nbsp;·&nbsp; ${dataBr(d.data)}</div></div>
-    <div class="ativo">
-      <h1>${esc(d.ticker)}</h1>
-      <div class="nome">${esc(d.nome)}<small>${esc(d.setor)}</small></div>
-    </div>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:20px">
-      <span class="selo ${d.rec.cor}">${esc(d.rec.rotulo)}</span>
-      <span style="font-size:12.5px;color:#a9b0c4">Horizonte de ${esc(d.horizonte)}</span>
-    </div>
-    <h2 class="manchete">${txt(d.manchete)}</h2>
-  </header>
-  <div class="corpo1">
-    <div class="kpis" style="grid-template-columns: 1.15fr 1fr 1fr 1fr 1fr">
-      <div class="entrada"><div class="r">Entrada</div><div class="v">${num(d.entrada)}</div><div class="s">${esc(d.entradaNota || `fechamento de ${dataBr(d.dataPreco)}`)}</div></div>
-      <div class="stop"><div class="r">Stop</div><div class="v">${num(d.stop.valor)}</div><div class="s">${pct(-d.stop.perda, 1)} da entrada</div></div>
-      ${d.alvos.map((a) => `<div class="alvo"><div class="r">${a.rotulo}</div><div class="v">${num(a.valor)}</div><div class="s">${pct(a.ganho, 1, true)} da entrada</div></div>`).join('')}
-      <div><div class="r">Retorno/risco</div><div class="v">${num(melhor.rr, 1)}x</div><div class="s">${d.alvos.length > 1 ? `${num(d.alvos[0].rr, 1)}x no alvo 1` : 'no alvo'}</div></div>
-    </div>
-    <div style="margin-top:16px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline">
-        <div class="rotulo" style="margin:0">Gráfico diário · ${PREGOES_GRAFICO} pregões</div>
-        <div class="legenda" style="margin:0"><span><i style="background:#e8a23a"></i>Média de 50</span><span><i style="background:#2450f0"></i>Média de 200</span><span><i style="background:#7a5af0"></i>IFR 14</span></div>
+  ${d.exemplo ? '<div class="exemplo">Exemplo de diagramação</div>' : ''}
+  <div class="faixa"><div class="logo">${m.cor}</div><div class="tipo">Trade Idea · Análise técnica<span>${dataExtenso(d.data)}</span></div></div>
+  <div class="p1">
+    <main>
+      <div class="kicker">${esc(d.ticker)} <span>· ${esc(d.nome)} · ${esc(d.setor.split(' · ').pop())}</span></div>
+      <h1 class="titulo">${txt(d.manchete)}</h1>
+      <ul class="pontos lead">${d.tecnico.slice(0, 3).map((t) => `<li>${txt(t)}</li>`).join('')}</ul>
+    </main>
+    <aside class="lado">
+      <div class="bloco"><div class="r">Recomendação</div><div class="rec ${d.rec.cor}">${esc(d.rec.rotulo)}</div><div class="l" style="padding-top:0"><span>Horizonte</span><b style="font-family:var(--f-ui)">${esc(d.horizonte)}</b></div></div>
+      <div class="bloco">
+        <div class="l"><span>Entrada</span><b>${num(d.entrada)}</b></div>
+        <div class="l"><span>Stop</span><b class="baixa-t">${num(d.stop.valor)}<small>${pct(-d.stop.perda, 1)}</small></b></div>
+        ${d.alvos.map((a) => `<div class="l"><span>${a.rotulo}</span><b class="alta-t">${num(a.valor)}<small>${pct(a.ganho, 1, true)}</small></b></div>`).join('')}
+        <div class="l"><span>Retorno/risco</span><b>${num(melhor.rr, 1)}x</b></div>
+        ${d.entradaNota ? `<div style="font-size:10.5px;color:var(--tinta-3);margin-top:3px">Entrada no preço atual ${esc(d.entradaNota)}.</div>` : ''}
       </div>
-      <div style="margin-top:8px">${grafico}</div>
-      <div class="fonte">Preços em R$, ajustados por evento societário. Último pregão: ${dataBr(d.dataPreco)}, fechamento de ${reais(d.preco)}.</div>
-    </div>
-    <div style="margin-top:16px">
-      <div class="rotulo">Por que agora</div>
-      <ul class="pontos">${d.tecnico.slice(0, 3).map((t) => `<li>${txt(t)}</li>`).join('')}</ul>
-    </div>
+      <div class="bloco">
+        <div class="l"><span>Preço (${dataBr(d.dataPreco).slice(0, 5)})</span><b>${num(d.preco)}</b></div>
+        <div class="l"><span>Valor de mercado</span><b>${bi(F.valorDeMercado)}</b></div>
+        <div class="l"><span>Liquidez diária</span><b>${bi(F.liquidez, 0)}</b></div>
+        <div class="l"><span>Máx. 52 sem.</span><b>${num(d.leitura.max52)}</b></div>
+      </div>
+      <div class="bloco" style="border-bottom:0"><div class="r">Analista</div><div class="quem"><b>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b>The Link Research</div></div>
+    </aside>
   </div>
-  <footer class="rodape1">
-    <div class="assina"><div class="ini">${esc(iniciais(d.analista.nome))}</div><div class="q"><b>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b>Analista de valores mobiliários</div></div>
-    <div style="text-align:right">The Link Research · Trade Idea<br>Leia o disclaimer na última página</div>
-  </footer>
+  <div class="figura">
+    <div class="fcab"><div class="ft">Figura 1: ${esc(d.ticker)}, gráfico diário <span>· ${PREGOES_GRAFICO} pregões, R$</span></div>
+      <div class="legenda"><span><i style="background:#2450f0"></i>Média de 50</span><span><i class="tr" style="border-color:#8a92a6"></i>Média de 200</span><span><i style="background:#b8323a"></i>Stop</span><span><i style="background:#0a7a52"></i>Alvos</span></div></div>
+    ${grafico}
+    <div class="fonte">Fonte: B3, preços ajustados por evento societário até ${dataBr(d.dataPreco)}. The Link Research.</div>
+  </div>
+  <footer class="rodape1"><span>Leia as informações importantes na última página.</span><span>The Link Research</span></footer>
 </div>`;
 }
 
 function leituraTecnica_(d) {
   const L = d.leitura;
-  const cartao = (r, v, s, cls = '') => `<div class="cartao"><div class="r">${r}</div><div class="v ${cls}">${v}</div><div class="s">${s}</div></div>`;
-  const zona = L.zona === 'sobrecompra' ? 'em sobrecompra' : L.zona === 'sobrevenda' ? 'em sobrevenda' : 'fora das zonas extremas';
-  return `<section class="s">
-  <h2 class="secao"><span class="num">01</span>Leitura técnica</h2>
-  <div class="cartoes" style="grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px">
-    ${cartao('Tendência', esc(L.tendencia), `${pct(L.distMm50, 1, true)} da média de 50 (${num(L.mm50)}) e ${pct(L.distMm200, 1, true)} da de 200 (${num(L.mm200)}).`, L.tendencia === 'Alta' ? 'alta-t' : L.tendencia === 'Baixa' ? 'baixa-t' : '')}
-    ${cartao('Momento · IFR 14', num(L.ifr, 0), `Força compradora ${zona} (30 a 70).`)}
-    ${cartao('Volume', `${num(L.volRel, 2)}x`, `Média de 20 pregões sobre a de 60, ${L.volRel >= 1 ? 'acima' : 'abaixo'} do normal.`)}
-    ${cartao('Suporte · 3 meses', num(L.suporte), `Mínima de ${PREGOES_3M} pregões, ${pct(L.suporte / d.preco - 1, 1)} do preço.`)}
-    ${cartao('Resistência · 3 meses', num(L.resistencia), `Máxima de ${PREGOES_3M} pregões, ${pct(L.resistencia / d.preco - 1, 1, true)} do preço.`)}
-    ${cartao('Oscilação · ATR 14', pct(L.atrPct, 1), `${reais(L.atr)} por pregão. O stop está a ${num(L.atrStop, 1)} ATRs da entrada.`)}
-  </div>
+  const zona = L.zona === 'sobrecompra' ? 'sobrecompra' : L.zona === 'sobrevenda' ? 'sobrevenda' : 'neutro, entre 30 e 70';
+  const linhas = [
+    ['Tendência', esc(L.tendencia), `${pct(L.distMm50, 1, true)} da média de 50 (${num(L.mm50)}); ${pct(L.distMm200, 1, true)} da de 200 (${num(L.mm200)})`],
+    ['Momento (IFR 14)', num(L.ifr, 0), zona],
+    ['Volume (20 / 60 pregões)', `${num(L.volRel, 2)}x`, L.volRel >= 1 ? 'acima do normal' : 'abaixo do normal'],
+    [`Suporte (${PREGOES_3M} pregões)`, num(L.suporte), `${pct(L.suporte / d.preco - 1, 1)} do preço`],
+    [`Resistência (${PREGOES_3M} pregões)`, num(L.resistencia), `${pct(L.resistencia / d.preco - 1, 1, true)} do preço`],
+    ['Oscilação (ATR 14)', pct(L.atrPct, 1), `${reais(L.atr)} por pregão; stop a ${num(L.atrStop, 1)} ATRs da entrada`],
+  ];
+  return `<section class="s" style="margin-top:0">
+  <h2 class="secao">Leitura técnica</h2>
+  <table class="t" style="margin-top:10px">
+    <thead><tr><th>Indicador</th><th>Valor</th><th style="text-align:left;padding-left:18px">Leitura</th></tr></thead>
+    <tbody>${linhas.map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td style="text-align:left;padding-left:18px;font-family:var(--f-ui);color:var(--tinta-2)">${c}</td></tr>`).join('')}</tbody>
+  </table>
   ${desempenho(d)}
 </section>`;
 }
@@ -186,14 +184,14 @@ function plano(d) {
     ...d.alvos.map((a) => [a.rotulo, a.valor, pct(a.ganho, 1, true), `${num(a.rr, 1)}x`]),
   ];
   return `<section class="s inteiro">
-  <h2 class="secao"><span class="num">02</span>Plano da operação</h2>
-  <div class="col2" style="margin-top:14px">
+  <h2 class="secao">Plano da operação</h2>
+  <div class="col2" style="margin-top:10px">
     <div>
       <table class="t"><thead><tr><th>Nível</th><th>R$</th><th>Da entrada</th><th>Retorno/risco</th></tr></thead>
       <tbody>${linhas.map(([a, b, c, r]) => `<tr><td>${a}</td><td>${num(b)}</td><td>${c}</td><td>${r}</td></tr>`).join('')}</tbody></table>
-      ${d.invalidacao ? `<div class="cartao" style="margin-top:14px;border-color:#f3c9cb;background:#fffafa"><div class="r" style="color:var(--baixa)">O que invalida a ideia</div><div class="s" style="font-size:12.5px;margin-top:5px">${txt(d.invalidacao)}</div></div>` : ''}
+      ${d.invalidacao ? `<div class="aviso"><div class="r">O que invalida a ideia</div><p>${txt(d.invalidacao)}</p></div>` : ''}
     </div>
-    <div><ul class="pontos" style="font-size:12.8px">${d.plano.map((t) => `<li>${txt(t)}</li>`).join('')}</ul></div>
+    <div><ul class="pontos">${d.plano.map((t) => `<li>${txt(t)}</li>`).join('')}</ul></div>
   </div>
 </section>`;
 }
@@ -208,9 +206,9 @@ function fundamentos(d) {
     t('Dív. líq./EBITDA', Number.isFinite(F.divLiqEbitda) ? `${num(F.divLiqEbitda, 1)}x` : '–', F.divLiqEbitda < 0 ? 'caixa líquido' : '12 meses'),
   ].filter(Boolean);
   return `<section class="s inteiro">
-  <h2 class="secao"><span class="num">03</span>Pano de fundo</h2>
-  <div class="kpis kpis-p" style="grid-template-columns: repeat(${tiles.length}, 1fr); margin-top: 14px">${tiles.join('')}</div>
-  <ul class="pontos" style="margin-top:14px;font-size:13px">${d.fundamento.map((x) => `<li>${txt(x)}</li>`).join('')}</ul>
+  <h2 class="secao">Pano de fundo</h2>
+  <div class="kpis" style="grid-template-columns: repeat(${tiles.length}, 1fr); margin-top: 10px">${tiles.join('')}</div>
+  <ul class="pontos" style="margin-top:12px">${d.fundamento.map((x) => `<li>${txt(x)}</li>`).join('')}</ul>
 </section>`;
 }
 
