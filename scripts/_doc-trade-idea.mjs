@@ -8,9 +8,9 @@
 
 import { leituraTecnica, serieMediaSimples, ifr as ifrDe, ROTULO_TENDENCIA, PREGOES_3M } from '../app/js/leitura-tecnica.js';
 import {
-  ANALISTAS, RECOMENDACOES, documento, disclaimer, svgVelas, svgLinhas,
-  cabecalho, tabela, tabelaKV, secao, paragrafos, legendaTabela, legendaGrafico, reiniciarNumeracao,
-  num, reais, pct, mult, bi, dataBr, txt, esc, marca,
+  ANALISTAS, RECOMENDACOES, documento, disclaimer, svgVelas, svgBarras,
+  abertura, tabela, secao, paragrafos, legendaTabela, legendaGrafico, legenda, destaques, fonte, reiniciarNumeracao,
+  COR, num, reais, pct, mult, bi, dataBr, txt, esc, marca,
 } from './_doc-research.mjs';
 
 const PREGOES_GRAFICO = 120;
@@ -101,6 +101,8 @@ export function dadosDoTradeIdea({ ideia, velas, empresa, balancos, ibov }) {
     fundamentos: {
       pl: ind.pl, evEbitda: ind.evEbitda, evEbitdaMediana: est.evEbitda?.mediana, roe: ind.roe, margemEbit: ind.margemEbit,
       divLiqEbitda: ind.divLiqEbitda, cagrReceita5: ind.cagrReceita5, valorDeMercado: empresa.valorDeMercado, liquidez: empresa.liquidez,
+      anual: (balancos?.anual || []).filter((a) => a.mesesDoFluxo === 12).slice(-6)
+        .map((a) => ({ ano: +a.fim.slice(0, 4), receita: a.receita, lucro: a.lucroControladores ?? a.lucroLiquido })),
       tri: ult ? { rotulo: triRotulo, receita: ult.receita, cresc: antes ? ult.receita / antes.receita - 1 : null, ebit: ult.ebit } : null,
     },
   };
@@ -108,28 +110,29 @@ export function dadosDoTradeIdea({ ideia, velas, empresa, balancos, ibov }) {
 
 // ------------------------------------------------------------------ desenho
 
-
-// ------------------------------------------------------------------ desenho
-
 export function htmlTradeIdea(d, m = marca()) {
   reiniciarNumeracao();
   const L = d.leitura; const F = d.fundamentos;
-  const melhor = d.alvos[d.alvos.length - 1];
+  const longe = d.alvos[d.alvos.length - 1];
   const setor = d.setor.split(' · ').pop();
-  const corRec = { alta: 'alta-t', baixa: 'baixa-t', neutro: '' }[d.rec.cor];
+  const varMes = d.desempenho[0].papel;
 
-  const numeros = tabelaKV(`${d.ticker} em números`, [
-    ['Recomendação', `<b class="${corRec}">${esc(d.rec.rotulo)}</b>`],
-    ['Entrada', `${reais(d.entrada)}${d.entradaNota ? `<br><span style="font-weight:400;color:var(--tinta-3);font-size:10.5px">${esc(d.entradaNota)}</span>` : ''}`],
-    ['Stop', `<span class="baixa-t">${reais(d.stop.valor)}</span> (${pct(-d.stop.perda, 1)})`],
-    ...d.alvos.map((a) => [a.rotulo, `<span class="alta-t">${reais(a.valor)}</span> (${pct(a.ganho, 1, true)})`]),
-  ], [
-    ['Retorno/risco', `${num(melhor.rr, 1)}x`],
-    ['Horizonte', esc(d.horizonte)],
-    [`Cotação (${dataBr(d.dataPreco).slice(0, 5)})`, reais(d.preco)],
-    ['Valor de mercado', bi(F.valorDeMercado)],
-    ['Volume médio diário', bi(F.liquidez, 0)],
-  ]);
+  const topo = abertura({
+    m, tipo: 'Trade idea', data: d.data, exemplo: d.exemplo,
+    kicker: `Análise técnica · ${setor}`,
+    nome: d.nome,
+    linha: `<span><b>${esc(d.ticker)}</b> · B3</span><span>${reais(d.preco)} <span class="${varMes >= 0 ? 'alta-t' : 'baixa-t'}">${pct(varMes, 1, true)} em 1 mês</span></span><span>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</span>`,
+    cartao: {
+      rotulo: d.rec.rotulo, cor: d.rec.cor,
+      linhas: [['Horizonte', esc(d.horizonte)], ['Retorno/risco', `${num(longe.rr, 1)}x`], ['Ganho até o alvo 2', pct(longe.ganho, 1, true)]],
+    },
+    numeros: [
+      { rotulo: 'Entrada', valor: num(d.entrada), nota: d.entradaNota ? esc(d.entradaNota) : 'preço atual' },
+      { rotulo: 'Stop', valor: num(d.stop.valor), nota: pct(-d.stop.perda, 1), cor: 'baixa-t' },
+      ...d.alvos.map((a) => ({ rotulo: a.rotulo, valor: num(a.valor), nota: pct(a.ganho, 1, true), cor: 'alta-t' })),
+      { rotulo: 'Valor de mercado', valor: bi(F.valorDeMercado).replace('R$ ', ''), nota: `R$ · giro de ${bi(F.liquidez, 0)}/dia` },
+    ],
+  });
 
   const niveis = [
     { valor: d.entrada, rotulo: 'Entrada', tipo: 'entrada' },
@@ -138,89 +141,77 @@ export function htmlTradeIdea(d, m = marca()) {
   ];
   const grafico = svgVelas({
     velas: d.grafico.velas,
-    mm: [{ valores: d.grafico.mm50, cor: '#4a63d6' }, { valores: d.grafico.mm200, cor: '#8a92a6', traco: '5 3' }],
-    niveis, ifr: d.grafico.ifr, W: 670, H: 400,
+    mm: [{ valores: d.grafico.mm50, cor: COR.cobalto }, { valores: d.grafico.mm200, cor: COR.tinta4, traco: '4 3', largura: 1.3 }],
+    niveis, ifr: d.grafico.ifr, W: 682, H: 430,
   });
+
+  // a companhia: história e os números dela, no mesmo lugar
+  const an = F.anual || [];
+  const gEmpresa = an.length ? svgBarras({
+    cats: an.map((x) => String(x.ano)), W: 524, H: 178,
+    grupos: [{ nome: 'Receita', cor: COR.cobalto, valores: an.map((x) => x.receita / 1e9) }, { nome: 'Lucro', cor: COR.tinta, valores: an.map((x) => x.lucro / 1e9), rotulo: true }],
+    formato: (v) => num(v, 1),
+  }) : '';
+  const fund = destaques([
+    F.tri && { rotulo: `Receita ${F.tri.rotulo}`, valor: bi(F.tri.receita), nota: F.tri.cresc === null ? '' : `${pct(F.tri.cresc, 1, true)} em 1 ano` },
+    { rotulo: 'Margem EBIT', valor: pct(F.margemEbit, 1), nota: '12 meses' },
+    { rotulo: 'EV/EBITDA', valor: mult(F.evEbitda), nota: Number.isFinite(F.evEbitdaMediana) ? `mediana: ${mult(F.evEbitdaMediana)}` : '12 meses' },
+    { rotulo: 'Dív. líq./EBITDA', valor: `${num(F.divLiqEbitda, 1)}x`, nota: F.divLiqEbitda < 0 ? 'caixa líquido' : '12 meses' },
+  ].filter(Boolean));
 
   const zona = L.zona === 'sobrecompra' ? 'Sobrecompra' : L.zona === 'sobrevenda' ? 'Sobrevenda' : 'Neutro, entre 30 e 70';
   const leitura = tabela({
-    cab: ['Indicador', 'Valor', 'Leitura'], esquerda: [0, 2], larguras: ['30%', '16%', '54%'],
+    cab: ['Indicador', 'Valor', 'Leitura'], esquerda: [0, 2], larguras: ['30%', '15%', '55%'],
     linhas: [
-      ['<b>Tendência</b>', esc(L.tendencia), `${pct(L.distMm50, 1, true)} da média de 50 (${num(L.mm50)}); ${pct(L.distMm200, 1, true)} da de 200 (${num(L.mm200)})`],
+      ['<b>Tendência</b>', esc(L.tendencia), `${pct(L.distMm50, 1, true)} da média de 50; ${pct(L.distMm200, 1, true)} da de 200`],
       ['<b>Momento (IFR 14)</b>', num(L.ifr, 0), zona],
-      ['<b>Volume (20 / 60 pregões)</b>', `${num(L.volRel, 2)}x`, L.volRel >= 1 ? 'Acima do normal' : 'Abaixo do normal'],
+      ['<b>Volume 20/60 pregões</b>', `${num(L.volRel, 2)}x`, L.volRel >= 1 ? 'Acima do normal' : 'Abaixo do normal'],
       [`<b>Suporte (${PREGOES_3M} pregões)</b>`, num(L.suporte), `${pct(L.suporte / d.preco - 1, 1)} do preço`],
       [`<b>Resistência (${PREGOES_3M} pregões)</b>`, num(L.resistencia), `${pct(L.resistencia / d.preco - 1, 1, true)} do preço`],
-      ['<b>Oscilação (ATR 14)</b>', pct(L.atrPct, 1), `${reais(L.atr)} por pregão; o stop está a ${num(L.atrStop, 1)} ATRs da entrada`],
+      ['<b>Oscilação (ATR 14)</b>', pct(L.atrPct, 1), `${reais(L.atr)} por pregão; stop a ${num(L.atrStop, 1)} ATRs`],
     ],
+  });
+  const gDes = svgBarras({
+    cats: d.desempenho.map((x) => x.rotulo), W: 524, H: 142,
+    grupos: [{ nome: d.ticker, cor: COR.cobalto, valores: d.desempenho.map((x) => x.papel * 100), rotulo: true }, { nome: 'Ibovespa', cor: '#c3c8d4', valores: d.desempenho.map((x) => x.ibov * 100), rotulo: true }],
+    formato: (v) => `${v > 0 ? '+' : ''}${num(v, 1)}%`,
   });
 
   const plano = tabela({
-    cab: ['Nível', 'Preço (R$)', 'Distância da entrada', 'Retorno/risco'],
+    cab: ['Nível', 'Preço (R$)', 'Distância', 'Retorno/risco'],
     linhas: [
       ['<b>Entrada</b>', num(d.entrada), '–', '–'],
       ['<b>Stop</b>', num(d.stop.valor), `<span class="baixa-t">${pct(-d.stop.perda, 1)}</span>`, '–'],
-      ...d.alvos.map((a) => [`<b>${a.rotulo}</b>`, num(a.valor), `<span class="alta-t">${pct(a.ganho, 1, true)}</span>`, `${num(a.rr, 1)}x`]),
-    ],
-  });
-
-  const fund = tabela({
-    cab: ['Indicador', 'Valor', 'Referência'], esquerda: [0, 2], larguras: ['34%', '18%', '48%'],
-    linhas: [
-      F.tri && [`<b>Receita ${F.tri.rotulo}</b>`, bi(F.tri.receita), F.tri.cresc === null ? 'trimestre isolado' : `${pct(F.tri.cresc, 1, true)} contra o mesmo trimestre de um ano antes`],
-      ['<b>Crescimento da receita</b>', `${pct(F.cagrReceita5, 1)} a.a.`, 'média dos últimos cinco anos'],
-      ['<b>Margem EBIT</b>', pct(F.margemEbit, 1), 'últimos 12 meses'],
-      ['<b>P/L</b>', mult(F.pl), 'últimos 12 meses'],
-      ['<b>EV/EBITDA</b>', mult(F.evEbitda), Number.isFinite(F.evEbitdaMediana) ? `mediana desde 2011: ${mult(F.evEbitdaMediana)}` : 'últimos 12 meses'],
-      ['<b>Dívida líquida/EBITDA</b>', `${num(F.divLiqEbitda, 1)}x`, F.divLiqEbitda < 0 ? 'caixa líquido' : 'últimos 12 meses'],
-    ].filter(Boolean),
-  });
-
-  const desempenho = tabela({
-    cab: ['', ...d.desempenho.map((x) => x.rotulo)],
-    linhas: [
-      [`<b>${esc(d.ticker)}</b>`, ...d.desempenho.map((x) => `<b class="${x.papel >= 0 ? 'alta-t' : 'baixa-t'}">${pct(x.papel, 1, true)}</b>`)],
-      ['Ibovespa', ...d.desempenho.map((x) => pct(x.ibov, 1, true))],
+      ...d.alvos.map((a) => [`<b>${a.rotulo}</b>`, num(a.valor), `<span class="alta-t">${pct(a.ganho, 1, true)}</span>`, `<b>${num(a.rr, 1)}x</b>`]),
     ],
   });
 
   const corpo = `
-${cabecalho({ m, analista: d.analista, titulo: `${d.nome} (${d.ticker}): trade idea`, trilha: ['Trade Idea', 'Análise técnica', setor], data: d.data, exemplo: d.exemplo })}
-<div style="margin-top:18px">${numeros}</div>
-<div class="inteiro">
-  ${legendaGrafico(`${d.ticker}, gráfico diário de ${PREGOES_GRAFICO} pregões (R$)`)}
-  <div class="legenda" style="margin-bottom:6px"><span><i class="ln" style="background:#4a63d6"></i>Média de 50</span><span><i class="tr" style="border-color:#8a92a6"></i>Média de 200</span><span><i class="ln" style="background:#0b0d12"></i>Entrada</span><span><i class="ln" style="background:#b8323a"></i>Stop</span><span><i class="ln" style="background:#1f7a4d"></i>Alvos</span></div>
-  ${grafico}
-  <div class="fonte">Fonte: B3, preços ajustados por evento societário até ${dataBr(d.dataPreco)}. Elaboração: The Link Research.</div>
-</div>
-${secao(1, 'Racional da recomendação')}
-${paragrafos(d.racional)}
-${secao(2, 'A companhia')}
-${paragrafos(d.historico)}
-${secao(3, 'Leitura técnica')}
-${legendaTabela('Indicadores técnicos')}
-${leitura}
-<div class="fonte">Critério fixo: tendência pelas médias de 50 e 200 pregões, momento pelo IFR de 14 pregões, suporte e resistência pela mínima e pela máxima de 3 meses.</div>
-${legendaTabela('Desempenho')}
-${desempenho}
-<div class="fonte">Variação de preço até ${dataBr(d.dataPreco)}, sem proventos.</div>
-<div class="inteiro">
-${secao(4, 'Plano da operação')}
-${legendaTabela('Níveis')}
-${plano}
-<ul class="pontos" style="margin-top:12px">${d.plano.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>
-${d.invalidacao ? `<div class="visao risco"><div class="t">O que invalida a ideia</div><p>${txt(d.invalidacao)}</p></div>` : ''}
-</div>
-<div class="inteiro">
-${secao(5, 'Fundamentos')}
-${legendaTabela('A empresa em números')}
+${topo}
+${legendaGrafico(`${d.ticker} · diário, ${PREGOES_GRAFICO} pregões (R$)`, legenda([{ cor: COR.cobalto, nome: 'Média de 50', tipo: 'linha' }, { cor: COR.tinta4, nome: 'Média de 200', tipo: 'traco' }, { cor: COR.alta, nome: 'Ganho' }, { cor: COR.baixa, nome: 'Risco' }]))}
+${grafico}
+${fonte(`Fonte: B3, preços ajustados por evento societário até ${dataBr(d.dataPreco)}. Elaboração: The Link Research.`)}
+
+${secao(1, 'Racional da recomendação', paragrafos(d.racional))}
+
+${secao(2, 'A companhia', `${paragrafos(d.historico)}
 ${fund}
-<div class="fonte">Fonte: demonstrações entregues à CVM e B3. Elaboração: The Link Research.</div>
-</div>
+${gEmpresa ? `<div class="inteiro">${legendaGrafico('Receita e lucro por exercício (R$ bilhões)', legenda([{ cor: COR.cobalto, nome: 'Receita' }, { cor: COR.tinta, nome: 'Lucro dos controladores' }]))}${gEmpresa}
+${fonte('Fonte: demonstrações consolidadas entregues à CVM; indicadores de 12 meses e mediana do EV/EBITDA desde 2011.')}</div>` : ''}`)}
+
+${secao(3, 'Leitura técnica', `<div class="inteiro">${legendaTabela('Indicadores técnicos')}${leitura}
+${fonte('Critério fixo: médias de 50 e 200 pregões, IFR de 14 pregões, suporte e resistência pela mínima e pela máxima de 3 meses.')}</div>
+<div class="inteiro">${legendaGrafico('Desempenho contra o Ibovespa', legenda([{ cor: COR.cobalto, nome: d.ticker }, { cor: '#c3c8d4', nome: 'Ibovespa' }]))}${gDes}
+${fonte(`Variação de preço até ${dataBr(d.dataPreco)}, sem proventos.`)}</div>`)}
+
+${secao(4, 'Plano da operação', `<div class="inteiro">${legendaTabela('Níveis da operação')}${plano}</div>
+<ul class="pontos" style="margin-top:14px">${d.plano.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>
+${d.invalidacao ? `<div class="visao risco"><div class="t">O que invalida a ideia</div><p>${txt(d.invalidacao)}</p></div>` : ''}`)}
+
 ${disclaimer({ analista: d.analista, data: d.data })}`;
   return documento({
     titulo: `Trade Idea ${d.ticker} - ${dataBr(d.data)}`,
-    rodape: { topo: `${d.nome} (${d.ticker}): trade idea · ${dataBr(d.data)}`, esquerda: '' },
+    rodape: { topo: `${d.nome} (${d.ticker})  ·  Trade idea  ·  ${dataBr(d.data)}` },
     corpo, m,
   });
 }

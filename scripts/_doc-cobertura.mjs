@@ -7,7 +7,7 @@
 
 import {
   ANALISTAS, RECOMENDACOES, documento, disclaimer, svgLinhas, svgBarras, svgBanda,
-  cabecalho, tabela, tabelaKV, secao, paragrafos, legendaTabela, legendaGrafico, reiniciarNumeracao,
+  abertura, tabela, dados, secao, paragrafos, legendaTabela, legendaGrafico, legenda, destaques, fonte, reiniciarNumeracao, COR,
   num, reais, pct, mult, bi, dataBr, dataExtenso, mesAno, txt, esc, marca,
 } from './_doc-research.mjs';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
@@ -172,46 +172,60 @@ function preencher(s, d) {
 const tx = (s, d) => txt(preencher(s, d));
 const ano2 = (a, est) => `${a}${est ? 'E' : ''}`;
 const mi = (v) => num(v / 1e6, 1);
-const AZUL = '#4a63d6'; const AZUL2 = '#a3b2ec'; const AZUL3 = '#dbe1f8';
+const AZUL = COR.cobalto; const AZUL2 = '#9fb3ff'; const TINTA = COR.tinta;
 
 export function htmlCobertura(d, m = marca()) {
   reiniciarNumeracao();
   const M = d.modelo; const P = d.premissas; const C = M.central;
   const mp = d.multiplosProj;
   d.retornoTotal = d.potencial + (mp[1]?.dy || 0);
-  const corRec = { alta: 'alta-t', baixa: 'baixa-t', neutro: '' }[d.rec.cor];
   const setor = d.setor.split(' · ')[0];
+  const dp = dataBr(d.dataPreco);
 
-  // ---- primeira página
-  const resumo = [
-    `**Recomendação ${d.rec.rotulo}, preço-alvo de ${reais(d.alvo)} para dez/${String(M.dataAlvo)}.** O potencial é de ${pct(d.potencial, 1)} sobre a cotação de ${reais(d.preco)} (${dataBr(d.dataPreco).slice(0, 5)}), e o retorno total chega a ${pct(d.retornoTotal, 1)} com dividendos.`,
-    ...d.resumo,
-  ];
-  const numeros = tabelaKV(`${d.ticker} em números`, [
-    ['Recomendação', `<b class="${corRec}">${esc(d.rec.rotulo)}</b>`],
-    [`Preço-alvo dez/${M.dataAlvo}`, `<b>${reais(d.alvo)}</b>`],
-    [`Cotação (${dataBr(d.dataPreco).slice(0, 5)})`, reais(d.preco)],
-    ['Potencial / retorno total', `${pct(d.potencial, 1, true)} / ${pct(d.retornoTotal, 1, true)}`],
-    ['Mín. / máx. em 52 semanas', `${reais(d.min52)} / ${reais(d.max52)}`],
-  ], [
-    ['Valor de mercado', bi(d.valorMercado)],
-    ['Valor da firma (EV)', bi(d.ev)],
-    ['Volume médio diário', bi(d.liquidez, 0)],
-    [`P/L ${mp[0].ano}E`, mult(mp[0].pl)],
-    [`Dividend yield ${mp[1].ano}E`, pct(mp[1].dy, 1)],
-  ]);
+  const topo = abertura({
+    m, tipo: 'Início de cobertura', data: d.data, exemplo: d.exemplo,
+    kicker: `Análise fundamentalista · ${setor}`,
+    nome: d.nome,
+    linha: `<span><b>${esc(d.ticker)}</b> · B3 · ${esc(d.segmento || '')}</span><span>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</span>`,
+    lead: preencher(d.manchete || '', d),
+    cartao: {
+      rotulo: d.rec.rotulo, cor: d.rec.cor,
+      linhas: [[`Preço-alvo dez/${String(M.dataAlvo).slice(2)}`, reais(d.alvo)], ['Potencial', pct(d.potencial, 1, true)], ['Retorno total', pct(d.retornoTotal, 1, true)]],
+    },
+    numeros: [
+      { rotulo: 'Cotação', valor: num(d.preco), nota: `R$ · ${dp}` },
+      { rotulo: 'Preço-alvo', valor: num(d.alvo), nota: `R$ · dez/${M.dataAlvo}`, cor: 'alta-t' },
+      { rotulo: `P/L ${mp[0].ano}E`, valor: mult(mp[0].pl), nota: `mediana: ${mult(d.plHist?.est.mediana)}` },
+      { rotulo: `EV/EBITDA ${mp[0].ano}E`, valor: mult(mp[0].evEbitda), nota: `${mp[1].ano}E: ${mult(mp[1].evEbitda)}` },
+      { rotulo: `Div. yield ${mp[1].ano}E`, valor: pct(mp[1].dy, 1), nota: `payout de ${pct(P.payout, 0)}` },
+    ],
+  });
+
+  const gPreco = svgLinhas({ datas: d.grafico.datas, series: [{ nome: d.ticker, cor: AZUL, valores: d.grafico.serieP }, { nome: 'Ibovespa', cor: COR.tinta4, valores: d.grafico.serieI }], W: 328, H: 214, refLinha: 100 });
+  const emNumeros = dados([
+    ['Valor de mercado', bi(d.valorMercado)], ['Valor da firma (EV)', bi(d.ev)], ['Volume médio diário', bi(d.liquidez, 0)],
+    ['Mín. / máx. em 52 semanas', `${num(d.min52)} / ${num(d.max52)}`], ['Dívida líquida / EBITDA', `${num(d.atuais.divLiqEbitda, 1)}x`],
+    ['ROE, 12 meses', pct(d.atuais.roe, 1)], ['Crescimento da receita, 5 anos', `${pct(d.atuais.cagrReceita5, 1)} a.a.`],
+  ], 1);
 
   // ---- 1 a empresa
   const h = d.hist;
+  const u = h[h.length - 1];
   const gEmpresa = svgBarras({
-    cats: h.map((x) => String(x.ano)), W: 670, H: 200,
+    cats: h.map((x) => String(x.ano)), W: 524, H: 190,
     grupos: [
       { nome: 'Lucro', cor: AZUL, valores: h.map((x) => x.lucro / 1e9), rotulo: true },
-      { nome: 'Caixa livre', cor: AZUL2, valores: h.map((x) => x.fcl / 1e9), rotulo: true },
-      { nome: 'Dividendos', cor: AZUL3, valores: h.map((x) => x.dividendos / 1e9), rotulo: true },
+      { nome: 'Caixa livre', cor: AZUL2, valores: h.map((x) => x.fcl / 1e9), rotulo: false },
+      { nome: 'Dividendos', cor: TINTA, valores: h.map((x) => x.dividendos / 1e9), rotulo: false },
     ],
     formato: (v) => num(v, 2),
   });
+  const fichaEmpresa = destaques([
+    { rotulo: `Receita ${u.ano}`, valor: bi(u.receita), nota: `${pct(d.atuais.cagrReceita5, 1)} a.a. em 5 anos` },
+    { rotulo: 'Margem EBITDA', valor: pct(d.atuais.margemEbitda, 1), nota: '12 meses' },
+    { rotulo: 'ROE', valor: pct(d.atuais.roe, 1), nota: '12 meses' },
+    { rotulo: 'Lucro ' + u.ano, valor: bi(u.lucro), nota: 'dos controladores' },
+  ]);
 
   // ---- 3 últimos resultados
   const T = d.trimestre;
@@ -227,16 +241,16 @@ export function htmlCobertura(d, m = marca()) {
   // ---- 4 projeções
   const serie = [...d.hist.map((x) => ({ ...x, est: false })), ...M.proj.map((x) => ({ ...x, est: true }))];
   const gProj = svgBarras({
-    cats: serie.map((x) => ano2(x.ano, x.est)), W: 670, H: 230,
-    grupos: [{ nome: 'Receita', cor: AZUL, valores: serie.map((x) => x.receita / 1e9) }, { nome: 'Lucro', cor: AZUL2, valores: serie.map((x) => x.lucro / 1e9) }],
-    linha: { nome: 'Margem EBITDA', cor: '#0b0d12', valores: serie.map((x) => x.ebitda / x.receita) },
-    formato: (v) => num(v, v >= 10 ? 0 : 1), destacarDesde: d.hist.length,
+    cats: serie.map((x) => ano2(x.ano, x.est)), W: 682, H: 206,
+    grupos: [{ nome: 'Receita', cor: AZUL, valores: serie.map((x) => x.receita / 1e9) }, { nome: 'Lucro', cor: TINTA, valores: serie.map((x) => x.lucro / 1e9) }],
+    linha: { nome: 'Margem EBITDA', cor: COR.cobalto, valores: serie.map((x) => x.ebitda / x.receita) },
+    formato: (v) => num(v, v >= 10 ? 0 : 1), destacarDesde: d.hist.length, rotuloProjecao: 'Projeção The Link Research',
   });
   const est = [...d.hist.slice(-2).map((x) => ({ ...x, est: false })), ...M.proj.slice(0, 4).map((x) => ({ ...x, est: true }))];
   const cresc = (k) => (k === 0 ? null : est[k].receita / est[k - 1].receita - 1);
   const lin = (r, f, forte) => [forte ? `<b>${r}</b>` : r, ...est.map((x, k) => (forte ? `<b>${f(x, k)}</b>` : f(x, k)))];
   const tEst = tabela({
-    cab: ['', ...est.map((x) => ano2(x.ano, x.est) + (x.est ? '' : 'A'))],
+    cab: ['', ...est.map((x) => (x.est ? `${x.ano}E` : `${x.ano}A`))],
     linhas: [
       lin('Receita líquida (R$ mi)', (x) => num(x.receita / 1e6, 0), true),
       lin('Crescimento', (x, k) => (k === 0 ? '–' : pct(cresc(k), 1))),
@@ -254,136 +268,117 @@ export function htmlCobertura(d, m = marca()) {
   const tPrem = tabela({
     cab: ['Premissa', 'Valor'],
     linhas: [
-      ['WACC nominal', pct(P.wacc, 2)], ['Crescimento na perpetuidade (g)', pct(P.g, 1)],
+      ['WACC nominal', pct(P.wacc, 1)], ['Crescimento na perpetuidade', pct(P.g, 1)],
       ['Alíquota efetiva de IR', pct(P.aliquota, 0)], ['Depreciação / receita', pct(P.daReceita, 1)],
-      ['Capex / receita', `${pct(Math.min(...P.capexReceita), 1)} a ${pct(Math.max(...P.capexReceita), 1)}`],
-      ['Capital de giro / variação da receita', pct(P.giroDaVariacao, 0)], ['Payout', pct(P.payout, 0)],
+      ['Capex / receita', pct(Math.max(...P.capexReceita), 1)], ['Giro / variação da receita', pct(P.giroDaVariacao, 0)],
     ],
   });
   const tPonte = tabela({
-    cab: ['Etapa', 'R$ milhões'],
+    cab: ['Do EV ao alvo', 'R$ mi'],
     linhas: [
       [`VP dos fluxos ${M.dataAlvo + 1}–${M.anos.at(-1)}`, mi(C.ev - C.vpTerminal)],
       ['VP do valor terminal', mi(C.vpTerminal)],
-      ['<b>Valor da firma (EV)</b>', `<b>${mi(C.ev)}</b>`],
       [d.balanco.dividaLiquida > 0 ? '(−) Dívida líquida' : '(+) Caixa líquido', mi(Math.abs(d.balanco.dividaLiquida))],
       ['(−) Minoritários', mi(d.balanco.minoritarios)],
       ['<b>Valor do patrimônio</b>', `<b>${mi(C.equity)}</b>`],
-      ['Ações (milhões)', num(d.acoes / 1e6, 1)],
-      [`<b>Preço-alvo dez/${M.dataAlvo}</b>`, `<b>${reais(d.alvo)}</b>`],
+      [`<b>Por ação, dez/${M.dataAlvo}</b>`, `<b>${reais(d.alvo)}</b>`],
     ],
   });
   const fluxos = M.proj.filter((x) => x.ano > M.dataAlvo);
   const tFcff = tabela({
     cab: ['R$ milhões', ...fluxos.map((x) => `${x.ano}E`)],
+    classes: [, , , , , 'forte'],
     linhas: [
       ['EBIT', ...fluxos.map((x) => num(x.ebit / 1e6, 0))],
       ['(−) Impostos', ...fluxos.map((x) => num(-(x.ebit - x.nopat) / 1e6, 0))],
       ['(+) Depreciação', ...fluxos.map((x) => num(x.da / 1e6, 0))],
       ['(−) Capex', ...fluxos.map((x) => num(-x.capex / 1e6, 0))],
       ['(−) Capital de giro', ...fluxos.map((x) => num(-x.giro / 1e6, 0))],
-      ['<b>Fluxo de caixa livre da firma</b>', ...fluxos.map((x) => `<b>${num(x.fcff / 1e6, 0)}</b>`)],
+      ['Fluxo de caixa livre da firma', ...fluxos.map((x) => num(x.fcff / 1e6, 0))],
     ],
   });
-  const sens = `<table class="t sens"><thead><tr><th style="text-align:center">WACC \\ g</th>${M.passosG.map((dg) => `<th style="text-align:center">${pct(P.g + dg, 1)}</th>`).join('')}</tr></thead>
-<tbody>${M.passosW.map((dw, i) => `<tr><td style="text-align:center"><b>${pct(P.wacc + dw, 1)}</b></td>${M.passosG.map((dg, j) => `<td style="text-align:center" class="${i === 2 && j === 2 ? 'dest' : ''}">${reais(M.sensibilidade[i][j])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const sens = `<table class="t sens"><thead><tr><th>WACC \\ g</th>${M.passosG.map((dg) => `<th>${pct(P.g + dg, 1)}</th>`).join('')}</tr></thead>
+<tbody>${M.passosW.map((dw, i) => `<tr><td><b>${pct(P.wacc + dw, 1)}</b></td>${M.passosG.map((dg, j) => `<td class="${i === 2 && j === 2 ? 'dest' : ''}">${num(M.sensibilidade[i][j])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const evAlvo = d.alvo * d.acoes + d.balanco.dividaLiquida + d.balanco.minoritarios;
   const tImpl = tabela({
-    cab: ['Múltiplo', 'Na cotação atual', 'No preço-alvo'],
+    cab: ['Múltiplo', 'Hoje', 'No alvo'],
     linhas: [
-      ...mp.slice(0, 2).map((x) => [`<b>P/L ${x.ano}E</b>`, mult(x.pl), mult(x.pl * d.alvo / d.preco)]),
-      [`<b>EV/EBITDA ${mp[1].ano}E</b>`, mult(mp[1].evEbitda), mult(mp[1].evEbitda * evAlvo / d.ev)],
-      [`<b>Dividend yield ${mp[1].ano}E</b>`, pct(mp[1].dy, 1), pct(mp[1].dy * d.preco / d.alvo, 1)],
+      ...mp.slice(0, 2).map((x) => [`P/L ${x.ano}E`, mult(x.pl), `<b>${mult(x.pl * d.alvo / d.preco)}</b>`]),
+      [`EV/EBITDA ${mp[1].ano}E`, mult(mp[1].evEbitda), `<b>${mult(mp[1].evEbitda * evAlvo / d.ev)}</b>`],
+      [`Div. yield ${mp[1].ano}E`, pct(mp[1].dy, 1), `<b>${pct(mp[1].dy * d.preco / d.alvo, 1)}</b>`],
     ],
   });
   const ph = d.plHist;
-  const gPl = ph ? svgBanda({ datas: ph.datas, valores: ph.valores, media: ph.est.media, inferior: ph.est.banda.inferior, superior: ph.est.banda.superior, W: 320, H: 190 }) : '';
+  const gPl = ph ? svgBanda({ datas: ph.datas, valores: ph.valores, media: ph.est.media, inferior: ph.est.banda.inferior, superior: ph.est.banda.superior, W: 328, H: 176 }) : '';
   const tPares = d.pares.length >= 3 ? tabela({
-    cab: ['Empresa', 'Valor de mercado', 'P/L', 'EV/EBITDA', 'Margem EBITDA', 'ROE', 'DY'],
+    cab: ['Empresa', 'Valor de mercado', 'P/L', 'EV/EBITDA', 'Mg. EBITDA', 'ROE', 'DY'],
     classes: d.pares.map((x) => (x.eu ? 'eu' : '')),
-    linhas: d.pares.map((x) => [`<b>${esc(x.ticker)}</b> ${esc(x.nome)}`, bi(x.valorDeMercado), mult(x.pl), mult(x.evEbitda), pct(x.margemEbitda, 1), pct(x.roe, 1), pct(x.dy, 1)]),
+    linhas: d.pares.map((x) => [`<b>${esc(x.ticker)}</b>&nbsp; ${esc(x.nome)}`, bi(x.valorDeMercado), mult(x.pl), mult(x.evEbitda), pct(x.margemEbitda, 1), pct(x.roe, 1), pct(x.dy, 1)]),
   }) : '';
 
   // ---- 6 riscos e 7 monitorar
   const PESO = { alto: 'Alto', medio: 'Médio', baixo: 'Baixo', positivo: 'Positivo' };
   const tRiscos = tabela({
-    cab: ['Risco', 'O que é', 'Efeito na tese', 'Peso'], esquerda: [0, 1, 2], larguras: ['20%', '33%', '33%', '14%'],
+    cab: ['Risco', 'O que é', 'Efeito na tese', 'Peso'], esquerda: [0, 1, 2], larguras: ['21%', '33%', '33%', '13%'],
     linhas: d.riscos.map((r) => [`<b>${esc(r.risco)}</b>`, tx(r.oque, d), tx(r.efeito, d), `<span class="peso ${r.peso}">${PESO[r.peso] || esc(r.peso)}</span>`]),
   });
   const tMon = d.monitorar.length ? tabela({
-    cab: ['Quando', 'Evento', 'Por que importa'], esquerda: [0, 1, 2], larguras: ['17%', '30%', '53%'],
+    cab: ['Quando', 'Evento', 'Por que importa'], esquerda: [0, 1, 2], larguras: ['18%', '26%', '56%'],
     linhas: d.monitorar.map((x) => [`<b>${esc(x.quando)}</b>`, esc(x.evento), tx(x.porque, d)]),
   }) : '';
 
   const corpo = `
-<style>table.sens td, table.sens th { padding: 6px 4px; }</style>
-${cabecalho({ m, analista: d.analista, titulo: `${d.nome} (${d.ticker}): início de cobertura`, subtitulo: preencher(d.manchete || '', d), trilha: ['Início de cobertura', setor, d.segmento].filter(Boolean), data: d.data, exemplo: d.exemplo })}
-<div class="resumo"><h2>Resumo</h2><ul class="pontos">${resumo.map((t) => `<li>${tx(t, d)}</li>`).join('')}</ul></div>
-<div style="margin-top:16px">${numeros}</div>
-
-${secao(1, 'A empresa')}
-${paragrafos(d.empresaTexto, (p) => tx(p, d))}
-<div class="inteiro">
-${legendaGrafico('Lucro, caixa livre e dividendos (R$ bilhões)')}
-<div class="legenda" style="margin-bottom:4px"><span><i style="background:${AZUL}"></i>Lucro dos controladores</span><span><i style="background:${AZUL2}"></i>Caixa livre (operações menos capex)</span><span><i style="background:${AZUL3}"></i>Dividendos e JCP pagos</span></div>
-${gEmpresa}
-<div class="fonte">Fonte: demonstrações consolidadas entregues à CVM. Elaboração: The Link Research.</div>
+<style>table.sens th, table.sens td { text-align: center !important; padding-left: 4px; padding-right: 4px; } table.sens td:first-child, table.sens th:first-child { text-align: left !important; }</style>
+${topo}
+${secao('', 'Em resumo', `<ul class="pontos">${d.resumo.map((t) => `<li>${tx(t, d)}</li>`).join('')}</ul>`)}
+<div class="col2 inteiro" style="margin-top:22px">
+  <div>${legendaGrafico('Dois anos contra o Ibovespa (base 100)')}<div class="cap leg" style="margin:-4px 0 6px;justify-content:flex-start">${legenda([{ cor: AZUL, nome: d.ticker, tipo: 'linha' }, { cor: COR.tinta4, nome: 'Ibovespa', tipo: 'linha' }])}</div>${gPreco}${fonte(`Fonte: B3, preços até ${dp}.`)}</div>
+  <div>${legendaTabela(`${d.ticker} em números`)}${emNumeros}${fonte('Fonte: B3 e CVM, 12 meses.')}</div>
 </div>
 
-${secao(2, 'Tese de investimento')}
-${d.teseDetalhe.map((x) => `<div class="inteiro"><h3>${esc(x.titulo)}</h3>${paragrafos(x.texto, (p) => tx(p, d))}</div>`).join('')}
+${secao(1, 'A empresa', `${paragrafos(d.empresaTexto, (p) => tx(p, d))}
+${fichaEmpresa}
+<div class="inteiro">${legendaGrafico('Lucro, caixa livre e dividendos (R$ bi)', legenda([{ cor: AZUL, nome: 'Lucro' }, { cor: AZUL2, nome: 'Caixa livre' }, { cor: TINTA, nome: 'Dividendos' }]))}${gEmpresa}
+${fonte('Fonte: demonstrações consolidadas entregues à CVM. Caixa livre: caixa das operações menos capex.')}</div>`)}
 
-${T ? `${secao(3, `Últimos resultados: ${T.rot}`)}
-${paragrafos(d.resultadosTexto, (p) => tx(p, d))}
-<div class="inteiro">${legendaTabela(`Resultado do ${T.rot} contra o ${T.rotAnt} (R$ milhões)`)}
-${tTri}
-<div class="fonte">Fonte: ITR entregue à CVM. Elaboração: The Link Research.</div></div>` : ''}
+${secao(2, 'Tese de investimento', d.teseDetalhe.map((x, k) => `<div class="inteiro"><h3${k === 0 ? ' style="margin-top:0"' : ''}>${esc(x.titulo)}</h3>${paragrafos(x.texto, (p) => tx(p, d))}</div>`).join(''))}
 
-${secao(4, 'Projeções')}
-${paragrafos(d.projecoesTexto, (p) => tx(p, d))}
-<div class="inteiro">
-${legendaGrafico('Receita e lucro, realizado e projetado (R$ bilhões)')}
-<div class="legenda" style="margin-bottom:4px"><span><i style="background:${AZUL}"></i>Receita líquida</span><span><i style="background:${AZUL2}"></i>Lucro dos controladores</span><span><i class="ln" style="background:#0b0d12"></i>Margem EBITDA</span></div>
-${gProj}
-</div>
-<div class="inteiro">
-${legendaTabela('Resumo das estimativas')}
-${tEst}
-<div class="fonte">Fonte: CVM (realizado, A); estimativas The Link Research (E). Múltiplos sobre a cotação de ${dataBr(d.dataPreco)} e o EV atual.</div>
-</div>
+${T ? secao(3, 'Últimos resultados', `${paragrafos(d.resultadosTexto, (p) => tx(p, d))}
+<div class="inteiro">${legendaTabela(`${T.rot} contra ${T.rotAnt} (R$ milhões)`)}${tTri}${fonte('Fonte: ITR entregue à CVM.')}</div>`) : ''}
 
-${secao(5, 'Valuation')}
-<p>O fluxo de caixa descontado aponta ${reais(d.alvo)} por ação em dezembro de ${M.dataAlvo}. Descontamos o fluxo de caixa livre da firma de ${M.dataAlvo + 1} a ${M.anos.at(-1)} ao WACC de ${pct(P.wacc, 1)}, nominal em reais, com crescimento de ${pct(P.g, 1)} na perpetuidade. O valor terminal responde por ${pct(C.pesoTerminal, 0)} do valor da firma, e a ponte até o patrimônio usa a dívida líquida de ${dataBr(d.balanco.data).slice(3)}.</p>
+${secao(4, 'Projeções', `${paragrafos(d.projecoesTexto, (p) => tx(p, d))}
+<div class="inteiro largo">${legendaGrafico('Receita e lucro, realizado e projetado (R$ bi)', legenda([{ cor: AZUL, nome: 'Receita' }, { cor: TINTA, nome: 'Lucro' }, { cor: COR.cobalto, nome: 'Margem EBITDA', tipo: 'linha' }]))}${gProj}</div>
+<div class="inteiro largo">${legendaTabela('Resumo das estimativas')}${tEst}
+${fonte(`Fonte: CVM (A, realizado) e The Link Research (E, estimado). Múltiplos sobre a cotação de ${dp}.`)}</div>`)}
+
+${secao(5, 'Valuation', `<p>O fluxo de caixa descontado aponta <b>${reais(d.alvo)}</b> por ação em dezembro de ${M.dataAlvo}. Descontamos o fluxo de caixa livre da firma de ${M.dataAlvo + 1} a ${M.anos.at(-1)} ao WACC de ${pct(P.wacc, 1)}, nominal em reais, com crescimento de ${pct(P.g, 1)} na perpetuidade. O valor terminal responde por ${pct(C.pesoTerminal, 0)} do valor da firma, e a ponte até o patrimônio usa a dívida líquida de ${dataBr(d.balanco.data).slice(3)}.</p>
 <div class="col2 inteiro">
-  <div>${legendaTabela('Premissas do modelo')}${tPrem}</div>
-  <div>${legendaTabela('Do valor da firma ao preço-alvo')}${tPonte}</div>
+  <div>${legendaTabela('Premissas')}${tPrem}</div>
+  <div>${legendaTabela('Do valor da firma ao alvo')}${tPonte}</div>
 </div>
 <div class="inteiro">${legendaTabela('Fluxo de caixa livre da firma')}${tFcff}</div>
-<div class="inteiro">${legendaTabela('Sensibilidade do preço-alvo ao WACC e ao crescimento na perpetuidade (g)')}${sens}
-<div class="fonte">Em destaque, o cenário central. Cotação de referência: ${reais(d.preco)}.</div></div>
-<div class="col2 inteiro">
+<div class="inteiro">${legendaTabela('Sensibilidade do preço-alvo (R$) ao WACC e ao g')}${sens}
+${fonte(`Em destaque, o cenário central. Cotação de referência: ${reais(d.preco)}.`)}</div>
+<div class="col2 inteiro largo">
   <div>${legendaTabela('Múltiplos implícitos')}${tImpl}</div>
   <div>${legendaGrafico('P/L mês a mês desde 2011')}${gPl}
-  <div class="fonte">Faixa: média harmônica (${mult(ph?.est.media)}) com um desvio para cada lado. Meses acima de ${mult(ph?.est.banda.superior * 1.5, 0)}, de lucro deprimido, ficam fora da escala.</div></div>
+  ${fonte(`Faixa: média de ${mult(ph?.est.media)} com um desvio para cada lado. Meses de lucro deprimido, acima de ${mult(ph?.est.banda.superior * 1.5, 0)}, ficam fora da escala.`)}</div>
 </div>
-${tPares ? `<div class="inteiro">${legendaTabela('Comparáveis na B3, últimos 12 meses')}${tPares}</div>` : ''}
-${d.visao ? `<div class="visao"><div class="t">${esc(d.visao.titulo)}</div><p>${tx(d.visao.texto, d)}</p></div>` : ''}
+${tPares ? `<div class="inteiro largo">${legendaTabela('Comparáveis na B3, 12 meses')}${tPares}</div>` : ''}
+${d.visao ? `<div class="visao largo"><div class="t">Nossa visão</div><h4>${esc(d.visao.titulo.replace(/^Nossa visão:\s*/i, '').replace(/^./, (c) => c.toUpperCase()))}</h4><p>${tx(d.visao.texto, d)}</p></div>` : ''}`)}
 
-${secao(6, 'Riscos')}
-<div class="inteiro">${tRiscos}
-<div class="fonte">Peso: alto, médio ou baixo, conforme o efeito estimado no preço-alvo. Em verde, riscos que podem elevar o valor.</div></div>
+${secao(6, 'Riscos', `<div class="inteiro">${tRiscos}
+${fonte('Peso: efeito estimado no preço-alvo. Em verde, o que pode elevar o valor.')}</div>`)}
 
-${tMon ? `<div class="inteiro">${secao(7, 'O que monitorar')}${tMon}</div>` : ''}
+${tMon ? secao(7, 'O que monitorar', `<div class="inteiro">${tMon}</div>`) : ''}
 
-<div class="inteiro">
-<h3 style="margin-top:20px">Metodologia e critério de recomendação</h3>
-<p>Preço-alvo de 12 meses obtido por fluxo de caixa descontado da firma (FCFF) com perpetuidade, conferido por múltiplos (P/L e EV/EBITDA) e pelos comparáveis. ${d.criterio ? tx(d.criterio, d) : ''}</p>
-<div class="assinatura"><div>Analista responsável: ${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</div><div>Diretor responsável (Resolução CVM nº 20):</div></div>
-</div>
+${secao('', 'Metodologia', `<p>Preço-alvo de 12 meses pelo fluxo de caixa descontado da firma (FCFF) com perpetuidade, conferido por múltiplos e pelos comparáveis. ${d.criterio ? tx(d.criterio, d) : ''}</p>
+<div class="assinatura"><div><b>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</b>Analista responsável</div><div><b>The Link Research</b>${dataBr(d.data)}</div></div>`)}
+
 ${disclaimer({ analista: d.analista, data: d.data })}`;
   return documento({
     titulo: `Início de Cobertura ${d.ticker} - ${dataBr(d.data)}`,
-    rodape: { topo: `${d.nome} (${d.ticker}): início de cobertura · ${dataBr(d.data)}`, esquerda: '' },
+    rodape: { topo: `${d.nome} (${d.ticker})  ·  Início de cobertura  ·  ${dataBr(d.data)}` },
     corpo, m,
   });
 }
