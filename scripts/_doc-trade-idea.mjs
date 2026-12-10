@@ -142,7 +142,7 @@ export function htmlTradeIdea(d, m = marca()) {
   const grafico = svgVelas({
     velas: d.grafico.velas,
     mm: [{ valores: d.grafico.mm50, cor: COR.cobalto }, { valores: d.grafico.mm200, cor: COR.tinta4, traco: '4 3', largura: 1.3 }],
-    niveis, ifr: d.grafico.ifr, W: 682, H: 430,
+    niveis, ifr: d.grafico.ifr, W: 682, H: 520,
   });
 
   // a companhia: história e os números dela, no mesmo lugar
@@ -192,6 +192,7 @@ ${legendaGrafico(`${d.ticker} · diário, ${PREGOES_GRAFICO} pregões (R$)`, leg
 ${grafico}
 ${fonte(`Fonte: B3, preços ajustados por evento societário até ${dataBr(d.dataPreco)}. Elaboração: The Link Research.`)}
 
+<div class="quebra"></div>
 ${secao(1, 'Racional da recomendação', paragrafos(d.racional))}
 
 ${secao(2, 'A companhia', `${paragrafos(d.historico)}

@@ -398,6 +398,9 @@ body { font-family: var(--f); color: var(--tinta); font-size: 12px; line-height:
 b, strong { font-weight: 600; color: var(--tinta); }
 p { color: var(--tinta-2); }
 p + p { margin-top: 9px; }
+p { orphans: 3; widows: 3; }
+.quebra { break-before: page; }
+.quebra + .sec { margin-top: 0; }
 svg.g { display: block; max-width: 100%; height: auto; overflow: visible; }
 svg.g text { font-family: var(--f); }
 svg.g .ex { font-size: 9.5px; fill: #656d83; }
