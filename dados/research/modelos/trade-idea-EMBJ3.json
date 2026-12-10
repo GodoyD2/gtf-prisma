@@ -7,11 +7,13 @@
   "analista": "arthur",
   "recomendacao": "compra",
   "horizonte": "2 a 6 semanas",
-  "manchete": "Bandeira de alta sobre a média de 50 prepara o teste da máxima de 52 semanas",
-  "entrada": 114.40,
+  "entrada": 114.4,
   "entradaNota": "ou acima de 116,30",
-  "stop": 105.40,
-  "alvos": [130.70, 134.00],
+  "stop": 105.4,
+  "alvos": [
+    130.7,
+    134.0
+  ],
   "tecnico": [
     "**Tendência de alta nos três prazos.** O preço está 12,5% acima da média de 50 pregões e 29,2% acima da de 200, e a média de 50 sobe sem interrupção desde outubro.",
     "**Correção comprada na média.** Da máxima de R$ 116,29 em 10/11, o papel recuou até R$ 101,93 em 27/11, encostou na média de 50 e voltou com fundos cada vez mais altos.",
@@ -26,5 +28,14 @@
   "fundamento": [
     "**Crescimento que sustenta o gráfico.** A receita do 3T26 subiu 11,0% em um ano, e a média de crescimento dos últimos cinco anos é de 16,4% ao ano, com caixa líquido no balanço.",
     "**O preço já cobra isso.** O EV/EBITDA de 14,1x está acima da mediana de 10,2x desde 2011. Por isso a ideia é de prazo curto, com stop definido, e não uma tese de longo prazo."
+  ],
+  "racional": [
+    "A Embraer está em tendência de alta nos três prazos: o preço está 12,5% acima da média de 50 pregões e 29,2% acima da de 200, e a média de 50 sobe sem interrupção desde outubro. Depois da máxima de R$ 116,29 em 10/11, o papel corrigiu em ordem até R$ 101,93 em 27/11, encostou na média de 50 e voltou a subir com fundos cada vez mais altos, desenhando uma bandeira de alta.",
+    "Recomendamos a **compra** no preço atual, ou no fechamento acima de R$ 116,30 para quem prefere a confirmação do rompimento. A 1,6% da máxima de 52 semanas e com IFR em 62, há folga até a zona de sobrecompra. O rompimento projeta a amplitude da bandeira até R$ 130,70 (alvo 1), e a extensão de 161,8% da perna de outubro leva a R$ 134,00 (alvo 2). O stop em R$ 105,40 fica abaixo do último fundo e dá retorno de 2,2 vezes o risco até o alvo 2.",
+    "O gráfico tem respaldo no resultado: a receita do 3T26 cresceu 11,0% em um ano, a média dos últimos cinco anos é de 16,4% ao ano e o balanço tem caixa líquido. O preço, porém, já cobra parte disso, com EV/EBITDA de 14,1 vezes contra mediana de 10,2 vezes desde 2011. Por isso a ideia é de prazo curto e com stop definido, e não uma tese de longo prazo."
+  ],
+  "historico": [
+    "Fundada em 1969 em São José dos Campos (SP) como empresa estatal, a Embraer foi privatizada em 1994 e se tornou uma das maiores fabricantes de aviões comerciais do mundo, líder no segmento de jatos de até 150 assentos. As ações negociam no Novo Mercado da B3 e na Bolsa de Nova York.",
+    "O negócio tem quatro frentes: **Aviação Comercial**, com a família de jatos E2; **Aviação Executiva**, com os Phenom e Praetor; **Defesa e Segurança**, com o cargueiro militar C-390 Millennium e o Super Tucano; e **Serviços e Suporte**, que atende a frota em operação. A companhia também controla a Eve, que desenvolve aeronaves elétricas de decolagem vertical. Desde 2020 a receita mais que dobrou, de R$ 19,6 bi para R$ 41,9 bi em 2025, e a empresa voltou ao lucro a partir de 2023."
   ]
 }

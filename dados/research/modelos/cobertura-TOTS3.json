@@ -6,12 +6,7 @@
   "data": "2026-12-10",
   "analista": "sandra",
   "recomendacao": "compra",
-  "manchete": "Crescimento de dois dígitos a um múltiplo que a TOTVS quase nunca ofereceu",
-  "tese": [
-    "**Receita recorrente que acelera.** De R$ 2,6 bi em 2020 para R$ 5,8 bi em 2025, alta de 17% ao ano, e mais 31% nos nove meses de 2026.",
-    "**Margem em expansão.** A margem EBIT foi de 15,2% em 2020 para 19,5% em 2025. A escala de um software vendido por assinatura dilui o custo fixo.",
-    "**Desconto raro.** A ação está 32% abaixo da máxima de 52 semanas e negocia a {pl1} o lucro projetado para 2026, contra mediana de {plMediana} desde 2011. Alvo de {alvo}, potencial de {potencial}."
-  ],
+  "manchete": "Assinatura que cresce a dois dígitos, a um múltiplo raro na história da ação",
   "empresa": [
     "A TOTVS é a maior desenvolvedora de software de gestão empresarial do Brasil, com foco em pequenas e médias empresas. O negócio tem três frentes: **Gestão**, os sistemas de ERP vendidos por assinatura; **Techfin**, crédito e serviços financeiros para a base de clientes; e **Business Performance**, ferramentas de marketing e vendas.",
     "Desde 2020 a receita mais que dobrou e o lucro dos controladores triplicou, de R$ 0,29 bi para R$ 0,89 bi em 2025, sem perder margem no caminho."
@@ -39,21 +34,69 @@
     }
   ],
   "riscos": [
-    "**Alavancagem.** Com 1,8 vez o EBITDA em dívida líquida, um ano de crescimento fraco atrasa a desalavancagem.",
-    "**Ciclo das pequenas e médias empresas.** Juros altos adiam a contratação de sistemas e elevam o cancelamento.",
-    "**Concorrência.** Plataformas globais em nuvem disputam os clientes maiores da base.",
-    "**Crédito na Techfin.** Inadimplência acima do esperado pesa sobre o resultado da frente financeira."
-  ],
-  "catalisadores": [
-    "**Corte da Selic**, que reabre o investimento das empresas menores e barateia a dívida.",
-    "**Desalavancagem** visível nos próximos trimestres, com o caixa livre amortizando a dívida.",
-    "**Margem EBIT acima de 20%**, que confirmaria a tese de alavancagem operacional."
+    {
+      "risco": "Juros e custo de capital",
+      "oque": "Selic alta por mais tempo eleva o WACC e o custo da dívida.",
+      "efeito": "Cada 0,5 p.p. a mais no WACC tira cerca de R$ 3 do preço-alvo.",
+      "peso": "alto"
+    },
+    {
+      "risco": "Alavancagem",
+      "oque": "Dívida líquida de 1,8 vez o EBITDA depois do salto de 2026.",
+      "efeito": "Um ano de crescimento fraco atrasa a desalavancagem.",
+      "peso": "medio"
+    },
+    {
+      "risco": "Ciclo das pequenas e médias empresas",
+      "oque": "Crédito caro adia a contratação de sistemas.",
+      "efeito": "Crescimento abaixo dos 13% projetados para 2027.",
+      "peso": "medio"
+    },
+    {
+      "risco": "Concorrência",
+      "oque": "Plataformas globais em nuvem disputam os clientes maiores.",
+      "efeito": "Pressão de preço e de margem no topo da base.",
+      "peso": "medio"
+    },
+    {
+      "risco": "Crédito na Techfin",
+      "oque": "Inadimplência acima do esperado na frente financeira.",
+      "efeito": "Provisões maiores reduzem o lucro.",
+      "peso": "baixo"
+    },
+    {
+      "risco": "Riscos positivos",
+      "oque": "Corte de juros mais rápido ou margem acima de 20% antes do previsto.",
+      "efeito": "Eleva o preço-alvo.",
+      "peso": "positivo"
+    }
   ],
   "premissas": {
-    "crescimento": [0.32, 0.13, 0.12, 0.11, 0.10, 0.09],
-    "margemEbit": [0.185, 0.195, 0.205, 0.215, 0.22, 0.225],
+    "crescimento": [
+      0.32,
+      0.13,
+      0.12,
+      0.11,
+      0.1,
+      0.09
+    ],
+    "margemEbit": [
+      0.185,
+      0.195,
+      0.205,
+      0.215,
+      0.22,
+      0.225
+    ],
     "daReceita": 0.06,
-    "capexReceita": [0.045, 0.045, 0.045, 0.045, 0.045, 0.045],
+    "capexReceita": [
+      0.045,
+      0.045,
+      0.045,
+      0.045,
+      0.045,
+      0.045
+    ],
     "giroDaVariacao": 0.05,
     "aliquota": 0.22,
     "resultadoFinanceiroReceita": -0.01,
@@ -62,5 +105,45 @@
     "wacc": 0.13,
     "g": 0.06
   },
-  "pares": ["LWSA3", "BMOB3", "INTB3", "POSI3"]
+  "pares": [
+    "LWSA3",
+    "BMOB3",
+    "INTB3",
+    "POSI3"
+  ],
+  "resumo": [
+    "**Líder em software de gestão para pequenas e médias empresas.** Receita de R$ 5,8 bi em 2025, crescimento de 17% ao ano desde 2020, e mais 31% nos nove meses de 2026.",
+    "**Margem em expansão.** A margem EBIT foi de 15,2% em 2020 para 19,5% em 2025: no software por assinatura, o custo de desenvolver o produto é quase todo fixo.",
+    "**Alavancagem administrável.** A dívida líquida subiu para R$ 3,3 bi (1,8 vez o EBITDA) em setembro de 2026, e o caixa livre projetado para 2027 passa de R$ 1,3 bi.",
+    "**Valuation descontado.** A ação negocia a {pl1} o lucro projetado para 2026, contra mediana de {plMediana} desde 2011.",
+    "**O que limita o otimismo.** Juros altos atrasam a decisão de compra das empresas menores, e o caixa das operações do 3T26 veio fraco."
+  ],
+  "resultados": [
+    "O 3T26 trouxe receita 34,9% maior que a do 3T25 e EBITDA 27,8% maior. A margem EBITDA cedeu 1,4 p.p., para 24,9%, e o lucro dos controladores recuou 2,2%, pressionado pelo custo da dívida. O ponto fraco foi o caixa das operações, de R$ 18,6 mi no trimestre, contra R$ 268,2 mi um ano antes: é o número a acompanhar no 4T26."
+  ],
+  "projecoes": [
+    "Projetamos crescimento de 32% da receita em 2026, que já reflete os nove meses realizados, desacelerando para 13% em 2027 e 9% em 2031. A margem EBIT vai de 18,5% em 2026 a 22,5% em 2031, com o ganho de escala da base de assinantes. O capex fica em 4,5% da receita, a alíquota efetiva em 22% e o payout em 40%."
+  ],
+  "monitorar": [
+    {
+      "quando": "1º tri/2027",
+      "evento": "Resultado do 4T26",
+      "porque": "Mostra se o caixa das operações volta ao ritmo do ano."
+    },
+    {
+      "quando": "Ao longo de 2027",
+      "evento": "Desalavancagem",
+      "porque": "Dívida líquida abaixo de 1,5 vez o EBITDA reabre espaço para dividendos."
+    },
+    {
+      "quando": "Reuniões do Copom",
+      "evento": "Trajetória da Selic",
+      "porque": "Juros menores reduzem o WACC e aceleram a demanda das empresas menores."
+    }
+  ],
+  "visao": {
+    "titulo": "Nossa visão: crescimento e margem justificam o potencial",
+    "texto": "O preço-alvo se apoia em crescimento de 13% da receita em 2027 e em margem EBIT subindo até 22,5% em 2031. A {pl1} o lucro de 2026, a ação negocia perto da mínima histórica do próprio múltiplo. O principal ponto de atenção é o juro: com WACC de 14%, o preço-alvo cairia para cerca de R$ 38."
+  },
+  "criterio": "**Compra** quando o retorno total esperado em 12 meses supera o WACC em mais de 5 p.p.; **Venda** quando fica mais de 5 p.p. abaixo dele; **Neutro** entre os dois. Com WACC de 13,0%, o retorno total de {retornoTotal} classifica a ação como Compra."
 }
