@@ -7,7 +7,7 @@
 
 import {
   ANALISTAS, RECOMENDACOES, documento, disclaimer, svgLinhas, svgBarras, svgBanda,
-  abertura, tabela, dados, secao, paragrafos, legendaTabela, legendaGrafico, legenda, destaques, fonte, reiniciarNumeracao, COR,
+  abertura, tabela, dados, secao, paragrafos, legendaTabela, legendaGrafico, legenda, destaques, fonte, reiniciarNumeracao, COR, logoDe,
   num, reais, pct, mult, bi, dataBr, dataExtenso, mesAno, txt, esc, marca,
 } from './_doc-research.mjs';
 import { nomeDaEmpresa } from '../app/js/nomes.js';
@@ -185,27 +185,30 @@ export function htmlCobertura(d, m = marca()) {
   const topo = abertura({
     m, tipo: 'Início de cobertura', data: d.data, exemplo: d.exemplo,
     kicker: `Análise fundamentalista · ${setor}`,
-    nome: d.nome,
-    linha: `<span><b>${esc(d.ticker)}</b> · B3 · ${esc(d.segmento || '')}</span><span>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</span>`,
+    nome: d.nome, ticker: d.ticker, chips: ['B3', d.segmento].filter(Boolean), logo: logoDe(d.ticker),
+    meta: [
+      { rotulo: `Cotação ${dp.slice(0, 5)}`, valor: reais(d.preco) },
+      { rotulo: '52 semanas', valor: `${num(d.min52)} – ${num(d.max52)}` },
+      { rotulo: 'Analista', valor: esc(d.analista.nome), nota: esc(d.analista.credencial) },
+    ],
     lead: preencher(d.manchete || '', d),
     cartao: {
       rotulo: d.rec.rotulo, cor: d.rec.cor,
       linhas: [[`Preço-alvo dez/${String(M.dataAlvo).slice(2)}`, reais(d.alvo)], ['Potencial', pct(d.potencial, 1, true)], ['Retorno total', pct(d.retornoTotal, 1, true)]],
     },
     numeros: [
-      { rotulo: 'Cotação', valor: num(d.preco), nota: `R$ · ${dp}` },
-      { rotulo: 'Preço-alvo', valor: num(d.alvo), nota: `R$ · dez/${M.dataAlvo}`, cor: 'alta-t' },
+      { rotulo: 'Valor de mercado', valor: bi(d.valorMercado).replace('R$ ', ''), nota: `R$ · EV de ${bi(d.ev)}` },
       { rotulo: `P/L ${mp[0].ano}E`, valor: mult(mp[0].pl), nota: `mediana: ${mult(d.plHist?.est.mediana)}` },
       { rotulo: `EV/EBITDA ${mp[0].ano}E`, valor: mult(mp[0].evEbitda), nota: `${mp[1].ano}E: ${mult(mp[1].evEbitda)}` },
       { rotulo: `Div. yield ${mp[1].ano}E`, valor: pct(mp[1].dy, 1), nota: `payout de ${pct(P.payout, 0)}` },
+      { rotulo: 'Dív. líq./EBITDA', valor: `${num(d.atuais.divLiqEbitda, 1)}x`, nota: '12 meses' },
     ],
   });
 
-  const gPreco = svgLinhas({ datas: d.grafico.datas, series: [{ nome: d.ticker, cor: AZUL, valores: d.grafico.serieP }, { nome: 'Ibovespa', cor: COR.tinta4, valores: d.grafico.serieI }], W: 328, H: 214, refLinha: 100 });
+  const gPreco = svgLinhas({ datas: d.grafico.datas, series: [{ nome: d.ticker, cor: AZUL, valores: d.grafico.serieP }, { nome: 'Ibovespa', cor: COR.tinta4, valores: d.grafico.serieI }], W: 328, H: 150, refLinha: 100 });
   const emNumeros = dados([
-    ['Valor de mercado', bi(d.valorMercado)], ['Valor da firma (EV)', bi(d.ev)], ['Volume médio diário', bi(d.liquidez, 0)],
-    ['Mín. / máx. em 52 semanas', `${num(d.min52)} / ${num(d.max52)}`], ['Dívida líquida / EBITDA', `${num(d.atuais.divLiqEbitda, 1)}x`],
-    ['ROE, 12 meses', pct(d.atuais.roe, 1)], ['Crescimento da receita, 5 anos', `${pct(d.atuais.cagrReceita5, 1)} a.a.`],
+    ['Volume médio diário', bi(d.liquidez, 0)], ['ROE, 12 meses', pct(d.atuais.roe, 1)],
+    ['Margem EBITDA, 12 meses', pct(d.atuais.margemEbitda, 1)], ['Crescimento da receita, 5 anos', `${pct(d.atuais.cagrReceita5, 1)} a.a.`],
   ], 1);
 
   // ---- 1 a empresa
@@ -331,7 +334,7 @@ export function htmlCobertura(d, m = marca()) {
 <style>table.sens th, table.sens td { text-align: center !important; padding-left: 4px; padding-right: 4px; } table.sens td:first-child, table.sens th:first-child { text-align: left !important; }</style>
 ${topo}
 ${secao('', 'Em resumo', `<ul class="pontos">${d.resumo.map((t) => `<li>${tx(t, d)}</li>`).join('')}</ul>`)}
-<div class="col2 inteiro" style="margin-top:22px">
+<div class="col2 inteiro" style="margin-top:14px">
   <div>${legendaGrafico('Dois anos contra o Ibovespa (base 100)')}<div class="cap leg" style="margin:-4px 0 6px;justify-content:flex-start">${legenda([{ cor: AZUL, nome: d.ticker, tipo: 'linha' }, { cor: COR.tinta4, nome: 'Ibovespa', tipo: 'linha' }])}</div>${gPreco}${fonte(`Fonte: B3, preços até ${dp}.`)}</div>
   <div>${legendaTabela(`${d.ticker} em números`)}${emNumeros}${fonte('Fonte: B3 e CVM, 12 meses.')}</div>
 </div>

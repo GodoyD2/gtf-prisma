@@ -309,24 +309,37 @@ export function disclaimer({ analista, data }) {
 
 // ------------------------------------------------------------------ componentes
 
+/** O logo da empresa (o mesmo do site), ou null. Lê do disco, como a marca. */
+export function logoDe(ticker) {
+  const f = path.join(RAIZ, 'research', 'logos', `${ticker}.svg`);
+  return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
+}
+
+// a barra inclinada da assinatura, em grande, como marca d'água do cartão da recomendação
+const BARRA = '<svg class="c-barra" viewBox="0 0 66.32 120" preserveAspectRatio="none"><path d="M0 120L7.79 120L66.32 0L58.53 0Z"/></svg>';
+
 /**
- * Abertura da primeira página: a faixa da marca, o nome da empresa grande, o cartão da recomendação e a faixa de
- * números. `cartao` = { rotulo, cor, linhas: [[rótulo, valor]] }; `numeros` = [{ rotulo, valor, nota, cor }].
+ * Abertura da primeira página: a faixa da marca; o logo, o nome e o código da empresa; a cotação e o analista; o cartão
+ * da recomendação; e a faixa de números. `meta` = [{ rotulo, valor, nota, cor }]; `cartao` = { rotulo, cor, linhas };
+ * `numeros` = [{ rotulo, valor, nota, cor }].
  */
-export function abertura({ m, tipo, data, exemplo, kicker, nome, linha, lead, cartao, numeros }) {
+export function abertura({ m, tipo, data, exemplo, kicker, nome, ticker, chips = [], logo, lead, meta = [], cartao, numeros }) {
   return `<header class="faixa">${m.cor}<div class="faixa-d"><b>${esc(tipo)}</b><span>${dataExtenso(data)}</span></div></header>
 ${exemplo ? '<div class="exemplo">Exemplo de diagramação · os textos não são recomendação</div>' : ''}
 <section class="abre">
   <div class="abre-t">
     <div class="kicker">${esc(kicker)}</div>
-    <h1>${esc(nome)}</h1>
-    <div class="linha">${linha}</div>
+    <div class="ident">
+      ${logo ? `<div class="logo-emp">${logo.replace(/<svg/, '<svg class="lg"')}</div>` : ''}
+      <div><h1>${esc(nome)}</h1><div class="chips"><b>${esc(ticker)}</b>${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</div></div>
+    </div>
     ${lead ? `<p class="lead">${esc(lead)}</p>` : ''}
+    <div class="meta" style="grid-template-columns: repeat(${meta.length}, auto)">${meta.map((x) => `<div><span>${x.rotulo}</span><b>${x.valor}</b>${x.nota ? `<em class="${x.cor || ''}">${x.nota}</em>` : ''}</div>`).join('')}</div>
   </div>
-  <aside class="cartao ${cartao.cor}">
+  <aside class="cartao ${cartao.cor}">${BARRA}
     <div class="c-rot">Recomendação</div>
-    <div class="c-rec"><i></i>${esc(cartao.rotulo)}</div>
-    ${cartao.linhas.map(([r, v]) => `<div class="c-l"><span>${r}</span><b>${v}</b></div>`).join('')}
+    <div class="c-rec">${esc(cartao.rotulo)}</div>
+    <div class="c-ls">${cartao.linhas.map(([r, v]) => `<div class="c-l"><span>${r}</span><b>${v}</b></div>`).join('')}</div>
   </aside>
 </section>
 <div class="numeros" style="grid-template-columns: repeat(${numeros.length}, 1fr)">${numeros.map((x) => `<div><span>${x.rotulo}</span><b class="${x.cor || ''}">${x.valor}</b>${x.nota ? `<em>${x.nota}</em>` : ''}</div>`).join('')}</div>`;
@@ -414,20 +427,31 @@ svg.g .et { font-size: 9.5px; font-weight: 600; fill: #fff; }
 .faixa-d { text-align: right; font-size: 10px; line-height: 1.4; color: var(--tinta-3); }
 .faixa-d b { display: block; font: 600 10px var(--f); letter-spacing: .18em; text-transform: uppercase; color: var(--cobalto-texto); }
 .exemplo { margin-top: 8px; font: 600 8.5px var(--f); letter-spacing: .14em; text-transform: uppercase; color: #b4572e; }
-.abre { display: grid; grid-template-columns: minmax(0, 1fr) 214px; gap: 34px; align-items: stretch; padding: 26px 0 24px; }
+.abre { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 30px; align-items: stretch; padding: 24px 0 24px; }
 .abre-t { display: flex; flex-direction: column; }
-.abre-t .linha { margin-top: auto; }
 .kicker { font: 600 10px var(--f); letter-spacing: .16em; text-transform: uppercase; color: var(--tinta-3); }
-.abre h1 { font: 700 54px/1 var(--f-d); font-stretch: 96%; letter-spacing: -0.025em; color: var(--tinta); margin: 12px 0 12px; }
-.abre .linha { font-size: 12px; color: var(--tinta-3); display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.abre .linha b { color: var(--tinta); font-weight: 600; }
-.abre .lead { font: 400 16.5px/1.45 var(--f); color: var(--tinta-2); margin-top: 16px; max-width: 470px; letter-spacing: -0.005em; }
-.cartao { background: var(--tinta); color: #fff; padding: 18px 20px 14px; display: flex; flex-direction: column; justify-content: flex-start; }
-.cartao .c-rot { font: 600 9px var(--f); letter-spacing: .18em; text-transform: uppercase; color: #9aa0b2; }
-.cartao .c-rec { font: 700 32px/1 var(--f-d); letter-spacing: -0.015em; margin: 10px 0 14px; display: flex; align-items: center; gap: 10px; color: #fff; }
-.cartao .c-rec i { width: 11px; height: 11px; border-radius: 50%; background: #3ad29f; }
-.cartao.baixa .c-rec i { background: #ff6b70; } .cartao.neutro .c-rec i { background: #c5cad6; }
-.cartao .c-l { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid rgba(255,255,255,.12); padding: 6px 0; font-size: 10.5px; color: #a9b0c4; }
+.ident { display: flex; align-items: center; gap: 18px; margin: 16px 0 0; }
+.logo-emp { width: 70px; height: 70px; flex: none; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(11,13,18,.08), 0 6px 18px -6px rgba(11,13,18,.28); }
+.logo-emp svg.lg { width: 70px; height: 70px; display: block; }
+.abre h1 { font: 700 52px/1 var(--f-d); font-stretch: 96%; letter-spacing: -0.025em; color: var(--tinta); }
+.chips { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: 10.5px; color: var(--tinta-3); }
+.chips b { font: 600 10.5px var(--f); letter-spacing: .06em; color: #fff; background: var(--tinta); padding: 3px 8px; border-radius: 3px; }
+.chips span { padding: 2px 8px; border: 1px solid var(--linha); border-radius: 3px; }
+.abre .lead { font: 400 16px/1.45 var(--f); color: var(--tinta-2); margin-top: 16px; max-width: 470px; letter-spacing: -0.005em; }
+.meta { display: grid; justify-content: start; column-gap: 0; margin-top: auto; padding-top: 18px; }
+.meta > div { padding: 0 26px; border-left: 1px solid var(--linha); }
+.meta > div:first-child { padding-left: 0; border-left: 0; }
+.meta span { display: block; white-space: nowrap; font: 600 8.8px var(--f); letter-spacing: .13em; text-transform: uppercase; color: var(--tinta-3); }
+.meta b { display: block; font: 600 19px/1.2 var(--f-d); color: var(--tinta); margin-top: 5px; white-space: nowrap; }
+.meta em { display: block; font-style: normal; font-size: 10px; color: var(--tinta-3); margin-top: 1px; }
+.cartao { position: relative; overflow: hidden; background: linear-gradient(155deg, #1a2238 0%, #0b0d12 62%); color: #fff; padding: 20px 22px 12px; display: flex; flex-direction: column; border-top: 4px solid #2fc28d; }
+.cartao.baixa { border-top-color: #ff5d63; } .cartao.neutro { border-top-color: #c5cad6; }
+.cartao .c-barra { position: absolute; right: 18px; top: 14px; width: 40px; height: 82px; fill: #2450f0; opacity: .9; }
+.cartao > *:not(.c-barra) { position: relative; }
+.cartao .c-rot { font: 600 9px var(--f); letter-spacing: .18em; text-transform: uppercase; color: #8e97ad; }
+.cartao .c-rec { font: 700 38px/1 var(--f-d); letter-spacing: -0.02em; margin: 10px 0 16px; color: #fff; }
+.cartao .c-ls { margin-top: auto; }
+.cartao .c-l { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid rgba(255,255,255,.12); padding: 6.5px 0; font-size: 10.5px; color: #a9b0c4; }
 .cartao .c-l b { color: #fff; font-weight: 600; }
 .numeros { display: grid; border-top: 1px solid var(--tinta); border-bottom: 1px solid var(--linha); margin-bottom: 26px; }
 .numeros > div { padding: 11px 12px 12px; border-left: 1px solid var(--linha); }

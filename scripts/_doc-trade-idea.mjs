@@ -10,7 +10,7 @@ import { leituraTecnica, serieMediaSimples, ifr as ifrDe, ROTULO_TENDENCIA, PREG
 import {
   ANALISTAS, RECOMENDACOES, documento, disclaimer, svgVelas, svgBarras,
   abertura, tabela, secao, paragrafos, legendaTabela, legendaGrafico, legenda, destaques, fonte, reiniciarNumeracao,
-  COR, num, reais, pct, mult, bi, dataBr, txt, esc, marca,
+  COR, logoDe, num, reais, pct, mult, bi, dataBr, txt, esc, marca,
 } from './_doc-research.mjs';
 
 const PREGOES_GRAFICO = 120;
@@ -120,8 +120,12 @@ export function htmlTradeIdea(d, m = marca()) {
   const topo = abertura({
     m, tipo: 'Trade idea', data: d.data, exemplo: d.exemplo,
     kicker: `Análise técnica · ${setor}`,
-    nome: d.nome,
-    linha: `<span><b>${esc(d.ticker)}</b> · B3</span><span>${reais(d.preco)} <span class="${varMes >= 0 ? 'alta-t' : 'baixa-t'}">${pct(varMes, 1, true)} em 1 mês</span></span><span>${esc(d.analista.nome)}, ${esc(d.analista.credencial)}</span>`,
+    nome: d.nome, ticker: d.ticker, chips: ['B3', /3$/.test(d.ticker) ? 'Ação ON' : /4$/.test(d.ticker) ? 'Ação PN' : /11$/.test(d.ticker) ? 'Unit' : 'BDR'], logo: logoDe(d.ticker),
+    meta: [
+      { rotulo: `Cotação ${dataBr(d.dataPreco).slice(0, 5)}`, valor: reais(d.preco), nota: `${pct(varMes, 1, true)} em 1 mês`, cor: varMes >= 0 ? 'alta-t' : 'baixa-t' },
+      { rotulo: 'Máx. 52 semanas', valor: reais(L.max52), nota: `${pct(L.max52 / d.preco - 1, 1, true)} do preço` },
+      { rotulo: 'Analista', valor: esc(d.analista.nome), nota: esc(d.analista.credencial) },
+    ],
     cartao: {
       rotulo: d.rec.rotulo, cor: d.rec.cor,
       linhas: [['Horizonte', esc(d.horizonte)], ['Retorno/risco', `${num(longe.rr, 1)}x`], ['Ganho até o alvo 2', pct(longe.ganho, 1, true)]],
