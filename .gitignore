@@ -145,3 +145,7 @@ cache/.bancos-bacen-*/
 # BW: carta e notas do comitê (confidenciais) e as prévias geradas pelo bw-auto
 dados/bw-privado/
 cache/bw-auto/
+
+# Documentos da The Link Research gerados por scripts/doc-research.mjs
+cache/research-docs/
+dados/research/documentos/

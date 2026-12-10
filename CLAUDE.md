@@ -5710,3 +5710,31 @@ git: são conteúdo da área restrita.
 - Cotação intradiária com atualização automática (hoje é sob demanda).
 - Imposto de renda: apuração mensal de swing trade e o limite de isenção.
 - Multiusuário com Supabase Auth, como no Dashboard de Operações.
+
+## Trade Idea e Início de cobertura no formato nota (The Link Research, desde 10/12/2026)
+
+Pedido do dono: dois documentos A4 retrato, no formato da Nota das carteiras, com a marca The Link Research. O Trade
+Idea é análise técnica (assina Arthur Godoy, CNPI-T; no disclaimer o nome do registro, Arthur Godoy Bezerra de Souza)
+e o Início de cobertura é fundamentalista (assina Sandra Peres, CNPI). Por ora só os modelos; o motor automático vem
+depois, por isso a separação é: o JSON do analista (`dados/research/modelos/*.json`) traz opinião, níveis, premissas e
+textos, e os números saem da base.
+
+```bash
+node scripts/doc-research.mjs dados/research/modelos/trade-idea-EMBJ3.json   # PDF em dados/research/documentos/
+node scripts/doc-research.mjs dados/research/modelos/cobertura-TOTS3.json --saida=/tmp/x --html
+```
+
+- `scripts/_doc-research.mjs`: marca, CSS, gráficos em SVG (velas com níveis, linhas, barras com margem, P/L em banda),
+  quem assina (`ANALISTAS`) e o disclaimer completo da compliance. Primeira folha desenhada (altura fixa); o resto corre,
+  com cabeçalho e rodapé pelas caixas de margem do `@page`. Impresso pelo Chrome sem janela.
+- `scripts/_doc-trade-idea.mjs`: velas de `historico/velas`, médias, IFR e suporte e resistência pela `leitura-tecnica.js`,
+  ATR 14, volume, desempenho contra o Ibovespa e o pano de fundo do universo e dos balanços. Níveis (entrada, stop,
+  alvos) vêm do JSON; percentuais e retorno/risco são calculados.
+- `scripts/_doc-cobertura.mjs`: histórico da CVM, projeção e fluxo de caixa descontado (FCFF, Gordon) a partir das
+  premissas; **o preço-alvo é o resultado do modelo**, nunca digitado. Data do alvo: dezembro do segundo ano projetado.
+  Dívida líquida e minoritários do balanço mais recente, não do último exercício. Os textos aceitam marcadores
+  `{alvo}`, `{potencial}`, `{preco}`, `{pl1}`, `{plMediana}`, `{anoAlvo}`, para não sobrar número que o modelo mudou.
+- `exemplo: true` no JSON põe a marca "Exemplo de diagramação" no topo. Os exemplos de 10/12/2026 (EMBJ3 e TOTS3) têm
+  tese, níveis e premissas escritos para testar a diagramação, não recomendação dos analistas.
+- O parágrafo técnico do disclaimer saiu sem a referência a "Mais informações", que existe só no relatório das carteiras.
+- Testes: `tests/doc-research.test.mjs`.

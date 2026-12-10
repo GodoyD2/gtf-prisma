@@ -1,0 +1,30 @@
+{
+  "tipo": "trade-idea",
+  "exemplo": true,
+  "ticker": "EMBJ3",
+  "nome": "Embraer",
+  "data": "2026-12-10",
+  "analista": "arthur",
+  "recomendacao": "compra",
+  "horizonte": "2 a 6 semanas",
+  "manchete": "Bandeira de alta sobre a média de 50 prepara o teste da máxima de 52 semanas",
+  "entrada": 114.40,
+  "entradaNota": "ou acima de 116,30",
+  "stop": 105.40,
+  "alvos": [130.70, 134.00],
+  "tecnico": [
+    "**Tendência de alta nos três prazos.** O preço está 12,5% acima da média de 50 pregões e 29,2% acima da de 200, e a média de 50 sobe sem interrupção desde outubro.",
+    "**Correção comprada na média.** Da máxima de R$ 116,29 em 10/11, o papel recuou até R$ 101,93 em 27/11, encostou na média de 50 e voltou com fundos cada vez mais altos.",
+    "**Rompimento à vista.** A 1,6% da máxima de 52 semanas e com IFR em 62, ainda há folga até a sobrecompra. O rompimento com volume projeta a amplitude da bandeira até R$ 130,70."
+  ],
+  "plano": [
+    "**Entrada** no preço atual ou, com confirmação, no fechamento acima de R$ 116,30 com volume acima da média de 20 pregões.",
+    "**Alvo 1** pela projeção da bandeira (116,29 + 14,36). **Alvo 2** pela extensão de 161,8% da perna de 87,55 a 116,29.",
+    "**No Alvo 1**, realizar metade e subir o stop para a entrada. Sem rompimento em 10 pregões, rever a ideia."
+  ],
+  "invalidacao": "Fechamento abaixo de **R$ 105,40**, que desfaz a sequência de fundos ascendentes desde 27/11. A perda da média de 50 pregões (R$ 101,71) encerra a leitura de alta.",
+  "fundamento": [
+    "**Crescimento que sustenta o gráfico.** A receita do 3T26 subiu 11,0% em um ano, e a média de crescimento dos últimos cinco anos é de 16,4% ao ano, com caixa líquido no balanço.",
+    "**O preço já cobra isso.** O EV/EBITDA de 14,1x está acima da mediana de 10,2x desde 2011. Por isso a ideia é de prazo curto, com stop definido, e não uma tese de longo prazo."
+  ]
+}
