@@ -299,7 +299,7 @@
    * Aqui fica só o que é do Pro: o que abre ligado (só o volume, pedido de 24/11), as escolhas guardadas à parte das do
    * site, as marcas do Prisma do papel, a vela do dia do pregão e a ação lá fora do BDR com relógio próprio de 5 minutos.
    * A doca lê daqui os derivados (opções e aluguel), o vencimento do perfil, os eventos e a fonte. O pé do gráfico sai
-   * (pedido do dono, 24/11: sem os botões de janela; o aviso do TradingView fica à direita da barra do gráfico, e a
+   * (pedido do dono, 24/11: sem os botões de janela; o aviso do TradingView fica num canto do gráfico, e a
    * nota da vela de hoje vai para a legenda), e os atalhos dos desenhos calam enquanto o layout está em edição.
    */
   const PADRAO_PRO = { volume: true, rsi: false, macd: false, mme9: false, mme21: false, mms50: false, mms200: false, bb: false, eventos: false, alvo: false, faixa52: false, opcoes: false };
@@ -448,22 +448,28 @@
   }
 
   /* ------------------------------------------------------------------ blocos de dados do papel */
-  function cabecalhoPapel(e, { grande: g = true, link = false } = {}) {
+  /**
+   * O papel na barra do gráfico (14/12/2026, pedido do dono: as duas linhas de cima viraram uma, mais fina): logo,
+   * código, nome, preço, variação e a recomendação da equipe com o alvo. Tipo, setor e peso no Ibovespa vão no título do
+   * código; a leitura do Sistema fica só no raio-x, e o selo daqui tem uma voz só, a da equipe. O nome e o que mais não
+   * couber saem pela largura do gráfico (pro.css, .tm-cab).
+   */
+  function linhaDoPapel(e, { href, sub = '', preco, quando = '', chips = '' }) {
+    return `<a class="cp-ir" href="${href}" title="${esc([e.n, tipoPapel(e), sub].filter(Boolean).join(' · '))}. Abrir a página completa no site">${logo(e.t, 20)}<b class="cp-t">${esc(e.t)}</b><span class="cp-n">${esc(nomeCurto(e))}</span></a>
+      <span class="cp-p"${quando ? ` title="${esc(quando)}"` : ''}><b>${preco}</b>${delta(e.ret?.d1, 2)}</span>
+      ${chips ? `<span class="cp-chips">${chips}</span>` : ''}`;
+  }
+  function cabecalhoPapel(e) {
     if (!e) return '';
-    if (e.fundo && raiz.PP?.fundos) return raiz.PP.fundos.cabecalho(e, { grande: g, link });
+    if (e.fundo && raiz.PP?.fundos) return raiz.PP.fundos.cabecalho(e);
     const gd = e.guia;
     const peso = (M.ibov || []).find((x) => x.t === e.t)?.peso;
-    const id = `<div class="cp-t">${esc(e.t)}<span class="cp-tipo">${tipoPapel(e)}</span></div><div class="cp-n" title="${esc(e.n)}">${esc(nomeCurto(e))} · ${esc(e.sg || e.ss || e.s || '')}</div>`;
-    return `<div class="cp">
-      ${logo(e.t, g ? 34 : 26)}
-      ${link ? `<a class="cp-id cp-ir" href="/research/#/acao/${encodeURIComponent(e.t)}" title="Abrir a página completa de ${esc(e.t)} no site">${id}</a>` : `<div class="cp-id">${id}</div>`}
-      <div class="cp-p"><b>${brl(e.preco)}</b><span>${delta(e.ret?.d1, 2)}</span></div>
-      <div class="cp-chips">
-        ${gd?.rec ? `<span class="cp-chip" title="Recomendação da equipe (${gd.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'})"><span class="cp-fonte">Equipe</span>${recChip(gd.rec)}${fin(gd.alvo) ? `<span>Alvo <b>${brl(gd.alvo)}</b> <span class="${cls(gd.potencial)}">${pct(gd.potencial, 0, true)}</span></span>` : ''}</span>` : '<span class="cp-chip mudo">Sem recomendação da equipe</span>'}
-        ${e.v?.veredito ? `<span class="cp-chip cp-sis" title="Sistema de valor: leitura dos números, não recomendação"><span class="cp-fonte">Sistema</span>${chipV(e.v.veredito)}</span>` : ''}
-        ${fin(peso) ? `<span class="cp-chip mudo">Ibovespa <b>${num(peso, 2)}%</b></span>` : ''}
-      </div>
-    </div>`;
+    return linhaDoPapel(e, {
+      href: `/research/#/acao/${encodeURIComponent(e.t)}`,
+      sub: [e.sg || e.ss || e.s, fin(peso) ? `${num(peso, 2)}% do Ibovespa` : ''].filter(Boolean).join(' · '),
+      preco: brl(e.preco),
+      chips: gd?.rec ? `<span class="cp-eq" title="Recomendação da equipe (${gd.livro === 'bdrs' ? 'Guia de BDRs' : 'Guia de Ações'})${fin(gd.alvo) ? `, preço-alvo de ${brl(gd.alvo)}` : ''}"><span class="cp-fonte">Equipe</span>${recChip(gd.rec)}${fin(gd.alvo) ? `<span class="cp-alvo">Alvo <b>${brl(gd.alvo)}</b> <span class="${cls(gd.potencial)}">${pct(gd.potencial, 0, true)}</span></span>` : ''}</span>` : '',
+    });
   }
   function blocoEquipe(e) {
     const g = e?.guia;
@@ -940,7 +946,7 @@
     ao, emitir, escolher, papelInicial, papelPedido, get papel() { return papelAtual; },
     baixarJson, diarioDe, eventosDe, derivadosDe, opcoesValem, vencPrincipal, porStrike, emAbertoDoVenc, colunasDe, MARCAS, NOME_PROVENTO,
     CORES, alfa, Grafico, sma, ema, agregar,
-    cabecalhoPapel, blocoEquipe, blocoSistema, blocoIndicadores, blocoFatores, blocoRisco, blocoProventos, listaComunicados, listaNoticias, resultadosHtml,
+    cabecalhoPapel, linhaDoPapel, blocoEquipe, blocoSistema, blocoIndicadores, blocoFatores, blocoRisco, blocoProventos, listaComunicados, listaNoticias, resultadosHtml,
     grade, resumoOpcoes, aluguelHtml, linhaSvg, LISTAS, linhaLista,
     fitaMercado, carimbo, corVariacao, squarify, mapaIbov, legendaMapa, curvaSvg, barrasSetores, buscar, casca,
     comVelaDoDia, prontoGA, iniciarAoVivo, get rotuloPreco() { return rotuloPreco; },

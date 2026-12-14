@@ -4,7 +4,7 @@
  * baixados nessa hora, e quem não liga não paga nada.
  *
  * Motor: TradingView Lightweight Charts 5.2.1 (research/vendor/, Apache 2.0). A licença pede, na página, o aviso do
- * NOTICE e um link para o tradingview.com (AVISO_TV): no pé do cartão e, no Pro, que não tem pé, à direita da barra
+ * NOTICE e um link para o tradingview.com (AVISO_TV): no pé do cartão e, no Pro, que não tem pé, num canto do gráfico
  * de cima. O logo no gráfico (attributionLogo) saiu a pedido do dono em 24/11/2026; pelo README do motor, ele é só
  * um dos jeitos de cumprir o link. Indicadores e desenhos são conta daqui; os desenhos ficam no navegador de quem
  * desenhou (localStorage), por papel.
@@ -840,6 +840,7 @@
     ima: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 8h4M14 8h4" stroke="currentColor" stroke-width="1.6"/>',
     desfazer: '<path d="M9 7 4 12l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
     lixo: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+    ajustar: '<path d="M4 5v14M20 5v14M8 12h8M10.5 9.2 7.7 12l2.8 2.8M13.5 9.2l2.8 2.8-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
     tela: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
     cmp: '<path d="M3 18l5-6 4 3 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 12l5 2 4-5 8 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2.5"/>',
     ind: '<path d="M3 17l5-6 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -1964,7 +1965,7 @@
    *   prisma: { alvo: { preco, rotulo, nome }, faixa52: { max, min }, opcoes: { linhas: [{ strike, C, P }], venc } }:
    *     as marcas do Prisma, cada uma ligável no painel de indicadores ("Do Prisma") só quando vem;
    *   prefs: a chave das escolhas no navegador (o Pro guarda as dele à parte) e indPadrao: o que abre ligado;
-   *   semPe: sem o pé (janelas de tempo e fonte): o aviso do TradingView vai para a direita da barra de cima e a nota
+   *   semPe: sem o pé (janelas de tempo e fonte): o aviso do TradingView vai para um canto do gráfico e a nota
    *     da vela de hoje para a legenda, com o texto de notaDoDia(doDia) se a página der um;
    *   podeTeclar: () => boolean, para a página calar os atalhos (o Pro, editando o layout);
    *   controles({ novosDados, trocarTf, definirPrisma }): recebe as funções para trocar as velas (a vela do dia), o
@@ -2032,15 +2033,15 @@
           </div>
         </div>
         <button type="button" class="comp" data-ga="btn-log" aria-pressed="false" title="Escala logarítmica: a mesma distância vale a mesma variação percentual">Log</button>
-        <button type="button" class="comp" data-ga="btn-ajustar" title="Mostrar o histórico inteiro">Ajustar</button>
+        <button type="button" class="comp" data-ga="btn-ajustar" title="${op.semPe ? 'Ajustar: mostrar o histórico inteiro" aria-label="Ajustar' : 'Mostrar o histórico inteiro'}">${op.semPe ? svg('ajustar', 16) : 'Ajustar'}</button>
         ${telaCheia ? `<button type="button" class="comp" data-ga="btn-tela" title="Tela cheia" aria-label="Tela cheia">${svg('tela', 15)}</button>` : ''}
-        ${op.semPe ? `<span class="ga-credito">${AVISO_TV}</span>` : ''}
       </div>
       <div class="ga-corpo">
         <div class="ga-ferr" role="toolbar" aria-label="Ferramentas de desenho"></div>
         <div class="ga-area">
           <div class="ga-grafico" data-ga="grafico"></div>
           <div class="ga-legendas" data-ga="legendas"></div>
+          ${op.semPe ? `<span class="ga-credito">${AVISO_TV}</span>` : ''}
           <div class="ga-dica" data-ga="dica" hidden></div>
           <div class="ga-sel" data-ga="sel" hidden><b data-ga="sel-nome"></b><button type="button" data-ga="sel-apagar" title="Apagar este desenho (Delete)">${svg('lixo', 14)}Apagar</button></div>
           <div class="ga-eventos" data-ga="eventos" hidden></div>
@@ -2846,6 +2847,11 @@
         return;
       }
     }
+    // Perto da borda direita (o gráfico do Trader, com o papel na mesma barra), a lista abre para a esquerda do botão.
+    function ladoDoPainel(pn) {
+      pn.style.left = ''; pn.style.right = '';
+      if (pn.getBoundingClientRect().right > Math.min(innerWidth, el.getBoundingClientRect().right) - 4) { pn.style.left = 'auto'; pn.style.right = '0'; }
+    }
     // -------------------------------------------------------------- menu de indicadores, com busca
     // O alvo do clique pode ter saído da página (o menu é redesenhado no próprio clique): vale o caminho do evento.
     const noCaminho = (ev, sel) => ev.composedPath().some((n) => n instanceof Element && n.matches(sel));
@@ -2870,7 +2876,7 @@
     function abrirMenu({ focar = false } = {}) {
       fecharCfg();
       const pn = q('painel-ind');
-      pn.hidden = false; pintarMenu(); caberPainel(pn);
+      pn.hidden = false; pintarMenu(); caberPainel(pn); ladoDoPainel(pn);
       q('btn-ind').setAttribute('aria-expanded', 'true'); q('btn-ind').classList.add('on');
       if (focar) q('busca-ind').focus({ preventScroll: true });
     }
@@ -3034,9 +3040,7 @@
     function abrirCmp() {
       fecharMenu(); fecharCfg();
       const pn = q('painel-cmp'); pn.hidden = false; q('busca-cmp').value = ''; pintarCmp(); caberPainel(pn);
-      // Perto da borda direita (o gráfico estreito do Trader), a lista abre para a esquerda do botão.
-      pn.style.left = ''; pn.style.right = '';
-      if (pn.getBoundingClientRect().right > Math.min(innerWidth, el.getBoundingClientRect().right) - 4) { pn.style.left = 'auto'; pn.style.right = '0'; }
+      ladoDoPainel(pn);
       q('btn-cmp').setAttribute('aria-expanded', 'true'); q('btn-cmp').classList.add('on');
       q('busca-cmp').focus({ preventScroll: true });
     }

@@ -185,12 +185,11 @@
   }
 
   /* ---------------------------------------------------------------- cabeçalho */
-  const chip = (rot, val, titulo = '') => `<span class="cp-chip"${titulo ? ` title="${esc(titulo)}"` : ''}><span class="cp-fonte">${rot}</span><b>${val}</b></span>`;
+  const chip = (rot, val, titulo = '') => `<span class="cp-dado"${titulo ? ` title="${esc(titulo)}"` : ''}>${rot} <b>${val}</b></span>`;
   /** De quando é o preço do topo: a vela de hoje do Yahoo ou o fechamento da lista da noite. */
   const quandoExt = (e) => (e.vivoEm ? `Yahoo Finance, ${PP.dataBr(e.vivoEm.slice(0, 10))}${e.vivoAberta ? ', em andamento' : ''}` : `Fechamento de ${dataBr(e.precoEm)}`);
-  function cabecalhoExt(e, { grande: g = true, link = false } = {}) {
+  function cabecalhoExt(e) {
     const f = e.fundo; const cr = e.tipo === 'cripto';
-    const id = `<div class="cp-t">${esc(e.t)}<span class="cp-tipo">${cr ? 'Cripto' : 'ETF dos EUA'}</span></div><div class="cp-n" title="${esc(e.n)}">${esc(e.n)} · ${esc(e.sg)}</div>`;
     const href = `/research/#/${cr ? 'cripto' : 'etf'}/${encodeURIComponent(e.t)}`;
     const chips = cr ? [
       fin(f.vm) ? chip('Valor de mercado', usdGrande(f.vm), `CoinGecko, ${dataBr(String(f.em || '').slice(0, 10))}`) : '',
@@ -202,18 +201,11 @@
       fin(f.yield) && f.yield > 0 ? chip('Dividendos 12m', pct(f.yield, 2), 'Dividend yield do Yahoo Finance') : '',
       fin(f.ret?.a1) ? chip('12 meses', `<span class="${cls(f.ret.a1)}">${pct(f.ret.a1, 1, true)}</span>`, 'Só o preço, em dólar') : '',
     ];
-    return `<div class="cp">
-      ${PP.logo(e.t, g ? 34 : 26)}
-      ${link ? `<a class="cp-id cp-ir" href="${href}" title="Abrir a página completa de ${esc(e.t)} no site">${id}</a>` : `<div class="cp-id">${id}</div>`}
-      <div class="cp-p" title="${esc(quandoExt(e))}"><b>${usd(e.preco)}</b><span>${delta(e.ret?.d1, 2)}</span></div>
-      <div class="cp-chips">${chips.join('')}</div>
-    </div>`;
+    return PP.linhaDoPapel(e, { href, sub: e.sg, preco: usd(e.preco), quando: quandoExt(e), chips: chips.join('') });
   }
-  function cabecalho(e, { grande: g = true, link = false } = {}) {
-    if (e.ext) return cabecalhoExt(e, { grande: g, link });
+  function cabecalho(e) {
+    if (e.ext) return cabecalhoExt(e);
     const f = e.fundo;
-    const tipo = e.tipo === 'fii' ? 'FII' : f.g === 'bdr' ? 'BDR de ETF' : 'ETF';
-    const id = `<div class="cp-t">${esc(e.t)}<span class="cp-tipo">${tipo}</span></div><div class="cp-n" title="${esc(f.oficial || e.n)}">${esc(e.n)} · ${esc(e.sg)}</div>`;
     const href = `/research/#/${e.tipo === 'fii' ? 'fii' : 'etf'}/${encodeURIComponent(e.t)}`;
     let chips = '';
     if (e.tipo === 'fii') {
@@ -231,12 +223,7 @@
         fin(r12) && r12 > 0 ? chip('Rendimento 12m', pct(r12, 1), 'Rendimentos com data com em 12 meses sobre o preço, brutos') : '',
       ].join('');
     }
-    return `<div class="cp">
-      ${PP.logo(e.t, g ? 34 : 26)}
-      ${link ? `<a class="cp-id cp-ir" href="${href}" title="Abrir a página completa de ${esc(e.t)} no site">${id}</a>` : `<div class="cp-id">${id}</div>`}
-      <div class="cp-p"><b>${brl(e.preco)}</b><span>${delta(e.ret?.d1, 2)}</span></div>
-      <div class="cp-chips">${chips}</div>
-    </div>`;
+    return PP.linhaDoPapel(e, { href, sub: e.sg, preco: brl(e.preco), chips });
   }
 
   /* ---------------------------------------------------------------- trilho */
