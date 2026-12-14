@@ -72,7 +72,9 @@
   if (!listaDoUsuario(LS.atual) && !PRONTAS.some(([k]) => k === LS.atual)) LS.atual = 'ibov';
   const papeisPronta = (id) => (id === 'carteira' ? papeisDaCarteira() : PP.LISTAS[id]?.papeis() || []);
   let papeisDaLista = [];
-  let arrastando = null;
+  let arrastando = null; // posição na lista da pessoa do item que está sendo arrastado
+  let noAr = null; // { t, el }: arrasto em curso (t nulo no divisor)
+  let listaPendente = false;
 
   const IC = {
     seta: '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -90,6 +92,8 @@
   // A lista aberta para os painéis (a Varredura técnica); `lista` avisa quando os papéis dela mudam.
   PP.listaAberta = () => papeisDaLista.slice();
   function pintarLista() {
+    // Refazer a lista no meio de um arrasto (preço ao vivo) tiraria da tela a linha que está na mão.
+    if (noAr) { listaPendente = true; return; }
     const antes = papeisDaLista.join();
     desenharLista();
     if (papeisDaLista.join() !== antes) PP.emitir('lista');
@@ -100,7 +104,7 @@
     if (!minha) {
       papeisDaLista = papeisPronta(LS.atual);
       el.innerHTML = papeisDaLista.length
-        ? `<div class="wl-cab"><span></span><span>${papeisDaLista.length} papéis</span><span>1 mês</span><span>Último</span></div>${papeisDaLista.map((t) => PP.linhaLista(t, { sel: t === PP.papel })).join('')}`
+        ? `<div class="wl-cab"><span></span><span>${papeisDaLista.length} papéis</span><span>1 mês</span><span>Último</span></div>${papeisDaLista.map((t) => PP.linhaLista(t, { sel: t === PP.papel, arrasta: true })).join('')}`
         : `<p class="wl-vazia">${LS.atual === 'carteira' ? 'A Minha Carteira deste navegador está vazia. Monte a sua no site e ela aparece aqui.' : 'Nenhum papel nesta lista.'}</p>`;
       return;
     }
@@ -187,25 +191,58 @@
     const b = ev.target.closest('[data-t]'); if (b) PP.escolher(b.dataset.t);
   });
   $('#wl').addEventListener('dblclick', (ev) => { const s = ev.target.closest('.wl-sec'); if (s) renomearDivisor(Number(s.dataset.i)); });
-  // Arrastar para mudar a ordem (papéis e divisores), só nas listas da pessoa.
-  $('#wl').addEventListener('dragstart', (ev) => { const it = ev.target.closest('[data-i]'); if (!it) return; arrastando = Number(it.dataset.i); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(arrastando)); it.classList.add('arrasto'); });
+  // Arrastar: um papel de qualquer lista solto no gráfico abre ali (14/12/2026, pedido do dono); dentro das listas da
+  // pessoa, papéis e divisores mudam de ordem.
+  const areaGrafico = $('#p-grafico');
+  const limparSoltar = () => $$('#wl [data-i]').forEach((x) => x.classList.remove('soltar-antes', 'soltar-depois'));
+  function fimDoArrasto() {
+    if (!noAr) return;
+    noAr.el.classList.remove('arrasto');
+    noAr = null; arrastando = null; limparSoltar();
+    areaGrafico.classList.remove('recebe-ja');
+    const aviso = $('#solta'); if (aviso) aviso.parentNode.removeChild(aviso);
+    if (listaPendente) { listaPendente = false; const c = $('.tm-lista .pn-corpo'); const r = c.scrollTop; pintarLista(); c.scrollTop = r; }
+  }
+  $('#wl').addEventListener('dragstart', (ev) => {
+    const el = ev.target.closest('[draggable="true"]'); if (!el) return;
+    fimDoArrasto();
+    const t = el.dataset.t || el.querySelector('.wl-l')?.dataset.t || null;
+    noAr = { t, el }; arrastando = el.dataset.i == null ? null : Number(el.dataset.i);
+    ev.dataTransfer.effectAllowed = 'copyMove';
+    ev.dataTransfer.setData('text/plain', t || '');
+    // No instante seguinte: o navegador tira a foto da linha agora, e o Chrome cancela o arrasto se a página muda aqui.
+    setTimeout(() => {
+      if (noAr?.el !== el) return;
+      el.classList.add('arrasto');
+      if (!t) return;
+      areaGrafico.insertAdjacentHTML('beforeend', `<div class="solta" id="solta" aria-hidden="true"><span>${PP.logo(t, 22)}<i>Solte aqui para abrir <b>${esc(t)}</b></i></span></div>`);
+    }, 0);
+  });
   $('#wl').addEventListener('dragover', (ev) => {
     const it = ev.target.closest('[data-i]'); if (arrastando == null || !it) return;
-    ev.preventDefault();
+    ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
     const r = it.getBoundingClientRect(); const depois = ev.clientY > r.top + r.height / 2;
-    $$('#wl [data-i]').forEach((x) => x.classList.remove('soltar-antes', 'soltar-depois'));
+    limparSoltar();
     it.classList.add(depois ? 'soltar-depois' : 'soltar-antes');
   });
+  $('#wl').addEventListener('dragleave', (ev) => { if (!$('#wl').contains(ev.relatedTarget)) limparSoltar(); });
   $('#wl').addEventListener('drop', (ev) => {
     const it = ev.target.closest('[data-i]'); const minha = listaDoUsuario(LS.atual);
     if (arrastando == null || !it || !minha) return;
     ev.preventDefault();
-    const alvo = Number(it.dataset.i); const depois = it.classList.contains('soltar-depois');
-    const [m] = minha.itens.splice(arrastando, 1);
-    let pos = alvo + (depois ? 1 : 0); if (arrastando < pos) pos -= 1;
-    minha.itens.splice(pos, 0, m); arrastando = null; gravarListas(); pintarLista();
+    const de = arrastando; const alvo = Number(it.dataset.i); const depois = it.classList.contains('soltar-depois');
+    const [m] = minha.itens.splice(de, 1);
+    let pos = alvo + (depois ? 1 : 0); if (de < pos) pos -= 1;
+    minha.itens.splice(pos, 0, m); gravarListas(); listaPendente = true; fimDoArrasto();
   });
-  $('#wl').addEventListener('dragend', () => { arrastando = null; $$('#wl [data-i]').forEach((x) => x.classList.remove('soltar-antes', 'soltar-depois', 'arrasto')); });
+  const sobreOGrafico = (ev) => { if (!noAr?.t) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; areaGrafico.classList.add('recebe-ja'); };
+  areaGrafico.addEventListener('dragenter', sobreOGrafico);
+  areaGrafico.addEventListener('dragover', sobreOGrafico);
+  areaGrafico.addEventListener('dragleave', (ev) => { if (!areaGrafico.contains(ev.relatedTarget)) areaGrafico.classList.remove('recebe-ja'); });
+  areaGrafico.addEventListener('drop', (ev) => { if (!noAr?.t) return; ev.preventDefault(); const { t } = noAr; fimDoArrasto(); PP.escolher(t); });
+  document.addEventListener('dragend', fimDoArrasto);
+  // Reserva: mouse que se mexe sem botão apertado quer dizer que o arrasto acabou, mesmo sem o dragend.
+  document.addEventListener('mousemove', (ev) => { if (noAr && !ev.buttons) fimDoArrasto(); });
   let pedirNovos = null;
 
   /* ---------------------------------------------------------------- gráfico */
@@ -353,6 +390,7 @@
     ['Letras', 'Abrem a busca de papel já com o que foi digitado'],
     ['1 a 8', 'Período da vela: 5min, 15min, 30min, 1h, 4h, D, S e M'],
     ['↑ ↓', 'Papel de cima ou de baixo na lista'],
+    ['Arrastar', 'Papel da lista solto no gráfico abre nele'],
     ['/', 'Indicadores, com a busca (mouse sobre o gráfico)'],
     ['Alt+L', 'Escala logarítmica'],
     ['Alt+P', 'Lápis (desenho à mão livre)'],

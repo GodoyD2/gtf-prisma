@@ -517,7 +517,21 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
 .wl-sec { position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px 0 12px; margin-top: 6px; border-top: 1px solid var(--ln); cursor: grab; }
 .wl-sec-n { font: 650 9.5px/1 var(--f-d); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acc2); }
 .wl-sec-in { width: 170px; height: 24px; padding: 0 7px; border-radius: 5px; border: 1px solid rgba(124, 151, 255, 0.55); background: var(--p2); color: var(--tx); font: 650 11px var(--f-ui); outline: 0; }
-.wl-it[draggable='true'] .wl-l { cursor: grab; }
+.wl-it[draggable='true'] .wl-l, .wl-l[draggable='true'] { cursor: grab; }
+/* papel arrastado da lista: o gráfico se oferece e, com o papel em cima, acende */
+.solta {
+  position: absolute; inset: 0; z-index: 40; pointer-events: none; display: grid; place-items: center; border-radius: 7px;
+  border: 2px dashed rgba(124, 151, 255, 0.5); background: rgba(124, 151, 255, 0.04); transition: background 0.12s, border-color 0.12s;
+}
+.solta > span {
+  display: inline-flex; align-items: center; gap: 9px; padding: 10px 16px; border-radius: 9px; font: 600 13px/1 var(--f-ui); color: var(--tx2);
+  background: var(--p3); border: 1px solid var(--ln2); opacity: 0.8; transition: opacity 0.12s, transform 0.12s;
+}
+.solta i { font-style: normal; }
+.solta b { color: var(--tx); }
+.recebe-ja .solta { border: 2px solid var(--acc); background: var(--acc-bg); }
+.recebe-ja .solta > span { opacity: 1; transform: scale(1.06); color: var(--tx); border-color: var(--acc); }
+@media (prefers-reduced-motion: reduce) { .solta, .solta > span { transition: none; } }
 .arrasto { opacity: 0.45; }
 .soltar-antes { box-shadow: inset 0 2px 0 var(--acc); }
 .soltar-depois { box-shadow: inset 0 -2px 0 var(--acc); }

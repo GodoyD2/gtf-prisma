@@ -659,9 +659,9 @@
     bdr: { rot: 'BDRs', papeis: () => LISTA.filter((e) => e.tipo === 'bdr').sort((a, b) => (b.liq || 0) - (a.liq || 0)).map((e) => e.t) },
     altas: { rot: 'Maiores variações', papeis: () => LISTA.filter((e) => fin(e.ret?.d1) && (e.liq || 0) > 2e7).sort((a, b) => Math.abs(b.ret.d1) - Math.abs(a.ret.d1)).slice(0, 60).map((e) => e.t) },
   };
-  function linhaLista(t, { sel = false, extra = '' } = {}) {
+  function linhaLista(t, { sel = false, extra = '', arrasta = false } = {}) {
     const e = EMP[t];
-    return `<button type="button" class="wl-l${sel ? ' on' : ''}" data-t="${esc(t)}">${logo(t, 22)}<span class="wl-id"><b>${esc(t)}</b><small>${esc(nomeCurto(e))}</small></span>${spark(serieDoPacote(t, 23), 54, 22)}<span class="wl-p"><b>${precoCurto(e)}</b><small>${delta(e.ret?.d1, 2)}</small></span>${extra}</button>`;
+    return `<button type="button" class="wl-l${sel ? ' on' : ''}"${arrasta ? ' draggable="true"' : ''} data-t="${esc(t)}">${logo(t, 22)}<span class="wl-id"><b>${esc(t)}</b><small>${esc(nomeCurto(e))}</small></span>${spark(serieDoPacote(t, 23), 54, 22)}<span class="wl-p"><b>${precoCurto(e)}</b><small>${delta(e.ret?.d1, 2)}</small></span>${extra}</button>`;
   }
 
   /* ------------------------------------------------------------------ mercado */

@@ -5467,6 +5467,10 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 - **Atalhos do Trader (25/11/2026)**: letra fora de campo abre a busca de papel com ela; 1 a 8 trocam o período na
   ordem dos botões; ↑ ↓ andam na lista; ? (ou o botão "?" do topo) lista os atalhos. Por isso, no Trader, lápis e log são
   Alt+P e Alt+L (`atalhosComAlt` no `montar`); na página da ação continuam P e L. D, S e M deixaram de trocar o período.
+- **Arrastar da lista para o gráfico (14/12/2026, pedido do dono)**: papel de qualquer lista (pronta ou da pessoa) solto em
+  `#p-grafico` abre nele, com o realce `.solta` por cima. É o arrasto nativo do navegador, o mesmo da ordem dentro das
+  listas da pessoa; divisor não entra no gráfico. Com um arrasto em curso (`noAr`), `pintarLista` espera o fim: refeita
+  pelo preço ao vivo, a linha na mão sairia da página.
 - **FIIs e ETFs no Trader** (`research/pro-fundos.js`, desde 24/11/2026; pedido do dono: "pq tem papéis que não estão no
   modo trader? etfs e fiis", e "não precisa tirar do painel as coisas, é só quando for FIIs, substituir por outra coisa
   automaticamente.. vacância, etc."). Eles não estão no pacote do dia: entram no MESMO `EMP` depois de lidas as listas das
