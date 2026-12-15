@@ -3121,6 +3121,12 @@ papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado públic
   nova]` e o último pregão (saldo, valor, taxa, contratos, float, `pctFloat`). Conferido em 16/11/2026:
   PETR4 com 4,6% do float alugado a 0,08% a.a., MGLU3 17,8% a 6,15%, BHIA3 32,6% a 40,99%, CSNA3 18,7% a
   31,41%; nenhum papel acima de 100%.
+- **Sai de manhã, não só à noite** (15/12/2026, pedido do dono: "n tem como deixar esse gráfico com menos delay?"): a B3
+  publica o aluguel e as posições de opções de D por volta da 1h de D+1, e a rodada da noite só alcançava D-1. As rodadas
+  do site (`SO_SITE`, a partir das 8h30) buscam o pregão anterior que faltar (`derivados_cedo` no cotacoes-diarias.sh, em
+  paralelo com o pacote, até 3 tentativas por pregão em `cache/.derivados-cedo`) e sobem `historico/derivados/` e
+  `api/_historico/` junto com o pacote quando o `ranking-aluguel.json` mudou. O atraso que fica é o da B3: o pregão de
+  hoje só existe amanhã de madrugada.
 - Ensaio: `ALUGUEL_SAIDA=<arquivo> npm run aluguel`. Na tarefa noturna, depois do `indices:simulador`,
   como passo que não derruba nada (log em `~/Library/Logs/prisma-aluguel.log`). Testes em
   `tests/aluguel.test.mjs`.

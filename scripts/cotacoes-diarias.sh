@@ -92,6 +92,7 @@ fi
 [ -n "$RODADA_FILHA" ] || echo $$ >"$LOCK/pid"
 terminar() {
   local codigo=$1 estado=ok
+  [ -n "$DERIVADOS_PID" ] && wait "$DERIVADOS_PID" 2>/dev/null
   rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null
   [ "$codigo" -ne 0 ] && estado=falha
   local msg="${RESUMO:-código $codigo}${AVISOS:+ · avisos: $AVISOS}"
@@ -387,6 +388,34 @@ if [ -z "$SO_SITE" ] && [ -z "$RODADA_FILHA" ]; then
   case "$resumo_agenda" in *falharam:*) aviso "agenda: ${resumo_agenda}";; esac
 fi
 
+# Aluguel e opções do pregão anterior já de manhã (15/12/2026, pedido do dono: "n tem como deixar esse gráfico com
+# menos delay?"). A B3 publica o aluguel e as posições em aberto de D por volta da 1h de D+1, e a rodada da noite (21h30
+# de D) só alcança D-1: o gráfico do site ficava dois pregões atrás. Nas rodadas do site, se o arquivo diário não tem o
+# último pregão antes de hoje, busca aqui, em paralelo com o pacote do site, e refaz historico/derivados/, que sobe na
+# primeira rodada do site depois de pronto (abaixo). No máximo 3 tentativas por pregão (cache/.derivados-cedo), para a
+# B3 atrasada não custar 3 min de opções a cada 30 min.
+derivados_cedo() {
+  local alvo ult_alug ult_opc marca="$RAIZ/cache/.derivados-cedo" tent
+  alvo=$(node -e 'const hoje=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});const d=JSON.parse(require("fs").readFileSync("cache/simulador-precos.json","utf8")).datas.filter(x=>x<hoje);console.log(d.at(-1)||"")') || return 0
+  [ -n "$alvo" ] || return 0
+  ult_alug=$(ls dados/aluguel 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$' | sort | tail -1); ult_alug=${ult_alug%.json}
+  ult_opc=$(ls dados/opcoes 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$' | sort | tail -1); ult_opc=${ult_opc%.json}
+  [[ "$ult_alug" < "$alvo" || "$ult_opc" < "$alvo" ]] || return 0
+  tent=$(awk -v a="$alvo" '$1==a{print $2}' "$marca" 2>/dev/null); tent=${tent:-0}
+  [ "$tent" -lt 3 ] || return 0
+  echo "$alvo $((tent + 1))" >"$marca"
+  if [[ "$ult_alug" < "$alvo" ]]; then
+    { echo "--- $(date '+%Y-%m-%d %H:%M:%S') (rodada do site, pregão $alvo)"; npm run --silent aluguel 2>&1; } >>"$HOME/Library/Logs/prisma-aluguel.log"
+  fi
+  if [[ "$ult_opc" < "$alvo" ]]; then
+    { echo "--- $(date '+%Y-%m-%d %H:%M:%S') opções (rodada do site, pregão $alvo)"; npm run --silent opcoes 2>&1; } >>"$HOME/Library/Logs/prisma-aluguel.log"
+  fi
+  [ -e "dados/aluguel/$alvo.json" ] || [ -e "dados/opcoes/$alvo.json" ] || return 0
+  { echo "--- $(date '+%Y-%m-%d %H:%M:%S') derivados (rodada do site)"; npm run --silent derivados 2>&1; } >>"$HOME/Library/Logs/prisma-historico.log"
+}
+DERIVADOS_PID=""
+if [ -n "$SO_SITE" ] && [ -z "$DRY_RUN" ]; then derivados_cedo & DERIVADOS_PID=$!; fi
+
 # Site público Prisma by The Link Research (research/, desde 13/11/2026): o pacote do dia em
 # research/dados.js, depois do universo, das leituras do Sistema de valor e da agenda, que ele lê.
 # Lê do Supabase o Guia de Ações (só recomendação, alvo da equipe e faixa), as regras do Sistema de
@@ -465,6 +494,24 @@ if [ -n "$SO_SITE" ]; then
     cp -p "$RAIZ/research/dados.js" "$DEPLOY/research/dados.js" || erro "não copiei research/dados.js"
     # O lado pago do pacote (scripts/_site-separar.mjs) anda junto: o potencial do alvo muda com o preço do dia.
     cp -p "$RAIZ/api/_site-pago.js" "$DEPLOY/api/_site-pago.js" || erro "não copiei api/_site-pago.js"
+    # Aluguel e opções da manhã (derivados_cedo, acima): historico/derivados/ e o lado pago sobem com o pacote quando
+    # mudaram desde a última publicação e a busca já terminou (senão, na rodada seguinte). A vitrine (cobrança ligada) é
+    # aplicada numa pasta à parte, nunca na cópia inteira, que já está aparada.
+    if { [ -z "$DERIVADOS_PID" ] || ! kill -0 "$DERIVADOS_PID" 2>/dev/null; } \
+      && ! cmp -s "$RAIZ/historico/derivados/ranking-aluguel.json" "$DEPLOY/historico/derivados/ranking-aluguel.json"; then
+      palco=$(mktemp -d)
+      if cp -Rp "$RAIZ/historico/derivados" "$palco/derivados" \
+        && node scripts/historico-pago.mjs --aparar="$palco" >>"$HOME/Library/Logs/prisma-historico.log" 2>&1 \
+        && node scripts/historico-pago.mjs >>"$HOME/Library/Logs/prisma-historico.log" 2>&1; then
+        rm -rf "$DEPLOY/historico/derivados" "$DEPLOY/api/_historico" \
+          && cp -Rp "$palco/derivados" "$DEPLOY/historico/derivados" && cp -Rp "$RAIZ/api/_historico" "$DEPLOY/api/_historico" \
+          || erro "não copiei historico/derivados para a cópia de deploy"
+        log "aluguel e opções até $(ls "$RAIZ/dados/aluguel" | sort | tail -1 | sed 's/\.json$//') sobem com o pacote"
+      else
+        aviso "aluguel e opções novos não subiram (ficam para a próxima rodada; ver prisma-historico.log)"
+      fi
+      rm -rf "$palco"
+    fi
   fi
 else
   if [ ! -e "$DEPLOY/.git" ]; then
