@@ -191,23 +191,7 @@ a { color: inherit; }
 .gr { position: relative; flex: 1; min-height: 0; min-width: 0; }
 
 /* ------------------------------------------------------------------ cabeçalho do papel */
-.cp { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.cp-id { min-width: 0; }
-a.cp-ir { color: inherit; text-decoration: none; border-radius: 6px; }
-a.cp-ir:hover .cp-t { color: var(--acc2); }
-a.cp-ir:hover .cp-n { color: var(--tx2); }
-.cp-t { display: flex; align-items: center; gap: 8px; font: 700 21px/1 var(--f-d); font-stretch: 106%; letter-spacing: 0.02em; }
-.cp-tipo { font: 650 9px/1 var(--f-d); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tx3); border: 1px solid var(--ln2); border-radius: 4px; padding: 3px 5px; }
-.cp-n { color: var(--tx3); font-size: 12px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
-.cp-p { display: flex; flex-direction: column; gap: 5px; padding-left: 14px; margin-left: 2px; border-left: 1px solid var(--ln); }
-.cp-p b { font: 650 23px/1 var(--f-ui); letter-spacing: -0.015em; }
-.cp-p span { font-size: 12px; font-weight: 600; }
-.cp-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: 8px; min-width: 0; }
-.cp-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; border-radius: 7px; background: var(--p3); border: 1px solid var(--ln); font-size: 12px; color: var(--tx2); white-space: nowrap; }
-.cp-chip.mudo { padding-left: 10px; color: var(--tx3); }
-.cp-chip b { color: var(--tx); font-weight: 650; }
-.cp-fonte { font: 650 8.5px/1 var(--f-d); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tx4); margin-left: 4px; }
-.cp-sis .chip-v { border: 0; padding: 0; }
+.cp-fonte { font: 650 8.5px/1 var(--f-d); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tx4); }
 
 /* ------------------------------------------------------------------ blocos do trilho */
 .bl { padding: 13px 14px 14px; border-bottom: 1px solid var(--ln); }
@@ -388,34 +372,31 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   .wl-cab { display: grid; grid-template-columns: 22px minmax(0, 1fr) 54px 66px; gap: 9px; padding: 6px 10px 4px 10px; font: 650 9px/1 var(--f-d); font-stretch: 110%; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tx4); }
   .wl-cab span:last-child { text-align: right; }
 
-  /* O topo do painel do gráfico mais fino (24/11/2026, pedido do dono: "levemente mais fina essa parte de cima... pro
-     design ficar mais clean"): menos espaço em volta e entre as linhas, as letras iguais. Cabeçalho de 69 para 59 px
-     (de 66 para 55 até 1.600 px de tela), a chave do BDR de 42 para 36 e a barra do gráfico (#grafico .ga-barra, lá
-     embaixo) de 46 para 42: num BDR, o gráfico começa 20 px mais alto.
-     Mais fino ainda em 04/12/2026 (dono: "deixe essa faixa mais fina, veja quão mais fina é no trading view"; a barra de
-     cima do TradingView tem uns 38 px): o cabeçalho numa linha só, com o nome ao lado do código, a variação ao lado do
-     preço, logo de 24 px e selos mais baixos, de 59 para 35 px; a barra do gráfico de 42 para 33. Os selos não quebram
-     linha: em painel estreito, sai primeiro o nome da empresa, depois o selo do peso no Ibovespa e por fim o do sistema
-     (que o trilho da direita também mostra). Abaixo de 900 px de gráfico, Indicadores e Comparar ficam só com o ícone, para
-     a barra do gráfico não quebrar em duas linhas por causa do crédito do TradingView. */
-  .tm-cab { display: flex; align-items: center; gap: 12px; padding: 5px 12px; border-bottom: 1px solid var(--ln); min-width: 0; container-type: inline-size; }
-  .tm-cab .cp { flex: 1; gap: 10px; }
-  .tm-cab .cp .lg { --t: 24px !important; }
-  .tm-cab .cp-id { display: flex; align-items: baseline; gap: 10px; min-width: auto; }
-  .tm-cab .cp-t { flex: none; font-size: 17px; gap: 7px; }
-  .tm-cab .cp-tipo { padding: 2px 4px; font-size: 8.5px; }
-  .tm-cab .cp-n { margin-top: 0; max-width: 220px; }
-  .tm-cab .cp-p { flex: none; flex-direction: row; align-items: baseline; gap: 7px; padding-left: 12px; }
-  .tm-cab .cp-p b { font-size: 17px; }
-  .tm-cab .cp-p span { white-space: nowrap; }
-  .tm-cab .cp-chips { flex: none; flex-wrap: nowrap; gap: 6px; margin-left: 4px; }
-  .tm-cab .cp-chip { height: 24px; padding: 0 8px 0 5px; font-size: 11.5px; }
-  .tm-cab .cp-chip.mudo { padding-left: 8px; }
-  .tm-cab .rec { padding: 3px 6px; }
-  @container (max-width: 1000px) { .tm-cab .cp-n { display: none; } }
-  @container (max-width: 900px) { .tm-cab .cp-chips > .cp-chip.mudo:not(:first-child) { display: none; } }
-  @container (max-width: 820px) { .tm-cab .cp-chips > .cp-sis { display: none; } }
-  .tm-barra { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--ln); flex: none; min-width: 0; overflow: hidden; }
+  /* O topo do painel do gráfico numa linha só (14/12/2026, pedido do dono: "dê um merge nessas duas linhas pra ficar só
+     uma mais fina"; antes eram o cabeçalho de 35 px e a barra do gráfico de 33). O papel (#cab) mora no começo da barra do
+     próprio gráfico, e tudo nela é liso, sem caixa em volta: só o que está ligado ganha fundo. O que sai
+     quando não cabe está no fim do arquivo (.ap1 a .ap13). */
+  .tm-barra { display: flex; align-items: center; height: 34px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--ln); flex: none; min-width: 0; }
+  .tm-cab { display: flex; align-items: center; gap: 10px; flex: none; white-space: nowrap; }
+  .tm-cab > * { flex: none; }
+  .tm-cab .cp-ir { display: flex; align-items: center; gap: 7px; color: inherit; text-decoration: none; }
+  .cp-t { flex: none; font: 700 14.5px/1 var(--f-d); font-stretch: 106%; letter-spacing: 0.02em; color: var(--tx); }
+  .cp-ir:hover .cp-t { color: var(--acc2); }
+  .cp-n { min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: 1.4; color: var(--tx3); }
+  .cp-add { display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -2px 0 -7px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--tx4); cursor: pointer; }
+  .cp-add svg { fill: none; }
+  .cp-add:hover { color: var(--tx); background: var(--p3); }
+  .cp-add.on { color: var(--acc2); }
+  .cp-add.on svg { fill: currentColor; }
+  .cp-p { display: flex; align-items: baseline; gap: 7px; }
+  .cp-p b { font: 650 14.5px/1 var(--f-ui); letter-spacing: -0.01em; color: var(--tx); }
+  .cp-p span { font-size: 12px; font-weight: 600; line-height: 1; }
+  .cp-chips, .cp-eq { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tx3); }
+  .cp-chips { gap: 12px; margin-left: 4px; }
+  .cp-fonte, .tm-cab .rec { position: relative; top: 0.5px; }
+  .cp-chips b { font-weight: 650; color: var(--tx); }
+  .cp-alvo span { font-weight: 600; }
+  .tm-cab .rec { padding: 3px 6px; font-size: 9.5px; }
   .seg-fonte button { font-weight: 650; letter-spacing: 0.02em; }
   .seg-fonte small { font-size: 9.5px; font-weight: 500; color: var(--tx4); }
   .seg-fonte button.on small { color: var(--tx3); }
@@ -443,21 +424,10 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   .dois-col .ls-l { break-inside: avoid; }
 
   .tm-trilho .pn-corpo { overflow-y: auto; }
-  .tm-cab .cp-p b { white-space: nowrap; }
-  .tm-barra { scrollbar-width: none; overflow-x: auto; }
-  .tm-barra::-webkit-scrollbar { display: none; }
 
   /* telas de 1440 a 1600 px: mesma estrutura, controles mais justos */
   @media (max-width: 1600px) {
     .tm-lista .seg button { padding: 5px 6px; font-size: 10.5px; }
-    .tm-cab { gap: 10px; padding: 5px 10px; }
-    .tm-cab .cp-n { max-width: 160px; }
-    .tm-cab .cp-p b { font-size: 16px; }
-    .tm-cab .cp-chips { gap: 6px; }
-    .tm-cab .cp-chip { padding: 0 7px 0 5px; font-size: 11px; }
-    .tm-barra { gap: 6px; padding: 0 10px; }
-    .tm-barra .seg button { padding: 5px 6px; }
-    .tm-barra .tg { padding: 6px 7px; }
     #btn-ind .tx { display: none; }
     .op-dois { grid-template-columns: 252px minmax(0, 1fr); gap: 16px; }
     .op-dois .kv-g span { font-size: 10.5px; }
@@ -480,8 +450,6 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
   .pro { display: none; }
   .pro-pequeno { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
 }
-.cp-link { text-decoration: none; color: var(--tx3); }
-.cp-link:hover { color: var(--tx); border-color: var(--ln2); }
 
 /* ------------------------------------------------------------------ listas: prontas e as da pessoa, com divisores */
 .wl-topo { position: relative; gap: 6px; padding: 0 6px 0 8px; }
@@ -517,14 +485,25 @@ a.cp-ir:hover .cp-n { color: var(--tx2); }
 .wl-sec { position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px 0 12px; margin-top: 6px; border-top: 1px solid var(--ln); cursor: grab; }
 .wl-sec-n { font: 650 9.5px/1 var(--f-d); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acc2); }
 .wl-sec-in { width: 170px; height: 24px; padding: 0 7px; border-radius: 5px; border: 1px solid rgba(124, 151, 255, 0.55); background: var(--p2); color: var(--tx); font: 650 11px var(--f-ui); outline: 0; }
-.wl-it[draggable='true'] .wl-l { cursor: grab; }
+.wl-it[draggable='true'] .wl-l, .wl-l[draggable='true'] { cursor: grab; }
+/* papel arrastado da lista: o gráfico se oferece e, com o papel em cima, acende */
+.solta {
+  position: absolute; inset: 0; z-index: 40; pointer-events: none; display: grid; place-items: center; border-radius: 7px;
+  border: 2px dashed rgba(124, 151, 255, 0.5); background: rgba(124, 151, 255, 0.04); transition: background 0.12s, border-color 0.12s;
+}
+.solta > span {
+  display: inline-flex; align-items: center; gap: 9px; padding: 10px 16px; border-radius: 9px; font: 600 13px/1 var(--f-ui); color: var(--tx2);
+  background: var(--p3); border: 1px solid var(--ln2); opacity: 0.8; transition: opacity 0.12s, transform 0.12s;
+}
+.solta i { font-style: normal; }
+.solta b { color: var(--tx); }
+.recebe-ja .solta { border: 2px solid var(--acc); background: var(--acc-bg); }
+.recebe-ja .solta > span { opacity: 1; transform: scale(1.06); color: var(--tx); border-color: var(--acc); }
+@media (prefers-reduced-motion: reduce) { .solta, .solta > span { transition: none; } }
 .arrasto { opacity: 0.45; }
 .soltar-antes { box-shadow: inset 0 2px 0 var(--acc); }
 .soltar-depois { box-shadow: inset 0 -2px 0 var(--acc); }
 .wl-vazia { margin: 14px 12px; font-size: 12px; line-height: 1.55; color: var(--tx3); }
-.cp-add { cursor: pointer; padding-left: 10px; }
-.cp-add:hover { color: var(--tx); border-color: var(--ln2); }
-.cp-add.on { color: var(--acc2); }
 
 /* ------------------------------------------------------------------ layout da pessoa: divisórias e edição */
 .sp-v, .sp-h { position: relative; z-index: 6; flex: 0 0 6px; touch-action: none; outline: 0; }
@@ -745,21 +724,27 @@ a.agx-l:hover { color: var(--tx); }
 .txx-l { font: 400 12.5px/1.5 var(--f-t); color: var(--tx3); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* O gráfico do Pro é o avançado da página da ação (research/grafico-avancado.js, desde 24/11/2026): ocupa o painel
-   inteiro, com a barra dele em cima e sem o pé (o aviso do TradingView fica à direita da barra dele, .ga-credito). As regras
-   .seg e .comp são as do site, só dentro do gráfico; em cima dele, #barra fica só com a chave R$ | US$ do BDR.
+   inteiro, com a barra dele em cima e sem o pé (o aviso do TradingView fica num canto do gráfico, .ga-credito). As regras
+   .seg e .comp são as do site, só dentro do gráfico; o #barra só aparece antes da primeira montagem.
    O painel do gráfico corta sem virar área de rolagem (clip, não hidden): com hidden, o foco numa linha da lista de
    indicadores que passava da borda rolava o painel e escondia o cabeçalho, sem barra para voltar. */
 #p-grafico { overflow: clip; }
 #barra[hidden] { display: none; }
 #grafico.ga { display: flex; flex-direction: column; gap: 0; margin: 0; }
-#grafico .ga-barra { flex: none; padding: 3px 10px; border-bottom: 1px solid var(--ln); }
-#grafico .ga-barra .seg { padding: 2px; }
-#grafico .ga-barra .seg button { padding: 3px 9px; font-size: 12px; }
-#grafico .ga-barra .comp { height: 26px; }
-/* A chave R$ | US$ do BDR no começo da barra do gráfico (desde 24/11/2026; antes era uma linha só dela, o #barra), com um
-   filete separando-a dos períodos. Em painel estreito a barra quebra linha como sempre quebrou. */
-#grafico .ga-barra > .seg-fonte { margin-right: 4px; position: relative; }
-#grafico .ga-barra > .seg-fonte::after { content: ''; position: absolute; right: -6px; top: 5px; bottom: 5px; width: 1px; background: var(--ln); }
+#grafico .ga-barra { flex: none; flex-wrap: nowrap; gap: 2px; height: 34px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--ln); }
+#grafico .ga-barra > * { flex: none; }
+#grafico .ga-barra .seg { padding: 0; gap: 0; border: 0; background: none; }
+#grafico .ga-barra .seg button, #grafico .ga-barra .comp { height: 24px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; font: 600 12px/1 var(--f-ui); color: var(--tx3); }
+#grafico .ga-barra .seg button:hover, #grafico .ga-barra .comp:hover { color: var(--tx); background: var(--p3); }
+#grafico .ga-barra .seg button.on, #grafico .ga-barra .comp.on { color: var(--tx); background: var(--p4); box-shadow: none; }
+#grafico .ga-barra .comp { min-width: 28px; justify-content: center; }
+/* Filetes entre o papel, os períodos e as ferramentas; Log, Ajustar e tela cheia vão para a ponta direita. */
+#grafico .ga-barra [data-ga="periodos"], #grafico .ga-barra .ga-menu-ind { position: relative; margin-left: 17px; }
+#grafico .ga-barra [data-ga="periodos"]::before, #grafico .ga-barra .ga-menu-ind::before { content: ''; position: absolute; left: -10px; top: 4px; bottom: 4px; width: 1px; background: var(--ln2); }
+#grafico .ga-barra [data-ga="btn-log"] { margin-left: auto; }
+/* A chave R$ | US$ do BDR, ao lado do papel: esta tem trilho, para não se ler como dois períodos. */
+#grafico .ga-barra > .seg-fonte { margin-left: 10px; background: var(--p3); border-radius: 6px; }
+#grafico .ga-barra > .seg-fonte button { height: 22px; font-size: 11px; }
 #grafico .ga-corpo { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); border: 0; border-radius: 0; }
 #grafico .ga-area { height: auto; min-height: 0; }
 #grafico .ga-pe[hidden] { display: none; }
@@ -811,16 +796,19 @@ a.agx-l:hover { color: var(--tx); }
 .atalhos-caixa kbd { display: inline-block; padding: 2px 7px; border: 1px solid var(--ln2); border-radius: 5px; background: var(--p3); font: 600 11.5px var(--f-mono, var(--f-ui)); color: var(--tx); white-space: nowrap; }
 .atalhos-pe { margin: 12px 0 0; color: var(--tx4); font-size: 12px; }
 
-/* Com os oito períodos e o Comparar (25/11/2026), a barra do gráfico não cabia numa linha em janela de notebook: abaixo
-   de 640 px de largura do gráfico, Indicadores e Comparar ficam só com o ícone (o nome vai no título do botão) e os
-   períodos apertam. */
+/* A barra é sempre uma linha só. O que não cabe sai nesta ordem, medido pelo pro.js (ajustarBarra) com o texto de cada
+   papel, e não por largura fixa: com ela, o preço de cinco algarismos do BTC e a chave do BDR subiam no código. Primeiro o
+   que também está no raio-x ou no título; no fim os períodos recolhem para o da vez (.ap7). Log continua no
+   Alt+L. O gráfico tem no mínimo 420 px. */
 #grafico.ga { container-type: inline-size; }
-@container (max-width: 900px) { #grafico .ga-barra .ga-rot { display: none; } }
-@container (max-width: 640px) {
-  #grafico .ga-barra .ga-rot { display: none; }
-  #grafico .ga-barra .seg button { padding: 3px 6px; }
-  #grafico .ga-barra .comp { padding: 0 8px; }
-}
+.ap1 .cp-dado:nth-child(n+3), .ap2 .cp-n, .ap3 .ga-rot, .ap4 .cp-fonte, .ap5 .cp-dado:nth-child(n+2), .ap6 .cp-alvo, .ap6 .cp-dado, .ap8 .cp-chips, .ap9 .cp-ir .lg, .ap10 [data-ga="btn-ajustar"], .ap11 [data-ga="btn-log"], .ap12 .cp-add, .ap13 .cp-p span { display: none !important; }
+#grafico .ap11 [data-ga="btn-tela"] { margin-left: auto; }
+#grafico .ap4 .seg button { padding: 0 6px; }
+#grafico .ap7:not(.escolhendo) [data-ga="periodos"] button:not(.on) { display: none; }
+#grafico .ap7:not(.escolhendo) [data-ga="periodos"] button.on::after { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 0 3px 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#grafico .ga-barra.escolhendo > :not([data-ga="periodos"]) { display: none; }
+#grafico .ga-barra.escolhendo [data-ga="periodos"] { margin-left: 0; }
+#grafico .ga-barra.escolhendo [data-ga="periodos"]::before { display: none; }
 
 /* ------------------------------------------------------------------ ferramentas do Trader (research/pro-paineis.js, 30/11/2026) */
 .pn-corpo.fxx { display: flex; flex-direction: column; overflow: hidden; }

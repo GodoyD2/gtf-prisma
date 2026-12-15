@@ -2849,7 +2849,7 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
   do motor, o logo no gráfico (`attributionLogo`) é só um dos jeitos de cumprir o link. **Desde 24/11/2026 os
   gráficos não têm o logo** (pedido do dono: "remova isso"), nem os dos painéis do Pro: o aviso inteiro com o link
   (`AVISO_TV`: "Gráfico: TradingView Lightweight Charts™, © 2025 TradingView, Inc.") fica no pé do cartão e, no Pro,
-  que não tem pé, à direita da barra do gráfico (`.ga-credito`; o painel do gráfico não sai do layout). Não tirar o
+  que não tem pé, num canto do gráfico (`.ga-credito`; o painel do gráfico não sai do layout). Não tirar o
   aviso: sem ele (e sem o logo), a página fica fora da licença.
 - **Velas: `historico/velas/<PAPEL>.json`** (`npm run historico:velas`, `scripts/historico-velas.mjs`, na tarefa
   da noite logo depois do `historico:precos`; ~10 s, 662 papéis, ~45 MB, vai pelo GERADOS_PASTAS). O ajuste NÃO
@@ -3121,6 +3121,12 @@ papeis alugados daquela ação, e taxa. pra saber o float". Tudo de dado públic
   nova]` e o último pregão (saldo, valor, taxa, contratos, float, `pctFloat`). Conferido em 16/11/2026:
   PETR4 com 4,6% do float alugado a 0,08% a.a., MGLU3 17,8% a 6,15%, BHIA3 32,6% a 40,99%, CSNA3 18,7% a
   31,41%; nenhum papel acima de 100%.
+- **Sai de manhã, não só à noite** (15/12/2026, pedido do dono: "n tem como deixar esse gráfico com menos delay?"): a B3
+  publica o aluguel e as posições de opções de D por volta da 1h de D+1, e a rodada da noite só alcançava D-1. As rodadas
+  do site (`SO_SITE`, a partir das 8h30) buscam o pregão anterior que faltar (`derivados_cedo` no cotacoes-diarias.sh, em
+  paralelo com o pacote, até 3 tentativas por pregão em `cache/.derivados-cedo`) e sobem `historico/derivados/` e
+  `api/_historico/` junto com o pacote quando o `ranking-aluguel.json` mudou. O atraso que fica é o da B3: o pregão de
+  hoje só existe amanhã de madrugada.
 - Ensaio: `ALUGUEL_SAIDA=<arquivo> npm run aluguel`. Na tarefa noturna, depois do `indices:simulador`,
   como passo que não derruba nada (log em `~/Library/Logs/prisma-aluguel.log`). Testes em
   `tests/aluguel.test.mjs`.
@@ -5403,11 +5409,11 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
     rolagem, e o foco na última linha da lista de indicadores, que passava da borda, rolava o painel e escondia o
     cabeçalho sem barra para voltar. A lista também passou a caber: aberta dentro de um ancestral que corta, ela
     rola por dentro (`caberPainel`).
-- **Uma voz só**: no cabeçalho a recomendação vai num selo marcado "Equipe" e o Sistema noutro, marcado "Sistema",
-  com os rótulos de fato do site (`VER`), nunca como recomendação.
+- **Uma voz só**: no cabeçalho a recomendação vai num selo marcado "Equipe"; o Sistema fica só no
+  raio-x, com os rótulos de fato do site (`VER`), nunca como recomendação.
 - **A data de cada dado fica no próprio painel**: a vela na legenda do gráfico, o preço no topo, opções (o em
   aberto e os negócios têm datas diferentes) e aluguel na doca. O rodapé saiu a pedido do dono (24/11/2026); o
-  aviso do TradingView, com o link, fica à direita da barra do gráfico (o logo saiu no mesmo dia, também a pedido
+  aviso do TradingView, com o link, fica num canto do gráfico (o logo saiu no mesmo dia, também a pedido
   dele; ver "Motor" no gráfico avançado). Traço no em aberto da grade é série sem posição no
   arquivo da B3 daquele dia.
 - **Ajustes do dono (24/11/2026)**: o nome do papel é o link para a página completa (sem botão à parte); sem os
@@ -5426,6 +5432,13 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 - **Trava do plano**: a do "Ver como" do site (`prisma.site.ver`), visual como no resto do site enquanto não há
   login nem cobrança; fora do Pro a página mostra o aviso com "Ver planos". Abaixo de 1.100 px de largura ela manda
   para o site (o Terminal precisa da tela inteira). Só tema escuro. O papel aberto fica em `prisma.site.pro.papel`.
+- **Uma linha só em cima do gráfico** (14/12/2026, pedido do dono: "dê um merge nessas duas linhas pra ficar só uma mais
+  fina"). O papel (`#cab`) mora no começo da `.ga-barra` do próprio gráfico: o `montar` refaz a barra a cada papel e o
+  `pintarBarra` devolve o `#cab` a ela. `ajustarBarra` (pro.js) mede o que cabe e tira um degrau por vez (`.ap1` a `.ap13` no
+  pro.css); largura fixa não serve, porque o preço do BTC e a chave R$ | US$ subiam no código do papel. No degrau 7 os
+  períodos recolhem para o da vez, e o clique abre os oito na barra. Saíram da linha o tipo, o setor e o peso no Ibovespa
+  (no título do código) e o selo do Sistema (fica no raio-x). O aviso do TradingView com o link foi para um canto do
+  gráfico (`.ga-credito` dentro da `.ga-area`): continua à vista, é exigência da licença.
 - **Layout da pessoa** (pedido do dono, 24/11/2026: "dar liberdade pro usuário ajustar o tamanho das features,
   largura, comprimento, como também trocar features que ele não queira, por outras"). O Terminal é uma fila de
   colunas, e cada coluna uma pilha de painéis (`#tm > .tm-col > [data-painel]`, com `.sp-v` e `.sp-h` entre eles):
@@ -5467,6 +5480,10 @@ mais da tela"). Dos três conceitos de `prototipo/modo-pro/` (Terminal, Mesa, Sa
 - **Atalhos do Trader (25/11/2026)**: letra fora de campo abre a busca de papel com ela; 1 a 8 trocam o período na
   ordem dos botões; ↑ ↓ andam na lista; ? (ou o botão "?" do topo) lista os atalhos. Por isso, no Trader, lápis e log são
   Alt+P e Alt+L (`atalhosComAlt` no `montar`); na página da ação continuam P e L. D, S e M deixaram de trocar o período.
+- **Arrastar da lista para o gráfico (14/12/2026, pedido do dono)**: papel de qualquer lista (pronta ou da pessoa) solto em
+  `#p-grafico` abre nele, com o realce `.solta` por cima. É o arrasto nativo do navegador, o mesmo da ordem dentro das
+  listas da pessoa; divisor não entra no gráfico. Com um arrasto em curso (`noAr`), `pintarLista` espera o fim: refeita
+  pelo preço ao vivo, a linha na mão sairia da página.
 - **FIIs e ETFs no Trader** (`research/pro-fundos.js`, desde 24/11/2026; pedido do dono: "pq tem papéis que não estão no
   modo trader? etfs e fiis", e "não precisa tirar do painel as coisas, é só quando for FIIs, substituir por outra coisa
   automaticamente.. vacância, etc."). Eles não estão no pacote do dia: entram no MESMO `EMP` depois de lidas as listas das

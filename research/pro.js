@@ -72,10 +72,13 @@
   if (!listaDoUsuario(LS.atual) && !PRONTAS.some(([k]) => k === LS.atual)) LS.atual = 'ibov';
   const papeisPronta = (id) => (id === 'carteira' ? papeisDaCarteira() : PP.LISTAS[id]?.papeis() || []);
   let papeisDaLista = [];
-  let arrastando = null;
+  let arrastando = null; // posição na lista da pessoa do item que está sendo arrastado
+  let noAr = null; // { t, el }: arrasto em curso (t nulo no divisor)
+  let listaPendente = false;
 
   const IC = {
     seta: '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    estrela: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     mais: '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     divisor: '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M4 6h7M4 18h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     pontos: '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
@@ -90,6 +93,8 @@
   // A lista aberta para os painéis (a Varredura técnica); `lista` avisa quando os papéis dela mudam.
   PP.listaAberta = () => papeisDaLista.slice();
   function pintarLista() {
+    // Refazer a lista no meio de um arrasto (preço ao vivo) tiraria da tela a linha que está na mão.
+    if (noAr) { listaPendente = true; return; }
     const antes = papeisDaLista.join();
     desenharLista();
     if (papeisDaLista.join() !== antes) PP.emitir('lista');
@@ -100,7 +105,7 @@
     if (!minha) {
       papeisDaLista = papeisPronta(LS.atual);
       el.innerHTML = papeisDaLista.length
-        ? `<div class="wl-cab"><span></span><span>${papeisDaLista.length} papéis</span><span>1 mês</span><span>Último</span></div>${papeisDaLista.map((t) => PP.linhaLista(t, { sel: t === PP.papel })).join('')}`
+        ? `<div class="wl-cab"><span></span><span>${papeisDaLista.length} papéis</span><span>1 mês</span><span>Último</span></div>${papeisDaLista.map((t) => PP.linhaLista(t, { sel: t === PP.papel, arrasta: true })).join('')}`
         : `<p class="wl-vazia">${LS.atual === 'carteira' ? 'A Minha Carteira deste navegador está vazia. Monte a sua no site e ela aparece aqui.' : 'Nenhum papel nesta lista.'}</p>`;
       return;
     }
@@ -187,31 +192,64 @@
     const b = ev.target.closest('[data-t]'); if (b) PP.escolher(b.dataset.t);
   });
   $('#wl').addEventListener('dblclick', (ev) => { const s = ev.target.closest('.wl-sec'); if (s) renomearDivisor(Number(s.dataset.i)); });
-  // Arrastar para mudar a ordem (papéis e divisores), só nas listas da pessoa.
-  $('#wl').addEventListener('dragstart', (ev) => { const it = ev.target.closest('[data-i]'); if (!it) return; arrastando = Number(it.dataset.i); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(arrastando)); it.classList.add('arrasto'); });
+  // Arrastar: um papel de qualquer lista solto no gráfico abre ali (14/12/2026, pedido do dono); dentro das listas da
+  // pessoa, papéis e divisores mudam de ordem.
+  const areaGrafico = $('#p-grafico');
+  const limparSoltar = () => $$('#wl [data-i]').forEach((x) => x.classList.remove('soltar-antes', 'soltar-depois'));
+  function fimDoArrasto() {
+    if (!noAr) return;
+    noAr.el.classList.remove('arrasto');
+    noAr = null; arrastando = null; limparSoltar();
+    areaGrafico.classList.remove('recebe-ja');
+    const aviso = $('#solta'); if (aviso) aviso.parentNode.removeChild(aviso);
+    if (listaPendente) { listaPendente = false; const c = $('.tm-lista .pn-corpo'); const r = c.scrollTop; pintarLista(); c.scrollTop = r; }
+  }
+  $('#wl').addEventListener('dragstart', (ev) => {
+    const el = ev.target.closest('[draggable="true"]'); if (!el) return;
+    fimDoArrasto();
+    const t = el.dataset.t || el.querySelector('.wl-l')?.dataset.t || null;
+    noAr = { t, el }; arrastando = el.dataset.i == null ? null : Number(el.dataset.i);
+    ev.dataTransfer.effectAllowed = 'copyMove';
+    ev.dataTransfer.setData('text/plain', t || '');
+    // No instante seguinte: o navegador tira a foto da linha agora, e o Chrome cancela o arrasto se a página muda aqui.
+    setTimeout(() => {
+      if (noAr?.el !== el) return;
+      el.classList.add('arrasto');
+      if (!t) return;
+      areaGrafico.insertAdjacentHTML('beforeend', `<div class="solta" id="solta" aria-hidden="true"><span>${PP.logo(t, 22)}<i>Solte aqui para abrir <b>${esc(t)}</b></i></span></div>`);
+    }, 0);
+  });
   $('#wl').addEventListener('dragover', (ev) => {
     const it = ev.target.closest('[data-i]'); if (arrastando == null || !it) return;
-    ev.preventDefault();
+    ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
     const r = it.getBoundingClientRect(); const depois = ev.clientY > r.top + r.height / 2;
-    $$('#wl [data-i]').forEach((x) => x.classList.remove('soltar-antes', 'soltar-depois'));
+    limparSoltar();
     it.classList.add(depois ? 'soltar-depois' : 'soltar-antes');
   });
+  $('#wl').addEventListener('dragleave', (ev) => { if (!$('#wl').contains(ev.relatedTarget)) limparSoltar(); });
   $('#wl').addEventListener('drop', (ev) => {
     const it = ev.target.closest('[data-i]'); const minha = listaDoUsuario(LS.atual);
     if (arrastando == null || !it || !minha) return;
     ev.preventDefault();
-    const alvo = Number(it.dataset.i); const depois = it.classList.contains('soltar-depois');
-    const [m] = minha.itens.splice(arrastando, 1);
-    let pos = alvo + (depois ? 1 : 0); if (arrastando < pos) pos -= 1;
-    minha.itens.splice(pos, 0, m); arrastando = null; gravarListas(); pintarLista();
+    const de = arrastando; const alvo = Number(it.dataset.i); const depois = it.classList.contains('soltar-depois');
+    const [m] = minha.itens.splice(de, 1);
+    let pos = alvo + (depois ? 1 : 0); if (de < pos) pos -= 1;
+    minha.itens.splice(pos, 0, m); gravarListas(); listaPendente = true; fimDoArrasto();
   });
-  $('#wl').addEventListener('dragend', () => { arrastando = null; $$('#wl [data-i]').forEach((x) => x.classList.remove('soltar-antes', 'soltar-depois', 'arrasto')); });
+  const sobreOGrafico = (ev) => { if (!noAr?.t) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; areaGrafico.classList.add('recebe-ja'); };
+  areaGrafico.addEventListener('dragenter', sobreOGrafico);
+  areaGrafico.addEventListener('dragover', sobreOGrafico);
+  areaGrafico.addEventListener('dragleave', (ev) => { if (!areaGrafico.contains(ev.relatedTarget)) areaGrafico.classList.remove('recebe-ja'); });
+  areaGrafico.addEventListener('drop', (ev) => { if (!noAr?.t) return; ev.preventDefault(); const { t } = noAr; fimDoArrasto(); PP.escolher(t); });
+  document.addEventListener('dragend', fimDoArrasto);
+  // Reserva: mouse que se mexe sem botão apertado quer dizer que o arrasto acabou, mesmo sem o dragend.
+  document.addEventListener('mousemove', (ev) => { if (noAr && !ev.buttons) fimDoArrasto(); });
   let pedirNovos = null;
 
   /* ---------------------------------------------------------------- gráfico */
   // O gráfico é o avançado da página da ação (desde 24/11/2026; ver o Grafico em research/pro-base.js): período, médias,
   // indicadores, Log, Ajustar, tela cheia, desenhos e as marcas do Prisma (alvo, 52 semanas, eventos e opções) ficam na
-  // barra dele. Abre só com o volume (pedido do dono, 24/11/2026). Aqui em cima sobra a chave do BDR.
+  // barra dele. Abre só com o volume (pedido do dono, 24/11/2026). O papel e a chave do BDR entram na mesma barra.
   // ETF dos EUA e cripto: o preço de hoje vem do Yahoo pelo gráfico (a B3 não os cota), e o topo e a lista acompanham.
   const aoPreco = (t) => {
     if (t !== PP.papel) return;
@@ -219,23 +257,25 @@
     pintarCabecalho(t); pintarLista(); if (corpo) corpo.scrollTop = rolagem;
   };
   const g = new PP.Grafico($('#grafico'), { aoAbrir: () => { pintarBarra(); pintarDoca(); }, aoPreco });
+  const cab = $('#cab'); // sai e volta da página com a barra do gráfico: guardado aqui, não buscado a cada vez
   function pintarBarra() {
     // No BDR, a chave troca o BDR na B3 (R$) pela ação na bolsa de lá (US$), com a vela de hoje ao vivo (pedido do
     // dono, 24/11/2026). Abre sempre no BDR; trocar de papel volta ao BDR. As marcas do Prisma são do papel da B3.
     const e = EMP[PP.papel];
     const fora = g.fonte === 'fora';
     const chave = e?.tipo === 'bdr' && e.us
-      ? `<div class="seg seg-fonte" role="group" aria-label="O que o gráfico mostra"><button type="button" data-fonte="b3" class="${fora ? '' : 'on'}" aria-pressed="${!fora}" title="O BDR na B3, em reais">${esc(PP.papel)} <small>R$</small></button><button type="button" data-fonte="fora" class="${fora ? 'on' : ''}" aria-pressed="${fora}" title="A ação ${e.cadastro?.bolsas?.[0] ? `na ${esc(e.cadastro.bolsas[0])}` : 'lá fora'}, em dólares, com a vela de hoje">${esc(e.us)} <small>US$</small></button></div>`
+      ? `<div class="seg seg-fonte" role="group" aria-label="O que o gráfico mostra"><button type="button" data-fonte="b3" class="${fora ? '' : 'on'}" aria-pressed="${!fora}" title="${esc(PP.papel)}: o BDR na B3, em reais">R$</button><button type="button" data-fonte="fora" class="${fora ? 'on' : ''}" aria-pressed="${fora}" title="${esc(e.us)}: a ação ${e.cadastro?.bolsas?.[0] ? `na ${esc(e.cadastro.bolsas[0])}` : 'lá fora'}, em dólares, com a vela de hoje">US$</button></div>`
       : '';
-    // A chave entra no começo da barra do próprio gráfico, na mesma linha de 5min/1h/D/S/M, Indicadores, Log e Ajustar
-    // (pedido do dono, 24/11/2026: "não dá pra transformar essas últimas 2 linhas em uma?"). O GA.montar refaz a barra a
-    // cada papel e a cada troca R$/US$, e o aoAbrir chama esta função depois de cada montagem; sem a barra do gráfico
-    // (antes da primeira), a chave fica no #barra de cima.
+    // Uma linha só (14/12/2026, pedido do dono): o papel (#cab) e a chave R$ | US$ entram no começo da barra do próprio
+    // gráfico. O GA.montar refaz a barra a cada papel e a cada troca R$/US$, e o aoAbrir chama esta função depois de
+    // cada montagem; sem a barra do gráfico (antes da primeira), o papel fica no #barra.
     const barraGa = $('#grafico .ga-barra');
-    barraGa?.querySelector(':scope > .seg-fonte')?.remove();
-    if (chave && barraGa) barraGa.insertAdjacentHTML('afterbegin', chave);
-    $('#barra').innerHTML = barraGa ? '' : chave;
-    $('#barra').hidden = !!barraGa || !chave;
+    const casa = barraGa || $('#barra');
+    casa.querySelector(':scope > .seg-fonte')?.remove();
+    if (cab.parentNode !== casa) casa.prepend(cab);
+    if (chave) cab.insertAdjacentHTML('afterend', chave);
+    $('#barra').hidden = !!barraGa;
+    ajustarBarra();
   }
   // No #p-grafico, e não no #barra: a chave mora na barra do gráfico.
   $('#p-grafico').addEventListener('click', (ev) => {
@@ -248,6 +288,28 @@
       return;
     }
   });
+
+  // A barra é uma linha só em qualquer largura: aperta um degrau por vez (.ap1 a .ap13 no pro.css) até caber. Mede de
+  // novo quando o gráfico muda de largura, o papel troca ou o preço anda.
+  const DEGRAUS = 13;
+  function ajustarBarra() {
+    const b = cab.parentNode;
+    if (!b?.classList.contains('ga-barra') || b.classList.contains('escolhendo') || !b.clientWidth) return;
+    for (let k = 1; k <= DEGRAUS; k++) b.classList.remove(`ap${k}`);
+    const cabe = () => b.lastElementChild.getBoundingClientRect().right <= b.getBoundingClientRect().right - 7;
+    for (let k = 1; k <= DEGRAUS && !cabe(); k++) b.classList.add(`ap${k}`);
+  }
+  new ResizeObserver(ajustarBarra).observe($('#grafico'));
+  document.fonts?.ready.then(ajustarBarra);
+  // Recolhidos, o clique no período da vez abre os oito na barra, no lugar do resto; escolher, clicar fora ou Esc recolhe.
+  const escolhendo = (v) => { $('#grafico .ga-barra')?.classList.toggle('escolhendo', v); if (!v) ajustarBarra(); };
+  document.addEventListener('click', (ev) => {
+    const aberto = $('#grafico .ga-barra.escolhendo');
+    if (!aberto && ev.target instanceof Element && ev.target.closest('#grafico .ap7 [data-ga="periodos"]')) { ev.stopPropagation(); escolhendo(true); return; }
+    // Depois do clique: recolher antes mudaria a barra embaixo do ponteiro.
+    if (aberto) setTimeout(() => escolhendo(false), 0);
+  }, true);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && $('#grafico .ga-barra.escolhendo')) escolhendo(false); });
 
   /* ---------------------------------------------------------------- doca */
   const DOCA = [['op', 'Opções'], ['al', 'Aluguel'], ['res', 'Resultados'], ['cvm', 'Comunicados'], ['nt', 'Notícias']];
@@ -312,15 +374,18 @@
   }
   // O nome do papel é o link para a página completa no site; "+ Lista" põe o papel numa lista da pessoa.
   function pintarCabecalho(t) {
-    $('#cab').innerHTML = PP.cabecalhoPapel(EMP[t], { link: true });
+    cab.innerHTML = PP.cabecalhoPapel(EMP[t]);
     const tem = LS.listas.some((x) => x.itens.some((i) => i.t === t));
-    $('#cab .cp-chips')?.insertAdjacentHTML('beforeend', `<button type="button" class="cp-chip cp-add${tem ? ' on' : ''}" title="Pôr ${esc(t)} numa lista sua">${tem ? '✓ Na lista' : '+ Lista'}</button>`);
+    const rotulo = tem ? `${esc(t)} está numa lista sua: mudar` : `Pôr ${esc(t)} numa lista sua`;
+    cab.querySelector('.cp-ir')?.insertAdjacentHTML('afterend', `<button type="button" class="cp-add${tem ? ' on' : ''}" title="${rotulo}" aria-label="${rotulo}">${IC.estrela}</button>`);
+    ajustarBarra();
   }
   function menuAddLista(btn) {
     $('#cp-lista-menu')?.remove();
     const t = PP.papel;
     const r = btn.getBoundingClientRect();
-    document.body.insertAdjacentHTML('beforeend', `<div class="wl-menu cp-lista-menu" id="cp-lista-menu" style="top:${Math.round(r.bottom + 6)}px;left:${Math.round(r.left)}px">
+    // Em tela cheia só aparece o que está dentro do gráfico.
+    (document.fullscreenElement || document.body).insertAdjacentHTML('beforeend', `<div class="wl-menu cp-lista-menu" id="cp-lista-menu" style="top:${Math.round(r.bottom + 6)}px;left:${Math.round(r.left)}px">
       <div class="wm-g">${esc(t)} nas suas listas</div>
       ${LS.listas.map((x) => { const tem = x.itens.some((i) => i.t === t); return `<button type="button" class="wm-l${tem ? ' on' : ''}" data-alt="${x.id}"><span>${tem ? '✓ ' : ''}${esc(x.nome)}</span><small>${tem ? 'tirar' : 'pôr'}</small></button>`; }).join('') || '<div class="wm-vazio">Você ainda não tem listas</div>'}
       <form class="wm-nova" data-form="nova-com"><input name="nome" type="text" maxlength="40" placeholder="Nova lista com ${esc(t)}: nome e Enter" autocomplete="off"></form></div>`);
@@ -330,11 +395,11 @@
       const b = ev.target.closest('[data-alt]'); if (!b) return;
       const x = listaDoUsuario(b.dataset.alt); if (!x) return;
       if (x.itens.some((i) => i.t === t)) x.itens = x.itens.filter((i) => i.t !== t); else x.itens.push({ t });
-      gravarListas(); if (x.id === LS.atual) pintarLista(); pintarCabecalho(t); menuAddLista($('#cab .cp-add'));
+      gravarListas(); if (x.id === LS.atual) pintarLista(); pintarCabecalho(t); menuAddLista(cab.querySelector('.cp-add'));
     });
     m.addEventListener('submit', (ev) => { ev.preventDefault(); const nome = ev.target.elements.nome.value.trim(); if (!nome) return; m.remove(); novaLista(nome, [{ t }]); pintarCabecalho(t); });
   }
-  $('#cab').addEventListener('click', (ev) => { const b = ev.target.closest('.cp-add'); if (b) { ev.stopPropagation(); if ($('#cp-lista-menu')) $('#cp-lista-menu').remove(); else menuAddLista(b); } });
+  cab.addEventListener('click', (ev) => { const b = ev.target.closest('.cp-add'); if (b) { ev.stopPropagation(); if ($('#cp-lista-menu')) $('#cp-lista-menu').remove(); else menuAddLista(b); } });
   PP.ao('papel', (t) => {
     pintarCabecalho(t);
     pintarTrilho(t);
@@ -353,6 +418,7 @@
     ['Letras', 'Abrem a busca de papel já com o que foi digitado'],
     ['1 a 8', 'Período da vela: 5min, 15min, 30min, 1h, 4h, D, S e M'],
     ['↑ ↓', 'Papel de cima ou de baixo na lista'],
+    ['Arrastar', 'Papel da lista solto no gráfico abre nele'],
     ['/', 'Indicadores, com a busca (mouse sobre o gráfico)'],
     ['Alt+L', 'Escala logarítmica'],
     ['Alt+P', 'Lápis (desenho à mão livre)'],
