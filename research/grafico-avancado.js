@@ -844,6 +844,8 @@
     tela: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
     cmp: '<path d="M3 18l5-6 4 3 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 12l5 2 4-5 8 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2.5"/>',
     ind: '<path d="M3 17l5-6 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    // A seta do botão que recolhe a legenda dos indicadores: para baixo é "mostrar", para cima é "ocultar".
+    abaixo: '<path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     fechar: '<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   };
   const svg = (k, t = 18) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
@@ -1988,13 +1990,16 @@
       comp: Array.isArray(prefs.comp) ? prefs.comp.filter((x) => x && typeof x.id === 'string' && /^[A-Z0-9]{2,12}$/.test(x.id)).slice(0, 3) : [],
       diario: null, barras: [], indice: new Map(), calc: {}, eventos: [], eventosPorBarra: new Map(), panes: [],
       intra: {}, // velas de 5 min e de 1 h já baixadas: { barras, desde, fuso, aberta }
+      // Legenda dos indicadores do preço recolhida (pedido do dono, 15/12/2026, o botão do TradingView). Sem escolha
+      // gravada, aberta no computador e recolhida no celular, onde a linha das médias cobria as velas.
+      legRecolhida: typeof prefs.legRecolhida === 'boolean' ? prefs.legRecolhida : null,
     };
     const soFechamentoNaTela = () => !ehIntra(estado.tf) && !!estado.diario?.soFechamento;
     // A chave da vela no evento do motor: a data no diário; o número na vela de 5 min e de 1 h.
     const chaveDoTempo = (t) => (typeof t === 'number' && ehIntra(estado.tf) ? t : iso(t));
     // Os desenhos, o ímã e os grupos da barra são da peça dos desenhos (criarDesenhos), que grava os dela no mesmo objeto.
     let desenhos = null;
-    const gravarPrefs = () => gravar(chavePrefs, { ...ler(chavePrefs, {}), tf: estado.tf, log: estado.log, ind: estado.ind, lista: estado.lista, comp: estado.comp });
+    const gravarPrefs = () => gravar(chavePrefs, { ...ler(chavePrefs, {}), tf: estado.tf, log: estado.log, legRecolhida: estado.legRecolhida ?? undefined, ind: estado.ind, lista: estado.lista, comp: estado.comp });
     const htmlMarcas = () => {
       const h = [
         PR.alvo && `<label><input type="checkbox" data-ind="alvo"><i class="ga-sw" style="background:var(--tinta)"></i>${esc(PR.alvo.nome || 'Preço-alvo da equipe')}</label>`,
@@ -2505,6 +2510,16 @@
     }
 
     // -------------------------------------------------------------- legendas
+    let ultimaCruz = null; // a vela sob a cruz, para o botão da legenda redesenhar sem trocar o que ela mostra
+    const legRecolhida = () => estado.legRecolhida ?? (el.clientWidth > 0 && el.clientWidth < 600);
+    // As linhas dos indicadores do painel de preço, com o botão que as recolhe ("⌄ 3" recolhido, como no TradingView).
+    function linhaDasMedias(medias) {
+      if (!medias.length) return '';
+      const rec = legRecolhida();
+      const rot = rec ? 'Mostrar legenda dos indicadores' : 'Ocultar legenda dos indicadores';
+      const bt = `<button type="button" class="ga-leg-bt${rec ? ' ga-leg-rec' : ''}" data-leg aria-expanded="${!rec}" title="${rot}" aria-label="${rot}">${svg('abaixo', 14)}${rec ? `<span>${medias.length}</span>` : ''}</button>`;
+      return rec ? `<div class="ga-linha">${bt}</div>` : `<div class="ga-linha ga-medias">${medias.join('')}</div><div class="ga-linha">${bt}</div>`;
+    }
     function atualizarLegendas(i) {
       const b = estado.barras;
       if (!b.length) return;
@@ -2548,7 +2563,7 @@
         pane: 'preco',
         html: `<div class="ga-linha ga-cab"><b>${esc(op.t)}</b><span class="ga-mudo">${op.sub ? `${esc(op.sub)} · ` : ''}${NOME_TF[estado.tf]} · ${rotuloDeTempo(x.time)}${soFechamentoNaTela() ? ' · só fechamento' : ''}</span></div>
           <div class="ga-linha">${ohlc}<span class="${cls}">${seta} ${vAbs != null ? `${sinal(vAbs)}${p(Math.abs(vAbs))} (${pct(vPct)})` : ''}</span></div>
-          ${medias.length ? `<div class="ga-linha ga-medias">${medias.join('')}</div>` : ''}${legendaCmp(k)}${notaOpcoes}${notaDia}`,
+          ${linhaDasMedias(medias)}${legendaCmp(k)}${notaOpcoes}${notaDia}`,
       }];
       // O indicador de painel próprio sai dali mesmo, como no TradingView (pedido do dono, 24/11/2026: "dê a opção de
       // remover o volume, no próprio indicador e não apenas lá em cima"): é o mesmo que desmarcar em Indicadores.
@@ -2692,7 +2707,7 @@
     chart.subscribeCrosshairMove((param) => {
       const t = chaveDoTempo(param.time);
       const i = t != null ? estado.indice.get(t) : null;
-      atualizarLegendas(i ?? null);
+      ultimaCruz = i ?? null; atualizarLegendas(ultimaCruz);
       el.classList.toggle('ga-na-marca', desenhos.ferramenta() === 'cursor' && marcaNoPonto(param) != null);
     });
 
@@ -2933,6 +2948,11 @@
     });
     // Na legenda: o nome abre a configuração; o × tira (o mesmo que tirar no menu).
     ouvir(q('legendas'), 'click', (ev) => {
+      if (ev.target.closest('[data-leg]')) {
+        estado.legRecolhida = !legRecolhida(); gravarPrefs(); atualizarLegendas(ultimaCruz);
+        el.querySelector(".ga-leg-bt")?.focus({ preventScroll: true });
+        return;
+      }
       const cfg = ev.target.closest('[data-cfg]');
       if (cfg) { if (cfgId === cfg.dataset.cfg) fecharCfg(); else abrirCfg(cfg.dataset.cfg); return; }
       const bt = ev.target.closest('[data-tirar]');

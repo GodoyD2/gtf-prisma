@@ -3044,6 +3044,11 @@ página e desenhos (tendência, horizontal, Fibonacci, ímã, desfazer, apagar; 
     refeito no próprio desenho, com memória da janela; com o de opções ligado, vai para a esquerda dele. Volume em ações,
     espalhado entre a mínima e a máxima de cada vela. Papel sem volume ou só com fechamento diz o motivo na legenda.
   - A cor destes não é trocada pela regra da cor livre (`instanciaNova`): o par para cima e para baixo é igual em todos.
+- **Recolher a legenda dos indicadores** (15/12/2026, pedido do dono, o botão do TradingView): embaixo das linhas dos
+  indicadores do painel de preço, um botão com a seta para cima as recolhe; recolhido, ele mostra "⌄ N" (quantos são) e
+  as abre de novo (`linhaDasMedias`). A escolha fica nas preferências do gráfico (`legRecolhida`); sem escolha gravada,
+  aberta no computador e recolhida abaixo de 600 px de largura, onde antes a linha das médias simplesmente sumia. A
+  classe do botão recolhido é `ga-leg-rec`, nunca `rec`: `.rec` é o selo de recomendação do site e ganha um ponto.
 - **Tirar o indicador no próprio painel** (24/11/2026, pedido do dono: "dê a opção de remover o volume, no próprio
   indicador e não apenas lá em cima"): um × na legenda do Volume, do IFR e do MACD (`data-tirar`), como no
   TradingView. É o caminho do Indicadores: desliga, refaz as séries na mesma janela, desmarca a caixa de lá e grava a
