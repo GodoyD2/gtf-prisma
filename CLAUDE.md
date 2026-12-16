@@ -3994,6 +3994,15 @@ só visual: tudo que está em `research/dados.js` é público. `noindex` até o 
       empresas (contrato, certificado, autorização de cada investidor) e o Open Finance de investimentos vem
       por agregador autorizado (Pluggy, Belvo), pago. Decisão do dono. Nunca pedir a senha da B3 do
       investidor (há serviços que fazem login com CPF, senha e 2FA no lugar dele: não é o caminho).
+    - **Base da conexão automática com a B3 (25/11/2026, pedido do dono: "faça funcionar então, como funciona nos
+      outros sites"), desligada até haver credencial.** `api/_b3-investidor.js` tem só o que a documentação pública
+      confirma: token (client_credentials no login da Microsoft, tenant e scope do pacote, uma hora) e a conferência
+      de acesso com mTLS (`/api/acesso/healthcheck` em `investidor.b3.com.br:2443`). Caminhos e campos de posição,
+      negociação, movimentação e eventos estão atrás do login do B3 for Developers (pacote de acesso, só para
+      CNPJ) e NÃO foram supostos. Variáveis `B3_INV_*` só no servidor; `node scripts/b3-investidor-teste.mjs`
+      confere o pacote sem imprimir valor. Tarifa do manual (v3, 10/06/2026): por CPF autorizado ao ano, sem valor
+      por CPF até 10 mil, piso de R$ 500 por mês. Dados até D-1, a partir das 8h, histórico desde 01/11/2019.
+      Testes em `tests/b3-investidor.test.mjs`.
     - **Negócio vira lançamento; evento e provento não** (o `ev` e o `pv` do pacote já aplicam: lançar de
       novo contaria duas vezes). Na Movimentação, "Transferência - Liquidação" é o mesmo negócio na liquidação;
       ela só explica diferenças na conferência (bonificação, subscrição, transferência).
