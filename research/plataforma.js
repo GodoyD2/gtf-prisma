@@ -75,7 +75,7 @@
   const AREAS = {
     inicio: ['', 'mercado', 'inicio'],
     comunidade: ['comunidade'],
-    research: ['ideias', 'guia', 'carteiras', 'carteira', 'noticias', 'post', 'setores', 'resultados', 'insiders', 'bancos', 'fundos'],
+    research: ['biblioteca', 'salvos', 'ideias', 'guia', 'carteiras', 'carteira', 'noticias', 'post', 'setores', 'resultados', 'insiders', 'bancos', 'fundos'],
     cursos: ['cursos'],
     planos: ['planos'],
     nenhuma: ['admin', 'entrar'],
@@ -88,43 +88,119 @@
     mercado: (mc) => [
       ['Ibovespa', '#/ibovespa', ['ibovespa']],
       ['Ações', '#/acoes', ['acoes', 'acao', 'comparar', 'alugadas', 'encontrar']], ['FIIs', '#/fii', ['fii']], ['ETFs', '#/etf', ['etf']],
-      ['Mundo', '#/mercados', ['mercados', 'mapa', 'cripto']], ['Juros', '#/juros', ['juros', 'economia']],
+      ['Mercados globais', '#/mercados', ['mercados', 'cripto']],
+      ['Mapa do S&P 500', '#/mapa/sp500', ['mapa:sp500']],
+      ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', ['mapa:nasdaq100']],
+      ['Juros', '#/juros', ['juros', 'economia']],
       ...(mc ? [['Minha carteira', '#/minha-carteira', ['minha-carteira']]] : []),
     ],
     research: () => [
       ['Recomendações', '#/ideias', ['ideias']], ['Carteiras', '#/carteiras', ['carteiras', 'carteira']],
-      ['Relatórios', '#/guia/acoes', ['guia']], ['Notícias', '#/noticias', ['noticias', 'post']],
+      ['Relatórios', '#/biblioteca', ['guia', 'biblioteca']], ['Salvos', '#/salvos', ['salvos']], ['Notícias', '#/noticias', ['noticias', 'post']],
       ['Setores', '#/setores', ['setores']], ['Resultados', '#/resultados', ['resultados']],
     ],
     cursos: () => (meusCursos().length ? [['Meus cursos', '#/cursos', ['cursos']], ['Todos', '#/cursos/todos', ['cursos:todos']]] : []),
   };
   function secoes(a, rota, arg, temCarteira) {
-    const ch = rota === 'cursos' && arg ? `${rota}:${arg}` : rota;
+    const ch = (rota === 'cursos' || rota === 'mapa') && arg ? `${rota}:${arg}` : rota;
     montarMenu(ch, temCarteira);
     const lista = SECOES[a] ? SECOES[a](temCarteira) : [];
     if (!lista.length) return '';
-    const chave = rota === 'cursos' && arg ? `${rota}:${arg}` : rota;
+    const chave = ch;
     return `<nav class="pf-secoes" aria-label="Seções"><div class="wrap">${lista.map(([rot, href, rotas, extra]) => `<a href="${href}" class="${rotas.includes(chave) ? 'on' : ''}">${rot}${extra ? `<span class="pf-breve">${extra}</span>` : ''}</a>`).join('')}</div></nav>`;
   }
-  // No computador as páginas de cada área abrem embaixo do item do menu; a linha de seções fica só para o celular.
+  // O mesmo controle funciona com clique, toque e teclado. O painel móvel fica fora
+  // do trilho horizontal, para que a rolagem da barra não corte as opções.
+  let menuAberto = null;
+  function fecharMenu(devolverFoco = false) {
+    if (!menuAberto) return;
+    const { botao, painel } = menuAberto;
+    menuAberto = null;
+    botao.setAttribute('aria-expanded', 'false');
+    painel.hidden = true;
+    if (devolverFoco) botao.focus({ preventScroll: true });
+  }
+  function abrirMenu(botao, ponta) {
+    fecharMenu();
+    const painel = document.getElementById(botao.getAttribute('aria-controls'));
+    if (!painel) return;
+    painel.hidden = false;
+    botao.setAttribute('aria-expanded', 'true');
+    menuAberto = { botao, painel };
+    if (ponta) {
+      const links = painel.querySelectorAll('a');
+      (ponta === 'fim' ? links[links.length - 1] : links[0])?.focus();
+    }
+  }
   function montarMenu(chave, temCarteira) {
-    document.querySelectorAll('#nav .pf-menu > a, #nav > a').forEach((a) => {
-      const lista = SECOES[a.dataset.rota] ? SECOES[a.dataset.rota](temCarteira) : [];
-      let caixa = a.parentElement.classList.contains('pf-menu') ? a.parentElement : null;
-      if (!lista.length) { if (caixa) caixa.replaceWith(a); return; }
-      if (!caixa) { caixa = document.createElement('div'); caixa.className = 'pf-menu'; a.replaceWith(caixa); caixa.append(a, document.createElement('div')); caixa.lastChild.className = 'pf-sub'; }
-      caixa.lastChild.innerHTML = `<div>${lista.map(([rot, href, rotas, extra]) => `<a href="${href}" class="${rotas.includes(chave) ? 'on' : ''}">${rot}${extra ? `<span class="pf-breve">${extra}</span>` : ''}</a>`).join('')}</div>`;
+    fecharMenu();
+    document.querySelectorAll('#nav a[data-rota], #nav-movel a[data-rota]').forEach((a) => {
+      const id = a.dataset.rota;
+      const lista = SECOES[id]?.(temCarteira) || [];
+      const nav = a.closest('nav');
+      const movel = nav.id === 'nav-movel';
+      let painel = document.getElementById(`${nav.id}-opcoes-${id}`);
+      if (!lista.length) {
+        if (painel) {
+          painel.remove();
+          if (!movel) a.parentElement.replaceWith(a);
+          a.querySelector('.pn-seta')?.remove();
+          for (const nome of ['role', 'aria-expanded', 'aria-controls']) a.removeAttribute(nome);
+        }
+        return;
+      }
+      if (!painel) {
+        painel = document.createElement('div');
+        painel.className = 'pn-menu' + (movel ? ' pn-menu-movel' : '');
+        painel.id = `${nav.id}-opcoes-${id}`;
+        painel.hidden = true;
+        a.setAttribute('role', 'button');
+        a.setAttribute('aria-controls', painel.id);
+        a.setAttribute('aria-expanded', 'false');
+        a.insertAdjacentHTML('beforeend','<svg class="pn-seta" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none"><path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+        if (movel) nav.after(painel);
+        else {
+          const caixa = document.createElement('div');
+          caixa.className = 'pf-menu';
+          a.replaceWith(caixa);
+          caixa.append(a, painel);
+        }
+      }
+      painel.innerHTML = lista.map(([rot, href, rotas]) => `<a href="${href}"${rotas.includes(chave) ? ' aria-current="page"' : ''}>${rot}</a>`).join('');
     });
   }
-  // Depois do clique o menu fecha, mesmo com o mouse ainda em cima.
-  document.addEventListener('click', (e) => {
-    const cx = e.target.closest('#nav .pf-menu');
-    if (!cx) return;
-    e.target.closest('a')?.blur();
-    cx.classList.add('fechado');
-    cx.addEventListener('mouseleave', () => cx.classList.remove('fechado'), { once: true });
-    setTimeout(() => cx.classList.remove('fechado'), 1200);
+  const acionador = '#nav a[aria-controls], #nav-movel a[aria-controls]';
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest(acionador);
+    if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) { fecharMenu(); return; }
+    ev.preventDefault();
+    if (menuAberto?.botao === a) fecharMenu();
+    else abrirMenu(a, ev.detail === 0 ? 'inicio' : null);
   });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && menuAberto) {
+      ev.preventDefault();
+      fecharMenu(true);
+      return;
+    }
+    const a = ev.target.closest?.(acionador);
+    if (a && ['ArrowDown','ArrowUp',' '].includes(ev.key)) {
+      ev.preventDefault();
+      abrirMenu(a, ev.key === 'ArrowUp' ? 'fim' : 'inicio');
+      return;
+    }
+    if (!menuAberto?.painel.contains(ev.target) || !['ArrowDown','ArrowUp','Home','End'].includes(ev.key)) return;
+    ev.preventDefault();
+    const lista = [...menuAberto.painel.querySelectorAll('a')];
+    const i = lista.indexOf(ev.target);
+    const proximo = ev.key === 'Home' ? 0 : ev.key === 'End' ? lista.length - 1 : (i + (ev.key === 'ArrowUp' ? -1 : 1) + lista.length) % lista.length;
+    lista[proximo]?.focus();
+  });
+  document.addEventListener('focusin', (ev) => {
+    if (menuAberto && !menuAberto.botao.contains(ev.target) && !menuAberto.painel.contains(ev.target)) fecharMenu();
+  });
+  window.addEventListener('resize', () => { if (menuAberto && !menuAberto.botao.getClientRects().length) fecharMenu(); });
+
   /* ================================================================== peças */
   const esc = (s) => dd.esc(s);
   const nf2 = (v) => dd.num(v, 2);
@@ -187,8 +263,8 @@
   }
   function precoHTML(pl, pedido) {
     const v = valor(pl, pedido);
-    const ciclo = v.per === 'mensal' ? 'por mês · cancele quando quiser'
-      : `${v.economia ? `<b>economia de R$ ${reais(v.economia)} ${v.per === 'anual' ? 'no ano' : 'no semestre'}</b>` : `R$ ${reais(v.total)} ${v.per === 'anual' ? 'por ano' : 'a cada 6 meses'}`}${v.per !== pedido ? ' · sem mensal' : ''}`;
+    const ciclo = v.per === 'mensal' ? 'Cobrança mensal'
+      : `R$ ${reais(v.total)} ${v.per === 'anual' ? 'por ano' : 'por semestre'}${v.per !== pedido ? ' · sem opção mensal' : ''}`;
     return `<div class="pf-preco-plano"><div class="pf-de">${v.de ? `<s class="pl-de">R$ ${reais(v.de)}/mês</s>` : ''}${v.desconto ? `<span class="pf-off">−${v.desconto}%</span>` : ''}</div>
       <div class="plano-preco"><span class="pl-moeda">R$</span>${reais(v.porMes)}<small>/mês</small></div><span class="pl-ciclo">${ciclo}</span></div>`;
   }
@@ -206,8 +282,8 @@
     if (!rel) return `<img src="${IMG(qual)}" alt="" width="324" height="424">`;
     const C = window.PrismaCapas;
     if (!C?.fundo) return capaTexto('The Link Research', 'Research', rel);
-    return `<div class="est-moldura"><div class="est-capa est-capa-rel" style="background:${C.fundo(qual)}"><div class="est-capa-luz"></div>${C.arte(qual, { cls: 'est-capa-arte', id: 'pl' })}
-      <div class="est-capa-topo"><span>The Link Research</span></div><div class="est-capa-meio"><b class="est-capa-tit">${rel}</b></div></div></div>`;
+    return `<div class="est-moldura"><div class="est-capa ed-mini ed-${qual}" style="background:${C.fundo(qual)}">${C.arte(qual, { cls: 'est-capa-arte', id: 'pl' })}
+      <div class="ed-assinatura">The Link Research</div><b class="ed-titulo">${rel.replace(/ ([^ ]+)$/, '<br>$1')}</b></div></div>`;
   }
   // A faixa embaixo do preço: no Investidor, as empresas cobertas; nos outros, o plano que vem junto e o preço dele.
   function faixaHTML(i, pedido) {
@@ -238,19 +314,19 @@
       <div class="pf-preco-plano"><div class="pf-de"></div><div class="plano-preco pf-consulta">Sob consulta</div><span class="pl-ciclo">atendimento dedicado</span></div>
       <div class="pf-faixa">${ICONES.check}<b>Tudo do Black</b><span class="pf-faixa-dir"><s>R$ ${reais(tela(black, pedido))}</s><em>incluso</em></span></div>
       <ul>${itens.slice(0, 4).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
-      <div class="pf-pe"><button type="button" class="btn btn-g pf-btn-plano" data-pf="private">Falar com a equipe</button></div>
+      <div class="pf-pe"><button type="button" class="btn btn-g pf-btn-plano" data-pf="private">Ver detalhes do Private</button></div>
     </div>`;
   }
-  const nomeNoBotao = (pl, qual) => (pl.id === 'desafio' && qual === 'swing' ? 'Entrar na lista do Swing Trade' : `Assinar o ${pl.nome}`);
-  function cartoesHTML(pedido, naHome) {
+  const nomeNoBotao = (pl, qual) => (pl.id === 'desafio' && qual === 'swing' ? 'Conhecer o Swing Trade' : `Ver detalhes do ${pl.nome}`);
+  function cartoesHTML(pedido) {
     const nivel = NIVEIS.indexOf(ver);
-    const qual = naHome ? 'opcoes' : escolha; // na home não há a escolha do desafio
+    const qual = escolha;
     return PLANOS.map((pl, i) => {
       const meu = ver === pl.id;
       const jaTem = nivel > i;
       const botao = jaTem ? `<span class="btn btn-g pf-btn-feito${meu ? ' meu' : ''}">${meu ? `${ICONES.check}Seu plano` : 'Incluído no seu plano'}</span>`
         : `<button type="button" class="btn btn-g pf-btn-plano" data-pf="assinar-plano" data-plano="${pl.id}" data-v="${qual}">${nomeNoBotao(pl, qual)}</button>`;
-      const escolher = pl.id === 'desafio' && !naHome && !jaTem
+      const escolher = pl.id === 'desafio' && !jaTem
         ? `<div class="seg pf-escolha" role="group" aria-label="Qual desafio">${[['opcoes', 'Opções'], ['swing', 'Swing Trade']].map(([k, r]) => `<button type="button" class="${escolha === k ? 'on' : ''}" aria-pressed="${escolha === k}" data-pf="escolha" data-v="${k}">${r}</button>`).join('')}</div>` : '';
       const itens = pl.itens();
       return `<div class="plano pf-cartao pf-${pl.id}">${pl.selo ? `<span class="selo">${pl.selo}</span>` : ''}${cupomHTML(pl.id)}
@@ -259,7 +335,7 @@
         ${precoHTML(pl, pedido)}
         ${faixaHTML(i, pedido)}
         <ul>${itens.slice(0, 4).map((t) => `<li>${ICONES.check}<span>${t}</span></li>`).join('')}</ul>
-        ${pl.id === 'desafio' && !naHome ? segundoHTML(pedido) : ''}
+        ${pl.id === 'desafio' ? segundoHTML(pedido) : ''}
         <div class="pf-pe">${escolher}${botao}</div>
       </div>`;
     }).join('') + privateHTML(pedido);
@@ -269,20 +345,14 @@
   function pintarPlanos() {
     const cartoes = document.querySelector('#pl-cartoes');
     if (cartoes) cartoes.innerHTML = cartoesHTML(periodo);
-    const naHome = document.querySelector('#pf-cartoes-home');
-    if (naHome) naHome.innerHTML = cartoesHTML('anual', true);
     const cab = document.querySelector('#pl-cab-tabela');
     if (cab) cab.innerHTML = cabecaDaTabela();
     document.querySelectorAll('#pl-periodo button').forEach((b) => { const on = b.dataset.v === periodo; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   }
 
-  // Os planos no fim da home, no lugar do convite antigo, nos mesmos cartões da página de planos. Como o convite, todo
-  // mundo vê.
+  // Mantém a comparação detalhada na página de planos.
   function planosHomeHTML() {
-    return `<section class="secao pf-planos-home">
-      <div class="secao-cab"><div><p class="sobre">Planos</p><h2 class="titulo-secao">O research da The Link Research, todo dia</h2></div><a class="mais" href="#/planos">Comparar os planos ${SETA}</a></div>
-      <div class="planos" id="pf-cartoes-home">${cartoesHTML('anual', true)}</div>
-    </section>`;
+    return `<section class="secao ed-assinar"><div><span class="ed-eyebrow">Assinaturas</span><h2>Escolha seu plano</h2><p>Compare o acesso aos relatórios, às carteiras e aos cursos da The Link.</p></div><a class="btn btn-claro" href="#/planos">Comparar planos ${SETA}</a></section>`;
   }
 
   // A home do Prisma com estas mudanças. O resto (as notícias e o Ibovespa da faixa escura, Relatórios e guias, mapa,
@@ -293,13 +363,9 @@
       titulo: () => 'Início',
       html(...a) {
         let h = orig.html.apply(this, a);
-        // As manchetes recebidas dentro do cartão das notícias, à direita do carrossel (dono, 02/12/2026): entram antes do
-        // fecho do cartão, que vem logo antes do quadro do Ibovespa.
-        const ibov = h.indexOf('<div class="hf-card hf-ibov">');
-        const fecho = ibov >= 0 ? h.lastIndexOf('</div>', ibov) : -1;
-        if (h.includes('id="hf-noticias"') && fecho > h.indexOf('id="hf-noticias"') && !h.slice(fecho + 6, ibov).trim()) {
-          h = h.slice(0, fecho) + portalHTML() + h.slice(fecho);
-          h = h.replace('<div class="hf-grade', '<div class="hf-grade pf-com-ultimas');
+        // A posição da estante e do índice pode mudar sem afetar o quadro de notícias.
+        if (h.includes('<!--portal-manchetes-->')) {
+          h = h.replace('<!--portal-manchetes-->', () => portalHTML());
         }
         return h.replace(/<section class="secao home-cta">[\s\S]*?<\/section>/, planosHomeHTML());
       },
@@ -377,7 +443,7 @@
         <tbody>${RECURSOS().map(([grupo, linhas]) => `<tr class="pl-grupo"><th colspan="4" scope="colgroup">${grupo}</th></tr>${linhas.map(([rot, ...v]) => `<tr><th scope="row">${rot}</th>${v.map(celula).join('')}</tr>`).join('')}`).join('')}</tbody>
       </table>`;
       return `<div class="wrap pf-planos">
-        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">O research da The Link Research, todo dia</h1><p class="pag-sub">No Investidor, a recomendação, o alvo e os relatórios da equipe. No Pro, as operações da mesa. No Black, as carteiras recomendadas, o modo Trader, a sala ao vivo e os dois desafios.</p></div></div>
+        <div class="pag-cab pl-cab"><div><p class="sobre">Planos</p><h1 class="pag-titulo">Planos da The Link</h1><p class="pag-sub">Escolha o período e compare o que está incluído em cada assinatura.</p></div></div>
         <div class="pl-periodo"><div class="seg" id="pl-periodo" role="group" aria-label="Período da assinatura">${Object.entries(PERIODOS).map(([k, per]) => `<button type="button" data-pf="periodo" data-v="${k}" aria-pressed="${k === periodo}"${k === periodo ? ' class="on"' : ''}>${per.nome}${seloDoPeriodo(k)}</button>`).join('')}</div></div>
         <div class="planos" id="pl-cartoes">${cartoesHTML(periodo)}</div>
         <p class="pl-garantia">${ICONES.check}<span>Garantia de 7 dias: se você se arrepender, pede o reembolso em até 7 dias da compra e recebe o valor inteiro de volta.</span></p>
@@ -401,32 +467,16 @@
       const card = (c) => {
         const temCurso = meus.includes(c.id);
         const feito = temCurso && c.prog ? Math.round(c.prog * 100) : 0;
-        // A capa já traz o nome do curso: embaixo ficam só o andamento e o detalhe.
+
         return `<div class="pf-curso">
           <button type="button" class="pf-capa" data-pf="curso" data-id="${c.id}" aria-label="${esc(c.nome)}"><img src="${IMG(c.id)}" alt="" width="648" height="848">${temCurso ? '' : `<span class="pf-cadeado">${IC('cadeado')}</span>`}${feito ? `<span class="pf-prog"><i style="width:${feito}%"></i></span>` : ''}</button>
-          <div class="pf-curso-pe"><b>${feito ? `${feito}% feito` : temCurso ? 'Começar' : 'Conhecer'}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</div>
+          <h2 class="ed-curso-nome">${esc(c.nome)}</h2><div class="pf-curso-pe"><b>${feito ? `${feito}% feito` : temCurso ? 'Ver curso' : 'Conhecer'}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</div>
         </div>`;
       };
       const lista = arg === 'todos' || !meus.length ? CURSOS : CURSOS.filter((c) => meus.includes(c.id));
       return `<div class="wrap pf-pagina"><div class="pf-cab-cursos"><h1>Cursos</h1><span class="pf-dono">The Link Educacional</span></div><div class="pf-cursos">${lista.map(card).join('')}</div></div>`;
     },
   };
-
-  /* ================================================================== a carta do mês, no alto de Carteiras */
-  // Hoje a atualização mensal das carteiras The Link mora na área de cursos, como uma aula; aqui fica em Carteiras.
-  function cartaDoMes() {
-    return `<div class="wrap"><section class="card pf-carta">
-      <span class="pf-dono">Carteiras The Link</span>
-      <h2>Atualização de janeiro de 2026</h2>
-      <p class="pf-leve">Preços de 05/01. Desempenho em dezembro:</p>
-      <div class="pf-desemp"><div><small>The Link</small><b class="baixa">−2,41%</b></div><div><small>Dividendos</small><b class="alta">+1,29%</b></div><div><small>Ibovespa</small><b class="alta">+0,34%</b></div></div>
-      <ul class="pf-mudou">
-        <li><span>The Link</span><span>Sem alterações</span></li>
-        <li><span>Dividendos</span><span><span class="alta">Entram</span> GGBR4, GRND3 e ITUB4 · <span class="baixa">saem</span> CURY3, EVEN3 e TGMA3</span></li>
-      </ul>
-      <div class="pf-carta-pe"><button type="button" class="btn" data-pf="carta">${IC('livro')}Ler a carta do mês</button><button type="button" class="btn" data-pf="pdf">${IC('arquivo')}Carteira The Link</button><button type="button" class="btn" data-pf="pdf">${IC('arquivo')}Carteira Dividendos</button></div>
-    </section></div>`;
-  }
 
   /* ================================================================== avisos, detalhe e o controle da prévia */
   function aviso(txt) {
@@ -438,15 +488,34 @@
     caixa.appendChild(t);
     setTimeout(() => { t.classList.add('sai'); setTimeout(() => t.remove(), 300); }, 3600);
   }
+  // O navegador gerencia foco, teclado e fundo inerte.
   function abrirModal(html) {
     fecharModal();
-    const v = document.createElement('div');
-    v.className = 'pf-veu';
-    v.innerHTML = `<div class="pf-modal" role="dialog" aria-modal="true">${html}</div>`;
-    v.addEventListener('click', (e) => { if (e.target === v) fecharModal(); });
-    document.body.appendChild(v);
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ed-detalhes';
+    dlg.setAttribute('aria-labelledby','ed-detalhes-titulo');
+    dlg.innerHTML = `<button class="ed-fechar" data-pf="fechar" type="button" aria-label="Fechar" autofocus>×</button>${html}`;
+    dlg.addEventListener('close', () => dlg.remove(), {once:true});
+    dlg.addEventListener('click', e => {
+      const r = dlg.getBoundingClientRect();
+      if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dlg.close();
+      if (e.target.closest('a')) dlg.close();
+    });
+    document.body.appendChild(dlg);
+    dlg.showModal();
   }
-  function fecharModal() { document.querySelectorAll('.pf-veu').forEach((v) => v.remove()); }
+  function fecharModal() { document.querySelectorAll('dialog.ed-detalhes[open]').forEach(v=>v.close()); }
+  function mostrarPlano(pl, opcao) {
+    const v = pl ? valor(pl,periodo) : null;
+    const nome = pl?.nome || 'Private';
+    const swing = pl?.id === 'desafio' && opcao === 'swing';
+    const itens = pl ? pl.itens() : PRIVATE;
+    abrirModal(`<span class="ed-eyebrow">Assinaturas</span><h2 id="ed-detalhes-titulo">${nome}</h2>
+      ${v ? `<b>R$ ${reais(v.porMes)}/mês</b><p>${PERIODOS[v.per].nome} · R$ ${reais(v.total)} no total</p>` : '<b>Sob consulta</b>'}
+      <ul>${itens.map(t=>`<li>${t}</li>`).join('')}</ul>
+      <p>${swing?'O Desafio de Swing Trade ainda não está disponível.':'A contratação por esta página ainda não está disponível.'}</p>
+      <button type="button" class="btn btn-cobalto" data-pf="fechar">Voltar aos planos</button>`);
+  }
   // O controle da prévia fica fechado num botão pequeno no canto, para não cobrir a página.
   const NOMES_NIVEL = { visitante: 'Visitante', research: 'Investidor', desafio: 'Pro', completo: 'Black' };
   function previa() {
@@ -487,19 +556,19 @@
         break;
       }
       case 'fechar': fecharModal(); break;
-      case 'assinar-plano': {
-        const pl = plano(a.dataset.plano);
-        const val = valor(pl, document.querySelector('#pl-cartoes') ? periodo : 'anual');
-        aviso(pl.id === 'desafio' && v === 'swing' ? 'O Swing Trade abre em breve: entra na lista de espera.' : `Abre o checkout do ${pl.nome}${pl.id === 'desafio' ? ', com o Desafio de Opções' : ''} (R$ ${reais(val.porMes)} por mês${val.cupom ? `, com o cupom ${val.cupom.codigo}` : ''}).`);
-        break;
-      }
-      case 'segundo': aviso('Abre o checkout do Swing Trade com 50% de desconto, para quem já faz o Desafio de Opções. O Swing Trade abre em breve.'); break;
-      case 'private': aviso('Abre a conversa com a equipe sobre o Private.'); break;
-      case 'carta': aviso('Abre a carta completa do mês.'); break;
-      case 'pdf': aviso('Baixa o PDF da carteira.'); break;
+      case 'assinar-plano': mostrarPlano(plano(a.dataset.plano), v); break;
+      case 'segundo': mostrarPlano(plano('desafio'), 'swing'); break;
+      case 'private': mostrarPlano(null); break;
       case 'curso': {
-        const c = CURSOS.find((x) => x.id === a.dataset.id);
-        aviso(meusCursos().includes(c.id) ? `Abre "${c.nome}" na área de cursos.` : `Abre a página de "${c.nome}".`);
+        const c = CURSOS.find(x => x.id === a.dataset.id);
+        if (!c) break;
+        abrirModal(`<div class="ed-detalhes-curso"><img width="240" height="314" alt="" src="${IMG(c.id)}"><div>
+          <span class="ed-eyebrow">The Link Educacional</span>
+          <h2 id="ed-detalhes-titulo">${esc(c.nome)}</h2>
+          ${c.sub?`<p>${esc(c.sub)}</p>`:''}
+          <p>Este catálogo apresenta os cursos. As aulas ficam na área educacional.</p>
+          <a class="btn btn-cobalto" href="#/planos">Comparar planos</a>
+        </div></div>`);
         break;
       }
       default: break;
@@ -508,7 +577,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharModal(); });
   window.addEventListener('hashchange', () => fecharModal());
 
-  const Comunidade = { html: () => `<div class="wrap pf-pagina"><h1 class="pf-vh">Comunidade</h1><div class="card pf-breve-card">${IC('relogio')}<h2>Em desenvolvimento</h2><p>Comunidade The Link Research</p></div></div>` };
+  const Comunidade = { titulo: () => 'Comunidade', html: () => `<div class="wrap pf-pagina"><section class="ed-comunidade"><div><span class="ed-eyebrow">The Link Research</span><h1>Comunidade</h1><p>Estamos preparando o espaço de discussão da The Link. Enquanto isso, você pode acompanhar as análises da equipe e explorar os cursos.</p><div class="ed-atalhos"><a class="btn btn-cobalto" href="#/cursos">Ver cursos</a><a class="mais" href="#/biblioteca">Explorar biblioteca ${SETA}</a></div></div><img src="/research/editorial/mercado.webp" alt=""></section></div>` };
 
   /* ================================================================== Últimas notícias (recebidas por webhook) */
   // Desde 02/12/2026: as notícias que o bot do Felipe Corleta envia ao webhook (api/_ultimas.mjs) aparecem num cartão
@@ -528,7 +597,7 @@
       const tk = (Array.isArray(n.tickers) ? n.tickers : []).slice(0, 4).map((t) => `<span class="pf-nr-tk">${esc(t)}</span>`).join('');
       const etiquetas = `${n.categoria ? `<span class="pf-nr-cat">${esc(n.categoria)}</span>` : ''}${marcaAtualizacao(n) ? '<span class="pf-nr-at">Atualização</span>' : ''}`;
       const titulo = href ? `<a class="pf-nr-tit" href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">${esc(tit)}</a>` : `<span class="pf-nr-tit">${esc(tit)}</span>`;
-      return `<li><article class="pf-nr-item">${etiquetas ? `<div class="pf-nr-etqs">${etiquetas}</div>` : ''}${titulo}
+      return `<li><article class="pf-nr-item">${window.PrismaPainel.marca(n,dd.EMP,dd.logo)}${etiquetas ? `<div class="pf-nr-etqs">${etiquetas}</div>` : ''}${titulo}
         ${corpo ? `<div class="pf-nr-sub">${corpo.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
         ${n.por_que ? `<p class="pf-nr-pq"><b>Por que importa:</b> ${esc(n.por_que)}</p>` : ''}
         <span class="n-meta">${n.fonte ? `<b>${esc(n.fonte)}</b>` : ''}<span>${quandoRecebida(n.publicado_em || n.recebido_em)}</span>${tk}${href ? `<a class="pf-nr-fonte" href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">Ler na fonte</a>` : ''}</span></article></li>`;
@@ -543,8 +612,32 @@
   // - Relê a lista a cada minuto com a aba visível. Manchete nova entra no topo com um realce que some.
   // - O clique abre um <dialog> com o texto, o "por que importa", a fonte e o link; ← e → andam pelas manchetes.
   //   O diálogo fica dentro do cartão: com o foco nele, o carrossel fica pausado, como já faz com o foco no cartão.
-  const buscarUltimas = (n) => fetch(`/api/ultimas?acao=lista&n=${n}`, { headers: { accept: 'application/json' } })
-    .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.ok && Array.isArray(j.noticias) ? j.noticias : null)).catch(() => null);
+  function noticiasDaEdicao(n) {
+    const feed = (dd.P.imprensa || []).filter(x => x.titulo && x.em && linkSeguro(x.url));
+    const vistos = new Set(), tickers = new Set(), destaques = [], demais = [];
+    for (const x of feed) {
+      if (vistos.has(x.url)) continue;
+      vistos.add(x.url);
+      const materia = {id:x.url, titulo:x.titulo, link:x.url, fonte:x.fonte, publicado_em:x.em, tickers:x.t ? [x.t] : [], categoria:x.fonte};
+      if (destaques.length < 3 && !tickers.has(x.t)) {
+        tickers.add(x.t);
+        destaques.push(materia);
+      } else demais.push(materia);
+    }
+    return destaques.concat(demais).slice(0,n);
+  }
+  async function buscarUltimas(n) {
+    const controlador = new AbortController();
+    const limite = setTimeout(() => controlador.abort(), 9000);
+    try {
+      const r = await fetch('/api/ultimas?acao=lista&n=' + n, { headers: { accept: 'application/json' }, signal: controlador.signal });
+      const j = r.ok ? await r.json() : null;
+      if (j?.ok && Array.isArray(j.noticias) && j.noticias.length) return j.noticias;
+    } catch { /* A edição do dia continua disponível sem a atualização ao vivo. */ }
+    finally { clearTimeout(limite); }
+    const noticias = noticiasDaEdicao(n);
+    return noticias.length ? noticias : null;
+  }
   const SP_PARTES = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false });
   const partesSp = (d) => Object.fromEntries(SP_PARTES.formatToParts(d).map((x) => [x.type, x.value]));
   const diaDe = (p) => `${p.year}-${p.month}-${p.day}`;
@@ -574,10 +667,10 @@
   const FECHAR_NT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   function portalHTML() {
-    const esqueleto = Array.from({ length: 4 }, () => '<li class="pf-nt-esq" aria-hidden="true"><i></i><i></i><i></i></li>').join('');
+    const esqueleto = Array.from({ length: 3 }, () => '<li class="pf-nt-esq" aria-hidden="true"><i></i><i></i><i></i></li>').join('');
     return `<aside class="pf-nt" aria-label="Últimas manchetes">
       <div class="pf-nt-caixa">
-        <div class="pf-nt-cab"><span class="pf-nt-rot"><i class="pf-nt-vivo" aria-hidden="true"></i>Últimas</span><time class="pf-nt-at" aria-label="Atualizado às"></time></div>
+        <div class="pf-nt-cab"><span class="pf-nt-rot"><i class="pf-nt-vivo" aria-hidden="true"></i>Últimas notícias</span><time class="pf-nt-at" aria-label="Atualizado às"></time></div>
         <ul class="pf-nt-lista" aria-busy="true">${esqueleto}</ul>
         <div class="pf-nt-pe"><a href="#/noticias">Todas as notícias<span aria-hidden="true">${SETA_NT}</span></a></div>
       </div>
@@ -585,35 +678,24 @@
     </aside>`;
   }
 
-  function itemHTML(n, i, novo) {
+  function itemHTML(n, i, novo, usadas = new Set()) {
     const esc = dd.esc;
     const d = quandoDe(n);
     const fresca = Date.now() - d.getTime() < RECENTE;
+    const catalogo = window.FotosSite;
+    const companhia = window.PrismaPainel.emissora(n,dd.EMP);
+    const foto = catalogo?.escolher(catalogo.porTexto([n.titulo, n.categoria]), usadas) || 'sao-paulo';
+    usadas.add(foto);
     return `<li${novo ? ' class="pf-nt-novo"' : ''}><button type="button" class="pf-nt-item" data-i="${i}">
-      <span class="pf-nt-linha"><time>${horaLista(d)}</time>${fresca ? '<i class="pf-nt-fresca" aria-label="Agora"></i>' : ''}${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${marcaAtualizacao(n) ? '<em>Atualização</em>' : ''}</span>
-      <span class="pf-nt-tit">${esc(n.titulo || n.texto || '')}</span><span class="pf-nt-ir" aria-hidden="true">${SETA_NT}</span></button></li>`;
+      ${companhia ? dd.logo(companhia,'s') : `<img alt="" loading="lazy" src="/research/fotos/${esc(foto)}.jpg">`}
+      <span class="pf-nt-linha">${companhia?`<b>${esc(companhia)}</b>`:''}<time>${horaLista(d)}</time>${fresca ? '<i class="pf-nt-fresca" aria-label="Agora"></i>' : ''}${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${marcaAtualizacao(n) ? '<em>Atualização</em>' : ''}</span>
+      <span class="pf-nt-tit">${esc(n.titulo || n.texto || '')}</span></button></li>`;
   }
   const avisoHTML = '<li class="pf-nt-aviso"><i class="pf-nt-vivo" aria-hidden="true"></i>Novas manchetes entram aqui sozinhas</li>';
 
   function montarPortal() {
     const raiz = document.querySelector('.pf-nt');
     if (!raiz) return;
-    // A foto pode ganhar alguns px de altura (plataforma.css): a arte corta as laterais em vez de sobrar faixa vazia.
-    document.querySelectorAll('#hf-noticias .hn-arte > svg').forEach((svg) => svg.setAttribute('preserveAspectRatio', 'xMidYMid slice'));
-    // De 1.630 px para cima a manchete do carrossel tem até três linhas. A que não cabe nelas desce o corpo da letra em até
-    // quatro passos (plataforma.css, data-aperta) antes de ganhar reticências.
-    const largo = window.matchMedia('(min-width: 1630px)');
-    const ajustarTitulos = () => document.querySelectorAll('#hf-noticias .hn-tit').forEach((t) => {
-      t.removeAttribute('data-aperta');
-      if (!largo.matches) return;
-      for (let i = 1; i <= 4 && t.scrollHeight > t.clientHeight + 1; i += 1) t.dataset.aperta = String(i);
-    });
-    ajustarTitulos();
-    if (document.fonts?.ready) document.fonts.ready.then(ajustarTitulos);
-    let quadro = 0;
-    const aoMudarJanela = () => { cancelAnimationFrame(quadro); quadro = requestAnimationFrame(ajustarTitulos); };
-    window.addEventListener('resize', aoMudarJanela);
-    if (dd.aoSair) dd.aoSair(() => window.removeEventListener('resize', aoMudarJanela));
     const lista = raiz.querySelector('.pf-nt-lista');
     const hora = raiz.querySelector('.pf-nt-at');
     const dlg = raiz.querySelector('.pf-nd');
@@ -630,7 +712,8 @@
       itens = ns;
       lista.removeAttribute('aria-busy');
       lista.dataset.n = String(ns.length);
-      lista.innerHTML = ns.map((n, i) => itemHTML(n, i, antes && !antes.has(n.id))).join('') + (ns.length < 6 ? avisoHTML : '');
+      const usadas = new Set();
+      lista.innerHTML = ns.slice(0, 3).map((n, i) => itemHTML(n, i, antes && !antes.has(n.id), usadas)).join('') + (!ns.length ? avisoHTML : '');
       medir();
     };
     // A borda de baixo só esmaece quando há o que rolar.
@@ -643,7 +726,14 @@
       if (!lista.isConnected) return;
       const p = partesSp(new Date());
       hora.textContent = `${p.hour}:${p.minute}`;
-      if (!ns) { if (!vistos) desenhar([]); return; }
+      if (!ns) {
+        hora.textContent = '';
+        if (!vistos) {
+          lista.removeAttribute('aria-busy');
+          lista.innerHTML = '<li class="ed-indisponivel">As manchetes estão temporariamente indisponíveis. <a href="#/noticias">Ler os boletins</a></li>';
+        }
+        return;
+      }
       const mudou = !vistos || ns.length !== itens.length || ns.some((n, i) => n.id !== itens[i]?.id);
       if (mudou) desenhar(ns);
     };
@@ -658,7 +748,7 @@
       const tk = (Array.isArray(n.tickers) ? n.tickers : []).slice(0, 6).map((t) => `<span>${esc(t)}</span>`).join('');
       const fonte = n.fonte || '';
       folha.innerHTML = `<header class="pf-nd-topo">
-          <span class="pf-nd-sobre">${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${marcaAtualizacao(n) ? '<em>Atualização</em>' : ''}<time>${dataLonga(quandoDe(n))}</time></span>
+          <span class="pf-nd-sobre">${window.PrismaPainel.marca(n,dd.EMP,dd.logo)}${n.categoria ? `<b>${esc(n.categoria)}</b>` : ''}${marcaAtualizacao(n) ? '<em>Atualização</em>' : ''}<time>${dataLonga(quandoDe(n))}</time></span>
           <button type="button" class="pf-nd-x" data-nd="fechar" aria-label="Fechar">${FECHAR_NT}</button>
         </header>
         <div class="pf-nd-rolo">
@@ -723,9 +813,7 @@
     const esc = dd.esc;
     ancora.insertAdjacentHTML('afterend', `<section class="secao card pf-recebidas" id="pf-recebidas"><div class="card-cab"><div><h3 class="card-titulo">Últimas notícias</h3><p class="card-sub">Da mais recente para a mais antiga, com o link para a fonte</p></div></div><div class="pf-nr-corpo"><p class="pf-nr-vazio">Carregando…</p></div></section>`);
     const corpo = document.querySelector('#pf-recebidas .pf-nr-corpo');
-    fetch('/api/ultimas?acao=lista&n=100', { headers: { accept: 'application/json' } })
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      .then((j) => { if (corpo.isConnected) corpo.innerHTML = recebidasHtml(j?.ok ? j.noticias : null, esc); });
+    buscarUltimas(100).then(ns => { if (corpo.isConnected) corpo.innerHTML = recebidasHtml(ns, esc); });
   }
 
   // Recebe os ajudantes do app.js e as telas que já existem; devolve as que entram ou mudam.
@@ -737,7 +825,6 @@
     // A página principal é o Mercado do Prisma (a home dele), com a estante de cursos e os planos novos.
     if (V['']) { const home = envolverMercado(V['']); Object.assign(novas, { '': home, mercado: home, inicio: home }); }
     if (V.noticias) { const n = V.noticias; novas.noticias = { ...n, montar: (...a) => { if (n.montar) n.montar(...a); montarRecebidas(); } }; }
-    if (V.carteiras) { const c = V.carteiras; novas.carteiras = { ...c, html: (...a) => cartaDoMes() + c.html(...a) }; }
     return novas;
   }
 

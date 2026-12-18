@@ -5,6 +5,11 @@
 (function () {
   'use strict';
   const P = window.PRISMA;
+  if (!P?.mercado || !P?.empresas || !Array.isArray(P?.posts)) {
+    const aviso = document.getElementById("tl-retomar");
+    if (aviso) { aviso.hidden = false; document.getElementById("tl-andamento").hidden = true; }
+    return;
+  }
   const G = window.Graficos;
   // Mês, ano e trimestre de cada período de balanço e a grade de colunas dos resultados (research/periodos.js).
   const PP = window.PrismaPeriodos;
@@ -515,6 +520,7 @@
   // Em dólar, como o mercado cota cripto (pedido do dono, 16/11/2026).
   const precoCripto = (v) => (fin(v) ? `US$ ${nf(v >= 100 ? 0 : v >= 1 ? 2 : 4).format(v)}` : '—');
 
+  let nasdaqFita = null;
   function desenharFita() {
     // `k`: papel que o preço do dia (atualizarAoVivo) refresca no lugar, sem redesenhar a faixa.
     // Cada item leva à página do número (desde 24/11/2026): Ibovespa, Juros, a página do dólar e do S&P em Mercados, a
@@ -530,21 +536,13 @@
       it('Dólar', brl(M.usd, 4), ` ${delta(M.usdD1, 2)}`, null, null, mq('PTAX')),
       // Selic e IPCA saíram daqui (pedido do dono, 16/11/2026): ficam nos cartões do mercado da home.
       M.sp500 ? it('S&amp;P 500', num(M.sp500.valor, 0), ` ${delta(M.sp500.d1, 2)}`, null, null, mq('SPX')) : '',
+      nasdaqFita ? it(`Nasdaq${nasdaqFita.data && nasdaqFita.data < P.hoje ? ' · ' + dataBr(nasdaqFita.data).slice(0,5) : ''}`, num(nasdaqFita.ult, 0), ` ${delta(nasdaqFita.d1, 2)}`, null, null, mq('NASDAQ')) : '',
       // Logo da cópia do site (research/logos/BTC.svg e ETH.svg, 24/11/2026), não mais o endereço da CoinGecko.
       ...criptos.map((c) => it(c.s === 'BTC' ? 'Bitcoin' : c.s, precoCripto(c.preco), fin(c.d1) ? ` ${delta(c.d1, 2)}` : '', c.s, null, VIEWS.cripto ? `#/cripto/${c.s}` : null)),
       ...destaques.map((e) => it(e.t, brl(e.preco), delta(e.ret.d1, 2), e.t, e.t, linkAcao(e.t))),
     ].filter(Boolean).join('<span class="fita-sep"></span>');
-    // Faixa que corre na largura da janela: o conteúdo vai repetido em número PAR de cópias e o trilho
-    // anda metade, emendando sem salto. Cópias suficientes para cada metade cobrir a janela; em tela
-    // larga, duas deixariam um vão no fim. A velocidade é por largura (40 px/s) de uma metade.
     const el = $('#fita');
-    const uma = `<span class="fita-grupo">${el.innerHTML}<span class="fita-sep"></span></span>`;
-    const escondida = uma.replace('class="fita-grupo"', 'class="fita-grupo" aria-hidden="true"');
-    el.innerHTML = `<span class="fita-trilho">${uma}</span>`;
-    const larg = el.querySelector('.fita-grupo')?.scrollWidth || 0;
-    const porMetade = larg > 0 ? Math.max(1, Math.ceil((el.clientWidth || window.innerWidth) / larg)) : 1;
-    el.innerHTML = `<span class="fita-trilho">${uma}${escondida.repeat(2 * porMetade - 1)}</span>`;
-    if (larg) el.style.setProperty('--fita-tempo', `${Math.max(20, (larg * porMetade) / 40)}s`);
+    window.PrismaPainel.faixa(el, el.innerHTML);
   }
 
   /* ------------------------------------------------------------ capas geradas (imagens prontas) */
@@ -1066,11 +1064,13 @@
     fecharEvo?.();
     limpezas.forEach((f) => { try { f(); } catch (e) { /* nada */ } });
     limpezas = [];
-    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    let h;
+    try { h = decodeURIComponent(location.hash.replace(/^#\/?/, '')); } catch { h = 'ausente'; }
     const [rota = '', arg, extra] = h.split('/');
     // "Meu Prisma" virou "Minha Carteira" em 17/11/2026 (pedido do dono): link antigo vai para o endereço novo.
     if (rota === 'meu-prisma') { location.replace(`${location.pathname}${location.search}#/minha-carteira${arg ? `/${arg}` : ''}`); return; }
-    const V = VIEWS[rota] || VIEWS[''];
+    const V = Object.hasOwn(VIEWS, rota) ? VIEWS[rota] : (VIEWS.ausente || VIEWS['']);
+    conteudo.dataset.pagina = rota || 'inicio';
     conteudo.innerHTML = V.html(arg, extra);
     ajustarSelos(conteudo);
     document.fonts?.ready.then(() => ajustarSelos(conteudo));
@@ -1080,7 +1080,10 @@
     // Plataforma (cópia de trabalho, research/plataforma.js): o menu de cima é por área, e cada área ganha a sua linha
     // de seções no alto da página.
     const area = window.PrismaPlataforma ? window.PrismaPlataforma.area(rota) : ativa;
-    $$('#nav a, #nav-movel a').forEach((a) => a.classList.toggle('on', a.dataset.rota === area));
+    $$('#nav a, #nav-movel a').forEach((a) => { const atual = a.dataset.rota === area;
+      a.classList.toggle('on', atual);
+      if (atual) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
     if (window.PrismaPlataforma) conteudo.insertAdjacentHTML('afterbegin', window.PrismaPlataforma.secoes(area, rota, arg, !!VIEWS['minha-carteira']));
     // A barra do celular rola de lado: o item da página aberta não pode ficar escondido fora da tela.
     const naBarra = $('#nav-movel a.on');
@@ -1098,7 +1101,7 @@
         <div class="post-meta"><span class="tag tag-post">${p.tipo}</span><span>${cap(extenso(p.data))} · ${p.hora}</span></div>
         <a href="#/post/${p.id}"><h3 class="post-titulo" style="${grande ? 'font-size:23px' : ''}">${esc(p.titulo)}</h3></a>
         <p class="post-dek">${esc(p.linhaFina)}</p>
-        <div class="post-acoes"><button class="btn" type="button" data-baixar="${p.id}">${IC.baixar}Baixar imagem</button><button class="btn" type="button" data-whats="${p.id}">${IC.zap}Copiar para o WhatsApp</button></div>
+        <div class="post-acoes">${window.PrismaEditorial?.botao('#/post/'+p.id,p.titulo) || ''}<button class="btn" type="button" data-baixar="${p.id}">${IC.baixar}Baixar imagem</button><button class="btn" type="button" data-whats="${p.id}">${IC.zap}Copiar para o WhatsApp</button></div>
       </div>
     </article>`;
   }
@@ -1248,7 +1251,7 @@
       [`Focus: Selic fim de ${anoFocus}`, fin(focus('Selic')) ? `${num(focus('Selic'), 2)}%` : null, 'mediana do mercado'],
     ].filter(([, v]) => v);
     if (!tiles.length) return '';
-    return `<div class="home-eco">${tiles.map(([rot, v, sub]) => `<div class="card home-eco-item"><span class="home-eco-rot">${rot}</span><b>${v}</b><small>${esc(sub)}</small></div>`).join('')}</div>`;
+    return `<div class="home-eco">${tiles.map(([rot, v, sub]) => `<a class="card home-eco-item" href="${rot==='Selic'?'#/juros':'#/economia'}"><span class="home-eco-rot">${rot}</span><b>${v}</b><small>${esc(sub)}</small></a>`).join('')}</div>`;
   }
 
   /* ============================================================ MERCADO (início) */
@@ -1422,26 +1425,31 @@
     if (s.tipo === 'post') {
       const p = s.p;
       href = `#/post/${p.id}`;
-      arte = capaFoto(p, usadas, { alto: true });
-      meta = `<span class="hn-fonte">The Link Research</span><span>${quandoCurto(p.data, p.hora)}</span>`;
+      const foto = FS.escolher(opcoesDeFoto(p), usadas);
+      usadas.add(foto);
+      const imagem = p.tipo === 'Abertura' && !p.fotos?.length ? '/research/editorial/ponte.webp' : `/research/fotos/${foto}.jpg`;
+      arte = `<img src="${esc(imagem)}" alt="" fetchpriority="${i ? 'low' : 'high'}">`;
+      meta = `<span class="hn-fonte">${esc(p.tipo)} do mercado</span><span>${quandoCurto(p.data, p.hora)}</span>`;
       titulo = p.titulo;
       corpo = `<p class="hn-dek">${semQuebra(esc(p.linhaFina))}</p>`;
       pe = `<a class="hn-cta" href="${href}">Ler ${p.tipo === 'Abertura' ? 'a abertura' : p.tipo === 'Panorama' ? 'o panorama' : 'o fechamento'} ${IC.seta}</a>`;
     } else {
       const x = s.x;
       const cvm = s.tipo === 'cvm';
-      const quando = cvm ? x.dt : String(x.em).slice(0, 10);
       href = cvm ? x.link : x.url;
       alvo = fora;
-      arte = capaNoticia({ t: x.t, data: quando, rotulo: cvm ? 'FATO RELEVANTE' : 'NA IMPRENSA', cvm }, { alto: true });
+      const foto = FS.escolher(FS.porTexto([x.titulo, x.assunto, EMP[x.t]?.setor]), usadas);
+      usadas.add(foto);
+      arte = `<img src="/research/fotos/${esc(foto)}.jpg" alt="" fetchpriority="${i ? 'low' : 'high'}">`;
       meta = cvm ? `<span class="hn-fonte">Comunicado à CVM</span><span>${quandoCurto(x.dt)}</span>` : `<span class="hn-fonte">${esc(x.fonte || 'Imprensa')}</span><span>${haQuanto(x.em)}</span>`;
+      meta = window.PrismaPainel.marca(x, EMP, logo) + meta;
       titulo = cvm ? x.assunto : x.titulo;
       corpo = `<div class="hn-dados">${dadosChips(EMP[x.t])}</div>`;
       pe = `<a class="hn-cta" href="${esc(href)}"${fora}>${cvm ? 'Ver o documento' : 'Ler a matéria'} ${IC.ext}</a><a class="hn-cta2" href="${linkAcao(x.t)}">Ver ${esc(x.t)} ${IC.seta}</a>`;
     }
     return `<article class="hn-slide${i ? '' : ' on'}" role="group" aria-roledescription="slide" aria-label="${i + 1} de ${n}"${i ? ' aria-hidden="true" inert' : ''}>
       <a class="hn-arte" href="${esc(href)}"${alvo} tabindex="-1" aria-hidden="true">${arte}</a>
-      <div class="hn-txt"><div class="hn-meta">${meta}</div><h3 class="hn-tit"><a href="${esc(href)}"${alvo}>${semQuebra(esc(titulo))}</a></h3>${corpo}<div class="hn-pe">${pe}</div></div>
+      <div class="hn-txt"><div class="hn-meta">${meta}${s.tipo === 'post' ? window.PrismaEditorial?.botao(href,titulo) || '' : ''}</div><h2 class="hn-tit"><a href="${esc(href)}"${alvo}>${semQuebra(esc(titulo))}</a></h2>${corpo}<div class="hn-pe">${pe}</div></div>
     </article>`;
   }
   function carrosselHtml(slides) {
@@ -1449,7 +1457,7 @@
     return `<div class="hf-card hf-noticias" id="hf-noticias" role="region" aria-roledescription="carrossel" aria-label="Notícias">
       <div class="hn-palco">${(() => { const usadas = new Set(); return slides.map((s, i) => slideHtml(s, i, n, usadas)).join(''); })()}</div>
       ${n > 1 ? `<div class="hn-prog">${slides.map((s, i) => `<button type="button" data-ir="${i}" aria-label="Notícia ${i + 1} de ${n}"${i ? '' : ' class="on" aria-current="true"'}><i></i></button>`).join('')}</div>
-      <div class="hn-nav"><button type="button" data-passo="-1" aria-label="Notícia anterior">${ICL.voltar}</button><span class="hn-cont"><b>1</b> / ${n}</span><button type="button" data-passo="1" aria-label="Próxima notícia">${IC.seta}</button></div>` : ''}
+      <div class="hn-nav"><button type="button" class="ed-pausa" aria-pressed="false" aria-label="Pausar destaques"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4Z"/></svg></button><button type="button" data-passo="-1" aria-label="Notícia anterior">${ICL.voltar}</button><span class="hn-cont"><b>1</b> / ${n}</span><button type="button" data-passo="1" aria-label="Próxima notícia">${IC.seta}</button></div>` : ''}
     </div>`;
   }
   /*
@@ -1486,13 +1494,24 @@
     raiz.addEventListener('animationend', (ev) => { if (ev.animationName === 'hn-enche' && ev.target.parentElement === botoes[atual]) ir(atual + 1); });
     // Clique depois de arrastar não abre o link que estava embaixo do dedo.
     raiz.addEventListener('click', (ev) => {
-      if (arrastou) { arrastou = false; ev.preventDefault(); ev.stopPropagation(); return; }
+      if (ev.target.closest('.est, .pf-nt')) return;
+      if (arrastou && ev.target.closest('.hn-palco')) { arrastou = false; ev.preventDefault(); ev.stopPropagation(); return; }
+      const pausa = ev.target.closest('.ed-pausa');
+      if (pausa) {
+        const parar = !pausas.has('manual');
+        pausar('manual', parar);
+        pausa.setAttribute('aria-pressed', String(parar));
+        pausa.setAttribute('aria-label', parar ? 'Retomar destaques' : 'Pausar destaques');
+        pausa.querySelector('path').setAttribute('d', parar ? 'M6 4v16l14-8Z' : 'M6 5h4v14H6zm8 0h4v14h-4Z');
+        return;
+      }
       const b = ev.target.closest('[data-ir]');
       if (b) { ir(Number(b.dataset.ir)); return; }
       const p = ev.target.closest('[data-passo]');
       if (p) ir(atual + Number(p.dataset.passo));
     }, true);
     raiz.addEventListener('keydown', (ev) => {
+      if (ev.target.closest('.est, .pf-nt')) return;
       if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); ir(atual + (ev.key === 'ArrowRight' ? 1 : -1)); }
     });
     const palco = raiz.querySelector('.hn-palco');
@@ -1519,7 +1538,7 @@
     let io = null;
     if ('IntersectionObserver' in window) {
       io = new IntersectionObserver(([r]) => pausar('fora', !r.isIntersecting), { threshold: 0.35 });
-      io.observe(raiz);
+      io.observe(palco);
     }
     return () => { document.removeEventListener('visibilitychange', aba); io?.disconnect(); };
   }
@@ -1628,13 +1647,6 @@
     return `<span>${pct(-l, 0)}</span>${[-1, -2 / 3, -1 / 3, 0, 1 / 3, 2 / 3, 1].map((k) => `<i style="background:${G.corVariacao(k * l, l)}"></i>`).join('')}<span>+${pct(l, 0)}</span>`;
   };
 
-  /*
-   * Calendário da home: proventos a pagar e agenda na mesma linha de lista, em ordem de data e com o dia
-   * em destaque na primeira linha de cada data. As duas listas têm a mesma altura de linha, então o
-   * encaixe as deixa do mesmo tamanho sem vão: com a agenda em blocos por dia, uma semana de poucos
-   * eventos abria buracos entre os dias. Provento da mesma empresa no mesmo dia (dividendo e JCP) é uma
-   * linha só, com o yield somado.
-   */
   function proventosAPagar(ate) {
     const m = new Map();
     for (const p of P.proventos) {
@@ -1648,27 +1660,6 @@
     }
     return [...m.values()].sort((a, b) => a.pagamento.localeCompare(b.pagamento) || b.dy - a.dy);
   }
-  const diaTile = (iso, mostra) => (mostra ? `<span class="hp-data${iso === P.hoje ? ' hoje' : ''}"><b>${Number(iso.slice(8, 10))}</b><small>${MES_C[Number(iso.slice(5, 7)) - 1]}</small></span>` : '<span class="hp-data vazio" aria-hidden="true"></span>');
-  function linhasDoCalendario(itens, data, linha) {
-    let anterior = null;
-    return itens.map((x) => { const d = data(x); const html = linha(x, diaTile(d, d !== anterior)); anterior = d; return html; }).join('');
-  }
-  function agendaDaHome(ate) {
-    const evs = P.agenda.filter((e) => e.data >= P.hoje && e.data <= ate && (e.tipo !== 'balanco' || e.pais === 'BR' || (e.pais === 'US' && e.ticker && EMP[e.ticker])))
-      .sort((a, b) => a.data.localeCompare(b.data) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
-    return linhasDoCalendario(evs, (e) => e.data, (e, tile) => {
-      if (e.tipo === 'balanco') {
-        const emp = e.ticker && EMP[e.ticker];
-        // Lá fora (BDR): "EUA" e a hora de Nova York (antes da abertura ou após o fechamento de lá).
-        const us = e.pais === 'US';
-        const corpo = `${tile}${e.ticker ? logo(e.ticker, 's') : '<span class="logo s"></span>'}<span class="hc-txt"><b>${esc(e.titulo)}</b><small>${esc(e.ticker || '')}${e.ticker ? ' · ' : ''}${us ? 'EUA · ' : ''}resultado${e.periodo ? ` do ${esc(e.periodo)}` : ''}</small></span><span class="hc-dir">${us ? esc(e.hora || '') : /após/.test(e.hora || '') ? 'após o pregão' : ''}</span>`;
-        return `<li>${emp ? `<a href="${linkAcao(e.ticker)}">${corpo}</a>` : `<div>${corpo}</div>`}</li>`;
-      }
-      const us = e.pais === 'US';
-      return `<li><div>${tile}<span class="hc-pais${us ? ' us' : ''}">${us ? 'EUA' : 'BR'}</span><span class="hc-txt"><b>${e.destaque ? '<span class="estrela">★</span> ' : ''}${esc(e.titulo)}</b><small>${e.tipo === 'banco-central' ? 'Banco central' : 'Indicador'}</small></span><span class="hc-dir">${esc(e.hora || '')}</span></div></li>`;
-    });
-  }
-
   const Mercado = {
     titulo: () => 'Mercado',
     estado: { ibov: '6M', mov: 'altas', mapa: 'd1', mapaDe: 'ibov' },
@@ -1680,56 +1671,40 @@
       const seguidos = lerSeguindo();
       const vistos = lerVistos().filter((t) => !seguidos.includes(t)).slice(0, Math.max(0, 8 - seguidos.length));
       const slides = slidesDaHome();
-      const amp = M.amplitude || {};
-      const total = (amp.altas || 0) + (amp.baixas || 0) + (amp.estaveis || 0);
-      // Termômetro embaixo do Ibovespa: só as altas e baixas do dia. "Desde o recorde" e "em tendência de
-      // alta" saíram (pedido do dono, 16/11/2026: um ou outro, senão é informação demais no cartão).
-      const fAltas = total ? amp.altas / total : null;
-      const fBaixas = total ? amp.baixas / total : null;
-      const leituraAmp = !total ? '' : fAltas >= 0.6 ? ['a', 'Alta espalhada'] : fBaixas >= 0.6 ? ['b', 'Queda espalhada'] : ['', 'Dia dividido'];
+      const painel = window.PrismaPainel;
       const ate = diasDepois(P.hoje, 14);
       const provs = proventosAPagar(ate);
-      const agenda = agendaDaHome(ate);
-      const cardLista = (l) => {
-        const itens = l.lista().slice(0, 5);
-        const escala = Math.max(...itens.map((e) => Math.abs(l.barra(e)) || 0)) || 1;
-        const corpo = `<ol class="home-rank hl-rank">${itens.map((e, i) => `<li><a href="${linkAcao(e.t)}"><span class="home-rank-n">${i + 1}</span>${empCel(e, 's')}<span class="hl-barra" aria-hidden="true"><i style="width:${Math.max(6, (Math.abs(l.barra(e)) / escala) * 100).toFixed(0)}%"></i></span><span class="home-rank-v">${l.valor(e)}</span></a></li>`).join('')}</ol>`;
-        const pe = `<a class="mais home-pe" href="${l.destino || '#/acoes'}"${l.ord ? ` data-ord="${l.ord}" data-dir="${l.dir ?? -1}"` : ''}>${l.pe || 'Ver a lista completa'} ${IC.seta}</a>`;
-        return `<div class="card home-lista" style="--c:var(${l.cor})"><div class="card-cab"><span class="hl-ic" aria-hidden="true">${l.ic}</span><div class="hl-tit"><h3 class="card-titulo">${l.titulo}</h3><p class="card-sub">${l.sub}</p></div></div>${l.pro ? pro(corpo, l.titulo, 'A recomendação e o preço-alvo da equipe ficam com os assinantes.') : corpo}${pe}</div>`;
-      };
-      const secao = (sobre, titulo, link) => `<div class="secao-cab"><div><p class="sobre">${sobre}</p><h2 class="titulo-secao">${titulo}</h2></div>${link || ''}</div>`;
-      // Estante de relatórios (research/estante.js), logo depois da faixa escura: se faltar ou falhar, a home segue sem ela.
+      // O Ibovespa ocupa a linha inteira quando não há destaque editorial.
       const estante = (() => { try { return window.PrismaEstante?.html ? window.PrismaEstante.html(P, { esc, IC, agora: agoraSp(), setores: !!VIEWS.setores }) : ''; } catch (err) { console.warn('Estante de relatórios:', err); return ''; } })();
-      return `<section class="home-faixa"><div class="wrap">
+      return `<h1 class="ed-so-leitura">The Link Research · Mercado e análises</h1>
+        <section class="wrap pn-capa" aria-label="Mercado e notícias">
           ${seguidos.length || vistos.length ? `<div class="hf-vistos">${seguidos.length ? '<span>Seguindo</span>' : ''}${[...seguidos, ...(vistos.length ? ['|'] : []), ...vistos].map((t) => { if (t === '|') return `<span${seguidos.length ? ' class="hf-sep"' : ''}>Vistos por você</span>`; const e = EMP[t]; return `<a class="hf-visto" href="${linkAcao(t)}">${logo(t, 's')}<b>${esc(t)}</b><span class="tn" data-vp="${esc(t)}">${brl(e.preco)}</span><span data-vds="${esc(t)}">${deltaS(e.ret?.d1, 2)}</span></a>`; }).join('')}</div>` : ''}
-          <div class="hf-grade${slides.length ? '' : ' so-ibov'}">
-            ${slides.length ? carrosselHtml(slides) : ''}
-            <div class="hf-card hf-ibov">
-              <div class="hi-cab">
-                <div class="hi-num"><span class="hi-rot">Ibovespa</span>
-                  <div class="hi-valor"><span class="tn" data-vp="IBOV">${num(M.ibovNivel, 0)}</span><span class="hi-pill ${cls(M.ibovD1)}" data-vpill="IBOV">${delta(M.ibovD1, 2)}</span></div>
-                  <div class="hi-ctx"><span id="home-ibov-ctx"></span><a class="hi-mais" href="#/ibovespa">Desde 1995 e o P/L ${IC.seta}</a></div></div>
-                <div class="seg" id="home-ibov-jan">${Object.keys(JANELAS_IBOV).map((f) => `<button type="button" data-f="${f}"${f === st.ibov ? ' class="on"' : ''}>${f}</button>`).join('')}</div>
+          <div class="pn-dupla">
+            ${slides.length ? `<div class="home-faixa ed-capa">${carrosselHtml(slides)}</div>` : ''}
+            <div class="ed-indice">
+              <div class="hf-card hf-ibov">
+                <div class="hi-cab">
+                  <div class="hi-num"><span class="hi-rot">Ibovespa</span>
+                    <div class="hi-valor"><span class="tn" data-vp="IBOV">${num(M.ibovNivel, 0)}</span><span class="hi-pill ${cls(M.ibovD1)}" data-vpill="IBOV">${delta(M.ibovD1, 2)}</span></div>
+                    <div class="hi-ctx"><span id="home-ibov-ctx"></span><a class="hi-mais" href="#/ibovespa">Histórico e P/L ${IC.seta}</a></div></div>
+                  <div class="seg" id="home-ibov-jan">${Object.keys(JANELAS_IBOV).map((f) => `<button type="button" data-f="${f}" aria-pressed="${f === st.ibov}"${f === st.ibov ? ' class="on"' : ''}>${f}</button>`).join('')}</div>
+                </div>
+                <div class="grafico" id="home-ibov-g"></div>
+                ${painel.balanco(P,logo)}
               </div>
-              <div class="grafico" id="home-ibov-g"></div>
-              ${total ? `<div class="hi-termo">
-              ${total ? `<div class="ht-bloco">
-                <div class="ht-cab"><span class="ht-rot">Altas e baixas do dia</span><span class="ht-leitura ${leituraAmp[0]}">${leituraAmp[1]}</span></div>
-                <div class="hi-amp-barra" role="img" aria-label="${amp.altas} ações subiram, ${amp.estaveis} ficaram estáveis e ${amp.baixas} caíram">${[['a', amp.altas], ['e', amp.estaveis], ['b', amp.baixas]].filter(([, v]) => v > 0).map(([c, v]) => `<i class="${c}" style="flex:${v}"></i>`).join('')}</div>
-                <div class="hi-amp-txt"><span><i class="a"></i><b>${amp.altas}</b> subiram</span><span><i class="e"></i><b>${amp.estaveis}</b> estáveis</span><span><i class="b"></i><b>${amp.baixas}</b> caíram</span></div>
-                <span class="ht-nota">Entre as ${total} ações mais negociadas da bolsa, sem BDRs.</span>
-              </div>` : ''}
-              </div>` : ''}
             </div>
           </div>
-        </div></section>
+          <!--portal-manchetes-->
+        </section>
         ${estante}
         <div class="wrap home">
-          <section class="home-pregao">
+          ${painel.estrategias(P.carteiras)}
+          <section class="pn-secao"><div class="pn-cab"><h2>Pregão em números</h2><a href="#/acoes">Todas as ações</a></div>
+          <div class="home-pregao">
             <div class="card home-mapa encher">
               <div class="card-cab"><div><h3 class="card-titulo" id="mapa-titulo">${mapaEua ? esc(mapaEua.titulo) : 'Mapa do Ibovespa'}</h3><p class="card-sub" id="mapa-sub">${mapaEua ? 'Carregando as cotações…' : SUB_MAPA_IBOV}</p></div>
-                <div class="home-mapa-seg">${Object.keys(mapasEua()).length ? `<div class="seg" id="mapa-de" role="group" aria-label="Índice do mapa">${[['ibov', 'Ibovespa'], ...Object.entries(mapasEua()).map(([k, x]) => [k, x.rot])].map(([k, rot]) => `<button type="button" data-m="${k}"${k === st.mapaDe ? ' class="on"' : ''}>${esc(rot)}</button>`).join('')}</div>` : ''}
-                  <div class="seg" id="mapa-per"${mapaEua ? ' hidden' : ''}>${Object.entries(PERIODOS_MAPA).map(([k, x]) => `<button type="button" data-p="${k}"${k === st.mapa ? ' class="on"' : ''}>${x.rot}</button>`).join('')}</div></div></div>
+                <div class="home-mapa-seg">${Object.keys(mapasEua()).length ? `<div class="seg" id="mapa-de" role="group" aria-label="Índice do mapa">${[['ibov', 'Ibovespa'], ...Object.entries(mapasEua()).map(([k, x]) => [k, x.rot])].map(([k, rot]) => `<button type="button" data-m="${k}" aria-pressed="${k === st.mapaDe}"${k === st.mapaDe ? ' class="on"' : ''}>${esc(rot)}</button>`).join('')}</div>` : ''}
+                  <div class="seg" id="mapa-per"${mapaEua ? ' hidden' : ''}>${Object.entries(PERIODOS_MAPA).map(([k, x]) => `<button type="button" data-p="${k}" aria-pressed="${k === st.mapa}"${k === st.mapa ? ' class="on"' : ''}>${x.rot}</button>`).join('')}</div></div></div>
               <div class="card-corpo"><div class="treemap" id="mapa"></div>
                 <div class="home-mapa-pe"><div class="legenda-cor" id="mapa-leg"></div><span class="home-mapa-ibov" id="mapa-ibov"></span><a class="home-mapa-mais" id="mapa-mais" href="#/mapa/${mapaEua ? st.mapaDe : 'sp500'}"${mapaEua ? '' : ' hidden'}>Abrir a página do mapa ${IC.seta}</a></div></div>
             </div>
@@ -1739,32 +1714,11 @@
               ${Object.entries(MOVERS).map(([k, m]) => `<div class="home-mov-lista" data-lista="${k}"${k === st.mov ? '' : ' hidden'}>${m.linhas()}</div>`).join('')}
               <a class="mais home-pe" href="#/acoes" id="home-mov-mais">Todas as ações ${IC.seta}</a>
             </div>
-          </section>
-
-          <section class="secao">
-            ${secao('Explorar', 'Listas da bolsa', `<a class="mais" href="#/acoes">Busca avançada ${IC.seta}</a>`)}
-            <div class="grade g-3" id="home-listas">${LISTAS_HOME.map(cardLista).join('')}<div class="card home-lista hl-larga" id="home-alugadas" style="--c:var(--e3)" hidden><div class="card-cab"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></span><div class="hl-tit"><h3 class="card-titulo">Mais alugadas</h3><p class="card-sub" id="home-alugadas-sub">Fatia das ações em circulação emprestada no banco de títulos da B3</p></div></div><ol class="home-rank hl-rank" id="home-alugadas-ol"></ol><a class="mais home-pe" href="#/alugadas">Ver o ranking completo ${IC.seta}</a></div></div>
-          </section>
-
-          <section class="secao">
-            ${secao('Economia', 'Juros e inflação', '')}
-            ${economiaHtml()}
-          </section>
-
-          <section class="secao">
-            ${secao('Calendário', 'Proventos e agenda', `<a class="mais" href="#/noticias">Agenda da semana ${IC.seta}</a>`)}
-            <div class="grade g-2 home-semana">
-              <div class="card encaixe" id="home-prov"><div class="card-cab"><div><h3 class="card-titulo">Proventos a pagar</h3><p class="card-sub">Nos próximos 14 dias, com o yield de cada um</p></div></div>
-                ${provs.length ? `<ol class="home-cal">${linhasDoCalendario(provs, (p) => p.pagamento, (p, tile) => `<li><a href="${linkAcao(p.t)}">${tile}${logo(p.t, 's')}<span class="hc-txt"><b>${esc(p.t)}</b><small>${esc(EMP[p.t].n)}</small></span><span class="hc-dir"><b>${pct(p.dy, 2)}</b><small>${brl(p.valor, 2)} · ${[...p.tipos].sort().reverse().join(' e ')}</small></span></a></li>`)}</ol>` : '<p class="mudo home-vazio">Nenhum pagamento declarado para os próximos 14 dias.</p>'}</div>
-              <div class="card encaixe" id="home-agenda"><div class="card-cab"><div><h3 class="card-titulo">Agenda</h3><p class="card-sub">Indicadores, bancos centrais e balanços</p></div></div>
-                ${agenda ? `<ol class="home-cal">${agenda}</ol>` : '<p class="mudo home-vazio">Nada na agenda dos próximos 14 dias.</p>'}</div>
-            </div>
-          </section>
-
-          <section class="secao">
-            ${secao('The Link Research', 'Carteiras da casa', `<a class="mais" href="#/carteiras">Ver carteiras ${IC.seta}</a>`)}
-            <div class="grade g-3">${P.carteiras.map((c) => { const b = Object.values(c.bench)[0]; return `<a class="card cart-card" href="#/carteira/${c.id}" style="--c:${c.cor}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cart-nome"><i style="background:${c.cor}"></i>${esc(c.nome)}</span><span class="chip">desde ${dataBr(c.desde)}</span></div><div class="cart-ret ${cls(c.acumulado)}">${pct(c.acumulado, 1, true)}</div><div class="cart-vs">${b ? `${esc(b.nome)} no período: <b class="${cls(b.a[b.a.length - 1])}">${pct(b.a[b.a.length - 1], 1, true)}</b>` : ''}</div>${G.spark(c.pontos.map((p) => p[1]), { w: 380, h: 64, cor: c.cor })}</a>`; }).join('')}</div>
-          </section>
+          </div></section>
+          ${painel.selecao(LISTAS_HOME,logo,pro)}
+          <div class="card home-lista hl-larga" id="home-alugadas" style="--c:var(--e3)" hidden><div class="card-cab"><span class="hl-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></span><div class="hl-tit"><h3 class="card-titulo">Mais alugadas</h3><p class="card-sub" id="home-alugadas-sub">Fatia das ações em circulação emprestada no banco de títulos da B3</p></div></div><ol class="home-rank hl-rank" id="home-alugadas-ol"></ol><a class="mais home-pe" href="#/alugadas">Ver o ranking completo ${IC.seta}</a></div>
+          ${painel.economia(M,economiaHtml())}
+          ${painel.agenda(P,provs,logo)}
 
           <section class="secao home-cta">
             <div><span class="home-cta-sobre">Para assinantes</span><b>O research completo da The Link Research</b><span>Recomendação e preço-alvo para ${COM_REC} ações, os relatórios da equipe e o Sistema de valor para a bolsa inteira. No ${NOME_DO_TOPO}, as carteiras recomendadas, o modo Trader, a sala ao vivo e o Desafio de opções.</span></div>
@@ -1803,7 +1757,7 @@
         pararIbov = G.linha(gIbov, { datas: j.map((x) => x[0]), series: [{ nome: 'Ibovespa', cor: corIbov, valores: j.map((x) => x[1]), area: true, areaOpacidade: 0.32, largura: 2.2 }], altura: 'encher', alturaMin: 70 /* Plataforma: o gráfico encolhe para o quadro do Ibovespa não esticar a faixa */, animar: true, fmtY: (x) => `${num(x / 1000, 0)} mil`, fmtDica: (x) => num(x, 0) });
       };
       desenharIbov();
-      $('#home-ibov-jan').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.ibov = b.dataset.f; $$('#home-ibov-jan button').forEach((x) => x.classList.toggle('on', x === b)); desenharIbov(); });
+      $('#home-ibov-jan').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; st.ibov = b.dataset.f; $$('#home-ibov-jan button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed',String(x===b)); }); desenharIbov(); });
       // Abas dos destaques: altas, baixas e as maiores do índice; "Todas as ações" abre a lista na mesma ordem.
       const mais = $('#home-mov-mais');
       const ajustarMais = () => { const m = MOVERS[st.mov]; mais.dataset.ord = m.ord; mais.dataset.dir = m.dir; };
@@ -1839,7 +1793,7 @@
         // diz quantas. A página do mapa dos EUA tem todas.
         let frase = def ? 'Carregando as cotações…' : SUB_MAPA_IBOV; let nota = '';
         const sub = () => { $('#mapa-sub').textContent = `${frase}${nota}`; };
-        const aoDesenhar = ({ mostrados, total }) => { nota = ''; sub(); };
+        const aoDesenhar = ({ mostrados, total }) => { nota = mostrados < total ? ` · ${mostrados} de ${total} empresas` : ''; sub(); };
         sub();
         if (!def) {
           pararMapa = G.mapa($('#mapa'), gruposDoMapa(st.mapa), { legivel: true, aoDesenhar });
@@ -1864,10 +1818,9 @@
         });
       };
       pintarMapa();
-      $('#mapa-per').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-p]'); if (!b) return; st.mapa = b.dataset.p; $$('#mapa-per button').forEach((x) => x.classList.toggle('on', x === b)); pintarMapa(); });
-      $('#mapa-de')?.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-m]'); if (!b || b.dataset.m === st.mapaDe) return; st.mapaDe = b.dataset.m; $$('#mapa-de button').forEach((x) => x.classList.toggle('on', x === b)); pintarMapa(); });
-      // Proventos e agenda na mesma altura: cada um mostra os itens que cabem na altura do mais curto.
-      aoSair(encaixar([$('#home-prov'), $('#home-agenda')], { seletor: 'li', minimo: 4 }));
+      $('#mapa-per').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-p]'); if (!b) return; st.mapa = b.dataset.p; $$('#mapa-per button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); pintarMapa(); });
+      $('#mapa-de')?.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-m]'); if (!b || b.dataset.m === st.mapaDe) return; st.mapaDe = b.dataset.m; $$('#mapa-de button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); pintarMapa(); });
+
     },
   };
 
@@ -4095,7 +4048,7 @@
       const outro = p === FECH ? ABER : FECH;
       const tickers = [...new Set([...(p.altas || []), ...(p.baixas || [])].map((x) => x.t))];
       return `<div class="wrap"><article class="artigo">
-        <div class="artigo-cab"><div class="post-meta"><span class="tag tag-post">${p.tipo}</span><span>${cap(extenso(p.data))} · ${p.hora}</span></div><h1>${esc(p.titulo)}</h1><p class="artigo-dek">${esc(p.linhaFina)}</p>
+        <div class="artigo-cab"><div class="post-meta">${window.PrismaEditorial?.botao('#/post/'+p.id,p.titulo) || ''}<span class="tag tag-post">${p.tipo}</span><span>${cap(extenso(p.data))} · ${p.hora}</span></div><h1>${esc(p.titulo)}</h1><p class="artigo-dek">${esc(p.linhaFina)}</p>
           <div class="artigo-autor"><span class="av"><img src="/research/marca/the-link-research_simbolo_negativo.svg" alt=""></span><span><b style="color:var(--tinta)">The Link Research</b><br>Equipe de análise · ${p.redacao === 'claude' ? 'redigido com inteligência artificial a partir dos fatos do dia, com os números conferidos' : 'texto automático, montado a partir dos números do dia'}</span></div></div>
         <div class="artigo-capa" id="capa">${capa(p)}</div>
         <div class="compartilhar" id="posts" style="margin-top:14px"><button class="btn" type="button" data-baixar="${p.id}">${IC.baixar}Baixar imagem</button><button class="btn" type="button" data-whats="${p.id}">${IC.zap}Copiar para o WhatsApp</button></div>
@@ -4142,8 +4095,8 @@
   const Carteiras = {
     titulo: () => 'Carteiras',
     html() {
-      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Carteiras recomendadas</p><h1 class="pag-titulo">Carteiras da casa</h1><p class="pag-sub">Três carteiras com regra escrita e rebalanceamento registrado. O retorno é total, com proventos, calculado do razão de operações, e cada papel mostra o que a equipe e o Sistema de valor dizem dele.</p></div></div>
-        <div class="grade g-3">${P.carteiras.map((c) => { const bs = Object.values(c.bench); return `<a class="card cart-card" href="#/carteira/${c.id}" style="padding:24px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cart-nome"><i style="background:${c.cor}"></i>${esc(c.nome)}</span><span class="chip">${c.composicao.length} papéis</span></div><div class="mudo" style="font-size:12px;margin-top:12px">Desde ${dataBr(c.desde)}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:42px">${pct(c.acumulado, 1, true)}</div><div style="display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--tinta-3)">${bs.map((b) => `<span>${esc(b.nome)}<br><b class="${cls(b.a[b.a.length - 1])}" style="font-size:14px">${pct(b.a[b.a.length - 1], 1, true)}</b></span>`).join('')}</div>${G.spark(c.pontos.map((p) => p[1]), { w: 380, h: 76, cor: c.cor })}<div style="display:flex;gap:6px;align-items:center">${c.composicao.slice(0, 6).map((p) => logo(p.t, 's')).join('')}<span class="mudo" style="font-size:12px;margin-left:4px">e mais ${Math.max(0, c.composicao.length - 6)}</span></div></a>`; }).join('')}</div></div>`;
+      return `<div class="wrap"><div class="pag-cab"><div><p class="sobre">Carteiras recomendadas</p><h1 class="pag-titulo">Carteiras da casa</h1><p class="pag-sub">Compare o retorno de cada estratégia desde o início com o índice de referência do mesmo período. Os resultados incluem proventos.</p></div></div>
+        <div class="grade g-3">${P.carteiras.map((c) => { const bs = Object.values(c.bench); return `<a class="card cart-card" href="#/carteira/${c.id}" style="padding:24px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cart-nome"><i style="background:${c.cor}"></i>${esc(c.nome)}</span><span class="chip">${c.composicao.length || c.composicaoN || '—'} papéis</span></div><div class="mudo" style="font-size:12px;margin-top:12px">Desde ${dataBr(c.desde)}${c.ultimoRebalanceamento ? ` · Rebalanceada em ${dataBr(c.ultimoRebalanceamento)}` : ''}</div><div class="cart-ret ${cls(c.acumulado)}" style="font-size:42px">${pct(c.acumulado, 1, true)}</div><div style="display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--tinta-3)">${bs.map((b) => `<span>${esc(b.nome)}<br><b class="${cls(b.a[b.a.length - 1])}" style="font-size:14px">${pct(b.a[b.a.length - 1], 1, true)}</b></span>`).join('')}</div>${G.spark(c.pontos.map((p) => p[1]), { w: 380, h: 76, cor: c.cor })}<div style="display:flex;gap:6px;align-items:center">${c.composicao.slice(0, 6).map((p) => logo(p.t, 's')).join('')}<span class="mudo" style="font-size:12px;margin-left:4px">${c.composicao.length > 6 ? `e mais ${c.composicao.length - 6}` : !c.composicao.length ? 'Ver detalhes da carteira' : ''}</span></div></a>`; }).join('')}</div></div>`;
     },
   };
   const Carteira = {
@@ -4769,7 +4722,20 @@
   /* ============================================================ BUSCA ⌘K */
   const veu = $('#veu'); const caixa = $('#busca'); const campo = $('#busca-campo'); const res = $('#busca-res');
   let sel = 0; let itens = [];
+  if (window.PrismaEditorial && window.PrismaEstante) {
+    Object.assign(VIEWS, window.PrismaEditorial.ligar({P, EMP, VIEWS, agoraSp, lerSeguindo, empCel, linkAcao, aoSair}));
+  }
   const PAGINAS = [['Ibovespa', '#/ibovespa', 'Desde 1995, sem as maiores empresas e o P/L'], ['Ideias', '#/ideias', 'Recomendações e preço-alvo da equipe'], ['Notícias', '#/noticias', 'Abertura, fechamento, CVM e imprensa'], ['Ações', '#/acoes', 'Busca avançada'], ['Comparar', '#/comparar', 'Até quatro ações lado a lado'], ['Mais alugadas', '#/alugadas', 'Aluguel de ações: as mais emprestadas no banco de títulos da B3'],['Carteiras', '#/carteiras', 'Carteiras da casa'], ['Planos', '#/planos', 'Assinatura']];
+  if (VIEWS.ajuda) {
+    PAGINAS.push(['Central de ajuda','#/ajuda','Ajuda com sua conta, cursos e relatórios'],['Comunidade','#/comunidade','Boletins e empresas seguidas'],['Cursos e mentorias','#/cursos','The Link Educacional']);
+    for (const [id,nome,grupo] of window.PrismaPortal.cursos) PAGINAS.push([esc(nome),'#/cursos/'+id,esc(grupo)+' · Curso']);
+  }
+  if (VIEWS.biblioteca) {
+    PAGINAS.push(['Relatórios e guias', '#/biblioteca', 'Biblioteca de publicações da The Link Research'], ['Salvos', '#/salvos', 'Publicações e empresas que você segue']);
+    for (const p of (P.posts || []).slice(0, 15)) {
+      if (p.id && p.titulo) PAGINAS.push([esc(p.titulo), '#/post/' + p.id, esc(p.tipo) + ' · ' + dataBr(p.data)]);
+    }
+  }
   if (VIEWS.mapa) PAGINAS.push(['Mapa do S&P 500', '#/mapa/sp500', 'As 500 empresas do índice americano, pela variação do dia'], ['Mapa do Nasdaq-100', '#/mapa/nasdaq100', 'As 100 maiores da Nasdaq, pela variação do dia']);
   if (VIEWS['minha-carteira']) PAGINAS.push(['Minha Carteira', '#/minha-carteira', 'Sua carteira consolidada, com a cotação do dia e o research da casa']);
   if (VIEWS.cripto) PAGINAS.push(['Criptomoedas', '#/cripto', 'As 50 maiores por valor de mercado, com o gráfico de cada uma']);
@@ -4811,7 +4777,7 @@
     const emp = n ? acharEmpresas(q, 7) : maisNegociadas(5, vistos.map((e) => e.t));
     const cars = P.carteiras.filter((c) => !n || norm(c.nome).includes(n));
     const atalho = n ? ATALHOS.find(([re]) => re.test(n))?.[1] : null;
-    let pags = PAGINAS.filter(([nome, , sub]) => !n || norm(nome).includes(n) || norm(sub).includes(n));
+    let pags = PAGINAS.filter(([nome, href, sub]) => n ? norm(nome).includes(n) || norm(sub).includes(n) : !href.startsWith('#/post/'));
     if (atalho) pags = [...PAGINAS.filter((p) => p[1] === atalho).slice(0, 1), ...pags.filter((p) => p[1] !== atalho)];
     const grupos = n ? PROVEDORES.map(([nome, mod, max, href, linhaG]) => { const m = mod(); const r = m?.achar ? m.achar(q, max) : []; return { nome, r, antes: r.some((x) => x.exata), href, linhaG }; }).filter((g) => g.r.length) : [];
     const antes = grupos.filter((g) => g.antes); const depois = grupos.filter((g) => !g.antes);
@@ -4819,9 +4785,11 @@
     const pagsAntes = atalho ? pags.slice(0, 1) : [];
     const pagsDepois = atalho ? pags.slice(1) : pags;
     itens = [...pagsAntes.map((p) => ({ href: p[1] })), ...antes.flatMap((g) => g.r.map((x) => ({ href: g.href(x) }))), ...itensAcoes, ...depois.flatMap((g) => g.r.map((x) => ({ href: g.href(x) }))), ...cars.map((c) => ({ href: `#/carteira/${c.id}` })), ...pagsDepois.map((p) => ({ href: p[1] }))];
-    sel = Math.min(sel, Math.max(0, itens.length - 1));
+    sel = Math.max(0,Math.min(sel, Math.max(0, itens.length - 1)));
+    if (itens.length) campo.setAttribute('aria-activedescendant','op-busca-'+sel);
+    else campo.removeAttribute('aria-activedescendant');
     let k = 0;
-    const it = (html) => `<div class="busca-item${k === sel ? ' on' : ''}" data-k="${k++}">${html}</div>`;
+    const it = (html) => `<div role="option" id="op-busca-${k}" aria-selected="${k === sel}" class="busca-item${k === sel ? ' on' : ''}" data-k="${k++}">${html}</div>`;
     const acao = (e) => it(`${empCel(e)}<span class="dir"><span class="tn">${brl(e.preco)}</span>${deltaS(e.ret?.d1, 2)}${recChip(e.guia?.rec)}</span>`);
     const pagina = (p) => it(`<span class="emp-txt"><span class="emp-t">${p[0]}</span><span class="emp-n">${p[2]}</span></span>`);
     const grupo = (g) => `<div class="busca-grupo">${g.nome}</div>${g.r.map((x) => it(g.linhaG(x))).join('')}`;
@@ -4844,7 +4812,8 @@
     caixa.style.top = noCampo ? `${Math.max(6, Math.round(r.top) - 7)}px` : '';
     caixa.style.left = noCampo ? `${Math.round(r.left + r.width / 2)}px` : '';
     caixa.style.width = noCampo ? `${Math.round(r.width)}px` : '';
-    veu.classList.add('aberto'); caixa.classList.add('aberta'); campo.value = ''; sel = 0; buscar(''); setTimeout(() => campo.focus(), 20);
+    campo.setAttribute('aria-expanded','true');
+    veu.classList.add('aberto'); caixa.classList.add('aberta'); campo.value = ''; sel = 0; buscar(''); campo.focus({ preventScroll: true });
     // A lista dos ETFs (~100 KB) só desce quando alguém abre a busca; quando chega, os resultados são refeitos (abaixo).
     window.PrismaEtf?.carregarLista?.();
     window.PrismaFii?.carregarLista?.();
@@ -4852,14 +4821,38 @@
     window.PrismaAprender?.prepararBusca?.();
     window.PrismaRendaFixa?.carregarFundos?.().then(() => { if (caixa.classList.contains('aberta') && campo.value) buscar(campo.value); });
   }
-  function fecharTudo() { veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
+  function fecharTudo() {
+    if (caixa.classList.contains('aberta')) {
+      campo.setAttribute('aria-expanded','false');
+      campo.removeAttribute('aria-activedescendant');
+      $('#abrir-busca').focus({preventScroll:true});
+    }
+    veu.classList.remove('aberto'); caixa.classList.remove('aberta'); $('#gaveta').classList.remove('aberta'); }
   campo.addEventListener('input', () => { sel = 0; buscar(campo.value); });
   campo.addEventListener('keydown', (ev) => {
-    if (ev.key === 'ArrowDown') { sel = Math.min(itens.length - 1, sel + 1); buscar(campo.value); ev.preventDefault(); }
+    if (ev.isComposing) return;
+    if (ev.key === 'ArrowDown') { sel = Math.max(0, Math.min(itens.length - 1, sel + 1)); buscar(campo.value); ev.preventDefault(); }
     if (ev.key === 'ArrowUp') { sel = Math.max(0, sel - 1); buscar(campo.value); ev.preventDefault(); }
-    if (ev.key === 'Enter' && itens[sel]) { location.hash = itens[sel].href; fecharTudo(); }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      document.getElementById('op-busca-'+sel)?.scrollIntoView({block:'nearest'});
+    }
+    if (ev.key === 'Tab') { ev.preventDefault(); fecharTudo(); return; }
+    if (ev.key === 'Enter') {
+      // Ao fechar o diálogo o foco volta ao botão. Evita que o mesmo Enter o ative novamente.
+      ev.preventDefault();
+      if (itens[sel]) abrirResultado(itens[sel]);
+    }
   });
-  res.addEventListener('click', (ev) => { const d = ev.target.closest('[data-k]'); if (d) { location.hash = itens[Number(d.dataset.k)].href; fecharTudo(); } });
+  function abrirResultado(item) {
+    if (!item?.href) return;
+    fecharTudo();
+    location.hash = item.href;
+    conteudo.focus({preventScroll:true});
+  }
+  res.addEventListener('click', (ev) => {
+    const d = ev.target.closest('[data-k]');
+    if (d) abrirResultado(itens[Number(d.dataset.k)]);
+  });
   $('#abrir-busca').addEventListener('click', abrirBusca);
   // A lista das criptomoedas chega depois da página: com a busca aberta, os resultados são refeitos.
   window.PrismaCripto?.aoChegar?.(() => { if (caixa.classList.contains('aberta')) buscar(campo.value); });
@@ -4869,6 +4862,7 @@
   veu.addEventListener('click', fecharTudo);
   document.addEventListener('keydown', (ev) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (document.querySelector('dialog[open]')) return;
     if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); abrirBusca(); }
     else if (ev.key === '/' && !['input', 'textarea', 'select'].includes(tag)) { ev.preventDefault(); abrirBusca(); }
     else if (ev.key === 'Escape') fecharTudo();
@@ -4876,7 +4870,10 @@
 
   /* ============================================================ PERGUNTE AO PRISMA */
   const corpoIA = $('#ia-corpo');
-  const tickerDaTela = () => { const m = location.hash.match(/^#\/acao\/([^/]+)/); return m ? decodeURIComponent(m[1]).toUpperCase() : null; };
+  const tickerDaTela = () => {
+    const m = location.hash.match(/^#\/acao\/([^/]+)/);
+    try { return m ? decodeURIComponent(m[1]).toUpperCase() : null; } catch { return null; }
+  };
   function sugestoes() {
     const t = tickerDaTela(); const e = t && EMP[t];
     const lista = e ? [`O que a equipe recomenda para ${t}?`, `${t} está barata?`, `Como foi o último trimestre de ${t}?`] : ['Quais são as compras da equipe com mais potencial?', 'Como fechou o mercado ontem?', 'Quem paga dividendos nos próximos dias?'];
@@ -4891,9 +4888,9 @@
     else if (e && /trimestre|resultado|lucro/i.test(q)) { const t3 = e.v?.trimestre; r = t3 ? `<p>No <b>${t3.periodo}</b>, a receita ${t3.receitaVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.receitaVar), 0)} e o lucro ${fin(t3.lucroVar) ? `${t3.lucroVar >= 0 ? 'subiu' : 'caiu'} ${pct(Math.abs(t3.lucroVar), 0)}` : 'não tem comparação'} sobre um ano antes. A margem EBITDA foi de ${pct(t3.margemEbitda)}, contra ${pct(t3.margemEbitdaAnt)}.</p><p class="mudo" style="font-size:12px">Fonte: ITR entregue à CVM.</p>` : '<p>Sem trimestre comparável na CVM.</p>'; }
     else if (/compra|potencial|ideia/i.test(q) && !idEscolhidas().length && COM_REC) r = `<p>As recomendações da equipe, para ${COM_REC} ações, ficam com os planos Investidor, Pro e Black.</p><p><a class="mais" href="#/planos" data-origem="relatorio" data-anual>Assinar ${IC.seta}</a></p>`;
     else if (/compra|potencial|ideia/i.test(q)) r = `<p>As compras da equipe com mais espaço até o alvo:</p><p>${idEscolhidas().slice(0, 6).map((x) => `<a href="${linkAcao(x.t)}" style="font-weight:650;color:var(--cobalto-texto)">${x.t}</a> ${pct(x.guia.potencial, 0, true)}`).join(' · ')}</p>`;
-    else if (/fechou|fechamento|mercado/i.test(q)) r = `<p><b>${esc(FECH.titulo)}.</b> ${esc(FECH.linhaFina)}</p><p><a class="mais" href="#/post/${FECH.id}">Ler o fechamento ${IC.seta}</a></p>`;
+    else if (FECH && /fechou|fechamento|mercado/i.test(q)) r = `<p><b>${esc(FECH.titulo)}.</b> ${esc(FECH.linhaFina)}</p><p><a class="mais" href="#/post/${FECH.id}">Ler o fechamento ${IC.seta}</a></p>`;
     else if (/dividend|provent|paga/i.test(q)) r = `<p>Pagamentos nos próximos dias:</p><p>${P.proventos.filter((p) => p.pagamento >= P.hoje && EMP[p.t]).slice(0, 6).map((p) => `<a href="${linkAcao(p.t)}" style="font-weight:650;color:var(--cobalto-texto)">${p.t}</a> ${brl(p.valor, 4)} em ${dataDM(p.pagamento)}`).join(' · ')}</p>`;
-    else r = '<p>Por enquanto o assistente responde às perguntas sugeridas. Em breve, qualquer pergunta, com os números do site e a fonte de cada um.</p>';
+    else r = '<p>Escolha uma pergunta sugerida ou pesquise uma empresa pelo código da ação. Você também pode consultar o <a href="#/aprender">glossário</a>.</p>';
     corpoIA.insertAdjacentHTML('beforeend', `<div class="msg-usuario">${esc(q)}</div><div class="msg-ia">${r}</div>`);
     corpoIA.scrollTop = corpoIA.scrollHeight;
   }
@@ -5062,7 +5059,12 @@
   window.addEventListener('prisma:admin', (ev) => aoAdmin(ev.detail?.admin === true));
   // A conferência pode ter terminado antes de o evento ter quem o ouvisse.
   window.PrismaPlano?.ehAdmin?.().then((a) => aoAdmin(a === true));
+  window.PrismaPainel.ligar(P);
   desenharFita();
+  window.PrismaMercados?.carregarLista?.().then((lista) => {
+    const ativo = lista?.ativos?.find((a) => a.id === 'NASDAQ');
+    if (fin(ativo?.ult) && fin(ativo.d1)) { nasdaqFita = ativo; desenharFita(); }
+  });
   carregarCriptos();
   window.PrismaCripto?.carregarLista?.();
   window.addEventListener('hashchange', rotear);

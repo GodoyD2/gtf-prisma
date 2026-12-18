@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Link Research</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="description" content="O research da equipe e os cursos da The Link Educacional, numa conta só.">
+<meta name="description" content="Acompanhe o mercado, explore ações e consulte os relatórios da The Link Research.">
 <!-- Tema: o do link (?tema=), senão o escolhido no botão da lua (prisma.site.tema), senão o do aparelho. O botão
      some no celular, e sem seguir o aparelho ninguém via o escuro lá (pedido do dono, 23/11/2026). -->
 <script>(function(){var d=document.documentElement,q=location.search,t=null;try{t=localStorage.getItem('prisma.site.tema')}catch(e){}if(/tema=escuro/.test(q))t='escuro';else if(/tema=claro/.test(q))t='claro';else if(t!=='escuro'&&t!=='claro')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'escuro':'claro';if(t==='escuro')d.dataset.tema='escuro';else delete d.dataset.tema})()</script>
@@ -23,8 +23,16 @@
 <link rel="stylesheet" href="/research/fii.css">
 <link rel="stylesheet" href="/research/estante.css">
 <link rel="stylesheet" href="/research/plataforma.css">
+<link rel="stylesheet" href="/research/editorial.css">
+<link rel="stylesheet" href="/research/painel.css">
+<link rel="stylesheet" href="/research/portal.css">
+<meta name="theme-color" content="#101218">
+<meta property="og:title" content="The Link Research">
+<meta property="og:description" content="Mercados, carteiras e relatórios da equipe de análise da The Link.">
+<meta property="og:locale" content="pt_BR">
 </head>
 <body>
+<button data-saltar="conteudo" type="button" class="ed-skip">Ir ao conteúdo</button>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-tlr-simbolo" viewBox="0 0 103.14 120"><path fill="currentColor" d="M0 0H53.94V8.94H32.04V66H21.9V8.94H0Z"/><path style="fill:var(--tlr-barra, #2450f0)" d="M15.16 120L22.95 120L81.48 0L73.69 0Z"/><path fill="currentColor" d="M64.59 54H68.61V116.36H103.14V120H64.59Z"/></symbol><symbol id="i-tlr-assinatura" viewBox="0 0 1000.18 120"><path fill="#FFFFFF" d="M0 10L81.72 10L81.72 23.54L48.55 23.54L48.55 110L33.18 110L33.18 23.54L0 23.54ZM91.81 10L106.88 10L106.88 51.7L158.46 51.7L158.46 10L173.53 10L173.53 110L158.46 110L158.46 65.51L106.88 65.51L106.88 110L91.81 110ZM190.93 10L262.4 10L262.4 23.54L206 23.54L206 51.7L257.04 51.7L257.04 64.95L206 64.95L206 96.46L261.95 96.46L261.95 110L190.93 110ZM275 10L281.08 10L281.08 104.48L333.4 104.48L333.4 110L275 110ZM345.58 10L351.66 10L351.66 110L345.58 110ZM369.89 10L377.39 10L426.89 81.82L439.93 101.87L439.93 10L446.01 10L446.01 110L438.57 110L388.97 38.03L375.84 17.76L375.84 110L369.89 110ZM464.22 10L470.3 10L470.3 69.25L532.65 10L540.7 10L496.24 52.15L541.52 110L534.04 110L491.85 56.1L470.3 76.49L470.3 110L464.22 110Z"/><path d="M558.64 120L566.43 120L624.96 0L617.17 0Z" fill="#7C97FF"/><path fill="#FFFFFF" d="M618.69 60L639.05 60C646.29 60 652.37 65.46 653.14 72.66C653.92 79.86 649.15 86.5 642.07 88.04L655.58 110L649.88 110L636.57 88.37L623.61 88.37L623.61 110L618.69 110ZM623.61 64.44L623.61 83.84L639.05 83.84C644.16 83.84 648.31 79.5 648.31 74.14C648.31 68.79 644.16 64.44 639.05 64.44ZM668.34 60L701.26 60L701.26 64.44L673.26 64.44L673.26 81.99L698.79 81.99L698.79 86.33L673.26 86.33L673.26 105.57L701.05 105.57L701.05 110L668.34 110ZM740.25 64.25C737.26 60.94 732.83 59.4 728.44 59.4C724.38 59.4 720.25 60.53 717 63.01C713.92 65.37 711.92 68.79 711.92 72.72C711.88 81.29 721.05 84.05 727.68 86.3C730.57 87.29 734.29 88.54 736.8 90.27C738.95 91.75 740.22 93.5 740.24 96.17C740.24 98.95 738.9 101.35 736.8 103.12C734.23 105.3 730.81 106.29 727.48 106.29C723.65 106.29 719.84 104.74 717.45 101.69L713.85 104.52C717.09 108.66 722.33 110.6 727.48 110.61C731.82 110.6 736.23 109.36 739.67 106.65C742.94 104.08 745.02 100.39 745.02 96.17C745.06 87.13 736.38 84.03 729.27 81.6C726.41 80.63 722.59 79.41 720.05 77.82C718.1 76.6 716.73 75.14 716.7 72.72C716.7 70.25 717.94 68.13 719.82 66.58C722.21 64.6 725.38 63.71 728.44 63.71C731.61 63.71 734.71 64.94 736.85 67.31ZM757.53 60L790.45 60L790.45 64.44L762.45 64.44L762.45 81.99L787.98 81.99L787.98 86.33L762.45 86.33L762.45 105.57L790.24 105.57L790.24 110L757.53 110ZM820.15 60L826.2 60L845.91 110L840.57 110L835.95 98.28L810.4 98.28L805.78 110L800.45 110ZM823.18 65.87L812.12 93.93L834.24 93.93ZM858.02 60L878.36 60C885.61 60 891.69 65.46 892.47 72.66C893.24 79.86 888.47 86.5 881.39 88.04L894.9 110L889.2 110L875.89 88.37L862.93 88.37L862.93 110L858.02 110ZM862.93 64.44L862.93 83.84L878.36 83.84C883.48 83.84 887.63 79.5 887.63 74.14C887.63 68.79 883.48 64.44 878.36 64.44ZM949.88 67.96C942.8 60.03 931.58 57.3 921.66 61.08C911.73 64.87 905.18 74.39 905.18 85C905.18 95.62 911.73 105.14 921.66 108.92C931.58 112.71 942.8 109.98 949.88 102.05L946.32 98.88C940.69 105.55 931.62 107.92 923.57 104.83C915.53 101.74 910.19 93.83 910.19 85C910.19 76.17 915.53 68.27 923.57 65.18C931.62 62.09 940.69 64.46 946.32 71.13ZM961.22 60L966.14 60L966.14 82.04L995.26 82.04L995.26 60L1000.18 60L1000.18 110L995.26 110L995.26 86.57L966.14 86.57L966.14 110L961.22 110Z"/></symbol></defs></svg>
 
 <header class="topo">
@@ -39,18 +47,21 @@
       <nav class="nav" id="nav" aria-label="Principal">
         <a href="#/" data-rota="inicio">Início</a>
         <a href="#/acoes" data-rota="mercado">Mercado</a>
-        <a href="#/ideias" data-rota="research">Research</a>
+        <a href="#/biblioteca" data-rota="research">Research</a>
         <a href="#/cursos" data-rota="cursos">Cursos</a>
         <a href="#/comunidade" data-rota="comunidade">Comunidade</a>
         <a href="#/planos" data-rota="planos">Planos</a>
       </nav>
       <!-- A busca é o maior elemento do topo, no centro da primeira linha (pedido do dono, 17/11/2026):
            o menu desceu para a linha de baixo. O texto longo vale no computador e o curto no celular. -->
-      <button class="busca-gatilho" id="abrir-busca" type="button" aria-label="Buscar ação, empresa ou setor">
+      <button class="busca-gatilho" id="abrir-busca" type="button" aria-label="Buscar ativos e publicações">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <span class="bg-longo">Busque por ticker, empresa ou setor</span><span class="bg-curto">Buscar ação ou empresa</span><kbd>⌘K</kbd>
+        <span class="bg-longo">Buscar ativo, setor ou publicação</span><span class="bg-curto">Buscar ativo ou publicação</span><kbd>⌘K</kbd>
       </button>
       <div class="topo-dir">
+        <a id="ed-favoritos" class="topo-ic" href="#/salvos" aria-label="Publicações salvas" title="Salvos">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.6L5 21V4.5a1 1 0 0 1 1-1Z"/></svg>
+        </a>
         <!-- Modo Trader (research/pro.html, desde 24/11/2026; nasceu "Modo Pro"): o terminal em tela cheia; só no computador. -->
         <a class="topo-pro" href="/research/pro.html" title="Modo Trader: o terminal em tela cheia, com gráfico, opções e a visão da equipe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 4v16M12 7v11M18 3v14"/><rect x="4" y="8" width="4" height="7" rx="1" fill="currentColor" stroke="none"/><rect x="10" y="10" width="4" height="5" rx="1" fill="currentColor" stroke="none"/><rect x="16" y="6" width="4" height="7" rx="1" fill="currentColor" stroke="none"/></svg>
@@ -62,8 +73,8 @@
         <button class="topo-ic" id="tema" type="button" title="Tema claro ou escuro" aria-label="Trocar tema">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
         </button>
-        <a class="topo-entrar" href="#/planos" data-assinar="entrar">Entrar</a>
-        <a class="btn btn-cobalto" href="#/planos" id="btn-assinar" data-assinar>Assinar</a>
+        <a class="topo-entrar" href="#/entrar">Entrar</a>
+        <a class="btn btn-cobalto" href="#/planos" id="btn-assinar">Ver planos</a>
         <span class="conta" id="conta" title="Sua conta"></span>
       </div>
     </div>
@@ -73,12 +84,25 @@
      o menu sobe com a página e a faixa gruda embaixo da linha do logo; no celular os três ficam fixos. -->
 <div class="topo-menu">
   <nav class="nav-movel" id="nav-movel" aria-label="Principal no celular">
-    <a href="#/" data-rota="inicio">Início</a><a href="#/acoes" data-rota="mercado">Mercado</a><a href="#/ideias" data-rota="research">Research</a><a href="#/cursos" data-rota="cursos">Cursos</a><a href="#/planos" data-rota="planos">Planos</a><a href="#/comunidade" data-rota="comunidade">Comunidade</a>
+    <a href="#/" data-rota="inicio">Início</a><a href="#/acoes" data-rota="mercado">Mercado</a><a href="#/biblioteca" data-rota="research">Research</a><a href="#/cursos" data-rota="cursos">Cursos</a><a href="#/comunidade" data-rota="comunidade">Comunidade</a><a href="#/planos" data-rota="planos">Planos</a>
   </nav>
 </div>
-<div class="fita"><div class="fita-linha" id="fita"></div></div>
+<div class="fita"><div class="wrap ed-cotacoes">
+  <div class="fita-linha" id="fita" role="region" aria-label="Cotações"></div>
+</div></div>
+<div id="ed-status" role="status" aria-live="polite"></div>
 
-<main id="conteudo"></main>
+<main id="conteudo" tabindex="-1">
+  <div class="tl-carregando" role="status"><p id="tl-andamento">Carregando mercado e relatórios…</p>
+  <div id="tl-retomar" hidden><h1>Não foi possível abrir a edição</h1><p>Confira sua conexão e carregue a página novamente.</p><a class="tl-acao forte" href="">Tentar novamente</a></div></div>
+  <noscript>Ative o JavaScript para consultar as cotações e os relatórios.</noscript>
+</main>
+<script>
+  setTimeout(function () {
+    const aviso=document.getElementById('tl-retomar');
+    if (aviso) { document.getElementById('tl-andamento').hidden=true; aviso.hidden=false; }
+  },12000);
+</script>
 
 <footer class="rodape">
   <div class="wrap rodape-grade">
@@ -86,12 +110,13 @@
       <a class="lockup lockup-escuro" href="#/" aria-label="The Link Research, início">
         <img class="lk-tlr-logo" src="/research/marca/the-link-research_assinatura_negativo.svg" alt="The Link Research">
       </a>
-      <p>O research da equipe e os cursos da The Link Educacional, numa conta só.</p>
+      <p>Acompanhe o mercado, explore ações e consulte os relatórios da The Link Research.</p>
     </div>
-    <div><h5>Plataforma</h5><a href="#/acoes">Ações</a><a href="#/ibovespa">Ibovespa</a><a href="#/alugadas">Mais alugadas</a><a href="#/encontrar">Encontrar ações</a><a href="#/simulador">Simulador</a><a href="#/agenda-corporativa">Agenda corporativa</a><a href="#/mercados">Mercados</a><a href="#/juros">Juros</a><a href="#/economia">Economia</a><a href="#/ideias">Ideias</a><a href="#/carteiras">Carteiras</a><a href="#/noticias">Notícias</a></div>
-    <div><h5>Research</h5><a href="#/ideias">Recomendações</a><a href="#/setores">Guias setoriais</a><a href="#/resultados">Temporada de resultados</a><a href="#/insiders">Administradores e controladores</a><a href="#/bancos">Bancos emissores</a><a href="#/fundos">Fundos de ações</a><a href="#/noticias">Abertura e fechamento</a><a href="#/aprender">Aprender</a></div>
-    <div><h5>The Link Research</h5><a href="#/planos">Planos</a><a href="#/planos">Para assessorias</a><a href="#/planos" data-assinar>Fale com a equipe</a></div>
+    <div><h5>Mercado</h5><a href="#/acoes">Ações</a><a href="#/ibovespa">Ibovespa</a><a href="#/fii">FIIs</a><a href="#/etf">ETFs</a><a href="#/mercados">Mercados globais</a><a href="#/mapa/sp500">Mapa do S&amp;P 500</a><a href="#/mapa/nasdaq100">Mapa do Nasdaq-100</a><a href="#/cripto">Criptomoedas</a><a href="#/juros">Juros</a><a href="#/economia">Economia</a></div>
+    <div><h5>Research</h5><a href="#/biblioteca">Relatórios e guias</a><a href="#/salvos">Salvos</a><a href="#/ideias">Recomendações</a><a href="#/carteiras">Carteiras</a><a href="#/noticias">Notícias e boletins</a><a href="#/setores">Guias setoriais</a><a href="#/resultados">Resultados</a><a href="#/agenda-corporativa">Agenda corporativa</a><a href="#/bancos">Bancos emissores</a><a href="#/fundos">Fundos de ações</a></div>
+    <div><h5>The Link Research</h5><a href="#/cursos">Cursos e mentorias</a><a href="#/comunidade">Comunidade</a><a href="#/planos">Planos</a><a href="#/ajuda">Central de ajuda</a><a href="#/minha-carteira">Minha carteira</a><a href="#/encontrar">Encontrar ações</a><a href="#/comparar">Comparar ativos</a><a href="#/alugadas">Mais alugadas</a><a href="#/simulador">Simulador</a><a href="#/aprender">Glossário</a></div>
   </div>
+  <div class="wrap ed-base"><span>The Link Research</span><button type="button" data-saltar="conteudo">Voltar ao topo ↑</button></div>
   <div class="rodape-legal"><div class="wrap">
     <p>The Link Research · GTF Capital. Conteúdo informativo, preparado pela equipe de análise. Não constitui oferta nem recomendação individual de investimento; rentabilidade passada não garante resultado futuro. Os textos de abertura e fechamento são montados automaticamente a partir dos números do dia.</p>
     <p>Fontes: B3 (cotações, eventos e carteiras teóricas), CVM (demonstrações e comunicados), Banco Central, IBGE e Tesouro Nacional. Cotações da B3 atualizadas na abertura, com atraso de 15 minutos, e no fechamento do pregão; indicadores pelo último fechamento oficial. Logos das empresas são marcas de seus titulares.</p>
@@ -105,13 +130,13 @@
 </div>
 
 <div class="veu" id="veu"></div>
-<div class="busca-caixa" id="busca" role="dialog" aria-label="Buscar">
+<div class="busca-caixa" id="busca" role="dialog" aria-modal="true" aria-label="Buscar">
   <div class="busca-entrada">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="busca-campo" type="text" placeholder="Ticker, empresa, setor ou carteira" autocomplete="off" spellcheck="false">
+    <input id="busca-campo" type="text" role="combobox" aria-label="Pesquisar empresas, ativos e publicações" aria-autocomplete="list" aria-expanded="false" aria-controls="busca-res" placeholder="Empresa, ativo, setor ou publicação" autocomplete="off" spellcheck="false">
     <kbd>esc</kbd>
   </div>
-  <div class="busca-res" id="busca-res"></div>
+  <div class="busca-res" id="busca-res" role="listbox" aria-label="Resultados da busca"></div>
   <div class="busca-pe"><span><kbd>↑</kbd> <kbd>↓</kbd> navegar</span><span><kbd>↵</kbd> abrir</span><span><kbd>/</kbd> ou <kbd>⌘K</kbd> de qualquer tela</span></div>
 </div>
 <aside class="gaveta" id="gaveta" aria-label="Pergunte à The Link Research">
@@ -121,7 +146,7 @@
     <button class="gaveta-fechar" id="fechar-ia" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="gaveta-corpo" id="ia-corpo"></div>
-  <div class="gaveta-pe"><input id="ia-campo" placeholder="Pergunte sobre uma ação, carteira ou o mercado"><button class="btn btn-cobalto" id="ia-enviar" type="button">Enviar</button></div>
+  <div class="gaveta-pe"><input id="ia-campo" aria-label="Pergunta sobre o mercado" placeholder="Pergunte sobre uma ação, carteira ou o mercado"><button class="btn btn-cobalto" id="ia-enviar" type="button">Enviar</button></div>
 </aside>
 
 <script src="/research/dados.js"></script>
@@ -161,6 +186,9 @@
 <script src="/research/admin.js"></script>
 <script src="/research/consenso.js"></script>
 <script src="/research/plataforma.js"></script>
+<script src="/research/painel.js"></script>
+<script src="/research/portal.js"></script>
+<script src="/research/editorial.js"></script>
 <script src="/research/app.js"></script>
 </body>
 </html>

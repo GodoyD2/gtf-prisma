@@ -43,13 +43,29 @@ const css = fs.readFileSync(path.join(RAIZ, 'app/css/guia.css'), 'utf8');
 
 function paginaHtml(doc) {
   const C = globalThis.PrismaCapas;
-  const { paginas } = paginasDoGuia({ ...doc, ids: 'guip', capa: 'livro', arte: { svg: C.arte(doc.livro, { cls: 'gui-cl-arte', id: 'guip' }), fundo: C.fundo(doc.livro) } });
+  // A impressão usa HTML temporário, fora da raiz servida. Embuta a gravura para o PDF funcionar sem servidor.
+  const rota = C.caminho(doc.livro);
+  const dados = rota ? fs.readFileSync(path.join(RAIZ, rota)).toString('base64') : '';
+  const arte = { svg: C.arte(doc.livro, { cls: 'gui-cl-arte', id: 'guip', dados }), fundo: C.fundo(doc.livro) };
+  const { paginas } = paginasDoGuia({ ...doc, ids: 'guip', capa: 'livro', arte });
   // A cópia de impressão do Guia é a mesma do botão "Imprimir ou salvar em PDF": só que aqui é o documento inteiro.
   return {
     paginas: paginas.length,
     html: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${doc.nome} - ${doc.edicao.mes}${doc.rascunho ? ' (rascunho)' : ''}</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@118,800&display=swap" rel="stylesheet">
 <style>${css}
+/* Regras exclusivas da folha de abertura dos PDFs públicos. */
+.gui-impressao .gui-capa-l .gui-cl-luz{display:none}
+.gui-impressao .gui-capa-l .gui-cl-arte{top:auto;bottom:81mm;right:0;width:132mm;height:auto}
+.gui-impressao .gui-capa-l .gui-cl-meio{max-width:143mm}
+.gui-impressao .gui-capa-l .gui-t1{font:400 95px/.95 "Times New Roman",Times,serif;letter-spacing:-.04em;max-width:8ch}
+.gui-impressao .gui-capa-l .gui-cl-base{margin-top:18mm}
+
+${doc.livro === 'bdrs' ? `
+.gui-impressao .gui-capa-l :is(.gui-t1,.gui-capa-kicker,.gui-capa-kicker b,.gui-capa-kicker i,.gui-capa-meta,.gui-capa-meta b,.gui-t3,.gui-cd-n b,.gui-cd-n span,.gui-capa-pe,.gui-capa-pe *){color:#1b1346;border-color:#1b13465c}
+.gui-impressao .gui-capa-l .gui-cl-base{border-color:#1b134650}
+.gui-impressao .gui-capa-l .gui-logo-capa path{fill:#1b1346}
+` : ''}
 @page { size: A4 landscape; margin: 0; }
 html,body{margin:0;padding:0;background:#fff}
 .gui-impressao{display:block !important;background:#fff}

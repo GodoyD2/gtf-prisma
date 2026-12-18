@@ -1,33 +1,14 @@
-/* Estante de relatórios na página inicial do site (research/, desde 24/11/2026). Pedido do dono: "na página principal,
- * precisamos produzir alguma área, perto do início, que tenha um atalho pros nossos relatórios. Como por exemplo o
- * stock guide, guias setoriais". Dos três cenários do protótipo (prototipo/relatorios-home/, fora do git), ele escolheu
- * o primeiro, a estante.
- *
- * - Uma capa por relatório: Guia de Ações e Guia de BDRs (mês e cobertura do pacote do dia), guias setoriais, carteiras
- *   recomendadas e a abertura ou o fechamento mais recente.
- * - Cada relatório tem a sua tinta e o seu desenho (research/capas-arte.js, desde 27/11/2026): as capas dos dois guias
- *   eram o mesmo livro com outra cor, e o dono achou "muito genérico e igual um ao outro". Sem o arquivo da arte, a
- *   capa sai só com o texto.
- * - Guias setoriais abrem #/setores quando a página existe (deps.setores); sem ela, "Em breve", sem link (clicar e cair
- *   em outra página enganaria).
- * - O selo "Assinantes" só aparece para quem vê como Visitante (body.gratuito), como o resto da trava do site.
- * - Tudo sai do window.PRISMA, já carregado: nada é buscado na rede. As capas são decoração (aria-hidden); o texto
- *   embaixo de cada uma é o que se lê.
- */
+/* Coleção do site. A capa é decorativa. Título e edição permanecem disponíveis
+ * para leitores de tela, com o dado da publicação visível abaixo da gravura. */
 (function (raiz) {
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const escPadrao = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
   const extenso = (d) => (d ? `${Number(d.slice(8, 10))} de ${MESES[Number(d.slice(5, 7)) - 1]}` : '');
-  // "Novembro 2026" -> "nov · 2026", o canto da capa.
-  const mesCurto = (m) => (m ? `${m.slice(0, 3)} · ${m.slice(-4)}` : '');
+  const mesCurto = (m) => m && /[0-9]{4}$/.test(m) ? `${m.slice(0, 3)} ${m.slice(-4)}` : '';
   const nf = new Intl.NumberFormat('pt-BR');
-  // O símbolo da marca (research/marca): o T, a barra a 64° e o L.
-  const TL = '<svg class="est-tl" viewBox="0 0 103.14 120" aria-hidden="true"><path d="M0 0H53.94V8.94H32.04V66H21.9V8.94H0Z"/><path class="b" d="M15.16 120L22.95 120L81.48 0L73.69 0Z"/><path d="M64.59 54H68.61V116.36H103.14V120H64.59Z"/></svg>';
-  // A marca no alto da capa dos relatórios, e a arte de cada um (research/capas-arte.js).
   const MARCA = '<svg class="est-capa-marca" viewBox="0 0 103.14 120" aria-hidden="true"><path d="M0 0H53.94V8.94H32.04V66H21.9V8.94H0Z"/><path class="b" d="M15.16 120L22.95 120L81.48 0L73.69 0Z"/><path d="M64.59 54H68.61V116.36H103.14V120H64.59Z"/></svg>';
   const ARTE_DE = { guia: 'acoes', bdrs: 'bdrs', setor: 'setores' };
-  const SETA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const CADEADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
   const diaSeguinte = (d) => { const [a, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(a, m - 1, dd + 1)).toISOString().slice(0, 10); };
@@ -92,30 +73,26 @@
     return lista;
   }
 
-  const peDaCapa = (it) => (it.pe || []).map(([v, rot, antes]) => (antes ? `<span>${escPadrao(rot)} <b>${escPadrao(v)}</b></span>` : `<span><b>${escPadrao(v)}</b> ${escPadrao(rot)}</span>`)).join('');
-
-  /** A capa dos relatórios (os dois guias e os setoriais): a tinta e o desenho de cada um, o mês e o título embaixo. */
-  function capaDeRelatorio(it, esc) {
-    const C = raiz.PrismaCapas || {}; const qual = ARTE_DE[it.id];
-    const fundo = C.fundo ? C.fundo(qual) : ''; const pe = peDaCapa(it);
-    return `<div class="est-moldura" aria-hidden="true"><div class="est-capa est-capa-rel est-capa-${it.id}"${fundo ? ` style="background:${fundo}"` : ''}><div class="est-capa-luz"></div>${C.arte ? C.arte(qual, { cls: 'est-capa-arte', id: 'est' }) : ''}
-      <div class="est-capa-topo"><span>${MARCA}The Link Research</span></div>
-      <div class="est-capa-meio"><span class="est-capa-ed">${esc(it.ed)}</span><b class="est-capa-tit">${esc(it.titulo)}</b></div>
-      ${pe ? `<div class="est-capa-pe">${pe}</div>` : ''}</div></div>`;
+  function capa(it, esc, mes) {
+    const C = raiz.PrismaCapas;
+    const chave = ARTE_DE[it.id] || (it.id === 'cart' ? 'carteiras' : /abertura/i.test(it.kicker) ? 'abertura' : 'mercado');
+    const titulo = it.titulo.split(' ');
+    const quebra = it.id === 'guia' || it.id === 'bdrs' ? 2 : 1;
+    const canto = it.data ? `${it.data.slice(8, 10)} ${(MESES[Number(it.data.slice(5, 7)) - 1] || '').slice(0, 3)} ${it.data.slice(0, 4)}` : mesCurto(it.id === 'setor' ? mes : it.ed);
+    const gravura = C?.arte(chave, { cls: ARTE_DE[it.id] ? 'est-capa-arte' : 'ed-gravura', id: 'est' }) || '';
+    const fundo = C?.fundo(chave) || (['acoes', 'carteiras'].includes(chave) ? '#172954' : '#d7e0ee');
+    return `<div class="est-moldura" aria-hidden="true"><div class="est-capa est-capa-${it.id} ed-${chave}" style="background:${fundo}">
+      ${gravura}<div class="ed-assinatura"><span>${MARCA}The Link Research</span><span>${esc(canto)}</span></div>
+      <b class="ed-titulo">${esc(titulo.slice(0, quebra).join(' '))}<br>${esc(titulo.slice(quebra).join(' '))}</b>
+    </div></div>`;
   }
 
-  /** A capa de um item da estante. Carteiras e o post do dia ficam na família da capa do site (fundo escuro e a marca-d'água). */
-  function capa(it, esc) {
-    if (ARTE_DE[it.id]) return capaDeRelatorio(it, esc);
-    const canto = it.id === 'dia' ? dm(it.data) : mesCurto(it.ed);
-    let corpo = '';
-    if (it.id === 'cart') corpo = `<div class="est-capa-barras">${it.carteiras.map((c, i) => `<i style="--c:${esc(c.cor || '#7c97ff')};--h:${[58, 82, 70][i] || 60}%"></i>`).join('')}</div>`;
-    else if (it.id === 'dia') corpo = `<p class="est-capa-manchete">${esc(it.desc)}</p>`;
-    const pe = it.id === 'cart' ? it.carteiras.map((c) => `<span><i style="background:${esc(c.cor || '#7c97ff')}"></i>${esc(c.nome)}</span>`).join('') : peDaCapa(it);
-    return `<div class="est-moldura" aria-hidden="true"><div class="est-capa est-capa-${it.id}${it.fech ? ' est-capa-fech' : ''}">${TL}
-      <div class="est-capa-topo"><span>The Link Research</span><span>${esc(canto)}</span></div>
-      <div class="est-capa-meio"><span class="est-capa-kicker">${esc(it.kicker)}</span><b class="est-capa-tit">${esc(it.titulo)}</b>${it.id === 'dia' ? '' : `<span class="est-capa-ed">${esc(it.ed)}</span>`}</div>
-      ${corpo}${pe ? `<div class="est-capa-pe">${pe}</div>` : ''}</div></div>`;
+  function dado(it) {
+    if (it.id === 'cart') return `${it.carteiras.length} ${it.carteiras.length === 1 ? 'carteira' : 'carteiras'}`;
+    if (it.id === 'dia') return it.ed;
+    if (it.id === 'setor' && !it.pe?.length) return 'Consultar setores';
+    if (it.pe?.length) return it.pe.map(([valor, nome, antes]) => antes ? `${nome} ${valor}` : `${valor} ${nome}`).join(' · ');
+    return it.ed;
   }
 
   /** A seção inteira, para entrar logo depois da faixa escura do topo da home. Sem relatório nenhum, nada. */
@@ -126,15 +103,16 @@
     if (!lista.some((it) => !it.breve)) return '';
     const cad = IC.cadeado || CADEADO;
     const item = (it) => {
-      const linha = `<div class="est-linha">${it.breve ? '<span class="est-breve">Em breve</span>' : `<span class="est-ed">${esc(it.ed)}</span>`}${it.trava ? `<span class="est-cad">${cad}Assinantes</span>` : ''}</div>`;
-      const txt = `<div class="est-txt">${linha}<h3>${esc(it.titulo)}</h3></div>`;
-      return it.href ? `<a class="est-item" href="${esc(it.href)}">${capa(it, esc)}${txt}</a>` : `<div class="est-item est-item-breve">${capa(it, esc)}${txt}</div>`;
+      const linha = `<div class="est-linha">${it.breve ? '<span class="est-breve">Em breve</span>' : `<span class="ed-dado">${esc(dado(it))}</span>`}${it.trava ? `<span class="est-cad">${cad}Assinantes</span>` : ''}</div>`;
+      const txt = `<div class="est-txt"><h3>${esc(it.titulo)}</h3>${linha}<span class="ed-oculto">${it.id === 'dia' ? esc(it.desc) : esc(it.ed)}</span></div>`;
+      const conteudo = capa(it, esc, P?.guia?.mes) + txt;
+      return it.href ? `<div class="ed-livro"><a class="est-item" href="${esc(it.href)}">${conteudo}</a>${raiz.PrismaEditorial?.botao(it.href,it.titulo) || ''}</div>` : `<div class="est-item est-item-breve">${conteudo}</div>`;
     };
     return `<section class="est" aria-labelledby="est-titulo"><div class="wrap">
-      <div class="secao-cab"><div><p class="sobre">The Link Research</p><h2 class="titulo-secao" id="est-titulo">Relatórios e guias</h2></div><a class="mais" href="#/planos">O que vem em cada plano ${IC.seta || SETA}</a></div>
+      <div class="secao-cab"><div><p class="sobre">The Link Research</p><h2 class="titulo-secao" id="est-titulo">Relatórios e guias</h2></div><div class="ed-acoes-estante"><a class="mais ed-planos" href="#/planos">Ver planos</a><a class="mais" href="#/biblioteca">Ver biblioteca ${IC.seta || '→'}</a></div></div>
       <div class="est-estante">${lista.map(item).join('')}</div>
     </div></section>`;
   }
 
-  raiz.PrismaEstante = { html, itens, postDaVez };
+  raiz.PrismaEstante = { html, itens, postDaVez, capa };
 })(typeof window !== 'undefined' ? window : globalThis);
