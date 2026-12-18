@@ -278,7 +278,7 @@ function linhasDoUniverso(universo, config) {
 const BDRS_POR_FAIXA = {
   'Semicondutores': [['NVDC34', 'NVDA'], ['TSMC34', 'TSM'], ['AVGO34', 'AVGO'], ['MUTC34', 'MU'], ['A1MD34', 'AMD'], ['ASML34', 'ASML'],
     ['ITLC34', 'INTC'], ['QCOM34', 'QCOM'], ['A1MT34', 'AMAT'], ['L1RC34', 'LRCX'], ['M2RV34', 'MRVL'], ['SKHY34', 'SKHY'], ['K1LA34', 'KLAC'],
-    ['TEXA34', 'TXN']],
+    ['TEXA34', 'TXN'], ['T2ER34', 'TER']],
   'Software e segurança digital': [['MSFT34', 'MSFT'], ['ORCL34', 'ORCL'], ['P2LT34', 'PLTR'], ['C2RW34', 'CRWD'], ['P2AN34', 'PANW'],
     ['N2ET34', 'NET'], ['F1TN34', 'FTNT'], ['D1DG34', 'DDOG'], ['ANTH34', 'ANT'], ['O1KT34', 'OKTA'], ['S1NP34', 'SNPS'], ['A1KA34', 'AKAM'],
     ['S2NW34', 'SNOW'], ['Z2SC34', 'ZS'], ['C1DN34', 'CDNS'], ['N1OW34', 'NOW'], ['SSFO34', 'CRM'], ['ADBE34', 'ADBE'], ['R2PD34', 'RPD'],
@@ -301,7 +301,7 @@ const BDRS_POR_FAIXA = {
   'Petróleo e mineração': [['EXXO34', 'XOM'], ['CHVX34', 'CVX'], ['FCXO34', 'FCX'], ['N1EM34', 'NEM'], ['RIOT34', 'RIO'], ['S2GM34', 'SGML'],
     ['TXSA34', 'TX'], ['M2PM34', 'MP'], ['S1BS34', 'SBSW'], ['COPH34', 'COP'], ['OXYP34', 'OXY']],
   'Indústria, defesa e transporte': [['SPCX34', 'SPCX'], ['CATP34', 'CAT'], ['RYTT34', 'RTX'], ['BOEI34', 'BA'], ['E1TN34', 'ETN'], ['V1RT34', 'VRT'],
-    ['U1AL34', 'UAL'], ['AALL34', 'AAL'], ['EVEB31', 'EVEX'], ['Q2SC34', 'QS']],
+    ['U1AL34', 'UAL'], ['AALL34', 'AAL'], ['EVEB31', 'EVEX'], ['Q2SC34', 'QS'], ['ARNC34', 'HWM']],
   'Energia elétrica': [['V1ST34', 'VST'], ['NEXT34', 'NEE'], ['G2EV34', 'GEV'], ['FSLR34', 'FSLR']],
   'Agronegócio': [['DEEC34', 'DE'], ['F1MC34', 'FMC'], ['MOSC34', 'MOS']],
 };
