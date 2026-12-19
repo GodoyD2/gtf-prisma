@@ -41,6 +41,13 @@ body #fita{display:flex;min-width:0;flex:auto;min-height:40px;overflow:hidden;al
  #conteudo .pn-capa .pf-nt-caixa,#conteudo .pn-chamadas{margin-top:clamp(14px,2.1svh,24px);padding-block:clamp(12px,1.8svh,20px)}
  #conteudo .pn-capa .hf-vistos{margin-bottom:12px}
 }
+/* Em notebooks baixos, a lista de ativos vistos também ocupa uma linha. */
+@media(min-width:761px) and (max-height:815px){
+ #conteudo .pn-capa:has(.hf-vistos){--pn-acima:12px}
+ #conteudo .pn-capa>.hf-vistos+.pn-dupla{min-height:clamp(360px,min(55svh - 14px,42vw),435px)}
+ #conteudo .pn-capa:has(.hf-vistos) .pf-nt-caixa{margin-top:12px;padding-block:11px}
+ #conteudo .pn-capa:has(.hf-vistos)~.est{margin-top:19px}
+}
 #conteudo #hf-noticias .hn-arte::after{background:linear-gradient(0deg,#030f20eb 0%,#0612229c 32%,#0510210a 75%,#020d1f66 100%),linear-gradient(95deg,#03101f9e,#06142724 76%)}
 #conteudo #hf-noticias .hn-slide .hn-txt .hn-tit{font-size:clamp(29px,min(3.15vw,4.9svh),50px);line-height:1.06}
 #conteudo #hf-noticias .hn-txt{padding:32px clamp(20px,2.1vw,34px) 24px;gap:17px}
