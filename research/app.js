@@ -1419,16 +1419,18 @@
     e.ind?.dy > 0 ? `<span class="hn-dado"><small>DY</small><b>${pct(e.ind.dy, 1)}</b></span>` : '',
     fin(e.vm) ? `<span class="hn-dado"><small>Valor de mercado</small><b>${grande(e.vm)}</b></span>` : '',
   ].join('');
+  function imagemDoDestaque(opcoes, usadas, i) {
+    const foto = window.PrismaRodizio?.escolher(opcoes, usadas) || FS.escolher(opcoes, usadas);
+    usadas.add(foto);
+    return `<img src="/research/fotos/${esc(foto)}.jpg" data-foto="${esc(foto)}" data-temas="${esc(opcoes.join(' '))}" alt="" fetchpriority="${i ? 'low' : 'high'}">`;
+  }
   function slideHtml(s, i, n, usadas) {
     const fora = ' target="_blank" rel="noopener noreferrer"';
     let arte; let meta; let titulo; let href; let corpo; let pe; let alvo = '';
     if (s.tipo === 'post') {
       const p = s.p;
       href = `#/post/${p.id}`;
-      const foto = FS.escolher(opcoesDeFoto(p), usadas);
-      usadas.add(foto);
-      const imagem = p.tipo === 'Abertura' && !p.fotos?.length ? '/research/editorial/ponte.webp' : `/research/fotos/${foto}.jpg`;
-      arte = `<img src="${esc(imagem)}" alt="" fetchpriority="${i ? 'low' : 'high'}">`;
+      arte = imagemDoDestaque(opcoesDeFoto(p), usadas, i);
       meta = `<span class="hn-fonte">${esc(p.tipo)} do mercado</span><span>${quandoCurto(p.data, p.hora)}</span>`;
       titulo = p.titulo;
       corpo = `<p class="hn-dek">${semQuebra(esc(p.linhaFina))}</p>`;
@@ -1438,9 +1440,7 @@
       const cvm = s.tipo === 'cvm';
       href = cvm ? x.link : x.url;
       alvo = fora;
-      const foto = FS.escolher(FS.porTexto([x.titulo, x.assunto, EMP[x.t]?.setor]), usadas);
-      usadas.add(foto);
-      arte = `<img src="/research/fotos/${esc(foto)}.jpg" alt="" fetchpriority="${i ? 'low' : 'high'}">`;
+      arte = imagemDoDestaque(FS.porTexto([x.titulo, x.assunto, x.t, EMP[x.t]?.setor]), usadas, i);
       meta = cvm ? `<span class="hn-fonte">Comunicado à CVM</span><span>${quandoCurto(x.dt)}</span>` : `<span class="hn-fonte">${esc(x.fonte || 'Imprensa')}</span><span>${haQuanto(x.em)}</span>`;
       meta = window.PrismaPainel.marca(x, EMP, logo) + meta;
       titulo = cvm ? x.assunto : x.titulo;
@@ -1472,6 +1472,7 @@
     if (n < 2) return () => {};
     const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const contador = raiz.querySelector('.hn-cont b');
+    const rodizio = window.PrismaRodizio?.ligar(slides);
     let atual = 0;
     let arrastou = false;
     const pausas = new Set(calmo ? ['calmo'] : []);
@@ -1490,6 +1491,7 @@
       botoes[atual].classList.add('on');
       botoes[atual].setAttribute('aria-current', 'true');
       if (contador) contador.textContent = atual + 1;
+      rodizio?.mostrar(atual);
     };
     raiz.addEventListener('animationend', (ev) => { if (ev.animationName === 'hn-enche' && ev.target.parentElement === botoes[atual]) ir(atual + 1); });
     // Clique depois de arrastar não abre o link que estava embaixo do dedo.
@@ -1540,7 +1542,7 @@
       io = new IntersectionObserver(([r]) => pausar('fora', !r.isIntersecting), { threshold: 0.35 });
       io.observe(palco);
     }
-    return () => { document.removeEventListener('visibilitychange', aba); io?.disconnect(); };
+    return () => { document.removeEventListener('visibilitychange', aba); io?.disconnect(); rodizio?.desligar(); };
   }
 
   /*

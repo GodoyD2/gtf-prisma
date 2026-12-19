@@ -25,7 +25,7 @@ body #fita{display:flex;min-width:0;flex:auto;min-height:40px;overflow:hidden;al
  display:flex;flex-direction:column;
  /* Reservamos o fim da tela para os relatórios. A manchete e o gráfico crescem
     juntos e preservam a altura mínima de leitura em janelas baixas. */
- min-height:calc(82svh - var(--topo) - var(--pn-menu) - max(var(--fita),40px) - 3px - var(--pn-acima) - var(--pn-entre-secoes))
+ min-height:calc(89svh - var(--topo) - var(--pn-menu) - max(var(--fita),40px) - 3px - var(--pn-acima) - var(--pn-entre-secoes))
 }
 @media(max-width:1020px){#conteudo .pn-capa{--pn-menu:42px}}
 .pn-capa>.pn-dupla{flex:1 0 auto}
@@ -34,8 +34,15 @@ body #fita{display:flex;min-width:0;flex:auto;min-height:40px;overflow:hidden;al
 .pn-dupla>:only-child{grid-column:1/-1}
 #conteudo .pn-dupla .ed-capa,#conteudo .pn-dupla .ed-indice{background:none;border:0;box-shadow:none;padding:0;margin:0}
 #conteudo .pn-dupla #hf-noticias{height:100%;gap:0}
-#conteudo #hf-noticias .hn-palco{min-height:clamp(300px,min(22vw,43svh),366px)}
-#conteudo #hf-noticias .hn-slide .hn-txt .hn-tit{font-size:clamp(29px,min(3.15vw,4.6svh),50px);line-height:1.06}
+/* A dupla preserva a área de imagem mesmo com a faixa de ativos vistos. */
+@media(min-width:761px){
+ #conteudo .pn-capa>.pn-dupla{min-height:clamp(364px,min(55svh,42vw),720px)}
+ #conteudo #hf-noticias .hn-palco{min-height:100%}
+ #conteudo .pn-capa .pf-nt-caixa,#conteudo .pn-chamadas{margin-top:clamp(14px,2.1svh,24px);padding-block:clamp(12px,1.8svh,20px)}
+ #conteudo .pn-capa .hf-vistos{margin-bottom:12px}
+}
+#conteudo #hf-noticias .hn-arte::after{background:linear-gradient(0deg,#030f20eb 0%,#0612229c 32%,#0510210a 75%,#020d1f66 100%),linear-gradient(95deg,#03101f9e,#06142724 76%)}
+#conteudo #hf-noticias .hn-slide .hn-txt .hn-tit{font-size:clamp(29px,min(3.15vw,4.9svh),50px);line-height:1.06}
 #conteudo #hf-noticias .hn-txt{padding:32px clamp(20px,2.1vw,34px) 24px;gap:17px}
 #conteudo #hf-noticias .hn-nav{margin:0 22px 25px 0}
 #conteudo #hf-noticias .hn-txt .hn-dados{display:none}
@@ -115,10 +122,10 @@ body #fita{display:flex;min-width:0;flex:auto;min-height:40px;overflow:hidden;al
  #conteudo .ed-indice .hi-rot{display:block;line-height:1.2}
  #conteudo .ed-indice .hi-ctx{line-height:1.25}
  #conteudo .pn-dupla .hf-ibov,.pn-dupla .pn-abertura{gap:8px}
- #conteudo .ed-indice .hf-ibov .grafico{flex:1 0 100px;min-height:85px;height:100px}
- #conteudo #hf-noticias .hn-palco{min-height:clamp(208px,26svh,265px)}
+ #conteudo .ed-indice .hf-ibov .grafico{flex:1 0 115px;min-height:100px;height:115px}
+ #conteudo #hf-noticias .hn-palco{min-height:clamp(262px,34svh,360px)}
  #conteudo #hf-noticias .hn-slide .hn-txt .hn-tit{font-size:clamp(23px,6.3vw,32px);-webkit-line-clamp:4}
- #conteudo #hf-noticias .hn-txt{padding:27px 16px 12px;gap:8px}
+ #conteudo #hf-noticias .hn-txt{padding:30px 16px 16px;gap:12px}
  #conteudo #hf-noticias .hn-meta{flex-wrap:nowrap;min-width:0;padding-right:32px}
  #conteudo #hf-noticias .hn-meta .hn-fonte{min-width:0}
  #conteudo #hf-noticias .hn-meta>span:last-of-type{flex:none}

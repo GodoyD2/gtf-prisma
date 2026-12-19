@@ -14,8 +14,8 @@
  *   do próprio texto (`porTexto`): o assunto mais específico primeiro (petróleo, Fed, IA, STF...), na ordem em
  *   que aparece, e só depois o genérico (bolsa, dólar). A foto da bolsa do fechamento segue o dia: velas
  *   vermelhas na queda de 0,5% ou mais, verdes na alta.
- * - A home não repete foto (`escolher`): cada matéria do quadro fica com a primeira opção dela que ainda não
- *   apareceu antes, depois com outra do mesmo grupo (as três da bolsa, as quatro do petróleo...).
+ * - A manchete usa esses temas nos álbuns de rodizio.js. As demais capas mantêm a seleção editorial
+ *   da primeira foto livre (`escolher`).
  *
  * As fotos são do Unsplash (licença de uso livre, inclusive comercial, sem atribuição obrigatória), baixadas em
  * 1600 x 840 (o recorte 1200 x 630 da capa, em dobro), com o id de cada uma em `unsplash`. Foto nova tem de se
@@ -169,11 +169,11 @@
     [/\bnatal(?:ino|ina)?\b|black friday|compras de fim de ano/i, null, ['natal', 'varejo']],
     [/varejo|varejista|vendas no|consumo|shopping/i, null, ['varejo', 'supermercado']],
     [/cart[ãa]o|cart[õo]es|maquininha|meios de pagamento|\bpix\b|cr[ée]dito|inadimpl/i, null, ['pagamentos']],
-    [/\bbancos?\b|banc[áa]ri|ita[úu]|bradesco|santander|banco do brasil|nubank|\bbtg\b/i, /\bBBAS3\b|\bITUB4\b|\bBBDC4\b|\bSANB11\b|\bBPAC11\b/, ['bancos', 'bancos-predio', 'sao-paulo']],
+    [/\bbancos?\b|banc[áa]ri|seguradora|seguridade|previd[êe]ncia|\bseguros?\b|ita[úu]|bradesco|santander|banco do brasil|nubank|\bbtg\b/i, /\b(?:CXSE3|BBSE3|PSSA3|BBAS3)\b|\bITUB4\b|\bBBDC4\b|\bSANB11\b|\bBPAC11\b/, ['bancos', 'bancos-predio', 'sao-paulo']],
     [/payroll|desemprego|\bempregos?\b|sal[áa]rios?|mercado de trabalho/i, /\bCaged\b|\bPNAD/, ['emprego']],
     [/carros? el[ée]tric|ve[íi]culos? el[ée]tric|\bbyd\b|\btesla\b|l[íi]tio/i, null, ['carro-eletrico', 'industria']],
     [/ind[úu]stria|montadora|ve[íi]culos|\bweg\b|f[áa]bricas?\b/i, null, ['industria']],
-    [/constru[çt]|imobili[áa]ri|minha casa|incorporador/i, null, ['construcao']],
+    [/\b(?:MRVE3|MRV|CYRE3|DIRR3|CURY3|TEND3|EVEN3|EZTC3|Cyrela|Direcional)\b|constru[çt]|imobili[áa]ri|minha casa|incorporador/i, null, ['construcao']],
     [/energia solar|\bsolar(?:es)?\b|fotovolt/i, null, ['solar', 'eolica']],
     [/e[óo]lic|renov[áa]ve|energia limpa|transi[çc][ãa]o energ/i, null, ['eolica', 'solar']],
     [/energia el[ée]trica|eletrobras|\baxia\b|transmiss|distribuidora|conta de luz|\baneel\b|setor el[ée]trico/i, null, ['energia', 'hidreletrica']],
@@ -206,6 +206,10 @@
     const especificas = []; const genericas = [];
     (textos || []).forEach((s, ti) => {
       if (!s) return;
+      // A instituição financeira também aparece sem a palavra “Banco” nas manchetes.
+      if (/banco safra|safra (?:avalia|vê|eleva|corta|projeta|recomenda|reduz)|(?:diz|segundo|analistas? d[oa]) (?:o )?safra|seguridade|\b(?:CXSE3|BBSE3)\b/i.test(s)) {
+        s = s.replace(/\bSafra\b/g, 'instituição financeira');
+      }
       REGRAS.forEach(([ci, cs, fotos, generica], ri) => {
         const ps = [posicao(ci, s), posicao(cs, s)].filter((p) => p >= 0);
         if (!ps.length) return;
