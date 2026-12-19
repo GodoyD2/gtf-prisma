@@ -297,7 +297,7 @@ const BDRS_POR_FAIXA = {
   'Serviços financeiros': [['BERK34', 'BRK.B'], ['VISA34', 'V'], ['STOC34', 'STNE'], ['PAGS34', 'PAGS'], ['MSCD34', 'MA'], ['SPGI34', 'SPGI'],
     ['PYPL34', 'PYPL'], ['BLAK34', 'BLK'], ['AXPB34', 'AXP']],
   'Cripto': [['M2ST34', 'MSTR'], ['C2OI34', 'COIN']],
-  'Saúde': [['LILY34', 'LLY'], ['M1RN34', 'MRNA'], ['JNJB34', 'JNJ'], ['UNHH34', 'UNH'], ['N1VO34', 'NVO'], ['MRCK34', 'MRK'], ['PFIZ34', 'PFE']],
+  'Saúde': [['LILY34', 'LLY'], ['M1RN34', 'MRNA'], ['JNJB34', 'JNJ'], ['UNHH34', 'UNH'], ['N1VO34', 'NVO'], ['MRCK34', 'MRK'], ['PFIZ34', 'PFE'], ['I1SR34', 'ISRG']],
   'Petróleo e mineração': [['EXXO34', 'XOM'], ['CHVX34', 'CVX'], ['FCXO34', 'FCX'], ['N1EM34', 'NEM'], ['RIOT34', 'RIO'], ['S2GM34', 'SGML'],
     ['TXSA34', 'TX'], ['M2PM34', 'MP'], ['S1BS34', 'SBSW'], ['COPH34', 'COP'], ['OXYP34', 'OXY']],
   'Indústria, defesa e transporte': [['SPCX34', 'SPCX'], ['CATP34', 'CAT'], ['RYTT34', 'RTX'], ['BOEI34', 'BA'], ['E1TN34', 'ETN'], ['V1RT34', 'VRT'],

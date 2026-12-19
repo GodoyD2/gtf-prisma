@@ -363,7 +363,7 @@ test('Guia de BDRs: todo BDR com página no site, as mesmas áreas e linhas pró
   for (const t of ['NVDC34', 'DISB34', 'MSCD34', 'WALM34', 'JNJB34', 'SPCX34', 'ANTH34']) assert.equal(tickers.has(t), true, t);
   assert.ok(r.body.linhas.every((l) => l.liq >= 200_000), 'sem posição da equipe, só entra quem passa do piso');
   assert.ok(r.body.linhas.every((l) => l.faixa !== 'Outros'), 'todo BDR de hoje tem faixa escrita na tabela');
-  for (const [t, us, faixa] of [['T2ER34', 'TER', 'Semicondutores'], ['ARNC34', 'HWM', 'Indústria, defesa e transporte']]) {
+  for (const [t, us, faixa] of [['T2ER34', 'TER', 'Semicondutores'], ['ARNC34', 'HWM', 'Indústria, defesa e transporte'], ['I1SR34', 'ISRG', 'Saúde']]) {
     const linha = r.body.linhas.find((l) => l.t === t);
     if (linha) assert.deepEqual([linha.us, linha.faixa], [us, faixa], t);
   }
