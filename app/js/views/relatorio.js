@@ -137,10 +137,12 @@ export default {
       palco.className = `${FORMATOS[formato].classe} rel-palco`;
       palco.dataset.papel = 'palco';
       palco.innerHTML = FORMATOS[formato].paginas(dados);
-      const semTexto = dados.composicao.filter((p) => !(guardados[ctx.carteira?.id] || {})[p.ticker]?.tese).length;
+      // Na base técnica a tese não é impressa: o que pode faltar é o texto factual da companhia.
+      const [campo, rotulo] = baseTecnica(dados.corte) ? ['historicoFactual', 'texto da companhia'] : ['tese', 'tese cadastrada'];
+      const semTexto = dados.composicao.filter((p) => !(guardados[ctx.carteira?.id] || {})[p.ticker]?.[campo]).length;
       resumo.textContent = semTexto
-        ? `${dados.composicao.length} ativos, ${semTexto} sem tese cadastrada`
-        : `${dados.composicao.length} ativos, todos com tese cadastrada`;
+        ? `${dados.composicao.length} ativos, ${semTexto} sem ${rotulo}`
+        : `${dados.composicao.length} ativos, todos com ${rotulo}`;
     }
 
     selecao.addEventListener('change', () => {
