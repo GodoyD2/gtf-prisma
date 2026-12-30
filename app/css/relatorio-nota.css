@@ -141,10 +141,17 @@
   position: absolute; left: 72px; bottom: 84px;
   display: grid; gap: 7px; font-size: 12px; color: var(--tinta-2);
 }
-.nota-capa.capa-pronta .txt { position: absolute; left: 72px; right: 72px; top: 806px; padding: 0; }
-.nota-capa.capa-pronta h1 { font-size: 72px; margin-top: 14px; }
-.nota-capa.capa-pronta .ficha { bottom: 58px; }
 .nota-capa .ficha b { color: var(--tinta); font-weight: 600; }
+/* Modelo a: foto na página inteira, texto em branco no pé. */
+.nota-capa.modelo-a .txt { position: absolute; inset: 0; padding: 0; color: #fff; }
+.nota-capa.modelo-a .eyebrow { position: absolute; left: 64px; top: 40px; color: #fff; }
+.nota-capa.modelo-a h1 { position: absolute; left: 60px; top: 812px; margin: 0; font-size: 104px; color: #fff; }
+.nota-capa.modelo-a .mes { position: absolute; right: 64px; top: 885px; margin: 0; color: #fff; }
+.nota-capa.modelo-a .ficha { left: 64px; right: 64px; top: 944px; bottom: auto; padding-top: 23px; border-top: 1px solid rgba(255, 255, 255, 0.4); color: rgba(255, 255, 255, 0.82); }
+.nota-capa.modelo-a .ficha b { color: #fff; }
+/* Modelo b: o desenho da capa antiga. */
+.nota-capa.modelo-b h1 { font-size: 66px; }
+.nota-capa.modelo-b .ficha { bottom: 72px; }
 
 /* ------------------------------------------------------------ texto */
 

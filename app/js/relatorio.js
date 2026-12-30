@@ -65,10 +65,12 @@ export const CAPAS = {
  * clarão do texto já dentro dela (por isso sem véu), e a nota em pé tem peça própria.
  */
 export const CAPA_NOVA_DESDE = '2026-12-30';
+/** Desenho da capa da nota: 'a' (foto na página inteira) ou 'b' (azul-marinho saindo do branco). Mudou, gere a arte de novo. */
+export const MODELO_DA_NOTA = 'a';
 export function capaDaCarteira(d, { nota = false } = {}) {
   const arte = CAPAS[d.carteira?.id];
   if (!arte || String(d.corte || '') < CAPA_NOVA_DESDE) return { arte, classe: '' };
-  return { arte: arte.replace('capas/', 'capas/2027/').replace('.jpg', nota ? '-nota.jpg' : '.jpg'), classe: ' capa-pronta' };
+  return { arte: arte.replace('capas/', 'capas/2027/').replace('.jpg', nota ? '-nota.jpg' : '.jpg'), classe: ` capa-pronta${nota ? ` modelo-${MODELO_DA_NOTA}` : ''}` };
 }
 
 const MESES_EXTENSO = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',

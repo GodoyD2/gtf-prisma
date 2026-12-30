@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { MODELO_DA_NOTA } from '../app/js/relatorio.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SAIDA = path.resolve(process.argv[2] || path.join(RAIZ, 'app', 'img', 'capas', '2027'));
@@ -85,34 +86,41 @@ function svg(foto, tela, p, cor, luz = 1) {
 }
 
 /*
- * A nota é uma página em pé e tem desenho próprio: a foto quadrada quase inteira, de borda a borda, terminando num
- * corte que sobe para a direita, com as faixas da casa logo abaixo. Título e ficha ficam no branco, sem disputar com
- * a foto. O corte do slide, trazido para a folha em pé, estreitava os dois (o Arthur recusou em 30/12/2026).
+ * A nota é uma página em pé e tem desenho próprio, em dois modelos (o que vale é MODELO_DA_NOTA, no relatorio.js):
+ * a: a foto toma a página e escurece no pé, onde ficam o título e a ficha, em branco;
+ * b: o da capa antiga, com a foto em azul-marinho saindo do branco, as faixas e os fios.
  */
-const NOTA = { l: 794, a: 1123, esq: 708, dir: 606 };
-const FOTO_NOTA = { bdrs: { lado: 830, x: -18, y: -26 }, agressiva: { lado: 884, x: -90, y: -78 }, dividendos: { lado: 820, x: -13, y: -18 } };
+const NOTA = { l: 794, a: 1123 };
+const FOTO_NOTA = {
+  a: { bdrs: { lado: 1060, x: -76, y: 0, topo: 0.62 }, agressiva: { lado: 1000, x: -196, y: -46, topo: 0.3 }, dividendos: { lado: 1060, x: -250, y: 0, topo: 0.3 } },
+  b: { bdrs: { lado: 900, x: -20, y: 224 }, agressiva: { lado: 900, x: -96, y: 224 }, dividendos: { lado: 884, x: -80, y: 240 } },
+};
+const PE = '#08182b';
 
-function svgNota(foto, p, cor, luz = 1) {
-  const { l, a, esq, dir } = NOTA;
-  const faixa = (de, ate) => `0,${esq + de} ${l},${dir + de} ${l},${dir + ate} 0,${esq + ate}`;
-  const img = (extra) => `<image href="${foto}" x="${p.x}" y="${p.y}" width="${p.lado}" height="${p.lado}" ${extra}/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${a}" viewBox="0 0 ${l} ${a}">
-  <defs>
-    <filter id="duo" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
-      <feColorMatrix values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/>
-      <feComponentTransfer><feFuncR type="table" tableValues=".055 .17 .42 .74 .95"/><feFuncG type="table" tableValues=".065 .20 .46 .77 .96"/><feFuncB type="table" tableValues=".235 .45 .72 .90 1"/></feComponentTransfer>
-    </filter>
+function svgNota(modelo, foto, p, cor, luz = 1) {
+  const { l, a } = NOTA;
+  const img = (filtro) => `<image href="${foto}" x="${p.x}" y="${p.y}" width="${p.lado}" height="${p.lado}" filter="url(#${filtro})"/>`;
+  const parada = (o, op, c = '#fff') => `<stop offset="${o}" stop-color="${c}" stop-opacity="${op}"/>`;
+  const abre = `<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${a}" viewBox="0 0 ${l} ${a}"><defs>`;
+  if (modelo === 'a') {
+    const fim = p.y + p.lado;
+    return `${abre}
     <filter id="cor" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="saturate" values="${cor}"/><feComponentTransfer><feFuncR type="linear" slope="${luz}"/><feFuncG type="linear" slope="${luz}"/><feFuncB type="linear" slope="${luz}"/></feComponentTransfer></filter>
-    <linearGradient id="sombra" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#0d1038" stop-opacity="0"/><stop offset="1" stop-color="#0d1038" stop-opacity=".45"/></linearGradient>
-    <clipPath id="foto"><polygon points="0,0 ${l},0 ${l},${dir} 0,${esq}"/></clipPath>
-    <clipPath id="f1"><polygon points="${faixa(-0.5, 30)}"/></clipPath>
-    <clipPath id="f2"><polygon points="${faixa(30, 54)}"/></clipPath>
-  </defs>
-  <rect width="${l}" height="${a}" fill="#fff"/>
-  <g clip-path="url(#f2)" opacity=".38"><rect width="${l}" height="${a}" fill="#2b3180"/>${img('filter="url(#duo)"')}</g>
-  <g clip-path="url(#f1)"><rect width="${l}" height="${a}" fill="#171b52"/>${img('filter="url(#duo)"')}<rect width="${l}" height="${a}" fill="#202456" opacity=".72"/></g>
-  <g clip-path="url(#foto)">${img('filter="url(#cor)"')}<rect width="${l}" height="${esq}" fill="url(#sombra)"/></g>
-</svg>`;
+    <linearGradient id="alto" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="250">${parada(0, p.topo, PE)}${parada(1, 0, PE)}</linearGradient>
+    <linearGradient id="pe" gradientUnits="userSpaceOnUse" x1="0" y1="540" x2="0" y2="${Math.min(fim, 990)}">${parada(0, 0, PE)}${parada(0.62, 0.9, PE)}${parada(1, 1, PE)}</linearGradient></defs>
+    <rect width="${l}" height="${a}" fill="${PE}"/>${img('cor')}
+    <rect width="${l}" height="250" fill="url(#alto)"/><rect y="540" width="${l}" height="${a - 540}" fill="url(#pe)"/></svg>`;
+  }
+  return `${abre}
+    <filter id="duo" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues=".07 .20 .50 .80 1"/><feFuncG type="table" tableValues=".075 .23 .54 .83 1"/><feFuncB type="table" tableValues=".27 .50 .77 .94 1"/></feComponentTransfer></filter>
+    <linearGradient id="diagonal" gradientUnits="userSpaceOnUse" x1="300" y1="330" x2="440" y2="700">${parada(0, 1)}${parada(0.35, 0.86)}${parada(1, 0)}</linearGradient>
+    <linearGradient id="topo" x1="0" y1="0" x2="0" y2="1">${parada(0, 1)}${parada(1, 0)}</linearGradient>
+    <radialGradient id="claro" gradientUnits="userSpaceOnUse" cx="40" cy="1130" r="760" gradientTransform="translate(0 700) scale(1 .38)">${parada(0, 1)}${parada(0.6, 0.94)}${parada(1, 0)}</radialGradient>
+    <linearGradient id="faixa" gradientUnits="userSpaceOnUse" x1="0" y1="420" x2="0" y2="760">${parada(0, 0, '#2b3180')}${parada(1, 0.6, '#2b3180')}</linearGradient></defs>
+    <rect width="${l}" height="${a}" fill="#fff"/>${img('duo')}
+    <polygon points="430,420 540,420 245,1123 135,1123" fill="url(#faixa)"/><polygon points="600,420 794,420 794,1123 305,1123" fill="url(#faixa)"/>
+    <rect width="${l}" height="${a}" fill="url(#diagonal)"/><rect width="${l}" height="${p.y + 1}" fill="#fff"/><rect y="${p.y}" width="${l}" height="300" fill="url(#topo)"/><rect width="${l}" height="${a}" fill="url(#claro)"/>
+    <line x1="560" x2="${l}" y1="1030" y2="1030" stroke="#fff" stroke-width="1.4"/><line x1="700" y1="930" x2="${l}" y2="1082" stroke="#fff" stroke-width="1.4"/></svg>`;
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'capas-'));
@@ -123,7 +131,7 @@ for (const [nome, peca] of Object.entries(PECAS)) {
     const html = path.join(tmp, `${nome}-${tipo}.html`);
     const png = path.join(tmp, `${nome}-${tipo}.png`);
     const jpg = path.join(SAIDA, `${nome}${tipo === 'nota' ? '-nota' : ''}.jpg`);
-    fs.writeFileSync(html, `<!doctype html><style>*{margin:0}svg{display:block}</style>${tipo === 'nota' ? svgNota(foto, FOTO_NOTA[nome], peca.cor, peca.luz) : svg(foto, tela, peca[tipo], peca.cor, peca.luz)}`);
+    fs.writeFileSync(html, `<!doctype html><style>*{margin:0}svg{display:block}</style>${tipo === 'nota' ? svgNota(MODELO_DA_NOTA, foto, FOTO_NOTA[MODELO_DA_NOTA][nome], peca.cor, peca.luz) : svg(foto, tela, peca[tipo], peca.cor, peca.luz)}`);
     execFileSync(CHROME, ['--headless', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2',
       `--window-size=${tela.l},${tela.a}`, `--screenshot=${png}`, `file://${html}`], { stdio: 'ignore' });
     execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '88', png, '--out', jpg], { stdio: 'ignore' });
