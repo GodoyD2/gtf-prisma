@@ -510,7 +510,7 @@ function composicao(d, numero, total) {
   const inicioDaPosse = (ticker) => {
     let qtd = 0;
     let inicio = null;
-    for (const t of d.transacoes.filter((t) => t.ticker === ticker)) {
+    for (const t of d.transacoes.filter((t) => t.ticker === ticker && t.dt <= d.corte)) {
       const antes = qtd;
       if (t.tipo === 'compra' || t.tipo === 'bonificacao') qtd += Number(t.qtd) || 0;
       else if (t.tipo === 'venda') qtd = Math.max(0, qtd - (Number(t.qtd) || 0));
