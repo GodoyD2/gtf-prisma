@@ -93,12 +93,14 @@ function svg(foto, tela, p, cor, luz = 1) {
 const NOTA = { l: 794, a: 1123 };
 const FOTO_NOTA = {
   a: { bdrs: { lado: 1060, x: -76, y: 0, topo: 0.62 }, agressiva: { lado: 1000, x: -196, y: -46, topo: 0.3 }, dividendos: { lado: 1060, x: -250, y: 0, topo: 0.3 } },
-  b: { bdrs: { lado: 900, x: -20, y: 224 }, agressiva: { lado: 900, x: -96, y: 224 }, dividendos: { lado: 884, x: -80, y: 240 } },
+  b: { bdrs: { lado: 868, x: -39, y: 256, sobe: 215, some: 160 }, agressiva: { lado: 900, x: -96, y: 224 }, dividendos: { lado: 884, x: -80, y: 240 } },
 };
 const PE = '#08182b';
 
 function svgNota(modelo, foto, p, cor, luz = 1) {
   const { l, a } = NOTA;
+  // sobe e some: quanto o clarão da diagonal sobe e a altura do clarão do topo. A bandeira só se lê inteira.
+  const { sobe = 0, some = 300 } = p;
   const img = (filtro) => `<image href="${foto}" x="${p.x}" y="${p.y}" width="${p.lado}" height="${p.lado}" filter="url(#${filtro})"/>`;
   const parada = (o, op, c = '#fff') => `<stop offset="${o}" stop-color="${c}" stop-opacity="${op}"/>`;
   const abre = `<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${a}" viewBox="0 0 ${l} ${a}"><defs>`;
@@ -113,13 +115,13 @@ function svgNota(modelo, foto, p, cor, luz = 1) {
   }
   return `${abre}
     <filter id="duo" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues=".07 .20 .50 .80 1"/><feFuncG type="table" tableValues=".075 .23 .54 .83 1"/><feFuncB type="table" tableValues=".27 .50 .77 .94 1"/></feComponentTransfer></filter>
-    <linearGradient id="diagonal" gradientUnits="userSpaceOnUse" x1="300" y1="330" x2="440" y2="700">${parada(0, 1)}${parada(0.35, 0.86)}${parada(1, 0)}</linearGradient>
+    <linearGradient id="diagonal" gradientUnits="userSpaceOnUse" x1="300" y1="${330 - sobe}" x2="440" y2="${700 - sobe}">${parada(0, 1)}${parada(0.35, 0.86)}${parada(1, 0)}</linearGradient>
     <linearGradient id="topo" x1="0" y1="0" x2="0" y2="1">${parada(0, 1)}${parada(1, 0)}</linearGradient>
     <radialGradient id="claro" gradientUnits="userSpaceOnUse" cx="40" cy="1130" r="760" gradientTransform="translate(0 700) scale(1 .38)">${parada(0, 1)}${parada(0.6, 0.94)}${parada(1, 0)}</radialGradient>
     <linearGradient id="faixa" gradientUnits="userSpaceOnUse" x1="0" y1="420" x2="0" y2="760">${parada(0, 0, '#2b3180')}${parada(1, 0.6, '#2b3180')}</linearGradient></defs>
     <rect width="${l}" height="${a}" fill="#fff"/>${img('duo')}
     <polygon points="430,420 540,420 245,1123 135,1123" fill="url(#faixa)"/><polygon points="600,420 794,420 794,1123 305,1123" fill="url(#faixa)"/>
-    <rect width="${l}" height="${a}" fill="url(#diagonal)"/><rect width="${l}" height="${p.y + 1}" fill="#fff"/><rect y="${p.y}" width="${l}" height="300" fill="url(#topo)"/><rect width="${l}" height="${a}" fill="url(#claro)"/>
+    <rect width="${l}" height="${a}" fill="url(#diagonal)"/><rect width="${l}" height="${p.y + 1}" fill="#fff"/><rect y="${p.y}" width="${l}" height="${some}" fill="url(#topo)"/><rect width="${l}" height="${a}" fill="url(#claro)"/>
     <line x1="560" x2="${l}" y1="1030" y2="1030" stroke="#fff" stroke-width="1.4"/><line x1="700" y1="930" x2="${l}" y2="1082" stroke="#fff" stroke-width="1.4"/></svg>`;
 }
 
