@@ -67,7 +67,8 @@ export const CAPAS = {
 export const CAPA_NOVA_DESDE = '2026-12-30';
 export function capaDaCarteira(d, { nota = false } = {}) {
   const arte = CAPAS[d.carteira?.id];
-  if (!arte || String(d.corte || '') < CAPA_NOVA_DESDE) return { arte, classe: '' };
+  // A nota em pé segue com a arte antiga até o Arthur escolher a dela.
+  if (!arte || nota || String(d.corte || '') < CAPA_NOVA_DESDE) return { arte, classe: '' };
   return { arte: arte.replace('capas/', 'capas/2027/').replace('.jpg', nota ? '-nota.jpg' : '.jpg'), classe: ' capa-pronta' };
 }
 
