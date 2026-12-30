@@ -141,6 +141,9 @@
   position: absolute; left: 72px; bottom: 84px;
   display: grid; gap: 7px; font-size: 12px; color: var(--tinta-2);
 }
+.nota-capa.capa-pronta .txt { position: absolute; left: 72px; right: 72px; top: 806px; padding: 0; }
+.nota-capa.capa-pronta h1 { font-size: 72px; margin-top: 14px; }
+.nota-capa.capa-pronta .ficha { bottom: 58px; }
 .nota-capa .ficha b { color: var(--tinta); font-weight: 600; }
 
 /* ------------------------------------------------------------ texto */
