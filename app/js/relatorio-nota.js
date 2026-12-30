@@ -11,11 +11,11 @@
 // o rodapé.
 
 import * as fmt from './fmt.js';
-import { leituraTecnica, argumentoTecnico, racionalTecnico, serieMediaSimples, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
+import { leituraTecnica, argumentoTecnico, serieMediaSimples, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
 import {
   linhaAcumulada, barrasAtivos, miniLinha,
   esc, sinal, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, capaDaCarteira, assinaturaDe, formatoTecnico,
-  baseTecnica, notaDoIndice, mesDoDocumento, CRITERIO_DE_RECOMENDACAO, QUANDO_REBALANCEIA,
+  baseTecnica, racionalDoPapel, notaDoIndice, mesDoDocumento, CRITERIO_DE_RECOMENDACAO, QUANDO_REBALANCEIA,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -236,7 +236,7 @@ function leituraDoAtivo(d, posicao) {
   const valores = completos.slice(-252);
   const datas = s?.d ? s.d.slice(0, ate).slice(-252) : [];
   const tec = leituraTecnica(completos);
-  const racional = racionalTecnico(tec);
+  const racional = racionalDoPapel(d, posicao, tec);
   const texto = d.textos[posicao.ticker] || {};
   const noMes = d.doPapelNaJanela.get(posicao.ticker);
   const doze = valores.length > 1 ? valores[valores.length - 1] / valores[0] - 1 : null;
@@ -272,8 +272,8 @@ function leituraDoAtivo(d, posicao) {
       </div>
     </div>
     <div class="nota-texto">
-      <p class="nota-sub"><strong>Racional técnico da recomendação.</strong></p>
-      ${racional.length ? racional.map((x) => `<p><strong>${esc(x.rotulo)}.</strong> ${esc(x.texto)}</p>`).join('')
+      <p class="nota-sub"><strong>Racional da recomendação.</strong></p>
+      ${racional.length ? racional.map((x) => `<p>${esc(x)}</p>`).join('')
         : '<p>Sem histórico de preço suficiente para a leitura.</p>'}
       ${texto.historicoFactual ? `<p class="nota-sub"><strong>A companhia.</strong></p>${paragrafos(texto.historicoFactual)}` : ''}
     </div>
@@ -343,7 +343,7 @@ function encerramento(d) {
     <h2 class="nota-secao">Mais informações: critério técnico</h2>
     <div class="nota-texto nota-justa">
       <p>A recomendação de cada ativo se apoia na mesma regra técnica, fixa, em todos os papéis e todos os meses.
-      ${esc(CRITERIO_TECNICO.tendencia)} ${esc(CRITERIO_TECNICO.momento)} ${esc(CRITERIO_TECNICO.niveis)} ${esc(CRITERIO_TECNICO.regiao)}</p>` : ''}
+      ${esc(CRITERIO_TECNICO.tendencia)} ${esc(CRITERIO_TECNICO.momento)} ${esc(CRITERIO_TECNICO.niveis)} ${esc(CRITERIO_TECNICO.regiao)} ${esc(CRITERIO_TECNICO.contexto)}</p>` : ''}
     </div>
     <h2 class="nota-secao">Disclaimer</h2>
     <div class="nota-disc">${disclaimerCompleto(d.corte)}</div>`;

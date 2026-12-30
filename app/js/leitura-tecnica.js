@@ -16,6 +16,7 @@ export const CRITERIO_TECNICO = {
   tendencia: 'Tendência pelas médias móveis simples de 50 e 200 pregões: alta com o preço acima das duas e a de 50 acima da de 200; baixa com o preço abaixo das duas e a de 50 abaixo da de 200; nos outros casos, lateral.',
   momento: 'Momento pelo IFR de 14 pregões (média de Wilder), com 70 como sobrecompra e 30 como sobrevenda.',
   niveis: 'Suporte e resistência pela mínima e pela máxima de fechamento dos últimos 3 meses (63 pregões).',
+  contexto: 'O comentário sobre a empresa é complementar e não altera a regra.',
   // Só na base técnica (giro de janeiro de 2027 em diante): os documentos anteriores não imprimem esta linha.
   regiao: 'Região de suporte ou de resistência quando o preço está a até 5% do nível.',
 };
@@ -147,95 +148,137 @@ export function argumentoTecnico(tec) {
 }
 
 /**
- * O que a posição do preço entre o suporte e a resistência diz da compra (pedido do Arthur, 30/12/2026: justificar pela
- * região, "se fizer sentido"). Só fala em região quando o preço está a até 5% do nível; fora dela diz onde ele está.
+ * O racional da recomendação em texto corrido (pedido do Arthur, 30/12/2026: "em texto mesmo, e não em tópicos", quase
+ * todo técnico, "com um leve toque fundamentalista"). Sai da regra do `CRITERIO_TECNICO`, com os valores, e não inventa
+ * sinal que a regra não deu: papel em baixa é dito assim, e só se fala em região a até 5% do nível. `contexto` é a frase
+ * da empresa, cadastrada por papel (`toqueFundamentalista`), e fecha o texto. `n` é a ordem do papel na carteira e só
+ * alterna a redação, para as páginas não repetirem a mesma frase. Devolve os parágrafos.
  */
-function leituraDaRegiao({ preco, tendencia, suporte, resistencia }) {
-  const abaixo = 1 - suporte / preco;
-  const acima = resistencia / preco - 1;
-  const noSuporte = abaixo <= REGIAO;
-  const naResistencia = acima <= REGIAO;
-  const dS = `${umaCasa(abaixo * 100)}%`;
-  const dR = `${umaCasa(acima * 100)}%`;
-  const invalida = `fechamento abaixo de ${reais(suporte)} invalida a leitura`;
-
-  if (noSuporte && naResistencia) return `Faixa estreita: o preço está perto do suporte (${dS}) e da resistência (${dR}) de 3 meses. A saída da faixa, para cima ou para baixo, define a direção.`;
-  if (noSuporte) {
-    // Na própria mínima ainda não houve reação: dizer que o nível "segurou" seria falso.
-    if (abaixo <= 0.0005) return 'O preço está na mínima de 3 meses, em região de suporte, ainda sem reação. A compra aposta na defesa desse nível, e novo fechamento abaixo dele invalida a leitura.';
-    const porque = {
-      baixa: 'É o que justifica a compra mesmo com a tendência de baixa: foi nesse nível que a queda parou nos últimos 3 meses, e o risco fica delimitado por ele',
-      alta: 'É um recuo dentro da tendência de alta, até o nível em que a queda parou nos últimos 3 meses',
-    }[tendencia] || 'A compra se apoia nesse nível, em que a queda parou nos últimos 3 meses, e o risco fica delimitado por ele';
-    return `Região de suporte: o preço está a ${dS} da mínima de 3 meses. ${porque}; ${invalida}.`;
-  }
-  if (naResistencia) {
-    if (acima <= 0.0005) return `O preço está na máxima de 3 meses, sem resistência acima dele no período${tendencia === 'alta' ? ', o que confirma a força da tendência de alta' : ''}.`;
-    const porque = tendencia === 'alta'
-      ? 'A tendência de alta favorece o rompimento, e fechamento acima do nível confirma a continuidade do movimento'
-      : 'A compra espera o rompimento: fechamento acima do nível melhora a leitura, e a perda de força nele mantém o papel na faixa';
-    return `Região de resistência: o preço está a ${dR} da máxima de 3 meses, ${reais(resistencia)}. ${porque}.`;
-  }
-  const meio = `O preço está entre os dois níveis, fora da região de suporte (${dS} abaixo) e da de resistência (${dR} acima)`;
-  if (tendencia === 'alta') return `${meio}. A compra se apoia na tendência de alta.`;
-  if (tendencia === 'baixa') return `${meio}. Ele se afastou da mínima de 3 meses, sinal de reação que ainda não reverteu a tendência; ${invalida}.`;
-  return `${meio}. Sem tendência definida, a compra tem o suporte como limite de risco; ${invalida}.`;
-}
-
-/**
- * O racional técnico da recomendação, em parágrafos `{ rotulo, texto }`, pela mesma regra do `CRITERIO_TECNICO`.
- *
- * Desde o giro de janeiro de 2027 é a base da recomendação de cada papel (o texto de tese cadastrado deixa de ser
- * impresso). Sai todo da regra, com os valores, e ninguém escreve. Papel em tendência de baixa ou lateral é dito
- * assim: a frase não inventa sinal de compra que a regra não deu.
- */
-export function racionalTecnico(tec) {
+export function racionalCorrido(tec, { ticker = 'O papel', contexto = '', n = 0 } = {}) {
   if (!tec || !Number.isFinite(tec.preco)) return [];
   const { preco, mm50, mm200, tendencia, ifr14, zonaIfr, suporte, resistencia } = tec;
-  const saida = [];
+  const vez = (lista, passo = 0) => lista[(n + passo) % lista.length];
+  const P = reais(preco);
   const lado = (mm) => (preco >= mm ? 'acima' : 'abaixo');
+  const primeiro = [];
+  const segundo = [];
 
   if (tendencia) {
-    const nome = { alta: 'De alta', baixa: 'De baixa', lateral: 'Lateral' }[tendencia];
-    const onde = lado(mm50) === lado(mm200)
+    const medias = lado(mm50) === lado(mm200)
       ? `${lado(mm50)} das médias móveis de 50 pregões (${reais(mm50)}) e de 200 (${reais(mm200)})`
       : `${lado(mm50)} da média móvel de 50 pregões (${reais(mm50)}) e ${lado(mm200)} da de 200 (${reais(mm200)})`;
-    const cruzamento = `a média de 50 está ${mm50 >= mm200 ? 'acima' : 'abaixo'} da de 200`;
-    const fecho = {
-      alta: ' As três condições da regra estão atendidas, e a posição segue a tendência.',
-      baixa: ' A regra não dá sinal de tendência a favor: a posição depende da reação do preço no suporte.',
-      lateral: ' As condições de tendência de alta não estão todas atendidas, e a posição se apoia nos níveis de suporte e resistência.',
-    }[tendencia];
-    saida.push({ rotulo: 'Tendência', texto: `${nome}. O preço de ${reais(preco)} está ${onde}, e ${cruzamento}.${fecho}` });
+    const cruz = mm50 >= mm200 ? 'acima' : 'abaixo';
+    primeiro.push(vez({
+      alta: [
+        `${ticker} segue em tendência de alta. Cotado a ${P}, o papel está ${medias}, com a mais curta acima da mais longa.`,
+        `O gráfico joga a favor da posição em ${ticker}: o preço de ${P} está ${medias}, e a de 50 está acima da de 200, o que completa a leitura de alta.`,
+        `A compra de ${ticker} acompanha a tendência, que é de alta. Em ${P}, o papel negocia ${medias}, e a média curta está acima da longa.`,
+        `Com o preço em ${P}, ${ticker} está ${medias}. A média de 50 também está acima da de 200, e as três condições da nossa regra para tendência de alta estão atendidas.`,
+      ],
+      lateral: [
+        `${ticker} está sem tendência definida. O preço de ${P} está ${medias}, com a média de 50 ${cruz} da de 200, e por isso a compra se apoia mais nos níveis de preço do que na direção.`,
+        `Pela nossa regra, ${ticker} anda de lado: em ${P}, o papel está ${medias}, enquanto a média de 50 está ${cruz} da de 200.`,
+        `A tendência de ${ticker} ainda é lateral. Cotado a ${P}, o papel está ${medias}, e a média de 50 está ${cruz} da de 200. Falta alinhamento para falar em alta.`,
+        `Em ${P}, ${ticker} está ${medias}. Com a média de 50 ${cruz} da de 200, o conjunto não forma uma tendência, e quem orienta a posição são o suporte e a resistência.`,
+      ],
+      baixa: [
+        `${ticker} ainda está em tendência de baixa. O preço de ${P} está ${medias}, com a mais curta abaixo da mais longa. A compra não parte da direção do papel, e sim dos níveis de preço.`,
+        `A tendência de ${ticker} segue de baixa: em ${P}, o papel está ${medias}, e a de 50 está abaixo da de 200. É uma posição contra a tendência, que depende da reação do preço.`,
+        `Pelas médias, a direção de ${ticker} ainda é de queda. O papel vale ${P} e está ${medias}, com a curta abaixo da longa, sem sinal de virada até aqui.`,
+        `O preço de ${P} deixa ${ticker} ${medias}. Como a média de 50 também está abaixo da de 200, a leitura é de baixa, e a posição exige mais atenção ao nível de saída.`,
+      ],
+    }[tendencia]));
   } else if (Number.isFinite(mm50)) {
-    saida.push({ rotulo: 'Tendência', texto: `Sem leitura: o papel não tem 200 pregões de histórico. O preço de ${reais(preco)} está ${lado(mm50)} da média móvel de 50 pregões (${reais(mm50)}).` });
+    primeiro.push(`${ticker} ainda não tem 200 pregões de histórico para a leitura de tendência. O preço de ${P} está ${lado(mm50)} da média móvel de 50 pregões (${reais(mm50)}).`);
   }
 
   if (Number.isFinite(ifr14)) {
-    const zona = {
-      sobrecompra: 'em zona de sobrecompra (70 ou mais): a alta recente foi rápida e aumenta a chance de correção no curto prazo',
-      sobrevenda: 'em zona de sobrevenda (30 ou menos): a queda recente foi rápida e aumenta a chance de reação no curto prazo',
-      neutro: 'fora das zonas de sobrecompra (70) e de sobrevenda (30)',
-    }[zonaIfr];
-    // Uma casa: "70, em sobrecompra" e "70, fora da zona" saíam iguais no arredondamento inteiro.
-    saida.push({ rotulo: 'Momento', texto: `IFR de 14 pregões em ${umaCasa(ifr14)}, ${zona}.` });
+    const x = umaCasa(ifr14);
+    const passo = Math.floor(n / 4);
+    if (zonaIfr === 'sobrecompra') {
+      primeiro.push(vez([
+        `O IFR de 14 pregões, em ${x}, já está em sobrecompra: a alta recente foi rápida, e uma correção de curto prazo não seria surpresa.`,
+        `O ponto de atenção é o IFR de 14 pregões, em ${x}, na zona de sobrecompra, sinal de que o papel subiu rápido e pode corrigir no curto prazo.`,
+      ], passo));
+    } else if (zonaIfr === 'sobrevenda') {
+      primeiro.push(vez([
+        `O IFR de 14 pregões, em ${x}, está em sobrevenda: a queda recente foi rápida e aumenta a chance de reação no curto prazo.`,
+        `Com o IFR de 14 pregões em ${x}, na zona de sobrevenda, a queda recente parece esticada, o que abre espaço para uma reação.`,
+      ], passo));
+    } else if (x === '70,0') {
+      primeiro.push(`O IFR de 14 pregões, em ${x}, está no limite da zona de sobrecompra, sinal de que o papel subiu rápido.`);
+    } else if (ifr14 >= 65) {
+      primeiro.push(vez([
+        `O IFR de 14 pregões, em ${x}, está perto da zona de sobrecompra, mas ainda não entrou nela.`,
+        `O momento é forte, com o IFR de 14 pregões em ${x}, pouco abaixo da zona de sobrecompra.`,
+      ], passo));
+    } else {
+      primeiro.push(vez([
+        `O IFR de 14 pregões está em ${x}, fora das zonas de sobrecompra e de sobrevenda.`,
+        `O momento é neutro, com o IFR de 14 pregões em ${x}.`,
+        `O IFR de 14 pregões, em ${x}, não mostra exagero de compra nem de venda.`,
+        `Já o IFR de 14 pregões marca ${x}, dentro da faixa neutra.`,
+      ], passo));
+    }
   }
 
   if (Number.isFinite(suporte) && Number.isFinite(resistencia)) {
     const abaixo = 1 - suporte / preco;
     const acima = resistencia / preco - 1;
-    const temSuporte = abaixo > 0.0005;
-    const temResistencia = acima > 0.0005;
-    const sup = `suporte de 3 meses em ${reais(suporte)}, ${umaCasa(abaixo * 100)}% abaixo do preço`;
-    const res = `resistência em ${reais(resistencia)}, ${umaCasa(acima * 100)}% acima`;
-    const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-    let frase;
-    if (temSuporte && temResistencia) frase = `${maiuscula(sup)}, e ${res}.`;
-    else if (temSuporte) frase = `O preço está na resistência de 3 meses (${reais(resistencia)}), a máxima do período, com ${sup}.`;
-    else if (temResistencia) frase = `O preço está no suporte de 3 meses (${reais(suporte)}), a mínima do período, com ${res}.`;
-    else frase = `O preço não se moveu em 3 meses: suporte e resistência estão em ${reais(preco)}.`;
-    saida.push({ rotulo: 'Suporte e resistência', texto: frase });
-    saida.push({ rotulo: 'Região do preço', texto: leituraDaRegiao(tec) });
+    const S = reais(suporte);
+    const R = reais(resistencia);
+    const dS = `${umaCasa(abaixo * 100)}%`;
+    const dR = `${umaCasa(acima * 100)}%`;
+    const passo = Math.floor(n / 4) + 1;
+    if (abaixo <= REGIAO && acima <= REGIAO) {
+      segundo.push(`O papel está numa faixa estreita, entre o suporte de 3 meses em ${S} (${dS} abaixo) e a resistência em ${R} (${dR} acima). A saída da faixa, para cima ou para baixo, define a direção.`);
+    } else if (abaixo <= 0.0005) {
+      segundo.push(`O preço está na mínima de 3 meses, em região de suporte, ainda sem reação, e a resistência fica em ${R}, ${dR} acima. A compra aposta na defesa desse nível, e novo fechamento abaixo dele invalida a leitura.`);
+    } else if (abaixo <= REGIAO) {
+      const contra = tendencia === 'baixa' ? 'mesmo com a tendência de baixa' : 'neste ponto';
+      segundo.push(vez([
+        `O que justifica a compra ${contra} é a região de suporte: o papel está a ${dS} da mínima de 3 meses, em ${S}, nível em que a queda parou nesse período. A resistência fica em ${R}, ${dR} acima, e um fechamento abaixo do suporte invalida a leitura.`,
+        `O preço, porém, está em região de suporte, a ${dS} dos ${S} em que a queda parou nos últimos 3 meses. É essa proximidade que sustenta a entrada ${contra}, porque deixa o risco delimitado: fechamento abaixo do nível encerra a leitura. Do outro lado, a resistência está em ${R}, ${dR} acima.`,
+        `A entrada se explica pelo nível de preço. A mínima de 3 meses, em ${S}, está só ${dS} abaixo e funciona como suporte, com a resistência em ${R}, ${dR} acima. Se o papel fechar abaixo do suporte, a leitura deixa de valer.`,
+      ], passo));
+    } else if (acima > 0 && acima <= 0.0005) {
+      // A um centavo da máxima não é a máxima: dizer "fechou na máxima" seria falso.
+      segundo.push(`O preço está praticamente na máxima de 3 meses, em ${R}, e um fechamento acima dela ${tendencia === 'alta' ? 'confirma a continuidade da alta' : 'melhora a leitura'}. O suporte fica em ${S}, ${dS} abaixo.`);
+    } else if (acima <= 0) {
+      const forca = tendencia === 'alta' ? 'o que confirma a força do movimento' : 'um sinal de melhora que a tendência ainda não confirmou';
+      segundo.push(vez([
+        `O papel fechou na máxima de 3 meses, sem resistência acima dele no período, ${forca}. O suporte fica em ${S}, ${dS} abaixo.`,
+        `Não há resistência acima do preço nos últimos 3 meses, já que ele está na máxima do período, ${forca}. A referência de risco é o suporte em ${S}, ${dS} abaixo.`,
+        `O fechamento é o mais alto dos últimos 3 meses, ${forca}. O suporte mais próximo no período está em ${S}, a ${dS} de distância.`,
+      ], passo));
+    } else if (acima <= REGIAO) {
+      segundo.push(vez(tendencia === 'alta' ? [
+        `O preço está em região de resistência, a ${dR} da máxima de 3 meses, em ${R}. A tendência favorece o rompimento, e um fechamento acima desse nível confirma a continuidade da alta. O suporte está em ${S}, ${dS} abaixo.`,
+        `O próximo teste é a resistência de 3 meses em ${R}, ${dR} acima. Com a tendência a favor, o rompimento é o cenário que a posição busca, e o suporte em ${S}, ${dS} abaixo, serve de referência de risco.`,
+        `Falta pouco para a resistência de 3 meses: ela está em ${R}, ${dR} acima do preço. Um fechamento acima dela abre caminho para a alta continuar, enquanto o suporte fica em ${S}, ${dS} abaixo.`,
+      ] : [
+        `O preço está em região de resistência, a ${dR} da máxima de 3 meses, em ${R}. A compra espera o rompimento: um fechamento acima do nível melhora a leitura, e a perda de força nele mantém o papel na faixa. O suporte está em ${S}, ${dS} abaixo.`,
+        `A resistência de 3 meses, em ${R}, está só ${dR} acima, e é o rompimento dela que a posição procura. Se o papel perder força ali, volta para a faixa, que tem suporte em ${S}, ${dS} abaixo.`,
+      ], passo));
+    } else {
+      segundo.push(vez({
+        alta: [
+          `O preço está fora das regiões de suporte e de resistência de 3 meses, com o suporte em ${S}, ${dS} abaixo, e a resistência em ${R}, ${dR} acima. Sem um nível próximo, quem sustenta a compra é a própria tendência.`,
+          `Entre o suporte de 3 meses em ${S} (${dS} abaixo) e a resistência em ${R} (${dR} acima), o papel ainda tem espaço para andar, e a compra se apoia na tendência.`,
+          `A resistência de 3 meses está em ${R}, ${dR} acima, e o suporte em ${S}, ${dS} abaixo. O preço não está em nenhuma das duas regiões, e a tendência é o principal argumento.`,
+        ],
+        baixa: [
+          `O papel já se afastou da mínima de 3 meses, em ${S}, hoje ${dS} abaixo do preço, uma reação que ainda não reverteu a tendência. A resistência fica em ${R}, ${dR} acima, e um fechamento abaixo do suporte invalida a leitura.`,
+          `A mínima de 3 meses, em ${S}, ficou ${dS} abaixo do preço, sinal de alguma reação, embora insuficiente para virar a tendência. O limite de risco é esse suporte, e a resistência está em ${R}, ${dR} acima.`,
+          `O preço não está colado no suporte: a mínima de 3 meses é ${S}, ${dS} abaixo, e a resistência, ${R}, fica ${dR} acima. Houve reação desde a mínima, mas a virada ainda precisa de confirmação, e perder o suporte invalida a leitura.`,
+        ],
+      }[tendencia] || [
+        `O preço está entre o suporte de 3 meses em ${S}, ${dS} abaixo, e a resistência em ${R}, ${dR} acima. O suporte é o limite de risco da compra, e fechamento abaixo dele invalida a leitura.`,
+        `A faixa de 3 meses vai de ${S} (${dS} abaixo do preço) a ${R} (${dR} acima). A posição trabalha dentro dela, e um fechamento abaixo do suporte invalida a leitura.`,
+        `O suporte de 3 meses está em ${S}, ${dS} abaixo, e é ele que define o risco da entrada. Do outro lado, a resistência fica em ${R}, ${dR} acima.`,
+      ], passo));
+    }
   }
-  return saida;
+  if (contexto) segundo.push(contexto);
+  return [primeiro.join(' '), segundo.join(' ')].filter(Boolean);
 }

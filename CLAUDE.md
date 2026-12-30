@@ -470,15 +470,18 @@ impressão vira "Imprimir".
   `miniLinha` sem médias sai como saía antes delas: é isso que deixa o gráfico dos fechamentos antigos idêntico.
 - **Base técnica, do giro de janeiro de 2027 em diante (pedido do dono, 01/12/2026).** Esse giro foi antecipado de 04/01/2027
   para o fechamento de 30/12/2026, e a trava é essa data (`BASE_TECNICA_DESDE` e `baseTecnica(corte)` no relatorio.js). Dali em
-  diante o racional de cada papel sai só da regra (`racionalTecnico` em `leitura-tecnica.js`, com os valores; papel em baixa ou
-  lateral é dito assim, sem inventar sinal de compra; o parágrafo "Região do preço" justifica pela região de suporte ou de
-  resistência só quando o preço está a até 5% do nível, `REGIAO`), a `tese` cadastrada não é impressa e a companhia vem do campo
+  diante o racional de cada papel é texto corrido que sai da regra (`racionalCorrido` em `leitura-tecnica.js`, com os valores;
+  papel em baixa ou lateral é dito assim, sem inventar sinal de compra; justifica pela região de suporte ou de resistência só
+  quando o preço está a até 5% do nível, `REGIAO`) e fecha com UMA frase da empresa, o campo `toqueFundamentalista` de
+  `relatorioTextos` (pedido do dono, 30/12/2026: "um leve toque fundamentalista, bem leve"; o critério diz que ela não altera a regra), a `tese` cadastrada não é impressa e a companhia vem do campo
   `historicoFactual` de `relatorioTextos` (só fato; sem ele o bloco não aparece; o `historico` antigo fica intacto, porque os
-  fechamentos anteriores usam). Papel novo precisa só do `historicoFactual`. Metodologia e comercial trazem a frase do art. 13 da
+  fechamentos anteriores usam). Papel novo precisa do `historicoFactual` e do `toqueFundamentalista`. Metodologia e comercial trazem a frase do art. 13 da
   APIMEC (`CRITERIO_DE_RECOMENDACAO`), e o comercial tem narrativa própria (`NARRATIVA_BASE_TECNICA`). O disclaimer não mudou.
 - **Giro nos três últimos dias do mês é o do mês seguinte** (`mesQueAbre` no metrics.js, usado pelo relatório e pela tela
   Rentabilidade): o de 30/12/2026 é a carteira de janeiro, e o documento diz "Janeiro de 2027" (`mesDoDocumento`; antes da base
   técnica, o mês do fechamento). Sem isso a tela juntava as duas janelas de dezembro numa só.
+- **PDF sai em Helvetica, sem erro, quando a rede está lenta** (30/12/2026): a Outfit vem do Google Fonts na impressão. Confira
+  cada PDF antes de entregar: `grep -ac Outfit` maior que 0 e `grep -ac Helvetica` igual a 0; o que falhar, gere de novo.
 - O PDF baixado é o que a mesa gerou no fechamento. Tese editada pela tela depois disso só entra
   no arquivo gerando e publicando de novo; a tela e o "Imprimir" mostram sempre o texto atual.
 

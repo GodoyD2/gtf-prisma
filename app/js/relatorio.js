@@ -14,7 +14,7 @@
 import * as fmt from './fmt.js';
 import { retornoPorAtivo, contribuicaoPorAtivo, razao as razaoDaCarteira, ajustarSeriesPorEvento } from './engine.js';
 import { drawdown, indicadores, mesQueAbre } from './metrics.js';
-import { leituraTecnica, serieMediaSimples, argumentoTecnico, racionalTecnico, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
+import { leituraTecnica, serieMediaSimples, argumentoTecnico, racionalCorrido, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
 
 /*
  * Quem assina as carteiras automatizadas (Dividendos, Agressiva e BDRs), num lugar só:
@@ -1060,7 +1060,7 @@ function paginaAtivoTecnica(d, posicao, n, total) {
           <div><div class="rot">Suporte · resistência 3M</div><div class="val">${num(tec?.suporte)} · ${num(tec?.resistencia)}</div></div>
         </div>
       </div>
-      ${baseTecnica(d.corte) ? colunaTecnica(tec, texto, paragrafos) : `<div class="rel-bloco${densidadeDoTexto(texto, argTec)}">
+      ${baseTecnica(d.corte) ? colunaTecnica(d, posicao, tec, texto, paragrafos) : `<div class="rel-bloco${densidadeDoTexto(texto, argTec)}">
         <h3>Histórico da companhia</h3>
         <div class="rel-texto">${texto.historico ? paragrafos(texto.historico) : '<p style="color:#b6bccd">Sem texto cadastrado.</p>'}</div>
         <h3 style="margin-top:14px">Racional da tese</h3>
@@ -1070,13 +1070,20 @@ function paginaAtivoTecnica(d, posicao, n, total) {
   });
 }
 
+/** O racional do papel, com a frase da empresa cadastrada; a ordem na carteira só alterna a redação. */
+export const racionalDoPapel = (d, posicao, tec) => racionalCorrido(tec, {
+  ticker: posicao.ticker,
+  contexto: d.textos[posicao.ticker]?.toqueFundamentalista || '',
+  n: Math.max(0, d.composicao.findIndex((p) => p.ticker === posicao.ticker)),
+});
+
 /** Coluna de texto do formato de base técnica: o racional sai da regra e a companhia é só contexto. */
-function colunaTecnica(tec, texto, paragrafos) {
-  const racional = racionalTecnico(tec);
+function colunaTecnica(d, posicao, tec, texto, paragrafos) {
+  const racional = racionalDoPapel(d, posicao, tec);
   return `<div class="rel-bloco">
-        <h3>Racional técnico da recomendação</h3>
+        <h3>Racional da recomendação</h3>
         <div class="rel-texto">${racional.length
-          ? racional.map((x) => `<p><strong>${esc(x.rotulo)}.</strong> ${esc(x.texto)}</p>`).join('')
+          ? racional.map((x) => `<p>${esc(x)}</p>`).join('')
           : '<p>Sem histórico de preço suficiente para a leitura.</p>'}</div>
         ${texto.historicoFactual ? `<h3 style="margin-top:14px">A companhia</h3>
         <div class="rel-texto">${paragrafos(texto.historicoFactual)}</div>` : ''}
@@ -1177,7 +1184,7 @@ function paginaInformacoes(d, n, total) {
         resultado está na página de cada ativo.</p>
         <p><strong>Tendência.</strong> ${esc(CRITERIO_TECNICO.tendencia.replace(/^Tendência pelas/, 'Pelas'))}</p>
         <p><strong>Momento.</strong> ${esc(CRITERIO_TECNICO.momento.replace(/^Momento pelo/, 'Pelo'))}</p>
-        <p><strong>Suporte e resistência.</strong> ${esc(CRITERIO_TECNICO.niveis.replace(/^Suporte e resistência pela/, 'Pela'))}${tecnicaPura ? ` ${esc(CRITERIO_TECNICO.regiao)}` : ''}</p>
+        <p><strong>Suporte e resistência.</strong> ${esc(CRITERIO_TECNICO.niveis.replace(/^Suporte e resistência pela/, 'Pela'))}${tecnicaPura ? ` ${esc(CRITERIO_TECNICO.regiao)} ${esc(CRITERIO_TECNICO.contexto)}` : ''}</p>
       </div>` : ''}</div>
     </div>
     <div class="rel-nota">Documento gerado pelo Prisma em ${esc(fmt.data(fmt.hoje()))} a partir da base de transações da carteira.</div>`,

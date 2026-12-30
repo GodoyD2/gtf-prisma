@@ -2,187 +2,232 @@
  "gtf-dividendos": {
   "PETR4": {
    "nome": "Petrobras",
-   "historicoFactual": "A Petrobras foi criada em 1953 e é controlada pela União, que detém a maioria das ações ordinárias. Atua em exploração e produção, refino, transporte e comercialização de petróleo e derivados, com a produção concentrada nos campos do pré-sal. As ações são negociadas na B3 e, por meio de ADRs, na Bolsa de Nova York."
+   "historicoFactual": "A Petrobras foi criada em 1953 e é controlada pela União, que detém a maioria das ações ordinárias. Atua em exploração e produção, refino, transporte e comercialização de petróleo e derivados, com a produção concentrada nos campos do pré-sal. As ações são negociadas na B3 e, por meio de ADRs, na Bolsa de Nova York.",
+   "toqueFundamentalista": "Do lado da empresa, o baixo custo de extração no pré-sal ajuda a sustentar a geração de caixa mesmo com o petróleo em patamares moderados."
   },
   "ITUB4": {
    "nome": "Itaú Unibanco",
-   "historicoFactual": "O Itaú Unibanco tem origem em 1945 e assumiu a configuração atual em 2008, com a união entre Itaú e Unibanco. É o maior banco privado da América Latina e atua em crédito de varejo e atacado, cartões, seguros, previdência, gestão de recursos e banco de investimento, com presença em outros países da região."
+   "historicoFactual": "O Itaú Unibanco tem origem em 1945 e assumiu a configuração atual em 2008, com a união entre Itaú e Unibanco. É o maior banco privado da América Latina e atua em crédito de varejo e atacado, cartões, seguros, previdência, gestão de recursos e banco de investimento, com presença em outros países da região.",
+   "toqueFundamentalista": "Nos fundamentos, pesa a favor a previsibilidade dos resultados do banco, com crédito diversificado e receita de serviços relevante."
   },
   "SAUD3": {
    "nome": "Bradsaúde",
-   "historicoFactual": "A Bradsaúde reúne os negócios de saúde do grupo Bradesco e é listada no Novo Mercado sob o código SAUD3. A origem societária é a Odontoprev, fundada em 1987 e negociada em bolsa desde 2006, que em 2026 incorporou a estrutura de saúde do conglomerado, com a Bradesco Saúde, e adotou a nova denominação. O banco é o acionista controlador."
+   "historicoFactual": "A Bradsaúde reúne os negócios de saúde do grupo Bradesco e é listada no Novo Mercado sob o código SAUD3. A origem societária é a Odontoprev, fundada em 1987 e negociada em bolsa desde 2006, que em 2026 incorporou a estrutura de saúde do conglomerado, com a Bradesco Saúde, e adotou a nova denominação. O banco é o acionista controlador.",
+   "toqueFundamentalista": "O negócio contribui com receita recorrente, vinda de mensalidades de planos reajustadas periodicamente."
   },
   "VIVT3": {
    "nome": "Telefônica Brasil (Vivo)",
-   "historicoFactual": "A Telefônica Brasil atua sob a marca Vivo e tem origem na privatização do sistema Telebrás, em 1998, quando o grupo espanhol Telefónica assumiu a telefonia fixa do estado de São Paulo. Oferece telefonia móvel, banda larga fixa por fibra, televisão por assinatura e serviços digitais a pessoas e empresas em todo o país."
+   "historicoFactual": "A Telefônica Brasil atua sob a marca Vivo e tem origem na privatização do sistema Telebrás, em 1998, quando o grupo espanhol Telefónica assumiu a telefonia fixa do estado de São Paulo. Oferece telefonia móvel, banda larga fixa por fibra, televisão por assinatura e serviços digitais a pessoas e empresas em todo o país.",
+   "toqueFundamentalista": "Como pano de fundo, a receita é de assinatura e se repete todo mês, o que dá estabilidade ao resultado da companhia."
   },
   "ABCB4": {
    "nome": "Banco ABC Brasil",
-   "historicoFactual": "O Banco ABC Brasil é um banco de atacado voltado a empresas, com ações em bolsa desde 2007 e controlado pelo grupo Bank ABC, com sede no Bahrein. Concede crédito e presta garantias a empresas de médio e grande porte, e oferece operações de tesouraria, como câmbio e derivativos, e serviços de banco de investimento."
+   "historicoFactual": "O Banco ABC Brasil é um banco de atacado voltado a empresas, com ações em bolsa desde 2007 e controlado pelo grupo Bank ABC, com sede no Bahrein. Concede crédito e presta garantias a empresas de médio e grande porte, e oferece operações de tesouraria, como câmbio e derivativos, e serviços de banco de investimento.",
+   "toqueFundamentalista": "Vale lembrar que o banco empresta a empresas, com garantias, e tem histórico de remunerar o acionista com juros sobre capital próprio."
   },
   "GOAU4": {
    "nome": "Metalúrgica Gerdau",
-   "historicoFactual": "A Metalúrgica Gerdau é a holding que controla a Gerdau, produtora de aços longos, planos e especiais, e praticamente todo o seu resultado vem dessa participação. A Gerdau tem usinas no Brasil, na América do Norte e em outros países da América do Sul, e atende a construção civil, a indústria e o setor automotivo. O grupo nasceu em 1901, em Porto Alegre."
+   "historicoFactual": "A Metalúrgica Gerdau é a holding que controla a Gerdau, produtora de aços longos, planos e especiais, e praticamente todo o seu resultado vem dessa participação. A Gerdau tem usinas no Brasil, na América do Norte e em outros países da América do Sul, e atende a construção civil, a indústria e o setor automotivo. O grupo nasceu em 1901, em Porto Alegre.",
+   "toqueFundamentalista": "Na parte operacional, a presença da Gerdau na América do Norte dilui a dependência do aço no Brasil."
   },
   "FLRY3": {
    "nome": "Grupo Fleury",
-   "historicoFactual": "O Grupo Fleury é uma companhia de medicina diagnóstica, com origem em 1926, em São Paulo, e listada na B3 desde 2009. Oferece análises clínicas e diagnóstico por imagem sob diversas marcas regionais e, depois da união com o Hermes Pardini, também a operação de apoio a laboratórios de terceiros."
+   "historicoFactual": "O Grupo Fleury é uma companhia de medicina diagnóstica, com origem em 1926, em São Paulo, e listada na B3 desde 2009. Oferece análises clínicas e diagnóstico por imagem sob diversas marcas regionais e, depois da união com o Hermes Pardini, também a operação de apoio a laboratórios de terceiros.",
+   "toqueFundamentalista": "A demanda por exames, pouco ligada ao ciclo econômico, completa o caso com um perfil mais defensivo."
   },
   "LEVE3": {
    "nome": "Mahle Metal Leve",
-   "historicoFactual": "A Mahle Metal Leve é uma fabricante brasileira de autopeças, fundada em 1950 e controlada pelo grupo alemão Mahle. Produz componentes para motores a combustão, como pistões, anéis, bronzinas, camisas e filtros, além de sistemas de gestão térmica, e atende as montadoras e o mercado de reposição, no Brasil e no exterior."
+   "historicoFactual": "A Mahle Metal Leve é uma fabricante brasileira de autopeças, fundada em 1950 e controlada pelo grupo alemão Mahle. Produz componentes para motores a combustão, como pistões, anéis, bronzinas, camisas e filtros, além de sistemas de gestão térmica, e atende as montadoras e o mercado de reposição, no Brasil e no exterior.",
+   "toqueFundamentalista": "Em segundo plano, a venda de peças de reposição para uma frota antiga dá previsibilidade a uma parte da receita."
   },
   "CPLE3": {
    "nome": "Copel",
-   "historicoFactual": "A Copel é a companhia de energia do Paraná, fundada em 1954. Atua em geração, transmissão, distribuição e comercialização, com um parque gerador baseado sobretudo em hidrelétricas na bacia do rio Iguaçu. Em 2023 deixou de ser controlada pelo estado e se tornou uma companhia sem controlador definido."
+   "historicoFactual": "A Copel é a companhia de energia do Paraná, fundada em 1954. Atua em geração, transmissão, distribuição e comercialização, com um parque gerador baseado sobretudo em hidrelétricas na bacia do rio Iguaçu. Em 2023 deixou de ser controlada pelo estado e se tornou uma companhia sem controlador definido.",
+   "toqueFundamentalista": "A receita regulada e contratada da companhia ajuda a dar previsibilidade ao resultado."
   },
   "VBBR3": {
    "nome": "Vibra Energia",
-   "historicoFactual": "A Vibra Energia é a antiga BR Distribuidora, braço de distribuição de combustíveis da Petrobras. A estatal vendeu toda a sua participação depois da abertura de capital, e a companhia passou a não ter controlador definido. Distribui combustíveis a postos, aviação e clientes industriais, produz lubrificantes e atua em comercialização de energia elétrica."
+   "historicoFactual": "A Vibra Energia é a antiga BR Distribuidora, braço de distribuição de combustíveis da Petrobras. A estatal vendeu toda a sua participação depois da abertura de capital, e a companhia passou a não ter controlador definido. Distribui combustíveis a postos, aviação e clientes industriais, produz lubrificantes e atua em comercialização de energia elétrica.",
+   "toqueFundamentalista": "Pelo lado do negócio, a distribuição de combustíveis exige investimento contido para o seu porte, o que favorece a conversão de resultado em caixa."
   },
   "ALOS3": {
    "nome": "Allos",
-   "historicoFactual": "A Allos é uma empresa de shopping centers, nascida em 2023 da fusão entre Aliansce Sonae e brMalls. É proprietária e administradora de shoppings em todas as regiões do país e recebe aluguel dos lojistas, em geral com uma parte fixa corrigida pela inflação e outra ligada às vendas, além de receitas de estacionamento e mídia."
+   "historicoFactual": "A Allos é uma empresa de shopping centers, nascida em 2023 da fusão entre Aliansce Sonae e brMalls. É proprietária e administradora de shoppings em todas as regiões do país e recebe aluguel dos lojistas, em geral com uma parte fixa corrigida pela inflação e outra ligada às vendas, além de receitas de estacionamento e mídia.",
+   "toqueFundamentalista": "Os aluguéis corrigidos pela inflação e a ocupação alta dos shoppings dão sustentação ao caso."
   },
   "CPFE3": {
    "nome": "CPFL Energia",
-   "historicoFactual": "A CPFL Energia tem origem na Companhia Paulista de Força e Luz, fundada em 1912. Atua em distribuição de energia, com concessões em São Paulo, no Rio Grande do Sul e em outros estados, e também em geração, transmissão e comercialização. Desde 2017 é controlada pela State Grid, estatal chinesa de energia."
+   "historicoFactual": "A CPFL Energia tem origem na Companhia Paulista de Força e Luz, fundada em 1912. Atua em distribuição de energia, com concessões em São Paulo, no Rio Grande do Sul e em outros estados, e também em geração, transmissão e comercialização. Desde 2017 é controlada pela State Grid, estatal chinesa de energia.",
+   "toqueFundamentalista": "A operação ajuda: as distribuidoras do grupo atendem regiões de renda alta e baixa inadimplência."
   },
   "CMIG4": {
    "nome": "Cemig",
-   "historicoFactual": "A Cemig, Companhia Energética de Minas Gerais, foi criada em 1952 e é controlada pelo estado de Minas Gerais. Atua em geração, transmissão, distribuição e comercialização de energia, e a sua distribuidora atende a maior parte do território mineiro."
+   "historicoFactual": "A Cemig, Companhia Energética de Minas Gerais, foi criada em 1952 e é controlada pelo estado de Minas Gerais. Atua em geração, transmissão, distribuição e comercialização de energia, e a sua distribuidora atende a maior parte do território mineiro.",
+   "toqueFundamentalista": "A distribuidora, remunerada por uma base de ativos regulada, dá lastro de resultado à posição."
   },
   "CSMG3": {
    "nome": "Copasa",
-   "historicoFactual": "A Copasa é a companhia de saneamento de Minas Gerais, criada na década de 1960 e com ações na B3 desde 2006. Presta serviços de água e de esgoto em centenas de municípios mineiros, com contratos de longo prazo e tarifa definida por agência reguladora. Em junho de 2026 o estado vendeu o controle em oferta de ações na B3, e o grupo Equatorial passou a acionista de referência."
+   "historicoFactual": "A Copasa é a companhia de saneamento de Minas Gerais, criada na década de 1960 e com ações na B3 desde 2006. Presta serviços de água e de esgoto em centenas de municípios mineiros, com contratos de longo prazo e tarifa definida por agência reguladora. Em junho de 2026 o estado vendeu o controle em oferta de ações na B3, e o grupo Equatorial passou a acionista de referência.",
+   "toqueFundamentalista": "O serviço de água e esgoto tem demanda estável em qualquer fase da economia, o que reduz a oscilação dos resultados."
   }
  },
  "gtf-agressiva": {
   "NASD11": {
    "nome": "Trend Nasdaq 100 (ETF)",
-   "historicoFactual": "O NASD11 é um fundo de índice negociado na B3 que replica o Nasdaq-100, formado pelas cem maiores companhias não financeiras listadas na bolsa Nasdaq, nos Estados Unidos. O fundo não tem proteção cambial: a cota em reais reflete a variação do índice em dólares e a do dólar contra o real. O índice é concentrado em empresas de tecnologia."
+   "historicoFactual": "O NASD11 é um fundo de índice negociado na B3 que replica o Nasdaq-100, formado pelas cem maiores companhias não financeiras listadas na bolsa Nasdaq, nos Estados Unidos. O fundo não tem proteção cambial: a cota em reais reflete a variação do índice em dólares e a do dólar contra o real. O índice é concentrado em empresas de tecnologia.",
+   "toqueFundamentalista": "O fundo reúne as empresas que lideram o investimento em inteligência artificial, semicondutores e nuvem, e a cota também acompanha o dólar."
   },
   "ITUB4": {
    "nome": "Itaú Unibanco",
-   "historicoFactual": "O Itaú Unibanco tem origem em 1945 e assumiu a configuração atual em 2008, com a união entre Itaú e Unibanco. É o maior banco privado da América Latina e atua em crédito de varejo e atacado, cartões, seguros, previdência, gestão de recursos e banco de investimento, com presença em outros países da região."
+   "historicoFactual": "O Itaú Unibanco tem origem em 1945 e assumiu a configuração atual em 2008, com a união entre Itaú e Unibanco. É o maior banco privado da América Latina e atua em crédito de varejo e atacado, cartões, seguros, previdência, gestão de recursos e banco de investimento, com presença em outros países da região.",
+   "toqueFundamentalista": "Nos fundamentos, pesa a favor a previsibilidade dos resultados do banco, com crédito diversificado e receita de serviços relevante."
   },
   "PETR4": {
    "nome": "Petrobras",
-   "historicoFactual": "A Petrobras foi criada em 1953 e é controlada pela União, que detém a maioria das ações ordinárias. Atua em exploração e produção, refino, transporte e comercialização de petróleo e derivados, com a produção concentrada nos campos do pré-sal. As ações são negociadas na B3 e, por meio de ADRs, na Bolsa de Nova York."
+   "historicoFactual": "A Petrobras foi criada em 1953 e é controlada pela União, que detém a maioria das ações ordinárias. Atua em exploração e produção, refino, transporte e comercialização de petróleo e derivados, com a produção concentrada nos campos do pré-sal. As ações são negociadas na B3 e, por meio de ADRs, na Bolsa de Nova York.",
+   "toqueFundamentalista": "Do lado da empresa, o baixo custo de extração no pré-sal ajuda a sustentar a geração de caixa mesmo com o petróleo em patamares moderados."
   },
   "PRIO3": {
    "nome": "PRIO",
-   "historicoFactual": "A PRIO é uma companhia independente de exploração e produção de petróleo, com atuação concentrada na Bacia de Campos. Compra campos em produção e opera ativos como Polvo, Tubarão Martelo, Frade, Albacora Leste e Wahoo. Antes da denominação atual, operou sob a marca PetroRio."
+   "historicoFactual": "A PRIO é uma companhia independente de exploração e produção de petróleo, com atuação concentrada na Bacia de Campos. Compra campos em produção e opera ativos como Polvo, Tubarão Martelo, Frade, Albacora Leste e Wahoo. Antes da denominação atual, operou sob a marca PetroRio.",
+   "toqueFundamentalista": "A companhia tem histórico de comprar campos maduros e operá-los com custo de extração menor, o que apoia a posição."
   },
   "EMBJ3": {
    "nome": "Embraer",
-   "historicoFactual": "A Embraer é uma fabricante de aviões fundada em 1969, em São José dos Campos, como empresa estatal, e privatizada em 1994. Atua em aviação comercial, com a família de jatos E2, em aviação executiva, com as linhas Phenom e Praetor, em defesa e segurança, com o cargueiro C-390, e em serviços e suporte. Controla também a Eve, de aeronaves elétricas de decolagem vertical."
+   "historicoFactual": "A Embraer é uma fabricante de aviões fundada em 1969, em São José dos Campos, como empresa estatal, e privatizada em 1994. Atua em aviação comercial, com a família de jatos E2, em aviação executiva, com as linhas Phenom e Praetor, em defesa e segurança, com o cargueiro C-390, e em serviços e suporte. Controla também a Eve, de aeronaves elétricas de decolagem vertical.",
+   "toqueFundamentalista": "A carteira de pedidos, em nível recorde, dá visibilidade à receita da fabricante nos próximos anos."
   },
   "GOAU4": {
    "nome": "Metalúrgica Gerdau",
-   "historicoFactual": "A Metalúrgica Gerdau é a holding que controla a Gerdau, produtora de aços longos, planos e especiais, e praticamente todo o seu resultado vem dessa participação. A Gerdau tem usinas no Brasil, na América do Norte e em outros países da América do Sul, e atende a construção civil, a indústria e o setor automotivo. O grupo nasceu em 1901, em Porto Alegre."
+   "historicoFactual": "A Metalúrgica Gerdau é a holding que controla a Gerdau, produtora de aços longos, planos e especiais, e praticamente todo o seu resultado vem dessa participação. A Gerdau tem usinas no Brasil, na América do Norte e em outros países da América do Sul, e atende a construção civil, a indústria e o setor automotivo. O grupo nasceu em 1901, em Porto Alegre.",
+   "toqueFundamentalista": "Na parte operacional, a presença da Gerdau na América do Norte dilui a dependência do aço no Brasil."
   },
   "EQTL3": {
    "nome": "Equatorial Energia",
-   "historicoFactual": "A Equatorial é uma holding de infraestrutura que nasceu a partir da distribuidora de energia do Maranhão. Controla distribuidoras de energia no Norte, no Nordeste, no Centro-Oeste e no Sul do país, e atua também em transmissão, geração renovável, comercialização e saneamento."
+   "historicoFactual": "A Equatorial é uma holding de infraestrutura que nasceu a partir da distribuidora de energia do Maranhão. Controla distribuidoras de energia no Norte, no Nordeste, no Centro-Oeste e no Sul do país, e atua também em transmissão, geração renovável, comercialização e saneamento.",
+   "toqueFundamentalista": "A companhia tem um histórico de comprar operações de desempenho fraco e melhorá-las, o que sustenta o interesse no papel."
   },
   "BPAC11": {
    "nome": "Banco BTG Pactual",
-   "historicoFactual": "O BTG Pactual tem origem no Banco Pactual, fundado em 1983 no Rio de Janeiro. Foi vendido ao suíço UBS em 2006 e recomprado em 2009 por um grupo de sócios, e abriu o capital em 2012. Atua em banco de investimento, crédito corporativo, mesa de negociação, gestão de recursos e de patrimônio e em plataforma digital para pessoas físicas."
+   "historicoFactual": "O BTG Pactual tem origem no Banco Pactual, fundado em 1983 no Rio de Janeiro. Foi vendido ao suíço UBS em 2006 e recomprado em 2009 por um grupo de sócios, e abriu o capital em 2012. Atua em banco de investimento, crédito corporativo, mesa de negociação, gestão de recursos e de patrimônio e em plataforma digital para pessoas físicas.",
+   "toqueFundamentalista": "O banco vem ganhando espaço em gestão de patrimônio e na plataforma digital, receitas que pedem pouco capital novo."
   },
   "MRVE3": {
    "nome": "MRV&Co",
-   "historicoFactual": "A MRV foi fundada em 1979, em Belo Horizonte, e tem ações na B3 desde 2007. Constrói e vende imóveis residenciais em diversas cidades do país, com foco em habitação popular, parte dela dentro do programa Minha Casa, Minha Vida. O grupo MRV&Co reúne ainda negócios de loteamento e de imóveis para locação e a Resia, incorporadora nos Estados Unidos que está em processo de venda de ativos."
+   "historicoFactual": "A MRV foi fundada em 1979, em Belo Horizonte, e tem ações na B3 desde 2007. Constrói e vende imóveis residenciais em diversas cidades do país, com foco em habitação popular, parte dela dentro do programa Minha Casa, Minha Vida. O grupo MRV&Co reúne ainda negócios de loteamento e de imóveis para locação e a Resia, incorporadora nos Estados Unidos que está em processo de venda de ativos.",
+   "toqueFundamentalista": "No negócio, a atuação em habitação popular, em parte dentro do Minha Casa, Minha Vida, é o que ancora a demanda da companhia."
   },
   "ALOS3": {
    "nome": "Allos",
-   "historicoFactual": "A Allos é uma empresa de shopping centers, nascida em 2023 da fusão entre Aliansce Sonae e brMalls. É proprietária e administradora de shoppings em todas as regiões do país e recebe aluguel dos lojistas, em geral com uma parte fixa corrigida pela inflação e outra ligada às vendas, além de receitas de estacionamento e mídia."
+   "historicoFactual": "A Allos é uma empresa de shopping centers, nascida em 2023 da fusão entre Aliansce Sonae e brMalls. É proprietária e administradora de shoppings em todas as regiões do país e recebe aluguel dos lojistas, em geral com uma parte fixa corrigida pela inflação e outra ligada às vendas, além de receitas de estacionamento e mídia.",
+   "toqueFundamentalista": "Os aluguéis corrigidos pela inflação e a ocupação alta dos shoppings dão sustentação ao caso."
   },
   "AXIA3": {
    "nome": "Axia Energia",
-   "historicoFactual": "A Axia Energia é a nova denominação da Eletrobras, criada em 1962. Atua em geração, sobretudo hidrelétrica, e em transmissão de energia, por meio de subsidiárias em várias regiões do país. A capitalização concluída em 2022 encerrou o controle estatal e deu origem a uma companhia de capital pulverizado, com limite de voto por acionista."
+   "historicoFactual": "A Axia Energia é a nova denominação da Eletrobras, criada em 1962. Atua em geração, sobretudo hidrelétrica, e em transmissão de energia, por meio de subsidiárias em várias regiões do país. A capitalização concluída em 2022 encerrou o controle estatal e deu origem a uma companhia de capital pulverizado, com limite de voto por acionista.",
+   "toqueFundamentalista": "A geração hidrelétrica de custo baixo e a transmissão com receita contratada formam a base de resultado da empresa."
   },
   "CSMG3": {
    "nome": "Copasa",
-   "historicoFactual": "A Copasa é a companhia de saneamento de Minas Gerais, criada na década de 1960 e com ações na B3 desde 2006. Presta serviços de água e de esgoto em centenas de municípios mineiros, com contratos de longo prazo e tarifa definida por agência reguladora. Em junho de 2026 o estado vendeu o controle em oferta de ações na B3, e o grupo Equatorial passou a acionista de referência."
+   "historicoFactual": "A Copasa é a companhia de saneamento de Minas Gerais, criada na década de 1960 e com ações na B3 desde 2006. Presta serviços de água e de esgoto em centenas de municípios mineiros, com contratos de longo prazo e tarifa definida por agência reguladora. Em junho de 2026 o estado vendeu o controle em oferta de ações na B3, e o grupo Equatorial passou a acionista de referência.",
+   "toqueFundamentalista": "O serviço de água e esgoto tem demanda estável em qualquer fase da economia, o que reduz a oscilação dos resultados."
   },
   "ROXO34": {
    "nome": "Nubank",
-   "historicoFactual": "O Nubank é uma plataforma de serviços financeiros digitais fundada em 2013, em São Paulo. Oferece cartão de crédito, conta digital, empréstimos, investimentos e seguros, e opera também no México e na Colômbia. A controladora, Nu Holdings, tem ações na Bolsa de Nova York desde 2021 e é negociada no Brasil por meio de BDRs."
+   "historicoFactual": "O Nubank é uma plataforma de serviços financeiros digitais fundada em 2013, em São Paulo. Oferece cartão de crédito, conta digital, empréstimos, investimentos e seguros, e opera também no México e na Colômbia. A controladora, Nu Holdings, tem ações na Bolsa de Nova York desde 2021 e é negociada no Brasil por meio de BDRs.",
+   "toqueFundamentalista": "O banco digital cresce com um custo de atender cada cliente bem menor que o dos bancos tradicionais."
   },
   "PCAR3": {
    "nome": "Grupo Pão de Açúcar",
-   "historicoFactual": "O Grupo Pão de Açúcar nasceu em 1948, em São Paulo, e é uma rede de varejo alimentar listada em bolsa desde os anos 1990. Separou o negócio de atacado de autosserviço, vendeu a participação na operação colombiana e concentra a atuação nas bandeiras Pão de Açúcar e Extra Mercado e em formatos de proximidade, como o Minuto Pão de Açúcar."
+   "historicoFactual": "O Grupo Pão de Açúcar nasceu em 1948, em São Paulo, e é uma rede de varejo alimentar listada em bolsa desde os anos 1990. Separou o negócio de atacado de autosserviço, vendeu a participação na operação colombiana e concentra a atuação nas bandeiras Pão de Açúcar e Extra Mercado e em formatos de proximidade, como o Minuto Pão de Açúcar.",
+   "toqueFundamentalista": "A empresa ficou mais simples depois da venda de negócios, mas segue em reestruturação, o que aumenta o risco da posição."
   }
  },
  "gtf-bdrs": {
   "EXXO34": {
    "nome": "Exxon Mobil",
-   "historicoFactual": "A Exxon Mobil é uma companhia integrada de petróleo e gás, herdeira da Standard Oil, fundada em 1870, e resultado da fusão entre Exxon e Mobil, em 1999. Atua em exploração e produção, refino, distribuição de combustíveis e química. Entre os principais ativos de produção estão a Bacia do Permiano, nos Estados Unidos, e o bloco de Stabroek, na Guiana."
+   "historicoFactual": "A Exxon Mobil é uma companhia integrada de petróleo e gás, herdeira da Standard Oil, fundada em 1870, e resultado da fusão entre Exxon e Mobil, em 1999. Atua em exploração e produção, refino, distribuição de combustíveis e química. Entre os principais ativos de produção estão a Bacia do Permiano, nos Estados Unidos, e o bloco de Stabroek, na Guiana.",
+   "toqueFundamentalista": "A produção de baixo custo na Guiana e no Permiano protege parte do resultado quando o petróleo recua."
   },
   "VISA34": {
    "nome": "Visa",
-   "historicoFactual": "A Visa opera uma rede de pagamentos eletrônicos presente em mais de 200 países e territórios. Tem origem no programa de cartões lançado pelo Bank of America em 1958 e está listada na Bolsa de Nova York desde 2008. Não emite cartões nem empresta dinheiro: conecta consumidores, lojistas e bancos, e cobra taxas sobre o volume e o número de transações."
+   "historicoFactual": "A Visa opera uma rede de pagamentos eletrônicos presente em mais de 200 países e territórios. Tem origem no programa de cartões lançado pelo Bank of America em 1958 e está listada na Bolsa de Nova York desde 2008. Não emite cartões nem empresta dinheiro: conecta consumidores, lojistas e bancos, e cobra taxas sobre o volume e o número de transações.",
+   "toqueFundamentalista": "A receita vem de taxas sobre transações, sem risco de crédito, e cresce com o uso dos meios eletrônicos."
   },
   "BERK34": {
    "nome": "Berkshire Hathaway",
-   "historicoFactual": "A Berkshire Hathaway é um conglomerado americano que nasceu como tecelagem e se tornou veículo de investimento a partir de 1965, com Warren Buffett. Controla seguradoras, como a GEICO, a ferrovia BNSF, empresas de energia e negócios industriais e de varejo, e mantém uma carteira de ações de companhias abertas. A sucessão no comando executivo, para Greg Abel, foi anunciada em 2025."
+   "historicoFactual": "A Berkshire Hathaway é um conglomerado americano que nasceu como tecelagem e se tornou veículo de investimento a partir de 1965, com Warren Buffett. Controla seguradoras, como a GEICO, a ferrovia BNSF, empresas de energia e negócios industriais e de varejo, e mantém uma carteira de ações de companhias abertas. A sucessão no comando executivo, para Greg Abel, foi anunciada em 2025.",
+   "toqueFundamentalista": "O conglomerado reúne seguros, ferrovia e energia, receitas resilientes e pouco ligadas ao ciclo de tecnologia."
   },
   "M1TA34": {
    "nome": "Meta Platforms",
-   "historicoFactual": "A Meta Platforms é a controladora do Facebook, do Instagram, do WhatsApp e do Messenger. Foi fundada em 2004 e abriu o capital em 2012. Comprou o Instagram em 2012 e o WhatsApp em 2014, e adotou o nome atual em 2021. A maior parte da receita vem de publicidade digital, e a companhia mantém a divisão Reality Labs, de realidade virtual e aumentada."
+   "historicoFactual": "A Meta Platforms é a controladora do Facebook, do Instagram, do WhatsApp e do Messenger. Foi fundada em 2004 e abriu o capital em 2012. Comprou o Instagram em 2012 e o WhatsApp em 2014, e adotou o nome atual em 2021. A maior parte da receita vem de publicidade digital, e a companhia mantém a divisão Reality Labs, de realidade virtual e aumentada.",
+   "toqueFundamentalista": "A publicidade digital, apoiada numa base de usuários que nenhum concorrente alcança, segue como o motor do resultado."
   },
   "AAPL34": {
    "nome": "Apple",
-   "historicoFactual": "A Apple foi fundada em 1976, na Califórnia. Desenvolve e vende o iPhone, lançado em 2007, além de computadores, tablets, relógios e fones, com sistemas operacionais e processadores próprios. A divisão de serviços reúne loja de aplicativos, pagamentos, armazenamento em nuvem, música e conteúdo audiovisual."
+   "historicoFactual": "A Apple foi fundada em 1976, na Califórnia. Desenvolve e vende o iPhone, lançado em 2007, além de computadores, tablets, relógios e fones, com sistemas operacionais e processadores próprios. A divisão de serviços reúne loja de aplicativos, pagamentos, armazenamento em nuvem, música e conteúdo audiovisual.",
+   "toqueFundamentalista": "A integração entre aparelhos e serviços mantém o cliente na plataforma e dá recorrência à receita."
   },
   "DISB34": {
    "nome": "Disney",
-   "historicoFactual": "A Walt Disney Company foi fundada em 1923 e atua em entretenimento. Reúne estúdios de cinema e animação, entre eles Pixar, Marvel e Lucasfilm, parques temáticos e resorts nos Estados Unidos, na Europa e na Ásia, uma linha de cruzeiros, os canais ESPN e ABC e o serviço de streaming Disney+, lançado em 2019."
+   "historicoFactual": "A Walt Disney Company foi fundada em 1923 e atua em entretenimento. Reúne estúdios de cinema e animação, entre eles Pixar, Marvel e Lucasfilm, parques temáticos e resorts nos Estados Unidos, na Europa e na Ásia, uma linha de cruzeiros, os canais ESPN e ABC e o serviço de streaming Disney+, lançado em 2019.",
+   "toqueFundamentalista": "Na empresa, os parques geram caixa e o streaming saiu do prejuízo para o lucro."
   },
   "AMZO34": {
    "nome": "Amazon",
-   "historicoFactual": "A Amazon foi fundada em 1994, nos Estados Unidos, como livraria online. Hoje opera comércio eletrônico, com vendas próprias e de terceiros, uma malha logística própria e a Amazon Web Services, de computação em nuvem, lançada em 2006. Atua também em publicidade digital, assinaturas, streaming e dispositivos conectados."
+   "historicoFactual": "A Amazon foi fundada em 1994, nos Estados Unidos, como livraria online. Hoje opera comércio eletrônico, com vendas próprias e de terceiros, uma malha logística própria e a Amazon Web Services, de computação em nuvem, lançada em 2006. Atua também em publicidade digital, assinaturas, streaming e dispositivos conectados.",
+   "toqueFundamentalista": "A nuvem e a publicidade, de margem maior que a do varejo, ganham peso no resultado."
   },
   "P2LT34": {
    "nome": "Palantir",
-   "historicoFactual": "A Palantir foi fundada em 2003 e desenvolve plataformas de análise de dados. Começou atendendo agências de defesa e de inteligência dos Estados Unidos e de países aliados e passou a vender também a empresas. Abriu o capital em 2020 e lançou a sua plataforma de inteligência artificial em 2023."
+   "historicoFactual": "A Palantir foi fundada em 2003 e desenvolve plataformas de análise de dados. Começou atendendo agências de defesa e de inteligência dos Estados Unidos e de países aliados e passou a vender também a empresas. Abriu o capital em 2020 e lançou a sua plataforma de inteligência artificial em 2023.",
+   "toqueFundamentalista": "A procura por inteligência artificial em empresas e governos sustenta o crescimento, num papel que está entre os mais arriscados da carteira."
   },
   "C2RW34": {
    "nome": "CrowdStrike",
-   "historicoFactual": "A CrowdStrike foi criada em 2011, nos Estados Unidos, e está listada em bolsa desde 2019. Oferece segurança digital por meio de uma plataforma em nuvem, vendida por assinatura em módulos que cobrem proteção de dispositivos, identidade, cargas de trabalho em nuvem e inteligência de ameaças."
+   "historicoFactual": "A CrowdStrike foi criada em 2011, nos Estados Unidos, e está listada em bolsa desde 2019. Oferece segurança digital por meio de uma plataforma em nuvem, vendida por assinatura em módulos que cobrem proteção de dispositivos, identidade, cargas de trabalho em nuvem e inteligência de ameaças.",
+   "toqueFundamentalista": "O gasto com segurança digital resiste a cortes de orçamento, e o modelo de assinatura dá previsibilidade à receita."
   },
   "MCDC34": {
    "nome": "McDonald's",
-   "historicoFactual": "O McDonald's é uma rede de restaurantes com origem na Califórnia, em 1940, e expansão conduzida por Ray Kroc a partir de 1955. Tem dezenas de milhares de unidades em mais de cem países, cerca de 95% delas operadas por franqueados, dos quais recebe royalties sobre as vendas e, em muitos casos, aluguel. As ações são negociadas na Bolsa de Nova York."
+   "historicoFactual": "O McDonald's é uma rede de restaurantes com origem na Califórnia, em 1940, e expansão conduzida por Ray Kroc a partir de 1955. Tem dezenas de milhares de unidades em mais de cem países, cerca de 95% delas operadas por franqueados, dos quais recebe royalties sobre as vendas e, em muitos casos, aluguel. As ações são negociadas na Bolsa de Nova York.",
+   "toqueFundamentalista": "O modelo de franquias, com royalties e aluguéis, dá à empresa um perfil mais defensivo."
   },
   "S1PO34": {
    "nome": "Spotify",
-   "historicoFactual": "O Spotify é uma plataforma de streaming de áudio fundada em 2006, em Estocolmo, e lançada em 2008. Oferece uma versão gratuita, com anúncios, e outra por assinatura, com música, podcasts e audiolivros. A controladora, Spotify Technology, tem sede em Luxemburgo e ações listadas na Bolsa de Nova York desde 2018."
+   "historicoFactual": "O Spotify é uma plataforma de streaming de áudio fundada em 2006, em Estocolmo, e lançada em 2008. Oferece uma versão gratuita, com anúncios, e outra por assinatura, com música, podcasts e audiolivros. A controladora, Spotify Technology, tem sede em Luxemburgo e ações listadas na Bolsa de Nova York desde 2018.",
+   "toqueFundamentalista": "Os reajustes de assinatura sem perda relevante de clientes mostram poder de preço e ajudam as margens."
   },
   "NVDC34": {
    "nome": "Nvidia",
-   "historicoFactual": "A Nvidia foi fundada em 1993 e projeta processadores gráficos, usados em jogos, em computação científica e em inteligência artificial. Lançou a plataforma de programação CUDA em 2006. Não fabrica os próprios chips, produzidos por terceiros, como a TSMC, e concentra-se no projeto e no software."
+   "historicoFactual": "A Nvidia foi fundada em 1993 e projeta processadores gráficos, usados em jogos, em computação científica e em inteligência artificial. Lançou a plataforma de programação CUDA em 2006. Não fabrica os próprios chips, produzidos por terceiros, como a TSMC, e concentra-se no projeto e no software.",
+   "toqueFundamentalista": "A participação dominante em chips para inteligência artificial continua sendo a força da empresa, mas não muda o que o gráfico mostra hoje."
   },
   "AIRB34": {
    "nome": "Airbnb",
-   "historicoFactual": "O Airbnb é uma plataforma de hospedagem e experiências fundada em 2008, em São Francisco. Conecta anfitriões que alugam imóveis ou quartos a viajantes, em mais de 220 países e regiões, e cobra uma taxa de serviço sobre cada reserva, sem ser dono dos imóveis. Abriu o capital na Nasdaq em dezembro de 2020."
+   "historicoFactual": "O Airbnb é uma plataforma de hospedagem e experiências fundada em 2008, em São Francisco. Conecta anfitriões que alugam imóveis ou quartos a viajantes, em mais de 220 países e regiões, e cobra uma taxa de serviço sobre cada reserva, sem ser dono dos imóveis. Abriu o capital na Nasdaq em dezembro de 2020.",
+   "toqueFundamentalista": "O modelo leve em ativos, que recebe do hóspede antes da estadia, favorece a geração de caixa."
   },
   "N1VO34": {
    "nome": "Novo Nordisk",
-   "historicoFactual": "A Novo Nordisk é uma farmacêutica dinamarquesa, resultado da fusão entre Novo e Nordisk, em 1989, e controlada pela Fundação Novo Nordisk. Atua sobretudo em diabetes e obesidade, com a insulina e a semaglutida, princípio ativo do Ozempic e do Wegovy, e também em doenças raras. As ações são negociadas em Copenhague e, por meio de ADRs, na Bolsa de Nova York."
+   "historicoFactual": "A Novo Nordisk é uma farmacêutica dinamarquesa, resultado da fusão entre Novo e Nordisk, em 1989, e controlada pela Fundação Novo Nordisk. Atua sobretudo em diabetes e obesidade, com a insulina e a semaglutida, princípio ativo do Ozempic e do Wegovy, e também em doenças raras. As ações são negociadas em Copenhague e, por meio de ADRs, na Bolsa de Nova York.",
+   "toqueFundamentalista": "A demanda por tratamentos de diabetes e obesidade é estrutural e dá sustentação ao negócio."
   },
   "D1EL34": {
    "nome": "Dell Technologies",
-   "historicoFactual": "A Dell foi criada em 1984, no Texas, por Michael Dell. Fechou o capital em 2013, comprou a EMC, de armazenamento corporativo, em 2016, voltou à bolsa em 2018 e separou a VMware em 2021. Atua em duas frentes: computadores e periféricos para empresas e consumidores, e infraestrutura para data centers, com servidores, armazenamento e redes."
+   "historicoFactual": "A Dell foi criada em 1984, no Texas, por Michael Dell. Fechou o capital em 2013, comprou a EMC, de armazenamento corporativo, em 2016, voltou à bolsa em 2018 e separou a VMware em 2021. Atua em duas frentes: computadores e periféricos para empresas e consumidores, e infraestrutura para data centers, com servidores, armazenamento e redes.",
+   "toqueFundamentalista": "Na companhia, a divisão de computadores pessoais dá uma base estável, e a de infraestrutura para data centers traz o crescimento."
   },
   "A1NE34": {
    "nome": "Arista Networks",
-   "historicoFactual": "A Arista Networks foi fundada em 2004, na Califórnia, e está listada em bolsa desde 2014. Desenvolve equipamentos de rede para grandes centros de dados, como switches e roteadores, apoiados em um sistema operacional próprio. Entre os clientes estão provedores de computação em nuvem e instituições financeiras."
+   "historicoFactual": "A Arista Networks foi fundada em 2004, na Califórnia, e está listada em bolsa desde 2014. Desenvolve equipamentos de rede para grandes centros de dados, como switches e roteadores, apoiados em um sistema operacional próprio. Entre os clientes estão provedores de computação em nuvem e instituições financeiras.",
+   "toqueFundamentalista": "O investimento em nuvem e inteligência artificial puxa a procura por redes de alta capacidade, o mercado da companhia."
   },
   "P2AN34": {
    "nome": "Palo Alto Networks",
-   "historicoFactual": "A Palo Alto Networks é uma empresa de segurança cibernética fundada em 2005, na Califórnia, e listada em bolsa desde 2012. Começou com equipamentos de proteção de redes e hoje atua em segurança de rede, de ambientes em nuvem e de operações de segurança."
+   "historicoFactual": "A Palo Alto Networks é uma empresa de segurança cibernética fundada em 2005, na Califórnia, e listada em bolsa desde 2012. Começou com equipamentos de proteção de redes e hoje atua em segurança de rede, de ambientes em nuvem e de operações de segurança.",
+   "toqueFundamentalista": "As grandes empresas vêm concentrando o gasto com segurança em menos plataformas, movimento que favorece a companhia."
   }
  }
 }
