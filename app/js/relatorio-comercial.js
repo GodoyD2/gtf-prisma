@@ -15,7 +15,8 @@
 import * as fmt from './fmt.js';
 import { retornoPorAtivo } from './engine.js';
 import {
-  linhaAcumulada, miniLinha, esc, sinal, mesPorExtenso, rotuloBench, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, assinaturaDe, formatoTecnico,
+  linhaAcumulada, miniLinha, esc, sinal, rotuloBench, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, assinaturaDe, formatoTecnico,
+  baseTecnica, CRITERIO_DE_RECOMENDACAO,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -55,6 +56,7 @@ const SETOR = {
  * pelas carteiras sem setor: os fechamentos anteriores, redesenhados pela tela, continuam saindo como saíram.
  */
 const SETOR_DESDE_DEZ_2026 = {
+  M1TA34: 'Comunicação', MRVE3: 'Imobiliário', CPFE3: 'Utilities',
   ABCB4: 'Financeiro', PYPL34: 'Financeiro', GOAU4: 'Commodities', EXXO34: 'Energia',
   ALOS3: 'Imobiliário', LEVE3: 'Consumo', MCDC34: 'Consumo', AIRB34: 'Consumo',
   NVDC34: 'Tecnologia', N1VO34: 'Saúde', NASD11: 'Exterior (ETF)',
@@ -304,8 +306,98 @@ const NARRATIVA_TECNICA = {
   },
 };
 
+/*
+ * Do giro de janeiro de 2027 em diante a base da recomendação é técnica, e o material de venda deixa de apoiar a
+ * escolha em lucro, tese, assimetria ou catalisador. O que não aparece aqui vem dos blocos de cima.
+ */
+const REGRA_TECNICA = 'médias móveis de 50 e 200 pregões, IFR de 14 e suporte e resistência de 3 meses';
+const MACRO_TECNICO = ['Regra escrita e repetida', 'O critério é o mesmo em todos os papéis e em todos os meses, e a leitura de cada um está no relatório mensal.'];
+const NARRATIVA_BASE_TECNICA = {
+  'gtf-dividendos': {
+    tagline: 'Uma estratégia de investimentos focada em geração de renda passiva, com empresas pagadoras de dividendos.',
+    problema: [
+      'Juros e renda fixa não garantem renda real no longo prazo',
+      'Juros dependem do cenário econômico e podem cair ao longo do tempo',
+      'Dividendos permitem participar diretamente do resultado das empresas',
+      'Escolher ações pagadoras por conta própria exige tempo, método e disciplina',
+      'Falta de estratégia leva a renda instável e decisões emocionais',
+    ],
+    solucao: [
+      'Universo de empresas com histórico de pagamento de dividendos',
+      'Recomendação apoiada em análise técnica, com regra fixa',
+      'Diversificação entre setores para reduzir risco e volatilidade',
+      'Gestão ativa e rebalanceamento mensal',
+      'Estratégia para o médio e o longo prazo',
+    ],
+    metodologia: [
+      'Universo: ações com histórico de pagamento de dividendos',
+      'Tendência pelas médias móveis de 50 e 200 pregões',
+      'Momento pelo IFR de 14 pregões',
+      'Suporte e resistência de 3 meses como níveis de referência',
+    ],
+    risco: [
+      ['Critério técnico', `O histórico de dividendos define o universo, e a recomendação de cada papel se apoia numa regra técnica fixa: ${REGRA_TECNICA}.`],
+      ['Controle de concentração', 'Limite de 20% por ativo e de 40% por setor protege a carteira de concentrações excessivas.'],
+      MACRO_TECNICO,
+    ],
+  },
+  'gtf-bdrs': {
+    solucao: [
+      'BDRs de empresas globais, ampliando o universo de oportunidades',
+      'Diversificação internacional, reduzindo concentração geográfica e setorial',
+      'Recomendação apoiada em análise técnica, com regra fixa',
+      'Atuação ativa e disciplinada, com critérios claros',
+      'Rebalanceamento mensal, com a mesma disciplina',
+    ],
+    publico: [
+      ['Diversificação internacional', 'Quer exposição em dólar e a empresas líderes globais sem sair da B3.'],
+      ['Médio e longo prazo', 'Entende que a estratégia se mede ao longo de trimestres, não de pregões.'],
+      ['Tolerância a oscilação global', 'Aceita a variação dos mercados internacionais e do câmbio no curto prazo.'],
+      ['Método e disciplina', 'Prefere uma estratégia com critérios claros a perseguir a manchete do dia.'],
+    ],
+    metodologia: [
+      'Universo: BDRs de empresas globais negociados na B3',
+      'Tendência pelas médias móveis de 50 e 200 pregões',
+      'Momento pelo IFR de 14 pregões',
+      'Suporte e resistência de 3 meses como níveis de referência',
+    ],
+    risco: [
+      ['Critério técnico', `A recomendação de cada BDR se apoia numa regra técnica fixa: ${REGRA_TECNICA}. O preço em reais já traz a variação do câmbio.`],
+      ['Controle de concentração', 'Limite de 15% por ativo reduz riscos excessivos e evita concentração indesejada em uma única empresa.'],
+      MACRO_TECNICO,
+    ],
+  },
+  'gtf-agressiva': {
+    solucao: [
+      'Busca de retorno acima do índice ao longo do ciclo de mercado',
+      'Universo amplo, de small caps a grandes empresas e índices globais',
+      'Recomendação apoiada em análise técnica, com regra fixa',
+      'Atuação ativa e disciplinada, com controle de risco',
+      'Estratégia para o médio e o longo prazo',
+    ],
+    publico: [
+      ['Valorização expressiva', 'Busca crescimento de capital acima dos índices amplos, e aceita o risco disso.'],
+      ['Médio e longo prazo', 'Entende que a estratégia precisa de tempo, e não de um único mês, para ser avaliada.'],
+      ['Tolerância a oscilação relevante', 'Convive com quedas maiores no caminho em troca do potencial de retorno.'],
+      ['Método e disciplina', 'Prefere posições concentradas com critério a diversificação sem regra.'],
+    ],
+    metodologia: [
+      'Universo amplo: ações, BDRs e ETFs negociados na B3',
+      'Tendência pelas médias móveis de 50 e 200 pregões',
+      'Momento pelo IFR de 14 pregões',
+      'Suporte e resistência de 3 meses como níveis de referência',
+    ],
+    risco: [
+      ['Critério técnico', `A recomendação de cada papel se apoia numa regra técnica fixa: ${REGRA_TECNICA}.`],
+      ['Controle de concentração', 'Limite de 15% por ativo e de 30% por setor protege a carteira de concentrações excessivas.'],
+      MACRO_TECNICO,
+    ],
+  },
+};
+
 function narrativaDe(id, corte) {
   const base = NARRATIVA[id];
+  if (base && baseTecnica(corte)) return { ...base, ...NARRATIVA_BASE_TECNICA[id] };
   return base && formatoTecnico(corte) ? { ...base, ...NARRATIVA_TECNICA[id] } : base;
 }
 
@@ -516,12 +608,13 @@ function acompanhamento(d, numero, total) {
     total,
     corpo: `<div class="com-duas" style="grid-template-columns:1fr 1fr;gap:40px">
       <div class="com-cartoes" style="grid-template-columns:1fr">
-        <div class="com-cartao"><h4>Relatórios mensais</h4><p>Informe detalhado com a rentabilidade, o histórico das
-        teses e o desempenho de cada ativo, gerado a partir da mesma base que alimenta esta apresentação.</p></div>
+        <div class="com-cartao"><h4>Relatórios mensais</h4><p>Informe detalhado com a rentabilidade, ${baseTecnica(d.corte) ? `a leitura
+        técnica` : `o histórico das
+        teses`} e o desempenho de cada ativo, gerado a partir da mesma base que alimenta esta apresentação.</p></div>
         <div class="com-cartao"><h4>Calls mensais</h4><p>Reuniões dedicadas a esclarecer resultados, mudanças no
         portfólio e perspectivas para o mercado.</p></div>
         <div class="com-cartao"><h4>Transparência total</h4><p>Divulgação clara dos parâmetros de risco, da
-        rentabilidade e dos fundamentos de cada tese de investimento.</p></div>
+        rentabilidade e ${baseTecnica(d.corte) ? 'do critério técnico de cada recomendação' : 'dos fundamentos de cada tese de investimento'}.</p></div>
       </div>
       <div style="align-self:center">
         <h3 class="com-manchete" style="font-size:30px">Comitê de investimentos</h3>
@@ -598,9 +691,9 @@ export function paginasComercial(d) {
       <div class="com-etapas">${n.metodologia.map((t, i) => `<div class="com-etapa">
         <span class="n">${String(i + 1).padStart(2, '0')}</span><h4>${esc(t)}</h4>
       </div>`).join('')}</div>
-      <div class="com-processo"><strong>O processo se repete todo mês.</strong> No fechamento do primeiro dia útil, as
+      <div class="com-processo"><strong>O processo se repete todo mês.</strong> ${baseTecnica(d.corte) ? 'Na virada do mês, no fechamento' : 'No fechamento do primeiro dia útil'}, as
       posições vigentes são encerradas e a nova composição é montada ao preço de encerramento do pregão. São
-      ${d.mensais.length} períodos seguidos com a mesma disciplina, e cada decisão passa pelo comitê de análise.</div>` }),
+      ${d.mensais.length} períodos seguidos com a mesma disciplina, e cada decisão passa pelo comitê de análise.${baseTecnica(d.corte) ? ` ${esc(CRITERIO_DE_RECOMENDACAO)}` : ''}</div>` }),
 
     composicao(d, ++num, total),
     risco(d, n, ++num, total),

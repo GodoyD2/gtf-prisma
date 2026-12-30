@@ -80,3 +80,49 @@ test('argumento técnico: a distância até o suporte é medida sobre o preço',
   // colado no suporte, a frase não traz distância
   assert.doesNotMatch(argumentoTecnico({ ...base, suporte: 3.94 }), /abaixo do preço/);
 });
+
+// Base técnica: vale do giro de janeiro de 2027 (fechamento de 30/12/2026) em diante, e nada antes muda.
+test('base técnica começa no fechamento de 30/12/2026, com o mês da carteira no documento', async () => {
+  const { baseTecnica, mesDoDocumento } = await import('../app/js/relatorio.js');
+  assert.equal(baseTecnica('2026-12-01'), false);
+  assert.equal(baseTecnica('2026-12-30'), true);
+  assert.equal(baseTecnica('2027-02-01'), true);
+  assert.equal(mesDoDocumento('2026-12-01'), 'Dezembro de 2026');
+  assert.equal(mesDoDocumento('2026-12-30'), 'Janeiro de 2027');
+  assert.equal(mesDoDocumento('2027-02-01'), 'Fevereiro de 2027');
+  assert.equal(mesDoDocumento('2025-10-31'), 'Outubro de 2025');
+});
+
+test('racional técnico: diz a tendência que a regra deu e mede os níveis sobre o preço', async () => {
+  const { racionalTecnico } = await import('../app/js/leitura-tecnica.js');
+  const base = { preco: 100, mm50: 110, mm200: 120, tendencia: 'baixa', ifr14: 28.4, zonaIfr: 'sobrevenda', suporte: 80, resistencia: 125 };
+  const t = racionalTecnico(base).map((x) => x.texto).join(' ');
+  assert.match(t, /^De baixa\./);
+  assert.match(t, /não dá sinal de tendência a favor/);
+  assert.match(t, /sobrevenda \(30 ou menos\)/);
+  assert.match(t, /20,0% abaixo do preço, e resistência em R\$\s125,00, 25,0% acima/);
+  assert.match(racionalTecnico({ ...base, mm50: 95, tendencia: 'lateral' })[0].texto, /acima da média móvel de 50 pregões .* e abaixo da de 200/);
+  assert.match(racionalTecnico({ ...base, suporte: 100 }).at(-2).texto, /^O preço está no suporte/);
+  assert.deepEqual(racionalTecnico(null), []);
+});
+
+test('giro no fim do mês abre a janela do mês seguinte', async () => {
+  const { retornosPorRebalanceamento } = await import('../app/js/metrics.js');
+  const pontos = ['2026-12-01', '2026-12-15', '2026-12-30', '2027-01-15'].map((dt, i) => ({ dt, retorno: i ? 0.01 : 0 }));
+  const j = retornosPorRebalanceamento(pontos, ['2026-12-01', '2026-12-30']);
+  assert.deepEqual(j.map((x) => [x.mes, x.de, x.ate, x.parcial]), [['2026-12', '2026-12-01', '2026-12-30', false], ['2027-01', '2026-12-30', '2027-01-15', true]]);
+});
+
+test('região do preço: só fala em suporte ou resistência a até 5% do nível', async () => {
+  const { racionalTecnico } = await import('../app/js/leitura-tecnica.js');
+  const base = { preco: 100, mm50: 110, mm200: 120, tendencia: 'baixa', ifr14: 45, zonaIfr: 'neutro', suporte: 96, resistencia: 130 };
+  const regiao = (x) => racionalTecnico({ ...base, ...x }).at(-1).texto;
+  assert.match(regiao({}), /^Região de suporte: o preço está a 4,0% .* mesmo com a tendência de baixa/);
+  assert.match(regiao({ suporte: 100 }), /na mínima de 3 meses.*sem reação/);
+  const longe = regiao({ suporte: 86 });
+  assert.match(longe, /fora da região de suporte \(14,0% abaixo\) e da de resistência \(30,0% acima\)/);
+  assert.doesNotMatch(longe, /^Região/);
+  assert.match(regiao({ suporte: 80, resistencia: 103, tendencia: 'alta' }), /^Região de resistência: o preço está a 3,0%.*tendência de alta favorece/);
+  assert.match(regiao({ suporte: 80, resistencia: 100, tendencia: 'alta' }), /na máxima de 3 meses/);
+  assert.match(regiao({ suporte: 97, resistencia: 103, tendencia: 'lateral' }), /^Faixa estreita/);
+});

@@ -13,8 +13,8 @@
 
 import * as fmt from './fmt.js';
 import { retornoPorAtivo, contribuicaoPorAtivo, razao as razaoDaCarteira, ajustarSeriesPorEvento } from './engine.js';
-import { drawdown, indicadores } from './metrics.js';
-import { leituraTecnica, serieMediaSimples, argumentoTecnico, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
+import { drawdown, indicadores, mesQueAbre } from './metrics.js';
+import { leituraTecnica, serieMediaSimples, argumentoTecnico, racionalTecnico, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
 
 /*
  * Quem assina as carteiras automatizadas (Dividendos, Agressiva e BDRs), num lugar só:
@@ -29,6 +29,19 @@ import { leituraTecnica, serieMediaSimples, argumentoTecnico, CRITERIO_TECNICO, 
  */
 export const FORMATO_TECNICO_DESDE = '2026-12-01';
 export const formatoTecnico = (corte) => String(corte || '') >= FORMATO_TECNICO_DESDE;
+
+/*
+ * Base técnica: do giro de janeiro de 2027 em diante (fechamento de 30/12/2026, antecipado do dia 04/01) a
+ * recomendação de cada papel se apoia só na leitura técnica (pedido do Arthur, 01/12/2026). O texto de tese
+ * cadastrado não é impresso, o histórico da companhia sai do campo `historicoFactual` (só fato; sem ele o bloco não
+ * aparece) e o documento leva o nome do mês da carteira. Tudo de antes continua saindo como saiu.
+ */
+export const BASE_TECNICA_DESDE = '2026-12-30';
+export const baseTecnica = (corte) => String(corte || '') >= BASE_TECNICA_DESDE;
+/** Art. 13 do Código de Conduta da APIMEC, na redação pedida pelo Arthur. */
+export const CRITERIO_DE_RECOMENDACAO = 'Os ativos da composição são recomendação de compra ao preço de entrada; os que saem deixam de ser recomendados.';
+export const QUANDO_REBALANCEIA = 'Mensal, na virada do mês, no fechamento do primeiro dia útil ou, quando antecipado, no do último pregão do mês anterior.';
+
 export const ANALISTA = { nome: 'Arthur Godoy Bezerra de Souza', credencial: 'CNPI-T' };
 const ANALISTA_ATE_NOV_2026 = { nome: 'Eduardo Augusto Stumpp Curvo', credencial: 'CNPI' };
 export const analistaDe = (corte) => (formatoTecnico(corte) ? ANALISTA : ANALISTA_ATE_NOV_2026);
@@ -56,6 +69,9 @@ export const mesPorExtenso = (iso) => {
   const [a, m] = String(iso).slice(0, 10).split('-');
   return `${MESES_EXTENSO[Number(m) - 1]} de ${a}`;
 };
+
+/** Mês da CARTEIRA que o documento traz: o giro de 30/12/2026 é o de janeiro. Até dezembro de 2026, o do fechamento. */
+export const mesDoDocumento = (corte) => mesPorExtenso(baseTecnica(corte) ? `${mesQueAbre(corte)}-01` : corte);
 
 /** Ponto percentual não é porcentagem: o fmt.pontos carimba "%" e aqui é "pp". */
 export const emPp = (v) => (Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${fmt.numero(v * 100, 2)}pp` : '–');
@@ -544,13 +560,6 @@ export function montarRelatorio(ctx, { ate = null, textos = {} } = {}) {
    * fecha o corrente: nos BDR o giro de novembro saiu em 31/10, e tratá-lo como
    * outubro juntaria dois meses numa linha só.
    */
-  const mesQueAbre = (iso) => {
-    const [a, m, dia] = iso.split('-').map(Number);
-    const ultimoDia = new Date(a, m, 0).getDate();
-    if (ultimoDia - dia > 2) return `${a}-${String(m).padStart(2, '0')}`;
-    const proximo = m === 12 ? [a + 1, 1] : [a, m + 1];
-    return `${proximo[0]}-${String(proximo[1]).padStart(2, '0')}`;
-  };
 
   const ateAqui = datas.filter((d) => d <= corte);
   const ancoras = [];
@@ -720,7 +729,7 @@ function moldura(d, { titulo, sub = '', corpo, numero, total }) {
     <div class="rel-regua"></div>
     <div class="rel-corpo">${corpo}</div>
     <div class="rel-rodape">
-      <span>CARTEIRA ${esc((NOMES_LONGOS[d.carteira?.id] || d.carteira?.nome || '').toUpperCase())} &middot; ${esc(mesPorExtenso(d.corte).toUpperCase())}</span>
+      <span>CARTEIRA ${esc((NOMES_LONGOS[d.carteira?.id] || d.carteira?.nome || '').toUpperCase())} &middot; ${esc(mesDoDocumento(d.corte).toUpperCase())}</span>
       <span class="rel-num">${numero}/${total}</span>
     </div>
   </section>`;
@@ -734,7 +743,7 @@ function capa(d) {
     <div class="rel-capa-txt">
       <div class="rel-eyebrow">Carteira recomendada</div>
       <h1>${esc(NOMES_LONGOS[d.carteira?.id] || d.carteira?.nome || '')}</h1>
-      <div class="rel-mes">${esc(mesPorExtenso(d.corte))}</div>
+      <div class="rel-mes">${esc(mesDoDocumento(d.corte))}</div>
     </div>
     <div class="rel-ficha">
       <div>Relatório elaborado em <b>${esc(fmt.data(d.corte))}</b></div>
@@ -767,7 +776,7 @@ function paginaComposicao(d, n, total) {
   </table>`;
 
   const nota = `<div class="rel-nota">Pesos alvo do rebalanceamento de ${esc(fmt.data(d.corte))}. A carteira é
-    reconstruída integralmente a cada primeiro dia útil: as posições do mês anterior são encerradas no fechamento e
+    reconstruída integralmente ${baseTecnica(d.corte) ? 'a cada mês' : 'a cada primeiro dia útil'}: as posições do mês anterior são encerradas no fechamento e
     as novas montadas no mesmo preço.</div>`;
 
   const duasColunas = d.composicao.length > 8;
@@ -799,7 +808,7 @@ function paginaAlteracoes(d, n, total) {
 
   return moldura(d, {
     titulo: 'Alterações do mês',
-    sub: mesPorExtenso(d.corte),
+    sub: mesDoDocumento(d.corte),
     numero: n,
     total,
     corpo: `<div class="rel-troca">
@@ -808,7 +817,7 @@ function paginaAlteracoes(d, n, total) {
     </div>
     ${texto ? `<div class="rel-bloco" style="margin-top:6px"><h3>Racional do rebalanceamento</h3>
       <div class="rel-texto">${esc(texto).split('\n').map((p) => `<p>${p}</p>`).join('')}</div></div>` : ''}
-    <div class="rel-nota">Execução no fechamento de ${esc(fmt.data(d.corte))}, às 17h. Os preços usados são os de
+    <div class="rel-nota">Execução no fechamento de ${esc(fmt.data(d.corte))}${baseTecnica(d.corte) ? '' : ', às 17h'}. Os preços usados são os de
     encerramento do pregão da data.</div>`,
   });
 }
@@ -881,7 +890,7 @@ function paginaResultados(d, n, total) {
     <div class="rel-bloco" style="flex:1 1 auto;min-height:0"><h3>Mês a mês</h3>
       <div style="display:grid;grid-template-columns:repeat(${COLUNAS},1fr);gap:16px;align-items:start">${colunas}</div>
     </div>
-    <div class="rel-nota">Cada linha é o intervalo entre dois rebalanceamentos, identificado pelo mês em que começa.
+    <div class="rel-nota">Cada linha é o intervalo entre dois rebalanceamentos, identificado pelo mês ${baseTecnica(d.corte) ? 'da carteira' : 'em que começa'}.
     Retorno time-weighted, com proventos reinvestidos na data com. Rentabilidade passada não representa garantia de
     resultado futuro.</div>`,
   });
@@ -993,6 +1002,8 @@ function paginaAtivoTecnica(d, posicao, n, total) {
   const mm200 = corte252(serieMediaSimples(completos, 200));
   const tec = leituraTecnica(completos);
   const argTec = argumentoTecnico(tec);
+  // Sem o texto de tese sobra altura na página: o gráfico, que é o assunto, fica com ela.
+  const altGrafico = baseTecnica(d.corte) ? 300 : 196;
   const num = (v) => (Number.isFinite(v) ? fmt.numero(v, 2) : '–');
   const texto = d.textos[posicao.ticker] || {};
   const noMes = d.doPapelNaJanela.get(posicao.ticker);
@@ -1000,7 +1011,7 @@ function paginaAtivoTecnica(d, posicao, n, total) {
   const paragrafos = (t) => esc(t).split('\n').filter((x) => x.trim()).map((x) => `<p>${x}</p>`).join('');
 
   return moldura(d, {
-    titulo: 'Tese e leitura técnica',
+    titulo: baseTecnica(d.corte) ? 'Leitura técnica' : 'Tese e leitura técnica',
     sub: esc(posicao.ticker),
     numero: n,
     total,
@@ -1012,8 +1023,8 @@ function paginaAtivoTecnica(d, posicao, n, total) {
     <div class="rel-duas larga-dir" style="gap:28px">
       <div class="rel-bloco">
         <h3>Preço, 12 meses, com as médias de 50 e 200 pregões</h3>
-        <div class="rel-grafico" style="height:196px;overflow:hidden">${miniLinha({
-          valores, datas: datasDoPapel, altura: 196,
+        <div class="rel-grafico" style="height:${altGrafico}px;overflow:hidden">${miniLinha({
+          valores, datas: datasDoPapel, altura: altGrafico,
           medias: [{ valores: mm50, cor: '#3d6fd8' }, { valores: mm200, cor: '#b07a1c', traco: '2 3' }],
         })}</div>
         <div class="rel-legenda-mm"><span class="mm50"></span>MMS 50 ${num(tec?.mm50)}<span class="mm200"></span>MMS 200 ${num(tec?.mm200)}</div>
@@ -1026,14 +1037,27 @@ function paginaAtivoTecnica(d, posicao, n, total) {
           <div><div class="rot">Suporte · resistência 3M</div><div class="val">${num(tec?.suporte)} · ${num(tec?.resistencia)}</div></div>
         </div>
       </div>
-      <div class="rel-bloco${densidadeDoTexto(texto, argTec)}">
+      ${baseTecnica(d.corte) ? colunaTecnica(tec, texto, paragrafos) : `<div class="rel-bloco${densidadeDoTexto(texto, argTec)}">
         <h3>Histórico da companhia</h3>
         <div class="rel-texto">${texto.historico ? paragrafos(texto.historico) : '<p style="color:#b6bccd">Sem texto cadastrado.</p>'}</div>
         <h3 style="margin-top:14px">Racional da tese</h3>
         <div class="rel-texto">${texto.tese ? paragrafos(texto.tese) : (argTec ? '' : '<p style="color:#b6bccd">Sem texto cadastrado.</p>')}${argTec ? `<p class="rel-argtec">${esc(argTec)}</p>` : ''}</div>
-      </div>
+      </div>`}
     </div>`,
   });
+}
+
+/** Coluna de texto do formato de base técnica: o racional sai da regra e a companhia é só contexto. */
+function colunaTecnica(tec, texto, paragrafos) {
+  const racional = racionalTecnico(tec);
+  return `<div class="rel-bloco">
+        <h3>Racional técnico da recomendação</h3>
+        <div class="rel-texto">${racional.length
+          ? racional.map((x) => `<p><strong>${esc(x.rotulo)}.</strong> ${esc(x.texto)}</p>`).join('')
+          : '<p>Sem histórico de preço suficiente para a leitura.</p>'}</div>
+        ${texto.historicoFactual ? `<h3 style="margin-top:14px">A companhia</h3>
+        <div class="rel-texto">${paragrafos(texto.historicoFactual)}</div>` : ''}
+      </div>`;
 }
 
 function paginaAtivo(d, posicao, n, total) {
@@ -1103,6 +1127,7 @@ function densidadeDoTexto(texto, argTec) {
 
 function paginaInformacoes(d, n, total) {
   const tecnico = formatoTecnico(d.corte);
+  const tecnicaPura = baseTecnica(d.corte);
   return moldura(d, {
     titulo: 'Mais informações',
     numero: n,
@@ -1111,7 +1136,7 @@ function paginaInformacoes(d, n, total) {
       <div class="rel-bloco"><h3>Como funciona</h3><div class="rel-texto">
         <p><strong>Público-alvo.</strong> Investidores que buscam valorização do patrimônio e geração de renda através
         de operações de médio e longo prazo${tecnico ? '' : ' com base em análise fundamentalista'}.</p>
-        <p><strong>Rebalanceamento.</strong> Todo primeiro dia útil do mês, no fechamento. As posições vigentes são
+        <p><strong>Rebalanceamento.</strong> ${tecnicaPura ? QUANDO_REBALANCEIA : 'Todo primeiro dia útil do mês, no fechamento.'} As posições vigentes são
         encerradas e a nova composição é montada com as cotações de encerramento do mesmo pregão.</p>
         <p><strong>Aplicação mínima sugerida.</strong> R$ 25.000.</p>
         <p><strong>Resgate.</strong> O cliente pode zerar as posições ou cancelar a contratação a qualquer momento.</p>
@@ -1121,14 +1146,15 @@ function paginaInformacoes(d, n, total) {
         de desdobramento, grupamento e bonificação.</p>
         <p><strong>Rentabilidade.</strong> Time-weighted, calculada sobre a série diária da carteira, com provento
         creditado na data com e reinvestido.</p>
-        <p><strong>Comparação.</strong> O índice de referência é medido no mesmo intervalo de datas da carteira.</p>
+        <p><strong>Comparação.</strong> O índice de referência é medido no mesmo intervalo de datas da carteira.</p>${tecnicaPura ? `
+        <p><strong>Recomendação.</strong> ${esc(CRITERIO_DE_RECOMENDACAO)}</p>` : ''}
       </div>${tecnico ? `
         <h3 style="margin-top:18px">Critério técnico</h3><div class="rel-texto">
-        <p>Cada posição é acompanhada pela mesma regra técnica, fixa, em todos os papéis e todos os meses, e o
+        <p>${tecnicaPura ? 'A recomendação de cada ativo se apoia na' : 'Cada posição é acompanhada pela'} mesma regra técnica, fixa, em todos os papéis e todos os meses, e o
         resultado está na página de cada ativo.</p>
         <p><strong>Tendência.</strong> ${esc(CRITERIO_TECNICO.tendencia.replace(/^Tendência pelas/, 'Pelas'))}</p>
         <p><strong>Momento.</strong> ${esc(CRITERIO_TECNICO.momento.replace(/^Momento pelo/, 'Pelo'))}</p>
-        <p><strong>Suporte e resistência.</strong> ${esc(CRITERIO_TECNICO.niveis.replace(/^Suporte e resistência pela/, 'Pela'))}</p>
+        <p><strong>Suporte e resistência.</strong> ${esc(CRITERIO_TECNICO.niveis.replace(/^Suporte e resistência pela/, 'Pela'))}${tecnicaPura ? ` ${esc(CRITERIO_TECNICO.regiao)}` : ''}</p>
       </div>` : ''}</div>
     </div>
     <div class="rel-nota">Documento gerado pelo Prisma em ${esc(fmt.data(fmt.hoje()))} a partir da base de transações da carteira.</div>`,

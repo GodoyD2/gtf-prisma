@@ -6,7 +6,8 @@
 
 import * as store from '../store.js';
 import * as fmt from '../fmt.js';
-import { montarRelatorio, paginasDoRelatorio } from '../relatorio.js';
+import { montarRelatorio, paginasDoRelatorio, baseTecnica } from '../relatorio.js';
+import { mesQueAbre } from '../metrics.js';
 import { paginasDaNota } from '../relatorio-nota.js';
 import { paginasComercial } from '../relatorio-comercial.js';
 import { avisoDoNavegador, prepararNavegador, imprimirPaginas } from '../impressao.js';
@@ -90,7 +91,7 @@ export default {
         <label class="campo" style="min-width:210px">
           <span>Fechamento</span>
           <select class="entrada" data-campo="corte">
-            ${datas.map((d) => `<option value="${d}">${fmt.mesAnoLongo(d)} &middot; ${fmt.data(d)}</option>`).join('')}
+            ${datas.map((d) => `<option value="${d}">${fmt.mesAnoLongo(baseTecnica(d) ? `${mesQueAbre(d)}-01` : d)} &middot; ${fmt.data(d)}</option>`).join('')}
           </select>
         </label>
         <label class="campo" style="min-width:180px">

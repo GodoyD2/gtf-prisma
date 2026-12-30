@@ -498,6 +498,35 @@
           "SUZB3",
           "CXSE3"
         ]
+      },
+      "2026-12-30": {
+        "entra": [
+          "MRVE3",
+          "AXIA3",
+          "CSMG3"
+        ],
+        "origem": "giro de janeiro de 2027, antecipado para 30/12/2026: trocas enviadas pelo Arthur em 30/12/2026",
+        "pesos": {
+          "NASD11": 0.15,
+          "ITUB4": 0.1,
+          "PETR4": 0.1,
+          "PRIO3": 0.075,
+          "EMBJ3": 0.075,
+          "GOAU4": 0.075,
+          "EQTL3": 0.075,
+          "BPAC11": 0.075,
+          "MRVE3": 0.05,
+          "ALOS3": 0.05,
+          "AXIA3": 0.05,
+          "CSMG3": 0.05,
+          "ROXO34": 0.05,
+          "PCAR3": 0.025
+        },
+        "sai": [
+          "CURY3",
+          "CPLE3",
+          "SBSP3"
+        ]
       }
     },
     "bdrs": {
@@ -964,6 +993,42 @@
           "VISA34",
           "WALM34"
         ]
+      },
+      "2026-12-30": {
+        "entra": [
+          "VISA34",
+          "M1TA34",
+          "C2RW34",
+          "D1EL34",
+          "A1NE34"
+        ],
+        "origem": "giro de janeiro de 2027, antecipado para 30/12/2026: trocas enviadas pelo Arthur em 30/12/2026",
+        "pesos": {
+          "EXXO34": 0.1,
+          "VISA34": 0.075,
+          "BERK34": 0.075,
+          "M1TA34": 0.075,
+          "AAPL34": 0.075,
+          "DISB34": 0.075,
+          "AMZO34": 0.075,
+          "P2LT34": 0.05,
+          "C2RW34": 0.05,
+          "MCDC34": 0.05,
+          "S1PO34": 0.05,
+          "NVDC34": 0.05,
+          "AIRB34": 0.05,
+          "N1VO34": 0.05,
+          "D1EL34": 0.05,
+          "A1NE34": 0.025,
+          "P2AN34": 0.025
+        },
+        "sai": [
+          "BOAC34",
+          "TSLA34",
+          "PYPL34",
+          "TSMC34",
+          "ASML34"
+        ]
       }
     },
     "dividendos": {
@@ -1363,6 +1428,34 @@
           "AXIA3",
           "GGBR4",
           "KLBN11"
+        ]
+      },
+      "2026-12-30": {
+        "entra": [
+          "VIVT3",
+          "CPFE3"
+        ],
+        "origem": "giro de janeiro de 2027, antecipado para 30/12/2026: trocas enviadas pelo Arthur em 30/12/2026",
+        "pesos": {
+          "PETR4": 0.125,
+          "ITUB4": 0.125,
+          "SAUD3": 0.1,
+          "VIVT3": 0.075,
+          "ABCB4": 0.075,
+          "GOAU4": 0.075,
+          "FLRY3": 0.075,
+          "LEVE3": 0.05,
+          "CPLE3": 0.05,
+          "VBBR3": 0.05,
+          "ALOS3": 0.05,
+          "CPFE3": 0.05,
+          "CMIG4": 0.05,
+          "CSMG3": 0.05
+        },
+        "sai": [
+          "CXSE3",
+          "TIMS3",
+          "TAEE11"
         ]
       }
     }

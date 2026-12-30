@@ -11,10 +11,11 @@
 // o rodapé.
 
 import * as fmt from './fmt.js';
-import { leituraTecnica, argumentoTecnico } from './leitura-tecnica.js';
+import { leituraTecnica, argumentoTecnico, racionalTecnico, serieMediaSimples, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
 import {
   linhaAcumulada, barrasAtivos, miniLinha,
-  esc, sinal, mesPorExtenso, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, assinaturaDe, formatoTecnico,
+  esc, sinal, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, assinaturaDe, formatoTecnico,
+  baseTecnica, mesDoDocumento, CRITERIO_DE_RECOMENDACAO, QUANDO_REBALANCEIA,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -54,7 +55,7 @@ function capa(d) {
     <div class="txt">
       <div class="eyebrow">Carteira recomendada</div>
       <h1>${esc(nome)}</h1>
-      <div class="mes">${esc(mesPorExtenso(d.corte))}</div>
+      <div class="mes">${esc(mesDoDocumento(d.corte))}</div>
     </div>
     <div class="ficha">
       <div>Relatório elaborado em <b>${esc(fmt.data(d.corte))}</b></div>
@@ -163,7 +164,7 @@ function carteira(d) {
 
   return `<h2 class="nota-secao nova-pagina">Carteira do mês</h2>
     <div class="nota-texto">
-      <p>A carteira é reconstruída integralmente a cada primeiro dia útil do mês. As posições vigentes são encerradas
+      <p>A carteira é reconstruída integralmente ${baseTecnica(d.corte) ? 'a cada mês' : 'a cada primeiro dia útil do mês'}. As posições vigentes são encerradas
       no fechamento e a nova composição é montada com as cotações de encerramento do mesmo pregão.</p>
     </div>
     <div class="nota-trocas">
@@ -224,7 +225,63 @@ function risco(d) {
 
 // ---------------------------------------------------------------- teses
 
+/**
+ * O papel no formato de base técnica (giro de janeiro de 2027 em diante): gráfico com as médias, os números da
+ * leitura, o racional que sai da regra e, por último, o que a companhia é. Sem texto de tese.
+ */
+function leituraDoAtivo(d, posicao) {
+  const s = d.ajustadas?.[posicao.ticker] || d.series?.[posicao.ticker];
+  const ate = s?.d ? s.d.findLastIndex((dt) => dt <= d.corte) + 1 : 0;
+  const completos = s?.c ? s.c.slice(0, ate) : [];
+  const valores = completos.slice(-252);
+  const datas = s?.d ? s.d.slice(0, ate).slice(-252) : [];
+  const tec = leituraTecnica(completos);
+  const racional = racionalTecnico(tec);
+  const texto = d.textos[posicao.ticker] || {};
+  const noMes = d.doPapelNaJanela.get(posicao.ticker);
+  const doze = valores.length > 1 ? valores[valores.length - 1] / valores[0] - 1 : null;
+  const num = (v) => (Number.isFinite(v) ? fmt.numero(v, 2) : '–');
+  const caixa = (rot, val, classe = '') => `<div><div class="rot">${rot}</div><div class="val ${classe}">${val}</div></div>`;
+  const variacao = (v) => [Number.isFinite(v) ? fmt.pct(v, 1) : '–', Number.isFinite(v) ? sinal(v) : ''];
+  const paragrafos = (t) => esc(t).split('\n').filter((x) => x.trim()).map((x) => `<p>${x}</p>`).join('');
+
+  return `<div class="nota-ativo">
+    <div class="nota-ativo-topo">
+      <div class="cabeca">
+        <span class="tk">${esc(posicao.ticker)}</span>
+        <span class="nome">${esc(posicao.nome || '')}</span>
+        <span class="peso">${fmt.pct(posicao.peso, 1, false)} da carteira</span>
+      </div>
+      <div class="nota-grafico" style="height:400px">${miniLinha({
+        valores, datas, largura: COLUNA, altura: 400,
+        medias: [
+          { valores: serieMediaSimples(completos, 50).slice(-252), cor: '#3d6fd8' },
+          { valores: serieMediaSimples(completos, 200).slice(-252), cor: '#b07a1c', traco: '2 3' },
+        ],
+      })}</div>
+      <div class="nota-legenda-mm"><span class="mm50"></span>Média de 50 pregões: ${num(tec?.mm50)}<span class="mm200"></span>Média de 200 pregões: ${num(tec?.mm200)}</div>
+      <div class="faixa">
+        ${caixa('Entrada', num(posicao.preco ?? posicao.pm))}
+        ${caixa('Peso', fmt.pct(posicao.peso, 1, false))}
+        ${caixa('No mês', ...variacao(noMes))}
+        ${caixa('12 meses', ...variacao(doze))}
+        ${caixa('Tendência', tec?.tendencia ? ROTULO_TENDENCIA[tec.tendencia] : '–')}
+        ${caixa('IFR 14', Number.isFinite(tec?.ifr14) ? fmt.numero(tec.ifr14, 1) : '–')}
+        ${caixa('Suporte 3M', num(tec?.suporte))}
+        ${caixa('Resistência 3M', num(tec?.resistencia))}
+      </div>
+    </div>
+    <div class="nota-texto">
+      <p class="nota-sub"><strong>Racional técnico da recomendação.</strong></p>
+      ${racional.length ? racional.map((x) => `<p><strong>${esc(x.rotulo)}.</strong> ${esc(x.texto)}</p>`).join('')
+        : '<p>Sem histórico de preço suficiente para a leitura.</p>'}
+      ${texto.historicoFactual ? `<p class="nota-sub"><strong>A companhia.</strong></p>${paragrafos(texto.historicoFactual)}` : ''}
+    </div>
+  </div>`;
+}
+
 function tese(d, posicao) {
+  if (baseTecnica(d.corte)) return leituraDoAtivo(d, posicao);
   const s = d.ajustadas?.[posicao.ticker] || d.series?.[posicao.ticker];
   const ate = s?.d ? s.d.findLastIndex((dt) => dt <= d.corte) + 1 : 0;
   const valores = s?.c ? s.c.slice(0, ate).slice(-252) : [];
@@ -269,17 +326,24 @@ function tese(d, posicao) {
 // ------------------------------------------------------------ encerramento
 
 function encerramento(d) {
+  const tecnica = baseTecnica(d.corte);
   return `<h2 class="nota-secao nova-pagina">Metodologia</h2>
-    <div class="nota-texto">
+    <div class="nota-texto${tecnica ? ' nota-justa' : ''}">
       <p><strong>Preços.</strong> Série histórica oficial da B3, ajustada por desdobramento, grupamento e bonificação
       com a lista oficial de eventos societários. Papel que muda de código tem o histórico emendado ao do antecessor.</p>
       <p><strong>Rentabilidade.</strong> Time-weighted, calculada sobre a série diária da carteira, com provento
       creditado na data com e reinvestido. Cada período da tabela é o intervalo entre dois rebalanceamentos,
-      identificado pelo mês em que começa.</p>
+      identificado pelo mês ${tecnica ? 'da carteira' : 'em que começa'}.</p>
       <p><strong>Índice de referência.</strong> Medido no mesmo intervalo de datas da carteira. Índice sem série
       pública longa entra pelo ETF que o replica, e isso está declarado na fonte de cada quadro.</p>
-      <p><strong>Rebalanceamento.</strong> Todo primeiro dia útil do mês, no fechamento. As posições vigentes são
-      encerradas e a nova composição é montada com as cotações de encerramento do mesmo pregão.</p>
+      <p><strong>Rebalanceamento.</strong> ${tecnica ? QUANDO_REBALANCEIA : 'Todo primeiro dia útil do mês, no fechamento.'} As posições vigentes são
+      encerradas e a nova composição é montada com as cotações de encerramento do mesmo pregão.</p>${tecnica ? `
+      <p><strong>Recomendação.</strong> ${esc(CRITERIO_DE_RECOMENDACAO)}</p>
+    </div>
+    <h2 class="nota-secao">Mais informações: critério técnico</h2>
+    <div class="nota-texto nota-justa">
+      <p>A recomendação de cada ativo se apoia na mesma regra técnica, fixa, em todos os papéis e todos os meses.
+      ${esc(CRITERIO_TECNICO.tendencia)} ${esc(CRITERIO_TECNICO.momento)} ${esc(CRITERIO_TECNICO.niveis)} ${esc(CRITERIO_TECNICO.regiao)}</p>` : ''}
     </div>
     <h2 class="nota-secao">Disclaimer</h2>
     <div class="nota-disc">${disclaimerCompleto(d.corte)}</div>`;
@@ -299,7 +363,7 @@ export function paginasDaNota(d, { parte = 'tudo' } = {}) {
   const abre = parte === 'corpo' ? '' : capa(d);
   return `<div class="nota-cab">
       <span>Carteira Recomendada</span>
-      <span class="dir">${esc(nome)} &middot; ${esc(mesPorExtenso(d.corte))}</span>
+      <span class="dir">${esc(nome)} &middot; ${esc(mesDoDocumento(d.corte))}</span>
     </div>
     <div class="nota-pe">
       <span>Fechamento de ${esc(fmt.data(d.corte))}</span>
@@ -310,7 +374,7 @@ export function paginasDaNota(d, { parte = 'tudo' } = {}) {
     ${desempenho(d)}
     ${carteira(d)}
     ${risco(d)}
-    <h2 class="nota-secao nova-pagina">Teses de investimento</h2>
+    <h2 class="nota-secao nova-pagina">${baseTecnica(d.corte) ? 'Leitura técnica dos ativos' : 'Teses de investimento'}</h2>
     ${d.composicao.map((p) => tese(d, p)).join('')}
     ${encerramento(d)}`;
 }

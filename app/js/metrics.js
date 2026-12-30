@@ -287,6 +287,21 @@ export function fluxosParaXirr(transacoes, patrimonioFinal, dataFinal) {
 }
 
 /**
+ * Mês que um giro abre, "AAAA-MM".
+ *
+ * Giro nos três últimos dias corridos do mês abre o mês seguinte, não fecha o corrente: o de novembro de 2025 dos
+ * BDR saiu em 31/10, e o de janeiro de 2027 em 30/12/2026, último pregão do ano. É a regra que o relatório mensal
+ * sempre usou; a tela de rentabilidade passou a usar a mesma, senão as duas janelas de dezembro viravam uma só.
+ */
+export function mesQueAbre(iso) {
+  const [a, m, dia] = iso.split('-').map(Number);
+  const ultimoDia = new Date(a, m, 0).getDate();
+  if (ultimoDia - dia > 2) return `${a}-${String(m).padStart(2, '0')}`;
+  const proximo = m === 12 ? [a + 1, 1] : [a, m + 1];
+  return `${proximo[0]}-${String(proximo[1]).padStart(2, '0')}`;
+}
+
+/**
  * Retorno por janela de rebalanceamento, e não por mês de calendário.
  *
  * A carteira é remontada no fechamento do primeiro pregão do mês, e é essa
@@ -329,7 +344,7 @@ export function retornosPorRebalanceamento(pontos, cortes) {
     let fator = 1;
     for (const p of pontos) if (p.dt > de && p.dt <= ate) fator *= 1 + (p.retorno || 0);
 
-    const mes = de.slice(0, 7);
+    const mes = mesQueAbre(de);
     const atual = janelas.get(mes) || { mes, fator: 1, de, ate, parcial: false };
     atual.fator *= fator;
     atual.ate = ate;
