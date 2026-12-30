@@ -66,7 +66,7 @@ export const CAPAS = {
  */
 export const CAPA_NOVA_DESDE = '2026-12-30';
 /** Desenho da capa da nota: 'a' (foto na página inteira) ou 'b' (azul-marinho saindo do branco). Mudou, gere a arte de novo. */
-export const MODELO_DA_NOTA = 'a';
+export const MODELO_DA_NOTA = 'b';
 export function capaDaCarteira(d, { nota = false } = {}) {
   const arte = CAPAS[d.carteira?.id];
   if (!arte || String(d.corte || '') < CAPA_NOVA_DESDE) return { arte, classe: '' };
