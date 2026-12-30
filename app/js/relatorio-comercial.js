@@ -16,7 +16,7 @@ import * as fmt from './fmt.js';
 import { retornoPorAtivo } from './engine.js';
 import {
   linhaAcumulada, miniLinha, esc, sinal, rotuloBench, MOSTRA_YIELD, NOMES_LONGOS, capaDaCarteira, assinaturaDe, formatoTecnico,
-  baseTecnica, CRITERIO_DE_RECOMENDACAO,
+  baseTecnica, notaDoIndice, CRITERIO_DE_RECOMENDACAO,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -476,7 +476,7 @@ function resultados(d, numero, total) {
       <div class="rel-grafico" style="height:280px;overflow:hidden">${linhaAcumulada({ datas, series, largura: 1160, altura: 280 })}</div>
     </div>
     <div class="rel-nota">Retorno time-weighted sobre a série diária da carteira, com proventos reinvestidos. Preços da
-    série histórica oficial da B3, ajustados por evento societário. Rentabilidade passada não representa garantia de
+    série histórica oficial da B3, ajustados por evento societário. ${notaDoIndice(d) ? `${esc(notaDoIndice(d))} ` : ''}Rentabilidade passada não representa garantia de
     resultado futuro.</div>`,
   });
 }

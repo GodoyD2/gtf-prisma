@@ -15,7 +15,7 @@ import { leituraTecnica, argumentoTecnico, racionalTecnico, serieMediaSimples, C
 import {
   linhaAcumulada, barrasAtivos, miniLinha,
   esc, sinal, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, capaDaCarteira, assinaturaDe, formatoTecnico,
-  baseTecnica, mesDoDocumento, CRITERIO_DE_RECOMENDACAO, QUANDO_REBALANCEIA,
+  baseTecnica, notaDoIndice, mesDoDocumento, CRITERIO_DE_RECOMENDACAO, QUANDO_REBALANCEIA,
 } from './relatorio.js';
 
 const MARCA = '#202456';
@@ -128,7 +128,7 @@ function desempenho(d) {
       `<div class="nota-grafico" style="height:390px">${linhaAcumulada({
         datas, series, largura: COLUNA, altura: 390, janela: { de: d.anterior, ate: d.corte }, janelas: d.mensais,
       })}</div>`,
-      `${FONTE_PRECO} As faixas alternadas são os meses, do rebalanceamento ao seguinte; a mais escura é o período deste relatório, e a linha tracejada horizontal fica no nível em que ele começou.`)}`;
+      `${FONTE_PRECO}${notaDoIndice(d) ? ` ${notaDoIndice(d)}` : ''} As faixas alternadas são os meses, do rebalanceamento ao seguinte; a mais escura é o período deste relatório, e a linha tracejada horizontal fica no nível em que ele começou.`)}`;
 }
 
 // ------------------------------------------------------------ carteira

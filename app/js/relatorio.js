@@ -118,6 +118,15 @@ const ROTULO_DO_DOCUMENTO = { ibov: 'Ibovespa', sp500: 'S&P 500 em reais' };
 export const rotuloBench = (d) => (formatoTecnico(d.corte) && ROTULO_DO_DOCUMENTO[d.idBench])
   || d.bench?.curto || d.bench?.nome || String(d.idBench || '').toUpperCase();
 
+/*
+ * O índice dos documentos é medido pelo ETF que o replica (a B3 publica a série do ETF junto com a das ações), e os
+ * dois diferem um pouco: em dezembro de 2026 o BOVA11 caiu 3,56% e o Ibovespa, 3,74%. Do formato de base técnica em
+ * diante o documento diz isso ao lado do número. Antes dele, os documentos continuam como saíram.
+ */
+const ETF_DO_INDICE = { ibov: 'BOVA11', idiv: 'DIVO11', sp500: 'IVVB11', BOVA11: 'BOVA11', DIVO11: 'DIVO11', IVVB11: 'IVVB11' };
+export const notaDoIndice = (d) => (baseTecnica(d.corte) && ETF_DO_INDICE[d.idBench]
+  ? `${rotuloBench(d)} medido pelo ETF ${ETF_DO_INDICE[d.idBench]}.` : '');
+
 /**
  * Nome de empresa em tamanho de relatório.
  *
@@ -905,7 +914,7 @@ function paginaResultados(d, n, total) {
       <div style="display:grid;grid-template-columns:repeat(${COLUNAS},1fr);gap:16px;align-items:start">${colunas}</div>
     </div>
     <div class="rel-nota">Cada linha é o intervalo entre dois rebalanceamentos, identificado pelo mês ${baseTecnica(d.corte) ? 'da carteira' : 'em que começa'}.
-    Retorno time-weighted, com proventos reinvestidos na data com. Rentabilidade passada não representa garantia de
+    Retorno time-weighted, com proventos reinvestidos na data com. ${notaDoIndice(d) ? `${esc(notaDoIndice(d))} ` : ''}Rentabilidade passada não representa garantia de
     resultado futuro.</div>`,
   });
 }
@@ -1160,7 +1169,7 @@ function paginaInformacoes(d, n, total) {
         de desdobramento, grupamento e bonificação.</p>
         <p><strong>Rentabilidade.</strong> Time-weighted, calculada sobre a série diária da carteira, com provento
         creditado na data com e reinvestido.</p>
-        <p><strong>Comparação.</strong> O índice de referência é medido no mesmo intervalo de datas da carteira.</p>${tecnicaPura ? `
+        <p><strong>Comparação.</strong> O índice de referência é medido no mesmo intervalo de datas da carteira${tecnicaPura ? ', pelo ETF que o replica' : ''}.</p>${tecnicaPura ? `
         <p><strong>Recomendação.</strong> ${esc(CRITERIO_DE_RECOMENDACAO)}</p>` : ''}
       </div>${tecnico ? `
         <h3 style="margin-top:18px">Critério técnico</h3><div class="rel-texto">
