@@ -124,6 +124,8 @@
   inset: 0;
   background: linear-gradient(100deg, #fff 0%, #fff 34%, rgba(255, 255, 255, 0.86) 44%, rgba(255, 255, 255, 0) 58%);
 }
+/* Arte de 2027 em diante: o clarão já vem na imagem. */
+.capa-pronta .rel-veu, .nota-capa.capa-pronta .veu { display: none; }
 .rel-capa .rel-capa-txt {
   position: relative;
   padding: 82px 0 0 72px;

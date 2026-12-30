@@ -125,6 +125,8 @@
     radial-gradient(120% 42% at 6% 100%, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.86) 42%, rgba(255, 255, 255, 0) 78%),
     linear-gradient(163deg, #fff 0%, #fff 42%, rgba(255, 255, 255, 0.88) 54%, rgba(255, 255, 255, 0) 72%);
 }
+/* A peça de 2027 em diante já é desenhada em pé, na medida da folha. */
+.nota-capa.capa-pronta .arte { background-position: center; }
 .nota-capa .txt { position: relative; padding: 96px 72px 0; }
 .nota-capa .eyebrow {
   font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase;

@@ -15,7 +15,7 @@
 import * as fmt from './fmt.js';
 import { retornoPorAtivo } from './engine.js';
 import {
-  linhaAcumulada, miniLinha, esc, sinal, rotuloBench, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, assinaturaDe, formatoTecnico,
+  linhaAcumulada, miniLinha, esc, sinal, rotuloBench, MOSTRA_YIELD, NOMES_LONGOS, capaDaCarteira, assinaturaDe, formatoTecnico,
   baseTecnica, CRITERIO_DE_RECOMENDACAO,
 } from './relatorio.js';
 
@@ -420,8 +420,8 @@ const listaNumerada = (itens) => `<ul class="com-lista">${itens.map((t, i) => `<
 
 function capa(d, n) {
   const nome = NOMES_LONGOS[d.carteira?.id] || d.carteira?.nome || '';
-  const arte = CAPAS[d.carteira?.id];
-  return `<section class="rel-pagina rel-capa">
+  const { arte, classe } = capaDaCarteira(d);
+  return `<section class="rel-pagina rel-capa${classe}">
     ${arte ? `<div class="rel-arte" style="background-image:url('${arte}')"></div>` : ''}
     <div class="rel-veu"></div>
     <div class="rel-capa-txt">

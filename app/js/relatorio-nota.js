@@ -14,7 +14,7 @@ import * as fmt from './fmt.js';
 import { leituraTecnica, argumentoTecnico, racionalTecnico, serieMediaSimples, CRITERIO_TECNICO, ROTULO_TENDENCIA } from './leitura-tecnica.js';
 import {
   linhaAcumulada, barrasAtivos, miniLinha,
-  esc, sinal, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, CAPAS, assinaturaDe, formatoTecnico,
+  esc, sinal, rotuloBench, disclaimerCompleto, MOSTRA_YIELD, NOMES_LONGOS, capaDaCarteira, assinaturaDe, formatoTecnico,
   baseTecnica, mesDoDocumento, CRITERIO_DE_RECOMENDACAO, QUANDO_REBALANCEIA,
 } from './relatorio.js';
 
@@ -48,8 +48,8 @@ const FONTE_CALC = 'Cálculo do Prisma sobre a série diária da carteira.';
 
 function capa(d) {
   const nome = NOMES_LONGOS[d.carteira?.id] || d.carteira?.nome || '';
-  const arte = CAPAS[d.carteira?.id];
-  return `<div class="nota-capa">
+  const { arte, classe } = capaDaCarteira(d, { nota: true });
+  return `<div class="nota-capa${classe}">
     ${arte ? `<div class="arte" style="background-image:url('${arte}')"></div>` : ''}
     <div class="veu"></div>
     <div class="txt">

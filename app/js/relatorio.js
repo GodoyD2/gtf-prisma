@@ -59,6 +59,18 @@ export const CAPAS = {
   'gtf-agressiva': 'app/img/capas/agressiva.jpg',
 };
 
+/*
+ * Capas com as fotos do Arthur (pedido de 30/12/2026), do fechamento de 30/12/2026 em diante. As de antes ficam com a
+ * arte antiga, porque a tela redesenha qualquer fechamento. A arte vem pronta de scripts/capas-carteiras.mjs, com o
+ * clarão do texto já dentro dela (por isso sem véu), e a nota em pé tem peça própria.
+ */
+export const CAPA_NOVA_DESDE = '2026-12-30';
+export function capaDaCarteira(d, { nota = false } = {}) {
+  const arte = CAPAS[d.carteira?.id];
+  if (!arte || String(d.corte || '') < CAPA_NOVA_DESDE) return { arte, classe: '' };
+  return { arte: arte.replace('capas/', 'capas/2027/').replace('.jpg', nota ? '-nota.jpg' : '.jpg'), classe: ' capa-pronta' };
+}
+
 const MESES_EXTENSO = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -736,8 +748,8 @@ function moldura(d, { titulo, sub = '', corpo, numero, total }) {
 }
 
 function capa(d) {
-  const arte = CAPAS[d.carteira?.id];
-  return `<section class="rel-pagina rel-capa">
+  const { arte, classe } = capaDaCarteira(d);
+  return `<section class="rel-pagina rel-capa${classe}">
     ${arte ? `<div class="rel-arte" style="background-image:url('${arte}')"></div>` : ''}
     <div class="rel-veu"></div>
     <div class="rel-capa-txt">

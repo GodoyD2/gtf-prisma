@@ -1,0 +1,103 @@
+// Compõe a arte das capas das três carteiras a partir das fotos de dados/capas/.
+//
+//   node scripts/capas-carteiras.mjs            -> grava em app/img/capas/2027/
+//   node scripts/capas-carteiras.mjs <pasta>    -> ensaio em outra pasta
+//
+// A arte é imagem pronta, com o corte, as faixas e o clarão já dentro dela: com
+// máscara ou filtro no CSS o Chrome rasteriza em blocos no PDF e a emenda aparece.
+// O texto continua sendo texto, desenhado pelo relatorio.js por cima.
+//
+// Cada carteira tem duas peças: o slide 16:9 e a capa em pé da nota A4. As medidas
+// abaixo estão em pixels da página (1280 x 720 e 794 x 1123).
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SAIDA = path.resolve(process.argv[2] || path.join(RAIZ, 'app', 'img', 'capas', '2027'));
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+/* lado, x, y: tamanho e posição da foto (quadrada) na página. cor e luz: saturação e brilho da foto no painel. */
+const PECAS = {
+  bdrs: { deck: { lado: 1010, x: 478, y: -48 }, nota: { lado: 1050, x: 18, y: -36 }, cor: 0.92, luz: 1.1 },
+  agressiva: { deck: { lado: 860, x: 420, y: -84 }, nota: { lado: 960, x: -150, y: -20 }, cor: 0.9 },
+  dividendos: { deck: { lado: 900, x: 420, y: -40 }, nota: { lado: 940, x: -110, y: -4 }, cor: 0.95 },
+};
+
+/* pe: onde o corte encosta no pé da área da foto. k: inclinação, a mesma nas duas peças. */
+const K = 0.42;
+const TELAS = {
+  deck: { l: 1280, a: 720, topo: 0, base: 720, pe: 590, some: 270 },
+  nota: { l: 794, a: 1123, topo: 0, base: 930, pe: 128, some: 210 },
+};
+
+function svg(foto, tela, p, cor, luz = 1) {
+  const { l, a, topo, base, pe, some } = tela;
+  const x = (y, d = 0) => pe + d + K * (base - y);
+  // Paralelogramo entre dois cortes paralelos; `ate` nulo vai até a borda direita.
+  const faixa = (de, ate, y0 = topo, y1 = base) => (ate === null
+    ? `${x(y0, de)},${y0} ${l + 400},${y0} ${l + 400},${y1} ${x(y1, de)},${y1}`
+    : `${x(y0, de)},${y0} ${x(y0, ate)},${y0} ${x(y1, ate)},${y1} ${x(y1, de)},${y1}`);
+  const img = (extra) => `<image href="${foto}" x="${p.x}" y="${p.y}" width="${p.lado}" height="${p.lado}" preserveAspectRatio="none" ${extra}/>`;
+  const meio = topo + (base - topo) * 0.42;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${a}" viewBox="0 0 ${l} ${a}">
+  <defs>
+    <filter id="duo" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+      <feColorMatrix values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/>
+      <feComponentTransfer><feFuncR type="table" tableValues=".055 .17 .42 .74 .95"/><feFuncG type="table" tableValues=".065 .20 .46 .77 .96"/><feFuncB type="table" tableValues=".235 .45 .72 .90 1"/></feComponentTransfer>
+    </filter>
+    <filter id="claro" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+      <feColorMatrix values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/>
+      <feComponentTransfer><feFuncR type="table" tableValues=".78 .90 1"/><feFuncG type="table" tableValues=".80 .91 1"/><feFuncB type="table" tableValues=".90 .96 1"/></feComponentTransfer>
+    </filter>
+    <filter id="cor" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="saturate" values="${cor}"/><feComponentTransfer><feFuncR type="linear" slope="${luz}"/><feFuncG type="linear" slope="${luz}"/><feFuncB type="linear" slope="${luz}"/></feComponentTransfer></filter>
+    <linearGradient id="some" gradientUnits="userSpaceOnUse" x1="${x(meio, -some)}" y1="${meio}" x2="${x(meio)}" y2="${meio + K * some}"><stop offset="0" stop-color="#000"/><stop offset=".5" stop-color="#5a5a5a"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <mask id="m"><rect width="${l}" height="${a}" fill="url(#some)"/></mask>
+    <!-- a foto acaba antes da página: a beirada esquerda dela se dissolve no branco -->
+    <linearGradient id="gb" gradientUnits="userSpaceOnUse" x1="${p.x}" y1="0" x2="${p.x + 130}" y2="0"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <mask id="borda"><rect width="${l}" height="${a}" fill="url(#gb)"/></mask>
+    <linearGradient id="gd" gradientUnits="userSpaceOnUse" x1="0" y1="${base * 0.12}" x2="0" y2="${base * 0.62}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <mask id="desce"><rect width="${l}" height="${a}" fill="url(#gd)"/></mask>
+    <linearGradient id="sombra" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#0d1038" stop-opacity="0"/><stop offset="1" stop-color="#0d1038" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="lado" gradientUnits="userSpaceOnUse" x1="${x(meio)}" y1="${meio}" x2="${x(meio, 210)}" y2="${meio + K * 210}"><stop offset="0" stop-color="#171b52" stop-opacity=".38"/><stop offset="1" stop-color="#171b52" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fio" gradientUnits="userSpaceOnUse" x1="${x(base) - 40}" y1="0" x2="${l}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
+    <clipPath id="area"><rect x="0" y="${topo}" width="${l}" height="${base - topo}"/></clipPath>
+    <clipPath id="painel"><polygon points="${faixa(0, null)}"/></clipPath>
+    <clipPath id="f1"><polygon points="${faixa(-44, 0)}"/></clipPath>
+    <clipPath id="f2"><polygon points="${faixa(-104, -44)}"/></clipPath>
+  </defs>
+  <rect width="${l}" height="${a}" fill="#fff"/>
+  <g clip-path="url(#area)">
+    <g mask="url(#m)"><g mask="url(#borda)">${img('filter="url(#claro)"')}</g></g>
+    <g mask="url(#desce)"><g clip-path="url(#f2)"><rect width="${l}" height="${a}" fill="#2b3180" opacity=".18"/>${img('filter="url(#duo)" opacity=".45"')}</g></g>
+    <g clip-path="url(#f1)"><rect width="${l}" height="${a}" fill="#171b52"/>${img('filter="url(#duo)"')}<rect width="${l}" height="${a}" fill="#2b3180" opacity=".42"/></g>
+    <g clip-path="url(#painel)">
+      <rect width="${l}" height="${a}" fill="#0d1038"/>
+      ${img('filter="url(#cor)"')}
+      <rect y="${topo}" width="${l}" height="${base - topo}" fill="url(#sombra)"/>
+      <rect width="${l}" height="${a}" fill="url(#lado)"/>
+    </g>
+    <line x1="${x(base) - 40}" x2="${l}" y1="${base - 62}" y2="${base - 62}" stroke="url(#fio)" stroke-width="1.4"/>
+    <line x1="${l - 212}" y1="${base - 132}" x2="${l - 212 + 132 * 0.62}" y2="${base}" stroke="#fff" stroke-opacity=".9" stroke-width="1.4"/>
+  </g></svg>`;
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'capas-'));
+fs.mkdirSync(SAIDA, { recursive: true });
+for (const [nome, peca] of Object.entries(PECAS)) {
+  const foto = `data:image/jpeg;base64,${fs.readFileSync(path.join(RAIZ, 'dados', 'capas', `${nome}.jpg`)).toString('base64')}`;
+  for (const [tipo, tela] of Object.entries(TELAS)) {
+    const html = path.join(tmp, `${nome}-${tipo}.html`);
+    const png = path.join(tmp, `${nome}-${tipo}.png`);
+    const jpg = path.join(SAIDA, `${nome}${tipo === 'nota' ? '-nota' : ''}.jpg`);
+    fs.writeFileSync(html, `<!doctype html><style>*{margin:0}svg{display:block}</style>${svg(foto, tela, peca[tipo], peca.cor, peca.luz)}`);
+    execFileSync(CHROME, ['--headless', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2',
+      `--window-size=${tela.l},${tela.a}`, `--screenshot=${png}`, `file://${html}`], { stdio: 'ignore' });
+    execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '88', png, '--out', jpg], { stdio: 'ignore' });
+    console.log(`  ${path.basename(jpg).padEnd(22)} ${(fs.statSync(jpg).size / 1024).toFixed(0)} KB`);
+  }
+}
+fs.rmSync(tmp, { recursive: true });
